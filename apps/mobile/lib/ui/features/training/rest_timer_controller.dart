@@ -74,7 +74,7 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
 
   int get remainingSeconds => _state.remainingSecondsAt(_clock());
 
-  /// Anteil der Restzeit an der Ausgangsdauer, 0 bis 1, für den Ring.
+  /// Anteil der Restzeit an der Ausgangsdauer, 0 bis 1, für die Segmentskala.
   double get progress {
     final base = _state.baseDurationSeconds;
     if (base == 0) return 0;

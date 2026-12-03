@@ -1,11 +1,10 @@
 import 'package:flutter/cupertino.dart';
 
-import '../../../domain/models/cardio/cardio_progress.dart'
-    show formatHoursMinutes;
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_progress_charts.dart';
 import 'training_format.dart';
@@ -87,9 +86,9 @@ class TrainingTrendTiles extends StatelessWidget {
   String _startLabel() {
     final start = trends.start;
     if (trends.period.weekly) {
-      return formatShortDate(start.toDateTime());
+      return formatGermanDate(start.toDateTime());
     }
-    return '${formatMonthShort(start.month)} ${start.year}';
+    return '${germanMonthShort(start.month)} ${start.year}';
   }
 
   static String _titleOf(TrendMetric metric) => switch (metric) {
@@ -112,7 +111,7 @@ class TrainingTrendTiles extends StatelessWidget {
         final value? => 'Ø ${formatDurationMinutes(value)}',
         null => '–',
       },
-      TrendMetric.totalDuration => formatHoursMinutes(trends.totalDuration),
+      TrendMetric.totalDuration => formatGermanSpan(trends.totalDuration),
       TrendMetric.volume => formatStatisticsVolume(trends.volumeKg, weightUnit),
       TrendMetric.sets => formatGermanNumber(trends.setCount, maxDecimals: 0),
       TrendMetric.repetitions => formatGermanNumber(

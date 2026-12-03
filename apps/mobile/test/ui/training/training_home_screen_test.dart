@@ -7,6 +7,7 @@ import 'package:gainer_mobile/ui/features/training/active_workout_controller.dar
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 
 import 'training_test_support.dart';
@@ -66,14 +67,14 @@ void main() {
     });
     await pumpHome(tester);
 
-    expect(find.text('Oktober 2026'), findsOneWidget);
+    expect(findKennung('Oktober 2026'), findsOneWidget);
     expect(find.text('2 Trainings'), findsOneWidget);
-    expect(find.text('September 2026'), findsOneWidget);
+    expect(findKennung('September 2026'), findsOneWidget);
     expect(find.text('1 Training'), findsOneWidget);
     expect(find.text('Do'), findsOneWidget);
     expect(find.text('15'), findsOneWidget);
     expect(find.text('Legs 2'), findsOneWidget);
-    expect(find.text('129 min'), findsOneWidget);
+    expect(find.text('2 h 9 min'), findsOneWidget);
     expect(find.text('2 Sätze · Beinbeuger'), findsOneWidget);
     expect(find.text('3 Sätze · Beinstrecker'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -130,6 +131,58 @@ void main() {
     expect(find.text('Noch keine Trainings'), findsOneWidget);
   });
 
+  testWidgets('Leiste ist in allen Segmenten gleich, „Bearbeiten“ nur an '
+      'einer Stelle und nur bei bearbeitbarem Inhalt', (tester) async {
+    await tester.runAsync(() async {
+      await harness.seedWorkout(
+        title: 'Push',
+        start: DateTime(2026, 10, 14, 18).toUtc(),
+        end: DateTime(2026, 10, 14, 19).toUtc(),
+      );
+      await seedPlan(harness, name: 'Ganzkörper A');
+    });
+    await pumpHome(tester);
+    // „+“ der Leiste; „Neuer Plan“ trägt ein eigenes Plus-Aktionssymbol.
+    Finder add() => find.descendant(
+      of: find.byWidgetPredicate(
+        (widget) => widget is GainerToolbarButton || widget is GainerMenuButton,
+      ),
+      matching: find.byIcon(CupertinoIcons.add),
+    );
+
+    // Tagebuch: Bearbeiten links, Plus rechts.
+    expect(find.text('Bearbeiten'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-edit-toggle')), findsOneWidget);
+    expect(add(), findsOneWidget);
+    final editLeft = tester.getTopLeft(find.text('Bearbeiten'));
+    final addRight = tester.getTopLeft(add());
+
+    // Pläne: dieselben Knöpfe an derselben Stelle, kein zweites Bearbeiten
+    // über der Liste.
+    await tester.tap(find.text('Pläne'));
+    await settle(tester);
+    expect(find.text('Bearbeiten'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('training-plans-edit-toggle')),
+      findsOneWidget,
+    );
+    expect(tester.getTopLeft(find.text('Bearbeiten')), editLeft);
+    expect(tester.getTopLeft(add()), addRight);
+    await tester.tap(find.text('Bearbeiten'));
+    await settle(tester);
+    expect(find.byIcon(CupertinoIcons.archivebox), findsOneWidget);
+    expect(find.text('Fertig'), findsOneWidget);
+    await tester.tap(find.text('Fertig'));
+    await settle(tester);
+    expect(find.byIcon(CupertinoIcons.archivebox), findsNothing);
+
+    // Statistik: nichts zu bearbeiten, Plus bleibt an seinem Platz.
+    await tester.tap(find.text('Statistik'));
+    await settle(tester);
+    expect(find.text('Bearbeiten'), findsNothing);
+    expect(tester.getTopLeft(add()), addRight);
+  });
+
   testWidgets('+ startet ein leeres Training', (tester) async {
     await pumpHome(tester);
 
@@ -181,11 +234,11 @@ void main() {
     await tester.tap(find.text('Pläne'));
     await settle(tester);
     expect(find.text('Noch keine Trainings'), findsNothing);
-    // „Neuer Plan“ trägt das „+“; die Assertion war Platzhalterzeit.
+    // „Neuer Plan“ steht als letzte Zeile der Planliste.
     expect(
       find.descendant(
-        of: find.widgetWithText(GainerPillButton, 'Neuer Plan'),
-        matching: find.byIcon(CupertinoIcons.add),
+        of: find.byKey(const ValueKey('training-plans-new')),
+        matching: find.text('Neuer Plan'),
       ),
       findsOneWidget,
     );
@@ -390,6 +443,118 @@ void main() {
       expect(find.text('Aktives Training fortsetzen'), findsNothing);
       final diary = await tester.runAsync(harness.repository.readDiary);
       expect(diary, hasLength(1));
+    });
+  });
+
+  group('Karte „Heute“ im Tagebuch', () {
+    Finder todayStart() => find.byKey(const ValueKey('training-today-start'));
+
+    Future<String> seedRhythm(
+      WidgetTester tester, {
+      int todaySlotIndex = 0,
+    }) async {
+      final planId = await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Ganzkörper A');
+        await harness.repository.schedule.saveRhythm(
+          mode: TrainingScheduleMode.cycle,
+          slots: [
+            TrainingScheduleSlot(planId: push.planId),
+            const TrainingScheduleSlot(),
+          ],
+          todaySlotIndex: todaySlotIndex,
+        );
+        return push.planId;
+      });
+      return planId!;
+    }
+
+    testWidgets('steht über dem Tagebuch und startet den Plan', (tester) async {
+      await tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Legs 2',
+          start: DateTime(2026, 10, 15, 18).toUtc(),
+          end: DateTime(2026, 10, 15, 19).toUtc(),
+        ),
+      );
+      // Das Anlegen stellt die Uhr um; heute ist wieder Samstag.
+      harness.now = DateTime.utc(2026, 10, 17, 9);
+      await seedRhythm(tester);
+      await pumpHome(tester);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('training-today-card')),
+          matching: find.text('Heute: Ganzkörper A'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(todayStart()).dy,
+        lessThan(tester.getTopLeft(find.text('Legs 2')).dy),
+      );
+
+      await tester.tap(todayStart());
+      await settle(tester);
+
+      expect(find.text('Beenden'), findsOneWidget);
+      final active = await tester.runAsync(
+        harness.repository.readActiveWorkout,
+      );
+      expect(active?.title, 'Ganzkörper A');
+    });
+
+    testWidgets('bietet ein in „Pläne“ übersprungenes Training nicht mehr an', (
+      tester,
+    ) async {
+      await seedRhythm(tester);
+      await pumpHome(tester);
+      expect(todayStart(), findsOneWidget);
+
+      await tester.tap(find.text('Pläne'));
+      await settle(tester);
+      // Überspringen über die Tagesaktionen der Pläne-Ansicht.
+      await tester.runAsync(() async {
+        final projection = await harness.repository.schedule.readProjection();
+        final today = projection.day(projection.today).trainings.single;
+        await harness.repository.schedule.applyAction(
+          today,
+          const ScheduleAction.skip(),
+        );
+      });
+      await tester.tap(find.text('Tagebuch'));
+      await settle(tester);
+
+      expect(todayStart(), findsNothing);
+    });
+
+    testWidgets('fehlt am Ruhetag', (tester) async {
+      await seedRhythm(tester, todaySlotIndex: 1);
+      await pumpHome(tester);
+      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
+    });
+
+    testWidgets('verschwindet nach dem Beenden', (tester) async {
+      final planId = await seedRhythm(tester);
+      await pumpHome(tester);
+      expect(todayStart(), findsOneWidget);
+
+      final workout = await tester.runAsync(
+        () => harness.repository.startFromPlan(planId),
+      );
+      await tester.runAsync(activeWorkout.load);
+      await settle(tester);
+      // Läuft ein Training, zeigt die Minileiste es; die Karte fehlt.
+      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
+
+      harness.now = harness.now.add(const Duration(hours: 1));
+      await tester.runAsync(
+        () => harness.repository.finishWorkout(workout!.workoutId),
+      );
+      await tester.runAsync(activeWorkout.load);
+      await settle(tester);
+
+      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
+      expect(find.text('Ganzkörper A'), findsOneWidget);
     });
   });
 }

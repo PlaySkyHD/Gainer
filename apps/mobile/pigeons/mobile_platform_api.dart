@@ -19,6 +19,10 @@ enum PlatformAuthorizationRequestResult { requestCompleted }
 /// Ergebnis eines Schreibversuchs nach Apple Health.
 enum PlatformHealthWriteStatus { saved, alreadyPresent, notAuthorized }
 
+/// Erscheinungsbild der nativen Oberflächen: `unspecified` folgt iOS, `light`
+/// und `dark` erzwingen den Modus (Mehr › Darstellung).
+enum PlatformInterfaceStyle { unspecified, light, dark }
+
 class PlatformCapturedImage {
   const PlatformCapturedImage({required this.bytes, required this.mimeType});
 
@@ -551,6 +555,12 @@ abstract class MobilePlatformApi {
   /// Öffnet die Einstellungen der App, z. B. um Live Activities einzuschalten.
   @async
   void openAppSettings();
+
+  /// Erzwingt Hell oder Dunkel für alle Fenster der App, damit auch
+  /// Share-Sheet, Kamera, Passkey- und Systemdialoge sowie die Tastatur
+  /// folgen; `unspecified` folgt wieder iOS.
+  @async
+  void setInterfaceStyle(PlatformInterfaceStyle style);
 
   /// Öffnet das Teilen-Sheet für die Datei unter [path], z. B. für den
   /// Datenexport. Kehrt zurück, sobald das Sheet geschlossen ist.

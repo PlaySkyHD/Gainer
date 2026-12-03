@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../../data/models/api/sync_api_models.dart'
@@ -9,10 +10,12 @@ import '../../../data/models/local/local_mutation.dart';
 import '../../../data/repositories/sync/local_conflict_recovery.dart'
     show dailyActivityAggregateType, waterIntakeAggregateType;
 import '../../../data/repositories/sync/sync_repository.dart';
+import '../../../data/repositories/sync/sync_status.dart';
 import '../../../data/services/local/pending_handover_secret_store.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/scroll_into_view.dart';
+import '../../core/shell/sync_now_section.dart';
 import '../../core/theme.dart';
 import 'sync_view_model.dart';
 
@@ -25,10 +28,19 @@ class SyncScreen extends StatefulWidget {
     this.isWriter = true,
     this.onBecameWriter,
     this.isScopeActive,
+    this.synchronize,
+    this.syncStatus,
     super.key,
   });
 
   final MobileSyncActions sync;
+
+  /// Synchronisiert wie „Jetzt synchronisieren“ unter Mehr; ohne Wert fehlt
+  /// die Zeile. Danach lädt die Seite Übergabe und Konflikte neu.
+  final Future<SyncRunReport> Function({bool takeOverWriting})? synchronize;
+
+  /// Stand für die Fußnote „Zuletzt synchronisiert … · x ausstehend“.
+  final ValueListenable<SyncStatus>? syncStatus;
   final bool isOnline;
   final String accountId;
   final String apiOrigin;
@@ -55,6 +67,7 @@ class _SyncScreenState extends State<SyncScreen> {
   final _expiresAtUtc = TextEditingController();
   final _transferBundle = TextEditingController();
   bool _showAdvancedHandoverFields = false;
+  bool _showHandoverDetails = false;
   HandoverTransferBundle? _parsedTransferBundle;
   Timer? _expiryTimer;
   DateTime? _watchedExpiry;
@@ -162,6 +175,7 @@ class _SyncScreenState extends State<SyncScreen> {
     animation: _model,
     builder: (context, _) => GainerScaffold(
       title: 'Sync & Gerät',
+      onRefresh: _model.load,
       trailing: [?_selectionToolbarButton()],
       children: [
         KeyedSubtree(
@@ -176,23 +190,21 @@ class _SyncScreenState extends State<SyncScreen> {
             ],
           ),
         ),
-        GainerGroupedSection(
-          header: 'Verbindung',
-          footer: widget.isOnline
-              ? 'Änderungen werden sicher mit deinem Konto abgeglichen.'
-              : 'Offline: lokale Änderungen bleiben auf diesem Gerät gespeichert.',
-          children: [
-            GainerListRow(
-              title: 'Status aktualisieren',
-              leadingIcon: CupertinoIcons.arrow_clockwise,
-              trailing: _model.isLoading
-                  ? const CupertinoActivityIndicator()
-                  : null,
-              enabled: !_model.isBusy && !_model.isLoading,
-              onTap: _model.load,
-            ),
-          ],
-        ),
+        // Dieselbe Aktion und derselbe Name wie unter Mehr; den Stand der
+        // Seite lädt Ziehen zum Aktualisieren neu.
+        if (widget.synchronize case final run?)
+          SyncNowSection(
+            header: 'Synchronisierung',
+            online: widget.isOnline,
+            status: widget.syncStatus,
+            synchronize: ({bool takeOverWriting = false}) async {
+              try {
+                return await run(takeOverWriting: takeOverWriting);
+              } finally {
+                if (mounted) unawaited(_model.load());
+              }
+            },
+          ),
         const SizedBox(height: GainerSpacing.l),
         ..._handoverSections(context),
         const SizedBox(height: GainerSpacing.l),
@@ -207,23 +219,30 @@ class _SyncScreenState extends State<SyncScreen> {
       return [
         GainerGroupedSection(
           header: 'Gerätewechsel',
-          footer: 'Starte die Übergabe auf dem bisherigen Gerät. Danach gibst du die angezeigten Übergabedaten auf dem neuen Gerät ein.',
+          footer: 'Nur ein Gerät kann Daten ändern. Starte den Wechsel auf dem alten Gerät.',
           children: [
-            GainerListRow(
-              key: const ValueKey('sync-writer-status'),
-              title: 'Schreibgerät',
-              leadingIcon: CupertinoIcons.pencil_circle,
-              value: switch (widget.isWriter) {
-                true => 'Dieses Gerät',
-                false => 'Anderes Gerät',
-                null => 'Wird geprüft …',
-              },
-            ),
+            // Bei großer Schrift oder schmalem Gerät steht der Wert unter
+            // dem Titel, damit keiner von beiden mitten im Wort umbricht.
+            if (MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+                MediaQuery.sizeOf(context).width < 360)
+              GainerListRow(
+                key: const ValueKey('sync-writer-status'),
+                title: 'Aktives Gerät',
+                leadingIcon: CupertinoIcons.device_phone_portrait,
+                subtitle: _writerLabel,
+              )
+            else
+              GainerListRow(
+                key: const ValueKey('sync-writer-status'),
+                title: 'Aktives Gerät',
+                leadingIcon: CupertinoIcons.device_phone_portrait,
+                value: _writerLabel,
+              ),
             GainerListRow(
               title: 'Dieses Gerät ablösen',
               subtitle: switch (widget.isWriter) {
                 true => null,
-                false => 'Nur das Schreibgerät kann die Übergabe starten. Gib auf dem bisherigen Schreibgerät die Übergabedaten aus und nimm sie hier unter „Übergabe annehmen“ an.',
+                false => 'Nur auf dem aktiven Gerät möglich. Wechsle unten mit dem Wechselcode von dort.',
                 null => null,
               },
               leadingIcon: CupertinoIcons.arrow_2_squarepath,
@@ -243,6 +262,12 @@ class _SyncScreenState extends State<SyncScreen> {
     }
     return _pendingHandoverSections(context, pending);
   }
+
+  String get _writerLabel => switch (widget.isWriter) {
+    true => 'Dieses Gerät',
+    false => 'Anderes Gerät',
+    null => 'Wird geprüft …',
+  };
 
   List<Widget> _conflictSection(BuildContext context) {
     if (_model.isLoading) {
@@ -311,6 +336,9 @@ class _SyncScreenState extends State<SyncScreen> {
         key: const ValueKey('sync-force-selected'),
         label: 'Lokalen Stand erzwingen',
         icon: CupertinoIcons.arrow_up_circle,
+        // Überschreibt den Serverstand: destruktiv, keine zweite gefüllte
+        // Kapsel neben „Gerätewechsel bestätigen“.
+        variant: GainerPillVariant.destructive,
         expand: true,
         onPressed: enabled && _model.forceableSelection.isNotEmpty
             ? () => _confirmForce(_model.forceableSelection)
@@ -337,7 +365,8 @@ class _SyncScreenState extends State<SyncScreen> {
     'sourceBeginPending' => [
       GainerGroupedSection(
         header: 'Gerätewechsel',
-        footer: 'Die Anfrage wird sicher fortgesetzt. Schreibzugriffe bleiben bis zum Abschluss angehalten.',
+        footer:
+            'Änderungen auf diesem Gerät bleiben bis zum Abschluss angehalten.',
         children: [
           GainerListRow(
             title: 'Übergabe fortsetzen',
@@ -367,7 +396,7 @@ class _SyncScreenState extends State<SyncScreen> {
     'targetCompletePending' => _targetCompletePendingSections(pending),
     _ => const [
       _Footnote(
-        'Für dieses Gerät liegt ein Übergabeschritt vor, den die App nicht sicher zuordnen kann. Es wurden keine Schreibrechte geändert.',
+        'Für dieses Gerät liegt ein Übergabeschritt vor, den die App nicht sicher zuordnen kann. Das aktive Gerät bleibt unverändert.',
         warning: true,
       ),
     ],
@@ -380,8 +409,8 @@ class _SyncScreenState extends State<SyncScreen> {
       GainerGroupedSection(
         header: 'Übernahme',
         footer: expired
-            ? 'Die gespeicherte Übernahme ist abgelaufen. Du kannst sie erneut mit denselben Daten abgleichen oder dieses Gerät nach einer Serverprüfung lokal freigeben.'
-            : 'Die Übernahme ist gespeichert und kann nach einem Abbruch oder Neustart wiederholt werden.',
+            ? 'Die Übernahme ist abgelaufen. Fortsetzen prüft sie erneut, Freigeben erst nach einer Serverprüfung.'
+            : 'Gespeichert; lässt sich nach Abbruch oder Neustart fortsetzen.',
         children: [
           GainerListRow(
             title: 'Übernahme fortsetzen',
@@ -405,30 +434,35 @@ class _SyncScreenState extends State<SyncScreen> {
 
   List<Widget> _receiveHandoverSections(BuildContext context) => [
     GainerGroupedSection(
-      header: 'Übergabe annehmen',
-      footer: 'Füge das Übergabepaket vom bisherigen Gerät ein. Es wird gegen dein angemeldetes Konto und diese API geprüft, bevor Schreibrechte wechseln.',
+      // Als Kennung kurz genug (Spec 4.3); die Fußnote erklärt den Weg.
+      header: 'Hierher wechseln',
+      footer: 'Kopiere den Wechselcode auf dem alten Gerät. Gainer prüft, ob er zu deinem Konto gehört.',
       children: [
-        _bundlePasteField(context),
-        if (_parsedTransferBundle case final bundle?)
-          _Footnote(
-            'Quellgerät ${bundle.sourceClientId} · Revision ${bundle.frozenRevision} · Ablauf ${formatGermanDateTime(bundle.expiresAtUtc)} · Einmalcode erkannt',
-          ),
         GainerListRow(
-          title: 'Übergabedaten einfügen',
+          title: 'Wechselcode einfügen',
+          subtitle: switch (_parsedTransferBundle) {
+            final bundle? =>
+              'Erkannt: Gerät ${bundle.sourceClientId} · gültig bis '
+                  '${formatGermanDateTime(bundle.expiresAtUtc, relative: false)}',
+            null => null,
+          },
           leadingIcon: CupertinoIcons.doc_on_clipboard,
           enabled: !_model.isBusy,
           onTap: _pasteAndParseTransferBundle,
         ),
+        // Text- und Einzelfelder sind nur für Sonderfälle nötig.
         GainerListRow(
+          key: const ValueKey('sync-handover-advanced'),
           title: _showAdvancedHandoverFields
               ? 'Manuelle Eingabe ausblenden'
               : 'Manuell eingeben (erweitert)',
-          leadingIcon: CupertinoIcons.pencil,
+          leadingIcon: CupertinoIcons.slider_horizontal_3,
           onTap: () => setState(
             () => _showAdvancedHandoverFields = !_showAdvancedHandoverFields,
           ),
         ),
         if (_showAdvancedHandoverFields) ...[
+          _bundlePasteField(context),
           _field(context, _handoverId, 'Übergabe-ID'),
           _field(context, _oneTimeCode, 'Einmalcode', obscure: true),
           _field(context, _sourceClientId, 'Quellgerät-ID'),
@@ -483,28 +517,48 @@ class _SyncScreenState extends State<SyncScreen> {
       GainerGroupedSection(
         header: expired ? 'Übergabe abgelaufen' : 'Übergabe bereit',
         footer: expired
-            ? 'Die Übergabe ist abgelaufen und der Einmalcode nicht mehr gültig. Brich die Übergabe ab und starte sie neu.'
-            : 'Teile diese Daten nur direkt mit deinem neuen Gerät. Der Einmalcode ist ein Geheimnis und wird nach kurzer Zeit ungültig.',
+            ? 'Der Einmalcode gilt nicht mehr. Brich die Übergabe ab und starte sie neu.'
+            : 'Nur mit deinem neuen Gerät teilen. Der Einmalcode ist geheim und läuft bald ab.',
         children: [
-          _copyRow('Übergabe-ID', pending.handoverId),
+          GainerListRow(
+            title: 'Wechselcode kopieren',
+            leadingIcon: CupertinoIcons.doc_on_doc,
+            enabled: !_model.isBusy && !expired,
+            onTap: _confirmAndCopyBundle,
+          ),
           _copyRow(
             'Einmalcode',
             pending.oneTimeCode,
             secret: true,
             enabled: !expired,
           ),
-          _copyRow('Quellgerät-ID', pending.sourceClientId),
-          _copyRow('Eingefrorene Revision', pending.frozenRevision?.toString()),
-          _copyRow(
-            'Ablaufzeit UTC',
-            pending.expiresAtUtc?.toUtc().toIso8601String(),
-          ),
+          if (expiry != null)
+            GainerListRow(
+              title: 'Gültig bis',
+              value: formatGermanDateTime(expiry),
+            ),
+          // Einzelwerte braucht nur, wer die Daten von Hand überträgt.
           GainerListRow(
-            title: 'Übergabedaten kopieren',
-            leadingIcon: CupertinoIcons.doc_on_doc,
-            enabled: !_model.isBusy && !expired,
-            onTap: _confirmAndCopyBundle,
+            key: const ValueKey('sync-handover-details'),
+            title: _showHandoverDetails
+                ? 'Einzelwerte ausblenden'
+                : 'Einzelwerte anzeigen (erweitert)',
+            leadingIcon: CupertinoIcons.slider_horizontal_3,
+            onTap: () =>
+                setState(() => _showHandoverDetails = !_showHandoverDetails),
           ),
+          if (_showHandoverDetails) ...[
+            _copyRow('Übergabe-ID', pending.handoverId),
+            _copyRow('Quellgerät-ID', pending.sourceClientId),
+            _copyRow(
+              'Eingefrorene Revision',
+              pending.frozenRevision?.toString(),
+            ),
+            _copyRow(
+              'Ablaufzeit UTC',
+              pending.expiresAtUtc?.toUtc().toIso8601String(),
+            ),
+          ],
         ],
       ),
     ];
@@ -514,7 +568,7 @@ class _SyncScreenState extends State<SyncScreen> {
     final colors = GainerDesign.colorsOf(context);
     return CupertinoTextField(
       controller: _transferBundle,
-      placeholder: 'Übergabepaket einfügen',
+      placeholder: 'Wechselcode als Text',
       maxLines: 5,
       minLines: 3,
       autocorrect: false,
@@ -632,10 +686,7 @@ class _SyncScreenState extends State<SyncScreen> {
 
   String _shortId(String id) => id.length > 8 ? id.substring(0, 8) : id;
 
-  String _formatDate(DateTime value) {
-    final local = value.toLocal();
-    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
-  }
+  String _formatDate(DateTime value) => formatGermanDate(value);
 
   String _conflictReason(LocalConflictRecord conflict) =>
       switch (conflict.code) {
@@ -654,7 +705,7 @@ class _SyncScreenState extends State<SyncScreen> {
   Future<void> _confirmAndBegin() async {
     if (!await _confirm(
           title: 'Dieses Gerät ablösen?',
-          message: 'Lokale Schreibzugriffe werden angehalten. Nur das neue Gerät kann nach erfolgreichem Abschluss wieder schreiben.',
+          message: 'Änderungen auf diesem Gerät werden angehalten. Nach dem Wechsel kann nur das neue Gerät Daten ändern.',
           confirmLabel: 'Übergabe starten',
         ) ||
         !mounted) {
@@ -667,15 +718,15 @@ class _SyncScreenState extends State<SyncScreen> {
     final result = await _model.beginHandover();
     if (!mounted || result == null) return;
     await _showNotice(
-      'Übergabedaten',
-      'Der Code wird nur einmal angezeigt. Bewahre ihn sicher auf und gib ihn ausschließlich auf deinem neuen Gerät ein.\n\n${result.oneTimeCode}',
+      'Dein Einmalcode',
+      'Er wird nur jetzt angezeigt und steckt im Wechselcode. Tippe danach auf „Wechselcode kopieren“ und füge ihn nur auf deinem neuen Gerät ein.\n\n${result.oneTimeCode}',
     );
   }
 
   Future<void> _confirmAndCancel() async {
     if (!await _confirm(
           title: 'Übergabe abbrechen?',
-          message: 'Das bisherige Gerät erhält nach Bestätigung wieder Schreibzugriff. Der Einmalcode wird ungültig.',
+          message: 'Dieses Gerät kann danach wieder Daten ändern. Der Einmalcode wird ungültig.',
           confirmLabel: 'Übergabe abbrechen',
           destructive: true,
         ) ||
@@ -688,7 +739,7 @@ class _SyncScreenState extends State<SyncScreen> {
   Future<void> _confirmAndComplete() async {
     if (!await _confirm(
           title: 'Gerätewechsel bestätigen?',
-          message: 'Das neue Gerät übernimmt den Schreibzugriff. Das bisherige Gerät wird dabei abgelöst.',
+          message: 'Dieses Gerät wird zum aktiven Gerät. Das bisherige kann danach keine Daten mehr ändern.',
           confirmLabel: 'Übernehmen',
           destructive: true,
         ) ||
@@ -756,25 +807,27 @@ class _SyncScreenState extends State<SyncScreen> {
       _revision.text = bundle.frozenRevision.toString();
       _expiresAtUtc.text = bundle.expiresAtUtc.toIso8601String();
       _model.reportStatus(
-        'Übergabedaten sind gültig. Prüfe die Details und bestätige den Gerätewechsel.',
+        'Wechselcode ist gültig. Prüfe die Details und bestätige den Gerätewechsel.',
       );
     } catch (_) {
       setState(() => _parsedTransferBundle = null);
       _model.reportInputError(
-        'Übergabepaket ungültig, abgelaufen oder für ein anderes Konto beziehungsweise API bestimmt.',
+        'Wechselcode ungültig, abgelaufen oder für ein anderes Konto bestimmt.',
       );
     }
   }
 
   Future<void> _pasteAndParseTransferBundle() async {
-    if (_transferBundle.text.trim().isEmpty) {
+    // Ohne sichtbares Textfeld liest jeder Tipp die Zwischenablage neu; ein
+    // ungültiger früherer Inhalt bliebe sonst unsichtbar hängen.
+    if (!_showAdvancedHandoverFields || _transferBundle.text.trim().isEmpty) {
       try {
         final clipboard = await Clipboard.getData('text/plain');
         if (!mounted) return;
         final contents = clipboard?.text;
         if (contents == null || contents.isEmpty) {
           _model.reportInputError(
-            'In der Zwischenablage wurden keine Übergabedaten gefunden.',
+            'In der Zwischenablage wurde kein Wechselcode gefunden.',
           );
           return;
         }
@@ -789,8 +842,8 @@ class _SyncScreenState extends State<SyncScreen> {
 
   Future<void> _confirmAndCopyBundle() async {
     if (!await _confirm(
-          title: 'Übergabedaten kopieren?',
-          message: 'Das Paket enthält einen kurzlebigen Einmalcode. Es wird in die Zwischenablage kopiert und kann dort anderen Apps zugänglich sein.',
+          title: 'Wechselcode kopieren?',
+          message: 'Er enthält einen kurzlebigen Einmalcode und wird in die Zwischenablage kopiert; dort kann er anderen Apps zugänglich sein.',
           confirmLabel: 'Kopieren',
         ) ||
         !mounted) {
@@ -803,7 +856,7 @@ class _SyncScreenState extends State<SyncScreen> {
     // copyWithFeedback hat Haptik und Ansage schon gegeben.
     _quietMessage = true;
     _model.reportStatus(
-      'Übergabedaten kopiert. Füge sie nur in deinem neuen Gerät ein.',
+      'Wechselcode kopiert. Füge ihn nur auf deinem neuen Gerät ein.',
     );
     _quietMessage = false;
   }
@@ -941,31 +994,38 @@ class _SyncScreenState extends State<SyncScreen> {
 
 enum _ConflictAction { force, server, discard, retry }
 
+/// Hinweis unter den Abschnitten; eine Warnung trägt das Dreieck in
+/// Warnfarbe (Spec 3.4).
 class _Footnote extends StatelessWidget {
   const _Footnote(this.text, {this.warning = false});
   final String text;
   final bool warning;
 
+  static const _padding = EdgeInsets.fromLTRB(
+    GainerSpacing.m,
+    GainerSpacing.xs,
+    GainerSpacing.m,
+    GainerSpacing.xs,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
+    if (warning) return GainerWarningText(text, padding: _padding);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        GainerSpacing.m,
-        GainerSpacing.xs,
-        GainerSpacing.m,
-        GainerSpacing.xs,
-      ),
+      padding: _padding,
       child: Text(
         text,
         style: GainerTypography.label.copyWith(
-          color: warning ? colors.warning : colors.secondaryText,
+          color: GainerDesign.colorsOf(context).secondaryText,
         ),
       ),
     );
   }
 }
 
+/// Status- oder Fehlermeldung oben. Fehler stehen in Rot mit dem Achteck
+/// (Spec 3.4). Haptik und Ansage gibt der Screen selbst
+/// (`_reportNewMessage`), deshalb hier nicht `GainerErrorText`.
 class _Message extends StatelessWidget {
   const _Message({required this.message, required this.isError});
   final String message;
@@ -974,14 +1034,33 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final style = GainerTypography.body.copyWith(
+      color: isError ? colors.destructive : colors.primaryText,
+    );
+    final text = Text(message, textAlign: TextAlign.center, style: style);
     return Padding(
       padding: const EdgeInsets.only(top: GainerSpacing.s),
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: GainerTypography.body.copyWith(
-          color: isError ? colors.destructive : colors.primaryText,
-        ),
+      child: isError ? _withErrorGlyph(context, text, style) : text,
+    );
+  }
+
+  Widget _withErrorGlyph(BuildContext context, Widget text, TextStyle style) {
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: GainerGlyphIcon(
+              GainerGlyph.error,
+              size: GainerDesign.glyph(context, 18),
+              color: style.color,
+            ),
+          ),
+          const SizedBox(width: GainerSpacing.xs),
+          Flexible(child: text),
+        ],
       ),
     );
   }

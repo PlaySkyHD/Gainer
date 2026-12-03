@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/repositories/sync/sync_status.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
-import '../../../domain/models/nutrition/observed_expenditure.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_feature.dart';
 import '../cardio/cardio_format.dart';
@@ -16,12 +18,27 @@ import '../cardio/cardio_hrv_measurement_screen.dart';
 import '../nutrition/energy_calculator_labels.dart';
 import '../nutrition/energy_calculator_sheet.dart';
 import '../nutrition/energy_calculator_view_model.dart';
+import '../progress/progress_view_model.dart';
+import '../progress/today_overview.dart';
+import '../progress/weight_age.dart';
+import 'body_goal_summary.dart';
 import 'body_view_model.dart';
+import 'body_weight_hero.dart';
 import 'check_in_body_composition.dart';
+import 'check_in_date_chips.dart';
 import 'check_in_format.dart';
+import 'check_in_tiles.dart';
+import 'check_in_weight_panel.dart';
 import 'resting_history_card.dart';
 
 const _checkInTitle = 'Check-in';
+
+/// Platzhalter leerer Zahlenfelder.
+const _emptyPlaceholder = 'Eintragen';
+
+/// Geschütztes Leerzeichen zwischen Zahl und Einheit: „82,4 kg“ bricht bei
+/// großer Schrift nicht zwischen Zahl und „kg“ um.
+const _nbsp = ' ';
 
 const _goalFieldKeys = {'startWeightKg', 'targetWeightKg'};
 const _checkInFieldKeys = {
@@ -32,25 +49,57 @@ const _checkInFieldKeys = {
   'leanBodyMassKg',
 };
 
-/// Vorschlag für den Zeit-Picker, solange nichts gesetzt ist.
+/// Vorschlag, den das erste Antippen einer leeren Schlafzeit übernimmt.
 const _defaultBedMinutes = 23 * 60;
 const _defaultWakeMinutes = 7 * 60;
+
+/// Höchste Textskalierung in Segmenten, damit keine Beschriftung abbricht.
+const _segmentMaxTextScale = 1.2;
+
+/// Schnellwahl für das Zieldatum, gezählt ab heute.
+const _targetDateWeeks = [8, 12, 16];
+
+/// Vorwerte für Platzhalter und Ausreißer-Hinweis: höchstens so alt.
+const _referenceMaxDays = 30;
+
+/// Weicht ein Gewicht um mehr als diesen Anteil vom Vorwert ab, fragt der
+/// Check-in vor dem Sichern nach (nur ein Hinweis, keine Validierung).
+/// Übernommen wird ein Ausreißer nur über die ausdrückliche Bestätigung am
+/// Hinweis, nie über ein weiteres „Sichern“.
+const _outlierShare = 0.10;
 
 class BodyScreen extends StatefulWidget {
   const BodyScreen({
     required this.viewModel,
     this.cardio,
+    this.overview,
     this.clock,
+    this.visibility,
+    this.isVisible,
+    this.syncStatus,
     super.key,
   });
 
   final BodyViewModel viewModel;
+
+  /// Dashboard mit Gewichtsverlauf; mit ihm zeigt der Tab oben dieselbe
+  /// Gewichtskarte wie der Kalender, ohne ihn eine Karte aus den Check-ins.
+  final ProgressViewModel? overview;
 
   /// Pulsgurt und Check-in für die HRV-Messung; ohne Wert entfällt der Einstieg.
   final CardioFeature? cardio;
 
   /// Uhr für „heute“; Tests setzen einen festen Tag. Standard: [DateTime.now].
   final DateTime Function()? clock;
+
+  /// Meldet Tab-Wechsel; zusammen mit [isVisible] holt der Tab einen
+  /// verpassten Sync nach, sobald er wieder sichtbar ist.
+  final Listenable? visibility;
+  final bool Function()? isVisible;
+
+  /// Sync-Stand des Kontos. Erreicht ein Sync den Server, lädt der Tab den
+  /// Gewichtsverlauf neu, damit ein gerade gesicherter Check-in darin steht.
+  final ValueListenable<SyncStatus>? syncStatus;
 
   @override
   State<BodyScreen> createState() => _BodyScreenState();
@@ -59,15 +108,46 @@ class BodyScreen extends StatefulWidget {
 class _BodyScreenState extends State<BodyScreen> {
   late final TextEditingController _startWeight = TextEditingController();
   late final TextEditingController _targetWeight = TextEditingController();
-  late final TextEditingController _checkInWeight = TextEditingController();
+
+  /// Gewicht im Check-in; setzt die Eingabe wie eine Anzeige (Kerning).
+  late final TextEditingController _checkInWeight =
+      GainerReadoutTextController();
+
+  /// Gewichtsfeld im Check-in; ein neuer Check-in setzt den Fokus hinein.
+  final _checkInWeightFocus = FocusNode();
   final _composition = CheckInBodyComposition();
   BodyGoalKind _kind = BodyGoalKind.maintain;
 
   /// Eingabeeinheit im Editor; startet bei jedem Öffnen in der Kontoeinheit.
   BodyWeightUnit _unit = BodyWeightUnit.kilograms;
+
+  /// Vorbelegung des Haltegewichts beim Wechsel zu „Halten“ mit ihrer
+  /// Herkunft. Bleibt sie unverändert, bringt ein Wechsel zurück das vorige
+  /// Zielgewicht ([_targetBeforeMaintain]) wieder.
+  String? _maintainPrefill;
+  String? _maintainSource;
+  String? _targetBeforeMaintain;
+
+  /// Gespeichertes Halten-Ziel beim Öffnen und sein Haltegewicht als Text:
+  /// Bleibt das Haltegewicht gleich, sichert der Editor das gespeicherte
+  /// Startgewicht unverändert, statt es still umzuschreiben.
+  BodyGoal? _openedMaintain;
+  String _openedTargetText = '';
   late DateTime _startDate = _now();
   DateTime? _targetDate;
   late DateTime _checkInDate = _now();
+
+  /// Sind die Zeilen Zu Bett, Aufgestanden und Dauer unter der Kachel
+  /// „Schlaf“ aufgeklappt?
+  bool _sleepOpen = false;
+
+  /// Zählt die Speicherversuche; ein erneutes „Sichern“ ohne Gewicht sagt
+  /// den Feldfehler noch einmal an.
+  int _saveAttempts = 0;
+
+  /// Ausreißer-Rückfrage im Sheet; nach dem Erscheinen holt das Sheet sie
+  /// ins Bild, auch über der Tastatur eines kleinen iPhones.
+  final _outlierKey = GlobalKey();
 
   // Schlaf als Minuten seit Mitternacht; null = nicht gesetzt.
   int? _bedMinutes;
@@ -86,14 +166,46 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Läuft gerade ein Check-in-Editor? Dann wartet eine neue Anfrage.
   bool _editorOpen = false;
 
+  /// Ist der Ziel-Editor offen? Dann öffnet keine Anfrage den Check-in.
+  bool _goalEditorOpen = false;
+
+  /// Zählt jedes Öffnen des Check-ins; ein später Autofokus gilt nur für
+  /// das Öffnen, das ihn angefordert hat.
+  int _checkInOpening = 0;
+
+  /// Wartet ein Autofokus auf die Health-Antwort? Jede Berührung des Sheets
+  /// und jeder Datumswechsel heben ihn auf.
+  bool _autofocusPending = false;
+
+  /// Gewichtseingabe beim letzten Sichern; der Feldfehler gilt nur für sie.
+  String? _weightAtSave;
+
+  /// Eingabe, zu der der Ausreißer-Hinweis gerade steht; jede Änderung im
+  /// Feld hebt ihn auf.
+  String? _outlierText;
+
+  /// Ausdrücklich bestätigter Ausreißer dieses Editors („824 kg ist
+  /// richtig“); er fragt nicht noch einmal.
+  String? _confirmedOutlierText;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
     widget.viewModel.addListener(_onCheckInRequest);
+    _checkInWeight.addListener(_onCheckInWeightChanged);
+    widget.visibility?.addListener(_onVisibility);
+    widget.syncStatus?.addListener(_onSyncStatus);
+    _syncedAt = widget.syncStatus?.value.lastSyncedAtUtc;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.viewModel.load();
+      final overview = widget.overview;
+      if (overview != null &&
+          overview.dashboard == null &&
+          !overview.isLoading) {
+        overview.load();
+      }
       _onCheckInRequest();
     });
   }
@@ -101,6 +213,7 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Öffnet den Check-in eines Tages, den der Kalender angefordert hat. Nach
   /// dem Frame, damit der Tab-Wechsel zuerst sichtbar ist.
   void _onCheckInRequest() {
+    if (widget.viewModel.todayCheckInRequested) _scheduleTodayRequest();
     if (widget.viewModel.requestedCheckInDate == null || _editorOpen) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _editorOpen) return;
@@ -112,12 +225,91 @@ class _BodyScreenState extends State<BodyScreen> {
     });
   }
 
+  /// Ob [_onTodayRequest] schon auf das nächste Bild wartet.
+  bool _todayRequestScheduled = false;
+
+  void _scheduleTodayRequest() {
+    if (_todayRequestScheduled) return;
+    _todayRequestScheduled = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _todayRequestScheduled = false;
+        if (mounted) _onTodayRequest();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// Widget oder Kurzbefehl: öffnet das Formular von heute, wenn heute noch
+  /// kein Check-in gesichert ist und nichts anderes offen ist. Bis das erste
+  /// Laden fertig ist (Kaltstart), wartet die Anfrage; danach gilt sie genau
+  /// einmal, auch wenn sie nichts öffnet.
+  void _onTodayRequest() {
+    final model = widget.viewModel;
+    if (!model.todayCheckInRequested) return;
+    if (model.snapshot == null && model.errorMessage == null) return;
+    model.takeTodayCheckInRequest();
+    if (model.snapshot == null ||
+        _todayEntry(model) != null ||
+        _editorOpen ||
+        _goalEditorOpen ||
+        Navigator.of(context, rootNavigator: true).canPop()) {
+      return;
+    }
+    unawaited(_openCheckIn(model));
+  }
+
+  @override
+  void didUpdateWidget(BodyScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.visibility, widget.visibility)) {
+      oldWidget.visibility?.removeListener(_onVisibility);
+      widget.visibility?.addListener(_onVisibility);
+    }
+    if (!identical(oldWidget.syncStatus, widget.syncStatus)) {
+      oldWidget.syncStatus?.removeListener(_onSyncStatus);
+      widget.syncStatus?.addListener(_onSyncStatus);
+      _syncedAt = widget.syncStatus?.value.lastSyncedAtUtc;
+      _overviewReloadPending = false;
+    }
+  }
+
+  /// Letzter Server-Sync, nach dem dieser Tab den Verlauf geladen hat.
+  DateTime? _syncedAt;
+
+  /// Ein Sync kam, während der Tab verdeckt war; beim Anzeigen nachladen.
+  bool _overviewReloadPending = false;
+
+  bool get _visible => widget.isVisible?.call() ?? true;
+
+  /// Nur ein Sync, der den Server erreicht hat, bringt einen neuen Verlauf;
+  /// wartende lokale Änderungen allein laden nichts.
+  void _onSyncStatus() {
+    final syncedAt = widget.syncStatus?.value.lastSyncedAtUtc;
+    if (syncedAt == null || syncedAt == _syncedAt) return;
+    _syncedAt = syncedAt;
+    if (_visible) {
+      _overviewReloadPending = false;
+      unawaited(widget.overview?.load());
+    } else {
+      _overviewReloadPending = true;
+    }
+  }
+
+  void _onVisibility() {
+    if (!_overviewReloadPending || !_visible) return;
+    _overviewReloadPending = false;
+    unawaited(widget.overview?.load());
+  }
+
   @override
   void dispose() {
     widget.viewModel.removeListener(_onCheckInRequest);
+    widget.visibility?.removeListener(_onVisibility);
+    widget.syncStatus?.removeListener(_onSyncStatus);
     for (final controller in [_startWeight, _targetWeight, _checkInWeight]) {
       controller.dispose();
     }
+    _checkInWeightFocus.dispose();
     _composition.dispose();
     super.dispose();
   }
@@ -126,9 +318,11 @@ class _BodyScreenState extends State<BodyScreen> {
   Widget build(BuildContext context) => ChangeNotifierProvider.value(
     value: widget.viewModel,
     child: Consumer<BodyViewModel>(
-      builder: (context, model, _) => ValueListenableBuilder(
-        valueListenable: model.weightUnit,
-        builder: (context, _, _) => _screen(model),
+      // Auch das Dashboard baut neu auf: Kommt es nach dem ersten Bild, ersetzt
+      // seine Gewichtskarte die Karte aus den Check-ins.
+      builder: (context, model, _) => ListenableBuilder(
+        listenable: Listenable.merge([model.weightUnit, ?widget.overview]),
+        builder: (context, _) => _screen(model),
       ),
     ),
   );
@@ -151,11 +345,20 @@ class _BodyScreenState extends State<BodyScreen> {
           key: const ValueKey('body-error'),
           message: model.errorMessage!,
         ),
-      GainerGroupedSection(header: 'Aktives Ziel', children: _goalRows(model)),
-      const SizedBox(height: GainerSpacing.m),
-      GainerGroupedSection(header: 'Heute', children: _todayRows(model)),
+      if (model.snapshot != null) ...[
+        _hero(model),
+        const SizedBox(height: GainerSpacing.l),
+      ],
+      if (_todayCallToAction(model) case final action?) ...[
+        action,
+        const SizedBox(height: GainerSpacing.l),
+      ] else if (_todayRows(model) case final rows when rows.isNotEmpty) ...[
+        GainerGroupedSection(header: 'Heute', children: rows),
+        const SizedBox(height: GainerSpacing.l),
+      ],
+      GainerGroupedSection(header: 'Körperziel', children: _goalRows(model)),
       if (_restingCard(model) case final card?) ...[
-        const SizedBox(height: GainerSpacing.m),
+        const SizedBox(height: GainerSpacing.l),
         card,
       ],
       const SizedBox(height: GainerSpacing.l),
@@ -164,6 +367,41 @@ class _BodyScreenState extends State<BodyScreen> {
       _history(model, isLoading: model.isLoading),
     ],
   );
+
+  /// Heutiger Check-in, falls vorhanden.
+  DailyCheckIn? _todayEntry(BodyViewModel model) =>
+      _checkInFor(model, _dateOnly(_now()));
+
+  /// Wird oben die Gewichtskarte des Dashboards gezeigt?
+  bool get _showsOverview => widget.overview?.dashboard != null;
+
+  /// Gewicht als Held: die Dashboard-Karte mit Verlauf, sonst das zuletzt
+  /// eingetragene Gewicht.
+  Widget _hero(BodyViewModel model) {
+    final today = _todayEntry(model);
+    final unit = model.weightUnit.value;
+    if (widget.overview case final overview? when overview.dashboard != null) {
+      return TodayWeightOverview(
+        viewModel: overview,
+        today: _now(),
+        todayWeightKg: today?.weightKg,
+        todayBodyFatPercent: today?.bodyFatPercent,
+        todayLeanBodyMassKg: today?.leanBodyMassKg,
+        // Wie das Gewicht von heute: das lokal gesicherte Ziel gilt sofort,
+        // auch bevor das Dashboard es kennt.
+        goalWeightKg: model.snapshot?.activeGoal?.value.targetWeightKg,
+        weightUnit: unit,
+      );
+    }
+    final latest = model.snapshot?.checkIns.firstOrNull?.value;
+    return BodyWeightHero(
+      latestWeightKg: latest?.weightKg,
+      latestDate: DateTime.tryParse(latest?.localDate ?? ''),
+      today: _now(),
+      unit: unit,
+      targetWeightKg: model.snapshot?.activeGoal?.value.targetWeightKg,
+    );
+  }
 
   List<Widget> _goalRows(BodyViewModel model) {
     final snapshot = model.snapshot;
@@ -188,27 +426,38 @@ class _BodyScreenState extends State<BodyScreen> {
         ),
       ];
     }
+    final target = DateTime.tryParse(goal.targetDate ?? '');
     return [
       GainerListRow(
         key: const ValueKey('body-open-goal'),
-        title: _goalLabel(goal.kind),
-        subtitle:
-            '${_formatWeight(goal.startWeightKg)}  →  ${_formatWeight(goal.targetWeightKg)}',
+        title: EnergyLabels.bodyGoal(goal.kind),
+        subtitle: target == null
+            ? null
+            : 'Bis ${formatGermanDate(target, today: _now())}',
+        value: _goalWeights(goal),
         leadingIcon: CupertinoIcons.scope,
         showChevron: true,
         onTap: () => _openGoal(model),
       ),
-      if (goal.targetDate case final date?)
-        GainerListRow(title: 'Zieldatum', value: _prettyDate(date)),
+      // Eine Ablesung, keine Aktion: der Wert als Anzeige unter dem Titel.
       if (model.observedExpenditureKcal case final kilocalories?)
-        GainerListRow(
+        ObservedExpenditureReading(
           key: const ValueKey('body-observed-expenditure'),
-          title: 'Verbrauch (beobachtet)',
-          value: ObservedExpenditures.roundedKcalText(kilocalories),
+          kilocalories: kilocalories,
         ),
       if (model.energyCalculator case final feature?)
         _calculatorRow(model, feature),
     ];
+  }
+
+  /// „84 → 78 kg“ in der Kontoeinheit; „Halten“ nur das gehaltene Gewicht.
+  String _goalWeights(BodyGoal goal) {
+    if (goal.kind == BodyGoalKind.maintain) {
+      return _formatWeight(goal.targetWeightKg);
+    }
+    final unit = widget.viewModel.weightUnit.value;
+    return '${formatGermanNumber(unit.fromKg(goal.startWeightKg))} → '
+        '${_formatWeight(goal.targetWeightKg)}';
   }
 
   /// „Kalorienziel berechnen“; mit Hinweis zur Neuberechnung dessen Frage
@@ -266,6 +515,55 @@ class _BodyScreenState extends State<BodyScreen> {
     );
   }
 
+  /// Ohne Check-in von heute: oben in „Heute“ die Hauptaktion des Morgens,
+  /// „Check-in eintragen“ als gefüllte Kapsel; ein heute schon gemessener
+  /// Ruhewert steht darunter und wartet auf den Check-in. Mit Check-in von
+  /// heute (oder vor dem ersten Laden) null; das „+“ oben bleibt immer.
+  Widget? _todayCallToAction(BodyViewModel model) {
+    final snapshot = model.snapshot;
+    if (snapshot == null || _todayEntry(model) != null) return null;
+    final today = _dateOnly(_now());
+    final waiting = snapshot.pendingResting
+        .where((item) => item.localDate == today)
+        .firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Wie der Kopf einer gruppierten Liste: Kennung „HEUTE“.
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
+            GainerSpacing.m - GainerSpacing.xxs,
+            0,
+            GainerSpacing.m - GainerSpacing.xxs,
+            GainerSpacing.xs,
+          ),
+          child: GainerSectionHeader(title: 'Heute'),
+        ),
+        GainerPillButton(
+          key: const ValueKey('body-today-empty'),
+          label: 'Check-in eintragen',
+          expand: true,
+          onPressed: model.isSaving ? null : () => _openCheckIn(model),
+        ),
+        if (waiting != null) ...[
+          const SizedBox(height: GainerSpacing.s),
+          GainerGroupedSection(
+            children: [
+              GainerListRow(
+                key: const ValueKey('body-pending-resting'),
+                title: 'Ruhepuls und HRV',
+                subtitle: 'wartet auf Check-in',
+                value: _restingText(waiting),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Werte von heute neben dem Gewicht der Karte oben; ohne Check-in steht
+  /// stattdessen [_todayCallToAction].
   List<Widget> _todayRows(BodyViewModel model) {
     final snapshot = model.snapshot;
     if (snapshot == null) {
@@ -277,44 +575,43 @@ class _BodyScreenState extends State<BodyScreen> {
         ),
       ];
     }
-    final today = _dateOnly(_now());
-    final entry = snapshot.checkIns
-        .where((item) => item.value.localDate == today)
-        .firstOrNull
-        ?.value;
-    if (entry == null) {
-      final waiting = snapshot.pendingResting
-          .where((item) => item.localDate == today)
-          .firstOrNull;
-      return [
-        const GainerListRow(title: 'Noch kein Check-in für heute'),
-        if (waiting != null)
-          GainerListRow(
-            key: const ValueKey('body-pending-resting'),
-            title: 'Ruhepuls und HRV',
-            subtitle: 'wartet auf Check-in',
-            value: _restingText(waiting),
-          ),
-      ];
-    }
+    final entry = _todayEntry(model);
+    if (entry == null) return const [];
+    final openToday = model.isSaving
+        ? null
+        : () => _openCheckIn(model, day: DateTime.parse(entry.localDate));
     return [
-      GainerListRow(title: 'Gewicht', value: _formatWeight(entry.weightKg)),
-      for (final line in bodyCompositionLines(
-        entry,
-        widget.viewModel.weightUnit.value,
-      ))
-        GainerListRow(title: line.label, value: line.value),
+      // Die Dashboard-Karte zeigt Körperfett und fettfreie Masse selbst.
+      if (!_showsOverview)
+        for (final line in bodyCompositionLines(
+          entry,
+          widget.viewModel.weightUnit.value,
+        ))
+          GainerListRow(title: line.label, value: line.value),
+      // Alte Check-ins konnten die gegessenen Kalorien selbst erfassen. Der
+      // Wert ist nicht die Summe aus dem Essen-Tab und sagt das auch.
       if (entry.caloriesKcal case final calories?)
         GainerListRow(
-          title: 'Kalorien',
+          key: const ValueKey('body-today-legacy-calories'),
+          title: 'Kalorien gegessen',
+          subtitle: 'Check-in-Wert, nicht aus Essen',
           value: '${formatGermanNumber(calories, maxDecimals: 0)} kcal',
         ),
       if (entry.steps case final steps?)
         GainerListRow(title: 'Schritte', value: formatStepCount(steps)),
+      if (entry.sleepMinutes case final minutes?)
+        GainerListRow(title: 'Schlaf', value: formatSleepDuration(minutes)),
       if (entry.restingHeartRateBpm case final rate?)
         GainerListRow(title: 'Ruhepuls', value: formatBpm(rate)),
       if (entry.restingHrvMs case final hrv?)
         GainerListRow(title: 'HRV (RMSSD)', value: '$hrv ms'),
+      GainerListRow(
+        key: const ValueKey('body-today-edit'),
+        title: 'Check-in bearbeiten',
+        leadingIcon: CupertinoIcons.pencil,
+        showChevron: true,
+        onTap: openToday,
+      ),
     ];
   }
 
@@ -333,30 +630,35 @@ class _BodyScreenState extends State<BodyScreen> {
     final entries = snapshot.checkIns;
     final goals = snapshot.goalHistory;
     if (entries.isEmpty && goals.isEmpty) {
+      // Die Zeile sagt selbst, was hier erscheint; keine Fußnote dazu.
       return GainerGroupedSection(
-        footer: isLoading ? null : 'Deine Einträge erscheinen hier, sobald du deinen ersten Check-in gespeichert hast.',
         children: [
           GainerListRow(
-            title: isLoading ? 'Verlauf wird geladen …' : 'Noch keine Einträge',
+            title: isLoading
+                ? 'Verlauf wird geladen …'
+                : 'Noch keine Check-ins',
           ),
         ],
       );
     }
+    final today = _now();
     return GainerGroupedSection(
       children: [
         for (final item in goals)
           GainerListRow(
-            title:
-                '${_goalLabel(item.value.kind)} · ${_prettyDate(item.value.startDate)}',
-            subtitle:
-                '${_formatWeight(item.value.startWeightKg)} → ${_formatWeight(item.value.targetWeightKg)}',
+            title: 'Ziel: ${EnergyLabels.bodyGoal(item.value.kind)}',
+            subtitle: switch (DateTime.tryParse(item.value.startDate)) {
+              final start? => 'Ab ${formatGermanDate(start, today: today)}',
+              null => null,
+            },
+            value: _goalWeights(item.value),
           ),
         if (entries.isEmpty)
           const GainerListRow(title: 'Noch keine Check-ins gespeichert.'),
         for (final item in entries.take(10))
           GainerListRow(
             key: ValueKey('body-history-${item.value.localDate}'),
-            title: _prettyDate(item.value.localDate),
+            title: _mediumDate(item.value.localDate, weekday: true),
             value: _historyValue(item.value),
             showChevron: true,
             // Öffnet den Check-in dieses Tages zum Ansehen und Ändern.
@@ -382,33 +684,45 @@ class _BodyScreenState extends State<BodyScreen> {
     _unit = bodyWeightUnitOf(model.weightUnit.value);
     final value = model.snapshot?.activeGoal?.value;
     _kind = value?.kind ?? BodyGoalKind.maintain;
-    _startWeight.text = value == null
-        ? ''
-        : _editableWeight(weightForDisplay(value.startWeightKg, _unit));
+    // Das erste Ziel startet beim jüngsten, frischen Check-in.
+    final recent = _recentCheckIn(model);
+    _startWeight.text = switch ((value, recent)) {
+      (final goal?, _) => _editableWeight(
+        weightForDisplay(goal.startWeightKg, _unit),
+      ),
+      (null, final entry?) => _editableWeight(
+        weightForDisplay(entry.weightKg, _unit),
+      ),
+      (null, null) => '',
+    };
     _targetWeight.text = value == null
         ? ''
         : _editableWeight(weightForDisplay(value.targetWeightKg, _unit));
     _startDate = DateTime.tryParse(value?.startDate ?? '') ?? _now();
     _targetDate = DateTime.tryParse(value?.targetDate ?? '');
-    await _showEditor(model, goal: true);
+    _openedMaintain = value?.kind == BodyGoalKind.maintain ? value : null;
+    _openedTargetText = _targetWeight.text;
+    _clearMaintainPrefill();
+    // Das erste Ziel startet bei „Halten“: das gehaltene Gewicht wie beim
+    // Wechsel dorthin vorbelegen.
+    if (value == null && _kind == BodyGoalKind.maintain) {
+      _prefillMaintain(model);
+    }
+    _goalEditorOpen = true;
+    try {
+      await _showEditor(model, goal: true);
+    } finally {
+      _goalEditorOpen = false;
+    }
   }
 
-  void _changeUnit(BodyWeightUnit next) {
-    if (next == _unit) {
-      return;
-    }
-    for (final controller in [_startWeight, _targetWeight, _checkInWeight]) {
-      final value = _parseEditableDouble(controller);
-      if (value == null) {
-        continue;
-      }
-      final kilograms = weightToKilograms(value, _unit);
-      controller.text = _editableWeight(weightForDisplay(kilograms, next));
-    }
-    _composition.changeUnit(
-      (value) => weightForDisplay(weightToKilograms(value, _unit), next),
-    );
-    _unit = next;
+  /// Jüngster Check-in, solange er jünger als 7 Tage ist (ab 7 Tagen zeigt
+  /// die Gewichtskarte sein Alter als veraltet).
+  DailyCheckIn? _recentCheckIn(BodyViewModel model) {
+    final latest = model.snapshot?.checkIns.firstOrNull?.value;
+    if (latest == null) return null;
+    final age = WeightAge.fromDate(latest.localDate, _now());
+    return age.severity == WeightAgeSeverity.stale ? null : latest;
   }
 
   /// Öffnet den Check-in für [day], ohne Angabe für heute.
@@ -417,13 +731,44 @@ class _BodyScreenState extends State<BodyScreen> {
     _unit = bodyWeightUnitOf(model.weightUnit.value);
     _checkInDate = DateTime(date.year, date.month, date.day);
     _prefillCheckIn(model, _checkInDate);
-    unawaited(_loadHealth(model, _checkInDate));
+    final health = _loadHealth(model, _checkInDate);
+    final opening = ++_checkInOpening;
+    final openedDate = _checkInDate;
+    // Nur ein neuer Check-in startet im Gewichtsfeld; Bearbeiten nicht.
+    _autofocusPending = _checkInFor(model, _dateOnly(_checkInDate)) == null;
+    unawaited(health.then((_) => _autofocusWeight(opening, openedDate)));
     _editorOpen = true;
     try {
       await _showEditor(model, goal: false);
     } finally {
       _editorOpen = false;
     }
+  }
+
+  /// Setzt nach der Health-Antwort den Fokus ins leere Gewichtsfeld, damit
+  /// morgens nur noch Zahl und „Sichern“ fehlen. Unterbleibt, sobald Health
+  /// ein Gewicht eingetragen hat, das Sheet berührt wurde, das Datum
+  /// wechselte, etwas darüber liegt oder VoiceOver läuft.
+  void _autofocusWeight(int opening, DateTime date) {
+    if (!mounted || !_autofocusPending) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        final field = _checkInWeightFocus.context;
+        if (!mounted ||
+            !_editorOpen ||
+            !_autofocusPending ||
+            opening != _checkInOpening ||
+            _checkInDate != date ||
+            _checkInWeight.text.trim().isNotEmpty ||
+            field == null ||
+            ModalRoute.of(field)?.isCurrent != true ||
+            MediaQuery.accessibleNavigationOf(context)) {
+          return;
+        }
+        _autofocusPending = false;
+        _checkInWeightFocus.requestFocus();
+      })
+      ..ensureVisualUpdate();
   }
 
   DailyCheckIn? _checkInFor(BodyViewModel model, String localDate) => model
@@ -466,12 +811,16 @@ class _BodyScreenState extends State<BodyScreen> {
         ? ''
         : _editableWeight(weightForDisplay(existing.weightKg, _unit));
     _healthWeightText = null;
+    _weightAtSave = null;
+    _clearOutlier();
+    _confirmedOutlierText = null;
     _composition.reset(existing, (kg) => weightForDisplay(kg, _unit));
     _bedMinutes = null;
     _wakeMinutes = null;
     _existingSleepMinutes = existing?.sleepMinutes;
     _sleepFromHealth = false;
     _healthSleep = null;
+    _sleepOpen = false;
   }
 
   /// Formular-Sheet für Ziel oder Check-in; „Sichern“ ist die Abschlussaktion.
@@ -528,51 +877,55 @@ class _BodyScreenState extends State<BodyScreen> {
     required StateSetter rebuild,
   }) {
     final notice = _editorNotice(liveModel, goal: goal);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GainerSheetHeader(
-          title: goal ? 'Körperziel' : _checkInTitle,
-          trailing: GainerPillButton(
-            key: ValueKey(goal ? 'body-save-goal' : 'body-save-checkin'),
-            label: 'Sichern',
-            isLoading: liveModel.isSaving,
-            // Ungültige Schlafzeiten erklärt der Hinweis am Schlaf.
-            onPressed: liveModel.isSaving || (!goal && _sleepTimesInvalid)
-                ? null
-                : () => _saveFromSheet(sheetContext, liveModel, goal: goal),
-          ),
-        ),
-        Flexible(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(
-              GainerSpacing.m,
-              GainerSpacing.s,
-              GainerSpacing.m,
-              GainerSpacing.l,
+    // Jede Berührung (Datum, Schlaf, Scrollen) hebt den Autofokus auf.
+    return Listener(
+      onPointerDown: (_) => _autofocusPending = false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GainerSheetHeader(
+            title: goal ? 'Körperziel' : _checkInTitle,
+            trailing: GainerPillButton(
+              key: ValueKey(goal ? 'body-save-goal' : 'body-save-checkin'),
+              label: 'Sichern',
+              isLoading: liveModel.isSaving,
+              // Ungültige Schlafzeiten erklärt der Hinweis am Schlaf.
+              onPressed: liveModel.isSaving || (!goal && _sleepTimesInvalid)
+                  ? null
+                  : () => _saveFromSheet(sheetContext, liveModel, goal: goal),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (notice != null)
-                  GainerErrorText(
-                    notice,
-                    key: const ValueKey('body-sheet-error'),
-                    padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(
+                GainerSpacing.m,
+                GainerSpacing.s,
+                GainerSpacing.m,
+                GainerSpacing.l,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (notice != null)
+                    GainerErrorText(
+                      notice,
+                      key: const ValueKey('body-sheet-error'),
+                      padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+                    ),
+                  _editorFields(
+                    sheetContext,
+                    liveModel,
+                    goal: goal,
+                    rebuild: rebuild,
+                    errors: liveModel.fieldErrors,
                   ),
-                _editorFields(
-                  sheetContext,
-                  liveModel,
-                  goal: goal,
-                  rebuild: rebuild,
-                  errors: liveModel.fieldErrors,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -583,8 +936,9 @@ class _BodyScreenState extends State<BodyScreen> {
   }) async {
     if (goal) {
       await _saveGoal(liveModel);
-    } else {
-      await _saveCheckIn(liveModel);
+    } else if (!await _saveCheckIn(liveModel)) {
+      // Nicht gesichert (Ausreißer-Hinweis): Das Sheet bleibt offen.
+      return;
     }
     if (mounted &&
         liveModel.errorMessage == null &&
@@ -604,177 +958,593 @@ class _BodyScreenState extends State<BodyScreen> {
   }
 
   Widget _editorFields(
-    BuildContext context,
+    BuildContext sheetContext,
     BodyViewModel model, {
     required bool goal,
     required StateSetter rebuild,
     required Map<String, String> errors,
   }) {
+    if (goal) return _goalFields(rebuild, errors);
     final unitLabel = _unitLabel(_unit);
-    if (goal) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GainerSegmentedControl<BodyGoalKind>(
-            value: _kind,
-            options: const {
-              BodyGoalKind.bulk: 'Aufbau',
-              BodyGoalKind.maintain: 'Halten',
-              BodyGoalKind.cut: 'Abnehmen',
-            },
-            onChanged: (value) => rebuild(() => _kind = value),
-          ),
-          const SizedBox(height: GainerSpacing.m),
-          GainerGroupedSection(
-            header: 'Gewicht',
-            children: [
-              GainerListRow(
-                title: 'Einheit',
-                trailing: SizedBox(
-                  width: 120,
-                  child: GainerSegmentedControl<BodyWeightUnit>(
-                    key: const ValueKey('body-goal-weight-unit'),
-                    value: _unit,
-                    options: const {
-                      BodyWeightUnit.kilograms: 'kg',
-                      BodyWeightUnit.pounds: 'lbs',
-                    },
-                    onChanged: (value) => rebuild(() => _changeUnit(value)),
-                  ),
-                ),
-              ),
-              _numberRow(
-                'Startgewicht',
-                _startWeight,
-                unit: unitLabel,
-                errorText: errors['startWeightKg'],
-                fieldKey: const ValueKey('body-start-weight'),
-              ),
-              _numberRow(
-                'Zielgewicht',
-                _targetWeight,
-                unit: unitLabel,
-                errorText: errors['targetWeightKg'],
-                fieldKey: const ValueKey('body-target-weight'),
-              ),
-            ],
-          ),
-          const SizedBox(height: GainerSpacing.m),
-          GainerGroupedSection(
-            header: 'Zeitraum',
-            footer: 'Das Zieldatum ist optional.',
-            children: [
-              GainerDateRow(
-                key: const ValueKey('body-start-date'),
-                title: 'Startdatum',
-                value: _startDate,
-                format: _prettyDateTime,
-                onChanged: (picked) => rebuild(() => _startDate = picked),
-              ),
-              GainerListRow(
-                key: const ValueKey('body-target-date'),
-                title: 'Zieldatum',
-                value: _targetDate == null
-                    ? 'Kein Datum'
-                    : _prettyDateTime(_targetDate!),
-                showChevron: true,
-                onTap: () => _pickTargetDate(rebuild),
-              ),
-              // Das Zieldatum ist optional: sichtbar entfernbar statt nur
-              // über langes Drücken.
-              if (_targetDate != null)
-                GainerListRow(
-                  key: const ValueKey('body-target-date-remove'),
-                  title: 'Zieldatum entfernen',
-                  isDestructive: true,
-                  onTap: () {
-                    GainerHaptics.selection();
-                    rebuild(() => _targetDate = null);
-                  },
-                ),
-            ],
-          ),
-        ],
-      );
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GainerGroupedSection(
-          children: [
-            GainerDateRow(
-              key: const ValueKey('body-checkin-date'),
-              title: 'Datum',
-              value: _checkInDate,
-              format: _prettyDateTime,
-              maximum: _now(),
-              onChanged: model.isSaving
-                  ? null
-                  : (picked) => rebuild(() {
-                      _checkInDate = DateTime(
-                        picked.year,
-                        picked.month,
-                        picked.day,
-                      );
-                      _prefillCheckIn(model, _checkInDate);
-                      unawaited(_loadHealth(model, _checkInDate));
-                    }),
-            ),
-          ],
+        CheckInDateChips(
+          value: _checkInDate,
+          today: _now(),
+          onChanged: model.isSaving
+              ? null
+              : (picked) => rebuild(() {
+                  _autofocusPending = false;
+                  _checkInDate = picked;
+                  _prefillCheckIn(model, _checkInDate);
+                  unawaited(_loadHealth(model, _checkInDate));
+                }),
         ),
-        const SizedBox(height: GainerSpacing.m),
+        const SizedBox(height: GainerSpacing.s),
         ListenableBuilder(
           listenable: _checkInWeight,
-          builder: (context, _) => GainerGroupedSection(
-            header: 'Gewicht',
-            footer:
-                _healthWeightText != null &&
-                    _checkInWeight.text == _healthWeightText
-                ? 'Gewicht aus Apple Health'
-                : 'Gewicht ist erforderlich.',
-            children: [
-              _numberRow(
-                'Gewicht',
-                _checkInWeight,
-                unit: unitLabel,
-                errorText: errors['weightKg'],
-                fieldKey: const ValueKey('body-checkin-weight'),
-              ),
-            ],
-          ),
+          builder: (context, _) =>
+              _weightPanel(sheetContext, model, errors['weightKg']),
         ),
-        const SizedBox(height: GainerSpacing.m),
+        const SizedBox(height: GainerSpacing.panelGap),
+        CheckInTileRow(
+          start: _sleepTile(rebuild, errors['sleepMinutes']),
+          end: _stepsTile(model, errors['steps']),
+        ),
+        _sleepRows(rebuild, errors['sleepMinutes']),
+        const SizedBox(height: GainerSpacing.panelGap),
         _composition.section(unitLabel: unitLabel, errors: errors),
-        const SizedBox(height: GainerSpacing.m),
-        ..._sleepSection(rebuild, errors['sleepMinutes']),
-        const SizedBox(height: GainerSpacing.m),
-        ..._stepsSection(model, errors['steps']),
       ],
     );
   }
 
-  String? _sleepFooter() {
-    if (_sleepTimesInvalid) {
-      return 'Diese Uhrzeit gibt es in der Nacht der Zeitumstellung nicht.';
-    }
-    return _sleepFromHealth ? 'Schlaf aus Apple Health' : null;
+  /// Panel „Gewicht“: Anzeigefeld, Feldfehler, Waagen-Skala und
+  /// Ausreißer-Rückfrage.
+  Widget _weightPanel(
+    BuildContext sheetContext,
+    BodyViewModel model,
+    String? fieldError,
+  ) {
+    final reference = _referenceCheckIn(model);
+    final error = _weightError(fieldError);
+    final outlier = _outlierHint(sheetContext, model);
+    return CheckInWeightPanel(
+      field: CheckInWeightField(
+        controller: _checkInWeight,
+        focusNode: _checkInWeightFocus,
+        unit: _unitLabel(_unit),
+        spokenUnit: _unit == BodyWeightUnit.kilograms ? 'Kilogramm' : 'Pfund',
+        placeholder: reference == null ? null : _plainWeight(reference),
+        fieldKey: const ValueKey('body-checkin-weight'),
+      ),
+      value: _parseEditableDouble(_checkInWeight),
+      reference: reference == null
+          ? null
+          : weightForDisplay(reference.weightKg, _unit),
+      referenceLabel: reference == null ? null : _referenceLabel(reference),
+      error: error == null
+          ? null
+          : GainerErrorText(
+              error,
+              key: const ValueKey('body-checkin-weight-error'),
+              occurrence: _saveAttempts,
+            ),
+      outlier: outlier == null
+          ? null
+          : KeyedSubtree(key: _outlierKey, child: outlier),
+      footer:
+          _healthWeightText != null && _checkInWeight.text == _healthWeightText
+          ? 'Gewicht aus Apple Health'
+          : null,
+    );
   }
 
-  List<Widget> _sleepSection(StateSetter rebuild, String? errorText) {
+  /// „zuletzt 82,5 kg · gestern“ in der Kopfzeile des Gewichts.
+  String _referenceLabel(DailyCheckIn reference) {
+    final day = switch (DateTime.tryParse(reference.localDate)) {
+      final date? => switch (formatGermanRelativeDate(date, today: _now())) {
+        'Heute' => 'heute',
+        'Gestern' => 'gestern',
+        final text => text,
+      },
+      null => null,
+    };
+    final weight = _formatWeight(reference.weightKg).replaceAll(' ', _nbsp);
+    return ['zuletzt $weight', ?day].join(' · ');
+  }
+
+  /// Feldfehler am Gewicht, solange die Eingabe der beim Sichern gleicht;
+  /// ein leeres Gewicht heißt „erforderlich“. Nach dem Ändern verschwindet
+  /// der Hinweis, statt auf eine veraltete Meldung zu wechseln.
+  String? _weightError(String? error) {
+    if (error == null || _checkInWeight.text != _weightAtSave) return null;
+    return _checkInWeight.text.trim().isEmpty
+        ? 'Gewicht ist erforderlich.'
+        : error;
+  }
+
+  /// Jüngster Check-in vor dem Tag im Editor, höchstens
+  /// [_referenceMaxDays] alt; Vorwert für Platzhalter und Ausreißer.
+  DailyCheckIn? _referenceCheckIn(BodyViewModel model) {
+    final day = _dateOnly(_checkInDate);
+    for (final item in model.snapshot?.checkIns ?? const []) {
+      final entry = item.value;
+      if (entry.localDate.compareTo(day) >= 0) continue;
+      final age = WeightAge.fromDate(entry.localDate, _checkInDate);
+      return age.days <= _referenceMaxDays ? entry : null;
+    }
+    return null;
+  }
+
+  /// Gewicht ohne Einheit in der Kontoeinheit, z. B. „82,5“.
+  String _plainWeight(DailyCheckIn entry) => formatGermanNumber(
+    widget.viewModel.weightUnit.value.fromKg(entry.weightKg),
+  );
+
+  /// Hinweis am Gewicht, solange die Eingabe der beim Hinweis gleicht:
+  /// „Deutlich anders als zuletzt (82,5 kg)“.
+  String? _outlierMessage(BodyViewModel model) {
+    if (_outlierText == null || _checkInWeight.text != _outlierText) {
+      return null;
+    }
+    final reference = _referenceCheckIn(model);
+    if (reference == null) return null;
+    return 'Deutlich anders als zuletzt (${_formatWeight(reference.weightKg)})';
+  }
+
+  /// Hinweis in Warnfarbe mit zwei Wegen: „82,4 kg meinen?“ übernimmt eine
+  /// passende Kommaverschiebung ins Feld, „824 kg ist richtig“ bestätigt
+  /// ausdrücklich und sichert. Ohne offenen Hinweis null.
+  Widget? _outlierHint(BuildContext sheetContext, BodyViewModel model) {
+    final message = _outlierMessage(model);
+    final reference = _referenceCheckIn(model);
+    final value = _parseEditableDouble(_checkInWeight);
+    if (message == null || reference == null || value == null) return null;
+    final unitLabel = _unitLabel(_unit);
+    final shifted = _commaShift(value, reference);
+    final typed = _checkInWeight.text;
+    // Zahl und Einheit bleiben bei großer Schrift auf einer Zeile.
+    String weight(double amount) =>
+        '${formatGermanNumber(amount, maxDecimals: 2)}$_nbsp$unitLabel';
+    return CheckInOutlierHint(
+      message: message,
+      suggestion: shifted == null ? null : '${weight(shifted)} meinen?',
+      confirmLabel: '${weight(value)} ist richtig',
+      onSuggest: shifted == null || model.isSaving
+          ? null
+          : () {
+              GainerHaptics.selection();
+              // Die Änderung im Feld hebt den Hinweis auf.
+              _checkInWeight.text = _editableWeight(shifted);
+            },
+      onConfirm: model.isSaving
+          ? null
+          : () {
+              _confirmedOutlierText = typed;
+              _clearOutlier();
+              unawaited(_saveFromSheet(sheetContext, model, goal: false));
+            },
+    );
+  }
+
+  /// Kommaverschiebung (÷ 10 oder × 10), die in die Nähe des Vorwerts
+  /// führt, z. B. 824 → 82,4 oder 8,24 → 82,4; in der Eingabeeinheit.
+  double? _commaShift(double value, DailyCheckIn reference) {
+    final last = weightForDisplay(reference.weightKg, _unit);
+    for (final candidate in [value / 10, value * 10]) {
+      if ((candidate - last).abs() / last <= _outlierShare) return candidate;
+    }
+    return null;
+  }
+
+  void _onCheckInWeightChanged() {
+    if (_outlierText != null && _checkInWeight.text != _outlierText) {
+      _clearOutlier();
+    }
+  }
+
+  void _clearOutlier() => _outlierText = null;
+
+  /// Prüft die Eingabe vor dem Sichern gegen den Vorwert. Liefert true,
+  /// wenn gesichert werden darf; sonst steht der Hinweis am Feld. Ein
+  /// weiteres „Sichern“ übernimmt den Ausreißer nie, sondern zeigt den
+  /// Hinweis erneut; nur „… ist richtig“ bestätigt ihn. Ein unverändert
+  /// gespeichertes Gewicht des Tages fragt nicht noch einmal.
+  bool _confirmOutlier(BodyViewModel model) {
+    final text = _checkInWeight.text;
+    final value = _parseEditableDouble(_checkInWeight);
+    final reference = _referenceCheckIn(model);
+    if (value == null || !value.isFinite || value <= 0 || reference == null) {
+      return true;
+    }
+    final kilograms = weightToKilograms(value, _unit);
+    final share = (kilograms - reference.weightKg).abs() / reference.weightKg;
+    final saved = _checkInFor(model, _dateOnly(_checkInDate));
+    if (share <= _outlierShare ||
+        text == _confirmedOutlierText ||
+        (saved != null &&
+            text.trim() ==
+                _editableWeight(weightForDisplay(saved.weightKg, _unit)))) {
+      return true;
+    }
+    // Erstes oder erneutes „Sichern“: der Hinweis steht (wieder) am Feld.
+    _outlierText = text;
+    _sheetSetState?.call(() {});
+    GainerHaptics.warning();
+    if (_outlierMessage(model) case final message?) {
+      unawaited(gainerAnnounce(context, message, assertive: true));
+    }
+    _revealOutlier();
+    return false;
+  }
+
+  /// Holt die Rückfrage nach dem Erscheinen ganz ins Bild: Auf einem
+  /// kleinen iPhone mit Tastatur liegt sie sonst unter dem Rand.
+  void _revealOutlier() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _outlierKey.currentContext;
+      if (!mounted || target == null || !target.mounted) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          target,
+          duration: MediaQuery.disableAnimationsOf(target)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ),
+      );
+    });
+  }
+
+  /// Körperziel: Zusammenfassung oben, darunter Art, Gewichte und Zeitraum.
+  /// „Halten“ fragt nur das eine Gewicht ab, das gehalten wird.
+  Widget _goalFields(StateSetter rebuild, Map<String, String> errors) {
+    final unitLabel = _unitLabel(_unit);
+    final target = _targetDate;
+    final today = _dayOf(_now());
+    final maintain = _kind == BodyGoalKind.maintain;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListenableBuilder(
+          listenable: Listenable.merge([_startWeight, _targetWeight]),
+          builder: (context, _) => BodyGoalSummary(
+            kind: _kind,
+            startWeight: _positiveWeight(_startWeight),
+            targetWeight: _positiveWeight(_targetWeight),
+            unit: unitLabel,
+            period: target == null
+                ? null
+                : formatGoalPeriod(_startDate, target),
+          ),
+        ),
+        const SizedBox(height: GainerSpacing.m),
+        // Segmente wachsen wie in iOS nur begrenzt mit; sonst schneidet
+        // „Abnehmen“ bei großer Schrift ab.
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: _segmentMaxTextScale,
+          child: GainerSegmentedControl<BodyGoalKind>(
+            key: const ValueKey('body-goal-kind'),
+            value: _kind,
+            options: {
+              for (final kind in const [
+                BodyGoalKind.bulk,
+                BodyGoalKind.maintain,
+                BodyGoalKind.cut,
+              ])
+                kind: EnergyLabels.bodyGoal(kind),
+            },
+            onChanged: (value) => rebuild(() => _changeKind(value)),
+          ),
+        ),
+        const SizedBox(height: GainerSpacing.l),
+        // Die Einheit kommt aus „Persönliche Daten“; hier gibt es keine
+        // zweite Auswahl.
+        ListenableBuilder(
+          listenable: Listenable.merge([_startWeight, _targetWeight]),
+          builder: (context, _) => GainerGroupedSection(
+            header: 'Gewicht',
+            footer: maintain && _targetWeight.text == _maintainPrefill
+                ? _maintainSource
+                : null,
+            children: [
+              if (maintain)
+                _numberRow(
+                  'Halten bei',
+                  _targetWeight,
+                  unit: unitLabel,
+                  // Start und Ziel sind hier dasselbe Gewicht.
+                  errorText:
+                      errors['targetWeightKg'] ?? errors['startWeightKg'],
+                  fieldKey: const ValueKey('body-target-weight'),
+                )
+              else ...[
+                _numberRow(
+                  'Startgewicht',
+                  _startWeight,
+                  unit: unitLabel,
+                  errorText: errors['startWeightKg'],
+                  fieldKey: const ValueKey('body-start-weight'),
+                ),
+                _numberRow(
+                  'Zielgewicht',
+                  _targetWeight,
+                  unit: unitLabel,
+                  errorText: errors['targetWeightKg'],
+                  fieldKey: const ValueKey('body-target-weight'),
+                ),
+              ],
+              ?_startTodayRow(rebuild, today),
+            ],
+          ),
+        ),
+        const SizedBox(height: GainerSpacing.l),
+        _goalPeriod(rebuild, today),
+      ],
+    );
+  }
+
+  /// Zeitraum des Körperziels: Start, optionales Zieldatum und dessen
+  /// Entfernen.
+  Widget _goalPeriod(StateSetter rebuild, DateTime today) {
+    final target = _targetDate;
+    final earliestTarget = _dayOf(_startDate).add(const Duration(days: 1));
+    return GainerGroupedSection(
+      header: 'Zeitraum',
+      children: [
+        GainerDateRow(
+          key: const ValueKey('body-start-date'),
+          title: 'Startdatum',
+          value: _startDate,
+          format: (date) => formatGermanRelativeDate(date, today: _now()),
+          // Der Start liegt vor einem gesetzten Zieldatum.
+          maximum: target?.subtract(const Duration(days: 1)),
+          onChanged: (picked) => rebuild(() {
+            _startDate = picked;
+            // Ein Zieldatum vor dem Start ergibt keinen Zeitraum.
+            if (_targetDate case final end? when !end.isAfter(picked)) {
+              _targetDate = null;
+            }
+          }),
+        ),
+        // Ohne Zieldatum zeigt die Zeile „Optional“; der Kalender öffnet
+        // beim Vorschlag „In 12 Wochen“ und übernimmt erst den Tipp.
+        GainerDateRow(
+          key: const ValueKey('body-target-date'),
+          title: 'Zieldatum',
+          value: target,
+          placeholder: 'Optional',
+          anchor: _suggestedTargetDate(today),
+          format: (date) => formatGermanRelativeDate(date, today: _now()),
+          minimum: earliestTarget,
+          shortcuts: [
+            for (final weeks in _targetDateWeeks)
+              if (today.add(Duration(days: weeks * 7)) case final day
+                  when !day.isBefore(earliestTarget))
+                (label: 'In $weeks Wochen', value: day),
+          ],
+          onChanged: (picked) => rebuild(() => _targetDate = _dayOf(picked)),
+        ),
+        // Das Zieldatum ist optional: sichtbar entfernbar statt nur
+        // über langes Drücken.
+        if (target != null)
+          GainerListRow(
+            key: const ValueKey('body-target-date-remove'),
+            title: 'Zieldatum entfernen',
+            isDestructive: true,
+            onTap: () {
+              GainerHaptics.selection();
+              rebuild(() => _targetDate = null);
+            },
+          ),
+      ],
+    );
+  }
+
+  /// Wechsel der Zielart. Zu „Halten“ wird das gehaltene Gewicht sichtbar
+  /// vorbelegt; zurück kommt das vorige Zielgewicht wieder, solange die
+  /// Vorbelegung unverändert ist.
+  void _changeKind(BodyGoalKind value) {
+    if (value == _kind) return;
+    if (value == BodyGoalKind.maintain) {
+      _prefillMaintain(widget.viewModel);
+    } else if (_kind == BodyGoalKind.maintain) {
+      if (_maintainPrefill case final prefill?
+          when _targetWeight.text == prefill) {
+        _targetWeight.text = _targetBeforeMaintain ?? '';
+      }
+      _clearMaintainPrefill();
+    }
+    _kind = value;
+  }
+
+  /// Belegt das Haltegewicht mit dem aktuellsten bekannten Gewicht vor: dem
+  /// jüngsten frischen Check-in, sonst dem Startgewicht. Wer hält, hält das
+  /// Gewicht von jetzt, nicht das alte Ziel. Die Fußzeile nennt die Herkunft.
+  void _prefillMaintain(BodyViewModel model) {
+    final recent = _recentCheckIn(model);
+    final start = _startWeight.text.trim();
+    final (text, source) = switch (recent) {
+      // Zurück zum geöffneten Halten-Ziel: dessen gespeichertes Gewicht, damit
+      // nichts still umgeschrieben wird.
+      _ when _openedMaintain != null => (_openedTargetText, null),
+      final entry? => (
+        _editableWeight(weightForDisplay(entry.weightKg, _unit)),
+        _checkInSource(entry),
+      ),
+      null when start.isNotEmpty => (start, 'Vom Startgewicht übernommen'),
+      null => (null, null),
+    };
+    if (text == null || text == _targetWeight.text.trim()) return;
+    _targetBeforeMaintain = _targetWeight.text;
+    _maintainPrefill = text;
+    _maintainSource = source;
+    _targetWeight.text = text;
+  }
+
+  void _clearMaintainPrefill() {
+    _maintainPrefill = null;
+    _maintainSource = null;
+    _targetBeforeMaintain = null;
+  }
+
+  /// Herkunft des vorbelegten Haltegewichts: „Gewicht von heute
+  /// übernommen“, „… von gestern …“ oder „… vom 28. Nov. …“.
+  String _checkInSource(DailyCheckIn entry) =>
+      switch (WeightAge.fromDate(entry.localDate, _now()).days) {
+        0 => 'Gewicht von heute übernommen',
+        1 => 'Gewicht von gestern übernommen',
+        _ => 'Gewicht vom ${_mediumDate(entry.localDate)} übernommen',
+      };
+
+  /// Nach einem Wechsel der Zielart: „Ab heute mit 82,4 kg starten“ mit dem
+  /// Gewicht des jüngsten, frischen Check-ins, als Aktion bei den Gewichten.
+  /// Setzt Start erst auf Tipp, nie von selbst; ohne Wechsel, ohne frischen
+  /// Check-in oder bei schon passendem Start null.
+  Widget? _startTodayRow(StateSetter rebuild, DateTime today) {
+    final model = widget.viewModel;
+    final active = model.snapshot?.activeGoal?.value;
+    final recent = _recentCheckIn(model);
+    if (active == null || recent == null || active.kind == _kind) return null;
+    final weightText = _editableWeight(
+      weightForDisplay(recent.weightKg, _unit),
+    );
+    final maintain = _kind == BodyGoalKind.maintain;
+    // Bei „Halten“ ist das gehaltene Gewicht zugleich der Start.
+    final shownStart = maintain ? _targetWeight : _startWeight;
+    if (_dayOf(_startDate) == today && shownStart.text.trim() == weightText) {
+      return null;
+    }
+    return GainerListRow(
+      key: const ValueKey('body-goal-start-today'),
+      title:
+          'Ab heute mit '
+          '${_formatWeight(recent.weightKg).replaceAll(' ', _nbsp)} starten',
+      isAction: true,
+      onTap: () {
+        GainerHaptics.selection();
+        rebuild(() {
+          _startDate = today;
+          _startWeight.text = weightText;
+          if (maintain) _targetWeight.text = weightText;
+          // Ein Zieldatum vor dem neuen Start ergibt keinen Zeitraum.
+          if (_targetDate case final end? when !end.isAfter(today)) {
+            _targetDate = null;
+          }
+        });
+      },
+    );
+  }
+
+  /// Vorschlag beim ersten Antippen: in 12 Wochen, frühestens am Tag nach
+  /// dem Start.
+  DateTime _suggestedTargetDate(DateTime today) {
+    final suggestion = today.add(const Duration(days: 12 * 7));
+    final earliest = _dayOf(_startDate).add(const Duration(days: 1));
+    return suggestion.isBefore(earliest)
+        ? earliest.add(const Duration(days: 12 * 7))
+        : suggestion;
+  }
+
+  /// Eingegebenes Gewicht für die Zusammenfassung; leer oder ungültig `null`.
+  double? _positiveWeight(TextEditingController controller) {
+    final value = _parseEditableDouble(controller);
+    return value != null && value.isFinite && value > 0 ? value : null;
+  }
+
+  /// Gespeicherte Dauer ohne neu eingetragene Uhrzeiten.
+  bool get _sleepStoredOnly =>
+      _bedMinutes == null &&
+      _wakeMinutes == null &&
+      _existingSleepMinutes != null;
+
+  /// Dauer aus den Uhrzeiten, sonst die gespeicherte; `null` ohne Schlaf.
+  int? get _sleepDuration =>
+      _sleepWindow()?.minutes ??
+      (_sleepStoredOnly ? _existingSleepMinutes : null);
+
+  /// Herkunft unter der Dauer: „aus Apple Health“, „ohne Uhrzeiten“ oder die
+  /// eingetragenen Uhrzeiten „23:00–07:00“.
+  String? _sleepNote() {
     final bed = _bedMinutes;
     final wake = _wakeMinutes;
-    final duration =
-        _sleepWindow()?.minutes ??
-        (bed == null && wake == null ? _existingSleepMinutes : null);
-    return [
-      GainerGroupedSection(
-        header: 'Schlaf',
-        footer: errorText ?? _sleepFooter(),
+    if (_sleepFromHealth) return 'aus Apple Health';
+    if (_sleepStoredOnly) return 'ohne Uhrzeiten';
+    if (bed != null && wake != null) {
+      return '${formatMinuteOfDay(bed)}–${formatMinuteOfDay(wake)}';
+    }
+    return null;
+  }
+
+  /// Die Uhrzeiten stehen offen, solange sie etwas zu sagen haben: nach
+  /// einem Tipp auf die Kachel, bei einem Fehler am Schlaf und bei einer
+  /// Uhrzeit, die es in der Nacht der Zeitumstellung nicht gibt.
+  bool _sleepRowsOpen(String? errorText) =>
+      _sleepOpen || errorText != null || _sleepTimesInvalid;
+
+  /// Kachel „Schlaf“: die Dauer als Anzeige mit Herkunft, ohne Schlaf die
+  /// Zeilenaktion „Eintragen“. Ein Tipp klappt Zu Bett, Aufgestanden und
+  /// Dauer darunter auf.
+  Widget _sleepTile(StateSetter rebuild, String? errorText) {
+    final duration = _sleepDuration;
+    final note = _sleepNote();
+    final open = _sleepRowsOpen(errorText);
+    return CheckInTile(
+      key: const ValueKey('body-checkin-sleep'),
+      kennung: 'Schlaf',
+      value: duration == null
+          ? const CheckInTileAction(label: 'Eintragen')
+          : CheckInDurationReadout(minutes: duration),
+      footnote: note,
+      semanticsLabel: [
+        'Schlaf',
+        if (duration == null) 'Eintragen' else spokenSleepDuration(duration),
+        ?note,
+      ].join(', '),
+      semanticsHint: 'Uhrzeiten bearbeiten',
+      expanded: open,
+      // Mit Fehler bleibt sie offen, damit der Hinweis sichtbar bleibt.
+      onTap: errorText != null || _sleepTimesInvalid
+          ? null
+          : () {
+              GainerHaptics.selection();
+              rebuild(() => _sleepOpen = !_sleepOpen);
+            },
+    );
+  }
+
+  /// Zu Bett, Aufgestanden und Dauer unter der Kachel „Schlaf“, aufgeklappt
+  /// in 220 ms.
+  Widget _sleepRows(StateSetter rebuild, String? errorText) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSize(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: _sleepRowsOpen(errorText)
+          ? _sleepTimes(rebuild, errorText)
+          : const SizedBox(width: double.infinity),
+    );
+  }
+
+  /// Die aufgeklappten Zeilen. Die Dauer folgt aus den Uhrzeiten; ohne
+  /// Uhrzeiten steht dort der gespeicherte Wert.
+  Widget _sleepTimes(StateSetter rebuild, String? errorText) {
+    final duration = _sleepDuration;
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.panelGap),
+      child: GainerGroupedSection(
+        key: const ValueKey('body-checkin-sleep-times'),
+        footer: errorText ?? _sleepTimesFooter(),
         children: [
           _timeRow(
             'Zu Bett',
             const ValueKey('body-checkin-bedtime'),
-            bed,
+            _bedMinutes,
             _defaultBedMinutes,
             (minutes) => rebuild(() {
               _bedMinutes = minutes;
@@ -784,7 +1554,7 @@ class _BodyScreenState extends State<BodyScreen> {
           _timeRow(
             'Aufgestanden',
             const ValueKey('body-checkin-wake'),
-            wake,
+            _wakeMinutes,
             _defaultWakeMinutes,
             (minutes) => rebuild(() {
               _wakeMinutes = minutes;
@@ -794,86 +1564,108 @@ class _BodyScreenState extends State<BodyScreen> {
           GainerListRow(
             key: const ValueKey('body-checkin-sleep-duration'),
             title: 'Dauer',
+            // Ein Check-in speichert nur die Dauer: Ohne neu eingetragene
+            // Zu-Bett- und Aufstehzeit beschreibt die Zeile den Wert, statt
+            // wie eine Systemmeldung zu klingen.
+            subtitle: _sleepStoredOnly ? 'ohne Uhrzeiten' : null,
             value: duration == null ? '–' : formatSleepDuration(duration),
           ),
         ],
       ),
-    ];
+    );
   }
 
+  String? _sleepTimesFooter() => _sleepTimesInvalid
+      ? 'Diese Uhrzeit gibt es in der Nacht der Zeitumstellung nicht.'
+      : null;
+
+  /// Leere Uhrzeit: „Eintragen“; die Auswahl öffnet beim Vorschlag
+  /// [fallback] und übernimmt erst die angetippte Zeit.
   Widget _timeRow(
     String title,
     Key key,
     int? minutes,
     int fallback,
     ValueChanged<int> onChanged,
-  ) => GainerDateRow(
-    key: key,
-    title: title,
-    mode: CupertinoDatePickerMode.time,
-    value: _timeOfDay(minutes ?? fallback),
-    format: (_) =>
-        minutes == null ? 'Nicht gesetzt' : formatMinuteOfDay(minutes),
-    onChanged: (picked) => onChanged(picked.hour * 60 + picked.minute),
-  );
+  ) {
+    return GainerDateRow(
+      key: key,
+      title: title,
+      mode: GainerDateMode.time,
+      value: minutes == null ? null : _timeOfDay(minutes),
+      placeholder: 'Eintragen',
+      anchor: _timeOfDay(fallback),
+      format: (value) => formatMinuteOfDay(value.hour * 60 + value.minute),
+      onChanged: (picked) => onChanged(picked.hour * 60 + picked.minute),
+    );
+  }
 
   DateTime _timeOfDay(int minutes) =>
       DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60);
 
-  List<Widget> _stepsSection(BodyViewModel model, String? errorText) {
+  /// Kachel „Schritte“: die Schritte aus Apple Health als Anzeige. Eintragen
+  /// lassen sie sich nicht, deshalb gibt es ohne Wert keine Aktion.
+  Widget _stepsTile(BodyViewModel model, String? errorText) {
     final steps =
         model.checkInHealth?.steps ??
         _checkInFor(model, _dateOnly(_checkInDate))?.steps;
-    return [
-      GainerGroupedSection(
-        header: 'Schritte',
-        footer:
-            errorText ??
-            (steps == null
-                ? 'Erlaube Gainer in Apple Health den Zugriff auf Schritte, dann erscheinen sie hier.'
-                : null),
-        children: [
-          steps == null
-              ? const GainerListRow(
-                  key: ValueKey('body-checkin-steps'),
-                  title: 'Schritte',
-                  subtitle: 'Keine Daten aus Apple Health',
-                )
-              : GainerListRow(
-                  key: const ValueKey('body-checkin-steps'),
-                  title: 'Schritte',
-                  value: formatStepCount(steps),
+    final note = errorText ?? 'aus Apple Health';
+    return CheckInTile(
+      key: const ValueKey('body-checkin-steps'),
+      kennung: 'Schritte',
+      value: steps == null
+          // Farben aus dem Sheet, nicht aus dem Tab darunter.
+          ? Builder(
+              builder: (context) => Text(
+                'Keine Daten',
+                style: GainerTypography.body.copyWith(
+                  color: GainerDesign.colorsOf(context).secondaryText,
                 ),
-        ],
-      ),
-    ];
-  }
-
-  Future<void> _pickTargetDate(StateSetter rebuild) async {
-    final picked = await showGainerDatePicker(
-      context: context,
-      title: 'Zieldatum',
-      initial: _targetDate ?? _startDate,
+              ),
+            )
+          : GainerReadout(
+              value: formatStepCount(steps),
+              size: GainerReadoutSize.m,
+              semanticsLabel: '',
+            ),
+      footnote: note,
+      semanticsLabel: [
+        'Schritte',
+        if (steps == null) 'keine Daten' else formatStepCount(steps),
+        note,
+      ].join(', '),
     );
-    if (picked != null && mounted) {
-      rebuild(() => _targetDate = picked);
-    }
   }
 
   Future<void> _saveGoal(BodyViewModel model) async {
+    final targetKg = weightToKilograms(
+      _parseEditableDouble(_targetWeight) ?? double.nan,
+      _unit,
+    );
     await model.saveGoal(
       kind: _kind,
-      startWeightKg: weightToKilograms(
-        _parseEditableDouble(_startWeight) ?? double.nan,
-        _unit,
-      ),
-      targetWeightKg: weightToKilograms(
-        _parseEditableDouble(_targetWeight) ?? double.nan,
-        _unit,
-      ),
+      startWeightKg: _goalStartKg(targetKg),
+      targetWeightKg: targetKg,
       startDate: _dateOnly(_startDate),
       targetDate: _targetDate == null ? null : _dateOnly(_targetDate!),
     );
+  }
+
+  /// Startgewicht zum Sichern. „Halten“ zeigt nur das gehaltene Gewicht und
+  /// sichert es auch als Start; ein geöffnetes Halten-Ziel mit unverändertem
+  /// Haltegewicht behält sein gespeichertes Startgewicht.
+  double _goalStartKg(double targetKg) {
+    if (_kind != BodyGoalKind.maintain) {
+      return weightToKilograms(
+        _parseEditableDouble(_startWeight) ?? double.nan,
+        _unit,
+      );
+    }
+    if (_openedMaintain case final opened?
+        when _targetWeight.text == _openedTargetText) {
+      return opened.startWeightKg;
+    }
+    return targetKg;
   }
 
   /// Eingegebener Schlaf als Zeitpunkte; null, solange eine Uhrzeit fehlt
@@ -895,7 +1687,12 @@ class _BodyScreenState extends State<BodyScreen> {
   bool get _sleepTimesInvalid =>
       _bedMinutes != null && _wakeMinutes != null && _sleepWindow() == null;
 
-  Future<void> _saveCheckIn(BodyViewModel model) async {
+  /// Sichert den Check-in; false, wenn erst der Ausreißer-Hinweis kam und
+  /// nichts gesichert wurde.
+  Future<bool> _saveCheckIn(BodyViewModel model) async {
+    _saveAttempts++;
+    if (!_confirmOutlier(model)) return false;
+    _weightAtSave = _checkInWeight.text;
     final sleep = _sleepWindow();
     final composition = _composition.input(
       _checkInFor(model, _dateOnly(_checkInDate)),
@@ -914,6 +1711,7 @@ class _BodyScreenState extends State<BodyScreen> {
       wake: sleep?.wake,
       composition: composition,
     );
+    return true;
   }
 
   double? _parseEditableDouble(TextEditingController controller) =>
@@ -929,36 +1727,20 @@ class _BodyScreenState extends State<BodyScreen> {
   String _dateOnly(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-  /// Datum im Format „3. Okt 2026“ für Zeilen und Sheets.
-  String _prettyDateTime(DateTime date) => _prettyDate(_dateOnly(date));
+  DateTime _dayOf(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
 
-  String _prettyDate(String date) {
-    final parsed = DateTime.tryParse(date);
-    if (parsed == null) {
-      return date;
-    }
-    const months = [
-      'Jan',
-      'Feb',
-      'Mär',
-      'Apr',
-      'Mai',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Dez',
-    ];
-    return '${parsed.day}. ${months[parsed.month - 1]} ${parsed.year}';
-  }
-
-  String _goalLabel(BodyGoalKind kind) => switch (kind) {
-    BodyGoalKind.bulk => 'Muskelaufbau',
-    BodyGoalKind.maintain => 'Gewicht halten',
-    BodyGoalKind.cut => 'Gewicht reduzieren',
-  };
+  /// Datum ohne Wochentag („1. Dez.“), Jahr nur außerhalb des laufenden
+  /// Jahres; mit [weekday] für Listen („Di., 1. Dez.“).
+  String _mediumDate(String date, {bool weekday = false}) =>
+      switch (DateTime.tryParse(date)) {
+        final parsed? when weekday => formatGermanWeekdayDate(
+          parsed,
+          today: _now(),
+        ),
+        final parsed? => formatGermanDate(parsed, today: _now()),
+        null => date,
+      };
 
   String _editableWeight(double value) {
     final text = value.toStringAsFixed(6);
@@ -973,32 +1755,26 @@ Widget _numberRow(
   TextEditingController controller, {
   String? unit,
   String? errorText,
-  bool decimal = true,
   Key? fieldKey,
 }) => GainerTextFieldRow(
   label: label,
   controller: controller,
-  placeholder: 'Eintragen',
+  placeholder: _emptyPlaceholder,
   unit: unit,
-  keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+  keyboardType: const TextInputType.numberWithOptions(decimal: true),
   errorText: errorText,
   fieldKey: fieldKey,
 );
 
+/// Ladefehler oben im Tab: Rot mit Fehlersymbol (Spec 3.4), ohne getönte
+/// Fläche. Ohne Haptik, weil er nicht aus einer eigenen Aktion entsteht.
 class _NoticeCard extends StatelessWidget {
   const _NoticeCard({required this.message, super.key});
   final String message;
   @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.destructive.withValues(alpha: .10),
-        borderRadius: BorderRadius.circular(GainerRadii.field),
-      ),
-      child: Text(message, style: TextStyle(color: colors.destructive)),
-    );
-  }
+  Widget build(BuildContext context) => GainerErrorText(
+    message,
+    haptic: false,
+    padding: const EdgeInsets.only(bottom: 14),
+  );
 }

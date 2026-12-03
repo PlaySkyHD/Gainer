@@ -27,7 +27,9 @@ void main() {
     await harness.dispose();
   });
 
-  Future<void> pumpSection(WidgetTester tester) async {
+  /// [editing]: Bearbeiten-Modus, den im Tab „Bearbeiten“ in der Leiste
+  /// schaltet.
+  Future<void> pumpSection(WidgetTester tester, {bool editing = false}) async {
     usePhoneSize(tester);
     await tester.pumpWidget(
       trainingTestApp(
@@ -37,6 +39,7 @@ void main() {
             TrainingPlansSection(
               repository: harness.repository,
               activeWorkout: activeWorkout,
+              editing: editing,
             ),
           ],
         ),
@@ -50,7 +53,8 @@ void main() {
   ) async {
     await pumpSection(tester);
 
-    expect(find.textContaining('Noch keine Pläne'), findsOneWidget);
+    expect(find.textContaining('Lege einen Plan an'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-plans-new')), findsOneWidget);
     expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
     expect(find.text('Rhythmus einrichten'), findsNothing);
   });
@@ -127,10 +131,8 @@ void main() {
       await seedPlan(harness, name: 'Push');
       await seedPlan(harness, name: 'Pull');
     });
-    await pumpSection(tester);
+    await pumpSection(tester, editing: true);
 
-    await tester.tap(find.text('Bearbeiten'));
-    await settle(tester);
     await tester.tap(find.byIcon(CupertinoIcons.archivebox).first);
     await settle(tester);
 
@@ -241,10 +243,8 @@ void main() {
       await seedSyncedPlan(harness, name: 'Pull', sortOrder: 1);
       await seedSyncedPlan(harness, name: 'Beine', sortOrder: 2);
     });
-    await pumpSection(tester);
+    await pumpSection(tester, editing: true);
 
-    await tester.tap(find.text('Bearbeiten'));
-    await settle(tester);
     await tester.drag(
       find.byIcon(CupertinoIcons.line_horizontal_3).first,
       const Offset(0, 300),

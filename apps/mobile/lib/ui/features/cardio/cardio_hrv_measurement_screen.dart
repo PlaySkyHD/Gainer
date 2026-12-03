@@ -289,10 +289,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
         const SizedBox(height: GainerSpacing.s),
       ],
       if (controller.error case final error?) ...[
-        Text(
-          error,
-          style: GainerTypography.label.copyWith(color: colors.destructive),
-        ),
+        GainerErrorText(error, key: const ValueKey('hrv-error')),
         const SizedBox(height: GainerSpacing.s),
       ],
       GainerPillButton(
@@ -304,15 +301,8 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
       ),
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
-        header: 'Ruhepuls für die Zonen',
-        footer: median == null
-            ? 'Nach der ersten gespeicherten Messung kannst du den Median '
-                  'als Ruhepuls übernehmen.'
-            : controller.canAdopt
-            ? 'Median der letzten ${controller.medianSampleCount} Messungen. Die Zonen '
-                  'rechnen dann nach Karvonen.'
-            : 'Ein Ruhepuls von $median bpm liegt außerhalb von 30 bis 120 bpm '
-                  'und kann nicht für die Zonen übernommen werden.',
+        header: 'Ruhepuls · Zonen',
+        footer: _restingFooter(controller, median),
         children: [
           GainerListRow(
             title: 'Median Ruhepuls',
@@ -368,6 +358,24 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
     ];
   }
 
+  /// Fußnote zum Ruhepuls für die Zonen: wie er entsteht, oder warum er
+  /// sich nicht übernehmen lässt.
+  static String _restingFooter(
+    HrvMeasurementController controller,
+    int? median,
+  ) {
+    if (median == null) {
+      return 'Nach der ersten gespeicherten Messung kannst du den Median '
+          'als Ruhepuls übernehmen.';
+    }
+    if (controller.canAdopt) {
+      return 'Median der letzten ${controller.medianSampleCount} Messungen. '
+          'Die Zonen rechnen dann nach Karvonen.';
+    }
+    return 'Ein Ruhepuls von $median bpm liegt außerhalb von 30 bis 120 bpm '
+        'und kann nicht für die Zonen übernommen werden.';
+  }
+
   Future<void> _adopt() async {
     final median = _controller.medianRestingHeartRate;
     setState(() => _adopting = true);
@@ -399,40 +407,44 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
     final bpm = controller.liveBpm;
     return [
       GainerCard(
-        padding: const EdgeInsets.symmetric(
-          vertical: GainerSpacing.l,
-          horizontal: GainerSpacing.m,
-        ),
         child: Column(
           children: [
-            Text(
+            GainerKennung(
               settling ? 'Einschwingen' : 'Messung läuft',
               key: const ValueKey('hrv-phase'),
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.secondaryText,
-              ),
             ),
-            const SizedBox(height: GainerSpacing.xs),
+            const SizedBox(height: GainerSpacing.s),
+            // Restzeit in Geist Mono 600 ohne Überblenden: Sie wechselt jede
+            // Sekunde.
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                formatCountdown(controller.remaining),
+              child: GainerReadout(
                 key: const ValueKey('hrv-countdown'),
-                style: GainerTypography.timer.copyWith(
-                  fontSize: 72,
-                  fontWeight: FontWeight.w700,
-                  color: colors.primaryText,
-                ),
+                value: formatCountdown(controller.remaining),
+                size: GainerReadoutSize.hero,
+                semanticsLabel:
+                    'noch ${controller.remaining.inSeconds} Sekunden',
+                animate: false,
               ),
             ),
             const SizedBox(height: GainerSpacing.s),
-            Text(
-              bpm == null ? 'Kein Signal' : formatBpm(bpm),
-              key: const ValueKey('hrv-bpm'),
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
+            if (bpm == null)
+              Text(
+                'Kein Signal',
+                key: const ValueKey('hrv-bpm'),
+                style: GainerTypography.headline.copyWith(
+                  color: colors.secondaryText,
+                ),
+              )
+            else
+              GainerReadout(
+                key: const ValueKey('hrv-bpm'),
+                value: '$bpm',
+                unit: 'bpm',
+                size: GainerReadoutSize.s,
+                semanticsLabel: formatBpm(bpm),
+                animate: false,
               ),
-            ),
             const SizedBox(height: GainerSpacing.xs),
             Text(
               settling
@@ -440,7 +452,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
                   : 'Gültige RR-Werte: ${controller.validRrCount}',
               key: const ValueKey('hrv-rr'),
               textAlign: TextAlign.center,
-              style: GainerTypography.label.copyWith(
+              style: GainerTypography.footnote.copyWith(
                 color: colors.secondaryText,
               ),
             ),
@@ -509,10 +521,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
         ),
       ] else ...[
         if (controller.error case final error?) ...[
-          Text(
-            error,
-            style: GainerTypography.label.copyWith(color: colors.destructive),
-          ),
+          GainerErrorText(error, key: const ValueKey('hrv-error')),
           const SizedBox(height: GainerSpacing.s),
         ],
         if (storable)

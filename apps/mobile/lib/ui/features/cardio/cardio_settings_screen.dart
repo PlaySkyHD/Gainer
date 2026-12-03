@@ -122,39 +122,15 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
       FilteringTextInputFormatter.digitsOnly,
       LengthLimitingTextInputFormatter(3),
     ];
-    final max = values.effectiveMaxHeartRate;
-    final personalData = _preferences.personalData;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GainerGroupedSection(
-          header: 'Puls',
-          footer:
-              'Maximalpuls und Ruhepuls stehen unter „Persönliche Daten“. '
-              'Ohne Maximalpuls schätzt Gainer ihn aus dem Alter, mit Ruhepuls '
-              'rechnen die Zonen nach Karvonen. Der Maximalpuls zählt '
-              'höchstens mit ${CardioZones.maxHeartRateLimit} bpm, weil '
-              'Zielbereiche dort enden.',
-          children: [
-            GainerListRow(
-              key: const ValueKey('cardio-settings-heart-data'),
-              title: 'Herzdaten',
-              leadingIcon: CupertinoIcons.person_crop_circle,
-              value: max == null ? 'nicht eingetragen' : '$max bpm max.',
-              showChevron: personalData != null,
-              onTap: personalData == null
-                  ? null
-                  : () => openPersonalData(context, personalData),
-            ),
-          ],
-        ),
+        _heartSection(values),
         if (widget.feature case final feature? when feature.body != null) ...[
           const SizedBox(height: GainerSpacing.l),
           GainerGroupedSection(
             header: 'Ruhe',
-            footer:
-                'Eine geführte Messung mit Pulsgurt liefert Ruhepuls und HRV '
-                'für den Check-in.',
+            footer: 'Mit Pulsgurt gemessen, für Ruhepuls und HRV im Check-in.',
             children: [
               GainerListRow(
                 key: const ValueKey('cardio-settings-hrv'),
@@ -171,11 +147,10 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
         ],
         const SizedBox(height: GainerSpacing.l),
         GainerGroupedSection(
-          header: 'Einheit',
+          header: 'Einheiten',
           footer:
-              'Vorlagen teilen eine Einheit in Phasen mit wechselndem Ziel, '
-              'z. B. 4×4. Nach dem Krafttraining bietet die Zusammenfassung '
-              'an, direkt Cardio zu starten.',
+              'Vorlagen teilen eine Einheit in Phasen mit eigenem Ziel, '
+              'z. B. 4×4.',
           children: [
             GainerListRow(
               key: const ValueKey('cardio-settings-templates'),
@@ -188,7 +163,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
             ),
             GainerListRow(
               title: 'Cardio nach Krafttraining anbieten',
-              trailing: CupertinoSwitch(
+              trailing: GainerSwitch(
                 key: const ValueKey('cardio-settings-offer'),
                 value: values.offerAfterStrength,
                 onChanged: (value) => _update(
@@ -202,8 +177,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
         GainerGroupedSection(
           header: 'Wochenziel',
           footer:
-              'Minuten pro Woche im Zielbereich (30 bis 600). Die Statistik '
-              'zeigt dein Ziel als Linie.',
+              'Minuten im Zielbereich (30 bis 600), als Linie in der '
+              'Statistik.',
           children: [
             GainerTextFieldRow(
               label: 'Pro Woche',
@@ -213,24 +188,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
               keyboardType: TextInputType.number,
               inputFormatters: digits,
               errorText: _errors['weekly'],
-              onChanged: (text) {
-                final value = int.tryParse(text.trim());
-                if (value == null ||
-                    value < CardioPreferenceValues.minWeeklyTargetMinutes ||
-                    value > CardioPreferenceValues.maxWeeklyTargetMinutes) {
-                  setState(
-                    () => _errors['weekly'] =
-                        'Erlaubt sind '
-                        '${CardioPreferenceValues.minWeeklyTargetMinutes} bis '
-                        '${CardioPreferenceValues.maxWeeklyTargetMinutes}.',
-                  );
-                  return;
-                }
-                setState(() => _errors.remove('weekly'));
-                _update(
-                  (current) => current.copyWith(weeklyTargetMinutes: value),
-                );
-              },
+              onChanged: _weeklyChanged,
             ),
           ],
         ),
@@ -238,12 +196,12 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
         GainerGroupedSection(
           header: 'Alarm',
           footer:
-              'Gainer meldet sich, wenn dein Puls nach der Aufwärmzeit länger '
-              'außerhalb des Zielbereichs liegt.',
+              'Meldet sich, wenn der Puls nach dem Aufwärmen länger außerhalb '
+              'des Zielbereichs liegt.',
           children: [
             GainerListRow(
               title: 'Alarm bei Verlassen des Zielbereichs',
-              trailing: CupertinoSwitch(
+              trailing: GainerSwitch(
                 key: const ValueKey('cardio-settings-alerts'),
                 value: values.alertsEnabled,
                 onChanged: (value) => _update(
@@ -258,10 +216,12 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
                 children: [
                   const _Caption('Standard-Aufwärmzeit in Minuten'),
                   const SizedBox(height: GainerSpacing.xs),
-                  CardioWarmupPicker(
-                    seconds: values.warmupSeconds,
-                    onChanged: (seconds) => _update(
-                      (current) => current.copyWith(warmupSeconds: seconds),
+                  Center(
+                    child: CardioWarmupPicker(
+                      seconds: values.warmupSeconds,
+                      onChanged: (seconds) => _update(
+                        (current) => current.copyWith(warmupSeconds: seconds),
+                      ),
                     ),
                   ),
                 ],
@@ -270,58 +230,112 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           ],
         ),
         const SizedBox(height: GainerSpacing.l),
-        GainerGroupedSection(
-          header: 'Sprache',
-          footer: values.voiceEnabled
-              ? 'Gainer sagt Alarme und Phasenwechsel an. Musik wird dabei '
-                    'leiser. Die Ansage erscheint zusätzlich zur '
-                    'Benachrichtigung, die dann ohne Ton bleibt.'
-              : 'Mit Sprachansagen hörst du Alarme und Phasenwechsel über '
-                    'Kopfhörer, auch bei gesperrtem Display. Dann lässt sich '
-                    'auch eine regelmäßige Ansage von Puls und Dauer wählen.',
-          children: [
-            GainerListRow(
-              title: 'Sprachansagen',
-              trailing: CupertinoSwitch(
-                key: const ValueKey('cardio-settings-voice'),
-                value: values.voiceEnabled,
-                onChanged: (value) =>
-                    _update((current) => current.copyWith(voiceEnabled: value)),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(GainerSpacing.m),
-              child: Opacity(
-                opacity: values.voiceEnabled ? 1 : 0.4,
-                child: IgnorePointer(
-                  key: const ValueKey('cardio-settings-voice-interval'),
-                  ignoring: !values.voiceEnabled,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const _Caption('Regelmäßige Ansage in Minuten'),
-                      const SizedBox(height: GainerSpacing.xs),
-                      GainerSegmentedControl<int>(
-                        options: {
-                          for (final minutes
-                              in CardioPreferenceValues.voiceIntervalOptions)
-                            minutes: minutes == 0 ? 'Aus' : '$minutes',
-                        },
-                        value: values.voiceIntervalMinutes,
-                        onChanged: (minutes) => _update(
-                          (current) =>
-                              current.copyWith(voiceIntervalMinutes: minutes),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        _voiceSection(values),
         const SizedBox(height: GainerSpacing.l),
         _zones(values),
+      ],
+    );
+  }
+
+  /// Herzdaten aus „Persönliche Daten“ mit der zählenden Maximalfrequenz.
+  Widget _heartSection(CardioPreferenceValues values) {
+    final max = values.effectiveMaxHeartRate;
+    final heartValue = max == null ? 'nicht eingetragen' : '$max bpm max.';
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+        MediaQuery.sizeOf(context).width < 360;
+    final personalData = _preferences.personalData;
+    return GainerGroupedSection(
+      header: 'Puls',
+      footer:
+          'Aus „Persönliche Daten“, sonst aus dem Alter geschätzt; '
+          'zählt höchstens mit ${CardioZones.maxHeartRateLimit} bpm.',
+      children: [
+        GainerListRow(
+          key: const ValueKey('cardio-settings-heart-data'),
+          title: 'Herzdaten',
+          leadingIcon: CupertinoIcons.person_crop_circle,
+          // Bei großer Schrift unter dem Titel, sonst bricht „Herzdaten“
+          // mitten im Wort um.
+          value: stacked ? null : heartValue,
+          subtitle: stacked ? heartValue : null,
+          showChevron: personalData != null,
+          onTap: personalData == null
+              ? null
+              : () => openPersonalData(context, personalData),
+        ),
+      ],
+    );
+  }
+
+  /// Prüft das Wochenziel beim Tippen und speichert es nur im erlaubten
+  /// Bereich.
+  void _weeklyChanged(String text) {
+    final value = int.tryParse(text.trim());
+    if (value == null ||
+        value < CardioPreferenceValues.minWeeklyTargetMinutes ||
+        value > CardioPreferenceValues.maxWeeklyTargetMinutes) {
+      setState(
+        () => _errors['weekly'] =
+            'Erlaubt sind '
+            '${CardioPreferenceValues.minWeeklyTargetMinutes} bis '
+            '${CardioPreferenceValues.maxWeeklyTargetMinutes}.',
+      );
+      return;
+    }
+    setState(() => _errors.remove('weekly'));
+    _update((current) => current.copyWith(weeklyTargetMinutes: value));
+  }
+
+  /// Sprachansagen und ihr Intervall; das Intervall ist ohne Ansagen
+  /// gedimmt und nicht bedienbar.
+  Widget _voiceSection(CardioPreferenceValues values) {
+    return GainerGroupedSection(
+      header: 'Sprache',
+      footer: values.voiceEnabled
+          ? 'Alarme und Phasenwechsel werden angesagt, Musik wird dabei '
+                'leiser; die Mitteilung bleibt dann stumm.'
+          : 'Ansagen über Kopfhörer, auch bei gesperrtem Display; dann '
+                'auch regelmäßig mit Puls und Dauer.',
+      children: [
+        GainerListRow(
+          title: 'Sprachansagen',
+          trailing: GainerSwitch(
+            key: const ValueKey('cardio-settings-voice'),
+            value: values.voiceEnabled,
+            onChanged: (value) =>
+                _update((current) => current.copyWith(voiceEnabled: value)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(GainerSpacing.m),
+          child: Opacity(
+            opacity: values.voiceEnabled ? 1 : 0.4,
+            child: IgnorePointer(
+              key: const ValueKey('cardio-settings-voice-interval'),
+              ignoring: !values.voiceEnabled,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _Caption('Regelmäßige Ansage in Minuten'),
+                  const SizedBox(height: GainerSpacing.xs),
+                  GainerSegmentedControl<int>(
+                    options: {
+                      for (final minutes
+                          in CardioPreferenceValues.voiceIntervalOptions)
+                        minutes: minutes == 0 ? 'Aus' : '$minutes',
+                    },
+                    value: values.voiceIntervalMinutes,
+                    onChanged: (minutes) => _update(
+                      (current) =>
+                          current.copyWith(voiceIntervalMinutes: minutes),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -335,8 +349,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           Padding(
             padding: EdgeInsets.all(GainerSpacing.m),
             child: _Caption(
-              'Trage unter „Persönliche Daten“ Geburtsdatum oder maximale '
-              'Herzfrequenz ein, dann zeigt Gainer hier die fünf Zonen.',
+              'Trage unter „Persönliche Daten“ Geburtsdatum oder Maximalpuls '
+              'ein, dann erscheinen hier fünf Zonen.',
             ),
           ),
         ],
@@ -344,6 +358,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     }
     return GainerGroupedSection(
       header: 'Zonen',
+      footer: 'Anteile vom Maximalpuls; mit Ruhepuls nach Karvonen.',
       children: [
         for (final zone in zones)
           GainerListRow(

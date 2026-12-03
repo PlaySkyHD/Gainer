@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 
+import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
@@ -28,8 +29,12 @@ import '../training/training_statistics_view_model.dart'
     show readStatisticsWeightUnit;
 import '../training/workout_screen.dart';
 import 'calendar_day_view.dart';
+import 'calendar_format.dart';
 import 'calendar_month_grid.dart';
 import 'calendar_view_model.dart';
+
+/// Nach so langer Zeit im Hintergrund zeigt die Übersicht wieder heute.
+const _returnToTodayAfter = Duration(minutes: 30);
 
 /// Tab „Kalender“: Monatsraster mit Markierungen und darunter die
 /// Tagesansicht des gewählten Tages. Rechnet nur mit lokalen Daten.
@@ -46,12 +51,14 @@ class CalendarScreen extends StatefulWidget {
     this.onOpenCheckInDay,
     this.steps,
     this.bodyComposition,
+    this.body,
     this.visibility,
     this.isVisible,
     this.takeRequestedDay,
     this.refresh,
     this.personalData,
     this.onOpenPersonalData,
+    this.clock,
     super.key,
   });
 
@@ -83,6 +90,11 @@ class CalendarScreen extends StatefulWidget {
   /// Körperfett und fettfreie Masse aus Apple Health, in die Check-ins übernommen.
   final HealthBodyCompositionSync? bodyComposition;
 
+  /// Lokale Körperdaten für das aktive Ziel im Gewichtsverlauf von heute.
+  /// Ohne Wert gilt das Repository der Apple-Health-Abgleiche, das in der
+  /// App dasselbe ist; ohne beides zeigt der Verlauf das Ziel des Dashboards.
+  final BodyRepository? body;
+
   /// Meldet Tab-Wechsel; zusammen mit [isVisible] lädt der Kalender neu,
   /// sobald der Tab wieder sichtbar wird.
   final Listenable? visibility;
@@ -100,6 +112,10 @@ class CalendarScreen extends StatefulWidget {
   /// ruft [onOpenPersonalData].
   final PersonalData? personalData;
   final VoidCallback? onOpenPersonalData;
+
+  /// Uhr für die Dauer im Hintergrund; Tests setzen sie. Standard:
+  /// [DateTime.now].
+  final DateTime Function()? clock;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -121,17 +137,34 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// Schritte von heute aus Apple Health; null ohne Zugriff oder Daten.
   int? _todaySteps;
 
+  /// Zielgewicht des lokal gesicherten aktiven Körperziels. Wie im
+  /// Check-in-Tab gilt ein gerade geändertes Ziel sofort, auch bevor das
+  /// Dashboard es kennt; null ohne Ziel oder ohne lokale Körperdaten.
+  double? _goalWeightKg;
+
+  BodyRepository? get _body =>
+      widget.body ?? widget.bodyComposition?.body ?? widget.steps?.body;
+
   bool get _visible => widget.isVisible?.call() ?? true;
 
   /// Ob [_showRequestedDayAfterFrame] schon auf das nächste Bild wartet.
   bool _requestedDayScheduled = false;
+
+  /// Seit wann die App im Hintergrund ist; null, solange sie sichtbar ist.
+  DateTime? _hiddenAt;
+
+  /// Nach der Rückkehr auf heute gewechselt, aber der Tab war verdeckt: Beim
+  /// nächsten Anzeigen springt die Liste nach oben.
+  bool _scrollToTopOnShow = false;
+
+  DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
     widget.visibility?.addListener(_onVisibility);
     widget.refresh?.addListener(_onRefresh);
-    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    _lifecycle = AppLifecycleListener(onHide: _onHide, onResume: _onResume);
     _wasVisible = _visible;
     _scheduleMidnight();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -177,7 +210,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (widget.overview case final overview?) overview.load(),
     _refreshSteps(),
     _refreshBodyComposition(),
+    _refreshGoal(),
   ]);
+
+  /// Liest das lokal gesicherte Ziel. Ein Fehler lässt das Ziel des
+  /// Dashboards stehen, statt das Neuladen abzubrechen.
+  Future<void> _refreshGoal() async {
+    final body = _body;
+    if (body == null) return;
+    double? goal;
+    try {
+      goal = (await body.read()).activeGoal?.value.targetWeightKg;
+    } catch (_) {
+      goal = null;
+    }
+    if (mounted && goal != _goalWeightKg) setState(() => _goalWeightKg = goal);
+  }
 
   /// Liest die Schritte von heute live und zieht vergangene Check-ins nach;
   /// hat sich dabei etwas geändert, lädt der Kalender die Tage neu.
@@ -213,6 +261,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _onVisibility() {
     final visible = _visible;
+    if (visible && _scrollToTopOnShow) {
+      _scrollToTopOnShow = false;
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted && _visible) _jumpToTop();
+        })
+        ..ensureVisualUpdate();
+    }
     if (visible) _showRequestedDayAfterFrame();
     if (visible && !_wasVisible) _reloadAll();
     _wasVisible = visible;
@@ -223,7 +279,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (_visible) _reloadAll();
   }
 
+  void _onHide() => _hiddenAt = _now();
+
   void _onResume() {
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
+    // Face ID, Mitteilungen und Systemdialoge machen die App nur inaktiv,
+    // nie verborgen; sie setzen den Tag daher nie zurück.
+    if (hiddenAt != null &&
+        _now().difference(hiddenAt) >= _returnToTodayAfter) {
+      _returnToToday();
+    }
     // Nach der Rückkehr in die App kann ein neuer Tag begonnen haben.
     if (_visible) {
       _reloadAll();
@@ -231,6 +297,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
       _viewModel.checkToday();
     }
     _scheduleMidnight();
+  }
+
+  /// Nach längerer Pause zählt wieder heute: Ein gestern angesehener Tag
+  /// soll morgens nicht „Starten“ und die heutigen Werte verdecken. Liegt
+  /// ein Vollbild oder Sheet über der Übersicht, bleibt alles, wie es ist.
+  void _returnToToday() {
+    final model = _viewModel;
+    if (model.selected == model.today && model.isCurrentMonth) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    if (Navigator.of(context, rootNavigator: true).canPop()) return;
+    unawaited(model.goToToday());
+    if (_visible) {
+      _jumpToTop();
+    } else {
+      // Verdeckt laufen keine Ticker; erst beim Anzeigen springen.
+      _scrollToTopOnShow = true;
+    }
+  }
+
+  void _jumpToTop() {
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
   }
 
   /// Weckt kurz nach Mitternacht, damit „heute“ mitwandert, auch wenn die App
@@ -256,6 +345,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
       repository: widget.training,
       activeWorkout: widget.activeWorkout,
       planId: planId,
+    );
+    await _reload();
+  }
+
+  /// Öffnet das laufende Training aus der Karte „Heute“.
+  Future<void> _resume() async {
+    final running = widget.activeWorkout.active;
+    if (running == null) return;
+    await openWorkoutScreen(
+      context,
+      repository: widget.training,
+      activeWorkout: widget.activeWorkout,
+      workoutId: running.workoutId,
     );
     await _reload();
   }
@@ -294,7 +396,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (changed) await _reload();
   }
 
-  Future<void> _openActions(ScheduledTraining training) async {
+  Future<void> _openActions(
+    ScheduledTraining training, {
+    ScheduledTrainingChoice? choice,
+  }) async {
     final projection = _viewModel.projection;
     if (projection == null) return;
     final changed = await showScheduledTrainingActions(
@@ -302,6 +407,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       repository: widget.training,
       projection: projection,
       training: training,
+      choice: choice,
     );
     if (changed) await _reload();
   }
@@ -349,9 +455,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
+  /// „Heute“ am Kalender: wählt heute und zeigt oben seine Werte.
+  void _goToToday() {
+    GainerHaptics.selection();
+    _viewModel.goToToday();
+    _scrollToTop();
+  }
+
   /// Tag im Kalender unten gewählt: zurück nach oben zu seinen Werten.
   void _selectFromGrid(LocalDay date) {
     _viewModel.select(date);
+    _scrollToTop();
+  }
+
+  void _scrollToTop() {
     final scroll = PrimaryScrollController.maybeOf(context);
     if (scroll == null || !scroll.hasClients) return;
     final duration = _scrollDurationOf(context);
@@ -370,9 +487,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final model = _viewModel;
         return GainerScaffold(
           title: 'Übersicht',
+          // Wochentag und Datum des gewählten Tages als Kennung über dem
+          // Titel; der Tagesnavigator nennt ihn relativ („Heute“).
+          eyebrow: calendarEyebrow(model.selected, model.today),
+          // Eingeklappt steht neben dem Tagesnavigator kein zweiter Titel.
+          collapsedTitle: false,
           onRefresh: _reloadAll,
           leading: GainerDayNavigator(
             pillKey: const ValueKey('calendar-date-pill'),
+            date: model.selected.toDateTime(),
             label: gainerDayLabel(
               model.selected.toDateTime(),
               model.today.toDateTime(),
@@ -385,8 +508,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
             GainerToolbarButton(
               key: const ValueKey('calendar-schedule'),
               // Öffnet direkt den Rhythmus, kein Mehr-Menü: daher kein „…“.
-              icon: CupertinoIcons.repeat,
-              semanticLabel: 'Rhythmus',
+              // Nummerierte Liste wie die Reihenfolge „Tag 1, Tag 2 …“ im
+              // Rhythmus; Pfeil-Symbole lasen sich wie Sync.
+              icon: CupertinoIcons.list_number,
+              semanticLabel: 'Trainingsrhythmus',
               onPressed: _openSchedule,
             ),
           ],
@@ -435,6 +560,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
             model.day(date)?.markersFor(model.today) ?? const [],
         onSelect: _selectFromGrid,
         onChangeMonth: model.changeMonth,
+        // Das Datum steht oben im Tagesnavigator. Zurück zu heute führt
+        // wie im iOS-Kalender „Heute“ am Kalender; in der Kopfzeile hätte der
+        // Knopf den eingeklappten Titel verdrängt.
+        onToday: model.selected == model.today && model.isCurrentMonth
+            ? null
+            : _goToToday,
       ),
     ];
   }
@@ -463,6 +594,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     overview: widget.overview,
     weightUnit: unit,
     onStart: _start,
+    activeWorkout: widget.activeWorkout,
+    onResume: _resume,
     onSetup: _openSchedule,
     onActions: _openActions,
     onOpenWorkout: _openWorkout,
@@ -476,9 +609,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       final open? => () => open(MobileArea.training),
       null => null,
     },
-    // Neben der Datumsüberschrift statt in der Kopfzeile: Dort
-    // läge es bei langen Daten über dem Pfeil der Tages-Pille.
-    onToday: model.selected == model.today ? null : model.goToToday,
     liveSteps: _todaySteps,
+    goalWeightKg: _goalWeightKg,
+    exerciseNamesOf: model.exerciseNamesOf,
   );
 }

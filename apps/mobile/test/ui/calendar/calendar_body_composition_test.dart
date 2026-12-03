@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/health/health_body_composition_sync.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 
 import '../../support/fake_health_platform.dart';
 import '../training/training_plans_test_support.dart';
@@ -81,5 +82,33 @@ void main() {
     expect(checkInValue('Gewicht'), findsOneWidget);
     expect(checkInValue('Körperfett'), findsNothing);
     expect(checkInValue('Fettfreie Masse'), findsNothing);
+  });
+
+  testWidgets('das lokal gesicherte Ziel kommt wie in der App über den '
+      'Waagen-Abgleich in den Gewichtsverlauf', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(
+      () => harness.body.activateGoal(
+        kind: BodyGoalKind.cut,
+        startWeightKg: 84,
+        targetWeightKg: 81,
+        startDate: '2026-09-01',
+        targetDate: null,
+      ),
+    );
+
+    // Wie die Shell: kein eigenes `body`, nur der Abgleich mit Apple Health.
+    await pumpCalendar(
+      tester,
+      harness,
+      overview: fakeOverview(),
+      bodyComposition: syncFor(harness, FakeHealthPlatform()),
+    );
+
+    expect(find.textContaining('Ziel 81 kg'), findsOneWidget);
   });
 }

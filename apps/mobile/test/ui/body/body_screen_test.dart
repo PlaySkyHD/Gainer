@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/insights/observed_expenditure_source.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
+import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_calculator.dart';
@@ -17,14 +20,18 @@ import 'package:gainer_mobile/domain/models/nutrition/observed_expenditure.dart'
 import 'package:gainer_mobile/domain/models/nutrition/recalculation_hint.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
+import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
+import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
 import '../../support/legacy_preferences.dart';
 import '../../support/personal_data_support.dart';
+import '../core/kennung_finder.dart';
 import '../feedback_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000003';
@@ -126,7 +133,7 @@ void main() {
     await tester.runAsync(model.load);
     await tester.pumpAndSettle();
 
-    expect(find.text('Ruhepuls und HRV'), findsOneWidget);
+    expect(findKennung('Ruhewerte'), findsOneWidget);
     expect(find.byKey(const ValueKey('resting-history')), findsOneWidget);
     expect(find.text('HRV 55 ms'), findsOneWidget);
     expect(find.text('Ruhepuls 57 bpm'), findsOneWidget);
@@ -176,7 +183,7 @@ void main() {
     await tester.runAsync(model.load);
     await tester.pumpAndSettle();
 
-    expect(find.text('Noch kein Check-in für heute'), findsOneWidget);
+    expect(find.text('Check-in eintragen'), findsOneWidget);
     expect(find.byKey(const ValueKey('body-pending-resting')), findsOneWidget);
     expect(find.text('wartet auf Check-in'), findsWidgets);
     expect(find.text('59 bpm · 47 ms'), findsOneWidget);
@@ -231,8 +238,8 @@ void main() {
       await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Gewicht reduzieren'), findsOneWidget);
-      expect(find.text('82 kg  →  76 kg'), findsOneWidget);
+      expect(find.text('Abnehmen'), findsOneWidget);
+      expect(find.text('82 → 76 kg'), findsOneWidget);
       expect(find.byKey(const ValueKey('body-save-goal')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
       await tester.pumpAndSettle();
@@ -242,10 +249,8 @@ void main() {
       // Feldfehler stehen nur an der Zeile, nicht als roher Text auf dem Screen.
       expect(model.errorMessage, isNull);
       expect(model.fieldErrors, contains('weightKg'));
-      expect(
-        find.textContaining('Das Gewicht muss positiv sein'),
-        findsOneWidget,
-      );
+      // Ein leeres Gewicht erklärt die Zeile erst nach dem Sichern.
+      expect(find.text('Gewicht ist erforderlich.'), findsOneWidget);
       expect(
         find.textContaining('BodyTrackingValidationException'),
         findsNothing,
@@ -262,19 +267,9 @@ void main() {
           .controller!;
       expect(fieldController('body-start-weight').text, '82,0');
       expect(fieldController('body-target-weight').text, '76,0');
-      final unitSegment = find.byKey(const ValueKey('body-goal-weight-unit'));
-      await tester.tap(
-        find.descendant(of: unitSegment, matching: find.text('lbs')),
-      );
-      await tester.pumpAndSettle();
-      expect(fieldController('body-start-weight').text, '180,779055');
-      expect(fieldController('body-target-weight').text, '167,551319');
-      await tester.tap(
-        find.descendant(of: unitSegment, matching: find.text('kg')),
-      );
-      await tester.pumpAndSettle();
-      expect(fieldController('body-start-weight').text, '82,0');
-      expect(fieldController('body-target-weight').text, '76,0');
+      // Kein eigener kg/lbs-Umschalter: das Ziel gilt in der Kontoeinheit.
+      expect(find.byKey(const ValueKey('body-goal-weight-unit')), findsNothing);
+      expect(find.text('lbs'), findsNothing);
       await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
       await tester.pumpAndSettle();
     },
@@ -293,24 +288,6 @@ void main() {
       final priorDate = today.subtract(const Duration(days: 1));
       String dateOnly(DateTime date) =>
           '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      String prettyDate(DateTime date) {
-        const months = [
-          'Jan',
-          'Feb',
-          'Mär',
-          'Apr',
-          'Mai',
-          'Jun',
-          'Jul',
-          'Aug',
-          'Sep',
-          'Okt',
-          'Nov',
-          'Dez',
-        ];
-        return '${date.day}. ${months[date.month - 1]} ${date.year}';
-      }
-
       await repository.saveCheckIn(
         DailyCheckInInput(
           localDate: dateOnly(priorDate),
@@ -333,63 +310,60 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
       await tester.pumpAndSettle();
 
-      final dateRow = find.byKey(const ValueKey('body-checkin-date'));
-      final dateRowValue = find.descendant(
-        of: dateRow,
-        matching: find.text(prettyDate(priorDate)),
-      );
-      await tester.tap(dateRow);
-      await tester.pumpAndSettle();
-      final picker = find.byType(CupertinoDatePicker);
-      tester.widget<CupertinoDatePicker>(picker).onDateTimeChanged(priorDate);
-      await tester.tap(find.text('Fertig'));
-      await tester.pumpAndSettle();
-      expect(dateRowValue, findsOneWidget);
-      expect(find.byType(CupertinoTextField), findsNWidgets(3));
+      // Tage als Chips: „Heute“ · „Gestern“ · „Anderer Tag“.
+      final otherDay = find.byKey(const ValueKey('body-checkin-date'));
+      bool selected(String key) =>
+          tester.widget<GainerChoiceChip>(find.byKey(ValueKey(key))).selected ??
+          false;
+      String weight() =>
+          tester
+              .widget<CupertinoTextField>(
+                find.byKey(const ValueKey('body-checkin-weight')),
+              )
+              .controller
+              ?.text ??
+          '';
+      expect(selected('body-checkin-date-today'), isTrue);
       expect(
-        tester
-            .widget<CupertinoTextField>(
-              find.byKey(const ValueKey('body-checkin-weight')),
-            )
-            .controller
-            ?.text,
-        '77,2',
+        find.descendant(of: otherDay, matching: find.text('Anderer Tag')),
+        findsOneWidget,
       );
 
-      await tester.tap(dateRow);
+      await tester.tap(
+        find.byKey(const ValueKey('body-checkin-date-yesterday')),
+      );
       await tester.pumpAndSettle();
+      expect(selected('body-checkin-date-yesterday'), isTrue);
+      expect(selected('body-checkin-date-today'), isFalse);
+      expect(find.byType(CupertinoTextField), findsOneWidget);
+      expect(weight(), '77,2');
+
+      // „Anderer Tag“ klappt den Kalender auf; ein Tag übernimmt und klappt zu.
+      final calendar = find.byType(GainerCalendar);
+      await tester.tap(otherDay);
+      await tester.pumpAndSettle();
+      expect(calendar, findsOneWidget);
       final emptyDate = priorDate.subtract(const Duration(days: 1));
-      tester.widget<CupertinoDatePicker>(picker).onDateTimeChanged(emptyDate);
-      await tester.tap(find.text('Fertig'));
+      tester.widget<GainerCalendar>(calendar).onChanged(emptyDate);
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: dateRow,
-          matching: find.text(prettyDate(emptyDate)),
-        ),
-        findsOneWidget,
+      expect(calendar, findsNothing);
+      final otherLabel = find.descendant(
+        of: otherDay,
+        matching: find.text(formatGermanWeekdayDate(emptyDate, today: today)),
       );
-      expect(
-        tester
-            .widget<CupertinoTextField>(
-              find.byKey(const ValueKey('body-checkin-weight')),
-            )
-            .controller
-            ?.text,
-        isEmpty,
-      );
+      expect(otherLabel, findsOneWidget);
+      expect(selected('body-checkin-date'), isTrue);
+      expect(selected('body-checkin-date-yesterday'), isFalse);
+      expect(weight(), isEmpty);
 
-      await tester.tap(dateRow);
+      // Auf- und wieder zuklappen, ohne einen Tag zu wählen, behält ihn.
+      await tester.tap(otherDay);
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
+      expect(calendar, findsOneWidget);
+      await tester.tap(otherDay);
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: dateRow,
-          matching: find.text(prettyDate(emptyDate)),
-        ),
-        findsOneWidget,
-      );
+      expect(calendar, findsNothing);
+      expect(otherLabel, findsOneWidget);
     },
   );
 
@@ -501,7 +475,7 @@ void main() {
       await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Verlauf'),
+        findKennung('Verlauf'),
         180,
         scrollable: find.byType(Scrollable).first,
       );
@@ -520,6 +494,180 @@ void main() {
       expect(layoutError, isNull, reason: layoutError?.toStringDeep());
     },
   );
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('goal sheet does not overflow at text scale $scale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repository = BodyRepository(
+        store: LocalSyncStore(database: database, accountId: accountId),
+      );
+      await repository.activateGoal(
+        kind: BodyGoalKind.cut,
+        startWeightKg: 84,
+        targetWeightKg: 78,
+        startDate: '2026-10-01',
+        targetDate: null,
+      );
+      final model = BodyViewModel(repository);
+      await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('body-open-goal')),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('body-goal-summary')), findsOneWidget);
+      for (final key in ['body-goal-kind', 'body-target-date']) {
+        await tester.scrollUntilVisible(
+          find.byKey(ValueKey(key)),
+          120,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(find.byKey(ValueKey(key)), findsOneWidget);
+      }
+      final layoutError = tester.takeException();
+      expect(layoutError, isNull, reason: layoutError?.toStringDeep());
+    });
+  }
+
+  testWidgets('the dashboard weight card replaces the local card on arrival', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = BodyRepository(
+      store: LocalSyncStore(database: database, accountId: accountId),
+      clock: () => _fixedNow,
+    );
+    await repository.saveCheckIn(
+      DailyCheckInInput(
+        localDate: _localDate(_fixedNow),
+        weightKg: 81.5,
+        bodyFatPercent: 15,
+      ),
+    );
+    final arrived = Completer<ApiDashboardInsights>();
+    final api = _DashboardApi(() => arrived.future);
+    addTearDown(api.close);
+    final overview = ProgressViewModel(InsightsRepository(api));
+    addTearDown(overview.dispose);
+    final model = BodyViewModel(repository);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(
+          viewModel: model,
+          overview: overview,
+          clock: () => _fixedNow,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Ohne Dashboard die Karte aus den Check-ins, Körperfett unter „Heute“.
+    expect(api.calls, 1);
+    expect(find.byKey(const ValueKey('body-weight-hero')), findsOneWidget);
+    expect(find.byType(TodayWeightOverview), findsNothing);
+    expect(find.text('15 %'), findsOneWidget);
+
+    arrived.complete(_dashboard());
+    await tester.pumpAndSettle();
+
+    // Nur das Dashboard hat sich gemeldet, nicht das Check-in-Modell.
+    expect(find.byType(TodayWeightOverview), findsOneWidget);
+    expect(find.byKey(const ValueKey('body-weight-hero')), findsNothing);
+    // Die Dashboard-Karte zeigt die Waagenwerte selbst.
+    expect(
+      find.descendant(
+        of: find.byType(GainerGroupedSection),
+        matching: find.text('15 %'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('der Verlauf zeigt das lokal gesicherte Ziel als Linie', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = BodyRepository(
+      store: LocalSyncStore(database: database, accountId: accountId),
+      clock: () => _fixedNow,
+    );
+    // Das Dashboard kennt das Ziel noch nicht (vor dem nächsten Sync).
+    await repository.activateGoal(
+      kind: BodyGoalKind.cut,
+      startWeightKg: 84,
+      targetWeightKg: 81,
+      startDate: '2026-09-01',
+      targetDate: null,
+    );
+    final api = _DashboardApi(() async => _dashboard());
+    addTearDown(api.close);
+    final overview = ProgressViewModel(InsightsRepository(api));
+    addTearDown(overview.dispose);
+    final model = BodyViewModel(repository);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(
+          viewModel: model,
+          overview: overview,
+          clock: () => _fixedNow,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('today-weight-chart-area')),
+        matching: find.text('Ziel 81 kg'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the required-weight hint disappears once the weight changes', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final model = BodyViewModel(
+      BodyRepository(
+        store: LocalSyncStore(database: database, accountId: accountId),
+      ),
+    );
+    await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
+    await tester.pumpAndSettle();
+
+    // Vor dem Sichern kein Pflichthinweis.
+    expect(find.text('Gewicht ist erforderlich.'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gewicht ist erforderlich.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('body-checkin-weight')),
+      '82',
+    );
+    await tester.pump();
+    expect(find.text('Gewicht ist erforderlich.'), findsNothing);
+    expect(find.textContaining('Das Gewicht muss positiv sein'), findsNothing);
+  });
 
   testWidgets('today summary and history list the saved check-in', (
     tester,
@@ -551,12 +699,47 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Heute-Zeile und Verlaufszeile zeigen dasselbe Gewicht.
-    expect(find.text('77,2 kg'), findsNWidgets(2));
+    // Gewichtskarte oben (Anzeige, gelesen als „77,2 Kilogramm“) und
+    // Verlaufszeile zeigen dasselbe Gewicht.
+    expect(find.bySemanticsLabel('77,2 Kilogramm'), findsOneWidget);
+    expect(find.text('77,2 kg'), findsOneWidget);
     expect(find.text('1.980 kcal'), findsOneWidget);
     expect(find.text('8.000'), findsOneWidget);
-    expect(find.text(_prettyDay(today)), findsOneWidget);
-    expect(find.text('Verlauf'), findsOneWidget);
+    expect(find.text(_historyDay(today, today: _fixedNow)), findsOneWidget);
+    // Der Verlauf ist eine Liste: Wochentag zum Datum („Mi., 14. Okt.“).
+    expect(find.text('Mi., 14. Okt.'), findsOneWidget);
+    expect(findKennung('Verlauf'), findsOneWidget);
+  });
+
+  testWidgets('goal sheet names today as start date like other date rows', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final model = BodyViewModel(
+      BodyRepository(
+        store: LocalSyncStore(database: database, accountId: accountId),
+      ),
+    );
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+    await tester.pumpAndSettle();
+    await _chooseGoalKind(tester, 'Abnehmen');
+
+    // Wie Check-in-Datum und Startzeit: heute heißt „Heute“, nicht „14. Okt.“.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('body-start-date')),
+        matching: find.text('Heute'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('goal sheet saves a target date picked in the date row', (
@@ -573,6 +756,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('body-open-goal')));
     await tester.pumpAndSettle();
+    // Das erste Ziel steht auf „Halten“; Start und Ziel gibt es bei Abnehmen.
+    await _chooseGoalKind(tester, 'Abnehmen');
     await tester.enterText(
       find.byKey(const ValueKey('body-start-weight')),
       '82',
@@ -581,16 +766,21 @@ void main() {
       find.byKey(const ValueKey('body-target-weight')),
       '76',
     );
-    expect(find.text('Kein Datum'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('body-target-date')));
+    expect(find.text('Optional'), findsOneWidget);
+    // Ein Tipp klappt den Kalender mit Schnellwahl auf, ohne zweites Sheet.
+    await tester.tap(_rowHeader('body-target-date'));
     await tester.pumpAndSettle();
-    final target = DateTime.now().add(const Duration(days: 60));
-    tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(target);
-    await tester.tap(find.text('Fertig'));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    expect(find.byType(GainerSheetFrame), findsOneWidget);
+    expect(find.text('Optional'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('gainer-date-shortcut-In 8 Wochen')),
+    );
     await tester.pumpAndSettle();
+    final target = today.add(const Duration(days: 56));
     expect(find.text(_prettyDay(target)), findsOneWidget);
+    expect(find.text('8 Wochen'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('body-save-goal')));
     await tester.pumpAndSettle();
@@ -661,6 +851,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('body-open-goal')));
     await tester.pumpAndSettle();
+    await _chooseGoalKind(tester, 'Abnehmen');
     await tester.enterText(
       find.byKey(const ValueKey('body-start-weight')),
       '82',
@@ -669,13 +860,13 @@ void main() {
       find.byKey(const ValueKey('body-target-weight')),
       '76',
     );
-    final target = DateTime.now().add(const Duration(days: 60));
-    await tester.tap(find.byKey(const ValueKey('body-target-date')));
+    final now = DateTime.now();
+    final target = DateTime(now.year, now.month, now.day + 84);
+    await tester.tap(_rowHeader('body-target-date'));
     await tester.pumpAndSettle();
-    tester
-        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(target);
-    await tester.tap(find.text('Fertig'));
+    await tester.tap(
+      find.byKey(const ValueKey('gainer-date-shortcut-In 12 Wochen')),
+    );
     await tester.pumpAndSettle();
     expect(find.text(_prettyDay(target)), findsOneWidget);
 
@@ -685,7 +876,7 @@ void main() {
     expect(tester.widget<GainerListRow>(remove).isDestructive, isTrue);
     await tester.tap(remove);
     await tester.pumpAndSettle();
-    expect(find.text('Kein Datum'), findsOneWidget);
+    expect(find.text('Optional'), findsOneWidget);
     expect(remove, findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('body-save-goal')));
@@ -753,10 +944,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('body-save-checkin')), findsOneWidget);
+    // Ein Tag vor gestern steht im Chip „Anderer Tag“.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('body-checkin-date')),
-        matching: find.text('18. Okt 2026'),
+        matching: find.text(formatGermanWeekdayDate(DateTime(2026, 10, 18))),
       ),
       findsOneWidget,
     );
@@ -779,7 +971,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('body-checkin-date')),
-        matching: find.text('17. Okt 2026'),
+        matching: find.text(formatGermanWeekdayDate(DateTime(2026, 10, 17))),
       ),
       findsOneWidget,
     );
@@ -815,13 +1007,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 80 kg = 176,4 lbs in Heute-Zeile und Verlauf, ohne „kg“.
-    expect(find.text('176,4 lbs'), findsNWidgets(2));
+    // 80 kg = 176,4 lbs in Gewichtskarte und Verlauf, ohne „kg“.
+    expect(find.bySemanticsLabel('176,4 Pfund'), findsOneWidget);
+    expect(find.text('176,4 lbs'), findsOneWidget);
     expect(find.textContaining(' kg'), findsNothing);
 
     // Der Check-in-Editor startet in der Kontoeinheit.
     await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
     await tester.pumpAndSettle();
+    expect(find.text('lbs'), findsWidgets);
+    await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
+    await tester.pumpAndSettle();
+
+    // Das Körperziel nutzt dieselbe Einheit ohne eigenen Umschalter.
+    await tester.ensureVisible(find.byKey(const ValueKey('body-open-goal')));
+    await tester.tap(find.byKey(const ValueKey('body-open-goal')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('body-goal-weight-unit')), findsNothing);
+    expect(find.text('kg'), findsNothing);
     expect(find.text('lbs'), findsWidgets);
   });
 
@@ -990,12 +1193,16 @@ void main() {
         ),
       );
       addTearDown(model.dispose);
+      // Textgröße auf den Daten der Ansicht: Ein leeres MediaQueryData hätte
+      // die Größe null, und Dialoge im sicheren Bereich lägen außerhalb.
       await tester.pumpWidget(
-        MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-          child: CupertinoApp(
-            home: BodyScreen(viewModel: model, clock: () => _fixedNow),
+        CupertinoApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
           ),
+          home: BodyScreen(viewModel: model, clock: () => _fixedNow),
         ),
       );
       await tester.pumpAndSettle();
@@ -1073,13 +1280,49 @@ void main() {
           ),
           findsOneWidget,
         );
+        // Ablesung statt Listenwert: „2.570 kcal“ als Anzeige (Geist Mono)
+        // mit kleiner Einheit, darunter die Herkunft.
+        final readout = tester.widget<GainerReadout>(
+          find.descendant(
+            of: observedRow,
+            matching: find.byType(GainerReadout),
+          ),
+        );
+        expect(readout.value, '2.570');
+        expect(readout.unit, 'kcal');
+        expect(readout.size, GainerReadoutSize.m);
         expect(
-          find.descendant(of: observedRow, matching: find.text('2.570 kcal')),
+          find.descendant(
+            of: observedRow,
+            matching: find.text('aus Gewichtsverlauf und Essen'),
+          ),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('„Verbrauch (beobachtet)“ liest VoiceOver als ein Element', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithCalculator(
+        tester,
+        goal: true,
+        observed: () async =>
+            ObservedExpenditure(current: window(), previousWeek: window()),
+      );
+
+      expect(
+        tester.getSemantics(observedRow),
+        matchesSemantics(
+          label:
+              'Verbrauch (beobachtet), 2.570 Kilokalorien, '
+              'aus Gewichtsverlauf und Essen',
+        ),
+      );
+      handle.dispose();
+    });
 
     testWidgets('ohne beobachteten Wert oder offline keine Zeile', (
       tester,
@@ -1219,23 +1462,102 @@ Future<void> _saveCalculatedTarget(
 String _localDate(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-String _prettyDay(DateTime date) {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mär',
-    'Apr',
-    'Mai',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Dez',
-  ];
-  return '${date.day}. ${months[date.month - 1]} ${date.year}';
+/// Datum wie in Sheets: „14. Okt.“, Jahr nur außerhalb des laufenden Jahres.
+String _prettyDay(DateTime date, {DateTime? today}) =>
+    formatGermanDate(date, today: today);
+
+/// Datum im Verlauf mit Wochentag: „Mi., 14. Okt.“.
+String _historyDay(DateTime date, {DateTime? today}) =>
+    formatGermanWeekdayDate(date, today: today);
+
+/// Kopfzeile einer Datumszeile; ihre Mitte liegt bei offener Auswahl im
+/// Kalender.
+Finder _rowHeader(String key) => find
+    .descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(GainerListRow),
+      matchRoot: true,
+    )
+    .first;
+
+/// Wählt im Ziel-Editor die Art, etwa „Abnehmen“.
+Future<void> _chooseGoalKind(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byKey(const ValueKey('body-goal-kind')),
+      matching: find.text(label),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
+
+class _DashboardApi extends ApiClient {
+  _DashboardApi(this.onLoad)
+    : super(
+        configuration: ApiConfiguration(
+          apiOrigin: Uri.parse('http://127.0.0.1:5099'),
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+
+  final Future<ApiDashboardInsights> Function() onLoad;
+  int calls = 0;
+
+  @override
+  Future<ApiDashboardInsights> getDashboardInsights({
+    int days = 30,
+    DateTime? through,
+  }) {
+    calls++;
+    return onLoad();
+  }
+}
+
+/// Dashboard mit kurzem Gewichtsverlauf, sonst leer.
+ApiDashboardInsights _dashboard() => const ApiDashboardInsights(
+  asOfRevision: 1,
+  from: '2026-09-15',
+  through: '2026-10-14',
+  weightSeries: [
+    ApiWeightPoint(date: '2026-10-10', weightKg: 82.4),
+    ApiWeightPoint(date: '2026-10-14', weightKg: 81.5),
+  ],
+  latestWeight: ApiWeightPoint(date: '2026-10-14', weightKg: 81.5),
+  sevenDayWeight: ApiWeightInsights(
+    unit: 'kg',
+    expectedDays: 7,
+    observedDays: 2,
+    coverage: .29,
+  ),
+  weight: ApiWeightInsights(
+    unit: 'kg',
+    expectedDays: 30,
+    observedDays: 2,
+    coverage: .07,
+    trendKgPerWeek: -0.4,
+  ),
+  nutrition: ApiNutritionInsights(
+    expectedDays: 30,
+    observedDays: 0,
+    coverage: 0,
+    mealDiaryDays: 0,
+    legacyCheckInDays: 0,
+    caloriesKcal: ApiMetricAverage(observedDays: 0),
+    proteinGrams: ApiMetricAverage(observedDays: 0),
+    carbohydrateGrams: ApiMetricAverage(observedDays: 0),
+    fatGrams: ApiMetricAverage(observedDays: 0),
+  ),
+  training: ApiTrainingInsights(
+    workoutCount: 0,
+    volumeKgRepetitions: 0,
+    volumeAlgorithmVersion: 'training-volume-v2',
+    estimatedOneRepMaxAlgorithmVersion: 'e1rm-epley-v2',
+    volumeUnit: 'kg-repetitions',
+    bestSet: null,
+    bodyweightMissing: false,
+  ),
+  workoutsLast7Days: 0,
+);
 
 class _PendingBodyRepository extends BodyRepository {
   _PendingBodyRepository({required super.store, required this.pendingRead});

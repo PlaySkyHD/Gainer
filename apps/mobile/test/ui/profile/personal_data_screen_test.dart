@@ -10,6 +10,7 @@ import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 
 import '../../support/personal_data_support.dart';
@@ -97,7 +98,8 @@ void main() {
       await open(tester);
 
       expect(find.text('Persönliche Daten'), findsWidgets);
-      expect(find.text('14.03.1998 · 28 Jahre'), findsOneWidget);
+      expect(find.text('14. März 1998'), findsOneWidget);
+      expect(find.text('28 Jahre'), findsOneWidget);
       expect(find.text('180,5 cm'), findsOneWidget);
       expect(find.text('190 bpm'), findsOneWidget);
       expect(find.text('55 bpm'), findsOneWidget);
@@ -105,18 +107,18 @@ void main() {
       expect(find.text('Später'), findsNothing);
       expect(
         tester
-            .widget<CupertinoSlidingSegmentedControl<ProfileSex>>(
-              find.byType(CupertinoSlidingSegmentedControl<ProfileSex>),
+            .widget<GainerSegmentedControl<ProfileSex>>(
+              find.byType(GainerSegmentedControl<ProfileSex>),
             )
-            .groupValue,
+            .value,
         ProfileSex.female,
       );
       expect(
         tester
-            .widget<CupertinoSlidingSegmentedControl<WeightUnit>>(
-              find.byType(CupertinoSlidingSegmentedControl<WeightUnit>),
+            .widget<GainerSegmentedControl<WeightUnit>>(
+              find.byType(GainerSegmentedControl<WeightUnit>),
             )
-            .groupValue,
+            .value,
         WeightUnit.lbs,
       );
     });
@@ -126,11 +128,28 @@ void main() {
       await open(tester);
 
       expect(find.text('Fehlt'), findsNWidgets(3));
-      expect(find.text('optional'), findsNWidgets(2));
+      // Graphit: „Fehlt“ in Textfarbe 600, die Zeile trägt den Chevron
+      // (Spec 11, Hinweis „Persönliche Daten“).
+      for (final element in find.text('Fehlt').evaluate()) {
+        final style = (element.widget as Text).style!;
+        expect(style.color, GainerDesign.colorsOf(element).primaryText);
+        expect(style.fontWeight, FontWeight.w600);
+      }
+      for (final key in ['birth-date', 'height']) {
+        expect(
+          find.descendant(
+            of: row(key),
+            matching: find.byIcon(CupertinoIcons.chevron_forward),
+          ),
+          findsOneWidget,
+          reason: key,
+        );
+      }
+      expect(find.text('Optional'), findsNWidgets(2));
       expect(
         find.text(
-          'Für den Kalorienrechner. Die Formeln unterscheiden nur '
-          'diese beiden.',
+          'Nur für den Kalorienrechner, dessen Formeln mit diesen zwei '
+          'Werten rechnen.',
         ),
         findsOneWidget,
       );
@@ -166,15 +185,17 @@ void main() {
 
       await tester.tap(row('birth-date'));
       await settle(tester);
-      final picker = tester.widget<CupertinoDatePicker>(
-        find.byType(CupertinoDatePicker),
+      final calendar = tester.widget<GainerCalendar>(
+        find.byType(GainerCalendar),
       );
-      expect(picker.initialDateTime, DateTime(1992));
-      await tester.tap(find.text('Fertig'));
+      expect(calendar.value, DateTime(1992));
+      // Ein Tag übernimmt sofort und schließt die Auswahl.
+      calendar.onChanged(DateTime(1992));
       await settle(tester);
 
       expect(state().values.birthDate, '1992-01-01');
-      expect(find.text('01.01.1992 · 34 Jahre'), findsOneWidget);
+      expect(find.text('1. Jan. 1992'), findsOneWidget);
+      expect(find.text('34 Jahre'), findsOneWidget);
       expect(find.text('In Cardio war Alter 34 hinterlegt'), findsNothing);
     });
   });

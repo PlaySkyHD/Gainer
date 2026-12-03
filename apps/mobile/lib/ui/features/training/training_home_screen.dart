@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
@@ -12,6 +14,8 @@ import '../cardio/cardio_live_screen.dart';
 import '../cardio/cardio_running_card.dart';
 import '../cardio/cardio_start_sheet.dart';
 import 'active_workout_controller.dart';
+import 'plan_start.dart';
+import 'schedule_day_actions.dart';
 import 'training_diary_section.dart';
 import 'training_home_view_model.dart';
 import 'training_plans_section.dart';
@@ -33,7 +37,7 @@ class TrainingHomeScreen extends StatefulWidget {
   final TrainingLogRepository repository;
   final ActiveWorkoutController activeWorkout;
 
-  /// Cardio mit Pulsgurt; ohne Wert entfällt der Herz-Button.
+  /// Cardio mit Pulsgurt; ohne Wert startet „+“ direkt ein leeres Training.
   final CardioFeature? cardio;
 
   /// Öffnet einen Tag im Kalender, etwa aus der Heatmap der Statistik.
@@ -48,6 +52,15 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
   TrainingSegment _segment = TrainingSegment.diary;
   bool _editing = false;
 
+  /// Ob das Segment „Pläne“ Pläne zum Bearbeiten hat; meldet die Planliste.
+  bool _plansEditable = false;
+
+  /// Hält die Karte „Heute“ aktuell, wenn die App zurückkehrt; ein neuer Tag
+  /// oder ein anderswo geänderter Rhythmus zeigt sonst „Starten“ für einen
+  /// erledigten oder anderen Tag.
+  late final AppLifecycleListener _lifecycle;
+  Timer? _midnight;
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +70,8 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
       cardio: widget.cardio?.repository,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => _viewModel.loadDiary());
+    _lifecycle = AppLifecycleListener(onResume: _refreshToday);
+    _scheduleMidnight();
     // Cardio-Einheiten ändern sich auch außerhalb dieses Screens: Beenden in
     // der Live-Ansicht (auch über die Live Activity geöffnet), Löschen in der
     // Detailansicht, Sync von anderen Geräten. Das Repository wechselt nicht:
@@ -69,11 +84,55 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     if (mounted) _viewModel.loadDiary();
   }
 
+  void _refreshToday() {
+    if (mounted) _viewModel.refreshToday();
+  }
+
+  /// Um Mitternacht wechselt „Heute“ auf den neuen Tag.
+  void _scheduleMidnight() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      _refreshToday();
+      _scheduleMidnight();
+    });
+  }
+
   @override
   void dispose() {
+    _midnight?.cancel();
+    _lifecycle.dispose();
     widget.cardio?.repository.changes.removeListener(_onCardioChanged);
     _viewModel.dispose();
     super.dispose();
+  }
+
+  /// Startet das heute geplante Training wie die Karte in den Plänen.
+  Future<void> _startPlan(String planId) async {
+    await startPlanWorkout(
+      context,
+      repository: widget.repository,
+      activeWorkout: widget.activeWorkout,
+      planId: planId,
+    );
+    if (mounted) await _viewModel.loadDiary();
+  }
+
+  Future<void> _openTodayActions(
+    ScheduledTraining training, {
+    ScheduledTrainingChoice? choice,
+  }) async {
+    final projection = _viewModel.projection;
+    if (projection == null) return;
+    final changed = await showScheduledTrainingActions(
+      context,
+      repository: widget.repository,
+      projection: projection,
+      training: training,
+      choice: choice,
+    );
+    if (changed && mounted) await _viewModel.refreshToday();
   }
 
   Future<void> _open(Workout workout) => _openById(workout.workoutId);
@@ -128,6 +187,73 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     if (workoutId != null && mounted) await _openById(workoutId);
   }
 
+  /// „+“ in allen Segmenten: Pull-down mit leerem Krafttraining oder
+  /// Cardio. Trainings aus einem Plan starten über die Karte „Heute“ und die
+  /// Planliste. Ohne Cardio startet „+“ direkt ein leeres Training.
+  Widget _addButton() {
+    final cardio = widget.cardio;
+    if (cardio == null) {
+      return GainerToolbarButton(
+        icon: CupertinoIcons.add,
+        semanticLabel: 'Leeres Training starten',
+        onPressed: _startWorkout,
+      );
+    }
+    return GainerMenuButton(
+      buttonKey: const ValueKey('training-add-menu'),
+      icon: CupertinoIcons.add,
+      semanticLabel: 'Training hinzufügen',
+      items: [
+        GainerMenuItem(
+          label: 'Leeres Training starten',
+          icon: CupertinoIcons.add_circled,
+          onPressed: _startWorkout,
+        ),
+        GainerMenuItem(
+          label: 'Cardio starten',
+          icon: CupertinoIcons.heart,
+          // Eine laufende Einheit öffnet sich statt einer zweiten.
+          subtitle: cardio.session.isRunning ? 'Läuft gerade' : null,
+          onPressed: _startCardio,
+        ),
+      ],
+    );
+  }
+
+  /// „Bearbeiten“ bzw. „Fertig“ links in der Leiste, in jedem Segment an
+  /// derselben Stelle und nur, wo der Inhalt bearbeitbar ist: Einträge im
+  /// Tagebuch, Pläne in „Pläne“. Die Statistik hat nichts zu bearbeiten.
+  Widget? _editButton() {
+    final key = switch (_segment) {
+      TrainingSegment.diary when _viewModel.items.isNotEmpty => const ValueKey(
+        'training-edit-toggle',
+      ),
+      TrainingSegment.plans when _plansEditable => const ValueKey(
+        'training-plans-edit-toggle',
+      ),
+      _ => null,
+    };
+    if (key == null) return null;
+    // Tonale Kopftaste (Spec 3.4): 36 hoch, Trefferfläche 44.
+    return GainerHeaderActionScope(
+      child: GainerPillButton(
+        key: key,
+        label: _editing ? 'Fertig' : 'Bearbeiten',
+        variant: GainerPillVariant.tonal,
+        onPressed: () => setState(() => _editing = !_editing),
+      ),
+    );
+  }
+
+  void _onPlansEditableChanged(bool editable) {
+    if (!mounted || editable == _plansEditable) return;
+    setState(() {
+      _plansEditable = editable;
+      // Ohne Pläne gibt es nichts mehr zu bearbeiten.
+      if (!editable && _segment == TrainingSegment.plans) _editing = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDiary = _segment == TrainingSegment.diary;
@@ -135,28 +261,8 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
       listenable: _viewModel,
       builder: (context, _) => GainerScaffold(
         title: 'Training',
-        leading: isDiary
-            ? GainerPillButton(
-                key: const ValueKey('training-edit-toggle'),
-                label: _editing ? 'Fertig' : 'Bearbeiten',
-                variant: GainerPillVariant.tonal,
-                onPressed: () => setState(() => _editing = !_editing),
-              )
-            : null,
-        trailing: [
-          if (isDiary && widget.cardio != null)
-            GainerToolbarButton(
-              icon: CupertinoIcons.heart,
-              semanticLabel: 'Cardio starten',
-              onPressed: _startCardio,
-            ),
-          if (isDiary)
-            GainerToolbarButton(
-              icon: CupertinoIcons.add,
-              semanticLabel: 'Leeres Training starten',
-              onPressed: _startWorkout,
-            ),
-        ],
+        leading: _editButton(),
+        trailing: [_addButton()],
         children: [
           GainerSegmentedControl<TrainingSegment>(
             options: const {
@@ -165,10 +271,15 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               TrainingSegment.statistics: 'Statistik',
             },
             value: _segment,
-            onChanged: (segment) => setState(() {
-              _segment = segment;
-              _editing = false;
-            }),
+            onChanged: (segment) {
+              setState(() {
+                _segment = segment;
+                _editing = false;
+              });
+              // „Pläne“ kann den heutigen Tag ändern (Überspringen,
+              // Verschieben); das Tagebuch lädt die Vorschau deshalb neu.
+              if (segment == TrainingSegment.diary) _refreshToday();
+            },
           ),
           const SizedBox(height: GainerSpacing.m),
           if (isDiary && widget.cardio != null)
@@ -179,14 +290,20 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
           switch (_segment) {
             TrainingSegment.diary => TrainingDiarySection(
               viewModel: _viewModel,
-              editing: _editing,
+              // Ohne Einträge gibt es nichts zu bearbeiten; ein neuer Eintrag
+              // erscheint dann nicht im Bearbeitungsmodus.
+              editing: _editing && _viewModel.items.isNotEmpty,
               onOpen: _open,
               onStart: _startWorkout,
               onOpenCardio: _openCardio,
+              onStartPlan: _startPlan,
+              onTodayActions: _openTodayActions,
             ),
             TrainingSegment.plans => TrainingPlansSection(
               repository: widget.repository,
               activeWorkout: widget.activeWorkout,
+              editing: _editing && _plansEditable,
+              onEditableChanged: _onPlansEditableChanged,
             ),
             TrainingSegment.statistics => TrainingStatisticsSection(
               repository: widget.repository,

@@ -1,17 +1,24 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../../data/services/appearance/appearance_controller.dart';
 import '../../data/services/auth/mobile_auth_controller.dart';
 import '../../data/services/platform/pigeon_native_route_dispatcher.dart';
 import '../features/access/auth_screen.dart';
+import '../features/appearance/appearance_scope.dart';
 import 'navigation/close_root_routes.dart';
 import 'shell/mobile_shell.dart';
 import 'theme.dart';
 
 class GainerMobileApp extends StatefulWidget {
-  const GainerMobileApp({this.configuration, super.key});
+  const GainerMobileApp({this.configuration, this.appearance, super.key});
 
   final MobileAppConfiguration? configuration;
+
+  /// Darstellungswahl, vor `runApp` geladen (`loadGainerApp` in
+  /// `main.dart`). Ohne sie (Tests) gilt eine Wahl nur im Speicher mit den
+  /// Standards.
+  final AppearanceController? appearance;
 
   @override
   State<GainerMobileApp> createState() => _GainerMobileAppState();
@@ -19,8 +26,12 @@ class GainerMobileApp extends StatefulWidget {
 
 class _GainerMobileAppState extends State<GainerMobileApp>
     with WidgetsBindingObserver {
+  /// Helligkeit von iOS; wirksam wird sie erst über die Darstellungswahl.
   Brightness _brightness =
       WidgetsBinding.instance.platformDispatcher.platformBrightness;
+
+  /// Nur gesetzt, wenn die App die Wahl selbst angelegt hat.
+  AppearanceController? _ownAppearance;
   MobileAuthController? _auth;
   PigeonNativeRouteDispatcher? _routes;
   final _rootRoutes = RootRouteCloser();
@@ -40,12 +51,25 @@ class _GainerMobileAppState extends State<GainerMobileApp>
   }
 
   @override
+  void didUpdateWidget(GainerMobileApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.appearance != null) {
+      _ownAppearance?.dispose();
+      _ownAppearance = null;
+    }
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _routes?.dispose();
     _auth?.dispose();
+    _ownAppearance?.dispose();
     super.dispose();
   }
+
+  AppearanceController get _appearance =>
+      widget.appearance ?? (_ownAppearance ??= AppearanceController.inMemory());
 
   @override
   void didChangePlatformBrightness() {
@@ -57,11 +81,32 @@ class _GainerMobileAppState extends State<GainerMobileApp>
 
   @override
   Widget build(BuildContext context) {
+    final appearance = _appearance;
+    // Ein Wechsel baut nur Theme und Scope neu; Navigator, offene Seiten und
+    // Eingaben bleiben erhalten.
+    return ListenableBuilder(
+      listenable: appearance,
+      builder: (context, _) => _app(appearance),
+    );
+  }
+
+  /// Die wirksame Helligkeit gilt überall: in `GainerDesign`,
+  /// `CupertinoTheme`, Cupertino-Bausteinen, der Tastatur und für
+  /// `MediaQuery.platformBrightnessOf`.
+  Widget _app(AppearanceController appearance) {
+    final brightness = appearance.effectiveBrightness(_brightness);
+    final world = GainerColorWorlds.byId(appearance.value.colorWorldId);
     return CupertinoApp(
       title: 'Gainer',
       navigatorObservers: [_rootRoutes],
-      theme: GainerTheme.forBrightness(_brightness),
-      builder: (context, child) => GainerDesign(child: child!),
+      theme: GainerTheme.forWorld(world, brightness),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
+        child: AppearanceScope(
+          controller: appearance,
+          child: GainerDesign(colorWorld: world, child: child!),
+        ),
+      ),
       supportedLocales: const [Locale('de')],
       localizationsDelegates: const [
         GlobalWidgetsLocalizations.delegate,
@@ -69,25 +114,27 @@ class _GainerMobileAppState extends State<GainerMobileApp>
         GlobalMaterialLocalizations.delegate,
       ],
       debugShowCheckedModeBanner: false,
-      home: _auth == null
-          ? const StartupConfigurationErrorScreen()
-          : AnimatedBuilder(
-              animation: _auth!,
-              builder: (context, _) {
-                if (_auth!.state == MobileAuthState.starting) {
-                  return const _StartupScreen();
-                }
-                final account = _auth!.account;
-                if (account == null) return AuthScreen(controller: _auth!);
-                return MobileShell(
-                  key: ValueKey(
-                    '${account.session.userId}:${account.generation}',
-                  ),
-                  controller: _auth!,
-                  account: account,
-                );
-              },
-            ),
+      home: _home(),
+    );
+  }
+
+  Widget _home() {
+    final auth = _auth;
+    if (auth == null) return const StartupConfigurationErrorScreen();
+    return AnimatedBuilder(
+      animation: auth,
+      builder: (context, _) {
+        if (auth.state == MobileAuthState.starting) {
+          return const _StartupScreen();
+        }
+        final account = auth.account;
+        if (account == null) return AuthScreen(controller: auth);
+        return MobileShell(
+          key: ValueKey('${account.session.userId}:${account.generation}'),
+          controller: auth,
+          account: account,
+        );
+      },
     );
   }
 }

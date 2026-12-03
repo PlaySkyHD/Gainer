@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
 import 'active_workout_controller.dart';
 import 'training_format.dart';
@@ -33,6 +34,24 @@ class TrainingHomeViewModel extends ChangeNotifier {
 
   /// Trainings und Cardio-Einheiten nach Startzeit, neueste zuerst.
   List<DiaryItem> get items => mergeDiaryItems(diary, cardioSessions);
+
+  /// Rhythmus-Vorschau für heute; null, solange sie nicht geladen ist.
+  TrainingScheduleProjection? projection;
+
+  /// Vorschau für die Karte „Heute“ im Tagebuch, nur wenn heute ein Training
+  /// geplant und noch offen ist und keines läuft. Erledigt, Ruhetag, ohne
+  /// Rhythmus und „Fortsetzen“ bleiben den Plänen und der Minileiste.
+  TrainingScheduleProjection? get openToday {
+    final current = projection;
+    if (current == null ||
+        current.schedule == null ||
+        activeWorkout.active != null) {
+      return null;
+    }
+    final today = current.day(current.today).trainings;
+    return today.any((training) => training.isOpen) ? current : null;
+  }
+
   bool isLoading = false;
   String? errorMessage;
   bool _disposed = false;
@@ -70,6 +89,22 @@ class TrainingHomeViewModel extends ChangeNotifier {
         _notify();
       }
     }
+    await refreshToday();
+  }
+
+  /// Liest die Rhythmus-Vorschau neu, etwa nach dem Zurückkehren in die App
+  /// oder um Mitternacht. Ein Fehler blendet nur die Karte aus; das Tagebuch
+  /// bleibt.
+  Future<void> refreshToday() async {
+    try {
+      final loaded = await repository.schedule.readProjection();
+      if (_disposed) return;
+      projection = loaded;
+    } catch (_) {
+      if (_disposed) return;
+      projection = null;
+    }
+    _notify();
   }
 
   /// Startet ein leeres Training und liefert die ID des Trainings, das

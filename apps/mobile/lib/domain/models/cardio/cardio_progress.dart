@@ -103,7 +103,7 @@ class CardioProgress {
   /// Ob die Zone-2-Ansicht möglich ist (Zonen konfiguriert).
   bool get hasZone2 => weeks.isNotEmpty && weeks.last.timeInZone2 != null;
 
-  /// „Diese Woche 95 / 150 min · 3 Einheiten · 1:42 h“.
+  /// „Diese Woche 95 / 150 min · 3 Einheiten · 1 h 42 min“.
   String currentWeekSummary({bool zone2 = false}) {
     final week = currentWeek;
     final minutes = zone2 ? (week.zone2Minutes ?? 0) : week.targetMinutes;
@@ -284,8 +284,13 @@ int _indexOf(List<DateTime> starts, DateTime weekStart) {
 
 int _minutes(Duration duration) => (duration.inSeconds + 30) ~/ 60;
 
-/// „1:42 h“ (Stunden:Minuten, auf die Minute gerundet).
+/// Zeitspanne in Worten, auf die Minute gerundet: „1 h 42 min“, „2 h“,
+/// „45 min“ – wie `formatGermanSpan` der Oberfläche (die Domäne importiert
+/// keine UI).
 String formatHoursMinutes(Duration duration) {
   final total = _minutes(duration);
-  return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')} h';
+  final hours = total ~/ 60;
+  final rest = total % 60;
+  if (hours == 0) return '$rest min';
+  return rest == 0 ? '$hours h' : '$hours h $rest min';
 }

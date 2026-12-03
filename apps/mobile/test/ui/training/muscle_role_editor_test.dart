@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/body_map.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 
+import 'contrast_test_support.dart';
 import 'muscle_map_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -87,6 +89,28 @@ void main() {
     expect(_chipText(tester, Muscle.chest), 'Brust');
     expect(_mapFills(tester), isEmpty);
     expect(find.byKey(_hintKey), findsNothing);
+  });
+
+  testWidgets('Sekundär-Chip bleibt auf der Seite lesbar (4,5:1)', (
+    tester,
+  ) async {
+    await openEditorFor(
+      tester,
+      harness,
+      await custom(tester, secondary: const [Muscle.chest]),
+    );
+    await scrollIntoView(tester, _chip(Muscle.chest));
+    final text = find.descendant(
+      of: _chip(Muscle.chest),
+      matching: find.byType(Text),
+    );
+    final element = tester.element(text);
+    expectReadableOnTint(
+      DefaultTextStyle.of(element).style.color!,
+      fillAround(tester, text),
+      GainerDesign.colorsOf(element),
+      reason: 'Brust · Sekundär',
+    );
   });
 
   testWidgets('Tipp auf die Karte schaltet auch den Chip', (tester) async {

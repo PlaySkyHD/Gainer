@@ -166,7 +166,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
           GainerSpacing.s,
         ),
         child: Text(
-          'Gültig bis ${formatGermanDateTime(expires)}',
+          'Gültig bis ${formatGermanDateTime(expires, relative: false)}',
           style: GainerTypography.label.copyWith(color: colors.secondaryText),
         ),
       ),
@@ -193,7 +193,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       GainerListRow(
         title: account.email,
         subtitle: account.isActive ? 'Aktiv' : 'Deaktiviert',
-        trailing: CupertinoSwitch(
+        trailing: GainerSwitch(
           value: account.isActive,
           onChanged: _isOwnAccount(account) || _busy
               ? null

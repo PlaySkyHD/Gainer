@@ -766,6 +766,94 @@ void main() {
       },
     );
   });
+
+  group('native check-in route', () {
+    NativeAppRouteRequest route(NativeRouteSource source) =>
+        NativeAppRouteRequest(
+          destination: NativeAppRoute.checkIn,
+          source: source,
+          createdAtUtc: DateTime.now().toUtc(),
+        );
+
+    for (final source in [
+      NativeRouteSource.widget,
+      NativeRouteSource.shortcut,
+    ]) {
+      test('${source.name} asks the check-in tab for today\'s form', () async {
+        final controller = _controller(
+          secure: _MemorySecureSession(),
+          databases: <String, LocalDatabase>{},
+          apiFactory: _FakeApiFactory(),
+        );
+        try {
+          await controller.initialize();
+          await controller.login('a@example.test', 'password');
+
+          await controller.onRouteRequested(route(source));
+
+          expect(controller.shell.selectedArea, MobileArea.body);
+          // Erst „Sichern“ im Formular speichert; die Route öffnet nur.
+          expect(
+            controller.account!.bodyViewModel.todayCheckInRequested,
+            isTrue,
+          );
+          expect(controller.shell.takeRequestedCloseOverlays(), isTrue);
+        } finally {
+          await controller.logout();
+          controller.dispose();
+        }
+      });
+    }
+
+    test('a Live Activity route never asks for the form', () async {
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: _FakeApiFactory(),
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+
+        await controller.onRouteRequested(
+          route(NativeRouteSource.liveActivity),
+        );
+
+        expect(controller.shell.selectedArea, MobileArea.body);
+        expect(
+          controller.account!.bodyViewModel.todayCheckInRequested,
+          isFalse,
+        );
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
+
+    test('the request reaches only the current account', () async {
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: _FakeApiFactory(),
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final previous = controller.account!.bodyViewModel;
+        await controller.logout();
+        await controller.login('b@example.test', 'password');
+
+        await controller.onRouteRequested(route(NativeRouteSource.widget));
+
+        expect(controller.account?.session.userId, _accountB);
+        expect(controller.account!.bodyViewModel.todayCheckInRequested, isTrue);
+        expect(previous.todayCheckInRequested, isFalse);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
+  });
 }
 
 const _accountA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

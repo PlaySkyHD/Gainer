@@ -20,6 +20,10 @@ final class GainerMobilePlatform: MobilePlatformApi {
   private let liveActivities = NativeLiveActivities()
   private var pendingShare: CheckedContinuation<Void, Never>?
 
+  /// Zuletzt gewähltes Erscheinungsbild aus „Mehr › Darstellung“. `SceneDelegate` setzt es
+  /// auch auf Fenster, die erst nach der Wahl entstehen.
+  static var interfaceStyle: UIUserInterfaceStyle = .unspecified
+
   init(sessionKeychain: SecureSessionKeychain = SecureSessionKeychain()) {
     self.sessionKeychain = sessionKeychain
     let sounds = NativeTimerSounds()
@@ -541,6 +545,26 @@ final class GainerMobilePlatform: MobilePlatformApi {
   func openAppSettings() async throws {
     guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
     _ = await UIApplication.shared.open(url)
+  }
+
+  /// Hell oder Dunkel gilt für alle Fenster und damit auch für Share-Sheet, Kamera, Passkey- und
+  /// Systemdialoge sowie die Tastatur; `unspecified` folgt wieder iOS.
+  func setInterfaceStyle(style: PlatformInterfaceStyle) async throws {
+    let interfaceStyle: UIUserInterfaceStyle
+    switch style {
+    case .unspecified:
+      interfaceStyle = .unspecified
+    case .light:
+      interfaceStyle = .light
+    case .dark:
+      interfaceStyle = .dark
+    }
+    Self.interfaceStyle = interfaceStyle
+    for case let windowScene as UIWindowScene in UIApplication.shared.connectedScenes {
+      for window in windowScene.windows {
+        window.overrideUserInterfaceStyle = interfaceStyle
+      }
+    }
   }
 
   func shareFile(path: String) async throws {

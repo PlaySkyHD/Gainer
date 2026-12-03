@@ -87,6 +87,8 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       initial: _model.birthDatePickerStart,
       minimum: _model.birthDateMinimum,
       maximum: _model.birthDateMaximum,
+      // Heute oder gestern ergeben als Geburtsdatum keinen Sinn.
+      shortcuts: const [],
     );
     if (picked == null) return;
     await _report(await _model.saveBirthDate(picked));
@@ -136,18 +138,25 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
 
   List<Widget> _children() {
     final model = _model;
+    final stackBirthDate =
+        model.birthDateLabel != null &&
+        MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     return [
       GainerGroupedSection(
         header: 'Basisdaten',
         footer:
-            'Für den Kalorienrechner. Die Formeln unterscheiden nur diese '
-            'beiden.',
+            'Nur für den Kalorienrechner, dessen Formeln mit diesen zwei '
+            'Werten rechnen.',
         children: [
           GainerListRow(
             key: const ValueKey('personal-data-birth-date'),
             title: 'Geburtsdatum',
-            subtitle: model.legacyAgeHint,
-            value: model.birthDateLabel,
+            // Bei großer Schrift steht das Datum unter dem Titel, sonst
+            // bricht „Geburtsdatum“ mitten im Wort um.
+            subtitle: stackBirthDate
+                ? [?model.birthDateLabel, ?model.ageLabel].join(' · ')
+                : model.legacyAgeHint ?? model.ageLabel,
+            value: stackBirthDate ? null : model.birthDateLabel,
             trailing: model.isMissing(UserProfileField.birthDate)
                 ? const _MissingLabel()
                 : null,
@@ -188,14 +197,14 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
             subtitle: model.maxHeartRateEstimate,
             value:
                 model.maxHeartRateLabel ??
-                (model.maxHeartRateEstimate == null ? 'optional' : null),
+                (model.maxHeartRateEstimate == null ? 'Optional' : null),
             showChevron: true,
             onTap: () => _editNumber(PersonalDataNumberField.maxHeartRate),
           ),
           GainerListRow(
             key: const ValueKey('personal-data-resting-heart-rate'),
             title: 'Ruhepuls',
-            value: model.restingHeartRateLabel ?? 'optional',
+            value: model.restingHeartRateLabel ?? 'Optional',
             showChevron: true,
             onTap: () => _editNumber(PersonalDataNumberField.restingHeartRate),
           ),
@@ -204,6 +213,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
         header: 'Einheiten',
+        footer: 'Gilt für alle Gewichte in der App.',
         children: [
           _SegmentRow<WeightUnit>(
             key: const ValueKey('personal-data-weight-unit'),
@@ -219,7 +229,8 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
   }
 }
 
-/// „Fehlt“ in Akzentfarbe für eine leere Pflichtangabe.
+/// „Fehlt“ für eine leere Pflichtangabe: Textfarbe 600 statt Akzentfarbe
+/// (Graphit); tippbare Zeilen tragen dazu ihren Chevron.
 class _MissingLabel extends StatelessWidget {
   const _MissingLabel();
 
@@ -228,7 +239,8 @@ class _MissingLabel extends StatelessWidget {
     return Text(
       'Fehlt',
       style: GainerTypography.value.copyWith(
-        color: GainerDesign.colorsOf(context).accent,
+        color: GainerDesign.colorsOf(context).primaryText,
+        fontWeight: FontWeight.w600,
       ),
     );
   }
@@ -446,7 +458,7 @@ class _PersonalDataNumberSheetState extends State<PersonalDataNumberSheet> {
                       unit: field.unit,
                       controller: _controller,
                       fieldKey: const ValueKey('personal-data-number-field'),
-                      placeholder: 'optional',
+                      placeholder: 'Optional',
                       keyboardType: TextInputType.numberWithOptions(
                         decimal: field.decimals > 0,
                       ),

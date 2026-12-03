@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals;
 
+import '../../../domain/models/appearance/appearance_settings.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
@@ -608,6 +609,13 @@ class CardioHealthExport {
 abstract interface class CardioHealthPlatform {
   Future<void> requestWriteAuthorization();
   Future<WorkoutExportReceipt> exportCardioSession(CardioHealthExport export);
+}
+
+/// Erscheinungsbild der nativen Oberflächen (Spec 8.2): Hell und Dunkel
+/// gelten auch für Share-Sheet, Kamera, Passkey- und Systemdialoge sowie die
+/// Tastatur; Automatisch folgt wieder iOS.
+abstract interface class AppearancePlatform {
+  Future<void> setInterfaceStyle(AppearanceMode mode);
 }
 
 /// Anmelde-Sheet des Systems für OAuth (z. B. Strava).

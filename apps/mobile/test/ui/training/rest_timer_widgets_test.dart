@@ -1,14 +1,17 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
+import 'package:gainer_mobile/ui/features/training/rest_timer_controller.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 
+import '../core/kennung_finder.dart';
 import 'rest_timer_test_support.dart';
 import 'training_test_support.dart';
 
 void main() {
-  testWidgets('Leiste zeigt im Bereit-Zustand 03:00', (tester) {
+  testWidgets('Leiste zeigt im Bereit-Zustand 3:00', (tester) {
     return runRestTimerTest((fixture) async {
       final controller = fixture.controllerFor();
       await controller.load();
@@ -21,12 +24,12 @@ void main() {
         ),
       );
 
-      expect(find.text('03:00'), findsOneWidget);
+      expect(find.text('3:00'), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.play_fill), findsOneWidget);
     });
   });
 
-  testWidgets('laufender Timer zeigt Stopp-Symbol und Restzeit', (tester) {
+  testWidgets('laufender Timer zeigt Anhalten-Symbol und Restzeit', (tester) {
     return runRestTimerTest((fixture) async {
       final controller = fixture.controllerFor();
       await controller.load();
@@ -41,8 +44,92 @@ void main() {
         ),
       );
 
-      expect(find.text('02:30'), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.stop_fill), findsOneWidget);
+      expect(find.text('2:30'), findsOneWidget);
+      // stop() hält nur an: ⏸ statt ■, damit es neben ✕ nicht wie ein
+      // zweites Beenden aussieht.
+      expect(find.byIcon(CupertinoIcons.pause_fill), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.stop_fill), findsNothing);
+      expect(find.bySemanticsLabel('Anhalten'), findsOneWidget);
+      expect(find.bySemanticsLabel('Pause beenden'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Anhalten'));
+      await tester.pump();
+      expect(controller.phase, RestTimerPhase.paused);
+      expect(find.byIcon(CupertinoIcons.play_fill), findsOneWidget);
+      expect(find.bySemanticsLabel('Fortsetzen'), findsOneWidget);
+      // Der Zustand steht als Wort über der Zahl, nicht nur als Symbol.
+      expect(findKennung('Angehalten'), findsOneWidget);
+      expect(findKennung('Pause · von 3:00'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('Fortsetzen'));
+      await tester.pump();
+      expect(controller.phase, RestTimerPhase.running);
+    });
+  });
+
+  testWidgets(
+    'große Ansicht: ⏸ hält an, ▶ setzt fort, ±15 s als Fenstertasten',
+    (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await tester.pumpWidget(
+          trainingTestApp(
+            home: Align(
+              alignment: Alignment.bottomCenter,
+              child: RestTimerSheet(controller: controller),
+            ),
+          ),
+        );
+
+        expect(find.byIcon(CupertinoIcons.stop_fill), findsNothing);
+        await tester.tap(find.bySemanticsLabel('Anhalten'));
+        await tester.pump();
+        expect(controller.phase, RestTimerPhase.paused);
+        expect(find.bySemanticsLabel('Fortsetzen'), findsOneWidget);
+
+        final steppers = tester.widgetList<GainerStepperButton>(
+          find.byType(GainerStepperButton),
+        );
+        expect(
+          [for (final b in steppers) (b.text, b.unit, b.size)],
+          [('−15 s', null, 52.0), ('+15 s', null, 52.0)],
+        );
+        await tester.tap(find.byKey(const ValueKey('rest-timer-sheet-extend')));
+        await tester.pump();
+        expect(controller.remainingSeconds, 195);
+        await tester.tap(
+          find.byKey(const ValueKey('rest-timer-sheet-shorten')),
+        );
+        await tester.pump();
+        expect(controller.remainingSeconds, 180);
+      });
+    },
+  );
+
+  testWidgets('große Ansicht: abgelaufen sind ±15 s gesperrt', (tester) {
+    return runRestTimerTest((fixture) async {
+      final controller = fixture.controllerFor();
+      await controller.load();
+      await controller.start();
+      await advanceRestTimer(tester, fixture.clock, 200);
+      expect(controller.phase, RestTimerPhase.expired);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: Align(
+            alignment: Alignment.bottomCenter,
+            child: RestTimerSheet(controller: controller),
+          ),
+        ),
+      );
+
+      expect(find.byType(GainerStepperButton), findsNWidgets(2));
+      for (final button in tester.widgetList<GainerStepperButton>(
+        find.byType(GainerStepperButton),
+      )) {
+        expect(button.onStep, isNull);
+      }
     });
   });
 
@@ -81,11 +168,14 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('03:00'));
+      await tester.tap(find.text('3:00'));
       await tester.pumpAndSettle();
 
-      expect(find.text('+15 s'), findsOneWidget);
-      expect(find.text('Timer'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('rest-timer-sheet-extend')),
+        findsOneWidget,
+      );
+      expect(find.text('Pausentimer'), findsOneWidget);
     });
   });
 
@@ -104,41 +194,195 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('+15 s'));
+      await tester.tap(find.byKey(const ValueKey('rest-timer-sheet-extend')));
       await tester.pump();
       expect(controller.remainingSeconds, 195);
 
-      await tester.tap(find.text('02:00'));
+      await tester.tap(find.text('2:00'));
       await tester.pump();
       expect(controller.remainingSeconds, 120);
       expect(controller.phase, RestTimerPhase.running);
     });
   });
 
-  testWidgets('X in der großen Ansicht beendet den Timer', (tester) {
+  Future<void> openSheet(
+    WidgetTester tester,
+    RestTimerController controller,
+  ) async {
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: Builder(
+          builder: (context) => CupertinoButton(
+            onPressed: () => showRestTimerSheet(context, controller),
+            child: const Text('Öffnen'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Öffnen'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('laufende Pause: Kopf minimiert nur, der Timer läuft weiter', (
+    tester,
+  ) {
     return runRestTimerTest((fixture) async {
       final controller = fixture.controllerFor();
       await controller.load();
       await controller.start();
-      await tester.pumpWidget(
-        trainingTestApp(
-          home: Builder(
-            builder: (context) => CupertinoButton(
-              onPressed: () => showRestTimerSheet(context, controller),
-              child: const Text('Öffnen'),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('Öffnen'));
+      await openSheet(tester, controller);
+
+      expect(find.bySemanticsLabel('Timer schließen'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Minimieren'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(RestTimerSheet), findsNothing);
+      expect(controller.phase, RestTimerPhase.running);
+    });
+  });
+
+  testWidgets(
+    '„Pause beenden“ im Sheet beendet laufende und angehaltene Pause',
+    (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await openSheet(tester, controller);
+
+        await tester.tap(find.text('Pause beenden'));
+        await tester.pumpAndSettle();
+        expect(controller.phase, RestTimerPhase.ready);
+        expect(find.byType(RestTimerSheet), findsNothing);
+
+        await controller.start();
+        await controller.stop();
+        expect(controller.phase, RestTimerPhase.paused);
+        await tester.tap(find.text('Öffnen'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Pause beenden'));
+        await tester.tap(find.text('Pause beenden'));
+        await tester.pumpAndSettle();
+        expect(controller.phase, RestTimerPhase.ready);
+      });
+    },
+  );
+
+  testWidgets('bereit: X schließt, „Pause beenden“ fehlt', (tester) {
+    return runRestTimerTest((fixture) async {
+      final controller = fixture.controllerFor();
+      await controller.load();
+      await openSheet(tester, controller);
+
+      expect(find.text('Pause beenden'), findsNothing);
       await tester.tap(find.bySemanticsLabel('Timer schließen'));
       await tester.pumpAndSettle();
 
       expect(controller.phase, RestTimerPhase.ready);
-      expect(find.text('+15 s'), findsNothing);
+      expect(find.byType(RestTimerSheet), findsNothing);
     });
+  });
+
+  testWidgets('abgelaufen: X setzt den Timer zurück', (tester) {
+    return runRestTimerTest((fixture) async {
+      final controller = fixture.controllerFor();
+      await controller.load();
+      await controller.start();
+      await advanceRestTimer(tester, fixture.clock, 200);
+      expect(controller.phase, RestTimerPhase.expired);
+      await openSheet(tester, controller);
+
+      expect(find.text('Pause beenden'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Timer schließen'));
+      await tester.pumpAndSettle();
+
+      expect(controller.phase, RestTimerPhase.ready);
+    });
+  });
+
+  group('„+15 s“ in der Leiste', () {
+    Future<void> pumpBar(
+      WidgetTester tester,
+      RestTimerController controller, {
+      double textScale = 1,
+    }) async {
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: textScale,
+          home: Align(
+            alignment: Alignment.bottomCenter,
+            child: RestTimerBar(controller: controller),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('verlängert die laufende Pause um 15 s', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await pumpBar(tester, controller);
+
+        expect(find.bySemanticsLabel('Pause beenden'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('15 Sekunden mehr'));
+        await tester.pump();
+
+        expect(controller.remainingSeconds, 195);
+        expect(controller.phase, RestTimerPhase.running);
+      });
+    });
+
+    testWidgets('verlängert auch die angehaltene Pause', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await controller.stop();
+        await pumpBar(tester, controller);
+
+        await tester.tap(find.bySemanticsLabel('15 Sekunden mehr'));
+        await tester.pump();
+
+        expect(controller.remainingSeconds, 195);
+      });
+    });
+
+    testWidgets('fehlt, wenn die Pause abgelaufen ist', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.start();
+        await advanceRestTimer(tester, fixture.clock, 200);
+        await pumpBar(tester, controller);
+
+        expect(controller.phase, RestTimerPhase.expired);
+        expect(find.text('+15 s'), findsNothing);
+        expect(findKennung('Pause vorbei'), findsOneWidget);
+        expect(find.bySemanticsLabel('Pause beenden'), findsOneWidget);
+      });
+    });
+
+    for (final scale in [1.4, 2.0]) {
+      testWidgets('Leiste läuft bei Textgröße $scale nicht über', (tester) {
+        return runRestTimerTest((fixture) async {
+          tester.view.physicalSize = const Size(320, 844);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.start();
+          await pumpBar(tester, controller, textScale: scale);
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('+15 s'), findsOneWidget);
+          expect(find.bySemanticsLabel('Pause beenden'), findsOneWidget);
+          expect(find.text('3:00'), findsOneWidget);
+        });
+      });
+    }
   });
 
   for (final scale in [1.3, 2.0]) {
@@ -163,9 +407,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('03:00'), findsWidgets);
-        expect(find.text('+15 s'), findsOneWidget);
-        expect(find.text('−15 s'), findsOneWidget);
+        expect(find.text('3:00'), findsWidgets);
+        expect(
+          find.byKey(const ValueKey('rest-timer-sheet-extend')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('rest-timer-sheet-shorten')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       });
     });
@@ -189,19 +439,20 @@ void main() {
       await tester.tap(find.text('Öffnen'));
       await tester.pumpAndSettle();
 
+      final title = find.text('Pausentimer');
       // Ein kurzer, langsamer Zug federt zurück.
       await tester.timedDrag(
-        find.text('+15 s'),
+        title,
         const Offset(0, 30),
         const Duration(milliseconds: 600),
       );
       await tester.pumpAndSettle();
-      expect(find.text('+15 s'), findsOneWidget);
+      expect(title, findsOneWidget);
 
-      await tester.fling(find.text('+15 s'), const Offset(0, 300), 1500);
+      await tester.fling(title, const Offset(0, 300), 1500);
       await tester.pumpAndSettle();
 
-      expect(find.text('+15 s'), findsNothing);
+      expect(title, findsNothing);
       expect(controller.phase, RestTimerPhase.running);
     });
   });

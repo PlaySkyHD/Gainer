@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/repositories/training/training_preferences.da
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/warmup.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
@@ -65,7 +66,7 @@ void main() {
       expect(find.text('50'), findsOneWidget);
       expect(find.text('80'), findsOneWidget);
       expect(find.text('Wiederholungen anzeigen'), findsOneWidget);
-      final repetitions = tester.widget<CupertinoSwitch>(
+      final repetitions = tester.widget<GainerSwitch>(
         find.byKey(const ValueKey('warmup-show-repetitions')),
       );
       expect(repetitions.value, isFalse);

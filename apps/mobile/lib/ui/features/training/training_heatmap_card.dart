@@ -5,7 +5,9 @@ import 'package:flutter/cupertino.dart';
 import '../../../domain/models/training/training_heatmap.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import 'contrast_tones.dart';
 import 'training_format.dart';
 
 /// Kleinster Abstand von Spalte zu Spalte. Passt die Heatmap damit nicht in
@@ -20,12 +22,22 @@ String trainingHeatmapSummary(int trainingDays) =>
     '$trainingDays ${trainingDays == 1 ? 'Trainingstag' : 'Trainingstage'} '
     'in den letzten 12 Monaten';
 
-/// Ein gewählter Tag: „Mo, 12. Okt. · 45 min“ oder „Di, 13. Okt. · kein
-/// Training“.
-String trainingHeatmapDayText(TrainingHeatmapDay day) {
+/// Ein gewählter Tag: „Mo., 12. Okt. · 45 min“ oder „Di., 13. Okt. · kein
+/// Training“, außerhalb des Jahres von [today] mit Jahr. Mit [spoken] für
+/// VoiceOver ausgeschrieben: „Montag, 12. Oktober, 45 min“.
+String trainingHeatmapDayText(
+  TrainingHeatmapDay day, {
+  LocalDay? today,
+  bool spoken = false,
+}) {
   final date = day.date.toDateTime();
-  final amount = day.hasTraining ? '${day.minutes} min' : 'kein Training';
-  return '${formatWeekdayShort(date)}, ${formatShortDate(date)} · $amount';
+  final now = today?.toDateTime();
+  final amount = day.hasTraining
+      ? formatGermanSpan(Duration(minutes: day.minutes))
+      : 'kein Training';
+  return spoken
+      ? '${formatGermanLongDate(date, today: now)}, $amount'
+      : '${formatGermanWeekdayDate(date, today: now)} · $amount';
 }
 
 /// Ring um das gewählte Kästchen an Spalte [week] und Zeile [weekday]. Er
@@ -58,16 +70,29 @@ String trainingHeatmapDayText(TrainingHeatmapDay day) {
   );
 }
 
-/// Farbe einer Stufe: 0 neutral, 1–4 zunehmend Akzent.
-Color trainingHeatmapColor(GainerColors colors, int level) {
+/// Farbe einer Stufe: 0 die leere Fläche, 1–4 zunehmend Akzent, ab dem
+/// Akzent weiter in die Tiefe (hell dunkler, dunkel heller). Neben den
+/// Kästchen stehen keine Werte: Schon Stufe 1 hebt sich deshalb mit 3:1 von
+/// leeren Tagen und der Karte ab (mit „Kontrast erhöhen“ 4,5:1), die
+/// übrigen Stufen sind gleichmäßig im Kontrast verteilt.
+Color trainingHeatmapColor(
+  GainerColors colors,
+  int level, {
+  bool highContrast = false,
+}) {
   if (level <= 0) return colors.elevatedSurface;
-  const strength = [0.3, 0.55, 0.8, 1.0];
-  return Color.lerp(
-    colors.elevatedSurface,
-    colors.accent,
-    strength[math.min(level, 4) - 1],
-  )!;
+  final levels = _heatmapLevels.putIfAbsent(
+    (colors, highContrast),
+    () => contrastRamp(
+      [colors.elevatedSurface, colors.accent, deepAccent(colors)],
+      first: graphicContrast(highContrast: highContrast),
+      count: 4,
+    ),
+  );
+  return levels[math.min(level, 4) - 1];
 }
+
+final _heatmapLevels = <(GainerColors, bool), List<Color>>{};
 
 /// Karte mit der Heatmap der Trainingstage der letzten 12 Monate. Tippen
 /// wählt den nächstgelegenen Tag und zeigt ihn unter dem Raster; erst die
@@ -118,6 +143,8 @@ class _TrainingHeatmapCardState extends State<TrainingHeatmapCard> {
     };
     final next = heatmap.nextTrainingDay(selected?.date);
     final previous = heatmap.previousTrainingDay(selected?.date);
+    String spoken(TrainingHeatmapDay day) =>
+        trainingHeatmapDayText(day, today: heatmap.today, spoken: true);
     final labelStyle = GainerTypography.caption.copyWith(
       color: colors.secondaryText,
     );
@@ -138,13 +165,9 @@ class _TrainingHeatmapCardState extends State<TrainingHeatmapCard> {
             key: const ValueKey('training-heatmap-semantics'),
             container: true,
             label: summary,
-            value: selected == null
-                ? 'Kein Tag gewählt'
-                : trainingHeatmapDayText(selected),
-            increasedValue: next == null ? null : trainingHeatmapDayText(next),
-            decreasedValue: previous == null
-                ? null
-                : trainingHeatmapDayText(previous),
+            value: selected == null ? 'Kein Tag gewählt' : spoken(selected),
+            increasedValue: next == null ? null : spoken(next),
+            decreasedValue: previous == null ? null : spoken(previous),
             onIncrease: next == null ? null : () => _select(next.date),
             onDecrease: previous == null ? null : () => _select(previous.date),
             child: ExcludeSemantics(
@@ -176,7 +199,7 @@ class _TrainingHeatmapCardState extends State<TrainingHeatmapCard> {
             // VoiceOver liest den Tag schon als Wert des Rasters.
             ExcludeSemantics(
               child: Text(
-                trainingHeatmapDayText(selected),
+                trainingHeatmapDayText(selected, today: heatmap.today),
                 key: const ValueKey('training-heatmap-selection'),
                 style: GainerTypography.body.copyWith(
                   color: colors.primaryText,
@@ -249,6 +272,7 @@ class _HeatmapGrid extends StatelessWidget {
                     heatmap: heatmap,
                     step: step,
                     colors: colors,
+                    highContrast: MediaQuery.highContrastOf(context),
                     selected: switch (selected) {
                       final day? => heatmap.cellOf(day),
                       null => null,
@@ -364,12 +388,14 @@ class _CellPainter extends CustomPainter {
     required this.heatmap,
     required this.step,
     required this.colors,
+    required this.highContrast,
     required this.selected,
   });
 
   final TrainingHeatmap heatmap;
   final double step;
   final GainerColors colors;
+  final bool highContrast;
   final ({int week, int weekday})? selected;
 
   @override
@@ -382,7 +408,11 @@ class _CellPainter extends CustomPainter {
       for (var weekday = 0; weekday < 7; weekday++) {
         final day = heatmap.weeks[week][weekday];
         if (day == null) continue;
-        paint.color = trainingHeatmapColor(colors, day.level);
+        paint.color = trainingHeatmapColor(
+          colors,
+          day.level,
+          highContrast: highContrast,
+        );
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromLTWH(week * step, weekday * step, cell, cell),
@@ -415,6 +445,7 @@ class _CellPainter extends CustomPainter {
       !identical(oldDelegate.heatmap, heatmap) ||
       oldDelegate.step != step ||
       !identical(oldDelegate.colors, colors) ||
+      oldDelegate.highContrast != highContrast ||
       oldDelegate.selected != selected;
 }
 
@@ -440,7 +471,11 @@ class _Legend extends StatelessWidget {
             width: 10,
             height: 10,
             decoration: BoxDecoration(
-              color: trainingHeatmapColor(colors, level),
+              color: trainingHeatmapColor(
+                colors,
+                level,
+                highContrast: MediaQuery.highContrastOf(context),
+              ),
               borderRadius: BorderRadius.circular(2.5),
             ),
           ),

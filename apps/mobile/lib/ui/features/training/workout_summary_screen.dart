@@ -1,11 +1,13 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_feature.dart';
@@ -192,16 +194,15 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
     return CupertinoPageScaffold(
       backgroundColor: colors.background,
       child: SafeArea(
-        child: data == null
-            ? Center(
-                child: _failed
-                    ? _failure(colors)
-                    : const CupertinoActivityIndicator(),
-              )
-            : _content(context, data),
+        child: data == null ? _loading(colors) : _content(context, data),
       ),
     );
   }
+
+  /// Noch ohne Daten: Ladeanzeige oder Ladefehler.
+  Widget _loading(GainerColors colors) => Center(
+    child: _failed ? _failure(colors) : const CupertinoActivityIndicator(),
+  );
 
   /// Ladefehler: erneut versuchen oder schließen. Das Vollbild hat keine
   /// Zurück-Geste, ohne „Fertig“ käme man hier nicht mehr heraus.
@@ -240,7 +241,6 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
     final summary = data.summary;
     final workout = data.workout;
     final unit = data.unit;
-    final volume = formatStatisticsVolume(summary.volumeKg, unit);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         GainerSpacing.m,
@@ -256,7 +256,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: colors.accent,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(GainerRadii.panel + 8),
             ),
             child: Icon(
               CupertinoIcons.checkmark_seal_fill,
@@ -292,27 +292,29 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
               ),
               const SizedBox(height: GainerSpacing.xxs),
               Text(
-                '${formatShortDate(workout.startedAtUtc.toLocal())} · ${formatDurationMinutes(summary.duration)}',
+                '${formatGermanRelativeDate(workout.startedAtUtc, weekday: true)} · '
+                '${formatDurationMinutes(summary.duration)}',
                 style: GainerTypography.label.copyWith(
                   color: colors.secondaryText,
                 ),
               ),
               const SizedBox(height: GainerSpacing.m),
-              Row(
-                children: [
+              _Metrics(
+                metrics: [
                   _Metric(
-                    icon: CupertinoIcons.chart_bar_alt_fill,
+                    readoutKey: const ValueKey('summary-volume'),
                     label: 'Volumen',
-                    value: volume,
+                    value: formatGermanNumber(
+                      unit.fromKg(summary.volumeKg),
+                      maxDecimals: 0,
+                    ),
+                    unit: unit.label,
+                    spokenUnit: unit == WeightUnit.kg ? 'Kilogramm' : 'Pfund',
                   ),
+                  _Metric(label: 'Sätze', value: formatCount(summary.setCount)),
                   _Metric(
-                    icon: CupertinoIcons.square_stack_3d_up_fill,
-                    label: 'Sätze',
-                    value: formatCount(summary.setCount),
-                  ),
-                  _Metric(
-                    icon: CupertinoIcons.repeat,
                     label: 'Wdh.',
+                    spokenLabel: 'Wiederholungen',
                     value: formatCount(summary.totalRepetitions),
                   ),
                 ],
@@ -412,17 +414,14 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           ),
           const SizedBox(height: GainerSpacing.xs),
         ],
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(44),
-          onPressed: _resuming ? null : _resume,
-          child: Text(
-            'Noch nicht fertig? Training fortsetzen',
-            textAlign: TextAlign.center,
-            style: GainerTypography.label.copyWith(
-              color: _resuming ? colors.placeholderText : colors.accent,
-              fontWeight: FontWeight.w600,
-            ),
+        // Verweis (Spec 3.4): Beschriftung 600 mit Chevron, keine
+        // Textaktion ohne Form.
+        Center(
+          child: GainerTextAction(
+            key: const ValueKey('summary-resume'),
+            label: 'Noch nicht fertig? Training fortsetzen',
+            chevron: true,
+            onPressed: _resuming ? null : _resume,
           ),
         ),
       ],
@@ -448,7 +447,8 @@ String _recordText(NewRecord record, WeightUnit unit) {
   };
 }
 
-/// Block „Dehnen & Mobilität“ mit Name und Dauer je Eintrag und Gesamtdauer.
+/// Block „Dehnen & Mobilität“ als Panel mit Kennung (Spec 4.3): Name und
+/// Dauer je Eintrag, darunter die Gesamtdauer als Anzeige.
 class _MobilitySummaryCard extends StatelessWidget {
   const _MobilitySummaryCard({required this.entries, required this.names});
 
@@ -458,33 +458,55 @@ class _MobilitySummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final caption = GainerTypography.caption.copyWith(
-      color: colors.secondaryText,
-    );
-    final row = GainerTypography.label.copyWith(color: colors.primaryText);
+    final row = GainerTypography.body.copyWith(color: colors.primaryText);
+    final total = mobilityTotalMinutes(entries);
     return GainerCard(
       key: const ValueKey('summary-mobility'),
+      header: GainerPanelHeader(
+        kennung: mobilityBlockTitle,
+        trailing: Text(
+          formatMobilityExerciseCount(entries.length),
+          style: GainerTypography.footnote.copyWith(
+            color: colors.secondaryText,
+          ),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _TableRow(
-            left: mobilityBlockTitle,
-            right: formatMobilityExerciseCount(entries.length),
-            style: caption,
-          ),
           for (final entry in entries) ...[
-            const SizedBox(height: GainerSpacing.xs),
             _TableRow(
               left: names[entry.mobilityExerciseId] ?? mobilityFallbackName,
               right: formatMobilityEntryDuration(entry),
               style: row,
+              rightStyle: row.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
+            const SizedBox(height: GainerSpacing.xs),
           ],
-          const SizedBox(height: GainerSpacing.xs),
-          _TableRow(
-            left: 'Gesamt',
-            right: formatMobilityTotal(entries),
-            style: row.copyWith(fontWeight: FontWeight.w600),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text(
+                  'Gesamt',
+                  style: GainerTypography.footnote.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ),
+              GainerReadout(
+                key: const ValueKey('summary-mobility-total'),
+                value: formatCount(total),
+                unit: 'min',
+                size: GainerReadoutSize.m,
+                semanticsLabel: '$total ${total == 1 ? 'Minute' : 'Minuten'}',
+                align: TextAlign.end,
+              ),
+            ],
           ),
         ],
       ),
@@ -492,41 +514,104 @@ class _MobilitySummaryCard extends StatelessWidget {
   }
 }
 
-class _Metric extends StatelessWidget {
-  const _Metric({required this.icon, required this.label, required this.value});
+/// Kennzahlen der Zusammenfassung nebeneinander; ab Textgröße 1,3
+/// untereinander mit der Kennung links.
+class _Metrics extends StatelessWidget {
+  const _Metrics({required this.metrics});
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final List<_Metric> metrics;
+
+  /// Ab dieser Textgröße stehen die Kennzahlen als Zeilen.
+  static const rowsFrom = 1.3;
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Expanded(
-      child: Semantics(
-        label: '$label $value',
-        excludeSemantics: true,
-        child: Column(
-          children: [
-            Icon(icon, size: 22, color: colors.accent),
-            const SizedBox(height: GainerSpacing.xxs),
-            Text(
-              value,
-              style: GainerTypography.cardTitle.copyWith(
-                color: colors.primaryText,
-              ),
-            ),
-            Text(
-              label,
-              style: GainerTypography.caption.copyWith(
-                color: colors.secondaryText,
-              ),
-            ),
+    final rows = MediaQuery.textScalerOf(context).scale(1) >= rowsFrom;
+    if (rows) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, metric) in metrics.indexed) ...[
+            if (index > 0) const SizedBox(height: GainerSpacing.xs),
+            metric.asRow(),
           ],
-        ),
-      ),
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final metric in metrics) Expanded(child: metric)],
     );
   }
+}
+
+/// Eine Kennzahl als Kennung über einer Anzeige (Spec 4.2, `readoutM`).
+/// VoiceOver liest Kennung und Zahl als ein Element: „Volumen, 120
+/// Kilogramm“.
+class _Metric extends StatelessWidget {
+  const _Metric({
+    required this.label,
+    required this.value,
+    this.spokenLabel,
+    this.unit,
+    this.spokenUnit,
+    this.readoutKey,
+  });
+
+  /// Kennung in normaler Schreibung, etwa „Volumen“.
+  final String label;
+
+  /// Ausgeschriebene Kennung für VoiceOver, etwa „Wiederholungen“.
+  final String? spokenLabel;
+  final String value;
+  final String? unit;
+
+  /// Ausgeschriebene Einheit, etwa „Kilogramm“.
+  final String? spokenUnit;
+
+  /// Schlüssel der Anzeige, damit Tests sie finden.
+  final Key? readoutKey;
+
+  String get _spokenValue => [value, ?spokenUnit].join(' ');
+
+  Widget _readout() => GainerReadout(
+    key: readoutKey,
+    value: value,
+    unit: unit,
+    size: GainerReadoutSize.m,
+    semanticsLabel: _spokenValue,
+  );
+
+  Widget _semantics(Widget child) => Semantics(
+    container: true,
+    label: '${spokenLabel ?? label}, $_spokenValue',
+    excludeSemantics: true,
+    child: child,
+  );
+
+  /// Kennung links, Anzeige rechts; für große Schrift.
+  Widget asRow() => _semantics(
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: GainerKennung(label)),
+        const SizedBox(width: GainerSpacing.xs),
+        _readout(),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => _semantics(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GainerKennung(label),
+        const SizedBox(height: GainerSpacing.xxs),
+        _readout(),
+      ],
+    ),
+  );
 }
 
 class _TableRow extends StatelessWidget {
@@ -534,11 +619,15 @@ class _TableRow extends StatelessWidget {
     required this.left,
     required this.right,
     required this.style,
+    this.rightStyle,
   });
 
   final String left;
   final String right;
   final TextStyle style;
+
+  /// Stil des Werts rechts; ohne Angabe [style].
+  final TextStyle? rightStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -555,7 +644,11 @@ class _TableRow extends StatelessWidget {
         ),
         Expanded(
           flex: 2,
-          child: Text(right, textAlign: TextAlign.end, style: style),
+          child: Text(
+            right,
+            textAlign: TextAlign.end,
+            style: rightStyle ?? style,
+          ),
         ),
       ],
     );
