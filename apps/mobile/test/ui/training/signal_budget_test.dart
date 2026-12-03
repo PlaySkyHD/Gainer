@@ -201,6 +201,7 @@ void main() {
     final budget = countSignalSurfaces(tester);
     expect(budget.groups, 0, reason: '$budget');
     expectSignalBudget(tester);
+    expect(countGlows(tester), lessThanOrEqualTo(1));
   });
 
   testWidgets('Zusammenfassung: höchstens eine Signaltaste', (tester) async {

@@ -82,9 +82,13 @@ class WorkoutBlockCard extends StatelessWidget {
       children: [
         if (active) ...[
           // Kicker direkt über dem Namen (R5 D.3): in Mitternacht farbig.
-          GainerKennung(
-            'Satz ${current + 1} von ${block.sets.length}',
-            kicker: true,
+          // Eigenes Element für VoiceOver, nicht mit den Sätzen verschmolzen.
+          Semantics(
+            container: true,
+            child: GainerKennung(
+              'Satz ${current + 1} von ${block.sets.length}',
+              kicker: true,
+            ),
           ),
           const SizedBox(height: GainerSpacing.xxs),
         ],
@@ -176,6 +180,8 @@ class WorkoutBlockCard extends StatelessWidget {
         ],
         Expanded(
           child: Semantics(
+            // Die aktive Übung ist die Überschrift der Jetzt-Karte.
+            container: active,
             header: active,
             child: Text(
               block.exerciseNameSnapshot,
