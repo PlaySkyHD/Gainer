@@ -23,14 +23,34 @@ enum RestTimerTrainingTimeSide { left, right }
 int restTimerSegments(int baseSeconds) =>
     math.max(1, (baseSeconds / 30).ceil());
 
-/// Pausenleiste im Anzeigefenster (Spec 9.3, Punkt 7), schwebend am unteren
-/// Rand des Trainings:
-/// - oben die Segmentskala (eine Zelle je 30 s) mit Signalfüllung und Zeiger
-/// - links Anhalten/Fortsetzen als neutrale Fenstertaste
-/// - Mitte Kennung „PAUSE · VON 3:00“ (angehalten „ANGEHALTEN“, abgelaufen
-///   „PAUSE VORBEI“) über der Restzeit als Anzeige ohne Animation
-/// - rechts „+15 s“ und ✕ „Pause beenden“
-/// - unten nach einer Haarlinie [nextSet] mit der Kennung „ALS NÄCHSTES“
+/// Nächster offener Satz für „ALS NÄCHSTES“ in der Pausenleiste.
+@immutable
+final class RestTimerNextSet {
+  const RestTimerNextSet({required this.name, this.values, this.spokenValues});
+
+  /// Übung und Satz, etwa „Kniebeuge · Satz 2“.
+  final String name;
+
+  /// Gewicht und Wiederholungen, etwa „95 kg × 8“; ohne Werte null.
+  final String? values;
+
+  /// [values] für VoiceOver, etwa „95 Kilogramm mal 8“.
+  final String? spokenValues;
+}
+
+/// Pausenleiste im Anzeigefenster (Spec 9.3, Punkt 7; R5 E #5), schwebend am
+/// unteren Rand des Trainings:
+/// - oben die Segmentskala (eine Zelle je 30 s) mit Signalfüllung, Zeiger
+///   und in Mitternacht dunkel dem Verlauf
+/// - darunter zwei Fokuszahlen: links der Kicker „PAUSE · VON 3:00“
+///   (angehalten „ANGEHALTEN“, abgelaufen „PAUSE VORBEI“) über der Restzeit
+///   als Anzeige ohne Animation, rechts „ALS NÄCHSTES“ über Übung und Satz
+///   ([next]) in `headline` und „95 kg × 8“ in `readoutS`
+/// - unten Anhalten/Fortsetzen als neutrale Fenstertaste, „+15 s“ und ✕
+///   „Pause beenden“
+///
+/// Ab Textgröße 1,3 steht „Als Nächstes · Kniebeuge · Satz 2“ als Zeile
+/// unter der Restzeit, ohne Gewicht und Wiederholungen.
 ///
 /// Läuft die Pause ab, kehrt sich die Leiste einmal um (Signal vollflächig,
 /// 180 + 180 ms) und VoiceOver sagt „Pause vorbei“ an. Antippen oder
@@ -41,8 +61,7 @@ class RestTimerBar extends StatefulWidget {
     required this.controller,
     this.trainingStartedAtUtc,
     this.trainingTimeSide = RestTimerTrainingTimeSide.left,
-    this.nextSet,
-    this.nextSetValues,
+    this.next,
     this.glow = false,
     super.key,
   });
@@ -55,20 +74,16 @@ class RestTimerBar extends StatefulWidget {
   /// Ob die Trainingszeit links oder rechts neben dem Countdown steht.
   final RestTimerTrainingTimeSide trainingTimeSide;
 
-  /// Nächster offener Satz, etwa „Bankdrücken · Satz 3“; ohne Wert entfällt
-  /// die Zeile „ALS NÄCHSTES“.
-  final String? nextSet;
-
-  /// Werte des nächsten Satzes, etwa „75 kg × 8“; ab Textgröße 1,3
-  /// entfallen sie.
-  final String? nextSetValues;
+  /// Nächster offener Satz; ohne Wert entfällt „ALS NÄCHSTES“.
+  final RestTimerNextSet? next;
 
   /// Glow im Fenster (R5 C.5, nur Mitternacht dunkel): Läuft die Pause im
   /// Training, trägt die Leiste den einen Glow des Screens statt der
   /// Übungskarte.
   final bool glow;
 
-  /// Ab dieser Textgröße entfallen die Werte in „ALS NÄCHSTES“.
+  /// Ab dieser Textgröße steht „ALS NÄCHSTES“ als Zeile unter der Restzeit,
+  /// ohne Gewicht und Wiederholungen.
   static const valuesTextScaleLimit = 1.3;
 
   /// Dauer je Richtung der einmaligen Umkehrung beim Ablauf.
@@ -205,13 +220,12 @@ class _RestTimerBarState extends State<RestTimerBar>
 
   Widget _content(BuildContext context) {
     final controller = widget.controller;
-    final next = widget.nextSet;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Die Skala wiederholt nur die Restzeit; VoiceOver liest den
-        // Countdown in der Mitte.
+        // Countdown.
         ExcludeSemantics(
           child: GainerScale(
             progress: controller.progress,
@@ -221,13 +235,51 @@ class _RestTimerBarState extends State<RestTimerBar>
           ),
         ),
         const SizedBox(height: GainerSpacing.s),
-        _buildRow(context),
-        if (next != null) _NextSetLine(set: next, values: widget.nextSetValues),
+        _focus(context),
+        const SizedBox(height: GainerSpacing.s),
+        _controls(context),
       ],
     );
   }
 
-  Widget _buildRow(BuildContext context) {
+  /// Die Fokuszahlen: Restzeit und, bis Textgröße 1,3, „Als Nächstes“
+  /// daneben; darüber steht „Als Nächstes“ als Zeile unter der Restzeit.
+  Widget _focus(BuildContext context) {
+    final countdown = _countdown(context, widget.controller.phase);
+    final next = widget.next;
+    if (next == null) return countdown;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        RestTimerBar.valuesTextScaleLimit;
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          countdown,
+          const SizedBox(height: GainerSpacing.xs),
+          _NextSetLine(next: next),
+        ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Die Restzeit behält ihre Breite und schrumpft erst, wenn sie
+          // mehr als die Hälfte bräuchte.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+            child: countdown,
+          ),
+          const SizedBox(width: GainerSpacing.m),
+          Expanded(child: _NextSetFocus(next: next)),
+        ],
+      ),
+    );
+  }
+
+  /// Anhalten/Fortsetzen links, „+15 s“ und ✕ rechts.
+  Widget _controls(BuildContext context) {
     final controller = widget.controller;
     final phase = controller.phase;
     final running = phase == RestTimerPhase.running;
@@ -244,7 +296,7 @@ class _RestTimerBarState extends State<RestTimerBar>
       onPressed: () => controller.close(),
     );
     // Verlängern mit einem Tipp, ohne das Training zu verlassen. Abgelaufen
-    // wirkt es nicht mehr, und „Pause vorbei“ braucht den Platz.
+    // wirkt es nicht mehr.
     final canAdjust =
         phase == RestTimerPhase.running || phase == RestTimerPhase.paused;
     final left = widget.trainingTimeSide == RestTimerTrainingTimeSide.left;
@@ -255,13 +307,11 @@ class _RestTimerBarState extends State<RestTimerBar>
           const SizedBox(width: GainerSpacing.xs),
         ],
         toggle,
-        const SizedBox(width: GainerSpacing.s),
-        Expanded(child: _countdown(context, phase)),
+        const Spacer(),
         if (trainingTime != null && !left) ...[
-          const SizedBox(width: GainerSpacing.xs),
           trainingTime,
+          const SizedBox(width: GainerSpacing.xs),
         ],
-        const SizedBox(width: GainerSpacing.xs),
         if (canAdjust) ...[
           TrainingWindowKey(
             key: const ValueKey('rest-timer-bar-extend'),
@@ -294,8 +344,8 @@ class _RestTimerBarState extends State<RestTimerBar>
     );
   }
 
-  /// Benannte Restzeit: Kennung über der Anzeige. Abgelaufen steht der
-  /// Zustand als Kennung da, nicht nur als Farbe.
+  /// Benannte Restzeit: Kicker über der Anzeige (R5 D.3). Abgelaufen steht
+  /// der Zustand als Kennung da, nicht nur als Farbe.
   Widget _countdown(BuildContext context, RestTimerPhase phase) {
     final controller = widget.controller;
     final countdownText = formatRestTimerCountdown(controller.remainingSeconds);
@@ -329,7 +379,7 @@ class _RestTimerBarState extends State<RestTimerBar>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GainerKennung(kennung),
+              GainerKennung(kennung, kicker: true),
               GainerReadout(
                 value: countdownText,
                 size: GainerReadoutSize.xl,
@@ -380,50 +430,84 @@ class _ExpiryFlash extends StatelessWidget {
   }
 }
 
-/// „ALS NÄCHSTES · Bankdrücken · Satz 3 · 75 kg × 8“ unter einer Haarlinie.
-/// Ab Textgröße 1,3 entfallen die Werte, damit der Name lesbar bleibt.
-class _NextSetLine extends StatelessWidget {
-  const _NextSetLine({required this.set, required this.values});
+/// Gesprochene Fassung von „Als Nächstes“: „Als Nächstes: Kniebeuge, Satz 2,
+/// 95 Kilogramm mal 8“; ohne [values] nur Übung und Satz.
+String _spokenNext(RestTimerNextSet next, {required bool values}) {
+  final spoken = next.spokenValues ?? next.values;
+  return [
+    'Als Nächstes: ${next.name.replaceAll(' · ', ', ')}',
+    if (values && spoken != null) spoken,
+  ].join(', ');
+}
 
-  final String set;
-  final String? values;
+/// Zweite Fokuszahl neben der Restzeit (R5 E #5): Kennung „ALS NÄCHSTES“,
+/// darunter Übung und Satz in `headline` und die Werte in `readoutS`.
+/// VoiceOver liest alles als ein Element.
+class _NextSetFocus extends StatelessWidget {
+  const _NextSetFocus({required this.next});
+
+  final RestTimerNextSet next;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final large =
-        MediaQuery.textScalerOf(context).scale(1) >=
-        RestTimerBar.valuesTextScaleLimit;
-    final shown = values;
-    final text = [set, if (!large && shown != null) shown].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.only(top: GainerSpacing.s),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colors.separator)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.only(top: GainerSpacing.s),
-          child: Semantics(
-            label: 'Als Nächstes: ${text.replaceAll(' · ', ', ')}',
-            excludeSemantics: true,
-            child: Wrap(
-              spacing: GainerSpacing.xs,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const GainerKennung('Als Nächstes'),
-                Text(
-                  text,
-                  style: GainerTypography.meta.copyWith(
-                    color: colors.primaryText,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
+    final values = next.values;
+    return Semantics(
+      key: const ValueKey('rest-timer-next'),
+      label: _spokenNext(next, values: true),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const GainerKennung('Als Nächstes'),
+          const SizedBox(height: 2),
+          Text(
+            next.name,
+            style: GainerTypography.headline.copyWith(
+              color: colors.primaryText,
             ),
           ),
-        ),
+          if (values != null)
+            Text(
+              values,
+              style: GainerTypography.readoutS.copyWith(
+                color: colors.primaryText,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// „ALS NÄCHSTES · Bankdrücken · Satz 3“ als Zeile unter der Restzeit ab
+/// Textgröße 1,3, ohne Werte, damit der Name lesbar bleibt.
+class _NextSetLine extends StatelessWidget {
+  const _NextSetLine({required this.next});
+
+  final RestTimerNextSet next;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Semantics(
+      key: const ValueKey('rest-timer-next'),
+      label: _spokenNext(next, values: false),
+      excludeSemantics: true,
+      child: Wrap(
+        spacing: GainerSpacing.xs,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const GainerKennung('Als Nächstes'),
+          Text(
+            next.name,
+            style: GainerTypography.meta.copyWith(
+              color: colors.primaryText,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
     );
   }

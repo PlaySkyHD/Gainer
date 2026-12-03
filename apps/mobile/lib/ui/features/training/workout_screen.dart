@@ -859,8 +859,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         controller: timer,
         // Solange die Pause läuft, trägt das Pausenfenster den Glow.
         glow: true,
-        nextSet: next?.name,
-        nextSetValues: next?.values,
+        next: next,
       );
     }
     if (timer == null || !quickStart) {
@@ -894,7 +893,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   /// „Bankdrücken · Satz 3“ und „75 kg × 8“ für „ALS NÄCHSTES“: eingetragene
   /// Werte oder sonst die Vorwerte; ohne beides nur der Name.
-  ({String name, String? values})? _nextSetLabel(Workout workout) {
+  RestTimerNextSet? _nextSetLabel(Workout workout) {
     final next = nextOpenSet(workout);
     if (next == null) return null;
     final block = next.block;
@@ -903,22 +902,16 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final previous =
         _viewModel.previousValues[block.workoutExerciseId] ?? const [];
     final before = index < previous.length ? previous[index] : null;
-    final unit = _viewModel.weightUnit;
-    final weight = set.weightKg ?? before?.weightKg;
-    final repetitions = set.repetitions ?? before?.repetitions;
-    final bodyweight =
-        block.exerciseTypeSnapshot == ExerciseKind.bodyweightOnly;
-    final String? values;
-    if (repetitions == null) {
-      values = null;
-    } else if (bodyweight || weight == null) {
-      values = '$repetitions Wdh.';
-    } else {
-      values = '${formatWeight(weight, unit)} ${unit.label} × $repetitions';
-    }
-    return (
+    final values = nextSetValues(
+      weightKg: set.weightKg ?? before?.weightKg,
+      repetitions: set.repetitions ?? before?.repetitions,
+      kind: block.exerciseTypeSnapshot,
+      unit: _viewModel.weightUnit,
+    );
+    return RestTimerNextSet(
       name: '${block.exerciseNameSnapshot} · Satz ${next.position}',
-      values: values,
+      values: values?.text,
+      spokenValues: values?.spoken,
     );
   }
 
@@ -1135,6 +1128,27 @@ class _RestWindowBuilderState extends State<_RestWindowBuilder> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _shown);
+}
+
+/// Werte des nächsten Satzes für „ALS NÄCHSTES“: „95 kg × 8“ und für
+/// VoiceOver „95 Kilogramm mal 8“; ohne Gewicht „8 Wdh.“ bzw. „8
+/// Wiederholungen“. Ohne Wiederholungen null.
+({String text, String spoken})? nextSetValues({
+  required double? weightKg,
+  required int? repetitions,
+  required ExerciseKind kind,
+  required WeightUnit unit,
+}) {
+  if (repetitions == null) return null;
+  if (kind == ExerciseKind.bodyweightOnly || weightKg == null) {
+    return (text: '$repetitions Wdh.', spoken: '$repetitions Wiederholungen');
+  }
+  final weight = formatWeight(weightKg, unit);
+  final spokenUnit = unit == WeightUnit.kg ? 'Kilogramm' : 'Pfund';
+  return (
+    text: '$weight ${unit.label} × $repetitions',
+    spoken: '$weight $spokenUnit mal $repetitions',
+  );
 }
 
 /// Höchstens so viele Übungen nennt der Fehlwerte-Dialog einzeln.
