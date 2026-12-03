@@ -6,6 +6,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/appearance/appearance_screen.dart';
 import 'package:gainer_mobile/ui/features/appearance/color_world_panels.dart';
+import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 
 import '../core/kennung_finder.dart';
 import '../core/real_fonts.dart';
@@ -310,6 +311,48 @@ void main() {
         expect(squares, hasLength(selected ? 1 : 0), reason: id);
       }
     });
+
+    // R5 D.7: Auswahl mit Rahmen in `selectionFrame`, wie Segment und
+    // Tableiste derselben Seite. In Graphit und Iris ist das die Textfarbe,
+    // in Mitternacht dunkel Mint, hell #08705D, hell HC die Textfarbe.
+    for (final (brightness, highContrast) in [
+      (Brightness.dark, false),
+      (Brightness.light, false),
+      (Brightness.dark, true),
+      (Brightness.light, true),
+    ]) {
+      testWidgets('Mitternacht ${brightness.name}'
+          '${highContrast ? ' HC' : ''}: Kante des gewählten Panels im '
+          'Auswahlrahmen der Welt', (tester) async {
+        await pumpScreen(
+          tester,
+          brightness: brightness,
+          highContrast: highContrast,
+          world: GainerColorWorlds.mitternacht,
+          initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
+        );
+        final colors = GainerDesign.colorsOf(
+          tester.element(panel('mitternacht')),
+        );
+
+        expect(
+          _selectionBorder(tester, panel('mitternacht'))?.top.color,
+          colors.selectionFrame,
+        );
+        if (brightness == Brightness.dark && !highContrast) {
+          expect(colors.selectionFrame, const Color(0xFF3DF2A0));
+        }
+        // Der Rahmen hält 3:1 gegen das Panel und die Seite (R5 C.6).
+        expect(
+          contrastRatio(colors.selectionFrame, colors.surface),
+          greaterThanOrEqualTo(3),
+        );
+        expect(
+          contrastRatio(colors.selectionFrame, colors.background),
+          greaterThanOrEqualTo(3),
+        );
+      });
+    }
 
     testWidgets('ein Tipp wählt die Welt sofort mit Auswahl-Haptik; die '
         'gewählte Welt erneut tippen tut nichts', (tester) async {

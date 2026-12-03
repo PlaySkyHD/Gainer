@@ -50,7 +50,9 @@ class ColorWorldPanels extends StatelessWidget {
 /// in der Mitte Name und Kurzbeschreibung, rechts das Auswahlquadrat. Ab
 /// Textgröße [stackScale] steht die Vorschau über dem Text.
 ///
-/// Das gewählte Panel trägt seine Kante in Textfarbe mit 1,5 pt. VoiceOver
+/// Das gewählte Panel trägt seine Kante mit 1,5 pt im Auswahlrahmen
+/// `selectionFrame` (R5 D.7, wie Segment und Tableiste; in Graphit und Iris
+/// die Textfarbe, in Mitternacht dunkel Mint). VoiceOver
 /// liest ein Element, etwa „Mitternacht, Mint auf Blau wie das App-Symbol“,
 /// mit „ausgewählt“ in einer exklusiven Gruppe.
 class ColorWorldPanel extends StatelessWidget {
@@ -93,7 +95,7 @@ class ColorWorldPanel extends StatelessWidget {
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             border: selected
-                ? Border.all(color: colors.primaryText, width: 1.5)
+                ? Border.all(color: colors.selectionFrame, width: 1.5)
                 : null,
             borderRadius: radius,
           ),
