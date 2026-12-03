@@ -240,6 +240,28 @@ class ReadTests(unittest.TestCase):
         with patch.object(pr_wait, "gh_text", side_effect=ValueError("bad")), patch.object(sys, "stderr", io.StringIO()):
             self.assertEqual((None, []), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
 
+    def test_read_runs_adds_unfinished_dispatches_only_when_issue_linkage_ran_on_the_head(self):
+        dispatched = linkage_run(9, None, status="in_progress")
+        calls = []
+
+        def items(path, jq):
+            calls.append(path)
+            if "head_sha=" in path:
+                return [linkage_run(1, "startup_failure")]
+            return [dispatched] if "status=in_progress" in path else []
+
+        with patch.object(pr_wait, "gh_items", side_effect=items):
+            runs = pr_wait.read_runs("repos/o/r", HEAD)
+        self.assertEqual([linkage_run(1, "startup_failure"), dispatched], runs)
+        self.assertTrue(all("event=workflow_dispatch" in path for path in calls[1:]), calls)
+        self.assertEqual(3, len(calls))
+        pending = pr_wait.evaluate(snapshot(runs=runs))[1].pending
+        self.assertEqual(["Issue linkage missing on the head; issue-linkage.yml run 9 still running,"
+                          " wait for it, do not dispatch"], pending)
+        with patch.object(pr_wait, "gh_items", return_value=[]) as none:
+            self.assertEqual([], pr_wait.read_runs("repos/o/r", HEAD))
+        none.assert_called_once()
+
     def test_fetch_snapshot_reads_everything_for_an_open_pr(self):
         def items(path, jq=pr_wait.EACH_AS_JSON):
             if path.endswith("/pulls/7"):

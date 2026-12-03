@@ -197,6 +197,17 @@ def read_base_drift(repo, number, head, base):
     return behind, sorted(moved & own)
 
 
+def read_runs(base, head):
+    """Workflow runs of the head, plus unfinished Issue linkage dispatches: those run on main, not on the head."""
+    fields = "{id, path, status, conclusion} | tojson"
+    runs = gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}", f".workflow_runs[] | {fields}")
+    if any(run.get("path") == ISSUE_LINKAGE_WORKFLOW for run in runs):
+        for status in ("queued", "in_progress"):
+            runs += gh_items(f"{base}/actions/workflows/{Path(ISSUE_LINKAGE_WORKFLOW).name}/runs"
+                             f"?event=workflow_dispatch&status={status}&per_page=20", f".workflow_runs[] | {fields}")
+    return runs
+
+
 def fetch_snapshot(repo, number, since=None):
     snapshot = Snapshot(number, gh_items(f"repos/{repo}/pulls/{number}", "tojson")[0])
     if not is_open(snapshot.pr):
@@ -210,8 +221,7 @@ def fetch_snapshot(repo, number, since=None):
                          + gh_items(f"{base}/pulls/{number}/comments?{PER_PAGE}"))
     snapshot.viewer = gh_text("user", ".login")
     snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
-    snapshot.runs = gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}",
-                             ".workflow_runs[] | {id, path, status, conclusion} | tojson")
+    snapshot.runs = read_runs(base, head)
     workflows = {run["path"] for run in snapshot.runs}
     snapshot.sonar = {key: read_sonar(key, number, head) for key in expected_sonar(workflows, snapshot.checks)}
     snapshot.behind, snapshot.overlap = read_base_drift(repo, number, head, snapshot.base)
