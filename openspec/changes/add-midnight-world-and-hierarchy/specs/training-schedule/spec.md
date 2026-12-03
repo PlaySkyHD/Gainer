@@ -1,5 +1,19 @@
 ## MODIFIED Requirements
 
+### Requirement: Rhythmus anlegen
+
+Der Nutzer SHALL genau einen Trainingsrhythmus anlegen, ändern und löschen können. Ein Rhythmus MUST den Modus Zyklus, Feste Tage oder Reihenfolge haben. Im Zyklus und bei festen Tagen ist jeder Slot ein aktiver Plan oder ein Ruhetag, und mindestens ein Slot MUST ein Plan sein. In der Reihenfolge ist jeder Slot ein Plan. Der Editor schließt mit „Sichern“.
+
+#### Scenario: Nur Ruhetage
+- **GIVEN** der Rhythmus-Editor
+- **WHEN** der Nutzer einen Zyklus nur aus Ruhetagen sichern will
+- **THEN** ist „Sichern“ deaktiviert und der Editor erklärt, dass mindestens ein Plan nötig ist
+
+#### Scenario: Modus wählen
+- **GIVEN** der Rhythmus-Editor
+- **WHEN** der Nutzer den Modus wählt
+- **THEN** stehen „Zyklus“, „Feste Tage“ und „Reihenfolge“ zur Wahl, auch bei größter Schrift ohne abgeschnittenen Text
+
 ### Requirement: Heutiges Training im Trainings-Tab
 
 Der Trainings-Tab (Pläne) und die Übersicht SHALL eine Karte für heute zeigen:
