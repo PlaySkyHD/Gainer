@@ -576,4 +576,201 @@ void main() {
     expect(saved.exceptions.single.date, day);
     expect(saved.anchorDate, old.anchorDate!.addDays(1));
   });
+
+  group('Reihenfolge', () {
+    Future<List<TrainingScheduleSlot>> abc() async => [
+      for (final name in ['A', 'B', 'C'])
+        TrainingScheduleSlot(planId: (await plan(name)).planId),
+    ];
+
+    Future<void> train(String planId) async {
+      final workout = await training.startFromPlan(planId);
+      now = now.add(const Duration(hours: 1));
+      await training.finishWorkout(workout.workoutId);
+      now = now.add(const Duration(minutes: 5));
+    }
+
+    test('saves a sequence and syncs pointer and goal', () async {
+      final slots = await abc();
+      final saved = await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+        weeklyGoal: 3,
+      );
+      expect(saved.anchorDate, isNull);
+      expect(saved.weeklyGoal, 3);
+      expect(saved.nextPlanId, isNull);
+      final outbox = await scheduleOutbox();
+      final payload =
+          SyncPayloadCodec.serverPayload(
+                outbox.single,
+                outbox.single.body! as Map<String, dynamic>,
+                0,
+              )!
+              as Map<String, Object?>;
+      expect(payload['mode'], 'sequence');
+      expect(payload['anchorDate'], isNull);
+      expect(payload['weeklyGoal'], 3);
+      expect(payload['nextPlanId'], isNull);
+
+      final projection = await repository.readProjection();
+      expect(projection.nextInSequence(), slots.first.planId);
+      expect(projection.day(repository.today()).trainings, isEmpty);
+    });
+
+    test('rejects duplicates, rest days and a goal out of range', () async {
+      final slots = await abc();
+      for (final invalid in [
+        [slots[0], slots[0]],
+        [slots[0], const TrainingScheduleSlot.rest()],
+      ]) {
+        await expectLater(
+          repository.saveRhythm(
+            mode: TrainingScheduleMode.sequence,
+            slots: invalid,
+          ),
+          throwsA(isA<WorkoutValidationException>()),
+        );
+      }
+      await expectLater(
+        repository.saveRhythm(
+          mode: TrainingScheduleMode.sequence,
+          slots: slots,
+          weeklyGoal: 8,
+        ),
+        throwsA(isA<WorkoutValidationException>()),
+      );
+      expect(await scheduleOutbox(), isEmpty);
+    });
+
+    test('changing only goal or next plan keeps valid from', () async {
+      final slots = await abc();
+      final first = await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+      );
+      now = now.add(const Duration(days: 3));
+      final changed = await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+        weeklyGoal: 2,
+        nextPlanId: slots[2].planId,
+      );
+      expect(changed.validFrom, first.validFrom);
+      expect(changed.weeklyGoal, 2);
+      expect(changed.nextPlanId, slots[2].planId);
+      expect(changed.nextSetAtUtc, now);
+      // Unverändert gespeichert: nichts Neues in der Outbox.
+      final before = (await scheduleOutbox()).single.body;
+      await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+        weeklyGoal: 2,
+      );
+      expect((await scheduleOutbox()).single.body, before);
+    });
+
+    test('re-pinning a superseded pointer from the editor works', () async {
+      final slots = await abc();
+      final [a, b, c] = [for (final slot in slots) slot.planId!];
+      await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+        nextPlanId: a,
+      );
+      now = now.add(const Duration(minutes: 1));
+      await train(b);
+      expect((await repository.readProjection()).nextInSequence(), c);
+
+      await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+        nextPlanId: a,
+      );
+      expect((await repository.readProjection()).nextInSequence(), a);
+    });
+
+    test('new order without the pinned plan drops the pointer', () async {
+      final slots = await abc();
+      await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+        nextPlanId: slots[2].planId,
+      );
+      final saved = await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: [slots[1], slots[0]],
+      );
+      expect(saved.nextPlanId, isNull);
+      expect(saved.nextSetAtUtc, isNull);
+    });
+
+    test('skip and set next follow finished workouts of any age', () async {
+      final slots = await abc();
+      final [a, b, c] = [for (final slot in slots) slot.planId!];
+      await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+      );
+      await markSynced(2);
+      await train(a);
+      // Lange Pause: das Training aus A liegt 90 Tage zurück.
+      now = now.add(const Duration(days: 90));
+      var projection = await repository.readProjection();
+      expect(projection.nextInSequence(), b);
+
+      final validFrom = (await repository.read())!.validFrom;
+      var result = await repository.applySequenceAction(SequenceAction.skip(b));
+      expect(result.applied, isTrue);
+      expect(result.schedule!.nextPlanId, c);
+      expect(result.schedule!.validFrom, validFrom);
+      expect((await repository.readProjection()).nextInSequence(), c);
+
+      // Veralteter Stand: B ist nicht mehr dran.
+      result = await repository.applySequenceAction(SequenceAction.skip(b));
+      expect(result.applied, isFalse);
+
+      result = await repository.applySequenceAction(SequenceAction.setNext(a));
+      expect(result.schedule!.nextPlanId, a);
+      final outbox = await scheduleOutbox();
+      expect(outbox, hasLength(1));
+      expect(outbox.single.baseVersion, 2);
+
+      now = now.add(const Duration(minutes: 1));
+      await train(b);
+      projection = await repository.readProjection();
+      expect(projection.nextInSequence(), c);
+    });
+
+    test('set next refuses an archived plan', () async {
+      final slots = await abc();
+      await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+      );
+      final archived = (await training.readPlan(slots[1].planId!))!;
+      await training.archivePlan(archived.planId);
+      final result = await repository.applySequenceAction(
+        SequenceAction.setNext(archived.planId),
+      );
+      expect(result.applied, isFalse);
+    });
+
+    test('switching to a cycle drops pointer and goal', () async {
+      final slots = await abc();
+      await repository.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: slots,
+        weeklyGoal: 4,
+        nextPlanId: slots[1].planId,
+      );
+      final cycle = await repository.saveRhythm(
+        mode: TrainingScheduleMode.cycle,
+        slots: slots,
+      );
+      expect(cycle.nextPlanId, isNull);
+      expect(cycle.weeklyGoal, isNull);
+      expect(cycle.toJson()['weeklyGoal'], isNull);
+    });
+  });
 }

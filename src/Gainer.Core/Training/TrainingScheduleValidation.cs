@@ -6,6 +6,10 @@ public static class TrainingScheduleValidation
     public const int MinimumCycleSlots = 1;
     public const int MaximumCycleSlots = 28;
     public const int WeeklySlots = 7;
+    public const int MinimumSequencePlans = 1;
+    public const int MaximumSequencePlans = 28;
+    public const int MinimumWeeklyGoal = 1;
+    public const int MaximumWeeklyGoal = 7;
     public const int MinimumShiftDays = 1;
     public const int MaximumShiftDays = 31;
     public const int MaximumShiftsAndExceptions = 1_000;
@@ -26,15 +30,21 @@ public static class TrainingScheduleValidation
 
         if (!TrainingScheduleModes.TryParse(schedule.Mode, out TrainingScheduleMode mode))
         {
-            errors[nameof(TrainingScheduleValues.Mode)] = "The mode must be 'cycle' or 'weekly'.";
+            errors[nameof(TrainingScheduleValues.Mode)] = "The mode must be 'cycle', 'weekly' or 'sequence'.";
         }
         else if (mode == TrainingScheduleMode.Cycle)
         {
             ValidateCycle(schedule, slots, errors);
+            ValidateNoSequenceFields(schedule, errors);
+        }
+        else if (mode == TrainingScheduleMode.Weekly)
+        {
+            ValidateWeekly(schedule, slots, shifts, errors);
+            ValidateNoSequenceFields(schedule, errors);
         }
         else
         {
-            ValidateWeekly(schedule, slots, shifts, errors);
+            ValidateSequence(schedule, slots, shifts, exceptions, errors);
         }
 
         ValidateSlots(slots, errors);
@@ -55,6 +65,7 @@ public static class TrainingScheduleValidation
             Slots = slots.ToArray(),
             Shifts = shifts.ToArray(),
             Exceptions = exceptions.ToArray(),
+            NextSetAtUtc = schedule.NextSetAtUtc is { } setAt ? WorkoutValidation.ToUtc(setAt) : null,
         };
     }
 
@@ -91,6 +102,69 @@ public static class TrainingScheduleValidation
         if (shifts.Count > 0)
         {
             errors[nameof(TrainingScheduleValues.Shifts)] = "Only a cycle can be shifted.";
+        }
+    }
+
+    /// <summary>
+    /// A sequence orders 1 to 28 distinct plans without rest days, anchor, shifts or exceptions; the pointer to the next
+    /// plan names one of them and comes with its time; the weekly goal is 1 to 7 days.
+    /// </summary>
+    private static void ValidateSequence(
+        TrainingScheduleValues schedule,
+        IReadOnlyList<TrainingScheduleSlotValues> slots,
+        IReadOnlyList<TrainingScheduleShiftValues> shifts,
+        IReadOnlyList<TrainingScheduleExceptionValues> exceptions,
+        Dictionary<string, string> errors)
+    {
+        if (slots.Count is < MinimumSequencePlans or > MaximumSequencePlans)
+        {
+            errors[nameof(TrainingScheduleValues.Slots)] =
+                $"A sequence must contain between {MinimumSequencePlans} and {MaximumSequencePlans} plans.";
+        }
+        else if (slots.Any(item => item?.PlanId is null))
+        {
+            errors[nameof(TrainingScheduleValues.Slots)] = "Every slot of a sequence must reference a plan.";
+        }
+        else if (slots.Select(item => item.PlanId).Distinct().Count() != slots.Count)
+        {
+            errors[nameof(TrainingScheduleValues.Slots)] = "A sequence can contain each plan only once.";
+        }
+        if (schedule.AnchorDate is not null)
+        {
+            errors[nameof(TrainingScheduleValues.AnchorDate)] = "A sequence has no anchor date.";
+        }
+        if (shifts.Count > 0)
+        {
+            errors[nameof(TrainingScheduleValues.Shifts)] = "Only a cycle can be shifted.";
+        }
+        if (exceptions.Count > 0)
+        {
+            errors[nameof(TrainingScheduleValues.Exceptions)] = "A sequence has no dates to move or skip.";
+        }
+        if ((schedule.NextPlanId is null) != (schedule.NextSetAtUtc is null))
+        {
+            errors[nameof(TrainingScheduleValues.NextPlanId)] = "The next plan and the time it was set go together.";
+        }
+        else if (schedule.NextPlanId is { } next && slots.All(item => item?.PlanId != next))
+        {
+            errors[nameof(TrainingScheduleValues.NextPlanId)] = "The next plan must be one of the sequence.";
+        }
+        if (schedule.WeeklyGoal is < MinimumWeeklyGoal or > MaximumWeeklyGoal)
+        {
+            errors[nameof(TrainingScheduleValues.WeeklyGoal)] =
+                $"The weekly goal must be between {MinimumWeeklyGoal} and {MaximumWeeklyGoal} days.";
+        }
+    }
+
+    private static void ValidateNoSequenceFields(TrainingScheduleValues schedule, Dictionary<string, string> errors)
+    {
+        if (schedule.NextPlanId is not null || schedule.NextSetAtUtc is not null)
+        {
+            errors[nameof(TrainingScheduleValues.NextPlanId)] = "Only a sequence has a next plan.";
+        }
+        if (schedule.WeeklyGoal is not null)
+        {
+            errors[nameof(TrainingScheduleValues.WeeklyGoal)] = "Only a sequence has a weekly goal.";
         }
     }
 

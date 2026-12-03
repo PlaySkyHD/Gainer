@@ -135,6 +135,15 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     if (changed && mounted) await _viewModel.refreshToday();
   }
 
+  Future<void> _applySequenceAction(SequenceAction action) async {
+    final changed = await applySequenceAction(
+      context,
+      repository: widget.repository,
+      action: action,
+    );
+    if (changed && mounted) await _viewModel.refreshToday();
+  }
+
   Future<void> _open(Workout workout) => _openById(workout.workoutId);
 
   Future<void> _openById(String workoutId) async {
@@ -298,6 +307,7 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               onOpenCardio: _openCardio,
               onStartPlan: _startPlan,
               onTodayActions: _openTodayActions,
+              onSequenceAction: _applySequenceAction,
             ),
             TrainingSegment.plans => TrainingPlansSection(
               repository: widget.repository,

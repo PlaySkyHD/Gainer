@@ -15,7 +15,7 @@ const _day = '2026-11-29';
 
 void main() {
   test('Protokoll 10 kennt die Tagesaktivität', () {
-    expect(nativeSyncProtocolVersion, 10);
+    expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(10));
     expect(
       SyncPayloadCodec.aggregateTypeForResource('DailyActivityDay'),
       dailyActivityAggregateType,

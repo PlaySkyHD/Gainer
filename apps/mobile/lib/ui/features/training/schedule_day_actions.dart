@@ -6,6 +6,9 @@ import '../../core/components/components.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_format.dart';
 
+/// Beschriftung der Aktion „Überspringen“ in Menü und Kontext-Sheet.
+const _skipLabel = 'Überspringen';
+
 /// Tagesaktion eines geplanten Trainings, wie sie das Menü „…“ der Karte
 /// „Heute“ und das Kontext-Sheet anbieten.
 enum ScheduledTrainingChoice { move, skip, catchUp, continueFromToday, undo }
@@ -75,6 +78,130 @@ bool _allows(
   };
 }
 
+/// Pull-down-Abschnitte der Reihenfolge (Spec „Überspringen und als
+/// Nächstes festlegen“): „Überspringen“ mit dem dann folgenden Plan als
+/// Untertitel, sofern es einen anderen gibt, und „Als Nächstes festlegen“
+/// mit den aktiven Plänen der Liste, der aktuelle mit Haken. Leer, wenn
+/// nichts dran ist. Verschieben und Nachholen gibt es hier nicht.
+List<GainerMenuSection> sequenceMenuSections(
+  TrainingScheduleProjection projection,
+  ValueChanged<SequenceAction> onAction,
+) {
+  final current = projection.nextInSequence();
+  if (current == null) return const [];
+  final skipTarget = projection.sequenceSkipTarget();
+  return [
+    if (skipTarget != null)
+      GainerMenuSection(
+        items: [
+          GainerMenuItem(
+            key: const ValueKey('sequence-skip'),
+            label: _skipLabel,
+            icon: CupertinoIcons.forward_end,
+            subtitle: 'Danach: ${projection.planName(skipTarget)}',
+            onPressed: () => onAction(SequenceAction.skip(current)),
+          ),
+        ],
+      ),
+    GainerMenuSection(
+      title: 'Als Nächstes festlegen',
+      items: [
+        for (final planId in projection.sequencePlans)
+          GainerMenuItem(
+            key: ValueKey('sequence-next-$planId'),
+            label: projection.planName(planId),
+            checked: planId == current,
+            onPressed: () => onAction(SequenceAction.setNext(planId)),
+          ),
+      ],
+    ),
+  ];
+}
+
+/// Auswahl im Kontext-Sheet der Reihenfolge.
+enum _SequenceChoice { skip, setNext }
+
+/// Kontext-Sheet der Reihenfolge für langes Drücken und die VoiceOver-Aktion
+/// „Tagesaktionen“: dieselben Aktionen wie [sequenceMenuSections].
+/// „Überspringen“ nennt den dann folgenden Plan als Hinweis; „Als Nächstes
+/// festlegen…“ öffnet wie „Verschieben…“ ein zweites Sheet mit den aktiven
+/// Plänen der Liste, der aktuelle mit Haken. Liefert die gewählte Aktion oder
+/// null ohne Auswahl bzw. wenn nichts dran ist.
+Future<SequenceAction?> chooseSequenceAction(
+  BuildContext context,
+  TrainingScheduleProjection projection,
+) async {
+  final current = projection.nextInSequence();
+  if (current == null) return null;
+  final skipTarget = projection.sequenceSkipTarget();
+  final chosen = await showGainerActionSheet<_SequenceChoice>(
+    context: context,
+    title: 'Als Nächstes: ${projection.planName(current)}',
+    groups: [
+      [
+        if (skipTarget != null)
+          GainerSheetAction(
+            label: _skipLabel,
+            icon: CupertinoIcons.forward_end,
+            value: _SequenceChoice.skip,
+            hint: 'Danach: ${projection.planName(skipTarget)}',
+          ),
+        const GainerSheetAction(
+          label: 'Als Nächstes festlegen…',
+          icon: CupertinoIcons.list_number,
+          value: _SequenceChoice.setNext,
+        ),
+      ],
+    ],
+  );
+  if (chosen == null || !context.mounted) return null;
+  if (chosen == _SequenceChoice.skip) return SequenceAction.skip(current);
+
+  final planId = await showGainerActionSheet<String>(
+    context: context,
+    title: 'Als Nächstes festlegen',
+    groups: [
+      [
+        for (final planId in projection.sequencePlans)
+          GainerSheetAction(
+            label: projection.planName(planId),
+            icon: planId == current
+                ? CupertinoIcons.checkmark
+                : CupertinoIcons.flame,
+            value: planId,
+            hint: planId == current ? 'Ist gerade als Nächstes dran.' : null,
+          ),
+      ],
+    ],
+  );
+  return planId == null ? null : SequenceAction.setNext(planId);
+}
+
+/// Führt eine Tagesaktion der Reihenfolge sofort aus, ohne weiteres Sheet.
+/// Hat sich „als Nächstes“ seit dem Öffnen geändert, erklärt ein Hinweis,
+/// dass nichts geändert wurde. Liefert true, wenn neu geladen werden soll.
+Future<bool> applySequenceAction(
+  BuildContext context, {
+  required TrainingLogRepository repository,
+  required SequenceAction action,
+}) async {
+  try {
+    final result = await repository.schedule.applySequenceAction(action);
+    if (!result.applied && context.mounted) {
+      await _showNotChanged(context, result.message!);
+    }
+    return true;
+  } catch (error) {
+    if (context.mounted) {
+      await _showNotChanged(
+        context,
+        planErrorMessage(error, 'Der Rhythmus konnte nicht geändert werden.'),
+      );
+    }
+    return false;
+  }
+}
+
 /// Tagesaktionen für ein geplantes Training (D7). Ohne vorab gewählte Aktion
 /// zeigt es ein Kontext-Sheet (langes Drücken, VoiceOver); hat das Menü „…“
 /// sie schon gewählt ([choice]), wird sie nach erneuter Prüfung direkt
@@ -141,7 +268,7 @@ List<List<GainerSheetAction<ScheduledTrainingChoice>>> _mainGroups(
         ),
       if (has(ScheduleActionKind.skip))
         const GainerSheetAction(
-          label: 'Überspringen',
+          label: _skipLabel,
           icon: CupertinoIcons.forward_end,
           value: ScheduledTrainingChoice.skip,
           hint: 'Alle anderen Tage bleiben, wie sie sind.',

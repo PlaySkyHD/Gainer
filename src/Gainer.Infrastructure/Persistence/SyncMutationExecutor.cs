@@ -608,10 +608,14 @@ public sealed class SyncMutationExecutor(
         DateOnly? ValidFrom,
         IReadOnlyList<TrainingScheduleSlotValues>? Slots,
         IReadOnlyList<TrainingScheduleShiftValues>? Shifts,
-        IReadOnlyList<TrainingScheduleExceptionValues>? Exceptions)
+        IReadOnlyList<TrainingScheduleExceptionValues>? Exceptions,
+        Guid? NextPlanId = null,
+        DateTime? NextSetAtUtc = null,
+        int? WeeklyGoal = null)
     {
         public TrainingScheduleValues ToValues() =>
-            new(ScheduleId, Mode ?? string.Empty, AnchorDate, ValidFrom!.Value, Slots!, Shifts!, Exceptions!);
+            new(ScheduleId, Mode ?? string.Empty, AnchorDate, ValidFrom!.Value, Slots!, Shifts!, Exceptions!,
+                NextPlanId, NextSetAtUtc, WeeklyGoal);
     }
     private sealed record DeleteTrainingSchedulePayload(Guid ScheduleId, long BaseVersion);
     private sealed record SaveNutritionDayPayload(

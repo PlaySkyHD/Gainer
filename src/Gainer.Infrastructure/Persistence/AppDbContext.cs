@@ -1164,10 +1164,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         {
             schedule.ToTable("training_schedules", DatabaseSchemas.Training, table =>
             {
-                table.HasCheckConstraint("CK_training_schedules_mode", "\"Mode\" IN ('cycle', 'weekly')");
+                table.HasCheckConstraint("CK_training_schedules_mode", "\"Mode\" IN ('cycle', 'weekly', 'sequence')");
                 table.HasCheckConstraint(
                     "CK_training_schedules_anchor",
                     "(\"Mode\" = 'cycle') = (\"AnchorDate\" IS NOT NULL)");
+                table.HasCheckConstraint(
+                    "CK_training_schedules_sequence_fields",
+                    "(\"Mode\" = 'sequence') OR (\"NextPlanId\" IS NULL AND \"NextSetAtUtc\" IS NULL AND \"WeeklyGoal\" IS NULL)");
+                table.HasCheckConstraint(
+                    "CK_training_schedules_next_plan",
+                    "(\"NextPlanId\" IS NULL) = (\"NextSetAtUtc\" IS NULL)");
+                table.HasCheckConstraint(
+                    "CK_training_schedules_weekly_goal",
+                    "\"WeeklyGoal\" IS NULL OR \"WeeklyGoal\" BETWEEN 1 AND 7");
             });
             schedule.HasKey(item => item.Id);
             schedule.Property(item => item.UserId).ValueGeneratedNever();

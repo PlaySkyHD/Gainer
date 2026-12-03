@@ -37,6 +37,7 @@ Map<String, Object?> projectFixtureCase(Map<String, Object?> testCase) {
     localDayOf: berlinDayOf,
   );
   final next = projection.nextPlannedAfter(today);
+  final progress = projection.weekProgress();
   return {
     'effectiveCycleIndex': projection.schedule?.effectiveCycleIndex(today),
     'nextPlanned': next == null
@@ -77,12 +78,22 @@ Map<String, Object?> projectFixtureCase(Map<String, Object?> testCase) {
           ],
         },
     ],
+    // Plan-IDs der Fixture sind zugleich die Namen.
+    'nextInSequence': projection.nextInSequence(),
+    'weekProgress': progress == null
+        ? null
+        : {
+            'done': progress.done,
+            'goal': progress.goal,
+            'weekStart': progress.weekStart.toIso(),
+          },
   };
 }
 
 TrainingSchedule? _schedule(Map<String, Object?>? json) {
   if (json == null) return null;
   final anchor = json['anchorDate'] as String?;
+  final nextSet = json['nextSetAtUtc'] as String?;
   return TrainingSchedule(
     scheduleId: 'schedule',
     mode: TrainingScheduleMode.fromWire(json['mode']),
@@ -100,6 +111,9 @@ TrainingSchedule? _schedule(Map<String, Object?>? json) {
       for (final item in fixtureList(json['exceptions']))
         TrainingScheduleException.fromJson(item! as Map<String, Object?>),
     ],
+    nextPlanId: json['nextPlanId'] as String?,
+    nextSetAtUtc: nextSet == null ? null : DateTime.parse(nextSet),
+    weeklyGoal: (json['weeklyGoal'] as num?)?.toInt(),
   );
 }
 

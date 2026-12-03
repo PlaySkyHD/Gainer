@@ -36,10 +36,15 @@ class GainerSwipeToDelete extends StatelessWidget {
     required this.onDeleted,
     required this.child,
     this.label = 'Löschen',
+    this.semanticsActions = const {},
     super.key,
   });
 
   final Key dismissKey;
+
+  /// Weitere VoiceOver-Aktionen der Zeile, etwa „Nach oben“ und „Nach
+  /// unten“ zum Umsortieren; sie stehen vor [label].
+  final Map<CustomSemanticsAction, VoidCallback> semanticsActions;
 
   /// Liefert true, wenn wirklich gelöscht werden soll.
   final Future<bool> Function() confirm;
@@ -87,6 +92,7 @@ class GainerSwipeToDelete extends StatelessWidget {
     return Semantics(
       container: true,
       customSemanticsActions: {
+        ...semanticsActions,
         CustomSemanticsAction(label: label): _deleteViaSemantics,
       },
       child: dismissible,

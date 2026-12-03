@@ -412,6 +412,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (changed) await _reload();
   }
 
+  Future<void> _applySequenceAction(SequenceAction action) async {
+    final changed = await applySequenceAction(
+      context,
+      repository: widget.training,
+      action: action,
+    );
+    if (changed) await _reload();
+  }
+
   Future<void> _openWorkout(Workout workout) async {
     await openWorkoutScreen(
       context,
@@ -598,6 +607,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     onResume: _resume,
     onSetup: _openSchedule,
     onActions: _openActions,
+    onSequenceAction: _applySequenceAction,
     onOpenWorkout: _openWorkout,
     onOpenCardio: widget.cardio == null ? null : _openCardio,
     onOpenNutrition: () =>
