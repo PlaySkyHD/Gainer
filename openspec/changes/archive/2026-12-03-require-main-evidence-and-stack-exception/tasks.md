@@ -6,4 +6,4 @@
 
 ## 2. Validierung
 - [x] 2.1 `python3 scripts/check_skill_layers.py --write-registry`, danach `python3 scripts/check_skill_layers.py` und `python3 -m unittest discover -s tests/skills -p 'test_*.py'` grün.
-- [ ] 2.2 `openspec validate require-main-evidence-and-stack-exception --strict` grün; nach dem Archivieren `openspec validate --specs --strict` grün.
+- [x] 2.2 `openspec validate require-main-evidence-and-stack-exception --strict` grün; nach dem Archivieren `openspec validate --specs --strict` grün.
