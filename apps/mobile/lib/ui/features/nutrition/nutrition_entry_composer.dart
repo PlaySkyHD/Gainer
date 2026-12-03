@@ -593,7 +593,8 @@ class _AmountStep extends StatelessWidget {
           protein: !knowsProtein || protein == null ? null : _fmtGrams(protein),
           showProtein: knowsProtein,
         ),
-        // Makros dieser Menge mit Farbmarken (R5 D.2), nur bekannte.
+        // Übrige Makros dieser Menge mit Farbmarken (R5 D.2), nur bekannte;
+        // Protein steht schon hervorgehoben darüber.
         if (_PortionMacros.knownIn(food.per100Grams).isNotEmpty) ...[
           const SizedBox(height: GainerSpacing.s),
           _PortionMacros(per100Grams: food.per100Grams, portion: portion),
@@ -735,6 +736,7 @@ class _AmountFigures extends StatelessWidget {
               unit: 'g',
               label: 'Protein',
               spokenUnit: 'Gramm',
+              macro: GainerMacro.protein,
             ),
           ),
         ],
@@ -743,16 +745,17 @@ class _AmountFigures extends StatelessWidget {
   );
 }
 
-/// Makros der gewählten Menge (R5 D.2): „■ Protein 25 g  ■ Kohlenhydrate
+/// Übrige Makros der gewählten Menge (R5 D.2, Council R4): „■ Kohlenhydrate
 /// 50 g  ■ Fett 12,5 g“ in `meta` Sekundärtext, vor jedem Namen die
-/// Farbmarke ([GainerMacroDot]). Die Marken trennen die Makros; ein „·“
-/// dazwischen stünde beim Umbruch am Zeilenende. Feste Reihenfolge, nur
-/// Makros, die das Lebensmittel kennt; ohne gültige Menge steht „–“. Reicht
-/// die Breite nicht, bricht die Zeile zwischen den Makros um, die Marke
-/// bleibt beim Namen.
+/// Farbmarke ([GainerMacroDot]). Protein steht schon hervorgehoben neben den
+/// Kalorien und fehlt hier, damit es nicht doppelt erscheint. Die Marken
+/// trennen die Makros; ein „·“ dazwischen stünde beim Umbruch am
+/// Zeilenende. Feste Reihenfolge, nur Makros, die das Lebensmittel kennt;
+/// ohne gültige Menge steht „–“. Reicht die Breite nicht, bricht die Zeile
+/// zwischen den Makros um, die Marke bleibt beim Namen.
 ///
 /// VoiceOver liest die Zeile als ein Element ohne die Marken: „Makros dieser
-/// Menge: Protein 25 Gramm, Kohlenhydrate 50 Gramm, Fett 12,5 Gramm“.
+/// Menge: Kohlenhydrate 50 Gramm, Fett 12,5 Gramm“.
 class _PortionMacros extends StatelessWidget {
   const _PortionMacros({required this.per100Grams, required this.portion});
 
@@ -762,7 +765,6 @@ class _PortionMacros extends StatelessWidget {
   final NutritionTotals? portion;
 
   static const _names = {
-    GainerMacro.protein: 'Protein',
     GainerMacro.carbohydrate: 'Kohlenhydrate',
     GainerMacro.fat: 'Fett',
   };
@@ -775,9 +777,10 @@ class _PortionMacros extends StatelessWidget {
         GainerMacro.fat => totals.fatGrams,
       };
 
-  /// Makros, die [per100Grams] kennt, in fester Reihenfolge.
+  /// Makros der Zeile, die [per100Grams] kennt, in fester Reihenfolge; ohne
+  /// Protein, das hervorgehoben darüber steht.
   static List<GainerMacro> knownIn(NutritionTotals per100Grams) => [
-    for (final macro in GainerMacro.values)
+    for (final macro in _names.keys)
       if (_grams(per100Grams, macro) != null) macro,
   ];
 
@@ -845,6 +848,7 @@ class _AmountFigure extends StatelessWidget {
     required this.unit,
     required this.label,
     required this.spokenUnit,
+    this.macro,
     super.key,
   });
 
@@ -853,10 +857,19 @@ class _AmountFigure extends StatelessWidget {
   final String label;
   final String spokenUnit;
 
+  /// Makro der Anzeige: seine Farbmarke steht vor dem Namen, wie in der
+  /// Makrozeile darunter.
+  final GainerMacro? macro;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final number = value;
+    final name = Text(
+      label,
+      style: GainerTypography.footnote.copyWith(color: colors.secondaryText),
+    );
+    final mark = macro;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -869,12 +882,16 @@ class _AmountFigure extends StatelessWidget {
               : '$label $number $spokenUnit',
         ),
         ExcludeSemantics(
-          child: Text(
-            label,
-            style: GainerTypography.footnote.copyWith(
-              color: colors.secondaryText,
-            ),
-          ),
+          child: mark == null
+              ? name
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GainerMacroDot(mark),
+                    const SizedBox(width: GainerMacroDot.gap),
+                    Flexible(child: name),
+                  ],
+                ),
         ),
       ],
     );

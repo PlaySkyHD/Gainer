@@ -80,17 +80,17 @@ Jede Mahlzeit im Tab „Essen“ SHALL einen Kopf mit ihrem Namen als Überschri
 
 ### Requirement: Makros der Portion
 
-Der Mengenschritt SHALL unter Kalorien und Protein die Makros der gewählten Menge zeigen: Protein, Kohlenhydrate und Fett in fester Reihenfolge, jedes mit Farbmarke (8 × 8 pt) vor Name und Gramm, nur Makros, die das Lebensmittel kennt. Die Farbe MUST NOT allein informieren; Name und Wert stehen immer als Text. VoiceOver SHALL die Zeile als ein Element ohne die Marken lesen. Ändert der Nutzer die Menge, folgen die Werte.
+Der Mengenschritt SHALL Protein hervorgehoben neben den Kalorien zeigen, mit Farbmarke vor dem Namen, und darunter eine Zeile mit den übrigen Makros der gewählten Menge: Kohlenhydrate und Fett in fester Reihenfolge, je mit Farbmarke (8 × 8 pt) vor Name und Gramm, nur bekannte. Protein MUST NOT doppelt stehen. Die Farbe MUST NOT allein informieren; Name und Wert stehen als Text. VoiceOver SHALL die Zeile als ein Element ohne die Marken lesen. Ändert der Nutzer die Menge, folgen die Werte.
 
 #### Scenario: Skyr für die Snacks
 - **GIVEN** „Skyr natur“ hat je 100 g 10 g Protein, 20 g Kohlenhydrate und 5 g Fett
 - **WHEN** der Nutzer ihn mit 250 g im Mengenschritt öffnet
-- **THEN** stehen „Protein 25 g“, „Kohlenhydrate 50 g“ und „Fett 12,5 g“ je mit Farbmarke, und VoiceOver liest „Makros dieser Menge: Protein 25 Gramm, Kohlenhydrate 50 Gramm, Fett 12,5 Gramm“
+- **THEN** steht „25 g Protein“ hervorgehoben neben den Kalorien, die Zeile darunter zeigt „Kohlenhydrate 50 g“ und „Fett 12,5 g“ je mit Farbmarke, und VoiceOver liest sie als „Makros dieser Menge: Kohlenhydrate 50 Gramm, Fett 12,5 Gramm“
 
 #### Scenario: Nur bekannte Makros
 - **GIVEN** ein Lebensmittel kennt nur Kohlenhydrate
 - **WHEN** der Mengenschritt öffnet
-- **THEN** steht nur „Kohlenhydrate“ mit Farbmarke in der Zeile
+- **THEN** steht nur „Kohlenhydrate“ mit Farbmarke in der Zeile; kennt es nur Protein, entfällt die Zeile
 
 ### Requirement: Rückgängig nach schnellem Hinzufügen
 
