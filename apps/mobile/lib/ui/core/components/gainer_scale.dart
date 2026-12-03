@@ -13,12 +13,18 @@ enum GainerScaleEmphasis {
   lead,
 
   /// Segmentskala für Pausenleiste und Pausentimer: Spur 4 pt in
-  /// [GainerScale.segments] Zellen mit 2 pt Lücke, Füllung Signal,
+  /// [GainerScale.segments] Zellen mit 2 pt Lücke, Füllung Signal, bei
+  /// `style.gradient` mit Verlauf `gradientStart` → `signal` (R5 D.8),
   /// Zeiger 2 × 12, keine Teilstriche.
   segmented,
 
-  /// Nebenskala (Makros, Wasser): Spur 4 pt, Füllung `macro`, Zeiger 2 × 12.
+  /// Nebenskala (Wasser, neutrale Werte): Spur 4 pt, Füllung `macro`,
+  /// Zeiger 2 × 12.
   secondary,
+
+  /// Makroskala (R5 D.2): Spur 6 pt mit Radius 1, Füllung in der
+  /// Domänenfarbe [GainerScale.fill], Zeiger 2 × 14. Keine Signalfläche.
+  macro,
 }
 
 /// Gerades Band mit Teilstrichen und Zeiger statt Ring oder Balken
@@ -46,12 +52,17 @@ class GainerScale extends StatefulWidget {
     this.startLabel,
     this.endLabel,
     this.animateFromZero = false,
+    this.fill,
     super.key,
   });
 
   /// Anteil am Ziel; über 1 heißt über dem Ziel.
   final double progress;
   final GainerScaleEmphasis emphasis;
+
+  /// Füllung der Makroskala, etwa `colors.protein`; über dem Ziel gilt
+  /// `warning`. Andere Skalen wählen ihre Füllung selbst.
+  final Color? fill;
 
   /// Zellen der Segmentskala, etwa eine je 30 s Pause.
   final int? segments;
@@ -144,18 +155,34 @@ class _GainerScaleState extends State<GainerScale>
     super.dispose();
   }
 
+  /// Füllung: über dem Ziel Warnung, sonst je Gewicht.
+  Color _fill(GainerColors colors, {required bool exceeded}) =>
+      switch (widget.emphasis) {
+        _ when exceeded => colors.warning,
+        GainerScaleEmphasis.secondary => colors.macro,
+        GainerScaleEmphasis.macro => widget.fill ?? colors.macro,
+        _ => colors.signal,
+      };
+
+  /// Verlauf des Pausenbalkens (R5 D.8): nur Segmentskala, unter dem Ziel
+  /// und wo der Stil ihn zeigt.
+  List<Color>? _gradient(GainerColors colors, {required bool exceeded}) {
+    if (exceeded || widget.emphasis != GainerScaleEmphasis.segmented) {
+      return null;
+    }
+    if (!colors.style.gradient) return null;
+    return [colors.gradientStart, colors.signal];
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final emphasis = widget.emphasis;
     final exceeded = widget.progress > 1;
     final lead = emphasis == GainerScaleEmphasis.lead;
-    final fill = switch (emphasis) {
-      _ when exceeded => colors.warning,
-      GainerScaleEmphasis.secondary => colors.macro,
-      _ => colors.signal,
-    };
-    final signal = !exceeded && emphasis != GainerScaleEmphasis.secondary;
+    final fill = _fill(colors, exceeded: exceeded);
+    final signal =
+        !exceeded && (lead || emphasis == GainerScaleEmphasis.segmented);
     final geometry = _ScaleGeometry.of(emphasis);
     Widget scale = SizedBox(
       width: double.infinity,
@@ -172,6 +199,7 @@ class _GainerScaleState extends State<GainerScale>
                 : 1,
             track: colors.track,
             fill: fill,
+            gradient: _gradient(colors, exceeded: exceeded),
             // Die Kontur gilt nur für Signalflächen und ist dunkel ohne
             // „Kontrast erhöhen“ gleich dem Signal, also unsichtbar.
             edge: signal && colors.signalEdge != colors.signal
@@ -248,6 +276,12 @@ class _ScaleGeometry {
       needle: GainerSizes.needleHeight,
       ticks: true,
     ),
+    GainerScaleEmphasis.macro => const _ScaleGeometry(
+      track: 6,
+      radius: GainerRadii.scaleSmall,
+      needle: GainerSizes.needleHeightMacro,
+      ticks: false,
+    ),
     _ => const _ScaleGeometry(
       track: 4,
       radius: GainerRadii.scaleSmall,
@@ -291,6 +325,7 @@ class _ScalePainter extends CustomPainter {
     required this.segments,
     required this.track,
     required this.fill,
+    required this.gradient,
     required this.edge,
     required this.needle,
     required this.tick,
@@ -303,6 +338,10 @@ class _ScalePainter extends CustomPainter {
   final int segments;
   final Color track;
   final Color fill;
+
+  /// Verlauf über die volle Breite, den die Füllung freilegt; null ohne
+  /// Verlauf.
+  final List<Color>? gradient;
 
   /// Kontur der Signalfüllung; null ohne sichtbare Kontur.
   final Color? edge;
@@ -335,7 +374,9 @@ class _ScalePainter extends CustomPainter {
     }
 
     final trackPaint = Paint()..color = track;
-    final fillPaint = Paint()..color = fill;
+    final fillPaint = _fillPaint(
+      Rect.fromLTRB(0, top, width, geometry.trackBottom),
+    );
     final edgeColor = edge;
     for (final cell in cells) {
       canvas.drawRRect(cell, trackPaint);
@@ -390,6 +431,13 @@ class _ScalePainter extends CustomPainter {
     );
   }
 
+  /// Füllung als Farbe oder, mit [gradient], als Verlauf über [bounds].
+  Paint _fillPaint(Rect bounds) {
+    final stops = gradient;
+    if (stops == null) return Paint()..color = fill;
+    return Paint()..shader = LinearGradient(colors: stops).createShader(bounds);
+  }
+
   @override
   bool shouldRepaint(_ScalePainter old) =>
       old.progress != progress ||
@@ -398,7 +446,17 @@ class _ScalePainter extends CustomPainter {
       old.segments != segments ||
       old.track != track ||
       old.fill != fill ||
+      !_sameColors(old.gradient, gradient) ||
       old.edge != edge ||
       old.needle != needle ||
       old.tick != tick;
+}
+
+bool _sameColors(List<Color>? a, List<Color>? b) {
+  if (a == null || b == null) return a == b;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

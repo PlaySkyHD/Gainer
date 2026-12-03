@@ -254,6 +254,62 @@ void main() {
     });
   }
 
+  expectR5GoldenVariants(
+    'gainer_selection',
+    () => SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              GainerChoiceChip(
+                label: 'Heute',
+                selected: true,
+                expand: false,
+                onTap: () {},
+              ),
+              const SizedBox(width: GainerSpacing.xs),
+              GainerChoiceChip(
+                label: 'Gestern',
+                selected: false,
+                expand: false,
+                onTap: () {},
+              ),
+            ],
+          ),
+          const SizedBox(height: GainerSpacing.s),
+          GainerSegmentedControl<int>(
+            options: const {0: 'Tagebuch', 1: 'Pläne', 2: 'Statistik'},
+            value: 1,
+            onChanged: (_) {},
+          ),
+          const SizedBox(height: GainerSpacing.s),
+          GainerCalendar(
+            value: DateTime(2026, 12, 9),
+            today: DateTime(2026, 12, 2),
+            onChanged: (_) {},
+          ),
+          const SizedBox(height: GainerSpacing.s),
+          GainerFloatingTabBar(
+            items: const [
+              GainerTabItem(
+                label: 'Übersicht',
+                icon: CupertinoIcons.square_grid_2x2,
+              ),
+              GainerTabItem(label: 'Check-in', icon: CupertinoIcons.gauge),
+              GainerTabItem(label: 'Essen', icon: CupertinoIcons.cart),
+              GainerTabItem(label: 'Training', icon: CupertinoIcons.flame),
+              GainerTabItem(label: 'Mehr', icon: CupertinoIcons.ellipsis),
+            ],
+            currentIndex: 3,
+            onTap: (_) {},
+          ),
+        ],
+      ),
+    ),
+    size: const Size(390, 760),
+  );
+
   testWidgets('Mitternacht dunkel: Tönung und Mint-Rahmen', (tester) async {
     final colors = GainerColorWorlds.mitternacht.palettes(Brightness.dark).page;
     expect(colors.selectionFill, const Color(0xFF142F31));

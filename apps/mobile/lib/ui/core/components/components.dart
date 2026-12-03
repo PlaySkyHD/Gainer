@@ -3,6 +3,7 @@ library;
 
 export 'gainer_action_sheet.dart';
 export 'gainer_calendar.dart';
+export 'gainer_calorie_arc.dart';
 export 'gainer_card.dart';
 export 'gainer_choice_chip.dart';
 export 'gainer_clipboard.dart';
@@ -19,6 +20,7 @@ export 'gainer_haptics.dart';
 export 'gainer_kennung.dart';
 export 'gainer_list_row.dart';
 export 'gainer_load_error.dart';
+export 'gainer_macro_bar.dart';
 export 'gainer_menu_button.dart';
 export 'gainer_now_panel.dart';
 export 'gainer_numeric_accessory_bar.dart';

@@ -15,9 +15,11 @@ Future<void> _pump(
   bool highContrast = false,
   bool disableAnimations = false,
   bool settle = true,
+  GainerColorWorld world = GainerColorWorlds.standard,
 }) async {
   await tester.pumpWidget(
     displayHarness(
+      world: world,
       brightness: brightness,
       highContrast: highContrast,
       disableAnimations: disableAnimations,
@@ -55,6 +57,12 @@ class _Drawing {
       if (paint.style == PaintingStyle.fill &&
           paint.color.toARGB32() == color.toARGB32())
         rect,
+  ];
+
+  /// Flächen mit Verlauf (Shader statt Farbe).
+  List<Rect> shaded() => [
+    for (final (rect, paint) in _shapes())
+      if (paint.style == PaintingStyle.fill && paint.shader != null) rect,
   ];
 
   List<Rect> stroked(Color color) => [
@@ -107,6 +115,7 @@ void main() {
       (GainerScaleEmphasis.lead, 8.0, 16.0),
       (GainerScaleEmphasis.secondary, 4.0, 12.0),
       (GainerScaleEmphasis.segmented, 4.0, 12.0),
+      (GainerScaleEmphasis.macro, 6.0, 14.0),
     ]) {
       testWidgets(emphasis.name, (tester) async {
         await _pump(
@@ -114,6 +123,7 @@ void main() {
           GainerScale(
             progress: 0.5,
             emphasis: emphasis,
+            fill: emphasis == GainerScaleEmphasis.macro ? light.protein : null,
             segments: emphasis == GainerScaleEmphasis.segmented ? 6 : null,
             semanticsLabel: 'Hälfte',
           ),
@@ -359,6 +369,119 @@ void main() {
       );
       await tester.pump();
       expect(needleX(tester), moreOrLessEquals(_width * 0.1, epsilon: 1));
+    });
+  });
+
+  group('Makroskala (R5 D.2)', () {
+    testWidgets('Füllung in der Makrofarbe, Spur 6 pt mit Radius 1', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        GainerScale(
+          progress: 0.64,
+          emphasis: GainerScaleEmphasis.macro,
+          fill: light.carbohydrate,
+          semanticsLabel: '',
+        ),
+      );
+      final drawing = _draw(tester);
+      final fill = drawing.filled(light.carbohydrate).single;
+      expect(fill.width, moreOrLessEquals(_width * 0.64, epsilon: 1));
+      expect(fill.height, 6);
+      expect(drawing.filled(light.signal), isEmpty);
+      expect(drawing.shaded(), isEmpty);
+      // Keine Signalfläche: Makros sind Domänenfarben.
+      expect(find.byType(GainerSignalSurface), findsNothing);
+    });
+
+    testWidgets('über Ziel: Warnung mit Kerbe', (tester) async {
+      await _pump(
+        tester,
+        GainerScale(
+          progress: 1.1,
+          emphasis: GainerScaleEmphasis.macro,
+          fill: light.fat,
+          semanticsLabel: '',
+        ),
+      );
+      final drawing = _draw(tester);
+      expect(drawing.filled(light.fat), isEmpty);
+      final warning = drawing.filled(light.warning).single;
+      expect(warning.right, moreOrLessEquals(_width - GainerScale.notch));
+    });
+  });
+
+  group('Verlauf (R5 D.8)', () {
+    for (final (label, world, brightness, hc, emphasis, shaded) in [
+      (
+        'Pausenbalken Mitternacht dunkel',
+        GainerColorWorlds.mitternacht,
+        Brightness.dark,
+        false,
+        GainerScaleEmphasis.segmented,
+        true,
+      ),
+      (
+        'Pausenbalken Mitternacht dunkel HC',
+        GainerColorWorlds.mitternacht,
+        Brightness.dark,
+        true,
+        GainerScaleEmphasis.segmented,
+        false,
+      ),
+      (
+        'Pausenbalken Graphit dunkel',
+        GainerColorWorlds.signal,
+        Brightness.dark,
+        false,
+        GainerScaleEmphasis.segmented,
+        false,
+      ),
+      (
+        'Leitskala Mitternacht dunkel bleibt einfarbig',
+        GainerColorWorlds.mitternacht,
+        Brightness.dark,
+        false,
+        GainerScaleEmphasis.lead,
+        false,
+      ),
+    ]) {
+      testWidgets(label, (tester) async {
+        await _pump(
+          tester,
+          GainerScale(
+            progress: 0.5,
+            emphasis: emphasis,
+            segments: emphasis == GainerScaleEmphasis.segmented ? 6 : null,
+            semanticsLabel: 'Pause',
+          ),
+          world: world,
+          brightness: brightness,
+          highContrast: hc,
+        );
+        final drawing = _draw(tester);
+        if (shaded) {
+          expect(drawing.shaded(), isNotEmpty);
+        } else {
+          expect(drawing.shaded(), isEmpty);
+        }
+      });
+    }
+
+    testWidgets('über Ziel ohne Verlauf', (tester) async {
+      await _pump(
+        tester,
+        const GainerScale(
+          progress: 1.2,
+          emphasis: GainerScaleEmphasis.segmented,
+          segments: 6,
+          semanticsLabel: 'Pause',
+        ),
+        world: GainerColorWorlds.mitternacht,
+        brightness: Brightness.dark,
+      );
+      expect(_draw(tester).shaded(), isEmpty);
     });
   });
 
