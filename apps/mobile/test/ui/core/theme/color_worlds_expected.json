@@ -9,7 +9,8 @@
       "name": "Graphit",
       "summary": "Limette · Standard",
       "family": "graphit",
-      "style": "flach",
+      "style": "akzent",
+      "tint": 0.09,
       "signals": {
         "dark": "#CCF82F",
         "darkHC": "#E6FF7A",
@@ -22,6 +23,7 @@
       "summary": "Mint auf Blau wie das App-Symbol",
       "family": "mitternacht",
       "style": "tiefe",
+      "tint": 0.12,
       "signals": {
         "dark": "#3DF2A0",
         "darkHC": "#6FF7BA",
@@ -34,6 +36,7 @@
       "summary": "Lavendel",
       "family": "graphit",
       "style": "flach",
+      "tint": 0.12,
       "signals": {
         "dark": "#D2C4FF",
         "darkHC": "#D2C4FF",
@@ -78,11 +81,11 @@
         "protein": "#6EA0FF",
         "carbohydrate": "#FFC247",
         "fat": "#E879D9",
-        "accentText": "#F2F0EA",
-        "kicker": "#ADA99F",
-        "doneTint": "#14110E",
+        "accentText": "#CCF82F",
+        "kicker": "#CCF82F",
+        "doneTint": "#252611",
         "selectionFill": "#24211D",
-        "selectionFrame": "#F2F0EA",
+        "selectionFrame": "#CCF82F",
         "gradientStart": "#CCF82F"
       },
       "darkSheet": {
@@ -119,11 +122,11 @@
         "protein": "#6EA0FF",
         "carbohydrate": "#FFC247",
         "fat": "#E879D9",
-        "accentText": "#F2F0EA",
-        "kicker": "#B2AEA4",
-        "doneTint": "#1F1C19",
+        "accentText": "#CCF82F",
+        "kicker": "#CCF82F",
+        "doneTint": "#2F301B",
         "selectionFill": "#2E2B27",
-        "selectionFrame": "#F2F0EA",
+        "selectionFrame": "#CCF82F",
         "gradientStart": "#CCF82F"
       },
       "light": {
@@ -242,11 +245,11 @@
         "protein": "#8DB5FF",
         "carbohydrate": "#FFCF6B",
         "fat": "#F294E2",
-        "accentText": "#FFFFFF",
-        "kicker": "#D2CEC5",
+        "accentText": "#E6FF7A",
+        "kicker": "#E6FF7A",
         "doneTint": "#14110E",
         "selectionFill": "#24211D",
-        "selectionFrame": "#FFFFFF",
+        "selectionFrame": "#E6FF7A",
         "gradientStart": "#E6FF7A"
       },
       "darkSheetHC": {
@@ -283,11 +286,11 @@
         "protein": "#8DB5FF",
         "carbohydrate": "#FFCF6B",
         "fat": "#F294E2",
-        "accentText": "#FFFFFF",
-        "kicker": "#D6D2C9",
+        "accentText": "#E6FF7A",
+        "kicker": "#E6FF7A",
         "doneTint": "#1F1C19",
         "selectionFill": "#2E2B27",
-        "selectionFrame": "#FFFFFF",
+        "selectionFrame": "#E6FF7A",
         "gradientStart": "#E6FF7A"
       },
       "window": {
@@ -1038,20 +1041,20 @@
     "signal": {
       "dark": {
         "maxSurfaceStep": 1.06,
-        "accentText": false,
+        "accentText": true,
         "glow": false,
         "glowOpacity": 0.0,
         "gradient": false,
-        "doneTint": false,
+        "doneTint": true,
         "selectionTint": false
       },
       "darkSheet": {
         "maxSurfaceStep": 1.06,
-        "accentText": false,
+        "accentText": true,
         "glow": false,
         "glowOpacity": 0.0,
         "gradient": false,
-        "doneTint": false,
+        "doneTint": true,
         "selectionTint": false
       },
       "light": {
@@ -1074,7 +1077,7 @@
       },
       "darkHC": {
         "maxSurfaceStep": 1.06,
-        "accentText": false,
+        "accentText": true,
         "glow": false,
         "glowOpacity": 0.0,
         "gradient": false,
@@ -1083,7 +1086,7 @@
       },
       "darkSheetHC": {
         "maxSurfaceStep": 1.06,
-        "accentText": false,
+        "accentText": true,
         "glow": false,
         "glowOpacity": 0.0,
         "gradient": false,
@@ -1288,6 +1291,5 @@
       "light": "#2D4A66",
       "lightHC": "#1F3550"
     }
-  },
-  "tint": 0.12
+  }
 }

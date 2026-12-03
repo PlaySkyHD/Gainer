@@ -225,8 +225,8 @@ void main() {
 
   group('Iris gegen Graphit (gleiche Familie)', () {
     for (final palette in paletteCases(GainerColorWorlds.iris)) {
-      test('${palette.name}: nur signal, signalEdge (dunkel ohne HC) und '
-          'gradientStart (flach) unterscheiden sich', () {
+      test('${palette.name}: Neutrale gleich, nur signal, signalEdge (dunkel '
+          'ohne HC) und gradientStart unterscheiden sich', () {
         final c = palette.colors;
         final base = standard[palette.name]!.colors;
         expect(_familyRoles(c), _familyRoles(base));
@@ -236,9 +236,46 @@ void main() {
           palette.darkish && !palette.highContrast ? c.signal : base.signalEdge,
         );
         expect(c.gradientStart, c.signal);
-        expect(c.style, same(base.style));
+      });
+
+      test('${palette.name}: Iris bleibt flach, Tiefe-Rollen fallen zurück '
+          '(Akzent und Tönung gehören zu Graphit)', () {
+        final c = palette.colors;
+        expect(c.style, same(GainerWorldStyle.flat));
+        expect(c.accentText, c.primaryText, reason: 'accentText');
+        expect(c.kicker, c.secondaryText, reason: 'kicker');
+        expect(c.doneTint, c.surface, reason: 'doneTint');
+        expect(c.selectionFill, c.elevatedSurface, reason: 'selectionFill');
+        expect(c.selectionFrame, c.primaryText, reason: 'selectionFrame');
       });
     }
+  });
+
+  group('Graphit dunkel: Limette als Akzent (Council R4 N1)', () {
+    for (final name in ['dark', 'darkSheet', 'darkHC', 'darkSheetHC']) {
+      test('$name: Akzenttext, Kicker und Auswahlrahmen in Limette', () {
+        final c = standard[name]!.colors;
+        expect(c.accentText, c.signal);
+        expect(c.kicker, c.signal);
+        expect(c.selectionFrame, c.signal);
+      });
+    }
+    test('Tönung nur ohne „Kontrast erhöhen“, 9 % Limette über dem Panel', () {
+      expect(hex(standard['dark']!.colors.doneTint), '#252611');
+      expect(hex(standard['darkSheet']!.colors.doneTint), '#2F301B');
+      for (final name in ['darkHC', 'darkSheetHC']) {
+        final c = standard[name]!.colors;
+        expect(c.doneTint, c.surface, reason: name);
+      }
+    });
+    test('Fenster und hell bleiben flach', () {
+      for (final name in ['window', 'windowHC', 'light', 'lightHC']) {
+        final c = standard[name]!.colors;
+        expect(c.style, same(GainerWorldStyle.flat), reason: name);
+        expect(c.accentText, c.primaryText, reason: name);
+        expect(c.doneTint, c.surface, reason: name);
+      }
+    });
   });
 
   group('Bedeutungs-, Status- und Makrofarben', () {
@@ -401,8 +438,9 @@ void _machadoCases() {
   });
 }
 
-/// Rollen, die innerhalb einer Familie fest sind: alles außer `signal`,
-/// `signalEdge` und `gradientStart`.
+/// Neutrale Rollen, die innerhalb einer Familie fest sind: alles außer
+/// `signal`, `signalEdge`, `gradientStart` und den Tiefe-Rollen, die am
+/// Signal der Welt hängen (Graphit dunkel: Limette, Iris: Rückfall).
 List<Object> _familyRoles(GainerColors c) => [
   c.background,
   c.surface,
@@ -424,11 +462,7 @@ List<Object> _familyRoles(GainerColors c) => [
   c.onAccentFill,
   c.macro,
   c.pressShade,
-  c.accentText,
-  c.kicker,
-  c.doneTint,
   c.selectionFill,
-  c.selectionFrame,
   ..._meaningRoles(c),
 ];
 

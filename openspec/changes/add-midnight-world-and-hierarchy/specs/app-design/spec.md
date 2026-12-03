@@ -7,7 +7,7 @@
 
 ### Requirement: Farbrollen
 
-Die App SHALL Farben ausschließlich über benannte Rollen verwenden: Seite, Panel, Feld, Kante, Trenner, Spur, Steuerkontur, Primär-, Sekundär- und Platzhaltertext, Akzent, Signal mit Signal-Inhalt, Akzenttext, Kicker, Info, die drei Makrofarben, erledigte Tönung, Auswahlfläche und -rahmen, Warnung und Destruktiv. Jede Farbwelt gehört zu einer Familie von Neutralen mit einem Stil: Graphit (warm, flach) oder Mitternacht (blau, Tiefe). Panels grenzt eine feine Kante ab.
+Die App SHALL Farben ausschließlich über benannte Rollen verwenden: Seite, Panel, Feld, Kante, Trenner, Spur, Steuerkontur, Primär-, Sekundär- und Platzhaltertext, Akzent, Signal mit Signal-Inhalt, Akzenttext, Kicker, Info, die drei Makrofarben, erledigte Tönung, Auswahlfläche und -rahmen, Warnung und Destruktiv. Jede Farbwelt hat eine Familie von Neutralen und einen Stil: Graphit (warm, dunkel mit Akzent), Iris (warm, flach) oder Mitternacht (blau, Tiefe). Panels grenzt eine feine Kante ab.
 
 #### Scenario: Dunkelmodus-Grundfarben
 - **GIVEN** die Farbwelt Graphit und der Dunkelmodus sind aktiv
@@ -83,7 +83,7 @@ Die App SHALL unter „Mehr › Darstellung“ die Farbwelten „Graphit“ (Lim
 
 ### Requirement: Kontrast erhöhen
 
-Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontrastreichere Rollen nutzen: Sekundärtext, Akzenttext und Statusfarben mindestens 7:1, Platzhalter 5,5:1, Trennlinien, Kanten von Panels, Konturen von Feldern und Signaltasten sowie die Auswahl 3:1 und Schrift auf gefüllten Tasten 7:1. Glow und Verläufe entfallen; Mitternacht hell zeigt dann keinen Akzenttext und ist ganz flach.
+Ist in den iOS-Bedienungshilfen „Kontrast erhöhen“ an, MUST die App kontrastreichere Rollen nutzen: Sekundärtext, Akzenttext und Statusfarben mindestens 7:1, Platzhalter 5,5:1, Trennlinien, Kanten von Panels, Konturen von Feldern und Signaltasten sowie die Auswahl 3:1 und Schrift auf gefüllten Tasten 7:1. Glow und Verläufe entfallen; Mitternacht hell zeigt dann keinen Akzenttext und ist ganz flach, Graphit dunkel behält den Akzenttext und verliert die Tönung erledigter Sätze.
 
 #### Scenario: Kontrast erhöhen
 - **GIVEN** „Kontrast erhöhen“ ist in den iOS-Einstellungen an
@@ -179,7 +179,7 @@ Ausgewählte Zustände SHALL als Auswahlform erscheinen: Auswahlfläche mit 1,5-
 
 ### Requirement: Tiefe in der Farbwelt Mitternacht
 
-Die Farbwelt Mitternacht SHALL im Dunkeln Tiefe zeigen: Flächen dürfen sich stärker abstufen, die Jetzt-Karte bzw. das laufende Pausenfenster trägt genau einen statischen Glow im Signal, Kalorienbogen und Pausenbalken tragen einen Verlauf von Teal zu Mint, erledigte Satzzeilen und Auswahlflächen sind getönt. Glow und Verlauf MUST mit „Kontrast erhöhen“ entfallen; hell bleibt nur der Akzenttext. Graphit und Iris bleiben flach.
+Die Farbwelt Mitternacht SHALL im Dunkeln Tiefe zeigen: Flächen dürfen sich stärker abstufen, die Jetzt-Karte bzw. das laufende Pausenfenster trägt genau einen statischen Glow im Signal, Kalorienbogen und Pausenbalken tragen einen Verlauf von Teal zu Mint, erledigte Satzzeilen und Auswahlflächen sind getönt. Glow und Verlauf MUST mit „Kontrast erhöhen“ entfallen; hell bleibt nur der Akzenttext. Iris bleibt flach, Graphit zeigt nur dunkel Akzent und Tönung.
 
 #### Scenario: Ein Glow je Screen
 - **GIVEN** die Farbwelt Mitternacht, Dunkelmodus und ein geplantes Training
@@ -193,7 +193,7 @@ Die Farbwelt Mitternacht SHALL im Dunkeln Tiefe zeigen: Flächen dürfen sich st
 
 ### Requirement: Akzenttext
 
-Die App SHALL eine eigene Rolle Akzenttext haben, die in Graphit und Iris der Textfarbe gleicht und in Mitternacht Mint (hell ein dunkles Grün) ist. Akzenttext steht nur für Kicker, das Symbol des gewählten Tabs, Live-Werte und Verweise mit Chevron. Er MUST nie das einzige Zeichen einer Aktion sein und nie für Tastenbeschriftungen, Fließtext, Werte in Listen, Warnung, Fehler, Status oder Makros stehen.
+Die App SHALL eine eigene Rolle Akzenttext haben: in Graphit dunkel Limette, in Mitternacht Mint (hell ein dunkles Grün), in Graphit hell, im Anzeigefenster von Graphit und in Iris gleich der Textfarbe. Akzenttext steht nur für Kicker, das Symbol des gewählten Tabs, Live-Werte und Verweise mit Chevron. Er MUST nie das einzige Zeichen einer Aktion sein und nie für Tastenbeschriftungen, Fließtext, Werte in Listen, Warnung, Fehler, Status oder Makros stehen.
 
 #### Scenario: Verweis in Mitternacht
 - **GIVEN** die Farbwelt Mitternacht und Dunkelmodus
@@ -201,9 +201,28 @@ Die App SHALL eine eigene Rolle Akzenttext haben, die in Graphit und Iris der Te
 - **THEN** steht die Beschriftung in Mint, der Chevron in Steuerfarbe und die Aktion ist an ihm erkennbar
 
 #### Scenario: Graphit ohne Akzent
-- **GIVEN** die Farbwelt Graphit
+- **GIVEN** die Farbwelt Graphit im Hellmodus
 - **WHEN** der Kicker „HEUTE · TRAINING“ erscheint
 - **THEN** steht er in Sekundärtext, und kein Text trägt die Signalfarbe
+
+#### Scenario: Graphit dunkel mit Limette
+- **GIVEN** die Farbwelt Graphit im Dunkelmodus
+- **WHEN** die Übersicht mit einem geplanten Training erscheint
+- **THEN** stehen der Kicker „HEUTE · TRAINING“ und das Symbol des gewählten Tabs in Limette, Werte und Fließtext bleiben in Textfarbe
+
+### Requirement: Akzent in Graphit dunkel
+
+Die Standardwelt Graphit SHALL im Dunkeln auf Seite und Sheet Akzenttext und Kicker in Limette zeigen und erledigte Satzzeilen zu 9 % in Limette über dem Panel tönen. Hell und im Anzeigefenster bleibt Graphit flach, weil Limette auf Papier als Text keinen Kontrast erreicht. Mit „Kontrast erhöhen“ MUST die Tönung entfallen; Akzenttext bleibt nur, weil er dort 7:1 hält. Glow und Verlauf bleiben Mitternacht vorbehalten.
+
+#### Scenario: Erledigter Satz in Graphit dunkel
+- **GIVEN** die Farbwelt Graphit, Dunkelmodus und ein Training mit einem erledigten Satz
+- **WHEN** das Training angezeigt wird
+- **THEN** liegt die erledigte Satzzeile auf einer leichten Limettentönung, der Haken bleibt Signal und Werte, Sekundärtext und Platzhalter bleiben lesbar
+
+#### Scenario: Graphit dunkel mit „Kontrast erhöhen“
+- **GIVEN** die Farbwelt Graphit, Dunkelmodus und „Kontrast erhöhen“ ist an
+- **WHEN** ein Training mit erledigtem Satz erscheint
+- **THEN** ist die erledigte Zeile ungetönt, und der Kicker steht in Limette mit mindestens 7:1
 
 ### Requirement: Farbige Makros
 

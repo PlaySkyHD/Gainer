@@ -21,7 +21,10 @@ void main() {
   final styles = expected['styles'] as Map<String, dynamic>;
   final macros = expected['macros'] as Map<String, dynamic>;
   final status = expected['status'] as Map<String, dynamic>;
-  final tint = (expected['tint'] as num).toDouble();
+
+  /// Anteil des Signals in den Tönungen je Welt (Graphit 9 %, sonst 12 %).
+  double tintOf(GainerColorWorld world) =>
+      ((worlds[world.id] as Map<String, dynamic>)['tint'] as num).toDouble();
 
   /// Rolle aus dem Skript → Getter der Palette (39 Rollen).
   final roles = <String, Color Function(GainerColors)>{
@@ -115,8 +118,7 @@ void main() {
         expect(world.name, json!['name']);
         expect(world.summary, json['summary']);
         expect(world.family.id, json['family']);
-        final deep = cases.any((c) => c.style != GainerWorldStyle.flat);
-        expect(deep ? 'tiefe' : 'flach', json['style']);
+        expect(_styleName(cases), json['style']);
         final signals = json['signals'] as Map<String, dynamic>;
         expect(hex(world.signals.dark), signals['dark']);
         expect(hex(world.signals.darkHighContrast), signals['darkHC']);
@@ -184,7 +186,7 @@ void main() {
 
         test('Tönungen ${palette.name} sind 8-bit-Mischungen des Signals', () {
           final c = palette.colors;
-          final mixed = blend8(c.signal, c.surface, tint);
+          final mixed = blend8(c.signal, c.surface, tintOf(world));
           expect(
             hex(c.doneTint),
             palette.style.doneTint ? hex(mixed) : hex(c.surface),
@@ -220,4 +222,12 @@ void main() {
       );
     }
   });
+}
+
+/// Name des Stils einer Welt wie im Skript: „tiefe“ mit Glow, „akzent“ mit
+/// Akzenttext ohne Glow (Graphit dunkel), sonst „flach“.
+String _styleName(List<PaletteCase> cases) {
+  if (cases.any((c) => c.style.glow)) return 'tiefe';
+  if (cases.any((c) => c.style.accentText)) return 'akzent';
+  return 'flach';
 }

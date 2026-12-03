@@ -9,17 +9,32 @@ import 'palette_cases.dart';
 /// Welt verzweigen.
 void main() {
   group('Stil je Palette (B.3)', () {
-    for (final world in [GainerColorWorlds.signal, GainerColorWorlds.iris]) {
-      test('${world.id} ist in allen Paletten flach', () {
-        for (final palette in paletteCases(world)) {
-          expect(
-            palette.style,
-            same(GainerWorldStyle.flat),
-            reason: palette.name,
-          );
-        }
+    test('Iris ist in allen Paletten flach', () {
+      for (final palette in paletteCases(GainerColorWorlds.iris)) {
+        expect(
+          palette.style,
+          same(GainerWorldStyle.flat),
+          reason: palette.name,
+        );
+      }
+    });
+
+    test('Graphit: Akzent dunkel auf Seite und Sheet, Fenster und hell flach '
+        '(Council R4 N1)', () {
+      final cases = {
+        for (final c in paletteCases(GainerColorWorlds.signal)) c.name: c.style,
+      };
+      expect(cases, {
+        'dark': GainerWorldStyle.accentDark,
+        'darkSheet': GainerWorldStyle.accentDark,
+        'window': GainerWorldStyle.flat,
+        'light': GainerWorldStyle.flat,
+        'darkHC': GainerWorldStyle.accentDarkHighContrast,
+        'darkSheetHC': GainerWorldStyle.accentDarkHighContrast,
+        'windowHC': GainerWorldStyle.flat,
+        'lightHC': GainerWorldStyle.flat,
       });
-    }
+    });
 
     test('Mitternacht: Tiefe dunkel, nur Akzent hell, HC ohne Glow', () {
       final cases = {
@@ -76,6 +91,27 @@ void main() {
         darkHc.selectionTint,
       ], everyElement(isTrue));
       expect(GainerWorldStyle.depthLightHighContrast, GainerWorldStyle.flat);
+    });
+
+    test('Akzent-Stil: Limette als Text und erledigte Tönung, sonst flach', () {
+      const accent = GainerWorldStyle.accentDark;
+      expect(accent.maxSurfaceStep, 1.06);
+      expect([accent.accentText, accent.doneTint], everyElement(isTrue));
+      expect([
+        accent.glow,
+        accent.gradient,
+        accent.selectionTint,
+      ], everyElement(isFalse));
+      // „Kontrast erhöhen“: nur Akzenttext (≥ 7:1), keine Tönung.
+      const accentHc = GainerWorldStyle.accentDarkHighContrast;
+      expect(accentHc.maxSurfaceStep, 1.06);
+      expect(accentHc.accentText, isTrue);
+      expect([
+        accentHc.glow,
+        accentHc.gradient,
+        accentHc.doneTint,
+        accentHc.selectionTint,
+      ], everyElement(isFalse));
     });
   });
 
@@ -174,13 +210,32 @@ void main() {
       expect(styles.values, everyElement(GainerWorldStyle.depthDark));
     });
 
-    testWidgets('Graphit ist überall flach', (tester) async {
+    testWidgets('Graphit dunkel: Seite und Sheet Akzent, Fenster flach', (
+      tester,
+    ) async {
       final styles = await stylesIn(
         tester,
         brightness: Brightness.dark,
         world: GainerColorWorlds.signal,
       );
-      expect(styles.values, everyElement(GainerWorldStyle.flat));
+      expect(styles['page'], GainerWorldStyle.accentDark);
+      expect(styles['sheet'], GainerWorldStyle.accentDark);
+      expect(styles['window'], GainerWorldStyle.flat);
+    });
+
+    testWidgets('Graphit hell und Iris sind überall flach', (tester) async {
+      final light = await stylesIn(
+        tester,
+        brightness: Brightness.light,
+        world: GainerColorWorlds.signal,
+      );
+      expect(light.values, everyElement(GainerWorldStyle.flat));
+      final iris = await stylesIn(
+        tester,
+        brightness: Brightness.dark,
+        world: GainerColorWorlds.iris,
+      );
+      expect(iris.values, everyElement(GainerWorldStyle.flat));
     });
   });
 }

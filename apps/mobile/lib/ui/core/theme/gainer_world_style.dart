@@ -8,7 +8,12 @@ import 'package:flutter/foundation.dart';
 /// Rückfallfarbe. Nur Painter fragen [glow] bzw. [gradient], um überhaupt zu
 /// zeichnen.
 ///
-/// - [flat]: Graphit und Iris in allen Paletten (Grundsätze unverändert).
+/// - [flat]: Iris in allen Paletten, Graphit hell und im Anzeigefenster
+///   (Grundsätze unverändert).
+/// - [accentDark]: Graphit dunkel auf Seite und Sheet: Akzenttext und Kicker
+///   in Limette, erledigte Satzzeile getönt (Council R4 N1).
+/// - [accentDarkHighContrast]: Graphit dunkel mit „Kontrast erhöhen“, nur
+///   Akzenttext (Limette hält dort 7:1), keine Tönung.
 /// - [depthDark]: Mitternacht dunkel, Sheet und Fenster.
 /// - [depthLight]: Mitternacht hell, nur Akzenttext.
 /// - [depthDarkHighContrast]: Mitternacht dunkel mit „Kontrast erhöhen“,
@@ -48,6 +53,20 @@ final class GainerWorldStyle {
   bool get glow => glowOpacity > 0;
 
   static const flat = GainerWorldStyle(maxSurfaceStep: 1.06);
+
+  /// Graphit dunkel: Limette als Akzenttext und 9-%-Tönung der erledigten
+  /// Zeile; kein Glow, kein Verlauf, Auswahlfläche bleibt das Feld.
+  static const accentDark = GainerWorldStyle(
+    maxSurfaceStep: 1.06,
+    accentText: true,
+    doneTint: true,
+  );
+
+  /// Graphit dunkel mit „Kontrast erhöhen“: nur Akzenttext.
+  static const accentDarkHighContrast = GainerWorldStyle(
+    maxSurfaceStep: 1.06,
+    accentText: true,
+  );
 
   static const depthDark = GainerWorldStyle(
     maxSurfaceStep: 1.15,

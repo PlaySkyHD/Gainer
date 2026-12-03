@@ -1,6 +1,9 @@
 /// Graphit: alle acht Paletten der Familie Graphit mit dem Signal der
-/// Standardwelt (Limette, R5 C.3). Iris nutzt dieselben Neutralen und tauscht
-/// per `GainerColors.withSignal` nur das Signal.
+/// Standardwelt (Limette, R5 C.3). Dunkel (Seite und Sheet) trägt Graphit
+/// Limette als Akzenttext und tönt erledigte Satzzeilen zu 9 % (Council R4
+/// N1, `GainerWorldStyle.accentDark`); mit „Kontrast erhöhen“ nur den
+/// Akzenttext. Iris nutzt dieselben Neutralen; `GainerColors.withSignal`
+/// tauscht das Signal und macht die Palette flach.
 ///
 /// Quelle aller Werte ist das Prüfskript `r5_palettes.py`;
 /// `color_worlds_expected_test.dart` gleicht jede Rolle 1:1 ab. Wer einen
@@ -96,14 +99,14 @@ abstract final class GraphitPalettes {
     info: infoDark,
     macros: macrosDark,
     depth: GainerDepthColors(
-      accentText: Color(0xFFF2F0EA),
-      kicker: Color(0xFFADA99F),
-      doneTint: Color(0xFF14110E),
+      accentText: signalDark,
+      kicker: signalDark,
+      doneTint: Color(0xFF252611),
       selectionFill: Color(0xFF24211D),
-      selectionFrame: Color(0xFFF2F0EA),
+      selectionFrame: signalDark,
       gradientStart: signalDark,
     ),
-    style: GainerWorldStyle.flat,
+    style: GainerWorldStyle.accentDark,
   );
 
   /// Dunkle Sheets liegen eine Stufe heller als die Seite.
@@ -139,14 +142,14 @@ abstract final class GraphitPalettes {
     info: infoDark,
     macros: macrosDark,
     depth: GainerDepthColors(
-      accentText: Color(0xFFF2F0EA),
-      kicker: Color(0xFFB2AEA4),
-      doneTint: Color(0xFF1F1C19),
+      accentText: signalDark,
+      kicker: signalDark,
+      doneTint: Color(0xFF2F301B),
       selectionFill: Color(0xFF2E2B27),
-      selectionFrame: Color(0xFFF2F0EA),
+      selectionFrame: signalDark,
       gradientStart: signalDark,
     ),
-    style: GainerWorldStyle.flat,
+    style: GainerWorldStyle.accentDark,
   );
 
   /// Hell: Papier, auch für Sheets. Signalflächen tragen eine Tintenkontur.
@@ -268,14 +271,14 @@ abstract final class GraphitPalettes {
     info: infoDarkHighContrast,
     macros: macrosDarkHighContrast,
     depth: GainerDepthColors(
-      accentText: Color(0xFFFFFFFF),
-      kicker: Color(0xFFD2CEC5),
+      accentText: signalDarkHighContrast,
+      kicker: signalDarkHighContrast,
       doneTint: Color(0xFF14110E),
       selectionFill: Color(0xFF24211D),
-      selectionFrame: Color(0xFFFFFFFF),
+      selectionFrame: signalDarkHighContrast,
       gradientStart: signalDarkHighContrast,
     ),
-    style: GainerWorldStyle.flat,
+    style: GainerWorldStyle.accentDarkHighContrast,
   );
 
   static const darkSheetHighContrast = GainerColors(
@@ -310,14 +313,14 @@ abstract final class GraphitPalettes {
     info: infoDarkHighContrast,
     macros: macrosDarkHighContrast,
     depth: GainerDepthColors(
-      accentText: Color(0xFFFFFFFF),
-      kicker: Color(0xFFD6D2C9),
+      accentText: signalDarkHighContrast,
+      kicker: signalDarkHighContrast,
       doneTint: Color(0xFF1F1C19),
       selectionFill: Color(0xFF2E2B27),
-      selectionFrame: Color(0xFFFFFFFF),
+      selectionFrame: signalDarkHighContrast,
       gradientStart: signalDarkHighContrast,
     ),
-    style: GainerWorldStyle.flat,
+    style: GainerWorldStyle.accentDarkHighContrast,
   );
 
   /// Anzeigefenster (Pausenleiste, Pausentimer, minimiertes Training,

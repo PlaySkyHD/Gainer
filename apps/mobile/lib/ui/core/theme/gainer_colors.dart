@@ -62,15 +62,6 @@ final class GainerDepthColors {
   /// Anfang des Verlaufs (Ende ist `signal`); Rückfall `signal`.
   final Color gradientStart;
 
-  GainerDepthColors _withGradientStart(Color value) => GainerDepthColors(
-    accentText: accentText,
-    kicker: kicker,
-    doneTint: doneTint,
-    selectionFill: selectionFill,
-    selectionFrame: selectionFrame,
-    gradientStart: value,
-  );
-
   @override
   bool operator ==(Object other) =>
       other is GainerDepthColors &&
@@ -268,16 +259,19 @@ final class GainerColors {
   /// Zeiger der Skalen (= [primaryText]).
   Color get needle => primaryText;
 
-  /// Dieselbe Palette mit dem Signal [value] einer Farbwelt. Die Kontur und
-  /// der Verlaufsanfang folgen dem Signal nur dort, wo sie ihm gleich sind
-  /// (Kontur dunkel ohne „Kontrast erhöhen“, Verlauf flach). Unverändertes
-  /// Signal liefert dieselbe Instanz; ein anderes nur für flache Paletten
-  /// (Iris), weil Tönungen in Tiefe-Paletten aus dem Signal gemischt sind.
+  /// Dieselbe Palette mit dem Signal [value] einer Farbwelt. Die Kontur
+  /// folgt dem Signal nur dort, wo sie ihm gleich ist (dunkel ohne „Kontrast
+  /// erhöhen“). Unverändertes Signal liefert dieselbe Instanz. Ein anderes
+  /// Signal (Iris) ergibt eine flache Palette: Akzenttext, Kicker, Tönungen
+  /// und Rahmen gehören zum Signal der Familie (Graphit dunkel: Limette) und
+  /// fallen auf ihre Rückfallrollen zurück (B.2), der Verlauf beginnt beim
+  /// neuen Signal. Paletten mit Glow oder Verlauf (Mitternacht) haben eigene
+  /// Neutrale und tauschen ihr Signal nie.
   GainerColors withSignal(Color value) {
     if (value == accentFill) return this;
     assert(
-      style == GainerWorldStyle.flat,
-      'withSignal gilt nur für flache Paletten (R5 B.2).',
+      !style.glow && !style.gradient,
+      'withSignal gilt nicht für Tiefe-Paletten (R5 B.2).',
     );
     return GainerColors(
       background: background,
@@ -310,10 +304,15 @@ final class GainerColors {
       onDestructiveFill: onDestructiveFill,
       info: info,
       macros: macros,
-      depth: depth.gradientStart == accentFill
-          ? depth._withGradientStart(value)
-          : depth,
-      style: style,
+      depth: GainerDepthColors(
+        accentText: primaryText,
+        kicker: secondaryText,
+        doneTint: surface,
+        selectionFill: elevatedSurface,
+        selectionFrame: primaryText,
+        gradientStart: value,
+      ),
+      style: GainerWorldStyle.flat,
     );
   }
 
