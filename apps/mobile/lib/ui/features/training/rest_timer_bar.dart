@@ -50,7 +50,10 @@ final class RestTimerNextSet {
 ///   und ✕ „Pause beenden“
 ///
 /// Ab Textgröße 1,3 steht „Als Nächstes · Kniebeuge · Satz 2“ als Zeile
-/// unter der Restzeit, ohne Gewicht und Wiederholungen.
+/// unter der Restzeit, ohne Gewicht und Wiederholungen. Texte und
+/// Beschriftungen wachsen bis zum 1,5-fachen ([maxTextScale]); die Restzeit
+/// ist eine Anzeige und bei 1,3 gekappt. Passen die Tasten nicht mehr in
+/// eine Reihe, stehen „−15 s“ und „+15 s“ in einer eigenen Reihe darunter.
 ///
 /// Läuft die Pause ab, kehrt sich die Leiste einmal um (Signal vollflächig,
 /// 180 + 180 ms) und VoiceOver sagt „Pause vorbei“ an. Antippen oder
@@ -85,6 +88,10 @@ class RestTimerBar extends StatefulWidget {
   /// Ab dieser Textgröße steht „ALS NÄCHSTES“ als Zeile unter der Restzeit,
   /// ohne Gewicht und Wiederholungen.
   static const valuesTextScaleLimit = 1.3;
+
+  /// Bis zu dieser Textgröße wachsen Kennungen, „Als Nächstes“ und die
+  /// Beschriftungen „−15 s“ und „+15 s“ mit.
+  static const maxTextScale = 1.5;
 
   /// Dauer je Richtung der einmaligen Umkehrung beim Ablauf.
   static const expiryFlash = Duration(milliseconds: 180);
@@ -195,10 +202,10 @@ class _RestTimerBarState extends State<RestTimerBar>
                   GainerSpacing.s,
                   GainerSpacing.s,
                 ),
-                // Wie eine Navigationsleiste wächst die Leiste nur bis 1,3;
-                // die Restzeit ist eine Anzeige und ohnehin bei 1,3 gekappt.
+                // Texte wachsen bis 1,5 mit; die Restzeit ist eine Anzeige
+                // und kappt sich selbst bei 1,3.
                 child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: RestTimerBar.valuesTextScaleLimit,
+                  maxScaleFactor: RestTimerBar.maxTextScale,
                   child: AnimatedBuilder(
                     animation: controller,
                     builder: (context, _) => _content(context),
@@ -278,12 +285,13 @@ class _RestTimerBarState extends State<RestTimerBar>
     );
   }
 
-  /// Anhalten/Fortsetzen links, „−15 s“, „+15 s“ und ✕ rechts.
+  /// Anhalten/Fortsetzen links, „−15 s“, „+15 s“ und ✕ rechts. Passen sie
+  /// nicht in eine Reihe (große Schrift, 320 pt), stehen „−15 s“ und
+  /// „+15 s“ halbe-halbe in einer zweiten Reihe darunter.
   Widget _controls(BuildContext context) {
     final controller = widget.controller;
     final phase = controller.phase;
     final running = phase == RestTimerPhase.running;
-    final trainingTime = _trainingTime(context, phase);
     // stop() hält nur an; beendet wird über das X.
     final toggle = RestTimerToggleButton(
       phase: phase,
@@ -299,6 +307,56 @@ class _RestTimerBarState extends State<RestTimerBar>
     // Abgelaufen wirkt beides nicht mehr.
     final canAdjust =
         phase == RestTimerPhase.running || phase == RestTimerPhase.paused;
+    if (!canAdjust) return _plainControls(context, phase, toggle, close);
+    final width = _adjustKeyWidth(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final oneRow =
+            2 * GainerSizes.windowKey + 2 * width + 3 * GainerSpacing.xs;
+        if (oneRow <= constraints.maxWidth) {
+          return Row(
+            children: [
+              toggle,
+              const Spacer(),
+              ..._adjustKeys(controller, width: width),
+              const SizedBox(width: GainerSpacing.xs),
+              close,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [toggle, const Spacer(), close]),
+            const SizedBox(height: GainerSpacing.xs),
+            _adjustRow(controller),
+          ],
+        );
+      },
+    );
+  }
+
+  /// „−15 s“ und „+15 s“ halbe-halbe in einer eigenen Reihe.
+  Widget _adjustRow(RestTimerController controller) {
+    final keys = _adjustKeys(controller);
+    return Row(
+      children: [
+        Expanded(child: keys.first),
+        const SizedBox(width: GainerSpacing.xs),
+        Expanded(child: keys.last),
+      ],
+    );
+  }
+
+  /// Ohne Anpassen (bereit oder abgelaufen): Anhalten/Fortsetzen, die
+  /// Trainingszeit und ✕.
+  Widget _plainControls(
+    BuildContext context,
+    RestTimerPhase phase,
+    Widget toggle,
+    Widget close,
+  ) {
+    final trainingTime = _trainingTime(context, phase);
     final left = widget.trainingTimeSide == RestTimerTrainingTimeSide.left;
     return Row(
       children: [
@@ -312,38 +370,65 @@ class _RestTimerBarState extends State<RestTimerBar>
           trainingTime,
           const SizedBox(width: GainerSpacing.xs),
         ],
-        if (canAdjust) ..._adjustKeys(controller),
         close,
       ],
     );
   }
 
+  /// Breite von „−15 s“ und „+15 s“: die breitere Beschriftung bei der
+  /// aktuellen Textgröße plus Innenabstand, mindestens [_adjustMinWidth].
+  /// Beide Tasten sind gleich breit, der Text schrumpft nicht.
+  static double _adjustKeyWidth(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final style = GainerTypography.button.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    double labelWidth(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textScaler: scaler,
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final label = math.max(labelWidth(_shortenLabel), labelWidth(_extendLabel));
+    return math.max(_adjustMinWidth, (label + 2 * GainerSpacing.s).ceil() + 1);
+  }
+
   /// „−15 s“ und „+15 s“ wie im Pausentimer-Sheet, gleiche Tastenform und
-  /// feste Breite, damit die Restzeit auch auf 320 pt Platz hat. Unter 0
-  /// geht die Pause nicht: Der Controller lässt sie dann ablaufen.
-  List<Widget> _adjustKeys(RestTimerController controller) {
+  /// gleiche Breite ([width]; ohne Wert füllt die Taste ihren Platz). Unter
+  /// 0 geht die Pause nicht: Der Controller lässt sie dann ablaufen.
+  List<Widget> _adjustKeys(RestTimerController controller, {double? width}) {
     TrainingWindowKey key(String id, String label, String spoken, int delta) =>
         TrainingWindowKey(
           key: ValueKey('rest-timer-bar-$id'),
           label: label,
-          width: _adjustWidth,
+          width: width,
+          expand: width == null,
           semanticLabel: spoken,
           onPressed: () {
             unawaited(GainerHaptics.selection());
             unawaited(controller.adjust(delta));
           },
         );
-    // Abstände, damit sich die Tap-Flächen nebeneinander nicht berühren.
     return [
       key(
         'shorten',
-        '−15 s',
+        _shortenLabel,
         '15 Sekunden weniger',
         -restTimerAdjustStepSeconds,
       ),
-      const SizedBox(width: GainerSpacing.xs),
-      key('extend', '+15 s', '15 Sekunden mehr', restTimerAdjustStepSeconds),
-      const SizedBox(width: GainerSpacing.xs),
+      if (width != null) const SizedBox(width: GainerSpacing.xs),
+      key(
+        'extend',
+        _extendLabel,
+        '15 Sekunden mehr',
+        restTimerAdjustStepSeconds,
+      ),
     ];
   }
 
@@ -411,9 +496,11 @@ class _RestTimerBarState extends State<RestTimerBar>
 
 const _windowRadius = BorderRadius.all(Radius.circular(GainerRadii.window));
 
-/// Breite von „−15 s“ und „+15 s“: fest, damit die Restzeit auch auf 320 pt
-/// Platz hat.
-const _adjustWidth = 64.0;
+/// Mindestbreite von „−15 s“ und „+15 s“.
+const _adjustMinWidth = 64.0;
+
+const _shortenLabel = '−15 s';
+const _extendLabel = '+15 s';
 
 /// Einmalige Umkehrung beim Ablauf: Signal deckt die Leiste und blendet
 /// zurück.
