@@ -359,7 +359,9 @@
         "refine-issue",
         "set-issue-status"
       ],
-      "scripts": []
+      "scripts": [
+        ".agents/skills/refinement/scripts/publish_issue_body.py"
+      ]
     },
     "release": {
       "layer": 1,
