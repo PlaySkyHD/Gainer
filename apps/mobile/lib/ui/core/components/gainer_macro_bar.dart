@@ -85,7 +85,9 @@ class GainerMacroDot extends StatelessWidget {
 ///
 /// - Kopfzeile: Farbmarke, Name in `label` Sekundärtext, rechts der Wert
 ///   „105 / 165 g“ in `value` 600 Textfarbe mit Ziffern fester Breite;
-///   reicht die Breite nicht, rückt der Wert darunter.
+///   reicht die Breite nicht, rückt der Wert darunter. Mit [stacked] (drei
+///   Spalten) steht der Wert immer unter dem Namen, damit alle Makros mit
+///   und ohne Ziel im selben Raster stehen.
 /// - Balken: Spur 6 pt, Füllung in der Makrofarbe, Zeiger 2 × 14
 ///   (`GainerScaleEmphasis.macro`).
 /// - Rest: Protein „noch 60 g“ hervorgehoben in `footnote` 600 Textfarbe,
@@ -97,10 +99,19 @@ class GainerMacroDot extends StatelessWidget {
 /// Farbe nie allein: Name, Reihenfolge, Wert und Warnsymbol tragen die
 /// Information. VoiceOver liest „Protein, 105 / 165 g, noch 60 g“.
 class GainerMacroBar extends StatelessWidget {
-  const GainerMacroBar({required this.macro, required this.value, super.key});
+  const GainerMacroBar({
+    required this.macro,
+    required this.value,
+    this.stacked = false,
+    super.key,
+  });
 
   final GainerMacro macro;
   final GainerMacroValue value;
+
+  /// Wert immer unter dem Namen statt rechts daneben (Spaltenlayout der
+  /// Zusammenfassung).
+  final bool stacked;
 
   /// Rest, der nicht hervorgehoben wird.
   static const goalReached = 'Ziel erreicht';
@@ -149,25 +160,39 @@ class GainerMacroBar extends StatelessWidget {
     );
   }
 
-  Widget _header(GainerColors colors) => Wrap(
-    alignment: WrapAlignment.spaceBetween,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: GainerSpacing.xs,
-    children: [
-      Row(
+  Widget _header(GainerColors colors) {
+    final name = _name(colors);
+    final figure = Text(
+      value.value,
+      style: valueStyle.copyWith(color: colors.primaryText),
+    );
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        children: [
-          GainerMacroDot(macro),
-          const SizedBox(width: GainerMacroDot.gap),
-          Flexible(
-            child: Text(
-              value.name,
-              style: nameStyle.copyWith(color: colors.secondaryText),
-            ),
-          ),
-        ],
+        children: [name, figure],
+      );
+    }
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: GainerSpacing.xs,
+      children: [name, figure],
+    );
+  }
+
+  /// Farbmarke und Name.
+  Widget _name(GainerColors colors) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      GainerMacroDot(macro),
+      const SizedBox(width: GainerMacroDot.gap),
+      Flexible(
+        child: Text(
+          value.name,
+          style: nameStyle.copyWith(color: colors.secondaryText),
+        ),
       ),
-      Text(value.value, style: valueStyle.copyWith(color: colors.primaryText)),
     ],
   );
 

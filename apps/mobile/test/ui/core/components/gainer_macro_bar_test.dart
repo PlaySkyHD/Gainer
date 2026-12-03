@@ -74,6 +74,57 @@ void main() {
     );
   });
 
+  testWidgets('stacked: Wert auch ohne Ziel unter dem Namen, bündig mit dem '
+      'Balken', (tester) async {
+    await tester.pumpWidget(
+      componentHarness(
+        child: const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: GainerMacroBar(
+                macro: GainerMacro.protein,
+                value: protein,
+                stacked: true,
+              ),
+            ),
+            SizedBox(width: GainerSpacing.s),
+            Expanded(
+              child: GainerMacroBar(
+                macro: GainerMacro.carbohydrate,
+                value: GainerMacroValue(name: 'Kohlenhydrate', value: '161 g'),
+                stacked: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final (name, value) in [
+      ('Protein', '105 / 165 g'),
+      ('Kohlenhydrate', '161 g'),
+    ]) {
+      final nameRect = tester.getRect(find.text(name));
+      final valueRect = tester.getRect(find.text(value));
+      final bar = tester.getRect(
+        find.ancestor(
+          of: find.text(name),
+          matching: find.byType(GainerMacroBar),
+        ),
+      );
+      expect(
+        valueRect.top,
+        greaterThanOrEqualTo(nameRect.bottom),
+        reason: value,
+      );
+      expect(valueRect.left, moreOrLessEquals(bar.left), reason: value);
+    }
+    expect(
+      tester.getTopLeft(find.text('161 g')).dy,
+      moreOrLessEquals(tester.getTopLeft(find.text('105 / 165 g')).dy),
+    );
+  });
+
   testWidgets('Balken in der Makrofarbe, über Ziel Warnung', (tester) async {
     await tester.pumpWidget(componentHarness(child: bars()));
     final colors = GainerColors.light;

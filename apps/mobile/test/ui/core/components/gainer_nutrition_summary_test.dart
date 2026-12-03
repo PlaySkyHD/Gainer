@@ -380,6 +380,57 @@ void main() {
     }
   });
 
+  // Council R4 (Nit 6): An einem anderen Tag hat nicht jedes Makro ein Ziel.
+  // In Spalten steht jeder Wert unter seinem Namen, damit „105 / 165 g“ und
+  // „161 g“ auf derselben Höhe liegen.
+  group('Makrospalten: Werte mit und ohne Ziel im selben Raster', () {
+    setUpAll(loadGainerFonts);
+
+    for (final withTarget in [true, false]) {
+      testWidgets('Protein ${withTarget ? 'mit' : 'ohne'} Ziel', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          GainerNutritionSummary(
+            eaten: '1.264',
+            macros: [
+              withTarget
+                  ? _macros.first
+                  : const GainerMacroValue(name: 'Protein', value: '105 g'),
+              const GainerMacroValue(name: 'Kohlenhydrate', value: '161 g'),
+              const GainerMacroValue(name: 'Fett', value: '87 g'),
+            ],
+          ),
+          width: 393,
+        );
+        _expectNothingCut(tester);
+        final names = ['Protein', 'Kohlenhydrate', 'Fett'];
+        final values = [withTarget ? '105 / 165 g' : '105 g', '161 g', '87 g'];
+        final nameTop = tester.getTopLeft(find.text(names.first)).dy;
+        final valueTop = tester.getTopLeft(find.text(values.first)).dy;
+        for (final (index, name) in names.indexed) {
+          final nameRect = tester.getRect(find.text(name));
+          final valueRect = tester.getRect(find.text(values[index]));
+          final bar = tester.getRect(
+            find.ancestor(
+              of: find.text(name),
+              matching: find.byType(GainerMacroBar),
+            ),
+          );
+          expect(nameRect.top, moreOrLessEquals(nameTop), reason: name);
+          expect(valueRect.top, moreOrLessEquals(valueTop), reason: name);
+          expect(
+            valueRect.top,
+            greaterThanOrEqualTo(nameRect.bottom),
+            reason: name,
+          );
+          expect(valueRect.left, moreOrLessEquals(bar.left), reason: name);
+        }
+      });
+    }
+  });
+
   testWidgets('Fortschrittsbalken ist eine Nebenskala', (tester) async {
     await _pump(tester, const GainerProgressBar(consumed: 1.2, target: 2));
     final scale = tester.widget<GainerScale>(find.byType(GainerScale));

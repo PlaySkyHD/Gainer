@@ -637,7 +637,9 @@ class _Figure extends StatelessWidget {
 
 /// Makros in drei Spalten; ab [GainerNutritionSummary.macroRowsFrom] oder
 /// wenn ein Text nicht in seine Spalte passt als Zeilen. Jedes Makro ist ein
-/// [GainerMacroBar]; ohne Angabe gilt die Position.
+/// [GainerMacroBar]; ohne Angabe gilt die Position. In Spalten steht jeder
+/// Wert unter seinem Namen, auch ein kurzer ohne Ziel („105 g“), damit die
+/// drei Makros im selben Raster stehen.
 class _Macros extends StatelessWidget {
   const _Macros({required this.macros});
 
@@ -692,7 +694,7 @@ class _Macros extends StatelessWidget {
     return true;
   }
 
-  Widget _bar(int index, GainerMacroValue value) {
+  Widget _bar(int index, GainerMacroValue value, {bool stacked = false}) {
     final macro = value.macro;
     assert(
       macro != null || index < GainerMacro.values.length,
@@ -702,6 +704,7 @@ class _Macros extends StatelessWidget {
     return GainerMacroBar(
       macro: macro ?? (index < last.index ? GainerMacro.values[index] : last),
       value: value,
+      stacked: stacked,
     );
   }
 
@@ -715,7 +718,7 @@ class _Macros extends StatelessWidget {
             children: [
               for (final (index, macro) in macros.indexed) ...[
                 if (index > 0) const SizedBox(width: _gap),
-                Expanded(child: _bar(index, macro)),
+                Expanded(child: _bar(index, macro, stacked: true)),
               ],
             ],
           );
