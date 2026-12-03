@@ -94,6 +94,11 @@ class NutritionViewModel extends ChangeNotifier {
   /// Art von [statusMessage]: Erfolge und Löschungen bestätigt der Screen
   /// kurz, Hinweise stehen beim Werkzeug.
   NutritionStatusKind statusKind = NutritionStatusKind.info;
+
+  /// „Rückgängig“ zur aktuellen Statusmeldung; null, wenn sie keins anbietet.
+  /// Der Screen hält es fest, sobald er die Meldung zeigt: Die nächste
+  /// Aktion setzt den Status zurück.
+  NutritionUndo? statusUndo;
   bool _disposed = false;
   int _dayLoadGeneration = 0;
   String? _failedDate;
@@ -254,8 +259,9 @@ class NutritionViewModel extends ChangeNotifier {
 
   /// Übernimmt die Einträge von [meal] vom Tag in
   /// [NutritionSnapshot.previousMeals] in dieselbe Mahlzeit heute.
-  /// [successMessage] bestätigt das Ergebnis. Ist die Mahlzeit dort
-  /// inzwischen leer, lädt der Tag neu (der veraltete Vorschlag verschwindet),
+  /// [successMessage] bestätigt das Ergebnis und bietet „Rückgängig“ für
+  /// genau die übernommenen Einträge an. Ist die Mahlzeit dort inzwischen
+  /// leer, lädt der Tag neu (der veraltete Vorschlag verschwindet),
   /// [emptyMessage] steht im Tagebuch und das Ergebnis ist false.
   Future<bool> copyPreviousMeal(
     NutritionMeal meal, {
@@ -263,26 +269,32 @@ class NutritionViewModel extends ChangeNotifier {
     required String emptyMessage,
   }) => _run(
     () async {
+      final date = localDate;
       final previous = snapshot?.previousMeals[meal];
-      final copied = previous == null
-          ? 0
-          : await repository.copyMealFromDay(
-              fromDate: previous.localDate,
-              toDate: localDate,
-              meal: meal,
-            );
-      await _refresh();
-      if (copied == 0) {
+      final added = await _addedBy(date, meal, () async {
+        if (previous == null) return;
+        await repository.copyMealFromDay(
+          fromDate: previous.localDate,
+          toDate: date,
+          meal: meal,
+        );
+      });
+      if (added.isEmpty) {
         throw NutritionValidationException({'meal': emptyMessage});
       }
-      _status(successMessage, NutritionStatusKind.success);
+      _status(
+        successMessage,
+        NutritionStatusKind.success,
+        NutritionUndo(localDate: date, entryIds: added),
+      );
     },
     saving: true,
     operation: NutritionErrorOperation.diary,
   );
 
-  /// Liefert true, wenn der Eintrag gespeichert wurde. [successMessage]
-  /// ersetzt die Standardbestätigung „„Name“ hinzugefügt.“.
+  /// Liefert true, wenn der Eintrag gespeichert wurde. [feedback] kann die
+  /// Standardbestätigung „„Name“ hinzugefügt.“ ersetzen und „Rückgängig“
+  /// anbieten.
   Future<bool> addManualEntry({
     required String productName,
     String? brand,
@@ -290,9 +302,31 @@ class NutritionViewModel extends ChangeNotifier {
     required NutritionTotals per100Grams,
     double? pieceGrams,
     double? pieceCount,
-    String? successMessage,
-  }) => _run(() async {
-    final current = snapshot ?? await repository.read(localDate);
+    NutritionAddFeedback feedback = const NutritionAddFeedback(),
+  }) => _addEntry(
+    (entryId, position) => NutritionEntry(
+      entryId: entryId,
+      meal: selectedMeal,
+      position: position,
+      productName: productName,
+      brand: brand,
+      amountGrams: amountGrams,
+      per100Grams: per100Grams,
+      source: null,
+      pieceGrams: pieceGrams,
+      pieceCount: pieceCount,
+    ),
+    feedback,
+  );
+
+  /// Legt den Eintrag aus [build] am Ende der gewählten Mahlzeit an und
+  /// bestätigt ihn nach [feedback].
+  Future<bool> _addEntry(
+    NutritionEntry Function(String entryId, int position) build,
+    NutritionAddFeedback feedback,
+  ) => _run(() async {
+    final date = localDate;
+    final current = snapshot ?? await repository.read(date);
     final position =
         current.day.entries
             .where((item) => item.meal == selectedMeal)
@@ -301,27 +335,66 @@ class NutritionViewModel extends ChangeNotifier {
               (max, item) => item.position > max ? item.position : max,
             ) +
         1;
-    await repository.saveEntry(
-      localDate,
-      NutritionEntry(
-        entryId: repository.ids(),
-        meal: selectedMeal,
-        position: position,
-        productName: productName,
-        brand: brand,
-        amountGrams: amountGrams,
-        per100Grams: per100Grams,
-        source: null,
-        pieceGrams: pieceGrams,
-        pieceCount: pieceCount,
-      ),
-    );
+    final entry = build(repository.ids(), position);
+    await repository.saveEntry(date, entry);
     await _refresh();
     _status(
-      successMessage ?? '„$productName“ hinzugefügt.',
+      feedback.message ?? '„${entry.productName}“ hinzugefügt.',
       NutritionStatusKind.success,
+      feedback.undoable
+          ? NutritionUndo(localDate: date, entryIds: [entry.entryId])
+          : null,
     );
   }, saving: true);
+
+  /// Führt [change] aus und liefert die IDs der Einträge, die dabei in
+  /// [meal] an [date] neu hinzukamen. Die Kopien legt das Repository mit
+  /// eigenen IDs an; der Vergleich mit dem frisch gelesenen Stand davor
+  /// findet genau sie.
+  Future<List<String>> _addedBy(
+    String date,
+    NutritionMeal meal,
+    Future<void> Function() change,
+  ) async {
+    final before = {
+      for (final entry in (await repository.read(date)).day.entries)
+        entry.entryId,
+    };
+    await change();
+    await _refresh();
+    final shown = snapshot;
+    final day = shown != null && shown.day.localDate == date
+        ? shown.day
+        : (await repository.read(date)).day;
+    return [
+      for (final entry in day.entries)
+        if (entry.meal == meal && !before.contains(entry.entryId))
+          entry.entryId,
+    ];
+  }
+
+  /// Macht ein Hinzufügen rückgängig: entfernt genau die Einträge aus [undo]
+  /// an ihrem Tag über den gewohnten Lösch-Pfad, in einem Vorgang mit einer
+  /// Meldung. Ein zweites Einlösen bleibt ohne Wirkung und ohne Meldung.
+  Future<bool> undoAdded(NutritionUndo undo) async {
+    if (undo._redeemed) return true;
+    return _run(
+      () async {
+        undo._redeemed = true;
+        for (final entryId in undo.entryIds) {
+          await repository.removeEntry(undo.localDate, entryId);
+        }
+        await _refresh();
+        final count = undo.entryIds.length;
+        _status(
+          count == 1 ? 'Eintrag entfernt.' : '$count Einträge entfernt.',
+          NutritionStatusKind.removal,
+        );
+      },
+      saving: true,
+      operation: NutritionErrorOperation.diary,
+    );
+  }
 
   Future<bool> removeEntry(String entryId) => _run(
     () async {
@@ -355,19 +428,37 @@ class NutritionViewModel extends ChangeNotifier {
         operation: NutritionErrorOperation.diary,
       );
 
+  /// Übernimmt das gespeicherte Gericht [id] in [meal]. [feedback] kann die
+  /// Bestätigung „Gericht übernommen.“ ersetzen und „Rückgängig“ für genau
+  /// seine Bestandteile anbieten.
   Future<bool> addReusableMeal(
     String id,
     NutritionMeal meal, {
     double? portionScale,
+    NutritionAddFeedback feedback = const NutritionAddFeedback(),
   }) => _run(() async {
-    await repository.copyReusableMealToDay(
+    final date = localDate;
+    Future<void> copy() => repository.copyReusableMealToDay(
       mealId: id,
-      localDate: localDate,
+      localDate: date,
       meal: meal,
       portionScale: portionScale,
     );
-    await _refresh();
-    _status('Gericht übernommen.', NutritionStatusKind.success);
+    NutritionUndo? undo;
+    if (feedback.undoable) {
+      undo = NutritionUndo(
+        localDate: date,
+        entryIds: await _addedBy(date, meal, copy),
+      );
+    } else {
+      await copy();
+      await _refresh();
+    }
+    _status(
+      feedback.message ?? 'Gericht übernommen.',
+      NutritionStatusKind.success,
+      undo,
+    );
   }, saving: true);
 
   Future<bool> saveReusableMeal({
@@ -674,44 +765,29 @@ class NutritionViewModel extends ChangeNotifier {
 
   /// [pieceCount] gesetzt: Menge wurde in Stück eingegeben ([amountGrams] ist
   /// dann Stückzahl × Stückgewicht des Lebensmittels).
-  /// Liefert true, wenn der Eintrag gespeichert wurde. [successMessage]
-  /// ersetzt die Standardbestätigung „„Name“ hinzugefügt.“.
+  /// Liefert true, wenn der Eintrag gespeichert wurde. [feedback] kann die
+  /// Standardbestätigung „„Name“ hinzugefügt.“ ersetzen und „Rückgängig“
+  /// anbieten.
   Future<bool> addFood(
     NutritionFood food, {
     required double amountGrams,
     double? pieceCount,
-    String? successMessage,
-  }) => _run(() async {
-    final current = snapshot ?? await repository.read(localDate);
-    final position =
-        current.day.entries
-            .where((item) => item.meal == selectedMeal)
-            .fold<int>(
-              0,
-              (max, item) => item.position > max ? item.position : max,
-            ) +
-        1;
-    await repository.saveEntry(
-      localDate,
-      NutritionEntry(
-        entryId: repository.ids(),
-        meal: selectedMeal,
-        position: position,
-        productName: food.name,
-        brand: food.brand,
-        amountGrams: amountGrams,
-        per100Grams: food.per100Grams,
-        source: food.source,
-        pieceGrams: food.pieceGrams,
-        pieceCount: pieceCount,
-      ),
-    );
-    await _refresh();
-    _status(
-      successMessage ?? '„${food.name}“ hinzugefügt.',
-      NutritionStatusKind.success,
-    );
-  }, saving: true);
+    NutritionAddFeedback feedback = const NutritionAddFeedback(),
+  }) => _addEntry(
+    (entryId, position) => NutritionEntry(
+      entryId: entryId,
+      meal: selectedMeal,
+      position: position,
+      productName: food.name,
+      brand: food.brand,
+      amountGrams: amountGrams,
+      per100Grams: food.per100Grams,
+      source: food.source,
+      pieceGrams: food.pieceGrams,
+      pieceCount: pieceCount,
+    ),
+    feedback,
+  );
 
   /// Übernimmt [item] aus dem Schätzvorschlag. Das Objekt statt eines Index
   /// zu nehmen verhindert, dass ein später Tipp nach dem Entfernen einen
@@ -973,9 +1049,11 @@ class NutritionViewModel extends ChangeNotifier {
   void _status(
     String? message, [
     NutritionStatusKind kind = NutritionStatusKind.info,
+    NutritionUndo? undo,
   ]) {
     statusMessage = message;
     statusKind = kind;
+    statusUndo = undo;
     if (message != null) statusId++;
   }
 
@@ -1156,6 +1234,33 @@ class NutritionViewModel extends ChangeNotifier {
 
 /// Quellen der Lebensmittelsuche.
 enum FoodSourceFilter { all, bls, openFoodFacts }
+
+/// Wie ein Hinzufügen bestätigt wird.
+@immutable
+class NutritionAddFeedback {
+  const NutritionAddFeedback({this.message, this.undoable = false});
+
+  /// Ersetzt die Standardbestätigung „„Name“ hinzugefügt.“.
+  final String? message;
+
+  /// Die Bestätigung bietet „Rückgängig“ an: beim Hinzufügen ohne
+  /// Zwischenschritt und im Modus „Mehrere hinzufügen“.
+  final bool undoable;
+}
+
+/// „Rückgängig“ für ein Hinzufügen: genau die dabei angelegten Einträge an
+/// [localDate]. Lässt sich einmal einlösen
+/// ([NutritionViewModel.undoAdded]).
+class NutritionUndo {
+  NutritionUndo({required this.localDate, required List<String> entryIds})
+    : entryIds = List.unmodifiable(entryIds);
+
+  /// Tag, an dem die Einträge angelegt wurden; gilt auch, wenn inzwischen
+  /// ein anderer Tag angezeigt wird.
+  final String localDate;
+  final List<String> entryIds;
+  bool _redeemed = false;
+}
 
 /// Art einer Statusmeldung.
 enum NutritionStatusKind {

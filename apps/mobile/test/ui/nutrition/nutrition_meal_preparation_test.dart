@@ -225,7 +225,12 @@ void main() {
     expect(find.textContaining('Bearbeiten im Menü'), findsNothing);
     expect(find.byKey(const ValueKey('reusable-meal-new')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('reusable-meal-edit-Airfryer')));
+    // „Bearbeiten“ ist nachrangig: im Kontext-Sheet der Zeile, „+“ fügt hinzu.
+    await tester.longPress(
+      find.byKey(const ValueKey('reusable-meal-Airfryer')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bearbeiten'));
     await tester.pumpAndSettle();
     expect(find.text('Gericht bearbeiten'), findsOneWidget);
     expect(harness.viewModel.snapshot!.day.entries, isEmpty);

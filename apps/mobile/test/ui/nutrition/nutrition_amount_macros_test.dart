@@ -1,7 +1,8 @@
-// Makros der Portion im Mengenschritt (R5 D.2, E #3): Zeile
-// „■ Protein 25 g  ■ Kohlenhydrate 50 g  ■ Fett 12,5 g“ mit Farbmarke vor
-// jedem Namen, in fester Reihenfolge, nur bekannte Makros. VoiceOver liest
-// die Zeile als ein Element ohne die Marken.
+// Makros der Portion im Mengenschritt (R5 D.2, E #3, Council R4): Protein
+// steht hervorgehoben neben den Kalorien, die Zeile darunter
+// „■ Kohlenhydrate 50 g  ■ Fett 12,5 g“ nennt nur die übrigen Makros, mit
+// Farbmarke vor jedem Namen, in fester Reihenfolge, nur bekannte. VoiceOver
+// liest die Zeile als ein Element ohne die Marken.
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,21 +37,23 @@ NutritionEntry _entry(String name, double grams, NutritionTotals per100) =>
     );
 
 void main() {
-  testWidgets('Makros der Portion mit Farbmarken in fester Reihenfolge', (
-    tester,
-  ) async {
+  testWidgets('Makros der Portion mit Farbmarken in fester Reihenfolge; '
+      'Protein steht nur hervorgehoben, nicht doppelt', (tester) async {
     final handle = tester.ensureSemantics();
     await _openAmount(tester, 'Skyr natur');
 
     final line = find.byKey(_macrosKey);
     expect(line, findsOneWidget);
-    expect([
-      for (final dot in tester.widgetList<GainerMacroDot>(
-        find.descendant(of: line, matching: find.byType(GainerMacroDot)),
-      ))
-        dot.macro,
-    ], GainerMacro.values);
-    for (final text in ['Protein 25 g', 'Kohlenhydrate 50 g', 'Fett 12,5 g']) {
+    expect(
+      [
+        for (final dot in tester.widgetList<GainerMacroDot>(
+          find.descendant(of: line, matching: find.byType(GainerMacroDot)),
+        ))
+          dot.macro,
+      ],
+      [GainerMacro.carbohydrate, GainerMacro.fat],
+    );
+    for (final text in ['Kohlenhydrate 50 g', 'Fett 12,5 g']) {
       expect(
         find.descendant(of: line, matching: find.textContaining(text)),
         findsOneWidget,
@@ -58,12 +61,42 @@ void main() {
       );
     }
     expect(
+      find.descendant(of: line, matching: find.textContaining('Protein')),
+      findsNothing,
+    );
+    expect(
       tester.getSemantics(line),
       isSemantics(
-        label:
-            'Makros dieser Menge: Protein 25 Gramm, Kohlenhydrate 50 Gramm, '
-            'Fett 12,5 Gramm',
+        label: 'Makros dieser Menge: Kohlenhydrate 50 Gramm, Fett 12,5 Gramm',
       ),
+    );
+    // Protein einmal, hervorgehoben neben den Kalorien, mit seiner Marke.
+    final protein = find.byKey(const ValueKey('nutrition-amount-protein'));
+    expect(
+      find.descendant(of: protein, matching: find.text('Protein')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<GainerMacroDot>(
+            find.descendant(of: protein, matching: find.byType(GainerMacroDot)),
+          )
+          .macro,
+      GainerMacro.protein,
+    );
+    // Im Mengenschritt nur einmal, der Tag darunter zählt nicht.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-entry-page-amount')),
+        matching: find.textContaining('Protein'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSemantics(
+        find.descendant(of: protein, matching: find.byType(GainerReadout)),
+      ),
+      isSemantics(label: 'Protein 25 Gramm'),
     );
     handle.dispose();
   });
@@ -78,13 +111,31 @@ void main() {
     await tester.pumpAndSettle();
 
     final line = find.byKey(_macrosKey);
-    for (final text in ['Protein 10 g', 'Kohlenhydrate 20 g', 'Fett 5 g']) {
+    for (final text in ['Kohlenhydrate 20 g', 'Fett 5 g']) {
       expect(
         find.descendant(of: line, matching: find.textContaining(text)),
         findsOneWidget,
         reason: text,
       );
     }
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('nutrition-amount-protein')),
+        matching: find.text('10'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('kennt ein Lebensmittel nur Protein, entfällt die Zeile', (
+    tester,
+  ) async {
+    await _openAmount(tester, 'Eiklar');
+    expect(find.byKey(_macrosKey), findsNothing);
+    expect(
+      find.byKey(const ValueKey('nutrition-amount-protein')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('nur bekannte Makros, ohne Makros keine Zeile', (tester) async {
@@ -127,11 +178,7 @@ void main() {
         of: line,
         matching: find.byType(GainerMacroDot),
       );
-      for (final (index, name) in [
-        'Protein',
-        'Kohlenhydrate',
-        'Fett',
-      ].indexed) {
+      for (final (index, name) in ['Kohlenhydrate', 'Fett'].indexed) {
         final dot = tester.getRect(dots.at(index));
         final label = tester.getRect(
           find.descendant(of: line, matching: find.textContaining(name)),
@@ -191,6 +238,14 @@ Future<void> _openAmount(
   await repository.saveEntry(
     _yesterday,
     _entry('Wasser', 300, const NutritionTotals(kilocalories: 0)),
+  );
+  await repository.saveEntry(
+    _yesterday,
+    _entry(
+      'Eiklar',
+      100,
+      const NutritionTotals(kilocalories: 48, proteinGrams: 11),
+    ),
   );
   final viewModel = NutritionViewModel(
     repository: repository,

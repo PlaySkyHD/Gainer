@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
@@ -112,27 +114,45 @@ class NutritionWaterCard extends StatelessWidget {
 /// Speichert die Tagesmenge; liefert null bei Erfolg, sonst die Fehlermeldung.
 typedef WaterAmountSave = Future<String?> Function(int amountMl);
 
-/// Öffnet die Korrektur der Tagesmenge. Gelingt [onSave], schließt das Sheet;
+/// Speichert das Tagesziel (gerätelokal, ohne Sync).
+typedef WaterGoalSave = Future<void> Function(int goalMl);
+
+/// Öffnet das Sheet „Wasser“: Tagesmenge korrigieren und, mit [goalMl] und
+/// [onGoalSave], das Tagesziel setzen. Gelingt [onSave], schließt das Sheet;
 /// sonst bleibt es offen und zeigt den Fehler.
 Future<void> showWaterAmountSheet(
   BuildContext context, {
   required int currentMl,
   required WaterAmountSave onSave,
+  int? goalMl,
+  WaterGoalSave? onGoalSave,
 }) => showGainerSheet<void>(
   context: context,
-  builder: (_) => WaterAmountSheet(currentMl: currentMl, onSave: onSave),
+  builder: (_) => WaterAmountSheet(
+    currentMl: currentMl,
+    onSave: onSave,
+    goalMl: goalMl,
+    onGoalSave: onGoalSave,
+  ),
 );
 
-/// Inhalt des Sheets „Wasser“; öffentlich für Tests und Vorschauen.
+/// Inhalt des Sheets „Wasser“; öffentlich für Tests und Vorschauen. Seit
+/// die Einstellungsseite entfallen ist, steht hier auch das Tagesziel.
 class WaterAmountSheet extends StatefulWidget {
   const WaterAmountSheet({
     required this.currentMl,
     required this.onSave,
+    this.goalMl,
+    this.onGoalSave,
     super.key,
   });
 
   final int currentMl;
   final WaterAmountSave onSave;
+
+  /// Aktuelles Tagesziel; ohne [onGoalSave] fehlt die Zeile.
+  final int? goalMl;
+  final WaterGoalSave? onGoalSave;
 
   @override
   State<WaterAmountSheet> createState() => _WaterAmountSheetState();
@@ -140,31 +160,62 @@ class WaterAmountSheet extends StatefulWidget {
 
 class _WaterAmountSheetState extends State<WaterAmountSheet> {
   late final _amount = TextEditingController(text: '${widget.currentMl}');
+  late final _goal = TextEditingController(text: '${widget.goalMl ?? ''}');
   bool _saving = false;
   String? _saveError;
+
+  bool get _showsGoal => widget.goalMl != null && widget.onGoalSave != null;
 
   @override
   void dispose() {
     _amount.dispose();
+    _goal.dispose();
     super.dispose();
   }
 
   int? get _value => int.tryParse(_amount.text.trim());
+
+  int? get _goalValue => int.tryParse(_goal.text.trim());
 
   bool get _valid {
     final value = _value;
     return value != null && WaterIntakeLimits.isValidDaily(value);
   }
 
+  bool get _goalValid {
+    if (!_showsGoal) return true;
+    final goal = _goalValue;
+    return goal != null && WaterIntakeLimits.isValidGoal(goal);
+  }
+
   String? get _error => _amount.text.trim().isEmpty || _valid
       ? null
       : 'Erlaubt sind 0 bis ${formatWaterMl(WaterIntakeLimits.maxDailyMl)} ml.';
+
+  String? get _goalError => _goal.text.trim().isEmpty || _goalValid
+      ? null
+      : 'Erlaubt sind ${formatWaterMl(WaterIntakeLimits.minGoalMl)} bis '
+            '${formatWaterMl(WaterIntakeLimits.maxGoalMl)} ml.';
 
   Future<void> _save(int value) async {
     setState(() {
       _saving = true;
       _saveError = null;
     });
+    // Das Ziel ist gerätelokal und gilt sofort, ohne Sync. Bleibt die Menge
+    // gleich, wird sie nicht erneut gespeichert: Sonst entstünde eine
+    // Sync-Mutation nur für das Ziel.
+    final goal = _goalValue;
+    final saveGoal = widget.onGoalSave;
+    if (_showsGoal && goal != widget.goalMl && goal != null) {
+      await saveGoal?.call(goal);
+      if (!mounted) return;
+      if (value == widget.currentMl) {
+        Navigator.of(context).pop();
+        unawaited(showGainerConfirmation(context, 'Tagesziel gesichert.'));
+        return;
+      }
+    }
     final error = await widget.onSave(value);
     if (!mounted) return;
     if (error == null) {
@@ -190,6 +241,26 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
     await _save(0);
   }
 
+  /// Tagesziel in ml (250 bis 10.000), gilt nur auf diesem Gerät.
+  Widget _goalSection() => GainerGroupedSection(
+    footer: 'Gilt nur auf diesem iPhone.',
+    children: [
+      GainerTextFieldRow(
+        label: 'Tagesziel',
+        unit: 'ml',
+        controller: _goal,
+        fieldKey: const ValueKey('nutrition-water-goal'),
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(5),
+        ],
+        onChanged: (_) => setState(() {}),
+        errorText: _goalError,
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
@@ -206,7 +277,9 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
               key: const ValueKey('nutrition-water-save'),
               label: 'Sichern',
               isLoading: _saving,
-              onPressed: _valid && !_saving ? () => _save(_value!) : null,
+              onPressed: _valid && _goalValid && !_saving
+                  ? () => _save(_value!)
+                  : null,
             ),
           ),
           Padding(
@@ -245,6 +318,10 @@ class _WaterAmountSheetState extends State<WaterAmountSheet> {
                     ),
                   ],
                 ),
+                if (_showsGoal) ...[
+                  const SizedBox(height: GainerSpacing.m),
+                  _goalSection(),
+                ],
                 const SizedBox(height: GainerSpacing.l),
                 GainerPillButton(
                   key: const ValueKey('nutrition-water-reset'),

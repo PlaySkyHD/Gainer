@@ -311,34 +311,145 @@ void main() {
     expect(_valueText(tester), '1.750 / 2.500 ml');
   });
 
-  testWidgets('settings turn water on and set the goal', (tester) async {
+  testWidgets('„Wasser erfassen“ im Menü schaltet mit Haken ein und aus; '
+      'Mengen bleiben', (tester) async {
+    final handle = tester.ensureSemantics();
     final harness = await _pump(tester, waterEnabled: false);
+    await harness.repository.water.setAmount(_day, 400);
 
     await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Einstellungen'));
+    // Keine Einstellungsseite mit nur einem Schalter mehr.
+    expect(find.text('Einstellungen'), findsNothing);
+    expect(
+      find
+          .descendant(of: _menuWater, matching: find.byType(Icon))
+          .evaluate()
+          .map((element) => (element.widget as Icon).icon),
+      isNot(contains(CupertinoIcons.checkmark)),
+    );
+    await tester.tap(_menuWater);
+    await tester.pumpAndSettle();
+
+    expect(_amount, findsOneWidget);
+    expect((await harness.repository.preferences.read()).waterEnabled, isTrue);
+    await harness.viewModel.load();
+    await tester.pumpAndSettle();
+    expect(_valueText(tester), '400 / 2.500 ml');
+
+    await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
     await tester.pumpAndSettle();
     expect(
-      find.byKey(const ValueKey('nutrition-settings-water-goal')),
-      findsNothing,
+      find.descendant(
+        of: _menuWater,
+        matching: find.byIcon(CupertinoIcons.checkmark),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSemantics(
+        find.descendant(of: _menuWater, matching: find.text('Wasser erfassen')),
+      ),
+      isSemantics(isSelected: true),
+    );
+    await tester.tap(_menuWater);
+    await tester.pumpAndSettle();
+
+    expect(_amount, findsNothing);
+    expect((await harness.repository.preferences.read()).waterEnabled, isFalse);
+    expect(await harness.repository.water.read(_day), 400);
+    handle.dispose();
+  });
+
+  testWidgets('nur das Tagesziel geändert: keine Sync-Mutation für die '
+      'Menge', (tester) async {
+    final harness = await _pump(tester);
+    final before = await harness.store.readOutbox(
+      aggregateType: waterIntakeAggregateType,
     );
 
-    await tester.tap(find.byKey(const ValueKey('nutrition-settings-water')));
+    await tester.tap(_amount);
     await tester.pumpAndSettle();
-    final goal = find.byKey(const ValueKey('nutrition-settings-water-goal'));
+    await tester.enterText(
+      find.byKey(const ValueKey('nutrition-water-goal')),
+      '3000',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nutrition-water-save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Tagesziel gesichert.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(WaterAmountSheet), findsNothing);
+    expect(_valueText(tester), '0 / 3.000 ml');
+    expect(
+      await harness.store.readOutbox(aggregateType: waterIntakeAggregateType),
+      hasLength(before.length),
+    );
+  });
+
+  testWidgets('das Wasser-Sheet setzt das Tagesziel', (tester) async {
+    final harness = await _pump(tester, waterMl: 200);
+
+    await tester.tap(_amount);
+    await tester.pumpAndSettle();
+    final goal = find.byKey(const ValueKey('nutrition-water-goal'));
+    expect(tester.widget<CupertinoTextField>(goal).controller!.text, '2500');
     await tester.enterText(goal, '100');
     await tester.pump();
     expect(find.text('Erlaubt sind 250 bis 10.000 ml.'), findsOneWidget);
-    await tester.enterText(goal, '3000');
-    await tester.pumpAndSettle();
-    expect(find.text('Erlaubt sind 250 bis 10.000 ml.'), findsNothing);
+    final save = find.descendant(
+      of: find.byKey(const ValueKey('nutrition-water-save')),
+      matching: find.byType(CupertinoButton),
+    );
+    expect(tester.widget<CupertinoButton>(save).onPressed, isNull);
 
-    // Zurück ist der runde Knopf des Gainer-Kopfs.
-    await tester.tap(find.bySemanticsLabel('Zurück').last);
+    await tester.enterText(goal, '3000');
+    await tester.pump();
+    expect(find.text('Erlaubt sind 250 bis 10.000 ml.'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('nutrition-water-save')));
     await tester.pumpAndSettle();
-    expect(_valueText(tester), '0 / 3.000 ml');
+
+    expect(find.byType(WaterAmountSheet), findsNothing);
+    expect(_valueText(tester), '200 / 3.000 ml');
     final stored = await harness.repository.preferences.read();
-    expect(stored.waterEnabled, isTrue);
     expect(stored.waterGoalMl, 3000);
+    expect(await harness.repository.water.read(_day), 200);
   });
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('das Wasser-Sheet passt bei Textgröße $scale auf 320 pt', (
+      tester,
+    ) async {
+      await _pump(tester, waterMl: 1250, textScale: scale);
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        _amount,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_amount);
+      await tester.pumpAndSettle();
+      for (final key in [
+        'nutrition-water-field',
+        'nutrition-water-goal',
+        'nutrition-water-reset',
+      ]) {
+        final target = find.byKey(ValueKey(key));
+        await tester.scrollUntilVisible(
+          target,
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        expect(target, findsOneWidget, reason: key);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
+
+Finder get _menuWater => find.byKey(const ValueKey('nutrition-menu-water'));

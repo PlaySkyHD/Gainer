@@ -97,15 +97,30 @@ final nutritionScenarios = <ScreenshotScenario>[
     await d.tapKey('nutrition-add-food');
     await d.tapKey('nutrition-mode-recent');
   }),
-  ScreenshotScenario('nutrition-saved-meals', 'Gespeicherte Gerichte', (
-    d,
-  ) async {
-    await d.tab('Essen');
-    await d.tapKey('nutrition-add-food');
-    // Bei großer Schrift steht die Zeile weiter unten.
-    await d.scrollToKey('nutrition-mode-meals');
-    await d.tapKey('nutrition-mode-meals');
-  }),
+  ScreenshotScenario(
+    'nutrition-saved-meals',
+    'Gespeicherte Gerichte: „+“ rechts fügt in Standardportion hinzu, '
+        'langes Drücken bietet Bearbeiten',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-add-food');
+      // Bei großer Schrift steht die Zeile weiter unten.
+      await d.scrollToKey('nutrition-mode-meals');
+      await d.tapKey('nutrition-mode-meals');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-r5-saved-meal-added',
+    'Nach „+“ bei Overnight Oats: Sheet geschlossen, Bestätigung mit '
+        '„Rückgängig“',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-add-food');
+      await d.scrollToKey('nutrition-mode-meals');
+      await d.tapKey('nutrition-mode-meals');
+      await d.tapKey('reusable-meal-add-Overnight Oats');
+    },
+  ),
   ScreenshotScenario('nutrition-manual', 'Manuell erfassen', (d) async {
     await d.tab('Essen');
     await d.tapKey('nutrition-add-food');
@@ -143,13 +158,28 @@ final nutritionScenarios = <ScreenshotScenario>[
     await d.tapKey('nutrition-more-menu');
     await d.tapText('Gerichte und Vorlagen verwalten');
   }),
-  ScreenshotScenario('nutrition-settings', 'Einstellungen Ernährung', (
-    d,
-  ) async {
-    await d.tab('Essen');
-    await d.tapKey('nutrition-more-menu');
-    await d.tapText('Einstellungen');
-  }),
+  ScreenshotScenario(
+    'nutrition-water-menu',
+    'Menü im Essen-Tab nach dem Einschalten: „Wasser erfassen“ mit Haken '
+        '(keine Einstellungsseite mehr)',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-more-menu');
+      await d.tapKey('nutrition-menu-water');
+      await d.tapKey('nutrition-more-menu');
+    },
+  ),
+  ScreenshotScenario(
+    'nutrition-water-sheet',
+    'Sheet „Wasser“: Tagesmenge korrigieren und Tagesziel setzen',
+    (d) async {
+      await d.tab('Essen');
+      await d.tapKey('nutrition-more-menu');
+      await d.tapKey('nutrition-menu-water');
+      await d.scrollToKey('nutrition-water-amount');
+      await d.tapKey('nutrition-water-amount');
+    },
+  ),
   ScreenshotScenario('nutrition-averages', 'Durchschnitte', (d) async {
     await d.tab('Essen');
     await d.scrollToKey('nutrition-averages-entry');
@@ -222,7 +252,8 @@ final nutritionScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'nutrition-u-copy-meal-done',
-    'Abendessen nach „Übernehmen“: Einträge in der Karte, Bestätigung',
+    'Abendessen nach „Übernehmen“: Einträge in der Karte, Bestätigung mit '
+        '„Rückgängig“',
     (d) async {
       await d.tab('Essen');
       await d.scrollToKey('meal-copy-dinner');
@@ -262,7 +293,8 @@ final nutritionScenarios = <ScreenshotScenario>[
   ScreenshotScenario(
     'nutrition-r3-quick-added',
     'Nach „+“ bei Skyr natur in „Zuletzt verwendet“: Sheet geschlossen, '
-        'Eintrag in den Snacks, Bestätigung nennt Menge und Mahlzeit',
+        'Eintrag in den Snacks, Bestätigung nennt Menge und Mahlzeit und '
+        'bietet „Rückgängig“',
     (d) async {
       await d.tab('Essen');
       await d.scrollToKey('meal-add-snacks');
@@ -273,7 +305,7 @@ final nutritionScenarios = <ScreenshotScenario>[
   ScreenshotScenario(
     'nutrition-r3-multiple-added',
     '„Mehrere hinzufügen“ für Snacks nach „+“ bei Banane: Sheet bleibt offen, '
-        'Bestätigung, „Fertig“ im Kopf',
+        'Bestätigung mit „Rückgängig“ unter dem Kopf, „Fertig“ im Kopf',
     (d) async {
       await d.tab('Essen');
       await d.scrollToKey('meal-add-snacks');
