@@ -957,6 +957,35 @@ void _invitationAndRoleTests() {
     expect(secure.value, isNull);
   });
 
+  test(
+    'an accepted invitation whose account cannot open asks to sign in',
+    () async {
+      final controller = MobileAuthController(
+        configuration: MobileAppConfiguration(
+          api: Uri.parse('https://api.example.test'),
+        ),
+        apiFactory: _FakeApiFactory().call,
+        secureSessions: _MemorySecureSession(),
+        nativeFeatures: _FakeNativeFeatures(),
+        accountDatabaseFactory: (_) async =>
+            throw StateError('local database unavailable'),
+        installationDatabaseFactory: () async =>
+            LocalDatabase(NativeDatabase.memory()),
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+
+      await controller.acceptInvitation('invite-token', 'new-password');
+
+      expect(controller.account, isNull);
+      expect(controller.errorMessage, isNull);
+      expect(
+        controller.statusMessage,
+        'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.',
+      );
+    },
+  );
+
   test('an older server without session asks to sign in instead', () async {
     final secure = _MemorySecureSession();
     final apiFactory = _FakeApiFactory()..acceptStartsSession = false;
