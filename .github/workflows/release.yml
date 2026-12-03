@@ -1,0 +1,122 @@
+name: Release
+
+# Started by the agent skill `release` after the user approved version and notes. Deploys the
+# backend and uploads the app to TestFlight from the same commit; only then the tag is created
+# and the draft release is published. See deploy/RUNBOOK.md, section "Release".
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version vMAJOR.MINOR.PATCH (a draft release with notes must exist)
+        type: string
+        required: true
+      sha:
+        description: Full 40-character commit SHA on main to release
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate version, commit and release notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Draft releases are only listed for tokens with push access, so the notes guard needs write.
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+      marketing_version: ${{ steps.guard.outputs.marketing_version }}
+      release_id: ${{ steps.guard.outputs.release_id }}
+    steps:
+      - name: Check out trusted main history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Require main and a commit reachable from main
+        id: revision
+        shell: bash
+        env:
+          WORKFLOW_REF: ${{ github.ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          REQUESTED_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != 'workflow_dispatch' || "$WORKFLOW_REF" != 'refs/heads/main' ]]; then
+            echo '::error::Releases can only be dispatched from main.'
+            exit 1
+          fi
+          if [[ ! "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::sha must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git cat-file -e "${REQUESTED_SHA}^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$REQUESTED_SHA" origin/main; then
+            echo '::error::The requested commit is not reachable from origin/main.'
+            exit 1
+          fi
+          printf 'sha=%s\n' "$REQUESTED_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Check version, tags and draft release notes
+        id: guard
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ steps.revision.outputs.sha }}
+        run: python3 scripts/release_guard.py --repo "$GITHUB_REPOSITORY" --version "$VERSION" --sha "$SHA"
+
+  backend:
+    name: Deploy backend
+    needs: validate
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.validate.outputs.sha }}
+    secrets: inherit
+
+  ios:
+    name: Upload app to TestFlight
+    needs: [validate, backend]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mobile.yml
+    with:
+      build_signed_ipa: false
+      upload_testflight: true
+      marketing_version: ${{ needs.validate.outputs.marketing_version }}
+      ref: ${{ needs.validate.outputs.sha }}
+    secrets: inherit
+
+  publish:
+    name: Tag and publish release
+    needs: [validate, backend, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Create tag and publish draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.validate.outputs.sha }}
+          RELEASE_ID: ${{ needs.validate.outputs.release_id }}
+        run: python3 scripts/release_guard.py --repo "$GITHUB_REPOSITORY" --version "$VERSION" --sha "$SHA" --publish --release-id "$RELEASE_ID"

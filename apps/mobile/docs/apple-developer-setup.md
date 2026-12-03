@@ -249,7 +249,9 @@ Identitätsprüfung an App Store Connect hoch; in diesem Modus wird kein
 öffentliches IPA-Artefakt abgelegt. Keine Variante reicht die App zur
 öffentlichen Store-Prüfung ein oder lädt Tester ein.
 
-Die Marketing-Version kommt aus `apps/mobile/pubspec.yaml`. Ohne manuellen
+Die Marketing-Version kommt aus dem Input `marketing_version`, sonst aus dem höchsten
+Release-Tag `v*`, sonst aus `apps/mobile/pubspec.yaml`. Der Workflow `Release`
+setzt sie auf die Release-Version (`deploy/RUNBOOK.md`, Abschnitt „Release“). Ohne manuellen
 Override setzt CI die CFBundleVersion auf `GITHUB_RUN_NUMBER.GITHUB_RUN_ATTEMPT`;
 Runner-App und Widget erhalten dieselben Werte. Wenn der App-Eintrag bereits
 eine höhere Buildnummer hat oder ein anderer Buildweg Nummern verbraucht hat,

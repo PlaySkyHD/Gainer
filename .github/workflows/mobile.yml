@@ -34,12 +34,43 @@ on:
         type: string
         required: false
         default: ''
+      marketing_version:
+        description: Optional CFBundleShortVersionString X.Y.Z (default is the highest v* tag, else pubspec.yaml)
+        type: string
+        required: false
+        default: ''
+  # Called by release.yml with the same input names. The github context stays the caller's
+  # dispatch on main, so the job conditions below apply unchanged.
+  workflow_call:
+    inputs:
+      build_signed_ipa:
+        type: boolean
+        required: false
+        default: false
+      upload_testflight:
+        type: boolean
+        required: false
+        default: false
+      build_number:
+        type: string
+        required: false
+        default: ''
+      marketing_version:
+        type: string
+        required: false
+        default: ''
+      # Commit to build; release.yml passes its validated SHA. Each job checks it is on main
+      # before checking it out, so no other code runs with access to the main branch cache.
+      ref:
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobile-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && 'signed' || 'verify' }}
+  group: mobile-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && 'signed' || 'verify' }}
   cancel-in-progress: true
 
 jobs:
@@ -73,8 +104,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Empty outside a release call, which keeps the event's default checkout.
+          ref: ${{ inputs.ref }}
 
       - name: Swift files registered in the Xcode project
         run: python3 scripts/check_ios_sources.py
@@ -97,8 +149,29 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Empty outside a release call, which keeps the event's default checkout.
+          ref: ${{ inputs.ref }}
 
       - name: Set up pinned Flutter
         uses: ./.github/actions/setup-flutter-linux
@@ -122,8 +195,29 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Empty outside a release call, which keeps the event's default checkout.
+          ref: ${{ inputs.ref }}
 
       - name: Select and verify pinned Xcode
         shell: bash
@@ -357,9 +451,28 @@ jobs:
     timeout-minutes: 60
     environment: ios-beta
     steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
 
       - name: Require main branch code before accessing signing secrets
@@ -371,10 +484,38 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
-            echo '::error::The workflow commit is not reachable from origin/main.'
+          if ! git merge-base --is-ancestor "$(git rev-parse HEAD)" FETCH_HEAD; then
+            echo '::error::The checked-out commit is not reachable from origin/main.'
             exit 1
           fi
+
+      # Order: the marketing_version input, else the highest v* tag, else pubspec.yaml.
+      - name: Resolve marketing version
+        id: marketing-version
+        shell: bash
+        env:
+          MARKETING_VERSION_INPUT: ${{ inputs.marketing_version }}
+        run: |
+          set -euo pipefail
+          version="${MARKETING_VERSION_INPUT:-}"
+          if [[ -n "$version" ]]; then
+            if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo '::error::marketing_version must be X.Y.Z without a leading v.'
+              exit 1
+            fi
+          else
+            tags="$(git ls-remote --tags --refs origin 'refs/tags/v*')"
+            version="$(printf '%s\n' "$tags" | python3 -c 'import re, sys; found = [tuple(map(int, m.groups())) for line in sys.stdin for m in [re.fullmatch(r"[0-9a-f]{40}\trefs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", line.rstrip("\n"))] if m]; print(".".join(map(str, max(found))) if found else "")')"
+          fi
+          if [[ -z "$version" ]]; then
+            version="$(python3 -c 'import re; s=open("apps/mobile/pubspec.yaml", encoding="utf-8").read(); m=re.search(r"(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)(?:\+[0-9]+)?\s*$", s); print(m.group(1) if m else "")')"
+          fi
+          if [[ -z "$version" ]]; then
+            echo '::error::Could not read a numeric marketing version from apps/mobile/pubspec.yaml.'
+            exit 1
+          fi
+          echo "Marketing version: $version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
       - name: Require signing configuration
         id: build-version
@@ -390,6 +531,7 @@ jobs:
           IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
           IOS_WIDGET_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE_BASE64 }}
           BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
+          MARKETING_VERSION: ${{ steps.marketing-version.outputs.version }}
         run: |
           set -euo pipefail
           for name in APPLE_TEAM_ID IOS_BUNDLE_ID IOS_WIDGET_BUNDLE_ID IOS_APP_GROUP_ID; do
@@ -419,11 +561,7 @@ jobs:
           [[ "$IOS_BUNDLE_ID" =~ ^[A-Za-z0-9]+([.-][A-Za-z0-9]+)+$ ]] || { echo '::error::IOS_BUNDLE_ID must contain only valid bundle identifier components.'; exit 1; }
           [[ "$IOS_APP_GROUP_ID" =~ ^group\.[A-Za-z0-9]+([.-][A-Za-z0-9]+)*$ ]] || { echo '::error::IOS_APP_GROUP_ID must be a valid group.<identifier> value.'; exit 1; }
 
-          marketing_version="$(python3 -c 'import re; s=open("apps/mobile/pubspec.yaml", encoding="utf-8").read(); m=re.search(r"(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)(?:\+[0-9]+)?\s*$", s); print(m.group(1) if m else "")')"
-          if [[ -z "$marketing_version" ]]; then
-            echo '::error::Could not read a numeric marketing version from apps/mobile/pubspec.yaml.'
-            exit 1
-          fi
+          marketing_version="$MARKETING_VERSION"
           candidate="${BUILD_NUMBER_OVERRIDE:-}"
           if [[ -z "$candidate" ]]; then
             candidate="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
