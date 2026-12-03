@@ -1689,33 +1689,27 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ];
   }
 
-  /// Gespeicherte Gerichte im Hinzufügen-Sheet: Ein Tipp auf die Zeile
-  /// übernimmt das Gericht, „Bearbeiten“ öffnet es direkt.
+  /// Gespeicherte Gerichte im Hinzufügen-Sheet: „+“ fügt das Gericht in
+  /// Standardportion zur gewählten Mahlzeit hinzu (wie „+“ in „Zuletzt
+  /// verwendet“), ein Tipp auf die Zeile öffnet die Portion, langes Drücken
+  /// das Kontext-Sheet mit „Bearbeiten“.
   List<Widget> _mealTools(NutritionViewModel vm) {
     final meals = [
       for (final meal in vm.snapshot?.meals ?? const [])
         if (meal.value.status == 'Active') meal,
     ];
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return [
+      // Scheitert „+“, steht der Grund hier.
+      if (vm.errorMessage case final message?
+          when vm.errorOperation == NutritionErrorOperation.entry)
+        GainerErrorText(
+          message,
+          padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
+        ),
       GainerGroupedSection(
         children: [
           for (final meal in meals)
-            GainerListRow(
-              key: ValueKey('reusable-meal-${meal.value.name}'),
-              title: meal.value.name,
-              subtitle: _reusableMealSummary(meal.value),
-              prominent: true,
-              trailing: _EditMealKey(
-                key: ValueKey('reusable-meal-edit-${meal.value.name}'),
-                // Bei großer Schrift ein Stift statt des Worts, damit der
-                // Name des Gerichts die Breite behält.
-                compact: largeText,
-                onPressed: () =>
-                    _editReusableMeal(id: meal.id, existing: meal.value),
-              ),
-              onTap: () => _addReusableMeal(meal.id, meal.value),
-            ),
+            _savedMealRow(vm, meal.id, meal.value, canSave: vm.canSave),
           GainerListRow(
             key: const ValueKey('reusable-meal-new'),
             title: 'Neues Gericht anlegen',
@@ -1726,6 +1720,73 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ],
       ),
     ];
+  }
+
+  /// Zeile eines gespeicherten Gerichts mit „+“ als tonaler Werkzeugtaste.
+  GainerListRow _savedMealRow(
+    NutritionViewModel vm,
+    String id,
+    ReusableMeal meal, {
+    required bool canSave,
+  }) => GainerListRow(
+    key: ValueKey('reusable-meal-${meal.name}'),
+    title: meal.name,
+    subtitle: _reusableMealSummary(meal),
+    prominent: true,
+    trailing: _ToolKey(
+      key: ValueKey('reusable-meal-add-${meal.name}'),
+      icon: CupertinoIcons.add,
+      semanticLabel:
+          '${meal.name}, ${_portionLabel(meal.standardPortion)}, '
+          '${_toMealPhrase(vm.selectedMeal)} hinzufügen',
+      onPressed: canSave
+          ? () => unawaited(_quickAddReusableMeal(id, meal))
+          : null,
+    ),
+    onTap: () => _addReusableMeal(id, meal),
+    onLongPress: () => unawaited(_savedMealActions(vm, id, meal)),
+  );
+
+  /// „+“ bei einem gespeicherten Gericht: Standardportion in die gewählte
+  /// Mahlzeit, ohne Portionsschritt. Die Bestätigung nennt Gericht, Portion
+  /// und Mahlzeit und bietet „Rückgängig“ an; ohne „Mehrere hinzufügen“
+  /// schließt das Sheet.
+  Future<void> _quickAddReusableMeal(String id, ReusableMeal meal) async {
+    final vm = widget.viewModel;
+    final target = vm.selectedMeal;
+    final saved = await vm.addReusableMeal(
+      id,
+      target,
+      feedback: NutritionAddFeedback(
+        message:
+            '${meal.name} · ${_portionLabel(meal.standardPortion)} '
+            '${_toMealPhrase(target)} hinzugefügt.',
+        undoable: true,
+      ),
+    );
+    if (!mounted) return;
+    if (!saved) vm.reportRejected(NutritionErrorOperation.entry);
+    _closeAfterSave(saved);
+  }
+
+  /// Kontext-Sheet eines gespeicherten Gerichts im Hinzufügen-Sheet, wie
+  /// unter „Gerichte und Vorlagen“.
+  Future<void> _savedMealActions(
+    NutritionViewModel vm,
+    String id,
+    ReusableMeal meal,
+  ) async {
+    final action = await _chooseReusableMealAction(context, meal);
+    if (!mounted) return;
+    switch (action) {
+      case _ReusableMealAction.add:
+        await _addReusableMeal(id, meal);
+      case _ReusableMealAction.edit:
+        await _editReusableMeal(id: id, existing: meal);
+      case _ReusableMealAction.archive:
+        await _archiveReusableMeal(vm, id, meal.name);
+      case null:
+    }
   }
 
   /// Eine Trefferliste für Lebensmittel (BLS) und Marken (Open Food Facts).
@@ -5529,8 +5590,45 @@ class _ReorderSheetState extends State<_ReorderSheet> {
 
 enum _ReusableMealAction { add, edit, archive }
 
+/// Kontext-Sheet eines gespeicherten Gerichts: Übernehmen (mit Portion),
+/// Bearbeiten und Archivieren; im Hinzufügen-Sheet wie unter „Gerichte und
+/// Vorlagen“.
+Future<_ReusableMealAction?> _chooseReusableMealAction(
+  BuildContext context,
+  ReusableMeal meal,
+) => showGainerActionSheet<_ReusableMealAction>(
+  context: context,
+  title: meal.name,
+  groups: const [
+    [
+      GainerSheetAction(
+        label: _applyLabel,
+        icon: CupertinoIcons.plus_square,
+        value: _ReusableMealAction.add,
+      ),
+      GainerSheetAction(
+        label: 'Bearbeiten',
+        icon: CupertinoIcons.pencil,
+        value: _ReusableMealAction.edit,
+      ),
+    ],
+    [
+      GainerSheetAction(
+        label: 'Archivieren',
+        icon: CupertinoIcons.archivebox,
+        value: _ReusableMealAction.archive,
+        destructive: true,
+      ),
+    ],
+  ],
+);
+
 String _reusableMealSummary(ReusableMeal meal) =>
     '${meal.components.length} Bestandteile · Portion ${_fmtGrams(meal.standardPortion)}×';
+
+/// „1 Portion“, „1,5 Portionen“: Menge eines gespeicherten Gerichts.
+String _portionLabel(double portion) =>
+    '${_fmtGrams(portion)} ${portion == 1 ? 'Portion' : 'Portionen'}';
 
 /// Aktives gespeichertes Gericht unter „Gerichte und Vorlagen“. Antippen
 /// öffnet die Bearbeitung, langes Drücken das Kontext-Sheet mit Übernehmen,
@@ -5602,32 +5700,7 @@ class _ReusableMealRow extends StatelessWidget {
   );
 
   Future<void> _showActions(BuildContext context) async {
-    final action = await showGainerActionSheet<_ReusableMealAction>(
-      context: context,
-      title: meal.name,
-      groups: const [
-        [
-          GainerSheetAction(
-            label: _applyLabel,
-            icon: CupertinoIcons.plus_square,
-            value: _ReusableMealAction.add,
-          ),
-          GainerSheetAction(
-            label: 'Bearbeiten',
-            icon: CupertinoIcons.pencil,
-            value: _ReusableMealAction.edit,
-          ),
-        ],
-        [
-          GainerSheetAction(
-            label: 'Archivieren',
-            icon: CupertinoIcons.archivebox,
-            value: _ReusableMealAction.archive,
-            destructive: true,
-          ),
-        ],
-      ],
-    );
+    final action = await _chooseReusableMealAction(context, meal);
     if (!context.mounted) return;
     switch (action) {
       case _ReusableMealAction.add:
@@ -5865,37 +5938,6 @@ class _MealDescriptionInput extends StatelessWidget {
           else
             const SizedBox(height: GainerSpacing.xs),
         ],
-      ),
-    );
-  }
-}
-
-/// „Bearbeiten“ an einem gespeicherten Gericht: tonale Kopftaste (Spec 3.4),
-/// bei großer Schrift ein Stift als Werkzeugtaste.
-class _EditMealKey extends StatelessWidget {
-  const _EditMealKey({
-    required this.compact,
-    required this.onPressed,
-    super.key,
-  });
-
-  final bool compact;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    if (compact) {
-      return _ToolKey(
-        icon: CupertinoIcons.pencil,
-        semanticLabel: 'Bearbeiten',
-        onPressed: onPressed,
-      );
-    }
-    return GainerHeaderActionScope(
-      child: GainerPillButton(
-        label: 'Bearbeiten',
-        variant: GainerPillVariant.tonal,
-        onPressed: onPressed,
       ),
     );
   }
