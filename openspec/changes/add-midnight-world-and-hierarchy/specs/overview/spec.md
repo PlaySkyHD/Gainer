@@ -40,7 +40,7 @@ Protein, Kohlenhydrate und Fett SHALL auf der Ernährungskarte der Übersicht un
 
 ### Requirement: Eine Signaltaste in der Übersicht
 
-Die Übersicht SHALL höchstens eine Signaltaste zeigen. Ist heute ein Training offen oder läuft eines, steht es als Jetzt-Panel: Kicker „HEUTE · TRAINING“ bzw. „LÄUFT · TRAINING“, Planname groß, die Übungen und „Training starten“ bzw. „Fortsetzen“ als Signaltaste; „Check-in eintragen“ bleibt tonal. Sonst MUST „Check-in eintragen“ die Signaltaste sein, und es gibt weder Jetzt-Panel noch Glow. Neben der Taste trägt nur die Füllung des Kalorienbogens Signal.
+Die Übersicht SHALL höchstens eine Signaltaste zeigen. Ist heute ein Training offen, steht es als Jetzt-Panel: Kicker „HEUTE · TRAINING“, Planname groß, die Übungen und „Training starten“ als Signaltaste. Läuft eines, trägt es die Leiste über der Tableiste; die Übersicht nennt es nur als kurze Zeile ohne Zeit und Taste. In beiden Fällen bleibt „Check-in eintragen“ tonal. Sonst MUST es die Signaltaste sein, ohne Jetzt-Panel und Glow. Daneben trägt nur der Kalorienbogen Signal.
 
 #### Scenario: Offenes Training ohne Check-in
 - **GIVEN** heute ist Push offen und das letzte Gewicht ist von gestern
@@ -61,6 +61,11 @@ Die Übersicht SHALL höchstens eine Signaltaste zeigen. Ist heute ein Training 
 - **GIVEN** die Farbwelt Mitternacht im Dunkelmodus und heute ist Push offen
 - **WHEN** der Nutzer die Übersicht öffnet
 - **THEN** trägt nur das Jetzt-Panel einen Glow, mit „Kontrast erhöhen“ keiner
+
+#### Scenario: Laufendes Training ohne Check-in
+- **GIVEN** Push läuft minimiert und das letzte Gewicht ist von gestern
+- **WHEN** der Nutzer die Übersicht öffnet
+- **THEN** steht „Push · läuft“ als kurze Zeile ohne Zeit, ohne Taste und ohne Glow, die Zeit steht nur in der Leiste, und „Check-in eintragen“ ist tonal
 
 ### Requirement: Ziel und Zeitraum im Gewichtsverlauf
 

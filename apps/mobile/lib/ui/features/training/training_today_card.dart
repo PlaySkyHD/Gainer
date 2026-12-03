@@ -2,18 +2,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/training/training_schedule.dart';
-import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'active_workout_controller.dart';
 import 'schedule_day_actions.dart';
 import 'training_schedule_format.dart';
-import 'workout_elapsed_text.dart';
 
-/// Aufbau der Karte „Heute“. Ein offenes oder laufendes Training steht in
-/// beiden als Jetzt-Panel (R5 E #8, `GainerNowPanel`): Kicker, Planname
-/// groß, die Übungen und genau eine Signaltaste. Ruhetag, erledigtes
-/// Training und „Rhythmus einrichten“ bleiben ruhige Karten ohne Glow.
+/// Aufbau der Karte „Heute“. Ein offenes Training steht in beiden als
+/// Jetzt-Panel (R5 E #8, `GainerNowPanel`): Kicker, Planname groß, die
+/// Übungen und genau eine Signaltaste. Ein laufendes Training, Ruhetag,
+/// erledigtes Training und „Rhythmus einrichten“ bleiben ruhige Karten ohne
+/// Glow.
 enum TrainingTodayLayout {
   /// Trainings-Tab: Kicker „HEUTE“ und die Taste „Starten“; Ruhetag und
   /// erledigt als Zeile „Ruhetag · Nächstes: Pull am Do“.
@@ -32,9 +31,10 @@ enum TrainingTodayLayout {
 /// mehreren Trainings heute je Training ein Abschnitt mit dessen Namen; die
 /// gewählte meldet [onActions] mit `choice`, ohne weiteres Sheet. Langes
 /// Drücken und die VoiceOver-Aktion „Tagesaktionen“ melden ohne `choice`
-/// und öffnen so das Kontext-Sheet. Läuft ein Training, zeigt die Karte es
-/// mit Laufzeit und „Fortsetzen“ statt „Starten“, sofern [activeWorkout]
-/// und [onResume] gesetzt sind.
+/// und öffnen so das Kontext-Sheet. Läuft ein Training (mit [activeWorkout]
+/// und [onResume]), zeigt es die minimierte Leiste über der Tableiste mit
+/// der Trainingszeit; die Karte nennt es nur als kurze ruhige Zeile „Push ·
+/// läuft“ ohne Zeit und ohne Taste, ein Tipp öffnet es (Council R4 S5).
 ///
 /// In der Reihenfolge (Spec „Heute-Karte in der Reihenfolge“) zeigt die
 /// Karte statt eines Tagesplans den Plan „als Nächstes“ mit „Starten“, nach
@@ -52,7 +52,6 @@ class TrainingTodayCard extends StatelessWidget {
     required this.onActions,
     this.activeWorkout,
     this.onResume,
-    this.clock,
     this.layout = TrainingTodayLayout.inline,
     this.exerciseNamesOf,
     this.onSequenceAction,
@@ -62,11 +61,8 @@ class TrainingTodayCard extends StatelessWidget {
   /// Aktives Training des Kontos; die Karte hört darauf.
   final ActiveWorkoutController? activeWorkout;
 
-  /// Öffnet das laufende Training.
+  /// Öffnet das laufende Training; ohne Wert zeigt die Karte es nicht.
   final VoidCallback? onResume;
-
-  /// Uhr für die Laufzeit; Standard ist die Systemzeit.
-  final DateTime Function()? clock;
 
   final TrainingScheduleProjection projection;
 
@@ -93,11 +89,12 @@ class TrainingTodayCard extends StatelessWidget {
   /// weitere“.
   static const shownExercises = 3;
 
-  /// Ob die Karte eine Signaltaste zeigt: „Training starten“ für ein offenes
-  /// Training von heute oder „Fortsetzen“ für ein laufendes. Ruhetag,
-  /// erledigtes Training und „Rhythmus einrichten“ haben keine. Die
-  /// Übersicht macht „Check-in eintragen“ nur ohne sie zur Signaltaste, damit
-  /// nie zwei Signaltasten zu sehen sind.
+  /// Ob das Training heute die Hauptaktion trägt: ein offenes Training von
+  /// heute mit der Signaltaste „Training starten“ oder ein laufendes, das
+  /// die Leiste über der Tableiste trägt. Ruhetag, erledigtes Training und
+  /// „Rhythmus einrichten“ tragen sie nicht. Die Übersicht macht „Check-in
+  /// eintragen“ nur ohne sie zur Signaltaste, damit nie zwei Signaltasten zu
+  /// sehen sind und ein laufendes Training die Hauptsache bleibt.
   static bool showsMainAction(
     TrainingScheduleProjection projection, {
     required bool running,
@@ -130,12 +127,7 @@ class TrainingTodayCard extends StatelessWidget {
     if (running != null) {
       return KeyedSubtree(
         key: _todayCardKey,
-        child: _Resume(
-          kicker: _labels.running,
-          running: running,
-          onResume: onResume,
-          clock: clock,
-        ),
+        child: _Running(panel: _panel, title: running.title, onOpen: onResume),
       );
     }
     final schedule = projection.schedule;
@@ -216,15 +208,10 @@ class TrainingTodayCard extends StatelessWidget {
     );
   }
 
-  /// Beschriftungen des Jetzt-Panels je Aufbau: Kicker heute und laufend,
-  /// Signaltaste.
-  ({String today, String running, String start}) get _labels => _panel
-      ? (
-          today: _todayKennung,
-          running: 'Läuft · Training',
-          start: 'Training starten',
-        )
-      : (today: _todayLabel, running: 'Läuft', start: 'Starten');
+  /// Beschriftungen des Jetzt-Panels je Aufbau: Kicker und Signaltaste.
+  ({String today, String start}) get _labels => _panel
+      ? (today: _todayKennung, start: 'Training starten')
+      : (today: _todayLabel, start: 'Starten');
 
   /// Ohne offenes Training: im Panel die kompakte Zeile, im Trainings-Tab
   /// die Karte mit „Heute erledigt: Push“ bzw. „Ruhetag · …“; beide ohne
@@ -649,46 +636,83 @@ class _CompactToday extends StatelessWidget {
   }
 }
 
-/// Laufendes Training als Jetzt-Panel: Titel, Trainingszeit und die
-/// Signaltaste „Fortsetzen“. Ein zweites Training ließe sich ohnehin nicht
-/// starten.
-class _Resume extends StatelessWidget {
-  const _Resume({
-    required this.kicker,
-    required this.running,
-    required this.onResume,
-    required this.clock,
+/// Laufendes Training als kurze ruhige Zeile (Council R4 S5): Die
+/// minimierte Leiste über der Tableiste zeigt es schon mit Zeit und
+/// nächstem Satz; hier stehen nur dasselbe Zeitzeichen und „Push · läuft“
+/// (im Trainings-Tab „Läuft: Push“), ohne zweite Zeitanzeige, ohne Taste
+/// und ohne Glow. Die ganze Karte öffnet das Training wie die Leiste.
+class _Running extends StatelessWidget {
+  const _Running({
+    required this.panel,
+    required this.title,
+    required this.onOpen,
   });
 
-  final String kicker;
-  final Workout running;
-  final VoidCallback? onResume;
-  final DateTime Function()? clock;
+  /// Panel der Übersicht mit Kennung; sonst die Karte im Trainings-Tab.
+  final bool panel;
+  final String title;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return GainerNowPanel(
-      kicker: kicker,
-      title: running.title,
-      action: GainerPillButton(
-        key: const ValueKey('training-today-resume'),
-        label: 'Fortsetzen',
-        icon: CupertinoIcons.play_fill,
-        expand: true,
-        onPressed: onResume,
+    final chevron = Icon(
+      CupertinoIcons.chevron_forward,
+      size: 16,
+      color: colors.control,
+    );
+    final line = _RunningLine(
+      text: panel ? '$title · läuft' : 'Läuft: $title',
+      style: panel ? GainerTypography.headline : GainerTypography.cardTitle,
+      trailing: panel ? null : chevron,
+    );
+    return GainerPressable(
+      key: const ValueKey('training-today-running'),
+      onTap: onOpen,
+      minSize: 0,
+      semanticLabel: '$title läuft',
+      semanticHint: 'Öffnet das Training',
+      borderRadius: BorderRadius.circular(GainerRadii.panel),
+      child: GainerCard(
+        header: panel
+            ? GainerPanelHeader(kennung: _todayKennung, trailing: chevron)
+            : null,
+        child: line,
       ),
-      child: DefaultTextStyle(
-        style: GainerTypography.meta.copyWith(
-          color: colors.secondaryText,
-          fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+}
+
+/// Zeitzeichen der Leiste vor dem Text, im Trainings-Tab rechts der
+/// Chevron.
+class _RunningLine extends StatelessWidget {
+  const _RunningLine({required this.text, required this.style, this.trailing});
+
+  final String text;
+  final TextStyle style;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final end = trailing;
+    return Row(
+      children: [
+        Icon(
+          CupertinoIcons.timer,
+          size: GainerDesign.glyph(context, 20),
+          color: colors.primaryText,
         ),
-        child: WorkoutElapsedText(
-          startedAtUtc: running.startedAtUtc,
-          now: clock ?? DateTime.now,
-          prefix: 'Trainingszeit ',
+        const SizedBox(width: GainerSpacing.xs),
+        Expanded(
+          child: Text(
+            text,
+            key: _todayTitleKey,
+            style: style.copyWith(color: colors.primaryText),
+          ),
         ),
-      ),
+        if (end != null) ...[const SizedBox(width: GainerSpacing.xs), end],
+      ],
     );
   }
 }

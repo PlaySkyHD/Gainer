@@ -345,9 +345,10 @@ Future<void> pumpCalendar(
   LocalDay? Function()? takeRequestedDay,
   Widget Function(Widget calendar)? wrap,
   DateTime Function()? clock,
+  ActiveWorkoutController? activeWorkout,
 }) async {
-  final active = ActiveWorkoutController(harness.repository);
-  addTearDown(active.dispose);
+  final active = activeWorkout ?? ActiveWorkoutController(harness.repository);
+  if (activeWorkout == null) addTearDown(active.dispose);
   final calendar = CalendarScreen(
     training: harness.repository,
     activeWorkout: active,

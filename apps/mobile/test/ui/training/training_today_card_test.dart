@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/schedule_day_actions.dart';
 import 'package:gainer_mobile/ui/features/training/training_today_card.dart';
+import 'package:gainer_mobile/ui/features/training/workout_elapsed_text.dart';
 
 import '../core/kennung_finder.dart';
 import '../core/signal_budget.dart';
@@ -290,6 +292,169 @@ void main() {
     expect(kicker.style?.color, colors.kicker);
     expect(colors.kicker, isNot(colors.secondaryText));
     expect(countSignalSurfaces(tester).keys, 1);
+  });
+
+  // Council R4 S5 (seit R3 offen): Läuft ein Training, zeigt es die
+  // minimierte Leiste über der Tableiste mit Zeit. Die Karte nennt es nur
+  // noch als kurze ruhige Zeile, ohne zweite Zeitanzeige, ohne Signaltaste
+  // und ohne Jetzt-Panel; ein Tipp öffnet es wie die Leiste.
+  group('laufendes Training', () {
+    late ActiveWorkoutController active;
+
+    setUp(() => active = ActiveWorkoutController(harness.repository));
+    tearDown(() => active.dispose());
+
+    Future<int> pumpRunning(
+      WidgetTester tester, {
+      required TrainingTodayLayout layout,
+      GainerColorWorld world = GainerColorWorlds.standard,
+      Brightness brightness = Brightness.light,
+    }) async {
+      await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Ganzkörper A');
+        await saveCycle([push.planId, null]);
+        await harness.seedWorkout(
+          title: 'Ganzkörper A',
+          start: DateTime.utc(2026, 10, 17, 8),
+          blocks: const [],
+        );
+        await active.load();
+      });
+      final projection = await tester.runAsync(
+        harness.repository.schedule.readProjection,
+      );
+      var resumed = 0;
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          brightness: brightness,
+          world: world,
+          home: CupertinoPageScaffold(
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: TrainingTodayCard(
+                  projection: projection!,
+                  onStart: (_) {},
+                  onSetup: () {},
+                  onActions: (_, {choice}) {},
+                  activeWorkout: active,
+                  onResume: () => resumed++,
+                  layout: layout,
+                  exerciseNamesOf: (_) => const ['Kniebeuge', 'Bankdrücken'],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return resumed;
+    }
+
+    for (final layout in TrainingTodayLayout.values) {
+      testWidgets('${layout.name}: kurze Zeile ohne Zeit, Taste und Glow', (
+        tester,
+      ) async {
+        await pumpRunning(tester, layout: layout);
+
+        expect(find.byType(WorkoutElapsedText), findsNothing);
+        expect(find.textContaining('Trainingszeit'), findsNothing);
+        expect(find.textContaining(RegExp(r'\d:\d\d')), findsNothing);
+        expect(find.text('Fortsetzen'), findsNothing);
+        expect(find.byType(GainerPillButton), findsNothing);
+        expect(find.byType(GainerNowPanel), findsNothing);
+        expect(countSignalSurfaces(tester).groups, 0);
+        expect(countGlows(tester), 0);
+        expect(
+          find.byKey(const ValueKey('training-today-card')),
+          findsOneWidget,
+        );
+        final line = layout == TrainingTodayLayout.panel
+            ? 'Ganzkörper A · läuft'
+            : 'Läuft: Ganzkörper A';
+        expect(find.text(line), findsOneWidget);
+        // Dasselbe Zeichen wie die Leiste verbindet beide.
+        expect(find.byIcon(CupertinoIcons.timer), findsOneWidget);
+      });
+    }
+
+    testWidgets('ein Tipp öffnet das laufende Training', (tester) async {
+      var resumed = 0;
+      await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Ganzkörper A');
+        await saveCycle([push.planId, null]);
+        await harness.seedWorkout(
+          title: 'Ganzkörper A',
+          start: DateTime.utc(2026, 10, 17, 8),
+          blocks: const [],
+        );
+        await active.load();
+      });
+      final projection = await tester.runAsync(
+        harness.repository.schedule.readProjection,
+      );
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: CupertinoPageScaffold(
+            child: SafeArea(
+              child: TrainingTodayCard(
+                projection: projection!,
+                onStart: (_) {},
+                onSetup: () {},
+                onActions: (_, {choice}) {},
+                activeWorkout: active,
+                onResume: () => resumed++,
+                layout: TrainingTodayLayout.panel,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('Ganzkörper A · läuft'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(resumed, 1);
+    });
+
+    testWidgets('VoiceOver: ein Button „Ganzkörper A läuft“ ohne Zeit', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpRunning(tester, layout: TrainingTodayLayout.panel);
+
+      final node = tester.getSemantics(
+        find.byKey(const ValueKey('training-today-running')),
+      );
+      expect(node.label, 'Ganzkörper A läuft');
+      expect(node.flagsCollection.isButton, isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('Mitternacht dunkel: kein Glow, kein Signal', (tester) async {
+      await pumpRunning(
+        tester,
+        layout: TrainingTodayLayout.panel,
+        world: GainerColorWorlds.mitternacht,
+        brightness: Brightness.dark,
+      );
+
+      expect(countGlows(tester), 0);
+      expect(countSignalSurfaces(tester).groups, 0);
+    });
+
+    testWidgets('das laufende Training bleibt die Hauptsache: „Check-in '
+        'eintragen“ wird nicht zur Signaltaste', (tester) async {
+      final projection = await tester.runAsync(
+        harness.repository.schedule.readProjection,
+      );
+      expect(
+        TrainingTodayCard.showsMainAction(projection!, running: true),
+        isTrue,
+      );
+    });
   });
 
   testWidgets('das Pull-down meldet Training und gewählte Aktion', (

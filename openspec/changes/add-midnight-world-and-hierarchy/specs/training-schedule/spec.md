@@ -47,3 +47,17 @@ In der Übersicht SHALL die Karte für heute bei offenem Training das Jetzt-Pane
 - **GIVEN** heute wurde Push aus dem Plan beendet
 - **WHEN** der Nutzer die Übersicht öffnet
 - **THEN** zeigt das Panel die kompakte Zeile „Push · erledigt“ mit Haken-Quadrat, keine Taste und keinen Glow
+
+### Requirement: Laufendes Training auf der Heute-Karte
+
+Läuft ein Training, SHALL die minimierte Leiste über der Tableiste es mit der Trainingszeit zeigen; die Karte für heute MUST es nur als kurze ruhige Zeile nennen, ohne zweite Zeitanzeige, ohne Taste und ohne Glow: im Trainings-Tab „Läuft: <Titel>“, in der Übersicht unter der Kennung „HEUTE · TRAINING“ „<Titel> · läuft“, je mit dem Zeitzeichen der Leiste. Ein Tipp auf die Zeile MUST das laufende Training öffnen und kein zweites starten.
+
+#### Scenario: Laufendes Training
+- **GIVEN** das Training „Ganzkörper A“ läuft minimiert
+- **WHEN** der Nutzer die Übersicht öffnet
+- **THEN** zeigt die Karte „Ganzkörper A · läuft“ ohne Trainingszeit und ohne „Fortsetzen“, die Zeit steht nur in der Leiste, und ein Tipp auf die Zeile öffnet das Training
+
+#### Scenario: Laufendes Training in den Plänen
+- **GIVEN** das Training „Ganzkörper A“ läuft minimiert
+- **WHEN** der Nutzer im Trainings-Tab die Pläne öffnet
+- **THEN** steht oben „Läuft: Ganzkörper A“ ohne Trainingszeit und ohne Taste, und die Leiste zeigt die Zeit
