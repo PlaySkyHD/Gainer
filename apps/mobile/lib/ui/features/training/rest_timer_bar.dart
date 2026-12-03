@@ -440,6 +440,36 @@ String _spokenNext(RestTimerNextSet next, {required bool values}) {
   ].join(', ');
 }
 
+/// Zahlen in „95 kg × 8“.
+final _number = RegExp(r'[0-9][0-9.,]*');
+
+/// „95 kg × 8“ als Anzeige: Zahlen in `readoutS` (Geist Mono 600), Einheit
+/// und Malzeichen in Geist 500, damit zwischen ihnen keine Mono-Lücken
+/// stehen.
+TextSpan _valuesSpan(String values, Color color) {
+  final mono = GainerTypography.readoutS.copyWith(color: color);
+  final sans = GainerTypography.readoutS.copyWith(
+    color: color,
+    fontFamily: GainerTypography.headline.fontFamily,
+    fontWeight: FontWeight.w500,
+  );
+  final spans = <TextSpan>[];
+  var start = 0;
+  for (final match in _number.allMatches(values)) {
+    if (match.start > start) {
+      spans.add(
+        TextSpan(text: values.substring(start, match.start), style: sans),
+      );
+    }
+    spans.add(TextSpan(text: match.group(0), style: mono));
+    start = match.end;
+  }
+  if (start < values.length) {
+    spans.add(TextSpan(text: values.substring(start), style: sans));
+  }
+  return TextSpan(children: spans);
+}
+
 /// Zweite Fokuszahl neben der Restzeit (R5 E #5): Kennung „ALS NÄCHSTES“,
 /// darunter Übung und Satz in `headline` und die Werte in `readoutS`.
 /// VoiceOver liest alles als ein Element.
@@ -468,12 +498,7 @@ class _NextSetFocus extends StatelessWidget {
             ),
           ),
           if (values != null)
-            Text(
-              values,
-              style: GainerTypography.readoutS.copyWith(
-                color: colors.primaryText,
-              ),
-            ),
+            Text.rich(_valuesSpan(values, colors.primaryText)),
         ],
       ),
     );
