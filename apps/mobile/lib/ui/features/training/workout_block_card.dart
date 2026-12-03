@@ -18,6 +18,11 @@ import 'training_window_keys.dart';
 import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
+/// Aktueller Satz des laufenden Trainings für die Übungskarten: seine Id
+/// und ob die aktive Übung den Glow trägt. Läuft die Pause, trägt ihn das
+/// Pausenfenster, nicht die Karte (R5 C.5: höchstens ein Glow je Screen).
+typedef WorkoutCurrentSet = ({String setId, bool glow});
+
 enum _BlockAction {
   move,
   replace,
@@ -40,18 +45,17 @@ enum _WarmupAction { enter }
 /// Übungsmenü. [supersetLabel] (A, B, …) kennzeichnet Blöcke innerhalb eines
 /// Supersets.
 ///
-/// Enthält die Übung den aktuellen Satz ([currentSetId]), ist sie die aktive
+/// Enthält die Übung den aktuellen Satz ([current]), ist sie die aktive
 /// Übung und die Jetzt-Karte des Trainings (R5 D.5, C.5): Kante 1,5 pt in
 /// Textfarbe, darüber der Kicker „SATZ 3 VON 4“, der Name groß in
-/// `titleLarge` und, solange keine Pause läuft ([glow]), der Glow.
+/// `titleLarge` und, solange keine Pause läuft, der Glow.
 class WorkoutBlockCard extends StatelessWidget {
   const WorkoutBlockCard({
     required this.viewModel,
     required this.block,
     required this.fieldFocus,
     this.supersetLabel,
-    this.currentSetId,
-    this.glow = true,
+    this.current,
     this.onEditingChanged,
     super.key,
   });
@@ -61,13 +65,12 @@ class WorkoutBlockCard extends StatelessWidget {
   final SetFieldFocus fieldFocus;
   final String? supersetLabel;
 
-  /// Erster offener Satz des laufenden Trainings, falls er in dieser Übung
-  /// liegt; sonst null.
-  final String? currentSetId;
+  /// Erster offener Satz des laufenden Trainings ([WorkoutCurrentSet]);
+  /// liegt er in dieser Übung, ist sie die aktive. null ohne laufendes
+  /// Training.
+  final WorkoutCurrentSet? current;
 
-  /// Ob die aktive Übung den Glow trägt. Läuft die Pause, trägt ihn das
-  /// Pausenfenster, nicht die Karte (R5 C.5: höchstens ein Glow je Screen).
-  final bool glow;
+  String? get _currentSetId => current?.setId;
 
   /// Meldet, ob ein Zahlenfeld dieser Übung den Fokus hat.
   final ValueChanged<bool>? onEditingChanged;
@@ -75,8 +78,8 @@ class WorkoutBlockCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final current = block.sets.indexWhere((set) => set.setId == currentSetId);
-    final active = current >= 0;
+    final position = block.sets.indexWhere((set) => set.setId == _currentSetId);
+    final active = position >= 0;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -86,7 +89,7 @@ class WorkoutBlockCard extends StatelessWidget {
           Semantics(
             container: true,
             child: GainerKennung(
-              'Satz ${current + 1} von ${block.sets.length}',
+              'Satz ${position + 1} von ${block.sets.length}',
               kicker: true,
             ),
           ),
@@ -97,7 +100,7 @@ class WorkoutBlockCard extends StatelessWidget {
       ],
     );
     if (!active) return GainerCard(child: content);
-    return _ActiveExercisePanel(glow: glow, child: content);
+    return _ActiveExercisePanel(glow: current?.glow ?? false, child: content);
   }
 
   /// Notizen, Aufwärmhinweis, Spaltenköpfe, Satzzeilen und „Satz
@@ -255,7 +258,7 @@ class WorkoutBlockCard extends StatelessWidget {
             : null,
         onNotesTap: () => _editSetNotes(context, block.sets[index]),
         menuSections: _setMenu(context, index, labels[index]),
-        current: block.sets[index].setId == currentSetId,
+        current: block.sets[index].setId == _currentSetId,
         checkGroup: 'sets-${block.workoutExerciseId}',
         onEditingChanged: onEditingChanged,
       ),

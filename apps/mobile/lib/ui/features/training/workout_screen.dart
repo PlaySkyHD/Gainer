@@ -1057,31 +1057,36 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     String? currentSetId,
   }) {
     final id = block.workoutExerciseId;
+    if (_isCollapsed(workout, block)) {
+      return KeyedSubtree(
+        key: _blockKeys.putIfAbsent(id, GlobalKey.new),
+        child: CompletedBlockCard(
+          block: block,
+          unit: _viewModel.weightUnit,
+          supersetLabel: supersetLabel,
+          onExpand: () => setState(() => _keptOpen.add(id)),
+        ),
+      );
+    }
+    // Nur die aktive Übung trägt den Glow, und nur ohne Pausenleiste
+    // (R5 C.5); sie hört deshalb auf den Pausentimer.
+    final active = block.sets.any((set) => set.setId == currentSetId);
+    final timer = active ? _restTimerFor(workout) : null;
     return KeyedSubtree(
       key: _blockKeys.putIfAbsent(id, GlobalKey.new),
-      child: _isCollapsed(workout, block)
-          ? CompletedBlockCard(
-              block: block,
-              unit: _viewModel.weightUnit,
-              supersetLabel: supersetLabel,
-              onExpand: () => setState(() => _keptOpen.add(id)),
-            )
-          : _RestWindowBuilder(
-              // Nur die aktive Übung trägt den Glow, und nur ohne
-              // Pausenleiste (R5 C.5).
-              timer: block.sets.any((set) => set.setId == currentSetId)
-                  ? _restTimerFor(workout)
-                  : null,
-              builder: (context, restShown) => WorkoutBlockCard(
-                viewModel: _viewModel,
-                block: block,
-                fieldFocus: _fieldFocus,
-                supersetLabel: supersetLabel,
-                currentSetId: currentSetId,
-                glow: !restShown,
-                onEditingChanged: _onEditingChanged,
-              ),
-            ),
+      child: _RestWindowBuilder(
+        timer: timer,
+        builder: (context, restShown) => WorkoutBlockCard(
+          viewModel: _viewModel,
+          block: block,
+          fieldFocus: _fieldFocus,
+          supersetLabel: supersetLabel,
+          current: currentSetId == null
+              ? null
+              : (setId: currentSetId, glow: !restShown),
+          onEditingChanged: _onEditingChanged,
+        ),
+      ),
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:gainer_mobile/ui/features/training/active_workout_controller.dar
 import 'package:gainer_mobile/ui/features/training/workout_elapsed_text.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
+import '../core/real_fonts.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
@@ -118,41 +119,53 @@ void main() {
     expect(find.text('Startzeit ändern'), findsNothing);
   });
 
-  testWidgets('Menü bei Textgröße 2 ohne Überlauf', (tester) async {
-    final id = await startActiveWorkout(tester, harness, active);
-    usePhoneSize(tester);
-    await tester.pumpWidget(
-      trainingTestApp(
-        textScale: 2,
-        home: Builder(
-          builder: (context) => CupertinoButton(
-            onPressed: () => openWorkoutScreen(
-              context,
-              repository: harness.repository,
-              activeWorkout: active,
-              workoutId: id,
-            ),
-            child: const Text('Öffnen'),
-          ),
-        ),
-      ),
-    );
-    await settle(tester);
-    await tester.tap(find.text('Öffnen'));
-    await settle(tester);
-    await openMenu(tester);
+  // Überlauf auf 320 pt mit echten Schriften bei 2,0 und knapp unter der
+  // Stapelschwelle des Menüs (1,5).
+  group('Menü auf 320 pt', () {
+    setUpAll(loadGainerFonts);
 
-    final list = find
-        .descendant(
-          of: find.byType(SingleChildScrollView).last,
-          matching: find.byType(Scrollable),
-        )
-        .first;
-    for (final row in ['Startzeit ändern', 'Notiz']) {
-      await tester.scrollUntilVisible(find.text(row), 80, scrollable: list);
-      expect(find.text(row), findsOneWidget);
+    for (final scale in [1.4, 2.0]) {
+      testWidgets('ohne Überlauf bei $scale', (tester) async {
+        final id = await startActiveWorkout(tester, harness, active);
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          trainingTestApp(
+            textScale: scale,
+            home: Builder(
+              builder: (context) => CupertinoButton(
+                onPressed: () => openWorkoutScreen(
+                  context,
+                  repository: harness.repository,
+                  activeWorkout: active,
+                  workoutId: id,
+                ),
+                child: const Text('Öffnen'),
+              ),
+            ),
+          ),
+        );
+        await settle(tester);
+        await tester.tap(find.text('Öffnen'));
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        await openMenu(tester);
+
+        final list = find
+            .descendant(
+              of: find.byType(SingleChildScrollView).last,
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        for (final row in ['Startzeit ändern', 'Notiz']) {
+          await tester.scrollUntilVisible(find.text(row), 80, scrollable: list);
+          expect(find.text(row), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
     }
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Trainingszeit im Kopf in Akzenttext (Mitternacht dunkel)', (

@@ -175,106 +175,129 @@ void main() {
     });
   }
 
-  testWidgets('Trainings-Tab: Tagebuch ohne Signalfläche', (tester) async {
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Ganzkörper A',
-        start: DateTime.utc(2026, 10, 16, 8),
-        end: DateTime.utc(2026, 10, 16, 9),
-        blocks: [_bench(sets: 3, done: 3)],
-      ),
-    );
-    tester.view.physicalSize = const Size(393, 852);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: TrainingHomeScreen(
-          repository: harness.repository,
-          activeWorkout: active,
-        ),
-      ),
-    );
-    await settle(tester);
-
-    final budget = countSignalSurfaces(tester);
-    expect(budget.groups, 0, reason: '$budget');
-    expectSignalBudget(tester);
-    expect(countGlows(tester), lessThanOrEqualTo(1));
-  });
-
-  testWidgets('Zusammenfassung: höchstens eine Signaltaste', (tester) async {
-    final workout = await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Ganzkörper A',
-        start: DateTime.utc(2026, 10, 17, 8),
-        end: DateTime.utc(2026, 10, 17, 9),
-        blocks: [_bench(sets: 3, done: 3)],
-      ),
-    );
-    tester.view.physicalSize = const Size(393, 852);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: WorkoutSummaryScreen(
-          repository: harness.repository,
-          workoutId: workout!.workoutId,
-        ),
-      ),
-    );
-    await settle(tester);
-
-    expectSignalBudget(tester);
-  });
-
-  testWidgets('minimiertes Training: kein Signal, „Pause starten“ fehlt', (
-    tester,
-  ) async {
-    await tester.runAsync(() => seed([_bench(sets: 3, done: 1)]));
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: CupertinoPageScaffold(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: CompactTrainingBar(
-              activeWorkout: active,
+  // Weitere Screens des Trainings in Graphit und Mitternacht dunkel
+  // (R5 H.1 Punkt 4): Signalbudget und höchstens ein Glow.
+  for (final (name, world, brightness) in _worlds) {
+    group('$name:', () {
+      testWidgets('Trainings-Tab: Tagebuch ohne Signalfläche', (tester) async {
+        await tester.runAsync(
+          () => harness.seedWorkout(
+            title: 'Ganzkörper A',
+            start: DateTime.utc(2026, 10, 16, 8),
+            end: DateTime.utc(2026, 10, 16, 9),
+            blocks: [_bench(sets: 3, done: 3)],
+          ),
+        );
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          trainingTestApp(
+            world: world,
+            brightness: brightness,
+            home: TrainingHomeScreen(
               repository: harness.repository,
-              clock: () => DateTime.utc(2026, 10, 17, 8, 12, 5),
+              activeWorkout: active,
             ),
           ),
-        ),
-      ),
-    );
-    await tester.pump();
-    expectSignalBudget(tester);
-  });
+        );
+        await settle(tester);
 
-  testWidgets('Pausentimer-Sheet bereit: ▶ Start ist die Signaltaste', (
-    tester,
-  ) {
-    return runRestTimerTest((timers) async {
-      final controller = timers.controllerFor();
-      await controller.load();
-      await tester.pumpWidget(
-        trainingTestApp(
-          home: Align(
-            alignment: Alignment.bottomCenter,
-            child: RestTimerSheet(controller: controller),
+        final budget = countSignalSurfaces(tester);
+        expect(budget.groups, 0, reason: '$budget');
+        expectSignalBudget(tester);
+        expect(countGlows(tester), lessThanOrEqualTo(1));
+      });
+
+      testWidgets('Zusammenfassung: höchstens eine Signaltaste', (
+        tester,
+      ) async {
+        final workout = await tester.runAsync(
+          () => harness.seedWorkout(
+            title: 'Ganzkörper A',
+            start: DateTime.utc(2026, 10, 17, 8),
+            end: DateTime.utc(2026, 10, 17, 9),
+            blocks: [_bench(sets: 3, done: 3)],
           ),
-        ),
-      );
-      expect(controller.phase, RestTimerPhase.ready);
-      final budget = countSignalSurfaces(tester);
-      expect(budget.keys, 1, reason: '$budget');
-      expect(budget.progress, 1, reason: 'Segmentskala');
-      expectSignalBudget(tester);
+        );
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          trainingTestApp(
+            world: world,
+            brightness: brightness,
+            home: WorkoutSummaryScreen(
+              repository: harness.repository,
+              workoutId: workout!.workoutId,
+            ),
+          ),
+        );
+        await settle(tester);
 
-      await controller.start();
-      await tester.pump();
-      expect(countSignalSurfaces(tester).keys, 0, reason: 'Anhalten neutral');
+        expectSignalBudget(tester);
+        expect(countGlows(tester), lessThanOrEqualTo(1));
+      });
+
+      testWidgets('minimiertes Training: kein Signal, „Pause starten“ fehlt', (
+        tester,
+      ) async {
+        await tester.runAsync(() => seed([_bench(sets: 3, done: 1)]));
+        await tester.pumpWidget(
+          trainingTestApp(
+            world: world,
+            brightness: brightness,
+            home: CupertinoPageScaffold(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: CompactTrainingBar(
+                  activeWorkout: active,
+                  repository: harness.repository,
+                  clock: () => DateTime.utc(2026, 10, 17, 8, 12, 5),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expectSignalBudget(tester);
+        expect(countGlows(tester), lessThanOrEqualTo(1));
+      });
+
+      testWidgets('Pausentimer-Sheet bereit: ▶ Start ist die Signaltaste', (
+        tester,
+      ) {
+        return runRestTimerTest((timers) async {
+          final controller = timers.controllerFor();
+          await controller.load();
+          await tester.pumpWidget(
+            trainingTestApp(
+              world: world,
+              brightness: brightness,
+              home: Align(
+                alignment: Alignment.bottomCenter,
+                child: RestTimerSheet(controller: controller),
+              ),
+            ),
+          );
+          expect(controller.phase, RestTimerPhase.ready);
+          final budget = countSignalSurfaces(tester);
+          expect(budget.keys, 1, reason: '$budget');
+          expect(budget.progress, 1, reason: 'Segmentskala');
+          expectSignalBudget(tester);
+          expect(countGlows(tester), lessThanOrEqualTo(1));
+
+          await controller.start();
+          await tester.pump();
+          expect(
+            countSignalSurfaces(tester).keys,
+            0,
+            reason: 'Anhalten neutral',
+          );
+        });
+      });
     });
-  });
+  }
 }
