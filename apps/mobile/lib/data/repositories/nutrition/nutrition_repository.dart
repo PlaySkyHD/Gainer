@@ -677,22 +677,16 @@ class NutritionRepository {
     List<NutritionDay> days,
     String localDate,
   ) {
-    final from = shiftLocalDate(localDate, -6);
-    final to = shiftLocalDate(localDate, -1);
-    final recent = [
-      for (final day in days)
-        if (day.localDate.compareTo(from) >= 0 &&
-            day.localDate.compareTo(to) <= 0)
-          day,
-    ]..sort((a, b) => b.localDate.compareTo(a.localDate));
+    final recent = _daysBetween(
+      days,
+      from: shiftLocalDate(localDate, -6),
+      to: shiftLocalDate(localDate, -1),
+    );
     final result = <NutritionMeal, PreviousMeal>{};
     for (final day in recent) {
       for (final meal in NutritionMeal.values) {
         if (result.containsKey(meal)) continue;
-        final entries = [
-          for (final entry in day.entries)
-            if (entry.meal == meal) entry,
-        ]..sort((a, b) => a.position.compareTo(b.position));
+        final entries = _mealEntries(day, meal);
         if (entries.isNotEmpty) {
           result[meal] = (
             localDate: day.localDate,
@@ -703,6 +697,27 @@ class NutritionRepository {
     }
     return Map.unmodifiable(result);
   }
+
+  /// Tage von [from] bis einschließlich [to], der jüngste zuerst.
+  static List<NutritionDay> _daysBetween(
+    List<NutritionDay> days, {
+    required String from,
+    required String to,
+  }) => [
+    for (final day in days)
+      if (day.localDate.compareTo(from) >= 0 &&
+          day.localDate.compareTo(to) <= 0)
+        day,
+  ]..sort((a, b) => b.localDate.compareTo(a.localDate));
+
+  /// Einträge von [meal] an [day] in ihrer Reihenfolge.
+  static List<NutritionEntry> _mealEntries(
+    NutritionDay day,
+    NutritionMeal meal,
+  ) => [
+    for (final entry in day.entries)
+      if (entry.meal == meal) entry,
+  ]..sort((a, b) => a.position.compareTo(b.position));
 
   /// Kopiert die Einträge von [meal] am Tag [fromDate] mit neuen IDs ans
   /// Ende derselben Mahlzeit am Tag [toDate]. Menge, Stück, Nährwerte, Marke

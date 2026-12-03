@@ -50,6 +50,7 @@ const _addLabel = 'Hinzufügen';
 const _addSeveralLabel = 'Mehrere hinzufügen';
 const _addSeveralHint = 'Das Fenster bleibt nach jedem Eintrag offen.';
 const _addSaltLabel = 'Salz hinzufügen';
+const _recentLabel = 'Zuletzt verwendet';
 
 /// Nach so langer Zeit im Hintergrund zeigt das Tagebuch wieder heute.
 const _returnToTodayAfter = Duration(minutes: 30);
@@ -91,7 +92,7 @@ enum _NutritionEntryMode {
 extension on _NutritionEntryMode {
   String get title => switch (this) {
     _NutritionEntryMode.choices => 'Lebensmittel hinzufügen',
-    _NutritionEntryMode.recent => 'Zuletzt verwendet',
+    _NutritionEntryMode.recent => _recentLabel,
     _NutritionEntryMode.meals => 'Gespeicherte Gerichte',
     _NutritionEntryMode.manual => 'Manuell erfassen',
     _NutritionEntryMode.salt => _addSaltLabel,
@@ -947,6 +948,18 @@ class _NutritionScreenState extends State<NutritionScreen> {
     final mode = navigation.mode;
     final amount = mode == _NutritionEntryMode.amount;
     final dayMeal = target is DayMealTarget;
+    final actions = _EntryActions(
+      onSelectMode: selectMode,
+      onPick: pickFood,
+      // „+“ in „Zuletzt verwendet“ trägt nur in Tagesmahlzeiten ohne
+      // Mengenschritt ein; Bestandteile eines Gerichts gehen über die Menge.
+      onQuickAdd: dayMeal ? (food) => unawaited(_quickAdd(food)) : null,
+      onMultiple: dayMeal
+          ? (value) => setSheetState(() => _addingMultiple = value)
+          : null,
+      onUnitChanged: (inPieces) =>
+          setSheetState(() => _setAmountUnit(inPieces)),
+    );
     return _EntrySheetSize(
       fitContent: amount,
       child: Column(
@@ -968,20 +981,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             _mealSegment(context, vm),
           Flexible(
             fit: amount ? FlexFit.loose : FlexFit.tight,
-            child: _entryPage(
-              context,
-              sheetContext,
-              vm,
-              target,
-              mode,
-              onSelectMode: selectMode,
-              onPick: pickFood,
-              onMultiple: dayMeal
-                  ? (value) => setSheetState(() => _addingMultiple = value)
-                  : null,
-              onUnitChanged: (inPieces) =>
-                  setSheetState(() => _setAmountUnit(inPieces)),
-            ),
+            child: _entryPage(context, sheetContext, vm, target, mode, actions),
           ),
         ],
       ),
@@ -1037,17 +1037,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
     BuildContext sheetContext,
     NutritionViewModel vm,
     FoodAddTarget target,
-    _NutritionEntryMode mode, {
-    required ValueChanged<_NutritionEntryMode> onSelectMode,
-    required ValueChanged<_FoodChoice> onPick,
-    required ValueChanged<bool>? onMultiple,
-    required ValueChanged<bool> onUnitChanged,
-  }) {
-    // „+“ in „Zuletzt verwendet“ trägt nur in Tagesmahlzeiten ohne
-    // Mengenschritt ein; Bestandteile eines Gerichts gehen über die Menge.
-    final ValueChanged<_FoodChoice>? onQuickAdd = target is DayMealTarget
-        ? (food) => unawaited(_quickAdd(food))
-        : null;
+    _NutritionEntryMode mode,
+    _EntryActions actions,
+  ) {
     // Was unter die Kopfzeile scrollt, blendet am oberen Rand aus, statt
     // angeschnitten unter der Mahlzeitwahl zu stehen. Ungescrollt liegt dort
     // nur der Innenabstand.
@@ -1063,18 +1055,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           bounds.height <= 0 ? 1 : math.min(1, GainerSpacing.s / bounds.height),
         ],
       ).createShader(bounds),
-      child: _entryList(
-        context,
-        sheetContext,
-        vm,
-        target,
-        mode,
-        onSelectMode: onSelectMode,
-        onPick: onPick,
-        onQuickAdd: onQuickAdd,
-        onMultiple: onMultiple,
-        onUnitChanged: onUnitChanged,
-      ),
+      child: _entryList(context, sheetContext, vm, target, mode, actions),
     );
   }
 
@@ -1083,13 +1064,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
     BuildContext sheetContext,
     NutritionViewModel vm,
     FoodAddTarget target,
-    _NutritionEntryMode mode, {
-    required ValueChanged<_NutritionEntryMode> onSelectMode,
-    required ValueChanged<_FoodChoice> onPick,
-    required ValueChanged<_FoodChoice>? onQuickAdd,
-    required ValueChanged<bool>? onMultiple,
-    required ValueChanged<bool> onUnitChanged,
-  }) {
+    _NutritionEntryMode mode,
+    _EntryActions actions,
+  ) {
     return ListView(
       // Jede Seite beginnt oben, auch nach Scrollen auf der Startseite.
       key: ValueKey('nutrition-entry-page-${mode.name}'),
@@ -1106,10 +1083,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ? _composerChildren(
               vm,
               target,
-              onSelectMode: onSelectMode,
-              onPick: onPick,
-              onQuickAdd: onQuickAdd,
-              onMultiple: onMultiple,
+              onSelectMode: actions.onSelectMode,
+              onPick: actions.onPick,
+              onQuickAdd: actions.onQuickAdd,
+              onMultiple: actions.onMultiple,
             )
           : _entryChildren(
               context,
@@ -1117,10 +1094,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               mode,
               target,
               (draft) => Navigator.of(sheetContext).pop(draft),
-              onSelectMode: onSelectMode,
-              onPick: onPick,
-              onQuickAdd: onQuickAdd,
-              onUnitChanged: onUnitChanged,
+              actions,
             ),
     );
   }
@@ -1318,7 +1292,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       if (recent.isNotEmpty) ...[
         const SizedBox(height: GainerSpacing.l),
         _SectionTitle(
-          title: 'Zuletzt verwendet',
+          title: _recentLabel,
           actionLabel: recent.length > _composerRecentLimit
               ? 'Alle anzeigen'
               : null,
@@ -1443,12 +1417,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
     NutritionViewModel vm,
     _NutritionEntryMode mode,
     FoodAddTarget target,
-    ValueChanged<FoodComponentDraft> onDraft, {
-    required ValueChanged<_NutritionEntryMode> onSelectMode,
-    required ValueChanged<_FoodChoice> onPick,
-    required ValueChanged<_FoodChoice>? onQuickAdd,
-    required ValueChanged<bool> onUnitChanged,
-  }) => [
+    ValueChanged<FoodComponentDraft> onDraft,
+    _EntryActions actions,
+  ) => [
     if (vm.errorMessage != null &&
         vm.errorOperation != null &&
         vm.errorOperation != NutritionErrorOperation.day)
@@ -1462,17 +1433,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         when vm.statusKind == NutritionStatusKind.info &&
             mode != _NutritionEntryMode.amount)
       Semantics(liveRegion: true, child: _notice(context, message)),
-    ..._entryTools(
-      context,
-      vm,
-      mode,
-      target,
-      onDraft,
-      onSelectMode: onSelectMode,
-      onPick: onPick,
-      onQuickAdd: onQuickAdd,
-      onUnitChanged: onUnitChanged,
-    ),
+    ..._entryTools(context, vm, mode, target, onDraft, actions),
     if ((vm.isSaving || vm.isOnlineOperation) &&
         mode != _NutritionEntryMode.amount)
       const Padding(
@@ -1486,12 +1447,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
     NutritionViewModel vm,
     _NutritionEntryMode mode,
     FoodAddTarget target,
-    ValueChanged<FoodComponentDraft> onDraft, {
-    required ValueChanged<_NutritionEntryMode> onSelectMode,
-    required ValueChanged<_FoodChoice> onPick,
-    required ValueChanged<_FoodChoice>? onQuickAdd,
-    required ValueChanged<bool> onUnitChanged,
-  }) {
+    ValueChanged<FoodComponentDraft> onDraft,
+    _EntryActions actions,
+  ) {
     return switch (mode) {
       _NutritionEntryMode.manual => [
         ..._foodFormGroups(
@@ -1528,24 +1486,28 @@ class _NutritionScreenState extends State<NutritionScreen> {
       _NutritionEntryMode.recent => _recentTools(
         vm,
         target,
-        onPick,
-        onQuickAdd,
+        actions.onPick,
+        actions.onQuickAdd,
       ),
       _NutritionEntryMode.meals => _mealTools(vm),
       _NutritionEntryMode.search => _searchTools(
         vm,
         target,
-        onPick,
-        onQuickAdd,
+        actions.onPick,
+        actions.onQuickAdd,
       ),
-      _NutritionEntryMode.barcode => _barcodeTools(vm, onPick, onSelectMode),
+      _NutritionEntryMode.barcode => _barcodeTools(
+        vm,
+        actions.onPick,
+        actions.onSelectMode,
+      ),
       _NutritionEntryMode.amount => _amountTools(
         vm,
         target,
         onDraft,
-        onUnitChanged,
+        actions.onUnitChanged,
       ),
-      _NutritionEntryMode.estimate => _estimateTools(vm, onSelectMode),
+      _NutritionEntryMode.estimate => _estimateTools(vm, actions.onSelectMode),
       _NutritionEntryMode.salt => _saltTools(target, onDraft),
       _NutritionEntryMode.label => [
         const GainerGroupedSection(
@@ -1768,7 +1730,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ..._searchResults(vm, onSelect, query)
       else if (recent.isNotEmpty) ...[
         const SizedBox(height: GainerSpacing.l),
-        const _SectionTitle(title: 'Zuletzt verwendet'),
+        const _SectionTitle(title: _recentLabel),
         _recentResults(recent, meal, onSelect, onQuickAdd: onQuickAdd),
       ],
     ];
@@ -5922,4 +5884,30 @@ class _PieceCountRow extends StatelessWidget {
 class _EntryNavigation {
   _NutritionEntryMode mode = _NutritionEntryMode.choices;
   _NutritionEntryMode pickedFrom = _NutritionEntryMode.choices;
+}
+
+/// Rückrufe, die die Seiten des Hinzufügen-Sheets gemeinsam nutzen.
+class _EntryActions {
+  const _EntryActions({
+    required this.onSelectMode,
+    required this.onPick,
+    required this.onQuickAdd,
+    required this.onMultiple,
+    required this.onUnitChanged,
+  });
+
+  /// Wechselt zu einer anderen Seite des Sheets.
+  final ValueChanged<_NutritionEntryMode> onSelectMode;
+
+  /// Öffnet den Mengenschritt für ein gewähltes Lebensmittel.
+  final ValueChanged<_FoodChoice> onPick;
+
+  /// „+“ in „Zuletzt verwendet“; nur für Tagesmahlzeiten.
+  final ValueChanged<_FoodChoice>? onQuickAdd;
+
+  /// Schalter „Mehrere hinzufügen“; nur für Tagesmahlzeiten.
+  final ValueChanged<bool>? onMultiple;
+
+  /// Wechselt die Mengeneinheit zwischen Gramm und Stück.
+  final ValueChanged<bool> onUnitChanged;
 }
