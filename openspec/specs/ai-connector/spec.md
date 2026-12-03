@@ -367,7 +367,7 @@ Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registrier
 
 ### Requirement: Bestätigung vor Ändern und Löschen
 
-Tools, die Bestehendes ändern oder löschen, MUST als `destructiveHint` markiert sein und MUST vor dem Schreiben die Zustimmung des Nutzers einholen. Unterstützt der Client MRTR mit Elicitation, SHALL der Server direkt fragen. Sonst oder nach abgebrochener Rückfrage MUST der Aufruf ohne Änderung eine Vorschau und ein 5 Minuten gültiges Token für denselben Nutzer, dasselbe Tool und dieselben Argumente liefern. Ablehnung, abgelaufenes oder unpassendes Token MUST ohne Änderung enden.
+Tools, die Bestehendes ändern oder löschen, MUST als `destructiveHint` markiert sein und MUST vor dem Schreiben die Zustimmung des Nutzers einholen. Unterstützt der Client MRTR mit Elicitation, SHALL der Server direkt fragen. Sonst oder nach abgebrochener oder unbeantworteter Rückfrage MUST der Aufruf ohne Änderung eine Vorschau und ein 5 Minuten gültiges, an Nutzer, Tool und Argumente gebundenes Token liefern. Ablehnung, abgelaufenes oder unpassendes Token MUST ohne Änderung enden.
 
 #### Scenario: Löschen in zwei Schritten
 - **GIVEN** Nutzer A hat heute den Eintrag „Skyr, 200 g“ und der Client unterstützt kein MRTR

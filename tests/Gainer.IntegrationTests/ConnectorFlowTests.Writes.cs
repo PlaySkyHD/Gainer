@@ -1,6 +1,10 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Gainer.Api.Mcp;
 using Gainer.Api.Security;
 using Gainer.Contracts.Security;
@@ -10,6 +14,7 @@ using Gainer.Core.Nutrition;
 using Gainer.Core.Sync;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
@@ -505,11 +510,11 @@ public sealed partial class ConnectorFlowTests
                 ElicitationHandler = (request, _) =>
                 {
                     asked = request?.Message;
-                    return ValueTask.FromResult(reply == "accept"
+                    return ValueTask.FromResult(reply.StartsWith("accept", StringComparison.Ordinal)
                         ? new ElicitResult
                         {
                             Action = "accept",
-                            Content = new Dictionary<string, JsonElement> { ["confirm"] = JsonSerializer.SerializeToElement(true) },
+                            Content = new Dictionary<string, JsonElement> { ["confirm"] = JsonSerializer.SerializeToElement(reply == "accept") },
                         }
                         : new ElicitResult { Action = reply });
                 },
@@ -525,6 +530,12 @@ public sealed partial class ConnectorFlowTests
         }
 
         Assert.Contains("1.000 ml", asked!);
+        reply = "accept without confirm";
+        using (JsonDocument withoutConfirm = await JsonAsync(mcp, "log_water", new() { ["totalMl"] = 1000 }))
+        {
+            Assert.AreEqual("Declined", withoutConfirm.RootElement.GetProperty("status").GetString());
+        }
+
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
         Assert.AreEqual(500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
 
@@ -545,6 +556,102 @@ public sealed partial class ConnectorFlowTests
         reply = "accept";
         (await WriteAsync(mcp, "log_water", new() { ["totalMl"] = 1500 })).Dispose();
         Assert.AreEqual(1500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+    }
+
+    [TestMethod]
+    public async Task ConfirmationRoundTripWithoutAnswerFallsBackToToken()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        var wire = new ConfirmationWire { InnerHandler = app.GetTestServer().CreateHandler() };
+        using var http = new HttpClient(wire) { BaseAddress = new Uri(BaseAddress) };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        var options = new McpClientOptions
+        {
+            Handlers = new McpClientHandlers
+            {
+                ElicitationHandler = (_, _) => ValueTask.FromResult(new ElicitResult { Action = "decline" }),
+            },
+        };
+        await using McpClient mcp = await McpClient.CreateAsync(
+            new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(BaseAddress + "/api/v1/mcp") }, http, null, false),
+            options,
+            null,
+            TestContext.CancellationToken);
+        (await WriteAsync(mcp, "log_water", new() { ["addMl"] = 500 })).Dispose();
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
+
+        // The client declines, but its retry carries no answer: preview and token, nothing saved.
+        wire.DropAnswers = true;
+        string token;
+        using (JsonDocument unanswered = await JsonAsync(mcp, "log_water", new() { ["totalMl"] = 1000 }))
+        {
+            Assert.AreEqual("ConfirmationRequired", unanswered.RootElement.GetProperty("status").GetString());
+            token = unanswered.RootElement.GetProperty("confirmationToken").GetString()!;
+        }
+
+        Assert.AreEqual(500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+
+        // The state of the question is no confirmation token: the server asks again, the client declines.
+        wire.DropAnswers = false;
+        Assert.IsNotNull(wire.LastState);
+        using (JsonDocument stateAsToken = await JsonAsync(mcp, "log_water", new() { ["totalMl"] = 1000, ["confirmationToken"] = wire.LastState }))
+        {
+            Assert.AreEqual("Declined", stateAsToken.RootElement.GetProperty("status").GetString());
+        }
+
+        Assert.AreEqual(500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+        (await WriteAsync(mcp, "log_water", new() { ["totalMl"] = 1000, ["confirmationToken"] = token })).Dispose();
+        Assert.AreEqual(1000, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+    }
+
+    /// <summary>
+    /// Reads the request state of each MCP response and, while <see cref="DropAnswers"/> is set, removes the answers
+    /// from a retried request, as a client does that retries without answering.
+    /// </summary>
+    private sealed partial class ConfirmationWire : DelegatingHandler
+    {
+        public bool DropAnswers { get; set; }
+
+        public string? LastState { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (DropAnswers && request.Method == HttpMethod.Post && request.Content is { } content &&
+                JsonNode.Parse(await content.ReadAsStringAsync(cancellationToken)) is JsonObject message &&
+                message["params"] is JsonObject parameters && parameters.Remove("inputResponses"))
+            {
+                var stripped = new StringContent(message.ToJsonString(), Encoding.UTF8);
+                stripped.Headers.ContentType = content.Headers.ContentType;
+                request.Content = stripped;
+            }
+
+            HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+            if (request.Method != HttpMethod.Post)
+            {
+                return response;
+            }
+
+            string body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (RequestState().Match(body) is { Success: true } match)
+            {
+                LastState = match.Groups[1].Value;
+            }
+
+            var copy = new StringContent(body, Encoding.UTF8);
+            copy.Headers.ContentType = response.Content.Headers.ContentType;
+            response.Content = copy;
+            return response;
+        }
+
+        [GeneratedRegex("\"requestState\":\"([^\"]+)\"", RegexOptions.None, 1000)]
+        private static partial Regex RequestState();
     }
 
     private async Task<OAuthTokens> ConnectWithScopeAsync(WebApplication app, SoftwarePasskeyAuthenticator authenticator, bool allowWrite)
