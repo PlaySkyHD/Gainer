@@ -1,7 +1,8 @@
 """Validate and publish a Gainer release (used by .github/workflows/release.yml).
 
 Validate mode checks version, SHA, existing tags and the draft release notes written by the
-release skill. Publish mode creates the tag and publishes the draft, then reads both back.
+release skill, and derives the user-facing app notes (release_app_notes.py) for the app build and
+TestFlight. Publish mode creates the tag and publishes the draft, then reads both back.
 Every API failure fails the run: an unreadable release list never counts as "no release".
 """
 import argparse
@@ -12,6 +13,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import github_api  # noqa: E402
+import release_app_notes  # noqa: E402
 
 VERSION = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -87,8 +89,12 @@ def validate(request, repo, version, sha):
     if len(matches) != 1 or len(drafts) != 1:
         raise GuardError(f"Expected exactly one draft release for {version}, found {len(drafts)} "
                          f"draft(s) among {len(matches)} release(s). {SKILL_HINT}")
-    check_notes(drafts[0].get("body"), version, sha)
-    return {"marketing_version": version[1:], "release_id": str(drafts[0]["id"])}
+    body = drafts[0].get("body")
+    check_notes(body, version, sha)
+    notes = release_app_notes.app_notes(body, version)
+    return {"marketing_version": version[1:], "release_id": str(drafts[0]["id"]),
+            "app_notes": release_app_notes.to_json(notes),
+            "has_app_notes": "true" if notes["sections"] else "false"}
 
 
 def tag_target(request, repo, version):

@@ -65,6 +65,16 @@ on:
         type: string
         required: false
         default: ''
+      # Compact app notes JSON from release.yml (scripts/release_app_notes.py). Bundled as the
+      # app asset; without it (manual dispatch, pull requests) the checked-in {} stays.
+      release_notes:
+        type: string
+        required: false
+        default: ''
+    outputs:
+      build_number:
+        description: CFBundleVersion of the signed build, for the TestFlight What to Test job
+        value: ${{ jobs.signed-ipa.outputs.build_number }}
 
 permissions:
   contents: read
@@ -450,6 +460,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     environment: ios-beta
+    outputs:
+      build_number: ${{ steps.build-version.outputs.build_number }}
     steps:
       - name: Require the requested commit on main
         if: ${{ inputs.ref != '' }}
@@ -886,6 +898,30 @@ jobs:
             </dict>
           </dict></plist>
           EOF
+
+      # The notes come from the approved draft release; they reach the script only via env.
+      - name: Bundle release notes
+        if: ${{ inputs.release_notes }}
+        shell: bash
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+          APP_MARKETING_VERSION: ${{ steps.build-version.outputs.marketing_version }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, sys
+          try:
+              notes = json.loads(os.environ["RELEASE_NOTES"])
+          except ValueError:
+              sys.exit("::error::release_notes is not valid JSON.")
+          if not isinstance(notes, dict) or not isinstance(notes.get("sections"), list):
+              sys.exit("::error::release_notes must be an object with sections.")
+          if notes.get("version") != os.environ["APP_MARKETING_VERSION"]:
+              sys.exit("::error::release_notes belong to another version than the build.")
+          with open("apps/mobile/assets/release_notes/release_notes.json", "w", encoding="utf-8") as handle:
+              json.dump(notes, handle, ensure_ascii=False, separators=(",", ":"))
+          print(f"Bundled release notes for {notes['version']}.")
+          PY
 
       - name: Build and export signed IPA
         shell: bash
