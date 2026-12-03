@@ -12,7 +12,9 @@ public interface ITrainingScheduleQueries
     /// <summary>
     /// Projection of the user's rhythm (none when no live rhythm exists) with all plans, archived ones included, and
     /// the finished strength workouts started on the local days <paramref name="from"/> through
-    /// <paramref name="through"/> in <paramref name="timeZone"/>. Days outside that range know no workouts.
+    /// <paramref name="through"/> in <paramref name="timeZone"/>. Days outside that range know no workouts, except for a
+    /// sequence: it also gets the latest finished workout from a plan of its list, however old, and the finished workouts
+    /// from Monday of the week of <paramref name="today"/> through today, for the plan due next and the weekly goal.
     /// </summary>
     Task<TrainingScheduleProjection> ProjectionAsync(
         DateOnly from,

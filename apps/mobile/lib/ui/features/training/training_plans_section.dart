@@ -160,6 +160,15 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     if (changed && mounted) await _viewModel.load();
   }
 
+  Future<void> _applySequenceAction(SequenceAction action) async {
+    final changed = await applySequenceAction(
+      context,
+      repository: widget.repository,
+      action: action,
+    );
+    if (changed && mounted) await _viewModel.load();
+  }
+
   Future<void> _openExerciseLibrary() async {
     await Navigator.of(context).push<void>(
       CupertinoPageRoute<void>(
@@ -340,6 +349,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
           onStart: _start,
           onSetup: _openSchedule,
           onActions: _openDayActions,
+          onSequenceAction: _applySequenceAction,
           activeWorkout: widget.activeWorkout,
           onResume: _resume,
         ),
@@ -396,6 +406,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
       null => 'Einrichten',
       TrainingScheduleMode.cycle => 'Zyklus',
       TrainingScheduleMode.weekly => 'Feste Tage',
+      TrainingScheduleMode.sequence => 'Reihenfolge',
     };
     // Bei großer Schrift steht die Art unter dem Titel statt daneben.
     final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;

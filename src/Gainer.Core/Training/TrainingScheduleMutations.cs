@@ -10,7 +10,10 @@ public sealed record TrainingScheduleShiftValues(DateOnly FromDate, int Days);
 /// <summary>A null target date skips the planned workout.</summary>
 public sealed record TrainingScheduleExceptionValues(DateOnly Date, Guid PlanId, DateOnly? MovedToDate);
 
-/// <summary>Complete state of a training schedule; every mutation carries all of it.</summary>
+/// <summary>
+/// Complete state of a training schedule; every mutation carries all of it. <paramref name="NextPlanId"/>,
+/// <paramref name="NextSetAtUtc"/> and <paramref name="WeeklyGoal"/> belong to a sequence and are null otherwise.
+/// </summary>
 public sealed record TrainingScheduleValues(
     Guid ScheduleId,
     string Mode,
@@ -18,7 +21,10 @@ public sealed record TrainingScheduleValues(
     DateOnly ValidFrom,
     IReadOnlyList<TrainingScheduleSlotValues> Slots,
     IReadOnlyList<TrainingScheduleShiftValues> Shifts,
-    IReadOnlyList<TrainingScheduleExceptionValues> Exceptions);
+    IReadOnlyList<TrainingScheduleExceptionValues> Exceptions,
+    Guid? NextPlanId,
+    DateTime? NextSetAtUtc,
+    int? WeeklyGoal);
 
 public sealed record SaveTrainingScheduleMutation : ITypedMutation
 {
@@ -91,6 +97,9 @@ public sealed record TrainingScheduleSnapshot(
     IReadOnlyList<TrainingScheduleSlotValues> Slots,
     IReadOnlyList<TrainingScheduleShiftValues> Shifts,
     IReadOnlyList<TrainingScheduleExceptionValues> Exceptions,
+    Guid? NextPlanId,
+    DateTime? NextSetAtUtc,
+    int? WeeklyGoal,
     DateTime UpdatedAtUtc,
     long Version) : IResourceSnapshot
 {

@@ -140,6 +140,9 @@ void main() {
           {'date': '2026-10-22', 'planId': 'Push', 'movedToDate': '2026-10-23'},
           {'date': '2026-10-24', 'planId': 'Push', 'movedToDate': null},
         ],
+        'nextPlanId': null,
+        'nextSetAtUtc': null,
+        'weeklyGoal': null,
         'updatedAtUtc': '2026-10-21T08:00:00.000Z',
       };
       final schedule = TrainingSchedule.fromJson(json);
@@ -1013,6 +1016,225 @@ void main() {
       // Heute und morgen pausiert, übermorgen Push (Slot 0).
       expect(schedule.cycleSlotIndexOn(_today), isNull);
       expect(schedule.effectiveCycleIndex(_today), 1);
+    });
+  });
+
+  group('Reihenfolge', () {
+    final a = _plan('A');
+    final b = _plan('B');
+    final c = _plan('C');
+    TrainingSchedule sequence({
+      List<String> planIds = const ['A', 'B', 'C'],
+      String? nextPlanId,
+      DateTime? nextSetAtUtc,
+      int? weeklyGoal,
+    }) => TrainingSchedule.create(
+      scheduleId: 'schedule',
+      mode: TrainingScheduleMode.sequence,
+      slots: [for (final id in planIds) TrainingScheduleSlot(planId: id)],
+      today: LocalDay(2026, 10, 1),
+      nextPlanId: nextPlanId,
+      nextSetAtUtc: nextSetAtUtc,
+      weeklyGoal: weeklyGoal,
+    );
+    TrainingScheduleProjection project(
+      TrainingSchedule schedule,
+      List<Workout> workouts, {
+      List<TrainingPlanModel>? plans,
+    }) => _project(schedule, workouts: workouts, plans: plans ?? [a, b, c]);
+
+    test('JSON round-trips with pointer and goal', () {
+      final schedule = sequence(
+        nextPlanId: 'B',
+        nextSetAtUtc: DateTime.utc(2026, 10, 20, 8, 0, 0, 123),
+        weeklyGoal: 3,
+      );
+      final json = schedule.toJson();
+      expect(json['mode'], 'sequence');
+      expect(json['anchorDate'], isNull);
+      expect(json['nextPlanId'], 'B');
+      // Sekundengenau, damit Server-Echo und lokaler Stand gleich bleiben.
+      expect(json['nextSetAtUtc'], '2026-10-20T08:00:00.000Z');
+      expect(json['weeklyGoal'], 3);
+      expect(TrainingSchedule.fromJson(json).toJson(), json);
+    });
+
+    test('other modes drop pointer and goal', () {
+      final schedule = sequence(
+        nextPlanId: 'B',
+        nextSetAtUtc: DateTime.utc(2026, 10, 20),
+        weeklyGoal: 3,
+      );
+      final cycle = schedule.withRhythm(
+        mode: TrainingScheduleMode.cycle,
+        slots: const [TrainingScheduleSlot(planId: 'A')],
+        today: _today,
+      );
+      expect(cycle.nextPlanId, isNull);
+      expect(cycle.nextSetAtUtc, isNull);
+      expect(cycle.weeklyGoal, isNull);
+      // Neue Reihenfolge ohne B: der Zeiger entfällt, das Ziel bleibt.
+      final shorter = schedule.withRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: const [
+          TrainingScheduleSlot(planId: 'C'),
+          TrainingScheduleSlot(planId: 'A'),
+        ],
+        today: _today,
+      );
+      expect(shorter.nextPlanId, isNull);
+      expect(shorter.weeklyGoal, 3);
+    });
+
+    test('compaction keeps pointer and goal', () {
+      final schedule = sequence(
+        nextPlanId: 'B',
+        nextSetAtUtc: DateTime.utc(2026, 10, 20),
+        weeklyGoal: 2,
+      );
+      final compacted = schedule.compacted(_today, keepDays: 1);
+      expect(compacted.validFrom, isNot(schedule.validFrom));
+      expect(compacted.nextPlanId, 'B');
+      expect(compacted.nextSetAtUtc, DateTime.utc(2026, 10, 20));
+      expect(compacted.weeklyGoal, 2);
+    });
+
+    test('seven plans are not planned like fixed days', () {
+      final schedule = sequence(planIds: ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+      final projection = _project(
+        schedule,
+        plans: [for (final id in 'ABCDEFG'.split('')) _plan(id)],
+      );
+      final day = projection.day(_today);
+      expect(day.baseKind, ScheduleBaseKind.none);
+      expect(day.trainings, isEmpty);
+      expect(projection.nextPlannedAfter(_today), isNull);
+      expect(projection.nextInSequence(), 'A');
+    });
+
+    test('acceptance example from the issue', () {
+      final yesterday = _today.addDays(-1);
+      var workouts = <Workout>[];
+      var schedule = sequence();
+      expect(project(schedule, workouts).nextInSequence(), 'A');
+      workouts = [_workout(yesterday.addDays(-2), planId: 'A')];
+      expect(project(schedule, workouts).nextInSequence(), 'B');
+      workouts = [...workouts, _workout(yesterday.addDays(-1), planId: 'C')];
+      expect(project(schedule, workouts).nextInSequence(), 'A');
+
+      final now = DateTime.utc(2026, 10, 20, 12);
+      var projection = project(schedule, workouts);
+      expect(projection.sequenceSkipTarget(), 'B');
+      schedule = projection.skipInSequence(now);
+      expect(schedule.validFrom, LocalDay(2026, 10, 1));
+      projection = project(schedule, workouts);
+      expect(projection.nextInSequence(), 'B');
+
+      schedule = projection.setNextInSequence('C', now);
+      expect(project(schedule, workouts).nextInSequence(), 'C');
+      workouts = [...workouts, _workout(_today, planId: 'B', hour: 18)];
+      expect(project(schedule, workouts).nextInSequence(), 'C');
+
+      final archivedB = [a, _plan('B', archived: true), c];
+      workouts = [...workouts, _workout(_today, planId: 'A', hour: 20)];
+      projection = project(schedule, workouts, plans: archivedB);
+      expect(projection.nextInSequence(), 'C');
+      expect(projection.sequencePlans, ['A', 'C']);
+      expect(() => projection.setNextInSequence('B', now), throwsStateError);
+    });
+
+    test('skip is not offered with a single active plan', () {
+      final projection = project(sequence(planIds: ['A']), const []);
+      expect(projection.nextInSequence(), 'A');
+      expect(projection.sequenceSkipTarget(), isNull);
+      expect(
+        () => projection.skipInSequence(DateTime.utc(2026, 10, 21)),
+        throwsStateError,
+      );
+    });
+
+    test('no day actions and no missed days', () {
+      final projection = project(sequence(), const []);
+      for (final day in projection.days(_today.addDays(-7), _today)) {
+        expect(day.trainings, isEmpty);
+      }
+    });
+
+    test('week progress counts training days from Monday', () {
+      final monday = LocalDay(2026, 10, 19);
+      final projection = project(sequence(weeklyGoal: 3), [
+        _workout(monday.addDays(-1), planId: 'A'),
+        _workout(monday, planId: 'A'),
+        _workout(monday.addDays(2), planId: 'B', hour: 7),
+        _workout(monday.addDays(2), hour: 19),
+        _workout(_today, planId: 'C', finished: false),
+      ]);
+      final progress = projection.weekProgress()!;
+      expect(progress.weekStart, monday);
+      expect(progress.done, 2);
+      expect(progress.goal, 3);
+      expect(progress.reached, isFalse);
+      expect(progress.label, 'Diese Woche: 2 von 3 Trainingstagen');
+      expect(project(sequence(), const []).weekProgress(), isNull);
+    });
+
+    test('slot rules', () {
+      final active = {'A', 'B'};
+      List<TrainingScheduleSlot> slots(List<String?> ids) => [
+        for (final id in ids) TrainingScheduleSlot(planId: id),
+      ];
+      expect(
+        validateScheduleSlots(TrainingScheduleMode.sequence, slots([]), active),
+        'Eine Reihenfolge hat 1 bis 28 Pläne.',
+      );
+      expect(
+        validateScheduleSlots(
+          TrainingScheduleMode.sequence,
+          slots(['A', null]),
+          active,
+        ),
+        'Eine Reihenfolge hat keine Ruhetage.',
+      );
+      expect(
+        validateScheduleSlots(
+          TrainingScheduleMode.sequence,
+          slots(['A', 'B', 'A']),
+          active,
+        ),
+        'Jeder Plan steht höchstens einmal in der Reihenfolge.',
+      );
+      expect(
+        validateScheduleSlots(
+          TrainingScheduleMode.sequence,
+          slots([for (var i = 0; i < 29; i++) 'P$i']),
+          active,
+        ),
+        'Eine Reihenfolge hat 1 bis 28 Pläne.',
+      );
+      expect(
+        validateScheduleSlots(
+          TrainingScheduleMode.sequence,
+          slots(['A', 'B']),
+          active,
+        ),
+        isNull,
+      );
+      expect(
+        validateSequenceExtras(slots: slots(['A']), weeklyGoal: 8),
+        isNotNull,
+      );
+      expect(
+        validateSequenceExtras(slots: slots(['A']), nextPlanId: 'B'),
+        isNotNull,
+      );
+      expect(
+        validateSequenceExtras(
+          slots: slots(['A']),
+          nextPlanId: 'A',
+          weeklyGoal: 7,
+        ),
+        isNull,
+      );
     });
   });
 }

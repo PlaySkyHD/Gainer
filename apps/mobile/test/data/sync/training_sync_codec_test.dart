@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
+import 'package:gainer_mobile/data/repositories/sync/sync_protocol.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
@@ -115,6 +116,10 @@ Map<String, Object?> _planBody({bool archived = false}) => {
 };
 
 void main() {
+  test('Protokoll 11 kennt die Reihenfolge im Rhythmus', () {
+    expect(nativeSyncProtocolVersion, 11);
+  });
+
   group('operations', () {
     test('maps workout operations to the sync operation names', () {
       expect(
@@ -409,8 +414,102 @@ void main() {
             },
             {'date': '2026-10-25', 'planId': _planId, 'movedToDate': null},
           ],
+          'nextPlanId': null,
+          'nextSetAtUtc': null,
+          'weeklyGoal': null,
         },
       );
+    });
+
+    test('sequence sends ordered plans, next plan and weekly goal', () {
+      final body = TrainingSchedule.create(
+        scheduleId: _scheduleId,
+        mode: TrainingScheduleMode.sequence,
+        slots: const [
+          TrainingScheduleSlot(planId: _planId2),
+          TrainingScheduleSlot(planId: _planId),
+        ],
+        today: LocalDay(2026, 10, 21),
+        nextPlanId: _planId,
+        nextSetAtUtc: DateTime.utc(2026, 10, 21, 8),
+        weeklyGoal: 3,
+      ).toJson();
+      expect(
+        SyncPayloadCodec.serverPayload(
+          _mutation(
+            'training-schedule',
+            LocalMutationOperation.update,
+            _scheduleId,
+            body,
+          ),
+          body,
+          4,
+        ),
+        {
+          'scheduleId': _scheduleId,
+          'baseVersion': 4,
+          'mode': 'sequence',
+          'anchorDate': null,
+          'validFrom': '2026-10-21',
+          'slots': [
+            {'planId': _planId2},
+            {'planId': _planId},
+          ],
+          'shifts': <Object?>[],
+          'exceptions': <Object?>[],
+          'nextPlanId': _planId,
+          'nextSetAtUtc': '2026-10-21T08:00:00.000Z',
+          'weeklyGoal': 3,
+        },
+      );
+    });
+
+    test('cycle never sends next plan or weekly goal', () {
+      final body = {
+        ..._scheduleBody(),
+        'nextPlanId': _planId,
+        'nextSetAtUtc': '2026-10-21T08:00:00Z',
+        'weeklyGoal': 2,
+      };
+      final payload =
+          SyncPayloadCodec.serverPayload(
+                _mutation(
+                  'training-schedule',
+                  LocalMutationOperation.update,
+                  _scheduleId,
+                  body,
+                ),
+                body,
+                1,
+              )!
+              as Map<String, Object?>;
+      expect(payload['nextPlanId'], isNull);
+      expect(payload['nextSetAtUtc'], isNull);
+      expect(payload['weeklyGoal'], isNull);
+    });
+
+    test('a sequence snapshot from the server is readable', () {
+      final snapshot = {
+        'scheduleId': _scheduleId,
+        'mode': 'sequence',
+        'anchorDate': null,
+        'validFrom': '2026-10-21',
+        'slots': [
+          {'planId': _planId},
+        ],
+        'shifts': <Object?>[],
+        'exceptions': <Object?>[],
+        'nextPlanId': _planId,
+        'nextSetAtUtc': '2026-10-21T08:00:00Z',
+        'weeklyGoal': 4,
+        'version': 2,
+      };
+      SyncPayloadCodec.verifyTrainingSnapshot('TrainingSchedule', snapshot);
+      final schedule = TrainingSchedule.fromJson(snapshot);
+      expect(schedule.mode, TrainingScheduleMode.sequence);
+      expect(schedule.nextPlanId, _planId);
+      expect(schedule.nextSetAtUtc, DateTime.utc(2026, 10, 21, 8));
+      expect(schedule.weeklyGoal, 4);
     });
 
     test('first schedule save sends base version 0, weekly without anchor', () {
