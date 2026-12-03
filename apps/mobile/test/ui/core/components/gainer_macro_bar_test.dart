@@ -176,7 +176,7 @@ void main() {
 
   expectGraphitGoldenVariants(
     'gainer_macro_bar',
-    () => Align(alignment: Alignment.topCenter, child: bars()),
-    size: const Size(390, 300),
+    () => SingleChildScrollView(child: bars()),
+    size: const Size(390, 520),
   );
 }

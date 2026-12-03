@@ -170,7 +170,7 @@ void main() {
 
   expectR5GoldenVariants(
     'gainer_now_panel',
-    () => Align(alignment: Alignment.topCenter, child: panel()),
-    size: const Size(390, 320),
+    () => SingleChildScrollView(child: panel()),
+    size: const Size(390, 560),
   );
 }

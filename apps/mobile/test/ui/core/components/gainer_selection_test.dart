@@ -260,7 +260,8 @@ void main() {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            spacing: GainerSpacing.xs,
             children: [
               GainerChoiceChip(
                 label: 'Heute',
@@ -268,7 +269,6 @@ void main() {
                 expand: false,
                 onTap: () {},
               ),
-              const SizedBox(width: GainerSpacing.xs),
               GainerChoiceChip(
                 label: 'Gestern',
                 selected: false,
