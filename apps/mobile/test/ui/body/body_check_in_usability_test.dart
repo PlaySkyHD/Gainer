@@ -675,7 +675,7 @@ void main() {
     final mainAction = find.byKey(const ValueKey('body-today-empty'));
     final plus = find.byKey(const ValueKey('body-open-checkin'));
 
-    testWidgets('ohne Check-in von heute: gefüllte Hauptaktion unter „Heute“', (
+    testWidgets('ohne Check-in von heute: gefüllte Hauptaktion ganz oben', (
       tester,
     ) async {
       await _pump(tester, checkIns: {1: 82.5});
@@ -684,10 +684,12 @@ void main() {
       expect(button.label, 'Check-in eintragen');
       expect(button.variant, GainerPillVariant.filled);
       expect(button.expand, isTrue);
-      // Sie steht oben in „Heute“, vor dem Körperziel.
+      // Sie steht im Panel „Heute noch nicht gewogen“, vor dem Körperziel.
       expect(
         tester.getTopLeft(mainAction).dy,
-        greaterThan(tester.getTopLeft(findKennung('Heute')).dy),
+        greaterThan(
+          tester.getTopLeft(find.text('Heute noch nicht gewogen')).dy,
+        ),
       );
       expect(
         tester.getTopLeft(mainAction).dy,
@@ -707,7 +709,12 @@ void main() {
       await _pump(tester, checkIns: {0: 82.4, 1: 82.5});
 
       expect(mainAction, findsNothing);
-      expect(find.byType(GainerPillButton), findsNothing);
+      // Statt ihrer nur die tonale Taste „Bearbeiten“ im Panel.
+      final buttons = tester.widgetList<GainerPillButton>(
+        find.byType(GainerPillButton),
+      );
+      expect(buttons.map((button) => button.label), ['Bearbeiten']);
+      expect(buttons.single.variant, GainerPillVariant.tonal);
       expect(plus, findsOneWidget);
     });
   });

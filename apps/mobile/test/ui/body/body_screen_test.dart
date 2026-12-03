@@ -699,12 +699,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Gewichtskarte oben (Anzeige, gelesen als „77,2 Kilogramm“) und
-    // Verlaufszeile zeigen dasselbe Gewicht.
+    // Panel „Heute erfasst“ oben, Gewichtskarte (Anzeige, gelesen als
+    // „77,2 Kilogramm“) und Verlaufszeile zeigen dasselbe Gewicht.
+    expect(
+      find.bySemanticsLabel('Heute erfasst, 77,2 Kilogramm'),
+      findsOneWidget,
+    );
     expect(find.bySemanticsLabel('77,2 Kilogramm'), findsOneWidget);
-    expect(find.text('77,2 kg'), findsOneWidget);
+    final scroll = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('8.000'),
+      200,
+      scrollable: scroll,
+    );
     expect(find.text('1.980 kcal'), findsOneWidget);
-    expect(find.text('8.000'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('77,2 kg'),
+      200,
+      scrollable: scroll,
+    );
     expect(find.text(_historyDay(today, today: _fixedNow)), findsOneWidget);
     // Der Verlauf ist eine Liste: Wochentag zum Datum („Mi., 14. Okt.“).
     expect(find.text('Mi., 14. Okt.'), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/sync/sync_status.dart';
+import '../../../domain/models/body/body_goal_progress.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
@@ -21,6 +22,7 @@ import '../nutrition/energy_calculator_view_model.dart';
 import '../progress/progress_view_model.dart';
 import '../progress/today_overview.dart';
 import '../progress/weight_age.dart';
+import 'body_goal_progress_view.dart';
 import 'body_goal_summary.dart';
 import 'body_view_model.dart';
 import 'body_weight_hero.dart';
@@ -28,6 +30,7 @@ import 'check_in_body_composition.dart';
 import 'check_in_date_chips.dart';
 import 'check_in_format.dart';
 import 'check_in_tiles.dart';
+import 'check_in_today_panel.dart';
 import 'check_in_weight_panel.dart';
 import 'resting_history_card.dart';
 
@@ -345,14 +348,18 @@ class _BodyScreenState extends State<BodyScreen> {
           key: const ValueKey('body-error'),
           message: model.errorMessage!,
         ),
+      // Zuerst der Zustand von heute, erst darunter der Gewichtsverlauf.
       if (model.snapshot != null) ...[
+        _todayPanel(model),
+        if (_waitingResting(model) case final waiting?) ...[
+          const SizedBox(height: GainerSpacing.s),
+          waiting,
+        ],
+        const SizedBox(height: GainerSpacing.l),
         _hero(model),
         const SizedBox(height: GainerSpacing.l),
       ],
-      if (_todayCallToAction(model) case final action?) ...[
-        action,
-        const SizedBox(height: GainerSpacing.l),
-      ] else if (_todayRows(model) case final rows when rows.isNotEmpty) ...[
+      if (_todayRows(model) case final rows when rows.isNotEmpty) ...[
         GainerGroupedSection(header: 'Heute', children: rows),
         const SizedBox(height: GainerSpacing.l),
       ],
@@ -391,6 +398,8 @@ class _BodyScreenState extends State<BodyScreen> {
         // auch bevor das Dashboard es kennt.
         goalWeightKg: model.snapshot?.activeGoal?.value.targetWeightKg,
         weightUnit: unit,
+        // Der Fortschritt steht hier unter „Körperziel“.
+        showGoalProgress: false,
       );
     }
     final latest = model.snapshot?.checkIns.firstOrNull?.value;
@@ -439,6 +448,7 @@ class _BodyScreenState extends State<BodyScreen> {
         showChevron: true,
         onTap: () => _openGoal(model),
       ),
+      ?_goalProgress(snapshot.checkIns.map((item) => item.value), goal),
       // Eine Ablesung, keine Aktion: der Wert als Anzeige unter dem Titel.
       if (model.observedExpenditureKcal case final kilocalories?)
         ObservedExpenditureReading(
@@ -515,55 +525,86 @@ class _BodyScreenState extends State<BodyScreen> {
     );
   }
 
-  /// Ohne Check-in von heute: oben in „Heute“ die Hauptaktion des Morgens,
-  /// „Check-in eintragen“ als gefüllte Kapsel; ein heute schon gemessener
-  /// Ruhewert steht darunter und wartet auf den Check-in. Mit Check-in von
-  /// heute (oder vor dem ersten Laden) null; das „+“ oben bleibt immer.
-  Widget? _todayCallToAction(BodyViewModel model) {
+  /// Zustand von heute ganz oben (R5 E #9): ohne Check-in „Heute noch nicht
+  /// gewogen“ mit der Signaltaste „Check-in eintragen“, mit Check-in „Heute
+  /// erfasst“ mit dem Gewicht und „Bearbeiten“. Das „+“ oben bleibt immer.
+  Widget _todayPanel(BodyViewModel model) {
+    final today = _dateOnly(_now());
+    final entry = _todayEntry(model);
+    final latest = model.snapshot?.checkIns
+        .map((item) => item.value)
+        .where((value) => value.localDate.compareTo(today) < 0)
+        .firstOrNull;
+    return CheckInTodayPanel(
+      todayWeightKg: entry?.weightKg,
+      latest: latest == null
+          ? null
+          : (date: latest.localDate, weightKg: latest.weightKg),
+      now: _now(),
+      unit: model.weightUnit.value,
+      // Öffnet den Check-in von heute: neu oder zum Bearbeiten.
+      onOpen: model.isSaving ? null : () => _openCheckIn(model),
+    );
+  }
+
+  /// Ohne Check-in von heute: ein heute schon gemessener Ruhewert, der auf
+  /// den Check-in wartet; sonst null.
+  Widget? _waitingResting(BodyViewModel model) {
     final snapshot = model.snapshot;
     if (snapshot == null || _todayEntry(model) != null) return null;
     final today = _dateOnly(_now());
     final waiting = snapshot.pendingResting
         .where((item) => item.localDate == today)
         .firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    if (waiting == null) return null;
+    return GainerGroupedSection(
       children: [
-        // Wie der Kopf einer gruppierten Liste: Kennung „HEUTE“.
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            GainerSpacing.m - GainerSpacing.xxs,
-            0,
-            GainerSpacing.m - GainerSpacing.xxs,
-            GainerSpacing.xs,
-          ),
-          child: GainerSectionHeader(title: 'Heute'),
+        GainerListRow(
+          key: const ValueKey('body-pending-resting'),
+          title: 'Ruhepuls und HRV',
+          subtitle: 'wartet auf Check-in',
+          value: _restingText(waiting),
         ),
-        GainerPillButton(
-          key: const ValueKey('body-today-empty'),
-          label: 'Check-in eintragen',
-          expand: true,
-          onPressed: model.isSaving ? null : () => _openCheckIn(model),
-        ),
-        if (waiting != null) ...[
-          const SizedBox(height: GainerSpacing.s),
-          GainerGroupedSection(
-            children: [
-              GainerListRow(
-                key: const ValueKey('body-pending-resting'),
-                title: 'Ruhepuls und HRV',
-                subtitle: 'wartet auf Check-in',
-                value: _restingText(waiting),
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }
 
-  /// Werte von heute neben dem Gewicht der Karte oben; ohne Check-in steht
-  /// stattdessen [_todayCallToAction].
+  /// Ziel-Fortschritt unter der Zielzeile (R5 F.2) aus dem lokalen Ziel und
+  /// den lokalen Check-ins.
+  Widget? _goalProgress(Iterable<DailyCheckIn> checkIns, BodyGoal goal) {
+    final BodyGoalTarget target = (
+      kind: goal.kind,
+      startWeightKg: goal.startWeightKg,
+      targetWeightKg: goal.targetWeightKg,
+      startDate: goal.startDate,
+      targetDate: goal.targetDate,
+    );
+    final progress = BodyGoalProgress.evaluate(
+      goal: target,
+      weights: [
+        for (final entry in checkIns)
+          (date: entry.localDate, weightKg: entry.weightKg),
+      ],
+      today: _dateOnly(_now()),
+    );
+    if (progress == null) return null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.s,
+        GainerSpacing.m,
+        GainerSpacing.m,
+      ),
+      child: BodyGoalProgressView(
+        progress: progress,
+        goal: target,
+        unit: widget.viewModel.weightUnit.value,
+      ),
+    );
+  }
+
+  /// Weitere Werte von heute unter dem Titel „Heute“; das Gewicht und
+  /// „Bearbeiten“ stehen im Panel oben ([_todayPanel]).
   List<Widget> _todayRows(BodyViewModel model) {
     final snapshot = model.snapshot;
     if (snapshot == null) {
@@ -577,9 +618,6 @@ class _BodyScreenState extends State<BodyScreen> {
     }
     final entry = _todayEntry(model);
     if (entry == null) return const [];
-    final openToday = model.isSaving
-        ? null
-        : () => _openCheckIn(model, day: DateTime.parse(entry.localDate));
     return [
       // Die Dashboard-Karte zeigt Körperfett und fettfreie Masse selbst.
       if (!_showsOverview)
@@ -605,13 +643,6 @@ class _BodyScreenState extends State<BodyScreen> {
         GainerListRow(title: 'Ruhepuls', value: formatBpm(rate)),
       if (entry.restingHrvMs case final hrv?)
         GainerListRow(title: 'HRV (RMSSD)', value: '$hrv ms'),
-      GainerListRow(
-        key: const ValueKey('body-today-edit'),
-        title: 'Check-in bearbeiten',
-        leadingIcon: CupertinoIcons.pencil,
-        showChevron: true,
-        onTap: openToday,
-      ),
     ];
   }
 
