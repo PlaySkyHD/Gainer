@@ -130,11 +130,13 @@ they can be claimed as supported.
 ## Golden tests
 
 Golden tests (`matchesGoldenFile`, tagged `golden` in `dart_test.yaml`) compare
-widget renders against PNGs in `test/**/goldens/` that were generated on Linux;
-macOS rasterizes differently, so the macOS CI job excludes them with
-`flutter test --exclude-tags golden`. They are checked in the Sonar app pipeline
-(`sonar-app.yml`, Ubuntu), and locally on Linux with `flutter test --tags golden`.
-Regenerate references only on Linux with `flutter test --update-goldens --tags golden`.
+widget renders against PNGs in `test/**/goldens/` that match x86-64 Linux
+(`ubuntu-latest`, as in CI). macOS and ARM Linux rasterize slightly differently,
+so run tests there with `flutter test --exclude-tags golden`, as the macOS CI job
+does. The goldens are checked in the Sonar app pipeline (`sonar-app.yml`,
+`ubuntu-latest`), and locally on x86-64 Linux with `flutter test --tags golden`.
+Regenerate references only on x86-64 Linux with
+`flutter test --update-goldens --tags golden`.
 
 ## Architecture boundary
 
