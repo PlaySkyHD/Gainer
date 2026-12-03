@@ -30,7 +30,8 @@ Nutze für Tests nur eigene Konten und eigene Daten. Greife nicht auf Daten ande
 ## Besonders relevant
 
 - Nutzerisolation: Jeder Nutzer darf nur seine eigenen Daten sehen und ändern
-- Authentifizierung, Einladungen und Sitzungen
+- Authentifizierung, Einladungen und Sitzungen: Einladungslinks öffnen die App als Universal Link und tragen das Token im URL-Fragment, das kein Server erhält; die Annahme kann direkt eine Geräte-Session starten
+- Rollen: Der Betreiber (`AccountOwner`) entsteht nur per Server-Befehl; Admins (`AccountOperator`) verwalten Konten, Einladungen und Adminrechte ohne Zugriff auf Fitnessdaten, mindestens ein aktiver Admin bleibt immer erhalten
 - Sync-API (Mutationen, Konflikte, Idempotenz)
 - Weitergabe von Daten an Drittdienste (Open Food Facts, OpenAI, Apple Health)
 - Server-Backups: restic verschlüsselt Datenbank-Dump und Data-Protection-Keys vor dem Upload in den S3-Speicher (Backblaze B2); Schlüssel und Repository-Passwort liegen nur auf dem Server
