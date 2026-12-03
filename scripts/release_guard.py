@@ -89,10 +89,25 @@ def validate(request, repo, version, sha):
     return {"marketing_version": version[1:], "release_id": str(drafts[0]["id"])}
 
 
+def tag_target(request, repo, version):
+    refs = request("GET", f"repos/{repo}/git/matching-refs/tags/{version}")
+    if not isinstance(refs, list):
+        raise GuardError("Could not read the release tag.")
+    for ref in refs:
+        if isinstance(ref, dict) and ref.get("ref") == f"refs/tags/{version}":
+            return ref.get("object", {}).get("sha")
+    return None
+
+
 def publish(request, repo, version, sha, release_id):
     if not parse_version(version) or not SHA.fullmatch(sha) or not release_id.isdigit():
         raise GuardError("Invalid version, SHA or release id for publishing.")
-    request("POST", f"repos/{repo}/git/refs", {"ref": f"refs/tags/{version}", "sha": sha})
+    # A rerun of this job after a partial publish finds the tag already on the SHA.
+    existing = tag_target(request, repo, version)
+    if existing is None:
+        request("POST", f"repos/{repo}/git/refs", {"ref": f"refs/tags/{version}", "sha": sha})
+    elif existing != sha:
+        raise GuardError(f"The tag {version} already exists and points to {existing}, not {sha}.")
     request("PATCH", f"repos/{repo}/releases/{release_id}", {"draft": False})
     ref = request("GET", f"repos/{repo}/git/ref/tags/{version}")
     target = ref.get("object", {}) if isinstance(ref, dict) else {}

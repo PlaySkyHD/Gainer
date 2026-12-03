@@ -28,18 +28,23 @@ class FakeApi:
         self.releases = [draft()] if releases is None else releases
         self.fail = fail
         self.calls = []
+        self.tag_shas = {}
 
     def __call__(self, method, endpoint, payload=None):
         self.calls.append((method, endpoint, payload))
         if self.fail and self.fail in endpoint:
             raise OSError(f"GitHub API {method} {endpoint} failed: HTTP 502")
-        if endpoint.endswith("/git/matching-refs/tags/v"):
-            return [{"ref": f"refs/tags/{tag}", "object": {"sha": "c" * 40, "type": "commit"}} for tag in self.tags]
+        if "/git/matching-refs/tags/" in endpoint:
+            prefix = endpoint.rsplit("/", 1)[1]
+            return [{"ref": f"refs/tags/{tag}", "object": {"sha": self.tag_shas.get(tag, "c" * 40), "type": "commit"}}
+                    for tag in self.tags if tag.startswith(prefix)]
         if "/releases?" in endpoint:
             page = int(endpoint.rsplit("page=", 1)[1])
             return self.releases[(page - 1) * 100:page * 100]
         if method == "POST" and endpoint.endswith("/git/refs"):
-            self.tags.append(payload["ref"].removeprefix("refs/tags/"))
+            tag = payload["ref"].removeprefix("refs/tags/")
+            self.tags.append(tag)
+            self.tag_shas[tag] = payload["sha"]
             return {}
         if method == "PATCH":
             self.releases[0]["draft"] = payload["draft"]
@@ -141,6 +146,20 @@ class PublishTests(unittest.TestCase):
         writes = [(m, e) for m, e, _ in api.calls if m != "GET"]
         self.assertEqual([("POST", f"repos/{REPO}/git/refs"), ("PATCH", f"repos/{REPO}/releases/7")], writes)
         self.assertIn(("POST", f"repos/{REPO}/git/refs", {"ref": f"refs/tags/{VERSION}", "sha": SHA}), api.calls)
+
+    def test_rerun_after_tag_creation_skips_existing_tag(self):
+        api = FakeApi(tags=["v0.2.0", VERSION])
+        api.tag_shas[VERSION] = SHA
+        code, out = run_guard(api, "--publish", "--release-id", "7")
+        self.assertEqual(0, code, out)
+        self.assertEqual([("PATCH", f"repos/{REPO}/releases/7")], [(m, e) for m, e, _ in api.calls if m != "GET"])
+
+    def test_existing_tag_on_other_sha_fails(self):
+        api = FakeApi(tags=["v0.2.0", VERSION])
+        code, out = run_guard(api, "--publish", "--release-id", "7")
+        self.assertEqual(1, code)
+        self.assertIn("points to", out)
+        self.assertEqual([], [c for c in api.calls if c[0] != "GET"])
 
     def test_fails_when_release_stays_draft(self):
         api = FakeApi()
