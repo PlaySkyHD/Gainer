@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/body/body_goal_progress.dart';
-import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';

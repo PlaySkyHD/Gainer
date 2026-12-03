@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/models/api/api_models.dart';
+import '../../../domain/models/body/body_goal_progress.dart';
+import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -10,6 +12,7 @@ import '../../core/components/components.dart';
 import '../../core/german_date_time.dart'
     show formatGermanDate, formatGermanLongDate;
 import '../../core/theme.dart';
+import '../body/body_goal_progress_view.dart';
 import '../training/training_format.dart';
 import 'bodyweight_missing_hint.dart';
 import 'progress_view_model.dart';
@@ -29,11 +32,16 @@ class TodayWeightOverview extends StatelessWidget {
     required this.weightUnit,
     this.onTap,
     this.checkInIsMainAction = false,
+    this.showGoalProgress = true,
     super.key,
   });
 
   final ProgressViewModel viewModel;
   final DateTime today;
+
+  /// Ziel-Fortschritt unter Anzeige und Alter (R5 F.2). Der Check-in-Tab
+  /// zeigt ihn im Abschnitt „Körperziel“ und blendet ihn hier aus.
+  final bool showGoalProgress;
 
   /// Zielgewicht des lokal gespeicherten aktiven Körperziels. Es ersetzt
   /// wie [todayWeightKg] den Dashboard-Wert, damit ein gerade geändertes
@@ -88,10 +96,71 @@ class TodayWeightOverview extends StatelessWidget {
             unit: weightUnit,
             onTap: onTap,
             checkInIsMainAction: checkInIsMainAction,
+            showGoalProgress: showGoalProgress,
           ),
       ],
     );
   }
+}
+
+/// Ziel-Fortschritt des Gewichtspanels aus dem Ziel und dem Verlauf des
+/// Dashboards. Ein lokal gesichertes Gewicht von heute ([todayWeightKg])
+/// ersetzt den Tageswert des Dashboards, auch wenn es niedriger ist. Weicht
+/// das lokal gesicherte Zielgewicht ([localGoalKg]) vom Dashboard ab, ist
+/// dessen Ziel veraltet: dann null bis zum nächsten Abruf, statt eines
+/// falschen Fortschritts.
+({BodyGoalProgress progress, BodyGoalTarget goal})? overviewGoalProgress(
+  ApiDashboardInsights data, {
+  required DateTime today,
+  double? todayWeightKg,
+  double? localGoalKg,
+}) {
+  final active = data.activeGoal;
+  final goal = active == null ? null : _dashboardGoal(active);
+  if (goal == null || !_sameWeight(localGoalKg ?? goal.targetWeightKg, goal)) {
+    return null;
+  }
+  final todayIso = _isoDate(today);
+  final progress = BodyGoalProgress.evaluate(
+    goal: goal,
+    weights: [
+      for (final point in data.weightSeries)
+        if (_dayPart(point.date) case final day?
+            when todayWeightKg == null || day != todayIso)
+          (date: day, weightKg: point.weightKg),
+      if (todayWeightKg case final kg?) (date: todayIso, weightKg: kg),
+    ],
+    today: todayIso,
+  );
+  return progress == null ? null : (progress: progress, goal: goal);
+}
+
+/// Ziel des Dashboards als Eingabe der Rechnung; die Art kommt je nach
+/// Server groß oder klein geschrieben. Null bei unbekannter Art.
+BodyGoalTarget? _dashboardGoal(ApiActiveGoalInsight active) {
+  final kind = BodyGoalKind.values
+      .where((value) => value.name == active.kind.toLowerCase())
+      .firstOrNull;
+  if (kind == null) return null;
+  return (
+    kind: kind,
+    startWeightKg: active.startWeightKg,
+    targetWeightKg: active.targetWeightKg,
+    startDate: active.startDate,
+    targetDate: active.targetDate,
+  );
+}
+
+/// Gleiches Zielgewicht auf Hundertstel kg.
+bool _sameWeight(double kg, BodyGoalTarget goal) =>
+    (kg * 100).round() == (goal.targetWeightKg * 100).round();
+
+/// Datumsteil `YYYY-MM-DD` eines Messpunkts, ohne Uhrzeit und Versatz wie
+/// im Verlauf; null, wenn das Datum nicht lesbar ist.
+String? _dayPart(String date) {
+  if (date.length < 10) return null;
+  final day = date.substring(0, 10);
+  return DateTime.tryParse(day) == null ? null : day;
 }
 
 /// Trainingsübersicht der letzten Tage mit Hinweisen zum Dashboard-Stand.
@@ -325,6 +394,7 @@ class _WeightCard extends StatelessWidget {
     required this.unit,
     required this.onTap,
     required this.checkInIsMainAction,
+    required this.showGoalProgress,
     this.todayWeightKg,
     this.todayBodyFatPercent,
     this.todayLeanBodyMassKg,
@@ -333,6 +403,7 @@ class _WeightCard extends StatelessWidget {
 
   final ApiDashboardInsights data;
   final DateTime today;
+  final bool showGoalProgress;
   final double? todayWeightKg;
 
   /// Lokales Zielgewicht; ersetzt das des Dashboards.
@@ -372,12 +443,29 @@ class _WeightCard extends StatelessWidget {
             goalKg: goalWeightKg ?? data.activeGoal?.targetWeightKg,
             todayBodyFatPercent: todayBodyFatPercent,
             todayLeanBodyMassKg: todayLeanBodyMassKg,
+            goalProgress: showGoalProgress ? _goalProgress() : null,
           ),
         if (invite != null) ...[
           const SizedBox(height: GainerSpacing.s),
           SizedBox(width: double.infinity, child: invite),
         ],
       ],
+    );
+  }
+
+  /// Ziel-Fortschritt unter Anzeige und Alter; null ohne Ziel.
+  Widget? _goalProgress() {
+    final result = overviewGoalProgress(
+      data,
+      today: today,
+      todayWeightKg: todayWeightKg,
+      localGoalKg: goalWeightKg,
+    );
+    if (result == null) return null;
+    return BodyGoalProgressView(
+      progress: result.progress,
+      goal: result.goal,
+      unit: unit,
     );
   }
 }
@@ -416,10 +504,14 @@ class _WeightValues extends StatelessWidget {
     required this.goalKg,
     required this.todayBodyFatPercent,
     required this.todayLeanBodyMassKg,
+    required this.goalProgress,
   });
 
   final ApiDashboardInsights data;
   final ApiWeightPoint latest;
+
+  /// Ziel-Fortschritt zwischen Alter und Verlauf (R5 F.2).
+  final Widget? goalProgress;
   final DateTime today;
   final WeightUnit unit;
   final double? goalKg;
@@ -444,6 +536,10 @@ class _WeightValues extends StatelessWidget {
         ),
         const SizedBox(height: GainerSpacing.xxs),
         _WeightAgeLabel(age: WeightAge.fromDate(latest.date, today)),
+        if (goalProgress case final progress?) ...[
+          const SizedBox(height: GainerSpacing.m),
+          progress,
+        ],
         if (series) ...[
           const SizedBox(height: GainerSpacing.s),
           _WeightChart(
