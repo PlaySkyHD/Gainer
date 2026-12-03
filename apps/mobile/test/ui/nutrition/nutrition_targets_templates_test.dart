@@ -1034,13 +1034,14 @@ void main() {
   });
 }
 
-/// Zahl und Beschriftung „kcal Ziel“ der Tageskarte.
+/// Zahl und Beschriftung „Ziel“ der Tageskarte.
 Finder _goalFigure() => find
     .ancestor(
       of: find.descendant(
         of: find.byKey(const ValueKey('nutrition-target-card')),
-        matching: find.text('kcal Ziel'),
+        matching: find.text('Ziel'),
       ),
-      matching: find.byType(Column),
+      // Zahl und Wort „Ziel“ stehen in einer Zeile (R5 D.1).
+      matching: find.byType(Row),
     )
     .first;

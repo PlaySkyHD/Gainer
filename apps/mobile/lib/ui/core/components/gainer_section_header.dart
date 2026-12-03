@@ -98,15 +98,29 @@ class _Heading extends StatelessWidget {
 
 /// Titel eines Abschnittskopfs: Geist `headline` in Textfarbe, als
 /// Überschrift (R5 D.3).
-Widget gainerSectionTitle(BuildContext context, String title) => Semantics(
-  header: true,
-  child: Text(
-    title,
-    style: GainerTypography.headline.copyWith(
-      color: GainerDesign.colorsOf(context).primaryText,
+Widget gainerSectionTitle(BuildContext context, String title) =>
+    GainerSectionTitle(title);
+
+/// Abschnittstitel in Geist `headline` (600, 17/22) in Textfarbe und
+/// normaler Schreibung, für VoiceOver eine Überschrift (R5 D.3). Steht in
+/// [GainerSectionHeader] und überall, wo ein Abschnitt ohne Kopfzeile einen
+/// Titel braucht.
+class GainerSectionTitle extends StatelessWidget {
+  const GainerSectionTitle(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      title,
+      style: GainerTypography.headline.copyWith(
+        color: GainerDesign.colorsOf(context).primaryText,
+      ),
     ),
-  ),
-);
+  );
+}
 
 /// Kennung eines Panelkopfs: [GainerKennung], wenn [kennung] die Regel
 /// erfüllt ([kennungFits]), sonst Geist `footnote` 500 in `secondaryText`

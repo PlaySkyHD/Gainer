@@ -52,7 +52,7 @@ void main() {
     }
   }
 
-  testWidgets('Kopf als Kennung „Ruhewerte“, Ruhepuls gestrichelt neben '
+  testWidgets('Kopf als Sans-Titel „Ruhewerte“, Ruhepuls gestrichelt neben '
       'durchgezogener HRV', (tester) async {
     await tester.pumpWidget(
       trainingTestApp(
@@ -78,7 +78,8 @@ void main() {
     await tester.pump();
 
     expect(findKennung('Ruhewerte'), findsOneWidget);
-    expect(find.byType(GainerKennung), findsOneWidget);
+    // Abschnittsköpfe sind seit R5 Sans-Titel (D.3), keine Kennungen.
+    expect(find.byType(GainerKennung), findsNothing);
     final chart = tester.widget<CardioLineChart>(find.byType(CardioLineChart));
     expect(chart.series.map((series) => series.dashed), [false, true]);
     // Die Legende zeigt die Linienform wie das Diagramm.

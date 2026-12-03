@@ -233,9 +233,9 @@ void main() {
       );
       expect(findKennung('Farbwelt'), findsOneWidget);
       for (final (id, name, summary) in [
-        ('signal', 'Signal', 'Signalgelb · Standard'),
-        ('mint', 'Mint', 'Mint wie das App-Symbol'),
-        ('iris', 'Iris', 'Violett'),
+        ('signal', 'Graphit', 'Limette · Standard'),
+        ('mitternacht', 'Mitternacht', 'Mint auf Blau wie das App-Symbol'),
+        ('iris', 'Iris', 'Lavendel'),
       ]) {
         expect(
           find.descendant(of: panel(id), matching: find.text(name)),
@@ -252,10 +252,10 @@ void main() {
       // Reihenfolge wie in der Registry.
       expect(
         tester.getTopLeft(panel('signal')).dy,
-        lessThan(tester.getTopLeft(panel('mint')).dy),
+        lessThan(tester.getTopLeft(panel('mitternacht')).dy),
       );
       expect(
-        tester.getTopLeft(panel('mint')).dy,
+        tester.getTopLeft(panel('mitternacht')).dy,
         lessThan(tester.getTopLeft(panel('iris')).dy),
       );
       expect(
@@ -279,12 +279,12 @@ void main() {
         'Auswahlquadrat als Umkehrung', (tester) async {
       await pumpScreen(
         tester,
-        initial: const AppearanceSettings(colorWorldId: 'mint'),
+        initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
       );
       final colors = GainerColors.light;
 
-      for (final id in ['signal', 'mint', 'iris']) {
-        final selected = id == 'mint';
+      for (final id in ['signal', 'mitternacht', 'iris']) {
+        final selected = id == 'mitternacht';
         expect(
           tester.widget<ColorWorldPanel>(panel(id)).selected,
           selected,
@@ -318,15 +318,18 @@ void main() {
         80,
         scrollable: verticalList(),
       );
-      await tester.tap(panel('mint'));
+      await tester.tap(panel('mitternacht'));
       await tester.pump();
 
-      expect(controller.value.colorWorldId, 'mint');
-      expect(tester.widget<ColorWorldPanel>(panel('mint')).selected, isTrue);
+      expect(controller.value.colorWorldId, 'mitternacht');
+      expect(
+        tester.widget<ColorWorldPanel>(panel('mitternacht')).selected,
+        isTrue,
+      );
       expect(tester.widget<ColorWorldPanel>(panel('signal')).selected, isFalse);
       expect(haptics, [hapticSelection]);
 
-      await tester.tap(panel('mint'));
+      await tester.tap(panel('mitternacht'));
       await tester.pump();
       expect(haptics, [hapticSelection]);
 
@@ -337,7 +340,7 @@ void main() {
       expect(haptics, [hapticSelection, hapticSelection]);
     });
 
-    testWidgets('eine unbekannte gespeicherte Welt zeigt Signal als gewählt', (
+    testWidgets('eine unbekannte gespeicherte Welt zeigt Graphit als gewählt', (
       tester,
     ) async {
       await pumpScreen(
@@ -353,7 +356,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpScreen(
         tester,
-        initial: const AppearanceSettings(colorWorldId: 'mint'),
+        initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
       );
       await tester.scrollUntilVisible(
         panel('iris'),
@@ -366,9 +369,9 @@ void main() {
         isSemantics(label: 'Farbwelt', isHeader: true),
       );
       for (final (label, selected) in [
-        ('Signal, Signalgelb, Standard', false),
-        ('Mint, wie das App-Symbol', true),
-        ('Iris, Violett', false),
+        ('Graphit, Limette, Standard', false),
+        ('Mitternacht, Mint auf Blau wie das App-Symbol', true),
+        ('Iris, Lavendel', false),
       ]) {
         expect(
           tester.getSemantics(find.bySemanticsLabel(label)),
@@ -383,8 +386,11 @@ void main() {
         );
       }
       // Name und Kurzbeschreibung stehen nicht noch einmal einzeln da.
-      expect(find.bySemanticsLabel('Mint'), findsNothing);
-      expect(find.bySemanticsLabel('Mint wie das App-Symbol'), findsNothing);
+      expect(find.bySemanticsLabel('Mitternacht'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Mint auf Blau wie das App-Symbol'),
+        findsNothing,
+      );
       handle.dispose();
     });
 
@@ -416,7 +422,7 @@ void main() {
           expect(dark, same(world.palettes(Brightness.dark).page));
           expect(light, same(world.palettes(Brightness.light).page));
         }
-        expect(tester.getSize(previewOf('mint')), const Size(104, 64));
+        expect(tester.getSize(previewOf('mitternacht')), const Size(104, 64));
       });
 
       testWidgets('mit „Kontrast erhöhen“ die HC-Paletten', (tester) async {
@@ -428,8 +434,8 @@ void main() {
         );
 
         final (dark, light) = halves(tester, 'iris');
-        expect(dark.signal, const Color(0xFFC6AAFF));
-        expect(light.signal, const Color(0xFFB894FF));
+        expect(dark.signal, const Color(0xFFD2C4FF));
+        expect(light.signal, const Color(0xFFD2C4FF));
         expect(
           dark,
           same(
@@ -448,17 +454,17 @@ void main() {
           '${stacked ? 'über' : 'neben'} dem Text', (tester) async {
         await pumpScreen(tester, textScale: scale, size: const Size(320, 568));
         final name = find.descendant(
-          of: panel('mint'),
-          matching: find.text('Mint'),
+          of: panel('mitternacht'),
+          matching: find.text('Mitternacht'),
         );
         await tester.scrollUntilVisible(name, 80, scrollable: verticalList());
         await tester.scrollUntilVisible(
-          previewOf('mint'),
+          previewOf('mitternacht'),
           -80,
           scrollable: verticalList(),
         );
 
-        final preview = tester.getRect(previewOf('mint'));
+        final preview = tester.getRect(previewOf('mitternacht'));
         final text = tester.getRect(name);
         if (stacked) {
           expect(preview.bottom, lessThanOrEqualTo(text.top));
@@ -480,16 +486,16 @@ void main() {
           if (scale >= 1.5) find.text('Dunkel'),
           find.text('Automatisch folgt der Einstellung von iOS.'),
           findKennung('Farbwelt'),
-          for (final id in ['signal', 'mint', 'iris']) ...[
+          for (final id in ['signal', 'mitternacht', 'iris']) ...[
             previewOf(id),
             find.descendant(
               of: panel(id),
               matching: find.byType(ColorWorldSelectionSquare),
             ),
           ],
-          find.text('Signalgelb · Standard'),
-          find.text('Mint wie das App-Symbol'),
-          find.text('Violett'),
+          find.text('Limette · Standard'),
+          find.text('Mint auf Blau wie das App-Symbol'),
+          find.text('Lavendel'),
           find.textContaining('Kontrast erhöhen'),
           find.textContaining('Widgets und Live Activity'),
         ];

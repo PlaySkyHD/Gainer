@@ -1411,7 +1411,7 @@ void main() {
 
     // Ring: übrig in der Mitte, gegessen und Ziel daneben.
     expect(find.text('1.940'), findsOneWidget);
-    expect(find.text('übrig'), findsOneWidget);
+    expect(find.text('kcal übrig'), findsOneWidget);
     expect(find.text('60'), findsOneWidget);
     expect(find.text('2.000'), findsOneWidget);
     expect(find.text('Tagesziele festlegen'), findsNothing);

@@ -15,7 +15,7 @@ import '../core/kennung_finder.dart';
 import '../core/real_fonts.dart';
 
 /// Gruppe „App“ in Mehr (Spec 8.3, 9.6): Zeile „Darstellung“ mit Symbol,
-/// aktueller Wahl als Wert („Signal · Automatisch“) und Chevron; sie öffnet
+/// aktueller Wahl als Wert („Graphit · Automatisch“) und Chevron; sie öffnet
 /// die Seite „Darstellung“.
 void main() {
   setUpAll(loadGainerFonts);
@@ -50,7 +50,7 @@ void main() {
     final listRow = tester.widget<GainerListRow>(row());
     expect(listRow.title, 'Darstellung');
     expect(listRow.leadingIcon, CupertinoIcons.circle_lefthalf_fill);
-    expect(listRow.value, 'Signal · Automatisch');
+    expect(listRow.value, 'Graphit · Automatisch');
     expect(listRow.showChevron, isTrue);
   });
 
@@ -61,11 +61,11 @@ void main() {
 
     await controller.setMode(AppearanceMode.dark);
     await tester.pump();
-    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Dunkel');
+    expect(tester.widget<GainerListRow>(row()).value, 'Graphit · Dunkel');
 
-    await controller.setColorWorld('mint');
+    await controller.setColorWorld('mitternacht');
     await tester.pump();
-    expect(tester.widget<GainerListRow>(row()).value, 'Mint · Dunkel');
+    expect(tester.widget<GainerListRow>(row()).value, 'Mitternacht · Dunkel');
 
     await controller.setMode(AppearanceMode.light);
     await controller.setColorWorld('iris');
@@ -80,6 +80,7 @@ void main() {
       WidgetTester tester, {
       required double width,
       required double scale,
+      String world = 'mitternacht',
     }) async {
       tester.view.physicalSize = Size(width, 700);
       tester.view.devicePixelRatio = 1;
@@ -88,7 +89,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final controller = AppearanceController.inMemory(
-        const AppearanceSettings(colorWorldId: 'mint'),
+        AppearanceSettings(colorWorldId: world),
       );
       addTearDown(controller.dispose);
       await tester.pumpWidget(
@@ -124,10 +125,12 @@ void main() {
     testWidgets('rechts, wenn beides in eine Zeile passt (393 pt, 1,0)', (
       tester,
     ) async {
-      await pumpInMore(tester, width: 393, scale: 1);
+      // Ein kurzer Wert: „Mitternacht · Automatisch“ rückt schon bei 1,0
+      // unter den Titel.
+      await pumpInMore(tester, width: 393, scale: 1, world: 'iris');
 
       final listRow = tester.widget<GainerListRow>(row());
-      expect(listRow.value, 'Mint · Automatisch');
+      expect(listRow.value, 'Iris · Automatisch');
       expect(listRow.subtitle, isNull);
       expectTitleInOneLine(tester);
     });
@@ -139,9 +142,9 @@ void main() {
 
         final listRow = tester.widget<GainerListRow>(row());
         expect(listRow.value, isNull);
-        expect(listRow.subtitle, 'Mint · Automatisch');
+        expect(listRow.subtitle, 'Mitternacht · Automatisch');
         expect(
-          tester.getTopLeft(find.text('Mint · Automatisch')).dy,
+          tester.getTopLeft(find.text('Mitternacht · Automatisch')).dy,
           greaterThan(tester.getTopLeft(find.text('Darstellung')).dy),
         );
         expectTitleInOneLine(tester);
@@ -150,7 +153,7 @@ void main() {
     }
   });
 
-  testWidgets('eine unbekannte Welt zeigt Signal', (tester) async {
+  testWidgets('eine unbekannte Welt zeigt Graphit', (tester) async {
     final controller = AppearanceController.inMemory(
       const AppearanceSettings(colorWorldId: 'volt'),
     );
@@ -158,7 +161,7 @@ void main() {
 
     await pumpSection(tester, controller: controller);
 
-    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Automatisch');
+    expect(tester.widget<GainerListRow>(row()).value, 'Graphit · Automatisch');
   });
 
   testWidgets('öffnet „Darstellung“ mit dem Controller der App', (
@@ -186,7 +189,7 @@ void main() {
   ) async {
     await pumpSection(tester);
 
-    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Automatisch');
+    expect(tester.widget<GainerListRow>(row()).value, 'Graphit · Automatisch');
     await tester.tap(row());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dunkel'));
@@ -194,7 +197,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
 
-    expect(tester.widget<GainerListRow>(row()).value, 'Signal · Dunkel');
+    expect(tester.widget<GainerListRow>(row()).value, 'Graphit · Dunkel');
   });
 
   group('in Mehr', () {
@@ -249,7 +252,7 @@ void main() {
         if (scale >= 1.5) {
           // Bei großer Schrift steht der Wert unter dem Titel.
           expect(
-            tester.getTopLeft(find.text('Signal · Automatisch')).dy,
+            tester.getTopLeft(find.text('Graphit · Automatisch')).dy,
             greaterThan(tester.getTopLeft(find.text('Darstellung')).dy),
           );
         }

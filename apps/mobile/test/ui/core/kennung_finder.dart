@@ -13,9 +13,9 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 /// - `GainerKennung` mit diesem Text oder Semantik-Label
 /// - ein `Text` mit den Versalien (`kennungCase(text)`) außerhalb einer
 ///   `GainerKennung`
-/// - ein Abschnittstitel (`GainerSectionHeader`, auch in
-///   `GainerGroupedSection`): seit R5 (D.3) immer Geist in normaler
-///   Schreibung
+/// - ein Abschnittstitel (`GainerSectionTitle`, auch in
+///   `GainerSectionHeader` und `GainerGroupedSection`): seit R5 (D.3) immer
+///   Geist in normaler Schreibung
 /// - ein Panelkopf (`GainerPanelHeader`), der auf Geist zurückgefallen ist,
 ///   weil der Text die Kennungsregel nicht erfüllt
 Finder findKennung(String text) {
@@ -32,7 +32,7 @@ Finder findKennung(String text) {
     final data = widget.data;
     if (data == upper) return true;
     if (data != text) return false;
-    return element.findAncestorWidgetOfExactType<GainerSectionHeader>() !=
+    return element.findAncestorWidgetOfExactType<GainerSectionTitle>() !=
             null ||
         (!kennungFits(text) &&
             element.findAncestorWidgetOfExactType<GainerPanelHeader>() != null);
