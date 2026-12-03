@@ -13,5 +13,5 @@
 
 ## 3. CI-Nachweis
 
-- [ ] 3.1 PR-Lauf: Job „iOS Simulator build and XCTest“ grün; Log zeigt `Xcode 27.1` und SDK `iphoneos27.1`. Swift-/Projektfehler durch das neue SDK minimal beheben (`python3 scripts/check_ios_sources.py`, falls Swift betroffen).
-- [ ] 3.2 Linux-Jobs (Format, Analyse, Flutter-Tests) im selben Lauf grün und unverändert.
+- [x] 3.1 PR-Lauf: Job „iOS Simulator build and XCTest“ grün; Log zeigt `Xcode 27.1` und SDK `iphoneos27.1`. Swift-/Projektfehler durch das neue SDK minimal beheben (`python3 scripts/check_ios_sources.py`, falls Swift betroffen). Beleg: Run 47147277576, Xcode 27.1, `iphoneos27.1`, 58 Tests ohne Fehler; keine Swift-Änderung nötig.
+- [x] 3.2 Linux-Jobs (Format, Analyse, Flutter-Tests) im selben Lauf grün und unverändert.
