@@ -407,5 +407,53 @@ void main() {
         );
       });
     }
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('Textgröße $scale auf 320 pt: nichts läuft über', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(320, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          displayHarness(
+            textScale: scale,
+            child: Align(
+              alignment: Alignment.topRight,
+              child: GainerMenuButton(
+                icon: CupertinoIcons.ellipsis,
+                semanticLabel: 'Mehr',
+                items: [
+                  GainerMenuItem(
+                    label: 'Einstellungen',
+                    subtitle: 'Wasser erfassen',
+                    onPressed: () {},
+                  ),
+                  const GainerMenuItem(
+                    label: 'Aus Vorlage befüllen',
+                    subtitle: 'Noch keine Vorlage gespeichert.',
+                    onPressed: null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.bySemanticsLabel('Mehr'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final text in [
+          'Einstellungen',
+          'Wasser erfassen',
+          'Aus Vorlage befüllen',
+          'Noch keine Vorlage gespeichert.',
+        ]) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(text),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+        }
+      });
+    }
   });
 }

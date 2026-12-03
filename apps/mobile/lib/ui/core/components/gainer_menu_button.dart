@@ -101,6 +101,11 @@ class GainerMenuButton extends StatelessWidget {
     ),
   ].where((section) => section.items.isNotEmpty).toList();
 
+  /// Zeilen für Titel und Untertitel: Cupertino kürzt unterhalb seines
+  /// Modus für große Schrift (ab etwa 1,65) auf zwei Zeilen; Gainer kürzt
+  /// nie und bricht wie dort um.
+  static const _maxLines = 100;
+
   /// Farbe des Titels: Rot für Destruktives, gedämpft ohne Aktion, sonst
   /// Textfarbe. Cupertinos `systemRed` hielte auf hellem Feld nur 2,8:1.
   static Color _titleColor(GainerMenuItem item, GainerColors colors) {
@@ -114,7 +119,11 @@ class GainerMenuButton extends StatelessWidget {
   /// ginge gegen Cupertinos `foreground` verloren.
   Widget _entry(GainerMenuItem item, GainerColors colors) {
     final iconColor = _titleColor(item, colors);
-    final title = Text(item.label, style: TextStyle(color: iconColor));
+    final title = Text(
+      item.label,
+      maxLines: _maxLines,
+      style: TextStyle(color: iconColor),
+    );
     final subtitle = item.subtitle;
     return CupertinoMenuItem(
       key: item.key,
@@ -124,6 +133,7 @@ class GainerMenuButton extends StatelessWidget {
           ? null
           : Text(
               subtitle,
+              maxLines: _maxLines,
               style: TextStyle(
                 foreground: Paint()..color = colors.secondaryText,
               ),

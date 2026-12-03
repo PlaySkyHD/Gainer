@@ -244,6 +244,17 @@ void main() {
       await tester.tap(find.text('Abnehmen'));
       await tester.pumpAndSettle();
       expect(picked, 'lose');
+      // VoiceOver: weiter je Segment eine Taste in exklusiver Gruppe.
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Abnehmen')),
+        containsSemantics(
+          label: 'Abnehmen',
+          isButton: true,
+          isSelected: true,
+          isInMutuallyExclusiveGroup: true,
+          hasTapAction: true,
+        ),
+      );
       await tester.tap(find.text('Halten'));
       await tester.pumpAndSettle();
       expect(picked, 'hold');
