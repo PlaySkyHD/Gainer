@@ -386,7 +386,12 @@ Tools, die Bestehendes ändern oder löschen, MUST als `destructiveHint` markier
 - **WHEN** die verbundene App `log_water` mit einer neuen Tagesmenge aufruft
 - **THEN** bleibt die Menge unverändert und das Ergebnis nennt die Vorschau und ein Bestätigungstoken
 - **AND** erst der Aufruf mit denselben Argumenten und dem Token speichert die neue Menge
-- **AND** das Log nennt nur das Tool und die Art der Antwort, nicht den Inhalt der Rückfrage
+- **AND** das Log nennt nur das Tool, die Art der Antwort und ob die Rückfrage noch gilt, nicht den Inhalt der Rückfrage
+
+#### Scenario: Zustimmung zu einer abgelaufenen Rückfrage
+- **GIVEN** der Client unterstützt MRTR und Elicitation
+- **WHEN** der Nutzer einer Rückfrage zustimmt, die abgelaufen ist oder nicht mehr zum aktuellen Stand passt
+- **THEN** ändert sich nichts und das Ergebnis nennt Vorschau, Token und den Hinweis, dass die vorige Bestätigung nicht mehr gilt
 
 ### Requirement: Keine Doppeleinträge durch Wiederholung
 

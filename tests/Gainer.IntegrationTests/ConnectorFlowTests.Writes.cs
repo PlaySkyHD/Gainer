@@ -572,11 +572,18 @@ public sealed partial class ConnectorFlowTests
         var wire = new ConfirmationWire { InnerHandler = app.GetTestServer().CreateHandler() };
         using var http = new HttpClient(wire) { BaseAddress = new Uri(BaseAddress) };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        bool agree = false;
         var options = new McpClientOptions
         {
             Handlers = new McpClientHandlers
             {
-                ElicitationHandler = (_, _) => ValueTask.FromResult(new ElicitResult { Action = "decline" }),
+                ElicitationHandler = (_, _) => ValueTask.FromResult(agree
+                    ? new ElicitResult
+                    {
+                        Action = "accept",
+                        Content = new Dictionary<string, JsonElement> { ["confirm"] = JsonSerializer.SerializeToElement(true) },
+                    }
+                    : new ElicitResult { Action = "decline" }),
             },
         };
         await using McpClient mcp = await McpClient.CreateAsync(
@@ -607,29 +614,54 @@ public sealed partial class ConnectorFlowTests
         }
 
         Assert.AreEqual(500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+
+        // An agreement that comes back with a state the server did not issue for this question saves nothing.
+        agree = true;
+        wire.ReplaceState = token;
+        using (JsonDocument foreignState = await JsonAsync(mcp, "log_water", new() { ["totalMl"] = 1000 }))
+        {
+            Assert.AreEqual("ConfirmationRequired", foreignState.RootElement.GetProperty("status").GetString());
+            Assert.Contains("abgelaufen oder passt nicht mehr", foreignState.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        Assert.AreEqual(500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+        wire.ReplaceState = null;
         (await WriteAsync(mcp, "log_water", new() { ["totalMl"] = 1000, ["confirmationToken"] = token })).Dispose();
         Assert.AreEqual(1000, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
     }
 
     /// <summary>
-    /// Reads the request state of each MCP response and, while <see cref="DropAnswers"/> is set, removes the answers
-    /// from a retried request, as a client does that retries without answering.
+    /// Reads the request state of each MCP response and changes retried requests: while <see cref="DropAnswers"/> is
+    /// set it removes the answers, as a client does that retries without answering; <see cref="ReplaceState"/> replaces
+    /// the state the client sends back.
     /// </summary>
     private sealed partial class ConfirmationWire : DelegatingHandler
     {
         public bool DropAnswers { get; set; }
 
+        public string? ReplaceState { get; set; }
+
         public string? LastState { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (DropAnswers && request.Method == HttpMethod.Post && request.Content is { } content &&
+            if ((DropAnswers || ReplaceState is not null) && request.Method == HttpMethod.Post && request.Content is { } content &&
                 JsonNode.Parse(await content.ReadAsStringAsync(cancellationToken)) is JsonObject message &&
-                message["params"] is JsonObject parameters && parameters.Remove("inputResponses"))
+                message["params"] is JsonObject parameters && parameters.ContainsKey("requestState"))
             {
-                var stripped = new StringContent(message.ToJsonString(), Encoding.UTF8);
-                stripped.Headers.ContentType = content.Headers.ContentType;
-                request.Content = stripped;
+                if (DropAnswers)
+                {
+                    parameters.Remove("inputResponses");
+                }
+
+                if (ReplaceState is not null)
+                {
+                    parameters["requestState"] = ReplaceState;
+                }
+
+                var changed = new StringContent(message.ToJsonString(), Encoding.UTF8);
+                changed.Headers.ContentType = content.Headers.ContentType;
+                request.Content = changed;
             }
 
             HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
