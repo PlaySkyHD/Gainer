@@ -70,6 +70,40 @@ void main() {
       );
     }, tags: ['golden']);
 
+    // Puls unter dem Band (R5 E #10): Zeiger links vom Band, ↓ „Zu niedrig“
+    // in Stahlblau. Die Screenshots zeigen nur „im Band“ und „darüber“.
+    testWidgets('Live-Ansicht unter dem Zielbereich $name', (tester) async {
+      phoneSize(tester);
+      final harness = await tester.runAsync(
+        () => CardioHarness.create(now: DateTime.utc(2026, 10, 18, 10)),
+      );
+      addTearDown(() => tester.runAsync(harness!.dispose));
+      await tester.runAsync(() async {
+        await harness!.controller.start(
+          zone: const CardioTargetZone(lowBpm: 120, highBpm: 140),
+        );
+        harness
+          ..now = DateTime.utc(2026, 10, 18, 10, 4, 12)
+          ..platform.latestBpm = 112
+          ..platform.latestAt = DateTime.utc(2026, 10, 18, 10, 4, 12);
+        await harness.controller.poll();
+      });
+      await tester.pumpWidget(
+        trainingTestApp(
+          brightness: brightness,
+          home: CardioLiveScreen(feature: harness!.feature),
+        ),
+      );
+      await pumpUi(tester);
+
+      expect(find.text('Zu niedrig'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CardioLiveScreen),
+        matchesGoldenFile('goldens/cardio_live_below_$name.png'),
+      );
+    }, tags: ['golden']);
+
     testWidgets('Detailansicht $name', (tester) async {
       phoneSize(tester, height: 1500);
       final harness = await tester.runAsync(CardioHarness.create);

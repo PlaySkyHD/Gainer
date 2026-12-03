@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.dart';
@@ -12,6 +13,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_offer_card.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_zone_bar.dart';
 
 import '../../support/legacy_preferences.dart';
 import '../core/signal_budget.dart';
@@ -200,5 +202,70 @@ void main() {
     await pumpUi(tester);
 
     expectSignalBudget(tester);
+  });
+
+  // R5 H.1 Punkt 4: dieselben Grenzen in Graphit und Mitternacht dunkel,
+  // dazu höchstens ein Glow. Cardio hat kein Jetzt-Panel, also keinen Glow
+  // (R5 C.5).
+  group('Graphit und Mitternacht dunkel', () {
+    Future<void> openIn(
+      WidgetTester tester,
+      GainerColorWorld world,
+      Future<void> Function(BuildContext context) open,
+    ) async {
+      phoneSize(tester);
+      await tester.pumpWidget(
+        cardioWorldApp(
+          world: world,
+          brightness: Brightness.dark,
+          home: Builder(
+            builder: (context) => CupertinoPageScaffold(
+              child: Center(
+                child: CupertinoButton(
+                  onPressed: () => open(context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await pumpUi(tester);
+    }
+
+    for (final world in [
+      GainerColorWorlds.signal,
+      GainerColorWorlds.mitternacht,
+    ]) {
+      testWidgets('${world.name}: Live-Ansicht ohne Signal und ohne Glow', (
+        tester,
+      ) async {
+        await startRunning(tester);
+        await openIn(
+          tester,
+          world,
+          (context) => openCardioLive(context, harness.feature),
+        );
+
+        expect(find.byKey(CardioZoneBar.lowLabelKey), findsOneWidget);
+        expect(countSignalSurfaces(tester).groups, 0);
+        expectSignalBudget(tester, maxKeys: 0);
+        expect(countGlows(tester), 0);
+      });
+
+      testWidgets('${world.name}: Start-Sheet mit einer Signaltaste, ohne '
+          'Glow', (tester) async {
+        await openIn(
+          tester,
+          world,
+          (context) => showCardioStartSheet(context, harness.feature),
+        );
+
+        expect(countSignalSurfaces(tester).keys, 1);
+        expectSignalBudget(tester);
+        expect(countGlows(tester), lessThanOrEqualTo(1));
+      });
+    }
   });
 }

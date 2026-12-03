@@ -4,10 +4,12 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_running_card.dart';
+import 'package:gainer_mobile/ui/features/cardio/cardio_zone_bar.dart';
 
 import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
@@ -123,6 +125,79 @@ void main() {
     expect(stateLabel(tester), 'Zu niedrig');
     expect(find.text('100'), findsOneWidget);
     expect(stateColor(tester), GainerStatusColors.info(Brightness.light));
+  });
+
+  group('Zonenbalken (R5 E #10)', () {
+    Finder bar() => find.byType(CardioZoneBar);
+
+    testWidgets('steht unter dem Puls und über dem Status', (tester) async {
+      await startRunning(tester, bpm: 150);
+      await openLive(tester);
+
+      final widget = tester.widget<CardioZoneBar>(bar());
+      expect(widget.zone, const CardioTargetZone(lowBpm: 125, highBpm: 140));
+      expect(widget.bpm, 150);
+      final bpm = tester.getRect(find.byKey(const ValueKey('cardio-live-bpm')));
+      final state = tester.getRect(
+        find.byKey(const ValueKey('cardio-live-state')),
+      );
+      final rect = tester.getRect(bar());
+      expect(rect.top, greaterThanOrEqualTo(bpm.bottom));
+      expect(state.top, greaterThanOrEqualTo(rect.bottom));
+      // So breit wie das Panel innen, mittig.
+      final card = tester.getRect(
+        find.ancestor(of: bar(), matching: find.byType(GainerCard)).first,
+      );
+      expect(rect.width, greaterThan(card.width * 0.8));
+      expect(rect.left - card.left, closeTo(card.right - rect.right, 0.5));
+      expect(
+        tester.widget<Text>(find.byKey(CardioZoneBar.lowLabelKey)).data,
+        '125',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(CardioZoneBar.highLabelKey)).data,
+        '140',
+      );
+    });
+
+    testWidgets('ohne Puls Band ohne Zeiger', (tester) async {
+      await startRunning(tester);
+      await openLive(tester);
+
+      expect(tester.widget<CardioZoneBar>(bar()).bpm, isNull);
+    });
+
+    testWidgets('ohne Zielbereich kein Balken', (tester) async {
+      await tester.runAsync(() async {
+        await harness.controller.start();
+        harness.now = t0.add(const Duration(seconds: 90));
+        harness.platform.latestBpm = 130;
+        harness.platform.latestAt = harness.now;
+        await harness.controller.poll();
+      });
+      await openLive(tester);
+
+      expect(find.text('Kein Zielbereich'), findsOneWidget);
+      expect(bar(), findsNothing);
+    });
+
+    testWidgets('Zielbereich ändern verschiebt das Band sofort', (
+      tester,
+    ) async {
+      await startRunning(tester, bpm: 130);
+      await openLive(tester);
+      await tester.runAsync(
+        () => harness.controller.updateZone(
+          const CardioTargetZone(lowBpm: 140, highBpm: 160),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        tester.widget<CardioZoneBar>(bar()).zone,
+        const CardioTargetZone(lowBpm: 140, highBpm: 160),
+      );
+    });
   });
 
   testWidgets('ohne Signal steht ein Strich und „Kein Signal“', (tester) async {
@@ -373,6 +448,57 @@ void main() {
 
     expect(find.text('Einstellungen öffnen'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('Farbwelt (R5 D.4)', () {
+    Future<void> openIn(WidgetTester tester, GainerColorWorld world) async {
+      await startRunning(tester, bpm: 130);
+      phoneSize(tester);
+      await tester.pumpWidget(
+        cardioWorldApp(
+          world: world,
+          brightness: Brightness.dark,
+          home: CardioLiveScreen(feature: harness.feature),
+        ),
+      );
+      await pumpUi(tester);
+    }
+
+    GainerReadout readout(WidgetTester tester, String value) =>
+        tester.widget<GainerReadout>(
+          find.byWidgetPredicate((w) => w is GainerReadout && w.value == value),
+        );
+
+    GainerColors colorsOf(WidgetTester tester) => GainerDesign.colorsOf(
+      tester.element(find.byKey(const ValueKey('cardio-live-bpm'))),
+    );
+
+    testWidgets('Mitternacht dunkel: die Laufzeit steht in Akzenttext, Puls '
+        'und Mittelwerte in Textfarbe', (tester) async {
+      await openIn(tester, GainerColorWorlds.mitternacht);
+      final colors = colorsOf(tester);
+
+      expect(colors.accentText, const Color(0xFF3DF2A0));
+      expect(readout(tester, '1:30').color, colors.accentText);
+      expect(readout(tester, '130').color, isNull);
+      // Ø- und Max-Puls ohne Messreihe.
+      final averages = tester.widgetList<GainerReadout>(
+        find.byWidgetPredicate((w) => w is GainerReadout && w.value == '–'),
+      );
+      expect(averages, hasLength(2));
+      expect(averages.map((r) => r.color), everyElement(isNull));
+      expect(stateColor(tester), colors.primaryText);
+    });
+
+    testWidgets('Graphit: Akzenttext gleich Textfarbe, nichts ändert sich', (
+      tester,
+    ) async {
+      await openIn(tester, GainerColorWorlds.signal);
+      final colors = colorsOf(tester);
+
+      expect(readout(tester, '1:30').color, colors.primaryText);
+      expect(colors.accentText, colors.primaryText);
+    });
   });
 
   group('Phasenkarte', () {
