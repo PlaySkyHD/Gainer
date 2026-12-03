@@ -1,5 +1,5 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -218,12 +218,21 @@ void main() {
   });
 
   group('große Schrift', () {
-    for (final scale in [1.29, 1.3, 2.0]) {
-      testWidgets('320 pt bei Textgröße $scale: nichts läuft über, die Taste '
-          'bleibt ganz', (tester) async {
+    // Breite, Textgröße und ob die Taste unter dem Text stehen muss; null:
+    // je nach Platz, aber nie mit gebrochenem Wort.
+    for (final (width, scale, stacked) in [
+      (320.0, 1.0, null),
+      (320.0, 1.29, null),
+      (320.0, 1.3, true),
+      (320.0, 2.0, true),
+      (390.0, 1.0, false),
+      (390.0, 1.29, false),
+    ]) {
+      testWidgets('${width.round()} pt bei Textgröße $scale: nichts läuft '
+          'über, kein Wort bricht, die Taste bleibt ganz', (tester) async {
         final context = await _pumpPage(
           tester,
-          size: const Size(320, 640),
+          size: Size(width, 640),
           scale: scale,
         );
         showGainerConfirmation(
@@ -241,24 +250,31 @@ void main() {
         final key = tester.getRect(undoKey);
         expect(key.height, greaterThanOrEqualTo(GainerSizes.minHit));
         expect(key.left, greaterThanOrEqualTo(0));
-        expect(key.right, lessThanOrEqualTo(320));
-        // Die Beschriftung bricht nie mitten im Wort.
+        expect(key.right, lessThanOrEqualTo(width));
+        // Die Beschriftung der Taste steht in einer Zeile.
         final label = find.descendant(
           of: undoKey,
           matching: find.text('Rückgängig'),
         );
-        final line = tester.getSize(label).height;
         expect(
-          line,
+          tester.getSize(label).height,
           lessThan(2 * GainerTypography.buttonCompact.fontSize! * scale),
         );
-        // Ab der Stapelschwelle steht die Taste unter dem Text.
+        // Die Meldung bricht nur zwischen Wörtern um.
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(message),
+        );
+        expect(
+          paragraph.size.width,
+          greaterThanOrEqualTo(
+            paragraph.getMinIntrinsicWidth(double.infinity) - 0.5,
+          ),
+        );
         final text = tester.getRect(find.text(message));
-        if (scale >= gainerConfirmationActionStackFrom) {
-          expect(key.top, greaterThanOrEqualTo(text.bottom));
-        } else {
-          expect(key.left, greaterThanOrEqualTo(text.right));
-        }
+        final below = key.top >= text.bottom;
+        if (stacked != null) expect(below, stacked);
+        if (scale >= gainerConfirmationActionStackFrom) expect(below, isTrue);
+        if (!below) expect(key.left, greaterThanOrEqualTo(text.right));
       });
     }
   });

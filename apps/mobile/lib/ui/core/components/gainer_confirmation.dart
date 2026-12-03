@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
@@ -47,7 +48,8 @@ const gainerConfirmationDuration = Duration(milliseconds: 1600);
 /// treffen.
 const gainerConfirmationActionDuration = Duration(seconds: 5);
 
-/// Ab dieser Textgröße steht die Aktion unter dem Text statt daneben.
+/// Ab dieser Textgröße steht die Aktion unter dem Text statt daneben; auf
+/// schmalen Geräten schon früher, wenn sonst ein Wort umbräche.
 const gainerConfirmationActionStackFrom = 1.3;
 
 /// Schlüssel der Aktionstaste in der Bestätigung (Tests, Szenarien).
@@ -305,8 +307,8 @@ class _GainerHudState extends State<_GainerHud>
     return _ActionOnlyHits(child: placed);
   }
 
-  /// Zeichen und Text; mit Aktion die Taste daneben oder ab
-  /// [gainerConfirmationActionStackFrom] darunter.
+  /// Zeichen und Text; mit Aktion die Taste daneben oder darunter
+  /// ([_stacks]).
   Widget _content(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final action = widget.action;
@@ -336,27 +338,68 @@ class _GainerHudState extends State<_GainerHud>
       label: action.label,
       onPressed: _used ? null : _trigger,
     );
-    final stacked =
-        MediaQuery.textScalerOf(context).scale(1) >=
-        gainerConfirmationActionStackFrom;
-    if (stacked) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(padding: const EdgeInsets.only(right: 10), child: line),
-          Align(alignment: AlignmentDirectional.centerEnd, child: key),
-        ],
-      );
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: line),
-        const SizedBox(width: GainerSpacing.xs),
-        key,
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (_stacks(context, constraints.maxWidth, action.label)) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(padding: const EdgeInsets.only(right: 10), child: line),
+              Padding(
+                padding: const EdgeInsets.only(right: 2, bottom: 4),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: key,
+                ),
+              ),
+            ],
+          );
+        }
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: line),
+            const SizedBox(width: GainerSpacing.xs),
+            key,
+          ],
+        );
+      },
     );
+  }
+
+  /// Die Taste rückt unter den Text ab Textgröße
+  /// [gainerConfirmationActionStackFrom] oder schon früher, wenn daneben
+  /// das längste Wort der Meldung nicht mehr in eine Zeile passt (schmale
+  /// Geräte); so bricht kein Wort mitten durch.
+  bool _stacks(BuildContext context, double maxWidth, String label) {
+    final scaler = MediaQuery.textScalerOf(context);
+    if (scaler.scale(1) >= gainerConfirmationActionStackFrom) return true;
+    double widthOf(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    // Kopftaste: Beschriftung mit 10 pt Innenabstand je Seite, mindestens
+    // 44 pt breit.
+    final keyWidth = math.max(
+      widthOf(label, GainerTypography.buttonCompact) + 20,
+      GainerSizes.minHit,
+    );
+    final longestWord = widget.message
+        .split(' ')
+        .map((word) => widthOf(word, GainerTypography.headline))
+        .fold<double>(0, math.max);
+    // Zeichen 20, Abstand 10, Abstand zur Taste.
+    final textWidth = maxWidth - 30 - GainerSpacing.xs - keyWidth;
+    return textWidth < longestWord;
   }
 
   /// Stellt die Kapsel oben, unter einen Sheet-Kopf oder an den unteren Rand.
