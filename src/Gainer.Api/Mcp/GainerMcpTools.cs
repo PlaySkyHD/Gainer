@@ -321,8 +321,8 @@ public sealed record BodyCompositionValueResult(DateOnly Date, decimal Latest, d
 public sealed record BodyCompositionPointResult(DateOnly Date, decimal? BodyFatPercent, decimal? LeanBodyMassKg);
 
 /// <summary>
-/// The active goal. In get_overview <see cref="Progress"/> is always as of today, whatever the period; set_body_goal
-/// leaves it empty.
+/// The active goal. <see cref="Progress"/> is always as of today: in get_overview whatever the period, in set_body_goal
+/// for the goal just saved.
 /// </summary>
 public sealed record GoalResult(
     string Kind,

@@ -2,9 +2,11 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Gainer.Contracts.Sync;
 using Gainer.Core.BodyTracking;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
@@ -12,14 +14,16 @@ using ModelContextProtocol.Client;
 namespace Gainer.IntegrationTests;
 
 /// <summary>
-/// get_body_goals and get_overview report how far the active body goal is, as of today and computed like the app
-/// (contracts/fixtures/body-goal-progress.json), from the signed-in user's own goal and check-ins only.
+/// get_body_goals, get_overview and the result of set_body_goal report how far the active body goal is, as of today and
+/// computed like the app (contracts/fixtures/body-goal-progress.json), from the signed-in user's own goal and check-ins
+/// only.
 /// </summary>
 public sealed partial class ConnectorFlowTests
 {
     private const string ProgressProperty = "progress";
     private const string BodyGoalsTool = "get_body_goals";
     private const string OverviewTool = "get_overview";
+    private const string SetBodyGoalTool = "set_body_goal";
 
     private static readonly string[] ProgressFields =
     [
@@ -84,6 +88,71 @@ public sealed partial class ConnectorFlowTests
         Assert.IsNotEmpty(logs.Messages);
         string[] leaked = logs.Messages.Where(message => FitnessValuePattern().IsMatch(message)).ToArray();
         Assert.IsEmpty(leaked, string.Join("\n", leaked));
+    }
+
+    [TestMethod]
+    public async Task SetBodyGoalReturnsTheProgressOfTheSavedGoalAsOfToday()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        var logs = new ProgressLogCollector();
+        app.Services.GetRequiredService<ILoggerFactory>().AddProvider(logs);
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        await SeedProgressGoalAsync(other, BodyGoalKind.Maintain, (82m, 82m), (Today.AddDays(-93), null));
+        // Both users weigh in on the same days, so a foreign check-in would change the owner's highest weight per day.
+        for (int index = 0; index < CutOnTrackWeights.Length; index++)
+        {
+            DateOnly day = Today.AddDays(-28 + (4 * index));
+            await SeedCheckInAsync(owner, day, CutOnTrackWeights[index]);
+            await SeedCheckInAsync(other, day, MaintainDriftingWeights[index]);
+        }
+
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        // Without an active goal the call saves at once. The cut started 28 days ago, so all eight weigh-ins count.
+        using (JsonDocument saved = await CallMatchingOutputSchemaAsync(mcp, SetBodyGoalTool, new()
+        {
+            ["kind"] = "Cut",
+            ["targetWeightKg"] = 78m,
+            ["startWeightKg"] = 84m,
+            ["startDate"] = Iso(Today.AddDays(-28)),
+            ["targetDate"] = Iso(Today.AddDays(60)),
+        }))
+        {
+            string progress = SavedGoalProgress(saved);
+            Assert.AreEqual($"OnTrack 82.4 {Iso(Today)} 4.4 null 26 -0.29 -0.51 8", progress);
+            Assert.AreEqual(progress, await BodyGoalsProgressAsync(mcp));
+        }
+
+        // The confirmed replacement reports the new goal: maintain from today, one weigh-in day, so no trend yet.
+        Dictionary<string, object?> maintain = new() { ["kind"] = "Maintain", ["targetWeightKg"] = 82m };
+        string token = await ConfirmationTokenAsync(mcp, SetBodyGoalTool, maintain);
+        using (JsonDocument saved = await CallMatchingOutputSchemaAsync(
+            mcp, SetBodyGoalTool, new(maintain) { ["confirmationToken"] = token }))
+        {
+            string progress = SavedGoalProgress(saved);
+            Assert.AreEqual($"InsufficientData 82.4 {Iso(Today)} null 0.4 null null null 1", progress);
+            Assert.AreEqual(progress, await BodyGoalsProgressAsync(mcp));
+        }
+
+        // The other user's goal stays; no weight, rate or verdict reaches the logs.
+        await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
+        Assert.AreEqual(Today.AddDays(-93), (await otherContext.BodyGoals.SingleAsync(TestContext.CancellationToken)).StartDate);
+        Assert.IsNotEmpty(logs.Messages);
+        string[] leaked = logs.Messages.Where(message => FitnessValuePattern().IsMatch(message)).ToArray();
+        Assert.IsEmpty(leaked, string.Join("\n", leaked));
+    }
+
+    private static string SavedGoalProgress(JsonDocument saved)
+    {
+        Assert.AreEqual("Done", saved.RootElement.GetProperty("status").GetString(), saved.RootElement.GetRawText());
+        return ProgressSummary(saved.RootElement.GetProperty("result").GetProperty(ProgressProperty));
     }
 
     private async Task<string> BodyGoalsProgressAsync(McpClient mcp)

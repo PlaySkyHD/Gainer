@@ -14,7 +14,7 @@ The goal belongs to the user. You bring realistic ranges and options; the user d
 | What | Tool |
 |---|---|
 | Earlier goals, motives, limits, available time, diet form, observed responses | `get_user_memory` |
-| Active and past body goals | `get_body_goals` |
+| Active and past body goals; how far the active goal is (`progress`: verdict, remaining kg, achieved percent, trend) | `get_body_goals` |
 | Weight now: 7-day mean, weekly trend, daily weights (name period and number of weigh-ins) | `get_overview` (30 or 90 days), `list_check_ins` |
 | Intake against target | `get_nutrition_averages`, `get_nutrition_targets` |
 | Training so far | `get_overview`, `list_workouts`, `get_training_analysis`, `get_training_schedule` |
@@ -62,7 +62,7 @@ Summarise everything you will change in one list and ask for a clear yes. The wr
 | Training plan and rhythm | Follow training-plan-builder (interview gaps, proposal, `save_training_plan`, `save_training_schedule`). Keep a working plan if the goal does not need a new one. |
 | Memory | Offer to save the goal with its why, the date range, the process goals and the re-fit date with `save_user_memory`; replace the earlier goal entry instead of adding a second one, and keep the old one as goal history if the user wants. |
 
-Report only what tool results with status `Done` confirm. After 3–4 weeks, or when the user comes back, compare the actual trend with the range and re-fit it.
+Report only what tool results with status `Done` confirm. After 3–4 weeks, or when the user comes back, compare the actual trend with the range and re-fit it. Quote the verdict and the remaining kg from `progress` in `get_body_goals` (also in the result of `set_body_goal`) instead of recomputing them; `InsufficientData` right after a new goal means too few weigh-ins since its start, not a lack of progress.
 
 ## Safety and language
 

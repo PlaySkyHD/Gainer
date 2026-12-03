@@ -22,6 +22,7 @@ public sealed class GainerBodyWriteTools(
     IConnectorWriter writer,
     IWaterIntakeQueries water,
     IBodyTrackingQueries body,
+    BodyGoalProgressReader goalProgress,
     IUserProfileQueries profiles,
     IStravaIntegrationService strava,
     ConnectorConfirmations confirmations,
@@ -162,7 +163,10 @@ public sealed class GainerBodyWriteTools(
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Starts a new body weight goal (Bulk, Maintain or Cut) with target weight and optional target date; " +
         "the start weight defaults to the latest check-in and the start date to today. It replaces the active goal." +
-        ConfirmHint + " Without an active goal no confirmation is needed.")]
+        ConfirmHint + " Without an active goal no confirmation is needed. Once Done, result.progress shows how far the " +
+        "new goal is as of today, the same as progress in get_body_goals. Its verdict is InsufficientData while fewer " +
+        "than 3 days since the goal start have a weigh-in (a goal starting today has at most one), unless the target " +
+        "is already Reached: too little data, not a lack of progress.")]
     public async Task<WriteResult<GoalResult>> SetBodyGoal(
         RequestContext<CallToolRequestParams> request,
         [Description("Bulk, Maintain or Cut.")] BodyGoalKind kind,
@@ -192,12 +196,13 @@ public sealed class GainerBodyWriteTools(
         }
 
         ActiveBodyGoalExpectation? expected = active is null ? null : new ActiveBodyGoalExpectation(active.GoalId, active.Version);
-        return await McpWrites.RunAsync(() => writer.WriteAsync(async (session, token) =>
-        {
-            BodyGoalSnapshot saved = await session.ActivateBodyGoalAsync(Guid.NewGuid(), plan, expected, token);
-            return new WriteResult<GoalResult>(WriteStatus.Done, $"Ziel {Kind(saved.Kind)} gesetzt.",
-                Result: new GoalResult(saved.Kind.ToString(), saved.StartWeightKg, saved.TargetWeightKg, saved.TargetDate));
-        }, cancellationToken));
+        BodyGoalSnapshot saved = await McpWrites.RunAsync(() => writer.WriteAsync(
+            (session, token) => session.ActivateBodyGoalAsync(Guid.NewGuid(), plan, expected, token), cancellationToken));
+        // After the commit, for the goal just saved: the same figures get_body_goals reports from now on.
+        BodyGoalProgressResult savedProgress = await goalProgress.ReadAsync(saved, cancellationToken);
+        return new WriteResult<GoalResult>(WriteStatus.Done, $"Ziel {Kind(saved.Kind)} gesetzt.",
+            Result: new GoalResult(saved.Kind.ToString(), saved.StartWeightKg, saved.TargetWeightKg, saved.TargetDate,
+                savedProgress));
     }
 
     [McpServerTool(Name = "set_profile", Title = "Persönliche Daten speichern", ReadOnly = false, Destructive = true,
