@@ -104,7 +104,7 @@ class _TabItem extends StatelessWidget {
     final foreground = selected ? colors.onAccent : colors.secondaryText;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final duration = reduceMotion ? Duration.zero : _fade;
-    final size = GainerSizes.tabSelection;
+    const size = GainerSizes.tabSelection;
     return GainerPressable(
       semanticLabel: item.label,
       tooltip: item.label,

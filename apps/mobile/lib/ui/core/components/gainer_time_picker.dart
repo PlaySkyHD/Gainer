@@ -546,30 +546,7 @@ class _PresetGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = <List<Duration>>[
-      for (var start = 0; start < presets.length; start += columns)
-        presets.sublist(start, math.min(start + columns, presets.length)),
-    ];
-    final grid = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (index, row) in rows.indexed) ...[
-          if (index > 0) const SizedBox(height: GainerSpacing.xs),
-          Row(
-            children: [
-              for (var column = 0; column < columns; column++) ...[
-                if (column > 0) const SizedBox(width: GainerSpacing.xs),
-                Expanded(
-                  child: column < row.length
-                      ? _chip(row[column])
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ],
-    );
+    final grid = _grid();
     return LayoutBuilder(
       builder: (context, constraints) {
         if (!constraints.maxWidth.isFinite) return grid;
@@ -583,22 +560,7 @@ class _PresetGrid extends StatelessWidget {
             6 -
             2 * gainerChoiceChipPadding -
             gainerChoiceChipLeadingExtent(context);
-        var widest = 0.0;
-        for (final preset in presets) {
-          final painter = TextPainter(
-            text: TextSpan(
-              text: GainerDurationPicker.format(preset),
-              style: GainerTypography.buttonCompact.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            textDirection: Directionality.of(context),
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout();
-          widest = math.max(widest, painter.width);
-          painter.dispose();
-        }
+        final widest = _widestLabel(context, scaler);
         if (widest <= cell || cell <= 0) return grid;
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
@@ -608,6 +570,58 @@ class _PresetGrid extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Vorschläge zeilenweise zu je [columns] Spalten.
+  Widget _grid() {
+    final rows = <List<Duration>>[
+      for (var start = 0; start < presets.length; start += columns)
+        presets.sublist(start, math.min(start + columns, presets.length)),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const SizedBox(height: GainerSpacing.xs),
+          _row(row),
+        ],
+      ],
+    );
+  }
+
+  /// Eine Zeile; fehlende Vorschläge der letzten Zeile bleiben leer.
+  Widget _row(List<Duration> row) => Row(
+    children: [
+      for (var column = 0; column < columns; column++) ...[
+        if (column > 0) const SizedBox(width: GainerSpacing.xs),
+        Expanded(
+          child: column < row.length
+              ? _chip(row[column])
+              : const SizedBox.shrink(),
+        ),
+      ],
+    ],
+  );
+
+  /// Breite der längsten Beschriftung in [scaler].
+  double _widestLabel(BuildContext context, TextScaler scaler) {
+    var widest = 0.0;
+    for (final preset in presets) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: GainerDurationPicker.format(preset),
+          style: GainerTypography.buttonCompact.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    return widest;
   }
 
   Widget _chip(Duration preset) => GainerChoiceChip(
@@ -678,74 +692,8 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final enabled = widget.onStep != null;
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    // Das Symbol wächst mit der Schrift, die Taste bleibt mindestens 44 pt.
-    final glyph = GainerDesign.glyph(context, 22);
-    final minSide = widget.size ?? GainerSizes.toolKey;
-    final side = glyph * 2 > minSide ? glyph * 2 : minSide;
-    final radius = minSide >= GainerSizes.windowKey
-        ? GainerRadii.windowKey
-        : GainerRadii.toolKey;
-    final tint = enabled ? colors.accent : colors.disabledText;
-    final pressed = _pressed && enabled;
-    // Gedrückt dunkelt das Feld zum Druckschatten ab und rückt 1 pt nach
-    // unten; bei reduzierter Bewegung nur die Farbe (Spec 7).
-    final face = AnimatedContainer(
-      duration: pressed
-          ? const Duration(milliseconds: 80)
-          : const Duration(milliseconds: 120),
-      curve: Curves.easeOut,
-      width: side,
-      height: side,
-      transform: pressed && !reduceMotion
-          ? Matrix4.translationValues(0, 1, 0)
-          : Matrix4.identity(),
-      decoration: BoxDecoration(
-        color: pressed
-            ? Color.lerp(colors.elevatedSurface, colors.pressShade, 0.08)
-            : colors.elevatedSurface,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      // Mit „Kontrast erhöhen“ trägt das Feld seine Kontur.
-      foregroundDecoration: BoxDecoration(
-        border: Border.all(color: colors.fieldBorder),
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      alignment: Alignment.center,
-      child: switch (widget.text) {
-        final text? => Padding(
-          padding: const EdgeInsets.all(GainerSpacing.xxs),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  text,
-                  style: GainerTypography.footnote.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: tint,
-                    height: 1.1,
-                  ),
-                ),
-                if (widget.unit case final unit?)
-                  Text(
-                    unit,
-                    style: GainerTypography.footnote.copyWith(
-                      color: tint,
-                      height: 1,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        null => Icon(widget.icon, size: glyph, color: tint),
-      },
-    );
+    final face = _face(context, enabled: enabled);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -776,4 +724,78 @@ class _GainerStepperButtonState extends State<GainerStepperButton> {
       ),
     );
   }
+
+  /// Feld der Taste mit Symbol oder Text.
+  Widget _face(BuildContext context, {required bool enabled}) {
+    final colors = GainerDesign.colorsOf(context);
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // Das Symbol wächst mit der Schrift, die Taste bleibt mindestens 44 pt.
+    final glyph = GainerDesign.glyph(context, 22);
+    final minSide = widget.size ?? GainerSizes.toolKey;
+    final side = glyph * 2 > minSide ? glyph * 2 : minSide;
+    final radius = minSide >= GainerSizes.windowKey
+        ? GainerRadii.windowKey
+        : GainerRadii.toolKey;
+    final tint = enabled ? colors.accent : colors.disabledText;
+    final pressed = _pressed && enabled;
+    // Gedrückt dunkelt das Feld zum Druckschatten ab und rückt 1 pt nach
+    // unten; bei reduzierter Bewegung nur die Farbe (Spec 7).
+    return AnimatedContainer(
+      duration: pressed
+          ? const Duration(milliseconds: 80)
+          : const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      width: side,
+      height: side,
+      transform: pressed && !reduceMotion
+          ? Matrix4.translationValues(0, 1, 0)
+          : Matrix4.identity(),
+      decoration: BoxDecoration(
+        color: pressed
+            ? Color.lerp(colors.elevatedSurface, colors.pressShade, 0.08)
+            : colors.elevatedSurface,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      // Mit „Kontrast erhöhen“ trägt das Feld seine Kontur.
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color: colors.fieldBorder),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      alignment: Alignment.center,
+      child: _content(tint, glyph),
+    );
+  }
+
+  /// Symbol oder kurzer Text wie „−5“ mit Einheit darunter.
+  Widget _content(Color tint, double glyph) => switch (widget.text) {
+    final text? => Padding(
+      padding: const EdgeInsets.all(GainerSpacing.xxs),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              text,
+              style: GainerTypography.footnote.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: tint,
+                height: 1.1,
+              ),
+            ),
+            if (widget.unit case final unit?)
+              Text(
+                unit,
+                style: GainerTypography.footnote.copyWith(
+                  color: tint,
+                  height: 1,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+    null => Icon(widget.icon, size: glyph, color: tint),
+  };
 }

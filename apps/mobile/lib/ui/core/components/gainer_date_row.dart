@@ -186,77 +186,88 @@ class GainerDateShortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final current = selected;
-    Widget chip(GainerDateShortcut shortcut, {required bool expand}) =>
-        GainerChoiceChip(
-          key: ValueKey('gainer-date-shortcut-${shortcut.label}'),
-          label: shortcut.label,
-          expand: expand,
-          selected:
-              current != null &&
-              current.year == shortcut.value.year &&
-              current.month == shortcut.value.month &&
-              current.day == shortcut.value.day,
-          onTap: () {
-            GainerHaptics.selection();
-            onSelected(shortcut.value);
-          },
-        );
     // Drei Vorschläge wie „In 8 / 12 / 16 Wochen“ stehen in gleich breiten
     // Spalten, statt 2 + 1 umzubrechen; bei großer Schrift verkleinert der
     // Chip seine Beschriftung.
-    if (shortcuts.length == 3) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final row = Row(
-            children: [
-              for (final (index, shortcut) in shortcuts.indexed) ...[
-                if (index > 0) const SizedBox(width: GainerSpacing.xs),
-                Expanded(child: chip(shortcut, expand: true)),
-              ],
-            ],
-          );
-          if (!constraints.maxWidth.isFinite) return row;
-          // Alle drei in derselben Größe: Passt die längste Beschriftung
-          // nicht mit etwas Luft in ihre Spalte, verkleinern sich alle gleich.
-          final scaler = MediaQuery.textScalerOf(context);
-          // Spalte abzüglich Chip-Rand, Innenabstand und Häkchen.
-          final column =
-              (constraints.maxWidth - 2 * GainerSpacing.xs) / 3 -
-              6 -
-              2 * gainerChoiceChipPadding -
-              gainerChoiceChipLeadingExtent(context);
-          var widest = 0.0;
-          for (final shortcut in shortcuts) {
-            final painter = TextPainter(
-              text: TextSpan(
-                text: shortcut.label,
-                style: GainerTypography.buttonCompact,
-              ),
-              textDirection: Directionality.of(context),
-              textScaler: scaler,
-              maxLines: 1,
-            )..layout();
-            if (painter.width > widest) widest = painter.width;
-            painter.dispose();
-          }
-          if (widest <= column || column <= 0) return row;
-          return MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(scaler.scale(1) * column / widest),
-            ),
-            child: row,
-          );
-        },
-      );
-    }
+    if (shortcuts.length == 3) return _equalColumns();
     return Wrap(
       spacing: GainerSpacing.xs,
       runSpacing: GainerSpacing.xs,
       children: [
-        for (final shortcut in shortcuts) chip(shortcut, expand: false),
+        for (final shortcut in shortcuts) _chip(shortcut, expand: false),
       ],
     );
+  }
+
+  Widget _chip(GainerDateShortcut shortcut, {required bool expand}) {
+    final current = selected;
+    return GainerChoiceChip(
+      key: ValueKey('gainer-date-shortcut-${shortcut.label}'),
+      label: shortcut.label,
+      expand: expand,
+      selected:
+          current != null &&
+          current.year == shortcut.value.year &&
+          current.month == shortcut.value.month &&
+          current.day == shortcut.value.day,
+      onTap: () {
+        GainerHaptics.selection();
+        onSelected(shortcut.value);
+      },
+    );
+  }
+
+  /// Drei gleich breite Spalten in derselben Schriftgröße.
+  Widget _equalColumns() => LayoutBuilder(
+    builder: (context, constraints) {
+      final row = _row();
+      if (!constraints.maxWidth.isFinite) return row;
+      // Alle drei in derselben Größe: Passt die längste Beschriftung nicht
+      // mit etwas Luft in ihre Spalte, verkleinern sich alle gleich.
+      final scaler = MediaQuery.textScalerOf(context);
+      // Spalte abzüglich Chip-Rand, Innenabstand und Häkchen.
+      final column =
+          (constraints.maxWidth - 2 * GainerSpacing.xs) / 3 -
+          6 -
+          2 * gainerChoiceChipPadding -
+          gainerChoiceChipLeadingExtent(context);
+      final widest = _widestLabel(context, scaler);
+      if (widest <= column || column <= 0) return row;
+      return MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(scaler.scale(1) * column / widest),
+        ),
+        child: row,
+      );
+    },
+  );
+
+  Widget _row() => Row(
+    children: [
+      for (final (index, shortcut) in shortcuts.indexed) ...[
+        if (index > 0) const SizedBox(width: GainerSpacing.xs),
+        Expanded(child: _chip(shortcut, expand: true)),
+      ],
+    ],
+  );
+
+  /// Breite der längsten Beschriftung in [scaler].
+  double _widestLabel(BuildContext context, TextScaler scaler) {
+    var widest = 0.0;
+    for (final shortcut in shortcuts) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: shortcut.label,
+          style: GainerTypography.buttonCompact,
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    return widest;
   }
 }
 

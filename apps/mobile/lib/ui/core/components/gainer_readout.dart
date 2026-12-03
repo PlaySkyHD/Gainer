@@ -103,62 +103,12 @@ class GainerReadout extends StatelessWidget {
     // Kerning und Abstand aus der gekappten Skalierung: Flutter skaliert
     // `letterSpacing` nicht mit der Textgröße.
     final readout = Builder(
-      builder: (context) {
-        final scaled = MediaQuery.textScalerOf(context)
-            .scale(base.fontSize ?? 17);
-        final spacing = scaled * separatorKerning;
-        final text = Text.rich(
-          kernedSpan(value, spacing),
-          style: numberStyle,
-          softWrap: false,
-        );
-        // Beginnt die Zeile mit einem gekernten Zeichen („1:24“), rückt der
-        // Text um die halbe Laufweite vor seinen Anfang; zurückschieben,
-        // damit die Ziffern bündig mit anderen Anzeigen stehen.
-        final number = KeyedSubtree(
-          key: ValueKey(value),
-          child: _isKerned(value, 0)
-              ? Transform.translate(
-                  offset: Offset(-spacing / 2, 0),
-                  child: text,
-                )
-              : text,
-        );
-        final animated =
-            animate && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: switch (align) {
-            TextAlign.center => MainAxisAlignment.center,
-            TextAlign.right || TextAlign.end => MainAxisAlignment.end,
-            _ => MainAxisAlignment.start,
-          },
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            if (animated)
-              AnimatedSwitcher(
-                duration: switchDuration,
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: switch (align) {
-                    TextAlign.center => Alignment.center,
-                    TextAlign.right ||
-                    TextAlign.end => AlignmentDirectional.centerEnd,
-                    _ => AlignmentDirectional.centerStart,
-                  },
-                  children: [...previous, ?current],
-                ),
-                child: number,
-              )
-            else
-              number,
-            if (unit case final unit?) ...[
-              SizedBox(width: scaled * 0.2),
-              Text(unit, style: unitStyle, softWrap: false),
-            ],
-          ],
-        );
-      },
+      builder: (context) => _scaledReadout(
+        context,
+        base: base,
+        numberStyle: numberStyle,
+        unitStyle: unitStyle,
+      ),
     );
     return Semantics(
       container: true,
@@ -166,11 +116,7 @@ class GainerReadout extends StatelessWidget {
       excludeSemantics: true,
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: switch (align) {
-          TextAlign.center => Alignment.center,
-          TextAlign.right || TextAlign.end => AlignmentDirectional.centerEnd,
-          _ => AlignmentDirectional.centerStart,
-        },
+        alignment: _alignmentOf(align),
         child: _capped
             ? MediaQuery.withClampedTextScaling(
                 maxScaleFactor: maxTextScale,
@@ -180,6 +126,71 @@ class GainerReadout extends StatelessWidget {
       ),
     );
   }
+
+  /// Zahl und Einheit in der Skalierung von [context], also unter der
+  /// Kappung.
+  Widget _scaledReadout(
+    BuildContext context, {
+    required TextStyle base,
+    required TextStyle numberStyle,
+    required TextStyle unitStyle,
+  }) {
+    final scaled = MediaQuery.textScalerOf(context).scale(base.fontSize ?? 17);
+    final spacing = scaled * separatorKerning;
+    final text = Text.rich(
+      kernedSpan(value, spacing),
+      style: numberStyle,
+      softWrap: false,
+    );
+    // Beginnt die Zeile mit einem gekernten Zeichen („1:24“), rückt der Text
+    // um die halbe Laufweite vor seinen Anfang; zurückschieben, damit die
+    // Ziffern bündig mit anderen Anzeigen stehen.
+    final number = KeyedSubtree(
+      key: ValueKey(value),
+      child: _isKerned(value, 0)
+          ? Transform.translate(offset: Offset(-spacing / 2, 0), child: text)
+          : text,
+    );
+    final animated =
+        animate && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: _mainAxisOf(align),
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        if (animated)
+          AnimatedSwitcher(
+            duration: switchDuration,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: _alignmentOf(align),
+              children: [...previous, ?current],
+            ),
+            child: number,
+          )
+        else
+          number,
+        if (unit case final unit?) ...[
+          SizedBox(width: scaled * 0.2),
+          Text(unit, style: unitStyle, softWrap: false),
+        ],
+      ],
+    );
+  }
+
+  /// Lage der Zeile für [align].
+  static MainAxisAlignment _mainAxisOf(TextAlign align) => switch (align) {
+    TextAlign.center => MainAxisAlignment.center,
+    TextAlign.right || TextAlign.end => MainAxisAlignment.end,
+    _ => MainAxisAlignment.start,
+  };
+
+  /// Lage in einer breiteren Fläche für [align].
+  static AlignmentGeometry _alignmentOf(TextAlign align) => switch (align) {
+    TextAlign.center => Alignment.center,
+    TextAlign.right || TextAlign.end => AlignmentDirectional.centerEnd,
+    _ => AlignmentDirectional.centerStart,
+  };
 
   /// Laufweite der Trennzeichen für eine eigene Anzeige in [style]:
   /// −0,16 × skalierte Schriftgröße. Flutter skaliert `letterSpacing` nicht

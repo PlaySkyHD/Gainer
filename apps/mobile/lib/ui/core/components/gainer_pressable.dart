@@ -192,63 +192,83 @@ class _GainerPressableState extends State<GainerPressable>
 
   @override
   Widget build(BuildContext context) {
-    if (!_enabled) {
-      // Inaktiv: ein gedimmter Button für VoiceOver, falls benannt. Eine
-      // Taste zeigt ihre Fläche trotzdem.
-      final face = widget.effect == GainerPressEffect.press
-          ? GainerKeyFace(
-              fill: widget.fill,
-              border: widget.border,
-              borderRadius: widget.borderRadius,
-              pressed: 0,
-              child: widget.child,
-            )
-          : widget.child;
-      final label = widget.semanticLabel;
-      if (label == null) return face;
-      return Semantics(
-        button: true,
-        enabled: false,
-        selected: widget.selected,
-        tooltip: widget.tooltip,
-        label: label,
-        hint: widget.semanticHint,
-        excludeSemantics: true,
-        child: face,
-      );
-    }
+    if (!_enabled) return _disabled();
     final effect = widget.effect;
     final feedback = AnimatedBuilder(
       animation: _press,
       child: widget.child,
-      builder: (context, child) {
-        final t = _press.value;
-        return switch (effect) {
-          GainerPressEffect.highlight => GainerHighlight(
-            pressed: t,
-            borderRadius: widget.borderRadius,
-            child: child!,
-          ),
-          GainerPressEffect.dim => Opacity(
-            opacity: 1 - (1 - GainerPressFeedback.pressedOpacity) * t,
-            child: child,
-          ),
-          GainerPressEffect.press => GainerKeyFace(
+      builder: (context, child) => _feedback(effect, _press.value, child),
+    );
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      tooltip: widget.tooltip,
+      label: widget.semanticLabel,
+      hint: widget.semanticHint,
+      excludeSemantics: widget.semanticLabel != null,
+      onTap: widget.onTap,
+      customSemanticsActions: widget.onLongPress == null
+          ? null
+          : {CustomSemanticsAction(label: widget.longPressLabel): _longPress},
+      child: _gestures(feedback),
+    );
+  }
+
+  /// Inaktiv: ein gedimmter Button für VoiceOver, falls benannt. Eine Taste
+  /// zeigt ihre Fläche trotzdem.
+  Widget _disabled() {
+    final face = widget.effect == GainerPressEffect.press
+        ? GainerKeyFace(
             fill: widget.fill,
             border: widget.border,
             borderRadius: widget.borderRadius,
-            pressed: t,
-            child: child!,
-          ),
-        };
-      },
+            pressed: 0,
+            child: widget.child,
+          )
+        : widget.child;
+    final label = widget.semanticLabel;
+    if (label == null) return face;
+    return Semantics(
+      button: true,
+      enabled: false,
+      selected: widget.selected,
+      tooltip: widget.tooltip,
+      label: label,
+      hint: widget.semanticHint,
+      excludeSemantics: true,
+      child: face,
     );
+  }
+
+  /// Rückmeldung von [effect] beim Druckanteil [t].
+  Widget _feedback(GainerPressEffect effect, double t, Widget? child) =>
+      switch (effect) {
+        GainerPressEffect.highlight => GainerHighlight(
+          pressed: t,
+          borderRadius: widget.borderRadius,
+          child: child!,
+        ),
+        GainerPressEffect.dim => Opacity(
+          opacity: 1 - (1 - GainerPressFeedback.pressedOpacity) * t,
+          child: child,
+        ),
+        GainerPressEffect.press => GainerKeyFace(
+          fill: widget.fill,
+          border: widget.border,
+          borderRadius: widget.borderRadius,
+          pressed: t,
+          child: child!,
+        ),
+      };
+
+  /// Tippen und langes Drücken um [feedback], mit Mindest-Trefferfläche.
+  Widget _gestures(Widget feedback) {
     final tapOnly = widget.onTap != null;
     final longOnly = !tapOnly && widget.onLongPress != null;
-    final gestures = GestureDetector(
+    return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      // Semantik kommt unten gebündelt, damit VoiceOver das lange Drücken als
-      // benannte Aktion findet.
+      // Semantik kommt gebündelt aus [build], damit VoiceOver das lange
+      // Drücken als benannte Aktion findet.
       excludeFromSemantics: true,
       onTapDown: tapOnly ? (_) => _down() : null,
       onTapUp: tapOnly ? (_) => _up() : null,
@@ -267,19 +287,6 @@ class _GainerPressableState extends State<GainerPressable>
               child: feedback,
             )
           : feedback,
-    );
-    return Semantics(
-      button: true,
-      selected: widget.selected,
-      tooltip: widget.tooltip,
-      label: widget.semanticLabel,
-      hint: widget.semanticHint,
-      excludeSemantics: widget.semanticLabel != null,
-      onTap: widget.onTap,
-      customSemanticsActions: widget.onLongPress == null
-          ? null
-          : {CustomSemanticsAction(label: widget.longPressLabel): _longPress},
-      child: gestures,
     );
   }
 }

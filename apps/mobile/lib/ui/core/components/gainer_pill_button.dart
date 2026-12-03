@@ -78,33 +78,9 @@ class GainerPillButton extends StatelessWidget {
     final enabled = onPressed != null && !isLoading;
     // Im Ladezustand bleibt die Fläche der aktiven Taste.
     final active = enabled || isLoading;
-    final (fill, content) = switch (variant) {
-      GainerPillVariant.filled =>
-        active
-            ? (colors.signal, colors.onSignal)
-            : (colors.elevatedSurface, colors.placeholderText),
-      GainerPillVariant.tonal => (
-        colors.elevatedSurface,
-        active ? colors.primaryText : colors.disabledText,
-      ),
-      GainerPillVariant.destructive => (
-        colors.elevatedSurface,
-        active ? colors.destructive : colors.disabledText,
-      ),
-      GainerPillVariant.plain => (
-        CupertinoColors.transparent,
-        active ? colors.primaryText : colors.disabledText,
-      ),
-    };
+    final (fill, content) = _faceColors(colors, active: active);
     final signal = variant == GainerPillVariant.filled && active;
-    final contour = switch (variant) {
-      // Dunkel ist die Kontur gleich dem Signal und entfällt.
-      GainerPillVariant.filled =>
-        signal && colors.signalEdge != colors.signal ? colors.signalEdge : null,
-      GainerPillVariant.tonal || GainerPillVariant.destructive =>
-        colors.fieldBorder.a > 0 ? colors.fieldBorder : null,
-      GainerPillVariant.plain => null,
-    };
+    final contour = _contourColor(colors, signal: signal);
     final header = GainerHeaderActionScope.of(context);
     final key = header
         ? _headerKey(
@@ -128,11 +104,56 @@ class GainerPillButton extends StatelessWidget {
     return SizedBox(width: double.infinity, child: key);
   }
 
+  /// Fläche und Schriftfarbe der Variante; [active] auch im Ladezustand.
+  (Color, Color) _faceColors(GainerColors colors, {required bool active}) =>
+      switch (variant) {
+        GainerPillVariant.filled =>
+          active
+              ? (colors.signal, colors.onSignal)
+              : (colors.elevatedSurface, colors.placeholderText),
+        GainerPillVariant.tonal => (
+          colors.elevatedSurface,
+          active ? colors.primaryText : colors.disabledText,
+        ),
+        GainerPillVariant.destructive => (
+          colors.elevatedSurface,
+          active ? colors.destructive : colors.disabledText,
+        ),
+        GainerPillVariant.plain => (
+          CupertinoColors.transparent,
+          active ? colors.primaryText : colors.disabledText,
+        ),
+      };
+
+  /// Kontur der Variante oder null.
+  Color? _contourColor(GainerColors colors, {required bool signal}) =>
+      switch (variant) {
+        // Dunkel ist die Kontur gleich dem Signal und entfällt.
+        GainerPillVariant.filled =>
+          signal && colors.signalEdge != colors.signal
+              ? colors.signalEdge
+              : null,
+        GainerPillVariant.tonal || GainerPillVariant.destructive =>
+          colors.fieldBorder.a > 0 ? colors.fieldBorder : null,
+        GainerPillVariant.plain => null,
+      };
+
   /// Markiert die Fläche als Signaltaste. Die Markierung sitzt unter der
   /// Überblendung, damit ein Wechsel tonal → Signal sie nicht neu aufbaut.
   static Widget _marked(bool signal, Widget key) => signal
       ? GainerSignalSurface(kind: GainerSignalKind.key, child: key)
       : key;
+
+  /// Kontur über der Fläche; ohne [contour] keine.
+  static Widget _contoured(Color? contour, BorderRadius radius, Widget child) =>
+      DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: contour == null ? null : Border.all(color: contour),
+          borderRadius: radius,
+        ),
+        child: child,
+      );
 
   Widget _key(
     BuildContext context,
@@ -170,39 +191,16 @@ class GainerPillButton extends StatelessWidget {
           signal,
           Transform.translate(
             offset: offset,
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                border: contour == null ? null : Border.all(color: contour),
-                borderRadius: radius,
-              ),
-              child: CupertinoButton(
-                minimumSize: Size(
-                  GainerSizes.minHit,
-                  plain ? GainerSizes.minHit : GainerSizes.key,
-                ),
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? GainerSpacing.s : 20,
-                ),
-                color: face,
-                disabledColor: face,
-                // Tasten mit Fläche dunkeln beim Drücken ab; ohne Fläche
-                // blendet der Text ab wie bei iOS.
-                pressedOpacity: plain
-                    ? GainerPressFeedback.pressedOpacity
-                    : null,
-                borderRadius: radius,
-                onPressed: enabled ? onPressed : null,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Opacity(
-                      opacity: isLoading ? 0 : 1,
-                      child: ExcludeSemantics(child: caption),
-                    ),
-                    if (isLoading) CupertinoActivityIndicator(color: content),
-                  ],
-                ),
+            child: _contoured(
+              contour,
+              radius,
+              _keyButton(
+                face,
+                caption: caption,
+                content: content,
+                enabled: enabled,
+                plain: plain,
+                radius: radius,
               ),
             ),
           ),
@@ -210,6 +208,39 @@ class GainerPillButton extends StatelessWidget {
       ),
     );
   }
+
+  /// Taste mit Fläche [face] und Beschriftung oder Spinner.
+  Widget _keyButton(
+    Color face, {
+    required Widget caption,
+    required Color content,
+    required bool enabled,
+    required bool plain,
+    required BorderRadius radius,
+  }) => CupertinoButton(
+    minimumSize: Size(
+      GainerSizes.minHit,
+      plain ? GainerSizes.minHit : GainerSizes.key,
+    ),
+    padding: EdgeInsets.symmetric(horizontal: compact ? GainerSpacing.s : 20),
+    color: face,
+    disabledColor: face,
+    // Tasten mit Fläche dunkeln beim Drücken ab; ohne Fläche blendet der Text
+    // ab wie bei iOS.
+    pressedOpacity: plain ? GainerPressFeedback.pressedOpacity : null,
+    borderRadius: radius,
+    onPressed: enabled ? onPressed : null,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(
+          opacity: isLoading ? 0 : 1,
+          child: ExcludeSemantics(child: caption),
+        ),
+        if (isLoading) CupertinoActivityIndicator(color: content),
+      ],
+    ),
+  );
 
   /// In einer Kopfzeile: 36 pt hohe Kopftaste mit 16-pt-Text in einer
   /// 44-pt-Trefferfläche, rechts bündig wie „Fertig“ in iOS.
@@ -246,13 +277,10 @@ class GainerPillButton extends StatelessWidget {
               offset: offset,
               child: DecoratedBox(
                 decoration: BoxDecoration(color: face, borderRadius: radius),
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    border: contour == null ? null : Border.all(color: contour),
-                    borderRadius: radius,
-                  ),
-                  child: SizedBox(
+                child: _contoured(
+                  contour,
+                  radius,
+                  SizedBox(
                     height: GainerSizes.headerKey,
                     child: Padding(
                       // Knapp wie ein Chip: Der Titel des Sheet-Kopfs bleibt
@@ -399,58 +427,78 @@ class _PillLabel extends StatelessWidget {
     final fontSize = style.fontSize ?? 17;
     final base = math.max(0.01, scaler.scale(fontSize) / fontSize);
 
-    Widget text(TextScaler effective) {
-      final symbol = icon;
-      if (symbol == null) {
-        return Text(
-          label,
-          textAlign: TextAlign.center,
-          textScaler: effective,
-          style: style,
-        );
-      }
-      return _SymbolLabelText(
-        label,
-        symbol: symbol,
-        // Ein WidgetSpan wächst mit der Skalierung des Absatzes; [iconSize]
-        // ist nach `GainerDesign.glyph` schon gedeckelt skaliert. Zurück auf
-        // die Grundgröße, damit es nicht doppelt wächst.
-        symbolSize: iconSize / base,
-        gap: gap / base,
-        textAlign: TextAlign.center,
-        textScaler: effective,
-        style: style,
-      );
-    }
+    Widget text(TextScaler effective) => _text(effective, base: base, gap: gap);
 
     if (!keepWords) return text(scaler);
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = constraints.maxWidth;
         if (!available.isFinite) return text(scaler);
-        final direction = Directionality.of(context);
-        var widest = 0.0;
-        final words = label.split(RegExp(r'\s+'));
-        for (final (index, word) in words.indexed) {
-          if (word.isEmpty) continue;
-          final painter = TextPainter(
-            text: TextSpan(text: word, style: style),
-            textDirection: direction,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout();
-          // Das erste Wort steht mit dem Symbol in einer Zeile.
-          final width =
-              painter.width + (index == 0 && icon != null ? iconSize + gap : 0);
-          if (width > widest) widest = width;
-          painter.dispose();
-        }
+        final widest = _widestWord(
+          Directionality.of(context),
+          scaler,
+          gap: gap,
+        );
         if (widest <= available) return text(scaler);
         // Verkleinert Text und Symbol gemeinsam.
         final shrink = available / widest * 0.98;
         return text(TextScaler.linear(base * shrink));
       },
     );
+  }
+
+  /// Beschriftung in [effective], mit Symbol vor dem ersten Wort.
+  Widget _text(
+    TextScaler effective, {
+    required double base,
+    required double gap,
+  }) {
+    final symbol = icon;
+    if (symbol == null) {
+      return Text(
+        label,
+        textAlign: TextAlign.center,
+        textScaler: effective,
+        style: style,
+      );
+    }
+    return _SymbolLabelText(
+      label,
+      symbol: symbol,
+      // Ein WidgetSpan wächst mit der Skalierung des Absatzes; [iconSize] ist
+      // nach `GainerDesign.glyph` schon gedeckelt skaliert. Zurück auf die
+      // Grundgröße, damit es nicht doppelt wächst.
+      symbolSize: iconSize / base,
+      gap: gap / base,
+      textAlign: TextAlign.center,
+      textScaler: effective,
+      style: style,
+    );
+  }
+
+  /// Breite des längsten Worts in [scaler]; das erste samt Symbol.
+  double _widestWord(
+    TextDirection direction,
+    TextScaler scaler, {
+    required double gap,
+  }) {
+    var widest = 0.0;
+    final words = label.split(RegExp(r'\s+'));
+    for (final (index, word) in words.indexed) {
+      if (word.isEmpty) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      // Das erste Wort steht mit dem Symbol in einer Zeile.
+      final width =
+          painter.width + (index == 0 && icon != null ? iconSize + gap : 0);
+      if (width > widest) widest = width;
+      painter.dispose();
+    }
+    return widest;
   }
 }
 

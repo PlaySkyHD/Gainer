@@ -324,7 +324,7 @@ class _ScalePainter extends CustomPainter {
     if (segments <= 1) {
       cells.add(RRect.fromLTRBR(0, top, width, geometry.trackBottom, radius));
     } else {
-      final gap = GainerScale.segmentGap;
+      const gap = GainerScale.segmentGap;
       final cell = (width - gap * (segments - 1)) / segments;
       for (var i = 0; i < segments; i++) {
         final left = i * (cell + gap);

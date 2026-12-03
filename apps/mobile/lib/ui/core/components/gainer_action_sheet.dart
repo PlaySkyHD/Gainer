@@ -92,37 +92,11 @@ class GainerActionSheet<T> extends StatelessWidget {
                   GainerSheetHeader(title: title),
                   if (tiles.isNotEmpty) ...[
                     const SizedBox(height: GainerSpacing.xs),
-                    Row(
-                      children: [
-                        for (final action in tiles)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: GainerSpacing.xxs,
-                              ),
-                              child: _QuickAction<T>(action: action),
-                            ),
-                          ),
-                      ],
-                    ),
+                    _tileRow(tiles),
                   ],
                   for (final group in allGroups) ...[
                     const SizedBox(height: GainerSpacing.s),
-                    GainerCard(
-                      padding: EdgeInsets.zero,
-                      clip: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < group.length; i++) ...[
-                            // Haarlinien in voller Breite wie in Listen.
-                            if (i > 0)
-                              Container(height: 0.5, color: colors.separator),
-                            _GroupRow<T>(action: group[i]),
-                          ],
-                        ],
-                      ),
-                    ),
+                    _groupCard(group, colors),
                   ],
                 ],
               ),
@@ -132,6 +106,36 @@ class GainerActionSheet<T> extends StatelessWidget {
       ),
     );
   }
+
+  /// Reihe gleich breiter Kacheln.
+  Widget _tileRow(List<GainerSheetAction<T>> tiles) => Row(
+    children: [
+      for (final action in tiles)
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+            child: _QuickAction<T>(action: action),
+          ),
+        ),
+    ],
+  );
+
+  /// Gruppe als Karte mit Haarlinien zwischen den Zeilen.
+  Widget _groupCard(List<GainerSheetAction<T>> group, GainerColors colors) =>
+      GainerCard(
+        padding: EdgeInsets.zero,
+        clip: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < group.length; i++) ...[
+              // Haarlinien in voller Breite wie in Listen.
+              if (i > 0) Container(height: 0.5, color: colors.separator),
+              _GroupRow<T>(action: group[i]),
+            ],
+          ],
+        ),
+      );
 }
 
 class _QuickAction<T> extends StatelessWidget {
