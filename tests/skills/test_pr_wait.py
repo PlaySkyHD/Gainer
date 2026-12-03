@@ -100,6 +100,17 @@ class EvaluateTests(unittest.TestCase):
         self.assertIn("1 check suite(s)", pr_wait.evaluate(snapshot(suites=suites))[1].pending[0])
         self.assertIn("no checks reported", pr_wait.evaluate(snapshot(checks=[]))[1].pending[0])
 
+    def test_issue_linkage_run_without_its_check_is_pending_with_dispatch(self):
+        runs = [{"path": pr_wait.ISSUE_LINKAGE_WORKFLOW, "conclusion": "startup_failure"}]
+        verdict, report = pr_wait.evaluate(snapshot(runs=runs))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual(["Issue linkage missing on the head; run gh workflow run issue-linkage.yml --repo o/r"
+                          " --ref main -f pr_number=7 (pull_request_target run did not start)"], report.pending)
+        checks = [check("Build and test"), check("Issue linkage")]
+        self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=runs, checks=checks))[0])
+        queued = [{"path": pr_wait.ISSUE_LINKAGE_WORKFLOW, "conclusion": None}]
+        self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=queued))[0])
+
     def test_merge_states(self):
         cases = {"dirty": "merge conflict with main", "behind": "branch is behind main", "draft": "a draft"}
         for state, expected in cases.items():
@@ -220,7 +231,8 @@ class ReadTests(unittest.TestCase):
             if path.endswith("/pulls/7"):
                 return [pull()]
             if "/actions/runs" in path:
-                return [".github/workflows/sonar-app.yml"]
+                self.assertIn("{path, conclusion}", jq)
+                return [{"path": ".github/workflows/sonar-app.yml", "conclusion": "success"}]
             if "/check-" in path:
                 return []
             return [path]
@@ -232,6 +244,7 @@ class ReadTests(unittest.TestCase):
             result = pr_wait.fetch_snapshot("o/r", 7)
         self.assertEqual(("agent", SINCE, 1, ["x"]), (result.viewer, result.since, result.behind, result.overlap))
         self.assertEqual(2, len(result.comments))
+        self.assertEqual([{"path": ".github/workflows/sonar-app.yml", "conclusion": "success"}], result.runs)
         sonar.assert_called_once_with(APP_KEY, 7, HEAD)
         with patch.object(pr_wait, "gh_items", return_value=[pull(merged=True)]) as closed:
             self.assertEqual([], pr_wait.fetch_snapshot("o/r", 7).checks)

@@ -40,6 +40,8 @@ SONAR_WORKFLOWS = {
     "playskyhd_gainer_app": ".github/workflows/sonar-app.yml",
 }
 SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
+ISSUE_LINKAGE_WORKFLOW = ".github/workflows/issue-linkage.yml"
+ISSUE_LINKAGE_CHECK = "Issue linkage"
 FAILED = frozenset({"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"})
 COMPLETED = "completed"
 CHANGES_REQUESTED = "CHANGES_REQUESTED"
@@ -93,6 +95,7 @@ class Snapshot:
     viewer: str = ""
     since: str = ""
     sonar: dict = field(default_factory=dict)
+    runs: list = field(default_factory=list)
     behind: int | None = None
     overlap: list = field(default_factory=list)
 
@@ -207,7 +210,9 @@ def fetch_snapshot(repo, number, since=None):
                          + gh_items(f"{base}/pulls/{number}/comments?{PER_PAGE}"))
     snapshot.viewer = gh_text("user", ".login")
     snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
-    workflows = set(gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}", ".workflow_runs[] | .path | tojson"))
+    snapshot.runs = gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}",
+                             ".workflow_runs[] | {path, conclusion} | tojson")
+    workflows = {run["path"] for run in snapshot.runs}
     snapshot.sonar = {key: read_sonar(key, number, head) for key in expected_sonar(workflows, snapshot.checks)}
     snapshot.behind, snapshot.overlap = read_base_drift(repo, number, head, snapshot.base)
     return snapshot
@@ -245,6 +250,21 @@ def check_lines(snapshot, report):
     starting = sum(map(is_unfinished_suite, snapshot.suites))
     if starting and not running:
         report.pending.append(f"{starting} check suite(s) not started or not finished")
+    issue_linkage_line(snapshot, checks, report)
+
+
+def issue_linkage_line(snapshot, checks, report):
+    """A pull_request_target run that never started leaves no Issue linkage check; name the dispatch."""
+    runs = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW and run.get("conclusion")]
+    if not runs or any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks):
+        return
+    match = PR_URL.match(url_of(snapshot.pr))
+    repo = match.group(1) if match else DEFAULT_REPO
+    line = (f"{ISSUE_LINKAGE_CHECK} missing on the head; run gh workflow run issue-linkage.yml"
+            f" --repo {repo} --ref main -f pr_number={snapshot.number}")
+    if any(run.get("conclusion") == "startup_failure" for run in runs):
+        line += " (pull_request_target run did not start)"
+    report.pending.append(line)
 
 
 def location(finding):
