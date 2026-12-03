@@ -24,9 +24,9 @@ PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue ü
 - **THEN** stößt es den Check per `gh workflow run issue-linkage.yml --ref main -f pr_number=<pr>` an, statt einen Rerun oder Body-Edit zu versuchen, und wiederholt das nach jedem weiteren Push am neuen Head, solange der PR-Lauf so endet.
 
 #### Scenario: Unvertrauenswürdiger PR-Code
-- **GIVEN** ein PR verändert Skripte oder Workflow-Dateien
+- **GIVEN** ein PR verändert Skripte, etwa `issue_linkage.py` oder `github_api.py`
 - **WHEN** der Metadaten-Workflow läuft
-- **THEN** lädt er die Helfer `issue_linkage.py` und `github_api.py` ausschließlich vom vertrauenswürdigen Default-Branch und checkt den PR-Head nie aus.
+- **THEN** lädt er diese Helfer ausschließlich vom vertrauenswürdigen Default-Branch und checkt den PR-Head nie aus. Die Workflow-Datei selbst kommt bei `pull_request` aus dem PR-Branch; das ist akzeptiert, weil nur Collaborators mit Schreibrecht Branches im Repository anlegen.
 
 #### Scenario: Trigger in einem öffentlichen Repository
 - **GIVEN** GitHub blockiert `pull_request_target` in öffentlichen Repositories standardmäßig
