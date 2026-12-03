@@ -317,57 +317,110 @@ class MobileAuthController extends ChangeNotifier
     if (!_disposed) notifyListeners();
   }
 
+  /// Token eines geöffneten Einladungslinks, bis die Anmeldung es
+  /// übernimmt oder der Nutzer es verwirft. Die App nimmt nie ohne Passwort
+  /// an und wechselt nie still das Konto.
+  String? get pendingInvitationToken => _pendingInvitationToken;
+  String? _pendingInvitationToken;
+
+  /// Merkt sich das Token eines Einladungslinks (Universal Link).
+  void receiveInvitation(String token) {
+    _pendingInvitationToken = token;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Übergibt das ausstehende Token genau einmal an die Anmeldung.
+  String? takePendingInvitation() {
+    final token = _pendingInvitationToken;
+    _pendingInvitationToken = null;
+    return token;
+  }
+
+  /// Verwirft den Link, wenn der angemeldete Nutzer nicht abmelden möchte.
+  void discardPendingInvitation() {
+    if (_pendingInvitationToken == null) return;
+    _pendingInvitationToken = null;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Nimmt die Einladung an und öffnet direkt das neue Konto. Ein älterer
+  /// Server stellt keine Session aus; dann bittet die App um die Anmeldung.
   Future<void> acceptInvitation(String token, String password) async {
-    final api = _api ?? _newApi();
-    _api = api;
     errorMessage = null;
     statusMessage = null;
+    await _closeCurrentAccount();
+    final api = _newApi();
+    _api = api;
     try {
-      await ApiSessionService(
+      final session = await ApiSessionService(
         api: api,
         secureStorage: secureSessions,
       ).acceptInvitation(token, password);
-      statusMessage =
-          'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.';
+      if (session == null) {
+        api.close();
+        _api = null;
+        statusMessage =
+            'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.';
+      } else {
+        await _openAccount(session, online: true);
+      }
     } catch (_) {
+      api.close();
+      _api = null;
       errorMessage = 'Die Einladung konnte nicht bestätigt werden. Prüfe den Link und versuche es erneut.';
     }
     if (!_disposed) notifyListeners();
   }
 
-  Future<List<ApiAccountSummary>> listOperatorAccounts() async {
+  /// Lädt die Session neu und übernimmt die Admin-Rolle, ohne das Konto neu
+  /// zu öffnen. Ohne Verbindung oder bei einem Fehler bleibt die Rolle, wie
+  /// sie ist; der nächste Anlass versucht es erneut.
+  Future<void> refreshAccountRole() async {
     final scope = account;
-    if (scope == null || !scope.session.isAccountOperator) {
-      throw StateError(_operatorAccessRequiredMessage);
+    if (scope == null || !scope.online) return;
+    try {
+      final session = await scope.api.getSession();
+      if (session == null ||
+          _disposed ||
+          !identical(account, scope) ||
+          session.userId != scope.session.userId) {
+        return;
+      }
+      scope.accountOperator.value = session.isAccountOperator;
+    } catch (_) {
+      // Rolle bleibt bis zum nächsten Vordergrund oder Admin-Aufruf.
     }
-    if (!scope.online) {
-      throw const ApiException(
-        statusCode: null,
-        code: 'network_error',
-        message: _operatorOnlineRequiredMessage,
-      );
-    }
-    return scope.api.listAccounts();
   }
 
-  Future<ApiInvitation> createOperatorInvitation(String email) async {
-    final scope = account;
-    if (scope == null || !scope.session.isAccountOperator) {
-      throw StateError(_operatorAccessRequiredMessage);
+  Future<List<ApiAccountSummary>> listOperatorAccounts() =>
+      _asOperator((api) => api.listAccounts());
+
+  Future<ApiInvitation> createOperatorInvitation(String email) =>
+      _asOperator((api) => api.createInvitation(email.trim()));
+
+  Future<void> setOperatorAccountStatus(String accountId, bool isActive) =>
+      _asOperator((api) => api.setAccountStatus(accountId, isActive));
+
+  /// Vergibt oder entzieht die Admin-Rolle. Betrifft es das eigene Konto,
+  /// lädt die App die Rolle danach neu.
+  Future<void> setOperatorAccountRole(
+    String accountId,
+    bool isAccountOperator,
+  ) async {
+    await _asOperator(
+      (api) => api.setAccountRole(accountId, isAccountOperator),
+    );
+    if (accountId.toLowerCase() == account?.session.userId.toLowerCase()) {
+      await refreshAccountRole();
     }
-    if (!scope.online) {
-      throw const ApiException(
-        statusCode: null,
-        code: 'network_error',
-        message: _operatorOnlineRequiredMessage,
-      );
-    }
-    return scope.api.createInvitation(email.trim());
   }
 
-  Future<void> setOperatorAccountStatus(String accountId, bool isActive) async {
+  /// Führt eine Admin-Aktion aus. Antwortet der Server mit 403, ist die
+  /// Rolle entzogen: Die App lädt sie neu, damit die Kontoverwaltung
+  /// verschwindet.
+  Future<T> _asOperator<T>(Future<T> Function(ApiClient api) action) async {
     final scope = account;
-    if (scope == null || !scope.session.isAccountOperator) {
+    if (scope == null || !scope.accountOperator.value) {
       throw StateError(_operatorAccessRequiredMessage);
     }
     if (!scope.online) {
@@ -377,7 +430,12 @@ class MobileAuthController extends ChangeNotifier
         message: _operatorOnlineRequiredMessage,
       );
     }
-    await scope.api.setAccountStatus(accountId, isActive);
+    try {
+      return await action(scope.api);
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) await refreshAccountRole();
+      rethrow;
+    }
   }
 
   /// Signs every device of the account out, this one included. Throws while
@@ -835,6 +893,12 @@ class AccountScope {
     });
   }
   final ApiSession session;
+
+  /// Admin der Kontoverwaltung, wie der Server es zuletzt gemeldet hat.
+  /// `refreshAccountRole` hält den Wert aktuell, ohne das Konto neu zu öffnen.
+  late final ValueNotifier<bool> accountOperator = ValueNotifier(
+    session.isAccountOperator,
+  );
   final int generation;
   final ApiClient api;
   final LocalDatabase database;
@@ -981,6 +1045,7 @@ class AccountScope {
     nutritionViewModel.dispose();
     healthViewModel.dispose();
     progressViewModel.dispose();
+    accountOperator.dispose();
     if (closeApi) api.close();
     await store.close();
   }

@@ -1,17 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../../data/services/appearance/appearance_controller.dart';
+import '../../data/services/auth/invitation_link.dart';
 import '../../data/services/auth/mobile_auth_controller.dart';
 import '../../data/services/platform/pigeon_native_route_dispatcher.dart';
 import '../features/access/auth_screen.dart';
+import '../features/access/invitation_link_prompt.dart';
 import '../features/appearance/appearance_scope.dart';
 import 'navigation/close_root_routes.dart';
 import 'shell/mobile_shell.dart';
 import 'theme.dart';
 
 class GainerMobileApp extends StatefulWidget {
-  const GainerMobileApp({this.configuration, this.appearance, super.key});
+  const GainerMobileApp({
+    this.configuration,
+    this.appearance,
+    this.authControllerFactory,
+    super.key,
+  });
 
   final MobileAppConfiguration? configuration;
 
@@ -19,6 +29,12 @@ class GainerMobileApp extends StatefulWidget {
   /// `main.dart`). Ohne sie (Tests) gilt eine Wahl nur im Speicher mit den
   /// Standards.
   final AppearanceController? appearance;
+
+  /// Nur für Tests: baut den Auth-Controller mit Ersatz für Speicher und
+  /// Plattform. Die App gibt ihn beim Schließen selbst frei.
+  @visibleForTesting
+  final MobileAuthController Function(MobileAppConfiguration configuration)?
+  authControllerFactory;
 
   @override
   State<GainerMobileApp> createState() => _GainerMobileAppState();
@@ -42,11 +58,50 @@ class _GainerMobileAppState extends State<GainerMobileApp>
     WidgetsBinding.instance.addObserver(this);
     final configuration = widget.configuration;
     if (configuration != null) {
-      final auth = MobileAuthController(configuration: configuration);
+      final auth =
+          widget.authControllerFactory?.call(configuration) ??
+          MobileAuthController(configuration: configuration);
       auth.beforeAccountClose = _rootRoutes.closeAll;
       _auth = auth;
       _routes = PigeonNativeRouteDispatcher(consumer: auth);
       auth.initialize();
+    }
+    // Startet iOS die App über eine Startroute statt über
+    // `pushRouteInformation`, steht der Link hier.
+    final initialRoute =
+        WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    if (initialRoute != Navigator.defaultRouteName) {
+      final link = Uri.tryParse(initialRoute);
+      if (link != null) _receiveInvitationLink(link);
+    }
+  }
+
+  /// Dieser Zustand meldet sich in `initState` an, also vor dem `WidgetsApp`
+  /// des `CupertinoApp`, und sieht Links deshalb zuerst. Einladungslinks
+  /// beantwortet er selbst; sonst würde der Navigator sie per `pushNamed`
+  /// öffnen wollen, scheitern und den Link samt Token ins Log schreiben.
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) =>
+      SynchronousFuture(_receiveInvitationLink(routeInformation.uri));
+
+  bool _receiveInvitationLink(Uri link) {
+    if (!hasInvitationPath(link)) return false;
+    final auth = _auth;
+    final configuration = widget.configuration;
+    if (auth != null &&
+        configuration != null &&
+        isTrustedInvitationLink(link, apiOrigin: configuration.api)) {
+      auth.receiveInvitation(invitationTokenOf(link));
+    }
+    return true;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Eine Rollenänderung durch einen anderen Admin wird so beim Zurückkehren
+    // sichtbar, ohne neue Anmeldung.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_auth?.refreshAccountRole());
     }
   }
 
@@ -114,9 +169,19 @@ class _GainerMobileAppState extends State<GainerMobileApp>
         GlobalMaterialLocalizations.delegate,
       ],
       debugShowCheckedModeBanner: false,
-      home: _home(),
+      // Immer nur die Startseite als erste Route: Eine unbekannte Startroute
+      // (etwa ein Einladungslink) erzeugt so keinen Navigationsfehler, der
+      // die Route samt Token nennt.
+      onGenerateInitialRoutes: (_) => [_homeRoute()],
+      onGenerateRoute: (settings) =>
+          settings.name == Navigator.defaultRouteName ? _homeRoute() : null,
     );
   }
+
+  Route<void> _homeRoute() => CupertinoPageRoute<void>(
+    settings: const RouteSettings(name: Navigator.defaultRouteName),
+    builder: (_) => _home(),
+  );
 
   Widget _home() {
     final auth = _auth;
@@ -129,10 +194,13 @@ class _GainerMobileAppState extends State<GainerMobileApp>
         }
         final account = auth.account;
         if (account == null) return AuthScreen(controller: auth);
-        return MobileShell(
-          key: ValueKey('${account.session.userId}:${account.generation}'),
+        return InvitationLinkPrompt(
           controller: auth,
-          account: account,
+          child: MobileShell(
+            key: ValueKey('${account.session.userId}:${account.generation}'),
+            controller: auth,
+            account: account,
+          ),
         );
       },
     );

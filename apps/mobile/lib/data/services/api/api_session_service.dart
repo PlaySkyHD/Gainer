@@ -133,10 +133,28 @@ class ApiSessionService {
     return session;
   }
 
-  Future<void> acceptInvitation(String token, String password) =>
-      api.acceptInvitation(
-        ApiAcceptInvitationRequest(token: token, password: password),
-      );
+  /// Nimmt die Einladung an und meldet das neue Konto direkt an, genau wie
+  /// [login]. Null, wenn ein älterer Server keine Session ausstellt; dann
+  /// meldet sich die Person danach selbst an.
+  Future<ApiSession?> acceptInvitation(String token, String password) async {
+    // Vor der Annahme ist kein Konto angemeldet; den Checkpoint schreibt erst
+    // die bestätigte Session.
+    final tokens = await api.acceptInvitation(
+      ApiAcceptInvitationRequest(
+        token: token,
+        password: password,
+        startSession: true,
+        deviceName: deviceName,
+      ),
+    );
+    if (tokens == null) return null;
+    try {
+      return await _confirmSession();
+    } catch (_) {
+      await _clearLocalSession();
+      rethrow;
+    }
+  }
 
   Future<void> logout() async {
     try {

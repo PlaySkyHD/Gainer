@@ -22,6 +22,8 @@ import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  group('invitation links and admin role', _invitationAndRoleTests);
+
   test('switching login accounts replaces the active account scope', () async {
     final secure = _MemorySecureSession();
     final databases = <String, LocalDatabase>{};
@@ -871,6 +873,151 @@ Future<LocalMutation> _untilProfileMutation(LocalSyncStore store) async {
   throw StateError('Keine Übernahme in der Outbox.');
 }
 
+void _invitationAndRoleTests() {
+  test('a link waits as pending token until taken or discarded', () {
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: {},
+      apiFactory: _FakeApiFactory(),
+    );
+    addTearDown(controller.dispose);
+    var notifications = 0;
+    controller.addListener(() => notifications++);
+
+    controller.receiveInvitation('token-1');
+    expect(controller.pendingInvitationToken, 'token-1');
+    expect(notifications, 1);
+    expect(controller.takePendingInvitation(), 'token-1');
+    expect(controller.takePendingInvitation(), isNull);
+
+    controller.receiveInvitation('token-2');
+    controller.discardPendingInvitation();
+    expect(controller.pendingInvitationToken, isNull);
+    expect(notifications, 3);
+  });
+
+  test('accepting an invitation signs the new account in directly', () async {
+    final secure = _MemorySecureSession();
+    final apiFactory = _FakeApiFactory();
+    final controller = _controller(
+      secure: secure,
+      databases: {},
+      apiFactory: apiFactory,
+    );
+    try {
+      await controller.initialize();
+      await controller.acceptInvitation('invite-token', 'new-password');
+
+      expect(controller.state, MobileAuthState.signedIn);
+      expect(controller.account?.session.userId, _accountB);
+      expect(controller.statusMessage, isNull);
+      expect(controller.errorMessage, isNull);
+      expect(secure.value, isNotNull);
+      final request = apiFactory.acceptRequests.single;
+      expect(request.token, 'invite-token');
+      expect(request.toJson(), {
+        'token': 'invite-token',
+        'password': 'new-password',
+        'startSession': true,
+        'deviceName': 'Gainer iPhone',
+      });
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('an older server without session asks to sign in instead', () async {
+    final secure = _MemorySecureSession();
+    final apiFactory = _FakeApiFactory()..acceptStartsSession = false;
+    final controller = _controller(
+      secure: secure,
+      databases: {},
+      apiFactory: apiFactory,
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await controller.acceptInvitation('invite-token', 'new-password');
+
+    expect(controller.state, MobileAuthState.signedOut);
+    expect(controller.account, isNull);
+    expect(
+      controller.statusMessage,
+      'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.',
+    );
+    expect(secure.value, isNull);
+  });
+
+  test(
+    'a new admin role arrives in place without reopening the account',
+    () async {
+      final apiFactory = _FakeApiFactory();
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: {},
+        apiFactory: apiFactory,
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final scope = controller.account!;
+        expect(scope.accountOperator.value, isFalse);
+
+        apiFactory.activeSession = const ApiSession(
+          userId: _accountA,
+          email: 'a@example.test',
+          isAccountOperator: true,
+        );
+        await controller.refreshAccountRole();
+
+        expect(identical(controller.account, scope), isTrue);
+        expect(scope.accountOperator.value, isTrue);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    },
+  );
+
+  test('a 403 from the account management drops the admin role', () async {
+    final apiFactory = _FakeApiFactory();
+    apiFactory.sessions[_accountA] = const ApiSession(
+      userId: _accountA,
+      email: 'a@example.test',
+      isAccountOperator: true,
+    );
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: {},
+      apiFactory: apiFactory,
+    );
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      expect(scope.accountOperator.value, isTrue);
+
+      // Another admin revoked the role meanwhile.
+      apiFactory.activeSession = const ApiSession(
+        userId: _accountA,
+        email: 'a@example.test',
+        isAccountOperator: false,
+      );
+      await expectLater(
+        controller.listOperatorAccounts(),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 403)),
+      );
+
+      expect(scope.accountOperator.value, isFalse);
+      expect(controller.listOperatorAccounts, throwsA(isA<StateError>()));
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+}
+
 MobileAuthController _controller({
   required _MemorySecureSession secure,
   required Map<String, LocalDatabase> databases,
@@ -961,6 +1108,10 @@ class _FakeApiFactory {
   };
   ApiSession? activeSession;
   final loginDeviceNames = <String?>[];
+
+  /// Ein älterer Server antwortet auf die Annahme nur mit 204.
+  bool acceptStartsSession = true;
+  final acceptRequests = <ApiAcceptInvitationRequest>[];
   bool rejectLogoutAll = false;
   int logoutAllCalls = 0;
 
@@ -999,6 +1150,34 @@ class _FakeApiClient extends ApiClient {
       expiresIn: 900,
       refreshToken: 'refresh',
     );
+  }
+
+  /// Die Einladung gilt für Konto B.
+  @override
+  Future<ApiTokenResponse?> acceptInvitation(
+    ApiAcceptInvitationRequest request,
+  ) async {
+    factory.acceptRequests.add(request);
+    if (!factory.acceptStartsSession || !request.startSession) return null;
+    factory.activeSession = factory.sessions[_accountB];
+    return const ApiTokenResponse(
+      accessToken: 'access',
+      expiresIn: 900,
+      refreshToken: 'refresh',
+    );
+  }
+
+  /// Wie der Server: Ohne Admin-Rolle antwortet die Kontoverwaltung mit 403.
+  @override
+  Future<List<ApiAccountSummary>> listAccounts() async {
+    if (factory.activeSession?.isAccountOperator != true) {
+      throw const ApiException(
+        statusCode: 403,
+        code: 'forbidden',
+        message: 'forbidden',
+      );
+    }
+    return const [];
   }
 
   @override

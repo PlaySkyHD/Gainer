@@ -406,8 +406,11 @@ class _InviteApi extends ApiClient {
         message: 'invalid',
       );
 
+  /// Wie ein älterer Server: Annahme mit 204, ohne Session.
   @override
-  Future<void> acceptInvitation(ApiAcceptInvitationRequest request) async {
+  Future<ApiTokenResponse?> acceptInvitation(
+    ApiAcceptInvitationRequest request,
+  ) async {
     acceptCalls++;
     await gate?.future;
     if (request.token == 'bad') {
@@ -418,6 +421,7 @@ class _InviteApi extends ApiClient {
       );
     }
     acceptedToken = request.token;
+    return null;
   }
 }
 

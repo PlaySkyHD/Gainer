@@ -496,6 +496,93 @@ void main() {
       }
     });
 
+    test('accepting an invitation signs in like a login; an older server answers 204', () async {
+      final requests = <String>[];
+      final server = await _TestApiServer.start((request) async {
+        requests.add('${request.method} ${request.uri.path}');
+        if (request.uri.path == '/api/v1/auth/invitations/accept') {
+          expect(request.headers.value('authorization'), isNull);
+          final body = jsonDecode(
+            await utf8.decoder.bind(request).join(),
+          ) as Map<String, dynamic>;
+          expect(body, {
+            'token': body['token'],
+            'password': 'first-password',
+            'startSession': true,
+            'deviceName': 'Gainer iPhone',
+          });
+          if (body['token'] == 'current-server') {
+            return _json(request, _tokens(1));
+          }
+          request.response.statusCode = HttpStatus.noContent;
+          return request.response.close();
+        }
+
+        if (request.uri.path == '/api/v1/auth/session') {
+          expect(request.headers.value('authorization'), 'Bearer access-1');
+          return _json(request, {
+            'userId': '33333333-3333-4333-8333-333333333333',
+            'email': 'invited@example.test',
+            'isAccountOperator': false,
+          });
+        }
+
+        if (request.uri.path.endsWith('/role') && request.method == 'PUT') {
+          expect(request.headers.value('authorization'), 'Bearer access-1');
+          expect(jsonDecode(await utf8.decoder.bind(request).join()), {
+            'isAccountOperator': true,
+          });
+          request.response.statusCode = HttpStatus.noContent;
+          return request.response.close();
+        }
+
+        request.response.statusCode = HttpStatus.notFound;
+        await request.response.close();
+      });
+      final secureStorage = _MemorySecureSession();
+      final api = ApiClient(
+        configuration: ApiConfiguration(
+          apiOrigin: server.origin,
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+      final sessions = ApiSessionService(
+        api: api,
+        secureStorage: secureStorage,
+      );
+
+      try {
+        final older = await sessions.acceptInvitation(
+          'older-server',
+          'first-password',
+        );
+        expect(older, isNull);
+        expect(api.hasDeviceSession, isFalse);
+        expect(secureStorage.checkpoint, isNull);
+
+        final session = await sessions.acceptInvitation(
+          'current-server',
+          'first-password',
+        );
+        expect(session?.email, 'invited@example.test');
+        expect(api.hasDeviceSession, isTrue);
+        final checkpointText = utf8.decode(secureStorage.checkpoint!);
+        expect(checkpointText, contains('refresh-1'));
+        expect(checkpointText, isNot(contains('first-password')));
+
+        await api.setAccountRole('22222222-2222-4222-8222-222222222222', true);
+        expect(requests, [
+          'POST /api/v1/auth/invitations/accept',
+          'POST /api/v1/auth/invitations/accept',
+          'GET /api/v1/auth/session',
+          'PUT /api/v1/account-operator/accounts/22222222-2222-4222-8222-222222222222/role',
+        ]);
+      } finally {
+        api.close();
+        await server.close();
+      }
+    });
+
     test('passkey sign-in stores the device session and a cancelled sheet sends nothing', () async {
       final requests = <String>[];
       final server = await _TestApiServer.start((request) async {
