@@ -10,6 +10,7 @@ using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -42,10 +43,14 @@ public sealed record WriteResult<T>(WriteStatus Status, string Summary, string? 
 /// <summary>
 /// Confirmation of tools that change or delete existing data. With a client that supports multi round-trip requests
 /// (MRTR) and elicitation the server asks the user directly; otherwise the first call returns a preview and a token
-/// that only a second call with the same operation may redeem. The token binds user, tool and the operation including
-/// the version shown, so a changed resource needs a new confirmation.
+/// that only a second call with the same operation may redeem. A client that cancels the question or retries without
+/// an answer, such as one that cannot show it, gets the preview and token too; only an explicit refusal declines. The
+/// token binds user, tool and the operation including the version shown, so a changed resource needs a new confirmation.
 /// </summary>
-public sealed class ConnectorConfirmations(IDataProtectionProvider dataProtection, TimeProvider timeProvider)
+public sealed class ConnectorConfirmations(
+    IDataProtectionProvider dataProtection,
+    TimeProvider timeProvider,
+    ILogger<ConnectorConfirmations> logger)
 {
     /// <summary>How long a confirmation token is valid.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
@@ -76,9 +81,17 @@ public sealed class ConnectorConfirmations(IDataProtectionProvider dataProtectio
         if (request.Params?.RequestState is { } state)
         {
             // The client retried an MRTR round trip: the state must be ours and the user must have agreed.
-            return Matches(state, userId, tool, MrtrPrefix + operation) && Accepted(request.Params.InputResponses)
+            ConfirmationAnswer answer = Answer(request.Params.InputResponses);
+            logger.ConfirmationAnswered(tool, answer);
+            if (answer == ConfirmationAnswer.Unanswered)
+            {
+                // Cancelled or not shown: nobody refused, so the assistant may ask in the conversation instead.
+                return Preview<T>(userId, tool, operation, question, null);
+            }
+
+            return answer == ConfirmationAnswer.Accepted && Matches(state, userId, tool, MrtrPrefix + operation)
                 ? null
-                : new WriteResult<T>(WriteStatus.Declined, "Nicht geändert: Die Bestätigung fehlt oder wurde abgelehnt.");
+                : new WriteResult<T>(WriteStatus.Declined, "Nicht geändert: Die Bestätigung wurde abgelehnt.");
         }
 
         if (confirmationToken is not null && Matches(confirmationToken, userId, tool, operation))
@@ -114,6 +127,12 @@ public sealed class ConnectorConfirmations(IDataProtectionProvider dataProtectio
                 Issue(userId, tool, MrtrPrefix + operation));
         }
 
+        return Preview<T>(userId, tool, operation, question, confirmationToken);
+    }
+
+    private WriteResult<T> Preview<T>(Guid userId, string tool, string operation, string question, string? confirmationToken)
+        where T : class
+    {
         string token = Issue(userId, tool, operation);
         string summary = confirmationToken is null
             ? question
@@ -121,17 +140,24 @@ public sealed class ConnectorConfirmations(IDataProtectionProvider dataProtectio
         return new WriteResult<T>(WriteStatus.ConfirmationRequired, summary, token);
     }
 
-    private static bool Accepted(IDictionary<string, InputResponse>? responses)
+    private static ConfirmationAnswer Answer(IDictionary<string, InputResponse>? responses)
     {
         if (responses is null || !responses.TryGetValue(InputKey, out InputResponse? response))
         {
-            return false;
+            return ConfirmationAnswer.Unanswered;
         }
 
         ElicitResult? result = response.Deserialize(InputResponse.ElicitResultJsonTypeInfo);
+        if (result is null || string.Equals(result.Action, "cancel", StringComparison.Ordinal))
+        {
+            return ConfirmationAnswer.Unanswered;
+        }
+
         return result is { IsAccepted: true, Content: { } content } &&
             content.TryGetValue(InputKey, out JsonElement value) &&
-            value.ValueKind == JsonValueKind.True;
+            value.ValueKind == JsonValueKind.True
+                ? ConfirmationAnswer.Accepted
+                : ConfirmationAnswer.Refused;
     }
 
     private string Issue(Guid userId, string tool, string operation) =>
@@ -336,4 +362,27 @@ internal static class McpWrites
     /// <summary>German date as the app shows it, e.g. „30.11.2026“.</summary>
     public static string Date(DateOnly date) =>
         date.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+/// <summary>What the user answered to a confirmation question sent through MRTR.</summary>
+internal enum ConfirmationAnswer
+{
+    /// <summary>Agreed to the change.</summary>
+    Accepted,
+
+    /// <summary>Declined, or accepted without agreeing.</summary>
+    Refused,
+
+    /// <summary>Cancelled or no answer, for example because the client could not show the question.</summary>
+    Unanswered,
+}
+
+internal static partial class ConnectorConfirmationLog
+{
+    /// <summary>Only the tool and the kind of answer: the question names values of the user.</summary>
+    [LoggerMessage(
+        EventId = 3201,
+        Level = LogLevel.Information,
+        Message = "Confirmation question of {Tool} answered: {Answer}")]
+    public static partial void ConfirmationAnswered(this ILogger logger, string tool, ConfirmationAnswer answer);
 }

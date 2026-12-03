@@ -496,7 +496,7 @@ public sealed partial class ConnectorFlowTests
         await RegisterPasskeyAsync(appClient, authenticator);
         await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
         OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
-        bool agree = false;
+        string reply = "decline";
         string? asked = null;
         var options = new McpClientOptions
         {
@@ -505,13 +505,13 @@ public sealed partial class ConnectorFlowTests
                 ElicitationHandler = (request, _) =>
                 {
                     asked = request?.Message;
-                    return ValueTask.FromResult(agree
+                    return ValueTask.FromResult(reply == "accept"
                         ? new ElicitResult
                         {
                             Action = "accept",
                             Content = new Dictionary<string, JsonElement> { ["confirm"] = JsonSerializer.SerializeToElement(true) },
                         }
-                        : new ElicitResult { Action = "decline" });
+                        : new ElicitResult { Action = reply });
                 },
             },
         };
@@ -521,13 +521,30 @@ public sealed partial class ConnectorFlowTests
         using (JsonDocument declined = await JsonAsync(mcp, "log_water", new() { ["totalMl"] = 1000 }))
         {
             Assert.AreEqual("Declined", declined.RootElement.GetProperty("status").GetString());
+            Assert.AreEqual(JsonValueKind.Null, declined.RootElement.GetProperty("confirmationToken").ValueKind);
         }
 
         Assert.Contains("1.000 ml", asked!);
-        agree = true;
-        (await WriteAsync(mcp, "log_water", new() { ["totalMl"] = 1000 })).Dispose();
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
-        Assert.AreEqual(1000, (await context.WaterIntakeDays.SingleAsync(TestContext.CancellationToken)).AmountMl);
+        Assert.AreEqual(500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+
+        // A client that cannot show the question cancels it: the assistant gets the preview and token instead.
+        reply = "cancel";
+        string token;
+        using (JsonDocument pending = await JsonAsync(mcp, "log_water", new() { ["totalMl"] = 1000 }))
+        {
+            Assert.AreEqual("ConfirmationRequired", pending.RootElement.GetProperty("status").GetString());
+            Assert.Contains("1.000 ml", pending.RootElement.GetProperty("summary").GetString()!);
+            token = pending.RootElement.GetProperty("confirmationToken").GetString()!;
+        }
+
+        Assert.AreEqual(500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+        (await WriteAsync(mcp, "log_water", new() { ["totalMl"] = 1000, ["confirmationToken"] = token })).Dispose();
+        Assert.AreEqual(1000, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
+
+        reply = "accept";
+        (await WriteAsync(mcp, "log_water", new() { ["totalMl"] = 1500 })).Dispose();
+        Assert.AreEqual(1500, (await context.WaterIntakeDays.AsNoTracking().SingleAsync(TestContext.CancellationToken)).AmountMl);
     }
 
     private async Task<OAuthTokens> ConnectWithScopeAsync(WebApplication app, SoftwarePasskeyAuthenticator authenticator, bool allowWrite)
