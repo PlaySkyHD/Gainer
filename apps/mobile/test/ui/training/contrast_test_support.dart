@@ -26,12 +26,14 @@ const allPalettes = <String, (GainerColors, bool)>{
 };
 
 /// [child] in der Palette aus [brightness] und [highContrast], wie unter
-/// `GainerDesign` in der App; [elevated] wie in einem Sheet.
+/// `GainerDesign` in der App; [elevated] wie in einem Sheet. [world] wählt
+/// die Farbwelt, etwa Mitternacht für Tönung und Glow (R5 D.6).
 Widget inPalette(
   Widget child, {
   required Brightness brightness,
   required bool highContrast,
   bool elevated = false,
+  GainerColorWorld world = GainerColorWorlds.standard,
 }) => CupertinoApp(
   theme: CupertinoThemeData(brightness: brightness),
   home: Builder(
@@ -39,6 +41,7 @@ Widget inPalette(
       data: MediaQuery.of(context)
           .copyWith(platformBrightness: brightness, highContrast: highContrast),
       child: GainerDesign(
+        colorWorld: world,
         child: Builder(
           builder: (context) => CupertinoPageScaffold(
             child: Center(
