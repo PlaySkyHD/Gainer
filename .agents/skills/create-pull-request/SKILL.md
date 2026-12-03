@@ -31,7 +31,9 @@ Nach Link-Änderung den Metadaten-Check am aktuellen Head neu auswerten. `script
 
 1. `gh run list --repo <owner/repo> --workflow issue-linkage.yml --event pull_request_target --commit <head> --limit 1 --json databaseId,status,conclusion` lesen.
 2. Läuft der Lauf noch, mit `gh run watch <id> --repo <owner/repo>` abwarten.
-3. Endet er nicht mit `success`, ihn mit `gh run rerun <id> --repo <owner/repo>` neu starten und erneut abwarten. Der neue Versuch prüft die aktuelle Zuordnung.
-4. Nur wenn für den Head kein `pull_request_target`-Lauf existiert, den Check per `gh workflow run issue-linkage.yml --repo <owner/repo> --ref main -f pr_number=<pr>` anstoßen.
+3. Endet er nicht mit `success`, ihn mit `gh run rerun <id> --repo <owner/repo>` neu starten und erneut abwarten. Der neue Versuch prüft die aktuelle Zuordnung. Endet der Lauf mit `startup_failure` oder lehnt GitHub den Rerun ab („cannot be rerun; its workflow file may be broken“), hat er keinen Job gestartet und keinen Check-Run am Head angelegt; weiter mit Schritt 4.
+4. Nur wenn für den Head kein `pull_request_target`-Lauf existiert oder keiner einen Job gestartet hat (`startup_failure`), den Check per `gh workflow run issue-linkage.yml --repo <owner/repo> --ref main -f pr_number=<pr>` anstoßen. Ein Lauf mit `startup_failure` läuft nicht mehr, der Dispatch bricht also keinen PR-Lauf ab. Ein Body-Edit startet nur einen weiteren PR-Lauf und hilft dabei nicht.
+
+Der Check hängt am jeweiligen Head. Nach jedem weiteren Push die Schritte 1 bis 4 am neuen Head wiederholen; solange der PR-Lauf mit `startup_failure` endet, braucht also jeder Push einen eigenen Dispatch.
 
 Ein Link-Änderungsereignis wird nicht als automatischer Workflow-Trigger vorausgesetzt. Vor erstmaliger Aufnahme des Workflows in main ist Dispatch noch nicht verfügbar; dann die verifizierte Zuordnung ausweisen und den Check nicht als live bestanden behaupten. Ergebnis enthält Issue-URL und manualLinkVerified zusätzlich zum PR. Ein bloßer Body-Link reicht nicht.
