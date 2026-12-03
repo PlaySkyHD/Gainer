@@ -506,10 +506,13 @@ class _DayCellState extends State<_DayCell> {
     );
   }
 
+  /// Der Stapel füllt die ganze Zelle, damit [_todayMarkBottom] vom
+  /// Zellenrand misst und der Strich unter der Zahl steht.
   Widget _withTodayMark(GainerColors colors, Widget number) => Stack(
     alignment: Alignment.center,
+    fit: StackFit.expand,
     children: [
-      number,
+      Center(child: number),
       Positioned(
         bottom: _todayMarkBottom,
         child: Container(

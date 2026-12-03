@@ -167,6 +167,11 @@ void main() {
         final mark = find.byKey(const ValueKey('gainer-calendar-today-mark'));
         expect(mark, findsOneWidget);
         expect(tester.getSize(mark), const Size(12, 2));
+        // Der Strich steht unter der Zahl, 5 pt über dem Zellenrand.
+        expect(
+          tester.getRect(mark).top,
+          greaterThanOrEqualTo(tester.getRect(find.text('2')).bottom),
+        );
         expect(
           (tester.widget<Container>(mark).decoration as BoxDecoration?)
                   ?.color ??
