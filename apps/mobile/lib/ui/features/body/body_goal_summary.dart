@@ -80,63 +80,29 @@ class BodyGoalSummary extends StatelessWidget {
   /// Zeitraum bis zum Zieldatum, z. B. „12 Wochen“.
   final String? period;
 
+  bool get _maintain => kind == BodyGoalKind.maintain;
+
+  static String _number(double? value) =>
+      value == null ? '–' : formatGermanNumber(value, maxDecimals: 1);
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final maintain = kind == BodyGoalKind.maintain;
     final start = startWeight;
     final target = targetWeight;
-    String number(double? value) =>
-        value == null ? '–' : formatGermanNumber(value, maxDecimals: 1);
     // Gewichte als Anzeige in Geist Mono (Spec 4.2, `readoutXL`), Wörter
     // und Pfeil in Geist, die Einheit klein auf der Grundlinie.
     final figure = GainerTypography.readoutXL.copyWith(
       color: colors.primaryText,
     );
-    final quiet = GainerTypography.title.copyWith(
-      color: colors.secondaryText,
-      fontWeight: FontWeight.w400,
-    );
-    final unitStyle = GainerTypography.unit(GainerTypography.readoutXL)
-        .copyWith(color: colors.secondaryText);
-    final kerning = GainerReadout.kerningFor(context, figure);
-    TextSpan weight(double? value) =>
-        GainerReadout.kernedSpan(number(value), kerning, style: figure);
     final hint = goalDirectionHint(kind, start, target);
-    final change = !maintain && hint == null && start != null && target != null
+    final change = !_maintain && hint == null && start != null && target != null
         ? formatWeightChange(start, target, unit)
         : null;
-    final complete = maintain
-        ? target != null
-        : start != null && target != null;
     final details = [?change, ?hint, ?period];
-    final spans = maintain
-        ? [
-            TextSpan(text: 'Halten bei ', style: quiet),
-            weight(target),
-            TextSpan(text: ' $unit', style: unitStyle),
-          ]
-        : [
-            weight(start),
-            TextSpan(
-              text: ' → ',
-              style: GainerTypography.largeTitle.copyWith(
-                color: colors.secondaryText,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-            weight(target),
-            TextSpan(text: ' $unit', style: unitStyle),
-          ];
     return Semantics(
       container: true,
-      label: [
-        if (maintain)
-          'Halten bei ${number(target)} $unit'
-        else
-          'Von ${number(start)} auf ${number(target)} $unit',
-        ...details,
-      ].join(', '),
+      label: [_summaryLabel(), ...details].join(', '),
       child: ExcludeSemantics(
         child: GainerCard(
           padding: const EdgeInsets.symmetric(
@@ -150,7 +116,7 @@ class BodyGoalSummary extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text.rich(
-                  TextSpan(children: spans),
+                  TextSpan(children: _spans(context, colors, figure)),
                   key: const ValueKey('body-goal-summary'),
                   textAlign: TextAlign.center,
                   maxLines: 1,
@@ -161,36 +127,85 @@ class BodyGoalSummary extends StatelessWidget {
                 const SizedBox(height: GainerSpacing.xs),
                 _DirectionHint(text: hint),
               ],
-              if (change != null || period != null) ...[
-                const SizedBox(height: GainerSpacing.xs),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: GainerSpacing.xs,
-                  runSpacing: GainerSpacing.xxs,
-                  children: [
-                    if (change != null)
-                      _Capsule(text: change, color: colors.accent),
-                    if (period != null)
-                      _Capsule(text: period!, color: colors.secondaryText),
-                  ],
-                ),
-              ] else if (!complete) ...[
-                const SizedBox(height: GainerSpacing.xs),
-                Text(
-                  maintain
-                      ? 'Gewicht eintragen'
-                      : 'Start- und Zielgewicht eintragen',
-                  textAlign: TextAlign.center,
-                  style: GainerTypography.label.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-              ],
+              ..._footer(colors, change),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// VoiceOver-Text der großen Zeile, ohne Veränderung und Zeitraum.
+  String _summaryLabel() => _maintain
+      ? 'Halten bei ${_number(targetWeight)} $unit'
+      : 'Von ${_number(startWeight)} auf ${_number(targetWeight)} $unit';
+
+  /// Große Zeile: „Halten bei 82,4 kg“ oder „84 → 78 kg“.
+  List<TextSpan> _spans(
+    BuildContext context,
+    GainerColors colors,
+    TextStyle figure,
+  ) {
+    final quiet = GainerTypography.title.copyWith(
+      color: colors.secondaryText,
+      fontWeight: FontWeight.w400,
+    );
+    final unitStyle = GainerTypography.unit(GainerTypography.readoutXL)
+        .copyWith(color: colors.secondaryText);
+    final kerning = GainerReadout.kerningFor(context, figure);
+    TextSpan weight(double? value) =>
+        GainerReadout.kernedSpan(_number(value), kerning, style: figure);
+    return _maintain
+        ? [
+            TextSpan(text: 'Halten bei ', style: quiet),
+            weight(targetWeight),
+            TextSpan(text: ' $unit', style: unitStyle),
+          ]
+        : [
+            weight(startWeight),
+            TextSpan(
+              text: ' → ',
+              style: GainerTypography.largeTitle.copyWith(
+                color: colors.secondaryText,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+            weight(targetWeight),
+            TextSpan(text: ' $unit', style: unitStyle),
+          ];
+  }
+
+  /// Unter der großen Zeile: Veränderung und Zeitraum als Kapseln oder,
+  /// solange ein Gewicht fehlt, die Bitte, es einzutragen.
+  List<Widget> _footer(GainerColors colors, String? change) {
+    final period = this.period;
+    if (change != null || period != null) {
+      return [
+        const SizedBox(height: GainerSpacing.xs),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: GainerSpacing.xs,
+          runSpacing: GainerSpacing.xxs,
+          children: [
+            if (change != null) _Capsule(text: change, color: colors.accent),
+            if (period != null)
+              _Capsule(text: period, color: colors.secondaryText),
+          ],
+        ),
+      ];
+    }
+    final complete = _maintain
+        ? targetWeight != null
+        : startWeight != null && targetWeight != null;
+    if (complete) return const [];
+    return [
+      const SizedBox(height: GainerSpacing.xs),
+      Text(
+        _maintain ? 'Gewicht eintragen' : 'Start- und Zielgewicht eintragen',
+        textAlign: TextAlign.center,
+        style: GainerTypography.label.copyWith(color: colors.secondaryText),
+      ),
+    ];
   }
 }
 

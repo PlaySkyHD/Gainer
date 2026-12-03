@@ -27,7 +27,7 @@ class ColorWorldPanels extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final worlds = GainerColorWorlds.all;
+    const worlds = GainerColorWorlds.all;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -12,29 +12,34 @@ typedef LicenseBlock = ({String text, bool heading});
 /// Absätze. Eine Zeile aus Versalien am Absatzanfang („DEFINITIONS“) wird
 /// Überschrift, ebenso ein Text zwischen Linien aus `---`. Wortlaut,
 /// Schreibung und Reihenfolge bleiben unverändert.
-List<LicenseBlock> parseLicenseText(String text) {
-  final blocks = <LicenseBlock>[];
-  for (final chunk in text.replaceAll('\r\n', '\n').split(_blankLine)) {
-    final lines = [
-      for (final line in chunk.split('\n'))
-        if (line.trim().isNotEmpty) line.trim(),
-    ];
-    final content = [
-      for (final line in lines)
-        if (!_rule.hasMatch(line)) line,
-    ];
-    if (content.isEmpty) continue;
-    if (content.length < lines.length) {
-      blocks.add((text: content.join(' '), heading: true));
-      continue;
-    }
-    var body = content;
-    if (content.length > 1 && _isHeading(content.first)) {
-      blocks.add((text: content.first, heading: true));
-      body = content.sublist(1);
-    }
-    blocks.add((text: body.join(' '), heading: false));
+List<LicenseBlock> parseLicenseText(String text) => [
+  for (final chunk in text.replaceAll('\r\n', '\n').split(_blankLine))
+    ..._parseChunk(chunk),
+];
+
+/// Blöcke eines Absatzes: keiner, wenn er leer ist; eine Überschrift, wenn
+/// er zwischen Linien steht; sonst Fließtext, davor gegebenenfalls die
+/// Überschrift aus seiner ersten Zeile.
+List<LicenseBlock> _parseChunk(String chunk) {
+  final lines = [
+    for (final line in chunk.split('\n'))
+      if (line.trim().isNotEmpty) line.trim(),
+  ];
+  final content = [
+    for (final line in lines)
+      if (!_rule.hasMatch(line)) line,
+  ];
+  if (content.isEmpty) return const [];
+  if (content.length < lines.length) {
+    return [(text: content.join(' '), heading: true)];
   }
+  var body = content;
+  final blocks = <LicenseBlock>[];
+  if (content.length > 1 && _isHeading(content.first)) {
+    blocks.add((text: content.first, heading: true));
+    body = content.sublist(1);
+  }
+  blocks.add((text: body.join(' '), heading: false));
   return blocks;
 }
 

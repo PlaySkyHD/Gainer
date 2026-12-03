@@ -1755,19 +1755,15 @@ Widget _numberRow(
   TextEditingController controller, {
   String? unit,
   String? errorText,
-  String placeholder = _emptyPlaceholder,
-  bool decimal = true,
   Key? fieldKey,
-  FocusNode? focusNode,
 }) => GainerTextFieldRow(
   label: label,
   controller: controller,
-  placeholder: placeholder,
+  placeholder: _emptyPlaceholder,
   unit: unit,
-  keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+  keyboardType: const TextInputType.numberWithOptions(decimal: true),
   errorText: errorText,
   fieldKey: fieldKey,
-  focusNode: focusNode,
 );
 
 /// Ladefehler oben im Tab: Rot mit Fehlersymbol (Spec 3.4), ohne getönte
