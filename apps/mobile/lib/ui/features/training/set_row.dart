@@ -235,9 +235,7 @@ class SetRow extends StatelessWidget {
             flex: SetGrid.valueFlex,
             child: _NumberInput<double>(
               label: setWeightLabel(kind, unit),
-              text: set.weightKg == null
-                  ? ''
-                  : formatWeight(set.weightKg!, unit),
+              text: _weightText(set.weightKg),
               placeholder: weightPlaceholder,
               recorded: recorded,
               maxChars: 5,
@@ -245,7 +243,7 @@ class SetRow extends StatelessWidget {
               focusNode: weightFocus,
               parse: (text, {required committing}) =>
                   _parseWeight(text, unit, committing: committing),
-              format: (value) => value == null ? '' : formatWeight(value, unit),
+              format: _weightText,
               onCommit: onWeightChanged,
               onFocusChanged: _focusChanged,
             ),
@@ -273,12 +271,12 @@ class SetRow extends StatelessWidget {
             flex: SetGrid.rirFlex,
             child: _NumberInput<double>(
               label: 'RIR',
-              text: set.rir == null ? '' : formatRir(set.rir!),
+              text: _rirText(set.rir),
               recorded: recorded,
               keyboard: const TextInputType.numberWithOptions(decimal: true),
               focusNode: rirFocus,
               parse: (text, {required committing}) => _parseRir(text),
-              format: (value) => value == null ? '' : formatRir(value),
+              format: _rirText,
               onCommit: onRirChanged,
               onFocusChanged: _focusChanged,
             ),
@@ -328,7 +326,13 @@ class SetRow extends StatelessWidget {
   }
 
   void _focusChanged(bool focused) => onEditingChanged?.call(focused);
+
+  /// Gewicht als Feldtext; ohne Wert leer.
+  String _weightText(double? kg) => kg == null ? '' : formatWeight(kg, unit);
 }
+
+/// RIR als Feldtext; ohne Wert leer.
+String _rirText(double? rir) => rir == null ? '' : formatRir(rir);
 
 /// Spaltenname des Gewichts je Übungsart.
 String setWeightLabel(ExerciseKind kind, WeightUnit unit) {
@@ -465,16 +469,17 @@ class _SetNumber extends StatelessWidget {
         : face;
   }
 
-  Widget _menuEntry(GainerMenuItem item) => CupertinoMenuItem(
-    key: item.key,
-    onPressed: item.onPressed,
-    isDestructiveAction: item.destructive,
-    subtitle: item.subtitle == null ? null : Text(item.subtitle!),
-    trailing: item.icon == null
-        ? null
-        : Icon(item.icon, color: item.destructive ? colors.destructive : null),
-    child: Text(item.label),
-  );
+  Widget _menuEntry(GainerMenuItem item) {
+    final iconColor = item.destructive ? colors.destructive : null;
+    return CupertinoMenuItem(
+      key: item.key,
+      onPressed: item.onPressed,
+      isDestructiveAction: item.destructive,
+      subtitle: item.subtitle == null ? null : Text(item.subtitle!),
+      trailing: item.icon == null ? null : Icon(item.icon, color: iconColor),
+      child: Text(item.label),
+    );
+  }
 }
 
 /// Status eines Satzes rechts in der Zeile, ein Quadrat 40 × 40 mit 52 pt
