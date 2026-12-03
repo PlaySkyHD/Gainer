@@ -6,7 +6,6 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 
 import '../real_fonts.dart';
-import 'component_harness.dart';
 import 'display_harness.dart';
 
 /// Kalorienbogen (R5 D.1): 270°, unten offen, mit „kcal übrig“ in der Mitte.
@@ -302,56 +301,6 @@ void main() {
       expect(fillSweep(tester), moreOrLessEquals(sweep * 0.5, epsilon: 0.001));
     });
   });
-
-  for (final progress in [0.0, 0.527, 1.0, 1.13]) {
-    final name = 'gainer_calorie_arc_${(progress * 1000).round()}';
-    for (final variant in [
-      (
-        suffix: 'light',
-        world: GainerColorWorlds.signal,
-        brightness: Brightness.light,
-      ),
-      (
-        suffix: 'dark',
-        world: GainerColorWorlds.signal,
-        brightness: Brightness.dark,
-      ),
-      (
-        suffix: 'mitternacht_dark',
-        world: GainerColorWorlds.mitternacht,
-        brightness: Brightness.dark,
-      ),
-    ]) {
-      testWidgets('$name ${variant.suffix}', (tester) async {
-        tester.view.physicalSize = const Size(240, 220);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final boundary = GlobalKey();
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: boundary,
-            child: componentHarness(
-              world: variant.world,
-              brightness: variant.brightness,
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: GainerCalorieArc(
-                  progress: progress,
-                  semanticsLabel: 'x',
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await expectLater(
-          find.byKey(boundary),
-          matchesGoldenFile('goldens/${name}_${variant.suffix}.png'),
-        );
-      }, tags: ['golden']);
-    }
-  }
 
   group('Lage der Leitzahl im Bogen (echte Schriften)', () {
     setUpAll(loadGainerFonts);

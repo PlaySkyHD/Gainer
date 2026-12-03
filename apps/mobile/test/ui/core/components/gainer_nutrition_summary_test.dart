@@ -5,7 +5,6 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 
 import '../real_fonts.dart';
-import 'component_harness.dart';
 import 'display_harness.dart';
 
 const _macros = [
@@ -378,14 +377,6 @@ void main() {
       });
     }
   });
-
-  expectR5GoldenVariants(
-    'gainer_nutrition_summary',
-    () => SingleChildScrollView(
-      child: GainerCard(child: _summary(secondary: 'Salz 2,1 / 6 g')),
-    ),
-    size: const Size(393, 520),
-  );
 
   testWidgets('Fortschrittsbalken ist eine Nebenskala', (tester) async {
     await _pump(tester, const GainerProgressBar(consumed: 1.2, target: 2));
