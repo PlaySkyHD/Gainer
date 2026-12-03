@@ -104,7 +104,7 @@ public sealed class AccountAdministrationApiTests
             string json = await raw.Content.ReadAsStringAsync(TestContext.CancellationToken);
             using JsonDocument document = JsonDocument.Parse(json);
             string[] fields = [.. document.RootElement[0].EnumerateObject().Select(property => property.Name)];
-            CollectionAssert.AreEquivalent(ExpectedListFields, fields);
+            Assert.AreSequenceEqual(ExpectedListFields, fields);
         }
 
         await AssertProblemAsync("account_not_active", SetRoleAsync(client, owner, pending.AccountId, true));
@@ -173,7 +173,7 @@ public sealed class AccountAdministrationApiTests
         try
         {
             HttpStatusCode[] statuses = [.. responses.Select(response => response.StatusCode).Order()];
-            CollectionAssert.AreEqual(OneSuccessOneConflict, statuses);
+            Assert.AreSequenceEqual(OneSuccessOneConflict, statuses);
             HttpResponseMessage refused = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
             using JsonDocument problem = JsonDocument.Parse(
                 await refused.Content.ReadAsStringAsync(TestContext.CancellationToken));
@@ -190,7 +190,7 @@ public sealed class AccountAdministrationApiTests
         await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
         IAccountDirectoryService directory = scope.ServiceProvider.GetRequiredService<IAccountDirectoryService>();
         IReadOnlyList<AccountIdentitySummary> accounts = await directory.ListAsync(TestContext.CancellationToken);
-        Assert.AreEqual(1, accounts.Count(account => account.IsAccountOperator));
+        Assert.ContainsSingle(account => account.IsAccountOperator, accounts);
     }
 
     [TestMethod]

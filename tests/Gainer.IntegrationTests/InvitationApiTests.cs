@@ -103,14 +103,17 @@ public sealed class InvitationApiTests
             anonymousAuth,
             "/api/v1/auth/invitations/accept",
             new AcceptInvitationRequest(token, InviteePassword, StartSession: true, DeviceName: "Test iPhone"));
-        Assert.AreEqual(HttpStatusCode.OK, accepted.StatusCode, await accepted.Content.ReadAsStringAsync());
-        TokenResponse tokens = await accepted.Content.ReadFromJsonAsync<TokenResponse>()
+        Assert.AreEqual(
+            HttpStatusCode.OK,
+            accepted.StatusCode,
+            await accepted.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        TokenResponse tokens = await accepted.Content.ReadFromJsonAsync<TokenResponse>(TestContext.CancellationToken)
             ?? throw new InvalidOperationException("The acceptance response was empty.");
 
         var inviteeAuth = new TestSession { AccessToken = tokens.AccessToken };
         using HttpResponseMessage session = await SendGetAsync(client, inviteeAuth, "/api/v1/auth/session");
         Assert.AreEqual(HttpStatusCode.OK, session.StatusCode);
-        SessionResponse account = await session.Content.ReadFromJsonAsync<SessionResponse>()
+        SessionResponse account = await session.Content.ReadFromJsonAsync<SessionResponse>(TestContext.CancellationToken)
             ?? throw new InvalidOperationException("The session response was empty.");
         Assert.AreEqual("direct@example.test", account.Email);
         Assert.IsFalse(account.IsAccountOperator);
