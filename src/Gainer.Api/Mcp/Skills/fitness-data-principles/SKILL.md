@@ -20,6 +20,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | Are my muscles trained evenly? | `get_muscle_volume` (`planned` or `trained`) | `list_training_plans` |
 | Am I eating to my targets? | `get_nutrition_averages` | `get_nutrition_days` for single days, `get_nutrition_targets` for the target history |
 | How are my weight, body fat, lean body mass, sleep and recovery? How active was I (steps, active energy)? | `list_check_ins` (lean body mass is everything but fat, not muscle mass) | `get_overview` for body fat and lean body mass over a period, `get_body_goals` for the goal |
+| How far am I from my goal? Am I on track? | `get_body_goals` (progress) | `get_overview` (goal.progress) |
 | How was my cardio? | `list_cardio_sessions` | `get_cardio_session` for heart rate, time in the target zone and HRV; `activityLabel` names the machine or sport (Rad-Ergometer, Laufen, Rudergerät …), so compare sessions of the same type; `source` `healthKit` marks a workout imported from Apple Health (`sourceName`, e.g. the watch) |
 | What are my age, height, sex, maximum or resting heart rate and weight unit in Gainer? | `get_profile` | `list_check_ins` for the body weight |
 | How much do I really burn? | `get_energy_expenditure` (observed from intake and weight trend, 28 days) | `get_nutrition_averages` for the intake, `list_check_ins` for the weights |
@@ -33,6 +34,7 @@ Before you give advice, call `get_user_memory`. It holds what the user told assi
 - Days are local days in Europe/Berlin, and periods end today unless the tool says otherwise. Name the period with every figure.
 - No check-in means no weight was logged that day. A day in `get_nutrition_days` with no entries and zero totals was not logged, not a day without food; such days do not count in the nutrition averages.
 - Do not call a trend from one or two values. Body weight swings from day to day; judge it by the weekly trend or by averages over at least two weeks. With fewer than three sessions the training analysis reports `InsufficientData`; say so instead of guessing.
+- Quote the verdict and remaining kg from progress instead of recomputing them; there is no forecast date.
 - Body fat in percent and lean body mass in kg come from a smart scale via Apple Health. A null value was not measured that day, never zero. Scale readings swing with hydration; judge them by the change over several weeks (`bodyComposition` in `get_overview`), not from day to day, and do not present them as a precise measurement.
 - In `get_nutrition_targets`, `origin: Calculated` means the target comes from Gainer's calorie calculator and the user saved it themselves; `reason` is the short explanation the app shows, and the derivation is in `derivation`. `Manual` targets were entered by the user. `recalculationHint` says why the app suggests recalculating today's calculated target (for example a weight change since the calculation); mention it when it fits, but recalculate only when the user asks.
 - Warm-up sets do not count in sets and volume unless the tool was asked to include them.
