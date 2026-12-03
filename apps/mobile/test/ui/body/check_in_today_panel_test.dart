@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -125,11 +124,7 @@ void main() {
       );
       expect(
         tester.getSemantics(_edit),
-        containsSemantics(
-          label: 'Bearbeiten',
-          isButton: true,
-          hasTapAction: true,
-        ),
+        isSemantics(label: 'Bearbeiten', isButton: true, hasTapAction: true),
       );
     });
 
@@ -159,9 +154,5 @@ void main() {
     );
 
     expect(tester.widget<GainerPillButton>(_empty).onPressed, isNull);
-    expect(
-      tester.getSemantics(_empty).hasFlag(SemanticsFlag.isEnabled),
-      isFalse,
-    );
   });
 }

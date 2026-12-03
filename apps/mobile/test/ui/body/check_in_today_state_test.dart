@@ -312,7 +312,7 @@ void main() {
         // in K's `GainerSectionHeader` mit ihr (kein eigener Container),
         // deshalb nur der Anfang der Beschriftung.
         final node = tester.getSemantics(_sansTitle(title));
-        expect(node.hasFlag(SemanticsFlag.isHeader), isTrue, reason: title);
+        expect(node.flagsCollection.isHeader, isTrue, reason: title);
         expect(node.label, startsWith(title));
       }
     });
