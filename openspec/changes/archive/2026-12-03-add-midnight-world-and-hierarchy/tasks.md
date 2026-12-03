@@ -54,8 +54,16 @@
 - [x] 6b.4 Sichtbare Aktion „Notiz“ je Übung, Satzmenü an der Satznummer erkennbar („Notiz zum Satz“)
 - [x] 6b.5 „−15 s“ in der kompakten Pausenleiste, nie unter 0
 
+## 6c. Korrekturrunde nach Council-Runde 4
+
+- [x] 6c.1 Graphit dunkel mit Limette-Akzenttext und getönten erledigten Sätzen; kompakter Kalorienbogen in der Übersicht; Zieldatum-Schnellwahl und Segmente wachsen mit der Textgröße; deckende Pull-down-Menüs
+- [x] 6c.2 „Notiz zum Satz“ am aktuellen Satz, „Übungsnotiz“, Satznummer als Taste; Pausenleiste wächst mit der Textgröße; „Mit Vorwerten beenden“, Abschluss der Zusammenfassung fest unten; „Sichern“ in Plan- und Übungseditor
+- [x] 6c.3 Check-in ohne doppeltes Gewicht, eine Laufanzeige, Cardio-Live in Warnfarbe außerhalb der Zone, Farbwelt als Einzelauswahl
+- [x] 6c.4 „Rückgängig“ nach schnellem Hinzufügen, „+“ bei gespeicherten Gerichten, Protein nicht doppelt im Mengenschritt, „Wasser erfassen“ im Menü
+- [x] 6c.5 Makro-Raster am anderen Tag, alle Goldens neu, voller Lauf grün
+
 ## 7. Abschluss
 
 - [x] 7.1 Prüfpunkt R5-1 (Screenshots, Besitzer: „Passt, weiter“)
-- [ ] 7.3 Council-Runde mit Screenshots in Graphit und Mitternacht
-- [ ] 7.2 `openspec validate --specs --strict` nach dem Archivieren
+- [x] 7.3 Council-Runde 4 mit Screenshots in Graphit und Mitternacht (Sol 8,7, Opus 8,6, keine Blocker)
+- [x] 7.2 `openspec validate --specs --strict` nach dem Archivieren
