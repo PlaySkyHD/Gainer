@@ -13,8 +13,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import github_api  # noqa: E402
 
-VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+VERSION = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 SHA = re.compile(r"[0-9a-f]{40}")
+TAG_REF = "refs/tags/"
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BASE_VERSION = (0, 1, 0)  # pubspec.yaml version used by the manual uploads before the first release
 SKILL_HINT = "Prepare the release with the agent skill 'release'."
@@ -40,9 +41,10 @@ def tag_versions(request, repo):
     tags = {}
     for ref in refs:
         name = ref.get("ref", "") if isinstance(ref, dict) else ""
-        version = parse_version(name.removeprefix("refs/tags/"))
-        if name.startswith("refs/tags/") and version:
-            tags[name.removeprefix("refs/tags/")] = version
+        tag = name.removeprefix(TAG_REF)
+        version = parse_version(tag)
+        if name.startswith(TAG_REF) and version:
+            tags[tag] = version
     return tags
 
 
@@ -94,7 +96,7 @@ def tag_target(request, repo, version):
     if not isinstance(refs, list):
         raise GuardError("Could not read the release tag.")
     for ref in refs:
-        if isinstance(ref, dict) and ref.get("ref") == f"refs/tags/{version}":
+        if isinstance(ref, dict) and ref.get("ref") == TAG_REF + version:
             return ref.get("object", {}).get("sha")
     return None
 
@@ -105,7 +107,7 @@ def publish(request, repo, version, sha, release_id):
     # A rerun of this job after a partial publish finds the tag already on the SHA.
     existing = tag_target(request, repo, version)
     if existing is None:
-        request("POST", f"repos/{repo}/git/refs", {"ref": f"refs/tags/{version}", "sha": sha})
+        request("POST", f"repos/{repo}/git/refs", {"ref": TAG_REF + version, "sha": sha})
     elif existing != sha:
         raise GuardError(f"The tag {version} already exists and points to {existing}, not {sha}.")
     request("PATCH", f"repos/{repo}/releases/{release_id}", {"draft": False})

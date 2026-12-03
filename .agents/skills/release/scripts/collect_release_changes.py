@@ -14,11 +14,12 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 import github_api  # noqa: E402
 
-TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 PROPOSAL = re.compile(r"openspec/changes/archive/([^/]+)/proposal\.md")
 ARCHIVE_GLOB = "openspec/changes/archive/*/proposal.md"
 DATE_PREFIX = re.compile(r"\d{4}-\d{2}-\d{2}-")
-PUBSPEC_VERSION = re.compile(r"(?m)^version:\s*([0-9]+)\.([0-9]+)\.([0-9]+)(?:\+[0-9]+)?\s*$")
+PUBSPEC_VERSION = re.compile(r"(?m)^version:\s*(\d+)\.(\d+)\.(\d+)(?:\+\d+)?\s*$")
+SHA = re.compile(r"[0-9a-f]{40}")
 REPO_URL = re.compile(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 
 
@@ -31,6 +32,16 @@ def git(cwd, *args):
     if result.returncode != 0:
         raise CollectError(f"git {args[0]} failed: {result.stderr.strip()[:500]}")
     return result.stdout
+
+
+def resolve_commit(cwd, target):
+    """Resolve the user-supplied target over stdin, so it never becomes a git argument."""
+    result = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"], cwd=cwd,
+                            input=f"{target}^{{commit}}\n", capture_output=True, text=True, timeout=120)
+    fields = result.stdout.split()
+    if result.returncode != 0 or len(fields) != 2 or fields[1] != "commit" or not SHA.fullmatch(fields[0]):
+        raise CollectError(f"git rev-parse failed: unknown target {target!r}")
+    return fields[0]
 
 
 def resolve_repo(cwd, repo):
@@ -122,7 +133,7 @@ def pulls_without_change(cwd, request, repo, start, target_sha):
 
 
 def collect(cwd, target, repo, request):
-    target_sha = git(cwd, "rev-parse", "--verify", "--end-of-options", f"{target}^{{commit}}").strip()
+    target_sha = resolve_commit(cwd, target)
     tag, tag_version = last_tag(cwd, target_sha)
     tag_sha = git(cwd, "rev-list", "-n", "1", tag).strip() if tag else None
     commits = int(git(cwd, "rev-list", "--count", f"{tag}..{target_sha}" if tag else target_sha).strip())
