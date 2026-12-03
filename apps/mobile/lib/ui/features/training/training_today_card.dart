@@ -112,7 +112,7 @@ class TrainingTodayCard extends StatelessWidget {
       return KeyedSubtree(
         key: _todayCardKey,
         child: _Resume(
-          kicker: _panel ? 'Läuft · Training' : 'Läuft',
+          kicker: _labels.running,
           running: running,
           onResume: onResume,
           clock: clock,
@@ -143,33 +143,23 @@ class TrainingTodayCard extends StatelessWidget {
       _openActions(context, actionable);
     }
 
-    final Widget card;
-    if (open.isNotEmpty) {
-      card = _OpenToday(
-        kicker: _panel ? _todayKennung : 'Heute',
-        name: name,
-        exercises: _exerciseLine(open.first.planId),
-        lines: lines,
-        menu: menu,
-        start: _panel ? 'Training starten' : 'Starten',
-        onStart: () => onStart(open.first.planId),
-      );
-    } else if (_panel) {
-      card = _PanelToday(
-        menu: menu,
-        child: _panelBody(done.isNotEmpty, name: name, lines: lines),
-      );
-    } else {
-      card = GainerCard(
-        child: _content(
-          colors,
-          title: _Title(eyebrow: eyebrow, name: name),
-          lines: lines,
-          showDoneIcon: done.isNotEmpty,
-          menu: menu,
-        ),
-      );
-    }
+    final card = open.isEmpty
+        ? _quietCard(
+            colors,
+            done: done.isNotEmpty,
+            title: _Title(eyebrow: eyebrow, name: name),
+            lines: lines,
+            menu: menu,
+          )
+        : _OpenToday(
+            kicker: _labels.today,
+            name: name,
+            exercises: _exerciseLine(open.first.planId),
+            lines: lines,
+            menu: menu,
+            start: _labels.start,
+            onStart: () => onStart(open.first.planId),
+          );
     if (actionable.isEmpty) {
       return KeyedSubtree(key: _todayCardKey, child: card);
     }
@@ -193,6 +183,43 @@ class TrainingTodayCard extends StatelessWidget {
     );
   }
 
+  /// Beschriftungen des Jetzt-Panels je Aufbau: Kicker heute und laufend,
+  /// Signaltaste.
+  ({String today, String running, String start}) get _labels => _panel
+      ? (
+          today: _todayKennung,
+          running: 'Läuft · Training',
+          start: 'Training starten',
+        )
+      : (today: _todayLabel, running: 'Läuft', start: 'Starten');
+
+  /// Ohne offenes Training: im Panel die kompakte Zeile, im Trainings-Tab
+  /// die Karte mit „Heute erledigt: Push“ bzw. „Ruhetag · …“; beide ohne
+  /// Taste und ohne Glow.
+  Widget _quietCard(
+    GainerColors colors, {
+    required bool done,
+    required _Title title,
+    required List<String> lines,
+    required Widget? menu,
+  }) {
+    if (_panel) {
+      return _PanelToday(
+        menu: menu,
+        child: _panelBody(done, name: title.name, lines: lines),
+      );
+    }
+    return GainerCard(
+      child: _content(
+        colors,
+        title: title,
+        lines: lines,
+        showDoneIcon: done,
+        menu: menu,
+      ),
+    );
+  }
+
   /// Inhalt des Panels ohne offenes Training: die kompakte Zeile „Push ·
   /// erledigt“ bzw. „Ruhetag“.
   Widget _panelBody(
@@ -205,7 +232,7 @@ class TrainingTodayCard extends StatelessWidget {
     }
     return _CompactToday(
       done: false,
-      title: 'Ruhetag',
+      title: _restLabel,
       subtitle: _restSubtitle(),
       lines: lines,
     );
@@ -303,7 +330,7 @@ class TrainingTodayCard extends StatelessWidget {
     final String name;
     final lines = <String>[];
     if (open.isNotEmpty) {
-      eyebrow = 'Heute';
+      eyebrow = _todayLabel;
       name = open.first.planName;
       if (open.length > 1) {
         lines.add('Danach: ${open.skip(1).map((t) => t.planName).join(', ')}');
@@ -315,7 +342,7 @@ class TrainingTodayCard extends StatelessWidget {
       eyebrow = 'Heute erledigt';
       name = done.map((t) => t.planName).join(', ');
     } else {
-      eyebrow = 'Ruhetag';
+      eyebrow = _restLabel;
       name = _restTitle();
     }
     for (final training in away) {
@@ -347,7 +374,7 @@ class TrainingTodayCard extends StatelessWidget {
     }
     final chosen = await showGainerActionSheet<ScheduledTraining>(
       context: context,
-      title: 'Heute',
+      title: _todayLabel,
       groups: [
         [
           for (final training in actionable)
@@ -369,7 +396,7 @@ class TrainingTodayCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Heute',
+            _todayLabel,
             style: GainerTypography.cardTitle.copyWith(
               color: colors.primaryText,
             ),
@@ -391,6 +418,12 @@ const _setupHint = 'Lege fest, an welchen Tagen du welchen Plan trainierst.';
 
 /// Kennung der Karte im Panel.
 const _todayKennung = 'Heute · Training';
+
+/// Kicker im Trainings-Tab, Titel ohne Rhythmus und des Aktions-Sheets.
+const _todayLabel = 'Heute';
+
+/// Titel am Ruhetag.
+const _restLabel = 'Ruhetag';
 
 /// Schlüssel der ganzen Karte, unabhängig von Zustand und Aufbau.
 const _todayCardKey = ValueKey('training-today-card');
@@ -653,7 +686,7 @@ class _Title extends StatelessWidget {
     final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     if (!stacked) {
       // Der Ruhetag nennt den nächsten Tag mit Mittelpunkt statt Doppelpunkt.
-      final separator = eyebrow == 'Ruhetag' ? ' · ' : ': ';
+      final separator = eyebrow == _restLabel ? ' · ' : ': ';
       return Text('$eyebrow$separator$name', style: style);
     }
     return Column(
