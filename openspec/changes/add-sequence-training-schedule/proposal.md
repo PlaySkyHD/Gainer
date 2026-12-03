@@ -29,6 +29,7 @@ Keine.
 - `nutrition-targets`: automatische Tagesart im Modus Reihenfolge.
 - `overview`: Kalender und Plan-Karte im Modus Reihenfolge.
 - `offline-sync`: Protokoll 11 für den Rhythmus.
+- `training-statistics`: Fixture-Parität für „als Nächstes“ und Wochenfortschritt.
 - `ai-connector`: Rhythmus-Tools und Skill `training-plan-builder` mit Modus Reihenfolge; Schreiben des Rhythmus ab Protokoll 11.
 
 ## Impact

@@ -70,7 +70,7 @@ Für „als Nächstes dran“ MUST nur ein beendetes, nicht gelöschtes Krafttra
 
 ### Requirement: Überspringen und als Nächstes festlegen
 
-In der Reihenfolge SHALL die Heute-Karte genau die Tagesaktionen „Überspringen“ und „Als Nächstes festlegen“ anbieten. „Überspringen“ MUST den nächsten aktiven Plan nach dem fälligen festlegen, „Als Nächstes festlegen“ einen gewählten aktiven Plan der Liste. Beide wirken ohne weiteres Sheet und werden wie jede Rhythmusänderung offline gespeichert und synchronisiert.
+In der Reihenfolge SHALL die Heute-Karte genau die Tagesaktionen „Überspringen“ und „Als Nächstes festlegen“ anbieten. „Überspringen“ MUST den nächsten aktiven Plan nach dem fälligen festlegen, „Als Nächstes festlegen“ einen gewählten aktiven Plan der Liste. Im Pull-down-Menü der Taste „…“ wirken beide ohne weiteres Sheet. Beide werden wie jede Rhythmusänderung offline gespeichert und synchronisiert.
 
 #### Scenario: Überspringen
 - **GIVEN** die Reihenfolge A, B, C und B ist als Nächstes dran
@@ -81,6 +81,11 @@ In der Reihenfolge SHALL die Heute-Karte genau die Tagesaktionen „Überspringe
 - **GIVEN** die Reihenfolge A, B, C und B ist als Nächstes dran
 - **WHEN** der Nutzer auf der Heute-Karte „…“ tippt
 - **THEN** zeigt das Menü unter der Überschrift „Als Nächstes festlegen“ A, B und C mit Haken bei B, keine Aktion „Verschieben“ oder „Nachholen“, und die Wahl von A wirkt sofort
+
+#### Scenario: Kontext-Sheet
+- **GIVEN** die Reihenfolge A, B, C und B ist als Nächstes dran
+- **WHEN** der Nutzer die Heute-Karte lange drückt oder die VoiceOver-Aktion „Tagesaktionen“ wählt
+- **THEN** öffnet sich das Kontext-Sheet mit „Überspringen“ und „Als Nächstes festlegen…“, das wie „Verschieben…“ zur Auswahl der Pläne mit Haken bei B führt
 
 #### Scenario: Festlegung abgelöst
 - **GIVEN** die Reihenfolge A, B, C und der Nutzer hat C als Nächstes festgelegt

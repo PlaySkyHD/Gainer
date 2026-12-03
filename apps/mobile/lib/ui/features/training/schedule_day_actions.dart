@@ -115,6 +115,65 @@ List<GainerMenuSection> sequenceMenuSections(
   ];
 }
 
+/// Auswahl im Kontext-Sheet der Reihenfolge.
+enum _SequenceChoice { skip, setNext }
+
+/// Kontext-Sheet der Reihenfolge für langes Drücken und die VoiceOver-Aktion
+/// „Tagesaktionen“: dieselben Aktionen wie [sequenceMenuSections].
+/// „Überspringen“ nennt den dann folgenden Plan als Hinweis; „Als Nächstes
+/// festlegen…“ öffnet wie „Verschieben…“ ein zweites Sheet mit den aktiven
+/// Plänen der Liste, der aktuelle mit Haken. Liefert die gewählte Aktion oder
+/// null ohne Auswahl bzw. wenn nichts dran ist.
+Future<SequenceAction?> chooseSequenceAction(
+  BuildContext context,
+  TrainingScheduleProjection projection,
+) async {
+  final current = projection.nextInSequence();
+  if (current == null) return null;
+  final skipTarget = projection.sequenceSkipTarget();
+  final chosen = await showGainerActionSheet<_SequenceChoice>(
+    context: context,
+    title: 'Als Nächstes: ${projection.planName(current)}',
+    groups: [
+      [
+        if (skipTarget != null)
+          GainerSheetAction(
+            label: 'Überspringen',
+            icon: CupertinoIcons.forward_end,
+            value: _SequenceChoice.skip,
+            hint: 'Danach: ${projection.planName(skipTarget)}',
+          ),
+        const GainerSheetAction(
+          label: 'Als Nächstes festlegen…',
+          icon: CupertinoIcons.list_number,
+          value: _SequenceChoice.setNext,
+        ),
+      ],
+    ],
+  );
+  if (chosen == null || !context.mounted) return null;
+  if (chosen == _SequenceChoice.skip) return SequenceAction.skip(current);
+
+  final planId = await showGainerActionSheet<String>(
+    context: context,
+    title: 'Als Nächstes festlegen',
+    groups: [
+      [
+        for (final planId in projection.sequencePlans)
+          GainerSheetAction(
+            label: projection.planName(planId),
+            icon: planId == current
+                ? CupertinoIcons.checkmark
+                : CupertinoIcons.flame,
+            value: planId,
+            hint: planId == current ? 'Ist gerade als Nächstes dran.' : null,
+          ),
+      ],
+    ],
+  );
+  return planId == null ? null : SequenceAction.setNext(planId);
+}
+
 /// Führt eine Tagesaktion der Reihenfolge sofort aus, ohne weiteres Sheet.
 /// Hat sich „als Nächstes“ seit dem Öffnen geändert, erklärt ein Hinweis,
 /// dass nichts geändert wurde. Liefert true, wenn neu geladen werden soll.

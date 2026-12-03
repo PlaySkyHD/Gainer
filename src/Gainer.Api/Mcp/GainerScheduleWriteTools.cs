@@ -42,7 +42,7 @@ public sealed class GainerScheduleWriteTools(
         "before startDate; in a cycle startSlot is the slot on startDate. Sequence only: nextPlanId or nextPlanName " +
         "sets the plan due next from now on (to skip a plan or choose another; omitted keeps the current choice while " +
         "its plan stays in the list, until the next finished workout from the list replaces it) and weeklyGoal the " +
-        "training days per week, 1 to 7 (omitted: no goal). A new rhythm drops all shifts and moved or " +
+        "training days per week, 1 to 7 (omitted keeps the current goal, 0 removes it). A new rhythm drops all shifts and moved or " +
         "skipped workouts of the old one; the same rhythm again changes nothing." + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> SaveTrainingSchedule(
         RequestContext<CallToolRequestParams> request,
@@ -53,7 +53,7 @@ public sealed class GainerScheduleWriteTools(
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         [Description("Sequence only: ID of the plan due next, one of the slots.")] Guid? nextPlanId = null,
         [Description("Sequence only: name of the plan due next instead of nextPlanId.")] string? nextPlanName = null,
-        [Description("Sequence only: training days per week, 1 to 7; omitted for no goal.")] int? weeklyGoal = null,
+        [Description("Sequence only: training days per week, 1 to 7; omitted keeps the current goal, 0 removes it.")] int? weeklyGoal = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(slots);
@@ -71,15 +71,16 @@ public sealed class GainerScheduleWriteTools(
         TrainingScheduleSnapshot? live = stored is { IsDeleted: false } ? stored.Schedule : null;
         Guid?[] planIds = SlotPlans(parsed, slots, startSlot, all, live);
         Guid? chosenNext = choosesNext ? NextPlan(nextPlanId, nextPlanName, planIds, all) : null;
-        if (live is not null && !choosesNext && SameRhythm(live, parsed, planIds, start, startSlot, today, weeklyGoal))
+        int? goal = WeeklyGoal(parsed, weeklyGoal, live);
+        if (live is not null && !choosesNext && SameRhythm(live, parsed, planIds, start, startSlot, today, goal))
         {
             return new WriteResult<TrainingScheduleWriteResult>(WriteStatus.Unchanged, "Der Rhythmus war schon so festgelegt.");
         }
 
         TrainingScheduleValues values = NewValues(
-            stored?.Schedule.ScheduleId ?? Guid.NewGuid(), parsed, planIds, start, startSlot, live, chosenNext, weeklyGoal);
+            stored?.Schedule.ScheduleId ?? Guid.NewGuid(), parsed, planIds, start, startSlot, live, chosenNext, goal);
         if (live is not null && confirmations.Check<TrainingScheduleWriteResult>(request, UserId(),
-                ReplaceOperation(live, values, choosesNext), ReplaceQuestion(values, parsed, startSlot, all),
+                ReplaceOperation(live, values, choosesNext), ReplaceQuestion(live, values, parsed, startSlot, all),
                 confirmationToken) is { } pending)
         {
             return pending;
@@ -424,10 +425,21 @@ public sealed class GainerScheduleWriteTools(
             throw new McpException("nextPlanId, nextPlanName and weeklyGoal belong to the mode Sequence only.");
         }
 
-        return weeklyGoal is < TrainingScheduleValidation.MinimumWeeklyGoal or > TrainingScheduleValidation.MaximumWeeklyGoal
-            ? throw new McpException("weeklyGoal must be between 1 and 7 training days.")
+        return weeklyGoal is not 0 and (< TrainingScheduleValidation.MinimumWeeklyGoal or > TrainingScheduleValidation.MaximumWeeklyGoal)
+            ? throw new McpException("weeklyGoal must be between 1 and 7 training days, or 0 to remove the goal.")
             : choosesNext;
     }
+
+    /// <summary>
+    /// Weekly goal a sequence gets: an omitted goal keeps the stored one (so choosing the next plan keeps it), 0 removes it.
+    /// </summary>
+    private static int? WeeklyGoal(TrainingScheduleMode mode, int? weeklyGoal, TrainingScheduleSnapshot? live) =>
+        mode != TrainingScheduleMode.Sequence ? null : weeklyGoal switch
+        {
+            null => live is { Mode: TrainingScheduleModes.Sequence } ? live.WeeklyGoal : null,
+            0 => null,
+            _ => weeklyGoal,
+        };
 
     /// <summary>
     /// Binds the confirmation of a replacement to the stored version and the new rhythm. The time of a chosen next plan
@@ -438,6 +450,7 @@ public sealed class GainerScheduleWriteTools(
             string.Join(',', values.Slots.Select(slot => slot.PlanId)), choosesNext ? values.NextPlanId : "keep", values.WeeklyGoal);
 
     private static string ReplaceQuestion(
+        TrainingScheduleSnapshot live,
         TrainingScheduleValues values,
         TrainingScheduleMode mode,
         int startSlot,
@@ -447,7 +460,9 @@ public sealed class GainerScheduleWriteTools(
         string startDay = mode == TrainingScheduleMode.Cycle ? $", an diesem Tag {SlotName(planIds[startSlot], plans)}" : string.Empty;
         return $"Trainingsrhythmus ersetzen durch {Rhythm(mode, planIds, plans)} ab {McpWrites.Date(values.ValidFrom)}" +
             startDay + SequenceText(values, plans) +
-            "? Verschiebungen und verlegte oder übersprungene Trainings des bisherigen Rhythmus entfallen.";
+            (mode == TrainingScheduleMode.Sequence && live.Mode == TrainingScheduleModes.Sequence
+                ? "?"
+                : "? Verschiebungen und verlegte oder übersprungene Trainings des bisherigen Rhythmus entfallen.");
     }
 
     /// <summary>A sequence names every plan once and has no rest days.</summary>

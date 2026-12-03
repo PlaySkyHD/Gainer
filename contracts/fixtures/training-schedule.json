@@ -11,7 +11,7 @@
     "nextPlanned: erstes Training mit status planned an einem der 60 Tage nach today. effectiveCycleIndex: nur Zyklus; Slot von today, an einem pausierten Tag (Slot des nächsten nicht pausierten Tags − Abstand) modulo Slotzahl.",
     "Pläne heißen wie ihre planId; Plan-, Trainings- und Ausnahme-IDs sind lesbare Namen, die die Tests auf IDs abbilden.",
     "Reihenfolge (sequence): plant keinen Tag; jeder Tag ist wie ohne Rhythmus none ohne Trainings, nextPlanned und effectiveCycleIndex sind null, automaticDayKind folgt nur beendeten Trainings.",
-    "nextInSequence (nur sequence, sonst null): W = beendetes, nicht gelöschtes Training mit dem spätesten endedAtUtc (bei Gleichstand größte workoutId), dessen sourcePlanId in den Slots steht (auch archiviert); vor validFrom zählt mit. Ist nextPlanId aktiv und (kein W oder nextSetAtUtc > W.endedAtUtc), gilt nextPlanId. Sonst ab dem Slot nach W zyklisch der erste aktive Plan; ohne W der erste aktive Slot; ohne aktiven Plan null.",
+    "nextInSequence (nur sequence, sonst null): W = beendetes, nicht gelöschtes Training mit dem spätesten endedAtUtc (bei Gleichstand die größte workoutId, verglichen als kleingeschriebene GUID-Zeichenkette), dessen sourcePlanId in den Slots steht (auch archiviert); vor validFrom zählt mit. Ist nextPlanId aktiv und (kein W oder nextSetAtUtc > W.endedAtUtc), gilt nextPlanId. Sonst ab dem Slot nach W zyklisch der erste aktive Plan; ohne W der erste aktive Slot; ohne aktiven Plan null.",
     "weekProgress (nur sequence mit weeklyGoal, sonst null): weekStart = Montag der Woche von today; done = Anzahl lokaler Tage von weekStart bis today mit mindestens einem beendeten, nicht gelöschten Training (mit oder ohne Plan); goal = weeklyGoal."
   ],
   "cases": [
@@ -1730,6 +1730,80 @@
           }
         ],
         "nextInSequence": "B",
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "reihenfolge-gleichstand-endzeit",
+      "description": "Reihenfolge Push, Pull, Legs: zwei Trainings enden gleichzeitig; die größere workoutId (Pull) gilt als letztes -> als Nächstes Legs. IDs sind GUIDs, damit beide Implementierungen dieselbe Ordnung vergleichen.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        },
+        {
+          "planId": "Pull",
+          "name": "Pull",
+          "isArchived": false
+        },
+        {
+          "planId": "Legs",
+          "name": "Legs",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "Push",
+          "Pull",
+          "Legs"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": null,
+        "nextSetAtUtc": null,
+        "weeklyGoal": null
+      },
+      "workouts": [
+        {
+          "workoutId": "f0000000-0000-0000-0000-000000000000",
+          "startedAtUtc": "2026-10-20T16:00:00Z",
+          "endedAtUtc": "2026-10-20T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "Pull"
+        },
+        {
+          "workoutId": "00000000-0000-0000-0000-00000000000a",
+          "startedAtUtc": "2026-10-20T16:00:00Z",
+          "endedAtUtc": "2026-10-20T17:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "Push"
+        }
+      ],
+      "from": "2026-10-20",
+      "through": "2026-10-20",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "Legs",
         "weekProgress": null
       }
     }

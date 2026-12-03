@@ -251,6 +251,78 @@ void main() {
       expect(outbox, hasLength(1));
     });
 
+    testWidgets('Langes Drücken öffnet das Kontext-Sheet der Reihenfolge', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final plans = await seedSequence();
+        await seedFinishedFromPlan(
+          harness,
+          plans[0],
+          DateTime.utc(2026, 10, 16, 16),
+        );
+        harness.now = DateTime.utc(2026, 10, 17, 9);
+      });
+      await pumpSection(tester);
+      expect(find.text('Als Nächstes: B'), findsOneWidget);
+
+      await tester.longPress(find.text('Als Nächstes: B'));
+      await settle(tester);
+      expect(find.text('Überspringen'), findsOneWidget);
+      expect(find.text('Danach: C'), findsOneWidget);
+      expect(find.text('Als Nächstes festlegen…'), findsOneWidget);
+      expect(find.textContaining('Verschieben'), findsNothing);
+
+      await tester.tap(find.text('Überspringen'));
+      await settle(tester);
+      expect(find.text('Als Nächstes: C'), findsOneWidget);
+
+      await tester.longPress(find.text('Als Nächstes: C'));
+      await settle(tester);
+      await tester.tap(find.text('Als Nächstes festlegen…'));
+      await settle(tester);
+      expect(find.text('Als Nächstes festlegen'), findsOneWidget);
+      expect(find.text('Ist gerade als Nächstes dran.'), findsOneWidget);
+      await tester.tap(find.text('A').last);
+      await settle(tester);
+      expect(find.text('Als Nächstes: A'), findsOneWidget);
+    });
+
+    testWidgets('VoiceOver-Aktion „Tagesaktionen“ öffnet das Kontext-Sheet', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.runAsync(seedSequence);
+      await pumpSection(tester);
+      expect(find.text('Als Nächstes: A'), findsOneWidget);
+
+      final node = tester.getSemantics(
+        find
+            .ancestor(
+              of: find.text('Als Nächstes: A'),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Semantics &&
+                    (widget.properties.customSemanticsActions?.keys.any(
+                          (action) => action.label == 'Tagesaktionen',
+                        ) ??
+                        false),
+              ),
+            )
+            .first,
+      );
+      final id = node.getSemanticsData().customSemanticsActionIds!.firstWhere(
+        (id) => CustomSemanticsAction.getAction(id)!.label == 'Tagesaktionen',
+      );
+      node.owner!.performAction(node.id, SemanticsAction.customAction, id);
+      await settle(tester);
+      expect(find.text('Überspringen'), findsOneWidget);
+      expect(find.text('Danach: C'), findsNothing);
+      expect(find.text('Danach: B'), findsOneWidget);
+      expect(find.text('Als Nächstes festlegen…'), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('Panel der Übersicht: Planname groß und Training starten', (
       tester,
     ) async {
@@ -457,6 +529,45 @@ void main() {
         ['A', 'C', 'B'],
       );
       semantics.dispose();
+    });
+
+    testWidgets('Ziehen am Griff ordnet die Pläne um', (tester) async {
+      await tester.runAsync(() => seedPlans(['A', 'B', 'C']));
+      await pumpSection(tester);
+      await openEditor(tester);
+      await tester.tap(find.text('Reihenfolge').first);
+      await settle(tester);
+
+      final handles = inEditor(find.byType(ReorderableDragStartListener));
+      expect(handles, findsNWidgets(3));
+      final rowHeight =
+          tester.getCenter(handles.at(1)).dy -
+          tester.getCenter(handles.at(0)).dy;
+      final gesture = await tester.startGesture(
+        tester.getCenter(handles.first),
+      );
+      await tester.pump();
+      for (var step = 0; step < 10; step++) {
+        await gesture.moveBy(Offset(0, rowHeight * 0.2));
+        await tester.pump();
+      }
+      await gesture.up();
+      await settle(tester);
+
+      expect(
+        tester.getTopLeft(inEditor(find.text('B')).first).dy,
+        lessThan(tester.getTopLeft(inEditor(find.text('A')).first).dy),
+      );
+      await tester.tap(saveButton());
+      await settle(tester);
+
+      final schedule = await readSchedule(tester);
+      final plans = await tester.runAsync(harness.repository.readPlans);
+      final names = {for (final p in plans!) p.planId: p.name};
+      expect(
+        [for (final s in schedule!.slots) names[s.planId]],
+        ['B', 'C', 'A'],
+      );
     });
 
     testWidgets('Als Nächstes wählen speichert eine Festlegung', (

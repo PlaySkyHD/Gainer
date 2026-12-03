@@ -39,7 +39,8 @@ enum TrainingTodayLayout {
 /// Taste und ohne aktiven Plan „Rhythmus bearbeiten“; mit Wochenziel
 /// zusätzlich den Wochenfortschritt. Das Menü „…“ bietet dort nur
 /// „Überspringen“ und „Als Nächstes festlegen“ und meldet die Wahl über
-/// [onSequenceAction].
+/// [onSequenceAction]; langes Drücken und die VoiceOver-Aktion
+/// „Tagesaktionen“ bieten dieselben Aktionen im Kontext-Sheet an.
 class TrainingTodayCard extends StatelessWidget {
   const TrainingTodayCard({
     required this.projection,
@@ -845,8 +846,41 @@ class _SequenceToday extends StatelessWidget {
         onStart: () => onStart(next),
       );
     }
-    if (panel) return _PanelToday(menu: menu, child: body);
-    return GainerCard(child: body);
+    final Widget card = panel
+        ? _PanelToday(menu: menu, child: body)
+        : GainerCard(child: body);
+    final handler = onAction;
+    if (menu == null || handler == null) return card;
+    return _withDayActions(context, card, handler);
+  }
+
+  /// Langes Drücken und die VoiceOver-Aktion „Tagesaktionen“ öffnen wie bei
+  /// der Karte im Wochenplan das Kontext-Sheet, hier mit den Aktionen der
+  /// Reihenfolge.
+  Widget _withDayActions(
+    BuildContext context,
+    Widget card,
+    ValueChanged<SequenceAction> handler,
+  ) {
+    Future<void> openActions() async {
+      GainerHaptics.confirm();
+      final action = await chooseSequenceAction(context, projection);
+      if (action != null) handler(action);
+    }
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: 'Tagesaktionen'): openActions,
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onLongPress: openActions,
+        child: card,
+      ),
+    );
   }
 }
 

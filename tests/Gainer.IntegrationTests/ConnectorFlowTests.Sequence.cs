@@ -124,18 +124,36 @@ public sealed partial class ConnectorFlowTests
             chosenAt = saved.NextSetAtUtc;
         }
 
-        // Saving the same plans without nextPlanId keeps the chosen plan; without weeklyGoal the goal is dropped.
-        await ConfirmAndWriteAsync(mcp, "save_training_schedule", new()
+        // Saving without nextPlanId keeps the chosen plan, and without weeklyGoal the goal: skipping must not drop it.
+        using (JsonDocument same = await JsonAsync(mcp, "save_training_schedule", new()
         {
             ["mode"] = "Sequence",
             ["slots"] = Json(new[] { new { planId = own.PushPlanId }, new { planId = own.PullPlanId } }),
-        });
+        }))
+        {
+            Assert.AreEqual("Unchanged", same.RootElement.GetProperty("status").GetString());
+        }
+
         await using (AppDbContext ownContext = PostgreSqlTestFixture.CreateContext(connectionString, owner))
         {
             TrainingSchedule kept = await ownContext.TrainingSchedules.SingleAsync(item => item.DeletedAtUtc == null, TestContext.CancellationToken);
             Assert.AreEqual(own.PushPlanId, kept.NextPlanId);
             Assert.AreEqual(chosenAt, kept.NextSetAtUtc);
-            Assert.IsNull(kept.WeeklyGoal);
+            Assert.AreEqual(3, kept.WeeklyGoal);
+        }
+
+        // weeklyGoal 0 removes the goal.
+        await ConfirmAndWriteAsync(mcp, "save_training_schedule", new()
+        {
+            ["mode"] = "Sequence",
+            ["slots"] = Json(new[] { new { planId = own.PushPlanId }, new { planId = own.PullPlanId } }),
+            ["weeklyGoal"] = 0,
+        });
+        await using (AppDbContext ownContext = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            TrainingSchedule withoutGoal = await ownContext.TrainingSchedules.SingleAsync(item => item.DeletedAtUtc == null, TestContext.CancellationToken);
+            Assert.IsNull(withoutGoal.WeeklyGoal);
+            Assert.AreEqual(own.PushPlanId, withoutGoal.NextPlanId);
         }
 
         await using AppDbContext foreignContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
