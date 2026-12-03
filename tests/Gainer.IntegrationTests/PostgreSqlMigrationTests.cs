@@ -787,7 +787,7 @@ public sealed class PostgreSqlMigrationTests
     [TestMethod]
     public async Task AddAccountOwnerRoleMakesTheExistingOperatorTheOwnerAndNobodyElse()
     {
-        const string previousMigration = "20261201162113_AddWorkoutMobilityEntries";
+        const string previousMigration = "20261203015705_AddSequenceTrainingSchedule";
         Guid operatorId = Guid.NewGuid();
         Guid memberId = Guid.NewGuid();
         Guid operatorRoleId = Guid.NewGuid();

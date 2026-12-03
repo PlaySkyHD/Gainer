@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gainer.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261203031828_AddAccountOwnerRole")]
+    [Migration("20261203034845_AddAccountOwnerRole")]
     partial class AddAccountOwnerRole
     {
         /// <inheritdoc />
@@ -24356,6 +24356,12 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<Guid?>("NextPlanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NextSetAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -24369,6 +24375,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
+                    b.Property<int?>("WeeklyGoal")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("UserId")
@@ -24380,7 +24389,13 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_training_schedules_anchor", "(\"Mode\" = 'cycle') = (\"AnchorDate\" IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_training_schedules_mode", "\"Mode\" IN ('cycle', 'weekly')");
+                            t.HasCheckConstraint("CK_training_schedules_mode", "\"Mode\" IN ('cycle', 'weekly', 'sequence')");
+
+                            t.HasCheckConstraint("CK_training_schedules_next_plan", "(\"NextPlanId\" IS NULL) = (\"NextSetAtUtc\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_training_schedules_sequence_fields", "(\"Mode\" = 'sequence') OR (\"NextPlanId\" IS NULL AND \"NextSetAtUtc\" IS NULL AND \"WeeklyGoal\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_training_schedules_weekly_goal", "\"WeeklyGoal\" IS NULL OR \"WeeklyGoal\" BETWEEN 1 AND 7");
                         });
                 });
 
