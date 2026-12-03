@@ -595,10 +595,7 @@ class NutritionRepository {
     required NutritionMeal meal,
   }) => _serializedDay(() async {
     final (row: _, day: source) = await _readDay(fromDate);
-    final copied = [
-      for (final entry in source.entries)
-        if (entry.meal == meal) entry,
-    ]..sort((a, b) => a.position.compareTo(b.position));
+    final copied = _mealEntries(source, meal);
     if (copied.isEmpty) return const <String>[];
     final (row: dayRow, :day) = await _readDay(toDate);
     if (day.entries.length + copied.length > maxEntriesPerDay) {
@@ -606,15 +603,27 @@ class NutritionRepository {
         'entries': 'Ein Tag kann höchstens 200 Einträge haben.',
       });
     }
+    // Je Versuch neu: Eine Wiederholung nach einem Sync legt neue IDs an.
+    final created = _copiesAtEnd(day, meal, copied);
+    await _saveDay(day.withEntries([...day.entries, ...created]), dayRow);
+    return [for (final entry in created) entry.entryId];
+  });
+
+  /// Kopien von [entries] mit neuen IDs, hinter den bisherigen Einträgen von
+  /// [meal] an [day].
+  List<NutritionEntry> _copiesAtEnd(
+    NutritionDay day,
+    NutritionMeal meal,
+    List<NutritionEntry> entries,
+  ) {
     var position = day.entries
         .where((item) => item.meal == meal)
         .fold<int>(
           0,
           (max, item) => item.position >= max ? item.position + 1 : max,
         );
-    // Je Versuch neu: Eine Wiederholung nach einem Sync legt neue IDs an.
-    final created = [
-      for (final entry in copied)
+    return [
+      for (final entry in entries)
         NutritionEntry(
           entryId: ids(),
           meal: meal,
@@ -628,9 +637,7 @@ class NutritionRepository {
           pieceCount: entry.pieceCount,
         ),
     ];
-    await _saveDay(day.withEntries([...day.entries, ...created]), dayRow);
-    return [for (final entry in created) entry.entryId];
-  });
+  }
 
   /// Hintereinander laufende Lesen-Ändern-Schreiben-Abläufe auf Ernährungstage.
   /// Zwei schnelle Aktionen auf denselben Tag lesen sonst denselben Stand, und
