@@ -119,7 +119,7 @@ jobs:
   # The phase stays in the script so it can come back as its own job.
   ios-simulator:
     name: iOS Simulator build and XCTest
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - name: Check out repository
@@ -353,7 +353,7 @@ jobs:
     name: Manually requested signed IPA / TestFlight upload
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref == 'refs/heads/main' }}
     needs: [ios-simulator, flutter-checks, flutter-tests]
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 60
     environment: ios-beta
     steps:
