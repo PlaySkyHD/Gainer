@@ -158,6 +158,20 @@ void main() {
     expect(day.nutrition!.targetFatGrams, 80);
   });
 
+  test('nutrition knows which macros every entry of the day has', () async {
+    await harness.food(oct(14), kcal: 300, protein: 20, carbs: 30, fat: 10);
+    await harness.food(oct(14), kcal: 200, carbs: 40, fat: 5);
+
+    await model.load();
+
+    final nutrition = model.day(oct(14))!.nutrition!;
+    // Der zweite Eintrag hat kein Protein: 20 g sind nur eine Teilsumme.
+    expect(nutrition.proteinGrams, 20);
+    expect(nutrition.proteinComplete, isFalse);
+    expect(nutrition.carbohydrateComplete, isTrue);
+    expect(nutrition.fatComplete, isTrue);
+  });
+
   test('today has its nutrition target without logged food', () async {
     await harness.target(from: '2026-10-01', kcal: 2724, carbs: 332);
 
@@ -183,6 +197,48 @@ void main() {
     }
     expect(model.day(oct(3))!.hasEntries, isFalse);
   });
+
+  test(
+    'sequence: no planned or missed markers, only finished workouts',
+    () async {
+      final a = await harness.plan('A');
+      final b = await harness.plan('B');
+      final c = await harness.plan('C');
+      // Reihenfolge ab dem 1.10.: ausgefallene Tage gelten nicht als verpasst.
+      harness.training.now = DateTime.utc(2026, 10, 1, 10);
+      await harness.repository.schedule.saveRhythm(
+        mode: TrainingScheduleMode.sequence,
+        slots: [
+          for (final plan in [a, b, c])
+            TrainingScheduleSlot(planId: plan.planId),
+        ],
+      );
+      harness.resetClock();
+      await harness.finishedFromPlan(a, oct(21));
+
+      await model.load();
+
+      expect(model.day(oct(21))!.markersFor(model.today), [
+        CalendarMarker.strength,
+      ]);
+      for (final date in model.visibleDays) {
+        final markers = model.day(date)!.markersFor(model.today);
+        expect(
+          markers,
+          isNot(contains(CalendarMarker.planned)),
+          reason: '$date',
+        );
+        expect(
+          markers,
+          isNot(contains(CalendarMarker.missed)),
+          reason: '$date',
+        );
+        expect(model.day(date)!.schedule.trainings, isEmpty, reason: '$date');
+      }
+      expect(model.day(oct(20))!.markersFor(model.today), isEmpty);
+      expect(model.projection!.nextInSequence(), b.planId);
+    },
+  );
 
   test('changing months and back to today', () async {
     await model.load();

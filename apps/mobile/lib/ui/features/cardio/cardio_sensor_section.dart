@@ -62,7 +62,7 @@ class _CardioSensorSectionState extends State<CardioSensorSection> {
       header: 'Gurt',
       footer: name == null ? widget.footerWithoutSensor : null,
       children: [
-        if (problem != null) _problemBlock(colors, session, problem),
+        if (problem != null) _problemBlock(session, problem),
         if (name != null)
           GainerListRow(
             title: name,
@@ -78,7 +78,6 @@ class _CardioSensorSectionState extends State<CardioSensorSection> {
   }
 
   Widget _problemBlock(
-    GainerColors colors,
     CardioSessionController session,
     BluetoothProblem problem,
   ) => Padding(
@@ -86,10 +85,12 @@ class _CardioSensorSectionState extends State<CardioSensorSection> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        // Fehler mit Achteck (Spec 3.4); ohne eigene Aktion entstanden,
+        // deshalb ohne Haptik, aber angesagt.
+        GainerErrorText(
           bluetoothProblemText(problem),
           key: const ValueKey('cardio-bluetooth-problem'),
-          style: GainerTypography.body.copyWith(color: colors.destructive),
+          haptic: false,
         ),
         if (problem != BluetoothProblem.unsupported &&
             session.openSettings != null) ...[
@@ -142,12 +143,10 @@ class _CardioSensorSectionState extends State<CardioSensorSection> {
           ),
         ),
       if (_error case final error?)
-        Padding(
+        GainerErrorText(
+          error,
+          key: const ValueKey('cardio-sensor-error'),
           padding: const EdgeInsets.all(GainerSpacing.m),
-          child: Text(
-            error,
-            style: GainerTypography.label.copyWith(color: colors.destructive),
-          ),
         ),
     ];
   }

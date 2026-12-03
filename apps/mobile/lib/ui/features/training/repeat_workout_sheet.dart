@@ -3,9 +3,9 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import 'active_workout_controller.dart';
-import 'training_format.dart';
 import 'workout_screen.dart';
 
 /// Sheet „Training wiederholen“: wählt die Vorwertquelle und startet ein neues
@@ -92,7 +92,15 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
   PreviousValueSource _selected = PreviousValueSource.exercise;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // Sheet-Palette (Spec 5.1): Seite eine Stufe heller als die App, damit
+      // Panels, tonale Tasten und Werkzeugtasten darauf als Flächen lesen.
+      GainerDesign.elevated(
+        context: context,
+        child: Builder(builder: _sheet),
+      );
+
+  Widget _sheet(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final source = widget.source;
     final options = [
@@ -104,7 +112,7 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
       (
         PreviousValueSource.workout,
         'Wiederholtes Training',
-        'Werte vom ${formatShortDate(source.startedAtUtc.toLocal())}',
+        'Werte vom ${formatGermanDate(source.startedAtUtc)}',
       ),
       if (source.sourcePlanId != null)
         (
@@ -125,8 +133,8 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
           GainerSpacing.m,
         ),
         decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
+          color: colors.background,
+          borderRadius: BorderRadius.circular(GainerRadii.sheet),
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -137,26 +145,10 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
               const SizedBox(height: GainerSpacing.xs),
               Row(
                 children: [
-                  Semantics(
-                    button: true,
-                    label: 'Schließen',
-                    excludeSemantics: true,
-                    child: CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size.square(
-                        GainerRadii.iconButtonDiameter,
-                      ),
-                      color: colors.surface,
-                      borderRadius: BorderRadius.circular(
-                        GainerRadii.iconButtonDiameter / 2,
-                      ),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Icon(
-                        CupertinoIcons.xmark,
-                        size: 18,
-                        color: colors.primaryText,
-                      ),
-                    ),
+                  GainerToolbarButton(
+                    icon: CupertinoIcons.xmark,
+                    semanticLabel: 'Schließen',
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                   Expanded(
                     child: Text(
@@ -167,7 +159,7 @@ class _RepeatWorkoutSheetState extends State<_RepeatWorkoutSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: GainerRadii.iconButtonDiameter),
+                  const SizedBox(width: GainerSizes.toolKey),
                 ],
               ),
               const SizedBox(height: GainerSpacing.s),

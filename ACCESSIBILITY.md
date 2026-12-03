@@ -13,14 +13,60 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 - dynamische Schriftgröße (wir testen bis zur doppelten Textgröße)
 - Hell- und Dunkelmodus
 
+## Darstellung
+
+- **Erscheinungsbild:** Unter „Mehr › Darstellung“ wählst du „Automatisch“ (folgt iOS), „Hell“ oder „Dunkel“. Die Wahl wirkt sofort, ohne Neustart und ohne Verlust von Eingaben, und gilt auch für Tastatur, Teilen-Sheet und Systemdialoge. Sie bleibt nur auf dem Gerät, auch nach dem Abmelden.
+- **VoiceOver:** Die Seite liest erst die Überschrift „Erscheinungsbild“, dann jede Wahl als ein Element mit Gruppennamen („Erscheinungsbild, Automatisch, ausgewählt“). Ab der 1,5-fachen Textgröße stehen die drei Wahlen als Zeilen mit Häkchen untereinander.
+- **Farbwelt:** Darunter wählst du die Signalfarbe: „Signal“ (Gelb, Standard), „Mint“ (wie das App-Symbol) oder „Iris“ (Violett). Sie ändert nur die Fläche von Hauptaktion, Fortschritt und Laufendem; Texte, Flächen, Warn- und Fehlerfarben bleiben gleich, und jede Welt besteht dieselben Kontrast- und Farbfehlsichtigkeitsprüfungen (Protan, Deutan, Tritan) wie Signal. Die Wahl wirkt sofort ohne Neustart und bleibt nur auf dem Gerät.
+- **Farbwelt mit VoiceOver:** Jedes Panel ist ein Element mit Name und Beschreibung („Mint, wie das App-Symbol“) und „ausgewählt“ in einer exklusiven Gruppe. Die Vorschau (Dunkel und Hell nebeneinander) ist rein visuell und wird nicht vorgelesen; die gewählte Welt erkennt man auch ohne Farbe an der Kante in Textfarbe und am Häkchen. Ab der 1,3-fachen Textgröße steht die Vorschau über dem Text.
+- **Kontrast und Textgröße** stellt nur iOS ein („Kontrast erhöhen“, Textgröße); die App folgt beidem und hat dafür keinen eigenen Schalter. Die Vorschau zeigt mit „Kontrast erhöhen“ die kontrastreichen Farben.
+
 ## Was wir umsetzen
 
-- **VoiceOver:** Bedienelemente haben Beschriftungen und Rollen. Kennzahlen werden als Einheit aus Beschriftung und Wert gelesen („Wdh. 1.234“). Wischgesten und langes Drücken haben gleichwertige VoiceOver-Aktionen, etwa „Archivieren“, „Aktionen“, „Nach oben“ und „Nach unten“.
+- **VoiceOver:** Bedienelemente haben Beschriftungen und Rollen. Kennzahlen werden als Einheit aus Beschriftung und Wert gelesen („Wiederholungen, 1.234“). Wischgesten und langes Drücken haben gleichwertige VoiceOver-Aktionen, etwa „Archivieren“, „Aktionen“, „Nach oben“ und „Nach unten“.
 - **Ansagen:** Erfolg und Fehler beim Speichern werden angesagt, nicht nur angezeigt.
-- **Große Schrift:** Zeilen mit Beschriftung, Eingabe und Einheit stapeln sich bei großer Schrift, statt überzulaufen. Widget-Tests prüfen das bei doppelter Textgröße.
+- **Große Schrift:** Zeilen mit Beschriftung, Eingabe und Einheit stapeln sich bei großer Schrift, statt überzulaufen; Zeilen mit Wert zeigen den Wert dann unter dem Titel. Kopfzeilen von Sheets wachsen wie iOS-Navigationsleisten nur begrenzt mit. Widget-Tests prüfen das bei doppelter Textgröße.
+- **Datum, Uhrzeit und Dauer:** Statt Drehrädern gibt es eigene Auswahlen (Monatskalender, Stunden- und Minutenraster, Minus/Plus). VoiceOver liest jeden Tag mit Wochentag und Monat („Dienstag, 1. Dezember 2026, heute“), meldet die Auswahl und gesperrte Tage. Der Kalender und die Uhrzeit wachsen mit der Textgröße bis etwa zum 1,35- bzw. 1,6-Fachen; größere Stufen skalieren die Anzeige in die verfügbare Breite.
 - **Trefferflächen:** Tippbare Elemente sind mindestens 44 × 44 pt groß.
 - **Zahlen:** Werte sind beschriftet und deutsch formatiert, damit sie auch vorgelesen verständlich sind.
 - **Haptik und Töne** ergänzen visuelle Rückmeldungen, ersetzen sie aber nicht.
+
+## Design „Graphit Signal“
+
+- **Farbe trägt nie allein Information.** Die Signalfarbe (je nach Farbwelt Gelb, Mint oder Violett) ist nur Fläche (die eine Hauptaktion, laufender Fortschritt), nie Text oder Symbol. Aktionen erkennt man an der Form: Taste mit Fläche, Symbol im Aktionsrahmen, Chevron oder Werkzeugtaste. Warnungen tragen ein Dreieck, Fehler ein Achteck, immer mit Text; beides wird angesagt, Fehler genau einmal.
+- **Auswahl als Umkehrung:** Gewählter Tab, Chip, Kalendertag, Schnellwahl und eingeschalteter Schalter stehen invertiert, Chips zusätzlich mit Häkchen. VoiceOver meldet „ausgewählt“ in einer exklusiven Gruppe, Schalter „ein“ oder „aus“.
+- **Kennungen** (kleine Versalien in Geist Mono wie „ERNÄHRUNG“ oder „SATZ 3 VON 3“) liest VoiceOver in normaler Schreibung, nie buchstabenweise. Ein Test prüft, dass keine Versalien im Semantikbaum stehen.
+- **Anzeigen** (große Zahlen in Geist Mono) lesen Zahl und Einheit als ein Element („82,4 Kilogramm“, „Volumen, 120 Kilogramm“). Sie wachsen bis zum 1,3-Fachen, Beschriftungen daneben voll; Kennzahlen stapeln sich ab 1,3.
+- **Große Titel** brechen bei großer Schrift an Leerzeichen und Bindestrichen um, statt zu schrumpfen. Beim Scrollen blendet der große Titel aus und der kompakte ein, statt angeschnitten unter den Kopftasten zu stehen.
+- **Kontrast:** Text mindestens 4,5:1, Zeiger, Steuerkonturen und Kanten mit „Kontrast erhöhen“ mindestens 3:1. Tests prüfen alle Paletten, auch das Anzeigefenster.
+- **Anzeigefenster:** Pausenleiste, Pausentimer, minimiertes Training und Bestätigungen sind in Hell und Dunkel dunkel, mit denselben Kontrastgrenzen.
+- **Große Schrift im Training:** Die Pausenleiste wächst bis 1,3, darüber entfallen die Werte unter „Als Nächstes“. Satzzeilen sind bei 1,5 gekappt und stapeln nicht, Sheet-Köpfe wachsen bis 1,3. Bei doppelter Textgröße läuft auf 320 pt nichts über (Tests mit Geist und Geist Mono).
+
+## Rein visuelle Elemente
+
+- **Kalorienskala statt Ring** (Übersicht, Essen): Die Skala ist für VoiceOver ausgeblendet; gelesen werden „1.264 von 2.400 Kilokalorien“ und die Leitzahl „1.136 Kilokalorien übrig“. Über dem Ziel zeigt sie Warnfarbe, Kerbe, Warnsymbol und „… kcal über Ziel“.
+- **Makros und Wasser** sind einfarbig, erkennbar an der festen Reihenfolge Protein · Kohlenhydrate · Fett und am Namen. Ab Textgröße 1,15 stehen die Makros als Zeilen.
+- **Waagen-Skala im Check-in:** wiederholt nur den Feldwert, zeigt keine Differenz und ist für VoiceOver ausgeblendet. Das Feld liest „Gewicht in Kilogramm“ mit dem letzten Wert als Hinweis. Bei „Bewegung reduzieren“ springt der Zeiger.
+- **Segmentskala** (Pausenleiste, Timer, Mobilitätstimer): ausgeblendet; VoiceOver liest „Pausentimer 1:24, Timer öffnen“ bzw. „Pausenzeit 1:24“. Beim Ablauf kommen Ansage und Kennung „Pause vorbei“.
+- **Satzstatus:** erledigt ist ein gefülltes Quadrat mit Haken („Satz 2, erfasst“), der aktuelle Satz hat eine Kontur und eine gefüllte Nummer, offene Haken sind Rahmen (mindestens 3:1).
+- **Kalendermarken** unterscheiden sich durch die Form (Kraft Kreis, Cardio Raute, Check-in Quadrat, geplant Ring, verpasst Kreuz); nur „verpasst“ ist farbig. Jeder Tag nennt seine Marken.
+- **Gewichtsalter:** 2–6 Tage mit Warndreieck, ab 7 Tagen mit Fehler-Achteck, immer mit „vor N Tagen“.
+- **Diagramme:** Linien in Textfarbe, der letzte Wert als Quadrat, Zielbereiche als Band mit gestrichelten Rändern. Eine zweite Reihe ist gestrichelt (Ruhepuls neben HRV), die Legende zeigt die Linienform. Der aktuelle Balken steht in Textfarbe, frühere mindestens 3:1; Tage ohne Eintrag bleiben sichtbar.
+- **Nebenskala im Kalorienrechner** (Formel und Verlauf): gelesen als „Anteil Verlauf 69 %“; Formel und Verlauf sind eigene Elemente.
+- **Cardio-Zonenstatus:** Symbol und Wort (Haken „Im Zielbereich“, ↑ „Zu hoch“, ↓ „Zu niedrig“), VoiceOver liest Puls und Wort („150 bpm, Zu hoch“), auch in der Live Activity.
+
+## Einzelne Bereiche
+
+- **Check-in:** Die Datums-Chips melden „ausgewählt“, „Anderer Tag“ zusätzlich auf- oder zugeklappt. Die Ausreißer-Rückfrage hat ein Warnsymbol, wird sofort angesagt und bei erneutem „Sichern“ mit Warn-Haptik wiederholt. Die Kacheln lesen Wert und Herkunft als ein Element („Schritte, 8.460, aus Apple Health“); Schlaf ist aufklappbar mit dem Hinweis „Uhrzeiten bearbeiten“. „Verbrauch (beobachtet)“ liest VoiceOver als ein Element mit Herkunft.
+- **Essen:** Mahlzeitköpfe sind Kennungen. „+160 kcal je Tag ab heute“ wird als „plus 160 Kilokalorien je Tag ab heute“ gelesen.
+- **Training:** Die Auswahl im Übungspicker ist ein Quadrat in Umkehrung und wird als „ausgewählt“ gelesen.
+- **Cardio:** Fehler (Bluetooth, Sensor, HRV-Messung, Vorlage, Phase, Zielbereich) tragen das Achteck und werden angesagt, „Live-Aktivitäten sind aus“ das Warndreieck. Die Aufwärmzeit hat Werkzeugtasten mit 44 × 44 pt.
+- **Mehr:** Die Initialen im Konto-Panel sind für VoiceOver ausgeblendet; gelesen werden E-Mail-Adresse, Kontoart und „Öffnet Persönliche Daten“. Fehlende Pflichtangaben zeigen Warndreieck und „Angaben fehlen“, in „Persönliche Daten“ steht „Fehlt“ mit Chevron. Der Lizenztext der Schriften bricht bei großer Schrift frei um und hat VoiceOver-Überschriften.
+
+## Live Activity, Widget und Startbild
+
+- Die Live Activity (Training und Cardio) ist in Hell und Dunkel ein dunkles Anzeigefenster: Text 15,25:1, Sekundärtext 7,67:1. Zeiten stehen in SF Mono, die Ansagen sind unverändert. Die Satzquadrate sind für VoiceOver ausgeblendet, die Position steht als Text („Satz 2 von 4“).
+- Das Home-Widget zeigt sein Symbol in Textfarbe. Das Startbild hat die Seitenfarbe der App, im Dunkelmodus gibt es keinen weißen Blitz.
 
 Die verbindlichen Anforderungen stehen in den fachlichen Specs unter [`openspec/specs`](openspec/specs).
 
@@ -28,6 +74,8 @@ Die verbindlichen Anforderungen stehen in den fachlichen Specs unter [`openspec/
 
 - Die App gibt es nur für iOS. Android und Web werden nicht unterstützt.
 - Diagramme (zum Beispiel Verläufe und Herzfrequenz) sind visuell; VoiceOver liest Zusammenfassungen, nicht jeden Datenpunkt.
+- Widgets und Live Activity haben noch keine eigenen Farben für „Kontrast erhöhen“; der Sekundärtext im hellen Home-Widget erreicht dann 6,84:1 statt 7:1. Die Dynamic Island zeigt als Ausnahme einen kleinen Ring statt einer Skala.
+- Widgets und Live Activity folgen der Farbwelt nicht und zeigen immer „Signal“ (Gelb); die Seite „Darstellung“ sagt das in ihrer Fußnote.
 - Die Muskelkarte ist eine Grafik. VoiceOver liest eine Beschreibung und bietet jeden markierten Muskel als eigene Aktion an.
 - Barcode- und Etiketten-Scan setzen das Ausrichten der Kamera voraus. Lebensmittel lassen sich alternativ per Suche, Diktat oder manuell erfassen.
 - Die App ist nur auf Deutsch verfügbar.

@@ -9,6 +9,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
 
 import '../../support/legacy_preferences.dart';
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
@@ -185,7 +186,15 @@ void main() {
       await openLive(tester);
 
       expect(textOf(tester, 'cardio-phase-title'), 'Phase 2/9 · Belastung');
-      expect(textOf(tester, 'cardio-phase-countdown'), '3:14');
+      // Restzeit als Anzeige in Geist Mono (Spec 4.3).
+      expect(
+        tester
+            .widget<GainerReadout>(
+              find.byKey(const ValueKey('cardio-phase-countdown')),
+            )
+            .value,
+        '3:14',
+      );
       expect(textOf(tester, 'cardio-phase-target'), 'Ziel 152–171 bpm');
       expect(textOf(tester, 'cardio-phase-next'), 'Nächste: Erholung 3:00');
       expect(find.text('152–171 bpm'), findsOneWidget);
@@ -245,6 +254,18 @@ void main() {
 
       expect(find.text('Neue Vorlage'), findsOneWidget);
       expect(button(tester, 'cardio-template-save').onPressed, isNull);
+      // Kein roter Pflichthinweis, bevor der Name bearbeitet wurde.
+      expect(find.text('Der Name fehlt.'), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('cardio-template-name')),
+        'I',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('cardio-template-name')),
+        '',
+      );
+      await tester.pump();
       expect(find.text('Der Name fehlt.'), findsOneWidget);
 
       await tester.enterText(
@@ -271,9 +292,20 @@ void main() {
         );
       }, height: 1200);
 
+      // Zurück verwirft die neue Phase, ohne das Sheet zu schließen.
+      await tester.tap(find.byKey(const ValueKey('cardio-template-add-phase')));
+      await pumpUi(tester);
+      await tester.tap(find.bySemanticsLabel('Zurück'));
+      await pumpUi(tester);
+      await pumpUi(tester);
+      expect(find.text('Neue Phase'), findsNothing);
+      expect(find.text('Kopie'), findsOneWidget);
+
       await tester.tap(find.byKey(const ValueKey('cardio-template-add-phase')));
       await pumpUi(tester);
       expect(find.text('Neue Phase'), findsOneWidget);
+      // Die Phase ist eine Seite im selben Sheet, kein zweites Sheet.
+      expect(find.byType(GainerSheetFrame), findsOneWidget);
 
       // bpm-Ziel mit ungültigem Bereich.
       await tester.tap(find.text('bpm'));
@@ -297,8 +329,11 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('cardio-phase-error')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('cardio-phase-save')));
+      // Die Phase gleitet als Seite im selben Sheet zurück zur Vorlage.
+      await pumpUi(tester);
       await pumpUi(tester);
 
+      expect(find.text('Neue Phase'), findsNothing);
       expect(find.text('Erholung'), findsOneWidget);
       expect(find.text('5:00 · 150–160 bpm'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('cardio-template-save')));
@@ -306,6 +341,42 @@ void main() {
       expect(result!.phases, hasLength(2));
       expect(result!.phases.last.target, const CardioBpmTarget(150, 160));
     });
+
+    // Zwei schnelle Tipps öffnen die Phase nur einmal: Der innere Navigator
+    // schluckt weitere Zeiger im selben Frame, danach deckt die neue Route ab.
+    for (final (label, key) in [
+      ('Phase', 'cardio-template-phase-0'),
+      ('Phase hinzufügen', 'cardio-template-add-phase'),
+    ]) {
+      for (final gap in [Duration.zero, const Duration(milliseconds: 30)]) {
+        testWidgets('Doppeltipp auf „$label“ (${gap.inMilliseconds} ms) '
+            'öffnet eine Seite', (tester) async {
+          await openFrom(
+            tester,
+            (context) => showCardioTemplateEditor(
+              context,
+              template: CardioTemplate.zone2.copyWith(id: 'x', name: 'Kopie'),
+            ),
+            height: 1200,
+          );
+          final editors = find.byType(CardioPhaseEditor, skipOffstage: false);
+          final target = find.byKey(ValueKey(key));
+
+          await tester.tap(target);
+          if (gap > Duration.zero) await tester.pump(gap);
+          await tester.tap(target, warnIfMissed: false);
+          await pumpUi(tester);
+          expect(editors, findsOneWidget);
+
+          // Ein Zurück führt direkt zur Vorlage.
+          await tester.tap(find.bySemanticsLabel('Zurück'));
+          await pumpUi(tester);
+          await pumpUi(tester);
+          expect(editors, findsNothing);
+          expect(find.text('Kopie'), findsOneWidget);
+        });
+      }
+    }
 
     testWidgets('mehr als 30 Phasen sind nicht möglich', (tester) async {
       final template = CardioTemplate(
@@ -321,12 +392,13 @@ void main() {
         (context) => showCardioTemplateEditor(context, template: template),
         height: 3000,
       );
+      // Zeilenaktion mit Aktionssymbol, am Limit gesperrt.
       expect(
         tester
-            .widget<GainerListRow>(
+            .widget<GainerTextAction>(
               find.byKey(const ValueKey('cardio-template-add-phase')),
             )
-            .onTap,
+            .onPressed,
         isNull,
       );
       expect(find.textContaining('Mehr als 30 Phasen'), findsOneWidget);
@@ -531,8 +603,10 @@ void main() {
       );
       expect(
         tester
-            .widget<Text>(find.byKey(const ValueKey('cardio-template-error')))
-            .data,
+            .widget<GainerErrorText>(
+              find.byKey(const ValueKey('cardio-template-error')),
+            )
+            .message,
         contains('Höchstens 50 eigene'),
       );
       final values = await stored(tester);
@@ -559,8 +633,9 @@ void main() {
     ) async {
       await openSettings(tester);
 
-      CupertinoSwitch toggle(String key) =>
-          tester.widget<CupertinoSwitch>(find.byKey(ValueKey(key)));
+      // Schalter der App (Spec 6.2): An als Umkehrung, nie Signal.
+      GainerSwitch toggle(String key) =>
+          tester.widget<GainerSwitch>(find.byKey(ValueKey(key)));
       expect(toggle('cardio-settings-offer').value, isTrue);
       expect(toggle('cardio-settings-voice').value, isFalse);
 
@@ -605,7 +680,7 @@ void main() {
       await openSettings(tester);
       await tester.tap(find.byKey(const ValueKey('cardio-settings-templates')));
       await pumpUi(tester);
-      expect(find.text('Mitgeliefert'), findsOneWidget);
+      expect(findKennung('Mitgeliefert'), findsOneWidget);
       expect(find.text('4×4 (Norwegisch)'), findsOneWidget);
     });
   });

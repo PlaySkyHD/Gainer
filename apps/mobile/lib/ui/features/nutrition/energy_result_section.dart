@@ -39,7 +39,7 @@ class EnergyResultSection extends StatelessWidget {
         ),
         const SizedBox(height: GainerSpacing.m),
         GainerGroupedSection(
-          header: 'Makros pro Tag',
+          header: 'Makros täglich',
           children: _macroRows(derivation),
         ),
         if (warnings.isNotEmpty) ...[
@@ -115,7 +115,8 @@ class _EnergyRows {
   }
 
   /// Ohne Mischung der Gesamtumsatz, ohne beobachteten Wert dazu der Grund;
-  /// mit Mischung „Beobachtet“, der gemischte Gesamtumsatz und „Formel“.
+  /// mit Mischung der gemischte Gesamtumsatz und darunter die Mischung aus
+  /// Formel und Verlauf als Skala.
   List<Widget> _expenditureRows() {
     final total = derivation.results.total;
     final blend = derivation.observed;
@@ -134,33 +135,22 @@ class _EnergyRows {
     }
     final input = blend.input;
     return [
-      GainerListRow(
-        key: const ValueKey('energy-result-observed'),
-        title: 'Beobachtet',
-        subtitle:
+      _tdeeRow(total.tdeeKcal),
+      _BlendScale(
+        formulaKcal: total.formulaTdeeKcal,
+        observedKcal: input.observedTdeeKcal.round(),
+        observedWeight: input.observedWeight,
+        detail:
             '${ObservedExpenditures.windowDays} Tage, '
             '${input.completeDays} vollständig, ${input.weighIns} '
             '${input.weighIns == 1 ? 'Wiegung' : 'Wiegungen'}',
-        value: EnergyLabels.kcal(input.observedTdeeKcal.round()),
-      ),
-      _tdeeRow(
-        total.tdeeKcal,
-        subtitle:
-            'Anteil Verlauf '
-            '${EnergyLabels.percent((input.observedWeight * 100).round())}',
-      ),
-      GainerListRow(
-        key: const ValueKey('energy-result-formula'),
-        title: 'Formel',
-        value: EnergyLabels.kcal(total.formulaTdeeKcal),
       ),
     ];
   }
 
-  Widget _tdeeRow(int kilocalories, {String? subtitle}) => GainerListRow(
+  Widget _tdeeRow(int kilocalories) => GainerListRow(
     key: const ValueKey('energy-result-tdee'),
     title: 'Gesamtumsatz',
-    subtitle: subtitle,
     value: EnergyLabels.kcal(kilocalories),
   );
 
@@ -221,8 +211,102 @@ class _EnergyRows {
   }
 }
 
-/// Harris-Benedict und Katch-McArdle, eingeklappt; darunter Quellen und der
-/// Hinweis auf die Schätzung.
+/// Mischung des Gesamtumsatzes aus Formel und Verlauf (Spec 3.4): eine
+/// Nebenskala von „Formel“ links nach „Verlauf“ rechts, der Zeiger steht beim
+/// Anteil des Verlaufs. Darunter beide Werte in Geist mit Ziffern fester
+/// Breite und die Datenlage des Verlaufs. Rechnet nichts, zeigt nur, was in
+/// der Herleitung steht.
+class _BlendScale extends StatelessWidget {
+  const _BlendScale({
+    required this.formulaKcal,
+    required this.observedKcal,
+    required this.observedWeight,
+    required this.detail,
+  });
+
+  final int formulaKcal;
+  final int observedKcal;
+
+  /// Anteil des Verlaufs, 0 bis 1.
+  final double observedWeight;
+
+  /// „28 Tage, 26 vollständig, 24 Wiegungen“.
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final share = EnergyLabels.percent((observedWeight * 100).round());
+    final caption = GainerTypography.footnote.copyWith(
+      color: colors.secondaryText,
+    );
+    final value = GainerTypography.value.copyWith(
+      color: colors.primaryText,
+      fontWeight: FontWeight.w600,
+    );
+    final formula = EnergyLabels.kcal(formulaKcal);
+    final observed = EnergyLabels.kcal(observedKcal);
+    return Padding(
+      key: const ValueKey('energy-result-observed'),
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.xs,
+        GainerSpacing.m,
+        GainerSpacing.s,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GainerScale(
+            progress: observedWeight.clamp(0.0, 1.0),
+            emphasis: GainerScaleEmphasis.secondary,
+            semanticsLabel: 'Anteil Verlauf $share',
+          ),
+          const SizedBox(height: GainerSpacing.xs),
+          // Links die Formel, rechts der Verlauf; zu schmal rückt der
+          // Verlauf darunter.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: GainerSpacing.m,
+            runSpacing: GainerSpacing.xxs,
+            children: [
+              Semantics(
+                key: const ValueKey('energy-result-formula'),
+                container: true,
+                label: 'Formel $formula',
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Formel', style: caption),
+                    Text(formula, style: value),
+                  ],
+                ),
+              ),
+              Semantics(
+                container: true,
+                label: 'Verlauf $observed, Anteil $share',
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('Verlauf · $share', style: caption),
+                    Text(observed, style: value),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          Text(detail, style: caption),
+        ],
+      ),
+    );
+  }
+}
+
+/// Harris-Benedict und Katch-McArdle und die Quellen, je eingeklappt;
+/// darunter bleibt der Hinweis auf die Schätzung sichtbar.
 class _OtherFormulas extends StatefulWidget {
   const _OtherFormulas({required this.derivation});
 
@@ -234,24 +318,26 @@ class _OtherFormulas extends StatefulWidget {
 
 class _OtherFormulasState extends State<_OtherFormulas> {
   bool _open = false;
+  bool _sourcesOpen = false;
+
+  Widget _chevron(BuildContext context, bool open) => Icon(
+    open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
+    size: 16,
+    color: GainerDesign.colorsOf(context).secondaryText,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
     final comparisons = widget.derivation.results.expenditure.comparisons;
     final katch = comparisons.katchMcArdleKcal;
     return GainerGroupedSection(
-      footer:
-          'Quellen: ${widget.derivation.sources.join(', ')}. '
-          '${EnergyLabels.disclaimer}',
+      footer: EnergyLabels.disclaimer,
       children: [
         GainerListRow(
           key: const ValueKey('energy-other-formulas'),
           title: 'Andere Formeln',
-          trailing: Icon(
-            _open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
-            size: 16,
-            color: GainerDesign.colorsOf(context).secondaryText,
-          ),
+          trailing: _chevron(context, _open),
           onTap: () => setState(() => _open = !_open),
         ),
         if (_open) ...[
@@ -265,6 +351,37 @@ class _OtherFormulasState extends State<_OtherFormulas> {
             value: katch == null ? '–' : EnergyLabels.kcal(katch),
           ),
         ],
+        GainerListRow(
+          key: const ValueKey('energy-sources'),
+          title: 'Quellen',
+          trailing: _chevron(context, _sourcesOpen),
+          onTap: () => setState(() => _sourcesOpen = !_sourcesOpen),
+        ),
+        if (_sourcesOpen)
+          Padding(
+            key: const ValueKey('energy-sources-list'),
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.xs,
+              GainerSpacing.m,
+              GainerSpacing.s,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final source in widget.derivation.sources)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      source,
+                      style: GainerTypography.label.copyWith(
+                        color: colors.secondaryText,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }

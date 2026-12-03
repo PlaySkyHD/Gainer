@@ -164,7 +164,13 @@ class _MuscleMapScreenState extends State<MuscleMapScreen> {
           onChanged: model.setPeriod,
         ),
       const SizedBox(height: GainerSpacing.m),
-      MuscleVolumeCard(volume: volume, onMuscleTap: _openMuscle),
+      // Etwas flacher als die volle Breite, damit die Sätze je Muskel direkt
+      // unter der Karte ins Bild kommen.
+      MuscleVolumeCard(
+        volume: volume,
+        onMuscleTap: _openMuscle,
+        mapHeight: 280,
+      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(
           GainerSpacing.m,
@@ -176,6 +182,23 @@ class _MuscleMapScreenState extends State<MuscleMapScreen> {
           _explanation(model),
           style: GainerTypography.caption.copyWith(color: colors.secondaryText),
         ),
+      ),
+      const SizedBox(height: GainerSpacing.m),
+      GainerGroupedSection(
+        // Sätze je Muskel; die Seite heißt schon „Muskeln“.
+        header: 'Je Muskel',
+        children: [
+          for (final muscle in volume.ranked)
+            GainerListRow(
+              key: ValueKey('muscle-row-${muscle.name}'),
+              title: muscle.label,
+              value: volume.setsFor(muscle) > 0
+                  ? formatMuscleSets(volume.setsFor(muscle))
+                  : 'Nicht trainiert',
+              showChevron: true,
+              onTap: () => _openMuscle(muscle),
+            ),
+        ],
       ),
       if (volume.exercisesWithoutMuscles.isNotEmpty) ...[
         const SizedBox(height: GainerSpacing.m),
@@ -189,22 +212,6 @@ class _MuscleMapScreenState extends State<MuscleMapScreen> {
       _AllWithoutMusclesRow(
         count: model.catalogExercisesWithoutMuscles,
         onOpen: _openAllWithoutMuscles,
-      ),
-      const SizedBox(height: GainerSpacing.m),
-      GainerGroupedSection(
-        header: 'Sätze je Muskel',
-        children: [
-          for (final muscle in volume.ranked)
-            GainerListRow(
-              key: ValueKey('muscle-row-${muscle.name}'),
-              title: muscle.label,
-              value: volume.setsFor(muscle) > 0
-                  ? formatMuscleSets(volume.setsFor(muscle))
-                  : 'Nicht trainiert',
-              showChevron: true,
-              onTap: () => _openMuscle(muscle),
-            ),
-        ],
       ),
       const SizedBox(height: GainerSpacing.l),
     ];
@@ -260,7 +267,6 @@ class _MissingMusclesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     return GainerGroupedSection(
       header: 'Ohne Muskeln',
       footer:
@@ -272,7 +278,6 @@ class _MissingMusclesSection extends StatelessWidget {
             key: ValueKey('missing-muscles-${exercise.id}'),
             title: exercise.name,
             leadingIcon: CupertinoIcons.exclamationmark_circle,
-            leadingIconBackground: colors.warning,
             showChevron: canOpen(exercise.id),
             onTap: canOpen(exercise.id) ? () => onOpen(exercise.id) : null,
           ),

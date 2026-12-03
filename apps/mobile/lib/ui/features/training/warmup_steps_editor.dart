@@ -99,7 +99,6 @@ class _WarmupStepsEditorState extends State<WarmupStepsEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -117,28 +116,11 @@ class _WarmupStepsEditorState extends State<WarmupStepsEditor> {
             ],
           ),
         if (_rows.length < maxWarmupSteps)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CupertinoButton(
-              key: const ValueKey('warmup-add-step'),
-              padding: const EdgeInsets.symmetric(vertical: GainerSpacing.xs),
-              minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-              onPressed: _add,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(CupertinoIcons.add, size: 18, color: colors.accent),
-                  const SizedBox(width: GainerSpacing.xxs),
-                  Text(
-                    'Stufe',
-                    style: GainerTypography.label.copyWith(
-                      color: colors.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          GainerTextAction(
+            key: const ValueKey('warmup-add-step'),
+            label: 'Stufe',
+            glyph: CupertinoIcons.add,
+            onPressed: _add,
           ),
       ],
     );
@@ -197,7 +179,7 @@ class _StepRowView extends StatelessWidget {
             child: CupertinoButton(
               key: ValueKey('warmup-delete-$index'),
               padding: EdgeInsets.zero,
-              minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+              minimumSize: const Size.square(GainerSizes.toolKey),
               onPressed: onDelete,
               child: Icon(
                 CupertinoIcons.minus_circle_fill,

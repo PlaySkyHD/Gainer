@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
@@ -8,11 +9,14 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/nutrition/energy_derivation_record.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/nutrition_averages.dart'
+    show shiftLocalDate;
 import '../../../domain/models/nutrition/rate_miss_hint.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../training/training_schedule_sheet.dart';
 import 'energy_calculator_labels.dart';
@@ -20,14 +24,19 @@ import 'energy_calculator_sheet.dart';
 import 'energy_calculator_view_model.dart';
 import 'energy_derivation_sheet.dart';
 import 'food_add_target.dart';
+import 'macro_remaining.dart';
 import 'meal_dictation_controller.dart';
 import 'nutrition_averages_view.dart';
 import 'nutrition_day_kind.dart';
 import 'nutrition_day_templates.dart';
+import 'nutrition_number_input.dart';
 import 'nutrition_settings_screen.dart';
 import 'nutrition_targets_editor.dart';
 import 'nutrition_view_model.dart';
 import 'nutrition_water_card.dart';
+
+part 'nutrition_day_card.dart';
+part 'nutrition_entry_composer.dart';
 
 const _notRecognizedLabel = 'nicht erkannt';
 
@@ -39,7 +48,12 @@ const _confidenceNames = {
 
 const _addLabel = 'Hinzufügen';
 const _addSeveralLabel = 'Mehrere hinzufügen';
+const _addSeveralHint = 'Das Fenster bleibt nach jedem Eintrag offen.';
 const _addSaltLabel = 'Salz hinzufügen';
+const _recentLabel = 'Zuletzt verwendet';
+
+/// Nach so langer Zeit im Hintergrund zeigt das Tagebuch wieder heute.
+const _returnToTodayAfter = Duration(minutes: 30);
 
 /// Grund, wenn Barcode, KI-Schätzung oder Etikett gesperrt sind. Die
 /// Online-Dienste fehlen genau dann, wenn die App ohne Verbindung geöffnet
@@ -72,12 +86,13 @@ enum _NutritionEntryMode {
   barcode,
   estimate,
   label,
+  amount,
 }
 
 extension on _NutritionEntryMode {
   String get title => switch (this) {
     _NutritionEntryMode.choices => 'Lebensmittel hinzufügen',
-    _NutritionEntryMode.recent => 'Zuletzt verwendet',
+    _NutritionEntryMode.recent => _recentLabel,
     _NutritionEntryMode.meals => 'Gespeicherte Gerichte',
     _NutritionEntryMode.manual => 'Manuell erfassen',
     _NutritionEntryMode.salt => _addSaltLabel,
@@ -85,18 +100,17 @@ extension on _NutritionEntryMode {
     _NutritionEntryMode.barcode => 'Barcode',
     _NutritionEntryMode.estimate => 'Mahlzeit schätzen',
     _NutritionEntryMode.label => 'Etikett erfassen',
+    _NutritionEntryMode.amount => 'Menge',
   };
 
-  String get description => switch (this) {
-    _NutritionEntryMode.choices => 'Erfassungsart auswählen',
-    _NutritionEntryMode.recent => 'Lebensmittel von früheren Einträgen',
-    _NutritionEntryMode.meals => 'Ein gespeichertes Gericht übernehmen',
-    _NutritionEntryMode.manual => 'Nährwerte selbst eingeben',
-    _NutritionEntryMode.salt => 'Selbst gesalzen, z. B. eine Prise',
-    _NutritionEntryMode.search => 'BLS-Lebensmittel und Produkte',
-    _NutritionEntryMode.barcode => 'Produkt über den Barcode finden',
-    _NutritionEntryMode.estimate => 'Text oder Foto als Vorschlag prüfen',
-    _NutritionEntryMode.label => 'Nährwertetikett fotografieren und prüfen',
+  /// Die Seite hat eine eigene gefüllte Hauptaktion (Hinzufügen, Scannen,
+  /// Schätzen); Listen und die Startseite haben keine.
+  bool get hasOwnAction => switch (this) {
+    _NutritionEntryMode.choices ||
+    _NutritionEntryMode.recent ||
+    _NutritionEntryMode.meals ||
+    _NutritionEntryMode.search => false,
+    _ => true,
   };
 
   /// Braucht den Gainer-Dienst (Open Food Facts, KI); ohne Online-Anbindung
@@ -118,39 +132,8 @@ extension on _NutritionEntryMode {
     _NutritionEntryMode.barcode => CupertinoIcons.barcode_viewfinder,
     _NutritionEntryMode.estimate => CupertinoIcons.sparkles,
     _NutritionEntryMode.label => CupertinoIcons.doc_text_viewfinder,
+    _NutritionEntryMode.amount => CupertinoIcons.number,
   };
-}
-
-/// Erfassungswege je Ziel, gruppiert: finden, mit KI erfassen, selbst
-/// eintragen. Mehrteilige Schätzung, Etikettenscan und das Übernehmen
-/// gespeicherter Gerichte sind nur für Tagesmahlzeiten verfügbar.
-List<({String title, List<_NutritionEntryMode> modes})> _modeGroupsFor(
-  FoodAddTarget target,
-) {
-  final day = target is DayMealTarget;
-  return [
-    (
-      title: 'Finden',
-      modes: const [
-        _NutritionEntryMode.search,
-        _NutritionEntryMode.recent,
-        _NutritionEntryMode.barcode,
-      ],
-    ),
-    if (day)
-      (
-        title: 'Mit KI',
-        modes: const [_NutritionEntryMode.estimate, _NutritionEntryMode.label],
-      ),
-    (
-      title: 'Selbst eintragen',
-      modes: [
-        if (day) _NutritionEntryMode.meals,
-        _NutritionEntryMode.manual,
-        _NutritionEntryMode.salt,
-      ],
-    ),
-  ];
 }
 
 class NutritionScreen extends StatefulWidget {
@@ -203,11 +186,27 @@ class _NutritionScreenState extends State<NutritionScreen> {
   late final AppLifecycleListener _lifecycle;
   Timer? _midnight;
 
+  /// Zeitpunkt, zu dem die App in den Hintergrund ging; null, solange sie
+  /// sichtbar ist oder nur inaktiv war (Face ID, Mitteilungen).
+  DateTime? _hiddenAt;
+
   /// Schließt das offene Hinzufügen-Sheet; null, wenn keines offen ist.
   VoidCallback? _closeEntrySheet;
 
   /// „Mehrere hinzufügen“: Das Sheet bleibt nach jedem Eintrag offen.
   bool _addingMultiple = false;
+
+  /// Im Mengenschritt gewähltes Lebensmittel und ob die Menge in Stück
+  /// gilt.
+  _FoodChoice? _pickedFood;
+  bool _amountInPieces = false;
+
+  /// Führt nach einem Eintrag im Modus „Mehrere hinzufügen“ zurück zur
+  /// Seite, auf der das Lebensmittel gewählt wurde.
+  VoidCallback? _afterMultipleSave;
+
+  /// Zählt geleerte Formulare „Manuell“, damit ihr Zustand neu beginnt.
+  int _manualForm = 0;
   bool _wasVisible = true;
 
   /// Erfolgreich entfernte Einträge, die die Liste sofort nicht mehr zeigt.
@@ -256,7 +255,19 @@ class _NutritionScreenState extends State<NutritionScreen> {
     if (!widget.viewModel.checkToday()) widget.viewModel.load();
   }
 
+  void _onHide() => _hiddenAt = widget.viewModel.repository.clock();
+
   void _onResume() {
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
+    final longPause =
+        hiddenAt != null &&
+        widget.viewModel.repository.clock().difference(hiddenAt) >=
+            _returnToTodayAfter;
+    if (longPause && _returnToToday()) {
+      _scheduleMidnight();
+      return;
+    }
     // Nach der Rückkehr in die App kann ein neuer Tag begonnen haben.
     if (_visible) {
       _reload();
@@ -264,6 +275,16 @@ class _NutritionScreenState extends State<NutritionScreen> {
       widget.viewModel.checkToday();
     }
     _scheduleMidnight();
+  }
+
+  /// Wie die Übersicht: nach längerer Pause wieder heute, außer ein Sheet
+  /// oder Vollbild liegt offen über dem Tagebuch.
+  bool _returnToToday() {
+    if (_closeEntrySheet != null) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    if (Navigator.of(context, rootNavigator: true).canPop()) return false;
+    return widget.viewModel.returnToToday();
   }
 
   /// Weckt kurz nach Mitternacht, damit „heute“ mitwandert, auch wenn die App
@@ -304,7 +325,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     widget.refresh?.addListener(_onRefresh);
     _shownStatusId = widget.viewModel.statusId;
     widget.viewModel.addListener(_onStatus);
-    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    _lifecycle = AppLifecycleListener(onHide: _onHide, onResume: _onResume);
     _wasVisible = _visible;
     _scheduleMidnight();
     widget.viewModel.load();
@@ -356,6 +377,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
       final snapshot = vm.snapshot;
       final dayView = GainerScaffold(
         title: 'Ernährung',
+        // Eingeklappt steht die Tages-Pille allein; der Titel daneben würde
+        // wie ein Brotkrumen wirken.
+        collapsedTitle: false,
         leading: GainerDayNavigator(
           pillKey: const ValueKey('nutrition-date-pill'),
           label: gainerDayLabel(
@@ -374,18 +398,26 @@ class _NutritionScreenState extends State<NutritionScreen> {
               GainerHaptics.confirm();
               _offerMultipleAdd(null);
             },
-            child: GainerToolbarButton(
+            // Die eine Signaltaste des Tages (Spec 9.4): Signal mit
+            // Tinten-Plus, hell mit Kontur.
+            child: _ToolKey(
               key: const ValueKey('nutrition-add-food'),
               icon: CupertinoIcons.add,
               semanticLabel: 'Lebensmittel hinzufügen',
-              onPressed: _openEntry,
+              tone: _ToolKeyTone.signal,
+              onPressed: () {
+                // Heute nach Tageszeit, damit das Abendessen nicht im
+                // Frühstück vom Morgen landet.
+                vm.preselectMealForNow();
+                _openEntry();
+              },
             ),
           ),
-          GainerToolbarButton(
-            key: const ValueKey('nutrition-more-menu'),
+          GainerMenuButton(
+            buttonKey: const ValueKey('nutrition-more-menu'),
             icon: CupertinoIcons.ellipsis,
             semanticLabel: 'Weitere Aktionen',
-            onPressed: _showMenu,
+            items: _menuItems(snapshot),
           ),
         ],
         children: [
@@ -467,6 +499,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     return [
       _DayCard(
         totals: snapshot.day.totals,
+        complete: _MacroCompleteness.of(snapshot.day.entries),
         target: snapshot.dayTarget,
         onManage: _editTargets,
         onDayKind: () => _chooseDayKind(snapshot),
@@ -504,6 +537,15 @@ class _NutritionScreenState extends State<NutritionScreen> {
               _openEntry();
             },
             onAddMultiple: () => _offerMultipleAdd(meal),
+            // „Wie gestern“ nur in leeren Mahlzeiten von heute und nicht neben
+            // dem Vorschlag einer Tagesvorlage.
+            previous: snapshot.suggestedTemplate == null
+                ? snapshot.previousMeals[meal]
+                : null,
+            today: vm.localDate,
+            onCopyPrevious: vm.canSave
+                ? (title) => _copyPreviousMeal(vm, meal, title)
+                : null,
             onEdit: _editEntry,
             onRemove: _removeEntry,
             onConfirmRemove: (entry) => confirmGainerDelete(
@@ -585,6 +627,27 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ),
   );
 
+  /// Übernimmt die Mahlzeit vom Vortag; das Ergebnis erscheint in der
+  /// Karte, die Pille bestätigt es. Ist die Mahlzeit dort inzwischen leer,
+  /// sagt das Tagebuch es.
+  Future<void> _copyPreviousMeal(
+    NutritionViewModel vm,
+    NutritionMeal meal,
+    String title,
+  ) async {
+    final phrase = '${title[0].toLowerCase()}${title.substring(1)}';
+    // „Wie gestern“ → „Gestern“, „Wie am Freitag“ → „Am Freitag“.
+    final day = title.substring(title.indexOf(' ') + 1);
+    final copied = await vm.copyPreviousMeal(
+      meal,
+      successMessage: '${_mealName(meal)} $phrase übernommen.',
+      emptyMessage:
+          '${day[0].toUpperCase()}${day.substring(1)} steht unter '
+          '${_mealName(meal)} nichts mehr.',
+    );
+    if (!copied) vm.reportRejected(NutritionErrorOperation.diary);
+  }
+
   Future<void> _applySuggestedTemplate(
     NutritionViewModel vm,
     NutritionDayTemplate template,
@@ -632,68 +695,46 @@ class _NutritionScreenState extends State<NutritionScreen> {
     }
   }
 
-  /// Menü der Seitenaktionen (…): Vorlagen, Ziele und Gerichte.
-  Future<void> _showMenu() async {
-    final snapshot = widget.viewModel.snapshot;
+  /// Pull-down-Menü der Seitenaktionen (…): Vorlagen, Ziele und Gerichte.
+  /// Was im Zustand nicht geht, bleibt mit Grund deaktiviert.
+  List<GainerMenuItem> _menuItems(NutritionSnapshot? snapshot) {
     final hasEntries = snapshot?.day.entries.isNotEmpty ?? false;
     final hasTemplates = snapshot?.templates.isNotEmpty ?? false;
-    final choice = await showGainerActionSheet<_NutritionMenuAction>(
-      context: context,
-      title: 'Ernährung',
-      groups: [
-        [
-          GainerSheetAction(
-            label: 'Tag als Vorlage speichern',
-            icon: CupertinoIcons.square_arrow_down,
-            hint: hasEntries ? null : 'Der Tag hat noch keine Einträge.',
-            enabled: hasEntries,
-            value: _NutritionMenuAction.saveTemplate,
+    return [
+      GainerMenuItem(
+        label: 'Tag als Vorlage speichern',
+        icon: CupertinoIcons.square_arrow_down,
+        subtitle: hasEntries ? null : 'Der Tag hat noch keine Einträge.',
+        onPressed: hasEntries ? () => unawaited(_saveDayAsTemplate()) : null,
+      ),
+      GainerMenuItem(
+        label: 'Aus Vorlage befüllen',
+        icon: CupertinoIcons.doc_on_doc,
+        subtitle: hasTemplates ? null : 'Noch keine Vorlage gespeichert.',
+        onPressed: hasTemplates ? () => unawaited(_applyTemplate()) : null,
+      ),
+      GainerMenuItem(
+        label: 'Ziele',
+        icon: CupertinoIcons.scope,
+        onPressed: () => unawaited(_editTargets()),
+      ),
+      GainerMenuItem(
+        label: 'Gerichte und Vorlagen verwalten',
+        icon: CupertinoIcons.slider_horizontal_3,
+        onPressed: () => unawaited(_openPlanning()),
+      ),
+      GainerMenuItem(
+        label: 'Einstellungen',
+        icon: CupertinoIcons.gear,
+        subtitle: 'Wasser erfassen',
+        onPressed: () => unawaited(
+          openNutritionSettings(
+            context,
+            preferences: widget.viewModel.repository.preferences,
           ),
-          GainerSheetAction(
-            label: 'Aus Vorlage befüllen',
-            icon: CupertinoIcons.doc_on_doc,
-            hint: hasTemplates ? null : 'Noch keine Vorlage gespeichert.',
-            enabled: hasTemplates,
-            value: _NutritionMenuAction.applyTemplate,
-          ),
-        ],
-        const [
-          GainerSheetAction(
-            label: 'Ziele',
-            icon: CupertinoIcons.scope,
-            value: _NutritionMenuAction.targets,
-          ),
-          GainerSheetAction(
-            label: 'Gerichte und Vorlagen verwalten',
-            icon: CupertinoIcons.slider_horizontal_3,
-            value: _NutritionMenuAction.planning,
-          ),
-          GainerSheetAction(
-            label: 'Einstellungen',
-            icon: CupertinoIcons.gear,
-            hint: 'Wasser erfassen',
-            value: _NutritionMenuAction.settings,
-          ),
-        ],
-      ],
-    );
-    if (!mounted) return;
-    switch (choice) {
-      case _NutritionMenuAction.saveTemplate:
-        await _saveDayAsTemplate();
-      case _NutritionMenuAction.applyTemplate:
-        await _applyTemplate();
-      case _NutritionMenuAction.targets:
-        await _editTargets();
-      case _NutritionMenuAction.planning:
-        await _openPlanning();
-      case _NutritionMenuAction.settings:
-        await openNutritionSettings(
-          context,
-          preferences: widget.viewModel.repository.preferences,
-        );
-      case null:
-    }
+        ),
+      ),
+    ];
   }
 
   /// Öffnet den Ziel-Editor; gespeichert wird mit Wirkung ab heute.
@@ -852,67 +893,185 @@ class _NutritionScreenState extends State<NutritionScreen> {
   }) {
     final vm = widget.viewModel;
     vm.dismissActionError();
+    _entrySheetGeneration++;
     _addingMultiple = multiple && target is DayMealTarget;
-    var mode = _NutritionEntryMode.choices;
+    final navigation = _EntryNavigation();
+    // Ohne feste Höhe: Listen und Formulare nutzen 90 % des Bildschirms, der
+    // Mengenschritt nur so viel, wie er braucht.
     return showGainerSheet<FoodComponentDraft>(
       context: context,
-      heightFactor: 0.9,
       builder: (sheetContext) {
         _closeEntrySheet = () => Navigator.of(sheetContext).pop();
         return StatefulBuilder(
-          builder: (sheetContext, setSheetState) => AnimatedBuilder(
-            animation: vm,
-            builder: (context, _) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _entryHeader(
-                  sheetContext,
-                  target,
-                  mode,
-                  multiple: _addingMultiple,
-                  onBack: () => setSheetState(() {
-                    vm.dismissActionError();
-                    mode = _NutritionEntryMode.choices;
-                  }),
-                ),
-                // Die Mahlzeit wird auf der Startseite gewählt; Unterseiten
-                // zeigen nur ihr Werkzeug.
-                if (target is DayMealTarget &&
-                    mode == _NutritionEntryMode.choices)
-                  _mealSegment(vm),
-                Expanded(
-                  child: _entryPage(
-                    context,
-                    sheetContext,
-                    vm,
-                    target,
-                    mode,
-                    setSheetState,
-                    (option) => setSheetState(() => mode = option),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          builder: (sheetContext, setSheetState) {
+            // Beim Hinzufügen mehrerer geht es nach jedem Eintrag zurück zur
+            // Suche oder Liste, bereit für das nächste Lebensmittel.
+            _afterMultipleSave = () => setSheetState(() {
+              navigation.mode = navigation.pickedFrom;
+            });
+            return AnimatedBuilder(
+              animation: vm,
+              builder: (context, _) => _entrySheetContent(
+                context,
+                sheetContext,
+                setSheetState,
+                vm,
+                target,
+                navigation,
+              ),
+            );
+          },
         );
       },
     ).whenComplete(_resetEntrySheet);
   }
 
-  /// Inhalt einer Seite des Eintrags-Sheets: Startseite mit den Wegen oder
-  /// das Werkzeug des gewählten Wegs.
+  /// Inhalt des Hinzufügen-Sheets für die aktuelle Seite in [navigation].
+  Widget _entrySheetContent(
+    BuildContext context,
+    BuildContext sheetContext,
+    StateSetter setSheetState,
+    NutritionViewModel vm,
+    FoodAddTarget target,
+    _EntryNavigation navigation,
+  ) {
+    void selectMode(_NutritionEntryMode next) => setSheetState(() {
+      vm.dismissActionError();
+      navigation.mode = next;
+    });
+    void pickFood(_FoodChoice food) => setSheetState(() {
+      vm.dismissActionError();
+      _prepareAmount(food);
+      navigation.pickedFrom = navigation.mode;
+      navigation.mode = _NutritionEntryMode.amount;
+    });
+    final mode = navigation.mode;
+    final amount = mode == _NutritionEntryMode.amount;
+    final dayMeal = target is DayMealTarget;
+    final actions = _EntryActions(
+      onSelectMode: selectMode,
+      onPick: pickFood,
+      // „+“ in „Zuletzt verwendet“ trägt nur in Tagesmahlzeiten ohne
+      // Mengenschritt ein; Bestandteile eines Gerichts gehen über die Menge.
+      onQuickAdd: dayMeal ? (food) => unawaited(_quickAdd(food)) : null,
+      onMultiple: dayMeal
+          ? (value) => setSheetState(() => _addingMultiple = value)
+          : null,
+      onUnitChanged: (inPieces) =>
+          setSheetState(() => _setAmountUnit(inPieces)),
+    );
+    return _EntrySheetSize(
+      fitContent: amount,
+      child: Column(
+        mainAxisSize: amount ? MainAxisSize.min : MainAxisSize.max,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _entryHeader(
+            sheetContext,
+            target,
+            mode,
+            multiple: _addingMultiple,
+            onBack: () => selectMode(
+              amount ? navigation.pickedFrom : _NutritionEntryMode.choices,
+            ),
+          ),
+          // Die Mahlzeit wird auf der Startseite gewählt; Unterseiten zeigen
+          // nur ihr Werkzeug.
+          if (dayMeal && mode == _NutritionEntryMode.choices)
+            _mealSegment(context, vm),
+          Flexible(
+            fit: amount ? FlexFit.loose : FlexFit.tight,
+            child: _entryPage(context, sheetContext, vm, target, mode, actions),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Bereitet den Mengenschritt vor: ein zuletzt verwendetes Lebensmittel
+  /// mit seiner gewohnten Menge und Einheit, sonst mit bekanntem Stückgewicht
+  /// 1 Stück, sonst 100 g.
+  void _prepareAmount(_FoodChoice food) {
+    _pickedFood = food;
+    if (food.presetGrams case final grams?) {
+      final pieces = food.presetPieces;
+      _amountInPieces = pieces != null;
+      _amount.text = _grams(grams);
+      if (pieces != null) {
+        _addPieces.text = _formatNumber(pieces, decimals: 2);
+      } else {
+        _addPieces.clear();
+      }
+      return;
+    }
+    _amountInPieces = food.pieceGrams != null;
+    _amount.text = '100';
+    if (_amountInPieces) {
+      _addPieces.text = '1';
+    } else {
+      _addPieces.clear();
+    }
+  }
+
+  /// Wechselt zwischen Gramm und Stück und rechnet die Menge mit, damit die
+  /// Eingabe nicht verloren geht.
+  void _setAmountUnit(bool inPieces) {
+    final pieceGrams = _pickedFood?.pieceGrams;
+    if (inPieces == _amountInPieces || pieceGrams == null) return;
+    _amountInPieces = inPieces;
+    if (inPieces) {
+      _addPieces.text = '1';
+    } else {
+      final count = _parse(_addPieces.text);
+      if (count != null && count > 0) {
+        _amount.text = _grams(gramsForPieces(count, pieceGrams));
+      }
+      _addPieces.clear();
+    }
+  }
+
+  /// Inhalt einer Seite des Eintrags-Sheets: Startseite mit Suche und
+  /// Schnellaktionen oder das Werkzeug des gewählten Wegs.
   Widget _entryPage(
     BuildContext context,
     BuildContext sheetContext,
     NutritionViewModel vm,
     FoodAddTarget target,
     _NutritionEntryMode mode,
-    StateSetter setSheetState,
-    ValueChanged<_NutritionEntryMode> onSelectMode,
+    _EntryActions actions,
+  ) {
+    // Was unter die Kopfzeile scrollt, blendet am oberen Rand aus, statt
+    // angeschnitten unter der Mahlzeitwahl zu stehen. Ungescrollt liegt dort
+    // nur der Innenabstand.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        // Maske: nur die Deckkraft zählt.
+        colors: const [CupertinoColors.transparent, CupertinoColors.black],
+        stops: [
+          0,
+          bounds.height <= 0 ? 1 : math.min(1, GainerSpacing.s / bounds.height),
+        ],
+      ).createShader(bounds),
+      child: _entryList(context, sheetContext, vm, target, mode, actions),
+    );
+  }
+
+  Widget _entryList(
+    BuildContext context,
+    BuildContext sheetContext,
+    NutritionViewModel vm,
+    FoodAddTarget target,
+    _NutritionEntryMode mode,
+    _EntryActions actions,
   ) {
     return ListView(
       // Jede Seite beginnt oben, auch nach Scrollen auf der Startseite.
       key: ValueKey('nutrition-entry-page-${mode.name}'),
+      // Der Mengenschritt bestimmt die Höhe des Sheets selbst.
+      shrinkWrap: mode == _NutritionEntryMode.amount,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(
         GainerSpacing.m,
@@ -921,12 +1080,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
         GainerSpacing.l,
       ),
       children: mode == _NutritionEntryMode.choices
-          ? _choiceChildren(
+          ? _composerChildren(
+              vm,
               target,
-              onSelectMode,
-              onAddSeveral: target is DayMealTarget && !_addingMultiple
-                  ? () => setSheetState(() => _addingMultiple = true)
-                  : null,
+              onSelectMode: actions.onSelectMode,
+              onPick: actions.onPick,
+              onQuickAdd: actions.onQuickAdd,
+              onMultiple: actions.onMultiple,
             )
           : _entryChildren(
               context,
@@ -934,7 +1094,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               mode,
               target,
               (draft) => Navigator.of(sheetContext).pop(draft),
-              onSelectMode,
+              actions,
             ),
     );
   }
@@ -943,7 +1103,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// leere Suche ohne alte Treffer, 100 g und eine neue Schätzung.
   void _resetEntrySheet() {
     _closeEntrySheet = null;
+    _afterMultipleSave = null;
     _addingMultiple = false;
+    _pickedFood = null;
+    _amountInPieces = false;
     if (!mounted) return;
     _localSearch?.cancel();
     _dictation?.cancel();
@@ -987,13 +1150,17 @@ class _NutritionScreenState extends State<NutritionScreen> {
             label: _addSeveralLabel,
             icon: CupertinoIcons.square_stack,
             value: true,
-            hint: 'Das Fenster bleibt nach jedem Eintrag offen.',
+            hint: _addSeveralHint,
           ),
         ],
       ],
     );
     if (choice != true || !mounted) return;
-    if (meal != null) widget.viewModel.selectMeal(meal);
+    if (meal != null) {
+      widget.viewModel.selectMeal(meal);
+    } else {
+      widget.viewModel.preselectMealForNow();
+    }
     await _openEntry(multiple: true);
   }
 
@@ -1005,20 +1172,21 @@ class _NutritionScreenState extends State<NutritionScreen> {
     bool multiple = false,
   }) {
     final atChoices = mode == _NutritionEntryMode.choices;
+    final title = switch (target) {
+      _ when !atChoices => mode.title,
+      MealDraftTarget() => 'Bestandteil hinzufügen',
+      _ => _addLabel,
+    };
     return GainerSheetHeader(
-      title: atChoices
-          ? (target is MealDraftTarget
-                ? 'Bestandteil hinzufügen'
-                : multiple
-                ? _addSeveralLabel
-                : _addLabel)
-          : mode.title,
-      compactTrailing: true,
-      trailing: multiple
-          ? GainerToolbarButton(
+      title: title,
+      // „Fertig“ schließt das Hinzufügen mehrerer ab, gefüllt wie andere
+      // Abschlüsse im Kopf. Seiten mit eigener Hauptaktion (Menge, Formular,
+      // Scan) behalten ihre einzige gefüllte Kapsel; „Zurück“ führt zur
+      // Liste mit „Fertig“.
+      trailing: multiple && !mode.hasOwnAction
+          ? GainerPillButton(
               key: const ValueKey('nutrition-entry-done'),
-              icon: CupertinoIcons.checkmark,
-              semanticLabel: 'Fertig',
+              label: 'Fertig',
               onPressed: () => Navigator.of(sheetContext).pop(),
             )
           : null,
@@ -1033,66 +1201,215 @@ class _NutritionScreenState extends State<NutritionScreen> {
     );
   }
 
-  Widget _mealSegment(NutritionViewModel vm) => Padding(
+  /// Mahlzeit als Segment; bei großer Schrift passen vier Segmente nicht,
+  /// dann eine Zeile mit Auswahl.
+  Widget _mealSegment(BuildContext context, NutritionViewModel vm) => Padding(
     padding: const EdgeInsets.fromLTRB(
       GainerSpacing.m,
       GainerSpacing.s,
       GainerSpacing.m,
       0,
     ),
-    child: GainerSegmentedControl<NutritionMeal>(
-      options: {
-        for (final meal in NutritionMeal.values) meal: _mealShortName(meal),
-      },
-      value: vm.selectedMeal,
-      onChanged: vm.selectMeal,
-    ),
+    child: _largeText(context)
+        ? GainerGroupedSection(
+            children: [
+              GainerListRow(
+                key: const ValueKey('nutrition-entry-meal'),
+                // Eine Zeile Text, die an Wortgrenzen umbricht.
+                title: 'Mahlzeit: ${_mealName(vm.selectedMeal)}',
+                leadingIcon: _mealIcon(vm.selectedMeal),
+                showChevron: true,
+                onTap: () async {
+                  final meal = await _chooseMealValue();
+                  if (meal != null) vm.selectMeal(meal);
+                },
+              ),
+            ],
+          )
+        : GainerSegmentedControl<NutritionMeal>(
+            options: {
+              for (final meal in NutritionMeal.values)
+                meal: _mealShortName(meal),
+            },
+            value: vm.selectedMeal,
+            onChanged: vm.selectMeal,
+          ),
   );
 
-  List<Widget> _choiceChildren(
-    FoodAddTarget target,
-    ValueChanged<_NutritionEntryMode> onSelectMode, {
-    VoidCallback? onAddSeveral,
+  /// Startseite: Suche zuerst (mit Barcode im Feld), darunter Schnellaktionen,
+  /// gleich danach die zuletzt verwendeten Lebensmittel, dann ruhige Zeilen
+  /// für Gerichte und Salz und zuletzt der Schalter „Mehrere hinzufügen“.
+  /// Mehrteilige Schätzung, Etikett und gespeicherte Gerichte gibt es nur für
+  /// Tagesmahlzeiten.
+  List<Widget> _composerChildren(
+    NutritionViewModel vm,
+    FoodAddTarget target, {
+    required ValueChanged<_NutritionEntryMode> onSelectMode,
+    required ValueChanged<_FoodChoice> onPick,
+    required ValueChanged<_FoodChoice>? onQuickAdd,
+    required ValueChanged<bool>? onMultiple,
   }) {
-    final online = widget.viewModel.canSearchOnline;
+    final online = vm.canSearchOnline;
+    final day = target is DayMealTarget;
+    final meal = day ? vm.selectedMeal : null;
+    final recent = _recentForMeal(
+      vm.snapshot?.recentFoods ?? const <RecentFood>[],
+      meal,
+    );
+    final quick = [
+      (mode: _NutritionEntryMode.barcode, label: 'Barcode'),
+      if (day) (mode: _NutritionEntryMode.estimate, label: 'KI-Schätzung'),
+      if (day) (mode: _NutritionEntryMode.label, label: 'Etikett scannen'),
+      (mode: _NutritionEntryMode.manual, label: 'Manuell'),
+    ];
+    // Kachel und Knopf im Suchfeld öffnen gleich die Kamera.
+    final scanBarcode = !online || vm.isOnlineOperation
+        ? null
+        : () => _startBarcodeScan(vm, onSelectMode, onPick);
     return [
-      for (final (index, group) in _modeGroupsFor(target).indexed) ...[
-        if (index > 0) const SizedBox(height: GainerSpacing.l),
-        GainerGroupedSection(
-          header: group.title,
-          children: [
-            for (final option in group.modes)
-              GainerListRow(
-                key: ValueKey('nutrition-mode-${option.name}'),
-                leadingIcon: option.icon,
-                title: option.title,
-                // Ohne Online-Anbindung würde der Weg erst nach Scan oder
-                // Foto scheitern; der Grund steht in der Zeile.
-                subtitle: option.needsOnline && !online
-                    ? _needsConnectionLabel
-                    : option.description,
-                showChevron: true,
-                enabled: online || !option.needsOnline,
-                onTap: () => onSelectMode(option),
-              ),
-          ],
+      // Scheitert „+“ in „Zuletzt verwendet“, steht der Grund hier.
+      if (vm.errorMessage case final message?
+          when vm.errorOperation == NutritionErrorOperation.entry)
+        GainerErrorText(
+          message,
+          padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
+        ),
+      _FoodSearchField(
+        key: const ValueKey('nutrition-mode-search'),
+        onTap: () => onSelectMode(_NutritionEntryMode.search),
+        barcode: true,
+        onBarcode: scanBarcode,
+      ),
+      const SizedBox(height: GainerSpacing.s),
+      ..._quickActionTiles(
+        quick,
+        online: online,
+        scanBarcode: scanBarcode,
+        onSelectMode: onSelectMode,
+      ),
+      // „Zuletzt verwendet“ direkt nach Suche und Wegen: das häufigste Ziel
+      // („wie immer“) steht auch bei großer Schrift im ersten Ausschnitt.
+      if (recent.isNotEmpty) ...[
+        const SizedBox(height: GainerSpacing.l),
+        _SectionTitle(
+          title: _recentLabel,
+          actionLabel: recent.length > _composerRecentLimit
+              ? 'Alle anzeigen'
+              : null,
+          actionKey: const ValueKey('nutrition-mode-recent'),
+          onAction: () => onSelectMode(_NutritionEntryMode.recent),
+        ),
+        _recentResults(
+          recent.take(_composerRecentLimit).toList(),
+          meal,
+          onPick,
+          onQuickAdd: onQuickAdd,
         ),
       ],
-      if (onAddSeveral != null) ...[
-        const SizedBox(height: GainerSpacing.l),
+      const SizedBox(height: GainerSpacing.l),
+      GainerGroupedSection(
+        children: [
+          if (day)
+            GainerListRow(
+              key: const ValueKey('nutrition-mode-meals'),
+              leadingIcon: _NutritionEntryMode.meals.icon,
+              title: _NutritionEntryMode.meals.title,
+              showChevron: true,
+              onTap: () => onSelectMode(_NutritionEntryMode.meals),
+            ),
+          GainerListRow(
+            key: const ValueKey('nutrition-mode-salt'),
+            leadingIcon: _NutritionEntryMode.salt.icon,
+            title: _saltName,
+            subtitle: 'Selbst gesalzen, z. B. eine Prise',
+            showChevron: true,
+            onTap: () => onSelectMode(_NutritionEntryMode.salt),
+          ),
+        ],
+      ),
+      // Ein Modus für ganze Einkäufe oder Mahlzeiten; seltener als ein
+      // einzelner Eintrag, deshalb am Ende. Eingeschaltet zeigt der Kopf
+      // „Fertig“.
+      if (onMultiple != null) ...[
+        const SizedBox(height: GainerSpacing.m),
         GainerGroupedSection(
           children: [
             GainerListRow(
               key: const ValueKey('nutrition-add-several'),
               leadingIcon: CupertinoIcons.square_stack,
               title: _addSeveralLabel,
-              subtitle: 'Das Fenster bleibt nach jedem Eintrag offen.',
-              onTap: onAddSeveral,
+              subtitle: _addingMultiple ? _addSeveralHint : null,
+              trailing: GainerSwitch(
+                value: _addingMultiple,
+                onChanged: onMultiple,
+              ),
+              onTap: () => onMultiple(!_addingMultiple),
             ),
           ],
         ),
       ],
     ];
+  }
+
+  /// Kacheln der Startseite; darunter steht, welche Wege eine
+  /// Online-Anbindung brauchen, wenn sie fehlt.
+  List<Widget> _quickActionTiles(
+    List<({_NutritionEntryMode mode, String label})> quick, {
+    required bool online,
+    required VoidCallback? scanBarcode,
+    required ValueChanged<_NutritionEntryMode> onSelectMode,
+  }) {
+    final locked = [
+      for (final item in quick)
+        if (item.mode.needsOnline && !online) item.label,
+    ];
+    return [
+      _QuickActions(
+        actions: [
+          for (final item in quick)
+            (
+              key: ValueKey('nutrition-mode-${item.mode.name}'),
+              icon: item.mode.icon,
+              label: item.label,
+              onTap: _quickActionTap(
+                item.mode,
+                online: online,
+                scanBarcode: scanBarcode,
+                onSelectMode: onSelectMode,
+              ),
+            ),
+        ],
+      ),
+      if (locked.isNotEmpty)
+        Padding(
+          key: const ValueKey('nutrition-mode-offline'),
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.xxs,
+            GainerSpacing.xs,
+            GainerSpacing.xxs,
+            0,
+          ),
+          child: Text(
+            '${_joinGerman(locked)}: $_needsConnectionLabel',
+            style: GainerTypography.label.copyWith(
+              color: GainerDesign.colorsOf(context).secondaryText,
+            ),
+          ),
+        ),
+    ];
+  }
+
+  /// Ohne Online-Anbindung würde der Weg erst nach Scan oder Foto scheitern;
+  /// die Kachel ist dann aus, der Grund steht unter den Kacheln.
+  VoidCallback? _quickActionTap(
+    _NutritionEntryMode mode, {
+    required bool online,
+    required VoidCallback? scanBarcode,
+    required ValueChanged<_NutritionEntryMode> onSelectMode,
+  }) {
+    if (!online && mode.needsOnline) return null;
+    if (mode == _NutritionEntryMode.barcode) return scanBarcode;
+    return () => onSelectMode(mode);
   }
 
   List<Widget> _entryChildren(
@@ -1101,7 +1418,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     _NutritionEntryMode mode,
     FoodAddTarget target,
     ValueChanged<FoodComponentDraft> onDraft,
-    ValueChanged<_NutritionEntryMode> onSelectMode,
+    _EntryActions actions,
   ) => [
     if (vm.errorMessage != null &&
         vm.errorOperation != null &&
@@ -1110,36 +1427,20 @@ class _NutritionScreenState extends State<NutritionScreen> {
         vm.errorMessage!,
         padding: const EdgeInsets.symmetric(vertical: 6),
       ),
+    // Der Mengenschritt zeigt das Lebensmittel selbst; ein Hinweis der
+    // vorigen Seite („Produkt gefunden …“) wäre dort doppelt.
     if (vm.statusMessage case final message?
-        when vm.statusKind == NutritionStatusKind.info)
+        when vm.statusKind == NutritionStatusKind.info &&
+            mode != _NutritionEntryMode.amount)
       Semantics(liveRegion: true, child: _notice(context, message)),
-    ..._entryTools(context, vm, mode, target, onDraft, onSelectMode),
-    if (vm.isSaving || vm.isOnlineOperation)
+    ..._entryTools(context, vm, mode, target, onDraft, actions),
+    if ((vm.isSaving || vm.isOnlineOperation) &&
+        mode != _NutritionEntryMode.amount)
       const Padding(
         padding: EdgeInsets.all(12),
         child: Center(child: CupertinoActivityIndicator()),
       ),
   ];
-
-  /// Menge in Gramm oder als Anzahl. Die Anzahl gilt für Lebensmittel mit
-  /// bekanntem Stückgewicht („1 Stk = 50 g“) und hat dann Vorrang.
-  Widget _amountGroup() => GainerGroupedSection(
-    footer: 'Anzahl gilt für Lebensmittel mit Stückgewicht, z. B. Eier.',
-    children: [
-      GainerTextFieldRow(
-        label: 'Menge',
-        unit: 'g',
-        controller: _amount,
-        keyboardType: _decimalKeyboard,
-        fieldKey: const ValueKey('nutrition-entry-amount'),
-        onChanged: (_) => _addPieces.clear(),
-      ),
-      _PieceCountRow(
-        key: const ValueKey('nutrition-entry-pieces'),
-        controller: _addPieces,
-      ),
-    ],
-  );
 
   List<Widget> _entryTools(
     BuildContext context,
@@ -1147,9 +1448,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
     _NutritionEntryMode mode,
     FoodAddTarget target,
     ValueChanged<FoodComponentDraft> onDraft,
-    ValueChanged<_NutritionEntryMode> onSelectMode,
+    _EntryActions actions,
   ) {
-    void submit(NutritionFood food) => _submitFood(food, target, onDraft);
     return switch (mode) {
       _NutritionEntryMode.manual => [
         ..._foodFormGroups(
@@ -1170,22 +1470,44 @@ class _NutritionScreenState extends State<NutritionScreen> {
           brandKey: const ValueKey('nutrition-entry-brand'),
           amountKey: const ValueKey('nutrition-entry-amount'),
           kcalKey: const ValueKey('nutrition-entry-kcal'),
+          // Ein geleertes Formular beginnt auch mit geschlossenem „Stück“.
+          pieceKey: ValueKey('nutrition-manual-pieces-$_manualForm'),
         ),
         const SizedBox(height: GainerSpacing.l),
         GainerPillButton(
           key: const ValueKey('nutrition-entry-save'),
-          label: target is DayMealTarget ? 'Manuell speichern' : _applyLabel,
+          label: target is DayMealTarget ? _addLabel : _applyLabel,
           expand: true,
           onPressed: target is DayMealTarget && !vm.canSave
               ? null
               : () => _addManual(target, onDraft),
         ),
       ],
-      _NutritionEntryMode.recent => _recentTools(vm, submit),
+      _NutritionEntryMode.recent => _recentTools(
+        vm,
+        target,
+        actions.onPick,
+        actions.onQuickAdd,
+      ),
       _NutritionEntryMode.meals => _mealTools(vm),
-      _NutritionEntryMode.search => _searchTools(vm, submit),
-      _NutritionEntryMode.barcode => _barcodeTools(vm, submit),
-      _NutritionEntryMode.estimate => _estimateTools(vm, onSelectMode),
+      _NutritionEntryMode.search => _searchTools(
+        vm,
+        target,
+        actions.onPick,
+        actions.onQuickAdd,
+      ),
+      _NutritionEntryMode.barcode => _barcodeTools(
+        vm,
+        actions.onPick,
+        actions.onSelectMode,
+      ),
+      _NutritionEntryMode.amount => _amountTools(
+        vm,
+        target,
+        onDraft,
+        actions.onUnitChanged,
+      ),
+      _NutritionEntryMode.estimate => _estimateTools(vm, actions.onSelectMode),
       _NutritionEntryMode.salt => _saltTools(target, onDraft),
       _NutritionEntryMode.label => [
         const GainerGroupedSection(
@@ -1198,7 +1520,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             ),
           ],
         ),
-        const SizedBox(height: GainerSpacing.m),
+        const SizedBox(height: GainerSpacing.l),
         GainerPillButton(
           label: 'Etikett fotografieren',
           icon: CupertinoIcons.camera,
@@ -1214,12 +1536,38 @@ class _NutritionScreenState extends State<NutritionScreen> {
     };
   }
 
-  /// Ergebniszeilen von „Zuletzt“, Suche und Barcode. Antippen übernimmt das
-  /// Lebensmittel mit der eingegebenen Menge.
+  /// Mengenschritt für das gewählte Lebensmittel.
+  List<Widget> _amountTools(
+    NutritionViewModel vm,
+    FoodAddTarget target,
+    ValueChanged<FoodComponentDraft> onDraft,
+    ValueChanged<bool> onUnitChanged,
+  ) {
+    final food = _pickedFood;
+    if (food == null) return const [];
+    final day = target is DayMealTarget;
+    return [
+      _AmountStep(
+        food: food,
+        grams: _amount,
+        pieces: _addPieces,
+        inPieces: _amountInPieces && food.pieceGrams != null,
+        onUnitChanged: onUnitChanged,
+        // Der Knopf nennt das Ziel, damit klar ist, wohin der Eintrag geht.
+        actionLabel: day ? _addToMealLabel(vm.selectedMeal) : _applyLabel,
+        busy: vm.isSaving,
+        onSubmit: day && !vm.canSave
+            ? null
+            : () => _submitFood(food, target, onDraft),
+      ),
+    ];
+  }
+
+  /// Ergebniszeilen von „Zuletzt“, Suche und Barcode. Antippen führt zum
+  /// Mengenschritt.
   Widget _foodResults(
     List<NutritionFood> foods,
-    String fallback,
-    ValueChanged<NutritionFood> onSelect, {
+    ValueChanged<_FoodChoice> onSelect, {
     String? header,
   }) => GainerGroupedSection(
     header: header,
@@ -1227,83 +1575,170 @@ class _NutritionScreenState extends State<NutritionScreen> {
       for (final food in foods)
         GainerListRow(
           title: food.name,
-          // Quelle zuerst, damit gemischte Treffer unterscheidbar sind.
-          subtitle: [
-            food.source.provider ?? fallback,
-            ?food.brand,
-            '${_fmtKcal(food.per100Grams.kilocalories)} kcal / 100 g',
-            if (food.pieceGrams case final grams?)
-              '1 Stk = ${_fmtGrams(grams)} g',
-          ].join(' · '),
-          trailing: const _AddGlyph(),
-          onTap: widget.viewModel.canSave ? () => onSelect(food) : null,
+          subtitle: _foodSubtitle(food),
+          showChevron: true,
+          onTap: widget.viewModel.canSave
+              ? () => onSelect(_FoodChoice.food(food))
+              : null,
         ),
     ],
   );
 
+  /// Zeilen von „Zuletzt verwendet“: Der Untertitel nennt die gewohnte Menge
+  /// in [meal] mit ihren Kalorien. Ein Tipp auf die Zeile öffnet den
+  /// Mengenschritt mit genau dieser Menge (für eine andere Menge); „+“
+  /// ([onQuickAdd], nur in Tagesmahlzeiten) trägt sie ohne Zwischenschritt
+  /// ein.
+  Widget _recentResults(
+    List<RecentFood> foods,
+    NutritionMeal? meal,
+    ValueChanged<_FoodChoice> onSelect, {
+    ValueChanged<_FoodChoice>? onQuickAdd,
+  }) {
+    final canSave = widget.viewModel.canSave;
+    return GainerGroupedSection(
+      children: [
+        for (final food in foods)
+          _recentRow(
+            _FoodChoice.recent(food, meal),
+            meal,
+            onSelect,
+            onQuickAdd,
+            canSave: canSave,
+          ),
+      ],
+    );
+  }
+
+  GainerListRow _recentRow(
+    _FoodChoice choice,
+    NutritionMeal? meal,
+    ValueChanged<_FoodChoice> onSelect,
+    ValueChanged<_FoodChoice>? onQuickAdd, {
+    required bool canSave,
+  }) {
+    final quickMeal = onQuickAdd == null ? null : meal;
+    final quickAdd = canSave ? () => onQuickAdd!(choice) : null;
+    return GainerListRow(
+      key: ValueKey('nutrition-recent-${choice.name}'),
+      title: choice.name,
+      subtitle: choice.presetSubtitle,
+      // Mit „+“ kein Pfeil daneben; die Zeile führt weiter zur Menge.
+      showChevron: quickMeal == null,
+      trailing: quickMeal == null
+          ? null
+          // Tonale Werkzeugtaste: trägt die gewohnte Menge ohne
+          // Mengenschritt ein (Spec 9.5).
+          : _ToolKey(
+              key: ValueKey('nutrition-recent-add-${choice.name}'),
+              icon: CupertinoIcons.add,
+              semanticLabel:
+                  '${choice.name}, ${choice.presetAmountSpoken}, '
+                  '${_toMealPhrase(quickMeal)} hinzufügen',
+              onPressed: quickAdd,
+            ),
+      onTap: canSave ? () => onSelect(choice) : null,
+    );
+  }
+
+  /// Mahlzeit, deren gewohnte Mengen gelten; null für Gerichte und Vorlagen.
+  NutritionMeal? _recentMeal(NutritionViewModel vm, FoodAddTarget target) =>
+      target is DayMealTarget ? vm.selectedMeal : null;
+
   List<Widget> _recentTools(
     NutritionViewModel vm,
-    ValueChanged<NutritionFood> onSelect,
+    FoodAddTarget target,
+    ValueChanged<_FoodChoice> onSelect,
+    ValueChanged<_FoodChoice>? onQuickAdd,
   ) {
-    final foods = vm.snapshot?.recentFoods ?? const <NutritionFood>[];
+    final meal = _recentMeal(vm, target);
+    final foods = _recentForMeal(
+      vm.snapshot?.recentFoods ?? const <RecentFood>[],
+      meal,
+    );
     return [
-      _amountGroup(),
-      const SizedBox(height: GainerSpacing.m),
       if (foods.isEmpty)
         _hint('Noch keine zuletzt verwendeten Lebensmittel.')
       else
-        _foodResults(foods, 'Lebensmittel', onSelect),
+        _recentResults(foods, meal, onSelect, onQuickAdd: onQuickAdd),
     ];
   }
 
+  /// Gespeicherte Gerichte im Hinzufügen-Sheet: Ein Tipp auf die Zeile
+  /// übernimmt das Gericht, „Bearbeiten“ öffnet es direkt.
   List<Widget> _mealTools(NutritionViewModel vm) {
     final meals = [
       for (final meal in vm.snapshot?.meals ?? const [])
         if (meal.value.status == 'Active') meal,
     ];
-    if (meals.isEmpty) return [_hint('Noch keine gespeicherten Gerichte.')];
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return [
       GainerGroupedSection(
         children: [
-          // Im Hinzufügen-Sheet übernimmt ein Tipp das Gericht; Bearbeiten
-          // und Archivieren gibt es unter „Gerichte und Vorlagen“.
           for (final meal in meals)
             GainerListRow(
               key: ValueKey('reusable-meal-${meal.value.name}'),
               title: meal.value.name,
               subtitle: _reusableMealSummary(meal.value),
+              trailing: _EditMealKey(
+                key: ValueKey('reusable-meal-edit-${meal.value.name}'),
+                // Bei großer Schrift ein Stift statt des Worts, damit der
+                // Name des Gerichts die Breite behält.
+                compact: largeText,
+                onPressed: () =>
+                    _editReusableMeal(id: meal.id, existing: meal.value),
+              ),
               onTap: () => _addReusableMeal(meal.id, meal.value),
             ),
+          GainerListRow(
+            key: const ValueKey('reusable-meal-new'),
+            title: 'Neues Gericht anlegen',
+            leadingIcon: CupertinoIcons.add,
+            isAction: true,
+            onTap: () => _editReusableMeal(),
+          ),
         ],
       ),
     ];
   }
 
-  /// Eine Trefferliste für BLS und Open Food Facts. Der Filter beschränkt sie
-  /// auf eine Quelle; Produkte kommen erst auf ausdrücklichen Wunsch dazu,
-  /// weil Open Food Facts Suchanfragen begrenzt.
+  /// Eine Trefferliste für Lebensmittel (BLS) und Marken (Open Food Facts).
+  /// Der Filter beschränkt sie auf eine Quelle; Marken kommen erst auf
+  /// ausdrücklichen Wunsch dazu, weil Open Food Facts Suchanfragen begrenzt.
+  /// Vor der Eingabe stehen die zuletzt verwendeten Lebensmittel da.
   List<Widget> _searchTools(
     NutritionViewModel vm,
-    ValueChanged<NutritionFood> onSelect,
+    FoodAddTarget target,
+    ValueChanged<_FoodChoice> onSelect,
+    ValueChanged<_FoodChoice>? onQuickAdd,
   ) {
     final query = _search.text.trim();
+    final meal = _recentMeal(vm, target);
+    final recent = _recentForMeal(
+      vm.snapshot?.recentFoods ?? const <RecentFood>[],
+      meal,
+    );
     return [
-      GainerSearchField(
+      _FoodSearchField(
         key: const ValueKey('nutrition-entry-search'),
         controller: _search,
-        placeholder: 'Lebensmittel, Produkt oder Marke',
+        autofocus: true,
         onChanged: (query) => _scheduleLocalSearch(vm, query),
         onSubmitted: (query) => _searchFoods(vm, query),
       ),
-      const SizedBox(height: GainerSpacing.m),
-      _amountGroup(),
-      if (query.length >= 2) ..._searchResults(vm, onSelect, query),
+      if (query.length >= 2)
+        ..._searchResults(vm, onSelect, query)
+      else if (recent.isNotEmpty) ...[
+        const SizedBox(height: GainerSpacing.l),
+        const _SectionTitle(title: _recentLabel),
+        _recentResults(recent, meal, onSelect, onQuickAdd: onQuickAdd),
+      ],
     ];
   }
 
   List<Widget> _searchResults(
     NutritionViewModel vm,
-    ValueChanged<NutritionFood> onSelect,
+    ValueChanged<_FoodChoice> onSelect,
     String query,
   ) {
     final source = vm.searchSource;
@@ -1319,44 +1754,21 @@ class _NutritionScreenState extends State<NutritionScreen> {
         vm.canSearchOnline &&
         !onlineCurrent &&
         !vm.isOnlineOperation;
-    // Nur der Filter „Open Food Facts“ braucht den Hinweis; in „Alle“
-    // genügen die BLS-Treffer.
+    // Nur der Filter „Marken“ braucht den Hinweis; in „Alle“ genügen die
+    // Lebensmittel.
     final needsInternet =
         source == FoodSourceFilter.openFoodFacts && !vm.canSearchOnline;
     return [
-      const SizedBox(height: GainerSpacing.m),
-      GainerSegmentedControl<FoodSourceFilter>(
+      const SizedBox(height: GainerSpacing.s),
+      _SourceFilter(
         key: const ValueKey('nutrition-search-source'),
-        options: const {
-          FoodSourceFilter.all: 'Alle',
-          FoodSourceFilter.bls: 'BLS',
-          // Ausgeschrieben passt „Open Food Facts“ nicht ins Segment;
-          // die Zeilen nennen die Quelle.
-          FoodSourceFilter.openFoodFacts: 'Produkte',
-        },
         value: source,
         onChanged: (value) => _selectSearchSource(vm, value, query),
       ),
-      // Über der Liste, damit sie nicht hinter 20 Treffern verschwindet.
-      if (needsInternet) ...[
-        const SizedBox(height: GainerSpacing.m),
-        _hint('Produktsuche braucht Internet.'),
-      ] else if (canStartOnline) ...[
-        const SizedBox(height: GainerSpacing.m),
-        GainerPillButton(
-          key: const ValueKey('nutrition-search-online'),
-          label: 'In Open Food Facts suchen',
-          icon: CupertinoIcons.globe,
-          variant: GainerPillVariant.tonal,
-          expand: true,
-          onPressed: () => _searchFoods(vm, query),
-        ),
-      ],
       if (foods.isNotEmpty) ...[
         const SizedBox(height: GainerSpacing.m),
         _foodResults(
           foods,
-          'Lebensmittel',
           onSelect,
           header: showLocal && vm.localResultsPartial ? 'Teiltreffer' : null,
         ),
@@ -1366,10 +1778,35 @@ class _NutritionScreenState extends State<NutritionScreen> {
         const SizedBox(height: GainerSpacing.m),
         _hint('Keine Treffer.'),
       ],
+      // Treffer zuerst; die Markensuche ergänzt sie auf Wunsch.
+      if (needsInternet) ...[
+        const SizedBox(height: GainerSpacing.m),
+        _hint('Markensuche braucht Internet.'),
+      ] else if (canStartOnline) ...[
+        const SizedBox(height: GainerSpacing.m),
+        GainerPillButton(
+          key: const ValueKey('nutrition-search-online'),
+          label: 'Auch Markenprodukte suchen',
+          icon: CupertinoIcons.globe,
+          variant: GainerPillVariant.tonal,
+          expand: true,
+          onPressed: () => _searchFoods(vm, query),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: GainerSpacing.xs),
+          child: Text(
+            'Aus Open Food Facts',
+            textAlign: TextAlign.center,
+            style: GainerTypography.caption.copyWith(
+              color: GainerDesign.colorsOf(context).secondaryText,
+            ),
+          ),
+        ),
+      ],
     ];
   }
 
-  /// „Produkte“ heißt: Open Food Facts zeigen. Für die aktuelle Eingabe wird
+  /// „Marken“ heißt: Open Food Facts zeigen. Für die aktuelle Eingabe wird
   /// dann online gesucht, falls das noch nicht geschehen ist.
   void _selectSearchSource(
     NutritionViewModel vm,
@@ -1395,41 +1832,158 @@ class _NutritionScreenState extends State<NutritionScreen> {
     );
   }
 
+  /// Barcode-Seite nach einem Scan: Ein Treffer steht als „Gefunden“ da (nach
+  /// „Zurück“ aus dem Mengenschritt). Nach „nicht gefunden“ oder einem
+  /// Fehler bietet sie „Erneut scannen“ und „Manuell erfassen“ an, sonst einen
+  /// Knopf zum Scannen.
   List<Widget> _barcodeTools(
     NutritionViewModel vm,
-    ValueChanged<NutritionFood> onSelect,
-  ) => [
-    _amountGroup(),
-    const SizedBox(height: GainerSpacing.m),
-    GainerPillButton(
-      label: 'Barcode scannen',
+    ValueChanged<_FoodChoice> onSelect,
+    ValueChanged<_NutritionEntryMode> onSelectMode,
+  ) {
+    final online = vm.canSearchOnline;
+    final failed =
+        vm.errorOperation == NutritionErrorOperation.barcode &&
+        vm.errorMessage != null;
+    final found = vm.barcodeFood;
+    final canScan = !vm.isOnlineOperation && online;
+    void scan() => _lookupBarcode(vm, onFound: onSelect);
+    return [
+      if (found != null) ...[
+        _foodResults(
+          [found],
+          (_) => onSelect(_barcodeChoice(vm, found)),
+          header: 'Gefunden',
+        ),
+        const SizedBox(height: GainerSpacing.l),
+      ],
+      if ((vm.barcodeMissed || failed) && !vm.isOnlineOperation)
+        GainerGroupedSection(
+          children: [
+            GainerListRow(
+              key: const ValueKey('nutrition-barcode-retry'),
+              leadingIcon: CupertinoIcons.barcode_viewfinder,
+              title: 'Erneut scannen',
+              enabled: canScan,
+              onTap: canScan ? scan : null,
+            ),
+            GainerListRow(
+              key: const ValueKey('nutrition-barcode-manual'),
+              leadingIcon: _NutritionEntryMode.manual.icon,
+              title: 'Manuell erfassen',
+              showChevron: true,
+              onTap: () => onSelectMode(_NutritionEntryMode.manual),
+            ),
+          ],
+        )
+      else
+        _barcodeScanButton(
+          vm,
+          found: found != null,
+          onPressed: canScan ? scan : null,
+        ),
+      if (!online)
+        _hint(_needsConnectionLabel)
+      else
+        _hint('Das Produkt wird in Open Food Facts gesucht.'),
+    ];
+  }
+
+  /// Knopf zum Scannen; nach einem Treffer tonal als „Erneut scannen“.
+  Widget _barcodeScanButton(
+    NutritionViewModel vm, {
+    required bool found,
+    required VoidCallback? onPressed,
+  }) {
+    final String label;
+    if (found) {
+      label = 'Erneut scannen';
+    } else if (_addingMultiple) {
+      label = 'Nächsten Barcode scannen';
+    } else {
+      label = 'Barcode scannen';
+    }
+    return GainerPillButton(
+      key: const ValueKey('nutrition-barcode-scan'),
+      label: label,
       icon: CupertinoIcons.barcode_viewfinder,
-      variant: GainerPillVariant.tonal,
+      variant: found ? GainerPillVariant.tonal : GainerPillVariant.filled,
       expand: true,
       isLoading: vm.isOnlineOperation,
-      onPressed: vm.isOnlineOperation || !vm.canSearchOnline
-          ? null
-          : () => _lookupBarcode(vm),
-    ),
-    if (!vm.canSearchOnline) _hint(_needsConnectionLabel),
-    if (vm.barcodeFood case final food?) ...[
-      const SizedBox(height: GainerSpacing.m),
-      _foodResults([food], 'Barcode', onSelect),
-    ],
-  ];
+      onPressed: onPressed,
+    );
+  }
+
+  /// Zählt geöffnete Hinzufügen-Sheets; ein Scan, der nach dem Schließen
+  /// endet, darf das nächste Sheet nicht verändern.
+  int _entrySheetGeneration = 0;
+
+  /// Kachel „Barcode“: zur Barcode-Seite und, sobald sie steht, gleich die
+  /// Kamera öffnen. Ein Treffer führt direkt in den Mengenschritt, ein
+  /// Abbruch zurück zur Startseite. Nur dieser Tipp startet die Kamera von
+  /// selbst, nie die Rückkehr auf die Seite.
+  void _startBarcodeScan(
+    NutritionViewModel vm,
+    ValueChanged<_NutritionEntryMode> onSelectMode,
+    ValueChanged<_FoodChoice> onPick,
+  ) {
+    vm.clearBarcode();
+    onSelectMode(_NutritionEntryMode.barcode);
+    final generation = _entrySheetGeneration;
+    // Die Kamera startet erst nach dem Seitenwechsel, nicht mitten im
+    // Übergang.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _entrySheetGeneration) return;
+      _lookupBarcode(
+        vm,
+        onFound: onPick,
+        onCancel: () => onSelectMode(_NutritionEntryMode.choices),
+      );
+    });
+  }
 
   /// Ein Treffer ist ein Erfolg, „nicht gefunden“ eine Warnung; beides ist
-  /// spürbar, die Meldung steht beim Werkzeug. Abbruch, Fehler und ein
-  /// abgewiesener Tipp geben hier keine Haptik; Fehler meldet
-  /// `GainerErrorText`.
-  Future<void> _lookupBarcode(NutritionViewModel vm) async {
+  /// spürbar. Ein Treffer öffnet über [onFound] den Mengenschritt (mit der
+  /// gewohnten Menge, wenn das Produkt zuletzt verwendet wurde); ein
+  /// abgebrochener Scan ruft [onCancel]. Fehler meldet `GainerErrorText` auf
+  /// der Barcode-Seite, ohne Haptik.
+  Future<void> _lookupBarcode(
+    NutritionViewModel vm, {
+    required ValueChanged<_FoodChoice> onFound,
+    VoidCallback? onCancel,
+  }) async {
+    final generation = _entrySheetGeneration;
+    bool stillOpen() =>
+        mounted &&
+        generation == _entrySheetGeneration &&
+        _closeEntrySheet != null;
     final looked = await vm.lookupBarcode();
-    if (!mounted || !looked) return;
-    if (vm.barcodeFood != null) {
-      await GainerHaptics.success();
-    } else {
-      await GainerHaptics.warning();
+    if (!stillOpen()) return;
+    if (!looked) {
+      final failed = vm.errorOperation == NutritionErrorOperation.barcode;
+      if (!failed) onCancel?.call();
+      return;
     }
+    final food = vm.barcodeFood;
+    if (food == null) {
+      await GainerHaptics.warning();
+      return;
+    }
+    await GainerHaptics.success();
+    if (!stillOpen() || vm.barcodeFood != food) return;
+    onFound(_barcodeChoice(vm, food));
+  }
+
+  /// Ein gescanntes Produkt, das zuletzt verwendet wurde, beginnt mit seiner
+  /// gewohnten Menge; sonst mit 100 g bzw. 1 Stück.
+  _FoodChoice _barcodeChoice(NutritionViewModel vm, NutritionFood food) {
+    final barcode = food.source.barcode;
+    final recent = barcode == null
+        ? null
+        : vm.snapshot?.recentFoods
+              .where((item) => item.source?.barcode == barcode)
+              .firstOrNull;
+    return _FoodChoice.food(food, preset: recent?.portionFor(vm.selectedMeal));
   }
 
   /// Selbst gesalzen: Schnellwahl oder eigene Menge. Salz ist ein Eintrag mit
@@ -1443,33 +1997,44 @@ class _NutritionScreenState extends State<NutritionScreen> {
       builder: (context, value, _) {
         final grams = _parse(value.text);
         final valid = grams != null && grams > 0 && grams <= 100;
+        final empty = value.text.trim().isEmpty;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GainerGroupedSection(
-              footer: 'Zählt zum Salz des Tages, nicht zu den Kalorien.',
               children: [
                 for (final preset in _saltPresets)
                   GainerListRow(
                     key: ValueKey('nutrition-salt-${preset.grams}'),
                     title: preset.label,
-                    subtitle: '${_fmtGrams(preset.grams)} g',
+                    value: '${_fmtGrams(preset.grams)} g',
                     selected: grams == preset.grams,
                     onTap: () => _saltAmount.text = _grams(preset.grams),
                   ),
+              ],
+            ),
+            const SizedBox(height: GainerSpacing.m),
+            GainerGroupedSection(
+              children: [
                 GainerTextFieldRow(
                   label: 'Eigene Menge',
+                  placeholder: 'z. B. 2',
                   unit: 'g',
                   controller: _saltAmount,
                   keyboardType: _decimalKeyboard,
                   fieldKey: const ValueKey('nutrition-salt-amount'),
+                  errorText: !empty && !valid
+                      ? 'Bitte 0,1 bis 100 g eingeben.'
+                      : null,
                 ),
               ],
             ),
-            const SizedBox(height: GainerSpacing.m),
+            const SizedBox(height: GainerSpacing.l),
             GainerPillButton(
               key: const ValueKey('nutrition-salt-add'),
-              label: _addSaltLabel,
+              label: valid
+                  ? '${_fmtGrams(grams)} g Salz hinzufügen'
+                  : _addSaltLabel,
               expand: true,
               onPressed: valid ? () => _addSalt(grams, target, onDraft) : null,
             ),
@@ -1535,40 +2100,66 @@ class _NutritionScreenState extends State<NutritionScreen> {
         footer: switch (dictation) {
           MealDictationController(isListening: true) => 'Ich höre zu. Nenne Lebensmittel und Mengen und tippe dann auf Stopp.',
           MealDictationController(:final message?) => message,
-          _ => 'Vorschläge werden erst nach deiner Bestätigung gespeichert.',
+          _ => 'Gespeichert wird erst, was du im Vorschlag bestätigst.',
         },
         children: [
           _MealDescriptionInput(
             controller: _estimateText,
             dictation: dictation,
             dictationEnabled: !vm.isOnlineOperation,
-            onPhoto: vm.isOnlineOperation || !vm.canSearchOnline
-                ? null
-                : _captureMealEstimate,
           ),
         ],
       ),
     ),
-    const SizedBox(height: GainerSpacing.m),
-    _estimateButton(vm),
+    const SizedBox(height: GainerSpacing.l),
+    _estimateActions(vm),
     if (!vm.canSearchOnline) _hint(_needsConnectionLabel),
     if (vm.mealEstimateDraft case final estimate?)
       ..._estimateProposal(vm, estimate, onSelectMode),
   ];
 
-  Widget _estimateButton(NutritionViewModel vm) => ListenableBuilder(
+  /// „Foto“ und „Schätzen“ nebeneinander; Schätzen braucht eine Beschreibung,
+  /// das Foto nicht. Bei großer Schrift untereinander.
+  Widget _estimateActions(NutritionViewModel vm) => ListenableBuilder(
     listenable: Listenable.merge([_estimateText, _estimating]),
     builder: (context, _) {
       final busy = vm.isOnlineOperation || _estimating.value;
-      return GainerPillButton(
-        label: 'Mahlzeit schätzen',
+      final described = _estimateText.text.trim().isNotEmpty;
+      final photo = GainerPillButton(
+        key: const ValueKey('nutrition-estimate-photo'),
+        label: 'Foto',
+        icon: CupertinoIcons.camera,
+        variant: GainerPillVariant.tonal,
+        expand: true,
+        onPressed: busy || !vm.canSearchOnline ? null : _captureMealEstimate,
+      );
+      final estimate = GainerPillButton(
+        key: const ValueKey('nutrition-estimate-run'),
+        label: 'Schätzen',
         icon: CupertinoIcons.sparkles,
         expand: true,
         isLoading: busy,
-        onPressed:
-            busy || !vm.canSearchOnline || _estimateText.text.trim().isEmpty
+        onPressed: busy || !vm.canSearchOnline || !described
             ? null
             : () => _runEstimate(vm),
+      );
+      final stacked = _largeText(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (stacked) ...[
+            estimate,
+            const SizedBox(height: GainerSpacing.xs),
+            photo,
+          ] else
+            Row(
+              children: [
+                Expanded(child: photo),
+                const SizedBox(width: GainerSpacing.xs),
+                Expanded(child: estimate),
+              ],
+            ),
+        ],
       );
     },
   );
@@ -1594,6 +2185,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     const SizedBox(height: GainerSpacing.l),
     GainerSectionHeader(title: 'Vorschlag prüfen · ${estimate.provider}'),
     const SizedBox(height: GainerSpacing.xs),
+    // Das „+“ am Zeilenende zeigt, dass ein Tipp den Bestandteil einträgt.
     GainerGroupedSection(
       children: [
         for (var index = 0; index < estimate.components.length; index++)
@@ -1673,9 +2265,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ),
   );
 
-  /// Übernimmt ein gefundenes Lebensmittel in das [target].
+  /// Übernimmt ein gefundenes Lebensmittel in das [target]. Ein zuletzt
+  /// verwendetes manuelles Lebensmittel bleibt ohne Quelle.
   Future<void> _submitFood(
-    NutritionFood food,
+    _FoodChoice food,
     FoodAddTarget target,
     ValueChanged<FoodComponentDraft> onDraft,
   ) async {
@@ -1701,12 +2294,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
         : grams!;
     switch (target) {
       case DayMealTarget():
-        final saved = await widget.viewModel.addFood(
+        final saved = await _addToDay(
           food,
           amountGrams: amount,
-          pieceCount: pieces,
+          pieces: pieces,
         );
+        final multiple = _addingMultiple;
         _closeAfterSave(saved);
+        if (saved && multiple) _afterMultipleSave?.call();
       case MealDraftTarget():
         _commitDraft(
           FoodComponentDraft(
@@ -1721,6 +2316,51 @@ class _NutritionScreenState extends State<NutritionScreen> {
           onDraft,
         );
     }
+  }
+
+  /// Trägt [food] in die gewählte Mahlzeit ein; ein manuell erfasstes
+  /// bleibt ohne Quelle. [successMessage] ersetzt die Standardbestätigung.
+  Future<bool> _addToDay(
+    _FoodChoice food, {
+    required double amountGrams,
+    required double? pieces,
+    String? successMessage,
+  }) => switch (food.food) {
+    final found? => widget.viewModel.addFood(
+      found,
+      amountGrams: amountGrams,
+      pieceCount: pieces,
+      successMessage: successMessage,
+    ),
+    null => widget.viewModel.addManualEntry(
+      productName: food.name,
+      brand: food.brand,
+      amountGrams: amountGrams,
+      per100Grams: food.per100Grams,
+      pieceGrams: food.pieceGrams,
+      pieceCount: pieces,
+      successMessage: successMessage,
+    ),
+  };
+
+  /// „+“ in „Zuletzt verwendet“: genau die Menge aus der Zeile in die
+  /// gewählte Mahlzeit, ohne Mengenschritt. Die Bestätigung nennt Eintrag,
+  /// Menge und Mahlzeit und gibt Haptik; ohne „Mehrere hinzufügen“ schließt
+  /// das Sheet, sonst bleibt es auf der Liste.
+  Future<void> _quickAdd(_FoodChoice food) async {
+    final grams = food.presetGrams;
+    if (grams == null) return;
+    final meal = widget.viewModel.selectedMeal;
+    final saved = await _addToDay(
+      food,
+      amountGrams: grams,
+      pieces: food.presetPieces,
+      successMessage:
+          '${food.name} · ${food.presetAmount} '
+          '${_toMealPhrase(meal)} hinzugefügt.',
+    );
+    if (!mounted) return;
+    _closeAfterSave(saved);
   }
 
   /// Gibt einen gültigen Draft an den Aufrufer zurück. Bei ungültigen Werten
@@ -1767,12 +2407,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
           animation: vm,
           builder: (context, _) => GainerScaffold(
             title: 'Gerichte und Vorlagen',
-            leading: GainerToolbarButton(
-              key: const ValueKey('nutrition-planning-back'),
-              icon: CupertinoIcons.chevron_left,
-              semanticLabel: 'Zurück',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
             children: _planningChildren(context, vm),
           ),
         ),
@@ -1788,14 +2422,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
             vm.errorMessage!,
             padding: const EdgeInsets.symmetric(vertical: 6),
           ),
-        const GainerSectionHeader(title: 'Gespeicherte Gerichte'),
+        const GainerSectionHeader(title: 'Gerichte'),
         const SizedBox(height: GainerSpacing.xs),
         GainerGroupedSection(
           children: [
             GainerListRow(
               title: 'Neues Gericht anlegen',
               leadingIcon: CupertinoIcons.add,
-              showChevron: true,
+              isAction: true,
               onTap: () => _editReusableMeal(),
             ),
             ..._mealRows(vm),
@@ -1817,13 +2451,28 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ),
       ];
 
+  /// Vorlagen und direkt darüber das Speichern des angezeigten Tags; ohne
+  /// Einträge bleibt die Zeile mit Grund deaktiviert.
   Widget _templatesSection(NutritionViewModel vm) {
     final templates = vm.snapshot?.templates ?? const <NutritionDayTemplate>[];
+    final hasEntries = vm.snapshot?.day.entries.isNotEmpty ?? false;
+    final day = DateTime.parse(vm.localDate);
+    final today = vm.repository.clock();
+    final isToday = vm.localDate == _dateString(today);
     return GainerGroupedSection(
-      footer: templates.isEmpty
-          ? 'Speichere einen Tag über „…“ → „Tag als Vorlage speichern“.'
-          : null,
       children: [
+        GainerListRow(
+          key: const ValueKey('day-template-save'),
+          title: isToday
+              ? 'Heute als Vorlage speichern'
+              : '${formatGermanRelativeDate(day, today: today, weekday: true)} '
+                    'als Vorlage speichern',
+          subtitle: hasEntries ? null : 'Der Tag hat noch keine Einträge.',
+          leadingIcon: CupertinoIcons.add,
+          isAction: true,
+          enabled: hasEntries,
+          onTap: hasEntries ? _saveDayAsTemplate : null,
+        ),
         for (final template in templates)
           NutritionDayTemplateRow(
             key: ValueKey('day-template-row-${template.templateId}'),
@@ -1831,8 +2480,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
             onOpen: () => _openTemplate(template),
             onDelete: () => _deleteTemplate(vm, template),
           ),
-        if (templates.isEmpty)
-          const GainerListRow(title: 'Noch keine Vorlagen'),
       ],
     );
   }
@@ -1882,7 +2529,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   Future<void> _openTemplate(NutritionDayTemplate template) async {
     // Der Entwurf lebt im State der Route. Sie schließt erst, wenn das
     // Speichern gelang; sonst bleibt der Entwurf mit Meldung offen.
-    await Navigator.of(context).push<void>(
+    await Navigator.of(context, rootNavigator: true).push<void>(
       CupertinoPageRoute<void>(
         fullscreenDialog: true,
         builder: (context) => _Owned<_TemplateDraft>(
@@ -2055,12 +2702,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
             case null:
           }
         },
-        child: GainerListRow(
+        child: _entryListRow(
+          context,
           key: ValueKey('day-template-entry-${entry.entryId}'),
           title: entry.productName,
-          subtitle: entry.brand,
-          value:
-              '${_amountLabel(entry.amountGrams, entry.pieceCount)} · ${_fmtKcal(entry.totals.kilocalories)} kcal',
+          amountGrams: entry.amountGrams,
+          pieceCount: entry.pieceCount,
+          brand: entry.brand,
+          kilocalories: entry.totals.kilocalories,
         ),
       ),
     );
@@ -2149,7 +2798,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
   Future<void> _editEntry(NutritionEntry entry) async {
     var meal = entry.meal;
     String? editError;
-    await Navigator.of(context).push<({NutritionMeal meal})>(
+    await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<({NutritionMeal meal})>(
       CupertinoPageRoute<({NutritionMeal meal})>(
         fullscreenDialog: true,
         builder: (routeContext) => _Owned<_EntryEditControllers>(
@@ -2252,20 +2904,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
         padding: EdgeInsets.all(12),
         child: Center(child: CupertinoActivityIndicator()),
       ),
-    ..._foodFormGroups(
-      c.fields,
-      nameKey: const ValueKey('nutrition-edit-name'),
-      amountKey: const ValueKey('nutrition-edit-amount'),
-      kcalKey: const ValueKey('nutrition-edit-kcal'),
-      onChanged: (_) => refresh(),
-    ),
-    const SizedBox(height: GainerSpacing.m),
     GainerGroupedSection(
-      footer: entry.source == null
-          ? 'Manueller Eintrag'
-          : 'Quelle ${entry.source!.provider ?? entry.source!.barcode ?? 'Lebensmittelkatalog'} bleibt erhalten.',
       children: [
         GainerListRow(
+          key: const ValueKey('nutrition-edit-meal'),
           title: 'Mahlzeit',
           value: _mealName(meal),
           showChevron: true,
@@ -2275,6 +2917,32 @@ class _NutritionScreenState extends State<NutritionScreen> {
           },
         ),
       ],
+    ),
+    const SizedBox(height: GainerSpacing.m),
+    ..._foodFormGroups(
+      c.fields,
+      nameKey: const ValueKey('nutrition-edit-name'),
+      amountKey: const ValueKey('nutrition-edit-amount'),
+      kcalKey: const ValueKey('nutrition-edit-kcal'),
+      onChanged: (_) => refresh(),
+    ),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.s,
+        GainerSpacing.m,
+        0,
+      ),
+      child: Text(
+        switch (entry.source) {
+          null => 'Manuell erfasst.',
+          final source =>
+            'Quelle: ${_sourceName(source) ?? 'Lebensmittelkatalog'}',
+        },
+        style: GainerTypography.label.copyWith(
+          color: GainerDesign.colorsOf(routeContext).secondaryText,
+        ),
+      ),
     ),
   ];
 
@@ -2294,7 +2962,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     var saving = false;
     // Die Controller leben im State der Route. Sie schließt erst, wenn das
     // Speichern gelang; sonst bleibt der Entwurf mit Meldung offen.
-    await Navigator.of(context).push<void>(
+    await Navigator.of(context, rootNavigator: true).push<void>(
       CupertinoPageRoute<void>(
         fullscreenDialog: true,
         builder: (context) => _Owned<_RecipeControllers>(
@@ -2497,11 +3165,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
           confirmRemove: confirmRemove,
           remove: remove,
         ),
-        child: GainerListRow(
+        child: _entryListRow(
+          context,
           key: ValueKey('meal-component-${component.componentId}'),
           title: component.name,
-          value:
-              '${_amountLabel(component.amountGrams, component.pieceCount)} · ${_fmtKcal(component.totals.kilocalories)} kcal',
+          amountGrams: component.amountGrams,
+          pieceCount: component.pieceCount,
+          brand: component.brand,
+          kilocalories: component.totals.kilocalories,
         ),
       ),
     );
@@ -2952,6 +3623,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// Leert das Formular „Manuell“ für den nächsten Eintrag: alle Felder leer,
   /// Menge zurück auf 100.
   void _clearManualFields() {
+    _manualForm++;
     for (final controller in [
       _name,
       _brand,
@@ -3071,10 +3743,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
               recipeName: recipeName.text,
             )),
       children: [
+        // Kopf als Kennung; die erkannte Portion steht in der Fußnote.
         GainerGroupedSection(
-          header:
-              'Erkannt${draft.servingMassGrams == null ? '' : ' · ${_fmtGrams(draft.servingMassGrams!)} g pro Portion'}',
-          footer: 'Werte pro 100 g. Prüfe alle Werte. Der Scan allein speichert nichts.',
+          header: 'Erkannt',
+          footer: _labelDraftFooter(draft.servingMassGrams),
           children: [
             GainerListRow(title: 'Gelesen', value: _labelBasis(draft.basis)),
             GainerListRow(
@@ -3220,7 +3892,7 @@ Widget _notice(BuildContext context, String text) {
     margin: const EdgeInsets.symmetric(vertical: 6),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: colors.accent.withValues(alpha: .12),
+      color: colors.elevatedSurface,
       borderRadius: BorderRadius.circular(GainerRadii.field),
     ),
     child: Text(
@@ -3228,6 +3900,15 @@ Widget _notice(BuildContext context, String text) {
       style: GainerTypography.body.copyWith(color: colors.primaryText),
     ),
   );
+}
+
+/// Fußnote der Etikett-Prüfung: Bezug der Werte und, falls erkannt, die
+/// Portion („Werte pro 100 g · 30 g pro Portion.“).
+String _labelDraftFooter(double? servingGrams) {
+  final portion = servingGrams == null
+      ? ''
+      : ' · ${_fmtGrams(servingGrams)} g pro Portion';
+  return 'Werte pro 100 g$portion. Der Scan allein speichert nichts.';
 }
 
 /// Felder eines Lebensmittels als zwei gruppierte Karten (Stammdaten und
@@ -3254,6 +3935,7 @@ List<Widget> _foodFormGroups(
   Key? brandKey,
   Key? amountKey,
   Key? kcalKey,
+  Key? pieceKey,
   ValueChanged<String>? onChanged,
 }) {
   final (
@@ -3286,49 +3968,26 @@ List<Widget> _foodFormGroups(
           fieldKey: brandKey,
           onChanged: onChanged,
         ),
-        GainerTextFieldRow(
-          label: 'Menge',
-          unit: 'g',
-          controller: amount,
-          keyboardType: _decimalKeyboard,
+        _AmountFieldRow(
+          amount: amount,
+          pieceGrams: pieceGrams,
+          pieceCount: pieceCount,
           fieldKey: amountKey,
-          onChanged: (value) {
-            // Wer Gramm tippt, gibt die Menge nicht mehr in Stück an.
-            pieceCount.clear();
-            onChanged?.call(value);
-          },
+          onChanged: onChanged,
         ),
       ],
     ),
     const SizedBox(height: GainerSpacing.m),
-    GainerGroupedSection(
-      header: 'Stück (optional)',
-      footer: 'Mit Gewicht pro Stück und Anzahl wird die Menge berechnet.',
-      children: [
-        GainerTextFieldRow(
-          label: 'Gewicht pro Stück',
-          unit: 'g',
-          controller: pieceGrams,
-          keyboardType: _decimalKeyboard,
-          fieldKey: const ValueKey('nutrition-piece-grams'),
-          onChanged: (value) {
-            _syncPieceAmount(amount, pieceGrams, pieceCount);
-            onChanged?.call(value);
-          },
-        ),
-        _PieceCountRow(
-          key: const ValueKey('nutrition-piece-count'),
-          controller: pieceCount,
-          onChanged: (value) {
-            _syncPieceAmount(amount, pieceGrams, pieceCount);
-            onChanged?.call(value);
-          },
-        ),
-      ],
+    _PieceDisclosure(
+      key: pieceKey,
+      amount: amount,
+      pieceGrams: pieceGrams,
+      pieceCount: pieceCount,
+      onChanged: onChanged,
     ),
     const SizedBox(height: GainerSpacing.m),
     GainerGroupedSection(
-      header: 'Nährwerte pro 100 g',
+      header: 'Pro 100 g',
       children: [
         GainerTextFieldRow(
           label: 'Kalorien',
@@ -3353,18 +4012,18 @@ List<Widget> _foodFormGroups(
           onChanged: onChanged,
         ),
         GainerTextFieldRow(
+          label: 'Fett',
+          unit: 'g',
+          controller: fat,
+          keyboardType: _decimalKeyboard,
+          onChanged: onChanged,
+        ),
+        GainerTextFieldRow(
           label: 'Ballaststoffe',
           unit: 'g',
           controller: fiber,
           keyboardType: _decimalKeyboard,
           fieldKey: const ValueKey('nutrition-entry-fiber'),
-          onChanged: onChanged,
-        ),
-        GainerTextFieldRow(
-          label: 'Fett',
-          unit: 'g',
-          controller: fat,
-          keyboardType: _decimalKeyboard,
           onChanged: onChanged,
         ),
         GainerTextFieldRow(
@@ -3412,6 +4071,31 @@ FoodComponentDraft _draftFrom(
   pieceGrams: _nullable(c.pieceGrams.text),
   pieceCount: _nullable(c.pieceCount.text),
 );
+
+/// Höhe des Hinzufügen-Sheets: 90 % des Bildschirms für Listen und
+/// Formulare, beim Mengenschritt nur so hoch wie der Inhalt. Der Wechsel
+/// gleitet, außer bei reduzierter Bewegung.
+class _EntrySheetSize extends StatelessWidget {
+  const _EntrySheetSize({required this.fitContent, required this.child});
+
+  final bool fitContent;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // Abzüglich des Griffs, den der Sheet-Rahmen über den Inhalt setzt.
+    final height = gainerSheetHeight(context, 0.9) - GainerSpacing.xs - 5;
+    return AnimatedSize(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      alignment: Alignment.bottomCenter,
+      // Gleicher Baum in beiden Fällen, damit Felder ihren Zustand behalten.
+      child: SizedBox(height: fitContent ? null : height, child: child),
+    );
+  }
+}
 
 /// Formularseite im Look der Sheets: X links, Titel, „Sichern“-Pille rechts
 /// (aktiv, sobald [onSave] gesetzt ist). Das X schließt ohne Ergebnis.
@@ -3553,12 +4237,15 @@ class _AddGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Icon(
     CupertinoIcons.add_circled,
-    size: 22,
+    // Wächst mit der Schrift wie ein SF Symbol im Text.
+    size: 22 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
     color: GainerDesign.colorsOf(context).accent,
   );
 }
 
-/// Zeile „+ Beschriftung“ in Akzentfarbe am Ende einer Karte.
+/// Zeilenaktion „Hinzufügen“ am Ende einer Mahlzeit (Spec 3.4, 9.4):
+/// Aktionssymbol Plus im Rahmen, dahinter die Beschriftung in Geist 600 und
+/// Textfarbe. Langes Drücken bietet „Mehrere hinzufügen“.
 class _AddRow extends StatelessWidget {
   const _AddRow({
     required this.label,
@@ -3574,14 +4261,23 @@ class _AddRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final color = onPressed == null ? colors.placeholderText : colors.accent;
-    // Bei großer Schrift Symbol über der Beschriftung stapeln, die dann
-    // umbrechen darf, statt die Zeile zu sprengen.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final icon = Icon(CupertinoIcons.add, size: 18, color: color);
-    final text = Text(
-      label,
-      style: GainerTypography.label.copyWith(
+    final color = onPressed == null ? colors.disabledText : colors.accent;
+    // Das Aktionssymbol steht im Text: Es wächst mit der Schrift und bleibt
+    // bei großer Schrift vor dem ersten Wort, statt allein in einer Zeile.
+    final text = Text.rich(
+      TextSpan(
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: GainerSpacing.xs),
+              child: GainerActionGlyph(CupertinoIcons.add, color: color),
+            ),
+          ),
+          TextSpan(text: label),
+        ],
+      ),
+      style: GainerTypography.body.copyWith(
         color: color,
         fontWeight: FontWeight.w600,
       ),
@@ -3598,34 +4294,203 @@ class _AddRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
-            child: stacked
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: GainerSpacing.xs,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        icon,
-                        const SizedBox(height: GainerSpacing.xxs),
-                        text,
-                      ],
-                    ),
-                  )
-                : Row(
-                    children: [
-                      icon,
-                      const SizedBox(width: GainerSpacing.xxs),
-                      Flexible(child: text),
-                    ],
-                  ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: GainerSpacing.m,
+              vertical: GainerSpacing.xs,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: text,
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// „Wie gestern“, wenn [fromDate] der Vortag von [today] ist, sonst „Wie am
+/// Montag“ (höchstens sechs Tage zurück, der Wochentag ist eindeutig).
+String _previousTitle(String fromDate, String today) {
+  if (fromDate == shiftLocalDate(today, -1)) return 'Wie gestern';
+  final weekday = formatGermanLongDate(DateTime.parse(fromDate))
+      .split(',')
+      .first;
+  return 'Wie am $weekday';
+}
+
+/// Mindestbreite der Zeile „Wie gestern“ für die Pille neben dem Text.
+const _copyRowInlineWidth = 300.0;
+
+/// Vorschlag in einer leeren Mahlzeit: dieselben Lebensmittel wie an einem
+/// Vortag mit ihren Kalorien. Nur die Pille „Übernehmen“ trägt ein; die Zeile
+/// selbst reagiert nicht, damit Scrollen oder ein Streiftipp nichts einträgt.
+/// Bei großer Schrift steht die Pille unter dem Text.
+class _CopyMealRow extends StatelessWidget {
+  const _CopyMealRow({
+    required this.title,
+    required this.entries,
+    required this.onCopy,
+    super.key,
+  });
+
+  final String title;
+  final List<NutritionEntry> entries;
+  final ValueChanged<String>? onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final names = entries.map((entry) => entry.productName).join(', ');
+    final kcal =
+        '${_fmtKcal(entries.fold<double>(0, (sum, e) => sum + e.totals.kilocalories))} kcal';
+    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final subtitleStyle = GainerTypography.meta.copyWith(
+      color: colors.secondaryText,
+    );
+    final texts = ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            style: GainerTypography.headline.copyWith(
+              color: colors.primaryText,
+            ),
+          ),
+          // Nur die Namen kürzen, die Kalorien bleiben immer lesbar; ist
+          // daneben kein Platz, stehen sie in eigener Zeile.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final namesText = Text(
+                names,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: subtitleStyle,
+              );
+              final painter = TextPainter(
+                text: TextSpan(text: ' · $kcal', style: subtitleStyle),
+                textScaler: MediaQuery.textScalerOf(context),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+              )..layout();
+              final kcalWidth = painter.width;
+              painter.dispose();
+              if (kcalWidth > constraints.maxWidth * 0.6) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    namesText,
+                    Text(kcal, style: subtitleStyle),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Flexible(child: namesText),
+                  Text(' · $kcal', style: subtitleStyle),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+    final pill = GainerPillButton(
+      key: const ValueKey('nutrition-copy-meal'),
+      label: _applyLabel,
+      variant: GainerPillVariant.tonal,
+      compact: true,
+      onPressed: onCopy == null ? null : () => onCopy!(title),
+    );
+    final icon = Icon(
+      CupertinoIcons.arrow_counterclockwise,
+      size: 22,
+      color: colors.accent,
+    );
+    // Gestrichelte Vorschlagskarte (Spec 9.4): Was hier steht, ist noch
+    // nicht eingetragen; erst „Übernehmen“ macht Einträge daraus.
+    return Semantics(
+      container: true,
+      label: '$title: $names, $kcal',
+      child: CustomPaint(
+        foregroundPainter: _DashedOutlinePainter(color: colors.control),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: GainerSizes.minHit),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: GainerSpacing.m,
+              vertical: GainerSpacing.s,
+            ),
+            // Bei großer Schrift oder schmaler Karte steht die Taste unter
+            // dem Text, damit Namen und Kalorien Platz behalten.
+            child: LayoutBuilder(
+              builder: (context, constraints) =>
+                  largeText || constraints.maxWidth < _copyRowInlineWidth
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        texts,
+                        const SizedBox(height: GainerSpacing.xs),
+                        pill,
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        ExcludeSemantics(child: icon),
+                        const SizedBox(width: GainerSpacing.s),
+                        Expanded(child: texts),
+                        const SizedBox(width: GainerSpacing.xs),
+                        pill,
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gestrichelte 1-px-Kontur einer Vorschlagskarte: Strich 4, Lücke 3,
+/// Radius 12 (Spec 9.4). Die Farbe ist `control` (≥ 3:1 zum Grund).
+class _DashedOutlinePainter extends CustomPainter {
+  const _DashedOutlinePainter({required this.color});
+
+  final Color color;
+
+  static const _dash = 4.0;
+  static const _gap = 3.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    // Die Linie liegt innen an der Kante wie die 1-px-Kante eines Panels.
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.5),
+          const Radius.circular(GainerRadii.panel),
+        ),
+      );
+    for (final metric in outline.computeMetrics()) {
+      for (var start = 0.0; start < metric.length; start += _dash + _gap) {
+        canvas.drawPath(
+          metric.extractPath(start, math.min(start + _dash, metric.length)),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutlinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// Zustand und Rückrufe eines geöffneten Gericht-Editors.
@@ -3878,10 +4743,6 @@ class _OwnedState<T> extends State<_Owned<T>> {
   Widget build(BuildContext context) => widget.builder(context, _value);
 }
 
-/// Tageswechsel in der Toolbar: ‹ [Datum] › in einer gemeinsamen Pille. Das
-/// Datum öffnet die Datumsauswahl.
-/// Eine Tageskarte: Kalorien groß mit Fortschritt, darunter drei kompakte
-/// Makro-Spalten. Ohne Ziele nur die Ist-Werte und der Weg zu den Zielen.
 /// Aktuelle Ziele im Bereich „Ziele“; Antippen öffnet den Editor, bei einem
 /// berechneten Ziel die Zeile „Berechnet“ die Herleitung.
 class _TargetsSummary extends StatelessWidget {
@@ -3914,7 +4775,7 @@ class _TargetsSummary extends StatelessWidget {
   }
 
   String _line(NutritionDayTarget value) =>
-      '${_fmtKcal(value.kilocalories)} kcal · Protein ${_fmtGrams(value.proteinGrams)} g · Kohlenhydrate ${_fmtGrams(value.carbohydrateGrams)} g · Fett ${_fmtGrams(value.fatGrams)} g';
+      '${_fmtKcal(value.kilocalories)} kcal · Protein ${_fmtKcal(value.proteinGrams)} g · Kohlenhydrate ${_fmtKcal(value.carbohydrateGrams)} g · Fett ${_fmtKcal(value.fatGrams)} g';
 
   @override
   Widget build(BuildContext context) {
@@ -3929,45 +4790,144 @@ class _TargetsSummary extends StatelessWidget {
                 key: const ValueKey('nutrition-targets-set'),
                 title: 'Ziele festlegen',
                 leadingIcon: CupertinoIcons.add,
-                showChevron: true,
+                isAction: true,
                 onTap: onEdit,
               ),
             ]
-          : [
-              if (current.isCalculated) _calculatedRow(current),
-              GainerListRow(
-                key: const ValueKey('nutrition-targets-training'),
-                title: current.restDay == null ? 'Pro Tag' : 'Trainingstag',
-                subtitle: _line(current.trainingDay),
-                showChevron: true,
-                onTap: onEdit,
-              ),
-              if (current.restDay case final rest?)
-                GainerListRow(
-                  key: const ValueKey('nutrition-targets-rest'),
-                  title: 'Ruhetag',
-                  subtitle: _line(rest),
-                  showChevron: true,
-                  onTap: onEdit,
-                ),
-              GainerListRow(
-                title: 'Ballaststoffe',
-                value: '≥ ${_fmtGrams(current.effectiveFiberGrams)} g',
-                onTap: onEdit,
-              ),
-              GainerListRow(
-                title: 'Salz',
-                value: '≤ ${_fmtGrams(current.effectiveSaltGrams)} g',
-                onTap: onEdit,
-              ),
-            ],
+          : _targetRows(current),
+    );
+  }
+
+  List<Widget> _targetRows(NutritionTargetVersion current) => [
+    if (current.isCalculated) _calculatedRow(current),
+    GainerListRow(
+      key: const ValueKey('nutrition-targets-training'),
+      title: current.restDay == null ? 'Pro Tag' : 'Trainingstag',
+      subtitle: _line(current.trainingDay),
+      showChevron: true,
+      onTap: onEdit,
+    ),
+    if (current.restDay case final rest?)
+      GainerListRow(
+        key: const ValueKey('nutrition-targets-rest'),
+        title: 'Ruhetag',
+        subtitle: _line(rest),
+        showChevron: true,
+        onTap: onEdit,
+      ),
+    GainerListRow(
+      title: 'Ballaststoffe',
+      value: '≥ ${_fmtGrams(current.effectiveFiberGrams)} g',
+      onTap: onEdit,
+    ),
+    GainerListRow(
+      title: 'Salz',
+      value: '≤ ${_fmtGrams(current.effectiveSaltGrams)} g',
+      onTap: onEdit,
+    ),
+  ];
+}
+
+/// Hinweis unter dem Panel Tagesziel in Graphit: ein eigenes Panel mit
+/// Kennung, die Frage in `headline` und der Grund in `meta`, darunter die
+/// Aktionen als tonale Taste bzw. Zeilenaktion. Kein Signal: Die Signale
+/// des Tages bleiben „+“ und die Kalorienskala.
+///
+/// Mit [onOpen] ist der Textblock ein Verweis mit Chevron.
+class _HintPanel extends StatelessWidget {
+  const _HintPanel({
+    required this.kennung,
+    required this.question,
+    required this.reason,
+    required this.actions,
+    this.panelKey,
+    this.openKey,
+    this.onOpen,
+  });
+
+  final String kennung;
+  final String question;
+  final String reason;
+  final List<Widget> actions;
+  final Key? panelKey;
+  final Key? openKey;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          question,
+          style: GainerTypography.headline.copyWith(color: colors.primaryText),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          reason,
+          style: GainerTypography.meta.copyWith(color: colors.secondaryText),
+        ),
+      ],
+    );
+    final open = onOpen;
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.panelGap),
+      child: GainerCard(
+        key: panelKey,
+        header: GainerPanelHeader(kennung: kennung),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (open == null)
+              texts
+            else
+              _HintLink(key: openKey, onTap: open, child: texts),
+            const SizedBox(height: GainerSpacing.s),
+            ...actions,
+          ],
+        ),
+      ),
     );
   }
 }
 
-/// Hinweis zur Neuberechnung unter der Ziel-Karte: Antippen öffnet den
-/// Rechner, „Ausblenden“ schiebt ihn auf. Zwei Zeilen statt eines Knopfs in
-/// der Zeile, damit bei großer Schrift nichts gequetscht wird.
+/// Textblock eines Hinweises als Verweis: Chevron in Steuerfarbe rechts,
+/// gedrückt hervorgehoben.
+class _HintLink extends StatelessWidget {
+  const _HintLink({required this.onTap, required this.child, super.key});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GainerPressable(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(GainerRadii.field),
+    child: Row(
+      children: [
+        Expanded(child: child),
+        const SizedBox(width: GainerSpacing.xs),
+        Icon(
+          CupertinoIcons.chevron_forward,
+          size: GainerDesign.glyph(context, 15),
+          color: GainerDesign.colorsOf(context).control,
+        ),
+      ],
+    ),
+  );
+}
+
+/// „Für 14 Tage ausblenden“ als Zeilenaktion mit Aktionssymbol.
+Widget _dismissHintAction(VoidCallback onDismiss) => GainerTextAction(
+  key: const ValueKey('nutrition-recalculation-dismiss'),
+  label: 'Für ${RecalculationHints.snoozeDays} Tage ausblenden',
+  glyph: CupertinoIcons.eye_slash,
+  onPressed: onDismiss,
+);
+
+/// Hinweis zur Neuberechnung unter dem Panel Tagesziel: Antippen des Texts
+/// öffnet den Rechner, „Ausblenden“ schiebt ihn auf.
 class _RecalculationHintSection extends StatelessWidget {
   const _RecalculationHintSection({
     required this.hint,
@@ -3980,33 +4940,19 @@ class _RecalculationHintSection extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: GainerSpacing.s),
-    child: GainerGroupedSection(
-      children: [
-        GainerListRow(
-          key: const ValueKey('nutrition-recalculation-hint'),
-          title: EnergyLabels.recalculationQuestion,
-          subtitle: EnergyLabels.recalculationReason(hint),
-          leadingIcon: CupertinoIcons.arrow_2_circlepath,
-          showChevron: true,
-          onTap: onOpen,
-        ),
-        GainerListRow(
-          key: const ValueKey('nutrition-recalculation-dismiss'),
-          title: 'Ausblenden',
-          subtitle: 'Für ${RecalculationHints.snoozeDays} Tage',
-          leadingIcon: CupertinoIcons.eye_slash,
-          onTap: onDismiss,
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => _HintPanel(
+    kennung: 'Kalorienrechner',
+    openKey: const ValueKey('nutrition-recalculation-hint'),
+    question: EnergyLabels.recalculationQuestion,
+    reason: EnergyLabels.recalculationReason(hint),
+    onOpen: onOpen,
+    actions: [_dismissHintAction(onDismiss)],
   );
 }
 
-/// Hinweis „Rate verfehlt“ unter der Ziel-Karte: Grund und Frage, darunter
-/// „Anpassen“ (neue Zielphase ab heute) und „Ausblenden“. Eigene Zeilen statt
-/// Knöpfen in einer Zeile, damit bei großer Schrift nichts gequetscht wird.
+/// Hinweis „Rate verfehlt“ unter dem Panel Tagesziel: Frage und Grund,
+/// darunter die Änderung je Tag als Anzeige mit der tonalen Taste
+/// „Anpassen“ (neue Zielphase ab heute) und „Ausblenden“.
 class _RateMissHintSection extends StatelessWidget {
   const _RateMissHintSection({
     required this.hint,
@@ -4019,340 +4965,72 @@ class _RateMissHintSection extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: GainerSpacing.s),
-    child: GainerGroupedSection(
-      children: [
-        GainerListRow(
-          key: const ValueKey('nutrition-rate-miss-hint'),
-          title: RateMissHints.question(hint),
-          subtitle: RateMissHints.reason(hint),
-          leadingIcon: CupertinoIcons.graph_square,
-        ),
-        GainerListRow(
-          key: const ValueKey('nutrition-rate-miss-apply'),
-          title: 'Anpassen',
-          subtitle:
-              'Ab heute '
-              '${EnergyDerivationRecord.signedKcal(hint.deltaKcal)} kcal je Tag',
-          leadingIcon: CupertinoIcons.checkmark_circle,
-          onTap: onApply,
-        ),
-        GainerListRow(
-          key: const ValueKey('nutrition-recalculation-dismiss'),
-          title: 'Ausblenden',
-          subtitle: 'Für ${RecalculationHints.snoozeDays} Tage',
-          leadingIcon: CupertinoIcons.eye_slash,
-          onTap: onDismiss,
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => _HintPanel(
+    kennung: 'Gewichtsverlauf',
+    panelKey: const ValueKey('nutrition-rate-miss-hint'),
+    question: RateMissHints.question(hint),
+    reason: RateMissHints.reason(hint),
+    actions: [
+      _RateMissProposal(deltaKcal: hint.deltaKcal, onApply: onApply),
+      const SizedBox(height: GainerSpacing.xs),
+      _dismissHintAction(onDismiss),
+    ],
   );
 }
 
-class _DayCard extends StatelessWidget {
-  const _DayCard({
-    required this.totals,
-    required this.target,
-    required this.onManage,
-    required this.onDayKind,
-  });
+/// Vorschlag „+160 kcal je Tag ab heute“ als Anzeige, rechts daneben
+/// „Anpassen“; reicht die Breite nicht, rückt die Taste darunter.
+class _RateMissProposal extends StatelessWidget {
+  const _RateMissProposal({required this.deltaKcal, required this.onApply});
 
-  final NutritionTotals totals;
-  final NutritionDayTargetResult? target;
-  final VoidCallback onManage;
-  final VoidCallback onDayKind;
+  final int deltaKcal;
+  final VoidCallback onApply;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final goal = target?.target;
-    final kind = target?.kind;
-    final kcal = totals.kilocalories;
-    // Ab dieser Schriftgröße passen drei Spalten nicht mehr in voller Größe.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.25;
-    final macros = _macros(colors, goal);
-    // Die Karte gibt beim Drücken leicht nach. Der Tagesart-Chip steht über
-    // ihr statt darin: Ein gehaltener Druck auf den Chip würde sonst auch die
-    // Karte hineindrücken, weil beide Gesten den Zeiger bekommen.
-    final card = GainerPressable(
-      key: const ValueKey('nutrition-target-card'),
-      onTap: onManage,
-      semanticHint: goal == null
-          ? 'Tagesziele festlegen'
-          : 'Tagesziele verwalten',
-      effect: GainerPressEffect.scale,
-      minSize: 0,
-      child: GainerCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _kcalHeadline(colors, kcal, goal),
-            if (goal != null) ..._kcalProgress(colors, kcal, goal),
-            const SizedBox(height: GainerSpacing.m),
-            if (stacked)
-              ..._stackedMacros(colors, macros)
-            else
-              ..._columnMacros(colors, macros),
-            if (goal == null) ...[
-              const SizedBox(height: GainerSpacing.m),
-              Text(
-                'Tagesziele festlegen',
-                style: GainerTypography.body.copyWith(
-                  color: colors.accent,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    // Tagesart nur, wenn es ein Ruhetag-Ziel gibt.
-    if (kind == null) return card;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final signed = EnergyDerivationRecord.signedKcal(deltaKcal);
+    final spoken = signed.replaceFirst('−', 'minus ');
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: GainerSpacing.m,
+      runSpacing: GainerSpacing.s,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: NutritionDayKindChip(
-            kind: kind,
-            manual: target!.manual,
-            onTap: onDayKind,
-          ),
-        ),
-        card,
-      ],
-    );
-  }
-
-  List<_MacroSpec> _macros(GainerColors colors, NutritionDayTarget? goal) => [
-    _MacroSpec(
-      name: 'Protein',
-      consumed: totals.proteinGrams,
-      goal: goal?.proteinGrams,
-      tint: colors.protein,
-    ),
-    _MacroSpec(
-      name: 'Kohlenhydrate',
-      consumed: totals.carbohydrateGrams,
-      goal: goal?.carbohydrateGrams,
-      tint: colors.carbohydrate,
-    ),
-    _MacroSpec(
-      name: 'Fett',
-      consumed: totals.fatGrams,
-      goal: goal?.fatGrams,
-      tint: colors.fat,
-    ),
-    _MacroSpec(
-      name: 'Ballaststoffe',
-      consumed: totals.fiberGrams,
-      goal: target?.effectiveFiberGrams,
-      minimum: true,
-    ),
-    _MacroSpec(
-      name: 'Salz',
-      consumed: totals.saltGrams,
-      goal: target?.effectiveSaltGrams,
-      barColor: colors.secondaryText,
-    ),
-  ];
-
-  Widget _kcalHeadline(
-    GainerColors colors,
-    double kcal,
-    NutritionDayTarget? goal,
-  ) {
-    return Semantics(
-      label: 'Tageskalorien ${_fmtKcal(kcal)} Kilokalorien',
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: _fmtKcal(kcal),
-              style: GainerTypography.largeTitle.copyWith(
-                fontWeight: FontWeight.w700,
-                color: colors.primaryText,
-              ),
-            ),
-            TextSpan(
-              text: goal == null
-                  ? ' kcal'
-                  : ' von ${_fmtKcal(goal.kilocalories)} kcal',
-              style: GainerTypography.body.copyWith(
-                color: colors.secondaryText,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _kcalProgress(
-    GainerColors colors,
-    double kcal,
-    NutritionDayTarget goal,
-  ) {
-    final remaining = goal.kilocalories - kcal;
-    return [
-      const SizedBox(height: GainerSpacing.xs),
-      GainerProgressBar(consumed: kcal, target: goal.kilocalories),
-      const SizedBox(height: GainerSpacing.xs),
-      Text(
-        remaining >= 0
-            ? '${_fmtKcal(remaining)} kcal übrig'
-            : '${_fmtKcal(-remaining)} kcal über',
-        style: GainerTypography.label.copyWith(
-          color: remaining >= 0 ? colors.secondaryText : colors.warning,
-        ),
-      ),
-    ];
-  }
-
-  /// Große Schrift: eine Zeile je Wert, damit Namen und Zahlen in voller
-  /// Größe stehen statt abgeschnitten oder verkleinert.
-  List<Widget> _stackedMacros(GainerColors colors, List<_MacroSpec> macros) => [
-    for (final (index, macro) in macros.indexed) ...[
-      if (index > 0) const SizedBox(height: GainerSpacing.s),
-      _macroBody(colors, macro, stacked: true),
-    ],
-  ];
-
-  List<Widget> _columnMacros(GainerColors colors, List<_MacroSpec> macros) => [
-    Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (index, macro) in macros.take(3).indexed) ...[
-          if (index > 0) const SizedBox(width: GainerSpacing.s),
-          Expanded(child: _macroBody(colors, macro)),
-        ],
-      ],
-    ),
-    const SizedBox(height: GainerSpacing.s),
-    // Ballaststoffe (Mindestziel) und Salz (Obergrenze) zentriert in
-    // eigener Zeile, je so breit wie eine Makrospalte.
-    LayoutBuilder(
-      builder: (context, constraints) {
-        final column = (constraints.maxWidth - 2 * GainerSpacing.s) / 3;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: column, child: _macroBody(colors, macros[3])),
-            const SizedBox(width: GainerSpacing.s),
-            SizedBox(width: column, child: _macroBody(colors, macros[4])),
-          ],
-        );
-      },
-    ),
-  ];
-
-  /// [_MacroSpec.minimum] markiert Mindestziele: Über dem Ziel gibt es keine
-  /// Warnfarbe. [_MacroSpec.tint] färbt Punkt und Balken eines Makros; der
-  /// Text bleibt in Textfarbe. [_MacroSpec.barColor] färbt nur den Balken
-  /// (z. B. Salz neutral).
-  Widget _macroBody(
-    GainerColors colors,
-    _MacroSpec macro, {
-    bool stacked = false,
-  }) {
-    final _MacroSpec(:name, :consumed, :goal, :minimum, :tint, :barColor) =
-        macro;
-    final actual = consumed == null ? '–' : _fmtGrams(consumed);
-    final valueText = Text(
-      goal == null ? '$actual g' : '$actual / ${_fmtGrams(goal)} g',
-      maxLines: stacked ? null : 1,
-      style: GainerTypography.value.copyWith(color: colors.primaryText),
-    );
-    return Semantics(
-      label: goal == null
-          ? '$name, $actual g'
-          : '$name, $actual von ${_fmtGrams(goal)} g',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (tint != null) ...[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: tint,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const SizedBox.square(dimension: 7),
-                ),
-                const SizedBox(width: GainerSpacing.xxs),
-              ],
-              Flexible(
-                child: Text(
-                  name,
-                  maxLines: stacked ? null : 1,
-                  overflow: stacked ? null : TextOverflow.ellipsis,
-                  style: GainerTypography.caption.copyWith(
-                    color: colors.secondaryText,
-                  ),
+            GainerReadout(
+              key: const ValueKey('nutrition-rate-miss-delta'),
+              value: signed,
+              unit: 'kcal',
+              size: GainerReadoutSize.m,
+              semanticsLabel: '$spoken Kilokalorien je Tag ab heute',
+            ),
+            ExcludeSemantics(
+              child: Text(
+                'je Tag ab heute',
+                style: GainerTypography.footnote.copyWith(
+                  color: colors.secondaryText,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          // Gestapelt steht die Zahl in voller Größe; in Spalten darf sie bei
-          // langen Zielwerten minimal verkleinern statt umzubrechen.
-          if (stacked)
-            valueText
-          else
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: valueText,
-            ),
-          if (goal != null) ...[
-            const SizedBox(height: GainerSpacing.xxs),
-            GainerProgressBar(
-              consumed: consumed,
-              target: goal,
-              height: 4,
-              warnWhenExceeded: !minimum,
-              color: tint ?? barColor,
             ),
           ],
-        ],
-      ),
+        ),
+        GainerPillButton(
+          key: const ValueKey('nutrition-rate-miss-apply'),
+          label: 'Anpassen',
+          variant: GainerPillVariant.tonal,
+          compact: true,
+          onPressed: onApply,
+        ),
+      ],
     );
   }
-}
-
-/// Ein Wert der Tageskarte: Name, Verzehr und Ziel samt Darstellung.
-class _MacroSpec {
-  const _MacroSpec({
-    required this.name,
-    required this.consumed,
-    required this.goal,
-    this.minimum = false,
-    this.tint,
-    this.barColor,
-  });
-
-  final String name;
-  final double? consumed;
-  final double? goal;
-  final bool minimum;
-  final Color? tint;
-  final Color? barColor;
 }
 
 enum _EntryAction { move, remove }
-
-enum _NutritionMenuAction {
-  saveTemplate,
-  applyTemplate,
-  targets,
-  planning,
-  settings,
-}
 
 /// Mahlzeit: Abschnittsüberschrift mit kcal rechts, darunter eine gruppierte
 /// Karte mit einer Zeile je Eintrag. Wischen nach links löscht nach
@@ -4369,10 +5047,23 @@ class _MealSection extends StatelessWidget {
     required this.onRemove,
     required this.onConfirmRemove,
     required this.onMoveTo,
+    this.previous,
+    this.today,
+    this.onCopyPrevious,
   });
   final NutritionMeal meal;
   final List<NutritionEntry> entries;
   final VoidCallback onAdd;
+
+  /// Dieselbe Mahlzeit an einem der Vortage; nur für heute gesetzt.
+  final PreviousMeal? previous;
+
+  /// Angezeigter Tag, für „Wie gestern“ oder „Wie am Montag“.
+  final String? today;
+
+  /// Übernimmt [previous] mit dem Titel der Zeile; null, solange gerade
+  /// nichts gespeichert werden kann.
+  final ValueChanged<String>? onCopyPrevious;
 
   /// Langes Drücken auf „Hinzufügen“.
   final VoidCallback onAddMultiple;
@@ -4401,6 +5092,17 @@ class _MealSection extends StatelessWidget {
           trailing: '${_fmtKcal(calories)} kcal',
         ),
         const SizedBox(height: GainerSpacing.xs),
+        // Vorschlag einer leeren Mahlzeit als eigene, gestrichelte Karte über
+        // dem Panel: Er ist noch kein Eintrag.
+        if (entries.isEmpty && previous != null && today != null) ...[
+          _CopyMealRow(
+            key: ValueKey('meal-copy-${meal.name}'),
+            title: _previousTitle(previous!.localDate, today!),
+            entries: previous!.entries,
+            onCopy: onCopyPrevious,
+          ),
+          const SizedBox(height: GainerSpacing.panelGap),
+        ],
         GainerGroupedSection(
           children: [
             for (final entry in ordered) _entryRow(context, ordered, entry),
@@ -4428,11 +5130,14 @@ class _MealSection extends StatelessWidget {
     child: _ContextRow(
       onTap: () => onEdit(entry),
       onLongPress: () => _showEntryActions(context, ordered, entry),
-      child: GainerListRow(
+      child: _entryListRow(
+        context,
         key: ValueKey('nutrition-entry-${entry.entryId}'),
         title: entry.productName,
-        value:
-            '${_amountLabel(entry.amountGrams, entry.pieceCount)} · ${_fmtKcal(entry.totals.kilocalories)} kcal',
+        amountGrams: entry.amountGrams,
+        pieceCount: entry.pieceCount,
+        brand: entry.brand,
+        kilocalories: entry.totals.kilocalories,
       ),
     ),
   );
@@ -4817,17 +5522,20 @@ String _mealName(NutritionMeal meal) => switch (meal) {
   NutritionMeal.dinner => 'Abendessen',
   NutritionMeal.snacks => 'Snacks',
 };
-double? _parse(String input) =>
-    double.tryParse(input.trim().replaceAll(',', '.'));
+double? _parse(String input) => parseNutritionInput(input);
 double? _nullable(String input) => input.trim().isEmpty ? null : _parse(input);
 String _grams(double value) => plainNumberInput(value);
 
 /// Anzeige-Format: deutsches Komma, Tausenderpunkt, keine Nullen am Ende.
-/// „4 Stk“, wenn in Stück erfasst, sonst „200 g“.
+/// „4 Stück · 200 g“, wenn in Stück erfasst, sonst „200 g“.
 String _amountLabel(double amountGrams, double? pieceCount) =>
     pieceCount == null
     ? '${_fmtGrams(amountGrams)} g'
-    : '${_formatNumber(pieceCount, decimals: 2)} Stk';
+    : '${_formatNumber(pieceCount, decimals: 2)} Stück · ${_fmtGrams(amountGrams)} g';
+
+/// Untertitel einer Tagebuchzeile: Menge, danach die Marke.
+String _entrySubtitle(double amountGrams, double? pieceCount, String? brand) =>
+    [_amountLabel(amountGrams, pieceCount), ?brand].join(' · ');
 
 String _formatNumber(double value, {int decimals = 0}) =>
     formatNutritionNumber(value, decimals: decimals);
@@ -4856,6 +5564,20 @@ String _labelValue(
   return field.status == 'Implausible' ? 'unplausibel' : _notRecognizedLabel;
 }
 
+/// „zum Frühstück“, „zu den Snacks“ usw.: Ziel eines Eintrags.
+String _toMealPhrase(NutritionMeal meal) => switch (meal) {
+  NutritionMeal.breakfast => 'zum Frühstück',
+  NutritionMeal.lunch => 'zum Mittagessen',
+  NutritionMeal.dinner => 'zum Abendessen',
+  NutritionMeal.snacks => 'zu den Snacks',
+};
+
+/// „Zum Frühstück hinzufügen“ usw. für den Mengenschritt.
+String _addToMealLabel(NutritionMeal meal) {
+  final phrase = _toMealPhrase(meal);
+  return '${phrase[0].toUpperCase()}${phrase.substring(1)} hinzufügen';
+}
+
 String _mealShortName(NutritionMeal meal) => switch (meal) {
   NutritionMeal.breakfast => 'Frühstück',
   NutritionMeal.lunch => 'Mittag',
@@ -4872,13 +5594,11 @@ class _MealDescriptionInput extends StatelessWidget {
     required this.controller,
     required this.dictation,
     required this.dictationEnabled,
-    required this.onPhoto,
   });
 
   final TextEditingController controller;
   final MealDictationController? dictation;
   final bool dictationEnabled;
-  final VoidCallback? onPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -4911,77 +5631,145 @@ class _MealDescriptionInput extends StatelessWidget {
               color: colors.placeholderText,
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              _RoundIconButton(
-                key: const ValueKey('nutrition-estimate-photo'),
-                icon: CupertinoIcons.camera,
-                semanticLabel: 'Foto aufnehmen',
-                onPressed: onPhoto,
+          if (dictation != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: _ToolKey(
+                key: const ValueKey('nutrition-dictation'),
+                icon: listening
+                    ? CupertinoIcons.stop_fill
+                    : CupertinoIcons.mic_fill,
+                semanticLabel: listening ? 'Diktat beenden' : 'Diktieren',
+                // Ein laufendes Diktat ist Laufendes, keine Hauptaktion.
+                tone: listening ? _ToolKeyTone.running : _ToolKeyTone.tonal,
+                onPressed: dictation.isStarting || !dictationEnabled
+                    ? null
+                    : dictation.toggle,
               ),
-              if (dictation != null) ...[
-                const SizedBox(width: GainerSpacing.xs),
-                _RoundIconButton(
-                  key: const ValueKey('nutrition-dictation'),
-                  icon: listening
-                      ? CupertinoIcons.stop_fill
-                      : CupertinoIcons.mic_fill,
-                  semanticLabel: listening ? 'Diktat beenden' : 'Diktieren',
-                  prominent: listening,
-                  onPressed: dictation.isStarting || !dictationEnabled
-                      ? null
-                      : dictation.toggle,
-                ),
-              ],
-            ],
-          ),
+            )
+          else
+            const SizedBox(height: GainerSpacing.xs),
         ],
       ),
     );
   }
 }
 
-class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
+/// „Bearbeiten“ an einem gespeicherten Gericht: tonale Kopftaste (Spec 3.4),
+/// bei großer Schrift ein Stift als Werkzeugtaste.
+class _EditMealKey extends StatelessWidget {
+  const _EditMealKey({
+    required this.compact,
+    required this.onPressed,
+    super.key,
+  });
+
+  final bool compact;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return _ToolKey(
+        icon: CupertinoIcons.pencil,
+        semanticLabel: 'Bearbeiten',
+        onPressed: onPressed,
+      );
+    }
+    return GainerHeaderActionScope(
+      child: GainerPillButton(
+        label: 'Bearbeiten',
+        variant: GainerPillVariant.tonal,
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+/// Fläche einer Werkzeugtaste im Essen (Spec 3.4, 9.4).
+enum _ToolKeyTone {
+  /// Feld mit Symbol in Textfarbe, etwa „+“ in „Zuletzt verwendet“.
+  tonal,
+
+  /// Signalfläche mit Tinten-Symbol: „+“ im Kopf, die eine Hauptaktion.
+  signal,
+
+  /// Signalfläche für das, was gerade läuft, etwa ein laufendes Diktat.
+  running,
+}
+
+/// Werkzeugtaste 44 × 44 mit Radius 12 statt eines runden Knopfs.
+///
+/// - [_ToolKeyTone.tonal]: Feld (`elevatedSurface`), Symbol in `accent`, mit
+///   „Kontrast erhöhen“ die Feldkontur.
+/// - [_ToolKeyTone.signal] und [_ToolKeyTone.running]: Signal mit Symbol in
+///   `onSignal` und 1-px-Kontur in `signalEdge` (hell und HC sichtbar). Die
+///   Fläche zählt im Signal-Budget.
+///
+/// Gedrückt geht die Fläche 8 % zum Druckschatten und rückt 1 pt nach unten.
+/// Deaktiviert bleibt nur das Feld mit blassem Symbol, nie Signal.
+class _ToolKey extends StatelessWidget {
+  const _ToolKey({
     required this.icon,
     required this.semanticLabel,
     required this.onPressed,
-    this.prominent = false,
+    this.tone = _ToolKeyTone.tonal,
     super.key,
   });
 
   final IconData icon;
   final String semanticLabel;
   final VoidCallback? onPressed;
-
-  /// Gefüllt in Akzentfarbe, z. B. während einer laufenden Aufnahme.
-  final bool prominent;
+  final _ToolKeyTone tone;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final enabled = onPressed != null;
-    final background = prominent
-        ? colors.accent
-        : colors.accent.withValues(alpha: 0.14);
-    final foreground = !enabled
-        ? colors.placeholderText
-        : prominent
-        ? colors.onAccent
-        : colors.accent;
-    return Semantics(
+    final signal = enabled && tone != _ToolKeyTone.tonal;
+    final Color foreground;
+    if (!enabled) {
+      foreground = colors.disabledText;
+    } else if (signal) {
+      foreground = colors.onSignal;
+    } else {
+      foreground = colors.accent;
+    }
+    final radius = BorderRadius.circular(GainerRadii.toolKey);
+    final key = Semantics(
       button: true,
+      enabled: enabled,
       label: semanticLabel,
-      child: CupertinoButton(
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-        padding: EdgeInsets.zero,
-        borderRadius: GainerRadii.pill,
-        color: background,
-        disabledColor: colors.accent.withValues(alpha: 0.06),
-        onPressed: onPressed,
-        child: ExcludeSemantics(child: Icon(icon, size: 20, color: foreground)),
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: GainerKeyPress(
+        enabled: enabled,
+        builder: (context, pressed, _) => CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(GainerSizes.minHit),
+          pressedOpacity: null,
+          onPressed: onPressed,
+          child: GainerKeyFace(
+            pressed: pressed,
+            fill: signal ? colors.signal : colors.elevatedSurface,
+            border: Border.all(
+              color: signal ? colors.signalEdge : colors.fieldBorder,
+            ),
+            borderRadius: radius,
+            child: SizedBox.square(
+              dimension: GainerSizes.toolKey,
+              child: Icon(icon, size: 22, color: foreground),
+            ),
+          ),
+        ),
       ),
+    );
+    if (!signal) return key;
+    return GainerSignalSurface(
+      kind: tone == _ToolKeyTone.running
+          ? GainerSignalKind.running
+          : GainerSignalKind.key,
+      child: key,
     );
   }
 }
@@ -5015,22 +5803,23 @@ class _PieceCountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final style = GainerTypography.body.copyWith(color: colors.primaryText);
-    // Bei sehr großer Schrift steht die Beschriftung über den Knöpfen.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    // Gestapelt steht die Einheit in der Beschriftung, damit sie nicht von der
-    // Zahl wegbricht und die Knöpfe in eine Zeile passen.
-    final label = Text(stacked ? 'Anzahl in Stk' : 'Anzahl', style: style);
+    // Bei großer Schrift steht die Beschriftung über den Knöpfen; das Feld
+    // mit Zahl und Einheit braucht dann die Breite.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final stacked = scale > 1.2;
+    final label = Text('Anzahl', style: style);
+    // Die Einheit steht im Feld zwischen den Knöpfen, nicht daneben.
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _RoundIconButton(
+        _ToolKey(
           key: const ValueKey('piece-minus'),
           icon: CupertinoIcons.minus,
           semanticLabel: 'Ein Stück weniger',
           onPressed: () => _step(-1),
         ),
         SizedBox(
-          width: stacked ? 96 : 64,
+          width: 56 + 36 * scale,
           // Das Feld zeigt nur „–“; VoiceOver liest die Beschriftung mit.
           child: MergeSemantics(
             child: Semantics(
@@ -5038,26 +5827,35 @@ class _PieceCountRow extends StatelessWidget {
               child: CupertinoTextField.borderless(
                 key: const ValueKey('piece-count-field'),
                 controller: controller,
-                textAlign: TextAlign.center,
+                textAlign: TextAlign.end,
                 placeholder: '–',
                 keyboardType: _decimalKeyboard,
                 onChanged: onChanged,
                 style: style,
                 placeholderStyle: style.copyWith(color: colors.placeholderText),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                suffix: ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      left: GainerSpacing.xxs,
+                      right: GainerSpacing.xs,
+                    ),
+                    child: Text(
+                      'Stk',
+                      style: style.copyWith(color: colors.secondaryText),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-        _RoundIconButton(
+        _ToolKey(
           key: const ValueKey('piece-plus'),
           icon: CupertinoIcons.plus,
           semanticLabel: 'Ein Stück mehr',
           onPressed: () => _step(1),
         ),
-        if (!stacked) ...[
-          const SizedBox(width: GainerSpacing.xs),
-          Text('Stk', style: style.copyWith(color: colors.secondaryText)),
-        ],
       ],
     );
     return Padding(
@@ -5078,4 +5876,38 @@ class _PieceCountRow extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Seite im Hinzufügen-Sheet und die Seite, von der aus ein Lebensmittel
+/// gewählt wurde; „Zurück“ im Mengenschritt führt dorthin mit Suche und
+/// Treffern.
+class _EntryNavigation {
+  _NutritionEntryMode mode = _NutritionEntryMode.choices;
+  _NutritionEntryMode pickedFrom = _NutritionEntryMode.choices;
+}
+
+/// Rückrufe, die die Seiten des Hinzufügen-Sheets gemeinsam nutzen.
+class _EntryActions {
+  const _EntryActions({
+    required this.onSelectMode,
+    required this.onPick,
+    required this.onQuickAdd,
+    required this.onMultiple,
+    required this.onUnitChanged,
+  });
+
+  /// Wechselt zu einer anderen Seite des Sheets.
+  final ValueChanged<_NutritionEntryMode> onSelectMode;
+
+  /// Öffnet den Mengenschritt für ein gewähltes Lebensmittel.
+  final ValueChanged<_FoodChoice> onPick;
+
+  /// „+“ in „Zuletzt verwendet“; nur für Tagesmahlzeiten.
+  final ValueChanged<_FoodChoice>? onQuickAdd;
+
+  /// Schalter „Mehrere hinzufügen“; nur für Tagesmahlzeiten.
+  final ValueChanged<bool>? onMultiple;
+
+  /// Wechselt die Mengeneinheit zwischen Gramm und Stück.
+  final ValueChanged<bool> onUnitChanged;
 }

@@ -28,25 +28,37 @@ public sealed class GainerScheduleWriteTools(
     /// <summary>Days ahead a day action may concern; the app's projection looks as far ahead.</summary>
     private const int DaysAhead = TrainingScheduleProjection.DefaultHorizonDays;
 
+    private const string SequenceHasNoDates =
+        "In the mode Sequence there are no dates to move, skip or shift; use save_training_schedule with nextPlanId to choose the plan due next.";
+
     [McpServerTool(Name = "save_training_schedule", Title = "Trainingsrhythmus speichern", ReadOnly = false,
         Destructive = true, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Creates or replaces the training rhythm, as the app's schedule editor does. Cycle: the slots " +
-        "repeat in order (1 to 28 days); Weekly: seven slots, Monday first. A slot is a plan (planId or planName of " +
-        "an active plan; an archived one only where the current rhythm already has it) or a rest day (both empty); at " +
-        "least one slot needs an active plan. Nothing is planned " +
-        "before startDate; in a cycle startSlot is the slot on startDate. A new rhythm drops all shifts and moved or " +
+        "repeat in order (1 to 28 days); Weekly: seven slots, Monday first; Sequence (\"Reihenfolge\", for users " +
+        "without fixed training days): 1 to 28 different plans in order, no rest days and no dates, Gainer only shows " +
+        "the plan due next. A slot is a plan (planId or planName of " +
+        "an active plan; an archived one only where the current rhythm already has it) or, not in a sequence, a rest " +
+        "day (both empty); at least one slot needs an active plan. Nothing is planned " +
+        "before startDate; in a cycle startSlot is the slot on startDate. Sequence only: nextPlanId or nextPlanName " +
+        "sets the plan due next from now on (to skip a plan or choose another; omitted keeps the current choice while " +
+        "its plan stays in the list, until the next finished workout from the list replaces it) and weeklyGoal the " +
+        "training days per week, 1 to 7 (omitted keeps the current goal, 0 removes it). A new rhythm drops all shifts and moved or " +
         "skipped workouts of the old one; the same rhythm again changes nothing." + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> SaveTrainingSchedule(
         RequestContext<CallToolRequestParams> request,
-        [Description("Cycle or Weekly.")] string mode,
-        [Description("The slots in order: a plan or a rest day.")] IReadOnlyList<ScheduleSlotInput> slots,
+        [Description("Cycle, Weekly or Sequence.")] string mode,
+        [Description("The slots in order: a plan or a rest day (a sequence has plans only).")] IReadOnlyList<ScheduleSlotInput> slots,
         [Description("First day of the rhythm (YYYY-MM-DD), today to 7 days ahead; default today.")] DateOnly? startDate = null,
         [Description("Cycle only: 0-based index of the slot that lies on startDate; default 0.")] int startSlot = 0,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
+        [Description("Sequence only: ID of the plan due next, one of the slots.")] Guid? nextPlanId = null,
+        [Description("Sequence only: name of the plan due next instead of nextPlanId.")] string? nextPlanName = null,
+        [Description("Sequence only: training days per week, 1 to 7; omitted keeps the current goal, 0 removes it.")] int? weeklyGoal = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(slots);
         TrainingScheduleMode parsed = Mode(mode);
+        bool choosesNext = SequenceArguments(parsed, nextPlanId, nextPlanName, weeklyGoal);
         DateOnly today = McpDates.Today(timeProvider);
         DateOnly start = startDate ?? today;
         if (start < today || start > today.AddDays(McpWrites.MaximumDaysAhead))
@@ -58,33 +70,23 @@ public sealed class GainerScheduleWriteTools(
         StoredTrainingSchedule? stored = await schedules.GetStoredAsync(cancellationToken);
         TrainingScheduleSnapshot? live = stored is { IsDeleted: false } ? stored.Schedule : null;
         Guid?[] planIds = SlotPlans(parsed, slots, startSlot, all, live);
-        if (live is not null && SameRhythm(live, parsed, planIds, start, startSlot, today))
+        Guid? chosenNext = choosesNext ? NextPlan(nextPlanId, nextPlanName, planIds, all) : null;
+        int? goal = WeeklyGoal(parsed, weeklyGoal, live);
+        if (live is not null && !choosesNext && SameRhythm(live, parsed, planIds, start, startSlot, today, goal))
         {
             return new WriteResult<TrainingScheduleWriteResult>(WriteStatus.Unchanged, "Der Rhythmus war schon so festgelegt.");
         }
 
-        var values = new TrainingScheduleValues(
-            stored?.Schedule.ScheduleId ?? Guid.NewGuid(),
-            TrainingScheduleModes.ToWireValue(parsed),
-            parsed == TrainingScheduleMode.Cycle ? start.AddDays(-startSlot) : null,
-            start,
-            planIds.Select(id => new TrainingScheduleSlotValues(id)).ToArray(),
-            [],
-            []);
-        if (live is not null)
+        TrainingScheduleValues values = NewValues(
+            stored?.Schedule.ScheduleId ?? Guid.NewGuid(), parsed, planIds, start, startSlot, live, chosenNext, goal);
+        if (live is not null && confirmations.Check<TrainingScheduleWriteResult>(request, UserId(),
+                ReplaceOperation(live, values, choosesNext), ReplaceQuestion(live, values, parsed, startSlot, all),
+                confirmationToken) is { } pending)
         {
-            string question = $"Trainingsrhythmus ersetzen durch {Rhythm(parsed, planIds, all)} ab {McpWrites.Date(start)}" +
-                (parsed == TrainingScheduleMode.Cycle ? $", an diesem Tag {SlotName(planIds[startSlot], all)}" : string.Empty) +
-                "? Verschiebungen und verlegte oder übersprungene Trainings des bisherigen Rhythmus entfallen.";
-            string operation = string.Join('|', live.ScheduleId, live.Version, values.Mode, values.AnchorDate, values.ValidFrom,
-                string.Join(',', planIds));
-            if (confirmations.Check<TrainingScheduleWriteResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
-            {
-                return pending;
-            }
+            return pending;
         }
 
-        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunScheduleAsync(writer, async (session, token) =>
         {
             StoredTrainingSchedule? current = await schedules.GetStoredAsync(token);
             if (current?.Schedule.Version != stored?.Schedule.Version)
@@ -93,7 +95,9 @@ public sealed class GainerScheduleWriteTools(
             }
 
             await session.SaveTrainingScheduleAsync(stored?.Schedule.Version ?? 0, values, token);
-            return await DoneAsync($"Trainingsrhythmus gespeichert: {Rhythm(parsed, planIds, all)} ab {McpWrites.Date(start)}.",
+            return await DoneAsync(
+                $"Trainingsrhythmus gespeichert: {Rhythm(parsed, planIds, all)} ab {McpWrites.Date(values.ValidFrom)}" +
+                SequenceText(values, all) + ".",
                 start, start, WriteStatus.Done, token);
         }, cancellationToken);
     }
@@ -105,7 +109,8 @@ public sealed class GainerScheduleWriteTools(
         "lie there). Move: to toDate (today or later, at most 31 days from the day the rhythm plans it), for a workout " +
         "planned today or later, a missed one of the last 7 days, or one already moved or skipped. Skip: drops a " +
         "workout planned today or later. Restore: undoes a move or skip that still lies today or later (or a moved-in " +
-        "workout not done yet). Done workouts cannot be rescheduled." + TrainingWrites.WriteHint)]
+        "workout not done yet). Done workouts cannot be rescheduled. Not in the mode Sequence, which has no dates; " +
+        "there save_training_schedule with nextPlanId chooses the plan due next." + TrainingWrites.WriteHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> RescheduleWorkout(
         [Description("Move, Skip or Restore.")] string action,
         [Description("Local day the workout is shown on (YYYY-MM-DD), 7 days back to 60 days ahead.")] DateOnly date,
@@ -128,9 +133,12 @@ public sealed class GainerScheduleWriteTools(
             throw new McpException("Move needs toDate.");
         }
 
-        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        await EnsureNotSequenceAsync(cancellationToken);
+
+        return await TrainingWrites.RunScheduleAsync(writer, async (session, token) =>
         {
             TrainingScheduleSnapshot live = await LiveAsync(token);
+            if (live.Mode == TrainingScheduleModes.Sequence) throw new McpException(SequenceHasNoDates);
             TrainingScheduleProjection projection = await schedules.ProjectionAsync(date, date, today, McpDates.TimeZone, token);
             ScheduledTraining training = Training(projection.Day(date), planId, planName);
             TrainingScheduleExceptionValues? exception = Rescheduled(training, parsed, toDate, today);
@@ -177,15 +185,13 @@ public sealed class GainerScheduleWriteTools(
             throw new McpException("days must be between 1 and 31.");
         }
 
+        await EnsureNotSequenceAsync(cancellationToken);
         string arguments = string.Join('|', McpWrites.Date(fromDate), days);
         return await deduplicator.RunOnceAsync(request.User, "shift_training_schedule", arguments, again, () =>
-            TrainingWrites.RunAsync(writer, async (session, token) =>
+            TrainingWrites.RunScheduleAsync(writer, async (session, token) =>
             {
                 TrainingScheduleSnapshot live = await LiveAsync(token);
-                if (live.Mode != TrainingScheduleModes.Cycle)
-                {
-                    throw new McpException("Only a cycle can be shifted; a weekly rhythm has fixed days.");
-                }
+                EnsureCycle(live);
 
                 if (fromDate < live.ValidFrom)
                 {
@@ -230,7 +236,7 @@ public sealed class GainerScheduleWriteTools(
             return pending;
         }
 
-        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunScheduleAsync(writer, async (session, token) =>
         {
             StoredTrainingSchedule? current = await schedules.GetStoredAsync(token);
             if (current is not { IsDeleted: false } || current.Schedule.Version != live.Version)
@@ -258,6 +264,15 @@ public sealed class GainerScheduleWriteTools(
         return new WriteResult<TrainingScheduleWriteResult>(status, summary, Result: new TrainingScheduleWriteResult(
             projection.Schedule is { } schedule ? GainerScheduleTools.Rhythm(projection, schedule) : null,
             projection.Days(from, through).Select(day => GainerScheduleTools.Day(projection, day)).ToList()));
+    }
+
+    /// <summary>A sequence has no dated workouts; date actions are rejected before anything is written.</summary>
+    private async Task EnsureNotSequenceAsync(CancellationToken cancellationToken)
+    {
+        if (await schedules.GetStoredAsync(cancellationToken) is { IsDeleted: false, Schedule.Mode: TrainingScheduleModes.Sequence })
+        {
+            throw new McpException(SequenceHasNoDates);
+        }
     }
 
     private async Task<TrainingScheduleSnapshot> LiveAsync(CancellationToken cancellationToken) =>
@@ -384,10 +399,154 @@ public sealed class GainerScheduleWriteTools(
         // An archived plan is a rest day; it may only stay where the rhythm already has it, as in the app's editor.
         HashSet<Guid> kept = (live?.Slots ?? []).Select(slot => slot.PlanId).OfType<Guid>().ToHashSet();
         Guid?[] planIds = slots.Select((slot, index) => SlotPlan(slot, $"slots[{index}]", plans, kept)).ToArray();
+        if (mode == TrainingScheduleMode.Sequence)
+        {
+            EnsureSequence(planIds);
+        }
+
         HashSet<Guid> active = plans.Where(plan => !plan.Plan.IsArchived).Select(plan => plan.Plan.PlanId).ToHashSet();
         return planIds.Any(id => id is { } value && active.Contains(value))
             ? planIds
             : throw new McpException("At least one slot needs an active plan.");
+    }
+
+    /// <summary>
+    /// Checks the arguments that only a sequence takes; true when the call chooses the plan due next.
+    /// </summary>
+    private static bool SequenceArguments(TrainingScheduleMode mode, Guid? nextPlanId, string? nextPlanName, int? weeklyGoal)
+    {
+        bool choosesNext = nextPlanId is not null || !string.IsNullOrWhiteSpace(nextPlanName);
+        if (mode != TrainingScheduleMode.Sequence && (choosesNext || weeklyGoal is not null))
+        {
+            throw new McpException("nextPlanId, nextPlanName and weeklyGoal belong to the mode Sequence only.");
+        }
+
+        return weeklyGoal is not 0 and (< TrainingScheduleValidation.MinimumWeeklyGoal or > TrainingScheduleValidation.MaximumWeeklyGoal)
+            ? throw new McpException("weeklyGoal must be between 1 and 7 training days, or 0 to remove the goal.")
+            : choosesNext;
+    }
+
+    /// <summary>Only a cycle can be shifted: a sequence has no dates and a weekly rhythm fixed days.</summary>
+    private static void EnsureCycle(TrainingScheduleSnapshot live)
+    {
+        if (live.Mode == TrainingScheduleModes.Sequence) throw new McpException(SequenceHasNoDates);
+        if (live.Mode != TrainingScheduleModes.Cycle)
+        {
+            throw new McpException("Only a cycle can be shifted; a weekly rhythm has fixed days.");
+        }
+    }
+
+    /// <summary>
+    /// Weekly goal a sequence gets: an omitted goal keeps the stored one (so choosing the next plan keeps it), 0 removes it.
+    /// </summary>
+    private static int? WeeklyGoal(TrainingScheduleMode mode, int? weeklyGoal, TrainingScheduleSnapshot? live)
+    {
+        if (mode != TrainingScheduleMode.Sequence || weeklyGoal == 0) return null;
+        if (weeklyGoal is not null) return weeklyGoal;
+        return live is { Mode: TrainingScheduleModes.Sequence } ? live.WeeklyGoal : null;
+    }
+
+    /// <summary>
+    /// Binds the confirmation of a replacement to the stored version and the new rhythm. The time of a chosen next plan
+    /// is "now" and differs per call; the plan itself binds it.
+    /// </summary>
+    private static string ReplaceOperation(TrainingScheduleSnapshot live, TrainingScheduleValues values, bool choosesNext) =>
+        string.Join('|', live.ScheduleId, live.Version, values.Mode, values.AnchorDate, values.ValidFrom,
+            string.Join(',', values.Slots.Select(slot => slot.PlanId)), choosesNext ? values.NextPlanId : "keep", values.WeeklyGoal);
+
+    private static string ReplaceQuestion(
+        TrainingScheduleSnapshot live,
+        TrainingScheduleValues values,
+        TrainingScheduleMode mode,
+        int startSlot,
+        IReadOnlyList<TrainingPlanDetail> plans)
+    {
+        Guid?[] planIds = values.Slots.Select(slot => slot.PlanId).ToArray();
+        string startDay = mode == TrainingScheduleMode.Cycle ? $", an diesem Tag {SlotName(planIds[startSlot], plans)}" : string.Empty;
+        return $"Trainingsrhythmus ersetzen durch {Rhythm(mode, planIds, plans)} ab {McpWrites.Date(values.ValidFrom)}" +
+            startDay + SequenceText(values, plans) +
+            (mode == TrainingScheduleMode.Sequence && live.Mode == TrainingScheduleModes.Sequence
+                ? "?"
+                : "? Verschiebungen und verlegte oder übersprungene Trainings des bisherigen Rhythmus entfallen.");
+    }
+
+    /// <summary>A sequence names every plan once and has no rest days.</summary>
+    private static void EnsureSequence(Guid?[] planIds)
+    {
+        int rest = Array.IndexOf(planIds, null);
+        if (rest >= 0)
+        {
+            throw new McpException($"slots[{rest}]: A sequence has no rest days; every slot needs a plan.");
+        }
+
+        if (planIds.Distinct().Count() != planIds.Length)
+        {
+            throw new McpException("A sequence can contain each plan only once.");
+        }
+    }
+
+    /// <summary>The plan chosen as next: by ID or name, and one of the slots of the sequence.</summary>
+    private static Guid NextPlan(Guid? planId, string? planName, Guid?[] planIds, IReadOnlyList<TrainingPlanDetail> plans)
+    {
+        TrainingPlanSnapshot plan = TrainingWrites.Plan(plans, planId, planName, "nextPlanId").Plan;
+        if (!planIds.Contains(plan.PlanId))
+        {
+            throw new McpException("nextPlanId: The plan due next must be one of the slots.");
+        }
+
+        return plan.IsArchived
+            ? throw new McpException("nextPlanId: The plan is archived; choose an active plan of the sequence.")
+            : plan.PlanId;
+    }
+
+    /// <summary>
+    /// The complete rhythm to save. A sequence keeps its valid-from day while its plans stay the same, and keeps the
+    /// chosen next plan when none is given and that plan stays in the list.
+    /// </summary>
+    private TrainingScheduleValues NewValues(
+        Guid scheduleId,
+        TrainingScheduleMode mode,
+        Guid?[] planIds,
+        DateOnly start,
+        int startSlot,
+        TrainingScheduleSnapshot? live,
+        Guid? chosenNext,
+        int? weeklyGoal)
+    {
+        TrainingScheduleSlotValues[] slots = planIds.Select(id => new TrainingScheduleSlotValues(id)).ToArray();
+        if (mode != TrainingScheduleMode.Sequence)
+        {
+            return new TrainingScheduleValues(scheduleId, TrainingScheduleModes.ToWireValue(mode),
+                mode == TrainingScheduleMode.Cycle ? start.AddDays(-startSlot) : null, start, slots, [], [], null, null, null);
+        }
+
+        bool sameSequence = live is not null && live.Mode == TrainingScheduleModes.Sequence &&
+            live.Slots.Select(slot => slot.PlanId).SequenceEqual(planIds);
+        Guid? next = chosenNext;
+        DateTime? setAt = chosenNext is null ? null : timeProvider.GetUtcNow().UtcDateTime;
+        if (chosenNext is null && live is { Mode: TrainingScheduleModes.Sequence, NextPlanId: { } stored } &&
+            planIds.Contains(stored))
+        {
+            next = stored;
+            setAt = live.NextSetAtUtc;
+        }
+
+        return new TrainingScheduleValues(scheduleId, TrainingScheduleModes.Sequence, null,
+            sameSequence ? live!.ValidFrom : start, slots, [], [], next, setAt, weeklyGoal);
+    }
+
+    /// <summary>Next plan and weekly goal of a sequence for summaries; empty for other modes.</summary>
+    private static string SequenceText(TrainingScheduleValues values, IReadOnlyList<TrainingPlanDetail> plans)
+    {
+        if (values.Mode != TrainingScheduleModes.Sequence) return string.Empty;
+        string next = values.NextPlanId is { } id ? $", als Nächstes {SlotName(id, plans)}" : string.Empty;
+        string goal = ", ohne Wochenziel";
+        if (values.WeeklyGoal is { } days)
+        {
+            string unit = days == 1 ? "Trainingstag" : "Trainingstage";
+            goal = $", Wochenziel {days} {unit}";
+        }
+        return next + goal;
     }
 
     /// <summary>The plan of a slot; null for a rest day. Archived plans only where the stored rhythm has them.</summary>
@@ -407,7 +566,8 @@ public sealed class GainerScheduleWriteTools(
         Guid?[] planIds,
         DateOnly start,
         int startSlot,
-        DateOnly today)
+        DateOnly today,
+        int? weeklyGoal)
     {
         if (live.Mode != TrainingScheduleModes.ToWireValue(mode) || live.ValidFrom > start ||
             !live.Slots.Select(slot => slot.PlanId).SequenceEqual(planIds))
@@ -415,6 +575,7 @@ public sealed class GainerScheduleWriteTools(
             return false;
         }
 
+        if (mode == TrainingScheduleMode.Sequence) return live.WeeklyGoal == weeklyGoal;
         if (mode == TrainingScheduleMode.Weekly) return true;
         var projection = new TrainingScheduleProjection(Input(live), [], [], today, McpDates.TimeZone);
         return projection.EffectiveCycleIndex(start) == startSlot;
@@ -426,21 +587,30 @@ public sealed class GainerScheduleWriteTools(
         schedule.ValidFrom,
         schedule.Slots.Select(slot => slot.PlanId).ToArray(),
         schedule.Shifts.Select(shift => new ScheduleShiftInput(shift.FromDate, shift.Days)).ToArray(),
-        schedule.Exceptions.Select(item => new ScheduleExceptionInput(item.Date, item.PlanId, item.MovedToDate)).ToArray());
+        schedule.Exceptions.Select(item => new ScheduleExceptionInput(item.Date, item.PlanId, item.MovedToDate)).ToArray(),
+        schedule.NextPlanId,
+        schedule.NextSetAtUtc,
+        schedule.WeeklyGoal);
 
     private static TrainingScheduleValues Values(TrainingScheduleSnapshot schedule) => new(
         schedule.ScheduleId, schedule.Mode, schedule.AnchorDate, schedule.ValidFrom, schedule.Slots, schedule.Shifts,
-        schedule.Exceptions);
+        schedule.Exceptions, schedule.NextPlanId, schedule.NextSetAtUtc, schedule.WeeklyGoal);
 
     private static TrainingScheduleMode Mode(string? mode) => mode?.Trim().ToLowerInvariant() switch
     {
         TrainingScheduleModes.Cycle => TrainingScheduleMode.Cycle,
         TrainingScheduleModes.Weekly => TrainingScheduleMode.Weekly,
-        _ => throw new McpException("mode must be Cycle or Weekly."),
+        TrainingScheduleModes.Sequence => TrainingScheduleMode.Sequence,
+        _ => throw new McpException("mode must be Cycle, Weekly or Sequence."),
     };
 
     private static string Rhythm(TrainingScheduleMode mode, Guid?[] planIds, IReadOnlyList<TrainingPlanDetail> plans) =>
-        (mode == TrainingScheduleMode.Cycle ? $"Zyklus mit {planIds.Length} Tagen" : "feste Wochentage") +
+        mode switch
+        {
+            TrainingScheduleMode.Cycle => $"Zyklus mit {planIds.Length} Tagen",
+            TrainingScheduleMode.Weekly => "feste Wochentage",
+            _ => "Reihenfolge",
+        } +
         " (" + string.Join(", ", planIds.Select(id => SlotName(id, plans))) + ")";
 
     private static string SlotName(Guid? planId, IReadOnlyList<TrainingPlanDetail> plans) =>

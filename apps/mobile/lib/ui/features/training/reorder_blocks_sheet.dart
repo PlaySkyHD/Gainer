@@ -93,11 +93,18 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final maxListHeight = MediaQuery.sizeOf(context).height * 0.7;
     return GainerSheetDiscardGuard(
       isDirty: _dirty,
-      child: _sheet(context, colors, maxListHeight),
+      // Sheet-Palette (Spec 5.1): Seite eine Stufe heller als die App, damit
+      // Panels und tonale Kopftasten darauf als Flächen lesen.
+      child: GainerDesign.elevated(
+        context: context,
+        child: Builder(
+          builder: (context) =>
+              _sheet(context, GainerDesign.colorsOf(context), maxListHeight),
+        ),
+      ),
     );
   }
 
@@ -110,15 +117,14 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
       top: false,
       child: Container(
         margin: const EdgeInsets.all(GainerSpacing.xs),
-        padding: const EdgeInsets.fromLTRB(
-          GainerSpacing.s,
-          GainerSpacing.s,
-          GainerSpacing.s,
-          GainerSpacing.m,
+        // Kopf und Liste stehen auf dem 16-pt-Rand des Sheet-Kopfs.
+        padding: const EdgeInsets.only(
+          top: GainerSpacing.s,
+          bottom: GainerSpacing.m,
         ),
         decoration: BoxDecoration(
-          color: colors.elevatedSurface,
-          borderRadius: BorderRadius.circular(GainerRadii.card),
+          color: colors.background,
+          borderRadius: BorderRadius.circular(GainerRadii.sheet),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -126,49 +132,29 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
           children: [
             const Center(child: GainerSheetGrabber()),
             const SizedBox(height: GainerSpacing.xs),
-            Row(
-              children: [
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(72, 44),
+            // Sheet-Kopf mit tonalen Kopftasten (Spec 3.4); er wächst wie
+            // eine Navigationsleiste nur bis 1,3 mit der Schrift.
+            GainerSheetHeader(
+              title: 'Übungen anordnen',
+              leading: GainerHeaderActionScope(
+                child: GainerPillButton(
+                  label: 'Abbrechen',
+                  variant: GainerPillVariant.tonal,
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Abbrechen',
-                    style: GainerTypography.label.copyWith(
-                      color: colors.accent,
-                    ),
-                  ),
                 ),
-                Expanded(
-                  child: Text(
-                    'Übungen anordnen',
-                    textAlign: TextAlign.center,
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                ),
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(72, 44),
-                  onPressed: () =>
-                      Navigator.of(context)
-                          .pop([for (final item in _items) item.id]),
-                  child: Text(
-                    'Fertig',
-                    textAlign: TextAlign.end,
-                    style: GainerTypography.label.copyWith(
-                      color: colors.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+              ),
+              trailing: GainerPillButton(
+                label: 'Fertig',
+                variant: GainerPillVariant.tonal,
+                onPressed: () =>
+                    Navigator.of(context)
+                        .pop([for (final item in _items) item.id]),
+              ),
             ),
             const SizedBox(height: GainerSpacing.s),
             if (_items.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: GainerSpacing.m),
+                padding: const EdgeInsets.all(GainerSpacing.m),
                 child: Text(
                   widget.emptyNote,
                   textAlign: TextAlign.center,
@@ -183,11 +169,16 @@ class _ReorderItemsSheetState extends State<_ReorderItemsSheet> {
                 child: CustomScrollView(
                   shrinkWrap: true,
                   slivers: [
-                    SliverReorderableList(
-                      itemCount: _items.length,
-                      onReorderItem: _move,
-                      itemBuilder: (context, index) =>
-                          _row(context, _items[index], index),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: GainerSpacing.m,
+                      ),
+                      sliver: SliverReorderableList(
+                        itemCount: _items.length,
+                        onReorderItem: _move,
+                        itemBuilder: (context, index) =>
+                            _row(context, _items[index], index),
+                      ),
                     ),
                   ],
                 ),

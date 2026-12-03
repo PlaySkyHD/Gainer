@@ -12,7 +12,12 @@ class ChartPoint {
 
 /// Eine Linie mit eigener y-Skala.
 class ChartSeries {
-  const ChartSeries({required this.points, required this.color, this.maxGap});
+  const ChartSeries({
+    required this.points,
+    required this.color,
+    this.maxGap,
+    this.dashed = false,
+  });
 
   final List<ChartPoint> points;
   final Color color;
@@ -20,6 +25,11 @@ class ChartSeries {
   /// Liegen zwei Punkte weiter als [maxGap] auseinander, bleibt die Linie
   /// dazwischen offen (Abschnitt ohne Daten). Ohne Wert durchgehend.
   final double? maxGap;
+
+  /// Gestrichelt statt durchgezogen: die zweite Reihe eines Diagramms
+  /// (Ruhepuls neben HRV, Spec 3.4). So unterscheiden sich die Reihen auch
+  /// ohne Farbe.
+  final bool dashed;
 }
 
 /// Liniendiagramm mit einer oder mehreren Reihen. Jede Reihe nutzt ihre eigene
@@ -62,6 +72,9 @@ class CardioLineChart extends StatelessWidget {
   );
 }
 
+/// Linien nach Spec 3.4: 2 pt, der letzte Punkt als 6 × 6-Quadrat. Ein
+/// einzelner Punkt zwischen Lücken bekommt ein kleineres Quadrat, damit er
+/// nicht verschwindet. Gestrichelte Reihen laufen in Strichen 6/4.
 class CardioLinePainter extends CustomPainter {
   const CardioLinePainter({
     required this.series,
@@ -72,6 +85,19 @@ class CardioLinePainter extends CustomPainter {
 
   /// Breite der y-Achsenbeschriftung links (nur mit [axisFormat]).
   static const axisWidth = 40.0;
+
+  /// Strichstärke der Linien.
+  static const strokeWidth = 2.0;
+
+  /// Seitenlänge des Quadrats auf dem letzten Punkt einer Reihe.
+  static const lastPointSide = 6.0;
+
+  /// Seitenlänge des Quadrats auf einem einzelnen Punkt zwischen Lücken.
+  static const lonePointSide = 4.0;
+
+  /// Strich und Lücke einer gestrichelten Reihe.
+  static const dash = 6.0;
+  static const dashGap = 4.0;
 
   final List<ChartSeries> series;
   final Color gridColor;
@@ -144,36 +170,68 @@ class CardioLinePainter extends CustomPainter {
     }
   }
 
+  /// Ob zwischen Punkt [i] und seinem Vorgänger eine Lücke liegt.
+  static bool _gapBefore(ChartSeries line, int i) {
+    final maxGap = line.maxGap;
+    return i > 0 &&
+        maxGap != null &&
+        line.points[i].x - line.points[i - 1].x > maxGap + 1e-9;
+  }
+
   void _paintLine(
     Canvas canvas,
     ChartSeries line,
     Offset Function(ChartPoint point) at,
   ) {
+    final points = line.points;
     final stroke = Paint()
       ..color = line.color
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round
+      ..strokeWidth = strokeWidth
+      ..strokeCap = line.dashed ? StrokeCap.butt : StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
     final path = Path();
-    final maxGap = line.maxGap;
-    for (var i = 0; i < line.points.length; i++) {
-      final offset = at(line.points[i]);
-      final gap =
-          i > 0 &&
-          maxGap != null &&
-          line.points[i].x - line.points[i - 1].x > maxGap + 1e-9;
-      if (i == 0 || gap) {
+    for (var i = 0; i < points.length; i++) {
+      final offset = at(points[i]);
+      if (i == 0 || _gapBefore(line, i)) {
         path.moveTo(offset.dx, offset.dy);
       } else {
         path.lineTo(offset.dx, offset.dy);
       }
     }
-    if (line.points.length > 1) canvas.drawPath(path, stroke);
-    final dot = Paint()..color = line.color;
-    for (final point in line.points) {
-      canvas.drawCircle(at(point), 3, dot);
+    if (points.length > 1) {
+      canvas.drawPath(line.dashed ? dashedPath(path) : path, stroke);
     }
+    final fill = Paint()..color = line.color;
+    for (var i = 0; i < points.length - 1; i++) {
+      // Ein Punkt ohne Nachbarn auf beiden Seiten hätte keine Linie.
+      final lone = (i == 0 || _gapBefore(line, i)) && _gapBefore(line, i + 1);
+      if (lone) _square(canvas, at(points[i]), lonePointSide, fill);
+    }
+    if (points.isNotEmpty) {
+      _square(canvas, at(points.last), lastPointSide, fill);
+    }
+  }
+
+  static void _square(Canvas canvas, Offset center, double side, Paint fill) {
+    canvas.drawRect(
+      Rect.fromCenter(center: center, width: side, height: side),
+      fill,
+    );
+  }
+
+  /// Zerlegt [source] in Striche von [dash] pt mit [dashGap] pt Lücke.
+  static Path dashedPath(Path source) {
+    final dashed = Path();
+    for (final metric in source.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = math.min(distance + dash, metric.length);
+        dashed.addPath(metric.extractPath(distance, end), Offset.zero);
+        distance = end + dashGap;
+      }
+    }
+    return dashed;
   }
 
   @override
@@ -183,7 +241,9 @@ class CardioLinePainter extends CustomPainter {
       old.axisFormat != axisFormat;
 }
 
-/// Balken je Woche mit gestrichelter Ziellinie.
+/// Balken je Woche mit gestrichelter Ziellinie. Die Linie liegt in einer
+/// schmalen Fuge in [surfaceColor] und bleibt so auch über Balken sichtbar;
+/// ihre Beschriftung steht auf derselben Fläche.
 class CardioWeeklyBars extends StatelessWidget {
   const CardioWeeklyBars({
     required this.values,
@@ -191,6 +251,7 @@ class CardioWeeklyBars extends StatelessWidget {
     required this.barColor,
     required this.currentColor,
     required this.goalColor,
+    required this.surfaceColor,
     required this.labelStyle,
     this.height = 140,
     this.semanticLabel,
@@ -203,6 +264,9 @@ class CardioWeeklyBars extends StatelessWidget {
   final Color barColor;
   final Color currentColor;
   final Color goalColor;
+
+  /// Fläche hinter dem Diagramm (Karte) für Fuge und Beschriftung.
+  final Color surfaceColor;
   final TextStyle labelStyle;
   final double height;
   final String? semanticLabel;
@@ -221,6 +285,7 @@ class CardioWeeklyBars extends StatelessWidget {
           barColor: barColor,
           currentColor: currentColor,
           goalColor: goalColor,
+          surfaceColor: surfaceColor,
           labelStyle: labelStyle,
         ),
       ),
@@ -235,6 +300,7 @@ class CardioWeeklyBarsPainter extends CustomPainter {
     required this.barColor,
     required this.currentColor,
     required this.goalColor,
+    required this.surfaceColor,
     required this.labelStyle,
   });
 
@@ -243,6 +309,7 @@ class CardioWeeklyBarsPainter extends CustomPainter {
   final Color barColor;
   final Color currentColor;
   final Color goalColor;
+  final Color surfaceColor;
   final TextStyle labelStyle;
 
   /// Obere Grenze der y-Achse: Ziel oder größter Balken, mit Luft darüber.
@@ -275,8 +342,16 @@ class CardioWeeklyBarsPainter extends CustomPainter {
         Paint()..color = i == values.length - 1 ? currentColor : barColor,
       );
     }
-    // Ziellinie gestrichelt mit Beschriftung.
+    // Ziellinie gestrichelt mit Beschriftung. Über Balken verschwände sie
+    // (1,1:1 auf dem Akzent); eine Fuge in der Kartenfarbe hält sie sichtbar.
     final y = plot.bottom - plot.height * goal / maxValue;
+    canvas.drawLine(
+      Offset(plot.left, y),
+      Offset(plot.right, y),
+      Paint()
+        ..color = surfaceColor
+        ..strokeWidth = 4.5,
+    );
     final dash = Paint()
       ..color = goalColor
       ..strokeWidth = 1.5;
@@ -291,7 +366,16 @@ class CardioWeeklyBarsPainter extends CustomPainter {
       text: TextSpan(text: 'Ziel $goal min', style: labelStyle),
       textDirection: TextDirection.ltr,
     )..layout();
-    label.paint(canvas, Offset(plot.left, math.max(0, y - label.height - 2)));
+    final at = Offset(plot.left, math.max(0, y - label.height - 2));
+    // Liegt die Beschriftung auf einem Balken, steht sie auf Kartenfarbe.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(at.dx, at.dy, label.width + 4, label.height),
+        const Radius.circular(3),
+      ),
+      Paint()..color = surfaceColor,
+    );
+    label.paint(canvas, at);
   }
 
   @override
@@ -300,5 +384,6 @@ class CardioWeeklyBarsPainter extends CustomPainter {
       old.goal != goal ||
       old.barColor != barColor ||
       old.currentColor != currentColor ||
-      old.goalColor != goalColor;
+      old.goalColor != goalColor ||
+      old.surfaceColor != surfaceColor;
 }

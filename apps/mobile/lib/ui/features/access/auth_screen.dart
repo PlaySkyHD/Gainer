@@ -93,10 +93,11 @@ class _AuthScreenState extends State<AuthScreen> {
                   color: colors.accent,
                 ),
                 const SizedBox(height: 18),
+                // Seitentitel in `display` wie alle großen Titel (Spec 4.2).
                 Text(
                   'Gainer',
                   textAlign: TextAlign.center,
-                  style: GainerTypography.largeTitle.copyWith(
+                  style: GainerTypography.display.copyWith(
                     color: colors.primaryText,
                   ),
                 ),

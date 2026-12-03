@@ -36,10 +36,15 @@ class GainerSwipeToDelete extends StatelessWidget {
     required this.onDeleted,
     required this.child,
     this.label = 'Löschen',
+    this.semanticsActions = const {},
     super.key,
   });
 
   final Key dismissKey;
+
+  /// Weitere VoiceOver-Aktionen der Zeile, etwa „Nach oben“ und „Nach
+  /// unten“ zum Umsortieren; sie stehen vor [label].
+  final Map<CustomSemanticsAction, VoidCallback> semanticsActions;
 
   /// Liefert true, wenn wirklich gelöscht werden soll.
   final Future<bool> Function() confirm;
@@ -70,11 +75,14 @@ class GainerSwipeToDelete extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: GainerSpacing.m),
-        color: colors.destructive,
+        decoration: BoxDecoration(
+          color: colors.destructiveFill,
+          borderRadius: BorderRadius.circular(GainerRadii.panel),
+        ),
         child: Text(
           label,
           style: GainerTypography.body.copyWith(
-            color: CupertinoColors.white,
+            color: colors.onDestructiveFill,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -84,6 +92,7 @@ class GainerSwipeToDelete extends StatelessWidget {
     return Semantics(
       container: true,
       customSemanticsActions: {
+        ...semanticsActions,
         CustomSemanticsAction(label: label): _deleteViaSemantics,
       },
       child: dismissible,
@@ -111,7 +120,7 @@ class GainerDeleteMinusButton extends StatelessWidget {
       excludeSemantics: true,
       child: CupertinoButton(
         padding: EdgeInsets.zero,
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
+        minimumSize: const Size.square(GainerSizes.minHit),
         onPressed: onPressed,
         child: Icon(
           CupertinoIcons.minus_circle_fill,

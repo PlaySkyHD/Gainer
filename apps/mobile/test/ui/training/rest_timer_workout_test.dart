@@ -12,6 +12,7 @@ import 'package:gainer_mobile/ui/features/training/training_home_view_model.dart
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_view_model.dart';
 
+import '../core/kennung_finder.dart';
 import 'rest_timer_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -24,6 +25,15 @@ WorkoutBlock _emptyBench() => WorkoutBlock(
   exerciseNameSnapshot: 'Bankdrücken',
   exerciseTypeSnapshot: ExerciseKind.strength,
   sets: [LoggedSet(setId: 'bench-set-0')],
+);
+
+/// Hängt einen leeren Satz an: Eine erledigte Übung wäre im laufenden
+/// Training zugeklappt und hätte keine Felder.
+WorkoutBlock _withOpenSet(WorkoutBlock block) => block.copyWith(
+  sets: [
+    ...block.sets,
+    LoggedSet(setId: '${block.workoutExerciseId}-open'),
+  ],
 );
 
 /// Alle Zahlenfelder der Seite in Lesereihenfolge (Kg, Wdh.).
@@ -110,11 +120,30 @@ void main() {
     return timer;
   }
 
+  testWidgets('Pausenleiste erscheint nur mit Pause, nicht im Bereitzustand', (
+    tester,
+  ) async {
+    final id = await seedActive(
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
+    );
+    await pumpWorkout(tester, id);
+    expect(active.restTimer!.phase, RestTimerPhase.ready);
+    expect(find.byType(RestTimerBar), findsNothing);
+
+    await startTimer(90);
+    await settle(tester);
+    expect(find.byType(RestTimerBar), findsOneWidget);
+
+    await active.restTimer!.close();
+    await settle(tester);
+    expect(find.byType(RestTimerBar), findsNothing);
+  });
+
   testWidgets('Timeransicht öffnen und schließen behält Fokus und Eingabe', (
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     await startTimer(180);
@@ -134,7 +163,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(RestTimerSheet),
-        matching: _labelled('Timer schließen'),
+        matching: _labelled('Minimieren'),
       ),
     );
     await settle(tester);
@@ -142,13 +171,48 @@ void main() {
     expect(find.byType(RestTimerSheet), findsNothing);
     expect(_hasFocus(tester, 0), isTrue);
     expect(_text(tester, 0), '82,5');
+    // Minimieren lässt die Pause laufen.
+    expect(active.restTimer!.phase, RestTimerPhase.running);
+    await active.restTimer!.close();
+    await settle(tester);
+  });
+
+  testWidgets('„+15 s“ in der Leiste verlängert und behält Fokus und Eingabe', (
+    tester,
+  ) async {
+    final id = await seedActive(
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
+    );
+    await pumpWorkout(tester, id);
+    final timer = await startTimer(90);
+    await settle(tester);
+
+    _showKeyboard(tester);
+    await tester.tap(_field(0));
+    await settle(tester);
+    await tester.enterText(_field(0), '82,5');
+    await settle(tester);
+    // Leiste über der Zahlentastatur, Zahlenleiste darunter.
+    expect(find.byType(GainerNumericAccessoryBar), findsOneWidget);
+
+    await tester.tap(_labelled('15 Sekunden mehr'));
+    await settle(tester);
+
+    expect(timer.remainingSeconds, 105);
+    expect(timer.phase, RestTimerPhase.running);
+    expect(find.byType(RestTimerSheet), findsNothing);
+    expect(_hasFocus(tester, 0), isTrue);
+    expect(_text(tester, 0), '82,5');
+    expect(tester.takeException(), isNull);
+    await timer.close();
+    await settle(tester);
   });
 
   testWidgets('Timer ohne sichtbare Tastatur: nach Schließen kein Fokus', (
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     await startTimer(180);
@@ -163,13 +227,15 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(RestTimerSheet),
-        matching: _labelled('Timer schließen'),
+        matching: _labelled('Minimieren'),
       ),
     );
     await settle(tester);
 
     expect(find.byType(RestTimerSheet), findsNothing);
     expect(_hasFocus(tester, 0), isFalse);
+    await active.restTimer!.close();
+    await settle(tester);
   });
 
   /// Sperren und über die Live Activity zurückkehren. iOS blendet die Tastatur
@@ -190,7 +256,7 @@ void main() {
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     await startTimer(180);
@@ -219,7 +285,7 @@ void main() {
     tester,
   ) async {
     final id = await seedActive(
-      blocks: [strengthBlock('Bankdrücken', 1, id: 'bench')],
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
     );
     await pumpWorkout(tester, id);
     await tester.tap(_field(0));
@@ -236,7 +302,7 @@ void main() {
     'Weiter: das neu fokussierte Satzfeld liegt oberhalb der Leisten',
     (tester) async {
       final id = await seedActive(
-        blocks: [strengthBlock('Bankdrücken', 8, id: 'bench')],
+        blocks: [_withOpenSet(strengthBlock('Bankdrücken', 8, id: 'bench'))],
       );
       await pumpWorkout(tester, id);
       await startTimer(180);
@@ -270,20 +336,20 @@ void main() {
       await advanceRestTimer(tester, fixture.clock, 61);
       await settle(tester);
       expect(active.restTimer!.phase, RestTimerPhase.expired);
-      expect(find.text(restTimerExpiredText), findsOneWidget);
+      expect(findKennung(restTimerExpiredText), findsOneWidget);
 
       await tester.tap(_field(0));
       await settle(tester);
       await tester.enterText(_field(0), '80');
       await settle(tester);
-      expect(find.text(restTimerExpiredText), findsOneWidget);
+      expect(findKennung(restTimerExpiredText), findsOneWidget);
       expect(active.restTimer!.phase, RestTimerPhase.expired);
 
       await tester.tap(_field(1));
       await settle(tester);
       await tester.enterText(_field(1), '8');
       await settle(tester);
-      expect(find.text(restTimerExpiredText), findsNothing);
+      expect(findKennung(restTimerExpiredText), findsNothing);
       expect(active.restTimer!.phase, RestTimerPhase.ready);
     },
   );
@@ -311,7 +377,7 @@ void main() {
     await startTimer(60);
     await settle(tester);
     expect(
-      find.descendant(of: _compactBar(), matching: find.text('01:00')),
+      find.descendant(of: _compactBar(), matching: find.text('1:00')),
       findsOneWidget,
     );
     tester.takeAnnouncements();
@@ -320,13 +386,13 @@ void main() {
     await settle(tester);
     expect(active.restTimer!.phase, RestTimerPhase.expired);
     expect(
-      find.descendant(of: _compactBar(), matching: find.text('00:00')),
+      find.descendant(of: _compactBar(), matching: find.text('0:00')),
       findsNothing,
     );
     expect(
       find.descendant(
         of: _compactBar(),
-        matching: find.text(restTimerExpiredText),
+        matching: findKennung(restTimerExpiredText),
       ),
       findsOneWidget,
     );
@@ -380,7 +446,7 @@ void main() {
       expect(identical(active.restTimer, timer), isTrue);
       expect(timer.phase, RestTimerPhase.running);
       expect(
-        find.descendant(of: _compactBar(), matching: find.text('02:30')),
+        find.descendant(of: _compactBar(), matching: find.text('2:30')),
         findsOneWidget,
       );
 
@@ -388,7 +454,7 @@ void main() {
       await settle(tester);
 
       expect(identical(active.restTimer, timer), isTrue);
-      expect(find.text('02:30'), findsOneWidget);
+      expect(find.text('2:30'), findsOneWidget);
       disposeActive();
     },
   );
@@ -402,7 +468,7 @@ void main() {
 
     await tester.tap(_labelled('Weitere Aktionen'));
     await settle(tester);
-    await tester.tap(find.text('Löschen').last);
+    await tester.tap(find.text('Training löschen'));
     await settle(tester);
     await tester.tap(
       find.descendant(
@@ -495,5 +561,138 @@ void main() {
     expect(find.text('Als Trainingsplan speichern'), findsOneWidget);
     expect(find.textContaining('Gewichtseinheit'), findsOneWidget);
     expect(find.text('RIR anzeigen'), findsOneWidget);
+  });
+
+  group('„Pause starten“ unten', () {
+    Finder quickStart() => find.byKey(const ValueKey('rest-timer-quick-start'));
+
+    GainerPillVariant variant(WidgetTester tester) =>
+        tester.widget<GainerPillButton>(quickStart()).variant;
+
+    WorkoutBlock twoEmptySets() => WorkoutBlock(
+      workoutExerciseId: 'bench',
+      sourceExerciseId: 'bench-source',
+      exerciseNameSnapshot: 'Bankdrücken',
+      exerciseTypeSnapshot: ExerciseKind.strength,
+      sets: [
+        LoggedSet(setId: 'bench-set-0'),
+        LoggedSet(setId: 'bench-set-1'),
+      ],
+    );
+
+    testWidgets('nach einem erfassten Satz gefüllt und über der Zahlenleiste, '
+        'nach der Pause wieder ruhig', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      await pumpWorkout(tester, id);
+
+      // Vor dem ersten Satz ist die Pause nicht die Aktion des Moments.
+      expect(quickStart(), findsOneWidget);
+      expect(variant(tester), GainerPillVariant.tonal);
+      expect(find.textContaining('Pause starten · '), findsOneWidget);
+
+      _showKeyboard(tester);
+      await tester.tap(_field(0));
+      await settle(tester);
+      await tester.enterText(_field(0), '80');
+      await settle(tester);
+      await tester.tap(_field(1));
+      await settle(tester);
+      await tester.enterText(_field(1), '8');
+      await settle(tester);
+
+      // Satz erfasst, Tastatur noch offen: ein Tipp startet die Pause.
+      expect(find.byType(GainerNumericAccessoryBar), findsOneWidget);
+      expect(quickStart().hitTestable(), findsOneWidget);
+      expect(variant(tester), GainerPillVariant.filled);
+      final button = tester.getRect(quickStart());
+      final accessory = tester.getRect(find.byType(GainerNumericAccessoryBar));
+      expect(button.bottom, lessThanOrEqualTo(accessory.top));
+
+      await tester.tap(quickStart());
+      await settle(tester);
+      expect(active.restTimer!.phase, RestTimerPhase.running);
+      expect(quickStart(), findsNothing);
+
+      await active.restTimer!.close();
+      await settle(tester);
+      tester.view.resetViewInsets();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(tester);
+      // Kein neuer Satz seit der Pause: wieder ruhig.
+      expect(variant(tester), GainerPillVariant.tonal);
+      disposeActive();
+    });
+
+    testWidgets('bleibt nach Minimieren und Wiederöffnen gefüllt', (
+      tester,
+    ) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => openWorkoutScreen(
+                context,
+                repository: harness.repository,
+                activeWorkout: active,
+                workoutId: id,
+              ),
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Öffnen'));
+      await settle(tester);
+      await tester.tap(_field(0));
+      await settle(tester);
+      await tester.enterText(_field(0), '80');
+      await settle(tester);
+      await tester.tap(_field(1));
+      await settle(tester);
+      await tester.enterText(_field(1), '8');
+      await settle(tester);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(tester);
+      expect(variant(tester), GainerPillVariant.filled);
+
+      await tester.tap(_labelled('Minimieren'));
+      await settle(tester);
+      await tester.tap(find.text('Öffnen'));
+      await settle(tester);
+
+      expect(variant(tester), GainerPillVariant.filled);
+      disposeActive();
+    });
+
+    testWidgets('bei Textgröße 2 mit Tastatur ohne Überlauf', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: 2,
+          home: WorkoutScreen(
+            repository: harness.repository,
+            activeWorkout: active,
+            workoutId: id,
+          ),
+        ),
+      );
+      await settle(tester);
+      _showKeyboard(tester);
+      await tester.tap(_field(0));
+      await settle(tester);
+      await tester.enterText(_field(0), '80');
+      await settle(tester);
+      await tester.tap(_field(1));
+      await settle(tester);
+      await tester.enterText(_field(1), '8');
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(quickStart().hitTestable(), findsOneWidget);
+      disposeActive();
+    });
   });
 }

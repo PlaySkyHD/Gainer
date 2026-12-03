@@ -361,6 +361,10 @@ class SyncPayloadCodec {
           'movedToDate': exception['movedToDate'],
         },
       ),
+      // Ab Protokoll 11; nur in der Reihenfolge gesetzt.
+      'nextPlanId': mode == 'sequence' ? body['nextPlanId'] : null,
+      'nextSetAtUtc': mode == 'sequence' ? body['nextSetAtUtc'] : null,
+      'weeklyGoal': mode == 'sequence' ? body['weeklyGoal'] : null,
     };
   }
 

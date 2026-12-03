@@ -2,9 +2,9 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/body/body_tracking.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_progress_charts.dart';
-import '../training/training_format.dart';
 
 /// Ruhepuls und HRV der letzten 30 Tage als eine kompakte Gruppe im Körper-Tab:
 /// Liniendiagramm mit den letzten Werten und, wenn möglich, dem Einstieg in die
@@ -36,18 +36,18 @@ class RestingHistoryCard extends StatelessWidget {
           (date: date, entry: entry),
     ];
     return GainerGroupedSection(
-      header: 'Ruhepuls und HRV',
+      // Kennung für Ruhepuls und HRV (Spec 4.3: höchstens zwei Wörter).
+      header: 'Ruhewerte',
       footer: visible.isEmpty
-          ? 'Eine HRV-Messung mit Pulsgurt zeigt hier deinen Verlauf der '
-                'letzten $days Tage.'
+          ? 'Eine HRV-Messung mit Pulsgurt zeigt hier deinen Verlauf.'
           : null,
       children: [
         if (visible.isNotEmpty) _history(context, from, visible),
         if (onMeasure != null)
           GainerListRow(
             key: const ValueKey('body-open-hrv'),
-            title: 'HRV-Messung',
-            subtitle: 'Mit Pulsgurt, 1 bis 5 Minuten',
+            title: 'HRV messen',
+            subtitle: '1 bis 5 Minuten',
             leadingIcon: CupertinoIcons.waveform_path_ecg,
             showChevron: true,
             onTap: onMeasure,
@@ -63,8 +63,13 @@ class RestingHistoryCard extends StatelessWidget {
   ) {
     final colors = GainerDesign.colorsOf(context);
     final brightness = MediaQuery.platformBrightnessOf(context);
-    final hrvColor = colors.accent;
-    final rateColor = GainerStatusColors.info(brightness);
+    // HRV in Textfarbe, die zweite Reihe (Ruhepuls) in Stahlblau und
+    // gestrichelt: Die Reihen unterscheiden sich auch ohne Farbe (Spec 3.4).
+    final hrvColor = colors.primaryText;
+    final rateColor = GainerStatusColors.info(
+      brightness,
+      highContrast: MediaQuery.highContrastOf(context),
+    );
     double x(DateTime date) =>
         date.difference(from).inDays.clamp(0, days - 1) / (days - 1);
     final hrv = [
@@ -94,11 +99,14 @@ class RestingHistoryCard extends StatelessWidget {
             runSpacing: GainerSpacing.xxs,
             children: [
               _Legend(
+                key: const ValueKey('resting-legend-solid'),
                 color: hrvColor,
                 text: latestHrv == null ? 'HRV –' : 'HRV $latestHrv ms',
               ),
               _Legend(
+                key: const ValueKey('resting-legend-dashed'),
                 color: rateColor,
+                dashed: true,
                 text: latestRate == null
                     ? 'Ruhepuls –'
                     : 'Ruhepuls $latestRate bpm',
@@ -110,7 +118,8 @@ class RestingHistoryCard extends StatelessWidget {
             height: 120,
             series: [
               if (hrv.isNotEmpty) ChartSeries(points: hrv, color: hrvColor),
-              if (rate.isNotEmpty) ChartSeries(points: rate, color: rateColor),
+              if (rate.isNotEmpty)
+                ChartSeries(points: rate, color: rateColor, dashed: true),
             ],
             gridColor: colors.separator,
             labelStyle: labelStyle,
@@ -125,12 +134,17 @@ class RestingHistoryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(child: Text(formatShortDate(from), style: labelStyle)),
+              Flexible(
+                child: Text(
+                  formatGermanDate(from, today: today),
+                  style: labelStyle,
+                ),
+              ),
               Flexible(
                 child: Text(
                   latest.entry.isPending
                       ? 'wartet auf Check-in'
-                      : 'zuletzt ${formatShortDate(latest.date)}',
+                      : 'zuletzt ${formatGermanDate(latest.date, today: today)}',
                   textAlign: TextAlign.right,
                   style: labelStyle,
                 ),
@@ -151,10 +165,18 @@ DateTime? _date(String localDate) {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.text});
+  const _Legend({
+    required this.color,
+    required this.text,
+    this.dashed = false,
+    super.key,
+  });
 
   final Color color;
   final String text;
+
+  /// Gestrichelte Reihe wie der Ruhepuls im Diagramm.
+  final bool dashed;
 
   @override
   Widget build(BuildContext context) {
@@ -162,9 +184,13 @@ class _Legend extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: const SizedBox(width: 10, height: 10),
+        // Wie die Linie im Diagramm: ein Stück Linie, durchgezogen oder
+        // gestrichelt, mit dem letzten Punkt als 6 × 6-Quadrat (Spec 3.4).
+        ExcludeSemantics(
+          child: CustomPaint(
+            size: const Size(18, 6),
+            painter: _LegendSwatch(color: color, dashed: dashed),
+          ),
         ),
         const SizedBox(width: GainerSpacing.xxs),
         Flexible(
@@ -176,4 +202,34 @@ class _Legend extends StatelessWidget {
       ],
     );
   }
+}
+
+class _LegendSwatch extends CustomPainter {
+  const _LegendSwatch({required this.color, required this.dashed});
+
+  final Color color;
+  final bool dashed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final mid = size.height / 2;
+    final lineEnd = size.width - size.height;
+    // Striche 3 pt mit 2 pt Lücke, durchgezogen eine Linie (2 pt).
+    if (dashed) {
+      for (var x = 0.0; x < lineEnd; x += 5) {
+        canvas.drawRect(
+          Rect.fromLTRB(x, mid - 1, (x + 3).clamp(0, lineEnd), mid + 1),
+          paint,
+        );
+      }
+    } else {
+      canvas.drawRect(Rect.fromLTRB(0, mid - 1, lineEnd, mid + 1), paint);
+    }
+    canvas.drawRect(Rect.fromLTWH(lineEnd, 0, size.height, size.height), paint);
+  }
+
+  @override
+  bool shouldRepaint(_LegendSwatch oldDelegate) =>
+      color != oldDelegate.color || dashed != oldDelegate.dashed;
 }

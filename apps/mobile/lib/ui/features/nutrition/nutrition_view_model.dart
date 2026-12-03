@@ -59,6 +59,10 @@ class NutritionViewModel extends ChangeNotifier {
   int _localSearchGeneration = 0;
   NutritionFood? barcodeFood;
 
+  /// Der letzte Scan fand kein Produkt; die Barcode-Seite bietet dann
+  /// „Erneut scannen“ und „Manuell erfassen“ an.
+  bool barcodeMissed = false;
+
   /// Tag oder Suche/Schätzung laden gerade.
   bool get isLoading => _dayLoading || _reading;
   bool isSaving = false;
@@ -122,6 +126,17 @@ class NutritionViewModel extends ChangeNotifier {
     final showedToday = (_pendingDate ?? localDate) == _today;
     _today = today;
     if (!showedToday) return false;
+    _loadDay(today);
+    return true;
+  }
+
+  /// Nach längerer Pause zählt wieder heute, auch wenn bewusst ein anderer
+  /// Tag gewählt war: Ein abends nachgetragener Vortag soll morgens nicht das
+  /// Frühstück aufnehmen. Liefert true, wenn die Ansicht wechselt.
+  bool returnToToday() {
+    final today = localDateOf(repository.clock());
+    _today = today;
+    if ((_pendingDate ?? localDate) == today) return false;
     _loadDay(today);
     return true;
   }
@@ -200,12 +215,74 @@ class NutritionViewModel extends ChangeNotifier {
     _notify();
   }
 
-  void selectMeal(NutritionMeal meal) {
+  /// Wann und an welchem Kalendertag die Mahlzeit zuletzt bewusst gewählt
+  /// wurde (Segment im Sheet, „Hinzufügen“ einer Mahlzeit); null ohne.
+  DateTime? _mealChosenAt;
+  String? _mealChosenOn;
+
+  /// [explicit]: vom Nutzer gewählt. Eine bewusste Wahl bleibt
+  /// [mealChoiceStickiness] lang stehen, bevor „+“ wieder nach Tageszeit
+  /// vorwählt.
+  void selectMeal(NutritionMeal meal, {bool explicit = true}) {
     selectedMeal = meal;
+    if (explicit) {
+      final now = repository.clock();
+      _mealChosenAt = now;
+      _mealChosenOn = localDateOf(now);
+    }
     _notify();
   }
 
-  /// Liefert true, wenn der Eintrag gespeichert wurde.
+  /// „+“ in der Werkzeugleiste: Für heute wählt sie die Mahlzeit nach
+  /// Tageszeit vor, außer der Nutzer hat in den letzten
+  /// [mealChoiceStickiness] heute selbst eine gewählt. Vergangene und
+  /// künftige Tage behalten die letzte Wahl.
+  void preselectMealForNow() {
+    final now = repository.clock();
+    final today = localDateOf(now);
+    if (localDate != today) return;
+    final chosenAt = _mealChosenAt;
+    final recent =
+        chosenAt != null &&
+        _mealChosenOn == today &&
+        now.difference(chosenAt) < mealChoiceStickiness;
+    if (recent) return;
+    final meal = mealForTime(now);
+    if (meal == selectedMeal) return;
+    selectMeal(meal, explicit: false);
+  }
+
+  /// Übernimmt die Einträge von [meal] vom Tag in
+  /// [NutritionSnapshot.previousMeals] in dieselbe Mahlzeit heute.
+  /// [successMessage] bestätigt das Ergebnis. Ist die Mahlzeit dort
+  /// inzwischen leer, lädt der Tag neu (der veraltete Vorschlag verschwindet),
+  /// [emptyMessage] steht im Tagebuch und das Ergebnis ist false.
+  Future<bool> copyPreviousMeal(
+    NutritionMeal meal, {
+    required String successMessage,
+    required String emptyMessage,
+  }) => _run(
+    () async {
+      final previous = snapshot?.previousMeals[meal];
+      final copied = previous == null
+          ? 0
+          : await repository.copyMealFromDay(
+              fromDate: previous.localDate,
+              toDate: localDate,
+              meal: meal,
+            );
+      await _refresh();
+      if (copied == 0) {
+        throw NutritionValidationException({'meal': emptyMessage});
+      }
+      _status(successMessage, NutritionStatusKind.success);
+    },
+    saving: true,
+    operation: NutritionErrorOperation.diary,
+  );
+
+  /// Liefert true, wenn der Eintrag gespeichert wurde. [successMessage]
+  /// ersetzt die Standardbestätigung „„Name“ hinzugefügt.“.
   Future<bool> addManualEntry({
     required String productName,
     String? brand,
@@ -213,6 +290,7 @@ class NutritionViewModel extends ChangeNotifier {
     required NutritionTotals per100Grams,
     double? pieceGrams,
     double? pieceCount,
+    String? successMessage,
   }) => _run(() async {
     final current = snapshot ?? await repository.read(localDate);
     final position =
@@ -239,7 +317,10 @@ class NutritionViewModel extends ChangeNotifier {
       ),
     );
     await _refresh();
-    _status('„$productName“ hinzugefügt.', NutritionStatusKind.success);
+    _status(
+      successMessage ?? '„$productName“ hinzugefügt.',
+      NutritionStatusKind.success,
+    );
   }, saving: true);
 
   Future<bool> removeEntry(String entryId) => _run(
@@ -538,10 +619,12 @@ class NutritionViewModel extends ChangeNotifier {
     final succeeded = await _run(
       () async {
         isOnlineOperation = true;
+        barcodeMissed = false;
         final barcode = await repository.scanBarcode();
         if (barcode == null) return;
         scanned = true;
         barcodeFood = await repository.lookupBarcode(barcode);
+        barcodeMissed = barcodeFood == null;
         _status(
           barcodeFood == null
               ? 'Kein Produkt zu diesem Barcode gefunden.'
@@ -591,11 +674,13 @@ class NutritionViewModel extends ChangeNotifier {
 
   /// [pieceCount] gesetzt: Menge wurde in Stück eingegeben ([amountGrams] ist
   /// dann Stückzahl × Stückgewicht des Lebensmittels).
-  /// Liefert true, wenn der Eintrag gespeichert wurde.
+  /// Liefert true, wenn der Eintrag gespeichert wurde. [successMessage]
+  /// ersetzt die Standardbestätigung „„Name“ hinzugefügt.“.
   Future<bool> addFood(
     NutritionFood food, {
     required double amountGrams,
     double? pieceCount,
+    String? successMessage,
   }) => _run(() async {
     final current = snapshot ?? await repository.read(localDate);
     final position =
@@ -622,7 +707,10 @@ class NutritionViewModel extends ChangeNotifier {
       ),
     );
     await _refresh();
-    _status('„${food.name}“ hinzugefügt.', NutritionStatusKind.success);
+    _status(
+      successMessage ?? '„${food.name}“ hinzugefügt.',
+      NutritionStatusKind.success,
+    );
   }, saving: true);
 
   /// Übernimmt [item] aus dem Schätzvorschlag. Das Objekt statt eines Index
@@ -737,6 +825,15 @@ class NutritionViewModel extends ChangeNotifier {
   }
 
   /// Leert Suche, Treffer und Barcode-Ergebnis für das nächste Öffnen.
+  /// Vergisst Treffer und „nicht gefunden“ des letzten Scans, etwa bevor die
+  /// Kachel „Barcode“ neu scannt.
+  void clearBarcode() {
+    if (barcodeFood == null && !barcodeMissed) return;
+    barcodeFood = null;
+    barcodeMissed = false;
+    _notify();
+  }
+
   void resetFoodSearch() {
     _localSearchGeneration++;
     localResults = const [];
@@ -744,6 +841,7 @@ class NutritionViewModel extends ChangeNotifier {
     searchResults = const [];
     onlineSearchQuery = null;
     barcodeFood = null;
+    barcodeMissed = false;
     searchSource = FoodSourceFilter.all;
     _notify();
   }
@@ -1083,6 +1181,29 @@ enum NutritionErrorOperation {
   barcode,
   estimate,
   label,
+}
+
+/// Wie lange eine bewusst gewählte Mahlzeit gilt, bevor „+“ wieder nach
+/// Tageszeit vorwählt; ein spätes Frühstück um 10:40 bleibt so Frühstück.
+const mealChoiceStickiness = Duration(minutes: 45);
+
+/// Grenzen der Mahlzeiten nach Tageszeit (Minuten nach Mitternacht): bis
+/// 10:30 Frühstück, bis 14:30 Mittag, bis 17:00 Snacks, bis 22:00 Abend,
+/// danach Snacks.
+const breakfastUntilMinute = 10 * 60 + 30;
+const lunchUntilMinute = 14 * 60 + 30;
+const afternoonSnacksUntilMinute = 17 * 60;
+const dinnerUntilMinute = 22 * 60;
+
+/// Mahlzeit, die zur Uhrzeit von [time] passt. Wie [localDateOf] gilt die
+/// Uhrzeit des Werts selbst, ohne Umrechnung.
+NutritionMeal mealForTime(DateTime time) {
+  final minute = time.hour * 60 + time.minute;
+  if (minute < breakfastUntilMinute) return NutritionMeal.breakfast;
+  if (minute < lunchUntilMinute) return NutritionMeal.lunch;
+  if (minute < afternoonSnacksUntilMinute) return NutritionMeal.snacks;
+  if (minute < dinnerUntilMinute) return NutritionMeal.dinner;
+  return NutritionMeal.snacks;
 }
 
 /// `JJJJ-MM-TT` des Kalendertags von [date].

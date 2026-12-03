@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../core/components/components.dart';
-import '../../core/theme.dart';
 
 String dayKindLabel(NutritionDayKind kind) => switch (kind) {
   NutritionDayKind.training => 'Trainingstag',
@@ -11,6 +10,10 @@ String dayKindLabel(NutritionDayKind kind) => switch (kind) {
 
 /// Chip „Trainingstag“ bzw. „Ruhetag · manuell“ über dem Tagesziel. Antippen
 /// öffnet die Auswahl „Zählt als“.
+///
+/// Ein Panel-Chip (Spec 3.4, 9.1): Panelfläche mit 1-px-Kante, Radius 8 und
+/// Symbol in Textfarbe, keine Tönung und kein Signal. Mit Aktion ist er eine
+/// Taste, ohne Aktion zeigt er nur die Tagesart (`GainerChoiceChip.panel`).
 class NutritionDayKindChip extends StatelessWidget {
   const NutritionDayKindChip({
     required this.kind,
@@ -23,9 +26,12 @@ class NutritionDayKindChip extends StatelessWidget {
   final bool manual;
   final VoidCallback? onTap;
 
+  IconData get _icon => kind == NutritionDayKind.training
+      ? CupertinoIcons.bolt_fill
+      : CupertinoIcons.moon_fill;
+
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
     final text = manual
         ? '${dayKindLabel(kind)} · manuell'
         : dayKindLabel(kind);
@@ -33,57 +39,24 @@ class NutritionDayKindChip extends StatelessWidget {
         'Tagesart: ${dayKindLabel(kind)}'
         '${manual ? ', manuell festgelegt' : ''}'
         '${onTap != null ? '. Ändern' : ''}';
-    final pill = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: GainerSpacing.s,
-        vertical: GainerSpacing.xxs,
-      ),
-      decoration: BoxDecoration(
-        color: colors.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            kind == NutritionDayKind.training
-                ? CupertinoIcons.bolt_fill
-                : CupertinoIcons.moon_fill,
-            size: 13,
-            color: colors.accent,
-          ),
-          const SizedBox(width: GainerSpacing.xxs),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GainerTypography.caption.copyWith(
-                color: colors.accent,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
     final tap = onTap;
     // Eigener Knoten: Die Tageskarte ist selbst ein Button und würde den Chip
     // sonst in ihre Beschriftung übernehmen.
     return Semantics(
       key: const ValueKey('nutrition-day-kind-chip'),
       container: true,
-      label: tap == null ? label : null,
-      excludeSemantics: tap == null,
+      button: tap != null,
+      label: label,
+      onTap: tap,
+      excludeSemantics: true,
       child: tap == null
-          ? pill
-          // Die Pille bleibt klein; die Trefferfläche ist mindestens 44 pt
-          // hoch und wird beim Drücken blasser.
-          : GainerPressable(
+          ? GainerChoiceChip.panel(label: text, leadingIcon: _icon)
+          : GainerChoiceChip(
+              label: text,
+              selected: null,
+              expand: false,
+              leadingIcon: _icon,
               onTap: tap,
-              semanticLabel: label,
-              effect: GainerPressEffect.dim,
-              child: Center(widthFactor: 1, heightFactor: 1, child: pill),
             ),
     );
   }

@@ -1,12 +1,15 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
@@ -50,6 +53,7 @@ void main() {
   testWidgets(
     'Zusammenfassung zeigt Sätze, Wiederholungen, Volumen und besten Satz',
     (tester) async {
+      final semantics = tester.ensureSemantics();
       final workout = await tester.runAsync(
         () => harness.seedWorkout(
           title: 'Push',
@@ -68,13 +72,21 @@ void main() {
       expect(find.text('Stark gemacht!'), findsOneWidget);
       expect(find.text('Dein 1. Training · 1. diese Woche'), findsOneWidget);
       expect(find.text('Push'), findsOneWidget);
-      expect(find.textContaining('· 60 min'), findsOneWidget);
-      expect(find.text('120 kg'), findsOneWidget);
-      expect(find.text('1'), findsOneWidget);
-      expect(find.text('6'), findsOneWidget);
+      expect(find.textContaining('· 1 h'), findsOneWidget);
+      // Kennzahlen als Anzeigen (Spec 4.2): je Kennung und Zahl ein
+      // Element für VoiceOver.
+      expect(find.bySemanticsLabel('Volumen, 120 Kilogramm'), findsOneWidget);
+      expect(find.bySemanticsLabel('Sätze, 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Wiederholungen, 6'), findsOneWidget);
+      final volume = tester.widget<GainerReadout>(
+        find.byKey(const ValueKey('summary-volume')),
+      );
+      expect((volume.value, volume.unit), ('120', 'kg'));
+      expect(findKennung('Volumen'), findsOneWidget);
       expect(find.text('Bester Satz'), findsOneWidget);
       expect(find.text('Bankdrücken'), findsOneWidget);
       expect(find.text('20 kg × 6'), findsOneWidget);
+      semantics.dispose();
     },
   );
 
@@ -113,7 +125,11 @@ void main() {
     await pumpSummary(tester, workout!.workoutId);
 
     // 120 kg × 2,20462 = 264,6 lbs.
-    expect(find.text('120 kg'), findsNothing);
+    final volume = tester.widget<GainerReadout>(
+      find.byKey(const ValueKey('summary-volume')),
+    );
+    expect((volume.value, volume.unit), ('265', 'lbs'));
+    expect(volume.semanticsLabel, '265 Pfund');
     expect(find.textContaining('lbs'), findsWidgets);
   });
 
@@ -137,8 +153,11 @@ void main() {
 
     await pumpSummary(tester, workout!.workoutId);
 
-    expect(find.text('12.346 kg'), findsOneWidget);
-    expect(find.text('12345,5 kg'), findsNothing);
+    final volume = tester.widget<GainerReadout>(
+      find.byKey(const ValueKey('summary-volume')),
+    );
+    expect((volume.value, volume.unit), ('12.346', 'kg'));
+    expect(volume.semanticsLabel, '12.346 Kilogramm');
   });
 
   testWidgets('neuer 1RM-Rekord wird hervorgehoben', (tester) async {

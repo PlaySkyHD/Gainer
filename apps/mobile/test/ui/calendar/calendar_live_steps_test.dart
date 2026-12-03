@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinat
 import 'package:gainer_mobile/data/repositories/health/health_steps_sync.dart';
 
 import '../../support/fake_health_platform.dart';
+import '../core/kennung_finder.dart';
 import '../training/training_plans_test_support.dart';
 import '../training/training_test_support.dart';
 import 'calendar_test_support.dart';
@@ -57,8 +58,16 @@ void main() {
       find.byKey(const ValueKey('calendar-checkin-card')),
     );
 
-    expect(checkInValue('Schritte'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('calendar-checkin-card')),
+        matching: findKennung('Schritte'),
+      ),
+      findsOneWidget,
+    );
     expect(checkInValue('3.100'), findsOneWidget);
+    // Live gelesen: Die Kachel nennt die Herkunft.
+    expect(checkInValue('aus Apple Health'), findsOneWidget);
   });
 
   testWidgets('yesterday is updated to the full day total', (tester) async {

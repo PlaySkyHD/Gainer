@@ -85,6 +85,9 @@ public sealed class TrainingScheduleMutationHandler(
             values.Slots,
             values.Shifts,
             values.Exceptions,
+            schedule.NextPlanId,
+            schedule.NextSetAtUtc,
+            schedule.WeeklyGoal,
             schedule.UpdatedAtUtc,
             schedule.Version);
         changeCollector?.CaptureUpsert(snapshot);
@@ -145,7 +148,8 @@ public sealed class TrainingScheduleMutationHandler(
     {
         Guid[] slotPlans = values.Slots.Where(item => item.PlanId is not null).Select(item => item.PlanId!.Value).Distinct().ToArray();
         Guid[] exceptionPlans = values.Exceptions.Select(item => item.PlanId).Distinct().ToArray();
-        Guid[] referenced = slotPlans.Union(exceptionPlans).ToArray();
+        Guid[] nextPlans = values.NextPlanId is { } next ? [next] : [];
+        Guid[] referenced = slotPlans.Union(exceptionPlans).Union(nextPlans).ToArray();
         HashSet<Guid> owned = (await context.TrainingPlans.AsNoTracking()
             .Where(item => referenced.Contains(item.Id) && item.UserId == userId)
             .Select(item => item.Id)
@@ -160,6 +164,10 @@ public sealed class TrainingScheduleMutationHandler(
         {
             errors[nameof(TrainingScheduleValues.Exceptions)] = "Every exception plan must exist and belong to the user.";
         }
+        if (nextPlans.Any(id => !owned.Contains(id)))
+        {
+            errors[nameof(TrainingScheduleValues.NextPlanId)] = "The next plan must exist and belong to the user.";
+        }
         if (errors.Count > 0)
         {
             throw new TrainingScheduleValidationException(errors);
@@ -171,6 +179,9 @@ public sealed class TrainingScheduleMutationHandler(
         schedule.Mode = TrainingScheduleModes.Parse(values.Mode);
         schedule.AnchorDate = values.AnchorDate;
         schedule.ValidFrom = values.ValidFrom;
+        schedule.NextPlanId = values.NextPlanId;
+        schedule.NextSetAtUtc = values.NextSetAtUtc;
+        schedule.WeeklyGoal = values.WeeklyGoal;
     }
 
     private void AddChildren(Guid scheduleId, TrainingScheduleValues values)

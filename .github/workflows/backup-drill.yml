@@ -8,6 +8,10 @@ on:
       # The restore checks and the drill rows depend on the database schema.
       - "src/Gainer.Infrastructure/Persistence/Migrations/**"
       - scripts/Test-BackupRestoreDrill.sh
+      - scripts/Test-DeployReleasePreMigration.sh
+      # The pre-migration check (--check-pending) lives in the migrator.
+      - "src/Gainer.Migrator/**"
+      - src/Gainer.Infrastructure/Persistence/PendingMigrationCheck.cs
       - .github/workflows/backup-drill.yml
   pull_request:
     branches: [main]
@@ -16,6 +20,10 @@ on:
       # The restore checks and the drill rows depend on the database schema.
       - "src/Gainer.Infrastructure/Persistence/Migrations/**"
       - scripts/Test-BackupRestoreDrill.sh
+      - scripts/Test-DeployReleasePreMigration.sh
+      # The pre-migration check (--check-pending) lives in the migrator.
+      - "src/Gainer.Migrator/**"
+      - src/Gainer.Infrastructure/Persistence/PendingMigrationCheck.cs
       - .github/workflows/backup-drill.yml
   # Weekly, so a changed emulator or restic release surfaces without a deploy change.
   schedule:
@@ -42,6 +50,9 @@ jobs:
       - name: Verify the backup systemd units
         # Missing host paths on the runner only warn; syntax errors fail the step.
         run: systemd-analyze verify deploy/systemd/gainer-backup.service deploy/systemd/gainer-backup.timer
+
+      - name: Check the pre-migration backup flow of deploy-release.sh
+        run: ./scripts/Test-DeployReleasePreMigration.sh
 
       - name: Back up and restore through a local S3 emulator
         run: ./scripts/Test-BackupRestoreDrill.sh

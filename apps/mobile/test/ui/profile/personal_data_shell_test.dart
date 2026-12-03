@@ -6,10 +6,12 @@ import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 
 import '../../../integration_test/ui_design_fixture.dart';
+import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 
 /// Ablauf über die Shell (#424): Mit leerem, vom Server bestätigtem Profil
@@ -86,19 +88,22 @@ void main() {
     expect(find.byKey(const ValueKey('personal-data-later')), findsNothing);
   });
 
-  testWidgets('Mehr: roter Punkt bei fehlenden Angaben; Karte und Punkt '
+  testWidgets('Mehr: Warnsymbol bei fehlenden Angaben; Karte und Symbol '
       'verschwinden, sobald alles eingetragen ist', (tester) async {
     final fixture = await start(tester);
     await tester.tap(find.byKey(const ValueKey('personal-data-later')));
     await settle(tester);
     await openTab(tester, 'Mehr');
 
-    expect(find.text('Über dich'), findsOneWidget);
+    expect(findKennung('Über dich'), findsOneWidget);
     expect(find.text('Angaben fehlen'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('more-personal-data-dot')),
-      findsOneWidget,
-    );
+    // Graphit: Warnung als Dreieck in Warnfarbe statt rotem Kreis (Spec
+    // 3.4); die Bedeutung trägt „Angaben fehlen“.
+    final mark = find.byKey(const ValueKey('more-personal-data-dot'));
+    expect(mark, findsOneWidget);
+    final glyph = tester.widget<GainerGlyphIcon>(mark);
+    expect(glyph.glyph, GainerGlyph.warning);
+    expect(glyph.color, GainerDesign.colorsOf(tester.element(mark)).warning);
 
     // Die Konto-Karte öffnet die Seite.
     await tester.tap(find.byKey(const ValueKey('more-account-card')));
@@ -114,7 +119,7 @@ void main() {
     );
     await settle(tester);
     expect(find.text('Fehlt'), findsNothing);
-    await tester.pageBack();
+    await tester.tap(find.bySemanticsLabel('Zurück'));
     await settle(tester);
 
     expect(find.text('Angaben fehlen'), findsNothing);
@@ -130,7 +135,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('personal-data-later')));
     await settle(tester);
     await openTab(tester, 'Check-in');
-    expect(find.textContaining('82,4 kg'), findsWidgets);
+    // Das Gewicht steht als Anzeige (Zahl und Einheit getrennt); VoiceOver
+    // liest es als ein Element mit ausgeschriebener Einheit.
+    expect(find.bySemanticsLabel(RegExp(r'82,4 Kilogramm')), findsWidgets);
 
     await openTab(tester, 'Mehr');
     await tester.tap(find.byKey(const ValueKey('more-personal-data')));
@@ -144,15 +151,15 @@ void main() {
     await settle(tester);
     await tester.tap(unit);
     await settle(tester);
-    await tester.pageBack();
+    await tester.tap(find.bySemanticsLabel('Zurück'));
     await settle(tester);
     await openTab(tester, 'Check-in');
 
     expect(personal(fixture).state.value.weightUnit, WeightUnit.lbs);
     expect(fixture.account.bodyViewModel.weightUnit.value, WeightUnit.lbs);
     // 82,4 kg × 2,20462 = 181,66 lbs.
-    expect(find.textContaining('181,7 lbs'), findsWidgets);
-    expect(find.textContaining('82,4 kg'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(r'181,7 Pfund')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'82,4 Kilogramm')), findsNothing);
   });
 
   testWidgets('ein laufendes Training verschiebt die Seite bis zur Rückkehr '

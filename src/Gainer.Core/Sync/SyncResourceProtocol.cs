@@ -11,7 +11,7 @@ namespace Gainer.Core.Sync;
 /// Core does not reference <c>Gainer.Contracts</c>, so the protocol numbers are repeated here. A unit test keeps
 /// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>,
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
-/// <c>DailyActivityVersion</c> and <c>CurrentVersion</c>.
+/// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -26,7 +26,7 @@ public static class SyncResourceProtocol
 
     /// <summary>
     /// Water intake, plus cardio sessions, training schedules and nutrition day templates, which shipped after
-    /// protocol 3 without their own version.
+    /// protocol 3 without their own version. Cardio sessions now need protocol 9 and training schedules protocol 11.
     /// </summary>
     public const int ProtocolFour = 4;
 
@@ -66,8 +66,15 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolTen = 10;
 
+    /// <summary>
+    /// Training schedules in the mode <c>sequence</c> with the next plan and the weekly goal. Protocol-10 apps fail on
+    /// the unknown mode, so training schedules need this version, and connector writes of the schedule need an active
+    /// writer on it.
+    /// </summary>
+    public const int ProtocolEleven = 11;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolTen;
+    public const int CurrentVersion = ProtocolEleven;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -80,7 +87,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.TrainingPlan)] = ProtocolThree,
         [nameof(ResourceKind.Workout)] = ProtocolThree,
         [nameof(ResourceKind.CardioSession)] = ProtocolNine,
-        [nameof(ResourceKind.TrainingSchedule)] = ProtocolFour,
+        [nameof(ResourceKind.TrainingSchedule)] = ProtocolEleven,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,
         [nameof(ResourceKind.UserProfile)] = ProtocolEight,

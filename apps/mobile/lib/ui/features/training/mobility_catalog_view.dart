@@ -208,7 +208,9 @@ class _MobilityCatalogViewState extends State<MobilityCatalogView> {
                   formatMobilityDuration(exercise),
                   for (final region in exercise.regionValues) region.label,
                 ].join(' · '),
-                leadingIcon: CupertinoIcons.add_circled,
+                // Hinzufügen als Aktionssymbol rechts (Spec 3.4) statt
+                // eines Kreissymbols vor dem Namen.
+                trailing: const GainerActionGlyph(CupertinoIcons.add),
                 onTap: () => select(exercise),
                 onLongPress: () => _showDetail(exercise),
                 longPressLabel: 'Anleitung',

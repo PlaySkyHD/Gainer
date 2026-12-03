@@ -6,7 +6,11 @@ import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
+import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import '../training/rest_timer_format.dart';
+
+export '../training/rest_timer_format.dart' show formatClockDuration;
 
 /// Symbol der Sportart in Liste, Kalender, Detail und Start-Sheet.
 IconData cardioActivityIcon(CardioActivityType type) => switch (type) {
@@ -64,24 +68,17 @@ String formatBpmChange(int change) {
 /// „78 %“.
 String formatPercent(double share) => '${(share * 100).round()} %';
 
-/// Dauer als „1:20 min“ (ohne führende Null bei Minuten), ab einer Stunde als
-/// „1:02 h“ (Stunden:Minuten, Sekunden entfallen).
+/// Dauer im Fließtext, etwa in Listen: die Uhr-Dauer nach
+/// [formatClockDuration] mit Einheit, „18:20 min“ bzw. ab einer Stunde
+/// „1:02:40 h“. Für Anzeigen mit Beschriftung („Dauer“) ohne Einheit
+/// [formatClockDuration] nutzen.
 String formatCardioDuration(Duration duration) {
-  final total = duration.isNegative ? Duration.zero : duration;
-  if (total.inHours > 0) {
-    final minutes = (total.inMinutes % 60).toString().padLeft(2, '0');
-    return '${total.inHours}:$minutes h';
-  }
-  final seconds = (total.inSeconds % 60).toString().padLeft(2, '0');
-  return '${total.inMinutes}:$seconds min';
+  final unit = duration.inHours > 0 ? 'h' : 'min';
+  return '${formatClockDuration(duration)} $unit';
 }
 
-/// Countdown als „0:42“ bzw. „2:30“ (Minuten ohne führende Null).
-String formatCountdown(Duration remaining) {
-  final total = remaining.isNegative ? Duration.zero : remaining;
-  final seconds = (total.inSeconds % 60).toString().padLeft(2, '0');
-  return '${total.inMinutes}:$seconds';
-}
+/// Countdown nach [formatClockDuration], etwa „0:42“ oder „2:30“.
+String formatCountdown(Duration remaining) => formatClockDuration(remaining);
 
 /// Statustext der Zonenlogik.
 String cardioZoneLabel(HeartRateZoneState state, {required bool hasSensor}) =>
@@ -93,19 +90,91 @@ String cardioZoneLabel(HeartRateZoneState state, {required bool hasSensor}) =>
       HeartRateZoneState.none => hasSensor ? 'Kein Signal' : 'Kein Gurt',
     };
 
-/// Farbe des Zonenstatus.
+/// Symbol des Zonenstatus, damit er ohne Farbe erkennbar ist (Spec 3.4):
+/// „Im Zielbereich“ mit Haken, „Zu hoch“ mit ↑, „Zu niedrig“ mit ↓. Ohne
+/// Signal steht nur das Wort.
+IconData? cardioZoneSymbol(HeartRateZoneState state) => switch (state) {
+  HeartRateZoneState.inZone => CupertinoIcons.checkmark_alt,
+  HeartRateZoneState.above => CupertinoIcons.arrow_up,
+  HeartRateZoneState.below => CupertinoIcons.arrow_down,
+  HeartRateZoneState.noSignal || HeartRateZoneState.none => null,
+};
+
+/// Farbe des Zonenstatus. Normal ist neutral (Textfarbe), nur Abweichungen
+/// haben Farbe: „Zu hoch“ Rot, „Zu niedrig“ Stahlblau. Die Farbe trägt nie
+/// allein, dazu gehören [cardioZoneSymbol] und [cardioZoneLabel].
 Color cardioZoneColor(
   BuildContext context,
   GainerColors colors,
   HeartRateZoneState state,
 ) {
   final brightness = MediaQuery.platformBrightnessOf(context);
+  final highContrast = MediaQuery.highContrastOf(context);
   return switch (state) {
-    HeartRateZoneState.inZone => GainerStatusColors.success(brightness),
+    HeartRateZoneState.inZone => GainerStatusColors.success(
+      brightness,
+      highContrast: highContrast,
+    ),
     HeartRateZoneState.above => colors.destructive,
-    HeartRateZoneState.below => GainerStatusColors.info(brightness),
+    HeartRateZoneState.below => GainerStatusColors.info(
+      brightness,
+      highContrast: highContrast,
+    ),
     _ => colors.secondaryText,
   };
+}
+
+/// Zonenstatus als Symbol und Wort in der Statusfarbe, etwa „↑ Zu hoch“.
+/// VoiceOver liest nur das Wort; das Symbol wiederholt es für den Blick.
+class CardioZoneStatus extends StatelessWidget {
+  const CardioZoneStatus({
+    required this.state,
+    required this.hasSensor,
+    this.style,
+    this.textKey,
+    super.key,
+  });
+
+  final HeartRateZoneState state;
+  final bool hasSensor;
+
+  /// Schriftrolle ohne Farbe; Standard `headline`.
+  final TextStyle? style;
+
+  /// Key des Worts, etwa für Tests, die Text und Farbe lesen.
+  final Key? textKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final color = cardioZoneColor(context, colors, state);
+    final text = (style ?? GainerTypography.headline).copyWith(color: color);
+    final symbol = cardioZoneSymbol(state);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (symbol != null) ...[
+          ExcludeSemantics(
+            child: Icon(
+              symbol,
+              key: const ValueKey('cardio-zone-symbol'),
+              size: GainerDesign.glyph(context, text.fontSize ?? 17),
+              color: color,
+            ),
+          ),
+          const SizedBox(width: GainerSpacing.xxs),
+        ],
+        Flexible(
+          child: Text(
+            cardioZoneLabel(state, hasSensor: hasSensor),
+            key: textKey,
+            textAlign: TextAlign.center,
+            style: text,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Text für ein Bluetooth-Problem.
@@ -134,16 +203,10 @@ String cardioSensorStatus(
       : '$connection · Akku $batteryPercent\u00A0%';
 }
 
-/// Dauer einer Phase als „10:00“ bzw. „1:05:00“ ab einer Stunde.
-String formatPhaseDuration(int seconds) {
-  final total = Duration(seconds: seconds < 0 ? 0 : seconds);
-  final secs = (total.inSeconds % 60).toString().padLeft(2, '0');
-  if (total.inHours > 0) {
-    final minutes = (total.inMinutes % 60).toString().padLeft(2, '0');
-    return '${total.inHours}:$minutes:$secs';
-  }
-  return '${total.inMinutes}:$secs';
-}
+/// Dauer einer Phase nach [formatClockDuration]: „10:00“, ab einer Stunde
+/// „1:05:00“.
+String formatPhaseDuration(int seconds) =>
+    formatClockDuration(Duration(seconds: seconds));
 
 /// Ziel einer aufgelösten Phase: „152–171 bpm“ oder „Kein Ziel“.
 String formatPhaseZone(CardioPhase phase) =>
@@ -176,10 +239,7 @@ String formatTemplatePhase(
     '${phase.name} ${formatPhaseDuration(phase.durationSeconds)} · '
     '${formatTemplateTarget(phase.target, zones)}';
 
-/// Gesamtdauer einer Vorlage: „30 min“, „1 h 5 min“.
-String formatTemplateTotal(int seconds) {
-  final minutes = (seconds / 60).round();
-  if (minutes < 60) return '$minutes min';
-  final rest = minutes % 60;
-  return rest == 0 ? '${minutes ~/ 60} h' : '${minutes ~/ 60} h $rest min';
-}
+/// Gesamtdauer einer Vorlage als Zeitspanne nach [formatGermanSpan]:
+/// „30 min“, „1 h 5 min“.
+String formatTemplateTotal(int seconds) =>
+    formatGermanSpan(Duration(seconds: seconds));

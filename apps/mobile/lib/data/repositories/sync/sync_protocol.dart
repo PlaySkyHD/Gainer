@@ -9,9 +9,12 @@
 /// (`UserProfile`, persönliche Daten). Version 9 kennt alle Cardio-Sportarten
 /// (Laufen, Rudern …); Cardio-Einheiten verlangen sie. Version 10 kennt die
 /// Tagesaktivität aus Apple Health (`DailyActivityDay`) und die Herkunft
-/// importierter Cardio-Einheiten (`source`, `sourceName`). Ältere Versionen
+/// importierter Cardio-Einheiten (`source`, `sourceName`). Version 11 kennt
+/// den Rhythmus-Modus Reihenfolge (`sequence`) mit Plan „als Nächstes“
+/// (`nextPlanId`, `nextSetAtUtc`) und Wochenziel; der Rhythmus verlangt
+/// sie. Ältere Versionen
 /// beantwortet der Server mit `upgrade_required`, soweit sie eine Ressource
 /// nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 10;
+const nativeSyncProtocolVersion = 11;

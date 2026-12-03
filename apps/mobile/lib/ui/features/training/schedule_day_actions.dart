@@ -6,47 +6,252 @@ import '../../core/components/components.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_format.dart';
 
-enum _MainChoice { move, skip, catchUp, continueFromToday, undo }
+/// Beschriftung der Aktion „Überspringen“ in Menü und Kontext-Sheet.
+const _skipLabel = 'Überspringen';
 
-/// Kontext-Sheet mit den Tagesaktionen für ein geplantes Training (D7). Es
-/// zeigt nur die Aktionen, die nach `training-schedule` zulässig sind; ohne
-/// zulässige Aktion erscheint nichts. Jede Aktion schreibt sofort lokal.
-/// Liefert true, wenn der Rhythmus geändert wurde.
+/// Tagesaktion eines geplanten Trainings, wie sie das Menü „…“ der Karte
+/// „Heute“ und das Kontext-Sheet anbieten.
+enum ScheduledTrainingChoice { move, skip, catchUp, continueFromToday, undo }
+
+/// Rückmeldung der Tagesaktionen für [training]. [choice] ist die im Menü
+/// „…“ schon gewählte Aktion; ohne Wert (langes Drücken, VoiceOver-Aktion,
+/// Planzeile) zeigt [showScheduledTrainingActions] erst das Kontext-Sheet.
+typedef ScheduledTrainingActionsCallback = void Function(
+  ScheduledTraining training, {
+  ScheduledTrainingChoice? choice,
+});
+
+/// Ein Eintrag der Tagesaktionen mit Beschriftung, Symbol und Hinweis.
+typedef ScheduledTrainingMenuEntry = ({
+  ScheduledTrainingChoice choice,
+  String label,
+  IconData icon,
+  String? hint,
+});
+
+/// Die nach `training-schedule` zulässigen Tagesaktionen für [training], in
+/// der Reihenfolge des Sheets; „Aufheben“ steht am Ende.
+List<ScheduledTrainingMenuEntry> scheduledTrainingMenuEntries(
+  TrainingScheduleProjection projection,
+  ScheduledTraining training,
+) {
+  final actions = projection.actionsFor(training);
+  return [
+    for (final group in _mainGroups(
+      projection,
+      training,
+      actions,
+      _moves(actions),
+    ))
+      for (final action in group)
+        (
+          choice: action.value,
+          label: action.label,
+          icon: action.icon,
+          hint: action.hint,
+        ),
+  ];
+}
+
+List<ScheduleAction> _moves(List<ScheduleAction> actions) => [
+  for (final action in actions)
+    if (action.kind == ScheduleActionKind.shiftRhythm ||
+        action.kind == ScheduleActionKind.moveSingle)
+      action,
+];
+
+/// Ob [choice] für die zulässigen [actions] noch angeboten würde.
+bool _allows(
+  ScheduledTrainingChoice choice,
+  List<ScheduleAction> actions,
+  List<ScheduleAction> moves,
+) {
+  bool has(ScheduleActionKind kind) => actions.any((a) => a.kind == kind);
+  return switch (choice) {
+    ScheduledTrainingChoice.move => moves.isNotEmpty,
+    ScheduledTrainingChoice.skip => has(ScheduleActionKind.skip),
+    ScheduledTrainingChoice.catchUp => has(ScheduleActionKind.catchUpToday),
+    ScheduledTrainingChoice.continueFromToday => has(
+      ScheduleActionKind.continueFromToday,
+    ),
+    ScheduledTrainingChoice.undo => has(ScheduleActionKind.undo),
+  };
+}
+
+/// Pull-down-Abschnitte der Reihenfolge (Spec „Überspringen und als
+/// Nächstes festlegen“): „Überspringen“ mit dem dann folgenden Plan als
+/// Untertitel, sofern es einen anderen gibt, und „Als Nächstes festlegen“
+/// mit den aktiven Plänen der Liste, der aktuelle mit Haken. Leer, wenn
+/// nichts dran ist. Verschieben und Nachholen gibt es hier nicht.
+List<GainerMenuSection> sequenceMenuSections(
+  TrainingScheduleProjection projection,
+  ValueChanged<SequenceAction> onAction,
+) {
+  final current = projection.nextInSequence();
+  if (current == null) return const [];
+  final skipTarget = projection.sequenceSkipTarget();
+  return [
+    if (skipTarget != null)
+      GainerMenuSection(
+        items: [
+          GainerMenuItem(
+            key: const ValueKey('sequence-skip'),
+            label: _skipLabel,
+            icon: CupertinoIcons.forward_end,
+            subtitle: 'Danach: ${projection.planName(skipTarget)}',
+            onPressed: () => onAction(SequenceAction.skip(current)),
+          ),
+        ],
+      ),
+    GainerMenuSection(
+      title: 'Als Nächstes festlegen',
+      items: [
+        for (final planId in projection.sequencePlans)
+          GainerMenuItem(
+            key: ValueKey('sequence-next-$planId'),
+            label: projection.planName(planId),
+            checked: planId == current,
+            onPressed: () => onAction(SequenceAction.setNext(planId)),
+          ),
+      ],
+    ),
+  ];
+}
+
+/// Auswahl im Kontext-Sheet der Reihenfolge.
+enum _SequenceChoice { skip, setNext }
+
+/// Kontext-Sheet der Reihenfolge für langes Drücken und die VoiceOver-Aktion
+/// „Tagesaktionen“: dieselben Aktionen wie [sequenceMenuSections].
+/// „Überspringen“ nennt den dann folgenden Plan als Hinweis; „Als Nächstes
+/// festlegen…“ öffnet wie „Verschieben…“ ein zweites Sheet mit den aktiven
+/// Plänen der Liste, der aktuelle mit Haken. Liefert die gewählte Aktion oder
+/// null ohne Auswahl bzw. wenn nichts dran ist.
+Future<SequenceAction?> chooseSequenceAction(
+  BuildContext context,
+  TrainingScheduleProjection projection,
+) async {
+  final current = projection.nextInSequence();
+  if (current == null) return null;
+  final skipTarget = projection.sequenceSkipTarget();
+  final chosen = await showGainerActionSheet<_SequenceChoice>(
+    context: context,
+    title: 'Als Nächstes: ${projection.planName(current)}',
+    groups: [
+      [
+        if (skipTarget != null)
+          GainerSheetAction(
+            label: _skipLabel,
+            icon: CupertinoIcons.forward_end,
+            value: _SequenceChoice.skip,
+            hint: 'Danach: ${projection.planName(skipTarget)}',
+          ),
+        const GainerSheetAction(
+          label: 'Als Nächstes festlegen…',
+          icon: CupertinoIcons.list_number,
+          value: _SequenceChoice.setNext,
+        ),
+      ],
+    ],
+  );
+  if (chosen == null || !context.mounted) return null;
+  if (chosen == _SequenceChoice.skip) return SequenceAction.skip(current);
+
+  final planId = await showGainerActionSheet<String>(
+    context: context,
+    title: 'Als Nächstes festlegen',
+    groups: [
+      [
+        for (final planId in projection.sequencePlans)
+          GainerSheetAction(
+            label: projection.planName(planId),
+            icon: planId == current
+                ? CupertinoIcons.checkmark
+                : CupertinoIcons.flame,
+            value: planId,
+            hint: planId == current ? 'Ist gerade als Nächstes dran.' : null,
+          ),
+      ],
+    ],
+  );
+  return planId == null ? null : SequenceAction.setNext(planId);
+}
+
+/// Führt eine Tagesaktion der Reihenfolge sofort aus, ohne weiteres Sheet.
+/// Hat sich „als Nächstes“ seit dem Öffnen geändert, erklärt ein Hinweis,
+/// dass nichts geändert wurde. Liefert true, wenn neu geladen werden soll.
+Future<bool> applySequenceAction(
+  BuildContext context, {
+  required TrainingLogRepository repository,
+  required SequenceAction action,
+}) async {
+  try {
+    final result = await repository.schedule.applySequenceAction(action);
+    if (!result.applied && context.mounted) {
+      await _showNotChanged(context, result.message!);
+    }
+    return true;
+  } catch (error) {
+    if (context.mounted) {
+      await _showNotChanged(
+        context,
+        planErrorMessage(error, 'Der Rhythmus konnte nicht geändert werden.'),
+      );
+    }
+    return false;
+  }
+}
+
+/// Tagesaktionen für ein geplantes Training (D7). Ohne vorab gewählte Aktion
+/// zeigt es ein Kontext-Sheet (langes Drücken, VoiceOver); hat das Menü „…“
+/// sie schon gewählt ([choice]), wird sie nach erneuter Prüfung direkt
+/// ausgeführt. Angeboten wird nur, was nach `training-schedule` zulässig
+/// ist; ohne zulässige Aktion geschieht nichts. Jede Aktion schreibt sofort
+/// lokal. Liefert true, wenn der Rhythmus geändert wurde.
 Future<bool> showScheduledTrainingActions(
   BuildContext context, {
   required TrainingLogRepository repository,
   required TrainingScheduleProjection projection,
   required ScheduledTraining training,
+  ScheduledTrainingChoice? choice,
 }) async {
   final actions = projection.actionsFor(training);
   if (actions.isEmpty) return false;
-  final moves = [
-    for (final action in actions)
-      if (action.kind == ScheduleActionKind.shiftRhythm ||
-          action.kind == ScheduleActionKind.moveSingle)
-        action,
-  ];
+  final moves = _moves(actions);
 
-  final choice = await showGainerActionSheet<_MainChoice>(
-    context: context,
-    title: '${training.planName} · ${scheduleDateLabel(training.date)}',
-    groups: _mainGroups(projection, training, actions, moves),
-  );
-  if (choice == null || !context.mounted) return false;
+  final ScheduledTrainingChoice? chosen;
+  if (choice != null) {
+    // Der Stand kann sich seit dem Öffnen des Menüs geändert haben.
+    if (!_allows(choice, actions, moves)) return false;
+    chosen = choice;
+  } else {
+    chosen = await showGainerActionSheet<ScheduledTrainingChoice>(
+      context: context,
+      title: '${training.planName} · ${scheduleDateLabel(training.date)}',
+      groups: _mainGroups(projection, training, actions, moves),
+    );
+  }
+  if (chosen == null || !context.mounted) return false;
 
-  final ScheduleAction? action = switch (choice) {
-    _MainChoice.move => await _chooseMove(context, projection, training, moves),
-    _MainChoice.skip => const ScheduleAction.skip(),
-    _MainChoice.catchUp => const ScheduleAction.catchUpToday(),
-    _MainChoice.continueFromToday => const ScheduleAction.continueFromToday(),
-    _MainChoice.undo => const ScheduleAction.undo(),
+  final ScheduleAction? action = switch (chosen) {
+    ScheduledTrainingChoice.move => await _chooseMove(
+      context,
+      projection,
+      training,
+      moves,
+    ),
+    ScheduledTrainingChoice.skip => const ScheduleAction.skip(),
+    ScheduledTrainingChoice.catchUp => const ScheduleAction.catchUpToday(),
+    ScheduledTrainingChoice.continueFromToday =>
+      const ScheduleAction.continueFromToday(),
+    ScheduledTrainingChoice.undo => const ScheduleAction.undo(),
   };
   if (action == null || !context.mounted) return false;
 
   return _applyAction(context, repository, training, action);
 }
 
-List<List<GainerSheetAction<_MainChoice>>> _mainGroups(
+List<List<GainerSheetAction<ScheduledTrainingChoice>>> _mainGroups(
   TrainingScheduleProjection projection,
   ScheduledTraining training,
   List<ScheduleAction> actions,
@@ -59,27 +264,27 @@ List<List<GainerSheetAction<_MainChoice>>> _mainGroups(
         const GainerSheetAction(
           label: 'Verschieben…',
           icon: CupertinoIcons.arrow_right_arrow_left,
-          value: _MainChoice.move,
+          value: ScheduledTrainingChoice.move,
         ),
       if (has(ScheduleActionKind.skip))
         const GainerSheetAction(
-          label: 'Überspringen',
+          label: _skipLabel,
           icon: CupertinoIcons.forward_end,
-          value: _MainChoice.skip,
+          value: ScheduledTrainingChoice.skip,
           hint: 'Alle anderen Tage bleiben, wie sie sind.',
         ),
       if (has(ScheduleActionKind.catchUpToday))
         const GainerSheetAction(
           label: 'Heute nachholen',
           icon: CupertinoIcons.arrow_counterclockwise,
-          value: _MainChoice.catchUp,
+          value: ScheduledTrainingChoice.catchUp,
           hint: 'Nur dieses Training liegt dann auf heute.',
         ),
       if (has(ScheduleActionKind.continueFromToday))
         const GainerSheetAction(
           label: 'Ab heute weiter',
           icon: CupertinoIcons.arrow_right_circle,
-          value: _MainChoice.continueFromToday,
+          value: ScheduledTrainingChoice.continueFromToday,
           hint: 'Der Rhythmus rückt nach, die Tage davor sind pausiert.',
         ),
     ],
@@ -88,7 +293,7 @@ List<List<GainerSheetAction<_MainChoice>>> _mainGroups(
         GainerSheetAction(
           label: 'Aufheben',
           icon: CupertinoIcons.arrow_uturn_left,
-          value: _MainChoice.undo,
+          value: ScheduledTrainingChoice.undo,
           hint: training.status == ScheduledTrainingStatus.skipped
               ? 'Das Training ist wieder geplant.'
               : 'Das Training liegt wieder auf '

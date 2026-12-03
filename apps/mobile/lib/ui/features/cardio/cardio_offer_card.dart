@@ -151,25 +151,24 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                 ),
                 if (missingZones) ...[
                   const SizedBox(height: GainerSpacing.xs),
-                  GainerPressable(
+                  // Erklärung als Text, der Weg dorthin als Verweis mit
+                  // Chevron: kein tippbarer Text ohne Form (Spec 3.4).
+                  Text(
+                    'Diese Vorlage braucht Pulszonen. Trage unter '
+                    '„Persönliche Daten“ Geburtsdatum oder maximale '
+                    'Herzfrequenz ein.',
+                    style: GainerTypography.footnote.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+                  GainerTextAction(
                     key: const ValueKey('cardio-offer-missing-zones'),
-                    effect: GainerPressEffect.dim,
-                    semanticHint: 'Öffnet Persönliche Daten',
-                    onTap: () => openHeartData(
+                    label: 'Persönliche Daten',
+                    chevron: true,
+                    onPressed: () => openHeartData(
                       context,
                       preferences: _preferences,
                       feature: widget.feature,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Diese Vorlage braucht Pulszonen. Trage unter '
-                        '„Persönliche Daten“ Geburtsdatum oder maximale '
-                        'Herzfrequenz ein.',
-                        style: GainerTypography.label.copyWith(
-                          color: colors.accent,
-                        ),
-                      ),
                     ),
                   ),
                 ],
@@ -178,19 +177,23 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                   GainerErrorText(error),
                 ],
                 const SizedBox(height: GainerSpacing.s),
+                // Tonal: Die Hauptaktion der Zusammenfassung ist „Fertig“,
+                // höchstens eine Signaltaste je Screen (Spec 1).
                 GainerPillButton(
                   key: const ValueKey('cardio-offer-start'),
                   label: 'Starten',
+                  icon: CupertinoIcons.play_fill,
                   expand: true,
+                  variant: GainerPillVariant.tonal,
                   isLoading: _starting,
                   onPressed: missingZones ? null : _start,
                 ),
-                const SizedBox(height: GainerSpacing.xs),
-                GainerPillButton(
+                const SizedBox(height: GainerSpacing.xxs),
+                // Nebenweg als Verweis: öffnet das Start-Sheet.
+                GainerTextAction(
                   key: const ValueKey('cardio-offer-adjust'),
                   label: 'Anpassen',
-                  expand: true,
-                  variant: GainerPillVariant.tonal,
+                  chevron: true,
                   onPressed: _starting ? null : _adjust,
                 ),
               ],

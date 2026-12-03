@@ -186,11 +186,11 @@ Die App MUST die aktuelle Protokollversion verwenden, stabile Mutation-IDs, Reih
 
 ### Requirement: Abgesicherte Geräteübergabe
 
-Das Schreibgerät SHALL seine Schreibrechte an eine andere eigene Installation übergeben können, nachdem es alle offenen Änderungen gesendet hat. Der Server MUST die Übergabe an Konto, Quelle und bestätigte Revision binden, einen Einmalcode ausgeben, sie nach 15 Minuten verfallen lassen und währenddessen Mutationen ablehnen. Das Ziel MUST registriert sein und bis zur gesperrten Revision gelesen haben. Ein ungültiger Code DARF keinen Wechsel auslösen. Lokale Daten bleiben erhalten.
+Das Schreibgerät SHALL seine Schreibrechte an eine andere eigene Installation übergeben, nachdem es alle offenen Änderungen gesendet hat. Der Server MUST die Übergabe an Konto, Quelle und bestätigte Revision binden, einen Einmalcode ausgeben, ihn nach 15 Minuten verfallen lassen und währenddessen Mutationen ablehnen. Das Ziel MUST registriert sein und bis zur gesperrten Revision gelesen haben; ein ungültiger Code löst keinen Wechsel aus.
 
 #### Scenario: Übergabe gelingt
 - **GIVEN** das alte iPhone ist Schreibgerät und hat keine offenen Änderungen
-- **WHEN** der Nutzer dort „Dieses Gerät ablösen“ wählt und auf dem neuen iPhone die Übergabedaten einfügt und den Gerätewechsel bestätigt
+- **WHEN** der Nutzer dort „Dieses Gerät ablösen“ wählt und auf dem neuen iPhone den Wechselcode einfügt und den Gerätewechsel bestätigt
 - **THEN** ist nur noch das neue iPhone Schreibgerät, und beide behalten ihre lokalen Daten
 
 #### Scenario: Server hat sich geändert
@@ -322,7 +322,7 @@ Jede Konfliktzeile SHALL den Namen der Ressource und einen deutschen Grund zeige
 
 ### Requirement: Neue Ressourcen nur für Apps, die sie kennen
 
-Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten; ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, antwortet er mit `upgrade_required`. `UserProfile` verlangt Protokoll 8, `CardioSession` 9, `DailyActivityDay` 10.
+Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten; ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, antwortet er mit `upgrade_required`. `UserProfile` verlangt Protokoll 8, `CardioSession` 9, `DailyActivityDay` 10, `TrainingSchedule` 11.
 
 #### Scenario: Alte App nach dem ersten Wasser
 
@@ -359,6 +359,12 @@ Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVer
 - **GIVEN** ein Gerät des Kontos mit Protokoll 10 hat Tagesaktivität aus Apple Health gespeichert
 - **WHEN** eine App mit Protokoll 9 desselben Kontos abruft oder sich registriert
 - **THEN** antworten Pull und Registrierung mit `upgrade_required`, und eine App mit Protokoll 10 erhält die Tage
+
+#### Scenario: App mit Protokoll 10 nach einer Rhythmusänderung
+
+- **GIVEN** ein Gerät des Kontos mit Protokoll 11 hat den Rhythmus gespeichert
+- **WHEN** eine App mit Protokoll 10 desselben Kontos abruft, sich registriert oder einen Rhythmus sendet
+- **THEN** antworten Pull, Registrierung und Push mit `upgrade_required`, und eine App mit Protokoll 11 erhält den Rhythmus
 
 ### Requirement: Update nötig ohne Datenverlust
 
@@ -541,3 +547,26 @@ Die Anwendung MUST nach einem erfolgreichen Online-Start die lokal vorhandenen C
 - **GIVEN** das Gerät besitzt keine Netzverbindung
 - **WHEN** der Nutzer eine KI-Schätzung einer Mahlzeit anfordert
 - **THEN** wird die Anfrage nicht vorgetäuscht, sondern als online erforderliche Funktion mit Retry-Möglichkeit angezeigt
+
+### Requirement: Gerätewechsel in der App
+
+In der App SHALL das Schreibgerät „aktives Gerät“ und das Übergabepaket „Wechselcode“ heißen; die technischen Einzelfelder stehen unter „Erweitert“. Lokale Daten bleiben bei der Übergabe auf beiden Geräten erhalten.
+
+#### Scenario: Wechselcode einfügen
+- **GIVEN** das alte iPhone hat „Dieses Gerät ablösen“ gewählt und einen Wechselcode erzeugt
+- **WHEN** der Nutzer auf dem neuen iPhone unter „Sync & Gerät“ „Wechselcode einfügen“ wählt
+- **THEN** übernimmt die App den Code ohne einzelne Felder, und die Felder stehen nur unter „Erweitert“
+
+### Requirement: Rhythmus in Protokoll 11
+
+Ab Protokoll 11 SHALL der Rhythmus den Modus Reihenfolge mit Plan „als Nächstes“, dessen Festlegungszeitpunkt und Wochenziel tragen. Beim Zusammenführen fremder Änderungen MUST Plan „als Nächstes“ samt Festlegungszeitpunkt wie die Slots als ein Wert gelten, ebenso das Wochenziel.
+
+#### Scenario: Offline übersprungen
+- **GIVEN** das Gerät ist offline und in der Reihenfolge A, B, C ist B als Nächstes dran
+- **WHEN** der Nutzer überspringt und sich danach wieder verbindet
+- **THEN** hat der Server C als Plan „als Nächstes“ mit dem Zeitpunkt des Überspringens
+
+#### Scenario: Beide Seiten legen fest
+- **GIVEN** das Telefon hat offline C als Nächstes festgelegt, und der Assistent hat danach A festgelegt
+- **WHEN** das Telefon synchronisiert
+- **THEN** erscheint der Rhythmus in der Konfliktliste

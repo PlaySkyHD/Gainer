@@ -1,12 +1,17 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_format.dart';
+
+/// Hinweis an Zeilen, deren Plan archiviert ist.
+const _archivedHint = 'Plan archiviert';
 
 /// Öffnet den Rhythmus-Editor (D6). Liefert true, wenn der Rhythmus
 /// gespeichert oder gelöscht wurde.
@@ -46,8 +51,6 @@ class _Pick {
   final String? planId;
 }
 
-enum _MenuAction { delete }
-
 class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   bool _loading = true;
   String? _loadError;
@@ -65,6 +68,15 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   List<String?> _weekly = List<String?>.filled(7, null);
   var _nextKey = 0;
 
+  /// Reihenfolge: Pläne in Ordnung, ausdrücklich gewählter Plan „als
+  /// Nächstes“ (null = abgeleitet bzw. bisherige Festlegung) und Wochenziel.
+  List<_Slot> _sequence = [];
+  String? _nextChoice;
+  int? _weeklyGoal;
+
+  /// Beendete Trainings, um „als Nächstes“ abzuleiten.
+  List<Workout> _workouts = const [];
+
   @override
   void initState() {
     super.initState();
@@ -75,10 +87,12 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     try {
       final plans = await widget.repository.readPlans(includeArchived: true);
       final schedule = await widget.repository.schedule.read();
+      final workouts = await widget.repository.readDiary();
       if (!mounted) return;
       setState(() {
         _today = widget.repository.schedule.today();
         _plans = plans;
+        _workouts = workouts;
         _existing = schedule;
         _initDraft(schedule);
         _loading = false;
@@ -93,6 +107,19 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   }
 
   void _initDraft(TrainingSchedule? schedule) {
+    _initCycleDraft(schedule);
+    if (schedule != null &&
+        schedule.mode == TrainingScheduleMode.weekly &&
+        schedule.slots.length == 7) {
+      _mode = TrainingScheduleMode.weekly;
+      _weekly = [for (final slot in schedule.slots) slot.planId];
+    }
+    _initSequenceDraft(schedule);
+    _dirty = schedule == null;
+  }
+
+  /// Übernimmt einen gespeicherten Zyklus, sonst den Vorschlag.
+  void _initCycleDraft(TrainingSchedule? schedule) {
     if (schedule != null && schedule.isCycle) {
       _mode = TrainingScheduleMode.cycle;
       _cycle = [
@@ -103,11 +130,24 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     } else {
       _suggestCycle();
     }
-    if (schedule != null && !schedule.isCycle && schedule.slots.length == 7) {
-      _mode = TrainingScheduleMode.weekly;
-      _weekly = [for (final slot in schedule.slots) slot.planId];
+  }
+
+  /// Übernimmt eine gespeicherte Reihenfolge, sonst den Vorschlag.
+  void _initSequenceDraft(TrainingSchedule? schedule) {
+    if (schedule != null && schedule.isSequence) {
+      _mode = TrainingScheduleMode.sequence;
+      _sequence = [
+        for (final slot in schedule.slots) _Slot(_nextKey++, slot.planId),
+      ];
+      _weeklyGoal = schedule.weeklyGoal;
+    } else {
+      // Vorschlag: alle aktiven Pläne in ihrer Reihenfolge.
+      _sequence = [
+        for (final plan
+            in _plans.where((plan) => !plan.isArchived).take(maxSequencePlans))
+          _Slot(_nextKey++, plan.planId),
+      ];
     }
-    _dirty = schedule == null;
   }
 
   /// Vorschlag: alle aktiven Pläne nacheinander, danach ein Ruhetag.
@@ -155,7 +195,37 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     TrainingScheduleMode.weekly => [
       for (final planId in _weekly) TrainingScheduleSlot(planId: planId),
     ],
+    TrainingScheduleMode.sequence => [
+      for (final slot in _sequence) TrainingScheduleSlot(planId: slot.planId),
+    ],
   };
+
+  /// Entwurf der Reihenfolge mit der bisherigen Festlegung, solange ihr Plan
+  /// in der Liste bleibt, und mit der Wahl im Editor.
+  TrainingScheduleProjection _sequenceProjection({bool withChoice = true}) {
+    final base =
+        (_existing ??
+                TrainingSchedule.create(
+                  scheduleId: 'draft',
+                  mode: TrainingScheduleMode.sequence,
+                  slots: const [],
+                  today: _today,
+                ))
+            .withRhythm(
+              mode: TrainingScheduleMode.sequence,
+              slots: _draftSlots,
+              today: _today,
+            );
+    final choice = _nextChoice;
+    return TrainingScheduleProjection(
+      schedule: withChoice && choice != null
+          ? base.withNextPlan(choice, DateTime.now())
+          : base,
+      plans: _plans,
+      workouts: _workouts,
+      today: _today,
+    );
+  }
 
   int get _todayIndex {
     final index = _cycle.indexWhere((slot) => slot.key == _todayKey);
@@ -291,10 +361,13 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
       _saveError = null;
     });
     try {
+      final sequence = _mode == TrainingScheduleMode.sequence;
       await widget.repository.schedule.saveRhythm(
         mode: _mode,
         slots: _draftSlots,
         todaySlotIndex: _mode == TrainingScheduleMode.cycle ? _todayIndex : 0,
+        nextPlanId: sequence ? _nextChoice : null,
+        weeklyGoal: sequence ? _weeklyGoal : null,
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
@@ -309,22 +382,8 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     }
   }
 
-  Future<void> _openMenu() async {
-    final action = await showGainerActionSheet<_MenuAction>(
-      context: context,
-      title: 'Rhythmus',
-      groups: const [
-        [
-          GainerSheetAction(
-            label: 'Rhythmus löschen',
-            icon: CupertinoIcons.trash,
-            value: _MenuAction.delete,
-            destructive: true,
-          ),
-        ],
-      ],
-    );
-    if (action != _MenuAction.delete || !mounted) return;
+  /// „Rhythmus löschen“ als rote Zeile am Ende des Inhalts, mit Rückfrage.
+  Future<void> _delete() async {
     final confirmed = await confirmGainerDelete(
       context,
       title: 'Rhythmus löschen?',
@@ -352,53 +411,18 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     final canSave = !_loading && !_saving && _dirty && validation == null;
     return Column(
       children: [
-        // Eigene Kopfzeile: Neben „Speichern“ braucht das Kontextmenü Platz,
-        // der Titel schrumpft bei großer Schrift statt umzubrechen.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.xs,
-            GainerSpacing.xs,
-            GainerSpacing.s,
-            0,
+        GainerSheetHeader(
+          title: 'Rhythmus',
+          leading: GainerToolbarButton(
+            icon: CupertinoIcons.xmark,
+            semanticLabel: 'Schließen',
+            onPressed: () => Navigator.of(context).pop(false),
           ),
-          child: Row(
-            children: [
-              GainerToolbarButton(
-                icon: CupertinoIcons.xmark,
-                semanticLabel: 'Schließen',
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Rhythmus',
-                    style: GainerTypography.cardTitle.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                ),
-              ),
-              if (_existing != null)
-                GainerToolbarButton(
-                  key: const ValueKey('schedule-menu'),
-                  icon: CupertinoIcons.ellipsis,
-                  semanticLabel: 'Weitere Aktionen',
-                  onPressed: _saving ? null : _openMenu,
-                ),
-              // Vorrang vor dem Titel; bricht nur bei sehr großer Schrift um.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.6,
-                ),
-                child: GainerPillButton(
-                  key: const ValueKey('schedule-save'),
-                  label: 'Speichern',
-                  isLoading: _saving,
-                  onPressed: canSave ? _save : null,
-                ),
-              ),
-            ],
+          trailing: GainerPillButton(
+            key: const ValueKey('schedule-save'),
+            label: 'Speichern',
+            isLoading: _saving,
+            onPressed: canSave ? _save : null,
           ),
         ),
         Expanded(child: _body(colors, validation)),
@@ -433,26 +457,9 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
         GainerSpacing.l,
       ),
       children: [
-        GainerSegmentedControl<TrainingScheduleMode>(
-          options: const {
-            TrainingScheduleMode.cycle: 'Zyklus',
-            TrainingScheduleMode.weekly: 'Feste Tage',
-          },
-          value: _mode,
-          onChanged: (mode) {
-            if (mode != _mode) _edit(() => _mode = mode);
-          },
-        ),
+        _modeControl(),
         const SizedBox(height: GainerSpacing.m),
-        if (_activePlanIds.isEmpty)
-          _Hint(
-            text: 'Lege zuerst einen Plan an, z. B. „Push“.',
-            color: colors.secondaryText,
-          )
-        else if (_mode == TrainingScheduleMode.cycle)
-          ..._cycleEditor(colors)
-        else
-          _weeklyEditor(),
+        ..._planEditor(colors),
         if (validation != null && _activePlanIds.isNotEmpty)
           _Hint(
             key: const ValueKey('schedule-validation'),
@@ -466,10 +473,65 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
           ),
         if (_saveError case final message?)
           _Hint(text: message, color: colors.destructive),
-        if (_previewSchedule case final preview?) ...[
+        if (_mode != TrainingScheduleMode.sequence)
+          if (_previewSchedule case final preview?) ...[
+            const SizedBox(height: GainerSpacing.l),
+            _preview(preview, colors),
+          ],
+        if (existing != null) ...[
           const SizedBox(height: GainerSpacing.l),
-          _preview(preview, colors),
+          _deleteSection(colors),
         ],
+      ],
+    );
+  }
+
+  Widget _modeControl() {
+    return GainerSegmentedControl<TrainingScheduleMode>(
+      options: const {
+        TrainingScheduleMode.cycle: 'Zyklus',
+        TrainingScheduleMode.weekly: 'Feste Tage',
+        TrainingScheduleMode.sequence: 'Reihenfolge',
+      },
+      value: _mode,
+      onChanged: (mode) {
+        if (mode != _mode) _edit(() => _mode = mode);
+      },
+    );
+  }
+
+  /// Ohne aktiven Plan ein Hinweis, sonst der Editor der gewählten Art.
+  List<Widget> _planEditor(GainerColors colors) {
+    if (_activePlanIds.isEmpty) {
+      return [
+        _Hint(
+          text: 'Lege zuerst einen Plan an, z. B. „Push“.',
+          color: colors.secondaryText,
+        ),
+      ];
+    }
+    return switch (_mode) {
+      TrainingScheduleMode.cycle => _cycleEditor(colors),
+      TrainingScheduleMode.weekly => [_weeklyEditor()],
+      TrainingScheduleMode.sequence => _sequenceEditor(colors),
+    };
+  }
+
+  /// „Rhythmus löschen“ für einen gespeicherten Rhythmus.
+  Widget _deleteSection(GainerColors colors) {
+    return GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('schedule-delete'),
+          title: 'Rhythmus löschen',
+          isDestructive: true,
+          trailing: Icon(
+            CupertinoIcons.trash,
+            size: 20,
+            color: colors.destructive,
+          ),
+          onTap: _saving ? null : _delete,
+        ),
       ],
     );
   }
@@ -545,7 +607,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     final subtitle = [
       'Tag ${index + 1}',
       if (slot.key == _todayKey) 'heute',
-      if (archived) 'Plan archiviert',
+      if (archived) _archivedHint,
     ].join(' · ');
     return Padding(
       key: ValueKey('slot-${slot.key}'),
@@ -569,8 +631,234 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
               trailing: ReorderableDragStartListener(
                 index: index,
                 child: SizedBox(
-                  width: GainerRadii.iconButtonDiameter,
-                  height: GainerRadii.iconButtonDiameter,
+                  width: GainerSizes.toolKey,
+                  height: GainerSizes.toolKey,
+                  child: Icon(
+                    CupertinoIcons.line_horizontal_3,
+                    color: colors.secondaryText,
+                    semanticLabel: 'Verschieben',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Reihenfolge
+
+  /// Aktive Pläne, die noch nicht in der Reihenfolge stehen.
+  List<TrainingPlanModel> get _addablePlans {
+    final listed = {for (final slot in _sequence) slot.planId};
+    return [
+      for (final plan in _plans)
+        if (!plan.isArchived && !listed.contains(plan.planId)) plan,
+    ];
+  }
+
+  Future<void> _addSequencePlan() async {
+    final addable = _addablePlans;
+    final planId = await showGainerActionSheet<String>(
+      context: context,
+      title: 'Plan hinzufügen',
+      groups: [
+        [
+          for (final plan in addable)
+            GainerSheetAction(
+              label: plan.name,
+              icon: CupertinoIcons.flame,
+              value: plan.planId,
+            ),
+        ],
+      ],
+    );
+    if (planId == null || !mounted) return;
+    _edit(() => _sequence = [..._sequence, _Slot(_nextKey++, planId)]);
+  }
+
+  void _removeSequencePlan(_Slot slot) => _edit(() {
+    _sequence = [..._sequence]..remove(slot);
+    if (_nextChoice == slot.planId) _nextChoice = null;
+  });
+
+  void _reorderSequence(int oldIndex, int newIndex) => _edit(() {
+    final slots = [..._sequence];
+    slots.insert(newIndex, slots.removeAt(oldIndex));
+    _sequence = slots;
+  });
+
+  void _moveSequencePlan(int index, int offset) =>
+      _reorderSequence(index, index + offset);
+
+  Future<void> _chooseNext() async {
+    final projection = _sequenceProjection();
+    final current = projection.nextInSequence();
+    final planId = await showGainerActionSheet<String>(
+      context: context,
+      title: 'Als Nächstes',
+      groups: [
+        [
+          for (final id in projection.sequencePlans)
+            GainerSheetAction(
+              label: projection.planName(id),
+              icon: id == current
+                  ? CupertinoIcons.checkmark
+                  : CupertinoIcons.circle,
+              value: id,
+            ),
+        ],
+      ],
+    );
+    if (planId == null || !mounted) return;
+    final derived = _sequenceProjection(withChoice: false).nextInSequence();
+    _edit(() => _nextChoice = planId == derived ? null : planId);
+  }
+
+  Future<void> _chooseWeeklyGoal() async {
+    final goal = await showGainerActionSheet<int>(
+      context: context,
+      title: 'Wochenziel',
+      groups: [
+        [
+          for (var value = 0; value <= maxWeeklyGoal; value++)
+            GainerSheetAction(
+              label: _weeklyGoalLabel(value == 0 ? null : value),
+              icon: (_weeklyGoal ?? 0) == value
+                  ? CupertinoIcons.checkmark
+                  : CupertinoIcons.circle,
+              value: value,
+            ),
+        ],
+      ],
+    );
+    if (goal == null || !mounted) return;
+    _edit(() => _weeklyGoal = goal == 0 ? null : goal);
+  }
+
+  static String _weeklyGoalLabel(int? goal) => switch (goal) {
+    null => 'Aus',
+    1 => '1 Trainingstag pro Woche',
+    final days => '$days Trainingstage pro Woche',
+  };
+
+  List<Widget> _sequenceEditor(GainerColors colors) {
+    final full = _sequence.length >= maxSequencePlans;
+    final addable = _addablePlans;
+    final next = _sequence.isEmpty
+        ? null
+        : _sequenceProjection().nextInSequence();
+    // Bei großer Schrift steht der Wert unter dem Titel statt daneben.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    GainerListRow valueRow(
+      Key key,
+      String title,
+      String value,
+      VoidCallback onTap,
+    ) => GainerListRow(
+      key: key,
+      title: title,
+      value: stacked ? null : value,
+      subtitle: stacked ? value : null,
+      showChevron: true,
+      onTap: onTap,
+    );
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          GainerSpacing.m,
+          0,
+          GainerSpacing.m,
+          GainerSpacing.s,
+        ),
+        child: Text(
+          'Ohne feste Tage: Gainer zeigt nur, was als Nächstes dran ist.',
+          key: const ValueKey('schedule-sequence-hint'),
+          style: GainerTypography.label.copyWith(color: colors.secondaryText),
+        ),
+      ),
+      if (_sequence.isNotEmpty)
+        CustomScrollView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          slivers: [
+            SliverReorderableList(
+              itemCount: _sequence.length,
+              onReorderItem: _reorderSequence,
+              itemBuilder: (context, index) => _sequenceRow(index, colors),
+            ),
+          ],
+        ),
+      Wrap(
+        children: [
+          GainerPillButton(
+            key: const ValueKey('schedule-add-plan'),
+            label: 'Plan',
+            icon: CupertinoIcons.add,
+            variant: GainerPillVariant.tonal,
+            onPressed: full || addable.isEmpty ? null : _addSequencePlan,
+          ),
+        ],
+      ),
+      if (_sequence.isNotEmpty) ...[
+        const SizedBox(height: GainerSpacing.m),
+        GainerGroupedSection(
+          children: [
+            valueRow(
+              const ValueKey('schedule-sequence-next'),
+              'Als Nächstes',
+              next == null ? 'Kein aktiver Plan' : _slotName(next),
+              _chooseNext,
+            ),
+            valueRow(
+              const ValueKey('schedule-weekly-goal'),
+              'Wochenziel',
+              _weeklyGoalLabel(_weeklyGoal),
+              _chooseWeeklyGoal,
+            ),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  Widget _sequenceRow(int index, GainerColors colors) {
+    final slot = _sequence[index];
+    final name = _slotName(slot.planId);
+    final subtitle = [
+      'Position ${index + 1}',
+      if (_isArchived(slot.planId)) _archivedHint,
+    ].join(' · ');
+    return Padding(
+      key: ValueKey('sequence-${slot.key}'),
+      padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
+      child: GainerCard(
+        padding: EdgeInsets.zero,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(GainerRadii.card),
+          child: GainerSwipeToDelete(
+            dismissKey: ValueKey('sequence-dismiss-${slot.key}'),
+            label: 'Entfernen',
+            confirm: () async => true,
+            onDeleted: () => _removeSequencePlan(slot),
+            semanticsActions: {
+              if (index > 0)
+                const CustomSemanticsAction(label: 'Nach oben'): () =>
+                    _moveSequencePlan(index, -1),
+              if (index < _sequence.length - 1)
+                const CustomSemanticsAction(label: 'Nach unten'): () =>
+                    _moveSequencePlan(index, 1),
+            },
+            child: GainerListRow(
+              title: name,
+              subtitle: subtitle,
+              leadingIcon: CupertinoIcons.flame,
+              trailing: ReorderableDragStartListener(
+                index: index,
+                child: SizedBox(
+                  width: GainerSizes.toolKey,
+                  height: GainerSizes.toolKey,
                   child: Icon(
                     CupertinoIcons.line_horizontal_3,
                     color: colors.secondaryText,
@@ -595,7 +883,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
             title: scheduleWeekdayLong(i),
             subtitle: [
               if (_today.weekday - 1 == i) 'heute',
-              if (_isArchived(_weekly[i])) 'Plan archiviert',
+              if (_isArchived(_weekly[i])) _archivedHint,
             ].join(' · ').nullIfEmpty,
             value: _slotName(_weekly[i]),
             showChevron: true,
@@ -608,7 +896,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   String _previewDayLabel(int index, LocalDay date) => switch (index) {
     0 => 'Heute',
     1 => 'Morgen',
-    _ => scheduleDateLabel(date),
+    _ => scheduleDateLabel(date, today: _today),
   };
 
   Widget _preview(TrainingSchedule schedule, GainerColors colors) {

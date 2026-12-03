@@ -1,8 +1,11 @@
 import 'package:flutter/cupertino.dart';
 
+import '../german_date_time.dart';
 import '../theme.dart';
+import 'gainer_pressable.dart';
 
-/// Tages-Pille „‹ Heute ›“: Pfeile wechseln den Tag, der Text in der Mitte
+/// Tagesnavigator „‹ Heute ›“ (Spec 6.2): ein Feld mit Radius 12 und 44 pt
+/// Höhe. Die Pfeile wechseln den Tag, der Text in `headline` in der Mitte
 /// öffnet die Tagesauswahl.
 class GainerDayNavigator extends StatelessWidget {
   const GainerDayNavigator({
@@ -11,6 +14,7 @@ class GainerDayNavigator extends StatelessWidget {
     required this.onNext,
     required this.onPick,
     this.pillKey,
+    this.date,
     super.key,
   });
 
@@ -22,38 +26,83 @@ class GainerDayNavigator extends StatelessWidget {
   /// Schlüssel des Textes in der Mitte, z. B. für Tests.
   final Key? pillKey;
 
+  /// Gezeigter Tag; VoiceOver liest dann das volle Datum zum kurzen Label
+  /// („Heute, Dienstag, 1. Dezember“).
+  final DateTime? date;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    // Druck wie bei Werkzeugtasten (Spec 6.1): Im gemeinsamen Feld geht nur
+    // das Stück unter dem Finger zum Druckschatten.
+    final shape = BorderRadius.circular(GainerRadii.toolKey);
+    // Die Pfeile sind Werkzeugsymbole im gemeinsamen Feld.
     Widget arrow(IconData icon, String semanticLabel, VoidCallback onTap) =>
         Semantics(
           button: true,
           label: semanticLabel,
           excludeSemantics: true,
-          child: CupertinoButton(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-            onPressed: onTap,
-            child: Icon(icon, size: 22, color: colors.primaryText),
+          onTap: onTap,
+          child: GainerKeyPress(
+            enabled: true,
+            builder: (context, pressed, _) => CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size.square(GainerSizes.toolKey),
+              pressedOpacity: null,
+              onPressed: onTap,
+              child: GainerKeyFace(
+                pressed: pressed,
+                borderRadius: shape,
+                child: SizedBox.square(
+                  dimension: GainerSizes.toolKey,
+                  child: Center(
+                    child: Icon(icon, size: 22, color: colors.accent),
+                  ),
+                ),
+              ),
+            ),
           ),
         );
     Widget pill() => Semantics(
       button: true,
       // Das Datum steht im Label, auch wenn der Text gekürzt ist.
-      label: '$label, Tag auswählen',
+      label: switch (date) {
+        final day? => '$label, ${formatGermanLongDate(day)}, Tag auswählen',
+        null => '$label, Tag auswählen',
+      },
       excludeSemantics: true,
-      child: CupertinoButton(
-        key: pillKey,
-        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xs),
-        minimumSize: const Size(0, GainerRadii.iconButtonDiameter),
-        onPressed: onPick,
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GainerTypography.body.copyWith(
-            color: colors.primaryText,
-            fontWeight: FontWeight.w600,
+      onTap: onPick,
+      child: GainerKeyPress(
+        enabled: true,
+        builder: (context, pressed, _) => CupertinoButton(
+          key: pillKey,
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(0, GainerSizes.toolKey),
+          pressedOpacity: null,
+          onPressed: onPick,
+          child: GainerKeyFace(
+            pressed: pressed,
+            borderRadius: shape,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: GainerSizes.toolKey),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: GainerSpacing.xs,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GainerTypography.headline.copyWith(
+                      color: colors.primaryText,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -65,13 +114,14 @@ class GainerDayNavigator extends StatelessWidget {
         final bounded = constraints.hasBoundedWidth;
         final room =
             constraints.maxWidth -
-            2 * GainerRadii.iconButtonDiameter -
+            2 * GainerSizes.toolKey -
             2 * GainerSpacing.xs;
         final showPill = !bounded || room >= _minPillTextWidth;
         return DecoratedBox(
           decoration: BoxDecoration(
             color: colors.elevatedSurface,
-            borderRadius: GainerRadii.pill,
+            border: Border.all(color: colors.fieldBorder),
+            borderRadius: BorderRadius.circular(GainerRadii.toolKey),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

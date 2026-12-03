@@ -162,6 +162,9 @@ public sealed class TrainingScheduleValidationTests
             [new(Push), new(null)],
             [new(new DateOnly(2026, 10, 23), 1)],
             [new(new DateOnly(2026, 10, 22), Push, new DateOnly(2026, 10, 23))],
+            null,
+            null,
+            null,
             new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc),
             2);
 
@@ -183,16 +186,89 @@ public sealed class TrainingScheduleValidationTests
         Assert.AreEqual(2, root.GetProperty("version").GetInt64());
         Assert.IsTrue(root.TryGetProperty("updatedAtUtc", out _));
         Assert.IsFalse(root.TryGetProperty("baseVersion", out _));
+        Assert.AreEqual(JsonValueKind.Null, root.GetProperty("nextPlanId").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, root.GetProperty("nextSetAtUtc").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, root.GetProperty("weeklyGoal").ValueKind);
+    }
+
+    [TestMethod]
+    public void SequenceSnapshotSerializesNextPlanAndWeeklyGoal()
+    {
+        var snapshot = new TrainingScheduleSnapshot(
+            Guid.NewGuid(), TrainingScheduleModes.Sequence, null, Anchor, [new(Push), new(Pull)], [], [],
+            Pull, new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), 3,
+            new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), 4);
+
+        using JsonDocument json = JsonSerializer.SerializeToDocument(snapshot, WebJson);
+        JsonElement root = json.RootElement;
+
+        Assert.AreEqual("sequence", root.GetProperty("mode").GetString());
+        Assert.AreEqual(Pull.ToString(), root.GetProperty("nextPlanId").GetString());
+        Assert.AreEqual(new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), root.GetProperty("nextSetAtUtc").GetDateTime());
+        Assert.AreEqual(3, root.GetProperty("weeklyGoal").GetInt32());
+    }
+
+    [TestMethod]
+    public void ValidSequencePassesAndKeepsItsNextPlanInUtc()
+    {
+        var setAt = new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Unspecified);
+        TrainingScheduleValues normalized = TrainingScheduleValidation.Normalize(
+            Sequence([new(Push), new(Pull)]) with { NextPlanId = Pull, NextSetAtUtc = setAt, WeeklyGoal = 7 });
+
+        Assert.AreEqual(Pull, normalized.NextPlanId);
+        Assert.AreEqual(DateTimeKind.Utc, normalized.NextSetAtUtc!.Value.Kind);
+        Assert.AreEqual(7, normalized.WeeklyGoal);
+        Assert.AreEqual(TrainingScheduleMode.Sequence, TrainingScheduleModes.Parse(TrainingScheduleModes.Sequence));
+        Assert.AreEqual("sequence", TrainingScheduleModes.ToWireValue(TrainingScheduleMode.Sequence));
+        _ = TrainingScheduleValidation.Normalize(Sequence([new(Push)]) with { WeeklyGoal = 1 });
+        _ = TrainingScheduleValidation.Normalize(Sequence(Enumerable.Range(1, 28).Select(index => new TrainingScheduleSlotValues(Plan(index))).ToArray()));
+    }
+
+    [TestMethod]
+    public void SequenceNeedsOneToTwentyEightDistinctPlansWithoutDates()
+    {
+        DateTime now = new(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc);
+        AssertInvalid(Sequence([]), nameof(TrainingScheduleValues.Slots));
+        AssertInvalid(
+            Sequence(Enumerable.Range(1, 29).Select(index => new TrainingScheduleSlotValues(Plan(index))).ToArray()),
+            nameof(TrainingScheduleValues.Slots));
+        AssertInvalid(Sequence([new(Push), new(null)]), nameof(TrainingScheduleValues.Slots));
+        AssertInvalid(Sequence([new(Push), new(Push)]), nameof(TrainingScheduleValues.Slots));
+        AssertInvalid(Sequence([new(Guid.Empty)]), nameof(TrainingScheduleValues.Slots));
+        AssertInvalid(Sequence([new(Push)]) with { AnchorDate = Anchor }, nameof(TrainingScheduleValues.AnchorDate));
+        AssertInvalid(Sequence([new(Push)]) with { Shifts = [new(Anchor, 1)] }, nameof(TrainingScheduleValues.Shifts));
+        AssertInvalid(Sequence([new(Push)]) with { Exceptions = [new(Anchor, Push, null)] }, nameof(TrainingScheduleValues.Exceptions));
+        AssertInvalid(Sequence([new(Push)]) with { NextPlanId = Pull, NextSetAtUtc = now }, nameof(TrainingScheduleValues.NextPlanId));
+        AssertInvalid(Sequence([new(Push)]) with { NextPlanId = Push }, nameof(TrainingScheduleValues.NextPlanId));
+        AssertInvalid(Sequence([new(Push)]) with { NextSetAtUtc = now }, nameof(TrainingScheduleValues.NextPlanId));
+        AssertInvalid(Sequence([new(Push)]) with { WeeklyGoal = 0 }, nameof(TrainingScheduleValues.WeeklyGoal));
+        AssertInvalid(Sequence([new(Push)]) with { WeeklyGoal = 8 }, nameof(TrainingScheduleValues.WeeklyGoal));
+    }
+
+    [TestMethod]
+    public void OnlyASequenceHasANextPlanOrAWeeklyGoal()
+    {
+        DateTime now = new(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc);
+        AssertInvalid(Cycle([new(Push)]) with { NextPlanId = Push, NextSetAtUtc = now }, nameof(TrainingScheduleValues.NextPlanId));
+        AssertInvalid(Cycle([new(Push)]) with { WeeklyGoal = 3 }, nameof(TrainingScheduleValues.WeeklyGoal));
+        TrainingScheduleSlotValues[] week = [new(Push), new(null), new(null), new(null), new(null), new(null), new(null)];
+        AssertInvalid(Weekly(week) with { NextSetAtUtc = now }, nameof(TrainingScheduleValues.NextPlanId));
+        AssertInvalid(Weekly(week) with { WeeklyGoal = 3 }, nameof(TrainingScheduleValues.WeeklyGoal));
     }
 
     private static TrainingScheduleValues Cycle(
         TrainingScheduleSlotValues[] slots,
         TrainingScheduleShiftValues[]? shifts = null,
         TrainingScheduleExceptionValues[]? exceptions = null) =>
-        new(Guid.NewGuid(), TrainingScheduleModes.Cycle, Anchor, Anchor, slots, shifts ?? [], exceptions ?? []);
+        new(Guid.NewGuid(), TrainingScheduleModes.Cycle, Anchor, Anchor, slots, shifts ?? [], exceptions ?? [], null, null, null);
 
     private static TrainingScheduleValues Weekly(TrainingScheduleSlotValues[] slots) =>
-        new(Guid.NewGuid(), TrainingScheduleModes.Weekly, null, Anchor, slots, [], []);
+        new(Guid.NewGuid(), TrainingScheduleModes.Weekly, null, Anchor, slots, [], [], null, null, null);
+
+    private static TrainingScheduleValues Sequence(TrainingScheduleSlotValues[] slots) =>
+        new(Guid.NewGuid(), TrainingScheduleModes.Sequence, null, Anchor, slots, [], [], null, null, null);
+
+    private static Guid Plan(int index) => Guid.Parse($"00000000-0000-0000-0000-{index:D12}");
 
     private static void AssertInvalid(TrainingScheduleValues schedule, string key)
     {

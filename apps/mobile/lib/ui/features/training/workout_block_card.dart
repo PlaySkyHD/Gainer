@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/warmup.dart';
@@ -12,6 +14,7 @@ import 'exercise_picker_sheet.dart';
 import 'exercise_statistics_screen.dart';
 import 'reorder_blocks_sheet.dart';
 import 'set_row.dart';
+import 'training_window_keys.dart';
 import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
@@ -31,18 +34,21 @@ enum _BlockAction {
 
 enum _WarmupAction { enter }
 
-enum _SetAction { duplicate, moveUp, moveDown, remove }
-
-/// Übungskarte: Name, Stammnotiz (nur lesend), Blocknotiz, Satzzeilen und
-/// Fußzeile mit „Satz hinzufügen“, Verlauf, Graph und Rekorden. Die Fußzeilen-
-/// Icons und das Blockmenü öffnen die Statistik derselben Übung.
-/// [supersetLabel] (A, B, …) kennzeichnet Blöcke innerhalb eines Supersets.
+/// Übungskarte (Panel, Spec 9.3): Name, Stammnotiz (nur lesend), Blocknotiz,
+/// Spaltenköpfe als Kennungen, Satzzeilen und die Zeilenaktion „Satz
+/// hinzufügen“. Verlauf, Graphen und Rekorde derselben Übung stehen im
+/// Übungsmenü. [supersetLabel] (A, B, …) kennzeichnet Blöcke innerhalb eines
+/// Supersets.
+///
+/// Enthält die Übung den aktuellen Satz ([currentSetId]), ist sie die aktive
+/// Übung: Kante 1,5 pt in Textfarbe und im Kopf die Kennung „SATZ 3 VON 3“.
 class WorkoutBlockCard extends StatelessWidget {
   const WorkoutBlockCard({
     required this.viewModel,
     required this.block,
     required this.fieldFocus,
     this.supersetLabel,
+    this.currentSetId,
     this.onEditingChanged,
     super.key,
   });
@@ -51,6 +57,10 @@ class WorkoutBlockCard extends StatelessWidget {
   final WorkoutBlock block;
   final SetFieldFocus fieldFocus;
   final String? supersetLabel;
+
+  /// Erster offener Satz des laufenden Trainings, falls er in dieser Übung
+  /// liegt; sonst null.
+  final String? currentSetId;
 
   /// Meldet, ob ein Zahlenfeld dieser Übung den Fokus hat.
   final ValueChanged<bool>? onEditingChanged;
@@ -65,11 +75,17 @@ class WorkoutBlockCard extends StatelessWidget {
     final notes = block.notes;
     final complete = isBlockComplete(block);
     final warmupHint = viewModel.warmupHintFor(block, previous);
-    return GainerCard(
+    final current = block.sets.indexWhere((set) => set.setId == currentSetId);
+    final card = GainerCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildHeader(context, colors, complete: complete),
+          _buildHeader(
+            context,
+            colors,
+            complete: complete,
+            position: current < 0 ? null : current + 1,
+          ),
           if (stammnotiz != null && stammnotiz.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: GainerSpacing.xxs),
@@ -90,7 +106,7 @@ class WorkoutBlockCard extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: GainerSpacing.s),
+          const SizedBox(height: GainerSpacing.xxs),
           if (block.sets.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
@@ -110,70 +126,31 @@ class WorkoutBlockCard extends StatelessWidget {
               ),
               onTap: () => _showWarmupMenu(context),
             ),
+          if (block.sets.isNotEmpty)
+            SetGridHeader(
+              kind: block.exerciseTypeSnapshot,
+              unit: viewModel.weightUnit,
+              showRir: viewModel.showRir,
+            ),
           for (var index = 0; index < block.sets.length; index++)
             _buildSetRow(context, index, labels, previous),
-          const SizedBox(height: GainerSpacing.xs),
-          Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size.square(
-                      GainerRadii.iconButtonDiameter,
-                    ),
-                    onPressed: () => viewModel.addSet(block.workoutExerciseId),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          CupertinoIcons.add,
-                          size: 18,
-                          color: colors.accent,
-                        ),
-                        const SizedBox(width: GainerSpacing.xxs),
-                        Flexible(
-                          child: Text(
-                            'Satz hinzufügen',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GainerTypography.label.copyWith(
-                              color: colors.accent,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: GainerSpacing.s),
-              _FooterIconButton(
-                icon: CupertinoIcons.clock,
-                semanticLabel: 'Verlauf',
-                onPressed: () =>
-                    _openStatistics(context, ExerciseStatisticsTab.history),
-              ),
-              const SizedBox(width: GainerSpacing.xs),
-              _FooterIconButton(
-                icon: CupertinoIcons.chart_bar,
-                semanticLabel: 'Graph',
-                onPressed: () =>
-                    _openStatistics(context, ExerciseStatisticsTab.chart),
-              ),
-              const SizedBox(width: GainerSpacing.xs),
-              _FooterIconButton(
-                icon: CupertinoIcons.rosette,
-                semanticLabel: 'Rekorde',
-                onPressed: () =>
-                    _openStatistics(context, ExerciseStatisticsTab.records),
-              ),
-            ],
+          GainerTextAction(
+            label: 'Satz hinzufügen',
+            glyph: CupertinoIcons.add,
+            onPressed: () => viewModel.addSet(block.workoutExerciseId),
           ),
         ],
       ),
+    );
+    if (current < 0) return card;
+    // Die aktive Übung hebt sich durch ihre Kante ab, nicht durch Farbe.
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(GainerRadii.panel),
+        border: Border.all(color: colors.primaryText, width: 1.5),
+      ),
+      child: card,
     );
   }
 
@@ -181,34 +158,31 @@ class WorkoutBlockCard extends StatelessWidget {
     BuildContext context,
     GainerColors colors, {
     required bool complete,
+    required int? position,
   }) {
+    final count = block.sets.length;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         if (supersetLabel case final letter?) ...[
-          Container(
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.accent,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              letter,
-              style: GainerTypography.caption.copyWith(
-                color: colors.onAccent,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
+          _SupersetLetter(letter),
           const SizedBox(width: GainerSpacing.xs),
         ],
         Expanded(
-          child: Text(
-            block.exerciseNameSnapshot,
-            style: GainerTypography.cardTitle.copyWith(
-              color: colors.primaryText,
-            ),
+          child: Wrap(
+            spacing: GainerSpacing.xs,
+            runSpacing: GainerSpacing.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                block.exerciseNameSnapshot,
+                style: GainerTypography.titleMedium.copyWith(
+                  color: colors.primaryText,
+                ),
+              ),
+              if (position != null)
+                _SetCountTag(text: 'Satz $position von $count'),
+            ],
           ),
         ),
         if (complete)
@@ -216,27 +190,14 @@ class WorkoutBlockCard extends StatelessWidget {
             padding: const EdgeInsets.only(left: GainerSpacing.xs),
             child: Semantics(
               label: 'Übung vollständig',
-              child: Icon(
-                CupertinoIcons.checkmark_circle_fill,
-                size: 20,
-                color: colors.accent,
-              ),
+              child: const TrainingDoneSquare(size: 20),
             ),
           ),
-        Semantics(
-          button: true,
-          label: 'Übungsmenü',
-          excludeSemantics: true,
-          child: CupertinoButton(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-            onPressed: () => _showBlockMenu(context),
-            child: Icon(
-              CupertinoIcons.ellipsis,
-              size: 20,
-              color: colors.secondaryText,
-            ),
-          ),
+        const SizedBox(width: GainerSpacing.xs),
+        GainerToolbarButton(
+          icon: CupertinoIcons.ellipsis,
+          semanticLabel: 'Übungsmenü',
+          onPressed: () => _showBlockMenu(context),
         ),
       ],
     );
@@ -248,8 +209,9 @@ class WorkoutBlockCard extends StatelessWidget {
     List<String> labels,
     List<LoggedSet?> previous,
   ) {
+    final before = index < previous.length ? previous[index] : null;
     return Padding(
-      padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+      padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
       child: SetRow(
         key: ValueKey(block.sets[index].setId),
         loggedSet: block.sets[index],
@@ -263,7 +225,7 @@ class WorkoutBlockCard extends StatelessWidget {
           SetField.repetitions,
         ),
         rirFocus: fieldFocus.node(block.sets[index].setId, SetField.rir),
-        previous: index < previous.length ? previous[index] : null,
+        previous: before,
         onWeightChanged: (kg) => viewModel.setWeight(
           block.workoutExerciseId,
           block.sets[index].setId,
@@ -280,15 +242,17 @@ class WorkoutBlockCard extends StatelessWidget {
           rir,
         ),
         recorded: isSetRecorded(block.sets[index], block.exerciseTypeSnapshot),
-        onLabelTap:
-            _canApplyPrevious(
-              block.sets[index],
-              index < previous.length ? previous[index] : null,
-            )
-            ? () => _applyPrevious(context, index, labels[index])
+        onLabelTap: _canApplyPrevious(block.sets[index], before)
+            ? () => _applyPrevious(context, block.sets[index].setId)
+            : null,
+        onReopen:
+            _canReopen(block.sets[index], before, block.exerciseTypeSnapshot)
+            ? () => _reopen(context, block.sets[index].setId)
             : null,
         onNotesTap: () => _editSetNotes(context, block.sets[index]),
-        onMenuTap: () => _showSetMenu(context, index, labels[index]),
+        menuSections: _setMenu(context, index, labels[index]),
+        current: block.sets[index].setId == currentSetId,
+        checkGroup: 'sets-${block.workoutExerciseId}',
         onEditingChanged: onEditingChanged,
       ),
     );
@@ -302,37 +266,95 @@ class WorkoutBlockCard extends StatelessWidget {
         (set.repetitions == null && previous.repetitions != null);
   }
 
+  /// Ein erfasster Satz öffnet sich per Haken wieder, solange genau die
+  /// Vorwerte drinstehen, verglichen auf den gespeicherten kg-Werten, und
+  /// weder RIR noch Notiz gesetzt sind. Eigene Werte bleiben so geschützt.
+  static bool _canReopen(
+    LoggedSet set,
+    LoggedSet? previous,
+    ExerciseKind kind,
+  ) {
+    if (previous == null || !isSetRecorded(set, kind)) return false;
+    return set.weightKg == previous.weightKg &&
+        set.repetitions == previous.repetitions &&
+        set.rir == null &&
+        (set.notes?.trim().isEmpty ?? true);
+  }
+
+  /// Hat ein Feld des Satzes den Fokus, wird es zuerst verlassen, damit sein
+  /// Text gespeichert ist; sonst schriebe es beim späteren Verlassen seinen
+  /// alten Stand über die Änderung. Die Tastatur bleibt danach zu. Liefert
+  /// den aktuellen Satz mit seinem Vorwert oder null, wenn es ihn nicht mehr
+  /// gibt.
+  Future<({LoggedSet set, LoggedSet? previous, String label})?> _settledSet(
+    String setId,
+  ) async {
+    if (fieldFocus.hasFocusIn(setId)) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    // [block] ist ein Stand von vor dem Verlassen; gelesen wird der aktuelle.
+    for (final current
+        in viewModel.workout?.exercises ?? const <WorkoutBlock>[]) {
+      if (current.workoutExerciseId != block.workoutExerciseId) continue;
+      final index = current.sets.indexWhere((set) => set.setId == setId);
+      if (index < 0) return null;
+      final previous =
+          viewModel.previousValues[current.workoutExerciseId] ?? const [];
+      return (
+        set: current.sets[index],
+        previous: index < previous.length ? previous[index] : null,
+        label: setLabels(current.sets)[index],
+      );
+    }
+    return null;
+  }
+
   /// Bestätigt die Übernahme nur, wenn sie gespeichert ist. Macht sie den
   /// Satz vollständig, genügt die Ansage „Satz … erfasst“ des Screens.
-  Future<void> _applyPrevious(
-    BuildContext context,
-    int index,
-    String label,
-  ) async {
-    final set = block.sets[index];
+  Future<void> _applyPrevious(BuildContext context, String setId) async {
+    final settled = await _settledSet(setId);
+    if (settled == null || !_canApplyPrevious(settled.set, settled.previous)) {
+      return;
+    }
     final type = block.exerciseTypeSnapshot;
-    final wasRecorded = isSetRecorded(set, type);
+    final wasRecorded = isSetRecorded(settled.set, type);
     final applied = await viewModel.applyPreviousValues(
       block.workoutExerciseId,
-      set.setId,
+      setId,
     );
     if (!applied || !context.mounted) return;
-    if (!wasRecorded && _isRecordedNow(set.setId, type)) return;
+    final now = await _settledSet(setId);
+    if (!context.mounted) return;
+    if (!wasRecorded && now != null && isSetRecorded(now.set, type)) return;
     await showGainerConfirmation(
       context,
-      'Vorwert für Satz $label übernommen',
+      'Vorwert für Satz ${settled.label} übernommen',
       showHud: false,
     );
   }
 
-  bool _isRecordedNow(String setId, ExerciseKind type) {
-    for (final current in viewModel.workout?.exercises ?? const []) {
-      if (current.workoutExerciseId != block.workoutExerciseId) continue;
-      for (final set in current.sets) {
-        if (set.setId == setId) return isSetRecorded(set, type);
-      }
+  /// Öffnet einen versehentlich erfassten Satz wieder; die Vorwerte stehen
+  /// danach wieder blass in den Feldern. Direkt nach dem Erfassen zählt der
+  /// Tipp nicht, damit ein Doppeltipp den Satz nicht gleich wieder öffnet.
+  Future<void> _reopen(BuildContext context, String setId) async {
+    if (viewModel.wasJustRecorded(setId)) return;
+    final settled = await _settledSet(setId);
+    if (settled == null ||
+        !_canReopen(
+          settled.set,
+          settled.previous,
+          block.exerciseTypeSnapshot,
+        )) {
+      return;
     }
-    return false;
+    final cleared = await viewModel.clearSetValues(
+      block.workoutExerciseId,
+      setId,
+    );
+    if (!cleared || !context.mounted) return;
+    unawaited(GainerHaptics.selection());
+    await gainerAnnounce(context, 'Satz ${settled.label} wieder offen');
   }
 
   Future<void> _showWarmupMenu(BuildContext context) async {
@@ -511,19 +533,27 @@ class WorkoutBlockCard extends StatelessWidget {
     }
   }
 
-  /// Ersetzt die Übung durch eine einzelne Auswahl ohne Supersatz.
+  /// Ersetzt die Übung durch eine einzelne Auswahl ohne Supersatz. Die
+  /// Auswahl bietet die Übung selbst nicht an und zeigt passende Alternativen
+  /// zuerst. Erfasste Werte bleiben.
   Future<void> _replaceExercise(BuildContext context) async {
     final result = await showExercisePicker(
       context,
       repository: viewModel.repository,
       allowSuperset: false,
-      title: 'Übung ersetzen',
+      // Der Kopf nennt, was ersetzt wird.
+      title: '${block.exerciseNameSnapshot} ersetzen',
+      excludedExerciseId: block.sourceExerciseId,
+      replacingExerciseId: block.sourceExerciseId,
     );
     if (result == null || result.exercises.isEmpty || !context.mounted) return;
-    await viewModel.replaceExercise(
+    final exercise = result.exercises.first;
+    final replaced = await viewModel.replaceExercise(
       block.workoutExerciseId,
-      result.exercises.first,
+      exercise,
     );
+    if (!replaced || !context.mounted) return;
+    await showGainerConfirmation(context, 'Ersetzt durch ${exercise.name}');
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
@@ -541,69 +571,68 @@ class WorkoutBlockCard extends StatelessWidget {
     await viewModel.removeBlock(block.workoutExerciseId);
   }
 
-  Future<void> _showSetMenu(
+  /// Satzmenü als Pull-down: Duplizieren und Verschieben, die Satzart mit
+  /// Haken an der aktuellen, die Notiz und „Entfernen“ rot am Ende.
+  List<List<GainerMenuItem>> _setMenu(
     BuildContext context,
     int index,
     String label,
-  ) async {
+  ) {
     final set = block.sets[index];
     final last = block.sets.length - 1;
-    final choice = await showGainerActionSheet<Object>(
-      context: context,
-      title: 'Satz $label',
-      quickActions: [
-        const GainerSheetAction<Object>(
+    final blockId = block.workoutExerciseId;
+    return [
+      [
+        GainerMenuItem(
           label: 'Duplizieren',
           icon: CupertinoIcons.doc_on_doc,
-          value: _SetAction.duplicate,
+          onPressed: () => viewModel.duplicateSet(blockId, set.setId),
         ),
         if (index > 0)
-          const GainerSheetAction<Object>(
+          GainerMenuItem(
             label: 'Nach oben',
             icon: CupertinoIcons.arrow_up,
-            value: _SetAction.moveUp,
+            onPressed: () => viewModel.moveSet(blockId, set.setId, -1),
           ),
         if (index < last)
-          const GainerSheetAction<Object>(
+          GainerMenuItem(
             label: 'Nach unten',
             icon: CupertinoIcons.arrow_down,
-            value: _SetAction.moveDown,
+            onPressed: () => viewModel.moveSet(blockId, set.setId, 1),
           ),
       ],
-      groups: [
-        [
-          for (final type in SetType.values)
-            GainerSheetAction<Object>(
-              label: _setTypeLabel(type, current: type == set.setType),
-              icon: _setTypeIcon(type),
-              value: type,
-            ),
-        ],
-        const [
-          GainerSheetAction<Object>(
-            label: 'Entfernen',
-            icon: CupertinoIcons.trash,
-            value: _SetAction.remove,
-            destructive: true,
+      [
+        for (final type in SetType.values)
+          GainerMenuItem(
+            label: _setTypeLabel(type),
+            // Die aktuelle Satzart trägt einen Haken statt ihres Symbols.
+            icon: type == set.setType
+                ? CupertinoIcons.checkmark_alt
+                : _setTypeIcon(type),
+            subtitle: type == set.setType ? 'Aktuell' : null,
+            onPressed: type == set.setType
+                ? () {}
+                : () => viewModel.setSetType(blockId, set.setId, type),
           ),
-        ],
       ],
-    );
-    if (!context.mounted) return;
-    final blockId = block.workoutExerciseId;
-    switch (choice) {
-      case SetType type:
-        await viewModel.setSetType(blockId, set.setId, type);
-      case _SetAction.duplicate:
-        await viewModel.duplicateSet(blockId, set.setId);
-      case _SetAction.moveUp:
-        await viewModel.moveSet(blockId, set.setId, -1);
-      case _SetAction.moveDown:
-        await viewModel.moveSet(blockId, set.setId, 1);
-      case _SetAction.remove:
-        await _removeSet(context, set, label);
-      case _:
-    }
+      [
+        GainerMenuItem(
+          label: (set.notes?.trim().isNotEmpty ?? false)
+              ? 'Notiz bearbeiten'
+              : 'Notiz hinzufügen',
+          icon: CupertinoIcons.text_bubble,
+          onPressed: () => _editSetNotes(context, set),
+        ),
+      ],
+      [
+        GainerMenuItem(
+          label: 'Entfernen',
+          icon: CupertinoIcons.trash,
+          destructive: true,
+          onPressed: () => _removeSet(context, set, label),
+        ),
+      ],
+    ];
   }
 
   /// Ein Satz mit Werten oder Notiz wird erst nach Rückfrage entfernt; ein
@@ -653,14 +682,11 @@ class WorkoutBlockCard extends StatelessWidget {
   }
 }
 
-String _setTypeLabel(SetType type, {required bool current}) {
-  final name = switch (type) {
-    SetType.normal => 'Normaler Satz',
-    SetType.warmup => 'Aufwärmsatz',
-    SetType.dropset => 'Dropsatz',
-  };
-  return current ? '$name (aktuell)' : name;
-}
+String _setTypeLabel(SetType type) => switch (type) {
+  SetType.normal => 'Normaler Satz',
+  SetType.warmup => 'Aufwärmsatz',
+  SetType.dropset => 'Dropsatz',
+};
 
 IconData _setTypeIcon(SetType type) => switch (type) {
   SetType.normal => CupertinoIcons.circle,
@@ -668,7 +694,59 @@ IconData _setTypeIcon(SetType type) => switch (type) {
   SetType.dropset => CupertinoIcons.arrow_down_circle,
 };
 
-/// Dezenter Aufwärmhinweis über den Satzzeilen; ein Tipp bietet das Eintragen an.
+/// Buchstabe im Superset als Umkehrung im Quadrat (Radius 6).
+class _SupersetLetter extends StatelessWidget {
+  const _SupersetLetter(this.letter);
+
+  final String letter;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Container(
+      width: GainerSizes.setLabel,
+      height: GainerSizes.setLabel,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colors.accent,
+        borderRadius: BorderRadius.circular(GainerRadii.setLabel),
+      ),
+      child: Text(
+        letter,
+        style: GainerTypography.label.copyWith(
+          color: colors.onAccent,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// Kennung „SATZ 3 VON 3“ im 1-px-Rahmen neben dem Namen der aktiven Übung.
+class _SetCountTag extends StatelessWidget {
+  const _SetCountTag({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: GainerSpacing.xs - 2,
+        vertical: 3,
+      ),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.control),
+        borderRadius: BorderRadius.circular(GainerRadii.setLabel),
+      ),
+      child: GainerKennung(text, color: colors.primaryText),
+    );
+  }
+}
+
+/// Aufwärmhinweis über den Satzzeilen in `meta` mit Flammen-Symbol; ein Tipp
+/// bietet das Eintragen an.
 class _WarmupHintRow extends StatelessWidget {
   const _WarmupHintRow({required this.text, required this.onTap});
 
@@ -686,54 +764,22 @@ class _WarmupHintRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: GainerSpacing.s),
         child: Row(
           children: [
-            Icon(CupertinoIcons.flame, size: 14, color: colors.secondaryText),
+            Icon(
+              CupertinoIcons.flame,
+              size: GainerDesign.glyph(context, 15),
+              color: colors.secondaryText,
+            ),
             const SizedBox(width: GainerSpacing.xxs),
             Expanded(
               child: Text(
                 text,
-                style: GainerTypography.caption.copyWith(
+                style: GainerTypography.meta.copyWith(
                   color: colors.secondaryText,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FooterIconButton extends StatelessWidget {
-  const _FooterIconButton({
-    required this.icon,
-    required this.semanticLabel,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String semanticLabel;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final enabled = onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size.square(GainerRadii.iconButtonDiameter),
-        color: colors.elevatedSurface,
-        disabledColor: colors.elevatedSurface,
-        borderRadius: BorderRadius.circular(GainerRadii.iconButtonDiameter / 2),
-        onPressed: onPressed,
-        child: Icon(
-          icon,
-          size: 18,
-          color: enabled ? colors.accent : colors.placeholderText,
         ),
       ),
     );

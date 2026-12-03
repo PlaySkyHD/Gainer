@@ -103,6 +103,26 @@ Do not use `preload` until every subdomain is permanently HTTPS-only.
 
 Provision the initial operator once with the API image's `--provision-account-operator` command and the same database and secret mounts. Delete or rotate the provisioning file after success. Invite colleagues through the operator endpoints; this role never grants access to fitness data.
 
+### Pre-migration backup
+
+`deploy-release.sh` checks for pending migrations after pulling the images and before `up`:
+
+1. `docker compose … run --rm migrator --check-pending` runs the **new** migrator image in check mode. It applies nothing, prints only the IDs of the migrations the database lacks and exits with 0 (nothing pending), 3 (migrations pending) or another code on failure. It starts PostgreSQL if it is not running.
+2. Exit 0: no backup, the log says `No pending migrations, skipping pre-migration backup.` Pure code deploys take no longer.
+3. Exit 3: a backup runs through the backup service with `BACKUP_EXTRA_TAG=pre-migration`. Its snapshot carries the tags `gainer-vps` and `pre-migration` and follows the normal retention: `keep-daily` keeps only the newest snapshot per day (UTC). It therefore stays only while no later backup runs on the same day. Two cases lose it within hours: a deploy with migrations before the 03:30 timer run of that day, and a second deploy with migrations on the same day (only the state before the second migration remains). If you may need the state before such a migration for longer, restore it into a separate database the same day (see [Manual backup and restore](#manual-backup-and-restore)). Keeping tagged snapshots indefinitely (`--keep-tag`) was rejected because the repository would grow without limit.
+4. If the backup or the check fails, the deployment stops before the migrator or the new API starts. The `ERR` trap restores the previous image references and keeps the previous release running.
+
+Backups wait up to 10 minutes for a concurrent run (daily timer or another deploy backup) instead of failing on the restic lock. The deploy job therefore has a 30-minute timeout.
+
+Emergency switch: if the backup storage is down and a migration must still go out, add `GAINER_SKIP_PRE_MIGRATION_BACKUP=1` to `/etc/gainer/deployment.env` by hand on the VPS. The deploy then skips the backup and logs a `WARNING` that it migrates without one. Remove the line again right after this deployment; there is deliberately no workflow input for it. Only the exact value `1` counts.
+
+For a manual deploy with the commands at the start of this section, run the same check and, on exit 3, the backup before `up`:
+
+```sh
+docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f deploy/compose.yaml run --rm migrator --check-pending
+docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm -e BACKUP_EXTRA_TAG=pre-migration backup
+```
+
 ### Correct exercise muscles
 
 The operator can correct the primary and secondary muscles of their own custom exercises without database access. Never use a raw SQL `UPDATE`: it bypasses the sync change feed, so devices never receive the change and can overwrite it. The API image's `--apply-exercise-muscles` command updates each exercise through the regular custom-exercise update, raises its version and writes one change-feed batch.
@@ -144,6 +164,8 @@ systemctl list-timers gainer-backup.timer
 
 If a release changes the units, copy them again and run `systemctl daemon-reload`. Check a run with `systemctl status gainer-backup.service` and `journalctl -u gainer-backup.service`.
 
+Before the dump, `backup.sh` checks the repository with `restic cat config --no-lock` for at most 60 seconds, so a concurrent run's lock does not affect the check. Only a missing repository in a reachable bucket leads to `restic init`. A missing bucket, wrong keys or an unreachable endpoint fail the run with restic's message in the journal, for example `The specified bucket does not exist`. Check that `RESTIC_REPOSITORY` holds the endpoint and the bucket **name**, not the B2 bucket ID, and that the key files belong to a key for this bucket.
+
 ### Manual backup and restore
 
 Run a backup by hand, for example to initialise the repository after setup:
@@ -164,11 +186,19 @@ docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f /s
 
 The target is `RESTORE_DATABASE`, default `gainer_restore`; choose another with `-e RESTORE_DATABASE=<name>`. `PGDATABASE` names only the source. The script creates a missing target and exits with 64 before touching anything if the target is empty, not `^[a-z_][a-z0-9_]{0,62}$`, the source database, `postgres` or `template0`/`template1`.
 
+To restore the state from before a failed or wrong migration, find the pre-migration snapshot and pass its ID. Inside the backup container (export the S3 keys first, see [Backup storage](#backup-storage-backblaze-b2)):
+
+```sh
+restic snapshots --host gainer-vps --tag pre-migration
+```
+
+Then restore it into a separate database as above with `-e RESTIC_SNAPSHOT=<id>`; without it the restore takes the latest snapshot. Compare the restored database before you switch anything over: a data rollback is always a deliberate manual step, never automatic.
+
 Record identity/tracking/training/sync counts and the latest migration printed by the restore script. Recover Data Protection keys only after verifying the isolated database. Host-Caddy certificates are reissuable and are not part of this application backup.
 
 ## Local restore drill
 
-`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access. It starts a local S3 emulator in its own Docker network, creates a bucket, and backs up a migrated database with synthetic rows three times into `s3:http://<emulator>:8333/<bucket>/drill` with per-run test keys. It checks that retention expires a snapshot, restores into a separate database, compares row counts, checks the restore guards and checks that `backup.sh` refuses `azure:` and `rclone:` repositories. The `backup-drill.yml` workflow runs it for changes under `deploy/` and weekly, and also checks the systemd units with `systemd-analyze verify`.
+`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access. It starts a local S3 emulator in its own Docker network, creates a bucket, and backs up a migrated database with synthetic rows three times into `s3:http://<emulator>:8333/<bucket>/drill` with per-run test keys. It checks that a missing bucket fails within the time limit without creating it, that only the first run initialises the repository, that retention expires a snapshot, restores into a separate database, compares row counts, checks the restore guards and checks that `backup.sh` refuses `azure:` and `rclone:` repositories and invalid `BACKUP_EXTRA_TAG` values. It also runs `migrator --check-pending` against the empty and the migrated database and checks that a `pre-migration` backup carries both tags. `scripts/Test-DeployReleasePreMigration.sh` checks the control flow of the pre-migration backup in `deploy-release.sh` with a stubbed `docker`. The `backup-drill.yml` workflow runs both for changes under `deploy/`, to migrations or in the migrator and weekly, and also checks the systemd units with `systemd-analyze verify`.
 
 The emulator is SeaweedFS (`weed mini`), pinned by digest: MinIO no longer publishes container images. The development AppHost models the same emulator as `backup-storage` with the S3 endpoint `s3`, the admin console `console` (user `gainer-dev`, password from the generated secret parameter `backup-storage-secret-key`), the bucket `gainer-backups` and the persistent volume `gainer-seaweedfs-data`. Never use emulator keys or its HTTP endpoint in production.
 

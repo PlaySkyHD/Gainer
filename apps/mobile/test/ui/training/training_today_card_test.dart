@@ -1,0 +1,290 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/training/schedule_day_actions.dart';
+import 'package:gainer_mobile/ui/features/training/training_today_card.dart';
+
+import '../core/kennung_finder.dart';
+import '../core/signal_budget.dart';
+import 'training_plans_test_support.dart';
+import 'training_test_support.dart';
+
+// Die Harness-Uhr steht auf Samstag, 17.10.2026, 9:00 UTC.
+
+typedef _Report = (String plan, ScheduledTrainingChoice? choice);
+
+void main() {
+  late TrainingHarness harness;
+
+  setUp(() async => harness = await TrainingHarness.create());
+  tearDown(() => harness.dispose());
+
+  Future<void> saveCycle(List<String?> planIds) =>
+      harness.repository.schedule.saveRhythm(
+        mode: TrainingScheduleMode.cycle,
+        slots: [for (final id in planIds) TrainingScheduleSlot(planId: id)],
+        todaySlotIndex: 0,
+      );
+
+  Future<List<_Report>> pumpCard(
+    WidgetTester tester, {
+    TrainingTodayLayout layout = TrainingTodayLayout.inline,
+    List<String> exercises = const [],
+    ValueChanged<String>? onStart,
+  }) async {
+    final projection = await tester.runAsync(
+      harness.repository.schedule.readProjection,
+    );
+    final reports = <_Report>[];
+    usePhoneSize(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: CupertinoPageScaffold(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: TrainingTodayCard(
+                projection: projection!,
+                onStart: onStart ?? (_) {},
+                onSetup: () {},
+                onActions: (training, {choice}) =>
+                    reports.add((training.planName, choice)),
+                layout: layout,
+                exerciseNamesOf: (_) => exercises,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    return reports;
+  }
+
+  group('Panel der Übersicht (Spec 9.1)', () {
+    testWidgets('offenes Training: Kennung, Planname, Übungen und Signal', (
+      tester,
+    ) async {
+      late String pushId;
+      await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Ganzkörper A');
+        pushId = push.planId;
+        await saveCycle([push.planId, null]);
+      });
+      final started = <String>[];
+      await pumpCard(
+        tester,
+        layout: TrainingTodayLayout.panel,
+        exercises: const ['Kniebeuge', 'Bankdrücken', 'Rudern'],
+        onStart: started.add,
+      );
+
+      expect(findKennung('Heute · Training'), findsOneWidget);
+      expect(find.text('Ganzkörper A'), findsOneWidget);
+      expect(find.text('Kniebeuge · Bankdrücken · Rudern'), findsOneWidget);
+      final start = tester.widget<GainerPillButton>(
+        find.byKey(const ValueKey('training-today-start')),
+      );
+      expect(start.label, 'Training starten');
+      expect(start.variant, GainerPillVariant.filled);
+      expect(countSignalSurfaces(tester).keys, 1);
+      // „…“ als kleine Werkzeugtaste rechts im Kopf, auf Höhe der Kennung.
+      final menu = find.byKey(const ValueKey('training-today-actions'));
+      expect(
+        tester.widget<GainerMenuButton>(find.byType(GainerMenuButton)).plain,
+        isTrue,
+      );
+      expect(
+        (tester.getCenter(menu).dy -
+                tester.getCenter(findKennung('Heute · Training')).dy)
+            .abs(),
+        lessThan(2),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('training-today-start')));
+      await settle(tester);
+      expect(started, [pushId]);
+    });
+
+    testWidgets('mehr als drei Übungen: die ersten drei und „N weitere“', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Push');
+        await saveCycle([push.planId, null]);
+      });
+      await pumpCard(
+        tester,
+        layout: TrainingTodayLayout.panel,
+        exercises: const ['A', 'B', 'C', 'D', 'E'],
+      );
+
+      expect(find.text('A · B · C · 2 weitere'), findsOneWidget);
+    });
+
+    testWidgets('Ruhetag: kompakte Zeile ohne Taste', (tester) async {
+      await tester.runAsync(() async {
+        final pull = await seedPlan(harness, name: 'Pull');
+        await saveCycle([null, pull.planId]);
+      });
+      await pumpCard(tester, layout: TrainingTodayLayout.panel);
+
+      expect(findKennung('Heute · Training'), findsOneWidget);
+      expect(find.text('Ruhetag'), findsOneWidget);
+      expect(find.textContaining('Nächstes: Pull am'), findsOneWidget);
+      expect(find.byType(GainerPillButton), findsNothing);
+      expect(countSignalSurfaces(tester).groups, 0);
+    });
+
+    testWidgets('erledigt: Haken-Quadrat in Textfarbe statt Signal', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final push = await seedPlan(harness, name: 'Push');
+        await saveCycle([push.planId, null]);
+        await seedFinishedFromPlan(
+          harness,
+          push,
+          DateTime.utc(2026, 10, 17, 7),
+        );
+      });
+      harness.now = DateTime.utc(2026, 10, 17, 9);
+      await pumpCard(tester, layout: TrainingTodayLayout.panel);
+
+      expect(find.text('Push · erledigt'), findsOneWidget);
+      expect(find.byType(TrainingDoneMark), findsOneWidget);
+      expect(find.byType(GainerPillButton), findsNothing);
+      expect(countSignalSurfaces(tester).groups, 0);
+    });
+  });
+
+  test('showsMainAction: offen oder laufend ja, sonst nein', () async {
+    final push = await seedPlan(harness, name: 'Push');
+    final noSchedule = await harness.repository.schedule.readProjection();
+    expect(
+      TrainingTodayCard.showsMainAction(noSchedule, running: false),
+      isFalse,
+    );
+    expect(
+      TrainingTodayCard.showsMainAction(noSchedule, running: true),
+      isTrue,
+    );
+    await saveCycle([push.planId, null]);
+    final open = await harness.repository.schedule.readProjection();
+    expect(TrainingTodayCard.showsMainAction(open, running: false), isTrue);
+    await saveCycle([null, push.planId]);
+    final rest = await harness.repository.schedule.readProjection();
+    expect(TrainingTodayCard.showsMainAction(rest, running: false), isFalse);
+  });
+
+  testWidgets('der Trainings-Tab behält „Heute: Push“ mit „Starten“', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final push = await seedPlan(harness, name: 'Push');
+      await saveCycle([push.planId, null]);
+    });
+    await pumpCard(tester);
+
+    expect(find.text('Heute: Push'), findsOneWidget);
+    expect(find.text('Starten'), findsOneWidget);
+    expect(findKennung('Heute · Training'), findsNothing);
+  });
+
+  testWidgets('das Pull-down meldet Training und gewählte Aktion', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final push = await seedPlan(harness, name: 'Push');
+      final pull = await seedPlan(harness, name: 'Pull');
+      await saveCycle([push.planId, pull.planId, null]);
+    });
+    final reports = await pumpCard(tester);
+
+    await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+    await settle(tester);
+    await tester.tap(find.text('Überspringen'));
+    await settle(tester);
+    expect(reports, [('Push', ScheduledTrainingChoice.skip)]);
+
+    // Langes Drücken wählt noch nichts: Der Aufrufer zeigt das Sheet.
+    await tester.longPress(find.byKey(const ValueKey('training-today-card')));
+    await settle(tester);
+    expect(reports.last, ('Push', null));
+  });
+
+  testWidgets('der Knopf „…“ steht ruhig ohne Fläche im Kartenkopf', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final push = await seedPlan(harness, name: 'Push');
+      await saveCycle([push.planId, null]);
+    });
+    await pumpCard(tester);
+    final menu = tester.widget<GainerMenuButton>(find.byType(GainerMenuButton));
+    expect(menu.plain, isTrue);
+  });
+
+  testWidgets('zwei Trainings heute: je Training ein Abschnitt mit Namen', (
+    tester,
+  ) async {
+    // Gestern Push verpasst und heute nachgeholt, heute ohnehin Pull.
+    harness.now = DateTime.utc(2026, 10, 16, 9);
+    await tester.runAsync(() async {
+      final push = await seedPlan(harness, name: 'Push');
+      final pull = await seedPlan(harness, name: 'Pull');
+      await saveCycle([push.planId, pull.planId]);
+    });
+    harness.now = DateTime.utc(2026, 10, 17, 9);
+    await tester.runAsync(() async {
+      final projection = await harness.repository.schedule.readProjection();
+      final missed = projection
+          .day(projection.today.addDays(-1))
+          .trainings
+          .single;
+      await harness.repository.schedule.applyAction(
+        missed,
+        const ScheduleAction.catchUpToday(),
+      );
+    });
+    final reports = await pumpCard(tester);
+
+    await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+    await settle(tester);
+    // Überschriften statt „Pull: Überspringen“ in jedem Eintrag.
+    expect(
+      find.descendant(
+        of: find.byType(CupertinoMenuAnchor),
+        matching: find.textContaining(': '),
+      ),
+      findsNothing,
+    );
+    final pullTitle = find.descendant(
+      of: find.byType(CupertinoMenuAnchor),
+      matching: find.text('Pull'),
+    );
+    expect(pullTitle, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(CupertinoMenuAnchor),
+        matching: find.text('Push'),
+      ),
+      findsOneWidget,
+    );
+    // Beide Trainings lassen sich überspringen; gemeint ist der Eintrag
+    // direkt unter der Überschrift „Pull“.
+    final skips = find.text('Überspringen');
+    expect(skips, findsNWidgets(2));
+    final pullTop = tester.getRect(pullTitle).bottom;
+    final below = [
+      for (var i = 0; i < 2; i++)
+        if (tester.getRect(skips.at(i)).top >= pullTop) skips.at(i),
+    ]..sort((a, b) => tester.getRect(a).top.compareTo(tester.getRect(b).top));
+    expect(below, isNotEmpty);
+
+    await tester.tap(below.first);
+    await settle(tester);
+    expect(reports, [('Pull', ScheduledTrainingChoice.skip)]);
+  });
+}

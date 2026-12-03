@@ -50,6 +50,32 @@ elif [[ "${deployment_mode}" != "local" ]]; then
     echo "Deployment mode must be 'pull' or 'local'." >&2
     false
 fi
+
+# Back up before the new migrator changes the database, but only when it has migrations to apply.
+# Exit code 3 of the check means pending migrations; the || keeps it away from the ERR trap.
+pending_status=0
+docker compose --project-name gainer --env-file "${environment_file}" --file "${compose_file}" \
+    run --rm migrator --check-pending || pending_status=$?
+case "${pending_status}" in
+    0)
+        echo "No pending migrations, skipping pre-migration backup."
+        ;;
+    3)
+        if grep -q '^GAINER_SKIP_PRE_MIGRATION_BACKUP=1$' "${environment_file}"; then
+            echo "WARNING: GAINER_SKIP_PRE_MIGRATION_BACKUP=1 is set in ${environment_file}." >&2
+            echo "WARNING: Migrating WITHOUT a pre-migration backup. Remove the setting after this deployment." >&2
+        else
+            echo "Pending migrations found, creating pre-migration backup."
+            docker compose --project-name gainer --env-file "${environment_file}" --file "${compose_file}" \
+                --profile operations run --rm -e BACKUP_EXTRA_TAG=pre-migration backup
+        fi
+        ;;
+    *)
+        echo "Pending migration check failed with exit code ${pending_status}." >&2
+        false
+        ;;
+esac
+
 docker compose --project-name gainer --env-file "${environment_file}" --file "${compose_file}" up -d --wait
 
 curl --fail --silent --show-error --retry 5 --retry-delay 2 \

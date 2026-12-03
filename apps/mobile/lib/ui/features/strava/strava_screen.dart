@@ -205,17 +205,44 @@ class _StravaScreenState extends State<StravaScreen> {
         ),
       ];
     }
-    if (!status.connected) {
-      return [
-        GainerGroupedSection(
-          footer:
-              'Gainer sendet neue Cardio-Einheiten mit Pulskurve an Strava. '
-              'Krafttraining kannst du danach getrennt einschalten.',
-          children: [_connectRow(_connectLabel)],
-        ),
-      ];
-    }
+    if (!status.connected) return [_introPanel(colors)];
     return _connectedSections(status);
+  }
+
+  /// Noch nicht verbunden: kurz erklären, was passiert, und eine eindeutige
+  /// Hauptaktion anbieten. Die Kennung nennt den Zustand; „Mit Strava
+  /// verbinden“ ist die eine Signaltaste der Seite (Spec 9.6).
+  Widget _introPanel(GainerColors colors) {
+    return GainerCard(
+      key: const ValueKey('strava-intro'),
+      header: const GainerPanelHeader(kennung: 'Nicht verbunden'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Einheiten an Strava senden',
+            style: GainerTypography.titleMedium.copyWith(
+              color: colors.primaryText,
+            ),
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          Text(
+            'Neue Cardio-Einheiten gehen mit Pulskurve an Strava. '
+            'Krafttraining schaltest du danach getrennt ein.',
+            style: GainerTypography.meta.copyWith(color: colors.secondaryText),
+          ),
+          const SizedBox(height: GainerSpacing.m),
+          GainerPillButton(
+            key: const ValueKey('strava-connect'),
+            label: _connectLabel,
+            icon: CupertinoIcons.link,
+            expand: true,
+            isLoading: _busy,
+            onPressed: _connect,
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _unavailableSection() => GainerGroupedSection(
@@ -258,14 +285,13 @@ class _StravaScreenState extends State<StravaScreen> {
       GainerGroupedSection(
         header: 'Automatisch senden',
         footer:
-            'Neue Einheiten gehen kurz nach dem Sync an Strava, nur ab dem '
-            'Einschalten. Ältere Cardio-Einheiten sendest du in ihrer '
-            'Detailansicht.',
+            'Neue Einheiten ab dem Einschalten, kurz nach dem Sync. Ältere '
+            'Cardio-Einheiten sendest du in ihrer Detailansicht.',
         children: [
           GainerListRow(
             title: 'Cardio-Einheiten',
             leadingIcon: CupertinoIcons.heart_circle,
-            trailing: CupertinoSwitch(
+            trailing: GainerSwitch(
               key: const ValueKey('strava-export-cardio'),
               value: status.exportCardio,
               onChanged: _busy ? null : (value) => _update(cardio: value),
@@ -274,7 +300,7 @@ class _StravaScreenState extends State<StravaScreen> {
           GainerListRow(
             title: 'Krafttraining',
             leadingIcon: CupertinoIcons.bolt,
-            trailing: CupertinoSwitch(
+            trailing: GainerSwitch(
               key: const ValueKey('strava-export-strength'),
               value: status.exportStrength,
               onChanged: _busy ? null : (value) => _update(strength: value),

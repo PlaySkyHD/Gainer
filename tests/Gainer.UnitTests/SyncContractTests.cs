@@ -10,7 +10,7 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 10];
+    private static readonly int[] ExpectedProtocolWindow = [2, 11];
 
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
@@ -100,18 +100,29 @@ public sealed class SyncContractTests
             new[]
             {
                 nameof(ResourceKind.CustomExercise), nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession),
-                nameof(ResourceKind.DailyActivityDay),
+                nameof(ResourceKind.DailyActivityDay), nameof(ResourceKind.TrainingSchedule),
             },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.CategoriesRemovedVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
-            new[] { nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession), nameof(ResourceKind.DailyActivityDay) },
+            new[]
+            {
+                nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession), nameof(ResourceKind.DailyActivityDay),
+                nameof(ResourceKind.TrainingSchedule),
+            },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.UserProfileVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
-            new[] { nameof(ResourceKind.CardioSession), nameof(ResourceKind.DailyActivityDay) },
+            new[] { nameof(ResourceKind.CardioSession), nameof(ResourceKind.DailyActivityDay), nameof(ResourceKind.TrainingSchedule) },
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.CardioActivityTypesVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
         Assert.AreSequenceEqual(
-            new[] { nameof(ResourceKind.DailyActivityDay) },
-            SyncResourceProtocol.TypesNewerThan(SyncProtocol.DailyActivityVersion - 1).ToArray());
+            new[] { nameof(ResourceKind.DailyActivityDay), nameof(ResourceKind.TrainingSchedule) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.DailyActivityVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
+        Assert.AreSequenceEqual(
+            new[] { nameof(ResourceKind.TrainingSchedule) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.SequenceScheduleVersion - 1).ToArray());
+        Assert.IsFalse(SyncResourceProtocol.Supports(
+            SyncProtocol.DailyActivityVersion, nameof(ResourceKind.TrainingSchedule)));
+        Assert.IsTrue(SyncResourceProtocol.Supports(
+            SyncProtocol.SequenceScheduleVersion, nameof(ResourceKind.TrainingSchedule)));
         Assert.IsFalse(SyncResourceProtocol.Supports(
             SyncProtocol.CardioActivityTypesVersion, nameof(ResourceKind.DailyActivityDay)));
         Assert.IsTrue(SyncResourceProtocol.Supports(
@@ -150,14 +161,16 @@ public sealed class SyncContractTests
                 SyncProtocol.PreviousVersion, SyncProtocol.TrainingContractVersion,
                 SyncProtocol.CategoriesRemovedVersion, SyncProtocol.ForeignMergeVersion,
                 SyncProtocol.TrainingMergeVersion, SyncProtocol.UserProfileVersion,
-                SyncProtocol.CardioActivityTypesVersion, SyncProtocol.DailyActivityVersion, SyncProtocol.CurrentVersion,
+                SyncProtocol.CardioActivityTypesVersion, SyncProtocol.DailyActivityVersion,
+                SyncProtocol.SequenceScheduleVersion, SyncProtocol.CurrentVersion,
             },
             new[]
             {
                 SyncResourceProtocol.ProtocolTwo, SyncResourceProtocol.ProtocolThree,
                 SyncResourceProtocol.ProtocolFive, SyncResourceProtocol.ProtocolSix,
                 SyncResourceProtocol.ProtocolSeven, SyncResourceProtocol.ProtocolEight,
-                SyncResourceProtocol.ProtocolNine, SyncResourceProtocol.ProtocolTen, SyncResourceProtocol.CurrentVersion,
+                SyncResourceProtocol.ProtocolNine, SyncResourceProtocol.ProtocolTen,
+                SyncResourceProtocol.ProtocolEleven, SyncResourceProtocol.CurrentVersion,
             });
     }
 

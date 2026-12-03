@@ -18,7 +18,10 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
         OpenWorld = false, UseStructuredContent = true)]
     [Description("The training rhythm and its projection per local day (Europe/Berlin), computed as in the app's " +
         "calendar and \"Nächste 14 Tage\" list. The rhythm is a Cycle (ordered slots of plans and rest days repeating " +
-        "from AnchorDate, shiftable) or Weekly (seven slots, position 0 = Monday); nothing is planned before ValidFrom; " +
+        "from AnchorDate, shiftable), Weekly (seven slots, position 0 = Monday) or Sequence (\"Reihenfolge\": ordered " +
+        "plans without dates; nothing is planned or missed on any day, NextPlan is the plan due next after the last " +
+        "finished workout from a plan of the list or the plan the user chose as next, WeeklyGoal the training days per " +
+        "week and WeekProgress the days Monday through today with a finished strength workout); nothing is planned before ValidFrom; " +
         "TodayCycleSlot is the cycle slot that counts for today. A slot without plan is a rest day; PlanArchived marks " +
         "a slot whose plan is archived or no longer found (then PlanName is omitted); such a slot also counts as rest day. " +
         "Per day: BaseKind (None without rhythm or before ValidFrom, Rest also for a slot whose plan is archived or not found, " +
@@ -65,7 +68,8 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
     [Description("What the app's \"Heute\" card shows for today (local day, Europe/Berlin): whether a training rhythm " +
         "exists, today's projected day with the same fields as get_training_schedule (open, done, moved and skipped " +
         "workouts, finished workouts, AutomaticDayKind), and the next open (Planned) workout after today within 60 days, " +
-        "which the card names on a rest day.")]
+        "which the card names on a rest day. Rhythm is the rhythm as in get_training_schedule; in the mode Sequence " +
+        "nothing is planned and the card names Rhythm.NextPlan (\"Als Nächstes\") and Rhythm.WeekProgress.")]
     public async Task<TrainingTodayResult> GetTrainingToday(CancellationToken cancellationToken = default)
     {
         DateOnly today = McpDates.Today(timeProvider);
@@ -77,7 +81,8 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
             today,
             projection.Schedule is not null,
             Day(projection, projection.Day(today)),
-            next is null ? null : Training(next));
+            next is null ? null : Training(next),
+            projection.Schedule is { } schedule ? Rhythm(projection, schedule) : null);
     }
 
     internal static ScheduleRhythmResult Rhythm(TrainingScheduleProjection projection, ScheduleProjectionInput schedule) => new(
@@ -91,7 +96,12 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
                 planId,
                 planId is { } id ? projection.Plan(id)?.Name : null,
                 planId is not null && !projection.IsActivePlan(planId)))
-            .ToList());
+            .ToList(),
+            projection.NextInSequence() is { } next ? new ScheduleNextPlanResult(next, projection.PlanName(next)) : null,
+            schedule.Mode == TrainingScheduleMode.Sequence ? schedule.WeeklyGoal : null,
+            projection.WeekProgress() is { } progress
+                ? new ScheduleWeekProgressResult(progress.Done, progress.Goal, progress.WeekStart)
+                : null);
 
     internal static ScheduleDayResult Day(TrainingScheduleProjection projection, ScheduleDay day) => new(
         day.Date,
@@ -126,7 +136,16 @@ public sealed record ScheduleRhythmResult(
     DateOnly? AnchorDate,
     DateOnly ValidFrom,
     int? TodayCycleSlot,
-    IReadOnlyList<ScheduleSlotResult> Slots);
+    IReadOnlyList<ScheduleSlotResult> Slots,
+    ScheduleNextPlanResult? NextPlan = null,
+    int? WeeklyGoal = null,
+    ScheduleWeekProgressResult? WeekProgress = null);
+
+/// <summary>Sequence only: the plan due next.</summary>
+public sealed record ScheduleNextPlanResult(Guid PlanId, string PlanName);
+
+/// <summary>Sequence with a weekly goal: training days from WeekStart (Monday) through today against the goal.</summary>
+public sealed record ScheduleWeekProgressResult(int Done, int Goal, DateOnly WeekStart);
 
 public sealed record ScheduleSlotResult(int Position, Guid? PlanId, string? PlanName, bool PlanArchived);
 
@@ -154,4 +173,5 @@ public sealed record TrainingTodayResult(
     DateOnly Today,
     bool HasSchedule,
     ScheduleDayResult Day,
-    ScheduledTrainingResult? NextPlanned);
+    ScheduledTrainingResult? NextPlanned,
+    ScheduleRhythmResult? Rhythm = null);

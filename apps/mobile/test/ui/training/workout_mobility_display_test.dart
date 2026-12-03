@@ -3,10 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/mobility_catalog_provider.dart';
 import 'package:gainer_mobile/domain/models/training/mobility_exercise.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
+import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
@@ -176,7 +178,7 @@ void main() {
     final card = find.byKey(const ValueKey('summary-mobility'));
     await tester.scrollUntilVisible(card, 200);
     expect(
-      find.descendant(of: card, matching: find.text('Dehnen & Mobilität')),
+      find.descendant(of: card, matching: findKennung('Dehnen & Mobilität')),
       findsOneWidget,
     );
     expect(find.text('2 Übungen'), findsOneWidget);
@@ -186,9 +188,15 @@ void main() {
     expect(find.text('30 s'), findsOneWidget);
     // 2 × 60 s + 30 s = 150 s → 3 min (kaufmännisch gerundet).
     expect(find.text('Gesamt'), findsOneWidget);
-    expect(find.text('3 min'), findsOneWidget);
+    final total = tester.widget<GainerReadout>(
+      find.byKey(const ValueKey('summary-mobility-total')),
+    );
+    expect((total.value, total.unit), ('3', 'min'));
     // Volumen nur aus den Sätzen: 2 × 40 kg × 10.
-    expect(find.text('800 kg'), findsOneWidget);
+    final volume = tester.widget<GainerReadout>(
+      find.byKey(const ValueKey('summary-volume')),
+    );
+    expect((volume.value, volume.unit), ('800', 'kg'));
   });
 
   testWidgets('Zusammenfassung ohne Einträge zeigt keinen Block', (

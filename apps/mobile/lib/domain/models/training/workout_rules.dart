@@ -19,6 +19,21 @@ bool isBlockComplete(WorkoutBlock block) =>
     block.sets.isNotEmpty &&
     block.sets.every((set) => isSetRecorded(set, block.exerciseTypeSnapshot));
 
+/// Nächster offener Satz: in der ersten unvollständigen Übung der erste
+/// nicht erfasste Satz, 1-basiert unter allen Sätzen der Übung. Null, wenn
+/// alle Sätze erfasst sind oder es keine gibt.
+({WorkoutBlock block, int position, int count})? nextOpenSet(Workout workout) {
+  for (final block in workout.exercises) {
+    final open = block.sets.indexWhere(
+      (set) => !isSetRecorded(set, block.exerciseTypeSnapshot),
+    );
+    if (open >= 0) {
+      return (block: block, position: open + 1, count: block.sets.length);
+    }
+  }
+  return null;
+}
+
 /// Normale Sätze werden fortlaufend nummeriert, Aufwärmsätze tragen „W“, Dropsätze „D“.
 List<String> setLabels(List<LoggedSet> sets) {
   final labels = <String>[];

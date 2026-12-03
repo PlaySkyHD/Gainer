@@ -6,6 +6,7 @@ import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/plan_entry_editor_sheet.dart';
@@ -17,6 +18,7 @@ import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_text_sheet.dart';
 
+import '../core/kennung_finder.dart';
 import 'exercise_catalog_test_support.dart';
 import 'rest_timer_test_support.dart';
 import 'training_plans_test_support.dart' show usePhoneSize;
@@ -142,6 +144,8 @@ void main() {
         ),
       );
       await settle(tester);
+      // Diese Tests arbeiten mit den Satzzeilen auch erledigter Übungen.
+      await expandCompletedBlocks(tester);
     }
 
     Iterable<String> announced(WidgetTester tester) =>
@@ -228,14 +232,14 @@ void main() {
 
       expect(_labelled('Satz 1'), findsOneWidget);
       expect(_labelled('Satz 1, Vorwert übernehmen'), findsNothing);
-      for (final label in ['Satzmenü', 'Übungsmenü', 'Verlauf']) {
+      for (final label in ['Satzmenü', 'Übungsmenü']) {
         final size = tester.getSize(_labelled(label).first);
         expect(size.width, greaterThanOrEqualTo(44), reason: label);
         expect(size.height, greaterThanOrEqualTo(44), reason: label);
       }
     });
 
-    testWidgets('vollständiger Satz gibt Haptik, Ansage und gefüllten Kreis', (
+    testWidgets('vollständiger Satz gibt Haptik, Ansage und Signalquadrat', (
       tester,
     ) async {
       final haptics = _Haptics(tester);
@@ -254,6 +258,19 @@ void main() {
         contains('Bankdrücken: Satz 1 erfasst'),
       );
       expect(_labelled('Satz 1, erfasst'), findsOneWidget);
+      // Erledigt heißt Signalquadrat (Spec 9.3): eine laufende Signalfläche
+      // in der Gruppe der Übung, Quadrat mit Radius 8 statt Kreis.
+      final check = find.byWidgetPredicate(
+        (widget) =>
+            widget is GainerSignalSurface &&
+            widget.kind == GainerSignalKind.running &&
+            '${widget.group}'.startsWith('sets-'),
+      );
+      expect(check, findsOneWidget);
+      final square = tester.widget<ClipRRect>(
+        find.descendant(of: check, matching: find.byType(ClipRRect)),
+      );
+      expect(square.borderRadius, BorderRadius.circular(GainerRadii.check));
     });
 
     testWidgets('Satz mit Werten wird erst nach Rückfrage entfernt', (
@@ -387,7 +404,7 @@ void main() {
         await tester.pump();
 
         expect(controller.phase, RestTimerPhase.expired);
-        expect(find.text(restTimerExpiredText), findsOneWidget);
+        expect(findKennung(restTimerExpiredText), findsOneWidget);
         expect(
           tester.takeAnnouncements().map((a) => a.message),
           contains(restTimerExpiredText),
@@ -395,13 +412,10 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('rest-timer-bar-open')));
         await tester.pumpAndSettle();
-        final plus = tester.widget<CupertinoButton>(
-          find.ancestor(
-            of: find.text('+15 s'),
-            matching: find.byType(CupertinoButton),
-          ),
+        final plus = tester.widget<GainerStepperButton>(
+          find.byKey(const ValueKey('rest-timer-sheet-extend')),
         );
-        expect(plus.onPressed, isNull);
+        expect(plus.onStep, isNull);
         expect(_labelled('15 Sekunden mehr'), findsOneWidget);
       });
     });
@@ -423,13 +437,10 @@ void main() {
         );
         await tester.tap(find.text('Öffnen'));
         await tester.pumpAndSettle();
-        final plus = tester.widget<CupertinoButton>(
-          find.ancestor(
-            of: find.text('+15 s'),
-            matching: find.byType(CupertinoButton),
-          ),
+        final plus = tester.widget<GainerStepperButton>(
+          find.byKey(const ValueKey('rest-timer-sheet-extend')),
         );
-        expect(plus.onPressed, isNotNull);
+        expect(plus.onStep, isNotNull);
       });
     });
   });
