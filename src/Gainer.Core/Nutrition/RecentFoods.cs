@@ -36,13 +36,13 @@ public static class RecentFoods
 
         var foods = new List<(NutritionEntrySnapshot Newest, RecentPortion Last, Dictionary<MealType, RecentPortion> ByMeal)>();
         var indexByKey = new Dictionary<string, int>(StringComparer.Ordinal);
-        IEnumerable<RecentFoodUse> ordered = uses
+        IEnumerable<NutritionEntrySnapshot> ordered = uses
             .OrderByDescending(use => use.LocalDate)
             .ThenByDescending(use => (int)use.Entry.Meal)
-            .ThenByDescending(use => use.Entry.Position);
-        foreach (RecentFoodUse use in ordered)
+            .ThenByDescending(use => use.Entry.Position)
+            .Select(use => use.Entry);
+        foreach (NutritionEntrySnapshot entry in ordered)
         {
-            NutritionEntrySnapshot entry = use.Entry;
             var portion = new RecentPortion(entry.AmountGrams, entry.Portion?.PieceCount);
             string key = Key(entry);
             if (indexByKey.TryGetValue(key, out int index))
