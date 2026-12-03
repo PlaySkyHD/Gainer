@@ -7,12 +7,17 @@
 
 ### Requirement: Ernährungskarte
 
-Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdaten als Panel „ERNÄHRUNG“ zeigen: mit Ziel einen Kalorienbogen mit den übrigen oder überschrittenen Kalorien in der Mitte, daneben gegessen und Ziel, darunter die Makros; ab Textgröße 1,3 Leitzahl und Skala. Ohne Ziel steht nur die gegessene Menge. Ballaststoffe, Salz und die Einzelwerte stehen im Tab „Essen“. Die Karte MUST keinen Durchschnitt über mehrere Tage zeigen. Ein Tipp öffnet den Tab „Essen“ für diesen Tag.
+Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdaten als Panel „ERNÄHRUNG“ zeigen: mit Ziel einen kompakten Kalorienbogen mit den übrigen oder überschrittenen Kalorien in der Mitte, daneben gegessen und Ziel, darunter die Makros; ab Textgröße 1,3 Leitzahl und Skala. Ohne Ziel steht nur die gegessene Menge. Ballaststoffe, Salz und Einzelwerte stehen im Tab „Essen“. Die Karte MUST keinen Durchschnitt über mehrere Tage zeigen. Ein Tipp öffnet „Essen“ für diesen Tag.
 
 #### Scenario: Teil des Ziels gegessen
 - **GIVEN** am 14. wurden 2.350 kcal bei einem Ziel von 2.600 kcal erfasst
 - **WHEN** der Nutzer den 14. wählt
 - **THEN** zeigt der Kalorienbogen in der Mitte 250 und „kcal übrig“, daneben 2.350 gegessen und 2.600 Ziel
+
+#### Scenario: Protein-Rest im ersten Bildschirm
+- **GIVEN** ein iPhone mit 393 × 852 pt, normale Textgröße, heute ein offenes Training und 105 von 165 g Protein
+- **WHEN** die Übersicht erscheint
+- **THEN** steht „noch 60 g“ unter dem Proteinbalken vollständig über der Tableiste und ihrem Auslauf, ohne zu scrollen
 
 #### Scenario: Zurück aus dem Ernährungs-Tab
 - **GIVEN** die Karte zeigt für heute 100 kcal gegessen

@@ -26,6 +26,12 @@ export 'gainer_macro_bar.dart' show GainerMacro, GainerMacroValue;
 ///
 /// Über dem Ziel steht die Mitte in Warnfarbe mit „über Ziel“ und
 /// Warnsymbol. Ohne Ziel zeigt sie nur die gegessene Menge, ohne Grafik.
+///
+/// [compact] (Übersicht, Council R4 N5): Bis Textgröße [compactArcUntil]
+/// steht der kompakte Bogen (28 pt niedriger), und die Haarlinie vor den
+/// Makros hat oben und unten 8 statt 12 pt Abstand, damit der Protein-Rest
+/// im ersten Bildschirm über der Tableiste steht. Der Essen-Tab zeigt den
+/// großen Bogen.
 class GainerNutritionSummary extends StatelessWidget {
   const GainerNutritionSummary({
     required this.eaten,
@@ -37,6 +43,7 @@ class GainerNutritionSummary extends StatelessWidget {
     this.secondary,
     this.ringKey,
     this.centreKey,
+    this.compact = false,
     super.key,
   });
 
@@ -63,6 +70,9 @@ class GainerNutritionSummary extends StatelessWidget {
   /// Schlüssel der Leitzahl (`GainerReadout`).
   final Key? centreKey;
 
+  /// Kompakte Form für die Übersicht.
+  final bool compact;
+
   /// Ab dieser Textgröße stehen die Makros als Zeilen untereinander.
   static const macroRowsFrom = 1.15;
 
@@ -73,23 +83,28 @@ class GainerNutritionSummary extends StatelessWidget {
   /// Höchstens so viele Zeichen passen in die Mitte des Bogens (9.999).
   static const arcCentreChars = 5;
 
+  /// Bis unter diese Textgröße passt die Mitte („9.999“ in `readoutL`) mit
+  /// 4 pt Luft in den kompakten Bogen; darüber steht der große.
+  static const compactArcUntil = 1.1;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final macros = this.macros;
+    final gap = compact ? GainerSpacing.xs : GainerSpacing.s;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         _calories(context),
         if (macros.isNotEmpty) ...[
-          const SizedBox(height: GainerSpacing.s),
+          SizedBox(height: gap),
           // Einzige Linie im Panel: zwischen Leitwert und Makros.
           SizedBox(
             height: 1 / MediaQuery.devicePixelRatioOf(context),
             child: ColoredBox(color: colors.separator),
           ),
-          const SizedBox(height: GainerSpacing.s),
+          SizedBox(height: gap),
           _Macros(macros: macros),
         ],
         if (secondary case final text?) ...[
@@ -121,13 +136,12 @@ class GainerNutritionSummary extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     if (scale < arcUntil && rest.length <= arcCentreChars) {
       return _ArcSummary(
-        eaten: eaten,
+        summary: this,
         target: goal,
         rest: rest,
-        exceeded: exceeded,
-        progress: progress,
-        ringKey: ringKey,
-        centreKey: centreKey,
+        geometry: compact && scale < compactArcUntil
+            ? GainerCalorieArcGeometry.compact
+            : GainerCalorieArcGeometry.regular,
       );
     }
     return _ScaleSummary(
@@ -158,37 +172,36 @@ String _graphicLabel(String eaten, String target) =>
     '$eaten von $target Kilokalorien';
 
 /// Kalorienbogen mit Mitte und Summen (R5 D.1). Die Summen stehen rechts,
-/// wenn `192 + 16 + Summenbreite` passt, sonst mittig unter dem Bogen in
-/// einer Zeile.
+/// wenn `Bogenbreite + 16 + Summenbreite` passt, sonst mittig unter dem
+/// Bogen in einer Zeile.
 class _ArcSummary extends StatelessWidget {
   const _ArcSummary({
-    required this.eaten,
+    required this.summary,
     required this.target,
     required this.rest,
-    required this.exceeded,
-    required this.progress,
-    required this.ringKey,
-    required this.centreKey,
+    required this.geometry,
   });
 
-  final String eaten;
+  /// Gegessen, Anteil, Überschreitung und Schlüssel.
+  final GainerNutritionSummary summary;
   final String target;
   final String rest;
-  final bool exceeded;
-  final double progress;
-  final Key? ringKey;
-  final Key? centreKey;
+  final GainerCalorieArcGeometry geometry;
 
   static const _gap = GainerSpacing.m;
 
   @override
   Widget build(BuildContext context) {
+    final eaten = summary.eaten;
+    final exceeded = summary.exceeded;
+    final progress = summary.progress;
     final arc = SizedBox.fromSize(
-      size: GainerCalorieArc.size,
+      size: geometry.size,
       child: Stack(
         children: [
           GainerCalorieArc(
-            key: ringKey,
+            key: summary.ringKey,
+            geometry: geometry,
             // Über dem Ziel zeigt der Bogen Warnfüllung und Kerbe.
             progress: exceeded
                 ? math.max(progress, 1.001)
@@ -199,7 +212,8 @@ class _ArcSummary extends StatelessWidget {
             child: _ArcCentre(
               rest: rest,
               exceeded: exceeded,
-              valueKey: centreKey,
+              valueKey: summary.centreKey,
+              geometry: geometry,
             ),
           ),
         ],
@@ -208,7 +222,7 @@ class _ArcSummary extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final needed =
-            GainerCalorieArc.size.width +
+            geometry.size.width +
             _gap +
             _ArcTotals.width(context, eaten, target);
         if (constraints.maxWidth >= needed) {
@@ -219,9 +233,9 @@ class _ArcSummary extends StatelessWidget {
               const SizedBox(width: _gap),
               Expanded(
                 child: SizedBox(
-                  height: GainerCalorieArc.size.height,
+                  height: geometry.size.height,
                   child: CustomSingleChildLayout(
-                    delegate: const _CentreOnArc(),
+                    delegate: _CentreOnArc(geometry.centre.dy),
                     child: _ArcTotals(eaten: eaten, target: target),
                   ),
                 ),
@@ -244,7 +258,10 @@ class _ArcSummary extends StatelessWidget {
 
 /// Setzt die Summen senkrecht mittig zu `M` des Bogens.
 class _CentreOnArc extends SingleChildLayoutDelegate {
-  const _CentreOnArc();
+  const _CentreOnArc(this.centreY);
+
+  /// Höhe von `M` in der Box des Bogens.
+  final double centreY;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
@@ -252,7 +269,7 @@ class _CentreOnArc extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final top = GainerCalorieArc.centre.dy - childSize.height / 2;
+    final top = centreY - childSize.height / 2;
     return Offset(
       0,
       top.clamp(0.0, math.max(0.0, size.height - childSize.height)),
@@ -260,7 +277,8 @@ class _CentreOnArc extends SingleChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_CentreOnArc oldDelegate) => false;
+  bool shouldRelayout(_CentreOnArc oldDelegate) =>
+      oldDelegate.centreY != centreY;
 }
 
 /// Mitte des Bogens: Leitzahl in `readoutL` ohne Einheit, ihre Mitte 8 pt
@@ -272,11 +290,13 @@ class _ArcCentre extends StatelessWidget {
     required this.rest,
     required this.exceeded,
     required this.valueKey,
+    required this.geometry,
   });
 
   final String rest;
   final bool exceeded;
   final Key? valueKey;
+  final GainerCalorieArcGeometry geometry;
 
   @override
   Widget build(BuildContext context) {
@@ -286,7 +306,7 @@ class _ArcCentre extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: CustomMultiChildLayout(
-        delegate: _ArcCentreLayout(),
+        delegate: _ArcCentreLayout(geometry),
         children: [
           LayoutId(
             id: _ArcCentreLayout.number,
@@ -321,7 +341,9 @@ class _ArcCentre extends StatelessWidget {
 
 /// Lage von Zahl und Wort in der Mitte des Bogens.
 class _ArcCentreLayout extends MultiChildLayoutDelegate {
-  _ArcCentreLayout();
+  _ArcCentreLayout(this.geometry);
+
+  final GainerCalorieArcGeometry geometry;
 
   static const number = 'number';
   static const word = 'word';
@@ -334,12 +356,10 @@ class _ArcCentreLayout extends MultiChildLayoutDelegate {
 
   @override
   void performLayout(Size size) {
-    final loose = BoxConstraints.loose(
-      const Size.square(GainerCalorieArc.innerRadius * 2),
-    );
+    final loose = BoxConstraints.loose(Size.square(geometry.innerRadius * 2));
     final numberSize = layoutChild(number, loose);
     final wordSize = layoutChild(word, loose);
-    const centre = GainerCalorieArc.centre;
+    final centre = geometry.centre;
     final numberTop = centre.dy - _lift - numberSize.height / 2;
     positionChild(number, Offset(centre.dx - numberSize.width / 2, numberTop));
     positionChild(
@@ -352,7 +372,8 @@ class _ArcCentreLayout extends MultiChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_ArcCentreLayout oldDelegate) => false;
+  bool shouldRelayout(_ArcCentreLayout oldDelegate) =>
+      oldDelegate.geometry != geometry;
 }
 
 /// Summen rechts vom Bogen: „1.264 gegessen“ und „2.400 Ziel“, Zahlen in

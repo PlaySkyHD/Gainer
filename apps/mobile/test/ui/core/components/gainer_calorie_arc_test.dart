@@ -365,4 +365,93 @@ void main() {
       }
     }
   });
+
+  group('kompakte Geometrie für die Übersicht (Council R4 N5)', () {
+    const compact = GainerCalorieArcGeometry.compact;
+    const m = Offset(84, 84);
+
+    Future<void> pumpCompact(WidgetTester tester, double progress) async {
+      await tester.pumpWidget(
+        displayHarness(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: GainerCalorieArc(
+              progress: progress,
+              geometry: compact,
+              semanticsLabel: '1.264 von 2.400 Kilokalorien',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('168 × 144, Band 10 auf Radius 70 um (84, 84)', () {
+      expect(compact.size, const Size(168, 144));
+      expect(compact.centre, m);
+      expect(compact.radius, 70);
+      expect(compact.band, 10);
+      expect(compact.innerRadius, 65);
+      expect(GainerCalorieArcGeometry.regular.size, GainerCalorieArc.size);
+      expect(GainerCalorieArcGeometry.regular.centre, GainerCalorieArc.centre);
+    });
+
+    testWidgets('feste Größe und Spur auf der kompakten Geometrie', (
+      tester,
+    ) async {
+      await pumpCompact(tester, 0.527);
+      expect(
+        tester.getSize(find.byType(GainerCalorieArc)),
+        const Size(168, 144),
+      );
+      final colors = GainerColors.light;
+      final track = arcs(
+        draw(tester),
+      ).firstWhere((arc) => arc.$4.color.toARGB32() == colors.track.toARGB32());
+      expect(track.$4.strokeWidth, 10);
+      expect(track.$1, Rect.fromCircle(center: m, radius: 70));
+      final ticks = lines(
+        draw(tester),
+      ).where((line) => line.$3.color.toARGB32() == colors.control.toARGB32());
+      expect(ticks, hasLength(5));
+      for (final (a, b, _) in ticks) {
+        final radii = [(a - m).distance, (b - m).distance]..sort();
+        expect(radii.first, moreOrLessEquals(77, epsilon: 0.01));
+        expect(radii.last, moreOrLessEquals(82, epsilon: 0.01));
+        // Alles bleibt in der Box.
+        for (final point in [a, b]) {
+          expect(point.dy, lessThanOrEqualTo(144));
+          expect(point.dy, greaterThanOrEqualTo(0));
+        }
+      }
+    });
+
+    for (final progress in [0.0, 0.527, 1.0, 1.13]) {
+      testWidgets('Zeiger überragt das Band um 4 pt bei $progress', (
+        tester,
+      ) async {
+        await pumpCompact(tester, progress);
+        final colors = GainerColors.light;
+        final (a, b, _) = lines(draw(tester)).singleWhere(
+          (line) =>
+              line.$3.strokeWidth == 2 &&
+              line.$3.color.toARGB32() == colors.needle.toARGB32(),
+        );
+        final radii = [(a - m).distance, (b - m).distance]..sort();
+        expect(radii.first, lessThanOrEqualTo(65 - 4 + 0.01));
+        expect(radii.last, greaterThanOrEqualTo(75 + 4 - 0.01));
+      });
+    }
+
+    testWidgets('Kerbe über dem Ziel: 4 pt Bogenlänge auf Radius 70', (
+      tester,
+    ) async {
+      await pumpCompact(tester, 1.13);
+      final colors = GainerColors.light;
+      final track = arcs(
+        draw(tester),
+      ).firstWhere((arc) => arc.$4.color.toARGB32() == colors.track.toARGB32());
+      expect(track.$3, moreOrLessEquals(sweep + 4 / 70));
+    });
+  });
 }

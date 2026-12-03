@@ -240,12 +240,17 @@ Protein (blau), Kohlenhydrate (gelb bzw. amber) und Fett (pink) SHALL in allen W
 
 ### Requirement: Kalorienbogen
 
-Die Ernährungszusammenfassung mit Ziel SHALL die Kalorien als 270°-Bogen zeigen, unten offen, mit Zeiger und der übrigen Menge „kcal übrig“ in der Mitte; gegessen und Ziel stehen daneben oder darunter. Über dem Ziel MUST der Bogen voll in Warnfarbe mit Kerbe erscheinen und die Mitte „über Ziel“ mit Warnsymbol zeigen. Ab Textgröße 1,3 oder mit mehr als fünf Zeichen zeigt die Zusammenfassung die Leitskala. VoiceOver liest die Mitte, die Summen und die Grafik getrennt.
+Die Ernährungszusammenfassung mit Ziel SHALL die Kalorien als 270°-Bogen zeigen, unten offen, mit Zeiger und der übrigen Menge „kcal übrig“ in der Mitte; gegessen und Ziel daneben oder darunter. Über dem Ziel MUST der Bogen voll in Warnfarbe mit Kerbe erscheinen und die Mitte „über Ziel“ mit Warnsymbol zeigen. Ab Textgröße 1,3 oder mit mehr als fünf Zeichen gilt die Leitskala. Die Übersicht nutzt bis Textgröße 1,1 einen kompakten Bogen. VoiceOver liest Mitte, Summen und Grafik getrennt.
 
 #### Scenario: Kalorien im Bogen
 - **GIVEN** 1.264 von 2.400 kcal sind gegessen bei normaler Textgröße
 - **WHEN** die Übersicht die Ernährung zeigt
 - **THEN** steht „1.136“ mit „kcal übrig“ in der Mitte des Bogens, der Zeiger etwa in der Mitte, und VoiceOver sagt „1.136 Kilokalorien übrig“ und „1.264 von 2.400 Kilokalorien“
+
+#### Scenario: Kompakter Bogen in der Übersicht
+- **GIVEN** normale Textgröße und ein Tag mit Kalorienziel
+- **WHEN** die Übersicht die Ernährung zeigt
+- **THEN** ist der Bogen 28 pt niedriger als im Tab „Essen“, „1.136“ und „kcal übrig“ stehen mit Luft innerhalb des Bands, und der Tab „Essen“ zeigt den großen Bogen
 
 #### Scenario: Große Schrift
 - **GIVEN** die Textgröße ist 1,3 oder größer

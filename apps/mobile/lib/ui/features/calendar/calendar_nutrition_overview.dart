@@ -104,8 +104,11 @@ class CalendarNutritionOverview extends StatelessWidget {
     final target = nutrition.targetKilocalories;
     // Für den schnellen Blick: übrige Kalorien als Leitzahl, je Makro nur
     // der Rest. Ballaststoffe, Salz und die Einzelwerte stehen im Essen-Tab.
+    // Kompakt, damit der Protein-Rest im ersten Bildschirm über der
+    // Tableiste steht (Council R4 N5); der Essen-Tab zeigt den großen Bogen.
     return GainerNutritionSummary(
       key: const ValueKey('calendar-nutrition-summary'),
+      compact: true,
       ringKey: const ValueKey('calendar-nutrition-ring'),
       centreKey: const ValueKey('calendar-nutrition-centre'),
       eaten: calendarWholeNumber(summary.eaten),

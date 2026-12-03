@@ -192,6 +192,20 @@ void main() {
     );
   });
 
+  testWidgets('die Übersicht nutzt die kompakte Zusammenfassung (Council '
+      'R4 N5)', (tester) async {
+    await _pumpCard(tester, _underTarget);
+
+    final summary = tester.widget<GainerNutritionSummary>(
+      find.byType(GainerNutritionSummary),
+    );
+    expect(summary.compact, isTrue);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('calendar-nutrition-ring'))),
+      GainerCalorieArcGeometry.compact.size,
+    );
+  });
+
   testWidgets('die Makros nennen ihre Domänenfarbe ausdrücklich (R5 D.2)', (
     tester,
   ) async {

@@ -25,12 +25,14 @@ import 'gainer_signal_surface.dart';
 ///   [animateFromZero] einmal 450 ms von 0, bei reduzierter Bewegung sofort.
 ///
 /// Die Leitzahl in der Mitte setzt `GainerNutritionSummary`; der Bogen
-/// selbst liest nur [semanticsLabel].
+/// selbst liest nur [semanticsLabel]. [geometry] wählt die Größe: die
+/// große für Essen und Kalender, die kompakte für die Übersicht.
 class GainerCalorieArc extends StatefulWidget {
   const GainerCalorieArc({
     required this.progress,
     required this.semanticsLabel,
     this.animateFromZero = false,
+    this.geometry = GainerCalorieArcGeometry.regular,
     super.key,
   });
 
@@ -43,19 +45,23 @@ class GainerCalorieArc extends StatefulWidget {
   /// Beim ersten Öffnen des Tages einmal von 0 an füllen.
   final bool animateFromZero;
 
-  /// Feste Größe der Box; unten beschnitten, weil der Bogen offen ist.
+  /// Maße des Bogens; Standard ist die große Geometrie (R5 D.1).
+  final GainerCalorieArcGeometry geometry;
+
+  /// Feste Größe der großen Box; unten beschnitten, weil der Bogen offen
+  /// ist.
   static const size = Size(192, 172);
 
-  /// Mittelpunkt des Bogens in der Box.
+  /// Mittelpunkt des großen Bogens in der Box.
   static const centre = Offset(96, 96);
 
-  /// Radius der Bandmitte.
+  /// Radius der Bandmitte (groß).
   static const radius = 82.0;
 
-  /// Breite von Spur und Füllung.
+  /// Breite von Spur und Füllung (groß).
   static const band = 12.0;
 
-  /// Innerer Bandrand.
+  /// Innerer Bandrand (groß).
   static const innerRadius = radius - band / 2;
 
   /// Anfang des Bogens: 135° im Uhrzeigersinn ab 3 Uhr.
@@ -66,6 +72,65 @@ class GainerCalorieArc extends StatefulWidget {
 
   @override
   State<GainerCalorieArc> createState() => _GainerCalorieArcState();
+}
+
+/// Maße eines Kalorienbogens: feste Box, Mittelpunkt `M`, Radius der
+/// Bandmitte und Bandbreite. Teilstriche liegen 2 bis 7 pt außerhalb des
+/// Bands, der Zeiger ragt 4 pt über beide Bandränder.
+@immutable
+final class GainerCalorieArcGeometry {
+  const GainerCalorieArcGeometry({
+    required this.size,
+    required this.centre,
+    required this.radius,
+    required this.band,
+  });
+
+  /// Feste Größe der Box; unten beschnitten, weil der Bogen offen ist.
+  final Size size;
+
+  /// Mittelpunkt `M` in der Box.
+  final Offset centre;
+
+  /// Radius der Bandmitte.
+  final double radius;
+
+  /// Breite von Spur und Füllung.
+  final double band;
+
+  /// Innerer Bandrand: die Mitte muss mit Luft hineinpassen.
+  double get innerRadius => radius - band / 2;
+
+  /// Äußerer Bandrand.
+  double get outerRadius => radius + band / 2;
+
+  /// Groß (R5 D.1): Box 192 × 172, Band 12 auf Radius 82 um (96, 96).
+  static const regular = GainerCalorieArcGeometry(
+    size: GainerCalorieArc.size,
+    centre: GainerCalorieArc.centre,
+    radius: GainerCalorieArc.radius,
+    band: GainerCalorieArc.band,
+  );
+
+  /// Kompakt für die Übersicht (Council R4 N5): Box 168 × 144, Band 10 auf
+  /// Radius 70 um (84, 84), also 28 pt niedriger als groß.
+  static const compact = GainerCalorieArcGeometry(
+    size: Size(168, 144),
+    centre: Offset(84, 84),
+    radius: 70,
+    band: 10,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is GainerCalorieArcGeometry &&
+      other.size == size &&
+      other.centre == centre &&
+      other.radius == radius &&
+      other.band == band;
+
+  @override
+  int get hashCode => Object.hash(size, centre, radius, band);
 }
 
 class _GainerCalorieArcState extends State<GainerCalorieArc>
@@ -127,13 +192,14 @@ class _GainerCalorieArcState extends State<GainerCalorieArc>
     final exceeded = widget.progress > 1;
     final gradient = !exceeded && colors.style.gradient;
     Widget arc = SizedBox.fromSize(
-      size: GainerCalorieArc.size,
+      size: widget.geometry.size,
       child: AnimatedBuilder(
         animation: _shown,
         builder: (context, _) => CustomPaint(
           painter: _ArcPainter(
             progress: _shown.value.clamp(0, 1).toDouble(),
             exceeded: exceeded,
+            geometry: widget.geometry,
             colors: _ArcColors(
               track: colors.track,
               fill: exceeded ? colors.warning : colors.signal,
@@ -204,37 +270,46 @@ class _ArcPainter extends CustomPainter {
   const _ArcPainter({
     required this.progress,
     required this.exceeded,
+    required this.geometry,
     required this.colors,
   });
 
   /// Angezeigter Anteil 0 bis 1.
   final double progress;
   final bool exceeded;
+  final GainerCalorieArcGeometry geometry;
   final _ArcColors colors;
 
-  static const _centre = GainerCalorieArc.centre;
   static const _start = GainerCalorieArc.startAngle;
   static const _sweep = GainerCalorieArc.sweepAngle;
-  static const _radius = GainerCalorieArc.radius;
-  static const _band = GainerCalorieArc.band;
+
+  /// Abstand der Teilstriche vom äußeren Bandrand und ihre Länge.
+  static const _tickGap = 2.0;
+  static const _tickLength = 5.0;
+
+  Offset get _centre => geometry.centre;
+  double get _radius => geometry.radius;
+  double get _band => geometry.band;
 
   /// Kerbe über dem Ziel: 4 pt Bogenlänge.
-  static const _notch = GainerScale.notch / _radius;
+  double get _notch => GainerScale.notch / _radius;
 
-  /// Teilstriche: radial von 90 bis 95 pt, 1 pt breit.
-  static const _tickInner = 90.0;
-  static const _tickOuter = 95.0;
+  /// Teilstriche: radial 2 bis 7 pt außerhalb des Bands (groß 90 bis 95 pt),
+  /// 1 pt breit.
+  double get _tickInner => geometry.outerRadius + _tickGap;
+  double get _tickOuter => _tickInner + _tickLength;
 
-  /// Zeiger: radial von 72 bis 92 pt, 2 pt breit.
-  static const _needleInner = _radius - _band / 2 - GainerSizes.needleOverhang;
-  static const _needleOuter = _radius + _band / 2 + GainerSizes.needleOverhang;
+  /// Zeiger: radial 4 pt über beide Bandränder (groß 72 bis 92 pt), 2 pt
+  /// breit.
+  double get _needleInner => geometry.innerRadius - GainerSizes.needleOverhang;
+  double get _needleOuter => geometry.outerRadius + GainerSizes.needleOverhang;
 
   Rect get _bandRect => Rect.fromCircle(center: _centre, radius: _radius);
 
   /// Winkel bei Anteil [share].
   static double _angle(double share) => _start + _sweep * share;
 
-  static Offset _point(double angle, double radius) =>
+  Offset _point(double angle, double radius) =>
       _centre + Offset(math.cos(angle), math.sin(angle)) * radius;
 
   @override
@@ -328,5 +403,6 @@ class _ArcPainter extends CustomPainter {
   bool shouldRepaint(_ArcPainter old) =>
       old.progress != progress ||
       old.exceeded != exceeded ||
+      old.geometry != geometry ||
       old.colors != colors;
 }

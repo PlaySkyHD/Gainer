@@ -33,7 +33,9 @@ Widget _summary({
   bool exceeded = false,
   bool withTarget = true,
   String? secondary,
+  bool compact = false,
 }) => GainerNutritionSummary(
+  compact: compact,
   ringKey: const ValueKey('ring'),
   centreKey: const ValueKey('centre'),
   eaten: exceeded ? '2.712' : '1.264',
@@ -393,5 +395,130 @@ void main() {
       const GainerProgressBar(consumed: 3, target: 2, warnWhenExceeded: false),
     );
     expect(tester.widget<GainerScale>(find.byType(GainerScale)).progress, 1);
+  });
+
+  group('kompakt für die Übersicht (Council R4 N5)', () {
+    setUpAll(loadGainerFonts);
+
+    testWidgets('Textgröße 1,0: kompakter Bogen, engere Abstände', (
+      tester,
+    ) async {
+      await _pump(tester, _summary(), width: 393);
+      final regular = tester.getSize(find.byType(GainerNutritionSummary));
+      await _pump(tester, _summary(compact: true), width: 393);
+      expect(
+        tester.widget<GainerCalorieArc>(find.byType(GainerCalorieArc)).geometry,
+        GainerCalorieArcGeometry.compact,
+      );
+      expect(
+        tester.getSize(find.byType(GainerCalorieArc)),
+        GainerCalorieArcGeometry.compact.size,
+      );
+      final compact = tester.getSize(find.byType(GainerNutritionSummary));
+      // Bogen 28 pt niedriger, Abstände um die Haarlinie je 4 pt enger.
+      expect(regular.height - compact.height, greaterThanOrEqualTo(28 + 8));
+      // Summen weiter rechts vom Bogen, senkrecht mittig zu M.
+      final arc = tester.getRect(find.byType(GainerCalorieArc));
+      final eaten = tester.getRect(find.text('gegessen'));
+      expect(eaten.left, greaterThanOrEqualTo(arc.right + 16 - 0.5));
+      final totals = tester.getRect(
+        find.bySemanticsLabel(
+          '1.264 Kilokalorien gegessen, Ziel 2.400 Kilokalorien',
+        ),
+      );
+      expect(totals.center.dy, moreOrLessEquals(arc.top + 84, epsilon: 1));
+    });
+
+    testWidgets('ohne compact bleibt der große Bogen (Essen-Tab)', (
+      tester,
+    ) async {
+      await _pump(tester, _summary(), width: 393);
+      expect(
+        tester.getSize(find.byType(GainerCalorieArc)),
+        GainerCalorieArc.size,
+      );
+    });
+
+    for (final (scale, size) in [
+      (1.09, GainerCalorieArcGeometry.compact.size),
+      (1.1, GainerCalorieArc.size),
+      (1.29, GainerCalorieArc.size),
+    ]) {
+      testWidgets('Textgröße $scale: Bogen $size', (tester) async {
+        await _pump(tester, _summary(compact: true), textScale: scale);
+        expect(GainerNutritionSummary.compactArcUntil, 1.1);
+        expect(tester.getSize(find.byType(GainerCalorieArc)), size);
+      });
+    }
+
+    for (final width in [320.0, 393.0]) {
+      for (final scale in [1.0, 1.09]) {
+        for (final (rest, exceeded, word) in [
+          ('1.136', false, 'kcal übrig'),
+          ('9.999', false, 'kcal übrig'),
+          ('120', true, 'über Ziel'),
+        ]) {
+          testWidgets('Mitte $rest passt in den kompakten Bogen auf $width pt '
+              'bei $scale', (tester) async {
+            await _pump(
+              tester,
+              GainerNutritionSummary(
+                compact: true,
+                eaten: exceeded ? '2.520' : '1.264',
+                target: '2.400',
+                remaining: rest,
+                exceeded: exceeded,
+                progress: exceeded ? 1.05 : 0.527,
+                centreKey: const ValueKey('centre'),
+                macros: const [],
+              ),
+              width: width,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            const geometry = GainerCalorieArcGeometry.compact;
+            final m =
+                tester.getTopLeft(find.byType(GainerCalorieArc)) +
+                geometry.centre;
+            final number = tester.getRect(find.byKey(const ValueKey('centre')));
+            final below = tester.getRect(
+              exceeded
+                  ? find.widgetWithText(GainerWarningText, word)
+                  : find.text(word),
+            );
+            for (final rect in [number, below]) {
+              for (final corner in [
+                rect.topLeft,
+                rect.topRight,
+                rect.bottomLeft,
+                rect.bottomRight,
+              ]) {
+                // 4 pt Luft zum inneren Bandrand (65 pt).
+                expect(
+                  (corner - m).distance,
+                  lessThanOrEqualTo(geometry.innerRadius - 4),
+                  reason: '$corner zu weit von $m',
+                );
+              }
+            }
+            expect(number.center.dy, moreOrLessEquals(m.dy - 8, epsilon: 1));
+          });
+        }
+      }
+    }
+
+    for (final scale in [1.09, 1.29, 2.0]) {
+      testWidgets('kompakt: kein Überlauf auf 320 pt bei Textgröße $scale', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          _summary(compact: true),
+          width: 320,
+          textScale: scale,
+        );
+        _expectNothingCut(tester);
+      });
+    }
   });
 }
