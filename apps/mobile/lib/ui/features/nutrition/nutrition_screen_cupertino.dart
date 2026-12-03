@@ -51,6 +51,7 @@ const _addSeveralLabel = 'Mehrere hinzufügen';
 const _addSeveralHint = 'Das Fenster bleibt nach jedem Eintrag offen.';
 const _addSaltLabel = 'Salz hinzufügen';
 const _recentLabel = 'Zuletzt verwendet';
+const _undoLabel = 'Rückgängig';
 
 /// Nach so langer Zeit im Hintergrund zeigt das Tagebuch wieder heute.
 const _returnToTodayAfter = Duration(minutes: 30);
@@ -237,7 +238,29 @@ class _NutritionScreenState extends State<NutritionScreen> {
       NutritionStatusKind.info => null,
     };
     if (kind == null) return;
-    showGainerConfirmation(context, message, kind: kind);
+    // Das Rückgängig gilt genau dieser Meldung; die nächste Aktion setzt den
+    // Status des ViewModels zurück.
+    final undo = vm.statusUndo;
+    showGainerConfirmation(
+      context,
+      message,
+      kind: kind,
+      action: undo == null
+          ? null
+          : GainerConfirmationAction(
+              label: _undoLabel,
+              onPressed: () => unawaited(_undoAdded(undo)),
+            ),
+    );
+  }
+
+  /// „Rückgängig“ in der Bestätigung: entfernt genau die eben angelegten
+  /// Einträge. Ein abgewiesener Versuch steht im Tagebuch.
+  Future<void> _undoAdded(NutritionUndo undo) async {
+    final vm = widget.viewModel;
+    if (!await vm.undoAdded(undo)) {
+      vm.reportRejected(NutritionErrorOperation.diary);
+    }
   }
 
   void _onVisibility() {
@@ -2064,6 +2087,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             fatGrams: _saltPer100.fatGrams,
             saltGrams: _saltPer100.saltGrams,
           ),
+          feedback: NutritionAddFeedback(undoable: _addingMultiple),
         );
         if (saved) _saltAmount.clear();
         _closeAfterSave(saved);
@@ -2301,6 +2325,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           food,
           amountGrams: amount,
           pieces: pieces,
+          feedback: NutritionAddFeedback(undoable: _addingMultiple),
         );
         final multiple = _addingMultiple;
         _closeAfterSave(saved);
@@ -2322,18 +2347,18 @@ class _NutritionScreenState extends State<NutritionScreen> {
   }
 
   /// Trägt [food] in die gewählte Mahlzeit ein; ein manuell erfasstes
-  /// bleibt ohne Quelle. [successMessage] ersetzt die Standardbestätigung.
+  /// bleibt ohne Quelle. [feedback] bestimmt Bestätigung und Rückgängig.
   Future<bool> _addToDay(
     _FoodChoice food, {
     required double amountGrams,
     required double? pieces,
-    String? successMessage,
+    required NutritionAddFeedback feedback,
   }) => switch (food.food) {
     final found? => widget.viewModel.addFood(
       found,
       amountGrams: amountGrams,
       pieceCount: pieces,
-      successMessage: successMessage,
+      feedback: feedback,
     ),
     null => widget.viewModel.addManualEntry(
       productName: food.name,
@@ -2342,14 +2367,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
       per100Grams: food.per100Grams,
       pieceGrams: food.pieceGrams,
       pieceCount: pieces,
-      successMessage: successMessage,
+      feedback: feedback,
     ),
   };
 
   /// „+“ in „Zuletzt verwendet“: genau die Menge aus der Zeile in die
   /// gewählte Mahlzeit, ohne Mengenschritt. Die Bestätigung nennt Eintrag,
-  /// Menge und Mahlzeit und gibt Haptik; ohne „Mehrere hinzufügen“ schließt
-  /// das Sheet, sonst bleibt es auf der Liste.
+  /// Menge und Mahlzeit, gibt Haptik und bietet „Rückgängig“ an; ohne
+  /// „Mehrere hinzufügen“ schließt das Sheet, sonst bleibt es auf der Liste.
   Future<void> _quickAdd(_FoodChoice food) async {
     final grams = food.presetGrams;
     if (grams == null) return;
@@ -2358,9 +2383,12 @@ class _NutritionScreenState extends State<NutritionScreen> {
       food,
       amountGrams: grams,
       pieces: food.presetPieces,
-      successMessage:
-          '${food.name} · ${food.presetAmount} '
-          '${_toMealPhrase(meal)} hinzugefügt.',
+      feedback: NutritionAddFeedback(
+        message:
+            '${food.name} · ${food.presetAmount} '
+            '${_toMealPhrase(meal)} hinzugefügt.',
+        undoable: true,
+      ),
     );
     if (!mounted) return;
     _closeAfterSave(saved);
@@ -3537,6 +3565,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       id,
       vm.selectedMeal,
       portionScale: portion,
+      feedback: NutritionAddFeedback(undoable: _addingMultiple),
     );
     if (!context.mounted) return;
     if (added) {
@@ -3593,6 +3622,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ),
           pieceGrams: _nullable(_pieceGrams.text),
           pieceCount: _nullable(_pieceCount.text),
+          feedback: NutritionAddFeedback(undoable: _addingMultiple),
         );
         if (!mounted) return;
         // Beim Schließen leert _resetEntrySheet; nur im Mehrfachmodus bleibt

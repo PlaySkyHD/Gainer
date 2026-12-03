@@ -2,7 +2,7 @@
 
 ### Requirement: Mehrere hinzufügen
 
-Langes Drücken auf „+“ im Kopf einer Mahlzeit oder auf das Plus der Ernährung SHALL „Mehrere hinzufügen“ anbieten; VoiceOver SHALL die Aktion am „+“ einer Mahlzeit finden. Ein Schalter „Mehrere hinzufügen“ am Ende der Startseite SHALL den Modus ein- und ausschalten. In diesem Modus SHALL das Sheet nach jedem erfolgreichen Eintrag offen bleiben, zur Seite zurückkehren, von der das Lebensmittel kam, die Suche leeren und den Eintrag bestätigen. „Fertig“ im Kopf SHALL das Sheet schließen.
+Langes Drücken auf „+“ im Kopf einer Mahlzeit oder auf das Plus der Ernährung SHALL „Mehrere hinzufügen“ anbieten; VoiceOver SHALL die Aktion am „+“ einer Mahlzeit finden. Ein Schalter „Mehrere hinzufügen“ am Ende der Startseite SHALL den Modus schalten. In diesem Modus SHALL das Sheet nach jedem erfolgreichen Eintrag offen bleiben, zur Seite zurückkehren, von der das Lebensmittel kam, die Suche leeren und den Eintrag mit „Rückgängig“ bestätigen. „Fertig“ im Kopf SHALL das Sheet schließen.
 
 #### Scenario: Zwei Lebensmittel zum Mittagessen
 - **GIVEN** der Nutzer drückt lange auf „+“ im Kopf des Mittagessens und wählt „Mehrere hinzufügen“
@@ -37,6 +37,20 @@ Die Startseite des Sheets SHALL von der Suche ausgehen: oben die Mahlzeit-Auswah
 - **GIVEN** es gibt mehr als fünf zuletzt verwendete Lebensmittel
 - **WHEN** der Nutzer die Startseite ansieht
 - **THEN** ist „Zuletzt verwendet“ eine Überschrift, die Namen der Lebensmittel stehen in 600 und „Alle anzeigen ›“ in 500 mit Chevron
+
+### Requirement: Direkte Aktionen bei Gerichten und Vorlagen
+
+Gespeicherte Gerichte SHALL im Hinzufügen-Sheet je eine tonale Werkzeugtaste „+“ (44 × 44 pt) zeigen, die das Gericht in Standardportion zur gewählten Mahlzeit hinzufügt; ein Tipp auf die Zeile öffnet die Portion, langes Drücken „Bearbeiten“. Darunter steht „Neues Gericht anlegen“. „Gerichte und Vorlagen“ SHALL „Heute als Vorlage speichern“ (an anderen Tagen mit Datum) anbieten, ohne Einträge deaktiviert mit Grund. Anleitungen, die auf das Menü „…“ verweisen, MUST entfallen.
+
+#### Scenario: Gericht bearbeiten
+- **GIVEN** das gespeicherte Gericht „Overnight Oats“
+- **WHEN** der Nutzer im Hinzufügen-Sheet „Gespeicherte Gerichte“ öffnet, lange auf „Overnight Oats“ drückt und „Bearbeiten“ wählt
+- **THEN** öffnet der Editor des Gerichts, ohne Umweg über das Menü „…“, und der Tag bleibt unverändert
+
+#### Scenario: Gericht mit Plus hinzufügen
+- **GIVEN** das Hinzufügen-Sheet für das Frühstück zeigt „Gespeicherte Gerichte“ mit „Overnight Oats“ (Portion 1×)
+- **WHEN** der Nutzer auf „+“ neben „Overnight Oats“ tippt
+- **THEN** stehen seine Bestandteile in Standardportion im Frühstück, das Sheet schließt, und die Bestätigung bietet „Rückgängig“ an; VoiceOver nennt die Taste „Overnight Oats, 1 Portion, zum Frühstück hinzufügen“
 
 ## ADDED Requirements
 
@@ -77,3 +91,27 @@ Der Mengenschritt SHALL unter Kalorien und Protein die Makros der gewählten Men
 - **GIVEN** ein Lebensmittel kennt nur Kohlenhydrate
 - **WHEN** der Mengenschritt öffnet
 - **THEN** steht nur „Kohlenhydrate“ mit Farbmarke in der Zeile
+
+### Requirement: Rückgängig nach schnellem Hinzufügen
+
+Fügt der Nutzer ohne Zwischenschritt hinzu („+“ in „Zuletzt verwendet“, „+“ bei einem gespeicherten Gericht, „Wie gestern · Übernehmen“) oder im Modus „Mehrere hinzufügen“, SHALL die Bestätigung „Rückgängig“ anbieten. „Rückgängig“ SHALL genau die dabei angelegten Einträge über den gewohnten Lösch-Pfad entfernen, auch nach einem Tageswechsel, und das bestätigen; ein zweiter Tipp MUST NOT mehr entfernen. Ein einzelner Eintrag über den Mengenschritt bleibt ohne Aktion.
+
+#### Scenario: Skyr zurücknehmen
+- **GIVEN** heute steht schon „Skyr natur · 250 g“ in den Snacks
+- **WHEN** der Nutzer Skyr über „+“ in „Zuletzt verwendet“ erneut hinzufügt und in der Bestätigung „Rückgängig“ tippt
+- **THEN** steht nur der frühere Skyr in den Snacks, und „Eintrag entfernt.“ erscheint
+
+#### Scenario: Wie gestern zurücknehmen
+- **GIVEN** das Frühstück von heute ist leer, gestern gab es Hühnerei und Haferflocken
+- **WHEN** der Nutzer bei „Wie gestern“ „Übernehmen“ und danach in der Bestätigung „Rückgängig“ tippt
+- **THEN** sind beide übernommenen Einträge wieder weg, „2 Einträge entfernt.“ erscheint, und „Wie gestern“ steht wieder im Frühstück
+
+#### Scenario: Letzten von mehreren zurücknehmen
+- **GIVEN** das Sheet ist im Modus „Mehrere hinzufügen“, Skyr und danach Nudeln sind hinzugefügt
+- **WHEN** der Nutzer in der Bestätigung zu den Nudeln „Rückgängig“ tippt
+- **THEN** sind nur die Nudeln entfernt, Skyr bleibt, und das Sheet bleibt offen
+
+#### Scenario: Doppeltipp
+- **GIVEN** die Bestätigung eines schnellen Hinzufügens zeigt „Rückgängig“
+- **WHEN** der Nutzer zweimal schnell darauf tippt
+- **THEN** wird genau einmal entfernt, und es erscheint kein Fehler
