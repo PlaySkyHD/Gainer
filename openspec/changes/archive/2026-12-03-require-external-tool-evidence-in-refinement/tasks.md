@@ -4,4 +4,4 @@
 
 ## 2. Validierung
 
-- [ ] 2.1 `python3 scripts/check_skill_layers.py`, `python3 -m unittest discover -s tests/skills -p 'test_*.py'` und `openspec validate --strict` grün; Change im selben PR archivieren und `openspec validate --specs --strict` grün.
+- [x] 2.1 `python3 scripts/check_skill_layers.py`, `python3 -m unittest discover -s tests/skills -p 'test_*.py'` und `openspec validate --strict` grün; Change im selben PR archivieren und `openspec validate --specs --strict` grün.
