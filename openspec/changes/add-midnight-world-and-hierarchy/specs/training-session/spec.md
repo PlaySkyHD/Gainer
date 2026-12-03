@@ -177,6 +177,11 @@ Der Fehlwerte-Dialog SHALL wie in „Training beenden mit Fehlwerte-Dialog“ au
 - **WHEN** sie erscheint und der Nutzer den Inhalt nach oben schiebt
 - **THEN** ist „Fertig“ ohne Scrollen vollständig sichtbar, bleibt beim Scrollen fest unten stehen und schließt die Zusammenfassung
 
+#### Scenario: Titel bei großer Schrift
+- **GIVEN** Textgröße 2 auf 320 pt
+- **WHEN** die Zusammenfassung erscheint
+- **THEN** wächst „Stark gemacht!“ höchstens 1,5-fach und bricht nur zwischen den Wörtern um
+
 ## ADDED Requirements
 
 ### Requirement: Aktive Übung als Jetzt-Karte

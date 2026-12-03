@@ -4,11 +4,13 @@
 // und der aktuelle Satz samt „Notiz zum Satz“ steht auch auf 320 pt im
 // ersten Bild. Gemessen mit den echten Schriften.
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
+import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
 import '../core/real_fonts.dart';
 import 'training_test_support.dart';
@@ -174,5 +176,47 @@ void main() {
       tester.getRect(find.text('zuletzt 95 × 8')).height,
       closeTo(_lineHeight(GainerTypography.footnote, 1.5), 0.5),
     );
+  });
+
+  testWidgets('der Titel der Zusammenfassung bricht bei 2,0 auf 320 pt '
+      'nicht mitten im Wort um', (tester) async {
+    final workout = await tester.runAsync(
+      () => harness.seedWorkout(
+        title: 'Ganzkörper A',
+        start: DateTime.utc(2026, 10, 17, 8),
+        end: DateTime.utc(2026, 10, 17, 9),
+        blocks: [
+          _squat('b1', const [
+            LoggedSet(setId: 's1', weightKg: 95, repetitions: 8),
+          ]),
+        ],
+      ),
+    );
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      trainingTestApp(
+        textScale: 2,
+        home: WorkoutSummaryScreen(
+          repository: harness.repository,
+          workoutId: workout!.workoutId,
+        ),
+      ),
+    );
+    await settle(tester);
+
+    const title = 'Stark gemacht!';
+    final paragraph = tester.renderObject<RenderParagraph>(find.text(title));
+    final word = paragraph.getBoxesForSelection(
+      TextSelection(
+        baseOffset: title.indexOf('gemacht'),
+        extentOffset: title.length,
+      ),
+    );
+    // Alle Teile von „gemacht!“ stehen in einer Zeile.
+    expect(word.map((box) => box.top).toSet(), hasLength(1));
+    expect(tester.takeException(), isNull);
   });
 }

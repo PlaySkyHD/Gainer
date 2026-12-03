@@ -292,11 +292,16 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           ),
         ),
         const SizedBox(height: GainerSpacing.m),
-        Text(
-          'Stark gemacht!',
-          textAlign: TextAlign.center,
-          style: GainerTypography.largeTitle.copyWith(
-            color: colors.primaryText,
+        // Wie die übrigen Titel höchstens 1,5-fach: Bei 2,0 bräche
+        // „gemacht!“ auf 320 pt sonst mitten im Wort um.
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.5,
+          child: Text(
+            'Stark gemacht!',
+            textAlign: TextAlign.center,
+            style: GainerTypography.largeTitle.copyWith(
+              color: colors.primaryText,
+            ),
           ),
         ),
         const SizedBox(height: GainerSpacing.xxs),
