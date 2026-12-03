@@ -373,6 +373,50 @@ void main() {
         '120',
       );
     });
+
+    testWidgets('clearing the count to type a new one keeps the group open; '
+        'typing grams still closes it', (tester) async {
+      await _pump(tester);
+      await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nutrition-piece-toggle')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('nutrition-piece-grams')),
+        '60',
+      );
+      await tester.pumpAndSettle();
+      final count = find.byKey(const ValueKey('piece-count-field'));
+      expect(tester.widget<CupertinoTextField>(count).controller!.text, '1');
+
+      // „1“ löschen, um „2“ zu tippen: Feld und Gruppe bleiben.
+      await tester.enterText(count, '');
+      await tester.pumpAndSettle();
+      expect(count, findsOneWidget);
+      expect(find.byKey(const ValueKey('nutrition-piece-grams')), findsOne);
+      await tester.enterText(count, '2');
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('nutrition-piece-result')),
+          matching: find.text('= 120 g'),
+        ),
+        findsOneWidget,
+      );
+
+      // Wer statt der Anzahl Gramm tippt, gibt die Menge nicht mehr in
+      // Stück an.
+      await tester.enterText(count, '');
+      await tester.pumpAndSettle();
+      final amount = find.byKey(const ValueKey('nutrition-entry-amount'));
+      await tester.enterText(amount, '150');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('nutrition-piece-grams')), findsNothing);
+      expect(count, findsNothing);
+      expect(tester.widget<CupertinoTextField>(amount).controller!.text, '150');
+    });
   });
 
   group('Fußnoten und Großschrift', () {

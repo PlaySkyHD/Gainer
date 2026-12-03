@@ -94,15 +94,17 @@ class _NutritionAveragesEntryState extends State<NutritionAveragesEntry> {
     final colors = GainerDesign.colorsOf(context);
     final shown = overview.week.hasData ? overview.week : overview.month;
     final hasData = shown.hasData;
+    final protein = shown.averageProteinGrams;
+    final proteinText = protein == null ? '' : ' · Protein ${_grams(protein)}';
+    final proteinSpoken = protein == null ? '' : ', Protein ${_grams(protein)}';
     final summary = hasData
-        ? 'Ø ${shown.windowDays} Tage ${_kcal(shown.averageKilocalories!)} kcal'
-              '${shown.averageProteinGrams == null ? '' : ' · Protein ${_grams(shown.averageProteinGrams)}'}'
+        ? 'Ø ${shown.windowDays} Tage '
+              '${_kcal(shown.averageKilocalories!)} kcal$proteinText'
         : 'Noch keine Einträge';
     // VoiceOver liest „Ø“ nicht verständlich vor; die Ansage schreibt aus.
     final spoken = hasData
         ? 'Durchschnitt der letzten ${shown.windowDays} Tage: '
-              '${_kcal(shown.averageKilocalories!)} Kilokalorien'
-              '${shown.averageProteinGrams == null ? '' : ', Protein ${_grams(shown.averageProteinGrams)}'}'
+              '${_kcal(shown.averageKilocalories!)} Kilokalorien$proteinSpoken'
         : 'Durchschnitt, noch keine Einträge';
     // Ruhige Verweiszeile unter dem Panel (Spec 9.4): Wert in `meta`, ein
     // Chevron in Steuerfarbe zeigt den Weg zur Durchschnittsseite.

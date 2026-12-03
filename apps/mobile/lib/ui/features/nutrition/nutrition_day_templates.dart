@@ -91,6 +91,11 @@ class _SaveTemplateSheetState extends State<SaveTemplateSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
+    final save = _canSave
+        ? () => Navigator.of(
+            context,
+          ).pop<SaveTemplateChoice>(SaveAsNewTemplate(_name.text.trim(), _kind))
+        : null;
     // So hoch wie der Inhalt; lange Listen scrollen.
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -104,11 +109,7 @@ class _SaveTemplateSheetState extends State<SaveTemplateSheet> {
               ? GainerPillButton(
                   key: const ValueKey('template-save'),
                   label: 'Sichern',
-                  onPressed: _canSave
-                      ? () => Navigator.of(context).pop<SaveTemplateChoice>(
-                          SaveAsNewTemplate(_name.text.trim(), _kind),
-                        )
-                      : null,
+                  onPressed: save,
                 )
               : null,
         ),

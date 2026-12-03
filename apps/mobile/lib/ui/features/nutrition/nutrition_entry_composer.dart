@@ -518,162 +518,162 @@ class _AmountStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    final pieceGrams = food.pieceGrams;
     final source = switch (food.source) {
       final value? => _sourceName(value),
       null => null,
     };
     return ListenableBuilder(
       listenable: Listenable.merge([grams, pieces]),
-      builder: (context, _) {
-        final amount = _amountGrams();
-        final portion = amount == null
-            ? null
-            : food.per100Grams.scaled(amount / 100);
-        final kcal = portion?.kilocalories;
-        // Protein nur, wenn das Lebensmittel einen Wert hat.
-        final knowsProtein = food.per100Grams.proteinGrams != null;
-        final protein = portion?.proteinGrams;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: GainerSpacing.xxs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    food.name,
-                    key: const ValueKey('nutrition-amount-food'),
-                    style: GainerTypography.titleLarge.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _per100Subtitle(
-                      brand: food.brand,
-                      per100Grams: food.per100Grams,
-                      pieceGrams: food.pieceGrams,
-                    ),
-                    style: GainerTypography.meta.copyWith(
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            // Kalorien und Protein für diese Menge über der Zahl (Spec 9.5),
-            // als Anzeigen in Mono.
-            _AmountFigures(
-              kcal: kcal == null ? null : _fmtKcal(kcal),
-              protein: !knowsProtein || protein == null
-                  ? null
-                  : _fmtGrams(protein),
-              showProtein: knowsProtein,
-            ),
-            const SizedBox(height: GainerSpacing.m),
-            if (pieceGrams != null) ...[
-              GainerSegmentedControl<bool>(
-                key: const ValueKey('nutrition-amount-unit'),
-                options: const {false: 'Gramm', true: 'Stück'},
-                value: inPieces,
-                onChanged: onUnitChanged,
-              ),
-              const SizedBox(height: GainerSpacing.s),
-            ],
-            GainerCard(
-              key: ValueKey(
-                inPieces ? 'nutrition-entry-pieces' : 'nutrition-amount-card',
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: GainerSpacing.s,
-                vertical: GainerSpacing.m,
-              ),
-              child: Row(
-                children: [
-                  GainerStepperButton(
-                    key: ValueKey(inPieces ? 'piece-minus' : 'amount-minus'),
-                    icon: CupertinoIcons.minus,
-                    semanticLabel: inPieces
-                        ? 'Ein Stück weniger'
-                        : '10 Gramm weniger',
-                    onStep: () => inPieces ? _stepPieces(-1) : _stepGrams(-10),
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _BigNumberField(
-                          key: ValueKey(
-                            inPieces
-                                ? 'piece-count-field'
-                                : 'nutrition-entry-amount',
-                          ),
-                          controller: inPieces ? pieces : grams,
-                          semanticLabel: inPieces
-                              ? 'Anzahl in Stück'
-                              : 'Menge in Gramm',
-                        ),
-                        // In Stück steht die Menge in Gramm gleich mit
-                        // dabei; so bleibt der Schritt in beiden Einheiten
-                        // gleich aufgebaut.
-                        Text(
-                          inPieces
-                              ? (amount == null
-                                    ? 'Stück'
-                                    : 'Stück · ${_fmtGrams(amount)} g')
-                              : 'Gramm',
-                          key: const ValueKey('nutrition-amount-unit-label'),
-                          textAlign: TextAlign.center,
-                          style: GainerTypography.label.copyWith(
-                            color: colors.secondaryText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  GainerStepperButton(
-                    key: ValueKey(inPieces ? 'piece-plus' : 'amount-plus'),
-                    icon: CupertinoIcons.plus,
-                    semanticLabel: inPieces
-                        ? 'Ein Stück mehr'
-                        : '10 Gramm mehr',
-                    onStep: () => inPieces ? _stepPieces(1) : _stepGrams(10),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: GainerSpacing.l),
-            GainerPillButton(
-              key: const ValueKey('nutrition-amount-add'),
-              label: actionLabel,
-              // Bei großer Schrift bricht die Beschriftung um; ein „+“ stünde
-              // dann allein neben dem Text.
-              icon: _largeText(context, 1.5) ? null : CupertinoIcons.add,
-              expand: true,
-              isLoading: busy,
-              onPressed: amount == null ? null : onSubmit,
-            ),
-            if (source != null) ...[
-              const SizedBox(height: GainerSpacing.m),
+      builder: (context, _) => _content(context, source),
+    );
+  }
+
+  /// Der Schritt für die aktuelle Eingabe; baut bei jeder Änderung neu.
+  Widget _content(BuildContext context, String? source) {
+    final colors = GainerDesign.colorsOf(context);
+    final pieceGrams = food.pieceGrams;
+    final amount = _amountGrams();
+    final portion = amount == null
+        ? null
+        : food.per100Grams.scaled(amount / 100);
+    final kcal = portion?.kilocalories;
+    // Protein nur, wenn das Lebensmittel einen Wert hat.
+    final knowsProtein = food.per100Grams.proteinGrams != null;
+    final protein = portion?.proteinGrams;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                'Quelle: $source',
-                key: const ValueKey('nutrition-amount-source'),
-                textAlign: TextAlign.center,
-                style: GainerTypography.caption.copyWith(
+                food.name,
+                key: const ValueKey('nutrition-amount-food'),
+                style: GainerTypography.titleLarge.copyWith(
+                  color: colors.primaryText,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _per100Subtitle(
+                  brand: food.brand,
+                  per100Grams: food.per100Grams,
+                  pieceGrams: food.pieceGrams,
+                ),
+                style: GainerTypography.meta.copyWith(
                   color: colors.secondaryText,
                 ),
               ),
             ],
-          ],
-        );
-      },
+          ),
+        ),
+        const SizedBox(height: GainerSpacing.m),
+        // Kalorien und Protein für diese Menge über der Zahl (Spec 9.5),
+        // als Anzeigen in Mono.
+        _AmountFigures(
+          kcal: kcal == null ? null : _fmtKcal(kcal),
+          protein: !knowsProtein || protein == null ? null : _fmtGrams(protein),
+          showProtein: knowsProtein,
+        ),
+        const SizedBox(height: GainerSpacing.m),
+        if (pieceGrams != null) ...[
+          GainerSegmentedControl<bool>(
+            key: const ValueKey('nutrition-amount-unit'),
+            options: const {false: 'Gramm', true: 'Stück'},
+            value: inPieces,
+            onChanged: onUnitChanged,
+          ),
+          const SizedBox(height: GainerSpacing.s),
+        ],
+        _amountCard(context, amount),
+        const SizedBox(height: GainerSpacing.l),
+        GainerPillButton(
+          key: const ValueKey('nutrition-amount-add'),
+          label: actionLabel,
+          // Bei großer Schrift bricht die Beschriftung um; ein „+“ stünde
+          // dann allein neben dem Text.
+          icon: _largeText(context, 1.5) ? null : CupertinoIcons.add,
+          expand: true,
+          isLoading: busy,
+          onPressed: amount == null ? null : onSubmit,
+        ),
+        if (source != null) ...[
+          const SizedBox(height: GainerSpacing.m),
+          Text(
+            'Quelle: $source',
+            key: const ValueKey('nutrition-amount-source'),
+            textAlign: TextAlign.center,
+            style: GainerTypography.caption.copyWith(
+              color: colors.secondaryText,
+            ),
+          ),
+        ],
+      ],
     );
+  }
+
+  /// Minus, die große Zahl mit ihrer Einheit und Plus, in Gramm oder Stück.
+  Widget _amountCard(BuildContext context, double? amount) {
+    final colors = GainerDesign.colorsOf(context);
+    return GainerCard(
+      key: ValueKey(
+        inPieces ? 'nutrition-entry-pieces' : 'nutrition-amount-card',
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: GainerSpacing.s,
+        vertical: GainerSpacing.m,
+      ),
+      child: Row(
+        children: [
+          GainerStepperButton(
+            key: ValueKey(inPieces ? 'piece-minus' : 'amount-minus'),
+            icon: CupertinoIcons.minus,
+            semanticLabel: inPieces ? 'Ein Stück weniger' : '10 Gramm weniger',
+            onStep: () => inPieces ? _stepPieces(-1) : _stepGrams(-10),
+          ),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _BigNumberField(
+                  key: ValueKey(
+                    inPieces ? 'piece-count-field' : 'nutrition-entry-amount',
+                  ),
+                  controller: inPieces ? pieces : grams,
+                  semanticLabel: inPieces
+                      ? 'Anzahl in Stück'
+                      : 'Menge in Gramm',
+                ),
+                Text(
+                  _unitLabel(amount),
+                  key: const ValueKey('nutrition-amount-unit-label'),
+                  textAlign: TextAlign.center,
+                  style: GainerTypography.label.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          GainerStepperButton(
+            key: ValueKey(inPieces ? 'piece-plus' : 'amount-plus'),
+            icon: CupertinoIcons.plus,
+            semanticLabel: inPieces ? 'Ein Stück mehr' : '10 Gramm mehr',
+            onStep: () => inPieces ? _stepPieces(1) : _stepGrams(10),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// In Stück steht die Menge in Gramm gleich mit dabei; so bleibt der
+  /// Schritt in beiden Einheiten gleich aufgebaut.
+  String _unitLabel(double? amount) {
+    if (!inPieces) return 'Gramm';
+    if (amount == null) return 'Stück';
+    return 'Stück · ${_fmtGrams(amount)} g';
   }
 }
 
@@ -876,23 +876,33 @@ class _PieceDisclosure extends StatefulWidget {
 class _PieceDisclosureState extends State<_PieceDisclosure> {
   late bool _open = widget.pieceCount.text.trim().isNotEmpty;
 
+  /// Zuletzt gesehene Menge; eine Änderung nur der Auswahl ist kein Tippen.
+  late String _amountText = widget.amount.text;
+
   bool get _weightValid => (_parse(widget.pieceGrams.text) ?? 0) > 0;
 
   @override
   void initState() {
     super.initState();
-    widget.pieceCount.addListener(_countChanged);
+    widget.amount.addListener(_amountChanged);
   }
 
   @override
   void dispose() {
-    widget.pieceCount.removeListener(_countChanged);
+    widget.amount.removeListener(_amountChanged);
     super.dispose();
   }
 
-  /// Gramm getippt: Die Anzahl ist weg, also auch die Angabe in Stück.
-  void _countChanged() {
-    if (_open && _weightValid && widget.pieceCount.text.trim().isEmpty) {
+  /// Gramm getippt: Ohne gültige Anzahl ist die Menge ein Feld in Gramm, und
+  /// wer dort tippt, gibt sie nicht mehr in Stück an. Eine geleerte Anzahl
+  /// allein schließt nichts, sonst verschwände das Feld beim Neutippen.
+  /// Mit gültiger Anzahl setzt nur [_syncPieceAmount] die Menge.
+  void _amountChanged() {
+    final text = widget.amount.text;
+    if (text == _amountText) return;
+    _amountText = text;
+    final countValid = (_parse(widget.pieceCount.text) ?? 0) > 0;
+    if (_open && _weightValid && !countValid) {
       setState(() => _open = false);
     }
   }

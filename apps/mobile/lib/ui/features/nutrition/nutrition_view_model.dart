@@ -254,20 +254,27 @@ class NutritionViewModel extends ChangeNotifier {
 
   /// Übernimmt die Einträge von [meal] vom Tag in
   /// [NutritionSnapshot.previousMeals] in dieselbe Mahlzeit heute.
-  /// [successMessage] bestätigt das Ergebnis.
+  /// [successMessage] bestätigt das Ergebnis. Ist die Mahlzeit dort
+  /// inzwischen leer, lädt der Tag neu (der veraltete Vorschlag verschwindet),
+  /// [emptyMessage] steht im Tagebuch und das Ergebnis ist false.
   Future<bool> copyPreviousMeal(
     NutritionMeal meal, {
     required String successMessage,
+    required String emptyMessage,
   }) => _run(
     () async {
       final previous = snapshot?.previousMeals[meal];
-      if (previous == null) return;
-      await repository.copyMealFromDay(
-        fromDate: previous.localDate,
-        toDate: localDate,
-        meal: meal,
-      );
+      final copied = previous == null
+          ? 0
+          : await repository.copyMealFromDay(
+              fromDate: previous.localDate,
+              toDate: localDate,
+              meal: meal,
+            );
       await _refresh();
+      if (copied == 0) {
+        throw NutritionValidationException({'meal': emptyMessage});
+      }
       _status(successMessage, NutritionStatusKind.success);
     },
     saving: true,

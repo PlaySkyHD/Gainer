@@ -1,11 +1,12 @@
 import 'nutrition_averages_view.dart' show formatNutritionNumber;
 
-final _thousandsOnly = RegExp(r'^\d{1,3}(\.\d{3})+$');
+/// Tausenderpunkte ohne führende Null: „1.250“, aber nicht „0.250“.
+final _thousandsOnly = RegExp(r'^[1-9]\d{0,2}(\.\d{3})+$');
 
 /// Liest eine Zahleneingabe deutsch: Komma als Dezimalzeichen, Punkt als
 /// Tausendertrenner („2.400“, „1.234,5“). Ohne Komma gilt ein Punkt nur bei
-/// Dreiergruppen als Tausenderpunkt; sonst ist er ein Dezimalpunkt („82.4“),
-/// wie ihn eine englische Tastatur liefert.
+/// Dreiergruppen als Tausenderpunkt; sonst ist er ein Dezimalpunkt („82.4“,
+/// „0.250“), wie ihn eine englische Tastatur liefert.
 double? parseNutritionInput(String input) {
   final text = input.trim().replaceAll(' ', '');
   if (text.isEmpty) return null;

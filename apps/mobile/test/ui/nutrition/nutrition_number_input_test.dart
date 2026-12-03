@@ -13,6 +13,9 @@ void main() {
       ('1.5', 1.5),
       ('100', 100.0),
       (' 2 400 ', 2400.0),
+      // Eine führende Null ist kein Tausenderblock: „0.250“ sind 0,25.
+      ('0.250', 0.25),
+      ('1.250', 1250.0),
     ]) {
       test('reads "$input" as $expected', () {
         expect(parseNutritionInput(input), expected);

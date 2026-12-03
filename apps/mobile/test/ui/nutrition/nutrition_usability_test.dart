@@ -116,6 +116,41 @@ void main() {
       expect(row, findsNothing);
     });
 
+    testWidgets('a source meal emptied meanwhile is not reported as copied; '
+        'the stale row goes away', (tester) async {
+      final porridge = _entry(
+        'Haferflocken',
+        NutritionMeal.breakfast,
+        grams: 80,
+        kcal: 370,
+      );
+      late NutritionRepository repo;
+      final vm = await _pump(
+        tester,
+        seed: (repository) async {
+          repo = repository;
+          await repository.saveEntry(_yesterday, porridge);
+        },
+      );
+      final row = find.byKey(const ValueKey('meal-copy-breakfast'));
+      expect(row, findsOneWidget);
+
+      // Gestern wird anderswo geleert, die Zeile steht noch.
+      await repo.removeEntry(_yesterday, porridge.entryId);
+      await tester.tap(find.byKey(const ValueKey('nutrition-copy-meal')));
+      await tester.pumpAndSettle();
+
+      expect(vm.snapshot!.day.entries, isEmpty);
+      expect(vm.statusMessage, isNot('Frühstück wie gestern übernommen.'));
+      expect(vm.statusKind, isNot(NutritionStatusKind.success));
+      expect(find.text('Frühstück wie gestern übernommen.'), findsNothing);
+      expect(row, findsNothing);
+      expect(
+        find.text('Gestern steht unter Frühstück nichts mehr.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('an older day is named by its weekday', (tester) async {
       await _pump(
         tester,

@@ -627,16 +627,22 @@ class _NutritionScreenState extends State<NutritionScreen> {
   );
 
   /// Übernimmt die Mahlzeit vom Vortag; das Ergebnis erscheint in der
-  /// Karte, die Pille bestätigt es.
+  /// Karte, die Pille bestätigt es. Ist die Mahlzeit dort inzwischen leer,
+  /// sagt das Tagebuch es.
   Future<void> _copyPreviousMeal(
     NutritionViewModel vm,
     NutritionMeal meal,
     String title,
   ) async {
     final phrase = '${title[0].toLowerCase()}${title.substring(1)}';
+    // „Wie gestern“ → „Gestern“, „Wie am Freitag“ → „Am Freitag“.
+    final day = title.substring(title.indexOf(' ') + 1);
     final copied = await vm.copyPreviousMeal(
       meal,
       successMessage: '${_mealName(meal)} $phrase übernommen.',
+      emptyMessage:
+          '${day[0].toUpperCase()}${day.substring(1)} steht unter '
+          '${_mealName(meal)} nichts mehr.',
     );
     if (!copied) vm.reportRejected(NutritionErrorOperation.diary);
   }
@@ -1181,10 +1187,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
     bool multiple = false,
   }) {
     final atChoices = mode == _NutritionEntryMode.choices;
+    final title = switch (target) {
+      _ when !atChoices => mode.title,
+      MealDraftTarget() => 'Bestandteil hinzufügen',
+      _ => _addLabel,
+    };
     return GainerSheetHeader(
-      title: atChoices
-          ? (target is MealDraftTarget ? 'Bestandteil hinzufügen' : _addLabel)
-          : mode.title,
+      title: title,
       // „Fertig“ schließt das Hinzufügen mehrerer ab, gefüllt wie andere
       // Abschlüsse im Kopf. Seiten mit eigener Hauptaktion (Menge, Formular,
       // Scan) behalten ihre einzige gefüllte Kapsel; „Zurück“ führt zur
@@ -1268,10 +1277,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
       if (day) (mode: _NutritionEntryMode.label, label: 'Etikett scannen'),
       (mode: _NutritionEntryMode.manual, label: 'Manuell'),
     ];
-    final locked = [
-      for (final item in quick)
-        if (item.mode.needsOnline && !online) item.label,
-    ];
     // Kachel und Knopf im Suchfeld öffnen gleich die Kamera.
     final scanBarcode = !online || vm.isOnlineOperation
         ? null
@@ -1291,39 +1296,12 @@ class _NutritionScreenState extends State<NutritionScreen> {
         onBarcode: scanBarcode,
       ),
       const SizedBox(height: GainerSpacing.s),
-      _QuickActions(
-        actions: [
-          for (final item in quick)
-            (
-              key: ValueKey('nutrition-mode-${item.mode.name}'),
-              icon: item.mode.icon,
-              label: item.label,
-              // Ohne Online-Anbindung würde der Weg erst nach Scan oder Foto
-              // scheitern; der Grund steht unter den Kacheln.
-              onTap: !online && item.mode.needsOnline
-                  ? null
-                  : item.mode == _NutritionEntryMode.barcode
-                  ? scanBarcode
-                  : () => onSelectMode(item.mode),
-            ),
-        ],
+      ..._quickActionTiles(
+        quick,
+        online: online,
+        scanBarcode: scanBarcode,
+        onSelectMode: onSelectMode,
       ),
-      if (locked.isNotEmpty)
-        Padding(
-          key: const ValueKey('nutrition-mode-offline'),
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.xxs,
-            GainerSpacing.xs,
-            GainerSpacing.xxs,
-            0,
-          ),
-          child: Text(
-            '${_joinGerman(locked)}: $_needsConnectionLabel',
-            style: GainerTypography.label.copyWith(
-              color: GainerDesign.colorsOf(context).secondaryText,
-            ),
-          ),
-        ),
       // „Zuletzt verwendet“ direkt nach Suche und Wegen: das häufigste Ziel
       // („wie immer“) steht auch bei großer Schrift im ersten Ausschnitt.
       if (recent.isNotEmpty) ...[
@@ -1386,6 +1364,67 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ),
       ],
     ];
+  }
+
+  /// Kacheln der Startseite; darunter steht, welche Wege eine
+  /// Online-Anbindung brauchen, wenn sie fehlt.
+  List<Widget> _quickActionTiles(
+    List<({_NutritionEntryMode mode, String label})> quick, {
+    required bool online,
+    required VoidCallback? scanBarcode,
+    required ValueChanged<_NutritionEntryMode> onSelectMode,
+  }) {
+    final locked = [
+      for (final item in quick)
+        if (item.mode.needsOnline && !online) item.label,
+    ];
+    return [
+      _QuickActions(
+        actions: [
+          for (final item in quick)
+            (
+              key: ValueKey('nutrition-mode-${item.mode.name}'),
+              icon: item.mode.icon,
+              label: item.label,
+              onTap: _quickActionTap(
+                item.mode,
+                online: online,
+                scanBarcode: scanBarcode,
+                onSelectMode: onSelectMode,
+              ),
+            ),
+        ],
+      ),
+      if (locked.isNotEmpty)
+        Padding(
+          key: const ValueKey('nutrition-mode-offline'),
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.xxs,
+            GainerSpacing.xs,
+            GainerSpacing.xxs,
+            0,
+          ),
+          child: Text(
+            '${_joinGerman(locked)}: $_needsConnectionLabel',
+            style: GainerTypography.label.copyWith(
+              color: GainerDesign.colorsOf(context).secondaryText,
+            ),
+          ),
+        ),
+    ];
+  }
+
+  /// Ohne Online-Anbindung würde der Weg erst nach Scan oder Foto scheitern;
+  /// die Kachel ist dann aus, der Grund steht unter den Kacheln.
+  VoidCallback? _quickActionTap(
+    _NutritionEntryMode mode, {
+    required bool online,
+    required VoidCallback? scanBarcode,
+    required ValueChanged<_NutritionEntryMode> onSelectMode,
+  }) {
+    if (!online && mode.needsOnline) return null;
+    if (mode == _NutritionEntryMode.barcode) return scanBarcode;
+    return () => onSelectMode(mode);
   }
 
   List<Widget> _entryChildren(
@@ -1606,6 +1645,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     required bool canSave,
   }) {
     final quickMeal = onQuickAdd == null ? null : meal;
+    final quickAdd = canSave ? () => onQuickAdd!(choice) : null;
     return GainerListRow(
       key: ValueKey('nutrition-recent-${choice.name}'),
       title: choice.name,
@@ -1622,7 +1662,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               semanticLabel:
                   '${choice.name}, ${choice.presetAmountSpoken}, '
                   '${_toMealPhrase(quickMeal)} hinzufügen',
-              onPressed: canSave ? () => onQuickAdd!(choice) : null,
+              onPressed: quickAdd,
             ),
       onTap: canSave ? () => onSelect(choice) : null,
     );
@@ -1864,19 +1904,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ],
         )
       else
-        GainerPillButton(
-          key: const ValueKey('nutrition-barcode-scan'),
-          label: found != null
-              ? 'Erneut scannen'
-              : _addingMultiple
-              ? 'Nächsten Barcode scannen'
-              : 'Barcode scannen',
-          icon: CupertinoIcons.barcode_viewfinder,
-          variant: found != null
-              ? GainerPillVariant.tonal
-              : GainerPillVariant.filled,
-          expand: true,
-          isLoading: vm.isOnlineOperation,
+        _barcodeScanButton(
+          vm,
+          found: found != null,
           onPressed: canScan ? scan : null,
         ),
       if (!online)
@@ -1884,6 +1914,31 @@ class _NutritionScreenState extends State<NutritionScreen> {
       else
         _hint('Das Produkt wird in Open Food Facts gesucht.'),
     ];
+  }
+
+  /// Knopf zum Scannen; nach einem Treffer tonal als „Erneut scannen“.
+  Widget _barcodeScanButton(
+    NutritionViewModel vm, {
+    required bool found,
+    required VoidCallback? onPressed,
+  }) {
+    final String label;
+    if (found) {
+      label = 'Erneut scannen';
+    } else if (_addingMultiple) {
+      label = 'Nächsten Barcode scannen';
+    } else {
+      label = 'Barcode scannen';
+    }
+    return GainerPillButton(
+      key: const ValueKey('nutrition-barcode-scan'),
+      label: label,
+      icon: CupertinoIcons.barcode_viewfinder,
+      variant: found ? GainerPillVariant.tonal : GainerPillVariant.filled,
+      expand: true,
+      isLoading: vm.isOnlineOperation,
+      onPressed: onPressed,
+    );
   }
 
   /// Zählt geöffnete Hinzufügen-Sheets; ein Scan, der nach dem Schließen
@@ -4766,36 +4821,38 @@ class _TargetsSummary extends StatelessWidget {
                 onTap: onEdit,
               ),
             ]
-          : [
-              if (current.isCalculated) _calculatedRow(current),
-              GainerListRow(
-                key: const ValueKey('nutrition-targets-training'),
-                title: current.restDay == null ? 'Pro Tag' : 'Trainingstag',
-                subtitle: _line(current.trainingDay),
-                showChevron: true,
-                onTap: onEdit,
-              ),
-              if (current.restDay case final rest?)
-                GainerListRow(
-                  key: const ValueKey('nutrition-targets-rest'),
-                  title: 'Ruhetag',
-                  subtitle: _line(rest),
-                  showChevron: true,
-                  onTap: onEdit,
-                ),
-              GainerListRow(
-                title: 'Ballaststoffe',
-                value: '≥ ${_fmtGrams(current.effectiveFiberGrams)} g',
-                onTap: onEdit,
-              ),
-              GainerListRow(
-                title: 'Salz',
-                value: '≤ ${_fmtGrams(current.effectiveSaltGrams)} g',
-                onTap: onEdit,
-              ),
-            ],
+          : _targetRows(current),
     );
   }
+
+  List<Widget> _targetRows(NutritionTargetVersion current) => [
+    if (current.isCalculated) _calculatedRow(current),
+    GainerListRow(
+      key: const ValueKey('nutrition-targets-training'),
+      title: current.restDay == null ? 'Pro Tag' : 'Trainingstag',
+      subtitle: _line(current.trainingDay),
+      showChevron: true,
+      onTap: onEdit,
+    ),
+    if (current.restDay case final rest?)
+      GainerListRow(
+        key: const ValueKey('nutrition-targets-rest'),
+        title: 'Ruhetag',
+        subtitle: _line(rest),
+        showChevron: true,
+        onTap: onEdit,
+      ),
+    GainerListRow(
+      title: 'Ballaststoffe',
+      value: '≥ ${_fmtGrams(current.effectiveFiberGrams)} g',
+      onTap: onEdit,
+    ),
+    GainerListRow(
+      title: 'Salz',
+      value: '≤ ${_fmtGrams(current.effectiveSaltGrams)} g',
+      onTap: onEdit,
+    ),
+  ];
 }
 
 /// Hinweis unter dem Panel Tagesziel in Graphit: ein eigenes Panel mit
