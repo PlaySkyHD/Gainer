@@ -312,6 +312,37 @@ void main() {
       }
     });
 
+    // Einzelauswahl (Council R4 S11): Leere Kästchen lasen sich als
+    // Mehrfachauswahl. Nicht gewählte Welten zeigen rechts nichts, der Platz
+    // bleibt aber frei, damit Name und Beschreibung beim Wechsel nicht
+    // springen.
+    testWidgets('nicht gewählte Welten zeigen kein leeres Kästchen', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
+      );
+
+      for (final id in ['signal', 'mitternacht', 'iris']) {
+        final selected = id == 'mitternacht';
+        final square = find.descendant(
+          of: panel(id),
+          matching: find.byType(ColorWorldSelectionSquare),
+        );
+        expect(square, findsOneWidget, reason: id);
+        expect(
+          tester.getSize(square),
+          const Size.square(ColorWorldSelectionSquare.size),
+          reason: id,
+        );
+        final drawn = tester.widgetList<DecoratedBox>(
+          find.descendant(of: square, matching: find.byType(DecoratedBox)),
+        );
+        expect(drawn, hasLength(selected ? 1 : 0), reason: id);
+      }
+    });
+
     // Spec 8.3 gilt weiter: R5 D.7 nennt das Farbwelt-Panel nicht, seine
     // Kante bleibt in jeder Welt die Textfarbe.
     for (final (brightness, highContrast) in [

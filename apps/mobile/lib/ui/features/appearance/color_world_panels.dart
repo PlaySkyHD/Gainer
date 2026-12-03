@@ -47,7 +47,8 @@ class ColorWorldPanels extends StatelessWidget {
 }
 
 /// Panel einer Farbwelt, ganz tippbar mit Hervorhebung: links die Vorschau,
-/// in der Mitte Name und Kurzbeschreibung, rechts das Auswahlquadrat. Ab
+/// in der Mitte Name und Kurzbeschreibung, rechts beim gewählten Panel das
+/// Auswahlquadrat mit Haken (bei den anderen bleibt der Platz leer). Ab
 /// Textgröße [stackScale] steht die Vorschau über dem Text.
 ///
 /// Das gewählte Panel trägt seine Kante in Textfarbe mit 1,5 pt (Spec 8.3;
@@ -162,8 +163,11 @@ class _WorldLabel extends StatelessWidget {
   }
 }
 
-/// Auswahlquadrat 24 × 24: gewählt als Umkehrung mit Haken, sonst ein
-/// 1,5-pt-Rahmen in `control`. Wechselt sofort, ohne Animation (Spec 7).
+/// Auswahlquadrat 24 × 24: gewählt als Umkehrung mit Haken, sonst leer.
+/// Leere Kästchen lasen sich als Mehrfachauswahl (Council R4 S11); die
+/// Einzelauswahl zeigen nur der Haken und die Kante des gewählten Panels.
+/// Der Platz bleibt frei, damit der Text beim Wechsel nicht springt.
+/// Wechselt sofort, ohne Animation (Spec 7).
 class ColorWorldSelectionSquare extends StatelessWidget {
   const ColorWorldSelectionSquare({required this.selected, super.key});
 
@@ -176,29 +180,20 @@ class ColorWorldSelectionSquare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!selected) return const SizedBox.square(dimension: size);
     final colors = GainerDesign.colorsOf(context);
     return SizedBox.square(
       dimension: size,
-      child: selected
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.accent,
-                borderRadius: _radius,
-              ),
-              child: Center(
-                child: GainerGlyphIcon(
-                  GainerGlyph.squareCheck,
-                  size: 18,
-                  color: colors.onAccent,
-                ),
-              ),
-            )
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: _radius,
-                border: Border.all(color: colors.control, width: 1.5),
-              ),
-            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: colors.accent, borderRadius: _radius),
+        child: Center(
+          child: GainerGlyphIcon(
+            GainerGlyph.squareCheck,
+            size: 18,
+            color: colors.onAccent,
+          ),
+        ),
+      ),
     );
   }
 }
