@@ -7,7 +7,7 @@
 
 ### Requirement: Ernährungskarte
 
-Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdaten als Panel „ERNÄHRUNG“ zeigen: mit Ziel einen Kalorienbogen (270°, unten offen) mit den übrigen oder überschrittenen Kalorien in der Mitte, daneben gegessen und Ziel, darunter die Makros. Ab Textgröße 1,3 stehen stattdessen Leitzahl und Skala. Ohne Ziel steht nur die gegessene Menge ohne Grafik. Die Karte MUST keinen Durchschnitt über mehrere Tage zeigen. Ein Tipp öffnet den Tab „Essen“ für diesen Tag.
+Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdaten als Panel „ERNÄHRUNG“ zeigen: mit Ziel einen Kalorienbogen mit den übrigen oder überschrittenen Kalorien in der Mitte, daneben gegessen und Ziel, darunter die Makros; ab Textgröße 1,3 Leitzahl und Skala. Ohne Ziel steht nur die gegessene Menge. Ballaststoffe, Salz und die Einzelwerte stehen im Tab „Essen“. Die Karte MUST keinen Durchschnitt über mehrere Tage zeigen. Ein Tipp öffnet den Tab „Essen“ für diesen Tag.
 
 #### Scenario: Teil des Ziels gegessen
 - **GIVEN** am 14. wurden 2.350 kcal bei einem Ziel von 2.600 kcal erfasst
@@ -26,12 +26,12 @@ Die Ernährungskarte SHALL die Kalorien des Tages aus den lokalen Ernährungsdat
 
 ### Requirement: Farbige Makros in fester Reihenfolge
 
-Protein, Kohlenhydrate und Fett SHALL auf der Ernährungskarte der Übersicht in dieser Reihenfolge stehen: Farbmarke, Name, Wert und Balken in ihrer Domänenfarbe (Protein blau, Kohlenhydrate gelb, Fett pink), nie als Aktion oder Text. Über dem Ziel SHALL der Balken voll in Warnfarbe mit Kerbe stehen, dazu Warnsymbol und Text. Ist ein Makro vollständig erfasst und gibt es ein Ziel, SHALL darunter der Rest stehen („noch 60 g“, „12 g über Ziel“). Ab Textgröße 1,15 stehen die Makros als Zeilen.
+Protein, Kohlenhydrate und Fett SHALL auf der Ernährungskarte der Übersicht und der Tageskarte im Tab „Essen“ in dieser Reihenfolge und gleicher Form stehen: Farbmarke, Name, Wert und Balken in der Domänenfarbe, nie als Aktion oder Text. Über dem Ziel SHALL der Balken voll in Warnfarbe mit Kerbe stehen, dazu Warnsymbol und Text. Ist ein Makro vollständig erfasst und gibt es ein Ziel, SHALL darunter der Rest stehen („noch 60 g“, „12 g über Ziel“, „Ziel erreicht“). Ab Textgröße 1,15 als Zeilen.
 
 #### Scenario: Makros unterscheiden
 - **GIVEN** ein Tag mit 66 g Protein, 51 g Kohlenhydraten und 29 g Fett
 - **WHEN** der Nutzer die Ernährungskarte ansieht
-- **THEN** stehen Protein, Kohlenhydrate und Fett in dieser Reihenfolge mit Farbmarke, Name, Wert und Balken in ihrer Domänenfarbe, und die Farbe trägt nie allein Information
+- **THEN** stehen Protein (blau), Kohlenhydrate (gelb) und Fett (pink) in dieser Reihenfolge mit Farbmarke, Name, Wert und Balken in ihrer Domänenfarbe, und die Farbe trägt nie allein Information
 
 #### Scenario: Über dem Ziel
 - **GIVEN** Fett 95 g bei einem Ziel von 80 g
@@ -64,7 +64,7 @@ Die Übersicht SHALL höchstens eine Signaltaste zeigen. Ist heute ein Training 
 
 ### Requirement: Ziel und Zeitraum im Gewichtsverlauf
 
-Der Gewichtsverlauf in Übersicht und Check-in SHALL unter der Grafik den Zeitraum der Messungen nennen. Liegt das Zielgewicht im Wertebereich oder höchstens die halbe Spanne (mindestens 1 kg) davon entfernt, zeigt eine gestrichelte Linie „Ziel 82 kg“, sonst „Ziel … ↓“ bzw. „↑“ die Richtung. Im Check-in gilt das lokal gesicherte Ziel; VoiceOver MUST es mitnennen. Das Gewichtspanel der Übersicht SHALL zwischen Anzeige und Verlauf den Ziel-Fortschritt zeigen (body-tracking).
+Der Gewichtsverlauf in Übersicht und Check-in SHALL unter der Grafik den Zeitraum vom ersten bis zum letzten Messtag nennen. Liegt das Zielgewicht in den Messwerten oder höchstens die halbe Spanne (mindestens 1 kg) daneben, SHALL die Skala es einschließen und eine gestrichelte Ziellinie mit „Ziel 82 kg“ zeigen; sonst zeigt „Ziel … ↓“ bzw. „↑“ die Richtung. Im Check-in gilt das lokale Ziel. VoiceOver MUST das Ziel mitnennen. Es gibt keine Prognose; darüber steht der Ziel-Fortschritt.
 
 #### Scenario: Ziel außerhalb des Bereichs
 - **GIVEN** Messungen zwischen 82,4 und 84,6 kg und ein Ziel von 78 kg

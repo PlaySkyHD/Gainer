@@ -92,8 +92,8 @@ final checkinScenarios = <ScreenshotScenario>[
   }),
   ScreenshotScenario(
     'checkin-goal-observed',
-    'Tab Check-in, Körperziel mit „Verbrauch (beobachtet)“ als Ablesung '
-        '(Wert ohne Server für das Bild gesetzt)',
+    'Tab Check-in, Körperziel mit Ziel-Fortschritt und „Verbrauch '
+        '(beobachtet)“ als Ablesung (Wert ohne Server für das Bild gesetzt)',
     (d) async {
       await d.tab('Check-in');
       final model = d.tester
@@ -104,9 +104,10 @@ final checkinScenarios = <ScreenshotScenario>[
       // Benachrichtigt den Tab; liest dabei nur den Rechner-Hinweis neu.
       await d.tester.runAsync(model.refreshRecalculationHint);
       await d.settle();
-      // Das ganze Körperziel ins Bild: vom Wert ein Stück zurück nach oben.
+      // Das ganze Körperziel ins Bild: vom Wert zurück nach oben, über den
+      // Ziel-Fortschritt hinweg bis zum Titel „Körperziel“.
       await d.scrollToKey('body-observed-expenditure');
-      await d.scrollBy(-160);
+      await d.scrollBy(-270);
       expect(
         find.byKey(const ValueKey('body-observed-expenditure')),
         findsOneWidget,

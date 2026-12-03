@@ -48,7 +48,7 @@ Mit aktivem Körperziel SHALL die App den Ziel-Fortschritt nach `body-goal-progr
 
 ### Requirement: Check-in eintragen als Hauptaktion
 
-Der Check-in-Tab SHALL ganz oben den Zustand von heute als Panel zeigen, erst darunter den Gewichtsverlauf. Ohne Check-in von heute steht „Heute noch nicht gewogen“, „zuletzt 82,5 kg · gestern“ und die Signaltaste „Check-in eintragen“; sie öffnet das Formular von heute mit Fokus im Gewicht. Mit Check-in von heute MUST die Signaltaste entfallen: „Heute erfasst“ mit Haken-Quadrat, Gewicht und tonaler Taste „Bearbeiten“. Das „+“ in der Kopfzeile bleibt.
+Der Check-in-Tab SHALL ganz oben den Zustand von heute als Panel zeigen, erst darunter den Gewichtsverlauf. Ohne Check-in von heute: „Heute noch nicht gewogen“, „zuletzt 82,5 kg · gestern“ und die Signaltaste „Check-in eintragen“ (Formular von heute, Fokus im Gewicht); ein heute gemessener Ruhewert steht darunter als „wartet auf Check-in“. Mit Check-in von heute MUST die Signaltaste entfallen: „Heute erfasst“ mit Haken-Quadrat, Gewicht und tonaler Taste „Bearbeiten“. Das „+“ oben bleibt.
 
 #### Scenario: Morgens ohne Check-in
 - **GIVEN** der letzte Check-in ist von gestern mit 82,5 kg
@@ -72,7 +72,7 @@ Der Check-in-Tab SHALL ganz oben den Zustand von heute als Panel zeigen, erst da
 
 ### Requirement: Körperziel-Editor mit Zusammenfassung
 
-Der Ziel-Editor SHALL für Aufbau und Abnehmen oben „84 → 78 kg“ mit der Differenz („−6 kg“) und, mit Zieldatum, dem Zeitraum in Wochen zeigen; dazu aus dem Ziel-Fortschritt des Entwurfs den Rest gegen das aktuelle Gewicht („noch 4,4 kg“) und mit Zieldatum die nötige Rate („nötig −0,51 kg/Woche“), ohne Prognosedatum. Die Zielarten MUST überall gleich heißen: „Aufbau“, „Halten“, „Abnehmen“. Gewichte stehen in der Einheit des Editors.
+Der Ziel-Editor SHALL für Aufbau und Abnehmen oben „84 → 78 kg“ mit der Differenz („−6 kg“), mit Zieldatum den Zeitraum in Wochen und aus dem Ziel-Fortschritt des Entwurfs den Rest („noch 4,4 kg“) und die nötige Rate zeigen; keine Prognose. Die Zielarten MUST überall gleich heißen: „Aufbau“, „Halten“, „Abnehmen“ (Editor, Karte im Check-in-Tab und Verlauf). Der Editor hat keine eigene Einheitenwahl; Gewichte stehen in der Kontoeinheit aus „Persönliche Daten“.
 
 #### Scenario: Ziel anlegen
 - **GIVEN** der Nutzer öffnet das Körperziel, wählt „Abnehmen“ und gibt 84 kg Start- und 78 kg Zielgewicht ein
