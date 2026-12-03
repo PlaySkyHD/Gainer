@@ -32,6 +32,8 @@ Future<void> _pump(
   WidgetTester tester, {
   required Map<int, double> checkIns,
   bool dashboard = false,
+  GainerColorWorld world = GainerColorWorlds.standard,
+  Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
@@ -69,7 +71,11 @@ Future<void> _pump(
   }
   await tester.pumpWidget(
     CupertinoApp(
-      theme: GainerTheme.forBrightness(Brightness.light),
+      theme: GainerTheme.forBrightness(brightness),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
+        child: GainerDesign(colorWorld: world, child: child!),
+      ),
       home: BodyScreen(viewModel: model, overview: overview, clock: () => _now),
     ),
   );
@@ -116,6 +122,38 @@ void main() {
 
     expect(countSignalSurfaces(tester).groups, 0);
   });
+
+  // R5 H.1 Punkt 4: in Graphit und Mitternacht dunkel dasselbe Budget; der
+  // Check-in hat kein Jetzt-Panel und damit keinen Glow.
+  for (final (name, world, brightness) in [
+    ('Graphit', GainerColorWorlds.standard, Brightness.light),
+    ('Mitternacht dunkel', GainerColorWorlds.mitternacht, Brightness.dark),
+  ]) {
+    testWidgets('$name: höchstens eine Signaltaste, kein Glow', (tester) async {
+      await _pump(
+        tester,
+        checkIns: {1: 82.5, 5: 83.0, 9: 83.2},
+        dashboard: true,
+        world: world,
+        brightness: brightness,
+      );
+
+      expect(
+        GainerDesign.worldOf(tester.element(find.byType(BodyScreen))),
+        same(world),
+      );
+      expect(countSignalSurfaces(tester).keys, 1);
+      expectSignalBudget(tester);
+      expect(countGlows(tester), 0);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('body-open-goal')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expectSignalBudget(tester, reason: 'beim Körperziel');
+      expect(countGlows(tester), 0);
+    });
+  }
 
   testWidgets('mit Gewichtskarte der Übersicht bleibt es eine Signaltaste', (
     tester,
