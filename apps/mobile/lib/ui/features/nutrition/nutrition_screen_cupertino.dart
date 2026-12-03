@@ -1576,6 +1576,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         GainerListRow(
           title: food.name,
           subtitle: _foodSubtitle(food),
+          prominent: true,
           showChevron: true,
           onTap: widget.viewModel.canSave
               ? () => onSelect(_FoodChoice.food(food))
@@ -1623,6 +1624,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       key: ValueKey('nutrition-recent-${choice.name}'),
       title: choice.name,
       subtitle: choice.presetSubtitle,
+      prominent: true,
       // Mit „+“ kein Pfeil daneben; die Zeile führt weiter zur Menge.
       showChevron: quickMeal == null,
       trailing: quickMeal == null
@@ -1680,6 +1682,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               key: ValueKey('reusable-meal-${meal.value.name}'),
               title: meal.value.name,
               subtitle: _reusableMealSummary(meal.value),
+              prominent: true,
               trailing: _EditMealKey(
                 key: ValueKey('reusable-meal-edit-${meal.value.name}'),
                 // Bei großer Schrift ein Stift statt des Worts, damit der
@@ -5411,6 +5414,7 @@ class _ReusableMealRow extends StatelessWidget {
       key: ValueKey('reusable-meal-${meal.name}'),
       title: meal.name,
       subtitle: _reusableMealSummary(meal),
+      prominent: true,
       trailing: meal.preparationNotes == null
           ? null
           : Semantics(

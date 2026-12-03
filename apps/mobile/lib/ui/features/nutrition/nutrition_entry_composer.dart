@@ -417,8 +417,9 @@ class _QuickActionTile extends StatelessWidget {
   }
 }
 
-/// Abschnittsüberschrift als Kennung mit optionalem Verweis rechts, z. B.
-/// „ZULETZT VERWENDET · Alle anzeigen ›“ (Spec 9.5).
+/// Abschnittstitel in Geist mit optionalem Verweis rechts, z. B.
+/// „Zuletzt verwendet · Alle anzeigen ›“ (Spec 9.5, R5 D.3, E #6): Titel als
+/// Überschrift, Verweis in 500 und Akzenttext mit Chevron.
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({
     required this.title,
@@ -435,17 +436,22 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = actionLabel;
+    // Titel und Verweis sind eigene Knoten; sonst läse VoiceOver eine
+    // Überschrift, die zugleich Taste ist.
     final heading = Semantics(
-      header: true,
-      child: gainerSectionTitle(context, title),
+      container: true,
+      child: GainerSectionTitle(title),
     );
     final action = label == null
         ? null
-        : GainerTextAction(
-            key: actionKey,
-            label: label,
-            chevron: true,
-            onPressed: onAction,
+        : Semantics(
+            container: true,
+            child: GainerTextAction(
+              key: actionKey,
+              label: label,
+              chevron: true,
+              onPressed: onAction,
+            ),
           );
     // Bei großer Schrift steht der Verweis unter dem Titel, damit keiner
     // mitten im Wort bricht.
