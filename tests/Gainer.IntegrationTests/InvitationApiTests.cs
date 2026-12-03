@@ -68,6 +68,18 @@ public sealed class InvitationApiTests
             "/api/v1/auth/invitations/accept",
             new AcceptInvitationRequest(token, InviteePassword));
         Assert.AreEqual(HttpStatusCode.NoContent, activation.StatusCode);
+        // Without startSession, as older apps send it, no device session starts.
+        await using (AsyncServiceScope scope = test.App.Services.CreateAsyncScope())
+        {
+            AppDbContext database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Guid inviteeId = await database.Users
+                .Where(user => user.NormalizedEmail == "INVITEE@EXAMPLE.TEST")
+                .Select(user => user.Id)
+                .SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(
+                0,
+                await database.DeviceSessions.CountAsync(item => item.UserId == inviteeId, TestContext.CancellationToken));
+        }
 
         await LoginAsync(client, inviteeAuth, "invitee@example.test", InviteePassword);
     }

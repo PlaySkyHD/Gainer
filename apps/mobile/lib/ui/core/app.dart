@@ -91,7 +91,9 @@ class _GainerMobileAppState extends State<GainerMobileApp>
     if (auth != null &&
         configuration != null &&
         isTrustedInvitationLink(link, apiOrigin: configuration.api)) {
-      auth.receiveInvitation(invitationTokenOf(link));
+      final token = invitationTokenOf(link);
+      // Ein Link ohne Token (etwa mit abgeschnittenem Fragment) öffnet nichts.
+      if (token.isNotEmpty) auth.receiveInvitation(token);
     }
     return true;
   }

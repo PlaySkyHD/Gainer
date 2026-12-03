@@ -351,25 +351,41 @@ class MobileAuthController extends ChangeNotifier
     await _closeCurrentAccount();
     final api = _newApi();
     _api = api;
+    // Ab hier ist das Token verbraucht: Ein Fehler danach darf nicht zu einem
+    // erneuten Versuch mit dem Link raten.
+    var accepted = false;
     try {
       final session = await ApiSessionService(
         api: api,
         secureStorage: secureSessions,
       ).acceptInvitation(token, password);
+      accepted = true;
       if (session == null) {
-        api.close();
-        _api = null;
-        statusMessage =
-            'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.';
+        _closeAcceptApi(api);
+        statusMessage = _invitationAcceptedMessage;
       } else {
         await _openAccount(session, online: true);
       }
+    } on InvitationAcceptedWithoutSessionException {
+      _closeAcceptApi(api);
+      statusMessage = _invitationAcceptedMessage;
     } catch (_) {
-      api.close();
-      _api = null;
-      errorMessage = 'Die Einladung konnte nicht bestätigt werden. Prüfe den Link und versuche es erneut.';
+      _closeAcceptApi(api);
+      if (accepted) {
+        statusMessage = _invitationAcceptedMessage;
+      } else {
+        errorMessage = 'Die Einladung konnte nicht bestätigt werden. Prüfe den Link und versuche es erneut.';
+      }
     }
     if (!_disposed) notifyListeners();
+  }
+
+  static const _invitationAcceptedMessage =
+      'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.';
+
+  void _closeAcceptApi(ApiClient api) {
+    api.close();
+    if (identical(_api, api)) _api = null;
   }
 
   /// Lädt die Session neu und übernimmt die Admin-Rolle, ohne das Konto neu

@@ -90,6 +90,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a trusted link without a token opens nothing', (tester) async {
+    await tester.pumpWidget(_signedOutApp());
+    await tester.pumpAndSettle();
+
+    expect(
+      await _pushLink(tester, 'https://gainer.example.test/accept-invitation'),
+      isTrue,
+    );
+
+    expect(find.text('Mit Passkey anmelden'), findsOneWidget);
+    expect(
+      find.text('Einladungslink erkannt. Lege dein Passwort fest.'),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('returning to the foreground reloads the admin role', (
+    tester,
+  ) async {
+    late _CountingController controller;
+    await tester.pumpWidget(
+      GainerMobileApp(
+        configuration: _configuration,
+        authControllerFactory: (configuration) =>
+            controller = _CountingController(configuration),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.roleRefreshes, 0);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(controller.roleRefreshes, 1);
+  });
+
   testWidgets('a cold start through the initial route opens the invitation', (
     tester,
   ) async {
@@ -119,6 +157,23 @@ void main() {
     expect(find.text('Gainer kann noch nicht starten'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _CountingController extends MobileAuthController {
+  _CountingController(MobileAppConfiguration configuration)
+    : super(
+        configuration: configuration,
+        secureSessions: _NoStoredSession(),
+        accountDatabaseFactory: (_) async =>
+            LocalDatabase(NativeDatabase.memory()),
+        installationDatabaseFactory: () async =>
+            LocalDatabase(NativeDatabase.memory()),
+      );
+
+  int roleRefreshes = 0;
+
+  @override
+  Future<void> refreshAccountRole() async => roleRefreshes++;
 }
 
 class _NoStoredSession implements SecureSessionPlatform {

@@ -3,6 +3,13 @@ import '../auth/passkey_ceremony.dart';
 import '../platform/platform_ports.dart';
 import 'api_client.dart';
 
+/// Die Einladung ist angenommen und ihr Token verbraucht, aber die neue
+/// Session ließ sich nicht bestätigen. Ein erneuter Versuch mit dem Link
+/// scheitert; die Person meldet sich mit E-Mail und neuem Passwort an.
+class InvitationAcceptedWithoutSessionException implements Exception {
+  const InvitationAcceptedWithoutSessionException();
+}
+
 /// Owns session bootstrap and keeps the device session's refresh token in the
 /// platform's secure storage, bound to the API host.
 class ApiSessionService {
@@ -152,7 +159,7 @@ class ApiSessionService {
       return await _confirmSession();
     } catch (_) {
       await _clearLocalSession();
-      rethrow;
+      throw const InvitationAcceptedWithoutSessionException();
     }
   }
 

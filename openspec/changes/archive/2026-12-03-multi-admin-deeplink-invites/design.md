@@ -94,7 +94,7 @@ Erkannt wird nur:
 - `https` mit genau dem Host der konfigurierten API und dem Pfad `/accept-invitation`, oder
 - die reine Pfadform `/accept-invitation…` ohne Schema und Host.
 
-Andere Hosts und Schemata (auch `gainer://accept-invitation`) zählen nicht, weil jede App ein eigenes Schema öffnen kann.
+Andere Hosts und Schemata (auch `gainer://accept-invitation`) zählen nicht, weil jede App ein eigenes Schema öffnen kann. Ein Link ohne Token (etwa mit abgeschnittenem Fragment) wird beantwortet, öffnet aber nichts.
 
 Kaltstart über eine Startroute (`defaultRouteName`) ist auf iOS nicht der übliche Weg, wird aber ebenso abgefangen: Der Zustand liest die Startroute in `initState`, und `CupertinoApp` baut seine erste Route über `onGenerateInitialRoutes` immer als Startseite. So entsteht nie ein Navigationsfehler, der die Route nennt.
 
@@ -112,7 +112,7 @@ Der Link setzt in `MobileAuthController` ein ausstehendes Einladungstoken (`pend
 
 `IAccountInvitationService.AcceptAsync` liefert dafür `AccountInvitationAcceptance(Result, AccountId)`.
 
-Die App schickt `startSession: true`. Mit Tokens bestätigt sie die Session wie beim Login (`getSession`, Checkpoint im Schlüsselbund) und öffnet das Konto. Antwortet ein älterer Server mit 204, zeigt sie wie bisher „Melde dich jetzt an“. Ein automatisches Passkey-Angebot gibt es in der App nicht; Passkeys bleiben unter „Mehr → Passkeys“.
+Die App schickt `startSession: true`. Mit Tokens bestätigt sie die Session wie beim Login (`getSession`, Checkpoint im Schlüsselbund) und öffnet das Konto. Antwortet ein älterer Server mit 204, zeigt sie wie bisher „Melde dich jetzt an“. Dasselbe gilt, wenn nach erhaltenen Tokens die Bestätigung der Session scheitert: Das Token ist dann verbraucht, ein erneuter Versuch mit dem Link liefe ins Leere. Ein automatisches Passkey-Angebot gibt es in der App nicht; Passkeys bleiben unter „Mehr → Passkeys“.
 
 ## D12 Rolle in der App aktuell halten
 

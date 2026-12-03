@@ -927,6 +927,36 @@ void _invitationAndRoleTests() {
     }
   });
 
+  test('an accepted invitation whose session fails asks to sign in', () async {
+    final secure = _MemorySecureSession();
+    final apiFactory = _FakeApiFactory()
+      ..sessionError = const ApiException(
+        statusCode: 503,
+        code: 'unavailable',
+        message: 'unavailable',
+      );
+    final controller = _controller(
+      secure: secure,
+      databases: {},
+      apiFactory: apiFactory,
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    apiFactory.sessionError = null;
+
+    // The server accepts and starts a session, then the confirmation fails.
+    apiFactory.failSessionAfterAccept = true;
+    await controller.acceptInvitation('invite-token', 'new-password');
+
+    expect(controller.state, MobileAuthState.signedOut);
+    expect(controller.errorMessage, isNull);
+    expect(
+      controller.statusMessage,
+      'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.',
+    );
+    expect(secure.value, isNull);
+  });
+
   test('an older server without session asks to sign in instead', () async {
     final secure = _MemorySecureSession();
     final apiFactory = _FakeApiFactory()..acceptStartsSession = false;
@@ -1111,6 +1141,9 @@ class _FakeApiFactory {
 
   /// Ein älterer Server antwortet auf die Annahme nur mit 204.
   bool acceptStartsSession = true;
+
+  /// Nach der Annahme scheitert die Bestätigung der neuen Session.
+  bool failSessionAfterAccept = false;
   final acceptRequests = <ApiAcceptInvitationRequest>[];
   bool rejectLogoutAll = false;
   int logoutAllCalls = 0;
@@ -1160,6 +1193,13 @@ class _FakeApiClient extends ApiClient {
     factory.acceptRequests.add(request);
     if (!factory.acceptStartsSession || !request.startSession) return null;
     factory.activeSession = factory.sessions[_accountB];
+    if (factory.failSessionAfterAccept) {
+      factory.sessionError = const ApiException(
+        statusCode: null,
+        code: 'network_error',
+        message: 'offline',
+      );
+    }
     return const ApiTokenResponse(
       accessToken: 'access',
       expiresIn: 900,
