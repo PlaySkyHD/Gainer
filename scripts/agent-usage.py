@@ -8,8 +8,9 @@ Lief ein Thread in mehreren Providern, alle zugeordneten Transkripte übergeben,
 das Codex-Transkript `~/.codex/sessions/<jahr>/<monat>/<tag>/rollout-<...>.jsonl`. Das Format
 (Claude, Codex, unbekannt) wird je Datei erkannt.
 
-Der Slug ist der Pfad des Arbeitsverzeichnisses der Session mit '-' statt '/' (bei T3-Worktrees
-also der Worktree-Pfad, nicht der Repo-Pfad); `ls ~/.claude/projects | grep Gainer` zeigt alle.
+Der Slug ist der Pfad des Arbeitsverzeichnisses der Session mit '-' statt '/' und '.'
+(bei T3-Worktrees also der Worktree-Pfad, nicht der Repo-Pfad); `ls ~/.claude/projects | grep Gainer`
+zeigt alle.
 
 Pro Transkript (Hauptsession und subagents/*.jsonl): Modell, Turns, Ø- und Max-Kontext,
 Cache-Neuaufbauten über 100k Token, Tool-Ergebnisse über 20.000 Zeichen und Anteil am

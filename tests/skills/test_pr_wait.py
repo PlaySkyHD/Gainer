@@ -42,6 +42,10 @@ def comment(login, created, path=None, user_type="User", updated=None, body="Ple
             "body": body, "html_url": f"https://github.com/o/r/pull/7#{login}", "path": path, "line": 12}
 
 
+def linkage_run(run_id, conclusion, status="completed"):
+    return {"id": run_id, "path": pr_wait.ISSUE_LINKAGE_WORKFLOW, "status": status, "conclusion": conclusion}
+
+
 GITAR = "gitar-bot[bot]"
 SPINNER = ('<kbd><img src="https://raw.githubusercontent.com/gitarcode/.github/main/assets/gitar-spin.svg"'
            ' height="14"> Reviewing your code</kbd>')
@@ -99,6 +103,27 @@ class EvaluateTests(unittest.TestCase):
                   {"status": "queued", "latest_check_runs_count": 0, "app": {"slug": "other"}}]
         self.assertIn("1 check suite(s)", pr_wait.evaluate(snapshot(suites=suites))[1].pending[0])
         self.assertIn("no checks reported", pr_wait.evaluate(snapshot(checks=[]))[1].pending[0])
+
+    def test_issue_linkage_startup_failure_without_its_check_is_pending_with_dispatch(self):
+        runs = [linkage_run(1, "startup_failure"), linkage_run(2, "startup_failure")]
+        verdict, report = pr_wait.evaluate(snapshot(runs=runs))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual(["Issue linkage missing on the head; run gh workflow run issue-linkage.yml --repo o/r"
+                          " --ref main -f pr_number=7 (PR run did not start)"], report.pending)
+        checks = [check("Build and test"), check("Issue linkage")]
+        self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=runs, checks=checks))[0])
+
+    def test_issue_linkage_run_that_started_or_still_runs_is_never_dispatched(self):
+        started = [linkage_run(3, "startup_failure"), linkage_run(5, "cancelled"), linkage_run(4, "failure")]
+        pending = pr_wait.evaluate(snapshot(runs=started))[1].pending
+        self.assertEqual(["Issue linkage missing on the head; run gh run rerun 5 --repo o/r"], pending)
+        running = [linkage_run(3, "cancelled"), linkage_run(6, None, status="in_progress")]
+        verdict, report = pr_wait.evaluate(snapshot(runs=running))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual(["Issue linkage missing on the head; issue-linkage.yml run 6 still running,"
+                          " wait for it, do not dispatch"], report.pending)
+        other = [{"id": 7, "path": ".github/workflows/ci.yml", "status": "completed", "conclusion": "failure"}]
+        self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=other))[0])
 
     def test_merge_states(self):
         cases = {"dirty": "merge conflict with main", "behind": "branch is behind main", "draft": "a draft"}
@@ -215,12 +240,35 @@ class ReadTests(unittest.TestCase):
         with patch.object(pr_wait, "gh_text", side_effect=ValueError("bad")), patch.object(sys, "stderr", io.StringIO()):
             self.assertEqual((None, []), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
 
+    def test_read_runs_adds_unfinished_dispatches_only_when_issue_linkage_ran_on_the_head(self):
+        dispatched = linkage_run(9, None, status="in_progress")
+        calls = []
+
+        def items(path, jq):
+            calls.append(path)
+            if "head_sha=" in path:
+                return [linkage_run(1, "startup_failure")]
+            return [dispatched] if "status=in_progress" in path else []
+
+        with patch.object(pr_wait, "gh_items", side_effect=items):
+            runs = pr_wait.read_runs("repos/o/r", HEAD)
+        self.assertEqual([linkage_run(1, "startup_failure"), dispatched], runs)
+        self.assertTrue(all("event=workflow_dispatch" in path for path in calls[1:]), calls)
+        self.assertEqual(3, len(calls))
+        pending = pr_wait.evaluate(snapshot(runs=runs))[1].pending
+        self.assertEqual(["Issue linkage missing on the head; issue-linkage.yml run 9 still running,"
+                          " wait for it, do not dispatch"], pending)
+        with patch.object(pr_wait, "gh_items", return_value=[]) as none:
+            self.assertEqual([], pr_wait.read_runs("repos/o/r", HEAD))
+        none.assert_called_once()
+
     def test_fetch_snapshot_reads_everything_for_an_open_pr(self):
         def items(path, jq=pr_wait.EACH_AS_JSON):
             if path.endswith("/pulls/7"):
                 return [pull()]
             if "/actions/runs" in path:
-                return [".github/workflows/sonar-app.yml"]
+                self.assertIn("{id, path, status, conclusion}", jq)
+                return [{"path": ".github/workflows/sonar-app.yml", "conclusion": "success"}]
             if "/check-" in path:
                 return []
             return [path]
@@ -232,6 +280,7 @@ class ReadTests(unittest.TestCase):
             result = pr_wait.fetch_snapshot("o/r", 7)
         self.assertEqual(("agent", SINCE, 1, ["x"]), (result.viewer, result.since, result.behind, result.overlap))
         self.assertEqual(2, len(result.comments))
+        self.assertEqual([{"path": ".github/workflows/sonar-app.yml", "conclusion": "success"}], result.runs)
         sonar.assert_called_once_with(APP_KEY, 7, HEAD)
         with patch.object(pr_wait, "gh_items", return_value=[pull(merged=True)]) as closed:
             self.assertEqual([], pr_wait.fetch_snapshot("o/r", 7).checks)

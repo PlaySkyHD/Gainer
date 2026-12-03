@@ -34,8 +34,9 @@ public sealed class GainerNutritionWriteTools(
         "in the app. Give exactly one source: barcode (from search_foods or get_food_by_barcode), savedMealId (from " +
         "list_saved_meals; logs every component, scaled by portions, default the meal's standard portion), " +
         "recentEntryId (from list_recent_foods), or name with kcalPer100g and optionally macros per 100 g when the " +
-        "user states the values or no product fits. Amount in grams or pieces; a recent entry keeps its last amount " +
-        "and a product its serving size when no amount is given. A repeated identical call within 2 minutes returns " +
+        "user states the values or no product fits. Amount in grams or pieces; without an amount a recent food takes " +
+        "its habitual portion in this meal (byMeal of list_recent_foods, otherwise its last portion; a portion in " +
+        "pieces is logged as pieces of the newest piece weight) and a product its serving size. A repeated identical call within 2 minutes returns " +
         "the first result marked AlreadyDone; pass again=true only when the user wants the same food twice." + WriteHint)]
     public async Task<WriteResult<NutritionDayWriteResult>> LogFood(
         RequestContext<CallToolRequestParams> request,
@@ -69,7 +70,7 @@ public sealed class GainerNutritionWriteTools(
         // The catalog is asked before the write: no network call while the sync state is locked.
         IReadOnlyList<FoodAmount> items = savedMealId is { } mealId
             ? await SavedMealAsync(mealId, portions, cancellationToken)
-            : [await foods.ResolveAsync(food, grams, pieces, cancellationToken)];
+            : [await foods.ResolveAsync(food, grams, pieces, meal, cancellationToken)];
         string arguments = string.Join('|', Iso(day), meal, savedMealId, Invariant(portions), FoodSources.Describe(food, grams, pieces));
         return await deduplicator.RunOnceAsync(request.User, "log_food", arguments, again, () => McpWrites.RunAsync(() =>
             writer.WriteAsync(async (session, token) =>

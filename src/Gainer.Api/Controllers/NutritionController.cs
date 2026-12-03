@@ -57,8 +57,8 @@ public sealed class NutritionController(
             ModelState.AddModelError("limit", "Limit must be between 1 and 50.");
             return ValidationProblem(ModelState);
         }
-        IReadOnlyList<NutritionEntrySnapshot> entries = await queries.GetRecentEntriesAsync(limit, cancellationToken);
-        return Ok(new RecentNutritionEntriesResponse(entries.Select(Entry).ToArray()));
+        IReadOnlyList<RecentFoodSnapshot> foods = await queries.GetRecentFoodsAsync(limit, cancellationToken);
+        return Ok(new RecentNutritionEntriesResponse(foods.Select(food => Entry(food.Newest)).ToArray()));
     }
 
     [HttpGet("reusable-meals")]

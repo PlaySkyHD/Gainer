@@ -35,8 +35,6 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
     /// <summary>Provider of values an assistant stated itself.</summary>
     public const string AssistantProvider = "Assistent";
 
-    private const int RecentEntriesSearched = 50;
-
     /// <summary>A barcode of 4 to 32 digits, as the app's catalog endpoint accepts it.</summary>
     public static string Barcode(string? barcode)
     {
@@ -48,12 +46,14 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
 
     /// <summary>
     /// Resolves exactly one source of <paramref name="food"/> and the amount in grams or pieces. Without an amount, a
-    /// recent entry keeps its last amount and a catalog product its serving size.
+    /// recent food takes its habitual portion in <paramref name="meal"/> (otherwise its last portion) as the app's „+“,
+    /// and a catalog product its serving size.
     /// </summary>
     public async Task<FoodAmount> ResolveAsync(
         FoodInput food,
         decimal? grams,
         decimal? pieces,
+        MealType? meal,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(food);
@@ -63,13 +63,13 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
             throw new McpException("Give exactly one food source: barcode, recentEntryId, or name with kcalPer100g.");
         }
 
+        if (food.RecentEntryId is { } entryId)
+        {
+            return await FromRecentAsync(entryId, grams, pieces, meal, cancellationToken);
+        }
+
         (string name, string? brand, NutritionPer100Grams per100, NutritionSourceSnapshot? source, decimal? pieceGrams, decimal? defaultGrams) =
-            food switch
-            {
-                { Barcode: { } barcode } => await FromCatalogAsync(barcode, cancellationToken),
-                { RecentEntryId: { } entryId } => await FromRecentAsync(entryId, cancellationToken),
-                _ => FromStatedValues(food),
-            };
+            food.Barcode is { } barcode ? await FromCatalogAsync(barcode, cancellationToken) : FromStatedValues(food);
         return Amount(name, brand, per100, source, pieceGrams, grams ?? (pieces is null ? defaultGrams : null), pieces);
     }
 
@@ -118,14 +118,36 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
             product.ServingGrams);
     }
 
-    private async Task<(string, string?, NutritionPer100Grams, NutritionSourceSnapshot?, decimal?, decimal?)> FromRecentAsync(
+    /// <summary>
+    /// A recent food with the values of its newest entry. Without an amount, a portion logged in pieces counts as that
+    /// many pieces of the newest piece weight, otherwise its grams count.
+    /// </summary>
+    private async Task<FoodAmount> FromRecentAsync(
         Guid entryId,
+        decimal? grams,
+        decimal? pieces,
+        MealType? meal,
         CancellationToken cancellationToken)
     {
-        NutritionEntrySnapshot entry = (await nutrition.GetRecentEntriesAsync(RecentEntriesSearched, cancellationToken))
-            .FirstOrDefault(item => item.EntryId == entryId)
+        RecentFoodSnapshot food = (await nutrition.GetRecentFoodsAsync(RecentFoods.MaxLimit, cancellationToken))
+            .FirstOrDefault(item => item.Newest.EntryId == entryId)
             ?? throw new McpException("No recent food with this entry ID; call list_recent_foods for current IDs.");
-        return (entry.ProductName, entry.Brand, entry.Per100Grams, entry.Source, entry.Portion?.PieceGrams, entry.AmountGrams);
+        NutritionEntrySnapshot newest = food.Newest;
+        decimal? pieceGrams = newest.Portion?.PieceGrams;
+        if (grams is null && pieces is null)
+        {
+            RecentPortion portion = food.PortionFor(meal);
+            if (portion.Pieces is { } count && pieceGrams is not null)
+            {
+                pieces = count;
+            }
+            else
+            {
+                grams = portion.Grams;
+            }
+        }
+
+        return Amount(newest.ProductName, newest.Brand, newest.Per100Grams, newest.Source, pieceGrams, grams, pieces);
     }
 
     private (string, string?, NutritionPer100Grams, NutritionSourceSnapshot?, decimal?, decimal?) FromStatedValues(FoodInput food)

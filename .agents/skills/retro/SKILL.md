@@ -3,7 +3,7 @@ name: retro
 description: Retrospective after a completed domain skill or final abort, reporting evidenced agent-environment improvements as GitHub issues. Also use when explicitly requested.
 metadata:
   layer: "3"
-  direct_skills: ["create-issue", "read-issue", "search-issue", "set-issue-status"]
+  direct_skills: ["create-issue", "link-issue-relations", "read-issue", "search-issue", "set-issue-status"]
   direct_scripts: ["scripts/agent-usage.py"]
 ---
 
@@ -23,7 +23,7 @@ You improve the **environment** for future agent runs: skills, rules, checks, to
 
 Run the usage helper for every provider the thread used (Claude, Codex) and pass all of the thread's own transcripts in one call. Other runtimes use their available usage evidence; if none is exposed, or the helper reports a transcript without usage data, report the limitation without fabricating cost drivers or blocking the retro. Never inspect unrelated session transcripts, and never attribute one to the thread only because its working directory or date is similar.
 
-1. **Collect evidence from this session.** Default to the current session, which is in your context. For another session, read its transcript under `~/.claude/projects/<repo-slug>/<session-id>.jsonl`. For questions about usage, quota or context size, run `python3 -I scripts/agent-usage.py ~/.claude/projects/<slug>/<session-id> [<codex-rollout>.jsonl ...]` (Claude path without `.jsonl`; `<slug>` is the session's working directory with `/` replaced by `-`, for T3 worktrees the worktree path, see `ls ~/.claude/projects`; Codex transcripts are files under `~/.codex/sessions/`; per transcript: provider, model, turns, context, cache rebuilds, share of the total, coverage) instead of reading transcripts. When matching usage evidence is available, report its three largest cost drivers (transcript, model, average context, rework rounds); otherwise state the limitation. Treat an evidenced driver above about 15 % as a candidate. Note each moment where the agent:
+1. **Collect evidence from this session.** Default to the current session, which is in your context. For another session, read its transcript under `~/.claude/projects/<repo-slug>/<session-id>.jsonl`. For questions about usage, quota or context size, run `python3 -I scripts/agent-usage.py ~/.claude/projects/<slug>/<session-id> [<codex-rollout>.jsonl ...]` (Claude path without `.jsonl`; `<slug>` is the session's working directory with every `/` and `.` replaced by `-` (find it with `ls ~/.claude/projects | grep <last path segment>`), for T3 worktrees the worktree path, see `ls ~/.claude/projects`; Codex transcripts are files under `~/.codex/sessions/`; per transcript: provider, model, turns, context, cache rebuilds, share of the total, coverage) instead of reading transcripts. When matching usage evidence is available, report its three largest cost drivers (transcript, model, average context, rework rounds); otherwise state the limitation. Treat an evidenced driver above about 15 % as a candidate. Note each moment where the agent:
    - was corrected by the user or had to redo work,
    - searched long for a file, command, skill or fact,
    - followed a skill or rule that was wrong, outdated or contradicted the code,
@@ -41,7 +41,9 @@ Run the usage helper for every provider the thread used (Claude, Codex) and pass
 3. **Drop weak candidates.** Keep only findings with a concrete moment from the session as evidence. Keep at most three, ordered by how much time or risk they cost. Before filing, confirm the suspected cause with a quick test: rerun the command, call the hook with sample JSON, or read the code location. If you cannot confirm it, drop the finding or mark it clearly as a hypothesis in the issue. A claim about Swift compiler behaviour (Swift on Linux cannot build the iOS code, only `swiftc -parse`) counts as confirmed only by a red CI run or by similar code that already builds on `main`; search for counterexamples first.
 4. **Check the proposed text.** Write the Vorschlag so it can be applied as written; refinement checks it again before implementation, but do not rely on that.
    - Check every number, threshold, path, command and API name in it against the code (`graphify update .` if `graphify-out/graph.json` is missing, `graphify query`, then grep). Grep every type and member name and write members as `Type.Member` exactly as in the code (PR #232: `NutritionLabelScan.Create` does not exist, it is `NutritionLabelScanDraft.Create`).
+   - Check names and paths against `origin/main` (`git fetch origin`, `git grep <name> origin/main`). If they come from a still open PR, add a section **Abhängigkeit** to the body naming that PR and its issue, and after filing or adding evidence set the native `blocked-by` dependency on that issue through [link-issue-relations](../link-issue-relations/SKILL.md). If the PR has no issue, name only the PR.
    - Read the section the Vorschlag goes into. The new text must not contradict a neighbouring rule; if it overrides one, change that rule in the same Vorschlag (PR #232: new `sonnet` routing vs. existing `haiku` routing).
+   - When the Vorschlag changes a script, command, workflow step or convention, find every other place that describes it (`git grep -n <script-command-or-term> origin/main -- . ':!openspec/changes/archive'`), including skills, instructions and READMEs, and check the Vorschlag against each. Archived OpenSpec changes are history and stay unchanged. Put a contradicting place into the same Vorschlag (#580: a `pr_wait.py` dispatch hint contradicted create-pull-request steps 2–4; #581: `apps/mobile/README.md` described the golden rule differently).
    - Put a rule in one file and point to it from others (see Steering hygiene). If it must stand in two files, both get the same wording and scope.
    - A value that holds for one widget, endpoint or job only is written with that scope.
    - The Vorschlag contains no host paths and no steps for one machine or agent environment (rule in `.agents/instructions/agent-config.instructions.md`).
@@ -69,7 +71,10 @@ Use the declared create-issue skill for these writes; the commands below describ
   - **Beobachtung**: what happened in this domain step, with its issue/PR URL or completion ID when no PR exists.
   - **Ursache**: the file or missing piece that caused it.
   - **Vorschlag**: the concrete change and the file it goes in, checked as in step 4. Name the merged commit or the code location the values come from.
+  - **Akzeptanzkriterien**: one to three observable checks that show the Vorschlag is applied.
+  - **Ziel-Capability**: the OpenSpec capability of the later change, assigned per `.agents/instructions/code-review.instructions.md`, section "OpenSpec".
   - **Kategorie**: one of the categories above.
+  - **Abhängigkeit** (optional): the open PR and its issue the Vorschlag depends on, as in step 4.
 - The repository is public. Never include secrets, tokens, personal or fitness data, user prompts verbatim, or anything about other private projects.
 - Do not fix findings inside the pull request you just opened. Each fix is its own pull request with a plain `Issue: #<n>` reference and a verified manual closing Development link through create-pull-request; do not preempt it with a closing body keyword. This is a later workflow recommendation, not a call from retro.
 

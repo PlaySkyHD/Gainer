@@ -1,0 +1,919 @@
+{
+  "rules": [
+    "Alle Einträge aller Tage zählen, auch manuelle (manual: ohne Quelle). Reihenfolge: localDate absteigend, dann Mahlzeit absteigend (Snacks, Dinner, Lunch, Breakfast), dann position absteigend.",
+    "Ein Lebensmittel ist name kleingeschrieben | brand kleingeschrieben (leer ohne Marke) | barcode exakt (leer ohne Barcode); Nährwerte und Stückgewicht spielen keine Rolle.",
+    "Name, Marke, Barcode, kcalPer100g und pieceGrams sowie entryId kommen vom neuesten Eintrag. last ist dessen Portion (grams, pieces); byMeal je Mahlzeit die jüngste Portion über die ganze Historie.",
+    "Genau limit verschiedene Lebensmittel, wenn vorhanden, neueste zuerst; Einträge weiterer Lebensmittel werden übersprungen.",
+    "Eingabe: grams ist die Menge, pieces die Stückzahl, wenn in Stück erfasst (grams = pieces × pieceGrams)."
+  ],
+  "cases": [
+    {
+      "name": "reihenfolge-im-tag",
+      "description": "Ein Tag mit allen vier Mahlzeiten und zwei Positionen: Snacks vor Abendessen vor Mittagessen vor Frühstück, höhere Position zuerst; ein älterer Tag folgt. Eintrags-IDs steigen in erwarteter Reihenfolge.",
+      "limit": 10,
+      "days": [
+        {
+          "localDate": "2026-11-09",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000007",
+              "meal": "Snacks",
+              "position": 0,
+              "name": "Nüsse",
+              "brand": null,
+              "barcode": null,
+              "grams": 30,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 600,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-10",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000006",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Haferflocken",
+              "brand": null,
+              "barcode": null,
+              "grams": 60,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 370,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000005",
+              "meal": "Breakfast",
+              "position": 1,
+              "name": "Milch",
+              "brand": null,
+              "barcode": null,
+              "grams": 200,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 64,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000004",
+              "meal": "Lunch",
+              "position": 0,
+              "name": "Reis",
+              "brand": null,
+              "barcode": null,
+              "grams": 80,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 350,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000003",
+              "meal": "Dinner",
+              "position": 0,
+              "name": "Lachs",
+              "brand": null,
+              "barcode": null,
+              "grams": 150,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 200,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000002",
+              "meal": "Snacks",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 150,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000001",
+              "meal": "Snacks",
+              "position": 1,
+              "name": "Apfel",
+              "brand": null,
+              "barcode": null,
+              "grams": 120,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 52,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "entryId": "00000000-0000-4000-8000-000000000001",
+          "name": "Apfel",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 52,
+          "pieceGrams": null,
+          "last": {
+            "grams": 120,
+            "pieces": null
+          },
+          "byMeal": {
+            "Snacks": {
+              "grams": 120,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000002",
+          "name": "Skyr",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 63,
+          "pieceGrams": null,
+          "last": {
+            "grams": 150,
+            "pieces": null
+          },
+          "byMeal": {
+            "Snacks": {
+              "grams": 150,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000003",
+          "name": "Lachs",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 200,
+          "pieceGrams": null,
+          "last": {
+            "grams": 150,
+            "pieces": null
+          },
+          "byMeal": {
+            "Dinner": {
+              "grams": 150,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000004",
+          "name": "Reis",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 350,
+          "pieceGrams": null,
+          "last": {
+            "grams": 80,
+            "pieces": null
+          },
+          "byMeal": {
+            "Lunch": {
+              "grams": 80,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000005",
+          "name": "Milch",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 64,
+          "pieceGrams": null,
+          "last": {
+            "grams": 200,
+            "pieces": null
+          },
+          "byMeal": {
+            "Breakfast": {
+              "grams": 200,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000006",
+          "name": "Haferflocken",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 370,
+          "pieceGrams": null,
+          "last": {
+            "grams": 60,
+            "pieces": null
+          },
+          "byMeal": {
+            "Breakfast": {
+              "grams": 60,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000007",
+          "name": "Nüsse",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 600,
+          "pieceGrams": null,
+          "last": {
+            "grams": 30,
+            "pieces": null
+          },
+          "byMeal": {
+            "Snacks": {
+              "grams": 30,
+              "pieces": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "gross-klein-umlaut",
+      "description": "„Skyr“/„Arla“ und später „skyr“/„arla“ mit anderen Nährwerten sowie „Äpfel“ und später „äpfel“ sind je ein Lebensmittel mit Name, Marke und Werten des neuesten Eintrags.",
+      "limit": 10,
+      "days": [
+        {
+          "localDate": "2026-11-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000011",
+              "meal": "Lunch",
+              "position": 0,
+              "name": "Äpfel",
+              "brand": null,
+              "barcode": null,
+              "grams": 100,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 50,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000012",
+              "meal": "Snacks",
+              "position": 0,
+              "name": "Skyr",
+              "brand": "Arla",
+              "barcode": "4001234567890",
+              "grams": 150,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-02",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000013",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "skyr",
+              "brand": "arla",
+              "barcode": "4001234567890",
+              "grams": 200,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 65,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000014",
+              "meal": "Lunch",
+              "position": 0,
+              "name": "äpfel",
+              "brand": null,
+              "barcode": null,
+              "grams": 130,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 52,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "entryId": "00000000-0000-4000-8000-000000000014",
+          "name": "äpfel",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 52,
+          "pieceGrams": null,
+          "last": {
+            "grams": 130,
+            "pieces": null
+          },
+          "byMeal": {
+            "Lunch": {
+              "grams": 130,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000013",
+          "name": "skyr",
+          "brand": "arla",
+          "barcode": "4001234567890",
+          "kcalPer100g": 65,
+          "pieceGrams": null,
+          "last": {
+            "grams": 200,
+            "pieces": null
+          },
+          "byMeal": {
+            "Breakfast": {
+              "grams": 200,
+              "pieces": null
+            },
+            "Snacks": {
+              "grams": 150,
+              "pieces": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "abweichende-naehrwerte",
+      "description": "Gleiches Lebensmittel mit korrigierten Nährwerten und Stückgewicht: ein Eintrag mit den Werten des neuesten.",
+      "limit": 10,
+      "days": [
+        {
+          "localDate": "2026-11-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000021",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Brot",
+              "brand": "Bäcker",
+              "barcode": null,
+              "grams": 80,
+              "pieces": 2,
+              "pieceGrams": 40,
+              "kcalPer100g": 250,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-03",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000022",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Brot",
+              "brand": "Bäcker",
+              "barcode": null,
+              "grams": 45,
+              "pieces": 1,
+              "pieceGrams": 45,
+              "kcalPer100g": 260,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "entryId": "00000000-0000-4000-8000-000000000022",
+          "name": "Brot",
+          "brand": "Bäcker",
+          "barcode": null,
+          "kcalPer100g": 260,
+          "pieceGrams": 45,
+          "last": {
+            "grams": 45,
+            "pieces": 1
+          },
+          "byMeal": {
+            "Breakfast": {
+              "grams": 45,
+              "pieces": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "anderer-barcode-und-manuell",
+      "description": "Gleicher Name mit anderem Barcode ist ein eigenes Lebensmittel; ein manueller Eintrag ohne Quelle ebenfalls.",
+      "limit": 10,
+      "days": [
+        {
+          "localDate": "2026-11-04",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000031",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "1111111111111",
+              "grams": 150,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000032",
+              "meal": "Breakfast",
+              "position": 1,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "2222222222222",
+              "grams": 170,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 60,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000033",
+              "meal": "Breakfast",
+              "position": 2,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 100,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 70,
+              "manual": true
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "entryId": "00000000-0000-4000-8000-000000000033",
+          "name": "Skyr",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 70,
+          "pieceGrams": null,
+          "last": {
+            "grams": 100,
+            "pieces": null
+          },
+          "byMeal": {
+            "Breakfast": {
+              "grams": 100,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000032",
+          "name": "Skyr",
+          "brand": null,
+          "barcode": "2222222222222",
+          "kcalPer100g": 60,
+          "pieceGrams": null,
+          "last": {
+            "grams": 170,
+            "pieces": null
+          },
+          "byMeal": {
+            "Breakfast": {
+              "grams": 170,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000031",
+          "name": "Skyr",
+          "brand": null,
+          "barcode": "1111111111111",
+          "kcalPer100g": 63,
+          "pieceGrams": null,
+          "last": {
+            "grams": 150,
+            "pieces": null
+          },
+          "byMeal": {
+            "Breakfast": {
+              "grams": 150,
+              "pieces": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "kein-unterfuellen",
+      "description": "Die acht neuesten Einträge sind „Skyr“, davor „Apfel“ und „Banane“: mit limit 2 kommen „Skyr“ und „Apfel“, kein Fenster vor dem Entdoppeln.",
+      "limit": 2,
+      "days": [
+        {
+          "localDate": "2026-11-03",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000051",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Banane",
+              "brand": null,
+              "barcode": null,
+              "grams": 120,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 89,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-04",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000050",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Apfel",
+              "brand": null,
+              "barcode": null,
+              "grams": 150,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 52,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-05",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000040",
+              "meal": "Snacks",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 100,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000041",
+              "meal": "Snacks",
+              "position": 1,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 110,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000042",
+              "meal": "Snacks",
+              "position": 2,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 120,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000043",
+              "meal": "Snacks",
+              "position": 3,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 130,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000044",
+              "meal": "Snacks",
+              "position": 4,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 140,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000045",
+              "meal": "Snacks",
+              "position": 5,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 150,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000046",
+              "meal": "Snacks",
+              "position": 6,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 160,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000047",
+              "meal": "Snacks",
+              "position": 7,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 170,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 63,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "entryId": "00000000-0000-4000-8000-000000000047",
+          "name": "Skyr",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 63,
+          "pieceGrams": null,
+          "last": {
+            "grams": 170,
+            "pieces": null
+          },
+          "byMeal": {
+            "Snacks": {
+              "grams": 170,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000050",
+          "name": "Apfel",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 52,
+          "pieceGrams": null,
+          "last": {
+            "grams": 150,
+            "pieces": null
+          },
+          "byMeal": {
+            "Breakfast": {
+              "grams": 150,
+              "pieces": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "portion-je-mahlzeit",
+      "description": "Je Mahlzeit die jüngste Portion über die ganze Historie, auch aus älteren Tagen und in Stück; Stückgewicht vom neuesten Eintrag.",
+      "limit": 10,
+      "days": [
+        {
+          "localDate": "2026-10-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000061",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Ei",
+              "brand": null,
+              "barcode": null,
+              "grams": 180,
+              "pieces": 3,
+              "pieceGrams": 60,
+              "kcalPer100g": 155,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-10-20",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000062",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Ei",
+              "brand": null,
+              "barcode": null,
+              "grams": 120,
+              "pieces": 2,
+              "pieceGrams": 60,
+              "kcalPer100g": 155,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-03",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000063",
+              "meal": "Snacks",
+              "position": 0,
+              "name": "Ei",
+              "brand": null,
+              "barcode": null,
+              "grams": 110,
+              "pieces": 2,
+              "pieceGrams": 55,
+              "kcalPer100g": 155,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-05",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000064",
+              "meal": "Lunch",
+              "position": 0,
+              "name": "Ei",
+              "brand": null,
+              "barcode": null,
+              "grams": 100,
+              "pieces": null,
+              "pieceGrams": 55,
+              "kcalPer100g": 155,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "entryId": "00000000-0000-4000-8000-000000000064",
+          "name": "Ei",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 155,
+          "pieceGrams": 55,
+          "last": {
+            "grams": 100,
+            "pieces": null
+          },
+          "byMeal": {
+            "Lunch": {
+              "grams": 100,
+              "pieces": null
+            },
+            "Snacks": {
+              "grams": 110,
+              "pieces": 2
+            },
+            "Breakfast": {
+              "grams": 120,
+              "pieces": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "weniger-als-limit",
+      "description": "Weniger verschiedene Lebensmittel als limit: alle, ohne Auffüllen.",
+      "limit": 20,
+      "days": [
+        {
+          "localDate": "2026-11-06",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000071",
+              "meal": "Dinner",
+              "position": 0,
+              "name": "Pasta",
+              "brand": null,
+              "barcode": null,
+              "grams": 100,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 360,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000072",
+              "meal": "Dinner",
+              "position": 1,
+              "name": "Pasta",
+              "brand": null,
+              "barcode": null,
+              "grams": 120,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 360,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-11-05",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000073",
+              "meal": "Lunch",
+              "position": 0,
+              "name": "Quark",
+              "brand": null,
+              "barcode": null,
+              "grams": 250,
+              "pieces": null,
+              "pieceGrams": null,
+              "kcalPer100g": 67,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "entryId": "00000000-0000-4000-8000-000000000072",
+          "name": "Pasta",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 360,
+          "pieceGrams": null,
+          "last": {
+            "grams": 120,
+            "pieces": null
+          },
+          "byMeal": {
+            "Dinner": {
+              "grams": 120,
+              "pieces": null
+            }
+          }
+        },
+        {
+          "entryId": "00000000-0000-4000-8000-000000000073",
+          "name": "Quark",
+          "brand": null,
+          "barcode": null,
+          "kcalPer100g": 67,
+          "pieceGrams": null,
+          "last": {
+            "grams": 250,
+            "pieces": null
+          },
+          "byMeal": {
+            "Lunch": {
+              "grams": 250,
+              "pieces": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
