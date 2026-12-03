@@ -368,7 +368,8 @@ public sealed class NutritionApiControllerTests
         : INutritionQueries
     {
         public Task<NutritionDaySnapshot?> GetDayAsync(DateOnly localDate, CancellationToken cancellationToken = default) => Task.FromResult(day);
-        public Task<IReadOnlyList<NutritionEntrySnapshot>> GetRecentEntriesAsync(int limit, CancellationToken cancellationToken = default) => Task.FromResult(recent);
+        public Task<IReadOnlyList<RecentFoodSnapshot>> GetRecentFoodsAsync(int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult(RecentFoods.Compute(recent.Select(entry => new RecentFoodUse(day?.LocalDate ?? default, entry)), limit));
         public Task<IReadOnlyList<NutritionDaySnapshot>> GetDaysAsync(DateOnly from, DateOnly through, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<NutritionDaySnapshot>>([]);
     }
@@ -386,8 +387,8 @@ public sealed class NutritionApiControllerTests
                 Guid.NewGuid(), localDate, [entry], entry.Totals, DateTime.UtcNow, DateTime.UtcNow, 1));
         }
 
-        public Task<IReadOnlyList<NutritionEntrySnapshot>> GetRecentEntriesAsync(int limit, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<NutritionEntrySnapshot>>([]);
+        public Task<IReadOnlyList<RecentFoodSnapshot>> GetRecentFoodsAsync(int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<RecentFoodSnapshot>>([]);
 
         public Task<IReadOnlyList<NutritionDaySnapshot>> GetDaysAsync(DateOnly from, DateOnly through, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<NutritionDaySnapshot>>([]);

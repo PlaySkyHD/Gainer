@@ -48,27 +48,35 @@ public sealed class GainerFoodTools(IExternalFoodCatalog catalog, INutritionQuer
 
     [McpServerTool(Name = "list_recent_foods", Title = "Zuletzt gegessen", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Foods the user logged most recently, newest first, as the app lists them under „Zuletzt“: entry ID, " +
-        "product, brand, grams last logged, piece weight and kcal and macros per 100 g. Pass the entry ID to log_food " +
-        "(recentEntryId) to log the same food again.")]
+    [Description("Foods the user logged most recently, in the order and with the same de-duplication as „Zuletzt " +
+        "verwendet“ in the app: newest day first, within a day the later meal (Snacks, Dinner, Lunch, Breakfast) and " +
+        "the later entry first; the same name, brand and barcode regardless of case is one food. Each food has the " +
+        "entry ID of its newest entry, name, brand, piece weight and kcal and macros per 100 g of that entry, the last " +
+        "portion (grams, and pieces when logged in pieces) and the habitual portion per meal it was eaten in (byMeal). " +
+        "Pass the entry ID to log_food (recentEntryId) to log the food again; without an amount log_food takes the " +
+        "byMeal portion of the target meal, otherwise the last portion.")]
     public async Task<RecentFoodsResult> ListRecentFoods(
         [Description("Number of foods, 1 to 50.")] int limit = 20,
         CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > 50)
+        if (limit is < 1 or > RecentFoods.MaxLimit)
         {
             throw new McpException("limit must be between 1 and 50.");
         }
 
-        return new RecentFoodsResult((await nutrition.GetRecentEntriesAsync(limit, cancellationToken))
-            .Select(entry => new RecentFoodResult(
-                entry.EntryId,
-                entry.ProductName,
-                entry.Brand,
-                entry.AmountGrams,
-                entry.Portion?.PieceGrams,
-                entry.Per100Grams,
-                entry.Source?.Barcode))
+        return new RecentFoodsResult((await nutrition.GetRecentFoodsAsync(limit, cancellationToken))
+            .Select(food => new RecentFoodResult(
+                food.Newest.EntryId,
+                food.Newest.ProductName,
+                food.Newest.Brand,
+                food.Last.Grams,
+                food.Last.Pieces,
+                food.ByMeal.OrderBy(item => item.Key)
+                    .Select(item => new RecentMealPortionResult(item.Key, item.Value.Grams, item.Value.Pieces))
+                    .ToList(),
+                food.Newest.Portion?.PieceGrams,
+                food.Newest.Per100Grams,
+                food.Newest.Source?.Barcode))
             .ToList());
     }
 
@@ -117,6 +125,11 @@ public sealed record RecentFoodResult(
     string Name,
     string? Brand,
     decimal LastGrams,
+    decimal? LastPieces,
+    IReadOnlyList<RecentMealPortionResult> ByMeal,
     decimal? PieceGrams,
     NutritionPer100Grams Per100Grams,
     string? Barcode);
+
+/// <summary>The newest portion of a recent food in one meal; pieces when it was logged in pieces.</summary>
+public sealed record RecentMealPortionResult(MealType Meal, decimal Grams, decimal? Pieces);
