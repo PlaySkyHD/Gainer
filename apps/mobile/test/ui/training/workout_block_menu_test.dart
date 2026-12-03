@@ -71,7 +71,7 @@ void main() {
       'Verschieben',
       'Ersetzen',
       'Löschen',
-      'Notiz bearbeiten',
+      'Übungsnotiz bearbeiten',
       'Verlauf',
       'Graphen',
       'Persönliche Rekorde',

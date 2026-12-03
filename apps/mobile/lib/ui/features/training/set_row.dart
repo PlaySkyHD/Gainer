@@ -129,19 +129,25 @@ class SetGridHeader extends StatelessWidget {
   }
 }
 
+/// Eintrag im Satzmenü, Zeilenaktion am aktuellen Satz und Titel des
+/// Editors einer Satznotiz.
+const setNoteTitle = 'Notiz zum Satz';
+
 /// Eine Satzzeile im Raster `[Satz] [Gewicht] [Wdh.] [(RIR)] [Status]`
 /// (Spec 9.3). Gültige Eingaben werden sofort an die Callbacks gemeldet;
 /// ungültige markiert das Feld und ändern nichts. Die Satznummer öffnet das
 /// Satzmenü, der Status rechts übernimmt den Vorwert. Eine Satznotiz steht
-/// nur dann unter der Zeile, wenn es eine gibt.
+/// nur dann unter der Zeile, wenn es eine gibt; die Satznummer trägt dann
+/// ein kleines Notiz-Symbol.
 ///
 /// - Erfasst: Werte ohne Feldfläche auf der Tönung `doneTint` (R5 D.6), der
 ///   Haken ist ein Signalquadrat.
 /// - [current] (erster offener Satz des Trainings): Zeilenkontur in
 ///   Textfarbe, Satznummer als Feld mit Rahmen in Textfarbe, Haken als
 ///   Rahmen in Textfarbe. Die Vorwerte stehen voll als Entwurf in den Feldern
-///   (R5 E #4), darunter „zuletzt 95 × 8“; gespeichert wird erst mit dem
-///   Haken.
+///   (R5 E #4); gespeichert wird erst mit dem Haken. Darunter stehen
+///   „zuletzt 95 × 8“ und, solange der Satz keine Notiz hat, die leise
+///   Zeilenaktion „Notiz zum Satz“.
 /// - Sonst offen: Felder mit Vorwerten als Platzhalter, Haken als Rahmen in
 ///   Steuerfarbe.
 class SetRow extends StatelessWidget {
@@ -227,7 +233,6 @@ class SetRow extends StatelessWidget {
     // Der aktuelle Satz zeigt die Vorwerte voll als Entwurf; gespeichert
     // wird erst mit dem Haken, „Beenden“ verwirft ihn.
     final draft = current && !recorded;
-    final lastTime = draft ? previousSetText(previous, kind, unit) : null;
 
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -235,7 +240,8 @@ class SetRow extends StatelessWidget {
         _SetNumber(
           label: label,
           colors: colors,
-          current: current && !recorded,
+          current: draft,
+          hasNote: notes.isNotEmpty,
           menuSections: menuSections,
         ),
         const SizedBox(width: SetGrid.gap),
@@ -336,7 +342,13 @@ class SetRow extends StatelessWidget {
             ),
             child: row,
           ),
-          if (lastTime != null) _LastTimeLine(text: lastTime),
+          if (draft)
+            _CurrentSetFooter(
+              setId: set.setId,
+              lastTime: previousSetText(previous, kind, unit),
+              hasNote: notes.isNotEmpty,
+              onNoteTap: onNotesTap,
+            ),
           if (notes.isNotEmpty) _SetNote(notes: notes, onTap: onNotesTap),
         ],
       ),
@@ -432,26 +444,37 @@ _Parsed<double> _parseRir(String text) {
 /// Höhe einer Satzzeile; Satznummer und Haken haben hier ihre Trefferfläche.
 const _rowHeight = GainerSizes.setRow;
 
-/// Satznummer („1“, „W“, „D“) als Quadrat 26 × 26 (Radius 6) mit 44 pt
-/// Trefferfläche, auf dem Feld. Der aktuelle Satz trägt einen 1,5-pt-Rahmen
-/// und die Ziffer in Textfarbe, kein Signal (R5 E #4): Signal bleibt für die
-/// Haken und die Pause. Ein Tipp öffnet das Satzmenü als Pull-down direkt
-/// an der Nummer, mit Satzart, Notiz, Duplizieren, Verschieben und
-/// Entfernen. Ein kleiner Pfeil in Steuerfarbe rechts neben dem Quadrat
-/// zeigt das Menü wie bei einem Pull-down-Knopf; VoiceOver nennt den
-/// Inhalt als Hinweis.
+/// Satznummer („1“, „W“, „D“) als Pull-down-Taste: Feld (mindestens 26 hoch,
+/// Radius 6) mit der Ziffer und dem Menüpfeil in Steuerfarbe, mittig in der
+/// 52 pt breiten Spalte unter „SATZ“; die Trefferfläche ist die ganze Spalte
+/// in Zeilenhöhe. Ziffer und Pfeil wachsen mit der Textgröße bis 1,5-fach
+/// (Deckel der Satzzeile). Der aktuelle Satz trägt einen 1,5-pt-Rahmen und
+/// die Ziffer in Textfarbe, kein Signal (R5 E #4): Signal bleibt für die
+/// Haken und die Pause. Ein Satz mit Notiz trägt oben rechts ein kleines
+/// Notiz-Symbol. Ein Tipp öffnet das Satzmenü als Pull-down direkt an der
+/// Nummer, mit Satzart, Notiz, Duplizieren, Verschieben und Entfernen;
+/// VoiceOver nennt den Inhalt als Hinweis.
 class _SetNumber extends StatelessWidget {
   const _SetNumber({
     required this.label,
     required this.colors,
     required this.current,
+    required this.hasNote,
     required this.menuSections,
   });
 
   final String label;
   final GainerColors colors;
   final bool current;
+  final bool hasNote;
   final List<List<GainerMenuItem>> menuSections;
+
+  /// Grundgröße des Menüpfeils; wächst wie SF Symbols mit der Schrift.
+  static const double _caretSize = 10;
+  static const double _caretGap = 3;
+
+  /// Grundgröße des Notiz-Symbols an der Taste.
+  static const double _badgeSize = 11;
 
   @override
   Widget build(BuildContext context) {
@@ -459,6 +482,7 @@ class _SetNumber extends StatelessWidget {
       for (final section in menuSections)
         if (section.isNotEmpty) section,
     ];
+    final hint = 'Satz $label: Art, Notiz, Duplizieren, Entfernen';
     return CupertinoMenuAnchor(
       menuChildren: [
         for (var i = 0; i < sections.length; i++) ...[
@@ -466,55 +490,33 @@ class _SetNumber extends StatelessWidget {
           for (final item in sections[i]) _menuEntry(item),
         ],
       ],
-      builder: (context, controller, _) => SizedBox(
-        width: SetGrid.sideWidth,
-        height: _rowHeight,
-        child: Center(
-          child: GainerPressable(
-            onTap: () =>
-                controller.isOpen ? controller.close() : controller.open(),
-            semanticLabel: 'Satzmenü',
-            semanticHint: 'Satz $label: Art, Notiz, Duplizieren, Entfernen',
-            effect: GainerPressEffect.dim,
-            child: SizedBox(
-              width: SetGrid.sideWidth,
-              height: GainerSizes.setLabelHit,
-              child: Center(child: _faceWithCaret()),
-            ),
-          ),
+      builder: (context, controller, _) => GainerPressable(
+        onTap: () => controller.isOpen ? controller.close() : controller.open(),
+        semanticLabel: 'Satzmenü',
+        semanticHint: hasNote ? '$hint; mit Notiz' : hint,
+        effect: GainerPressEffect.dim,
+        child: SizedBox(
+          width: SetGrid.sideWidth,
+          height: _rowHeight,
+          child: Center(child: _withBadge(context, _face(context))),
         ),
       ),
     );
   }
 
-  /// Quadrat mittig unter „SATZ“, der Pfeil rechts daneben; ein gleich
-  /// breiter Abstand links hält die Nummer in der Mitte.
-  Widget _faceWithCaret() => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const SizedBox(width: _caretGap + _caretSize),
-      _face(),
-      const SizedBox(width: _caretGap),
-      ExcludeSemantics(
-        child: Icon(
-          CupertinoIcons.chevron_down,
-          size: _caretSize,
-          color: colors.control,
-        ),
-      ),
-    ],
-  );
-
-  /// Pfeil des Satzmenüs: fest 9 pt, damit Quadrat und Pfeil auch bei
-  /// großer Schrift in die 52 pt breite Spalte passen.
-  static const double _caretSize = 9;
-  static const double _caretGap = 2;
-
-  Widget _face() {
+  /// Ziffer und Pfeil in einem Feld; zu breite Inhalte („10“ bei großer
+  /// Schrift) schrumpfen in die Spalte.
+  Widget _face(BuildContext context) {
     return Container(
-      width: GainerSizes.setLabel,
-      height: GainerSizes.setLabel,
-      alignment: Alignment.center,
+      key: const ValueKey('set-number-face'),
+      constraints: const BoxConstraints(
+        minHeight: GainerSizes.setLabel,
+        maxWidth: SetGrid.sideWidth,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: GainerSpacing.xxs + 2,
+        vertical: 2,
+      ),
       decoration: BoxDecoration(
         color: colors.elevatedSurface,
         border: current
@@ -524,15 +526,52 @@ class _SetNumber extends StatelessWidget {
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text(
-          label,
-          style: GainerTypography.label.copyWith(
-            color: current ? colors.primaryText : colors.secondaryText,
-            fontWeight: FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: GainerTypography.label.copyWith(
+                color: current ? colors.primaryText : colors.secondaryText,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: _caretGap),
+            ExcludeSemantics(
+              child: Icon(
+                CupertinoIcons.chevron_down,
+                size: GainerDesign.glyph(context, _caretSize),
+                color: colors.control,
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  /// Notiz-Symbol oben rechts an der Taste; es nimmt keine Breite ein.
+  Widget _withBadge(BuildContext context, Widget face) {
+    if (!hasNote) return face;
+    final size = GainerDesign.glyph(context, _badgeSize);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        face,
+        Positioned(
+          top: -size / 2,
+          right: -size / 2,
+          child: ExcludeSemantics(
+            child: Icon(
+              CupertinoIcons.text_bubble_fill,
+              key: const ValueKey('set-note-badge'),
+              size: size,
+              color: colors.secondaryText,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -718,32 +757,64 @@ class _SetStatusState extends State<_SetStatus>
   }
 }
 
-/// „zuletzt 95 × 8“ unter den Feldern des aktuellen Satzes (R5 E #4) in
-/// `footnote` Sekundärtext. Die Felder sagen ihre Vorwerte selbst an
-/// („Vorwert 95“), deshalb ist die Zeile nur Optik.
-class _LastTimeLine extends StatelessWidget {
-  const _LastTimeLine({required this.text});
+/// Fuß des aktuellen Satzes (R5 E #4): „zuletzt 95 × 8“ in `footnote`
+/// Sekundärtext und daneben, solange der Satz keine Notiz hat, die leise
+/// Zeilenaktion „Notiz zum Satz“ (Sprechblase, 500). Passen beide nicht
+/// nebeneinander (320 pt, große Schrift), steht die Aktion darunter. Die
+/// Felder sagen ihre Vorwerte selbst an („Vorwert 95“), deshalb ist
+/// „zuletzt …“ nur Optik.
+class _CurrentSetFooter extends StatelessWidget {
+  const _CurrentSetFooter({
+    required this.setId,
+    required this.lastTime,
+    required this.hasNote,
+    required this.onNoteTap,
+  });
 
-  final String text;
+  final String setId;
+
+  /// „95 × 8“; ohne Vorwert null.
+  final String? lastTime;
+
+  /// Der Satz hat schon eine Notiz: Sie steht selbst unter der Zeile und
+  /// öffnet sich per Tipp, die Aktion entfällt.
+  final bool hasNote;
+
+  /// Öffnet die Satznotiz.
+  final VoidCallback onNoteTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    return ExcludeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          SetGrid.sideWidth + SetGrid.gap,
-          GainerSpacing.xxs,
-          SetGrid.sideWidth + SetGrid.gap,
-          0,
-        ),
-        child: Text(
-          'zuletzt $text',
-          style: GainerTypography.footnote.copyWith(
-            color: colors.secondaryText,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
+    final text = lastTime;
+    if (text == null && hasNote) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(left: SetGrid.sideWidth + SetGrid.gap),
+      child: OverflowBar(
+        spacing: GainerSpacing.m,
+        children: [
+          if (text != null)
+            ExcludeSemantics(
+              child: Text(
+                'zuletzt $text',
+                style: GainerTypography.footnote.copyWith(
+                  color: colors.secondaryText,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          if (!hasNote)
+            // So breit wie ihr Inhalt; sonst füllte sie die Zeile und die
+            // Leiste stapelte immer.
+            IntrinsicWidth(
+              child: GainerTextAction(
+                key: ValueKey('set-note-$setId'),
+                label: setNoteTitle,
+                glyph: CupertinoIcons.text_bubble,
+                onPressed: onNoteTap,
+              ),
+            ),
+        ],
       ),
     );
   }

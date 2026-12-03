@@ -56,7 +56,7 @@ Color? _rowFill(WidgetTester tester, String setId) {
   return (box.decoration as BoxDecoration?)?.color;
 }
 
-/// Quadrat der Satznummer im Satzmenü von Satz [label].
+/// Feld der Satznummer (Ziffer und Menüpfeil) im Satzmenü von Satz [label].
 BoxDecoration _setNumberFace(WidgetTester tester, String label) {
   final menu = find.byWidgetPredicate(
     (widget) =>
@@ -65,16 +65,10 @@ BoxDecoration _setNumberFace(WidgetTester tester, String label) {
         (widget.properties.hint ?? '').startsWith('Satz $label:'),
   );
   final face = tester.widget<Container>(
-    find
-        .descendant(
-          of: menu,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Container &&
-                widget.constraints?.maxWidth == GainerSizes.setLabel,
-          ),
-        )
-        .first,
+    find.descendant(
+      of: menu,
+      matching: find.byKey(const ValueKey('set-number-face')),
+    ),
   );
   return face.decoration! as BoxDecoration;
 }
@@ -176,7 +170,7 @@ void main() {
     await tester.tap(find.text('Beenden'));
     await settle(tester);
     // Der Entwurf zählt nicht als Wert.
-    expect(find.text('1 Satz ohne Werte'), findsOneWidget);
+    expect(find.text('1 Satz ist noch offen.'), findsOneWidget);
     await tester.tap(find.text('Ohne Werte beenden'));
     await settle(tester);
 

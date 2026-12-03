@@ -17,6 +17,7 @@ import 'exercise_merge_sheet.dart';
 import 'muscle_ai_sheet.dart';
 import 'muscle_map_widgets.dart';
 import 'muscle_role_editor.dart';
+import 'training_save_action.dart';
 import 'warmup_steps_editor.dart';
 
 /// Öffnet den Editor der Übung [exerciseId], z. B. aus dem Training oder der
@@ -126,7 +127,7 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   void _formChanged() => setState(() {});
 
   /// Läuft ein Speichern (samt Rückfrage zum Übungstyp)? Dann starten weder
-  /// „Speichern“ noch Zurück ein zweites; das laufende schließt den Screen.
+  /// „Sichern“ noch Zurück ein zweites; das laufende schließt den Screen.
   bool _saving = false;
 
   /// Zurück mit ungespeicherten Änderungen: speichern, verwerfen oder bleiben.
@@ -558,9 +559,8 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
             title: exercise?.name ?? 'Neue Übung',
             trailing: [
               if (!_viewModel.readOnly)
-                GainerPillButton(
-                  key: const ValueKey('exercise-save'),
-                  label: 'Speichern',
+                TrainingSaveAction(
+                  buttonKey: const ValueKey('exercise-save'),
                   isLoading: _viewModel.isSaving,
                   onPressed:
                       _saving || _viewModel.isSaving || !_viewModel.canSave

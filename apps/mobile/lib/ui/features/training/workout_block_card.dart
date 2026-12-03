@@ -50,6 +50,10 @@ enum _WarmupAction { enter }
 /// Textfarbe, darüber der Kicker „SATZ 3 VON 4“, der Name groß in
 /// `titleLarge` und, solange keine Pause läuft, der Glow.
 class WorkoutBlockCard extends StatelessWidget {
+  /// Ab dieser Textgröße rückt der erste Satz näher: Aufwärmhinweis
+  /// einzeilig, knappere Abstände.
+  static const compactTextScale = 1.3;
+
   const WorkoutBlockCard({
     required this.viewModel,
     required this.block,
@@ -134,11 +138,9 @@ class WorkoutBlockCard extends StatelessWidget {
         ),
       if (warmupHint != null)
         _WarmupHintRow(
-          text: formatWarmupHint(
-            warmupHint,
-            viewModel.weightUnit,
-            showRepetitions: viewModel.warmupSettings.showRepetitions,
-          ),
+          targets: warmupHint,
+          unit: viewModel.weightUnit,
+          showRepetitions: viewModel.warmupSettings.showRepetitions,
           onTap: () => _showWarmupMenu(context),
         ),
       if (block.sets.isNotEmpty)
@@ -158,7 +160,9 @@ class WorkoutBlockCard extends StatelessWidget {
   }
 
   /// Kopfzeile: Superset-Buchstabe, Name (aktiv groß in `titleLarge`),
-  /// Haken-Quadrat einer vollständigen Übung und das Übungsmenü „…“.
+  /// Haken-Quadrat einer vollständigen Übung und das Übungsmenü „…“. Der
+  /// Name wächst höchstens 1,5-fach wie der Titel des Trainings, damit die
+  /// Sätze bei großer Schrift früh ins Bild kommen.
   Widget _buildHeader(
     BuildContext context,
     GainerColors colors, {
@@ -180,9 +184,12 @@ class WorkoutBlockCard extends StatelessWidget {
             // Die aktive Übung ist die Überschrift der Jetzt-Karte.
             container: active,
             header: active,
-            child: Text(
-              block.exerciseNameSnapshot,
-              style: title.copyWith(color: colors.primaryText),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: SetGrid.maxTextScale,
+              child: Text(
+                block.exerciseNameSnapshot,
+                style: title.copyWith(color: colors.primaryText),
+              ),
             ),
           ),
         ),
@@ -427,7 +434,7 @@ class WorkoutBlockCard extends StatelessWidget {
     return [
       [
         const GainerSheetAction(
-          label: 'Notiz bearbeiten',
+          label: 'Übungsnotiz bearbeiten',
           icon: CupertinoIcons.doc_text,
           value: _BlockAction.note,
         ),
@@ -526,8 +533,8 @@ class WorkoutBlockCard extends StatelessWidget {
   }
 
   /// Notiz der Übung nur für dieses Training. Öffnen lässt sie sich über
-  /// die Zeilenaktion „Notiz“, die Notiz unter dem Namen und das Übungsmenü;
-  /// die Stammnotiz aus dem Katalog bleibt lesend.
+  /// die Zeilenaktion „Übungsnotiz“, die Notiz unter dem Namen und das
+  /// Übungsmenü; die Stammnotiz aus dem Katalog bleibt lesend.
   Future<void> _editBlockNotes(BuildContext context) async {
     final text = await showWorkoutTextSheet(
       context: context,
@@ -626,7 +633,8 @@ class WorkoutBlockCard extends StatelessWidget {
       [
         // Eindeutig neben der Übungsnotiz: Die Notiz gilt nur diesem Satz.
         GainerMenuItem(
-          label: _setNoteTitle,
+          key: const ValueKey('set-menu-note'),
+          label: setNoteTitle,
           icon: CupertinoIcons.text_bubble,
           onPressed: () => _editSetNotes(context, set),
         ),
@@ -678,9 +686,9 @@ class WorkoutBlockCard extends StatelessWidget {
   Future<void> _editSetNotes(BuildContext context, LoggedSet set) async {
     final text = await showWorkoutTextSheet(
       context: context,
-      title: _setNoteTitle,
+      title: setNoteTitle,
       initialText: set.notes ?? '',
-      placeholder: _setNoteTitle,
+      placeholder: setNoteTitle,
       multiline: true,
     );
     if (text != null) {
@@ -688,9 +696,6 @@ class WorkoutBlockCard extends StatelessWidget {
     }
   }
 }
-
-/// Eintrag im Satzmenü und Titel des Editors einer Satznotiz.
-const _setNoteTitle = 'Notiz zum Satz';
 
 String _setTypeLabel(SetType type) => switch (type) {
   SetType.normal => 'Normaler Satz',
@@ -792,8 +797,9 @@ class _BlockNote extends StatelessWidget {
 }
 
 /// Zeilenaktionen am Ende der Übungskarte: „Satz hinzufügen“ und daneben
-/// gleichrangig „Notiz“ (Sprechblase), beide leise in 500. Passen sie nicht
-/// nebeneinander (320 pt, große Schrift), steht „Notiz“ darunter.
+/// gleichrangig „Übungsnotiz“ (Sprechblase), beide leise in 500. Der Name
+/// grenzt sie von „Notiz zum Satz“ am aktuellen Satz ab. Passen sie nicht
+/// nebeneinander (320 pt, große Schrift), steht „Übungsnotiz“ darunter.
 class _BlockActions extends StatelessWidget {
   const _BlockActions({
     required this.blockId,
@@ -822,7 +828,7 @@ class _BlockActions extends StatelessWidget {
         IntrinsicWidth(
           child: GainerTextAction(
             key: ValueKey('workout-block-note-$blockId'),
-            label: 'Notiz',
+            label: 'Übungsnotiz',
             glyph: CupertinoIcons.text_bubble,
             onPressed: onNote,
           ),
@@ -833,42 +839,133 @@ class _BlockActions extends StatelessWidget {
 }
 
 /// Aufwärmhinweis über den Satzzeilen in `meta` mit Flammen-Symbol; ein Tipp
-/// bietet das Eintragen an.
+/// bietet das Eintragen an. Bei großer Schrift (ab
+/// [WorkoutBlockCard.compactTextScale]) steht er einzeilig, wächst höchstens
+/// 1,5-fach wie die Satzzeilen und wird gekürzt: zuerst die wiederholte
+/// Einheit („Aufwärmen 47,5 · 75 kg“), dann das Wort („47,5 · 75 kg“), erst
+/// danach mit Auslassungszeichen. VoiceOver hört immer den ganzen Hinweis.
 class _WarmupHintRow extends StatelessWidget {
-  const _WarmupHintRow({required this.text, required this.onTap});
+  const _WarmupHintRow({
+    required this.targets,
+    required this.unit,
+    required this.showRepetitions,
+    required this.onTap,
+  });
 
-  final String text;
+  final List<WarmupTarget> targets;
+  final WeightUnit unit;
+  final bool showRepetitions;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
+    final full = formatWarmupHint(
+      targets,
+      unit,
+      showRepetitions: showRepetitions,
+    );
+    final compact =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        WorkoutBlockCard.compactTextScale;
     return GainerPressable(
       onTap: onTap,
-      semanticLabel: 'Aufwärmhinweis: $text',
+      semanticLabel: 'Aufwärmhinweis: $full',
       effect: GainerPressEffect.dim,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: GainerSpacing.s),
-        child: Row(
-          children: [
-            Icon(
-              CupertinoIcons.flame,
-              size: GainerDesign.glyph(context, 15),
-              color: colors.secondaryText,
-            ),
-            const SizedBox(width: GainerSpacing.xxs),
-            Expanded(
-              child: Text(
-                text,
-                style: GainerTypography.meta.copyWith(
-                  color: colors.secondaryText,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          ],
+        padding: EdgeInsets.only(
+          bottom: compact ? GainerSpacing.xs : GainerSpacing.s,
         ),
+        child: compact
+            ? MediaQuery.withClampedTextScaling(
+                maxScaleFactor: SetGrid.maxTextScale,
+                child: LayoutBuilder(
+                  builder: (context, constraints) =>
+                      _line(context, _shortest(context, constraints.maxWidth)),
+                ),
+              )
+            : _line(context, (text: full, single: false)),
       ),
     );
   }
+
+  /// Flamme und Text; einzeilig, sobald der Text gekürzt ist.
+  Widget _line(BuildContext context, ({String text, bool single}) hint) {
+    final colors = GainerDesign.colorsOf(context);
+    return Row(
+      children: [
+        Icon(
+          CupertinoIcons.flame,
+          size: GainerDesign.glyph(context, _flameSize),
+          color: colors.secondaryText,
+        ),
+        const SizedBox(width: GainerSpacing.xxs),
+        Expanded(
+          child: Text(
+            hint.text,
+            maxLines: hint.single ? 1 : null,
+            overflow: hint.single ? TextOverflow.ellipsis : null,
+            style: _style(colors),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Der längste Hinweis, der in [width] in eine Zeile passt; sonst der
+  /// kürzeste mit Auslassungszeichen.
+  ({String text, bool single}) _shortest(BuildContext context, double width) {
+    final available =
+        width - GainerDesign.glyph(context, _flameSize) - GainerSpacing.xxs;
+    final weights = _warmupWeights(
+      targets,
+      unit,
+      showRepetitions: showRepetitions,
+    );
+    final candidates = ['Aufwärmen $weights', weights];
+    final style = _style(GainerDesign.colorsOf(context));
+    final scaler = MediaQuery.textScalerOf(context);
+    for (final candidate in candidates) {
+      final painter = TextPainter(
+        text: TextSpan(text: candidate, style: style),
+        textScaler: scaler,
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final fits = painter.width <= available;
+      painter.dispose();
+      if (fits) return (text: candidate, single: true);
+    }
+    return (text: candidates.last, single: true);
+  }
+
+  static TextStyle _style(GainerColors colors) =>
+      GainerTypography.meta.copyWith(
+        color: colors.secondaryText,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+
+  static const double _flameSize = 15;
+}
+
+/// Gewichte der Aufwärmstufen knapp: ohne Wiederholungen die Einheit nur
+/// einmal am Ende („47,5 · 75 kg“), mit Wiederholungen je Stufe
+/// („47,5 kg × 8 · 75 kg × 3“).
+String _warmupWeights(
+  List<WarmupTarget> targets,
+  WeightUnit unit, {
+  required bool showRepetitions,
+}) {
+  final withRepetitions =
+      showRepetitions && targets.any((target) => target.repetitions != null);
+  if (!withRepetitions) {
+    final weights = [
+      for (final target in targets) formatWeight(target.weightKg, unit),
+    ];
+    return '${weights.join(' · ')} ${unit.label}';
+  }
+  return formatWarmupHint(
+    targets,
+    unit,
+    showRepetitions: true,
+  ).replaceFirst('Aufwärmen ', '');
 }
