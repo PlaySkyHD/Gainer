@@ -420,7 +420,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
           ),
           trailing: GainerPillButton(
             key: const ValueKey('schedule-save'),
-            label: 'Speichern',
+            label: 'Sichern',
             isLoading: _saving,
             onPressed: canSave ? _save : null,
           ),
@@ -468,7 +468,8 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
           ),
         if (resetsDayChanges)
           _Hint(
-            text: 'Beim Speichern entfallen Verschiebungen und übersprungene Tage.',
+            text:
+                'Beim Sichern entfallen Verschiebungen und übersprungene Tage.',
             color: colors.secondaryText,
           ),
         if (_saveError case final message?)

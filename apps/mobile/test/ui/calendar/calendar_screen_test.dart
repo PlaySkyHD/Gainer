@@ -363,8 +363,9 @@ void main() {
     });
     await pumpCalendar(tester, harness);
 
-    final title = find.byKey(const ValueKey('training-today-title'));
-    expect(tester.widget<Text>(title).data, 'B');
+    Finder todayPanel(String name) =>
+        findTodayPanel(name, kicker: 'Heute · Training');
+    expect(todayPanel('B'), findsOneWidget);
     expect(find.text('Training starten'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('training-today-actions')));
@@ -372,7 +373,7 @@ void main() {
     expect(find.text('Danach: C'), findsOneWidget);
     await tester.tap(find.text('Überspringen'));
     await settle(tester);
-    expect(tester.widget<Text>(title).data, 'C');
+    expect(todayPanel('C'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('calendar-date-pill')));
     await settle(tester);

@@ -387,7 +387,7 @@ void main() {
       expect(findTodayPanel('Pull'), findsOneWidget);
     });
 
-    testWidgets('Nur Ruhetage: Speichern ist deaktiviert und erklärt', (
+    testWidgets('Nur Ruhetage: Sichern ist deaktiviert und erklärt', (
       tester,
     ) async {
       await tester.runAsync(() => seedPlans(['Push']));

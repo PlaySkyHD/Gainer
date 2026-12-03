@@ -467,7 +467,7 @@ const _todayTitleKey = ValueKey('training-today-title');
 /// Schlüssel der Start-Schaltfläche der Karte „Heute“, auf den Tests zugreifen.
 const _todayStartKey = ValueKey('training-today-start');
 
-/// Kicker des nächsten Plans in der Reihenfolge.
+/// Kicker des nächsten Plans in der Reihenfolge im Trainings-Tab.
 const _nextKicker = 'Als Nächstes';
 
 class _SetupButton extends StatelessWidget {
@@ -817,9 +817,10 @@ class _SequenceToday extends StatelessWidget {
       );
     } else {
       // Der nächste Plan ist wie ein offenes Training ein Jetzt-Panel
-      // (R5 E #8), mit dem Wochenfortschritt unter der Übungszeile.
+      // (R5 E #8), mit dem Wochenfortschritt unter der Übungszeile. Die
+      // Übersicht nennt ihn wie jedes Training von heute „Heute · Training“.
       body = _OpenToday(
-        kicker: _nextKicker,
+        kicker: panel ? _todayKennung : _nextKicker,
         name: projection.planName(next),
         exercises: exerciseLine(next),
         lines: const [],
