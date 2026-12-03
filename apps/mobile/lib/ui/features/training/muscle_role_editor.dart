@@ -139,16 +139,15 @@ class _MuscleChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final roleLabel = muscleRoleLabel(role);
-    final (background, border, foreground) = switch (role) {
-      MuscleRole.primary => (colors.accent, colors.accent, colors.onAccent),
-      // Rahmen-Chip: Fläche wie das Panel, Rahmen und Text in Textfarbe.
-      MuscleRole.secondary => (colors.surface, colors.accent, colors.accent),
-      MuscleRole.none => (
-        colors.elevatedSurface,
-        colors.separator,
-        colors.primaryText,
-      ),
+    final primary = role == MuscleRole.primary;
+    // Primär: Auswahlform (R5 D.7) mit Haken; sekundär: Rahmen-Chip, Fläche
+    // wie das Panel, Rahmen und Text in Textfarbe; keiner: Feld.
+    final (background, border) = switch (role) {
+      MuscleRole.primary => (colors.selectionFill, colors.selectionFill),
+      MuscleRole.secondary => (colors.surface, colors.primaryText),
+      MuscleRole.none => (colors.elevatedSurface, colors.separator),
     };
+    final radius = BorderRadius.circular(GainerRadii.chip);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 150);
@@ -176,32 +175,64 @@ class _MuscleChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: background,
           border: Border.all(color: border, width: 1.5),
-          borderRadius: BorderRadius.circular(GainerRadii.chip),
+          borderRadius: radius,
         ),
-        // Schrift wechselt mit dem Hintergrund, sonst ist sie mitten im
-        // Übergang kurz unsichtbar.
-        child: AnimatedDefaultTextStyle(
-          duration: duration,
-          curve: Curves.easeOut,
-          style: GainerTypography.body.copyWith(color: foreground),
-          child: Text.rich(
-            TextSpan(
-              text: muscle.label,
-              children: [
-                if (roleLabel != null)
-                  TextSpan(
-                    text: ' · $roleLabel',
-                    // Erbt die animierte Farbe, nur Größe und Gewicht ändern.
-                    style: TextStyle(
-                      fontSize: GainerTypography.caption.fontSize,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        foregroundDecoration: GainerSelection.frame(
+          colors,
+          selected: primary,
+          radius: radius,
+        ),
+        child: _label(context, colors, primary: primary, roleLabel: roleLabel),
+      ),
+    );
+  }
+
+  /// Name und Rolle; primär mit Haken davor und in 600, damit die Rolle
+  /// auch ohne Farbe erkennbar ist.
+  Widget _label(
+    BuildContext context,
+    GainerColors colors, {
+    required bool primary,
+    required String? roleLabel,
+  }) {
+    final text = AnimatedDefaultTextStyle(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 150),
+      curve: Curves.easeOut,
+      style: GainerTypography.body.copyWith(
+        color: colors.primaryText,
+        fontWeight: primary ? FontWeight.w600 : FontWeight.w400,
+      ),
+      child: Text.rich(
+        TextSpan(
+          text: muscle.label,
+          children: [
+            if (roleLabel != null)
+              TextSpan(
+                text: ' · $roleLabel',
+                // Erbt die animierte Farbe, nur Größe und Gewicht ändern.
+                style: TextStyle(
+                  fontSize: GainerTypography.caption.fontSize,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
         ),
       ),
+    );
+    if (!primary) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          CupertinoIcons.checkmark_alt,
+          size: GainerDesign.glyph(context, 16),
+          color: colors.primaryText,
+        ),
+        const SizedBox(width: GainerSpacing.xxs),
+        Flexible(child: text),
+      ],
     );
   }
 }
