@@ -260,7 +260,7 @@ void main() {
           matching: find.byType(GainerGlow),
         );
         expect(glow, findsOneWidget);
-        // Sichtbar nur in Mitternacht dunkel; Graphit bleibt flach.
+        // Sichtbar nur in Mitternacht dunkel; Graphit hat keinen Glow.
         final colors = GainerDesign.colorsOf(tester.element(glow));
         expect(colors.style.glow, world == GainerColorWorlds.mitternacht);
         // Vollbild auf der Seitenpalette, nicht im Sheet: Nur dort hält

@@ -226,13 +226,14 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  for (final (name, world) in [
-    ('Graphit', GainerColorWorlds.standard),
-    ('Mitternacht', GainerColorWorlds.mitternacht),
+  // Graphit dunkel und Mitternacht dunkel tönen die erledigte Zeile (Council
+  // R4 N1); Graphit hell bleibt flach.
+  for (final (name, world, brightness) in [
+    ('Graphit dunkel', GainerColorWorlds.standard, Brightness.dark),
+    ('Mitternacht dunkel', GainerColorWorlds.mitternacht, Brightness.dark),
+    ('Graphit hell', GainerColorWorlds.standard, Brightness.light),
   ]) {
-    testWidgets('erledigte Zeile getönt, offene nicht ($name dunkel)', (
-      tester,
-    ) async {
+    testWidgets('erledigte Zeile getönt, offene nicht ($name)', (tester) async {
       final id = await startActiveWorkout(
         tester,
         harness,
@@ -247,7 +248,7 @@ void main() {
       usePhoneSize(tester);
       await tester.pumpWidget(
         trainingTestApp(
-          brightness: Brightness.dark,
+          brightness: brightness,
           world: world,
           home: Builder(
             builder: (context) => CupertinoButton(
@@ -269,10 +270,10 @@ void main() {
 
       expect(_rowFill(tester, 's1'), colors.doneTint);
       expect(_rowFill(tester, 's2')?.a ?? 0, 0);
-      if (world == GainerColorWorlds.mitternacht) {
+      if (brightness == Brightness.dark) {
         expect(colors.doneTint, isNot(colors.surface));
       } else {
-        // Graphit: Die Tönung ist die Panelfläche, also unsichtbar.
+        // Graphit hell: Die Tönung ist die Panelfläche, also unsichtbar.
         expect(colors.doneTint, colors.surface);
       }
     });

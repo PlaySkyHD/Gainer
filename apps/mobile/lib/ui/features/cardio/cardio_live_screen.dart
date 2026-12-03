@@ -371,7 +371,8 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       _LiveStats(
         stats: [
           // Laufende Uhr mit Beschriftung: ohne Einheit. Als Live-Wert in
-          // Akzenttext (R5 D.4), in Graphit und Iris gleich der Textfarbe.
+          // Akzenttext (R5 D.4), in Graphit hell und Iris gleich der
+          // Textfarbe.
           _LiveValue(
             'Dauer',
             formatClockDuration(session.elapsed),

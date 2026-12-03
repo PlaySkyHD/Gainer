@@ -532,13 +532,17 @@ void main() {
   });
 
   group('Farbwelt (R5 D.4)', () {
-    Future<void> openIn(WidgetTester tester, GainerColorWorld world) async {
+    Future<void> openIn(
+      WidgetTester tester,
+      GainerColorWorld world, {
+      Brightness brightness = Brightness.dark,
+    }) async {
       await startRunning(tester, bpm: 130);
       phoneSize(tester);
       await tester.pumpWidget(
         cardioWorldApp(
           world: world,
-          brightness: Brightness.dark,
+          brightness: brightness,
           home: CardioLiveScreen(feature: harness.feature),
         ),
       );
@@ -571,10 +575,23 @@ void main() {
       expect(stateColor(tester), colors.primaryText);
     });
 
-    testWidgets('Graphit: Akzenttext gleich Textfarbe, nichts ändert sich', (
-      tester,
-    ) async {
+    testWidgets('Graphit dunkel: die Laufzeit steht in Limette, Puls in '
+        'Textfarbe', (tester) async {
       await openIn(tester, GainerColorWorlds.signal);
+      final colors = colorsOf(tester);
+
+      expect(colors.accentText, const Color(0xFFCCF82F));
+      expect(readout(tester, '1:30').color, colors.accentText);
+      expect(readout(tester, '130').color, isNull);
+    });
+
+    testWidgets('Graphit hell: Akzenttext gleich Textfarbe, nichts ändert '
+        'sich', (tester) async {
+      await openIn(
+        tester,
+        GainerColorWorlds.signal,
+        brightness: Brightness.light,
+      );
       final colors = colorsOf(tester);
 
       expect(readout(tester, '1:30').color, colors.primaryText);

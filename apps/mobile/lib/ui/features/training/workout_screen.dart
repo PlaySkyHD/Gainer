@@ -1229,7 +1229,7 @@ class _Header extends StatelessWidget {
     final tap = text == null ? null : onTitleTap;
     if (timeAtStart && text == null && sub != null) {
       // Die laufende Trainingszeit ist ein Live-Wert: Akzenttext (R5 D.4),
-      // in Graphit und Iris gleich der Textfarbe.
+      // in Graphit hell und Iris gleich der Textfarbe.
       return _row(
         Align(
           alignment: AlignmentDirectional.centerStart,

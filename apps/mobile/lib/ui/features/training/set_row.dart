@@ -318,8 +318,9 @@ class SetRow extends StatelessWidget {
         children: [
           // Der aktuelle Satz trägt eine Kontur in Textfarbe; sie liegt über
           // der Zeile, damit nichts verrutscht. Eine erledigte Zeile steht
-          // auf der Tönung `doneTint` (in Graphit und Iris gleich der
-          // Panelfläche, also unsichtbar); auch ihre Fehlerzeile liegt darauf.
+          // auf der Tönung `doneTint` (in Graphit hell, mit „Kontrast
+          // erhöhen“ und in Iris gleich der Panelfläche, also unsichtbar);
+          // auch ihre Fehlerzeile liegt darauf.
           AnimatedContainer(
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero

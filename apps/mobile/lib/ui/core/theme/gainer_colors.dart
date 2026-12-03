@@ -231,7 +231,7 @@ final class GainerColors {
   Color get carbohydrate => macros.carbohydrate;
   Color get fat => macros.fat;
 
-  /// Akzenttext (R5 D.4): in Graphit und Iris gleich [primaryText].
+  /// Akzenttext (R5 D.4): in Graphit hell und Iris gleich [primaryText].
   Color get accentText => depth.accentText;
 
   /// Kicker über einem Hero-Titel: farbig wie [accentText], sonst
