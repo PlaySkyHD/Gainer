@@ -595,6 +595,11 @@ class _AmountStep extends StatelessWidget {
           protein: !knowsProtein || protein == null ? null : _fmtGrams(protein),
           showProtein: knowsProtein,
         ),
+        // Makros dieser Menge mit Farbmarken (R5 D.2), nur bekannte.
+        if (_PortionMacros.knownIn(food.per100Grams).isNotEmpty) ...[
+          const SizedBox(height: GainerSpacing.s),
+          _PortionMacros(per100Grams: food.per100Grams, portion: portion),
+        ],
         const SizedBox(height: GainerSpacing.m),
         if (pieceGrams != null) ...[
           GainerSegmentedControl<bool>(
@@ -738,6 +743,114 @@ class _AmountFigures extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Makros der gewählten Menge (R5 D.2): „■ Protein 25 g · ■ Kohlenhydrate
+/// 50 g · ■ Fett 12,5 g“ in `meta` Sekundärtext, vor jedem Namen die
+/// Farbmarke ([GainerMacroDot]). Feste Reihenfolge, nur Makros, die das
+/// Lebensmittel kennt; ohne gültige Menge steht „–“. Bei großer Schrift
+/// bricht die Zeile zwischen den Makros um, die Marke bleibt beim Namen.
+///
+/// VoiceOver liest die Zeile als ein Element ohne die Marken: „Makros dieser
+/// Menge: Protein 25 Gramm, Kohlenhydrate 50 Gramm, Fett 12,5 Gramm“.
+class _PortionMacros extends StatelessWidget {
+  const _PortionMacros({required this.per100Grams, required this.portion});
+
+  final NutritionTotals per100Grams;
+
+  /// Nährwerte der gewählten Menge; null ohne gültige Menge.
+  final NutritionTotals? portion;
+
+  static const _names = {
+    GainerMacro.protein: 'Protein',
+    GainerMacro.carbohydrate: 'Kohlenhydrate',
+    GainerMacro.fat: 'Fett',
+  };
+
+  /// Gramm eines Makros in [totals]; null, wenn unbekannt.
+  static double? _grams(NutritionTotals totals, GainerMacro macro) =>
+      switch (macro) {
+        GainerMacro.protein => totals.proteinGrams,
+        GainerMacro.carbohydrate => totals.carbohydrateGrams,
+        GainerMacro.fat => totals.fatGrams,
+      };
+
+  /// Makros, die [per100Grams] kennt, in fester Reihenfolge.
+  static List<GainerMacro> knownIn(NutritionTotals per100Grams) => [
+    for (final macro in GainerMacro.values)
+      if (_grams(per100Grams, macro) != null) macro,
+  ];
+
+  /// Gramm von [macro] in der gewählten Menge; null ohne gültige Menge.
+  double? _portionGrams(GainerMacro macro) => switch (portion) {
+    final totals? => _grams(totals, macro),
+    null => null,
+  };
+
+  /// „Protein 25 Gramm“ bzw. „Protein keine gültige Menge“ für VoiceOver.
+  String _spoken(GainerMacro macro) => switch (_portionGrams(macro)) {
+    final grams? => '${_names[macro]} ${_fmtGrams(grams)} Gramm',
+    null => '${_names[macro]} keine gültige Menge',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final style = GainerTypography.meta.copyWith(
+      color: colors.secondaryText,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final macros = knownIn(per100Grams);
+    return Semantics(
+      key: const ValueKey('nutrition-amount-macros'),
+      container: true,
+      label: 'Makros dieser Menge: ${macros.map(_spoken).join(', ')}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.xxs),
+        child: Wrap(
+          spacing: GainerSpacing.xs,
+          runSpacing: GainerSpacing.xxs,
+          children: [
+            for (final macro in macros)
+              _item(context, macro, style, last: macro == macros.last),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Marke und „Protein 25 g ·“; der Trenner hängt am Makro davor, damit
+  /// keine Zeile mit ihm beginnt. Bricht der Text um, steht die Marke mittig
+  /// zur ersten Zeile.
+  Widget _item(
+    BuildContext context,
+    GainerMacro macro,
+    TextStyle style, {
+    required bool last,
+  }) {
+    final grams = _portionGrams(macro);
+    final value = grams == null ? '–' : '${_fmtGrams(grams)} g';
+    final line =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: (line - GainerMacroDot.size) / 2),
+          child: GainerMacroDot(macro),
+        ),
+        const SizedBox(width: GainerMacroDot.gap),
+        Flexible(
+          child: Text(
+            '${_names[macro]} $value${last ? '' : ' ·'}',
+            style: style,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _AmountFigure extends StatelessWidget {
