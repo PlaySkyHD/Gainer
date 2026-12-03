@@ -894,10 +894,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     vm.dismissActionError();
     _entrySheetGeneration++;
     _addingMultiple = multiple && target is DayMealTarget;
-    var mode = _NutritionEntryMode.choices;
-    // Seite, von der aus ein Lebensmittel gewählt wurde; „Zurück“ im
-    // Mengenschritt führt dorthin mit Suche und Treffern.
-    var pickedFrom = _NutritionEntryMode.choices;
+    final navigation = _EntryNavigation();
     // Ohne feste Höhe: Listen und Formulare nutzen 90 % des Bildschirms, der
     // Mengenschritt nur so viel, wie er braucht.
     return showGainerSheet<FoodComponentDraft>(
@@ -906,75 +903,89 @@ class _NutritionScreenState extends State<NutritionScreen> {
         _closeEntrySheet = () => Navigator.of(sheetContext).pop();
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
-            void selectMode(_NutritionEntryMode next) => setSheetState(() {
-              vm.dismissActionError();
-              mode = next;
-            });
-            void pickFood(_FoodChoice food) => setSheetState(() {
-              vm.dismissActionError();
-              _prepareAmount(food);
-              pickedFrom = mode;
-              mode = _NutritionEntryMode.amount;
-            });
             // Beim Hinzufügen mehrerer geht es nach jedem Eintrag zurück zur
             // Suche oder Liste, bereit für das nächste Lebensmittel.
             _afterMultipleSave = () => setSheetState(() {
-              mode = pickedFrom;
+              navigation.mode = navigation.pickedFrom;
             });
             return AnimatedBuilder(
               animation: vm,
-              builder: (context, _) => _EntrySheetSize(
-                fitContent: mode == _NutritionEntryMode.amount,
-                child: Column(
-                  mainAxisSize: mode == _NutritionEntryMode.amount
-                      ? MainAxisSize.min
-                      : MainAxisSize.max,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _entryHeader(
-                      sheetContext,
-                      target,
-                      mode,
-                      multiple: _addingMultiple,
-                      onBack: () => selectMode(
-                        mode == _NutritionEntryMode.amount
-                            ? pickedFrom
-                            : _NutritionEntryMode.choices,
-                      ),
-                    ),
-                    // Die Mahlzeit wird auf der Startseite gewählt; Unterseiten
-                    // zeigen nur ihr Werkzeug.
-                    if (target is DayMealTarget &&
-                        mode == _NutritionEntryMode.choices)
-                      _mealSegment(context, vm),
-                    Flexible(
-                      fit: mode == _NutritionEntryMode.amount
-                          ? FlexFit.loose
-                          : FlexFit.tight,
-                      child: _entryPage(
-                        context,
-                        sheetContext,
-                        vm,
-                        target,
-                        mode,
-                        onSelectMode: selectMode,
-                        onPick: pickFood,
-                        onMultiple: target is DayMealTarget
-                            ? (value) =>
-                                  setSheetState(() => _addingMultiple = value)
-                            : null,
-                        onUnitChanged: (inPieces) =>
-                            setSheetState(() => _setAmountUnit(inPieces)),
-                      ),
-                    ),
-                  ],
-                ),
+              builder: (context, _) => _entrySheetContent(
+                context,
+                sheetContext,
+                setSheetState,
+                vm,
+                target,
+                navigation,
               ),
             );
           },
         );
       },
     ).whenComplete(_resetEntrySheet);
+  }
+
+  /// Inhalt des Hinzufügen-Sheets für die aktuelle Seite in [navigation].
+  Widget _entrySheetContent(
+    BuildContext context,
+    BuildContext sheetContext,
+    StateSetter setSheetState,
+    NutritionViewModel vm,
+    FoodAddTarget target,
+    _EntryNavigation navigation,
+  ) {
+    void selectMode(_NutritionEntryMode next) => setSheetState(() {
+      vm.dismissActionError();
+      navigation.mode = next;
+    });
+    void pickFood(_FoodChoice food) => setSheetState(() {
+      vm.dismissActionError();
+      _prepareAmount(food);
+      navigation.pickedFrom = navigation.mode;
+      navigation.mode = _NutritionEntryMode.amount;
+    });
+    final mode = navigation.mode;
+    final amount = mode == _NutritionEntryMode.amount;
+    final dayMeal = target is DayMealTarget;
+    return _EntrySheetSize(
+      fitContent: amount,
+      child: Column(
+        mainAxisSize: amount ? MainAxisSize.min : MainAxisSize.max,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _entryHeader(
+            sheetContext,
+            target,
+            mode,
+            multiple: _addingMultiple,
+            onBack: () => selectMode(
+              amount ? navigation.pickedFrom : _NutritionEntryMode.choices,
+            ),
+          ),
+          // Die Mahlzeit wird auf der Startseite gewählt; Unterseiten zeigen
+          // nur ihr Werkzeug.
+          if (dayMeal && mode == _NutritionEntryMode.choices)
+            _mealSegment(context, vm),
+          Flexible(
+            fit: amount ? FlexFit.loose : FlexFit.tight,
+            child: _entryPage(
+              context,
+              sheetContext,
+              vm,
+              target,
+              mode,
+              onSelectMode: selectMode,
+              onPick: pickFood,
+              onMultiple: dayMeal
+                  ? (value) => setSheetState(() => _addingMultiple = value)
+                  : null,
+              onUnitChanged: (inPieces) =>
+                  setSheetState(() => _setAmountUnit(inPieces)),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Bereitet den Mengenschritt vor: ein zuletzt verwendetes Lebensmittel
@@ -5903,4 +5914,12 @@ class _PieceCountRow extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Seite im Hinzufügen-Sheet und die Seite, von der aus ein Lebensmittel
+/// gewählt wurde; „Zurück“ im Mengenschritt führt dorthin mit Suche und
+/// Treffern.
+class _EntryNavigation {
+  _NutritionEntryMode mode = _NutritionEntryMode.choices;
+  _NutritionEntryMode pickedFrom = _NutritionEntryMode.choices;
 }
