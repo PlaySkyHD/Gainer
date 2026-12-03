@@ -371,6 +371,26 @@ public sealed partial class ConnectorFlowTests
             Assert.Contains("skyr (150 g)", logged.RootElement.GetProperty("summary").GetString()!);
         }
 
+        // A saved meal has no meal: its component takes the last portion, here the egg logged in pieces.
+        using (JsonDocument recent = await JsonAsync(mcp, "list_recent_foods", new() { ["limit"] = 10 }))
+        {
+            egg = recent.RootElement.GetProperty("foods").EnumerateArray()
+                .Single(food => food.GetProperty("name").GetString() == "Ei").GetProperty("entryId").GetGuid();
+        }
+
+        (await WriteAsync(mcp, "save_saved_meal", new()
+        {
+            ["name"] = "Eier",
+            ["components"] = new[] { new Dictionary<string, object?> { ["recentEntryId"] = egg } },
+        })).Dispose();
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            ReusableMealComponent component = await context.ReusableMealComponents.SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(120m, component.AmountGrams);
+            Assert.AreEqual(2m, component.PieceCount);
+            Assert.AreEqual(60m, component.PieceGrams);
+        }
+
         // The other user's entry is no recent food of the owner, and the other user's data stays untouched.
         Guid foreign;
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, other))
