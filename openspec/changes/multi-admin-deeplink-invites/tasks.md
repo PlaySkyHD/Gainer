@@ -38,7 +38,7 @@
 ## 6. Doku und Abschluss
 
 - [x] 6.1 `SECURITY.md` und `README.md` nennen mehrere Admins, Betreiberrolle, Universal Link und Annahme mit Session.
-- [ ] 6.2 Betroffene Backend-Testklassen, `flutter analyze`, `dart format`, betroffene Flutter-Testordner und `openspec validate --strict` grün.
+- [x] 6.2 Betroffene Backend-Testklassen, `flutter analyze`, `dart format`, betroffene Flutter-Testordner und `openspec validate --strict` grün.
 
 ## Workflow follow-up
 

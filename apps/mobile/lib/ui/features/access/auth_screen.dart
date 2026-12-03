@@ -56,14 +56,20 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   void _onControllerChanged() {
-    if (widget.controller.pendingInvitationToken == null) return;
+    if (!mounted ||
+        _busy ||
+        widget.controller.account != null ||
+        widget.controller.pendingInvitationToken == null) {
+      return;
+    }
     setState(() => _adoptInvitationLink(clearControllerError: true));
   }
 
   /// Öffnet „Einladung annehmen“ mit dem Token aus dem Link. Angenommen wird
   /// erst mit dem Passwort, das die Person selbst festlegt.
   void _adoptInvitationLink({required bool clearControllerError}) {
-    if (_busy) return;
+    // Gelang die Anmeldung, fragt die Shell nach dem Link, nicht diese Seite.
+    if (_busy || widget.controller.account != null) return;
     final token = widget.controller.takePendingInvitation();
     if (token == null) return;
     _invitation.text = token;
@@ -95,7 +101,11 @@ class _AuthScreenState extends State<AuthScreen> {
     } else {
       await widget.controller.login(_email.text, _password.text);
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() => _busy = false);
+      // Ein Link, der während der Anmeldung kam, wartet bis hierher.
+      _onControllerChanged();
+    }
   }
 
   /// Nach angenommener Einladung ist das Token verbraucht: zurück zur Anmeldung.
@@ -119,6 +129,7 @@ class _AuthScreenState extends State<AuthScreen> {
         _busy = false;
         _passkeyPending = false;
       });
+      _onControllerChanged();
     }
   }
 

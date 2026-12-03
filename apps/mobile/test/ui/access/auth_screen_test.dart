@@ -185,6 +185,47 @@ void main() {
     );
   });
 
+  testWidgets('a link that arrives during a failing sign-in opens afterwards', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final controller = MobileAuthController(
+      configuration: MobileAppConfiguration(
+        api: Uri.parse('https://api.example.test'),
+      ),
+      apiFactory: (configuration) =>
+          _InviteApi(configuration)..loginGate = gate,
+      secureSessions: _MemorySecureSession(),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      CupertinoApp(home: AuthScreen(controller: controller)),
+    );
+    await tester.enterText(find.byType(CupertinoTextField).first, 'a@b.test');
+    await tester.enterText(find.byType(CupertinoTextField).last, 'wrong');
+    await tester.tap(find.widgetWithText(CupertinoButton, 'Anmelden'));
+    await tester.pump();
+
+    controller.receiveInvitation('late-token');
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<CupertinoTextField>(find.byType(CupertinoTextField).first)
+          .controller
+          ?.text,
+      'late-token',
+    );
+    expect(
+      find.text('Einladungslink erkannt. Lege dein Passwort fest.'),
+      findsOneWidget,
+    );
+    expect(controller.pendingInvitationToken, isNull);
+  });
+
   testWidgets('a double tap on confirm sends the invitation only once', (
     tester,
   ) async {
@@ -398,13 +439,17 @@ class _InviteApi extends ApiClient {
   int acceptCalls = 0;
   Completer<void>? gate;
 
+  Completer<void>? loginGate;
+
   @override
-  Future<ApiTokenResponse> login(ApiLoginRequest request) async =>
-      throw const ApiException(
-        statusCode: 401,
-        code: 'invalid_credentials',
-        message: 'invalid',
-      );
+  Future<ApiTokenResponse> login(ApiLoginRequest request) async {
+    await loginGate?.future;
+    throw const ApiException(
+      statusCode: 401,
+      code: 'invalid_credentials',
+      message: 'invalid',
+    );
+  }
 
   /// Wie ein älterer Server: Annahme mit 204, ohne Session.
   @override

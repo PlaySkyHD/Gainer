@@ -67,9 +67,17 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
     super.dispose();
   }
 
+  /// Verliert das eigene Konto die Rolle, schließen sich offene Sheets und
+  /// Rückfragen und danach die Seite selbst, egal was darüber lag.
   void _onOwnRoleChanged() {
-    if (_ownRole?.value == false && mounted) {
-      unawaited(Navigator.of(context).maybePop());
+    if (_ownRole?.value != false || !mounted) return;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).popUntil((route) => route is! PopupRoute);
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive && !route.isFirst) {
+      Navigator.of(context).removeRoute(route);
     }
   }
 

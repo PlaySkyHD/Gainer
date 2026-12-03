@@ -462,6 +462,26 @@ void _roleTests() {
     expect(find.text('Admin · Aktiv'), findsNWidgets(2));
   });
 
+  testWidgets('losing the role closes an open sheet and the screen', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final controller = await _signedInOperator(tester, _OperatorDirectory());
+    await _pumpPushedScreen(tester, controller);
+    await tester.tap(find.text('member@example.test'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zum Admin machen'), findsOneWidget);
+
+    // Another admin revoked the role; the foreground refresh reports it.
+    controller.account!.accountOperator.value = false;
+    await tester.pumpAndSettle();
+
+    expect(find.text('Zum Admin machen'), findsNothing);
+    expect(find.byType(AccountOperatorScreen), findsNothing);
+    expect(find.text('Öffnen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('giving up the own rights closes the account management', (
     tester,
   ) async {
@@ -469,23 +489,7 @@ void _roleTests() {
     final directory = _OperatorDirectory().._promoteMember();
     final controller = await _signedInOperator(tester, directory);
 
-    await tester.pumpWidget(
-      CupertinoApp(
-        theme: GainerTheme.light,
-        home: Builder(
-          builder: (context) => CupertinoButton(
-            onPressed: () => Navigator.of(context).push(
-              CupertinoPageRoute<void>(
-                builder: (_) => AccountOperatorScreen(controller: controller),
-              ),
-            ),
-            child: const Text('Öffnen'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Öffnen'));
-    await tester.pumpAndSettle();
+    await _pumpPushedScreen(tester, controller);
     await tester.tap(find.text('operator@example.test'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Adminrechte abgeben'));
@@ -519,6 +523,30 @@ Future<void> _pumpScreen(
       home: AccountOperatorScreen(controller: controller),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+/// Opens the screen from a home route, as „Mehr“ does, so it can close.
+Future<void> _pumpPushedScreen(
+  WidgetTester tester,
+  MobileAuthController controller,
+) async {
+  await tester.pumpWidget(
+    CupertinoApp(
+      theme: GainerTheme.light,
+      home: Builder(
+        builder: (context) => CupertinoButton(
+          onPressed: () => Navigator.of(context).push(
+            CupertinoPageRoute<void>(
+              builder: (_) => AccountOperatorScreen(controller: controller),
+            ),
+          ),
+          child: const Text('Öffnen'),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Öffnen'));
   await tester.pumpAndSettle();
 }
 
