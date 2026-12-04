@@ -9,6 +9,7 @@ on:
       - src/**
       - tests/**
       - .agents/skills/**
+      - .agents/hooks/**
       - scripts/**
       - docs/skill-graph.html
       - .coveragerc-skills
@@ -29,6 +30,7 @@ on:
       - src/**
       - tests/**
       - .agents/skills/**
+      - .agents/hooks/**
       - scripts/**
       - docs/skill-graph.html
       - .coveragerc-skills

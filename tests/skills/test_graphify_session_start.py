@@ -1,6 +1,8 @@
 """Exercise both client entrypoints against isolated Git repos and a fake CLI."""
 
 import importlib.util
+from contextlib import redirect_stdout
+import io
 import json
 import os
 from pathlib import Path
@@ -9,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,11 +67,11 @@ class GraphifySessionStartTests(unittest.TestCase):
 
     def start(self, cwd=None):
         cwd = cwd or self.repo
-        return subprocess.run(
-            [sys.executable, str(SCRIPT)], cwd=cwd,
-            input=json.dumps({'cwd': str(cwd), 'hook_event_name': 'SessionStart'}),
-            env=self.environment, check=True, capture_output=True, text=True, timeout=20,
-        )
+        event = io.StringIO(json.dumps({'cwd': str(cwd), 'hook_event_name': 'SessionStart'}))
+        output = io.StringIO()
+        with patch.object(sys, 'stdin', event), patch.dict(os.environ, self.environment), redirect_stdout(output):
+            self.assertEqual(0, hook.main())
+        return SimpleNamespace(stdout=output.getvalue())
 
     def context(self, result):
         return json.loads(result.stdout)['hookSpecificOutput']['additionalContext']
@@ -128,6 +131,16 @@ class GraphifySessionStartTests(unittest.TestCase):
                 stdin.read.return_value = '{}'
                 self.assertEqual(0, hook.main())
                 self.assertTrue(report.call_args.kwargs['warning'])
+
+    def test_cli_fallback_and_missing_installation(self):
+        home = self.base / 'home'
+        with patch.object(hook.shutil, 'which', return_value=None), patch.object(hook.Path, 'home', return_value=home):
+            with self.assertRaises(RuntimeError):
+                hook.graphify_command()
+            local = home / '.local/bin' / ('graphify.exe' if os.name == 'nt' else 'graphify')
+            local.parent.mkdir(parents=True)
+            local.touch()
+            self.assertEqual(str(local), hook.graphify_command())
 
     def test_parallel_sessions_do_not_overlap_extraction(self):
         commands = [subprocess.Popen(
