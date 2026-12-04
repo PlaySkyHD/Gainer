@@ -73,6 +73,16 @@ void main() {
     expect(await second.repository.status(), isFalse);
   });
 
+  test('an answer after sign-out changes nothing', () async {
+    final fake = fakeAiConsent(granted: true);
+    fake.service.statusGate = Completer<void>();
+    final pending = fake.repository.status();
+    fake.repository.dispose();
+    fake.service.statusGate!.complete();
+
+    expect(await pending, isTrue);
+  });
+
   test('only ai_consent_required counts as missing consent', () {
     expect(
       isAiConsentRequired(

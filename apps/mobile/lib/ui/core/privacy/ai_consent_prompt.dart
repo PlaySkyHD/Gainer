@@ -36,6 +36,20 @@ Future<bool> ensureAiConsent(
     _showError(context, aiConsentOnlineRequired);
     return false;
   }
+  // Ein Doppeltipp, während Laden oder Dialog laufen, startet nichts.
+  if (_asking[consent] ?? false) return false;
+  _asking[consent] = true;
+  try {
+    return await _ask(context, consent);
+  } finally {
+    _asking[consent] = false;
+  }
+}
+
+/// Läuft für dieses Konto gerade eine Abfrage (Laden oder Dialog)?
+final _asking = Expando<bool>('aiConsentAsking');
+
+Future<bool> _ask(BuildContext context, AiConsentRepository consent) async {
   final bool granted;
   try {
     granted = await consent.status();

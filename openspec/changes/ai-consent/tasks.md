@@ -16,8 +16,8 @@
 - [x] 2.4 Ernährung: Abfrage vor Text-/Diktat-Schätzung, Foto und Etikett, alte `_confirm`-Dialoge entfernt, Wiederholung nach `403` genau einmal im ViewModel; Tests angepasst und ergänzt
 - [x] 2.5 Muskelvorschlag: Abfrage vor dem Sheet und Wiederholung nach `403` im Sheet; Widget-Tests
 - [x] 2.6 Unterseite „Datenschutz“ mit Link und Schalter (Laden, offline, Widerruf, Fehler beim Widerruf); Widget-Tests inklusive Textgröße 2
-- [ ] 2.7 Goldens für Dialog und Unterseite (hell, dunkel, Textgröße 2) über `goldens.yml`
-- [ ] 2.8 `flutter analyze`, `dart format` und betroffene Testordner grün
+- [x] 2.7 Goldens für Dialog und Unterseite (hell, dunkel, Textgröße 2) über `goldens.yml`
+- [x] 2.8 `flutter analyze`, `dart format` und betroffene Testordner grün
 
 ## 3. Edge und Abschluss
 

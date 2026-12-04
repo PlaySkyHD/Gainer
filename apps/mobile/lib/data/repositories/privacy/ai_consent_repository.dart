@@ -53,6 +53,7 @@ class AiConsentRepository {
   final ValueNotifier<bool?> _granted = ValueNotifier<bool?>(null);
   Future<bool>? _loading;
   int _currentVersion = 1;
+  bool _disposed = false;
 
   /// `null`: unbekannt (noch nicht geladen oder verworfen).
   ValueListenable<bool?> get granted => _granted;
@@ -80,29 +81,39 @@ class AiConsentRepository {
 
   Future<bool> _load() async {
     final consent = await service.status();
-    _currentVersion = consent.currentVersion;
-    _granted.value = consent.granted;
+    _apply(consent);
     return consent.granted;
   }
 
   /// Stimmt der aktuellen Fassung zu.
   Future<void> grant() async {
-    final consent = await service.grant(_currentVersion);
-    _currentVersion = consent.currentVersion;
-    _granted.value = consent.granted;
+    _apply(await service.grant(_currentVersion));
   }
 
   /// Widerruft die Zustimmung.
   Future<void> revoke() async {
     await service.revoke();
-    _granted.value = false;
+    _set(false);
+  }
+
+  void _apply(ApiAiConsent consent) {
+    _currentVersion = consent.currentVersion;
+    _set(consent.granted);
+  }
+
+  /// Antworten, die nach dem Abmelden eintreffen, ändern nichts mehr.
+  void _set(bool? granted) {
+    if (!_disposed) _granted.value = granted;
   }
 
   /// Der Server meldete fehlende Zustimmung; der bekannte Stand gilt nicht
   /// mehr.
-  void invalidate() => _granted.value = null;
+  void invalidate() => _set(null);
 
-  void dispose() => _granted.dispose();
+  void dispose() {
+    _disposed = true;
+    _granted.dispose();
+  }
 }
 
 /// Der Server lehnte eine KI-Anfrage ohne Zustimmung ab.

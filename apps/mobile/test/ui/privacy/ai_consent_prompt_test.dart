@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/privacy/ai_consent_repository.dart';
@@ -131,6 +133,36 @@ void main() {
     expect(results, [false]);
     expect(find.text(aiConsentTitle), findsNothing);
     await tester.pumpAndSettle(gainerConfirmationDuration * 2);
+  });
+
+  testWidgets('a double tap while asking starts nothing twice', (tester) async {
+    final fake = fakeAiConsent();
+    fake.service.statusGate = Completer<void>();
+    final results = <bool>[];
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: Builder(
+          builder: (context) => CupertinoButton(
+            onPressed: () async =>
+                results.add(await ensureAiConsent(context, fake.repository)),
+            child: const Text('KI'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('KI'));
+    await tester.pump();
+    await tester.tap(find.text('KI'));
+    await tester.pump();
+    expect(results, [false]);
+
+    fake.service.statusGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(aiConsentTitle), findsOneWidget);
+    expect(fake.service.statusCalls, 1);
+    await tester.tap(find.text('Zustimmen'));
+    await tester.pumpAndSettle();
+    expect(results, [false, true]);
   });
 
   testWidgets('without a consent repository nothing is asked', (tester) async {
