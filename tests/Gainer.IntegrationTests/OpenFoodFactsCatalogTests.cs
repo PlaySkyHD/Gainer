@@ -215,11 +215,18 @@ public sealed class OpenFoodFactsCatalogTests
             .GetByBarcodeAsync("12345678", TestContext.CancellationToken);
         FoodCatalogProduct small = await Create(new QueueHandler(Response(HttpStatusCode.OK, Product(kcal: 3m, energyKj: 17m))))
             .GetByBarcodeAsync("12345678", TestContext.CancellationToken);
+        FoodCatalogProduct zeroKcal = await Create(new QueueHandler(Response(HttpStatusCode.OK, Product(kcal: 0m, energyKj: 400m))))
+            .GetByBarcodeAsync("12345678", TestContext.CancellationToken);
+        FoodCatalogProduct water = await Create(new QueueHandler(Response(HttpStatusCode.OK, Product(kcal: 0m, energyKj: 0m))))
+            .GetByBarcodeAsync("12345678", TestContext.CancellationToken);
 
         Assert.Contains("energy_units_mismatch", contradicting.QualityIndicators);
         Assert.AreEqual(634m, contradicting.NutrientsPer100Grams.Kilocalories);
         Assert.DoesNotContain("energy_units_mismatch", consistent.QualityIndicators);
         Assert.DoesNotContain("energy_units_mismatch", small.QualityIndicators);
+        Assert.Contains("energy_units_mismatch", zeroKcal.QualityIndicators);
+        Assert.AreEqual(0m, zeroKcal.NutrientsPer100Grams.Kilocalories);
+        Assert.DoesNotContain("energy_units_mismatch", water.QualityIndicators);
     }
 
     [TestMethod]

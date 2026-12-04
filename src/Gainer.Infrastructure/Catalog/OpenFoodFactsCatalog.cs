@@ -260,7 +260,8 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
     /// </summary>
     private static bool EnergyUnitsContradict(decimal? kcal, decimal? kj)
     {
-        if (kcal is not > 0m || kj is not > 0m) return false;
+        // An explicit 0 kcal next to a positive kJ value is a contradiction too; 0 and 0 (water) is not.
+        if (kcal is not >= 0m || kj is not >= 0m) return false;
         const decimal relativeTolerance = 0.10m;
         const decimal absoluteToleranceKcal = 10m;
         decimal fromKj = kj.Value / KilojoulesPerKilocalorie;
