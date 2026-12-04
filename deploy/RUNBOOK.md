@@ -151,9 +151,10 @@ Externe Tester bekommen einen Build erst nach Apples Beta App Review. Weil Gaine
 
 #### 4. Vor der ersten Einreichung prüfen
 
-- Die Variablen `GAINER_PRIVACY_CONTROLLER`, `GAINER_PRIVACY_CONTACT_EMAIL` und `GAINER_PRIVACY_HOSTING` der Datenschutzseite sind gesetzt. Dieser Befehl ergibt `0`:
+- Die Variablen `GAINER_PRIVACY_CONTROLLER`, `GAINER_PRIVACY_CONTACT_EMAIL` und `GAINER_PRIVACY_HOSTING` der Datenschutzseite sind gesetzt. Die erste Zeile gibt `erreichbar` aus, die zweite `0`. Fehlt `erreichbar`, wurde die Seite nicht geladen, und die `0` belegt nichts:
 
   ```sh
+  curl -fsS -o /dev/null https://<GAINER_SITE>/datenschutz && echo erreichbar
   curl -s https://<GAINER_SITE>/datenschutz | grep -c 'nicht konfiguriert'
   ```
 
