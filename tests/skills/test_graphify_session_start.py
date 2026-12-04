@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -90,6 +91,14 @@ class GraphifySessionStartTests(unittest.TestCase):
             self.assertIn('Code-only aktualisiert', self.context(result))
         self.assertTrue((self.repo / 'graphify-out/graph.json').is_file())
         self.assertFalse((subdir / 'graphify-out').exists())
+
+    def test_both_clients_refresh_for_all_session_start_sources(self):
+        for config in ['.claude/settings.json', '.codex/hooks.json']:
+            data = json.loads((ROOT / config).read_text())
+            groups = data['hooks']['SessionStart']
+            for source in ['startup', 'resume', 'clear', 'compact', 'fork']:
+                with self.subTest(config=config, source=source):
+                    self.assertTrue(any(re.fullmatch(group['matcher'], source) for group in groups))
 
     def test_fresh_clone_and_changed_or_deleted_code_are_refreshed(self):
         self.start()

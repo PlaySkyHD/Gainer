@@ -4,7 +4,7 @@ Gemeinsamer Vertrag für Refinement, Readiness-Preflight und Issue-Implementieru
 
 ## Ziel der Refinement-Übergabe
 
-Refinement zielt standardmäßig auf einen vollständig veröffentlichten, agentisch ausführbaren Auftrag. Nach bestätigter Bereitschaft lautet die Empfehlung `$deliver-issue <nummer> --mode agentic`. Nur eine ausdrückliche menschliche Vorgabe für Hybrid, etwa „nur bis Hybrid refinen“ oder ein ausdrücklich beauftragtes `--mode hybrid`, begrenzt die Übergabe auf Hybrid. Einen lediglich geerbten oder standardmäßig verwendeten Hybrid-Klärungsmodus nicht als solchen Wunsch auslegen.
+Refinement zielt standardmäßig auf einen vollständig veröffentlichten, agentisch ausführbaren Auftrag. Nach bestätigter Bereitschaft lautet die Empfehlung `$deliver-issue <nummer> --mode agentic`. Nur eine ausdrückliche menschliche Vorgabe für die Übergabe, etwa „nur bis Hybrid refinen“ oder `--handoff hybrid`, begrenzt sie auf Hybrid. `--mode hybrid` steuert ausschließlich die Klärung und ist auch bei ausdrücklicher Angabe keine Hybrid-Übergabevorgabe. Von Workflows durchgereichte oder standardmäßig verwendete Modi sind ebenfalls kein menschlicher Wunsch für das Übergabeziel.
 
 Klärungsmodus und Übergabeziel getrennt behandeln: Das interaktive Refinement darf fachliche Fragen klären; daraus folgt keine Hybrid-Delivery. Ein ausdrücklich agentischer Klärungsauftrag bleibt ohne interaktive Antwortschleife. Offene materielle Fragen oder fehlende Belege verhindern die Bereitschaft, statt eine automatische Hybrid-Empfehlung auszulösen. Auch eine ausdrücklich gewünschte Hybrid-Übergabe benötigt dasselbe vollständige initiale Design; sie ist keine geringere Refinement-Tiefe.
 

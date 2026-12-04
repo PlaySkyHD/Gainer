@@ -2,7 +2,7 @@
 
 Claude (`.claude/settings.json`) und Codex (`.codex/hooks.json`) führen denselben
 Helfer `graphify_session_start.py` synchron bei Sessionstart, Wiederaufnahme,
-Clear und Kompaktierung aus; Codex zusätzlich beim Fork. Die Sitzung erhält erst
+Clear, Kompaktierung und Fork aus. Die Sitzung erhält erst
 nach dem Refresh dessen Ergebnis als Kontext.
 
 Voraussetzungen: Python 3, Git und `graphify` aus dem Paket `graphifyy` im PATH

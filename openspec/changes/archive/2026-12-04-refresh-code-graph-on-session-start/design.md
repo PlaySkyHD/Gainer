@@ -63,3 +63,6 @@ veröffentlichter Bereitschaft eine agentische Delivery-Empfehlung. Nur eine
 ausdrückliche menschliche Hybrid-Vorgabe ändert das Ziel. Offene Fragen ergeben
 weiterhin eine Blockade, keinen stillen Wechsel auf Hybrid. Das ändert nicht
 den Default einer unabhängig gestarteten Delivery ohne Mode-Argument.
+Eine Übergabevorgabe kann als „nur bis Hybrid refinen“ oder `--handoff hybrid`
+erfolgen. Ein ausdrücklich gesetztes `--mode hybrid` betrifft dagegen nur die
+Klärung und ändert ebenso wenig wie ein geerbter Modus das Übergabeziel.

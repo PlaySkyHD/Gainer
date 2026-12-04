@@ -1018,6 +1018,11 @@ Bereitschaft verhindern, statt einen stillen Hybrid-Fallback auszulösen.
 - **WHEN** der veröffentlichte Auftrag vollständig geklärt ist
 - **THEN** bleibt die Empfehlung bei --mode hybrid, ohne die notwendige initiale Planungstiefe zu reduzieren
 
+#### Scenario: Explizit interaktive Klärung ohne Hybrid-Übergabevorgabe
+- **GIVEN** ein Mensch startet Refinement mit --mode hybrid, ohne eine Hybrid-Übergabe oder --handoff hybrid vorzugeben
+- **WHEN** der Auftrag vollständig geklärt, veröffentlicht und zurückgelesen ist
+- **THEN** bleibt das Übergabeziel agentic; das Klärungsargument und von Aufrufern geerbte Modi ändern das Übergabeziel nicht
+
 #### Scenario: Materielle Frage bleibt offen
 - **GIVEN** eine materielle Entscheidung oder ein notwendiger Beleg fehlt
 - **WHEN** Refinement die Übergabe prüft
