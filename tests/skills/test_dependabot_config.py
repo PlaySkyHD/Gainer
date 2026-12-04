@@ -3,6 +3,8 @@
 Ohne PyYAML: der Listeneintrag wird zeilenbasiert gelesen. Erwartet wird ein
 npm-Eintrag für /tools/openspec mit monatlichem Intervall, einer Gruppe nur für
 Minor/Patch und ohne ignore-Regel, damit Majors als eigener PR kommen.
+Gelesen werden `directory:` und `update-types` in Flow-Schreibweise
+(`[minor, patch]`); andere Schreibweisen lässt der Test bewusst fehlschlagen.
 """
 
 import re
@@ -61,6 +63,8 @@ def check(text: str) -> list[str]:
     ]
     if types != [{"minor", "patch"}]:
         problems.append("Gruppe muss genau update-types [minor, patch] haben")
+    if any(re.match(r"^\s*applies-to:", line) for line in entry):
+        problems.append("applies-to beschränkt die Gruppe; sie soll für Version-Updates gelten")
     if any(re.match(r"^\s*ignore:", line) for line in entry):
         problems.append("ignore schließt Updates aus; Majors sollen als eigener PR kommen")
     return problems
@@ -101,6 +105,17 @@ class DependabotOpenSpecTest(unittest.TestCase):
     def test_major_in_group_fails(self) -> None:
         text = VALID.replace("[minor, patch]", "[major, minor, patch]")
         self.assertIn("Gruppe muss genau update-types [minor, patch] haben", check(text))
+
+    def test_group_missing_fails(self) -> None:
+        text = VALID.split("    groups:")[0]
+        self.assertIn("Gruppe fehlt", check(text))
+
+    def test_security_only_group_fails(self) -> None:
+        text = VALID.replace(
+            "        patterns:", "        applies-to: security-updates\n        patterns:"
+        )
+        problems = check(text)
+        self.assertTrue(any(p.startswith("applies-to") for p in problems), problems)
 
     def test_ignore_major_fails(self) -> None:
         text = VALID + (
