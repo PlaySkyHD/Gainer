@@ -5,14 +5,27 @@ or modified files matching apps/mobile/test/**/goldens/*.png; ignored paths (tes
 test/**/failures/) and deleted files are skipped. Each file is copied with its path relative to
 apps/mobile/, so the staging directory can be unpacked onto apps/mobile/. Prints one path per
 line and exits 0, also when nothing changed (the target then stays empty). Used by goldens.yml.
+The target must lie below the working directory, the system temp directory or $RUNNER_TEMP.
 """
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 APP = Path("apps/mobile")
 PATHSPEC = ":(glob)apps/mobile/test/**/goldens/*.png"
+
+
+def safe_target(path):
+    """Resolve the target below an allowed base directory (Sonar S8707)."""
+    resolved = os.path.realpath(path)
+    bases = [os.getcwd(), tempfile.gettempdir(), os.environ.get("RUNNER_TEMP", "")]
+    for base in {os.path.realpath(base) for base in bases if base}:
+        if resolved == base or resolved.startswith(base + os.sep):
+            return Path(resolved)
+    raise ValueError(f"target {path!r} is outside the working, temp and runner temp directories")
 
 
 def changed_goldens(root):
@@ -42,7 +55,11 @@ def main(argv=None, root=None):
     if len(args) != 1:
         print("usage: stage_changed_goldens.py <target-dir>", file=sys.stderr)
         return 2
-    target = Path(args[0])
+    try:
+        target = safe_target(args[0])
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     target.mkdir(parents=True, exist_ok=True)
     for path in stage(Path.cwd() if root is None else root, target):
         print(path)

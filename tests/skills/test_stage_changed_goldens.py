@@ -1,6 +1,7 @@
 """scripts/stage_changed_goldens.py against a temporary Git repository (AC 3 of #598)."""
 import contextlib
 import io
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -85,6 +86,32 @@ class StageChangedGoldensTests(unittest.TestCase):
             code = stage_changed_goldens.main([], root=self.repo)
         self.assertEqual(2, code)
         self.assertIn("usage", err.getvalue())
+
+    def test_rejects_target_outside_allowed_directories(self):
+        outside = "/proc/self/goldens"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = stage_changed_goldens.main([outside], root=self.repo)
+        self.assertEqual(2, code)
+        self.assertIn("outside", err.getvalue())
+        self.assertFalse(os.path.exists(outside))
+
+    def test_accepts_target_below_runner_temp(self):
+        runner_temp = self.tmp / "runner"
+        runner_temp.mkdir()
+        previous = os.environ.get("RUNNER_TEMP")
+        os.environ["RUNNER_TEMP"] = str(runner_temp)
+        self.addCleanup(self.restore_runner_temp, previous)
+        target = runner_temp / "goldens"
+
+        self.assertEqual(Path(os.path.realpath(target)), stage_changed_goldens.safe_target(str(target)))
+
+    @staticmethod
+    def restore_runner_temp(previous):
+        if previous is None:
+            os.environ.pop("RUNNER_TEMP", None)
+        else:
+            os.environ["RUNNER_TEMP"] = previous
 
 
 if __name__ == "__main__":
