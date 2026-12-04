@@ -9,6 +9,7 @@ import '../../../domain/models/training/warmup.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
 import 'body_map.dart';
 import 'exercise_catalog_format.dart';
@@ -495,6 +496,8 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
   Future<void> _askAi() async {
     final service = widget.repository.muscleSuggestions;
     if (service == null) return;
+    final consent = widget.repository.aiConsent;
+    if (!await ensureAiConsent(context, consent) || !mounted) return;
     final notes = _notesController.text.trim();
     final suggestion = await showMuscleAiSheet(
       context,
@@ -502,6 +505,7 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
       name: _nameController.text.trim(),
       kind: _kind,
       notes: notes.isEmpty ? null : notes,
+      consent: consent,
     );
     if (suggestion == null || !mounted) return;
     _applyMuscles(suggestion.primary, suggestion.secondary);

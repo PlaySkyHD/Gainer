@@ -17,6 +17,7 @@ import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
+import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
 import '../training/training_schedule_sheet.dart';
 import 'energy_calculator_labels.dart';
@@ -2291,8 +2292,12 @@ class _NutritionScreenState extends State<NutritionScreen> {
     _estimating.value = true;
     try {
       await _dictation?.finish();
+      if (!mounted || !await ensureAiConsent(context, vm.aiConsent)) return;
       if (!mounted) return;
-      await vm.estimateMeal(_estimateText.text);
+      await vm.estimateMeal(
+        _estimateText.text,
+        renewConsent: _renewConsent(vm),
+      );
     } finally {
       if (mounted) _estimating.value = false;
     }
@@ -3769,20 +3774,16 @@ class _NutritionScreenState extends State<NutritionScreen> {
   }
 
   Future<void> _scanLabel() async {
-    // Eine Einwilligung deckt Foto und Upload ab; ein zweiter Dialog mit
-    // fast gleichem Inhalt wäre eine Hürde ohne neue Information.
-    final consent = await _confirm(
-      title: 'Etikett fotografieren',
-      message: 'Das Bild wird einmalig zur Nährwerterkennung an den Gainer-Dienst gesendet und nicht gespeichert. Nichts landet automatisch im Tagebuch; du prüfst den Vorschlag vorher.',
-      accept: 'Fortfahren',
-    );
-    if (consent != true || !mounted) return;
+    // Mit erteilter KI-Zustimmung geht es direkt zur Bildquelle.
+    final vm = widget.viewModel;
+    if (!await ensureAiConsent(context, vm.aiConsent) || !mounted) return;
     final useCamera = await _chooseCaptureSource();
     if (useCamera == null || !mounted) return;
-    await widget.viewModel.scanLabel(
+    await vm.scanLabel(
       photoConsentConfirmed: true,
       uploadConsentConfirmed: true,
       useCamera: useCamera,
+      renewConsent: _renewConsent(vm),
     );
     if (mounted && widget.viewModel.labelDraft != null) {
       await _reviewLabelDraft();
@@ -3960,18 +3961,15 @@ class _NutritionScreenState extends State<NutritionScreen> {
   );
 
   Future<void> _captureMealEstimate() async {
-    final consent = await _confirm(
-      title: 'Mahlzeit fotografieren',
-      message: 'Das Bild wird einmalig zur Schätzung an den Gainer-Dienst gesendet und nicht gespeichert. Die Schätzung ist unverbindlich und landet erst nach deiner Prüfung im Tagebuch.',
-      accept: 'Fortfahren',
-    );
-    if (consent != true || !mounted) return;
+    final vm = widget.viewModel;
+    if (!await ensureAiConsent(context, vm.aiConsent) || !mounted) return;
     final useCamera = await _chooseCaptureSource();
     if (useCamera == null || !mounted) return;
-    await widget.viewModel.estimateMealFromImage(
+    await vm.estimateMealFromImage(
       photoConsentConfirmed: true,
       uploadConsentConfirmed: true,
       useCamera: useCamera,
+      renewConsent: _renewConsent(vm),
     );
   }
 
@@ -3987,20 +3985,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ],
   );
 
-  Future<bool?> _confirm({
-    required String title,
-    required String message,
-    required String accept,
-    bool destructive = false,
-  }) => showGainerStackedDialog<bool>(
-    context: context,
-    title: title,
-    message: message,
-    actions: [
-      const GainerDialogAction(label: 'Abbrechen', value: false),
-      GainerDialogAction(label: accept, value: true, destructive: destructive),
-    ],
-  );
+  /// Fragt erneut nach der KI-Zustimmung, wenn der Server sie vermisst.
+  Future<bool> Function()? _renewConsent(NutritionViewModel vm) =>
+      vm.aiConsent == null
+      ? null
+      : () async => mounted && await renewAiConsent(context, vm.aiConsent);
 }
 
 IconData _mealIcon(NutritionMeal meal) => switch (meal) {

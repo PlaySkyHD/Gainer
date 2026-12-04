@@ -21,6 +21,7 @@ import '../../features/cardio/cardio_live_screen.dart';
 import '../../features/cardio/cardio_settings_screen.dart';
 import '../../features/licenses/licenses_screen.dart';
 import '../../features/nutrition/nutrition_screen.dart';
+import '../../features/privacy/privacy_screen.dart';
 import '../../features/profile/personal_data_prompt.dart';
 import '../../features/profile/personal_data_screen.dart';
 import '../../features/strava/strava_screen.dart';
@@ -335,23 +336,6 @@ class _MoreScreen extends StatelessWidget {
   void _push(BuildContext context, WidgetBuilder builder) =>
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
-  /// Zeigt die Datenschutzerklärung am Edge in einem Safari-View-Controller;
-  /// schlägt das fehl, bleibt es bei einem Fehlerhinweis.
-  Future<void> _openPrivacyPolicy(BuildContext context) async {
-    try {
-      await controller.externalUrls.openExternalUrl(
-        controller.configuration.privacyPolicyUri,
-      );
-    } on Exception {
-      if (!context.mounted) return;
-      await showGainerConfirmation(
-        context,
-        'Datenschutz konnte nicht geöffnet werden.',
-        kind: GainerConfirmationKind.error,
-      );
-    }
-  }
-
   /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Verbindungen,
   /// Konto, App, Info, Rechtliches; das Abmelden steht als eigene Gruppe am
   /// Ende.
@@ -495,7 +479,15 @@ class _MoreScreen extends StatelessWidget {
           title: 'Datenschutz',
           leadingIcon: CupertinoIcons.lock_shield,
           showChevron: true,
-          onTap: () => _openPrivacyPolicy(context),
+          onTap: () => _push(
+            context,
+            (_) => PrivacyScreen(
+              consent: account.aiConsent,
+              openPrivacyPolicy: () => controller.externalUrls.openExternalUrl(
+                controller.configuration.privacyPolicyUri,
+              ),
+            ),
+          ),
         ),
       ],
     ),

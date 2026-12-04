@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Text.Json;
+using Gainer.Core.Ai;
 using Gainer.Core.Security;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Memory;
@@ -92,6 +93,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     /// <summary>Facts about the user that connected assistants keep with the user's consent.</summary>
     public DbSet<UserMemoryEntry> UserMemoryEntries => Set<UserMemoryEntry>();
 
+    /// <summary>Gets the consent of users to AI evaluation by OpenAI.</summary>
+    public DbSet<AiConsent> AiConsents => Set<AiConsent>();
+
     public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
 
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
@@ -151,8 +155,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureSync(builder);
         ConfigureIntegrations(builder);
         ConfigureMemory(builder);
+        ConfigureAiConsent(builder);
         ApplyStorageConventions(builder.Model);
         ApplyUserQueryFilters(builder);
+    }
+
+    /// <summary>One row per user with consent; revoking deletes it, deleting the user removes it.</summary>
+    private static void ConfigureAiConsent(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AiConsent>(consent =>
+        {
+            consent.ToTable("ai_consents", DatabaseSchemas.Ai, table =>
+                table.HasCheckConstraint("CK_ai_consents_version", "\"Version\" > 0"));
+            consent.HasKey(item => item.UserId);
+            consent.Property(item => item.UserId).ValueGeneratedNever();
+            consent.HasOne<AppUser>()
+                .WithOne()
+                .HasForeignKey<AiConsent>(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     private static void ConfigureMemory(ModelBuilder modelBuilder)

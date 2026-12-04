@@ -25,6 +25,7 @@ import '../../repositories/insights/observed_expenditure_source.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
 import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
+import '../../repositories/privacy/ai_consent_repository.dart';
 import '../../repositories/profile/personal_data.dart';
 import '../../repositories/profile/profile_repository.dart';
 import '../../repositories/release_notes/release_notes_repository.dart';
@@ -637,11 +638,19 @@ class MobileAuthController extends ChangeNotifier
         clock: DateTime.now,
       ),
     );
+    // KI-Zustimmung des Kontos; nur im Speicher, mit dem Scope verworfen.
+    final aiConsent = AiConsentRepository(
+      service: ApiAiConsentService(api),
+      online: online,
+      openPrivacyPolicy: () =>
+          externalUrls.openExternalUrl(configuration.privacyPolicyUri),
+    );
     final training = TrainingLogRepository(
       store: store,
       catalog: ApiExerciseCatalogProvider(api, store: store),
       mobilityCatalog: ApiMobilityCatalogProvider(api, store: store),
       muscleSuggestions: ApiMuscleSuggestionService(api),
+      aiConsent: aiConsent,
       personalData: personalData,
     );
     final restTimerStore = RestTimerStore(store: store);
@@ -692,6 +701,7 @@ class MobileAuthController extends ChangeNotifier
     );
     final nutritionViewModel = NutritionViewModel(
       repository: nutrition,
+      aiConsent: aiConsent,
       dictation: dictation,
       localDate: DateTime.now().toIso8601String().substring(0, 10),
       energyCalculator: energyCalculator,
@@ -742,6 +752,7 @@ class MobileAuthController extends ChangeNotifier
       isSessionActive: () =>
           identical(account, nextScope) && _sessionGeneration == generation,
       online: online,
+      aiConsent: aiConsent,
       personalData: personalData,
       bodyViewModel: bodyViewModel,
       training: training,
@@ -920,6 +931,7 @@ class AccountScope {
     required this.syncScheduler,
     required this.isSessionActive,
     required this.online,
+    required this.aiConsent,
     required this.personalData,
     required this.bodyViewModel,
     required this.training,
@@ -958,6 +970,9 @@ class AccountScope {
   final SyncForegroundScheduler syncScheduler;
   final bool Function() isSessionActive;
   final bool online;
+
+  /// Zustimmung zur KI-Auswertung durch OpenAI; nur für dieses Konto.
+  final AiConsentRepository aiConsent;
 
   /// „Persönliche Daten“: Profil, Übernahme der alten Werte, Hinweis.
   final PersonalData personalData;
@@ -1096,6 +1111,7 @@ class AccountScope {
     nutritionViewModel.dispose();
     healthViewModel.dispose();
     progressViewModel.dispose();
+    aiConsent.dispose();
     accountOperator.dispose();
     if (closeApi) api.close();
     await store.close();

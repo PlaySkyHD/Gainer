@@ -732,8 +732,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Etikett fotografieren'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Fortfahren'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Fotomediathek'));
       await tester.pumpAndSettle();
 

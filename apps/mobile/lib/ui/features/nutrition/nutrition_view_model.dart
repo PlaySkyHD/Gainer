@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../data/repositories/nutrition/api_nutrition_online_provider.dart'
+    show NutritionOnlineException;
 import '../../../data/repositories/nutrition/nutrition_preferences.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
+import '../../../data/repositories/privacy/ai_consent_repository.dart';
 import '../../../data/repositories/sync/local_sync_store.dart'
     show LocalResourceChangedException;
 import '../../../data/services/platform/platform_ports.dart';
@@ -18,6 +21,7 @@ class NutritionViewModel extends ChangeNotifier {
     required this.localDate,
     this.dictation,
     this.energyCalculator,
+    this.aiConsent,
   }) : _today = localDateOf(repository.clock()) {
     if (!isValidLocalDate(localDate)) {
       throw ArgumentError.value(localDate, 'localDate');
@@ -30,6 +34,10 @@ class NutritionViewModel extends ChangeNotifier {
   /// Bedarfsrechner für „Aus Körperziel neu berechnen“ und die Herleitung;
   /// ohne ihn entfallen beide.
   final EnergyCalculatorFeature? energyCalculator;
+
+  /// Zustimmung zur KI-Auswertung; der Screen fragt vor Schätzung und
+  /// Etikett danach. Ohne Wert fragt die App nicht.
+  final AiConsentRepository? aiConsent;
 
   /// Gerätelokale Einstellungen (Wasser erfassen, Tagesziel).
   NutritionPreferenceValues get preferences =>
@@ -703,10 +711,18 @@ class NutritionViewModel extends ChangeNotifier {
     return succeeded && scanned;
   }
 
-  Future<void> estimateMeal(String description) => _run(
+  /// [renewConsent] fragt erneut nach der KI-Zustimmung, wenn der Server
+  /// sie vermisst; danach läuft die Anfrage genau einmal erneut.
+  Future<void> estimateMeal(
+    String description, {
+    Future<bool> Function()? renewConsent,
+  }) => _run(
     () async {
       isOnlineOperation = true;
-      mealEstimateDraft = await repository.estimateMeal(description);
+      mealEstimateDraft = await _withAiConsent(
+        () => repository.estimateMeal(description),
+        renewConsent,
+      );
       _status(
         mealEstimateDraft!.components.isEmpty
             ? 'Keine Bestandteile erkannt.'
@@ -721,6 +737,7 @@ class NutritionViewModel extends ChangeNotifier {
     required bool photoConsentConfirmed,
     required bool uploadConsentConfirmed,
     required bool useCamera,
+    Future<bool> Function()? renewConsent,
   }) => _run(() async {
     isOnlineOperation = true;
     final image = await repository.captureLabelImage(
@@ -731,10 +748,23 @@ class NutritionViewModel extends ChangeNotifier {
       _status('Aufnahme abgebrochen.');
       return;
     }
-    mealEstimateDraft = await repository.estimateCapturedMeal(
-      review: image,
-      uploadConsentConfirmed: uploadConsentConfirmed,
-    );
+    // Der Upload leert das Bild; eine Wiederholung braucht eine Kopie.
+    final copy = renewConsent == null ? null : _copyOf(image);
+    try {
+      mealEstimateDraft = await _withAiConsent(
+        () => repository.estimateCapturedMeal(
+          review: image,
+          uploadConsentConfirmed: uploadConsentConfirmed,
+        ),
+        renewConsent,
+        retry: () => repository.estimateCapturedMeal(
+          review: copy!,
+          uploadConsentConfirmed: uploadConsentConfirmed,
+        ),
+      );
+    } finally {
+      copy?.clear();
+    }
     _status('Schätzung prüfen. Es wurde noch nichts gespeichert.');
   }, operation: NutritionErrorOperation.estimate);
 
@@ -913,6 +943,7 @@ class NutritionViewModel extends ChangeNotifier {
     required bool photoConsentConfirmed,
     required bool uploadConsentConfirmed,
     required bool useCamera,
+    Future<bool> Function()? renewConsent,
   }) => _run(() async {
     isOnlineOperation = true;
     final image = await repository.captureLabelImage(
@@ -923,10 +954,22 @@ class NutritionViewModel extends ChangeNotifier {
       _status('Aufnahme abgebrochen.');
       return;
     }
-    labelDraft = await repository.scanCapturedLabel(
-      review: image,
-      uploadConsentConfirmed: uploadConsentConfirmed,
-    );
+    final copy = renewConsent == null ? null : _copyOf(image);
+    try {
+      labelDraft = await _withAiConsent(
+        () => repository.scanCapturedLabel(
+          review: image,
+          uploadConsentConfirmed: uploadConsentConfirmed,
+        ),
+        renewConsent,
+        retry: () => repository.scanCapturedLabel(
+          review: copy!,
+          uploadConsentConfirmed: uploadConsentConfirmed,
+        ),
+      );
+    } finally {
+      copy?.clear();
+    }
     _status('Nährwertvorschlag prüfen. Es wurde noch nichts gespeichert.');
   }, operation: NutritionErrorOperation.label);
 
@@ -1049,6 +1092,40 @@ class NutritionViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// Sendet über [send]. Fehlt dem Server die KI-Zustimmung, fragt
+  /// [renewConsent] erneut; nach „Zustimmen“ wiederholt es die Anfrage genau
+  /// einmal (ohne neues Foto), nach „Abbrechen“ endet die Aktion still.
+  /// [retry] sendet die Wiederholung, wenn [send] dafür nicht taugt (ein
+  /// Upload leert sein Bild).
+  Future<T> _withAiConsent<T>(
+    Future<T> Function() send,
+    Future<bool> Function()? renewConsent, {
+    Future<T> Function()? retry,
+  }) async {
+    try {
+      return await send();
+    } on NutritionOnlineException catch (error) {
+      if (error.code != aiConsentRequiredCode || renewConsent == null) rethrow;
+      if (!await renewConsent()) throw const _AiConsentDeclined();
+      return (retry ?? send)();
+    }
+  }
+
+  static NutritionImageReview _copyOf(NutritionImageReview image) =>
+      NutritionImageReview(
+        bytes: image.bytes,
+        mimeType: image.mimeType,
+        capturedAtUtc: image.capturedAtUtc,
+      );
+
+  /// Zeigt den Fehler einer Aktion. Eine abgelehnte KI-Zustimmung endet
+  /// ohne Meldung.
+  void _recordFailure(Object error, NutritionErrorOperation operation) {
+    if (_disposed || error is _AiConsentDeclined) return;
+    errorMessage = _messageFor(error);
+    errorOperation = operation;
+  }
+
   /// Führt [action] aus und liefert true, wenn sie lief und ohne Fehler
   /// endete. Eine abgewiesene Aktion (zweiter Tipp, Speichern während des
   /// Tageswechsels) liefert false; Aufrufer schließen oder leeren Eingaben nur
@@ -1093,10 +1170,7 @@ class NutritionViewModel extends ChangeNotifier {
         errorOperation = null;
       }
     } catch (error) {
-      if (!_disposed) {
-        errorMessage = _messageFor(error);
-        errorOperation = operation;
-      }
+      _recordFailure(error, operation);
     } finally {
       if (saving) {
         isSaving = false;
@@ -1291,3 +1365,8 @@ String localDateOf(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
+
+/// Der Nutzer hat die erneut erfragte KI-Zustimmung abgelehnt.
+final class _AiConsentDeclined implements Exception {
+  const _AiConsentDeclined();
+}

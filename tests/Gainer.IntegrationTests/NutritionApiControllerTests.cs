@@ -1,5 +1,6 @@
 using Gainer.Api.Controllers;
 using Gainer.Contracts.Nutrition;
+using Gainer.Core.Ai;
 using Gainer.Core.Nutrition;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication;
@@ -242,6 +243,57 @@ public sealed class NutritionApiControllerTests
         Assert.AreEqual("no_nutrition_label", (await noLabelFailure.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());
     }
 
+    [TestMethod]
+    public async Task AiEndpointsTreatMissingAndOlderConsentAsNoneBeforeReadingTheUpload()
+    {
+        var estimator = new StubMealEstimator();
+        var scanner = new StubLabelScanner();
+        var consents = new StubAiConsents(null);
+        await using WebApplication app = await CreateApplicationAsync(estimator, scanner, consents);
+        using HttpClient client = app.GetTestClient();
+        client.BaseAddress = new Uri("https://localhost");
+        client.DefaultRequestHeaders.Add("X-Test-User", Guid.NewGuid().ToString());
+
+        foreach (int? version in new int?[] { null, AiConsentPolicy.CurrentVersion - 1 })
+        {
+            consents.Version = version;
+            using var text = new MultipartFormDataContent { { new StringContent("oats"), "text" } };
+            using HttpResponseMessage estimate = await client.SendAsync(MealEstimateRequest(text), TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.Forbidden, estimate.StatusCode);
+            Assert.AreEqual("ai_consent_required", (await estimate.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());
+
+            // An oversized or doubled upload would fail later with 400/413; consent is checked first.
+            using var doubled = new MultipartFormDataContent();
+            doubled.Add(new ByteArrayContent([1]), "image", "first.jpg");
+            doubled.Add(new ByteArrayContent([2]), "otherImage", "second.jpg");
+            using HttpResponseMessage label = await client.SendAsync(LabelScanRequest(doubled), TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.Forbidden, label.StatusCode);
+            Assert.AreEqual("ai_consent_required", (await label.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());
+        }
+
+        Assert.AreEqual(0, estimator.Calls);
+        Assert.AreEqual(0, scanner.Calls);
+        Assert.AreEqual(2 * 2, consents.Reads, "Each AI request reads the consent of the session user.");
+    }
+
+    private sealed class StubAiConsents(int? version) : IAiConsents
+    {
+        public int? Version { get; set; } = version;
+
+        public int Reads { get; private set; }
+
+        public Task<AiConsentStatus> GetAsync(CancellationToken cancellationToken = default)
+        {
+            Reads++;
+            return Task.FromResult(new AiConsentStatus(Version, Version is null ? null : DateTime.UtcNow));
+        }
+
+        public Task<AiConsentStatus> GrantAsync(int version, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task RevokeAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
     private static HttpRequestMessage LabelScanRequest(HttpContent content) =>
         new(HttpMethod.Post, "/api/v1/nutrition/label-scans") { Content = content };
 
@@ -258,7 +310,8 @@ public sealed class NutritionApiControllerTests
 
     private static async Task<WebApplication> CreateApplicationAsync(
         IMealEstimator? estimator = null,
-        INutritionLabelScanner? scanner = null)
+        INutritionLabelScanner? scanner = null,
+        IAiConsents? consents = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
@@ -274,6 +327,7 @@ public sealed class NutritionApiControllerTests
         builder.Services.AddSingleton<ISmartNutritionQueries>(StubSmartNutritionQueries.Empty);
         builder.Services.AddSingleton<IMealEstimator>(estimator ?? new StubMealEstimator());
         builder.Services.AddSingleton<INutritionLabelScanner>(scanner ?? new StubLabelScanner());
+        builder.Services.AddSingleton<IAiConsents>(consents ?? new StubAiConsents(AiConsentPolicy.CurrentVersion));
         builder.Services.AddSingleton<IExternalFoodCatalog>(new StubCatalog(new FoodCatalogException("unused", "unused", false)));
         WebApplication app = builder.Build();
         app.MapGainerApi();

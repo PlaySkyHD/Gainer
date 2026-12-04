@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:gainer_mobile/data/models/api/ai_consent_api_models.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/models/api/strava_api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
@@ -11,6 +12,7 @@ import 'package:gainer_mobile/data/repositories/insights/insights_repository.dar
 import 'package:gainer_mobile/data/repositories/nutrition/api_nutrition_online_provider.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/bls_food_catalog.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
+import 'package:gainer_mobile/data/repositories/privacy/ai_consent_repository.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -285,6 +287,12 @@ Future<UiDesignFixture> createUiDesignFixture({
     syncScheduler: scheduler,
     isSessionActive: isActive,
     online: richData,
+    // Wie nach erteilter Zustimmung: Screenshots zeigen keinen Dialog.
+    aiConsent: AiConsentRepository(
+      service: FixtureAiConsentService(),
+      online: richData,
+      openPrivacyPolicy: () async {},
+    ),
     personalData: personalData,
     bodyViewModel: body,
     training: trainingLog,
@@ -516,6 +524,31 @@ class _FixtureApi extends ApiClient {
       ),
     );
   }
+}
+
+/// KI-Zustimmung im Speicher, ohne Server.
+class FixtureAiConsentService implements AiConsentService {
+  FixtureAiConsentService({this.granted = true});
+
+  bool granted;
+
+  ApiAiConsent get _current => ApiAiConsent(
+    granted: granted,
+    currentVersion: 1,
+    version: granted ? 1 : null,
+  );
+
+  @override
+  Future<ApiAiConsent> status() async => _current;
+
+  @override
+  Future<ApiAiConsent> grant(int version) async {
+    granted = true;
+    return _current;
+  }
+
+  @override
+  Future<void> revoke() async => granted = false;
 }
 
 class _FixtureExerciseCatalog implements ExerciseCatalogProvider {
