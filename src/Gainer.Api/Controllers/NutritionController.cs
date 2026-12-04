@@ -1,4 +1,5 @@
 using Gainer.Api.Composition;
+using Gainer.Api.Security;
 using Gainer.Contracts.Nutrition;
 using Gainer.Core.Nutrition;
 using Microsoft.AspNetCore.Authorization;
@@ -113,11 +114,13 @@ public sealed class NutritionController(
     }
 
     [HttpPost("meal-estimates")]
+    [RequireAiConsent]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MealEstimateRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MealEstimateRequestBytes)]
     [ProducesResponseType<MealEstimateResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
@@ -166,11 +169,13 @@ public sealed class NutritionController(
     }
 
     [HttpPost("label-scans")]
+    [RequireAiConsent]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MealEstimateRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MealEstimateRequestBytes)]
     [ProducesResponseType<NutritionLabelScanResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]

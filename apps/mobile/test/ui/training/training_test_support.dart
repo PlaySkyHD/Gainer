@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/privacy/ai_consent_repository.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
@@ -46,6 +47,7 @@ class TrainingHarness {
   static Future<TrainingHarness> create({
     DateTime? now,
     MuscleSuggestionService? muscleSuggestions,
+    AiConsentRepository? aiConsent,
     bool personalData = false,
     MobilityCatalogProvider? mobilityCatalog,
   }) async {
@@ -65,6 +67,7 @@ class TrainingHarness {
       ids: () => testId(id++),
       clock: () => clock.value,
       muscleSuggestions: muscleSuggestions,
+      aiConsent: aiConsent,
       personalData: personal,
       mobilityCatalog: mobilityCatalog,
     );

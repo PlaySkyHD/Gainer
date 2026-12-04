@@ -8,6 +8,7 @@ import '../../../domain/models/training/workout_rules.dart' as rules;
 import '../../../domain/models/training/workout_validation.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
+import '../privacy/ai_consent_repository.dart';
 import '../profile/personal_data.dart';
 import '../sync/day_row_selection.dart';
 import '../sync/local_sync_store.dart';
@@ -43,6 +44,7 @@ class TrainingLogRepository {
     IdFactory? ids,
     DateTime Function()? clock,
     this.muscleSuggestions,
+    this.aiConsent,
     this.personalData,
     this.mobilityCatalog,
   }) : _ids = ids ?? newUuidV4,
@@ -53,6 +55,10 @@ class TrainingLogRepository {
 
   /// KI für Muskeln einer Übung; ohne Wert bietet die App sie nicht an.
   final MuscleSuggestionService? muscleSuggestions;
+
+  /// Zustimmung zur KI-Auswertung vor [muscleSuggestions]; ohne Wert fragt
+  /// die App nicht (der Server prüft trotzdem).
+  final AiConsentRepository? aiConsent;
 
   /// „Persönliche Daten“ mit der Gewichtseinheit; ohne Wert gilt die alte.
   final PersonalData? personalData;

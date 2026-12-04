@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../domain/models/training/mobility_exercise.dart';
+import '../../models/api/ai_consent_api_models.dart';
 import '../../models/api/api_models.dart';
 import '../../models/api/strava_api_models.dart';
 import '../../models/api/sync_api_models.dart';
@@ -274,6 +275,28 @@ class ApiClient {
       receiveTimeout: const Duration(minutes: 2),
     );
     return _asObject(response.data);
+  }
+
+  /// Zustimmung des Kontos zur KI-Auswertung.
+  Future<ApiAiConsent> getAiConsent() async {
+    final response = await _request('GET', '/api/v1/account/ai-consent');
+    return ApiAiConsent.fromJson(_asObject(response.data));
+  }
+
+  /// Stimmt der Fassung [version] zu; eine andere als die aktuelle lehnt der
+  /// Server mit `ai_consent_version_mismatch` ab.
+  Future<ApiAiConsent> grantAiConsent(int version) async {
+    final response = await _mutate(
+      'PUT',
+      '/api/v1/account/ai-consent',
+      body: {'version': version},
+    );
+    return ApiAiConsent.fromJson(_asObject(response.data));
+  }
+
+  /// Widerruft die Zustimmung; auch ohne Zustimmung erfolgreich.
+  Future<void> revokeAiConsent() async {
+    await _mutate('DELETE', '/api/v1/account/ai-consent');
   }
 
   Future<ApiStravaStatus> getStravaStatus() async {

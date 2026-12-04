@@ -23,6 +23,25 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Gainer.Core.Ai.AiConsent", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("GrantedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("ai_consents", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_ai_consents_version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.BodyTracking.BodyGoal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25072,6 +25091,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("user_tokens", "identity");
+                });
+
+            modelBuilder.Entity("Gainer.Core.Ai.AiConsent", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Gainer.Core.Ai.AiConsent", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Gainer.Core.BodyTracking.BodyGoal", b =>

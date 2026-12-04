@@ -1,11 +1,13 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../data/repositories/privacy/ai_consent_repository.dart';
 import '../../../data/repositories/training/muscle_suggestion_service.dart';
 import '../../../data/services/api/api_client.dart';
 import '../../../domain/models/training/muscle_ai.dart';
 import '../../../domain/models/training/muscles.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
+import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
 import 'body_map.dart';
 import 'muscle_map_widgets.dart';
@@ -18,12 +20,18 @@ Future<MuscleAiSuggestion?> showMuscleAiSheet(
   required String name,
   required ExerciseKind kind,
   String? notes,
+  AiConsentRepository? consent,
 }) {
   return showGainerSheet<MuscleAiSuggestion>(
     context: context,
     heightFactor: 0.85,
-    builder: (_) =>
-        _MuscleAiSheet(service: service, name: name, kind: kind, notes: notes),
+    builder: (_) => _MuscleAiSheet(
+      service: service,
+      name: name,
+      kind: kind,
+      notes: notes,
+      consent: consent,
+    ),
   );
 }
 
@@ -34,6 +42,8 @@ String muscleAiErrorMessage(Object error) {
       'daily_budget_exhausted' =>
         'Das Tageslimit für KI-Anfragen ist erreicht. Morgen geht es wieder.',
       'network_error' => 'Keine Verbindung. Die KI braucht Internet.',
+      aiConsentRequiredCode =>
+        'Erlaube zuerst die KI-Auswertung unter Mehr → Datenschutz.',
       _ =>
         'Die KI ist gerade nicht erreichbar. Versuche es gleich noch einmal.',
     };
@@ -47,12 +57,16 @@ class _MuscleAiSheet extends StatefulWidget {
     required this.name,
     required this.kind,
     this.notes,
+    this.consent,
   });
 
   final MuscleSuggestionService service;
   final String name;
   final ExerciseKind kind;
   final String? notes;
+
+  /// Fragt erneut nach der KI-Zustimmung, wenn der Server sie vermisst.
+  final AiConsentRepository? consent;
 
   @override
   State<_MuscleAiSheet> createState() => _MuscleAiSheetState();
@@ -77,7 +91,9 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
     super.dispose();
   }
 
-  Future<void> _ask() async {
+  /// [renewed]: Die Zustimmung wurde gerade erneut erteilt; ein zweites
+  /// `ai_consent_required` fragt nicht noch einmal.
+  Future<void> _ask({bool renewed = false}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -93,9 +109,27 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
       setState(() => _reply = reply);
     } catch (error) {
       if (!mounted) return;
+      if (!renewed && widget.consent != null && isAiConsentRequired(error)) {
+        // Kein Ladekreis hinter dem Dialog.
+        setState(() => _loading = false);
+        await _renewConsent();
+        return;
+      }
       setState(() => _error = muscleAiErrorMessage(error));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Zustimmung erneut erfragen: danach genau eine Wiederholung, sonst
+  /// schließt das Sheet ohne Vorschlag.
+  Future<void> _renewConsent() async {
+    final granted = await renewAiConsent(context, widget.consent);
+    if (!mounted) return;
+    if (granted) {
+      await _ask(renewed: true);
+    } else {
+      Navigator.of(context).pop();
     }
   }
 

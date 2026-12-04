@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/models/api/strava_api_models.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
+import 'package:gainer_mobile/data/repositories/privacy/ai_consent_repository.dart';
 import 'package:gainer_mobile/data/repositories/strava/strava_service.dart';
 import 'package:gainer_mobile/data/repositories/training/muscle_suggestion_service.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
@@ -1216,6 +1217,69 @@ void main() {
         ),
         throwsArgumentError,
       );
+    });
+
+    test('reads, grants and revokes the AI consent', () async {
+      final requests = <String>[];
+      final bodies = <String>[];
+      final server = await _TestApiServer.start((request) async {
+        requests.add('${request.method} ${request.uri.path}');
+        bodies.add(await utf8.decoder.bind(request).join());
+        if (request.uri.path == '/api/v1/exercises/muscle-suggestions') {
+          request.response.statusCode = HttpStatus.forbidden;
+          return _json(request, {'status': 403, 'code': 'ai_consent_required'});
+        }
+        if (request.method == 'DELETE') {
+          request.response.statusCode = HttpStatus.noContent;
+          return request.response.close();
+        }
+        final granted = request.method == 'PUT';
+        return _json(request, {
+          'granted': granted,
+          'version': granted ? 1 : null,
+          'grantedAt': granted ? '2026-12-04T12:00:00+00:00' : null,
+          'currentVersion': 1,
+        });
+      });
+      final api = ApiClient(
+        configuration: ApiConfiguration(
+          apiOrigin: server.origin,
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+      try {
+        final initial = await api.getAiConsent();
+        expect(initial.granted, isFalse);
+        expect(initial.version, isNull);
+        expect(initial.currentVersion, 1);
+
+        final granted = await api.grantAiConsent(1);
+        expect(granted.granted, isTrue);
+        expect(granted.grantedAt, DateTime.utc(2026, 12, 4, 12));
+        expect(bodies[1], '{"version":1}');
+
+        await api.revokeAiConsent();
+        expect(requests, [
+          'GET /api/v1/account/ai-consent',
+          'PUT /api/v1/account/ai-consent',
+          'DELETE /api/v1/account/ai-consent',
+        ]);
+
+        await expectLater(
+          api.suggestMuscles(name: 'Rudern', exerciseType: 'strength'),
+          throwsA(
+            predicate<Object>(
+              (error) =>
+                  isAiConsentRequired(error) &&
+                  error is ApiException &&
+                  error.statusCode == 403,
+            ),
+          ),
+        );
+      } finally {
+        api.close();
+        await server.close();
+      }
     });
 
     test('drives the Strava integration through the server', () async {

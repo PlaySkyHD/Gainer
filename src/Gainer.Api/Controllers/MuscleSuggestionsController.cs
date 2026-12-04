@@ -1,4 +1,5 @@
 using Gainer.Api.Composition;
+using Gainer.Api.Security;
 using Gainer.Contracts.Training;
 using Gainer.Core.Training;
 using Microsoft.AspNetCore.Authorization;
@@ -14,8 +15,10 @@ public sealed class MuscleSuggestionsController(IMuscleSuggester muscleSuggester
 {
     /// <summary>Asks the AI assistant for the muscles of an exercise; it may answer with one follow-up question.</summary>
     [HttpPost("muscle-suggestions")]
+    [RequireAiConsent]
     [ProducesResponseType<MuscleSuggestionResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]

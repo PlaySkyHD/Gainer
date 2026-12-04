@@ -43,23 +43,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rechtliches'), findsOneWidget);
     await tester.tap(row);
+    await tester.pumpAndSettle();
+    // „Datenschutz“ öffnet die Unterseite; dort öffnet die erste Zeile die
+    // Erklärung (#634).
+    expect(find.text('KI-Auswertung'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('privacy-policy-link')));
     await tester.pump();
     return urls;
   }
 
-  testWidgets('„Datenschutz“ unter Mehr öffnet die Datenschutzerklärung', (
-    tester,
-  ) async {
-    final urls = await openPrivacyRow(tester);
+  testWidgets(
+    '„Mehr → Datenschutz → Datenschutzerklärung“ öffnet die Erklärung',
+    (tester) async {
+      final urls = await openPrivacyRow(tester);
 
-    expect(urls.opened, [Uri.parse('https://api.gainer.example/datenschutz')]);
-    await tester.pumpAndSettle(const Duration(seconds: 2));
-    expect(
-      find.text('Datenschutz konnte nicht geöffnet werden.'),
-      findsNothing,
-    );
-    expect(tester.takeException(), isNull);
-  });
+      expect(urls.opened, [
+        Uri.parse('https://api.gainer.example/datenschutz'),
+      ]);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      expect(
+        find.text('Datenschutz konnte nicht geöffnet werden.'),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('abgelehnte URL zeigt einen Fehlerhinweis statt abzustürzen', (
     tester,
