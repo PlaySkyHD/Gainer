@@ -7,6 +7,7 @@ never block a deploy.
 import argparse
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -27,6 +28,8 @@ def latest_release(repo):
     """Return (tag, sha) of the latest published release, or None when there is none."""
     try:
         release = github_api.request("GET", f"repos/{repo}/releases/latest")
+    except subprocess.SubprocessError as error:
+        raise HintError(f"GitHub CLI failed: {type(error).__name__}") from error
     except OSError as error:
         if "HTTP 404" in str(error):
             return None
@@ -36,6 +39,8 @@ def latest_release(repo):
         raise HintError("latest release has no valid tag")
     try:
         commit = github_api.request("GET", f"repos/{repo}/commits/{tag}")
+    except subprocess.SubprocessError as error:
+        raise HintError(f"GitHub CLI failed: {type(error).__name__}") from error
     except OSError as error:
         raise HintError(github_api.diagnostic(error)) from error
     sha = commit.get("sha") if isinstance(commit, dict) else None

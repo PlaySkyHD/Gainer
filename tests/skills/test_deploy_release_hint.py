@@ -2,6 +2,7 @@
 import contextlib
 import io
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -13,6 +14,8 @@ import deploy_release_hint as hint  # noqa: E402
 REPO = "octo/gainer"
 RELEASE_SHA = "a" * 40
 OTHER_SHA = "b" * 40
+WARNING = "::warning::"
+UNAVAILABLE = "Release-Abgleich nicht möglich"
 
 
 def fake_api(responses):
@@ -49,8 +52,8 @@ class DeployReleaseHintTests(unittest.TestCase):
         code, out, err = run(["--repo", REPO, "--sha", OTHER_SHA], RELEASED)
         self.assertEqual(0, code)
         self.assertIn("weicht von Release `v0.2.0` (`aaaaaaa`) ab", out)
-        self.assertIn("::warning::", err)
-        self.assertNotIn("::warning::", out)
+        self.assertIn(WARNING, err)
+        self.assertNotIn(WARNING, out)
 
     def test_no_published_release(self):
         responses = {f"repos/{REPO}/releases/latest": OSError("gh: Not Found (HTTP 404)")}
@@ -63,23 +66,30 @@ class DeployReleaseHintTests(unittest.TestCase):
         responses = {f"repos/{REPO}/releases/latest": OSError("gh: Server Error (HTTP 502)")}
         code, out, err = run(["--repo", REPO, "--sha", OTHER_SHA], responses)
         self.assertEqual(0, code)
-        self.assertIn("Release-Abgleich nicht möglich", out)
-        self.assertIn("::warning::", err)
+        self.assertIn(UNAVAILABLE, out)
+        self.assertIn(WARNING, err)
+
+    def test_cli_timeout_warns_without_failing(self):
+        responses = {f"repos/{REPO}/releases/latest": subprocess.TimeoutExpired(["gh"], 60)}
+        code, out, err = run(["--repo", REPO, "--sha", OTHER_SHA], responses)
+        self.assertEqual(0, code)
+        self.assertIn(UNAVAILABLE, out)
+        self.assertIn(WARNING, err)
 
     def test_malformed_response_warns_without_failing(self):
         responses = {f"repos/{REPO}/releases/latest": {"name": "no tag"}}
         code, out, err = run(["--repo", REPO, "--sha", OTHER_SHA], responses)
         self.assertEqual(0, code)
-        self.assertIn("Release-Abgleich nicht möglich", out)
-        self.assertIn("::warning::", err)
+        self.assertIn(UNAVAILABLE, out)
+        self.assertIn(WARNING, err)
 
     def test_invalid_arguments_do_not_call_api(self):
         for args in (["--repo", "not a repo", "--sha", OTHER_SHA], ["--repo", REPO, "--sha", "main"], []):
             with self.subTest(args=args):
                 code, out, err = run(args, {})
                 self.assertEqual(0, code)
-                self.assertIn("Release-Abgleich nicht möglich", out)
-                self.assertIn("::warning::", err)
+                self.assertIn(UNAVAILABLE, out)
+                self.assertIn(WARNING, err)
 
 
 if __name__ == "__main__":
