@@ -11,7 +11,7 @@ metadata:
 
 Lies [die Architektur](../architecture.md) und `deploy/RUNBOOK.md`, Abschnitt „Release“. Eingabe: optional Sprung `patch|minor|major` und Ziel-Commit (Standard `origin/main`), Modus `hybrid|agentic`. Kein anderer Skill-Aufruf.
 
-Ein Release ist eine externe, schwer umkehrbare Aktion (Production-Deploy, TestFlight, öffentlicher Tag). **Ohne ausdrückliche Zustimmung des Nutzers zu Version, Commit und Notes kein Draft und kein Dispatch, auch nicht im agentic-Modus.** Ein allgemeiner Auftrag wie „deliver issue“ ist keine Zustimmung.
+Ein Release ist eine externe, schwer umkehrbare Aktion (Production-Deploy, TestFlight, öffentlicher Tag). Ist `TESTFLIGHT_EXTERNAL_GROUP` im Environment `ios-beta` gesetzt, geht der Build zusätzlich an die externen Tester und zur Beta App Review. **Ohne ausdrückliche Zustimmung des Nutzers zu Version, Commit und Notes kein Draft und kein Dispatch, auch nicht im agentic-Modus.** Ein allgemeiner Auftrag wie „deliver issue“ ist keine Zustimmung.
 
 1. `git fetch --tags origin`, dann `python3 .agents/skills/release/scripts/collect_release_changes.py --target <ziel>`. Exit ≠ 0: abbrechen und Meldung berichten. `empty: true`: ohne Release abbrechen und sagen, dass seit `lastTag` nichts Neues auf dem Ziel liegt.
 2. Version wählen: angegebener Sprung, sonst `minor` bei nutzersichtbaren Changes, sonst `patch`. `vX.Y.Z` aus `nextVersions`. Hybrid-Rückfragen nur zu Sprung und Formulierung.

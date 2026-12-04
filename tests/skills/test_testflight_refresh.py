@@ -150,6 +150,10 @@ def distribute(api, **overrides):
     return Run(api, ["distribute", "--version", "0.10.1", "--build-number", "813"], **overrides)
 
 
+def assign(api, **overrides):
+    return Run(api, ["assign", "--version", "0.10.1", "--build-number", "813"], **overrides)
+
+
 class DecideTests(unittest.TestCase):
     def test_59_days_is_not_due(self):
         result = decide(FakeAsc(age_days=59))
@@ -278,6 +282,57 @@ class DistributeTests(unittest.TestCase):
     def test_rejects_invalid_arguments(self):
         result = Run(FakeAsc(), ["distribute", "--version", "v1", "--build-number", "813"])
         self.assertEqual(1, result.code)
+
+
+class AssignTests(unittest.TestCase):
+    """Release and manual uploads (#652): external group only, What to Test stays untouched."""
+
+    def localization_writes(self, api):
+        return [path for _, path in api.writes() if "Localizations" in path]
+
+    def test_waits_for_valid_build_assigns_group_and_submits(self):
+        api = FakeAsc()
+        result = assign(api)
+        self.assertEqual(0, result.code, result.out)
+        self.assertEqual([("POST", "/v1/betaGroups/group-Extern/relationships/builds"),
+                          ("POST", "/v1/betaAppReviewSubmissions")], api.writes())
+        params = next(c[2] for c in api.calls if "filter[version]" in c[2])
+        self.assertEqual("813", params["filter[version]"])
+        self.assertEqual("0.10.1", params["filter[preReleaseVersion.version]"])
+        self.assertEqual({}, api.localizations)
+        self.assertNotIn("betaBuildLocalizations", "".join(path for _, path, _, _ in api.calls))
+        self.assertIn("## TestFlight: external group", result.summary)
+        self.assertIn("Beta review: submitted", result.summary)
+
+    def test_existing_submission_on_409_is_success(self):
+        api = FakeAsc(submit_status=409, existing_submission=True)
+        result = assign(api)
+        self.assertEqual(0, result.code, result.out)
+        self.assertIn("already submitted", result.summary)
+        self.assertEqual([], self.localization_writes(api))
+
+    def test_without_group_writes_nothing_and_notices(self):
+        api = FakeAsc()
+        result = assign(api, TESTFLIGHT_EXTERNAL_GROUP="")
+        self.assertEqual(0, result.code, result.out)
+        self.assertEqual([], api.writes())
+        self.assertIn("::notice::TESTFLIGHT_EXTERNAL_GROUP is not set", result.out)
+        self.assertIn("not set", result.summary)
+
+    def test_internal_group_fails_without_assignment(self):
+        api = FakeAsc(groups={"Extern": True})
+        result = assign(api)
+        self.assertEqual(1, result.code)
+        self.assertIn("internal group", result.out)
+        self.assertEqual([], api.writes())
+
+    def test_rejects_invalid_arguments(self):
+        for argv in (["assign", "--version", "v1", "--build-number", "813"],
+                     ["assign", "--version", "0.10.1", "--build-number", "0"]):
+            api = FakeAsc()
+            result = Run(api, argv)
+            self.assertEqual(1, result.code)
+            self.assertEqual([], api.calls)
 
 
 if __name__ == "__main__":

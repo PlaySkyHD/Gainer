@@ -5,6 +5,7 @@ decides whether a new build is due: the newest build of the app is at least AGE_
 old, or there is none. It also computes the next build number of the target marketing version
 and checks the external beta group. `distribute` runs after the upload: it waits until the build
 is VALID, sets What to Test, adds the build to the external group and submits it for beta review.
+`assign` does the same without What to Test, for release.yml and manual mobile.yml uploads.
 The client and its helpers come from testflight_whats_new.py; no pip dependencies.
 """
 import argparse
@@ -187,9 +188,28 @@ def decide(env, mode, transport, clock, sleep, sign, run=subprocess.run, root=RE
     return outputs
 
 
-def distribute(env, version, build_number, transport, clock, monotonic, sleep, sign):
+def assign_external_group(client, env, app_id, build_id):
+    """Assign the build to TESTFLIGHT_EXTERNAL_GROUP and submit it for beta review; summary lines."""
+    group = env.get(GROUP_ENV, "").strip()
+    if not group:
+        print("::notice::TESTFLIGHT_EXTERNAL_GROUP is not set; the build was not assigned or submitted.")
+        return ["- TESTFLIGHT_EXTERNAL_GROUP is not set: no group assignment and no beta review submission"]
+    add_to_group(client, find_group(client, app_id, group), build_id)
+    return [f"- Added to external group {group}", f"- Beta review: {submit_for_review(client, build_id)}"]
+
+
+def check_build_args(version, build_number):
     if not MARKETING_VERSION.fullmatch(version) or not BUILD_NUMBER.fullmatch(build_number):
         raise asc.TestFlightError("--version must be X.Y.Z and --build-number a number from 1 to 9999.")
+
+
+def report(env, lines):
+    write_lines(env.get("GITHUB_STEP_SUMMARY"), lines)
+    print("\n".join(lines[2:]))
+
+
+def distribute(env, version, build_number, transport, clock, monotonic, sleep, sign):
+    check_build_args(version, build_number)
     client = client_from(env, transport, clock, sleep, sign)
     app_id, locale = asc.find_app(client, env[BUNDLE_ENV])
     build_id = asc.wait_for_build(client, app_id, version, build_number, clock=monotonic, sleep=sleep)
@@ -197,15 +217,17 @@ def distribute(env, version, build_number, transport, clock, monotonic, sleep, s
     asc.verify(client, build_id, locale, WHATS_NEW)
     lines = ["## TestFlight refresh: distribution", "", f"- Build: {version} ({build_number})",
              f"- What to Test {action} in {locale}"]
-    group = env.get(GROUP_ENV, "").strip()
-    if group:
-        add_to_group(client, find_group(client, app_id, group), build_id)
-        lines += [f"- Added to external group {group}", f"- Beta review: {submit_for_review(client, build_id)}"]
-    else:
-        lines.append("- TESTFLIGHT_EXTERNAL_GROUP is not set: no group assignment and no beta review submission")
-        print("::notice::TESTFLIGHT_EXTERNAL_GROUP is not set; the build was not assigned or submitted.")
-    write_lines(env.get("GITHUB_STEP_SUMMARY"), lines)
-    print("\n".join(lines[2:]))
+    report(env, lines + assign_external_group(client, env, app_id, build_id))
+
+
+def assign(env, version, build_number, transport, clock, monotonic, sleep, sign):
+    """Release and manual uploads: external group and beta review only; What to Test stays as it is."""
+    check_build_args(version, build_number)
+    client = client_from(env, transport, clock, sleep, sign)
+    app_id, _ = asc.find_app(client, env[BUNDLE_ENV])
+    build_id = asc.wait_for_build(client, app_id, version, build_number, clock=monotonic, sleep=sleep)
+    lines = ["## TestFlight: external group", "", f"- Build: {version} ({build_number})"]
+    report(env, lines + assign_external_group(client, env, app_id, build_id))
 
 
 def parse_args(argv):
@@ -213,9 +235,10 @@ def parse_args(argv):
     commands = parser.add_subparsers(dest="command", required=True)
     decide_parser = commands.add_parser("decide")
     decide_parser.add_argument("--mode", choices=("schedule", "manual", "dry-run"), required=True)
-    distribute_parser = commands.add_parser("distribute")
-    distribute_parser.add_argument("--version", required=True)
-    distribute_parser.add_argument("--build-number", required=True)
+    for name in ("distribute", "assign"):
+        build_parser = commands.add_parser(name)
+        build_parser.add_argument("--version", required=True)
+        build_parser.add_argument("--build-number", required=True)
     return parser.parse_args(argv)
 
 
@@ -227,7 +250,8 @@ def main(argv=None, env=None, transport=asc.urllib_transport, clock=time.time, m
         if args.command == "decide":
             decide(env, args.mode, transport, clock, sleep, sign, run=run)
         else:
-            distribute(env, args.version, args.build_number, transport, clock, monotonic, sleep, sign)
+            command = distribute if args.command == "distribute" else assign
+            command(env, args.version, args.build_number, transport, clock, monotonic, sleep, sign)
     except (asc.TestFlightError, ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
         print(f"::error::{error}")
         return 1
