@@ -25,16 +25,21 @@ EXPRESSION = re.compile(r"^\$\{\{(.*)\}\}$")
 CHECKOUT = re.compile(r"(?m)^\s+(?:- )?uses: actions/checkout@")
 
 
+def value_of(text):
+    """A key's inline value without a trailing YAML comment."""
+    return re.sub(r"(?:^|\s)#.*$", "", text).strip()
+
+
 def top_level_block(source, key):
     match = re.search(rf"(?m)^['\"]?{key}['\"]?:(.*)\n((?:(?: .*)?\n)*)", source)
-    return (match.group(1).strip(), match.group(2)) if match else (None, "")
+    return (value_of(match.group(1)), match.group(2)) if match else (None, "")
 
 
 def blocks(body, indent):
     """Split a block into its keys at exactly `indent` spaces."""
     pattern = rf"(?m)^ {{{indent}}}([A-Za-z_][\w-]*):(.*)\n"
     parts = re.split(pattern, body)
-    return {parts[i]: (parts[i + 1].strip(), parts[i + 2]) for i in range(1, len(parts) - 2, 3)}
+    return {parts[i]: (value_of(parts[i + 1]), parts[i + 2]) for i in range(1, len(parts) - 2, 3)}
 
 
 def flow_list(value, body=""):
@@ -53,6 +58,8 @@ def has_main_cache_context(source):
     value, body = top_level_block(source, "on")
     if value is None:
         raise ValueError("no top-level on: block")
+    if value.startswith("{"):
+        raise ValueError("on: as a flow mapping is not supported; use block form")
     if value:
         return bool({"push", *MAIN_CACHE_TRIGGERS} & set(flow_list(value)))
     triggers = blocks(body, 2)
@@ -369,6 +376,17 @@ class ExampleWorkflowTests(unittest.TestCase):
     def test_quoted_on_key_counts_and_missing_on_fails(self):
         self.assertFails(UNCHECKED_INPUT.replace("\non:\n", "\n'on':\n"), BUILD_JOB)
         self.assertFails(UNCHECKED_INPUT.replace("\non:\n", "\ntriggers:\n"), "no top-level on: block")
+
+    def test_trailing_comments_do_not_hide_a_checkout(self):
+        commented = (UNCHECKED_INPUT.replace("\non:\n", "\non: # triggers\n")
+                     .replace("        with:\n", "        with: # pinned\n"))
+        self.assertFails(commented, CHECKOUT_STEP)
+        block_list = UNCHECKED_INPUT.replace("branches: [main]", "branches: # only main\n      - main")
+        self.assertFails(block_list, CHECKOUT_STEP)
+
+    def test_flow_mapping_on_fails(self):
+        source = UNCHECKED_INPUT.replace("\non:\n  push:\n    branches: [main]\n", "\non: {workflow_dispatch: {}}\n")
+        self.assertFails(source, "flow mapping")
 
     def test_push_without_branch_filter_counts(self):
         source = UNCHECKED_INPUT.replace("  push:\n    branches: [main]\n", "  push:\n")
