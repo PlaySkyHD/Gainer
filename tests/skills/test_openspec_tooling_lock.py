@@ -15,26 +15,32 @@ MINIMUM = (8, 0, 2)
 TAR = "node_modules/tar"
 
 
-def _version(text: str) -> tuple[int, ...]:
-    core = text.split("-", 1)[0]
-    return tuple(int(part) for part in core.split("."))
+def _version(text: str) -> tuple[int, ...] | None:
+    try:
+        return tuple(int(part) for part in text.split("-", 1)[0].split("."))
+    except ValueError:
+        return None
 
 
 def check(lock: dict) -> list[str]:
     """Liefert die Verstöße; leer bedeutet gültig. Ohne tar im Lock gibt es kein Risiko."""
-    entry = lock.get("packages", {}).get(TAR)
-    if entry is None:
-        return []
-    version = entry.get("version", "")
-    if _version(version) < MINIMUM:
-        return [f"tar {version} ist älter als {'.'.join(map(str, MINIMUM))}"]
-    return []
+    problems = []
+    for path, entry in lock.get("packages", {}).items():
+        if path != TAR and not path.endswith("/" + TAR):
+            continue
+        version = entry.get("version", "")
+        parsed = _version(version)
+        if parsed is None:
+            problems.append(f"{path}: keine gültige Version ({version!r})")
+        elif parsed < MINIMUM:
+            problems.append(f"{path}: tar {version} ist älter als {'.'.join(map(str, MINIMUM))}")
+    return problems
 
 
-def _lock(version: str | None) -> dict:
+def _lock(version: str | None, path: str = TAR) -> dict:
     packages = {"": {"name": "gainer-openspec-tooling"}}
     if version is not None:
-        packages[TAR] = {"version": version}
+        packages[path] = {"version": version}
     return {"lockfileVersion": 3, "packages": packages}
 
 
@@ -46,7 +52,16 @@ class OpenSpecToolingLockTest(unittest.TestCase):
         self.assertEqual(check(_lock("8.0.2")), [])
 
     def test_tar_7_fails(self) -> None:
-        self.assertEqual(check(_lock("7.5.24")), ["tar 7.5.24 ist älter als 8.0.2"])
+        self.assertEqual(check(_lock("7.5.24")), [f"{TAR}: tar 7.5.24 ist älter als 8.0.2"])
+
+    def test_nested_tar_7_fails(self) -> None:
+        nested = "node_modules/skills/" + TAR
+        self.assertEqual(
+            check(_lock("7.5.24", nested)), [f"{nested}: tar 7.5.24 ist älter als 8.0.2"]
+        )
+
+    def test_invalid_version_fails(self) -> None:
+        self.assertEqual(check(_lock("")), [f"{TAR}: keine gültige Version ('')"])
 
     def test_missing_tar_passes(self) -> None:
         self.assertEqual(check(_lock(None)), [])
