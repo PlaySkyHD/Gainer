@@ -10,7 +10,7 @@
 
 - [x] 2.1 `AuthScreen` zeigt unten den Verweis „Datenschutz“, der `privacyPolicyUri` über `openExternalUrl` öffnet. Prüfung: Widget-Test mit Fake-`ExternalUrlPlatform` für Anmelden und Einladung annehmen sowie ein Fehlerfall ohne Absturz.
 - [x] 2.2 Erreichbarkeit bei Textgröße 2: Widget-Test scrollt zum Verweis und tippt ihn. Prüfung: `flutter test test/ui/access/auth_screen_test.dart`.
-- [ ] 2.3 Goldens des Anmeldebildschirms (hell, dunkel, Textgröße 2) über `goldens.yml` aktualisieren. Prüfung: Golden-Tests grün in CI.
+- [x] 2.3 Goldens des Anmeldebildschirms (hell, dunkel, Textgröße 2) über `goldens.yml` aktualisieren. Prüfung: Golden-Tests grün in CI.
 
 ## 3. Runbook
 
@@ -18,7 +18,7 @@
 
 ## 4. Abgleich
 
-- [ ] 4.1 Jede neue Aussage der Seite gegen die Codestellen in `design.md` prüfen und `openspec validate complete-privacy-policy-art13 --strict` ausführen. Prüfung: Validierung grün, Review ohne offenen Befund.
+- [x] 4.1 Jede neue Aussage der Seite gegen die Codestellen in `design.md` prüfen und `openspec validate complete-privacy-policy-art13 --strict` ausführen. Prüfung: Validierung grün, Review ohne offenen Befund.
 
 ## Workflow follow-up
 
