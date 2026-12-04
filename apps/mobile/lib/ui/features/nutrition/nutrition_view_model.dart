@@ -1092,14 +1092,6 @@ class NutritionViewModel extends ChangeNotifier {
     _notify();
   }
 
-  /// Führt [action] aus und liefert true, wenn sie lief und ohne Fehler
-  /// endete. Eine abgewiesene Aktion (zweiter Tipp, Speichern während des
-  /// Tageswechsels) liefert false; Aufrufer schließen oder leeren Eingaben nur
-  /// bei true.
-  ///
-  /// Speichernde Aktionen schließen sich gegenseitig und den Tageswechsel
-  /// aus. Suche, Schätzung und Aufnahme laufen unabhängig davon parallel zu
-  /// einem Speichern.
   /// Sendet über [send]. Fehlt dem Server die KI-Zustimmung, fragt
   /// [renewConsent] erneut; nach „Zustimmen“ wiederholt es die Anfrage genau
   /// einmal (ohne neues Foto), nach „Abbrechen“ endet die Aktion still.
@@ -1126,6 +1118,14 @@ class NutritionViewModel extends ChangeNotifier {
         capturedAtUtc: image.capturedAtUtc,
       );
 
+  /// Führt [action] aus und liefert true, wenn sie lief und ohne Fehler
+  /// endete. Eine abgewiesene Aktion (zweiter Tipp, Speichern während des
+  /// Tageswechsels) liefert false; Aufrufer schließen oder leeren Eingaben nur
+  /// bei true.
+  ///
+  /// Speichernde Aktionen schließen sich gegenseitig und den Tageswechsel
+  /// aus. Suche, Schätzung und Aufnahme laufen unabhängig davon parallel zu
+  /// einem Speichern.
   Future<bool> _run(
     Future<void> Function() action, {
     bool saving = false,

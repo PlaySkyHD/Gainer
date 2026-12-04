@@ -128,6 +128,49 @@ void main() {
     expect(find.text('Fotomediathek'), findsOneWidget);
   });
 
+  testWidgets('label without consent asks before the image source', (
+    tester,
+  ) async {
+    final online = _ScriptedOnline();
+    final consent = fakeAiConsent();
+    await pump(tester, online: online, consent: consent.repository);
+    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('nutrition-mode-label')),
+    );
+    await tester.tap(find.byKey(const ValueKey('nutrition-mode-label')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Etikett fotografieren'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(aiConsentTitle), findsOneWidget);
+    expect(find.text('Fotomediathek'), findsNothing);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fotomediathek'), findsNothing);
+    expect(online.labels, isEmpty);
+    expect(consent.service.grants, isEmpty);
+  });
+
+  testWidgets('photo without consent asks before the image source', (
+    tester,
+  ) async {
+    final online = _ScriptedOnline();
+    final consent = fakeAiConsent();
+    await pump(tester, online: online, consent: consent.repository);
+    await openEstimate(tester);
+    await tester.tap(find.byKey(const ValueKey('nutrition-estimate-photo')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(aiConsentTitle), findsOneWidget);
+    expect(find.text('Fotomediathek'), findsNothing);
+    await tester.tap(find.text('Zustimmen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fotomediathek'), findsOneWidget);
+    expect(consent.service.grants, [1]);
+  });
+
   testWidgets('a revoked consent asks again and retries exactly once', (
     tester,
   ) async {
@@ -199,6 +242,38 @@ void main() {
     expect(viewModel.errorMessage, isNull);
   });
 
+  test('a label retry after renewing sends the image again', () async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final online = _ScriptedOnline()..consentMissing = 1;
+    final viewModel = NutritionViewModel(
+      repository: NutritionRepository(
+        store: LocalSyncStore(database: database, accountId: _accountId),
+        capture: _FakeCapture(),
+        online: online,
+      ),
+      localDate: '2026-12-04',
+    );
+    var renewals = 0;
+    await viewModel.scanLabel(
+      photoConsentConfirmed: true,
+      uploadConsentConfirmed: true,
+      useCamera: false,
+      renewConsent: () async {
+        renewals++;
+        return true;
+      },
+    );
+
+    expect(renewals, 1);
+    expect(online.labels, [
+      [1, 2, 3],
+      [1, 2, 3],
+    ]);
+    expect(viewModel.labelDraft, isNotNull);
+    expect(viewModel.errorMessage, isNull);
+  });
+
   test('declining the renewed consent ends the action silently', () async {
     final database = LocalDatabase(NativeDatabase.memory());
     addTearDown(database.close);
@@ -238,6 +313,7 @@ class _ScriptedOnline implements NutritionOnlineProvider {
   int consentMissing = 0;
   final texts = <String>[];
   final images = <List<int>>[];
+  final labels = <List<int>>[];
 
   MealEstimateDraft _answer() {
     if (consentMissing > 0) {
@@ -280,6 +356,58 @@ class _ScriptedOnline implements NutritionOnlineProvider {
   }) async {
     images.add(List.of(image));
     return _answer();
+  }
+
+  @override
+  Future<NutritionLabelScanDraft> scanLabel({
+    required Uint8List image,
+    required String mimeType,
+  }) async {
+    labels.add(List.of(image));
+    if (consentMissing > 0) {
+      consentMissing--;
+      throw mapNutritionApiException(
+        const ApiException(
+          statusCode: 403,
+          code: aiConsentRequiredCode,
+          message: 'AI consent is required.',
+        ),
+        operation: 'Etikettenanalyse',
+      );
+    }
+    return NutritionLabelScanDraft(
+      basis: 'Per100Grams',
+      servingMassGrams: null,
+      kilocalories: const NutritionLabelFieldDraft(
+        originalValue: 377,
+        per100Grams: 377,
+        status: 'Confirmed',
+        evidence: null,
+      ),
+      proteinGrams: const NutritionLabelFieldDraft(
+        originalValue: 13,
+        per100Grams: 13,
+        status: 'Confirmed',
+        evidence: null,
+      ),
+      carbohydrateGrams: const NutritionLabelFieldDraft(
+        originalValue: 60,
+        per100Grams: 60,
+        status: 'Confirmed',
+        evidence: null,
+      ),
+      fatGrams: const NutritionLabelFieldDraft(
+        originalValue: 7,
+        per100Grams: 7,
+        status: 'Confirmed',
+        evidence: null,
+      ),
+      canConfirm: true,
+      provider: 'OpenAI',
+      providerModelVersion: 'model',
+      parserVersion: 'nutrition-label-v1',
+      scannedAtUtc: DateTime.utc(2026, 12, 4, 10),
+    );
   }
 
   @override
