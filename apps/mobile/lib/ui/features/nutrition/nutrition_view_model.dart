@@ -1118,6 +1118,14 @@ class NutritionViewModel extends ChangeNotifier {
         capturedAtUtc: image.capturedAtUtc,
       );
 
+  /// Zeigt den Fehler einer Aktion. Eine abgelehnte KI-Zustimmung endet
+  /// ohne Meldung.
+  void _recordFailure(Object error, NutritionErrorOperation operation) {
+    if (_disposed || error is _AiConsentDeclined) return;
+    errorMessage = _messageFor(error);
+    errorOperation = operation;
+  }
+
   /// Führt [action] aus und liefert true, wenn sie lief und ohne Fehler
   /// endete. Eine abgewiesene Aktion (zweiter Tipp, Speichern während des
   /// Tageswechsels) liefert false; Aufrufer schließen oder leeren Eingaben nur
@@ -1161,13 +1169,8 @@ class NutritionViewModel extends ChangeNotifier {
         errorMessage = null;
         errorOperation = null;
       }
-    } on _AiConsentDeclined {
-      // Zustimmung abgelehnt: Die Aktion endet ohne Meldung.
     } catch (error) {
-      if (!_disposed) {
-        errorMessage = _messageFor(error);
-        errorOperation = operation;
-      }
+      _recordFailure(error, operation);
     } finally {
       if (saving) {
         isSaving = false;

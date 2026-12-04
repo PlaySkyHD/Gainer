@@ -170,7 +170,7 @@ public sealed class AiConsentApiTests
         return problem.RootElement.GetProperty("code").GetString();
     }
 
-    private async Task<(HttpClient Client, Guid UserId)> SignInAsync(WebApplication app, string email)
+    private static async Task<(HttpClient Client, Guid UserId)> SignInAsync(WebApplication app, string email)
     {
         Guid userId = Guid.NewGuid();
         await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())

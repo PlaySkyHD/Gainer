@@ -277,9 +277,11 @@ class ApiClient {
     return _asObject(response.data);
   }
 
+  static const _aiConsentPath = '/api/v1/account/ai-consent';
+
   /// Zustimmung des Kontos zur KI-Auswertung.
   Future<ApiAiConsent> getAiConsent() async {
-    final response = await _request('GET', '/api/v1/account/ai-consent');
+    final response = await _request('GET', _aiConsentPath);
     return ApiAiConsent.fromJson(_asObject(response.data));
   }
 
@@ -288,7 +290,7 @@ class ApiClient {
   Future<ApiAiConsent> grantAiConsent(int version) async {
     final response = await _mutate(
       'PUT',
-      '/api/v1/account/ai-consent',
+      _aiConsentPath,
       body: {'version': version},
     );
     return ApiAiConsent.fromJson(_asObject(response.data));
@@ -296,7 +298,7 @@ class ApiClient {
 
   /// Widerruft die Zustimmung; auch ohne Zustimmung erfolgreich.
   Future<void> revokeAiConsent() async {
-    await _mutate('DELETE', '/api/v1/account/ai-consent');
+    await _mutate('DELETE', _aiConsentPath);
   }
 
   Future<ApiStravaStatus> getStravaStatus() async {

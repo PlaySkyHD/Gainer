@@ -120,15 +120,21 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
       title: aiConsentSwitchLabel,
       leadingIcon: CupertinoIcons.sparkles,
       subtitle: unavailable ? _onlineRequired : null,
-      trailing: _loading
-          ? const CupertinoActivityIndicator(
-              key: ValueKey('privacy-ai-consent-loading'),
-            )
-          : GainerSwitch(
-              key: const ValueKey('privacy-ai-consent-switch'),
-              value: granted ?? false,
-              onChanged: unavailable || _busy ? null : _change,
-            ),
+      trailing: _consentControl(granted, enabled: !unavailable && !_busy),
+    );
+  }
+
+  /// Beim Laden ein Aktivitätsindikator statt des Schalters.
+  Widget _consentControl(bool? granted, {required bool enabled}) {
+    if (_loading) {
+      return const CupertinoActivityIndicator(
+        key: ValueKey('privacy-ai-consent-loading'),
+      );
+    }
+    return GainerSwitch(
+      key: const ValueKey('privacy-ai-consent-switch'),
+      value: granted ?? false,
+      onChanged: enabled ? _change : null,
     );
   }
 }
