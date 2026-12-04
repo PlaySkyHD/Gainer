@@ -986,3 +986,16 @@ Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL `py
 - **GIVEN** ein Agent bearbeitet eine Datei unter `scripts/**` oder `.agents/skills/*/scripts/*.py`, die einen Pfad aus `argparse` öffnet
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt ihre Sonar-Liste direkt nach S8705 die Regel S8707 mit `os.path.realpath`, Prüfung auf erlaubte Basisverzeichnisse und Vorbild `safe_path` in `.agents/skills/refinement/scripts/publish_issue_body.py`
+
+### Requirement: Hauptspec der Ziel-Capability ist bei paralleler Batch-Delivery ein gemeinsamer Dateibereich
+Der Batch-Vertrag SHALL die Hauptspec der Ziel-Capability (`openspec/specs/<capability>/spec.md`) als gemeinsamen Dateibereich nennen, weil `openspec archive` neue Anforderungen dort am Ende anhängt. Parallele Issues derselben Ziel-Capability SHALL seriell gemergt werden, oder der Auftrag plant ein, dass jeder spätere PR main integriert, beide Anforderungen erhält und CI, Sonar und Review am neuen Head neu belegt.
+
+#### Scenario: Parallele Issues derselben Capability
+- **GIVEN** ein Batch soll zwei Issues mit derselben Ziel-Capability parallel liefern
+- **WHEN** der Agent die Dateibereiche für die Parallelisierung prüft
+- **THEN** gelten beide als überlappend in `openspec/specs/<capability>/spec.md`, und der Agent mergt sie seriell oder plant das Nachintegrieren von main samt neuer Belege am neuen Head ein
+
+#### Scenario: Verschiedene Capabilities
+- **GIVEN** zwei Issues mit verschiedenen Ziel-Capabilities und sonst getrennten Dateien
+- **WHEN** der Agent die Dateibereiche prüft
+- **THEN** begründet die Hauptspec allein keine Überlappung
