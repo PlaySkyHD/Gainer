@@ -1,8 +1,11 @@
 {
   "name": "gainer-openspec-tooling",
   "private": true,
-  "description": "Pinned OpenSpec CLI for CI (.github/workflows/openspec.yml). Update the version here and in package-lock.json.",
+  "description": "Pinned OpenSpec CLI for CI (.github/workflows/openspec.yml). Update the version here and in package-lock.json. overrides.tar: skills (bundled by OpenSpec) requires tar@^7, whose known vulnerabilities are fixed only in 8.x (issue #629).",
   "dependencies": {
     "@fission-ai/openspec": "2.3.0"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }
