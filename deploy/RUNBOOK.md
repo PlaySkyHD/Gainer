@@ -121,6 +121,86 @@ The backend part shares the concurrency group `production-deployment` with manua
 
 Rollback stays a manual `Deploy production` dispatch with an older commit (see "Monitoring, incidents, and rollback"); it creates no tag or release. A manually dispatched `Deploy production` run writes a release comparison into its job summary: whether the deployed commit matches the latest published release, or which release it deviates from (`scripts/deploy_release_hint.py`). A deviation or a failed comparison only adds a warning and never fails the deploy; runs called by `Release` skip this step. The manual `Deploy production` and `Mobile CI` dispatches keep working. A manual TestFlight upload takes the `marketing_version` input, else the highest `v*` tag, else the `pubspec.yaml` version.
 
+### Externes TestFlight / Beta App Review
+
+Externe Tester bekommen einen Build erst nach Apples Beta App Review. Weil Gainer nur per Einladung erreichbar ist, braucht die Prüfung ein Login (Guideline 2.1(a)). Nur der erste Build einer Version braucht die volle Prüfung; jeder Build ist höchstens 90 Tage testbar (siehe „Automatic TestFlight refresh“). Zugangsdaten, Mail-Adressen und Namen gehören nie ins Repository, auch nicht in diesen Abschnitt.
+
+#### 1. Prüfkonto anlegen
+
+- Eine eigene, nur dafür genutzte Mail-Adresse des Betreibers wählen, zum Beispiel einen Alias.
+- In der App unter Mehr → Kontoverwaltung einladen und den Link `/accept-invitation#token=…` auf einem eigenen Gerät annehmen. Ein starkes Passwort setzen und es nur im Passwortmanager und in App Store Connect hinterlegen.
+- Das Konto nicht zum Admin machen und nie deaktivieren, solange Prüfungen laufen: Apple verlangt ein Demo-Konto, das nicht abläuft.
+
+#### 2. Nur Demodaten
+
+- Ein paar ausgedachte Trainings, Mahlzeiten und Check-ins anlegen, keine echten Werte.
+- Kein Strava verbinden, keine MCP-Verbindung einrichten, Apple Health auf dem Prüfgerät nicht freigeben.
+- Die KI-Zustimmung im Prüfkonto nicht vorab erteilen, damit Apple den Dialog „KI-Auswertung erlauben?“ sieht. Wurde sie schon erteilt, unter Mehr → Datenschutz den Schalter „Fotos und Texte an OpenAI senden“ ausschalten.
+
+#### 3. App Store Connect → TestFlight → Test Information
+
+| Feld | Inhalt | Quelle |
+| --- | --- | --- |
+| Beta App Description | Text „Beta App Description“ unten (Pflichtfeld) | dieser Abschnitt |
+| Feedback Email | Adresse, an die Tester aus TestFlight schreiben | Betreiber |
+| Privacy Policy URL | `https://<GAINER_SITE>/datenschutz`; `<GAINER_SITE>` durch die tatsächliche Domain der Produktion ersetzen | Datenschutzseite (`deploy/Caddyfile`) |
+| Marketing URL | optional, leer lassen | – |
+| Contact Information | Vorname, Nachname, Telefon und Mail für Rückfragen der Prüfer | Betreiber |
+| Sign-in required | ja, Benutzername (Mail-Adresse) und Passwort des Prüfkontos | Passwortmanager |
+| Review Notes | Text „Review Notes (EN)“ unten, höchstens 4000 Byte | dieser Abschnitt |
+
+#### 4. Vor der ersten Einreichung prüfen
+
+- Die Variablen `GAINER_PRIVACY_CONTROLLER`, `GAINER_PRIVACY_CONTACT_EMAIL` und `GAINER_PRIVACY_HOSTING` der Datenschutzseite sind gesetzt. Die erste Zeile gibt `erreichbar` aus, die zweite `0`. Fehlt `erreichbar`, wurde die Seite nicht geladen, und die `0` belegt nichts:
+
+  ```sh
+  curl -fsS -o /dev/null https://<GAINER_SITE>/datenschutz && echo erreichbar
+  curl -s https://<GAINER_SITE>/datenschutz | grep -c 'nicht konfiguriert'
+  ```
+
+- Die Datenschutzseite sagt: „Der Webserver von Gainer schreibt kein Zugriffsprotokoll.“ Der vorgelagerte Host-Caddy darf deshalb keine Zugriffslogs mit IP-Adressen schreiben (keine `log`-Direktive im Gainer-Block), oder die Datenschutzseite nennt sie. Bei einem Widerspruch zuerst die Seite anpassen.
+- Der eingereichte Build enthält die KI-Zustimmung. Ältere App-Versionen erhalten auf allen drei KI-Endpunkten 403 (`ai_consent_required`), bis in einer neuen Version zugestimmt wird.
+
+#### 5. Externe Gruppe und Tester verwalten
+
+- **Gruppe anlegen:** TestFlight → External Testing → Gruppe anlegen und den Build hinzufügen. Die Beta App Review startet mit dem ersten Build. Den Gruppennamen in der Variable `TESTFLIGHT_EXTERNAL_GROUP` (Environment `ios-beta`) nutzt „Automatic TestFlight refresh“.
+- **Tester einladen:** per E-Mail oder öffentlichem Link (Limit 1–10 000). Für 5–8 Personen ist E-Mail die Empfehlung, weil Link-Tester anonym erscheinen und der Link weitergegeben werden kann.
+- **Tester entfernen oder löschen:** in der Gruppe entfernen oder ganz löschen. Sie behalten den vorhandenen Build bis zu dessen Ablauf.
+- **Gruppe beenden:** Gruppe löschen oder den öffentlichen Link deaktivieren; vorhandene Builds laufen wie oben aus.
+- **App-Konten:** Die Gainer-Konten der Tester entstehen unabhängig davon per Einladung in der Kontoverwaltung (siehe „Invitation links (universal links)“). Eine TestFlight-Einladung allein gibt kein Konto.
+
+#### 6. Löschanfragen
+
+Eine Kontolöschung in der App gibt es noch nicht; sie ist als Backlog-Idee #637 erfasst. Löschanfragen kommen per Mail an den Betreiber. Bis dahin das Konto in Mehr → Kontoverwaltung deaktivieren. Das ist keine Löschung: Die Daten bleiben gespeichert, der Tester kann sich nur nicht mehr anmelden. Diese Einschränkung in der Antwort nennen.
+
+#### 7. Texte zum Kopieren
+
+Apple-Prüfer lesen die englischen Review Notes. Die deutschen Fassungen dienen der Abstimmung und den deutschsprachigen Feldern.
+
+Beta App Description (DE):
+
+```text
+Gainer ist ein privater Fitness-Tracker für Familie und Freunde: Krafttraining, Cardio, Ernährung und tägliche Check-ins an einem Ort. Probier vor allem das Erfassen von Trainings und Mahlzeiten aus und schreib uns über TestFlight, was hakt oder fehlt.
+```
+
+Beta App Description (EN):
+
+```text
+Gainer is a private fitness tracker for family and friends: strength training, cardio, nutrition and daily check-ins in one place. Please focus on logging workouts and meals and tell us via TestFlight what feels broken or missing.
+```
+
+Review Notes (EN):
+
+```text
+Gainer is a private app for a small group of family members and friends, distributed only via TestFlight. There is no public sign-up; accounts are created by invitation. Please sign in with the demo account provided above; it contains demo data only. The UI is in German. AI features (meal estimate from text or photo, nutrition label scan, muscle suggestion for custom exercises) send the photo or text to OpenAI only after the user agrees in a one-time consent dialog ("KI-Auswertung erlauben?"); consent can be revoked under 'Mehr → Datenschutz' (More → Privacy). Apple Health access is optional and is only requested when the user starts an import under Apple Health; the app works fully without it.
+```
+
+Review Notes (DE):
+
+```text
+Gainer ist eine private App für einen kleinen Kreis aus Familie und Freunden und wird nur über TestFlight verteilt. Es gibt keine öffentliche Registrierung; Konten entstehen per Einladung. Bitte melde dich mit dem oben hinterlegten Demo-Konto an, es enthält nur Demodaten. Die Oberfläche ist deutsch. KI-Funktionen (Mahlzeit-Schätzung aus Text oder Foto, Etiketten-Scan, Muskelvorschlag für eigene Übungen) senden Foto oder Text erst nach einer einmaligen Zustimmung („KI-Auswertung erlauben?“) an OpenAI; die Zustimmung lässt sich unter ‚Mehr → Datenschutz‘ widerrufen. Apple Health ist optional und wird erst beim Start eines Imports unter Apple Health angefragt; die App funktioniert ohne.
+```
+
 ### Automatic TestFlight refresh
 
 TestFlight builds can be tested for at most 90 days. The workflow `TestFlight refresh` (`.github/workflows/testflight-refresh.yml`) runs every Monday at 05:23 UTC (cron `23 5 * * 1`). Its job `decide` reads App Store Connect only (`scripts/testflight_refresh.py decide`): a new build is due when the newest build of the app was uploaded at least 60 days ago (`uploadedDate`; the threshold is a constant in the script), or when the app has no build. A refresh therefore follows the last upload after 60 to about 67 days, more than 20 days before the build expires. Every release or manual upload resets the clock, but neither adds its build to the external group: add it there by hand, otherwise external testers keep the older build, which can expire before the next refresh is due. When due, `upload` calls `Mobile CI` with `upload_testflight` from the current `main` commit, and `distribute` waits for `VALID`, sets the fixed What to Test text "Automatischer Testbuild vom aktuellen Entwicklungsstand, damit TestFlight nicht abläuft.", adds the build to the external beta group and submits it for beta review. An existing submission for the build counts as success.
