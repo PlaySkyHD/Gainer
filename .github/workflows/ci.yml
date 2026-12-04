@@ -240,6 +240,15 @@ jobs:
           grep -q '<h2>Pflicht zur Angabe und automatisierte Entscheidungen</h2>' /tmp/privacy.html
           grep -q 'Du kannst eine Einwilligung jederzeit für die Zukunft widerrufen.' /tmp/privacy.html
           grep -q 'Schutz vor Missbrauch und Überlastung' /tmp/privacy.html
+          grep -q 'Art. 6 Abs. 1 lit. b DSGVO' /tmp/privacy.html
+          grep -q 'Art. 6 Abs. 1 lit. a DSGVO' /tmp/privacy.html
+          grep -q 'Eine ausdrückliche Einwilligung in der App ist geplant.' /tmp/privacy.html
+          grep -q '7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.' /tmp/privacy.html
+          grep -q 'KI-Zustimmung: Fassung des Hinweises' /tmp/privacy.html
+          grep -q 'kann er auch aus Apple Health übernommene Werte abrufen' /tmp/privacy.html
+          grep -q 'Apple-Health-Daten nicht automatisch an' /tmp/privacy.html
+          grep -q 'Suchbegriffe und Barcodes gehen dafür über den Gainer-Server an Open Food Facts' /tmp/privacy.html
+          grep -q 'Ohne E-Mail-Adresse gibt es kein Konto' /tmp/privacy.html
           for sentence in 'nicht an Dritte weitergegeben' 'gehen nicht mit' 'Gainer speichert keine IP-Adressen' 'Der Webserver von Gainer' 'kein Profiling' 'Art. 9'; do
             if grep -q "$sentence" /tmp/privacy.html; then echo "unexpected: $sentence"; exit 1; fi
           done
