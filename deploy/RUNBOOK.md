@@ -119,7 +119,7 @@ Release notes in the app and in TestFlight: `validate` takes only the sections `
 
 The backend part shares the concurrency group `production-deployment` with manual `Deploy production` runs, which keeps at most one waiting run: a manual deploy dispatched while a release waits cancels the release's backend part, and the release stays a draft. Do not start a manual TestFlight upload with the `marketing_version` of an upcoming release: its build number (`run_number.run_attempt` of `Mobile CI`) is usually higher than the release run's, and App Store Connect then rejects the release upload because build numbers must grow within a version.
 
-Rollback stays a manual `Deploy production` dispatch with an older commit (see "Monitoring, incidents, and rollback"); it creates no tag or release. The manual `Deploy production` and `Mobile CI` dispatches keep working. A manual TestFlight upload takes the `marketing_version` input, else the highest `v*` tag, else the `pubspec.yaml` version.
+Rollback stays a manual `Deploy production` dispatch with an older commit (see "Monitoring, incidents, and rollback"); it creates no tag or release. A manually dispatched `Deploy production` run writes a release comparison into its job summary: whether the deployed commit matches the latest published release, or which release it deviates from (`scripts/deploy_release_hint.py`). A deviation or a failed comparison only adds a warning and never fails the deploy; runs called by `Release` skip this step. The manual `Deploy production` and `Mobile CI` dispatches keep working. A manual TestFlight upload takes the `marketing_version` input, else the highest `v*` tag, else the `pubspec.yaml` version.
 
 ### Invitation links (universal links)
 

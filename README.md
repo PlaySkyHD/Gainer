@@ -173,12 +173,22 @@ ASP.NET OpenAPI ist die einzige Vertragsquelle.
 | `ci.yml` | Backend: Build, Tests, Container, OpenAPI-Prüfung, Lizenzen |
 | `mobile.yml` | App: Analyse, Tests, Simulator-Build, auf Wunsch TestFlight-Upload |
 | `sonar-backend.yml`, `sonar-app.yml` | SonarCloud Quality Gates (u. a. 80 % Abdeckung neuer Zeilen) |
-| `deploy.yml` | Produktions-Deploy einer Revision aus `main` auf den VPS |
+| `release.yml` | Release `vX.Y.Z`: Backend-Deploy und TestFlight-Upload vom selben Commit, danach Tag und GitHub-Release |
+| `deploy.yml` | Produktions-Deploy einer Revision aus `main` auf den VPS; auch Teil von `release.yml` |
+
+Ausgeliefert wird über ein Release. Der Agent-Skill `release` sammelt die Änderungen, schreibt die Release Notes und startet `release.yml` erst nach Zustimmung; der Ablauf steht in [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md#release). Auch ein Hotfix läuft normalerweise als Patch-Release.
+
+Die manuellen Wege bleiben für Sonderfälle:
 
 ```bash
+# Rollback oder Notfall: eine Revision ohne Release deployen
 gh workflow run deploy.yml --ref main -f ref=<commit>
+# Interner Testbuild für TestFlight, kein Release
 gh workflow run mobile.yml --ref main -f build_signed_ipa=false -f upload_testflight=true
 ```
+
+- Ein manueller Deploy zeigt in der Job-Zusammenfassung, ob er dem letzten Release entspricht oder davon abweicht.
+- Einen manuellen TestFlight-Upload nicht mit der Version eines anstehenden Release starten: Seine Build-Nummer kann den Upload des Release blockieren (siehe Runbook).
 
 - Einrichtung, Secrets, Deploy, Backup und Wiederherstellung stehen in [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md).
 - Welche Daten an Drittanbieter gehen, steht in [`deploy/THIRD_PARTY_POLICY.md`](deploy/THIRD_PARTY_POLICY.md).

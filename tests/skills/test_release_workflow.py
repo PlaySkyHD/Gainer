@@ -127,6 +127,15 @@ class ReusableWorkflowTests(unittest.TestCase):
         self.assertIn("        required: true\n", call)
         self.assertIn("  workflow_dispatch:\n", triggers)
 
+    def test_manual_deploy_compares_with_latest_release(self):
+        resolve = jobs(text("deploy.yml"))["resolve-ref"]
+        step = resolve.split("      - name: Compare with the latest release\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("if: ${{ contains(github.workflow_ref, '/.github/workflows/deploy.yml@') }}", step)
+        self.assertIn("continue-on-error: true", step)
+        self.assertIn("SHA: ${{ steps.revision.outputs.sha }}", step)
+        self.assertIn('python3 scripts/deploy_release_hint.py --repo "$REPOSITORY" --sha "$SHA" >> "$GITHUB_STEP_SUMMARY"', step)
+        self.assertLess(resolve.index("name: Resolve and validate requested commit"), resolve.index("name: Compare with the latest release"))
+
     def test_mobile_is_callable_with_dispatch_input_names(self):
         triggers = section(text("mobile.yml"), "\non:\n", "\npermissions:")
         dispatch = section(triggers, "  workflow_dispatch:\n", "  workflow_call:\n")

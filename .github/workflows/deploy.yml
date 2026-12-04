@@ -64,6 +64,18 @@ jobs:
           fi
           printf 'sha=%s\n' "$requested_sha" >> "$GITHUB_OUTPUT"
 
+      # Only for direct dispatches: called from release.yml, github.workflow_ref names release.yml
+      # (the github context belongs to the caller). Never blocks the deploy.
+      - name: Compare with the latest release
+        if: ${{ contains(github.workflow_ref, '/.github/workflows/deploy.yml@') }}
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ steps.revision.outputs.sha }}
+        run: python3 scripts/deploy_release_hint.py --repo "$REPOSITORY" --sha "$SHA" >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build ${{ matrix.component }} image
     needs: resolve-ref
