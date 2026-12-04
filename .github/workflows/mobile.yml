@@ -39,6 +39,11 @@ on:
         type: string
         required: false
         default: ''
+      distribute_external:
+        description: Add the uploaded build to TESTFLIGHT_EXTERNAL_GROUP and submit it for beta review
+        type: boolean
+        required: true
+        default: true
   # Called by release.yml and testflight-refresh.yml with the same input names. The github context
   # stays the caller's dispatch or schedule on main, so the job conditions below apply to it.
   workflow_call:
@@ -59,6 +64,12 @@ on:
         type: string
         required: false
         default: ''
+      # release.yml and testflight-refresh.yml assign the external group in their own jobs, so
+      # testflight-external below stays off for them.
+      distribute_external:
+        type: boolean
+        required: false
+        default: false
       # Commit to build; release.yml passes its validated SHA. Each job checks it is on main
       # before checking it out, so no other code runs with access to the main branch cache.
       ref:
@@ -462,6 +473,7 @@ jobs:
     environment: ios-beta
     outputs:
       build_number: ${{ steps.build-version.outputs.build_number }}
+      marketing_version: ${{ steps.build-version.outputs.marketing_version }}
     steps:
       - name: Require the requested commit on main
         if: ${{ inputs.ref != '' }}
@@ -1099,3 +1111,34 @@ jobs:
         with:
           path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
           key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-device-${{ hashFiles('apps/mobile/pubspec.lock') }}
+
+  # A manual upload also reaches the external TestFlight group (#652), like a release and the
+  # scheduled refresh. Only a dispatch on main with upload_testflight and distribute_external;
+  # calls from release.yml and testflight-refresh.yml keep the default false and assign themselves.
+  testflight-external:
+    name: Assign the external TestFlight group and submit for beta review
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_testflight && inputs.distribute_external && github.ref == 'refs/heads/main' && needs.signed-ipa.result == 'success' }}
+    needs: signed-ipa
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ios-beta
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Wait for the processed build and assign the external group
+        shell: bash
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          TESTFLIGHT_EXTERNAL_GROUP: ${{ vars.TESTFLIGHT_EXTERNAL_GROUP }}
+          APP_MARKETING_VERSION: ${{ needs.signed-ipa.outputs.marketing_version }}
+          APP_BUILD_NUMBER: ${{ needs.signed-ipa.outputs.build_number }}
+        run: python3 scripts/testflight_refresh.py assign --version "$APP_MARKETING_VERSION" --build-number "$APP_BUILD_NUMBER"

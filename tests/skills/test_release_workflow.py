@@ -54,7 +54,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("\nconcurrency:\n  group: release\n  cancel-in-progress: false\n", self.source)
 
     def test_job_order(self):
-        self.assertEqual(["validate", "backend", "ios", "testflight-notes", "publish"], list(self.jobs))
+        self.assertEqual(["validate", "backend", "ios", "testflight-notes", "testflight-external", "publish"],
+                         list(self.jobs))
         self.assertNotIn("needs:", self.jobs["validate"])
         self.assertIn("    needs: validate\n", self.jobs["backend"])
         self.assertIn("    needs: [validate, backend]\n", self.jobs["ios"])
@@ -66,6 +67,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual({"contents": "read", "packages": "write"}, permissions(self.jobs["backend"]))
         self.assertEqual({"contents": "read"}, permissions(self.jobs["ios"]))
         self.assertEqual({"contents": "read"}, permissions(self.jobs["testflight-notes"]))
+        self.assertEqual({"contents": "read"}, permissions(self.jobs["testflight-external"]))
 
     def test_validate_requires_main_and_runs_guard(self):
         validate = self.jobs["validate"]
@@ -109,6 +111,25 @@ class ReleaseWorkflowTests(unittest.TestCase):
 
     def test_publish_does_not_wait_for_testflight_notes(self):
         self.assertNotIn("testflight-notes", self.jobs["publish"])
+
+    def test_testflight_external_job_follows_notes_and_never_blocks_publish(self):
+        # #652: every release build reaches the external group, also without app notes.
+        job = self.jobs["testflight-external"]
+        self.assertIn("    needs: [validate, ios, testflight-notes]\n", job)
+        self.assertIn("    if: ${{ always() && needs.ios.result == 'success' }}\n", job)
+        self.assertIn("    environment: ios-beta\n", job)
+        self.assertIn("    runs-on: ubuntu-latest\n", job)
+        self.assertIn("    timeout-minutes: 60\n", job)
+        self.assertIn("          ref: main\n          fetch-depth: 1\n", job)
+        self.assertIn("          TESTFLIGHT_EXTERNAL_GROUP: ${{ vars.TESTFLIGHT_EXTERNAL_GROUP }}\n", job)
+        self.assertIn("          APP_MARKETING_VERSION: ${{ needs.validate.outputs.marketing_version }}\n", job)
+        self.assertIn("          APP_BUILD_NUMBER: ${{ needs.ios.outputs.build_number }}\n", job)
+        self.assertIn('        run: python3 scripts/testflight_refresh.py assign --version "$APP_MARKETING_VERSION" '
+                      '--build-number "$APP_BUILD_NUMBER"\n', job)
+        self.assertNotIn("testflight-external", self.jobs["publish"])
+        for line in job.splitlines():
+            if "secrets." in line:
+                self.assertRegex(line, r"^          [A-Z_]+: \$\{\{ secrets\.[A-Z_]+ \}\}$")
 
     def test_secrets_and_notes_only_in_env(self):
         for name, job in self.jobs.items():
