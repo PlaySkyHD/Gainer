@@ -1,6 +1,7 @@
 [run]
 relative_files = True
 include =
+    .agents/hooks/*.py
     .agents/skills/*/scripts/*.py
     scripts/check_skill_layers.py
     scripts/pr_wait.py
