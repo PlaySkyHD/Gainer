@@ -79,36 +79,65 @@
             <li>Aktivität aus Apple Health: Schritte und aktive Energie.</li>
             <li>Persönliche Daten: Geburtsdatum, Größe, Geschlecht, Maximal- und Ruhepuls.</li>
             <li>Körperziele, Einträge im Gedächtnis des Assistenten und, nur wenn du sie verbindest, deine Strava-Verbindung.</li>
+            <li>KI-Zustimmung: Fassung des Hinweises, dem du zugestimmt hast, und Zeitpunkt deiner Zustimmung. Bei einem Widerruf löscht Gainer diesen Eintrag.</li>
             </ul>
 
+            <h2>Rechtsgrundlagen</h2>
+            <ul>
+            <li>Betrieb deines Kontos, Abgleich und Anzeige deiner Daten: Art. 6 Abs. 1 lit. b DSGVO, also die Nutzung, um die du gebeten hast.</li>
+            <li>Begrenzung der Anfragen mit deiner IP-Adresse: Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist der Schutz vor Missbrauch und Überlastung. Dieser Verarbeitung kannst du widersprechen.</li>
+            <li>KI-Funktionen: deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du in der App erteilst und unter Mehr → Datenschutz widerrufst.</li>
+            <li>Strava und KI-Assistenten über MCP: Diese Verbindungen laufen nur, wenn du sie selbst einrichtest.</li>
+            <li>Gesundheitsdaten: Gewicht, Körperfett, Schlaf, Puls und ähnliche Werte gibst du freiwillig ein oder gibst sie aus Apple Health frei. Eine ausdrückliche Einwilligung in der App ist geplant.</li>
+            </ul>
+
+            <h2>Einwilligung und Widerruf</h2>
+            <p>Du kannst eine Einwilligung jederzeit für die Zukunft widerrufen. Die Verarbeitung vor deinem Widerruf bleibt dadurch rechtmäßig.</p>
+            <p>Deine Zustimmung zur KI-Auswertung widerrufst du in der App unter Mehr → Datenschutz.</p>
+            <p>Wenn du eine MCP- oder Strava-Verbindung trennst, stoppt Gainer weitere Zugriffe beziehungsweise Übertragungen über diese Verbindung. Bereits übertragene Daten werden dadurch beim jeweiligen Anbieter nicht automatisch gelöscht.</p>
+
             <h2>IP-Adressen</h2>
-            <p>Gainer speichert keine IP-Adressen. Sie dienen nur kurzzeitig im Arbeitsspeicher dazu, die Zahl der Anfragen zu begrenzen. Der Webserver von Gainer schreibt kein Zugriffsprotokoll.</p>
+            <p>Die Gainer-Dienste speichern keine IP-Adressen. Sie dienen nur kurzzeitig im Arbeitsspeicher dazu, die Zahl der Anfragen zu begrenzen. Die Gainer-Dienste schreiben kein Zugriffsprotokoll. Vor Gainer steht ein Webserver des Betreibers; ob und wie lange er Zugriffe protokolliert, steht unter „Empfänger und Drittländer“.</p>
 
             <h2>Speicherort und Backups</h2>
             <p>Die Daten liegen auf einem eigenen Server: {$GAINER_PRIVACY_HOSTING:[nicht konfiguriert]}.</p>
-            <p>Täglich und vor Änderungen am Datenbankschema entsteht ein Backup. Es wird auf dem Server verschlüsselt, bevor es zu Backblaze B2 übertragen wird. Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände.</p>
+            <p>Täglich und vor Änderungen am Datenbankschema entsteht ein Backup. Es wird auf dem Server verschlüsselt, bevor es zu Backblaze B2 übertragen wird.</p>
+
+            <h2>Wie lange Gainer Daten speichert</h2>
+            <ul>
+            <li>Deine Daten bleiben gespeichert, bis dein Konto gelöscht wird.</li>
+            <li>Gelöschte Trainings werden zunächst nur als gelöscht markiert. Abgelaufene Sitzungen und Einladungen verschwinden nicht sofort.</li>
+            <li>Backups: Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.</li>
+            <li>Die Löschung deines Kontos kannst du per E-Mail beantragen.</li>
+            </ul>
 
             <h2>Apple Health</h2>
-            <p>Gainer liest und schreibt Apple-Health-Daten nur, wenn du es in iOS erlaubst. Diese Daten werden nicht für Werbung genutzt und nicht an Dritte weitergegeben.</p>
+            <p>Gainer liest und schreibt Apple-Health-Daten nur, wenn du es in iOS erlaubst. Gainer nutzt deine Apple-Health-Daten für deine Trainings- und Gesundheitsübersicht. Sie werden nicht verkauft und nicht für Werbung genutzt. Wenn du einen KI-Assistenten über MCP verbindest, kann er auch aus Apple Health übernommene Werte abrufen. Deine gespeicherten Daten liegen außerdem auf dem Gainer-Server und in verschlüsselten Backups.</p>
             <ul>
             <li>Gelesen: Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf, Trainings, Herzfrequenz, aktive Energie sowie Geh-, Lauf- und Raddistanz.</li>
             <li>Geschrieben: Gewicht, Körperfett, fettfreie Masse, Schlaf, Krafttrainings sowie Cardio mit Herzfrequenz, Distanz und Energie.</li>
             </ul>
 
-            <h2>Drittanbieter</h2>
+            <h2>Empfänger und Drittländer</h2>
             <ul>
-            <li>OpenAI: nur wenn du die Mahlzeit-Schätzung (Text, diktierter Text oder Foto), den Etiketten-Scan oder den Muskelvorschlag nutzt. Gesendet werden nur dein Text oder dein Foto, beim Muskelvorschlag Name, Art und Notiz der Übung sowie deine Antworten auf Rückfragen. Profil, Check-ins und Apple-Health-Daten gehen nicht mit. Fotos werden auf dem iPhone und auf dem Server neu kodiert; dabei fallen EXIF- und GPS-Daten weg. Die Anfragen werden mit store=false gesendet. OpenAI kann Anfragen bis zu 30 Tage zur Missbrauchserkennung aufbewahren. Die Websuche der Schätzung ist auf Nährwertseiten beschränkt. Vor der ersten Nutzung fragt die App nach deiner Zustimmung; du kannst sie unter Mehr → Datenschutz widerrufen.</li>
-            <li>Open Food Facts: für Barcode und Produktsuche. Gainer speichert davon nur Produktname, Marke, Barcode und Nährwerte.</li>
+            <li>Hosting-Anbieter: betreibt den Server, auf dem alle gespeicherten Daten liegen.</li>
+            <li>Backup-Speicher Backblaze B2: erhält Backups aller gespeicherten Daten, verschlüsselt, bevor sie den Server verlassen.</li>
+            <li>OpenAI: nur wenn du die Mahlzeit-Schätzung (Text, diktierter Text oder Foto), den Etiketten-Scan oder den Muskelvorschlag nutzt. Gesendet werden nur dein Text oder dein Foto, beim Muskelvorschlag Name, Art und Notiz der Übung sowie deine Antworten auf Rückfragen. Bei den eingebauten KI-Funktionen hängt Gainer dein Profil, deine Check-ins und deine Apple-Health-Daten nicht automatisch an. Was du selbst in einen Text oder ein Foto aufnimmst, wird mit dieser Eingabe übertragen. Fotos werden auf dem iPhone und auf dem Server neu kodiert; dabei fallen EXIF- und GPS-Daten weg. Die Anfragen werden mit store=false gesendet. OpenAI kann Anfragen bis zu 30 Tage zur Missbrauchserkennung aufbewahren. Die Websuche der Schätzung ist auf Nährwertseiten beschränkt. Vor der ersten Nutzung fragt die App nach deiner Zustimmung; du kannst sie unter Mehr → Datenschutz widerrufen.</li>
+            <li>Open Food Facts: für Barcode und Produktsuche. Deine Suchbegriffe und Barcodes gehen dafür über den Gainer-Server an Open Food Facts. Gainer speichert davon nur Produktname, Marke, Barcode und Nährwerte.</li>
             <li>Strava: nur wenn du dein Strava-Konto verbindest. Gainer exportiert dann die Trainings, deren Export du einschaltest oder die du einzeln sendest, und liest keine Strava-Aktivitäten.</li>
-            <li>KI-Assistenten über MCP, zum Beispiel Claude oder ChatGPT: nur wenn du die Verbindung selbst einrichtest. Der Assistent erhält die Daten, die du über ihn abfragst. Für ihn gilt die Datenschutzerklärung seines Anbieters.</li>
+            <li>KI-Assistenten über MCP, zum Beispiel Claude oder ChatGPT: nur wenn du die Verbindung selbst einrichtest. Den Anbieter wählst du selbst. Der Assistent erhält die Daten, die du über ihn abfragst. Für ihn gilt die Datenschutzerklärung seines Anbieters.</li>
             <li>Die Lebensmitteldatenbank BLS liegt in der App. Deine Suchbegriffe verlassen dabei das Gerät nicht.</li>
             </ul>
+            <p>Vom Betreiber geprüfte Angaben zu Vertragsgesellschaften, Ländern der Verarbeitung, Übermittlungen in Drittländer und den Protokollen seines Webservers: {$GAINER_PRIVACY_TRANSFERS:[nicht konfiguriert]}</p>
 
             <h2>Diktat</h2>
             <p>Die Spracherkennung läuft nur auf dem iPhone. Es wird kein Audio hochgeladen.</p>
 
             <h2>Kein Tracking</h2>
             <p>Gainer zeigt keine Werbung und enthält kein Tracking und keine Analyse- oder Absturzberichts-SDKs.</p>
+
+            <h2>Pflicht zur Angabe und automatisierte Entscheidungen</h2>
+            <p>Ohne E-Mail-Adresse gibt es kein Konto; alle übrigen Angaben sind freiwillig. Gainer trifft keine ausschließlich automatisierte Entscheidung mit rechtlicher oder ähnlich erheblicher Wirkung.</p>
 
             <h2>Deine Rechte</h2>
             <p>Nach der DSGVO hast du das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.</p>

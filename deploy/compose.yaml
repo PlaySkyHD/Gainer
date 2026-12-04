@@ -100,6 +100,7 @@ services:
       GAINER_PRIVACY_CONTROLLER: "${GAINER_PRIVACY_CONTROLLER:-[nicht konfiguriert]}"
       GAINER_PRIVACY_CONTACT_EMAIL: "${GAINER_PRIVACY_CONTACT_EMAIL:-[nicht konfiguriert]}"
       GAINER_PRIVACY_HOSTING: "${GAINER_PRIVACY_HOSTING:-[nicht konfiguriert]}"
+      GAINER_PRIVACY_TRANSFERS: "${GAINER_PRIVACY_TRANSFERS:-[nicht konfiguriert]}"
     depends_on:
       api:
         condition: service_healthy

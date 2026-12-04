@@ -228,15 +228,36 @@ jobs:
           grep -q '^HTTP/1.1 200' <<<"$privacy_headers"
           grep -qi '^content-type: text/html; charset=utf-8' <<<"$privacy_headers"
           grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" <<<"$privacy_headers"
-          grep -q 'OpenAI' /tmp/privacy.html
+          grep -q '<li>OpenAI: nur wenn' /tmp/privacy.html
           # The AI features ask for consent first; the page names consent and where to revoke it (#634).
           grep -q 'Vor der ersten Nutzung fragt die App nach deiner Zustimmung; du kannst sie unter Mehr → Datenschutz widerrufen.' /tmp/privacy.html
           if grep -qi '<script' /tmp/privacy.html; then exit 1; fi
-          test "$(grep -c '\[nicht konfiguriert\]' /tmp/privacy.html)" -eq 4
+          # Art. 13 GDPR sections (#645); the overreaching sentences stay replaced.
+          grep -q '<h2>Rechtsgrundlagen</h2>' /tmp/privacy.html
+          grep -q '<h2>Einwilligung und Widerruf</h2>' /tmp/privacy.html
+          grep -q '<h2>Wie lange Gainer Daten speichert</h2>' /tmp/privacy.html
+          grep -q '<h2>Empfänger und Drittländer</h2>' /tmp/privacy.html
+          grep -q '<h2>Pflicht zur Angabe und automatisierte Entscheidungen</h2>' /tmp/privacy.html
+          grep -q 'Du kannst eine Einwilligung jederzeit für die Zukunft widerrufen.' /tmp/privacy.html
+          grep -q 'Schutz vor Missbrauch und Überlastung' /tmp/privacy.html
+          grep -q 'Art. 6 Abs. 1 lit. b DSGVO' /tmp/privacy.html
+          grep -q 'Art. 6 Abs. 1 lit. a DSGVO' /tmp/privacy.html
+          grep -q 'Eine ausdrückliche Einwilligung in der App ist geplant.' /tmp/privacy.html
+          grep -q '7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.' /tmp/privacy.html
+          grep -q 'KI-Zustimmung: Fassung des Hinweises' /tmp/privacy.html
+          grep -q 'kann er auch aus Apple Health übernommene Werte abrufen' /tmp/privacy.html
+          grep -q 'Apple-Health-Daten nicht automatisch an' /tmp/privacy.html
+          grep -q 'Suchbegriffe und Barcodes gehen dafür über den Gainer-Server an Open Food Facts' /tmp/privacy.html
+          grep -q 'Ohne E-Mail-Adresse gibt es kein Konto' /tmp/privacy.html
+          for sentence in 'nicht an Dritte weitergegeben' 'gehen nicht mit' 'Gainer speichert keine IP-Adressen' 'Der Webserver von Gainer' 'kein Profiling' 'Art. 9'; do
+            if grep -q "$sentence" /tmp/privacy.html; then echo "unexpected: $sentence"; exit 1; fi
+          done
+          test "$(grep -c '\[nicht konfiguriert\]' /tmp/privacy.html)" -eq 5
           docker run --rm -d --name gainer-edge-privacy-smoke-test -e GAINER_SITE_ADDRESS=:80 -p 127.0.0.1:18082:80 \
             -e 'GAINER_PRIVACY_CONTROLLER=Smoke Controller, Teststraße 1' \
             -e GAINER_PRIVACY_CONTACT_EMAIL=privacy-smoke@example.invalid \
             -e 'GAINER_PRIVACY_HOSTING=Smoke Hosting, Testort' \
+            -e 'GAINER_PRIVACY_TRANSFERS=Smoke Transfers, kein Drittlandtransfer' \
             --read-only --security-opt no-new-privileges:true \
             --tmpfs /tmp --tmpfs /data:uid=65532,gid=65532 --tmpfs /config:uid=65532,gid=65532 \
             gainer-edge:local
@@ -248,4 +269,5 @@ jobs:
           grep -q 'Verantwortlich: Smoke Controller, Teststraße 1' /tmp/privacy-configured.html
           test "$(grep -c 'privacy-smoke@example.invalid' /tmp/privacy-configured.html)" -eq 2
           grep -q 'eigenen Server: Smoke Hosting, Testort' /tmp/privacy-configured.html
+          grep -q 'Protokollen seines Webservers: Smoke Transfers, kein Drittlandtransfer' /tmp/privacy-configured.html
           if grep -q 'nicht konfiguriert' /tmp/privacy-configured.html; then exit 1; fi

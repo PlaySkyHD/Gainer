@@ -9,6 +9,7 @@ import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/ui/core/privacy/ai_consent_prompt.dart';
 import 'package:gainer_mobile/ui/features/access/auth_screen.dart';
 
 void main() {
@@ -392,6 +393,146 @@ void main() {
       isEmpty,
     );
   });
+
+  group('privacy policy link before sign-in', () {
+    Future<_FakeExternalUrls> pumpAuth(
+      WidgetTester tester, {
+      Object? failure,
+      double textScale = 1,
+    }) async {
+      final urls = _FakeExternalUrls(failure);
+      final controller = MobileAuthController(
+        configuration: MobileAppConfiguration(
+          api: Uri.parse('https://api.gainer.example'),
+        ),
+        externalUrls: urls,
+      );
+      addTearDown(controller.dispose);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        CupertinoApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: AuthScreen(controller: controller),
+        ),
+      );
+      return urls;
+    }
+
+    const link = ValueKey('auth-privacy-policy');
+
+    testWidgets('opens the privacy policy from the sign-in mode', (
+      tester,
+    ) async {
+      final urls = await pumpAuth(tester);
+      expect(find.text('Datenschutz'), findsOneWidget);
+
+      await tester.tap(find.byKey(link));
+      await tester.pumpAndSettle();
+
+      expect(urls.opened, [
+        Uri.parse('https://api.gainer.example/datenschutz'),
+      ]);
+    });
+
+    testWidgets('opens the privacy policy while accepting an invitation', (
+      tester,
+    ) async {
+      final urls = await pumpAuth(tester);
+      await tester.tap(find.text('Einladung annehmen'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(link));
+      await tester.tap(find.byKey(link));
+      await tester.pumpAndSettle();
+
+      expect(urls.opened, [
+        Uri.parse('https://api.gainer.example/datenschutz'),
+      ]);
+    });
+
+    testWidgets('a failure shows a hint and the screen stays usable', (
+      tester,
+    ) async {
+      final urls = await pumpAuth(
+        tester,
+        failure: PlatformException(code: 'unavailable'),
+      );
+
+      await tester.tap(find.byKey(link));
+      await tester.pumpAndSettle();
+
+      expect(urls.opened, hasLength(1));
+      expect(find.text(privacyPolicyOpenFailed), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('stays reachable at text size 2 without covering fields', (
+      tester,
+    ) async {
+      final urls = await pumpAuth(tester, textScale: 2);
+
+      await tester.scrollUntilVisible(
+        find.byKey(link),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.byKey(link));
+      await tester.pumpAndSettle();
+      final linkRect = tester.getRect(find.byKey(link));
+      for (final field in tester.widgetList<CupertinoTextField>(
+        find.byType(CupertinoTextField),
+      )) {
+        final fieldRect = tester.getRect(find.byWidget(field));
+        expect(linkRect.overlaps(fieldRect), isFalse);
+      }
+      await tester.tap(find.byKey(link));
+      await tester.pumpAndSettle();
+
+      expect(urls.opened, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('stays reachable with the keyboard shown', (tester) async {
+      final urls = await pumpAuth(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.showKeyboard(find.byType(CupertinoTextField).first);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(link),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.byKey(link));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(link)).bottom, lessThanOrEqualTo(508));
+
+      await tester.tap(find.byKey(link));
+      await tester.pumpAndSettle();
+      expect(urls.opened, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+class _FakeExternalUrls implements ExternalUrlPlatform {
+  _FakeExternalUrls(this.failure);
+
+  final Object? failure;
+  final opened = <Uri>[];
+
+  @override
+  Future<void> openExternalUrl(Uri url) async {
+    opened.add(url);
+    final error = failure;
+    if (error != null) throw error;
+  }
 }
 
 class _PasskeyOptionsApi extends ApiClient {

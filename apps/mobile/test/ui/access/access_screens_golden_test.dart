@@ -90,6 +90,45 @@ void main() {
       tags: ['golden'],
     );
   }
+
+  testWidgets(
+    'auth screen matches golden at text size 2 scrolled to the privacy link',
+    (tester) async {
+      _useCompactView(tester);
+      final controller = MobileAuthController(configuration: _configuration);
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        CupertinoApp(
+          debugShowCheckedModeBanner: false,
+          theme: GainerTheme.forBrightness(Brightness.light),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: AuthScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Die Liste baut Einträge außerhalb des Bildes erst beim Scrollen.
+      const link = ValueKey('auth-privacy-policy');
+      await tester.scrollUntilVisible(
+        find.byKey(link),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.byKey(link));
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(AuthScreen),
+        matchesGoldenFile('goldens/auth_screen_light_text2.png'),
+      );
+      expect(tester.takeException(), isNull);
+    },
+    tags: ['golden'],
+  );
 }
 
 void _useCompactView(WidgetTester tester) {

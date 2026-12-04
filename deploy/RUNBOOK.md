@@ -151,14 +151,20 @@ Externe Tester bekommen einen Build erst nach Apples Beta App Review. Weil Gaine
 
 #### 4. Vor der ersten Einreichung prüfen
 
-- Die Variablen `GAINER_PRIVACY_CONTROLLER`, `GAINER_PRIVACY_CONTACT_EMAIL` und `GAINER_PRIVACY_HOSTING` der Datenschutzseite sind gesetzt. Die erste Zeile gibt `erreichbar` aus, die zweite `0`. Fehlt `erreichbar`, wurde die Seite nicht geladen, und die `0` belegt nichts:
+- Die Variablen `GAINER_PRIVACY_CONTROLLER`, `GAINER_PRIVACY_CONTACT_EMAIL`, `GAINER_PRIVACY_HOSTING` und `GAINER_PRIVACY_TRANSFERS` der Datenschutzseite sind gesetzt (Vorlage in `deploy/.env.example`). Die erste Zeile gibt `200` aus, die zweite `0`. Steht dort nicht `200`, wurde die Seite nicht geladen, und die `0` belegt nichts:
 
   ```sh
-  curl -fsS -o /dev/null https://<GAINER_SITE>/datenschutz && echo erreichbar
+  curl -s -o /dev/null -w '%{http_code}\n' https://<GAINER_SITE>/datenschutz
   curl -s https://<GAINER_SITE>/datenschutz | grep -c 'nicht konfiguriert'
   ```
 
-- Die Datenschutzseite sagt: „Der Webserver von Gainer schreibt kein Zugriffsprotokoll.“ Der vorgelagerte Host-Caddy darf deshalb keine Zugriffslogs mit IP-Adressen schreiben (keine `log`-Direktive im Gainer-Block), oder die Datenschutzseite nennt sie. Bei einem Widerspruch zuerst die Seite anpassen.
+- Die Seite im Browser lesen: Unter „Verantwortlicher und Kontakt“ stehen Name samt vollständiger Postanschrift und eine erreichbare Kontakt-Mail. Ein leerer oder halber Wert fällt dem `grep` nicht auf.
+- Checkliste für `GAINER_PRIVACY_TRANSFERS`, je Anbieter (Hosting, Backblaze B2, OpenAI, Open Food Facts, Strava) aus den eigenen Verträgen und Kontoeinstellungen geprüft:
+  - Vertragsgesellschaft, also die Firma, mit der der Vertrag besteht.
+  - Region bzw. Länder der Verarbeitung, zum Beispiel die tatsächliche Region des B2-Buckets.
+  - Grundlage der Übermittlung: Angemessenheitsbeschluss, konkrete Garantie oder „kein Drittlandtransfer“, und wo Tester eine Kopie der Garantien bekommen.
+  - Host-Webserver: ob und wie lange er Zugriffe mit IP-Adressen protokolliert.
+- Die Datenschutzseite sagt: „Die Gainer-Dienste schreiben kein Zugriffsprotokoll.“ Für den vorgelagerten Host-Caddy gilt, was in `GAINER_PRIVACY_TRANSFERS` steht: Schreibt er Zugriffslogs mit IP-Adressen (`log`-Direktive im Gainer-Block), nennt die Variable das samt Aufbewahrungsdauer. Bei einem Widerspruch zuerst die Variable anpassen.
 - Der eingereichte Build enthält die KI-Zustimmung. Ältere App-Versionen erhalten auf allen drei KI-Endpunkten 403 (`ai_consent_required`), bis in einer neuen Version zugestimmt wird.
 
 #### 5. Externe Gruppe und Tester verwalten
