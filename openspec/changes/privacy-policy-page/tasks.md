@@ -10,10 +10,10 @@
 
 - [x] 2.1 `MobileAppConfiguration.privacyPolicyUri` aus dem kanonischen API-Ursprung; Unit-Test
 - [x] 2.2 Pigeon-Methode `openExternalUrl(String url)`, Code neu generieren; Port `ExternalUrlPlatform` und `PigeonExternalUrlPlatform` mit Test; `MobileAuthController` nimmt den Port optional entgegen
-- [x] 2.3 iOS: `openExternalUrl` mit `https`-Prüfung (`isAllowedExternalUrl`) und `SFSafariViewController`; XCTest für die Prüfung, Beleg über den macOS-CI-Job
+- [x] 2.3 iOS: `openExternalUrl` mit `https`-Prüfung (`allowedExternalUrl`) und `SFSafariViewController`; XCTest für die Prüfung, Beleg über den macOS-CI-Job
 - [x] 2.4 „Mehr“: Gruppe „Rechtliches“ mit Zeile „Datenschutz“; Fehlerhinweis bei Fehlschlag; Widget-Test mit Fake-Plattform für Aufruf, URL und Fehlerfall
-- [ ] 2.5 Betroffene Goldens über `goldens.yml` aktualisieren
+- [x] 2.5 Betroffene Goldens über `goldens.yml` aktualisieren (Lauf 47343193391: keine neuen oder geänderten Goldens)
 
 ## 3. Abschluss
 
-- [ ] 3.1 `dart format`, `flutter analyze` und betroffene Testordner grün; `openspec validate privacy-policy-page --strict`
+- [x] 3.1 `dart format`, `flutter analyze` und betroffene Testordner grün; `openspec validate privacy-policy-page --strict`
