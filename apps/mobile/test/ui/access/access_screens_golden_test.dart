@@ -111,9 +111,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('auth-privacy-policy')),
+      // Die Liste baut Einträge außerhalb des Bildes erst beim Scrollen.
+      const link = ValueKey('auth-privacy-policy');
+      await tester.scrollUntilVisible(
+        find.byKey(link),
+        200,
+        scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.byKey(link));
       await tester.pumpAndSettle();
 
       await expectLater(
