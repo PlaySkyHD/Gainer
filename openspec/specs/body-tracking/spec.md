@@ -89,11 +89,17 @@ Das System SHALL je Check-in einen lokalen Kalendertag, ein positives endliches 
 - **WHEN** der Check-in gespeichert wird
 - **THEN** werden beide Messwerte unverändert gespeichert, ohne stille gegenseitige Korrektur
 
-#### Scenario: Weglassen erhält, ausdrückliches Leeren löscht
+#### Scenario: Weglassen erhält die Werte
 
 - **GIVEN** ein gespeicherter Check-in mit Körperfett und fettfreier Masse
-- **WHEN** ein Hintergrund-Update die Felder nicht übergibt, bleiben sie erhalten
-- **AND** wenn der Nutzer sie im Formular bewusst leert, speichert die App sie als leer
+- **WHEN** ein Hintergrund-Update die Felder nicht übergibt
+- **THEN** bleiben Körperfett und fettfreie Masse erhalten
+
+#### Scenario: Ausdrückliches Leeren löscht die Werte
+
+- **GIVEN** ein gespeicherter Check-in mit Körperfett und fettfreier Masse
+- **WHEN** der Nutzer die Felder im Formular bewusst leert
+- **THEN** speichert die App sie als leer
 
 ### Requirement: Ein Check-in pro Nutzer und Kalendertag
 
