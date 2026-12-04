@@ -39,8 +39,8 @@ on:
         type: string
         required: false
         default: ''
-  # Called by release.yml with the same input names. The github context stays the caller's
-  # dispatch on main, so the job conditions below apply unchanged.
+  # Called by release.yml and testflight-refresh.yml with the same input names. The github context
+  # stays the caller's dispatch or schedule on main, so the job conditions below apply to it.
   workflow_call:
     inputs:
       build_signed_ipa:
@@ -444,7 +444,7 @@ jobs:
   # run fail at once. It reads no secrets and uses no environment.
   dispatch-guard:
     name: Signed IPA / TestFlight dispatch only from main
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref != 'refs/heads/main' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -455,7 +455,7 @@ jobs:
 
   signed-ipa:
     name: Manually requested signed IPA / TestFlight upload
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref == 'refs/heads/main' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref == 'refs/heads/main' }}
     needs: [ios-simulator, flutter-checks, flutter-tests]
     runs-on: xcode-27
     timeout-minutes: 60
