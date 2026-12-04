@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/services/auth/invitation_link.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../core/components/components.dart';
+import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -259,9 +262,37 @@ class _AuthScreenState extends State<AuthScreen> {
                     color: colors.secondaryText,
                   ),
                 ),
+                const SizedBox(height: GainerSpacing.s),
+                // Teil der Liste: scrollt bei großer Schrift und Tastatur mit
+                // und überdeckt keine Eingabefelder.
+                // Mittig und nur so breit wie der Text; bei großer Schrift
+                // bricht er um, statt überzulaufen.
+                Center(
+                  child: IntrinsicWidth(
+                    child: GainerTextAction(
+                      key: const ValueKey('auth-privacy-policy'),
+                      label: 'Datenschutz',
+                      chevron: true,
+                      onPressed: _openPrivacyPolicy,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Öffnet die Datenschutzerklärung schon vor der Anmeldung.
+  void _openPrivacyPolicy() {
+    final controller = widget.controller;
+    unawaited(
+      openPrivacyPolicy(
+        context,
+        () => controller.externalUrls.openExternalUrl(
+          controller.configuration.privacyPolicyUri,
         ),
       ),
     );
