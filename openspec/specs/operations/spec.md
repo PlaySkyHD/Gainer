@@ -407,7 +407,9 @@ Ein manueller Lauf mit `dry_run` (Standard `true`) MUST nur lesend auf App Store
 #### Scenario: Platzhalter vor der Einreichung geprüft
 - **GIVEN** die erste Einreichung zur Beta App Review steht an
 - **WHEN** der Betreiber die Prüfungen des Abschnitts ausführt
-- **THEN** ergibt `curl -s https://<GAINER_SITE>/datenschutz | grep -c 'nicht konfiguriert'` den Wert 0, und der Host-Webserver schreibt keine Zugriffslogs mit IP-Adressen, oder die Datenschutzseite nennt sie
+- **THEN** antwortet `https://<GAINER_SITE>/datenschutz` mit HTTP-Status 200, und `grep -c 'nicht konfiguriert'` auf die Seite ergibt 0, auch für `GAINER_PRIVACY_TRANSFERS`
+- **AND** Name samt Postanschrift und Kontakt-Mail des Verantwortlichen sind vollständig
+- **AND** der Betreiber hat je Anbieter Vertragsgesellschaft, Region der Verarbeitung (z. B. die tatsächliche B2-Region) und Grundlage der Übermittlung geprüft sowie, ob und wie lange der Host-Webserver IP-Adressen protokolliert, und diese Angaben stehen in `GAINER_PRIVACY_TRANSFERS`
 
 #### Scenario: Review Notes stimmen mit der App überein
 - **GIVEN** die englischen Review Notes
