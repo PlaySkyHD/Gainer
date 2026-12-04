@@ -228,7 +228,7 @@ jobs:
           grep -q '^HTTP/1.1 200' <<<"$privacy_headers"
           grep -qi '^content-type: text/html; charset=utf-8' <<<"$privacy_headers"
           grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" <<<"$privacy_headers"
-          grep -q 'OpenAI' /tmp/privacy.html
+          grep -q '<li>OpenAI: nur wenn' /tmp/privacy.html
           # The AI features ask for consent first; the page names consent and where to revoke it (#634).
           grep -q 'Vor der ersten Nutzung fragt die App nach deiner Zustimmung; du kannst sie unter Mehr → Datenschutz widerrufen.' /tmp/privacy.html
           if grep -qi '<script' /tmp/privacy.html; then exit 1; fi

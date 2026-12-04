@@ -497,6 +497,27 @@ void main() {
       expect(urls.opened, hasLength(1));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('stays reachable with the keyboard shown', (tester) async {
+      final urls = await pumpAuth(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.showKeyboard(find.byType(CupertinoTextField).first);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(link),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.byKey(link));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(link)).bottom, lessThanOrEqualTo(508));
+
+      await tester.tap(find.byKey(link));
+      await tester.pumpAndSettle();
+      expect(urls.opened, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
   });
 }
 
