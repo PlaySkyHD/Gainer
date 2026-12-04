@@ -136,11 +136,13 @@ public sealed class OpenFoodFactsCatalogTests
     }
 
     [TestMethod]
-    public async Task SearchIsBoundedEscapedAndSkipsMalformedHits()
+    public async Task SearchUsesTheSearchServiceAndSkipsMalformedHits()
     {
+        // The legacy cgi/search.pl answers anonymous clients with 503 throttle pages (incident 2026-12-04);
+        // product search goes to the Open Food Facts search service, whose hits carry brands as tagged lists.
         string body = """
-        {"count":3,"products":[
-          {"code":"1","product_name":"Valid","nutrition_data_per":"100g","nutriments":{"energy-kcal_100g":100}},
+        {"count":3,"hits":[
+          {"code":"1","product_name":"Valid","brands":["xx:Gut & Günstig","xx:edeka"],"nutrition_data_per":"100g","nutriments":{"energy-kcal_100g":100}},
           {"code":"2","product_name":"No energy","nutriments":{}},
           {"code":"3","product_name":"Also valid","nutrition_data_per":"100g","nutriments":{"energy-kcal_100g":200}}
         ]}
@@ -148,12 +150,76 @@ public sealed class OpenFoodFactsCatalogTests
         var handler = new QueueHandler(Response(HttpStatusCode.OK, body));
         OpenFoodFactsCatalog catalog = Create(handler);
 
-        FoodCatalogSearchResult result = await catalog.SearchAsync("Hafer & Milch", 1, 2, TestContext.CancellationToken);
+        FoodCatalogSearchResult result = await catalog.SearchAsync("Hafer Milch", 1, 2, TestContext.CancellationToken);
 
         Assert.AreSequenceEqual(ExpectedProductNames, result.Products.Select(item => item.ProductName).ToArray());
+        Assert.AreEqual("Gut & Günstig, edeka", result.Products[0].Brand);
         Assert.IsTrue(result.HasMore);
-        Assert.Contains("search_terms=Hafer%20%26%20Milch", handler.RequestUri!.Query);
+        Assert.AreEqual("search.openfoodfacts.org", handler.RequestUri!.Host);
+        Assert.AreEqual("/search", handler.RequestUri.AbsolutePath);
+        Assert.Contains("q=Hafer%20Milch", handler.RequestUri.Query);
+        Assert.Contains("langs=de%2Cen", handler.RequestUri.Query);
         Assert.Contains("page_size=2", handler.RequestUri.Query);
+    }
+
+    [TestMethod]
+    [DataRow("Mozzarella gerieben gut & günstig", "Mozzarella gerieben gut günstig")]
+    [DataRow("Hähnchenbrust-Streifen (gegart)", "Hähnchenbrust Streifen gegart")]
+    [DataRow("Skyr: OR AND NOT \\ \"Natur\" +1.5% *", "Skyr or and not Natur 1.5")]
+    [DataRow("King's Crown, Erbsen.", "King's Crown Erbsen")]
+    public async Task SearchTextCannotBreakTheSearchQuerySyntax(string query, string expected)
+    {
+        // The search service parses Lucene syntax and answers 400 for "(", "a:b" or a trailing "OR".
+        var handler = new QueueHandler(Response(HttpStatusCode.OK, """{"count":0,"hits":[]}"""));
+
+        _ = await Create(handler).SearchAsync(query, 1, 10, TestContext.CancellationToken);
+
+        string sent = System.Web.HttpUtility.ParseQueryString(handler.RequestUri!.Query)["q"]!;
+        Assert.AreEqual(expected, sent);
+    }
+
+    [TestMethod]
+    public async Task SearchTextWithoutWordsReturnsNoProductsWithoutProviderRequest()
+    {
+        var handler = new QueueHandler();
+
+        FoodCatalogSearchResult result = await Create(handler).SearchAsync("&& ()", 1, 10, TestContext.CancellationToken);
+
+        Assert.IsEmpty(result.Products);
+        Assert.IsFalse(result.HasMore);
+        Assert.AreEqual(0, handler.RequestCount);
+    }
+
+    [TestMethod]
+    public async Task SearchThrottlePageIsATemporaryUnavailableProvider()
+    {
+        var throttled = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = new StringContent("<!DOCTYPE html><title>Page temporarily unavailable</title>", Encoding.UTF8, "text/html"),
+        };
+
+        FoodCatalogException exception = await Assert.ThrowsAsync<FoodCatalogException>(() =>
+            Create(new QueueHandler(throttled)).SearchAsync("Erbsen Karotten", 1, 10, TestContext.CancellationToken));
+
+        Assert.AreEqual("provider_unavailable", exception.Code);
+        Assert.IsTrue(exception.IsTemporary);
+    }
+
+    [TestMethod]
+    public async Task KilocaloriesThatContradictKilojoulesAreFlagged()
+    {
+        // Product 4311501720585 lists 634 kcal next to 1,376 kJ (= 329 kcal).
+        FoodCatalogProduct contradicting = await Create(new QueueHandler(Response(HttpStatusCode.OK, Product(kcal: 634m, energyKj: 1376m))))
+            .GetByBarcodeAsync("12345678", TestContext.CancellationToken);
+        FoodCatalogProduct consistent = await Create(new QueueHandler(Response(HttpStatusCode.OK, Product(kcal: 329m, energyKj: 1376m))))
+            .GetByBarcodeAsync("12345678", TestContext.CancellationToken);
+        FoodCatalogProduct small = await Create(new QueueHandler(Response(HttpStatusCode.OK, Product(kcal: 3m, energyKj: 17m))))
+            .GetByBarcodeAsync("12345678", TestContext.CancellationToken);
+
+        Assert.Contains("energy_units_mismatch", contradicting.QualityIndicators);
+        Assert.AreEqual(634m, contradicting.NutrientsPer100Grams.Kilocalories);
+        Assert.DoesNotContain("energy_units_mismatch", consistent.QualityIndicators);
+        Assert.DoesNotContain("energy_units_mismatch", small.QualityIndicators);
     }
 
     [TestMethod]

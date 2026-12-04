@@ -12,10 +12,12 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
 {
     private const string ProductFields = "code,product_name,brands,nutriments,last_modified_t,nutrition_data_per,serving_quantity,serving_quantity_unit";
     private const string ProductIncompleteCode = "product_incomplete";
+    private const string SearchLanguages = "de,en";
     private readonly HttpClient httpClient;
     private readonly OpenFoodFactsOptions settings;
     private readonly TimeProvider timeProvider;
     private readonly OpenFoodFactsCatalogState state;
+    private readonly Uri searchBaseUrl;
 
     public OpenFoodFactsCatalog(
         HttpClient httpClient,
@@ -27,6 +29,7 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
         settings = Validate(options.Value);
         this.timeProvider = timeProvider;
         this.state = state;
+        searchBaseUrl = new Uri(settings.SearchBaseUrl, UriKind.Absolute);
         this.httpClient.BaseAddress ??= new Uri(settings.BaseUrl, UriKind.Absolute);
         if (this.httpClient.DefaultRequestHeaders.UserAgent.Count == 0)
         {
@@ -50,7 +53,7 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
             {
                 if (!state.BarcodeBudget.TryAcquire()) throw Temporary("provider_rate_limited", "The food catalog request budget is exhausted.", 429);
                 using JsonDocument document = await SendAsync(
-                    $"api/v3/product/{Uri.EscapeDataString(normalized)}.json?fields={ProductFields}",
+                    new Uri($"api/v3/product/{Uri.EscapeDataString(normalized)}.json?fields={ProductFields}", UriKind.Relative),
                     sharedToken);
                 FoodCatalogProduct product = ParseProductEnvelope(document.RootElement, normalized, now.UtcDateTime);
                 state.Store(
@@ -73,23 +76,42 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        string normalized = ValidateSearch(query, page, pageSize);
+        string normalized = SearchTerms(ValidateSearch(query, page, pageSize));
+        if (normalized.Length == 0) return Task.FromResult(new FoodCatalogSearchResult([], page, false));
         string key = $"search:{normalized.ToUpperInvariant()}:{page}:{pageSize}";
         DateTimeOffset now = timeProvider.GetUtcNow();
         if (state.TryFresh(key, now, out FoodCatalogSearchResult? cached)) return Task.FromResult(cached);
         return state.DeduplicateAsync(key, async sharedToken =>
         {
             if (!state.SearchBudget.TryAcquire()) throw Temporary("provider_rate_limited", "The food catalog search budget is exhausted.", 429);
-            string path = "cgi/search.pl?search_simple=1&action=process&json=1" +
-                $"&search_terms={Uri.EscapeDataString(normalized)}&page={page}&page_size={pageSize}&fields={ProductFields}";
-            using JsonDocument document = await SendAsync(path, sharedToken);
+            var uri = new Uri(searchBaseUrl, $"search?q={Uri.EscapeDataString(normalized)}&langs={Uri.EscapeDataString(SearchLanguages)}" +
+                $"&page={page}&page_size={pageSize}&fields={ProductFields}");
+            using JsonDocument document = await SendAsync(uri, sharedToken);
             FoodCatalogSearchResult result = ParseSearch(document.RootElement, page, pageSize, now.UtcDateTime);
             state.Store(key, result, now.AddMinutes(settings.SearchCacheMinutes), now.AddMinutes(settings.SearchCacheMinutes));
             return result;
         }, cancellationToken);
     }
 
-    private async Task<JsonDocument> SendAsync(string path, CancellationToken cancellationToken)
+    /// <summary>
+    /// Keeps the words of a search text and drops everything the search service would parse as query syntax
+    /// (brackets, quotes, "field:value", +/-, wildcards, &amp;&amp;/||); the operator words AND, OR and NOT become plain
+    /// words. Letters, digits and the characters . , ' inside a word stay.
+    /// </summary>
+    internal static string SearchTerms(string query)
+    {
+        var builder = new System.Text.StringBuilder(query.Length);
+        foreach (char character in query)
+            builder.Append(char.IsLetterOrDigit(character) || character is '.' or ',' or '\'' ? character : ' ');
+        IEnumerable<string> words = builder.ToString()
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => word.Trim('.', ',', '\''))
+            .Where(word => word.Length > 0)
+            .Select(word => word is "AND" or "OR" or "NOT" ? word.ToLowerInvariant() : word);
+        return string.Join(' ', words);
+    }
+
+    private async Task<JsonDocument> SendAsync(Uri path, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
@@ -169,7 +191,7 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
 
     private static FoodCatalogSearchResult ParseSearch(JsonElement root, int page, int pageSize, DateTime retrievedAtUtc)
     {
-        if (!root.TryGetProperty("products", out JsonElement products) || products.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty("hits", out JsonElement products) || products.ValueKind != JsonValueKind.Array)
             throw Temporary("invalid_provider_response", "The food catalog search response is invalid.");
         var normalized = new List<FoodCatalogProduct>(pageSize);
         foreach (JsonElement item in products.EnumerateArray())
@@ -198,11 +220,9 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
         if (!product.TryGetProperty("nutriments", out JsonElement nutrients) || nutrients.ValueKind != JsonValueKind.Object)
             throw new FoodCatalogException(ProductIncompleteCode, "The product has no usable nutrition data.", false);
         decimal? kcal = Decimal(nutrients, "energy-kcal_100g");
-        if (kcal is null)
-        {
-            decimal? kj = Decimal(nutrients, "energy-kj_100g");
-            if (kj is not null) kcal = decimal.Round(kj.Value / 4.184m, 2, MidpointRounding.AwayFromZero);
-        }
+        decimal? kj = Decimal(nutrients, "energy-kj_100g");
+        bool energyContradicts = EnergyUnitsContradict(kcal, kj);
+        if (kcal is null && kj is not null) kcal = decimal.Round(kj.Value / KilojoulesPerKilocalorie, 2, MidpointRounding.AwayFromZero);
         // Explicit 0 kcal is valid (salt, water); a missing value is not.
         if (kcal is null or < 0m)
             throw new FoodCatalogException(ProductIncompleteCode, "The product has no usable energy value.", false);
@@ -218,10 +238,11 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
         if (fat is null) quality.Add("fat_missing");
         if (!string.Equals(String(product, "nutrition_data_per"), "100g", StringComparison.OrdinalIgnoreCase))
             quality.Add("basis_unconfirmed");
+        if (energyContradicts) quality.Add("energy_units_mismatch");
         return new FoodCatalogProduct(
             barcode,
             name,
-            CleanText(String(product, "brands")),
+            Brand(product),
             100m,
             new NutritionPer100Grams(kcal.Value, protein, carbohydrates, fat, salt, fiber),
             quality,
@@ -229,6 +250,44 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
             false,
             ServingGrams: ServingGrams(product));
     }
+
+    private const decimal KilojoulesPerKilocalorie = 4.184m;
+
+    /// <summary>
+    /// True when both energy values are given and the kilocalories differ from the kilojoules by more than 10 % and
+    /// more than 10 kcal (e.g. 634 kcal next to 1,376 kJ = 329 kcal). The product keeps its kcal value; only the hint
+    /// tells the user to check the label. Rounding and different conversion factors stay well below both limits.
+    /// </summary>
+    private static bool EnergyUnitsContradict(decimal? kcal, decimal? kj)
+    {
+        if (kcal is not > 0m || kj is not > 0m) return false;
+        const decimal relativeTolerance = 0.10m;
+        const decimal absoluteToleranceKcal = 10m;
+        decimal fromKj = kj.Value / KilojoulesPerKilocalorie;
+        decimal difference = Math.Abs(kcal.Value - fromKj);
+        return difference > absoluteToleranceKcal && difference > relativeTolerance * Math.Max(kcal.Value, fromKj);
+    }
+
+    /// <summary>
+    /// The brand as text. The product API returns one string; the search service returns a list of language-tagged
+    /// entries ("xx:Gut &amp; Günstig"), joined here without the tag.
+    /// </summary>
+    private static string? Brand(JsonElement product)
+    {
+        if (!product.TryGetProperty("brands", out JsonElement brands)) return null;
+        if (brands.ValueKind == JsonValueKind.String) return CleanText(brands.GetString());
+        if (brands.ValueKind != JsonValueKind.Array) return null;
+        string[] names = brands.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.String)
+            .Select(item => CleanText(LanguageTag().Replace(item.GetString()!, string.Empty)))
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return names.Length == 0 ? null : string.Join(", ", names);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[a-z]{2}:")]
+    private static partial System.Text.RegularExpressions.Regex LanguageTag();
 
     /// <summary>Serving size in grams (or millilitres, taken as grams), e.g. one egg; null when unknown.</summary>
     private static decimal? ServingGrams(JsonElement product)
@@ -270,6 +329,8 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
     {
         if (!Uri.TryCreate(value.BaseUrl, UriKind.Absolute, out Uri? uri) || uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("OpenFoodFacts:BaseUrl must be an absolute HTTPS URL.");
+        if (!Uri.TryCreate(value.SearchBaseUrl, UriKind.Absolute, out Uri? searchUri) || searchUri.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException("OpenFoodFacts:SearchBaseUrl must be an absolute HTTPS URL.");
         if (string.IsNullOrWhiteSpace(value.ApplicationName) || string.IsNullOrWhiteSpace(value.ApplicationVersion) || string.IsNullOrWhiteSpace(value.ContactEmail))
             throw new InvalidOperationException("OpenFoodFacts application name, version, and contact email are required.");
         if (value.TimeoutSeconds is < 1 or > 30) throw new InvalidOperationException("OpenFoodFacts timeout is invalid.");
