@@ -52,6 +52,18 @@ updates:
       actions:
         patterns: ["*"]
 
+  # OpenSpec-CLI der CI. Ohne Version-Updates scheitern Security-Updates, weil
+  # OpenSpec transitive Pakete exakt pinnt (Issue #620). Ein Major verschärft oft
+  # die Spec-Validierung und kommt deshalb als eigener PR, nicht in der Gruppe.
+  - package-ecosystem: npm
+    directory: /tools/openspec
+    schedule:
+      interval: monthly
+    groups:
+      openspec:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   - package-ecosystem: pub
     directory: /apps/mobile
     schedule:
