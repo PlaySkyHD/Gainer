@@ -606,7 +606,10 @@ private final class FakeLocalNotificationCenter: LocalNotificationCenter {
       GainerMobilePlatform.allowedExternalUrl("https://api.gainer.example/datenschutz"),
       URL(string: "https://api.gainer.example/datenschutz")
     )
-    XCTAssertNotNil(GainerMobilePlatform.allowedExternalUrl("HTTPS://api.gainer.example/datenschutz"))
+    XCTAssertEqual(
+      GainerMobilePlatform.allowedExternalUrl("HTTPS://api.gainer.example/datenschutz")?.scheme,
+      "https"
+    )
     XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("http://api.gainer.example/datenschutz"))
     XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("file:///etc/passwd"))
     XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("javascript:alert(1)"))

@@ -86,7 +86,7 @@
 
             <h2>Speicherort und Backups</h2>
             <p>Die Daten liegen auf einem eigenen Server: {$GAINER_PRIVACY_HOSTING:[nicht konfiguriert]}.</p>
-            <p>Einmal täglich entsteht ein Backup. Es wird auf dem Server verschlüsselt, bevor es zu Backblaze B2 übertragen wird. Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände.</p>
+            <p>Täglich und vor Änderungen am Datenbankschema entsteht ein Backup. Es wird auf dem Server verschlüsselt, bevor es zu Backblaze B2 übertragen wird. Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände.</p>
 
             <h2>Apple Health</h2>
             <p>Gainer liest und schreibt Apple-Health-Daten nur, wenn du es in iOS erlaubst. Diese Daten werden nicht für Werbung genutzt und nicht an Dritte weitergegeben.</p>
@@ -97,9 +97,9 @@
 
             <h2>Drittanbieter</h2>
             <ul>
-            <li>OpenAI: nur wenn du die Mahlzeit-Schätzung (Text, diktierter Text oder Foto), den Etiketten-Scan oder den Muskelvorschlag nutzt. Gesendet werden nur dein Text oder dein Foto, beim Muskelvorschlag Name, Art und Notiz der Übung. Profil, Check-ins und Apple-Health-Daten gehen nicht mit. Fotos werden auf dem iPhone und auf dem Server neu kodiert; dabei fallen EXIF- und GPS-Daten weg. Die Anfragen werden mit store=false gesendet. OpenAI kann Anfragen bis zu 30 Tage zur Missbrauchserkennung aufbewahren. Die Websuche der Schätzung ist auf Nährwertseiten beschränkt.</li>
+            <li>OpenAI: nur wenn du die Mahlzeit-Schätzung (Text, diktierter Text oder Foto), den Etiketten-Scan oder den Muskelvorschlag nutzt. Gesendet werden nur dein Text oder dein Foto, beim Muskelvorschlag Name, Art und Notiz der Übung sowie deine Antworten auf Rückfragen. Profil, Check-ins und Apple-Health-Daten gehen nicht mit. Fotos werden auf dem iPhone und auf dem Server neu kodiert; dabei fallen EXIF- und GPS-Daten weg. Die Anfragen werden mit store=false gesendet. OpenAI kann Anfragen bis zu 30 Tage zur Missbrauchserkennung aufbewahren. Die Websuche der Schätzung ist auf Nährwertseiten beschränkt.</li>
             <li>Open Food Facts: für Barcode und Produktsuche. Gainer speichert davon nur Produktname, Marke, Barcode und Nährwerte.</li>
-            <li>Strava: nur wenn du dein Strava-Konto verbindest. Gainer exportiert dann deine Trainings dorthin und liest keine Strava-Aktivitäten.</li>
+            <li>Strava: nur wenn du dein Strava-Konto verbindest. Gainer exportiert dann die Trainings, deren Export du einschaltest oder die du einzeln sendest, und liest keine Strava-Aktivitäten.</li>
             <li>KI-Assistenten über MCP, zum Beispiel Claude oder ChatGPT: nur wenn du die Verbindung selbst einrichtest. Der Assistent erhält die Daten, die du über ihn abfragst. Für ihn gilt die Datenschutzerklärung seines Anbieters.</li>
             <li>Die Lebensmitteldatenbank BLS liegt in der App. Deine Suchbegriffe verlassen dabei das Gerät nicht.</li>
             </ul>

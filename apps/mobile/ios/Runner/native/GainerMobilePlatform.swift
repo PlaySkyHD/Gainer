@@ -621,12 +621,14 @@ final class GainerMobilePlatform: MobilePlatformApi {
   }
 
   /// Nur `https` mit Host; alles andere (z. B. `http`, `file`, `javascript`) ergibt nil.
+  /// Das Schema wird kleingeschrieben, weil SFSafariViewController nur `http`/`https` annimmt.
   nonisolated static func allowedExternalUrl(_ value: String) -> URL? {
-    guard let url = URL(string: value),
-      url.scheme?.lowercased() == "https",
-      let host = url.host, !host.isEmpty
+    guard var components = URLComponents(string: value),
+      components.scheme?.lowercased() == "https",
+      let host = components.host, !host.isEmpty
     else { return nil }
-    return url
+    components.scheme = "https"
+    return components.url
   }
 
   /// Das Sheet kann den Abschluss mehrfach melden; fortgesetzt wird nur einmal.
