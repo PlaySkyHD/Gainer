@@ -1,0 +1,104 @@
+name: TestFlight refresh
+
+# TestFlight builds expire after 90 days. Weekly, this workflow uploads a new build from main when
+# the newest build of the app is at least 60 days old (scripts/testflight_refresh.py), adds it to
+# the external beta group and submits it for beta review. A manual run is a read-only dry run by
+# default; with dry_run=false it uploads without the age check. See deploy/RUNBOOK.md, section
+# "Automatic TestFlight refresh".
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only read App Store Connect and report the decision; no build, upload or submission
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-refresh
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: Decide whether a new TestFlight build is due
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ios-beta
+    outputs:
+      upload: ${{ steps.decide.outputs.upload }}
+      build_number: ${{ steps.decide.outputs.build_number }}
+      version: ${{ steps.decide.outputs.version }}
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 1
+
+      # Read-only: GET requests to App Store Connect and git ls-remote for the v* tags.
+      - name: Read build age, next build number and beta group
+        id: decide
+        shell: bash
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          TESTFLIGHT_EXTERNAL_GROUP: ${{ vars.TESTFLIGHT_EXTERNAL_GROUP }}
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == 'schedule' ]]; then
+            mode=schedule
+          elif [[ "$EVENT_NAME" == 'workflow_dispatch' && "$DRY_RUN" == 'false' ]]; then
+            mode=manual
+          else
+            mode=dry-run
+          fi
+          python3 scripts/testflight_refresh.py decide --mode "$mode"
+
+  # Signing and upload stay in Mobile CI; its signed-ipa job checks again that the commit is on main.
+  upload:
+    name: Upload app to TestFlight
+    needs: decide
+    if: ${{ needs.decide.outputs.upload == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)) }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mobile.yml
+    with:
+      build_signed_ipa: false
+      upload_testflight: true
+      build_number: ${{ needs.decide.outputs.build_number }}
+      ref: ${{ github.sha }}
+    secrets: inherit
+
+  distribute:
+    name: Set What to Test, assign the external group and submit for beta review
+    needs: [decide, upload]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ios-beta
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Wait for the processed build and distribute it
+        shell: bash
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          TESTFLIGHT_EXTERNAL_GROUP: ${{ vars.TESTFLIGHT_EXTERNAL_GROUP }}
+          APP_MARKETING_VERSION: ${{ needs.decide.outputs.version }}
+          APP_BUILD_NUMBER: ${{ needs.upload.outputs.build_number }}
+        run: python3 scripts/testflight_refresh.py distribute --version "$APP_MARKETING_VERSION" --build-number "$APP_BUILD_NUMBER"
