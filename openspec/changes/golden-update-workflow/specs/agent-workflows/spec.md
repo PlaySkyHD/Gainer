@@ -15,8 +15,8 @@ Der Workflow `.github/workflows/goldens.yml` SHALL nur per `workflow_dispatch` o
 
 #### Scenario: Abholweg ohne x86-64-Linux
 - **GIVEN** ein Agent auf aarch64-Linux braucht ein neues Golden
-- **WHEN** er `.agents/instructions/mobile.instructions.md`, `apps/mobile/README.md` oder `apps/mobile/dart_test.yaml` liest
-- **THEN** findet er denselben Weg: Branch pushen, Workflow starten, `gh run download <run-id> -n goldens -D <leeres-verzeichnis>`, Inhalt nach `apps/mobile/` kopieren, nur die erwarteten PNGs committen.
+- **WHEN** er `.agents/instructions/mobile.instructions.md` oder `apps/mobile/README.md` liest
+- **THEN** findet er denselben Weg: Branch pushen, Workflow starten, `gh run download <run-id> -n goldens -D <leeres-verzeichnis>`, Inhalt nach `apps/mobile/` kopieren, nur die erwarteten PNGs committen; die Beschreibung des Tags `golden` in `apps/mobile/dart_test.yaml` nennt den Workflow `goldens.yml` als Alternative zu x86-64-Linux.
 
 ### Requirement: Golden-Update schreibt nur abweichende Referenzen
 Im Update-Modus SHALL der Test-Comparator der Mobile-App (`ChangedOnlyGoldenComparator`, aktiviert über `apps/mobile/test/flutter_test_config.dart`) eine Referenz-PNG nur schreiben, wenn sie fehlt oder sein Vergleich scheitern würde; der Vergleich selbst SHALL unverändert bleiben. Eine Toleranz wie bei der Muskelkarte (0,01 %) SHALL für Vergleich und Schreibentscheidung gleich gelten.

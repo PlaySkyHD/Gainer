@@ -84,6 +84,10 @@ void main() {
 
   tearDown(() => dir.deleteSync(recursive: true));
 
+  test('flutter_test_config.dart setzt den Comparator', () {
+    expect(goldenFileComparator, isA<ChangedOnlyGoldenComparator>());
+  });
+
   test('schreibt ein fehlendes Golden', () async {
     final bytes = await _png();
 
