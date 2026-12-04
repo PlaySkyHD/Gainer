@@ -3,7 +3,7 @@
 ## 1. Skript
 
 - [x] 1.1 Gruppenteil von `distribute` in eine gemeinsame Funktion ziehen; bestehende `DistributeTests` bleiben grün (`python3 -m unittest tests.skills.test_testflight_refresh`)
-- [x] 1.2 Unterkommando `assign --version --build-number` ergänzen (Argumentprüfung, Warten auf `VALID`, Gruppenteil, Summary `## TestFlight: external group`); Tests mit Fake-Transport: Zuweisung und Einreichung ohne Lokalisierungs-Schreibzugriff, 409 mit bestehender Einreichung, leere Variable mit Notice ohne POST, interne Gruppe Exit 1, ungültige Argumente Exit 1
+- [x] 1.2 Unterkommando `assign --version --build-number` ergänzen (Argumentprüfung mit CFBundleVersion wie `mobile.yml`, z. B. `57.1`, Warten auf `VALID`, Gruppenteil, Summary `## TestFlight: external group`); Tests mit Fake-Transport: Zuweisung und Einreichung ohne Lokalisierungs-Schreibzugriff, 409 mit bestehender Einreichung, leere Variable mit Notice ohne POST, interne Gruppe Exit 1, ungültige Argumente Exit 1, Build-Nummer `57.1` aus einem Release erfolgreich
 
 ## 2. Workflows
 

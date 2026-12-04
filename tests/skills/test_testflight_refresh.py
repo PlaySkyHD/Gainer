@@ -150,8 +150,8 @@ def distribute(api, **overrides):
     return Run(api, ["distribute", "--version", "0.10.1", "--build-number", "813"], **overrides)
 
 
-def assign(api, **overrides):
-    return Run(api, ["assign", "--version", "0.10.1", "--build-number", "813"], **overrides)
+def assign(api, build_number="813", **overrides):
+    return Run(api, ["assign", "--version", "0.10.1", "--build-number", build_number], **overrides)
 
 
 class DecideTests(unittest.TestCase):
@@ -283,6 +283,11 @@ class DistributeTests(unittest.TestCase):
         result = Run(FakeAsc(), ["distribute", "--version", "v1", "--build-number", "813"])
         self.assertEqual(1, result.code)
 
+    def test_keeps_plain_build_numbers_only(self):
+        # decide always computes a plain number; assign alone takes run_number.run_attempt (#652).
+        result = Run(FakeAsc(), ["distribute", "--version", "0.10.1", "--build-number", "57.1"])
+        self.assertEqual(1, result.code)
+
 
 class AssignTests(unittest.TestCase):
     """Release and manual uploads (#652): external group only, What to Test stays untouched."""
@@ -326,12 +331,21 @@ class AssignTests(unittest.TestCase):
         self.assertIn("internal group", result.out)
         self.assertEqual([], api.writes())
 
-    def test_rejects_invalid_arguments(self):
-        for argv in (["assign", "--version", "v1", "--build-number", "813"],
-                     ["assign", "--version", "0.10.1", "--build-number", "0"]):
+    def test_accepts_the_run_number_build_of_a_release(self):
+        # mobile.yml uploads run_number.run_attempt without a build_number override.
+        for build_number in ("57.1", "57.1.2"):
             api = FakeAsc()
-            result = Run(api, argv)
-            self.assertEqual(1, result.code)
+            result = assign(api, build_number=build_number)
+            self.assertEqual(0, result.code, result.out)
+            params = next(c[2] for c in api.calls if "filter[version]" in c[2])
+            self.assertEqual(build_number, params["filter[version]"])
+
+    def test_rejects_invalid_arguments(self):
+        for version, build_number in (("v1", "813"), ("0.10.1", "0"), ("0.10.1", "0.1"), ("0.10.1", "57.01"),
+                                      ("0.10.1", "57.1.2.3"), ("0.10.1", "10000")):
+            api = FakeAsc()
+            result = Run(api, ["assign", "--version", version, "--build-number", build_number])
+            self.assertEqual(1, result.code, build_number)
             self.assertEqual([], api.calls)
 
 

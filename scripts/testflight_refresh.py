@@ -28,6 +28,8 @@ VERSION_TAG = re.compile(r"[0-9a-f]{40}\trefs/tags/v(0|[1-9]\d*)\.(0|[1-9]\d*)\.
 PUBSPEC_VERSION = re.compile(r"(?m)^version:\s*(\d+\.\d+\.\d+)(?:\+\d+)?\s*$")
 MARKETING_VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 BUILD_NUMBER = re.compile(r"[1-9]\d{0,3}")
+# CFBundleVersion as mobile.yml checks it; release and manual uploads use run_number.run_attempt.
+UPLOADED_BUILD_NUMBER = re.compile(r"[1-9]\d{0,3}(?:\.(?:0|[1-9]\d?)){0,2}")
 PAGE_LIMIT = 200
 MAX_PAGES = 50
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -198,9 +200,9 @@ def assign_external_group(client, env, app_id, build_id):
     return [f"- Added to external group {group}", f"- Beta review: {submit_for_review(client, build_id)}"]
 
 
-def check_build_args(version, build_number):
-    if not MARKETING_VERSION.fullmatch(version) or not BUILD_NUMBER.fullmatch(build_number):
-        raise asc.TestFlightError("--version must be X.Y.Z and --build-number a number from 1 to 9999.")
+def check_build_args(version, build_number, pattern=BUILD_NUMBER, expected="a number from 1 to 9999"):
+    if not MARKETING_VERSION.fullmatch(version) or not pattern.fullmatch(build_number):
+        raise asc.TestFlightError(f"--version must be X.Y.Z and --build-number {expected}.")
 
 
 def report(env, lines):
@@ -222,7 +224,8 @@ def distribute(env, version, build_number, transport, clock, monotonic, sleep, s
 
 def assign(env, version, build_number, transport, clock, monotonic, sleep, sign):
     """Release and manual uploads: external group and beta review only; What to Test stays as it is."""
-    check_build_args(version, build_number)
+    check_build_args(version, build_number, UPLOADED_BUILD_NUMBER,
+                     "a CFBundleVersion like 57.1 (major 1-9999, up to two more components 0-99)")
     client = client_from(env, transport, clock, sleep, sign)
     app_id, _ = asc.find_app(client, env[BUNDLE_ENV])
     build_id = asc.wait_for_build(client, app_id, version, build_number, clock=monotonic, sleep=sleep)
