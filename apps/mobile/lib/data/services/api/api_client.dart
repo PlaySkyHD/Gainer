@@ -29,6 +29,9 @@ class ApiConfiguration {
   final bool allowInsecureLoopbackForDevelopment;
 
   String get canonicalApiOrigin => _canonicalOrigin(apiOrigin);
+
+  /// Schema und Host in Kleinbuchstaben, Port nur wenn angegeben, ohne Pfad.
+  static String canonicalOrigin(Uri origin) => _canonicalOrigin(origin);
 }
 
 class ApiException implements Exception {

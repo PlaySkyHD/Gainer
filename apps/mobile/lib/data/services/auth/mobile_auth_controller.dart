@@ -43,6 +43,7 @@ import '../../services/local/pending_handover_secret_store.dart';
 import '../../services/native/native_feature_lifecycle_coordinator.dart';
 import '../../services/native/training_live_activity_coordinator.dart';
 import '../../services/platform/health_activity_platform.dart';
+import '../../services/platform/pigeon_external_url_platform.dart';
 import '../../services/platform/pigeon_health_activity_platform.dart';
 import '../../services/platform/pigeon_native_features_platform.dart';
 import '../../services/platform/platform_ports.dart';
@@ -60,6 +61,11 @@ const _operatorOnlineRequiredMessage =
 class MobileAppConfiguration {
   const MobileAppConfiguration({required this.api});
   final Uri api;
+
+  /// Öffentliche Datenschutzerklärung am Edge unter dem kanonischen
+  /// API-Ursprung. Nur hier wird diese URL gebaut.
+  Uri get privacyPolicyUri =>
+      Uri.parse('${ApiConfiguration.canonicalOrigin(api)}/datenschutz');
 
   static MobileAppConfiguration? fromEnvironment({bool debug = kDebugMode}) {
     const rawApi = String.fromEnvironment('GAINER_API_ORIGIN');
@@ -107,6 +113,7 @@ class MobileAuthController extends ChangeNotifier
     HapticsPlatform? haptics,
     DictationPlatform? dictation,
     HealthActivityPlatform? healthActivity,
+    ExternalUrlPlatform? externalUrls,
     Future<LocalDatabase> Function(String accountId)? accountDatabaseFactory,
     Future<LocalDatabase> Function()? installationDatabaseFactory,
   }) : apiFactory = apiFactory ?? _createDefaultApi,
@@ -127,6 +134,7 @@ class MobileAuthController extends ChangeNotifier
            (defaultTargetPlatform == TargetPlatform.iOS
                ? PigeonHealthActivityPlatform()
                : null),
+       externalUrls = externalUrls ?? PigeonExternalUrlPlatform(),
        accountDatabaseFactory =
            accountDatabaseFactory ?? LocalDatabase.openForAccount,
        installationDatabaseFactory =
@@ -146,6 +154,9 @@ class MobileAuthController extends ChangeNotifier
 
   /// Automatischer Import aus Apple Health; null schaltet ihn ab.
   final HealthActivityPlatform? healthActivity;
+
+  /// Öffnet externe Seiten wie die Datenschutzerklärung.
+  final ExternalUrlPlatform externalUrls;
   final Future<LocalDatabase> Function(String accountId) accountDatabaseFactory;
   final Future<LocalDatabase> Function() installationDatabaseFactory;
   final MobileShellViewModel shell = MobileShellViewModel();

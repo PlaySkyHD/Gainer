@@ -567,6 +567,12 @@ abstract class MobilePlatformApi {
   @async
   void shareFile(String path);
 
+  /// Zeigt die `https`-Seite [url] in einem Safari-View-Controller über der
+  /// App, z. B. die Datenschutzerklärung. Andere Schemata lehnt iOS mit
+  /// `invalid_url` ab.
+  @async
+  void openExternalUrl(String url);
+
   @async
   PlatformRoute? readPendingRoute();
 

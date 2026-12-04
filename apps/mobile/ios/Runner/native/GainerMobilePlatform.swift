@@ -1,5 +1,6 @@
 import Flutter
 import Foundation
+import SafariServices
 import UIKit
 
 @MainActor
@@ -598,6 +599,36 @@ final class GainerMobilePlatform: MobilePlatformApi {
       }
       presenter.present(sheet, animated: true)
     }
+  }
+
+  /// Zeigt eine `https`-Seite, etwa die Datenschutzerklärung, in einem Safari-View-Controller über
+  /// der App. Andere Schemata und URLs ohne Host lehnt die Methode ab, ohne etwas zu öffnen.
+  func openExternalUrl(url: String) async throws {
+    guard let target = Self.allowedExternalUrl(url) else {
+      throw PigeonError(code: "invalid_url", message: "Only https URLs can be opened.", details: nil)
+    }
+    let scene = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .first { $0.activationState == .foregroundActive }
+    var top = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
+    while let presented = top?.presentedViewController {
+      top = presented
+    }
+    guard let presenter = top else {
+      throw PigeonError(code: "external_url_unavailable", message: "The page cannot be shown.", details: nil)
+    }
+    presenter.present(SFSafariViewController(url: target), animated: true)
+  }
+
+  /// Nur `https` mit Host; alles andere (z. B. `http`, `file`, `javascript`) ergibt nil.
+  /// Das Schema wird kleingeschrieben, weil SFSafariViewController nur `http`/`https` annimmt.
+  nonisolated static func allowedExternalUrl(_ value: String) -> URL? {
+    guard var components = URLComponents(string: value),
+      components.scheme?.lowercased() == "https",
+      let host = components.host, !host.isEmpty
+    else { return nil }
+    components.scheme = "https"
+    return components.url
   }
 
   /// Das Sheet kann den Abschluss mehrfach melden; fortgesetzt wird nur einmal.

@@ -95,6 +95,11 @@ services:
     restart: unless-stopped
     environment:
       GAINER_SITE_ADDRESS: ${GAINER_SITE_ADDRESS:-:80}
+      # Operator details on /datenschutz. Caddy uses its own default only for unset variables, so an empty
+      # value falls back to the same "[nicht konfiguriert]" here.
+      GAINER_PRIVACY_CONTROLLER: "${GAINER_PRIVACY_CONTROLLER:-[nicht konfiguriert]}"
+      GAINER_PRIVACY_CONTACT_EMAIL: "${GAINER_PRIVACY_CONTACT_EMAIL:-[nicht konfiguriert]}"
+      GAINER_PRIVACY_HOSTING: "${GAINER_PRIVACY_HOSTING:-[nicht konfiguriert]}"
     depends_on:
       api:
         condition: service_healthy

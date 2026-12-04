@@ -1504,6 +1504,10 @@ protocol MobilePlatformApi {
   /// Öffnet das Teilen-Sheet für die Datei unter [path], z. B. für den
   /// Datenexport. Kehrt zurück, sobald das Sheet geschlossen ist.
   func shareFile(path: String) async throws
+  /// Zeigt die `https`-Seite [url] in einem Safari-View-Controller über der
+  /// App, z. B. die Datenschutzerklärung. Andere Schemata lehnt iOS mit
+  /// `invalid_url` ab.
+  func openExternalUrl(url: String) async throws
   func readPendingRoute() async throws -> PlatformRoute?
   func clearPendingRoute() async throws
   func retryPendingRoute() async throws
@@ -2238,6 +2242,26 @@ class MobilePlatformApiSetup {
       }
     } else {
       shareFileChannel.setMessageHandler(nil)
+    }
+    /// Zeigt die `https`-Seite [url] in einem Safari-View-Controller über der
+    /// App, z. B. die Datenschutzerklärung. Andere Schemata lehnt iOS mit
+    /// `invalid_url` ab.
+    let openExternalUrlChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.openExternalUrl\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      openExternalUrlChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let urlArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.openExternalUrl(url: urlArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      openExternalUrlChannel.setMessageHandler(nil)
     }
     let readPendingRouteChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readPendingRoute\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
