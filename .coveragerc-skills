@@ -6,6 +6,7 @@ include =
     scripts/pr_wait.py
     scripts/regenerate_migration.py
     scripts/github_api.py
+    scripts/stage_changed_goldens.py
     tests/skills/*.py
 
 [report]

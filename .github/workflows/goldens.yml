@@ -1,0 +1,67 @@
+name: Goldens
+
+# Generates new or deliberately changed golden PNGs on x86-64 Linux for agents and contributors
+# without such a machine: push a branch, run `gh workflow run goldens.yml --ref <branch>`, then
+# download the artifact `goldens` into an empty directory and copy it onto apps/mobile/.
+# Manual only, read-only, no secrets; it never commits. The PR checks (sonar-app.yml, linux-tests
+# in mobile.yml) keep comparing the goldens.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goldens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    name: Generate new or changed goldens
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pinned Flutter
+        uses: ./.github/actions/setup-flutter-linux
+
+      # Same zone as the golden runs in sonar-app.yml and linux-tests. The comparator from
+      # test/flutter_test_config.dart only writes PNGs that are missing or would fail compare.
+      - name: Update goldens
+        run: flutter test --update-goldens --tags golden
+        working-directory: apps/mobile
+        env:
+          TZ: Europe/Berlin
+
+      - name: Stage new or changed goldens
+        id: stage
+        shell: bash
+        run: |
+          set -euo pipefail
+          staged="$(python3 scripts/stage_changed_goldens.py "$RUNNER_TEMP/goldens")"
+          if [[ -z "$staged" ]]; then
+            echo 'Keine neuen oder geänderten Goldens' >> "$GITHUB_STEP_SUMMARY"
+            echo 'found=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo '### Neue oder geänderte Goldens (Pfade relativ zu apps/mobile/)'
+            echo
+            while IFS= read -r path; do
+              printf -- '- `%s`\n' "$path"
+            done <<< "$staged"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo 'found=true' >> "$GITHUB_OUTPUT"
+
+      # Exactly one directory path, so the artifact root is that directory and the files keep
+      # their path relative to apps/mobile/.
+      - name: Upload goldens
+        if: steps.stage.outputs.found == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: goldens
+          path: ${{ runner.temp }}/goldens
+          if-no-files-found: error
+          retention-days: 7
