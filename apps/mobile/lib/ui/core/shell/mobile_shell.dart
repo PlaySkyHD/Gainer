@@ -335,8 +335,26 @@ class _MoreScreen extends StatelessWidget {
   void _push(BuildContext context, WidgetBuilder builder) =>
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
+  /// Zeigt die Datenschutzerklärung am Edge in einem Safari-View-Controller;
+  /// schlägt das fehl, bleibt es bei einem Fehlerhinweis.
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    try {
+      await controller.externalUrls.openExternalUrl(
+        controller.configuration.privacyPolicyUri,
+      );
+    } on Exception {
+      if (!context.mounted) return;
+      await showGainerConfirmation(
+        context,
+        'Datenschutz konnte nicht geöffnet werden.',
+        kind: GainerConfirmationKind.error,
+      );
+    }
+  }
+
   /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Verbindungen,
-  /// Konto, App, Info; das Abmelden steht als eigene Gruppe am Ende.
+  /// Konto, App, Info, Rechtliches; das Abmelden steht als eigene Gruppe am
+  /// Ende.
   List<Widget> _moreSections(BuildContext context) => [
     const SizedBox(height: GainerSpacing.l),
     SyncNowSection(
@@ -465,6 +483,19 @@ class _MoreScreen extends StatelessWidget {
           leadingIcon: CupertinoIcons.doc_text,
           showChevron: true,
           onTap: () => _push(context, (_) => const LicensesScreen()),
+        ),
+      ],
+    ),
+    const SizedBox(height: GainerSpacing.l),
+    GainerGroupedSection(
+      header: 'Rechtliches',
+      children: [
+        GainerListRow(
+          key: const ValueKey('account-privacy-policy'),
+          title: 'Datenschutz',
+          leadingIcon: CupertinoIcons.lock_shield,
+          showChevron: true,
+          onTap: () => _openPrivacyPolicy(context),
         ),
       ],
     ),

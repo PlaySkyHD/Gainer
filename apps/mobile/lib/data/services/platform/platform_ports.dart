@@ -624,6 +624,12 @@ abstract interface class FileSharePlatform {
   Future<void> shareFile(String path);
 }
 
+/// Zeigt eine `https`-Seite in einem Safari-View-Controller über der App.
+/// Wirft, wenn iOS die URL ablehnt oder nicht zeigen kann.
+abstract interface class ExternalUrlPlatform {
+  Future<void> openExternalUrl(Uri url);
+}
+
 abstract interface class WebAuthenticationPlatform {
   /// Rückleitung auf [callbackScheme]; null, wenn der Nutzer abbricht.
   Future<Uri?> authenticate(Uri url, {required String callbackScheme});

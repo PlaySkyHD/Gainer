@@ -222,3 +222,28 @@ jobs:
           grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" <<<"$invitation_headers"
           grep -q 'Gainer-App' /tmp/invitation.html
           if grep -q 'smoke-secret' /tmp/invitation.html; then exit 1; fi
+          # The privacy policy is static HTML without script; operator details come from the environment.
+          privacy_headers="$(curl --silent --dump-header - --output /tmp/privacy.html http://127.0.0.1:18081/datenschutz)"
+          echo "$privacy_headers"
+          grep -q '^HTTP/1.1 200' <<<"$privacy_headers"
+          grep -qi '^content-type: text/html; charset=utf-8' <<<"$privacy_headers"
+          grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" <<<"$privacy_headers"
+          grep -q 'OpenAI' /tmp/privacy.html
+          if grep -qi '<script' /tmp/privacy.html; then exit 1; fi
+          test "$(grep -c '\[nicht konfiguriert\]' /tmp/privacy.html)" -eq 4
+          docker run --rm -d --name gainer-edge-privacy-smoke-test -e GAINER_SITE_ADDRESS=:80 -p 127.0.0.1:18082:80 \
+            -e 'GAINER_PRIVACY_CONTROLLER=Smoke Controller, Teststraße 1' \
+            -e GAINER_PRIVACY_CONTACT_EMAIL=privacy-smoke@example.invalid \
+            -e 'GAINER_PRIVACY_HOSTING=Smoke Hosting, Testort' \
+            --read-only --security-opt no-new-privileges:true \
+            --tmpfs /tmp --tmpfs /data:uid=65532,gid=65532 --tmpfs /config:uid=65532,gid=65532 \
+            gainer-edge:local
+          trap 'docker stop gainer-edge-smoke-test gainer-edge-privacy-smoke-test' EXIT
+          for _attempt in {1..20}; do
+            curl --silent --fail --output /tmp/privacy-configured.html http://127.0.0.1:18082/datenschutz && break
+            sleep 1
+          done
+          grep -q 'Verantwortlich: Smoke Controller, Teststraße 1' /tmp/privacy-configured.html
+          test "$(grep -c 'privacy-smoke@example.invalid' /tmp/privacy-configured.html)" -eq 2
+          grep -q 'eigenen Server: Smoke Hosting, Testort' /tmp/privacy-configured.html
+          if grep -q 'nicht konfiguriert' /tmp/privacy-configured.html; then exit 1; fi

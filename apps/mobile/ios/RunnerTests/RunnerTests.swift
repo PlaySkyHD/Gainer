@@ -601,6 +601,19 @@ private final class FakeLocalNotificationCenter: LocalNotificationCenter {
     )
   }
 
+  func testExternalUrlAllowsOnlyHttpsWithHost() {
+    XCTAssertEqual(
+      GainerMobilePlatform.allowedExternalUrl("https://api.gainer.example/datenschutz"),
+      URL(string: "https://api.gainer.example/datenschutz")
+    )
+    XCTAssertNotNil(GainerMobilePlatform.allowedExternalUrl("HTTPS://api.gainer.example/datenschutz"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("http://api.gainer.example/datenschutz"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("file:///etc/passwd"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("javascript:alert(1)"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("https:///datenschutz"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("not a url"))
+  }
+
   func testPauseNotificationTriggerRejectsElapsedTarget() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let elapsed = Int64(now.timeIntervalSince1970 * 1000)
