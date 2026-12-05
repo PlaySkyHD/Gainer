@@ -18,3 +18,18 @@ Batch-Reservierung: Vor jeder Auswahl unter `<git-common-dir>/agent-delivery/cla
 Standardmäßig seriell liefern; Parallelisierung nur bei entsprechendem Auftrag, eigener Worktree-Isolation und getrennten Dateibereichen. Die Hauptspec der Ziel-Capability (`openspec/specs/<capability>/spec.md`) ist ein gemeinsamer Dateibereich: `openspec archive` hängt neue Anforderungen dort am Ende an, parallele Issues derselben Capability geraten daher beim Merge in Konflikt. Solche Issues seriell mergen oder im Auftrag einplanen, dass jeder spätere PR main integriert, beide Anforderungen erhält und CI, Sonar und Review am neuen Head neu belegt. Abhängigkeiten topologisch einordnen; Blockaden nicht durch blinde Retries umgehen. Merge und Retro getrennt nachhalten, damit nach einem Merge nur die fehlende Retro nachgeholt wird.
 
 Nach jedem abgeschlossenen fachlichen Schritt gilt zusätzlich [der Abschlussvertrag](domain-completion.md). L5-Batches führen insbesondere nach eigenständigem Preflight-Refinement die L3-Retro aus und übergeben dessen Abschluss-ID an deliver-issue. Bereits vom L4-Lauf erledigte Retros nicht wiederholen. Technische Statusabfragen und interne Wiederholungen eines noch offenen fachlichen Schritts erzeugen keine weitere Retro.
+
+## Heartbeat und Stillstand
+
+Bietet die Laufzeit einen persistenten Scheduler außerhalb des Agent-Prozesses (in T3, falls verfügbar, `schedule_task`, an den Orchestrator-Thread gebunden), richtet der Orchestrator zu Beginn jedes Batches einen Heartbeat ein: alle 30 Minuten, an den Orchestrator gebunden. Der Prompt nennt den Laufdatensatz unter `<git-common-dir>/agent-delivery/`, nicht den Chat. Je Heartbeat:
+
+- Lauf aktiv oder wartet auf einen PR-Watch: nur neue PRs verknüpfen.
+- Eine Session endete ohne Watch und ohne Abschlussbericht und ist länger als 20 Minuten still: mit dem Stand aus dem Laufdatensatz anstoßen, ohne zweiten PR oder Worktree.
+- Schritt fertig: Nutzungsgrenze prüfen, sofern ein Pacer konfiguriert ist, dann den nächsten Schritt starten.
+- Endbericht vorhanden, auch nach endgültigem Abbruch: Heartbeat löschen.
+
+Der Heartbeat ersetzt keine PR-Watches. Ohne persistenten Scheduler entfällt er; Pfade und Grenzwerte eines Pacers gehören in die eigene Umgebung, nicht ins Repo.
+
+## Folgerunden
+
+Während eines Batches entstehende Issues bleiben außerhalb der Auswahl. Bittet der Nutzer darum, startet der Orchestrator nach dem Endbericht eine neue Runde mit frisch eingefrorener Auswahl und eigener Lauf-ID.
