@@ -419,7 +419,7 @@ Ein manueller Lauf mit `dry_run` (Standard `true`) MUST nur lesend auf App Store
 #### Scenario: Löschanfrage ohne Löschfunktion
 - **GIVEN** ein Tester bittet per Mail um Löschung seines Kontos
 - **WHEN** der Betreiber dem Runbook folgt
-- **THEN** folgt er dem Abschnitt „Löschanfragen“ und nicht einem manuellen SQL-Verfahren
+- **THEN** deaktiviert er das Konto in der Kontoverwaltung, nennt, dass dies keine Löschung ist, und verweist auf die Backlog-Idee #637 statt auf ein manuelles SQL-Verfahren
 
 ### Requirement: Release und manueller Upload erreichen die externe TestFlight-Gruppe
 
@@ -493,16 +493,3 @@ Skill `release` und `deploy/RUNBOOK.md` SHALL bei einem Fehler vor `publish` dre
 - **GIVEN** ein Release-Run scheiterte vor `publish` an einem Fehler im App- oder Backend-Code des Ziel-Commits, der danach auf `main` behoben wurde
 - **WHEN** der Agent dem Skill `release` oder dem Runbook folgt
 - **THEN** führt er den Skill mit dem neuen Ziel-Commit ab der Ermittlung der Notes erneut aus und holt neue Zustimmung ein, statt mit der alten SHA zu dispatchen
-
-### Requirement: Löschanfragen im Runbook
-
-`deploy/RUNBOOK.md` SHALL einen Abschnitt „Löschanfragen“ enthalten: Anfrage prüfen (Absender gleich Konto-Mail), Konto deaktivieren, endgültig löschen und mit Textvorlage zu Frist, Backups (bis zu 12 Monate) und Geräten antworten. Die beantworteten Anfragen mit Datum MUST als Löschliste dienen, die nach jeder Wiederherstellung ab dem Snapshot-Zeitpunkt erneut ausgeführt wird. Er MUST die 90-Tage-Grenze der Geräte nennen.
-
-#### Scenario: Löschung nach Wiederherstellung
-- **GIVEN** der Betreiber stellt die Datenbank aus einem Snapshot wieder her
-- **WHEN** er dem Runbook folgt
-- **THEN** löscht er jedes Konto aus den beantworteten Anfragen seit dem Snapshot-Zeitpunkt erneut
-
-#### Scenario: Grenzen genannt
-- **WHEN** jemand den Abschnitt „Löschanfragen“ liest
-- **THEN** steht dort, dass Geräte, die länger als 90 Tage offline waren oder auf denen inzwischen ein anderes Konto angemeldet ist, ihre lokale Kopie erst beim Entfernen der App verlieren, und dass `BACKUP_KEEP_MONTHLY` über 12 eine Anpassung der Datenschutzseite verlangt
