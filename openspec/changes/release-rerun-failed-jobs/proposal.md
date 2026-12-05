@@ -6,7 +6,7 @@ Im Release `v0.2.0` (Run 47316678772) brach der Job „iOS Simulator build and X
 
 ## What Changes
 
-- `.agents/skills/release/SKILL.md` Schritt 7 unterscheidet einen vorübergehenden Runner- oder Infrastrukturfehler (Rerun der fehlgeschlagenen Jobs im selben Run, Diagnose wie in `pr-delivery`) von einer im Code behobenen Ursache (erneuter Dispatch mit denselben Werten).
+- `.agents/skills/release/SKILL.md` Schritt 7 unterscheidet einen vorübergehenden Runner- oder Infrastrukturfehler (Rerun der fehlgeschlagenen Jobs im selben Run, Diagnose wie in `pr-delivery`) von einer auf `main` behobenen Ursache in Workflow, Skripten oder Konfiguration (erneuter Dispatch mit denselben Werten) und von einem Fehler im Code des Release-Commits (Skill mit neuem Ziel-Commit und neuer Zustimmung erneut ausführen, weil `backend` und `ios` die eingegebene SHA bauen).
 - `deploy/RUNBOOK.md` Abschnitt „Release“ beschreibt beide Wege widerspruchsfrei zum Skill.
 - Neue Anforderung in `operations` und ein Strukturtest in `tests/skills/test_release_workflow.py`, der beide Texte prüft.
 - Non-Goals: keine Änderung an `release.yml`, `deploy.yml` oder `mobile.yml`; kein automatischer Rerun.

@@ -332,12 +332,14 @@ class ReleaseRecoveryDocsTests(unittest.TestCase):
         step = section((ROOT / ".agents/skills/release/SKILL.md").read_text(), "\n7. ", "\n8. ")
         self.assertIn(self.RERUN, step)
         self.assertIn("erneuter Dispatch mit denselben Werten", step.split(self.RERUN, 1)[1])
+        self.assertIn("neuen `targetSha`", step)
 
     def test_runbook_publish_paragraph_names_both_paths(self):
         runbook = (ROOT / "deploy/RUNBOOK.md").read_text()
         paragraph = runbook.split("`publish` creates the tag", 1)[1].split("\n\n", 1)[0]
         self.assertIn("dispatch `Release` again with the same version and SHA", paragraph)
         self.assertIn(self.RERUN, paragraph)
+        self.assertIn("a fix in the released code needs a new commit", paragraph)
 
 
 if __name__ == "__main__":
