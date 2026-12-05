@@ -15,6 +15,7 @@ namespace Gainer.Api.Controllers;
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class AccountOperatorAccountsController(
     IAccountStatusService accounts,
+    IAccountDeletionService deletion,
     IAccountDirectoryService directory,
     IUserContext userContext) : ControllerBase
 {
@@ -72,6 +73,39 @@ public sealed class AccountOperatorAccountsController(
             request.IsAccountOperator,
             cancellationToken);
         return ToResult(result);
+    }
+
+    /// <summary>
+    /// Deletes a deactivated account with all of its data. Only status codes leave the API; the admin never sees the
+    /// account's fitness data.
+    /// </summary>
+    [HttpDelete("{accountId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> Delete(Guid accountId, CancellationToken cancellationToken)
+    {
+        if (userContext.UserId == accountId)
+        {
+            return SyncProblemResults.Create(
+                HttpContext,
+                StatusCodes.Status409Conflict,
+                "operator_self_deletion",
+                "An operator cannot delete their own account.");
+        }
+
+        AccountDeletionResult result = await deletion.DeleteAsync(accountId, cancellationToken);
+        return result switch
+        {
+            AccountDeletionResult.Deleted => NoContent(),
+            AccountDeletionResult.NotFound => NotFound(),
+            AccountDeletionResult.NotDeactivated => SyncProblemResults.Create(
+                HttpContext,
+                StatusCodes.Status409Conflict,
+                "account_not_deactivated",
+                "Only a deactivated account can be deleted."),
+            _ => throw new InvalidOperationException("Unknown account deletion result."),
+        };
     }
 
     private IActionResult ToResult(AccountChangeResult result) => result switch

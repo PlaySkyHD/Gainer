@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -113,14 +114,32 @@ class LocalDatabase extends _$LocalDatabase {
       r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
 
   static Future<LocalDatabase> openForAccount(String accountId) async {
+    final file = File(await _accountDatabasePath(accountId));
+    await file.parent.create(recursive: true);
+    return LocalDatabase(NativeDatabase.createInBackground(file));
+  }
+
+  /// Ein Pfad für Öffnen und Löschen, damit eine Löschung nie eine andere
+  /// Datei trifft als die, die das Konto benutzt.
+  static Future<String> _accountDatabasePath(String accountId) async {
     _validateAccountId(accountId);
     final root = await getApplicationSupportDirectory();
-    final directory = Directory(p.join(root.path, 'accounts'));
-    await directory.create(recursive: true);
-    final file = File(
-      p.join(directory.path, 'account-${accountId.toLowerCase()}.sqlite'),
-    );
-    return LocalDatabase(NativeDatabase.createInBackground(file));
+    return accountDatabasePathIn(root.path, accountId);
+  }
+
+  /// Pfad der Kontodatenbank unter [rootPath]; sichtbar für Tests.
+  @visibleForTesting
+  static String accountDatabasePathIn(String rootPath, String accountId) =>
+      p.join(rootPath, 'accounts', 'account-${accountId.toLowerCase()}.sqlite');
+
+  /// Löscht die lokale Datenbank genau dieses Kontos samt Journal-Dateien.
+  /// Die Datenbank muss geschlossen sein; Datenbanken anderer Konten bleiben.
+  static Future<void> deleteForAccount(String accountId) async {
+    final base = await _accountDatabasePath(accountId);
+    for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+      final file = File('$base$suffix');
+      if (await file.exists()) await file.delete();
+    }
   }
 
   /// Stable installation identity is stored in a separate global database,

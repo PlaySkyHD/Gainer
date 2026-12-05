@@ -236,6 +236,10 @@ jobs:
           grep -q '<h2>Rechtsgrundlagen</h2>' /tmp/privacy.html
           grep -q '<h2>Einwilligung und Widerruf</h2>' /tmp/privacy.html
           grep -q '<h2>Wie lange Gainer Daten speichert</h2>' /tmp/privacy.html
+          grep -q 'Sicherungen enthalten deine Daten danach noch bis zu 12 Monate.' /tmp/privacy.html
+          grep -q 'Nach einer Wiederherstellung aus einer Sicherung führt der Betreiber die Löschung erneut aus.' /tmp/privacy.html
+          grep -q 'bis zu 90 Tage gespeichert, damit deine Geräte ihre lokale Kopie löschen können' /tmp/privacy.html
+          if grep -q 'in der App ist das noch nicht möglich' /tmp/privacy.html; then exit 1; fi
           grep -q '<h2>Empfänger und Drittländer</h2>' /tmp/privacy.html
           grep -q '<h2>Pflicht zur Angabe und automatisierte Entscheidungen</h2>' /tmp/privacy.html
           grep -q 'Du kannst eine Einwilligung jederzeit für die Zukunft widerrufen.' /tmp/privacy.html

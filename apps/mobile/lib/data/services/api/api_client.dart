@@ -62,6 +62,29 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Why the server rejected the refresh token of the device session.
+enum SessionRejection {
+  /// Revoked, expired or unknown session (`invalid_refresh_token`).
+  expired,
+
+  /// The account is deactivated (`account_deactivated`).
+  accountDeactivated,
+
+  /// The account was deleted (`account_deleted`).
+  accountDeleted;
+
+  /// Maps the problem `code` of a rejected refresh; unknown codes count as
+  /// an expired session.
+  static SessionRejection fromCode(String? code) => switch (code) {
+    'account_deactivated' => accountDeactivated,
+    'account_deleted' => accountDeleted,
+    _ => expired,
+  };
+
+  /// The server named the account, not only the session.
+  bool get concernsAccount => this != expired;
+}
+
 /// How [ApiClient._request] authenticates and treats a 401 response.
 enum _RequestAuth { bearer, allowUnauthorized, anonymous }
 
@@ -100,9 +123,15 @@ class ApiClient {
   /// stops working.
   Future<void> Function(String refreshToken)? onRefreshTokenRotated;
 
-  /// Called once when the server rejects the refresh token, i.e. the device
-  /// session was revoked, expired or its account deactivated.
-  void Function()? onSessionRejected;
+  /// Called once when the server rejects the refresh token, with the reason
+  /// from the problem `code`: the session was revoked or expired, or its
+  /// account was deactivated or deleted.
+  void Function(SessionRejection reason)? onSessionRejected;
+
+  /// Reason of the last rejected refresh; null until a refresh is rejected
+  /// and again after new tokens arrive.
+  SessionRejection? get sessionRejection => _sessionRejection;
+  SessionRejection? _sessionRejection;
 
   bool get hasDeviceSession => _refreshToken != null;
 
@@ -622,6 +651,13 @@ class ApiClient {
     );
   }
 
+  /// Löscht ein deaktiviertes fremdes Konto endgültig (204). Ein aktives
+  /// Konto oder das eigene lehnt der Server mit 409 ab.
+  Future<void> deleteAccount(String accountId) async {
+    _validateIdentifier(accountId, 'accountId');
+    await _mutate('DELETE', '/api/v1/account-operator/accounts/$accountId');
+  }
+
   Future<void> setAccountStatus(String accountId, bool isActive) async {
     _validateIdentifier(accountId, 'accountId');
     await _mutate(
@@ -833,8 +869,12 @@ class ApiClient {
     );
     if (response.statusCode == 401) {
       if (_refreshToken == refreshToken) {
+        final reason = SessionRejection.fromCode(
+          _problemFromResponse(response.data).code,
+        );
         clearTokens();
-        onSessionRejected?.call();
+        _sessionRejection = reason;
+        onSessionRejected?.call(reason);
       }
       return false;
     }
@@ -848,6 +888,7 @@ class ApiClient {
   }
 
   void _applyTokens(ApiTokenResponse tokens) {
+    _sessionRejection = null;
     _accessToken = tokens.accessToken;
     _accessTokenExpiresAt = _clock().add(Duration(seconds: tokens.expiresIn));
     _refreshToken = tokens.refreshToken;

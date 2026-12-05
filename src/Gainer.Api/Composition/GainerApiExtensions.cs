@@ -5,6 +5,7 @@ using Gainer.Api.Operations;
 using Gainer.Api.Security;
 using Gainer.Core.Security;
 using Gainer.Infrastructure.Integrations;
+using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
@@ -93,6 +94,7 @@ public static class GainerApiExtensions
         builder.Services.TryAddSingleton<StravaExportSignal>();
         builder.Services.AddOptions<StravaOptions>();
         builder.Services.AddHostedService<StravaExportWorker>();
+        builder.Services.AddHostedService<AccountSignalCleanupWorker>();
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services
             .AddControllers()

@@ -38,6 +38,12 @@ public enum DeviceSessionRefreshStatus
 
     /// <summary>An already rotated token was presented again; the whole session was revoked.</summary>
     ReuseDetected,
+
+    /// <summary>The app session belongs to a deactivated account; the device keeps it to learn about a deletion.</summary>
+    AccountDeactivated,
+
+    /// <summary>The app session belonged to an account that was deleted; the device removes its local copy.</summary>
+    AccountDeleted,
 }
 
 /// <summary>Result of a refresh attempt; <see cref="Session"/> is set only when refreshed.</summary>
@@ -109,4 +115,7 @@ public interface IDeviceSessionService
 
     /// <summary>Revokes every session of the given account.</summary>
     Task RevokeAllAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes revoked sessions and deletion markers whose revocation is older than <see cref="AccountSignalPolicy.Retention"/>.</summary>
+    Task RemoveExpiredSignalsAsync(CancellationToken cancellationToken = default);
 }

@@ -1030,25 +1030,151 @@ void main() {
               }),
             ),
           );
-        var rejected = 0;
+        final rejected = <SessionRejection>[];
         final api = ApiClient(
           configuration: ApiConfiguration(
             apiOrigin: server.origin,
             allowInsecureLoopbackForDevelopment: true,
           ),
-        )..onSessionRejected = () => rejected++;
+        )..onSessionRejected = rejected.add;
         final sessions = ApiSessionService(
           api: api,
           secureStorage: secureStorage,
         );
         try {
           expect(await sessions.restore(), isNull);
-          expect(rejected, 1);
+          expect(rejected, [SessionRejection.expired]);
           expect(api.hasDeviceSession, isFalse);
           expect(secureStorage.checkpoint, isNull);
           expect(requests, [
             'POST /api/v1/auth/refresh',
             'GET /api/v1/auth/session',
+          ]);
+        } finally {
+          api.close();
+          await server.close();
+        }
+      },
+    );
+
+    for (final (code, reason) in [
+      ('account_deactivated', SessionRejection.accountDeactivated),
+      ('account_deleted', SessionRejection.accountDeleted),
+    ]) {
+      test('a refresh rejected with $code names the account and keeps the '
+          'checkpoint for the caller', () async {
+        final server = await _TestApiServer.start((request) async {
+          request.response.statusCode = HttpStatus.unauthorized;
+          if (request.uri.path == '/api/v1/auth/refresh') {
+            request.response.headers.contentType = ContentType(
+              'application',
+              'problem+json',
+            );
+            request.response.write(jsonEncode({'status': 401, 'code': code}));
+          }
+          await request.response.close();
+        });
+        final secureStorage = _MemorySecureSession()
+          ..checkpoint = Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'schemaVersion': 2,
+                'apiOrigin': server.origin.origin,
+                'userId': '11111111-1111-4111-8111-111111111111',
+                'email': 'member@example.test',
+                'refreshToken': 'revoked',
+              }),
+            ),
+          );
+        final rejected = <SessionRejection>[];
+        final api = ApiClient(
+          configuration: ApiConfiguration(
+            apiOrigin: server.origin,
+            allowInsecureLoopbackForDevelopment: true,
+          ),
+        )..onSessionRejected = rejected.add;
+        final sessions = ApiSessionService(
+          api: api,
+          secureStorage: secureStorage,
+        );
+        try {
+          await expectLater(
+            sessions.restore(),
+            throwsA(
+              isA<AccountSessionRejectedException>()
+                  .having((error) => error.reason, 'reason', reason)
+                  .having(
+                    (error) => error.accountId,
+                    'accountId',
+                    '11111111-1111-4111-8111-111111111111',
+                  ),
+            ),
+          );
+          expect(rejected, [reason]);
+          expect(api.sessionRejection, reason);
+          expect(api.hasDeviceSession, isFalse);
+          expect(secureStorage.checkpoint, isNotNull);
+        } finally {
+          api.close();
+          await server.close();
+        }
+      });
+    }
+
+    test(
+      'deletes an operator account with DELETE and rejects bad ids',
+      () async {
+        final requests = <String>[];
+        final server = await _TestApiServer.start((request) async {
+          requests.add('${request.method} ${request.uri.path}');
+          if (request.uri.path == '/api/v1/auth/login') {
+            return _json(request, _tokens(1));
+          }
+          if (request.uri.path.endsWith(
+            '33333333-3333-4333-8333-333333333333',
+          )) {
+            request.response.statusCode = HttpStatus.conflict;
+            request.response.headers.contentType = ContentType(
+              'application',
+              'problem+json',
+            );
+            request.response.write(
+              jsonEncode({'status': 409, 'code': 'account_not_deactivated'}),
+            );
+            return request.response.close();
+          }
+          expect(request.headers.value('authorization'), 'Bearer access-1');
+          request.response.statusCode = HttpStatus.noContent;
+          await request.response.close();
+        });
+        final api = ApiClient(
+          configuration: ApiConfiguration(
+            apiOrigin: server.origin,
+            allowInsecureLoopbackForDevelopment: true,
+          ),
+        );
+        try {
+          await api.login(
+            const ApiLoginRequest(email: 'a@example.test', password: 'secret'),
+          );
+          await api.deleteAccount('22222222-2222-4222-8222-222222222222');
+          await expectLater(
+            api.deleteAccount('33333333-3333-4333-8333-333333333333'),
+            throwsA(
+              isA<ApiException>()
+                  .having((error) => error.statusCode, 'status', 409)
+                  .having(
+                    (error) => error.code,
+                    'code',
+                    'account_not_deactivated',
+                  ),
+            ),
+          );
+          expect(() => api.deleteAccount('../auth'), throwsArgumentError);
+          expect(requests, [
+            'POST /api/v1/auth/login',
+            'DELETE /api/v1/account-operator/accounts/22222222-2222-4222-8222-222222222222',
+            'DELETE /api/v1/account-operator/accounts/33333333-3333-4333-8333-333333333333',
           ]);
         } finally {
           api.close();

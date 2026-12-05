@@ -48,6 +48,7 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>>(
             services => services.GetRequiredService<AppDbContext>());
         builder.Services.AddScoped<IAccountStatusService, AccountStatusService>();
+        builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
         builder.Services.AddScoped<IAccountDirectoryService, AccountDirectoryService>();
         builder.Services.AddScoped<IBodyGoalMutationHandler, BodyGoalMutationHandler>();
         builder.Services.AddScoped<IDailyCheckInMutationHandler, DailyCheckInMutationHandler>();

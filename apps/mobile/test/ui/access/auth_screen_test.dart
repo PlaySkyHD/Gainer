@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -7,12 +8,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
+import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/ui/core/privacy/ai_consent_prompt.dart';
 import 'package:gainer_mobile/ui/features/access/auth_screen.dart';
 
 void main() {
+  group('locked and deleted accounts', _accountSignalTests);
+
   testWidgets(
     'invitation token entry validates empty input without a request',
     (tester) async {
@@ -900,4 +904,88 @@ class _MemorySecureSession implements SecureSessionPlatform {
 
   @override
   Future<void> writeCheckpoint(String apiOrigin, Uint8List checkpoint) async {}
+}
+
+const _storedAccountId = '11111111-1111-4111-8111-111111111111';
+
+void _accountSignalTests() {
+  for (final (reason, message) in [
+    (SessionRejection.accountDeactivated, 'Dieses Konto ist gesperrt.'),
+    (
+      SessionRejection.accountDeleted,
+      'Dieses Konto wurde gelöscht. Die Daten auf diesem Gerät wurden entfernt.',
+    ),
+  ]) {
+    testWidgets('the sign-in shows the hint for ${reason.name}', (
+      tester,
+    ) async {
+      final deleted = <String>[];
+      final controller = MobileAuthController(
+        configuration: MobileAppConfiguration(
+          api: Uri.parse('https://api.example.test'),
+        ),
+        apiFactory: (configuration) =>
+            _RejectedRefreshApi(configuration, reason),
+        secureSessions: _StoredSession(),
+        accountDatabaseFactory: (_) async =>
+            LocalDatabase(NativeDatabase.memory()),
+        installationDatabaseFactory: () async =>
+            LocalDatabase(NativeDatabase.memory()),
+        accountDatabaseDeleter: (accountId) async => deleted.add(accountId),
+      );
+      addTearDown(controller.dispose);
+      await tester.runAsync(controller.initialize);
+
+      await tester.pumpWidget(
+        CupertinoApp(home: AuthScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.state, MobileAuthState.signedOut);
+      expect(find.text(message), findsOneWidget);
+      expect(
+        deleted,
+        reason == SessionRejection.accountDeleted
+            ? [_storedAccountId]
+            : isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
+/// Keychain mit dem Checkpoint eines früher angemeldeten Kontos.
+class _StoredSession implements SecureSessionPlatform {
+  Uint8List? value = Uint8List.fromList(_storedAccountId.codeUnits);
+
+  @override
+  Future<void> clearCheckpoint(String apiOrigin) async => value = null;
+
+  @override
+  Future<Uint8List?> readCheckpoint(String apiOrigin) async => value;
+
+  @override
+  Future<void> writeCheckpoint(String apiOrigin, Uint8List checkpoint) async =>
+      value = checkpoint;
+}
+
+/// Der Server lehnt den Refresh mit einem Kontosignal ab.
+class _RejectedRefreshApi extends ApiClient {
+  _RejectedRefreshApi(ApiConfiguration configuration, this.reason)
+    : super(configuration: configuration);
+
+  final SessionRejection reason;
+
+  @override
+  ApiSessionCheckpoint restoreSecureCheckpoint(Uint8List bytes) =>
+      ApiSessionCheckpoint(
+        userId: String.fromCharCodes(bytes),
+        email: 'member@example.test',
+      );
+
+  @override
+  Future<ApiSession?> getSession() async => null;
+
+  @override
+  SessionRejection? get sessionRejection => reason;
 }
