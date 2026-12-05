@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
@@ -537,5 +538,145 @@ void main() {
       expect(title, findsNothing);
       expect(controller.phase, RestTimerPhase.running);
     });
+  });
+
+  group('Schnellstarts Aufwärmen und Normal', () {
+    Finder warmupKey() =>
+        find.byKey(const ValueKey('rest-timer-quick-start-warmup'));
+    Finder normalKey() =>
+        find.byKey(const ValueKey('rest-timer-quick-start-normal'));
+
+    Future<RestTimerController> pumpSheet(
+      WidgetTester tester,
+      RestTimerFixture fixture, {
+      double textScale = 1,
+      double width = 390,
+    }) async {
+      tester.view.physicalSize = Size(width, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = fixture.controllerFor();
+      await controller.load();
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: textScale,
+          home: Align(
+            alignment: Alignment.bottomCenter,
+            child: RestTimerSheet(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return controller;
+    }
+
+    testWidgets('zeigen die Vorgaben, ein Tipp startet die Pause', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = await pumpSheet(tester, fixture);
+
+        expect(find.text('Aufwärmen · 2:00'), findsOneWidget);
+        expect(find.text('Normal · 3:00'), findsOneWidget);
+        // Die Gruppe steht über den freien Shortcuts.
+        expect(
+          tester.getRect(normalKey()).bottom,
+          lessThan(tester.getTopLeft(find.text('1:00')).dy),
+        );
+
+        await tester.tap(warmupKey());
+        await tester.pump();
+
+        expect(controller.phase, RestTimerPhase.running);
+        expect(controller.remainingSeconds, 120);
+        expect(fixture.notifications.scheduled, hasLength(1));
+        // Während die Pause läuft, sind Schnellstarts und Shortcuts weg.
+        expect(warmupKey(), findsNothing);
+        expect(normalKey(), findsNothing);
+        expect(find.text('1:00'), findsNothing);
+
+        // Angehalten ersetzt ein Tipp die Pause.
+        await controller.stop();
+        await tester.pump();
+        await tester.tap(normalKey());
+        await tester.pump();
+        expect(controller.phase, RestTimerPhase.running);
+        expect(controller.remainingSeconds, 180);
+      });
+    });
+
+    testWidgets('folgen der Vorgabe, auch bei gleicher Dauer', (tester) {
+      return runRestTimerTest((fixture) async {
+        await pumpSheet(tester, fixture);
+
+        fixture.restSettings.emit(
+          const TrainingRestSettings(
+            warmupRestSeconds: 150,
+            normalRestSeconds: 150,
+          ),
+        );
+        // Erst kommt die Änderung an, dann baut das Sheet neu.
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('Aufwärmen · 2:30'), findsOneWidget);
+        expect(find.text('Normal · 2:30'), findsOneWidget);
+      });
+    });
+
+    testWidgets('VoiceOver nennt Art und Dauer, Tasten mindestens 44 pt', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final semantics = tester.ensureSemantics();
+        await pumpSheet(tester, fixture);
+
+        expect(
+          find.bySemanticsLabel('Aufwärmpause 2 Minuten starten'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel('Normale Pause 3 Minuten starten'),
+          findsOneWidget,
+        );
+        for (final key in [warmupKey(), normalKey()]) {
+          expect(tester.getSize(key).height, greaterThanOrEqualTo(44));
+        }
+        // Nebeneinander bei normaler Schrift.
+        expect(
+          tester.getTopLeft(warmupKey()).dy,
+          tester.getTopLeft(normalKey()).dy,
+        );
+        semantics.dispose();
+      });
+    });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('stehen bei Textgröße $scale untereinander ohne Überlauf', (
+        tester,
+      ) {
+        return runRestTimerTest((fixture) async {
+          final controller = await pumpSheet(
+            tester,
+            fixture,
+            textScale: scale,
+            width: 320,
+          );
+
+          await tester.ensureVisible(normalKey());
+          await tester.pumpAndSettle();
+          final warmup = tester.getRect(warmupKey());
+          final normal = tester.getRect(normalKey());
+          expect(normal.top, greaterThanOrEqualTo(warmup.bottom));
+          expect(warmup.height, greaterThanOrEqualTo(44));
+          expect(normal.height, greaterThanOrEqualTo(44));
+          expect(normal.right, lessThanOrEqualTo(320));
+          expect(tester.takeException(), isNull);
+
+          await tester.tap(normalKey());
+          await tester.pump();
+          expect(controller.remainingSeconds, 180);
+        });
+      });
+    }
   });
 }

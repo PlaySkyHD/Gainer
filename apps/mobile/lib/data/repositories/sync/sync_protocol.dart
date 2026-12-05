@@ -12,9 +12,9 @@
 /// importierter Cardio-Einheiten (`source`, `sourceName`). Version 11 kennt
 /// den Rhythmus-Modus Reihenfolge (`sequence`) mit Plan „als Nächstes“
 /// (`nextPlanId`, `nextSetAtUtc`) und Wochenziel; der Rhythmus verlangt
-/// sie. Ältere Versionen
-/// beantwortet der Server mit `upgrade_required`, soweit sie eine Ressource
-/// nicht kennen.
+/// sie. Version 12 kennt die Pausenvorgaben (`TrainingRestSettings`,
+/// Aufwärm- und normale Pause). Ältere Versionen beantwortet der Server mit
+/// `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 11;
+const nativeSyncProtocolVersion = 12;

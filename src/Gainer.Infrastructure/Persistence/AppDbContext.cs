@@ -62,6 +62,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
 
+    /// <summary>Rest timer presets for warm-up and normal sets, one row per user.</summary>
+    public DbSet<TrainingRestSettings> TrainingRestSettings => Set<TrainingRestSettings>();
+
     public DbSet<NutritionTargetSchedule> NutritionTargetSchedules => Set<NutritionTargetSchedule>();
 
     public DbSet<NutritionTargetVersion> NutritionTargetVersions => Set<NutritionTargetVersion>();
@@ -152,6 +155,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureUserProfile(builder);
         ConfigureNutrition(builder);
         ConfigureTraining(builder);
+        ConfigureTrainingRestSettings(builder);
         ConfigureSync(builder);
         ConfigureIntegrations(builder);
         ConfigureMemory(builder);
@@ -198,6 +202,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 .WithMany()
                 .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>
+    /// One row of rest presets per user; the limits repeat <see cref="TrainingRestSettingsLimits"/> as check constraints.
+    /// </summary>
+    private static void ConfigureTrainingRestSettings(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TrainingRestSettings>(settings =>
+        {
+            settings.ToTable("training_rest_settings", DatabaseSchemas.Training, table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_training_rest_settings_warmup_rest",
+                    $"\"WarmupRestSeconds\" >= {TrainingRestSettingsLimits.MinSeconds} AND \"WarmupRestSeconds\" <= {TrainingRestSettingsLimits.MaxSeconds}");
+                table.HasCheckConstraint(
+                    "CK_training_rest_settings_normal_rest",
+                    $"\"NormalRestSeconds\" >= {TrainingRestSettingsLimits.MinSeconds} AND \"NormalRestSeconds\" <= {TrainingRestSettingsLimits.MaxSeconds}");
+            });
+            settings.HasKey(item => item.Id);
+            settings.Property(item => item.Version).IsConcurrencyToken();
+            settings.HasIndex(item => item.UserId).IsUnique();
+            settings.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

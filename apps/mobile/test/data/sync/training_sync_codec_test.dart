@@ -117,7 +117,7 @@ Map<String, Object?> _planBody({bool archived = false}) => {
 
 void main() {
   test('Protokoll 11 kennt die Reihenfolge im Rhythmus', () {
-    expect(nativeSyncProtocolVersion, 11);
+    expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(11));
   });
 
   group('operations', () {

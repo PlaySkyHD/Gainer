@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_shortcuts.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 
 const workoutId = '00000000-0000-4000-8000-000000000010';
 final t0 = DateTime.utc(2026, 10, 17, 10);
@@ -233,6 +234,92 @@ void main() {
         expect(decoded.targetAtUtc, state.targetAtUtc);
         expect(decoded.pausedRemainingSeconds, state.pausedRemainingSeconds);
       }
+    });
+  });
+
+  group('Pausenart und Vorgabe', () {
+    test('neuer Timer ist bereit für eine normale Pause', () {
+      expect(ready().nextKind, RestKind.normal);
+    });
+
+    test('Schließen und Quittieren setzen auf die übergebene Vorgabe', () {
+      final extended = ready().start(now: t0).adjust(15, now: t0);
+      final closed = extended.close(readySeconds: 180);
+      expect(closed.phase, RestTimerPhase.ready);
+      expect(closed.baseDurationSeconds, 180);
+
+      final shortcut = ready().selectShortcut(90, now: t0).start(now: t0);
+      final expired = shortcut.expire(now: t0.add(const Duration(seconds: 90)));
+      final acknowledged = expired.acknowledgeNextSetRecorded(
+        readySeconds: 180,
+      );
+      expect(acknowledged.phase, RestTimerPhase.ready);
+      expect(acknowledged.remainingSecondsAt(t0), 180);
+    });
+
+    test('Schließen im Bereit-Zustand verwirft ±15 s', () {
+      final adjusted = ready().adjust(15, now: t0);
+      expect(adjusted.close(readySeconds: 180).baseDurationSeconds, 180);
+      final unchanged = ready();
+      expect(identical(unchanged.close(readySeconds: 180), unchanged), isTrue);
+    });
+
+    test('Pausenart wählt im Bereit-Zustand die Vorgabe', () {
+      final warmup = ready().selectNextKind(RestKind.warmup, readySeconds: 120);
+      expect(warmup.nextKind, RestKind.warmup);
+      expect(warmup.baseDurationSeconds, 120);
+      expect(
+        identical(
+          warmup.selectNextKind(RestKind.warmup, readySeconds: 120),
+          warmup,
+        ),
+        isTrue,
+      );
+    });
+
+    test('Pausenart lässt laufende, pausierte und abgelaufene Zeit stehen', () {
+      final running = ready().start(now: t0);
+      final paused = running.stop(now: t0.add(const Duration(seconds: 10)));
+      final expired = running.expire(now: t0.add(const Duration(minutes: 5)));
+      for (final state in [running, paused, expired]) {
+        final next = state.selectNextKind(RestKind.warmup, readySeconds: 120);
+        expect(next.nextKind, RestKind.warmup);
+        expect(next.phase, state.phase);
+        expect(next.baseDurationSeconds, 180);
+        expect(next.targetAtUtc, state.targetAtUtc);
+        expect(next.pausedRemainingSeconds, state.pausedRemainingSeconds);
+      }
+      final acknowledged = expired
+          .selectNextKind(RestKind.warmup, readySeconds: 120)
+          .acknowledgeNextSetRecorded(readySeconds: 120);
+      expect(acknowledged.baseDurationSeconds, 120);
+    });
+
+    test('neue Vorgabe ändert nur die Bereit-Dauer', () {
+      expect(ready().withReadyDuration(240).baseDurationSeconds, 240);
+      final running = ready().start(now: t0);
+      expect(identical(running.withReadyDuration(240), running), isTrue);
+    });
+
+    test('JSON speichert die Pausenart', () {
+      final warmup = ready()
+          .selectNextKind(RestKind.warmup, readySeconds: 120)
+          .start(now: t0);
+      expect(warmup.toJson()['nextRestKind'], 'warmup');
+      final decoded = RestTimerState.fromJson(warmup.toJson());
+      expect(decoded.nextKind, RestKind.warmup);
+      expect(decoded.targetAtUtc, warmup.targetAtUtc);
+    });
+
+    test('alter Zustand ohne Pausenart lädt unverändert als Normal', () {
+      final running = ready(90).start(now: t0);
+      final json = running.toJson()..remove('nextRestKind');
+      final decoded = RestTimerState.fromJson(json);
+      expect(decoded.nextKind, RestKind.normal);
+      expect(decoded.phase, RestTimerPhase.running);
+      expect(decoded.baseDurationSeconds, 90);
+      expect(decoded.targetAtUtc, running.targetAtUtc);
+      expect(decoded.generation, running.generation);
     });
   });
 

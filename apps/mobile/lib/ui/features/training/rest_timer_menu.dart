@@ -38,50 +38,81 @@ class _RestTimerMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final screen = MediaQuery.sizeOf(context);
-    return Stack(
-      children: [
-        Positioned(
-          right: screen.width - anchor.right,
-          bottom: screen.height - anchor.top + GainerSpacing.xs,
-          width: _width,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.elevatedSurface,
-              borderRadius: BorderRadius.circular(GainerRadii.field),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _MenuRow(
-                  icon: CupertinoIcons.speaker_2,
-                  label: 'Timersound',
-                  onTap: () =>
-                      Navigator.of(context).pop(RestTimerMenuChoice.sound),
-                ),
-                _MenuRow(
-                  icon: CupertinoIcons.pencil,
-                  label: 'Timer bearbeiten',
-                  onTap: () =>
-                      Navigator.of(context).pop(RestTimerMenuChoice.edit),
-                ),
-                Container(height: 0.5, color: colors.separator),
-                _MenuRow(
-                  icon: autoStart
-                      ? CupertinoIcons.checkmark_square_fill
-                      : CupertinoIcons.square,
-                  label: 'Timer automatisch starten',
-                  checked: autoStart,
-                  onTap: () =>
-                      Navigator.of(context).pop(RestTimerMenuChoice.autoStart),
-                ),
-              ],
-            ),
-          ),
+    return CustomSingleChildLayout(
+      delegate: _MenuLayout(
+        anchor: anchor,
+        width: _width,
+        padding: MediaQuery.paddingOf(context),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.elevatedSurface,
+          borderRadius: BorderRadius.circular(GainerRadii.field),
         ),
-      ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _MenuRow(
+              icon: CupertinoIcons.speaker_2,
+              label: 'Timersound',
+              onTap: () => Navigator.of(context).pop(RestTimerMenuChoice.sound),
+            ),
+            _MenuRow(
+              icon: CupertinoIcons.pencil,
+              label: 'Timer bearbeiten',
+              onTap: () => Navigator.of(context).pop(RestTimerMenuChoice.edit),
+            ),
+            Container(height: 0.5, color: colors.separator),
+            _MenuRow(
+              icon: autoStart
+                  ? CupertinoIcons.checkmark_square_fill
+                  : CupertinoIcons.square,
+              label: 'Timer automatisch starten',
+              checked: autoStart,
+              onTap: () =>
+                  Navigator.of(context).pop(RestTimerMenuChoice.autoStart),
+            ),
+          ],
+        ),
+      ),
     );
   }
+}
+
+/// Rechtsbündig über dem Button; reicht der Platz darüber nicht (große
+/// Schrift, Button weit oben), steht das Menü darunter.
+class _MenuLayout extends SingleChildLayoutDelegate {
+  const _MenuLayout({
+    required this.anchor,
+    required this.width,
+    required this.padding,
+  });
+
+  final Rect anchor;
+  final double width;
+  final EdgeInsets padding;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.tightFor(width: width);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    const gap = GainerSpacing.xs;
+    final above = anchor.top - gap - childSize.height;
+    final below = anchor.bottom + gap;
+    final maxTop = size.height - padding.bottom - childSize.height;
+    var top = above;
+    if (above < padding.top) top = below < maxTop ? below : maxTop;
+    final left = (anchor.right - width).clamp(0.0, size.width - width);
+    return Offset(left, top);
+  }
+
+  @override
+  bool shouldRelayout(_MenuLayout oldDelegate) =>
+      anchor != oldDelegate.anchor ||
+      width != oldDelegate.width ||
+      padding != oldDelegate.padding;
 }
 
 class _MenuRow extends StatelessWidget {

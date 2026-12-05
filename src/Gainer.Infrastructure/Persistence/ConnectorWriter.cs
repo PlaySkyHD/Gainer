@@ -6,6 +6,7 @@ using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
+using Gainer.Core.Training;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gainer.Infrastructure.Persistence;
@@ -216,6 +217,13 @@ public sealed partial class ConnectorWriter(
         public Task<UserProfileSnapshot> SaveUserProfileAsync(UserProfileChange change, CancellationToken cancellationToken) =>
             new UserProfileMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
                 SaveUserProfileMutation.Create(Metadata(), change, timeProvider.GetUtcNow().UtcDateTime),
+                cancellationToken);
+
+        public Task<TrainingRestSettingsSnapshot> SaveTrainingRestSettingsAsync(
+            TrainingRestSettingsChange change,
+            CancellationToken cancellationToken) =>
+            new TrainingRestSettingsMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
+                SaveTrainingRestSettingsMutation.Create(Metadata(), change),
                 cancellationToken);
 
         public Task<DailyCheckInSnapshot> CreateCheckInAsync(

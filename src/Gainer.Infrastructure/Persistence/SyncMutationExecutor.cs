@@ -263,6 +263,17 @@ public sealed class SyncMutationExecutor(
                             Metadata(mutationId, content), payload.ToChange(), timeProvider.GetUtcNow().UtcDateTime), cancellationToken);
                     return Result(collector, snapshot);
                 }
+            case "saveTrainingRestSettings":
+                {
+                    TrainingRestSettingsSyncPayload payload = TrainingRestSettingsSyncPayload.Parse(content.Payload);
+                    ValidateExpectation(
+                        content, ResourceKind.TrainingRestSettings, payload.TrainingRestSettingsId, payload.BaseVersion);
+                    TrainingRestSettingsSnapshot snapshot = await new TrainingRestSettingsMutationHandler(
+                            context, userContext, timeProvider, collector)
+                        .SaveAsync(SaveTrainingRestSettingsMutation.Create(
+                            Metadata(mutationId, content), payload.ToChange()), cancellationToken);
+                    return Result(collector, snapshot);
+                }
             case "saveCardioSession":
                 {
                     SaveCardioSessionPayload payload = Deserialize<SaveCardioSessionPayload>(content.Payload);

@@ -5,6 +5,7 @@ import 'package:gainer_mobile/data/repositories/timer/rest_timer_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_shortcuts.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000001';
 const otherAccountId = '00000000-0000-4000-8000-000000000002';
@@ -35,6 +36,32 @@ void main() {
         expect(timer.remainingSecondsAt(t0), 180);
       },
     );
+
+    test('Pausenart bleibt über einen Neustart erhalten', () async {
+      final warmup = RestTimerState.ready(workoutId: workoutId)
+          .selectNextKind(RestKind.warmup, readySeconds: 120)
+          .start(now: t0);
+      await storeFor(accountId).save(warmup);
+
+      final timer = await storeFor(accountId).load(workoutId, now: t0);
+      expect(timer.nextKind, RestKind.warmup);
+      expect(timer.phase, RestTimerPhase.running);
+    });
+
+    test('alter laufender Zustand ohne Pausenart lädt als Normal', () async {
+      final running = RestTimerState.ready(workoutId: workoutId).start(now: t0);
+      final json = running.toJson()..remove('nextRestKind');
+      await LocalSyncStore(
+        database: database,
+        accountId: accountId,
+      ).writeSyncMetadata('trainingTimer:$workoutId', json);
+
+      final timer = await storeFor(accountId)
+          .load(workoutId, now: t0.add(const Duration(seconds: 30)));
+      expect(timer.nextKind, RestKind.normal);
+      expect(timer.phase, RestTimerPhase.running);
+      expect(timer.targetAtUtc, running.targetAtUtc);
+    });
 
     test('Rückkehr aus dem Hintergrund zeigt 2:30 nach 30 s', () async {
       final running = RestTimerState.ready(workoutId: workoutId).start(now: t0);

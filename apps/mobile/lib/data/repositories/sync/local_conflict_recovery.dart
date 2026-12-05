@@ -649,6 +649,12 @@ const dailyActivityAggregateType = 'daily-activity-day';
 /// den Übernahmemodus, die Arbeitskopie nicht.
 const userProfileAggregateType = 'user-profile';
 
+/// Lokaler Typ der Pausenvorgaben (Server: `TrainingRestSettings`). Wie das
+/// Profil nicht erzwingbar: Der Mutationsbody nennt nur die geänderten
+/// Felder, die Arbeitskopie hält beide Werte. Ein Body aus der Arbeitskopie
+/// schriebe ungenannte Werte (z. B. Standardwerte) über fremde Änderungen.
+const trainingRestSettingsAggregateType = 'training-rest-settings';
+
 /// Aggregattypen, deren Mutationsnutzlast der Arbeitskopie entspricht. Bei
 /// Körperzielen (erwartetes aktives Ziel), wiederverwendbaren Mahlzeiten
 /// (Archivstatus im Body) und Zielplänen fehlt diese Gleichheit.
@@ -730,7 +736,8 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   _cardioSessionType ||
   waterIntakeAggregateType ||
   dailyActivityAggregateType ||
-  userProfileAggregateType => true,
+  userProfileAggregateType ||
+  trainingRestSettingsAggregateType => true,
   _ => false,
 };
 
@@ -772,6 +779,8 @@ String? _resourceTitle(String aggregateType, Object? workingCopy) {
       return 'Rhythmus';
     case userProfileAggregateType:
       return 'Persönliche Daten';
+    case trainingRestSettingsAggregateType:
+      return 'Pausenzeiten';
     default:
       return text('name') ?? text('title');
   }
@@ -792,5 +801,6 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   waterIntakeAggregateType => 'WaterIntakeDay',
   dailyActivityAggregateType => 'DailyActivityDay',
   userProfileAggregateType => 'UserProfile',
+  trainingRestSettingsAggregateType => 'TrainingRestSettings',
   _ => throw ArgumentError.value(aggregateType, 'aggregateType'),
 };

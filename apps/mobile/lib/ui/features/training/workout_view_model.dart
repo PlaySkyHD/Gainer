@@ -6,6 +6,7 @@ import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/training/mobility_catalog_provider.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
+import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/previous_values.dart';
@@ -148,7 +149,8 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Legt die Stufen des Hinweises als erfasste Aufwärmsätze vor dem ersten
-  /// Arbeitssatz an. Danach entfällt der Hinweis.
+  /// Arbeitssatz an. Danach entfällt der Hinweis. Entstehen dabei vollständige
+  /// Sätze, wählt das genau einmal die Aufwärmpause vor.
   Future<void> enterWarmupSets(String blockId) {
     final block = _blockById(blockId);
     if (block == null) return Future.value();
@@ -163,10 +165,14 @@ class WorkoutViewModel extends ChangeNotifier {
           repetitions: target.repetitions,
         ),
     ];
-    return _editBlock(
+    final edited = _editBlock(
       blockId,
       (block) => block.copyWith(sets: [...sets, ...block.sets]),
     );
+    if (sets.any((set) => isSetRecorded(set, block.exerciseTypeSnapshot))) {
+      _notifyRestTimer(RestKind.warmup);
+    }
+    return edited;
   }
 
   /// True, wenn die Übung im Katalog bekannt ist (auch archiviert).
@@ -724,18 +730,29 @@ class WorkoutViewModel extends ChangeNotifier {
       onSetRecorded?.call(blockId, setId);
       // Ein abgelaufener Pausentimer kehrt erst zur Trainingszeit zurück, wenn
       // ein Satz vollständig ist; Teileingaben tun das nicht.
-      final timer = activeWorkout.restTimer;
-      if (timer != null && timer.workoutId == workoutId) {
-        unawaited(_onSetRecorded(timer));
-      }
+      _notifyRestTimer(
+        updated.setType == SetType.warmup ? RestKind.warmup : RestKind.normal,
+      );
     }
     return edited;
   }
 
-  /// Ein abgelaufener Timer kehrt zurück in „bereit“; mit automatischem Start
-  /// beginnt danach sofort die nächste Pause. Läuft oder pausiert der Timer,
-  /// bleibt er unverändert. Historische Trainings starten nie einen Timer.
-  Future<void> _onSetRecorded(RestTimerController timer) async {
+  /// Meldet einen neu erfassten Satz der Art [kind] an den Pausentimer dieses
+  /// Trainings, falls es das aktive ist.
+  void _notifyRestTimer(RestKind kind) {
+    final timer = activeWorkout.restTimer;
+    if (timer != null && timer.workoutId == workoutId) {
+      unawaited(_onSetRecorded(timer, kind));
+    }
+  }
+
+  /// Der Satz wählt die nächste Pausenart vor (Aufwärmsatz → Aufwärmen, sonst
+  /// Normal, auch Dropsatz). Ein abgelaufener Timer kehrt danach mit ihrer
+  /// Vorgabe zurück in „bereit“; mit automatischem Start beginnt sofort die
+  /// nächste Pause. Läuft oder pausiert der Timer, behält er seine Restzeit.
+  /// Historische Trainings starten nie einen Timer.
+  Future<void> _onSetRecorded(RestTimerController timer, RestKind kind) async {
+    await timer.selectNextKind(kind);
     await timer.onSetRecorded();
     if (isActive && _preferences.autoStartRestTimer.value) {
       await timer.autoStart();

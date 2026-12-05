@@ -1,7 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_controller.dart';
+import 'package:gainer_mobile/ui/features/training/rest_timer_option_sheets.dart';
+import 'package:gainer_mobile/ui/features/training/rest_timer_settings_editor.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 
 import 'rest_timer_test_support.dart';
@@ -112,7 +115,68 @@ void main() {
         );
       });
     }, tags: ['golden']);
+
+    // Gruppe „Pausenzeiten“ im Sheet „Timer bearbeiten“ mit wartender
+    // Änderung (Hinweis „Noch nicht synchronisiert“).
+    testWidgets('Timer bearbeiten mit Pausenzeiten $name', (tester) {
+      return runRestTimerTest((fixture) async {
+        _phoneSize(tester);
+        fixture.restSettings.emit(
+          const TrainingRestSettings(warmupRestSeconds: 90),
+          pending: true,
+        );
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await tester.pumpWidget(
+          trainingTestApp(
+            brightness: brightness,
+            home: Builder(
+              builder: (context) => CupertinoButton(
+                onPressed: () => showRestTimerEditSheet(context, controller),
+                child: const Text('Öffnen'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Öffnen'));
+        await tester.pumpAndSettle();
+
+        await expectLater(
+          find.byType(RestTimerSettingsEditor),
+          matchesGoldenFile('goldens/rest_timer_rest_settings_$name.png'),
+        );
+      });
+    }, tags: ['golden']);
   }
+
+  // Schnellstarts untereinander bei Textgröße 2.
+  testWidgets('Timeransicht bereit Textgröße 2', (tester) {
+    return runRestTimerTest((fixture) async {
+      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = fixture.controllerFor();
+      await controller.load();
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: 2,
+          home: CupertinoPageScaffold(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: RestTimerSheet(controller: controller),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await expectLater(
+        find.byType(RestTimerSheet),
+        matchesGoldenFile('goldens/rest_timer_sheet_ready_text2.png'),
+      );
+    });
+  }, tags: ['golden']);
 }
 
 Future<void> _pumpBar(

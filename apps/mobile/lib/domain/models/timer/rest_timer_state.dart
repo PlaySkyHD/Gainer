@@ -1,3 +1,5 @@
+import 'training_rest_settings.dart';
+
 const restTimerMinSeconds = 5;
 const restTimerMaxSeconds = 30 * 60;
 const restTimerAdjustStepSeconds = 15;
@@ -18,15 +20,18 @@ class RestTimerException implements Exception {
 /// so the timer can be driven deterministically; none of them starts a timer
 /// on its own. Every state change increments [generation].
 ///
-/// [baseDurationSeconds] is the duration of the last started run. It is only
-/// changed in [RestTimerPhase.ready] (by [adjust] or [selectShortcut]), so
-/// [close] can restore it after a run.
+/// [baseDurationSeconds] is the ready duration and, once started, the
+/// duration of the current run. [nextKind] is the kind of the next rest; the
+/// caller passes its preset as `readySeconds` when the timer returns to ready
+/// ([close], [acknowledgeNextSetRecorded], [selectNextKind]), so adjustments
+/// and shortcuts only apply to one rest.
 class RestTimerState {
   const RestTimerState._({
     required this.workoutId,
     required this.baseDurationSeconds,
     required this.phase,
     required this.generation,
+    this.nextKind = RestKind.normal,
     this.targetAtUtc,
     this.pausedRemainingSeconds,
   });
@@ -35,6 +40,7 @@ class RestTimerState {
     required String workoutId,
     int baseDurationSeconds = defaultRestTimerSeconds,
     int generation = 0,
+    RestKind nextKind = RestKind.normal,
   }) {
     _requireDuration(baseDurationSeconds);
     return RestTimerState._(
@@ -42,6 +48,7 @@ class RestTimerState {
       baseDurationSeconds: baseDurationSeconds,
       phase: RestTimerPhase.ready,
       generation: generation,
+      nextKind: nextKind,
     );
   }
 
@@ -49,6 +56,10 @@ class RestTimerState {
   final int baseDurationSeconds;
   final RestTimerPhase phase;
   final int generation;
+
+  /// Kind of the next rest: last chosen quick start or last newly recorded
+  /// set type, otherwise normal. Kept in every phase.
+  final RestKind nextKind;
 
   /// Set in [RestTimerPhase.running] and [RestTimerPhase.expired].
   final DateTime? targetAtUtc;
@@ -142,14 +153,45 @@ class RestTimerState {
     }
   }
 
-  /// Closes the timer and restores the last started duration in ready.
-  RestTimerState close() {
-    if (phase == RestTimerPhase.ready) return this;
+  /// Closes the timer. Ready shows [readySeconds] (the preset of [nextKind]);
+  /// without it the last started duration stays.
+  RestTimerState close({int? readySeconds}) {
+    if (readySeconds != null) _requireDuration(readySeconds);
+    if (phase == RestTimerPhase.ready &&
+        (readySeconds == null || readySeconds == baseDurationSeconds)) {
+      return this;
+    }
     return _copy(
       phase: RestTimerPhase.ready,
+      baseDurationSeconds: readySeconds,
       clearTarget: true,
       clearPausedRemaining: true,
     );
+  }
+
+  /// Sets the kind of the next rest. In ready the ready duration becomes
+  /// [readySeconds], the preset of [kind]; a running, paused or expired rest
+  /// keeps its time and only remembers the kind for the next ready state.
+  RestTimerState selectNextKind(RestKind kind, {required int readySeconds}) {
+    _requireDuration(readySeconds);
+    final ready = phase == RestTimerPhase.ready;
+    if (kind == nextKind && (!ready || readySeconds == baseDurationSeconds)) {
+      return this;
+    }
+    return _copy(
+      nextKind: kind,
+      baseDurationSeconds: ready ? readySeconds : null,
+    );
+  }
+
+  /// Replaces the ready duration, e.g. after the preset changed. Other phases
+  /// stay unchanged.
+  RestTimerState withReadyDuration(int seconds) {
+    _requireDuration(seconds);
+    if (phase != RestTimerPhase.ready || seconds == baseDurationSeconds) {
+      return this;
+    }
+    return _copy(baseDurationSeconds: seconds);
   }
 
   /// Chooses a shortcut duration. Only allowed while ready or expired.
@@ -171,15 +213,12 @@ class RestTimerState {
     );
   }
 
-  /// Returns to ready after the next set was recorded. No-op in other phases,
-  /// so it is safe to call for every recorded set.
-  RestTimerState acknowledgeNextSetRecorded() {
+  /// Returns to ready after the next set was recorded, with [readySeconds]
+  /// (the preset of [nextKind]) or else the last started duration. No-op in
+  /// other phases, so it is safe to call for every recorded set.
+  RestTimerState acknowledgeNextSetRecorded({int? readySeconds}) {
     if (phase != RestTimerPhase.expired) return this;
-    return _copy(
-      phase: RestTimerPhase.ready,
-      clearTarget: true,
-      clearPausedRemaining: true,
-    );
+    return close(readySeconds: readySeconds);
   }
 
   /// Moves a running timer to expired once its target time has been reached.
@@ -222,6 +261,7 @@ class RestTimerState {
     'generation': generation,
     'targetAtUtc': targetAtUtc?.toUtc().toIso8601String(),
     'pausedRemainingSeconds': pausedRemainingSeconds,
+    'nextRestKind': nextKind.name,
   };
 
   factory RestTimerState.fromJson(Map<String, dynamic> json) {
@@ -241,11 +281,18 @@ class RestTimerState {
         (phase == RestTimerPhase.paused) != (paused != null)) {
       throw const FormatException('Inconsistent rest timer state.');
     }
+    // Stored before rest kinds existed (or by a newer app with an unknown
+    // kind): the next rest is normal; the timer itself stays unchanged.
+    final kind = RestKind.values.firstWhere(
+      (value) => value.name == json['nextRestKind'],
+      orElse: () => RestKind.normal,
+    );
     return RestTimerState._(
       workoutId: workoutId,
       baseDurationSeconds: baseDuration,
       phase: phase,
       generation: generation,
+      nextKind: kind,
       targetAtUtc: targetAt == null ? null : DateTime.parse(targetAt).toUtc(),
       pausedRemainingSeconds: paused,
     );
@@ -256,6 +303,7 @@ class RestTimerState {
     int? baseDurationSeconds,
     DateTime? targetAtUtc,
     int? pausedRemainingSeconds,
+    RestKind? nextKind,
     bool clearTarget = false,
     bool clearPausedRemaining = false,
   }) {
@@ -264,6 +312,7 @@ class RestTimerState {
       baseDurationSeconds: baseDurationSeconds ?? this.baseDurationSeconds,
       phase: phase ?? this.phase,
       generation: generation + 1,
+      nextKind: nextKind ?? this.nextKind,
       targetAtUtc: clearTarget ? null : (targetAtUtc ?? this.targetAtUtc),
       pausedRemainingSeconds: clearPausedRemaining
           ? null

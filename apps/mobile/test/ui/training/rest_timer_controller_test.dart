@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 
 import 'rest_timer_test_support.dart';
 
@@ -274,9 +275,11 @@ void main() {
           expect(controller.phase, RestTimerPhase.expired);
           expect(controller.remainingSeconds, 0);
 
+          // Quittiert steht die Vorgabe der nächsten Art bereit, nicht die
+          // zuletzt gestartete Shortcut-Dauer.
           await controller.onSetRecorded();
           expect(controller.phase, RestTimerPhase.ready);
-          expect(controller.remainingSeconds, 60);
+          expect(controller.remainingSeconds, 180);
         });
       },
     );
@@ -407,5 +410,250 @@ void main() {
         });
       },
     );
+  });
+
+  group('Pausenvorgaben und Schnellstarts', () {
+    testWidgets('Schnellstarts starten mit 2:00 und 3:00', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+
+        await controller.startRest(RestKind.warmup);
+        expect(controller.phase, RestTimerPhase.running);
+        expect(controller.remainingSeconds, 120);
+        expect(controller.nextKind, RestKind.warmup);
+        expect(
+          fixture.notifications.scheduled.single.targetAtUtc,
+          restTimerStart.add(const Duration(seconds: 120)),
+        );
+
+        // Laufend bleibt die Pause unverändert.
+        await controller.startRest(RestKind.normal);
+        expect(controller.remainingSeconds, 120);
+
+        // Angehalten ersetzt der Schnellstart die Pause.
+        await controller.stop();
+        await controller.startRest(RestKind.normal);
+        expect(controller.phase, RestTimerPhase.running);
+        expect(controller.remainingSeconds, 180);
+        expect(controller.nextKind, RestKind.normal);
+        expect(fixture.restSettings.saves, isEmpty);
+      });
+    });
+
+    testWidgets('±15 s gilt nur für diese Pause', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startRest(RestKind.normal);
+        await controller.adjust(15);
+        expect(controller.remainingSeconds, 195);
+
+        await advanceRestTimer(tester, fixture.clock, 195);
+        expect(controller.phase, RestTimerPhase.expired);
+        await controller.onSetRecorded();
+        expect(controller.phase, RestTimerPhase.ready);
+        expect(controller.remainingSeconds, 180);
+
+        // Auch im Bereit-Zustand: Schließen verwirft die Anpassung.
+        await controller.adjust(15);
+        expect(controller.remainingSeconds, 195);
+        await controller.close();
+        expect(controller.remainingSeconds, 180);
+      });
+    });
+
+    testWidgets('Schließen setzt auf die Vorgabe der Pausenart zurück', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startRest(RestKind.warmup);
+        await advanceRestTimer(tester, fixture.clock, 60);
+        await controller.close();
+        expect(controller.phase, RestTimerPhase.ready);
+        expect(controller.remainingSeconds, 120);
+
+        await controller.startShortcut(60);
+        await controller.close();
+        expect(controller.remainingSeconds, 120);
+      });
+    });
+
+    testWidgets('gespeicherte Vorgaben gelten nach dem Laden', (tester) {
+      return runRestTimerTest((fixture) async {
+        fixture.restSettings.emit(
+          const TrainingRestSettings(
+            warmupRestSeconds: 90,
+            normalRestSeconds: 240,
+          ),
+        );
+        final controller = fixture.controllerFor();
+        await controller.load();
+        expect(controller.remainingSeconds, 240);
+        await controller.startRest(RestKind.warmup);
+        expect(controller.remainingSeconds, 90);
+      });
+    });
+
+    testWidgets('ohne Quelle gelten die Standardwerte', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor(withRestSettings: false);
+        await controller.load();
+        expect(controller.restSettings, isNull);
+        expect(controller.presetSeconds(RestKind.warmup), 120);
+        expect(controller.remainingSeconds, 180);
+        await controller.startRest(RestKind.warmup);
+        expect(controller.remainingSeconds, 120);
+      });
+    });
+
+    testWidgets('Sync während laufender Pause ändert Restzeit nicht', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startRest(RestKind.normal);
+        await advanceRestTimer(tester, fixture.clock, 110);
+        final cancels = fixture.notifications.cancelCount;
+        final target = controller.state.targetAtUtc;
+
+        fixture.restSettings.emit(
+          const TrainingRestSettings(normalRestSeconds: 240),
+        );
+        await tester.pump();
+
+        expect(controller.phase, RestTimerPhase.running);
+        expect(controller.remainingSeconds, 70);
+        expect(controller.state.targetAtUtc, target);
+        expect(fixture.notifications.scheduled, hasLength(1));
+        expect(fixture.notifications.cancelCount, cancels);
+
+        await advanceRestTimer(tester, fixture.clock, 70);
+        await controller.onSetRecorded();
+        expect(controller.phase, RestTimerPhase.ready);
+        expect(controller.remainingSeconds, 240);
+        expect(fixture.restSettings.saves, isEmpty);
+      });
+    });
+
+    testWidgets('Sync während angehaltener Pause ändert Restzeit nicht', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startRest(RestKind.normal);
+        await advanceRestTimer(tester, fixture.clock, 30);
+        await controller.stop();
+
+        fixture.restSettings.emit(
+          const TrainingRestSettings(normalRestSeconds: 240),
+        );
+        await tester.pump();
+
+        expect(controller.phase, RestTimerPhase.paused);
+        expect(controller.remainingSeconds, 150);
+        await controller.close();
+        expect(controller.remainingSeconds, 240);
+      });
+    });
+
+    testWidgets('Sync im Bereit-Zustand ersetzt die Bereit-Dauer', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+
+        fixture.restSettings.emit(
+          const TrainingRestSettings(normalRestSeconds: 240),
+        );
+        await tester.pump();
+
+        expect(controller.phase, RestTimerPhase.ready);
+        expect(controller.remainingSeconds, 240);
+        expect(fixture.notifications.scheduled, isEmpty);
+        // Eine geänderte andere Art lässt die Bereit-Dauer stehen.
+        await controller.adjust(15);
+        fixture.restSettings.emit(
+          const TrainingRestSettings(
+            warmupRestSeconds: 60,
+            normalRestSeconds: 240,
+          ),
+        );
+        await tester.pump();
+        expect(controller.remainingSeconds, 255);
+      });
+    });
+
+    testWidgets('Satzart wählt im Bereit-Zustand die Vorgabe', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+
+        await controller.selectNextKind(RestKind.warmup);
+        expect(controller.phase, RestTimerPhase.ready);
+        expect(controller.remainingSeconds, 120);
+        await controller.selectNextKind(RestKind.normal);
+        expect(controller.remainingSeconds, 180);
+        expect(fixture.notifications.scheduled, isEmpty);
+      });
+    });
+
+    testWidgets('Satzart lässt laufende und angehaltene Pausen stehen', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startRest(RestKind.normal);
+        await advanceRestTimer(tester, fixture.clock, 40);
+        final cancels = fixture.notifications.cancelCount;
+
+        await controller.selectNextKind(RestKind.warmup);
+        expect(controller.phase, RestTimerPhase.running);
+        expect(controller.remainingSeconds, 140);
+        expect(fixture.notifications.scheduled, hasLength(1));
+        expect(fixture.notifications.cancelCount, cancels);
+
+        await controller.stop();
+        await controller.selectNextKind(RestKind.normal);
+        expect(controller.phase, RestTimerPhase.paused);
+        expect(controller.remainingSeconds, 140);
+        await controller.selectNextKind(RestKind.warmup);
+        await controller.close();
+        expect(controller.remainingSeconds, 120);
+      });
+    });
+
+    testWidgets('Satzart nach Ablauf gilt erst nach dem Quittieren', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startRest(RestKind.normal);
+        await advanceRestTimer(tester, fixture.clock, 180);
+        expect(controller.phase, RestTimerPhase.expired);
+
+        await controller.selectNextKind(RestKind.warmup);
+        expect(controller.phase, RestTimerPhase.expired);
+        expect(controller.remainingSeconds, 0);
+
+        await controller.onSetRecorded();
+        expect(controller.phase, RestTimerPhase.ready);
+        expect(controller.remainingSeconds, 120);
+      });
+    });
+
+    testWidgets('Pausenart übersteht einen Neustart', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.selectNextKind(RestKind.warmup);
+
+        final reopened = fixture.controllerFor();
+        await reopened.load();
+        expect(reopened.nextKind, RestKind.warmup);
+        expect(reopened.remainingSeconds, 120);
+      });
+    });
   });
 }

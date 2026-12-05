@@ -721,4 +721,68 @@ void main() {
       );
     });
   });
+
+  group('Pausenvorgaben', () {
+    Map<String, Object?> rest(int warmup, int normal) => {
+      'warmupRestSeconds': warmup,
+      'normalRestSeconds': normal,
+      'createdAtUtc': '2026-12-05T06:00:00Z',
+      'updatedAtUtc': '2026-12-05T06:00:00Z',
+    };
+
+    test('verschiedene Felder gehen zusammen', () {
+      final merged = threeWayMerge(
+        base: rest(120, 180),
+        ours: rest(90, 180),
+        theirs: rest(120, 240),
+        aggregateType: 'training-rest-settings',
+      )!;
+
+      expect(merged['warmupRestSeconds'], 90);
+      expect(merged['normalRestSeconds'], 240);
+    });
+
+    test('dasselbe Feld gleich geändert entspricht dem fremden Stand', () {
+      final merged = threeWayMerge(
+        base: rest(120, 180),
+        ours: rest(120, 200),
+        theirs: rest(120, 200),
+        aggregateType: 'training-rest-settings',
+      );
+
+      expect(merged, isNotNull);
+      expect(
+        matchesForeignState(
+          merged: merged,
+          theirs: rest(120, 200),
+          aggregateType: 'training-rest-settings',
+        ),
+        isTrue,
+      );
+    });
+
+    test('dasselbe Feld verschieden geändert: Konflikt', () {
+      expect(
+        threeWayMerge(
+          base: rest(120, 180),
+          ours: rest(120, 200),
+          theirs: rest(120, 240),
+          aggregateType: 'training-rest-settings',
+        ),
+        isNull,
+      );
+    });
+
+    test('ein ungültiger Stand ist ein Konflikt', () {
+      expect(
+        threeWayMerge(
+          base: rest(120, 180),
+          ours: rest(4, 180),
+          theirs: rest(120, 180),
+          aggregateType: 'training-rest-settings',
+        ),
+        isNull,
+      );
+    });
+  });
 }

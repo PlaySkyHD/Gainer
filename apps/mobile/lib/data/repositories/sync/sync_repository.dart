@@ -2046,6 +2046,7 @@ String _resourceTypeForAggregate(String aggregateType) =>
       waterIntakeAggregateType => 'WaterIntakeDay',
       dailyActivityAggregateType => 'DailyActivityDay',
       userProfileAggregateType => 'UserProfile',
+      trainingRestSettingsAggregateType => 'TrainingRestSettings',
       _ => throw ArgumentError.value(
         aggregateType,
         'aggregateType',
