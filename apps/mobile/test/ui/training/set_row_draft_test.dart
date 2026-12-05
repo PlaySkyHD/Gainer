@@ -304,6 +304,29 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('wieder geöffneter Satz zeigt erneut Vorschläge', (tester) async {
+    await _seedPrevious(tester, harness);
+    final id = await openWorkout(tester, const [LoggedSet(setId: 's1')]);
+
+    await tester.tap(labelled('Satz 1, Vorwert übernehmen'));
+    await settle(tester);
+    expect(_suggestionsIn('s1'), findsNothing);
+    expect((await storedSets(tester, id)).single.repetitions, 8);
+
+    // Nach der Schutzzeit gegen versehentliches Wiederöffnen.
+    harness.now = harness.now.add(const Duration(seconds: 1));
+    await tester.tap(labelled('Satz 1, erfasst, wieder öffnen'));
+    await settle(tester);
+    final set = (await storedSets(tester, id)).single;
+    expect(set.weightKg, isNull);
+    expect(set.repetitions, isNull);
+    expectSuggestion(tester, 0, '95');
+    expectSuggestion(tester, 1, '8');
+    expect(_suggestionsIn('s1'), findsNWidgets(2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('„Beenden“ verwirft den Entwurf', (tester) async {
     await _seedPrevious(tester, harness);
     final id = await openWorkout(tester, const [LoggedSet(setId: 's1')]);
