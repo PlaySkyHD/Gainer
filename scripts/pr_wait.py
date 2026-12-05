@@ -456,18 +456,28 @@ def parse_sections(body):
     return None if parser.broken or len(parser.stack) > 1 else parser.root
 
 
+def nested_blocks(section):
+    """Every block below this one, at any depth."""
+    found, waiting = [], list(section.children)
+    while waiting:
+        block = waiting.pop()
+        found.append(block)
+        waiting += block.children
+    return found
+
+
 def all_badges(section):
-    return section.badges + section.body_badges + [badge for child in section.children for badge in all_badges(child)]
+    return [badge for block in [section, *nested_blocks(section)] for badge in block.badges + block.body_badges]
 
 
 def text_lines(section, nested=False):
     """The non-empty text lines of a block, with those of its nested blocks when asked."""
-    lines = [line.strip() for line in section.text.splitlines() if line.strip()]
-    return lines + [line for child in section.children if nested for line in text_lines(child, nested)]
+    blocks = [section, *nested_blocks(section)] if nested else [section]
+    return [line.strip() for block in blocks for line in block.text.splitlines() if line.strip()]
 
 
 def all_closed(section):
-    return all(child.summary.strip().startswith(CLOSED_MARK) and all_closed(child) for child in section.children)
+    return all(block.summary.strip().startswith(CLOSED_MARK) for block in nested_blocks(section))
 
 
 def ci_reason(section, checks_failed):
