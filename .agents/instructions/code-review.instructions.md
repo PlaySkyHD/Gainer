@@ -17,6 +17,7 @@ Antworte auf Deutsch. Prüfe zuerst den Diff, dann den betroffenen Code drumheru
 - Fehlende Tests für neues Verhalten oder einen Bugfix.
 - Eine neue Ansicht, Kennzahl oder Datenart, die der MCP-Server (`src/Gainer.Api/Mcp/`) nicht liefert, eine neue Eingabe der App ohne Schreib-Tool (außer Cardio und laufenden Trainings) oder Server und App, die dieselbe Kennzahl verschieden rechnen.
 - Ein Fix in Repository oder ViewModel, dessen Aufrufer (Controller, Screen) eigene Logik hat und nicht mitgetestet ist. Handelt der Aufrufer bei Erfolg (Sheet schließen, navigieren, bestätigen), muss ein Guard, der still zurückkehrt, das Ergebnis melden (z. B. `Future<bool>`); sonst behandelt die UI ihn als Erfolg.
+- Geänderte Datenverarbeitung, bei der weder Issue noch Diff die Prüfung von Datenschutzerklärung und Privacy Manifesten nach [refinement-readiness.md](../skills/refinement-readiness.md#designphase-im-refinement) belegen, oder eine nachweislich falsche Erklärungs- oder Manifestangabe. Kosmetische Manifest-Diffs sind kein Befund.
 - Verstöße gegen `security.instructions.md` und jede Instruction unter `.agents/instructions/`, deren `paths:` eine geänderte Datei trifft.
 
 Kein Befund: Stil, den Formatter oder Analyzer schon prüfen; Refactoring-Ideen ohne konkretes Risiko; spekulative Optimierungen.
