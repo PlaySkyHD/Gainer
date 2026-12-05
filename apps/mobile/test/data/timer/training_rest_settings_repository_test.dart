@@ -268,6 +268,43 @@ void main() {
     expect(await settings.read(), _stored(90, 180, pending: false));
   });
 
+  test('offline erst Aufwärmen, dann Normal: zwei Einträge mit je einem Feld, '
+      'der Server erhält beide Werte', () async {
+    await settings.save(warmupRestSeconds: 90);
+    await settings.save(normalRestSeconds: 150);
+
+    final outbox = await store.readOutbox();
+    expect(outbox.map((row) => row.body), [
+      {'warmupRestSeconds': 90},
+      {'normalRestSeconds': 150},
+    ]);
+
+    // Je Lauf geht ein Eintrag der Ressource hinaus; der Pull der eigenen
+    // Änderung hebt die Basis des folgenden an.
+    await sync.synchronize(now: now);
+    final next = (await store.readOutbox()).single;
+    expect(next.body, {'normalRestSeconds': 150});
+    expect(next.baseVersion, 1);
+    await sync.synchronize(now: now);
+
+    expect(mutations.map((sent) => sent['payload']), [
+      {
+        'trainingRestSettingsId': settingsId,
+        'baseVersion': 0,
+        'warmupRestSeconds': 90,
+      },
+      {
+        'trainingRestSettingsId': settingsId,
+        'baseVersion': 1,
+        'normalRestSeconds': 150,
+      },
+    ]);
+    expect(serverValues, {'warmupRestSeconds': 90, 'normalRestSeconds': 150});
+    expect(await conflicts(), isEmpty);
+    expect(await store.readOutbox(), isEmpty);
+    expect(await settings.read(), _stored(90, 150, pending: false));
+  });
+
   test('Neustart behält Wert und wartenden Stand', () async {
     await settings.save(warmupRestSeconds: 90);
 
