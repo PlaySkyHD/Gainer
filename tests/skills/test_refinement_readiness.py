@@ -4,6 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 READINESS = ROOT / ".agents/skills/refinement-readiness.md"
+REFINEMENT = ROOT / ".agents/skills/refinement/SKILL.md"
 
 
 def external_tool_item():
@@ -32,6 +33,35 @@ class RefinementReadinessDocSourceTests(unittest.TestCase):
         ):
             with self.subTest(needle=needle):
                 self.assertIn(needle, item)
+
+
+def refinement_step(number):
+    prefix = f"{number}. "
+    matches = [line for line in REFINEMENT.read_text(encoding="utf-8").splitlines() if line.startswith(prefix)]
+    if len(matches) != 1:
+        raise AssertionError(f"expected one step {number}, found {len(matches)}")
+    return matches[0]
+
+
+class RefinementDecisionSourceTests(unittest.TestCase):
+    def test_readiness_check_in_step_6_checks_decision_sources(self):
+        step = refinement_step(6)
+        check = step.find("Entscheidungsabgleich")
+        self.assertGreater(check, step.find("notwendige Abhängigkeiten geklärt"))
+        self.assertLess(check, step.find("Das Ergebnis ist vor Veröffentlichung vorläufig"))
+        for needle in (
+            "Scope, Speicherung/Sync, Agent-Zugriff und Nutzerbedienung",
+            "ausdrückliche Nutzerentscheidung",
+            "belegter bestehender Produktvertrag",
+            "technische Ausgestaltung getrennt",
+            "unbeantwortete Empfehlung",
+            "kein `ready` und kein Todo",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, step)
+
+    def test_decision_check_is_not_duplicated_in_readiness_contract(self):
+        self.assertNotIn("Entscheidungsabgleich", READINESS.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
