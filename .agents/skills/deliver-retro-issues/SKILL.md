@@ -19,6 +19,6 @@ Bei belegtem `already-done` vor Überspringen über [complete-parent-issue](../c
 
 Nach jedem endgültigen Preflight-Ergebnis (auch blockiert oder bereits erledigt) [retro](../retro/SKILL.md) ausführen. Eine noch offene Hybrid-Rückfrage beendet den fachlichen Schritt nicht. Den Abschlussdatensatz mit stabiler Abschluss-ID und Retro-Status gemäß [Abschlussvertrag](../domain-completion.md) an deliver-issue übergeben; dieser verwendet ihn wieder, statt dieselbe Retro erneut auszuführen.
 
-Führe pro freigegebenem Issue [deliver-issue](../deliver-issue/SKILL.md) mit demselben Modus aus. Halte jeden Lauf bis Merge und Retro getrennt nach. Bei neuen Fragen in agentic den betroffenen Lauf blockieren; im Hybrid-Modus gezielt klären. Unabhängige Issues können weiterlaufen.
+Führe pro freigegebenem Issue [deliver-issue](../deliver-issue/SKILL.md) mit demselben Modus aus. Halte jeden Lauf bis Merge und Retro getrennt nach. Für Session pro Issue gilt der gleichnamige Absatz in `deliver-issues/SKILL.md` (nur lesen, kein Aufruf), für Heartbeat und Folgerunden [der Batch-Vertrag](../batch-delivery.md); der Brief enthält dieselben Pflichtinhalte wie dort. Bei neuen Fragen in agentic den betroffenen Lauf blockieren; im Hybrid-Modus gezielt klären. Unabhängige Issues können weiterlaufen.
 
 Berichte die eingefrorene Auswahl, Modus, PR/Merge und Retro je Issue sowie Blocker. Dieser L5-Skill ruft keinen anderen L5-Skill auf.
