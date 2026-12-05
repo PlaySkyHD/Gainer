@@ -277,6 +277,14 @@ void main() {
       );
     });
 
+    test('gleiche Pausenart behält ±15 s im Bereit-Zustand', () {
+      final adjusted = ready().adjust(15, now: t0);
+      expect(adjusted.baseDurationSeconds, 195);
+      final next = adjusted.selectNextKind(RestKind.normal, readySeconds: 180);
+      expect(identical(next, adjusted), isTrue);
+      expect(next.baseDurationSeconds, 195);
+    });
+
     test('Pausenart lässt laufende, pausierte und abgelaufene Zeit stehen', () {
       final running = ready().start(now: t0);
       final paused = running.stop(now: t0.add(const Duration(seconds: 10)));

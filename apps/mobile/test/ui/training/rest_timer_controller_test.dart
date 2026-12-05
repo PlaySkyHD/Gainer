@@ -585,6 +585,23 @@ void main() {
       });
     });
 
+    testWidgets('Satz gleicher Art behält ±15 s für die nächste Pause', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+
+        await controller.adjust(15);
+        expect(controller.remainingSeconds, 195);
+        await controller.selectNextKind(RestKind.normal);
+        expect(controller.remainingSeconds, 195);
+        await controller.start();
+        await controller.close();
+        expect(controller.remainingSeconds, 180);
+      });
+    });
+
     testWidgets('Satzart wählt im Bereit-Zustand die Vorgabe', (tester) {
       return runRestTimerTest((fixture) async {
         final controller = fixture.controllerFor();

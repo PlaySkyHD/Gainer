@@ -169,15 +169,15 @@ class RestTimerState {
     );
   }
 
-  /// Sets the kind of the next rest. In ready the ready duration becomes
-  /// [readySeconds], the preset of [kind]; a running, paused or expired rest
-  /// keeps its time and only remembers the kind for the next ready state.
+  /// Sets the kind of the next rest. When the kind changes in ready, the
+  /// ready duration becomes [readySeconds], the preset of [kind]; the same
+  /// kind keeps a ready duration adjusted by ±15 s for this one rest. A
+  /// running, paused or expired rest keeps its time and only remembers the
+  /// kind for the next ready state.
   RestTimerState selectNextKind(RestKind kind, {required int readySeconds}) {
     _requireDuration(readySeconds);
     final ready = phase == RestTimerPhase.ready;
-    if (kind == nextKind && (!ready || readySeconds == baseDurationSeconds)) {
-      return this;
-    }
+    if (kind == nextKind) return this;
     return _copy(
       nextKind: kind,
       baseDurationSeconds: ready ? readySeconds : null,

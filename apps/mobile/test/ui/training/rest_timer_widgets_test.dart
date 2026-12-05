@@ -650,6 +650,32 @@ void main() {
       });
     });
 
+    testWidgets(
+      'stehen knapp unter der Stapel-Schwelle mit 30:00 nebeneinander '
+      'ohne Überlauf',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          fixture.restSettings.emit(
+            const TrainingRestSettings(
+              warmupRestSeconds: 1800,
+              normalRestSeconds: 1800,
+            ),
+          );
+          await pumpSheet(tester, fixture, textScale: 1.25, width: 320);
+
+          await tester.ensureVisible(normalKey());
+          await tester.pumpAndSettle();
+          expect(find.textContaining('30:00'), findsWidgets);
+          expect(
+            tester.getTopLeft(warmupKey()).dy,
+            tester.getTopLeft(normalKey()).dy,
+          );
+          expect(tester.getRect(normalKey()).right, lessThanOrEqualTo(320));
+          expect(tester.takeException(), isNull);
+        });
+      },
+    );
+
     for (final scale in [1.3, 2.0]) {
       testWidgets('stehen bei Textgröße $scale untereinander ohne Überlauf', (
         tester,
