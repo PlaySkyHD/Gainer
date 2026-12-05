@@ -1,4 +1,5 @@
 using DotNet.Testcontainers.Configurations;
+using Gainer.Core.Access;
 using Gainer.Core.Security;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -94,7 +95,39 @@ internal static class PostgreSqlTestFixture
         await ExecuteAsync(server, $"CREATE DATABASE {Quote(TemplateDatabase)}");
         await using AppDbContext context = CreateContext(ConnectionString(server, TemplateDatabase, pooling: false));
         await context.Database.MigrateAsync();
+        await GrantHealthConsentToNewAccountsAsync(context);
         return server;
+    }
+
+    /// <summary>
+    /// Every API test outside the consent tests needs an account that agreed to the health-data notice, and accounts
+    /// are created in many places. A trigger in the template (never in a migration) gives each new account the current
+    /// consent; tests of the consent itself remove it with <see cref="RemoveHealthConsentAsync" />.
+    /// </summary>
+    private static Task<int> GrantHealthConsentToNewAccountsAsync(AppDbContext context) =>
+        context.Database.ExecuteSqlRawAsync(
+            $$"""
+            CREATE FUNCTION identity.test_grant_health_consent() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                INSERT INTO identity.health_consents ("UserId", "Version", "GrantedAtUtc")
+                VALUES (NEW."Id", {{HealthConsentPolicy.CurrentVersion}}, now())
+                ON CONFLICT ("UserId") DO NOTHING;
+                RETURN NEW;
+            END $$;
+            CREATE TRIGGER test_grant_health_consent AFTER INSERT ON identity.users
+                FOR EACH ROW EXECUTE FUNCTION identity.test_grant_health_consent();
+            """);
+
+    /// <summary>Removes the consent the template trigger gave the account, as for an account before the update.</summary>
+    public static async Task RemoveHealthConsentAsync(string connectionString, Guid userId)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            """DELETE FROM identity.health_consents WHERE "UserId" = @userId""",
+            connection);
+        command.Parameters.AddWithValue("userId", userId);
+        await command.ExecuteNonQueryAsync();
     }
 
     private static async Task ExecuteAsync(PostgreSqlContainer server, string sql)

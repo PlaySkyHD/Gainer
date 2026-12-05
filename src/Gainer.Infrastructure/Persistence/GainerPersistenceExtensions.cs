@@ -94,6 +94,8 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<ITrainingScheduleQueries, TrainingScheduleQueries>();
         builder.Services.AddScoped<IUserMemory, UserMemoryStore>();
         builder.Services.AddScoped<IAiConsents, AiConsentStore>();
+        builder.Services.AddScoped<IHealthConsents, HealthConsentStore>();
+        builder.Services.AddScoped<IAccountDeletionRequests, AccountDeletionRequestStore>();
         builder.Services.Configure<OpenAiProviderOptions>(builder.Configuration.GetSection(OpenAiProviderOptions.SectionName));
         builder.Services.AddHttpClient<IOpenAiResponsesProvider, OpenAiResponsesProvider>(client =>
             client.BaseAddress = new Uri(OpenAiBaseAddress))

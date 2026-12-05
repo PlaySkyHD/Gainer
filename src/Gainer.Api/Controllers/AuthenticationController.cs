@@ -14,6 +14,7 @@ namespace Gainer.Api.Controllers;
 
 /// <summary>Manages device sessions for privately provisioned accounts.</summary>
 [ApiController]
+[AllowWithoutHealthConsent]
 [Route(ApiConstants.Version1Route + "/auth")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class AuthenticationController(

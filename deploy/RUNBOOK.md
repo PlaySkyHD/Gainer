@@ -131,6 +131,8 @@ Externe Tester bekommen einen Build erst nach Apples Beta App Review. Weil Gaine
 
 - Eine eigene, nur dafür genutzte Mail-Adresse des Betreibers wählen, zum Beispiel einen Alias.
 - In der App unter Mehr → Kontoverwaltung einladen und den Link `/accept-invitation#token=…` auf einem eigenen Gerät annehmen. Ein starkes Passwort setzen und es nur im Passwortmanager und in App Store Connect hinterlegen.
+- Danach zeigt die App „Einwilligung Gesundheitsdaten“: „Einwilligen“ wählen, damit Apple die App nutzen kann. Ohne diese Einwilligung antworten alle Fachendpunkte mit `403 health_consent_required`. Die KI-Zustimmung bleibt dagegen aus (siehe unten).
+- Im Prüfkonto weder „Einwilligung widerrufen …“ noch „Konto löschen …“ ausprobieren: Beides sperrt das Konto sofort.
 - Das Konto nicht zum Admin machen und nie deaktivieren, solange Prüfungen laufen: Apple verlangt ein Demo-Konto, das nicht abläuft.
 
 #### 2. Nur Demodaten
@@ -168,6 +170,7 @@ Externe Tester bekommen einen Build erst nach Apples Beta App Review. Weil Gaine
   - Host-Webserver: ob und wie lange er Zugriffe mit IP-Adressen protokolliert.
 - Die Datenschutzseite sagt: „Die Gainer-Dienste schreiben kein Zugriffsprotokoll.“ Für den vorgelagerten Host-Caddy gilt, was in `GAINER_PRIVACY_TRANSFERS` steht: Schreibt er Zugriffslogs mit IP-Adressen (`log`-Direktive im Gainer-Block), nennt die Variable das samt Aufbewahrungsdauer. Bei einem Widerspruch zuerst die Variable anpassen.
 - Der eingereichte Build enthält die KI-Zustimmung. Ältere App-Versionen erhalten auf allen drei KI-Endpunkten 403 (`ai_consent_required`), bis in einer neuen Version zugestimmt wird.
+- Der eingereichte Build enthält die Einwilligung in Gesundheitsdaten (#644). Nach dem Deploy erhalten ältere App-Versionen auf allen Fachendpunkten und über MCP `403 health_consent_required` und synchronisieren nicht mehr, bis die Person eine neue Version installiert und dort einwilligt. Lokale Einträge und ausstehende Änderungen bleiben dabei erhalten. Backend und App deshalb aus demselben Release ausliefern und Tester vorab auf das Update hinweisen.
 
 #### 5. Externe Gruppe und Tester verwalten
 
@@ -179,7 +182,7 @@ Externe Tester bekommen einen Build erst nach Apples Beta App Review. Weil Gaine
 
 #### 6. Löschanfragen
 
-Löschanfragen von Testern kommen per Mail an den Betreiber und laufen über den Ablauf unter [Löschanfragen](#löschanfragen): deaktivieren, in der Kontoverwaltung endgültig löschen, mit der Textvorlage antworten.
+Löschanfragen von Testern kommen in der App (Mehr → Datenschutz → Konto löschen oder Widerruf der Einwilligung) oder per Mail an den Betreiber und laufen über den Ablauf unter [Löschanfragen](#löschanfragen).
 
 #### 7. Texte zum Kopieren
 
@@ -200,13 +203,13 @@ Gainer is a private fitness tracker for family and friends: strength training, c
 Review Notes (EN):
 
 ```text
-Gainer is a private app for a small group of family members and friends, distributed only via TestFlight. There is no public sign-up; accounts are created by invitation. Please sign in with the demo account provided above; it contains demo data only. The UI is in German. AI features (meal estimate from text or photo, nutrition label scan, muscle suggestion for custom exercises) send the photo or text to OpenAI only after the user agrees in a one-time consent dialog ("KI-Auswertung erlauben?"); consent can be revoked under 'Mehr → Datenschutz' (More → Privacy). Apple Health access is optional and is only requested when the user starts an import under Apple Health; the app works fully without it.
+Gainer is a private app for a small group of family members and friends, distributed only via TestFlight. There is no public sign-up; accounts are created by invitation. Please sign in with the demo account provided above; it contains demo data only. The UI is in German. AI features (meal estimate from text or photo, nutrition label scan, muscle suggestion for custom exercises) send the photo or text to OpenAI only after the user agrees in a one-time consent dialog ("KI-Auswertung erlauben?"); consent can be revoked under 'Mehr → Datenschutz' (More → Privacy). Account deletion can be requested in the app under 'Mehr → Datenschutz → Konto löschen' (More → Privacy → Delete account); the account is locked at once and the operator then deletes all of its data (Guideline 5.1.1(v)). Apple Health access is optional and is only requested when the user starts an import under Apple Health; the app works fully without it.
 ```
 
 Review Notes (DE):
 
 ```text
-Gainer ist eine private App für einen kleinen Kreis aus Familie und Freunden und wird nur über TestFlight verteilt. Es gibt keine öffentliche Registrierung; Konten entstehen per Einladung. Bitte melde dich mit dem oben hinterlegten Demo-Konto an, es enthält nur Demodaten. Die Oberfläche ist deutsch. KI-Funktionen (Mahlzeit-Schätzung aus Text oder Foto, Etiketten-Scan, Muskelvorschlag für eigene Übungen) senden Foto oder Text erst nach einer einmaligen Zustimmung („KI-Auswertung erlauben?“) an OpenAI; die Zustimmung lässt sich unter ‚Mehr → Datenschutz‘ widerrufen. Apple Health ist optional und wird erst beim Start eines Imports unter Apple Health angefragt; die App funktioniert ohne.
+Gainer ist eine private App für einen kleinen Kreis aus Familie und Freunden und wird nur über TestFlight verteilt. Es gibt keine öffentliche Registrierung; Konten entstehen per Einladung. Bitte melde dich mit dem oben hinterlegten Demo-Konto an, es enthält nur Demodaten. Die Oberfläche ist deutsch. KI-Funktionen (Mahlzeit-Schätzung aus Text oder Foto, Etiketten-Scan, Muskelvorschlag für eigene Übungen) senden Foto oder Text erst nach einer einmaligen Zustimmung („KI-Auswertung erlauben?“) an OpenAI; die Zustimmung lässt sich unter ‚Mehr → Datenschutz‘ widerrufen. Die Löschung des Kontos lässt sich in der App unter ‚Mehr → Datenschutz → Konto löschen‘ anstoßen; das Konto wird sofort gesperrt, und der Betreiber löscht danach alle Daten (Guideline 5.1.1(v)). Apple Health ist optional und wird erst beim Start eines Imports unter Apple Health angefragt; die App funktioniert ohne.
 ```
 
 ### Automatic TestFlight refresh
@@ -262,6 +265,8 @@ The GitHub workflow `admin-exercise-muscles.yml` has been removed. The command s
 ### Löschanfragen
 
 Ein Admin löscht ein Konto in der App unter Mehr → Kontoverwaltung. Gelöscht werden nur deaktivierte fremde Konten; die Löschung zeigt keine Fitnessdaten. Es gibt keinen Server-Befehl dafür.
+
+**Anfragen aus der App:** Wählt eine Person „Konto löschen …“ oder widerruft sie die Einwilligung in Gesundheitsdaten, sperrt Gainer das Konto sofort. Die Kontoverwaltung zeigt es oben mit „Löschung angefordert“ und dem Grund (`deletion_requested` bzw. `consent_withdrawn`), und Admins sehen in der App den Hinweis „1 Konto wartet auf Löschung“. Solche Konten zeitnah löschen: Schritt 1 und 2 entfallen, weil die Anfrage aus der angemeldeten App kam und das Konto schon gesperrt ist; weiter mit Schritt 3. Die Zeile mit Datum und Grund aus der Kontoverwaltung vor dem Löschen notieren, sie ersetzt die beantwortete Mail in der Löschliste. Eine Antwort-Mail ist optional. Reaktiviert ein Admin das Konto stattdessen, verschwindet die Markierung, und die Person muss erneut einwilligen.
 
 1. **Anfrage prüfen:** Die Mail muss von der Adresse des Kontos kommen. Sonst nur an diese Adresse zurückfragen und nichts löschen.
 2. **Deaktivieren:** In der Kontoverwaltung den Schalter des Kontos ausschalten. Die Geräte der Person zeigen dann „Dieses Konto ist gesperrt.“

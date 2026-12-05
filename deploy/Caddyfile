@@ -80,6 +80,8 @@
             <li>Persönliche Daten: Geburtsdatum, Größe, Geschlecht, Maximal- und Ruhepuls.</li>
             <li>Körperziele, Einträge im Gedächtnis des Assistenten und, nur wenn du sie verbindest, deine Strava-Verbindung.</li>
             <li>KI-Zustimmung: Fassung des Hinweises, dem du zugestimmt hast, und Zeitpunkt deiner Zustimmung. Bei einem Widerruf löscht Gainer diesen Eintrag.</li>
+            <li>Einwilligung in die Verarbeitung von Gesundheitsdaten: Fassung des Hinweises, dem du zugestimmt hast, Zeitpunkt deiner Einwilligung und gegebenenfalls Zeitpunkt deines Widerrufs.</li>
+            <li>Löschanfrage: ob du die Löschung deines Kontos angefordert oder deine Einwilligung widerrufen hast, mit Zeitpunkt.</li>
             </ul>
 
             <h2>Rechtsgrundlagen</h2>
@@ -88,12 +90,14 @@
             <li>Begrenzung der Anfragen mit deiner IP-Adresse: Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist der Schutz vor Missbrauch und Überlastung. Dieser Verarbeitung kannst du widersprechen.</li>
             <li>KI-Funktionen: deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du in der App erteilst und unter Mehr → Datenschutz widerrufst.</li>
             <li>Strava und KI-Assistenten über MCP: Diese Verbindungen laufen nur, wenn du sie selbst einrichtest.</li>
-            <li>Gesundheitsdaten: Gewicht, Körperfett, Schlaf, Puls und ähnliche Werte gibst du freiwillig ein oder gibst sie aus Apple Health frei. Eine ausdrückliche Einwilligung in der App ist geplant.</li>
+            <li>Gesundheitsdaten wie Gewicht, Körperfett, Schlaf, Ruhepuls, HRV, Herzfrequenz und Ernährung: deine ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO, die du in der App erteilst. Ohne sie kannst du Gainer nicht nutzen.</li>
             </ul>
 
             <h2>Einwilligung und Widerruf</h2>
             <p>Du kannst eine Einwilligung jederzeit für die Zukunft widerrufen. Die Verarbeitung vor deinem Widerruf bleibt dadurch rechtmäßig.</p>
             <p>Deine Zustimmung zur KI-Auswertung widerrufst du in der App unter Mehr → Datenschutz.</p>
+            <p>Vor der Nutzung fragt die App nach deiner ausdrücklichen Einwilligung in die Verarbeitung deiner Gesundheitsdaten. Gainer speichert dazu die Fassung des Hinweises und den Zeitpunkt. Du widerrufst sie in der App unter Mehr → Datenschutz. Widerrufst du sie, sperrt Gainer dein Konto sofort, und der Betreiber löscht es. Gainer ist nur für Volljährige.</p>
+            <p>Unter Mehr → Datenschutz → Konto löschen forderst du die Löschung deines Kontos an. Gainer sperrt dein Konto dann sofort, und der Betreiber löscht es mit allen Daten.</p>
             <p>Wenn du eine MCP- oder Strava-Verbindung trennst, stoppt Gainer weitere Zugriffe beziehungsweise Übertragungen über diese Verbindung. Bereits übertragene Daten werden dadurch beim jeweiligen Anbieter nicht automatisch gelöscht.</p>
 
             <h2>IP-Adressen</h2>
@@ -108,7 +112,7 @@
             <li>Deine Daten bleiben gespeichert, bis dein Konto gelöscht wird.</li>
             <li>Gelöschte Trainings werden zunächst nur als gelöscht markiert. Abgelaufene Sitzungen und Einladungen verschwinden nicht sofort.</li>
             <li>Backups: Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.</li>
-            <li>Die Löschung deines Kontos kannst du per E-Mail beantragen. Der Betreiber löscht dann dein Konto mit allen Daten auf dem Gainer-Server.</li>
+            <li>Die Löschung deines Kontos kannst du in der App unter Mehr → Datenschutz → Konto löschen oder per E-Mail beantragen. Der Betreiber löscht dann dein Konto mit allen Daten auf dem Gainer-Server.</li>
             <li>Sicherungen enthalten deine Daten danach noch bis zu 12 Monate. Nach einer Wiederherstellung aus einer Sicherung führt der Betreiber die Löschung erneut aus.</li>
             <li>Nach der Löschung bleibt nur die zufällige Kennung deines Kontos mit den Prüfwerten deiner Anmeldungen bis zu 90 Tage gespeichert, damit deine Geräte ihre lokale Kopie löschen können.</li>
             </ul>

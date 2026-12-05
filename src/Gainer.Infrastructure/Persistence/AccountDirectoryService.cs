@@ -8,7 +8,8 @@ using IdentityStore = Microsoft.AspNetCore.Identity.EntityFrameworkCore.Identity
 namespace Gainer.Infrastructure.Persistence;
 
 /// <summary>
-/// Reads only the Identity fields needed by account operators. It sees the Identity tables only, never fitness data.
+/// Reads only the Identity fields needed by account operators and time and reason of a deletion request. It never reads
+/// fitness data.
 /// </summary>
 public sealed class AccountDirectoryService(IdentityStore database) : IAccountDirectoryService
 {
@@ -17,9 +18,9 @@ public sealed class AccountDirectoryService(IdentityStore database) : IAccountDi
         CancellationToken cancellationToken = default)
     {
         IQueryable<Guid> operatorIds = AccountOperatorQueries.OperatorIds(database);
+        IQueryable<AccountDeletionRequest> requests = DeletionRequests();
         var rows = await database.Users
             .AsNoTracking()
-            .OrderBy(user => user.NormalizedEmail)
             .Select(user => new
             {
                 user.Id,
@@ -27,7 +28,16 @@ public sealed class AccountDirectoryService(IdentityStore database) : IAccountDi
                 user.IsActive,
                 user.EmailConfirmed,
                 IsAccountOperator = operatorIds.Contains(user.Id),
+                Request = requests
+                    .Where(request => request.UserId == user.Id)
+                    .Select(request => new { request.Reason, request.RequestedAtUtc })
+                    .FirstOrDefault(),
+                user.NormalizedEmail,
             })
+            // Marked accounts first, oldest request first; then the rest by email.
+            .OrderBy(row => row.Request == null)
+            .ThenBy(row => row.Request!.RequestedAtUtc)
+            .ThenBy(row => row.NormalizedEmail)
             .ToListAsync(cancellationToken);
         return rows
             .Select(row => new AccountIdentitySummary(
@@ -35,9 +45,21 @@ public sealed class AccountDirectoryService(IdentityStore database) : IAccountDi
                 row.Email,
                 row.IsActive,
                 row.IsAccountOperator,
-                AccountOperatorQueries.StatusOf(row.EmailConfirmed, row.IsActive)))
+                AccountOperatorQueries.StatusOf(row.EmailConfirmed, row.IsActive),
+                row.Request is null
+                    ? null
+                    : new DateTimeOffset(DateTime.SpecifyKind(row.Request.RequestedAtUtc, DateTimeKind.Utc)),
+                row.Request?.Reason))
             .ToList();
     }
+
+    /// <inheritdoc />
+    public Task<int> CountDeletionRequestsAsync(CancellationToken cancellationToken = default) =>
+        DeletionRequests().CountAsync(cancellationToken);
+
+    // Across accounts on purpose: only reason and time leave these queries.
+    private IQueryable<AccountDeletionRequest> DeletionRequests() =>
+        database.Set<AccountDeletionRequest>().AsNoTracking().IgnoreQueryFilters();
 
     /// <inheritdoc />
     public Task<bool> IsActiveAccountOperatorAsync(Guid accountId, CancellationToken cancellationToken = default) =>

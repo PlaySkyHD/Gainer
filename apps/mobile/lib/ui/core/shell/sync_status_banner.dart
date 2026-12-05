@@ -119,6 +119,72 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
   }
 }
 
+/// Hinweis für Admins der Kontoverwaltung über den Tabs, solange Konten auf
+/// ihre Löschung warten. „Ansehen“ öffnet die Kontoverwaltung. Bei 0 bleibt
+/// der Aufbau gleich, damit die Tabs ihren Zustand behalten.
+class DeletionRequestsBanner extends StatelessWidget {
+  const DeletionRequestsBanner({
+    required this.count,
+    required this.onOpen,
+    required this.child,
+    super.key,
+  });
+
+  final ValueListenable<int> count;
+  final VoidCallback onOpen;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: count,
+      builder: (context, count, child) {
+        final media = MediaQuery.of(context);
+        final show = count > 0;
+        return Column(
+          children: [
+            if (show)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  GainerSpacing.m,
+                  media.padding.top + GainerSpacing.xs,
+                  GainerSpacing.m,
+                  GainerSpacing.xs,
+                ),
+                child: _WarningActionCard(
+                  key: const ValueKey('deletion-requests-banner'),
+                  title: deletionRequestsTitle(count),
+                  subtitle: 'Lösche sie in der Kontoverwaltung.',
+                  liveRegion: true,
+                  button: GainerPillButton(
+                    key: const ValueKey('deletion-requests-open'),
+                    label: 'Ansehen',
+                    variant: GainerPillVariant.tonal,
+                    onPressed: onOpen,
+                  ),
+                ),
+              )
+            else
+              const SizedBox.shrink(),
+            Expanded(
+              child: MediaQuery(
+                data: show ? media.removePadding(removeTop: true) : media,
+                child: child!,
+              ),
+            ),
+          ],
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// „1 Konto wartet auf Löschung“, „3 Konten warten auf Löschung“.
+String deletionRequestsTitle(int count) => count == 1
+    ? '1 Konto wartet auf Löschung'
+    : '$count Konten warten auf Löschung';
+
 /// Der Server hat Daten, die diese App-Version nicht kennt. Lokale Änderungen
 /// bleiben gespeichert; nach dem Update geht der Sync weiter.
 class _UpgradeCard extends StatelessWidget {

@@ -56,6 +56,14 @@ public sealed class AccountStatusService(
             await deviceSessions.RevokeAllAsync(accountId, CancellationToken.None);
             await deviceSessions.RemoveExpiredSignalsAsync(CancellationToken.None);
         }
+        else
+        {
+            // Reactivated: the operator settled the deletion request, so lists and the banner stop counting it.
+            await database.Set<AccountDeletionRequest>()
+                .IgnoreQueryFilters()
+                .Where(request => request.UserId == accountId)
+                .ExecuteDeleteAsync(CancellationToken.None);
+        }
 
         await transaction.CommitAsync(CancellationToken.None);
         return AccountChangeResult.Changed;

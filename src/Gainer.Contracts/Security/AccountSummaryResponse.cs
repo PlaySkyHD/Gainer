@@ -9,9 +9,18 @@ namespace Gainer.Contracts.Security;
 /// <c>active</c>, <c>pending</c> (invitation not accepted yet) or <c>deactivated</c>. Always set by the server; optional
 /// only for older clients.
 /// </param>
+/// <param name="DeletionRequestedAt">When the locked account asked for deletion, otherwise null.</param>
+/// <param name="DeletionRequestReason">
+/// <c>consent_withdrawn</c> or <c>deletion_requested</c> while the account is marked for deletion, otherwise null.
+/// </param>
 public sealed record AccountSummaryResponse(
     Guid AccountId,
     string Email,
     bool IsActive,
     bool? IsAccountOperator = null,
-    string? Status = null);
+    string? Status = null,
+    DateTimeOffset? DeletionRequestedAt = null,
+    string? DeletionRequestReason = null);
+
+/// <summary>Number of accounts marked for deletion that the operator still has to delete.</summary>
+public sealed record DeletionRequestCountResponse(int Count);

@@ -617,6 +617,17 @@ class SyncRepository implements MobileSyncActions {
       await _pushClaimed(syncing, clientId, waiting);
       return (attempted: true, pushed: true, stopState: null);
     } on ApiException catch (error) {
+      // Ohne Einwilligung in die Verarbeitung von Gesundheitsdaten wartet
+      // der Eintrag: kein Konflikt, kein Backoff. Der Lauf bricht ab und die
+      // App sendet nach der Einwilligung erneut.
+      if (isHealthConsentRequired(error)) {
+        await _markStatuses(
+          {LocalMutationStatus.syncing},
+          LocalMutationStatus.pending,
+          error.code,
+        );
+        rethrow;
+      }
       final shouldStop = await _handlePushError(syncing, error, timestamp);
       return (attempted: true, pushed: false, stopState: shouldStop);
     }
