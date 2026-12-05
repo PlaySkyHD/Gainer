@@ -25,7 +25,7 @@ class RunWithRetroEntryTests(unittest.TestCase):
 
     def test_entry_paragraph_names_files_and_reuse(self):
         paragraph, _, _ = entry_paragraph()
-        for term in ("`CLAUDE.md`", "`AGENTS.md`", "automatisch geladen", "existierende Dateien", "bereits gelesene Fassungen"):
+        for term in ("`CLAUDE.md`", "`AGENTS.md`", "automatisch geladen", "existierende Dateien", "bereits gelesene oder automatisch geladene Fassungen"):
             with self.subTest(term=term):
                 self.assertIn(term, paragraph)
 
