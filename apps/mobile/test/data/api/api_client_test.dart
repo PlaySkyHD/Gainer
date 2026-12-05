@@ -584,6 +584,63 @@ void main() {
       }
     });
 
+    test('a rejected invitation keeps status and stable code, even without a problem body', () async {
+      final server = await _TestApiServer.start((request) async {
+        final body = jsonDecode(
+          await utf8.decoder.bind(request).join(),
+        ) as Map<String, dynamic>;
+        if (body['password'] == 'abcdef') {
+          request.response
+            ..statusCode = HttpStatus.badRequest
+            ..headers.contentType = ContentType('application', 'problem+json')
+            ..write(
+              jsonEncode({
+                'title': 'Server-Text',
+                'status': 400,
+                'code': 'password_invalid',
+              }),
+            );
+          return request.response.close();
+        }
+        // Wie ein vorgeschalteter Proxy: 429 ohne auswertbaren Body.
+        request.response
+          ..statusCode = HttpStatus.tooManyRequests
+          ..headers.contentType = ContentType.html
+          ..write('<html>Too Many Requests</html>');
+        return request.response.close();
+      });
+      final api = ApiClient(
+        configuration: ApiConfiguration(
+          apiOrigin: server.origin,
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+
+      try {
+        await expectLater(
+          api.acceptInvitation(
+            const ApiAcceptInvitationRequest(token: 't', password: 'abcdef'),
+          ),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.statusCode, 'statusCode', 400)
+                .having((e) => e.code, 'code', 'password_invalid'),
+          ),
+        );
+        await expectLater(
+          api.acceptInvitation(
+            const ApiAcceptInvitationRequest(token: 't', password: 'Abc1!x'),
+          ),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'statusCode', 429),
+          ),
+        );
+      } finally {
+        api.close();
+        await server.close();
+      }
+    });
+
     test('passkey sign-in stores the device session and a cancelled sheet sends nothing', () async {
       final requests = <String>[];
       final server = await _TestApiServer.start((request) async {

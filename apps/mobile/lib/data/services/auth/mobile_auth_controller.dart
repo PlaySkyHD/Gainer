@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/models/access/invitation_password_policy.dart';
 import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
@@ -95,6 +96,10 @@ enum MobileAuthState { starting, signedOut, signedIn, offlineKnownUser }
 ApiClient _createDefaultApi(ApiConfiguration configuration) =>
     ApiClient(configuration: configuration);
 
+/// Wohin ein Fehler im Anmeldeformular gehört. Ein Feldfehler bleibt ein
+/// Misserfolg: [MobileAuthController.errorMessage] ist auch dann gesetzt.
+enum AuthErrorTarget { form, password }
+
 /// Owns the active account scope. A profile becomes available only after the
 /// API confirms its identity or after a valid secure checkpoint identifies a
 /// previously authenticated local profile. When the server rejects the device
@@ -164,6 +169,9 @@ class MobileAuthController extends ChangeNotifier
   MobileAuthState state = MobileAuthState.starting;
   AccountScope? account;
   String? errorMessage;
+
+  /// Ort von [errorMessage]; nur bei einem Fehler aussagekräftig.
+  AuthErrorTarget errorTarget = AuthErrorTarget.form;
   String? statusMessage;
   ApiClient? _api;
   LocalDatabase? _installationDatabase;
@@ -248,6 +256,7 @@ class MobileAuthController extends ChangeNotifier
 
   Future<void> login(String email, String password) async {
     errorMessage = null;
+    errorTarget = AuthErrorTarget.form;
     statusMessage = null;
     await _closeCurrentAccount();
     final api = _newApi();
@@ -277,6 +286,7 @@ class MobileAuthController extends ChangeNotifier
   /// Signs in with a passkey. Cancelling the system sheet changes nothing.
   Future<void> loginWithPasskey() async {
     errorMessage = null;
+    errorTarget = AuthErrorTarget.form;
     statusMessage = null;
     final api = _newApi();
     try {
@@ -345,7 +355,15 @@ class MobileAuthController extends ChangeNotifier
   void clearError() {
     if (errorMessage == null) return;
     errorMessage = null;
+    errorTarget = AuthErrorTarget.form;
     if (!_disposed) notifyListeners();
+  }
+
+  /// Entfernt nur einen Fehler am Passwortfeld, etwa sobald die Person das
+  /// Passwort bearbeitet. Formularfehler bleiben stehen.
+  void clearPasswordError() {
+    if (errorTarget != AuthErrorTarget.password) return;
+    clearError();
   }
 
   /// Token eines geöffneten Einladungslinks, bis die Anmeldung es
@@ -378,6 +396,7 @@ class MobileAuthController extends ChangeNotifier
   /// Server stellt keine Session aus; dann bittet die App um die Anmeldung.
   Future<void> acceptInvitation(String token, String password) async {
     errorMessage = null;
+    errorTarget = AuthErrorTarget.form;
     statusMessage = null;
     await _closeCurrentAccount();
     final api = _newApi();
@@ -400,12 +419,12 @@ class MobileAuthController extends ChangeNotifier
     } on InvitationAcceptedWithoutSessionException {
       _closeAcceptApi(api);
       statusMessage = _invitationAcceptedMessage;
-    } catch (_) {
+    } catch (error) {
       _closeAcceptApi(api);
       if (accepted) {
         statusMessage = _invitationAcceptedMessage;
       } else {
-        errorMessage = 'Die Einladung konnte nicht bestätigt werden. Prüfe den Link und versuche es erneut.';
+        _setInvitationError(error);
       }
     }
     if (!_disposed) notifyListeners();
@@ -413,6 +432,37 @@ class MobileAuthController extends ChangeNotifier
 
   static const _invitationAcceptedMessage =
       'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.';
+
+  /// Ordnet einen Fehler vor bestätigter Annahme nach Status und stabilem
+  /// Code zu. Servertexte erscheinen nie. Nach einem Verbindungs- oder
+  /// Serverfehler kann die Annahme trotzdem gelungen sein; die Texte sagen
+  /// deshalb nichts über das Token und nennen die Anmeldung als Ausweg.
+  void _setInvitationError(Object error) {
+    final (target, message) = switch (error) {
+      ApiException(statusCode: 429) => (
+        AuthErrorTarget.form,
+        'Zu viele Versuche. Bitte warte etwas und versuche es erneut.',
+      ),
+      ApiException(code: 'network_error') => (
+        AuthErrorTarget.form,
+        'Die Verbindung zum Server ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es erneut. Falls dein Konto bereits aktiviert wurde, melde dich an.',
+      ),
+      ApiException(statusCode: 400, code: 'password_invalid') => (
+        AuthErrorTarget.password,
+        'Das Passwort erfüllt die Anforderungen nicht. $invitationPasswordRules',
+      ),
+      ApiException(statusCode: 400, code: 'invalid_invitation') => (
+        AuthErrorTarget.form,
+        'Diese Einladung ist ungültig, abgelaufen oder wurde bereits benutzt. Bitte die einladende Person um eine neue Einladung. Falls dein Konto bereits aktiviert ist, melde dich an.',
+      ),
+      _ => (
+        AuthErrorTarget.form,
+        'Die Einladung konnte derzeit nicht bestätigt werden. Versuche es später erneut. Falls dein Konto bereits aktiviert wurde, melde dich an.',
+      ),
+    };
+    errorTarget = target;
+    errorMessage = message;
+  }
 
   void _closeAcceptApi(ApiClient api) {
     api.close();

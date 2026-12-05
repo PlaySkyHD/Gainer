@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\contracts\fixtures\invitation-password-policy.json" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Gainer.Api\Gainer.Api.csproj" />
     <ProjectReference Include="..\..\src\Gainer.AppHost\Gainer.AppHost.csproj" />
     <ProjectReference Include="..\..\src\Gainer.Infrastructure\Gainer.Infrastructure.csproj" />

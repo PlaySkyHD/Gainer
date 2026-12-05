@@ -137,6 +137,44 @@ public sealed class InvitationApiTests
     }
 
     [TestMethod]
+    public async Task RejectedPasswordKeepsTheInvitationForACorrectedRetry()
+    {
+        await using TestApplication test = await CreateApplicationAsync();
+        await CreateOperatorAsync(test.App);
+        using HttpClient client = CreateClient(test.App);
+        var operatorAuth = new TestSession();
+        await LoginAsync(client, operatorAuth, OperatorEmail, OperatorPassword);
+        InvitationResponse invitation = await IssueInvitationAsync(client, operatorAuth, "retry@example.test");
+        string token = ExtractToken(invitation.ActivationPath);
+        var anonymousAuth = new TestSession();
+
+        // Too weak for the Identity defaults the app shows (contracts/fixtures/invitation-password-policy.json).
+        using HttpResponseMessage weak = await SendMutationAsync(
+            client,
+            anonymousAuth,
+            "/api/v1/auth/invitations/accept",
+            new AcceptInvitationRequest(token, "abcdef"));
+        Assert.AreEqual(HttpStatusCode.BadRequest, weak.StatusCode);
+        Assert.AreEqual("password_invalid", await ProblemCodeAsync(weak));
+
+        using HttpResponseMessage corrected = await SendMutationAsync(
+            client,
+            anonymousAuth,
+            "/api/v1/auth/invitations/accept",
+            new AcceptInvitationRequest(token, "Abc1!x"));
+        Assert.AreEqual(HttpStatusCode.NoContent, corrected.StatusCode);
+        await LoginAsync(client, new TestSession(), "retry@example.test", "Abc1!x");
+
+        using HttpResponseMessage reused = await SendMutationAsync(
+            client,
+            anonymousAuth,
+            "/api/v1/auth/invitations/accept",
+            new AcceptInvitationRequest(token, "Abc1!x"));
+        Assert.AreEqual(HttpStatusCode.BadRequest, reused.StatusCode);
+        Assert.AreEqual("invalid_invitation", await ProblemCodeAsync(reused));
+    }
+
+    [TestMethod]
     public async Task AnonymousAcceptEndpointIsRateLimitedWithoutSharingTheLoginBudget()
     {
         await using TestApplication test = await CreateApplicationAsync();
@@ -407,6 +445,13 @@ public sealed class InvitationApiTests
         Assert.AreEqual(
             expected.RootElement.GetProperty("code").GetString(),
             actual.RootElement.GetProperty("code").GetString());
+    }
+
+    private async Task<string?> ProblemCodeAsync(HttpResponseMessage response)
+    {
+        using JsonDocument problem = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        return problem.RootElement.GetProperty("code").GetString();
     }
 
     private static string ExtractToken(string activationPath)
