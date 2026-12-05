@@ -247,10 +247,12 @@ class GitarCommentTests(unittest.TestCase):
 
     def test_ci_analysis_with_running_or_missing_checks_or_unread_sonar_stays_pending(self):
         running = [check("Issue linkage", status="in_progress", conclusion=None)]
-        sonar = {APP_KEY: pr_wait.SonarState(error="timed out")}
+        unread = {APP_KEY: pr_wait.SonarState(error="timed out")}
+        older = {APP_KEY: pr_wait.SonarState({"commit": {"sha": OLD}})}
         for name, snap in (("running", snapshot(checks=running, comments=[gitar(CI_ONLY)])),
                            ("missing", snapshot(checks=[], comments=[gitar(CI_ONLY)])),
-                           ("sonar", snapshot(sonar=sonar, comments=[gitar(CI_AND_REVIEW)]))):
+                           ("sonar unread", snapshot(sonar=unread, comments=[gitar(CI_AND_REVIEW)])),
+                           ("sonar pending", snapshot(sonar=older, comments=[gitar(APPROVED)]))):
             with self.subTest(name):
                 verdict, report, text, code = run(snap)
                 self.assertEqual((pr_wait.PENDING, 3), (verdict, code), text)
@@ -280,6 +282,10 @@ class GitarCommentTests(unittest.TestCase):
             "unknown section": APPROVED + "\n<details>\n<summary><b>Security</b></summary>\n\nLeak\n</details>\n",
             "extra text": APPROVED + "\nPlease also rename the helper.\n",
             "failed rule": APPROVED.replace("No rules evaluated", "1 rule failed"),
+            "rule without badge": APPROVED.replace("<b>Rules</b> <kbd>No rules evaluated</kbd>", "<b>Rules</b> 1 failed")
+            .replace("<kbd>Not enabled</kbd>", ""),
+            "nested badge": CI_AND_REVIEW.replace("<kbd>1 closed / 1 findings</kbd>",
+                                                  "<kbd>1 closed / 1 findings</kbd> <kbd><b>1 open</b></kbd>"),
             "boilerplate only": APPROVED[APPROVED.index(VERIFICATION_START):],
             "unbalanced": APPROVED_REVIEW.replace("</details>", ""),
             "quoted": "CI failed earlier; the <b>Code Review</b> said ✅ Approved, No issues found.",

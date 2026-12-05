@@ -406,6 +406,7 @@ class SectionParser(HTMLParser):
         elif tag == "summary":
             self.in_summary = True
         elif tag in ("b", "kbd"):
+            self.broken = self.broken or self.capture is not None  # a badge inside a badge is not a known form
             self.capture, self.buffer = tag, []
 
     def handle_endtag(self, tag):
@@ -476,7 +477,9 @@ def review_reason(section, _checks_failed):
 
 
 def verification_reason(section, _checks_failed):
-    return "" if set(all_badges(section)) <= NEUTRAL_VERIFICATION else None
+    """Neutral only when it shows badges and every one says that nothing was checked."""
+    badges = set(all_badges(section))
+    return "" if badges and badges <= NEUTRAL_VERIFICATION else None
 
 
 GITAR_SECTIONS = {
