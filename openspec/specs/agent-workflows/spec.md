@@ -402,7 +402,7 @@ Das Repository SHALL ein Skript `scripts/regenerate_migration.py` bereitstellen,
 - **THEN** bricht es mit einer Meldung ab, ohne Dateien zu ändern.
 
 ### Requirement: Von Sonar importierte CA-Regeln lokal melden
-Das Repository SHALL die Roslyn-Regeln CA1859, CA1861 und CA1869 sowie die MSTest-Analyzer-Regeln MSTEST0037, MSTEST0049 und MSTEST0068, die Sonar für `playskyhd_gainer_backend` als Verletzungen importiert, in `.editorconfig` für alle C#-Dateien mit Schweregrad `warning` konfigurieren, damit `dotnet build` mit `TreatWarningsAsErrors` sie vor dem Push meldet. Für generierte EF-Migrationen, die Sonar nicht analysiert, SHALL CA1861 ausgeschaltet bleiben.
+Das Repository SHALL die Roslyn-Regeln CA1822, CA1859, CA1861 und CA1869 sowie die MSTest-Analyzer-Regeln MSTEST0037, MSTEST0049 und MSTEST0068, die Sonar für `playskyhd_gainer_backend` als Verletzungen importiert, in `.editorconfig` für alle C#-Dateien mit Schweregrad `warning` konfigurieren, damit `dotnet build` mit `TreatWarningsAsErrors` sie vor dem Push meldet. Für generierte EF-Migrationen, die Sonar nicht analysiert, SHALL CA1822 und CA1861 ausgeschaltet bleiben.
 
 #### Scenario: Verletzung in einem Testprojekt
 - **GIVEN** eine Testmethode übergibt `new JsonSerializerOptions(JsonSerializerDefaults.Web)` direkt an `JsonSerializer.SerializeToElement`
@@ -418,6 +418,11 @@ Das Repository SHALL die Roslyn-Regeln CA1859, CA1861 und CA1869 sowie die MSTes
 - **GIVEN** eine neue EF-Migration enthält konstante Spaltenlisten wie `new[] { "UserId", "Date" }`
 - **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
 - **THEN** meldet der Build für diese Datei kein CA1861.
+
+#### Scenario: Instanzmethode ohne Instanzzugriff
+- **GIVEN** eine neue Klasse enthält `internal int Value() => 123;` als Instanzmethode, die keine Instanzmember nutzt
+- **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
+- **THEN** bricht der Build mit CA1822 ab, bevor Sonar `external_roslyn:CA1822` meldet; als `static` deklariert baut dieselbe Methode ohne Diagnose.
 
 ### Requirement: T3-Registrierung delegierter Delivery-Läufe
 Ein delegierter Delivery-Lauf ohne eigenen T3-Thread SHALL die PR-URL sofort, ohne Kanal spätestens in seiner Übergabe, an den Orchestrator melden, keine thread-gebundenen T3-PR-Tools aufrufen und nach dem PR-Wartefallback ohne T3 warten. Der Orchestrator SHALL den PR mit `link_pull_request` registrieren und keinen zusätzlichen Watch anlegen. Ein fehlgeschlagener T3-Aufruf im delegierten Lauf ist ein Umweg, kein Blocker.
