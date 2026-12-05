@@ -1,4 +1,5 @@
 """Offline checks for scripts/pr_wait.py: what blocks a PR, what is still pending, and the wait loop."""
+from contextlib import contextmanager
 import importlib.util
 import io
 from pathlib import Path
@@ -404,9 +405,124 @@ class ReadTests(unittest.TestCase):
         closed.assert_called_once()
 
 
+def running_snapshot():
+    return snapshot(checks=[check("Build and test", status="in_progress", conclusion=None)])
+
+
+class FakeClock:
+    """Time only moves when the loop sleeps or a simulated read takes time."""
+
+    def __init__(self):
+        self.now = 0
+        self.sleeps = []
+        self.starts = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def reads(self, *results, duration=0):
+        """Fetch stub: each read takes `duration` seconds; the last result repeats."""
+        queue = list(results)
+
+        def fetch(_repo, _number, _since=None):
+            self.starts.append(self.now)
+            self.now += duration(len(self.starts)) if callable(duration) else duration
+            result = queue.pop(0) if len(queue) > 1 else queue[0]
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        return fetch
+
+
 class CommandTests(unittest.TestCase):
     def args(self, *extra):
         return pr_wait.parse_args(["7", "--interval", "10", "--timeout", "1", *extra])
+
+    @contextmanager
+    def clocked(self, clock, fetch):
+        with patch.object(pr_wait, "fetch_snapshot", side_effect=fetch), \
+                patch.object(pr_wait.time, "monotonic", side_effect=clock.monotonic), \
+                patch.object(pr_wait.time, "sleep", side_effect=clock.sleep), \
+                patch.object(sys, "stderr", io.StringIO()), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+            yield out
+
+    def budget(self, interval=50):
+        return self.args("--since", SINCE, "--interval", str(interval))
+
+    def test_the_last_pause_is_cut_to_the_remaining_budget(self):
+        for interval, sleeps, starts in ((50, [50, 10], [0, 50, 60]), (90, [60], [0, 60])):
+            with self.subTest(interval=interval):
+                clock = FakeClock()
+                running = running_snapshot()
+                with self.clocked(clock, clock.reads(running)) as out:
+                    self.assertEqual(3, pr_wait.watch(self.budget(interval)))
+                self.assertEqual(sleeps, clock.sleeps)
+                self.assertEqual(starts, clock.starts)
+                self.assertIn("#7 pending", out.getvalue())
+
+    def test_read_failures_stop_at_the_deadline_without_another_retry(self):
+        clock = FakeClock()
+        with self.clocked(clock, clock.reads(OSError("down"))) as out:
+            self.assertEqual(2, pr_wait.watch(self.budget()))
+        self.assertEqual([0, 50, 60], clock.starts)
+        self.assertEqual([50, 10], clock.sleeps)
+        self.assertEqual("#7 not readable: down\n", out.getvalue())
+
+    def test_a_snapshot_that_outlasts_the_deadline_is_the_last_one(self):
+        running = running_snapshot()
+        conflict = snapshot(pr=pull(mergeable_state="dirty"))
+        for result, code, text in ((running, 3, "#7 pending"), (snapshot(), 0, "#7 ready"),
+                                   (conflict, 1, "#7 action"), (OSError("slow"), 2, "not readable: slow")):
+            with self.subTest(expected=code):
+                clock = FakeClock()
+                with self.clocked(clock, clock.reads(result, duration=61)) as out:
+                    self.assertEqual(code, pr_wait.watch(self.budget()))
+                self.assertEqual([0], clock.starts)
+                self.assertEqual([], clock.sleeps)
+                self.assertEqual(61, clock.now)
+                self.assertIn(text, out.getvalue())
+
+    def test_the_closing_snapshot_after_a_cut_pause_ends_the_wait(self):
+        running = running_snapshot()
+        for result, code, text in ((running, 3, "#7 pending"), (snapshot(), 0, "#7 ready"),
+                                   (OSError("slow"), 2, "#7 not readable: slow\n")):
+            with self.subTest(expected=code):
+                clock = FakeClock()
+                first_fast = clock.reads(running, result, duration=lambda n: 0 if n == 1 else 8)
+                with self.clocked(clock, first_fast) as out:
+                    self.assertEqual(code, pr_wait.watch(self.args("--since", SINCE, "--interval", "60")))
+                self.assertEqual([0, 60], clock.starts)
+                self.assertEqual([60], clock.sleeps)
+                self.assertEqual(68, clock.now)
+                self.assertTrue(out.getvalue().startswith(text))
+                self.assertEqual(1, out.getvalue().count("#7 "))
+
+    def test_the_failure_limit_still_ends_the_wait_before_the_deadline(self):
+        clock = FakeClock()
+        with self.clocked(clock, clock.reads(OSError("down"))) as out:
+            self.assertEqual(2, pr_wait.watch(self.args("--since", SINCE, "--timeout", "60")))
+        self.assertEqual(pr_wait.MAX_FAILED_POLLS, len(clock.starts))
+        self.assertIn("not readable: down", out.getvalue())
+
+    def test_every_attempt_uses_the_same_cursor(self):
+        seen = []
+        clock = FakeClock()
+        fetch = clock.reads(running_snapshot())
+
+        def recording(repo, number, since=None):
+            seen.append(since)
+            return fetch(repo, number, since)
+
+        with self.clocked(clock, recording):
+            pr_wait.watch(self.args("--interval", "20"))
+        self.assertEqual(4, len(seen))
+        self.assertEqual(1, len(set(seen)))
 
     def test_parse_targets_and_reject_bad_input(self):
         self.assertEqual(("x/y", 9), pr_wait.parse_target("https://github.com/x/y/pull/9", "o/r"))
@@ -446,10 +562,8 @@ class CommandTests(unittest.TestCase):
                 patch.object(sys, "stdout", new_callable=io.StringIO) as out:
             self.assertEqual(2, pr_wait.watch(self.args()))
         self.assertIn("not readable: down", out.getvalue())
-        pending = snapshot(checks=[])
-        with patch.object(pr_wait, "fetch_snapshot", return_value=pending), \
-                patch.object(pr_wait.time, "monotonic", side_effect=[0, 61]), \
-                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+        clock = FakeClock()
+        with self.clocked(clock, clock.reads(snapshot(checks=[]), duration=61)) as out:
             self.assertEqual(3, pr_wait.watch(self.args("--since", SINCE)))
         self.assertIn("pending: no checks reported", out.getvalue())
 
@@ -461,10 +575,13 @@ class CommandTests(unittest.TestCase):
             return snapshot(checks=running, comments=list(written), since=since)
 
         def wait(since):
-            with patch.object(pr_wait, "fetch_snapshot", side_effect=fake_fetch), \
-                    patch.object(pr_wait.time, "monotonic", side_effect=[0, 61]), \
-                    patch.object(sys, "stderr", io.StringIO()), \
-                    patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+            clock = FakeClock()
+
+            def slow_fetch(*args, **kwargs):
+                clock.now += 61
+                return fake_fetch(*args, **kwargs)
+
+            with self.clocked(clock, slow_fetch) as out:
                 return pr_wait.watch(self.args("--since", since)), out.getvalue()
 
         self.assertEqual(3, wait(SINCE)[0])

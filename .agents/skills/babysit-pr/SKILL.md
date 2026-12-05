@@ -89,9 +89,11 @@ carries everything you need. At the timeout it exits 3 with the pending list;
 that is never ready.
 
 If you must stay active instead, run short bounded foreground runs with
-`--timeout <minutes> --interval <seconds> --since <cursor>` that end, polls and
-network included, within your tool call's time limit; `--timeout` counts whole
-minutes, `--interval` seconds. If you do not know that limit, use
+`--timeout <minutes> --interval <seconds> --since <cursor>`; `--timeout` counts
+whole minutes, `--interval` seconds. Pauses stop at the timeout, then at most
+one closing snapshot read follows, whose network time varies. Keep the minutes
+plus that read within your tool call's time limit, as in watch-pull-request's
+foreground path. If you do not know that limit, use
 `--timeout 1 --interval 30`. If neither is possible, run `--once --since <cursor>` and
 hand back the waiting state with cursor and head.
 
