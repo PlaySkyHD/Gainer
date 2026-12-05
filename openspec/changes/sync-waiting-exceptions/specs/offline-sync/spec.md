@@ -2,7 +2,7 @@
 
 ### Requirement: Ein wartender Stand je Ressource
 
-Lokale Änderungen SHALL den noch nicht gesendeten Eintrag derselben Ressource ersetzen, sodass höchstens ein wartender Eintrag mit dem neuesten Stand übertragen wird. Bereits gesendete Einträge MUST unverändert bleiben. Änderungen des Nutzerprofils, der Pausenvorgaben, des Körperziels, wiederverwendbarer Mahlzeiten und des Zielplans MUST einzeln warten, weil ihr Body nicht der Arbeitskopie entspricht (ausdrücklich geänderte Felder, Übernahmemodus, erwartetes aktives Ziel oder Archivstatus).
+Lokale Änderungen SHALL den noch nicht gesendeten Eintrag derselben Ressource ersetzen, sodass höchstens ein wartender Eintrag mit dem neuesten Stand übertragen wird. Bereits gesendete Einträge MUST unverändert bleiben. Änderungen des Nutzerprofils, der Pausenvorgaben, des Körperziels, wiederverwendbarer Mahlzeiten und des Zielplans MUST einzeln warten. Bei den ersten vier entspricht der Body nicht der Arbeitskopie (geänderte Felder, Übernahmemodus, erwartetes aktives Ziel, Archivstatus).
 
 #### Scenario: Offline begonnen und beendet
 - **GIVEN** das Gerät ist offline

@@ -88,9 +88,13 @@ const _separatelyWaitingTypes = {
   'nutrition-target-schedule',
 };
 
-/// Alle Aggregattypen, die `lib/` als `…Type`-Konstante mit Literal deklariert.
+/// Alle Aggregattypen, die `lib/` als `…Type`-Konstante mit Literal deklariert,
+/// auch mit Typangabe oder Zeilenumbruch nach `=`. Ein Typ, der nur als
+/// Literal im Aufruf steht, fällt nicht auf.
 Set<String> _declaredAggregateTypes() {
-  final declaration = RegExp(r"const _?\w*Type = '([a-z][a-z-]*)';");
+  final declaration = RegExp(
+    r"const\s+(?:String\s+)?_?\w*Type\s*=\s*'([a-z][a-z-]*)'\s*;",
+  );
   return {
     for (final file in Directory('lib').listSync(recursive: true))
       if (file is File && file.path.endsWith('.dart'))
