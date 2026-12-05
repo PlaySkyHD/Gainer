@@ -5,10 +5,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 READINESS = ROOT / ".agents/skills/refinement-readiness.md"
 REFINEMENT = ROOT / ".agents/skills/refinement/SKILL.md"
+ENCODING = "utf-8"
 
 
 def external_tool_item():
-    lines = READINESS.read_text(encoding="utf-8").splitlines()
+    lines = READINESS.read_text(encoding=ENCODING).splitlines()
     matches = [line for line in lines if line.startswith("- Hängt ein erwartetes Ergebnis vom Verhalten eines Fremdwerkzeugs ab")]
     if len(matches) != 1:
         raise AssertionError(f"expected one external-tool item, found {len(matches)}")
@@ -37,7 +38,7 @@ class RefinementReadinessDocSourceTests(unittest.TestCase):
 
 def refinement_step(number):
     prefix = f"{number}. "
-    matches = [line for line in REFINEMENT.read_text(encoding="utf-8").splitlines() if line.startswith(prefix)]
+    matches = [line for line in REFINEMENT.read_text(encoding=ENCODING).splitlines() if line.startswith(prefix)]
     if len(matches) != 1:
         raise AssertionError(f"expected one step {number}, found {len(matches)}")
     return matches[0]
@@ -54,14 +55,15 @@ class RefinementDecisionSourceTests(unittest.TestCase):
             "ausdrückliche Nutzerentscheidung",
             "belegter bestehender Produktvertrag",
             "technische Ausgestaltung getrennt",
-            "unbeantwortete Empfehlung",
+            "Ein Agent-Vorschlag, das Ist-Verhalten",
+            "unbeantwortete Empfehlung ersetzt keine Nutzerentscheidung über eine neue Produktgrenze",
             "kein `ready` und kein Todo",
         ):
             with self.subTest(needle=needle):
                 self.assertIn(needle, step)
 
     def test_decision_check_is_not_duplicated_in_readiness_contract(self):
-        self.assertNotIn("Entscheidungsabgleich", READINESS.read_text(encoding="utf-8"))
+        self.assertNotIn("Entscheidungsabgleich", READINESS.read_text(encoding=ENCODING))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Entscheidungsabgleich im Refinement-Abschluss
-Schritt 6 von `refinement` SHALL jede materielle Entscheidung zu Scope, Speicherung/Sync, Agent-Zugriff und Nutzerbedienung auf ihre Quelle prüfen: Nutzerentscheidung oder belegter Produktvertrag. Technische Ausgestaltung SHALL getrennt stehen. Agent-Vorschlag, Ist-Verhalten oder unbeantwortete Empfehlung SHALL keine Nutzerentscheidung über eine neue Produktgrenze ersetzen; ohne Quelle bleibt die Frage offen, ohne ready und Todo.
+Schritt 6 von `refinement` SHALL jede materielle Entscheidung zu Scope, Speicherung/Sync, Agent-Zugriff und Nutzerbedienung auf ihre Quelle prüfen: ausdrückliche Nutzerentscheidung oder belegter bestehender Produktvertrag. Technische Ausgestaltung SHALL getrennt stehen. Agent-Vorschlag, Ist-Verhalten oder unbeantwortete Empfehlung SHALL keine Nutzerentscheidung über eine neue Produktgrenze ersetzen; ohne Quelle bleibt die Frage offen, ohne ready und Todo.
 
 #### Scenario: Bestehender lokaler Speicher bei Idee für synchronisierte Daten
 - **GIVEN** eine Idee für Daten, die geräteübergreifend nutzbar sein könnten, und eine bestehende rein lokale Speicherung im Ist-Code
