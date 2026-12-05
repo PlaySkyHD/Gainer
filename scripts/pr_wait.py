@@ -59,9 +59,20 @@ APPROVED_BADGE = "✅ Approved"
 CLOSED_MARK = "✅"
 RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
-CLEAN_REVIEW = ("No issues found", "No open issues found")
+# Whole known lines only: any further sentence keeps the comment as action.
+CLEAN_REVIEW = ("No issues found.", "No open issues found.")
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
-GITAR_BOILERPLATE = ("> [!TIP]", "> Comment ", "Was this helpful?")
+VERIFICATION_PARTS = frozenset({"Functional validation"})
+VERIFICATION_LINES = frozenset({
+    "Rules No rules evaluated",
+    "For more verification details, comment `gitar display:verbose`.",
+    "[Set up](https://docs.gitar.ai/features/functional-validation)",
+})
+GITAR_BOILERPLATE = frozenset({
+    "> [!TIP]",
+    "> Comment Gitar fix CI or enable auto-apply: gitar auto-apply:on",
+    "Was this helpful? React with 👍 / 👎 | [Gitar](https://gitar.ai)",
+})
 ACTIONS_APP = "github-actions"
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
 EXIT_CODES = {READY: 0, MERGED: 0, ACTION: 1, PENDING: 3}
@@ -449,6 +460,12 @@ def all_badges(section):
     return section.badges + section.body_badges + [badge for child in section.children for badge in all_badges(child)]
 
 
+def text_lines(section, nested=False):
+    """The non-empty text lines of a block, with those of its nested blocks when asked."""
+    lines = [line.strip() for line in section.text.splitlines() if line.strip()]
+    return lines + [line for child in section.children if nested for line in text_lines(child, nested)]
+
+
 def all_closed(section):
     return all(child.summary.strip().startswith(CLOSED_MARK) and all_closed(child) for child in section.children)
 
@@ -472,14 +489,16 @@ def review_reason(section, _checks_failed):
         closed, total = map(int, counters[0].groups())
         clean = 0 < total == closed and all_closed(section)
         return f"Code Review approved, all {total} findings closed" if clean else None
-    clean = not section.children and any(phrase in section.text for phrase in CLEAN_REVIEW)
+    clean = not section.children and section.text.strip().endswith(CLEAN_REVIEW)
     return "Code Review approved, no issues found" if clean else None
 
 
 def verification_reason(section, _checks_failed):
-    """Neutral only when it shows badges and every one says that nothing was checked."""
+    """Neutral only when it shows badges, every one says that nothing was checked, and all else is known text."""
     badges = set(all_badges(section))
-    return "" if badges and badges <= NEUTRAL_VERIFICATION else None
+    known = (set(text_lines(section, nested=True)) <= VERIFICATION_LINES
+             and all(child.title in VERIFICATION_PARTS for child in section.children))
+    return "" if known and badges and badges <= NEUTRAL_VERIFICATION else None
 
 
 GITAR_SECTIONS = {
@@ -496,8 +515,7 @@ def gitar_reason(body, checks_failed):
     root = parse_sections(body)
     if root is None:
         return None
-    loose = [line.strip() for line in root.text.splitlines() if line.strip()]
-    if not all(line.startswith(GITAR_BOILERPLATE) for line in loose):
+    if not set(text_lines(root)) <= GITAR_BOILERPLATE:
         return None
     reasons = [GITAR_SECTIONS.get(section.title, lambda *_: None)(section, checks_failed)
                for section in root.children]

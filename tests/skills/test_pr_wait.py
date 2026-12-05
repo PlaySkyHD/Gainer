@@ -281,6 +281,9 @@ class GitarCommentTests(unittest.TestCase):
             "finding without counter": APPROVED_REVIEW.replace("</details>", REVIEW[REVIEW.index("<details>", 1):]),
             "unknown section": APPROVED + "\n<details>\n<summary><b>Security</b></summary>\n\nLeak\n</details>\n",
             "extra text": APPROVED + "\nPlease also rename the helper.\n",
+            "verdict mid sentence": APPROVED.replace("No issues found.", "No issues found in the docs, but a column drops."),
+            "tip with extra text": CI_AND_REVIEW.replace("gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"),
+            "verification text": APPROVED.replace("<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"),
             "failed rule": APPROVED.replace("No rules evaluated", "1 rule failed"),
             "rule without badge": APPROVED.replace("<b>Rules</b> <kbd>No rules evaluated</kbd>", "<b>Rules</b> 1 failed")
             .replace("<kbd>Not enabled</kbd>", ""),
