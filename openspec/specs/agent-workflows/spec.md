@@ -245,7 +245,7 @@ PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue ü
 - **THEN** scheitert der Lauf sichtbar, statt einen grünen Check zu erzeugen.
 
 ### Requirement: Designphase und belegte Refinement-Bereitschaft
-Refinement SHALL ein angemessenes fachliches und technisches Design mit Lösung, Entscheidungen, Verträgen und Umsetzungs-/Prüfplan veröffentlichen. Delivery und direkte Issue-Implementierung SHALL diese aktuelle Evidenz in beiden Modi vor Umsetzung prüfen. Status oder Label allein SHALL nicht genügen. Fehlende materielle Planung SHALL zurück ins Refinement führen, ohne Exploration innerhalb von Delivery.
+Refinement SHALL ein angemessenes fachliches und technisches Design mit Lösung, Entscheidungen, Verträgen und Umsetzungs-/Prüfplan veröffentlichen und geänderte Aussagen gegen die Hauptspecs aller Capabilities prüfen. Delivery und direkte Issue-Implementierung SHALL diese aktuelle Evidenz in beiden Modi vor Umsetzung prüfen. Status oder Label allein SHALL nicht genügen. Fehlende materielle Planung SHALL zurück ins Refinement führen, ohne Exploration innerhalb von Delivery.
 
 #### Scenario: Nur Todo ohne Design
 - **GIVEN** ein Issue steht auf Todo, aber enthält keine begründete Lösung oder umsetzbare Übergabe
@@ -266,6 +266,26 @@ Refinement SHALL ein angemessenes fachliches und technisches Design mit Lösung,
 - **GIVEN** eine kleine Korrektur hat ein kurzes, vollständiges Design mit Ursache, Lösung und passendem Prüfplan
 - **WHEN** der Readiness-Preflight läuft
 - **THEN** genügt dieser belegte Umfang ohne pauschale UI-Mockups oder Festlegung jeder lokalen Codeentscheidung.
+
+#### Scenario: Widerspruch außerhalb der genannten Capabilities
+- **GIVEN** ein Refinement beschließt, dass Backups gelöschte Daten bis zu 12 Monate enthalten, und nennt nur `account-access` und `operations`, während `ios-app` eine Backup-Höchstfrist ausschließt
+- **WHEN** Refinement die geänderte Aussage mit `git grep -n '<Begriff>' origin/main -- openspec/specs` sucht und Anforderungen samt Szenarien liest
+- **THEN** nennt der veröffentlichte Auftrag `ios-app` mit beiden betroffenen Anforderungen, ihren Szenarien und der nötigen Änderung und nimmt `ios-app` als Ziel-Capability auf.
+
+#### Scenario: Widerspruch auf main bereits behoben
+- **GIVEN** die Hauptspec beschreibt die beschlossene Aussage bereits
+- **WHEN** Refinement den Abgleich ausführt
+- **THEN** meldet es keinen offenen Widerspruch und hält den Abgleich als geprüft fest.
+
+#### Scenario: Formulierung ohne Vertragsänderung
+- **GIVEN** ein Issue formuliert einen Text um, ohne eine fachliche Aussage oder einen Verhaltensvertrag zu ändern
+- **WHEN** Refinement die Hauptspecs prüft
+- **THEN** verlangt der Auftrag keine Spec-Änderung; ein fehlender Treffer gilt als geprüft, aber nicht allein als Beleg für Widerspruchsfreiheit.
+
+#### Scenario: Widerspruch ohne bestätigte Entscheidung
+- **GIVEN** eine Hauptspec-Anforderung widerspricht der geplanten Änderung und keine Nutzerentscheidung klärt den Zielkonflikt
+- **WHEN** Refinement oder der Delivery-Preflight die Bereitschaft prüft
+- **THEN** ist das Issue nicht ready; Delivery liefert `blocked-needs-refinement`, ohne Specs umzuschreiben oder zu explorieren.
 
 ### Requirement: Wiederverwendbare Suche vor Issue-Veröffentlichung
 search-issue SHALL als read-only L1-Skill mehrere Suchvarianten, Status-/Label-Filter und Pagination für ein explizites Repository unterstützen. Er SHALL PRs ausschließen, Treffer deduplizieren und Suchgrenzen ausweisen. create-idea und retro SHALL ihn vor Veröffentlichungen zur Kandidatensuche verwenden; die fachliche Duplikatbewertung SHALL beim höheren Aufrufer bleiben.
