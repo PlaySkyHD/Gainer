@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Datenschutzartefakte bei geänderter Datenverarbeitung
-Ändert ein Issue Datenkategorien, Zwecke, externe Empfänger oder Weitergaben einschließlich MCP, Speicherung oder Speicherdauer, SHALL das Refinement-Design die Datenschutzerklärung in `deploy/Caddyfile` und je betroffenem iOS-Target dessen Privacy Manifest prüfen und jedes Artefakt anpassen oder seine Nichtbetroffenheit begründen. Das Review SHALL fehlende Prüfung oder falsche Angaben als Befund melden.
+Ändert ein Issue Datenkategorien, Zwecke, externe Empfänger oder Weitergaben einschließlich MCP, Speicherung oder Speicherdauer oder ändert es Required-Reason-APIs oder Tracking eines iOS-Targets, SHALL das Refinement-Design die Datenschutzerklärung in `deploy/Caddyfile` und je betroffenem iOS-Target dessen Privacy Manifest prüfen und jedes Artefakt anpassen oder seine Nichtbetroffenheit begründen. Das Review SHALL fehlende Prüfung oder falsche Angaben als Befund melden.
 
 #### Scenario: Neuer MCP-Empfänger für bestehende Daten
 - **GIVEN** ein Issue gibt bereits gespeicherte Daten über ein neues MCP-Tool an einen KI-Assistenten weiter
