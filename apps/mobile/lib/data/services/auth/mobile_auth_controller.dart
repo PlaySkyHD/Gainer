@@ -794,6 +794,47 @@ class MobileAuthController extends ChangeNotifier
     return (api, installDb);
   }
 
+  /// Einwilligung in die Verarbeitung von Gesundheitsdaten für das zu
+  /// öffnende Konto; nur im Speicher, mit dem Scope verworfen. Jede Antwort
+  /// `health_consent_required` dieser Sitzung setzt den Stand auf fehlend.
+  HealthConsentRepository _healthConsentFor(
+    ApiClient api, {
+    required bool online,
+    required int generation,
+    required void Function() onGranted,
+  }) {
+    final consent = HealthConsentRepository(
+      service: ApiHealthConsentService(api),
+      online: online,
+      openPrivacyPolicy: () =>
+          externalUrls.openExternalUrl(configuration.privacyPolicyUri),
+      onGranted: onGranted,
+    );
+    api.onHealthConsentRequired = () {
+      if (generation == _sessionGeneration) consent.markRequired();
+    };
+    return consent;
+  }
+
+  /// Nach der Einwilligung gehen wartende Änderungen hinaus, solange das
+  /// Konto noch dasselbe ist.
+  void _syncAfterConsent(int generation, AccountScope scope) {
+    if (identical(account, scope) && _sessionGeneration == generation) {
+      unawaited(scope.syncScheduler.onForeground());
+    }
+  }
+
+  /// Fehlt die Einwilligung, zeigt die App den Einwilligungsbildschirm.
+  /// Offline oder ohne Antwort bleibt der Stand unbekannt und blockiert
+  /// nichts.
+  static void _loadHealthConsent(
+    HealthConsentRepository consent, {
+    required bool online,
+  }) {
+    if (!online) return;
+    unawaited(consent.refresh().then<void>((_) {}, onError: (Object _) {}));
+  }
+
   Future<void> _openAccount(
     ApiSession session, {
     required bool online,
@@ -808,23 +849,12 @@ class MobileAuthController extends ChangeNotifier
     api.onSessionRejected = (reason) =>
         unawaited(_onSessionRejected(generation, reason));
     late final AccountScope nextScope;
-    bool isCurrent() =>
-        identical(account, nextScope) && _sessionGeneration == generation;
-    // Einwilligung in die Verarbeitung von Gesundheitsdaten; nur im
-    // Speicher, mit dem Scope verworfen. Nach der Einwilligung gehen
-    // wartende Änderungen hinaus.
-    final healthConsent = HealthConsentRepository(
-      service: ApiHealthConsentService(api),
+    final healthConsent = _healthConsentFor(
+      api,
       online: online,
-      openPrivacyPolicy: () =>
-          externalUrls.openExternalUrl(configuration.privacyPolicyUri),
-      onGranted: () {
-        if (isCurrent()) unawaited(nextScope.syncScheduler.onForeground());
-      },
+      generation: generation,
+      onGranted: () => _syncAfterConsent(generation, nextScope),
     );
-    api.onHealthConsentRequired = () {
-      if (generation == _sessionGeneration) healthConsent.markRequired();
-    };
     final identity = InstallationIdentityStore(installDb);
     final sync = SyncRepository(
       store: store,
@@ -996,13 +1026,7 @@ class MobileAuthController extends ChangeNotifier
     );
     account = nextScope;
     nextScope.nativeLifecycle.activate();
-    // Fehlt die Einwilligung, zeigt die App den Einwilligungsbildschirm.
-    // Ohne Antwort bleibt der Stand unbekannt und blockiert nichts.
-    if (online) {
-      unawaited(
-        healthConsent.refresh().then<void>((_) {}, onError: (Object _) {}),
-      );
-    }
+    _loadHealthConsent(healthConsent, online: online);
     // Admins sehen, wie viele Konten auf ihre Löschung warten.
     unawaited(refreshDeletionRequests());
     unawaited(nextScope.personalData.ready);
