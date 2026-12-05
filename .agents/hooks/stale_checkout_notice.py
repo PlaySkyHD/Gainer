@@ -132,16 +132,17 @@ def check():
 
 
 def main():
+    # SessionStart must never block a client: report failures as warnings and
+    # let the process end normally (exit 0) in every case.
     try:
         message = check()
     except (CheckError, OSError, ValueError) as error:
         warning = f"{UNCONFIRMED}: {error}"
         emit(f"{warning} Skills und Regeln aus diesem Arbeitsbaum gelten nicht als aktuell.", warning=warning)
-        return 0
+        return
     if message:
         emit(message)
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

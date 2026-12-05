@@ -89,7 +89,7 @@ class StaleCheckoutNoticeTests(unittest.TestCase):
         output = io.StringIO()
         with patch.object(sys, "stdin", stdin), patch.dict(os.environ, self.environment, clear=True), \
                 redirect_stdout(output):
-            self.assertEqual(0, hook.main())
+            hook.main()
         return output.getvalue()
 
     def start_in(self, cwd):
@@ -167,6 +167,14 @@ class StaleCheckoutNoticeTests(unittest.TestCase):
         with patch.object(hook.subprocess, "run", side_effect=fake_run):
             data = self.assert_warning(self.start_in(self.clone))
         self.assertIn(f"nach {hook.FETCH_TIMEOUT} s abgebrochen", data[SYSTEM])
+
+    def test_script_exits_zero_on_warning(self):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)], cwd=self.base, env=self.environment,
+            input="not json", capture_output=True, text=True, timeout=60, check=False,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assert_warning(result.stdout)
 
     def test_exhausted_total_budget_warns_before_client_timeout(self):
         self.assertLess(hook.TOTAL_BUDGET, 60)
