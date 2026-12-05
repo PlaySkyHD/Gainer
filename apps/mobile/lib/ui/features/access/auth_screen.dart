@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/services/auth/invitation_link.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
+import '../../../domain/models/access/invitation_password_policy.dart';
 import '../../core/components/components.dart';
 import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
@@ -29,6 +30,10 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _passkeyPending = false;
   bool _acceptingInvitation = false;
   String? _localError;
+
+  /// Zählt Absendeversuche, damit ein wiederholter Fehler erneut angesagt
+  /// wird.
+  int _attempts = 0;
 
   @override
   void initState() {
@@ -88,8 +93,11 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _login() async {
     if (_busy) return;
-    setState(() => _localError = null);
-    setState(() => _busy = true);
+    setState(() {
+      _localError = null;
+      _busy = true;
+      _attempts++;
+    });
     if (_acceptingInvitation) {
       final token = extractInvitationToken(_invitation.text);
       if (token.isEmpty) {
@@ -97,8 +105,12 @@ class _AuthScreenState extends State<AuthScreen> {
             'Gib einen gültigen Einladungscode oder Einladungslink ein.';
       } else {
         await widget.controller.acceptInvitation(token, _password.text);
+        // Auch ein Passwortfehler setzt `errorMessage`: Nur die tatsächliche
+        // Annahme verlässt den Einladungsmodus.
         if (mounted && widget.controller.errorMessage == null) {
           _leaveInvitationMode();
+        } else if (mounted && _passwordError != null) {
+          _passwordFocus.requestFocus();
         }
       }
     } else {
@@ -117,6 +129,25 @@ class _AuthScreenState extends State<AuthScreen> {
     _password.clear();
     _acceptingInvitation = false;
     _fromLink = false;
+  }
+
+  /// Fehler im Formularbereich; ein Passwortfehler steht am Feld.
+  String? get _formError {
+    if (_localError case final local?) return local;
+    final controller = widget.controller;
+    return controller.errorTarget == AuthErrorTarget.form
+        ? controller.errorMessage
+        : null;
+  }
+
+  String? get _passwordError {
+    final controller = widget.controller;
+    if (!_acceptingInvitation ||
+        _localError != null ||
+        controller.errorTarget != AuthErrorTarget.password) {
+      return null;
+    }
+    return controller.errorMessage;
   }
 
   Future<void> _loginWithPasskey() async {
@@ -200,27 +231,24 @@ class _AuthScreenState extends State<AuthScreen> {
                         placeholder: 'E-Mail-Adresse',
                         textInputAction: TextInputAction.next,
                       ),
-                    _AuthField(
-                      controller: _password,
-                      focusNode: _passwordFocus,
-                      obscureText: true,
-                      autofillHints: [
-                        _acceptingInvitation
-                            ? AutofillHints.newPassword
-                            : AutofillHints.password,
-                      ],
-                      placeholder: _acceptingInvitation
-                          ? 'Neues Passwort'
-                          : 'Passwort',
-                      onSubmitted: (_) => _login(),
-                    ),
+                    if (_acceptingInvitation)
+                      _newPasswordRow()
+                    else
+                      _AuthField(
+                        controller: _password,
+                        focusNode: _passwordFocus,
+                        obscureText: true,
+                        autofillHints: const [AutofillHints.password],
+                        placeholder: 'Passwort',
+                        onSubmitted: (_) => _login(),
+                      ),
                   ],
                 ),
-                if ((_localError ?? widget.controller.errorMessage)
-                    case final message?)
+                if (_formError case final message?)
                   GainerErrorText(
                     message,
                     key: const ValueKey('auth-error'),
+                    occurrence: _attempts,
                     padding: const EdgeInsets.only(top: 14),
                   ),
                 if (widget.controller.statusMessage case final message?)
@@ -285,6 +313,63 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  /// Passwortfeld der Einladung mit dauerhaftem Regelhinweis und dem
+  /// Feldfehler direkt darunter. VoiceOver liest die Regeln als Hinweis des
+  /// Felds; der sichtbare Text ist deshalb von der Semantik ausgenommen.
+  Widget _newPasswordRow() {
+    final colors = GainerDesign.colorsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          hint: invitationPasswordRules,
+          child: _AuthField(
+            controller: _password,
+            focusNode: _passwordFocus,
+            obscureText: true,
+            autofillHints: const [AutofillHints.newPassword],
+            placeholder: 'Neues Passwort',
+            onChanged: (_) {
+              // Die Korrektur beginnt: Der alte Feldfehler passt nicht mehr.
+              if (_passwordError == null) return;
+              setState(widget.controller.clearPasswordError);
+            },
+            onSubmitted: (_) => _login(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            0,
+            GainerSpacing.m,
+            GainerSpacing.s,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExcludeSemantics(
+                child: Text(
+                  invitationPasswordRules,
+                  key: const ValueKey('auth-password-rules'),
+                  style: GainerTypography.footnote.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ),
+              if (_passwordError case final message?)
+                GainerErrorText(
+                  message,
+                  key: const ValueKey('auth-password-error'),
+                  occurrence: _attempts,
+                  padding: const EdgeInsets.only(top: GainerSpacing.xs),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Öffnet die Datenschutzerklärung schon vor der Anmeldung.
   void _openPrivacyPolicy() {
     final controller = widget.controller;
@@ -317,6 +402,7 @@ class _AuthField extends StatelessWidget {
     this.autofillHints,
     this.obscureText = false,
     this.textInputAction,
+    this.onChanged,
     this.onSubmitted,
   });
 
@@ -327,6 +413,7 @@ class _AuthField extends StatelessWidget {
   final Iterable<String>? autofillHints;
   final bool obscureText;
   final TextInputAction? textInputAction;
+  final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -340,6 +427,7 @@ class _AuthField extends StatelessWidget {
       placeholder: placeholder,
       obscureText: obscureText,
       textInputAction: textInputAction,
+      onChanged: onChanged,
       onSubmitted: onSubmitted,
       style: GainerTypography.body.copyWith(color: colors.primaryText),
       placeholderStyle: GainerTypography.body.copyWith(

@@ -372,18 +372,12 @@ void main() {
     await tester.enterText(find.byType(CupertinoTextField).last, 'secret');
     await tester.tap(find.text('Einladung bestätigen'));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Die Einladung konnte nicht bestätigt werden'),
-      findsOneWidget,
-    );
+    expect(find.text(_invalidInvitationMessage), findsOneWidget);
 
     await tester.tap(find.text('Anmelden'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('Die Einladung konnte nicht bestätigt werden'),
-      findsNothing,
-    );
+    expect(find.text(_invalidInvitationMessage), findsNothing);
     expect(controller.errorMessage, isNull);
     expect(
       tester
@@ -393,6 +387,8 @@ void main() {
       isEmpty,
     );
   });
+
+  group('invitation password rules and errors', _passwordRuleTests);
 
   group('privacy policy link before sign-in', () {
     Future<_FakeExternalUrls> pumpAuth(
@@ -521,6 +517,282 @@ void main() {
   });
 }
 
+const _weakPassword = 'abcdef';
+const _rules =
+    'Mindestens 6 Zeichen, ein Großbuchstabe (A–Z), ein Kleinbuchstabe (a–z), eine Ziffer (0–9) und ein Sonderzeichen.';
+const _passwordInvalidMessage =
+    'Das Passwort erfüllt die Anforderungen nicht. $_rules';
+const _invalidInvitationMessage =
+    'Diese Einladung ist ungültig, abgelaufen oder wurde bereits benutzt. Bitte die einladende Person um eine neue Einladung. Falls dein Konto bereits aktiviert ist, melde dich an.';
+const _acceptedMessage =
+    'Einladung angenommen. Melde dich jetzt mit deinem neuen Konto an.';
+const _rulesKey = ValueKey('auth-password-rules');
+const _passwordErrorKey = ValueKey('auth-password-error');
+const _formErrorKey = ValueKey('auth-error');
+
+void _passwordRuleTests() {
+  Future<(MobileAuthController, List<_InviteApi>)> pumpInvitation(
+    WidgetTester tester, {
+    double textScale = 1,
+    Size size = const Size(390, 844),
+    Brightness brightness = Brightness.light,
+  }) async {
+    // Jede Annahme öffnet einen neuen Client.
+    final apis = <_InviteApi>[];
+    final controller = MobileAuthController(
+      configuration: MobileAppConfiguration(
+        api: Uri.parse('https://api.example.test'),
+      ),
+      apiFactory: (configuration) {
+        final api = _InviteApi(configuration);
+        apis.add(api);
+        return api;
+      },
+    );
+    addTearDown(controller.dispose);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      CupertinoApp(
+        theme: CupertinoThemeData(brightness: brightness),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            platformBrightness: brightness,
+          ),
+          child: child!,
+        ),
+        home: AuthScreen(controller: controller),
+      ),
+    );
+    await tester.tap(find.text('Einladung annehmen'));
+    await tester.pumpAndSettle();
+    return (controller, apis);
+  }
+
+  Finder tokenField() => find.byType(CupertinoTextField).first;
+  Finder passwordField() => find.byType(CupertinoTextField).last;
+  String fieldText(WidgetTester tester, Finder field) =>
+      tester.widget<CupertinoTextField>(field).controller!.text;
+
+  Future<void> confirm(WidgetTester tester) async {
+    final button = find.text('Einladung bestätigen');
+    await tester.scrollUntilVisible(
+      button,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> submitWeak(WidgetTester tester) async {
+    await tester.enterText(tokenField(), 'abc123');
+    await tester.enterText(passwordField(), _weakPassword);
+    await confirm(tester);
+  }
+
+  testWidgets('rules stand under the password before any submit', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpInvitation(tester);
+
+    expect(find.text(_rules), findsOneWidget);
+    final rules = tester.getRect(find.byKey(_rulesKey));
+    final field = tester.getRect(passwordField());
+    expect(rules.top, greaterThanOrEqualTo(field.bottom));
+    expect(rules.top - field.bottom, lessThan(8));
+    // VoiceOver liest die Regeln am Feld, nicht ein zweites Mal daneben.
+    expect(
+      tester.getSemantics(passwordField()),
+      matchesSemantics(
+        hint: _rules,
+        isTextField: true,
+        isObscured: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        isFocusable: true,
+        hasEnabledState: true,
+        isEnabled: true,
+      ),
+    );
+
+    await tester.tap(find.text('Anmelden'));
+    await tester.pumpAndSettle();
+    expect(find.text(_rules), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('a weak password shows the error at the field only', (
+    tester,
+  ) async {
+    await pumpInvitation(tester);
+    await submitWeak(tester);
+
+    expect(find.text(_passwordInvalidMessage), findsOneWidget);
+    expect(find.byKey(_passwordErrorKey), findsOneWidget);
+    expect(find.byKey(_formErrorKey), findsNothing);
+    expect(find.text('Server-Text, den die App nicht zeigt'), findsNothing);
+    final rules = tester.getRect(find.byKey(_rulesKey));
+    final error = tester.getRect(find.byKey(_passwordErrorKey));
+    expect(error.top, greaterThanOrEqualTo(rules.bottom));
+    expect(
+      error.bottom,
+      lessThan(tester.getRect(find.text('Einladung bestätigen')).top),
+    );
+    // Einladungsmodus, Werte und Fokus bleiben für die Korrektur.
+    expect(find.text('Einladung bestätigen'), findsOneWidget);
+    expect(fieldText(tester, tokenField()), 'abc123');
+    expect(fieldText(tester, passwordField()), _weakPassword);
+    expect(
+      tester.widget<CupertinoTextField>(passwordField()).focusNode?.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('editing the password clears its error; a retry succeeds', (
+    tester,
+  ) async {
+    final (controller, apis) = await pumpInvitation(tester);
+    await submitWeak(tester);
+
+    await tester.enterText(passwordField(), 'Abc1!x');
+    await tester.pump();
+    expect(find.byKey(_passwordErrorKey), findsNothing);
+    expect(controller.errorMessage, isNull);
+    expect(find.text(_rules), findsOneWidget);
+
+    await confirm(tester);
+
+    expect(apis.map((api) => api.acceptCalls), [1, 1]);
+    expect(apis.last.acceptedToken, 'abc123');
+    expect(find.text(_acceptedMessage), findsOneWidget);
+    expect(find.text('Einladung bestätigen'), findsNothing);
+    expect(fieldText(tester, passwordField()), isEmpty);
+  });
+
+  testWidgets('each failed attempt is announced once', (tester) async {
+    await pumpInvitation(tester);
+    await submitWeak(tester);
+    expect(tester.takeAnnouncements().map((a) => a.message), [
+      _passwordInvalidMessage,
+    ]);
+
+    await confirm(tester);
+    expect(tester.takeAnnouncements().map((a) => a.message), [
+      _passwordInvalidMessage,
+    ]);
+    expect(find.text(_passwordInvalidMessage), findsOneWidget);
+  });
+
+  testWidgets('switching to sign-in clears a password error', (tester) async {
+    final (controller, _) = await pumpInvitation(tester);
+    await submitWeak(tester);
+
+    await tester.tap(find.text('Anmelden'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_passwordInvalidMessage), findsNothing);
+    expect(controller.errorMessage, isNull);
+    expect(controller.errorTarget, AuthErrorTarget.form);
+    expect(find.text('E-Mail-Adresse'), findsOneWidget);
+  });
+
+  testWidgets('a new link replaces the token and clears old errors', (
+    tester,
+  ) async {
+    final (controller, _) = await pumpInvitation(tester);
+    await submitWeak(tester);
+
+    controller.receiveInvitation('fresh-token');
+    await tester.pumpAndSettle();
+
+    expect(find.text(_passwordInvalidMessage), findsNothing);
+    expect(controller.errorMessage, isNull);
+    expect(fieldText(tester, tokenField()), 'fresh-token');
+    expect(fieldText(tester, passwordField()), isEmpty);
+    expect(find.text(_rules), findsOneWidget);
+  });
+
+  // Tastaturhöhe wie beim Datenschutz-Link; 0 = keine Tastatur.
+  for (final (name, scale, size, brightness, keyboard) in [
+    ('text size 2', 2.0, const Size(390, 844), Brightness.light, 0.0),
+    (
+      'narrow, dark, text size 2',
+      2.0,
+      const Size(320, 568),
+      Brightness.dark,
+      0.0,
+    ),
+    ('narrow below stacking', 1.3, const Size(320, 568), Brightness.dark, 0.0),
+    (
+      'keyboard, text size 2',
+      2.0,
+      const Size(390, 844),
+      Brightness.dark,
+      336.0,
+    ),
+  ]) {
+    testWidgets('rules and error fit without overflow: $name', (tester) async {
+      await pumpInvitation(
+        tester,
+        textScale: scale,
+        size: size,
+        brightness: brightness,
+      );
+      if (keyboard > 0) {
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.showKeyboard(passwordField());
+        await tester.pumpAndSettle();
+      }
+      await submitWeak(tester);
+      expect(tester.takeException(), isNull);
+
+      final scrollable = find.byType(Scrollable).first;
+      for (final target in [
+        passwordField(),
+        find.byKey(_rulesKey),
+        find.byKey(_passwordErrorKey),
+      ]) {
+        await tester.scrollUntilVisible(target, 100, scrollable: scrollable);
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        final visibleBottom = size.height - keyboard;
+        final rect = tester.getRect(target);
+        expect(rect.top, greaterThanOrEqualTo(0), reason: '$target');
+        // Höher als der sichtbare Bereich (schmal und doppelte Schrift):
+        // Auch das Ende muss sich ins Bild scrollen lassen.
+        if (rect.bottom > visibleBottom) {
+          final position = tester.state<ScrollableState>(scrollable).position;
+          final delta = rect.bottom - visibleBottom;
+          expect(
+            position.pixels + delta,
+            lessThanOrEqualTo(position.maxScrollExtent),
+            reason: '$target',
+          );
+          position.jumpTo(position.pixels + delta);
+          await tester.pumpAndSettle();
+        }
+        expect(
+          tester.getRect(target).bottom,
+          lessThanOrEqualTo(visibleBottom),
+          reason: '$target',
+        );
+      }
+      await tester.scrollUntilVisible(
+        find.text('Einladung bestätigen'),
+        100,
+        scrollable: scrollable,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
 class _FakeExternalUrls implements ExternalUrlPlatform {
   _FakeExternalUrls(this.failure);
 
@@ -604,6 +876,14 @@ class _InviteApi extends ApiClient {
         statusCode: 400,
         code: 'invalid_invitation',
         message: 'invalid',
+      );
+    }
+    // Wie die Identity-Standards des Servers: zu schwach.
+    if (request.password == _weakPassword) {
+      throw const ApiException(
+        statusCode: 400,
+        code: 'password_invalid',
+        message: 'Server-Text, den die App nicht zeigt',
       );
     }
     acceptedToken = request.token;

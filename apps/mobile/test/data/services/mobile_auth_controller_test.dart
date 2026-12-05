@@ -23,6 +23,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('invitation links and admin role', _invitationAndRoleTests);
+  group('invitation acceptance errors', _invitationErrorTests);
 
   test(
     'a sign-in without a stored session is not restored at startup',
@@ -932,6 +933,202 @@ Future<LocalMutation> _untilProfileMutation(LocalSyncStore store) async {
   throw StateError('Keine Übernahme in der Outbox.');
 }
 
+const _passwordInvalidMessage =
+    'Das Passwort erfüllt die Anforderungen nicht. Mindestens 6 Zeichen, ein Großbuchstabe (A–Z), ein Kleinbuchstabe (a–z), eine Ziffer (0–9) und ein Sonderzeichen.';
+const _invalidInvitationMessage =
+    'Diese Einladung ist ungültig, abgelaufen oder wurde bereits benutzt. Bitte die einladende Person um eine neue Einladung. Falls dein Konto bereits aktiviert ist, melde dich an.';
+const _rateLimitedMessage =
+    'Zu viele Versuche. Bitte warte etwas und versuche es erneut.';
+const _networkMessage =
+    'Die Verbindung zum Server ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es erneut. Falls dein Konto bereits aktiviert wurde, melde dich an.';
+const _genericInvitationMessage =
+    'Die Einladung konnte derzeit nicht bestätigt werden. Versuche es später erneut. Falls dein Konto bereits aktiviert wurde, melde dich an.';
+
+void _invitationErrorTests() {
+  Future<(MobileAuthController, _FakeApiFactory)> signedOut() async {
+    final apiFactory = _FakeApiFactory();
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: {},
+      apiFactory: apiFactory,
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    return (controller, apiFactory);
+  }
+
+  final cases = <(String, Object, AuthErrorTarget, String)>[
+    (
+      '400 password_invalid targets the password field',
+      const ApiException(
+        statusCode: 400,
+        code: 'password_invalid',
+        message: 'Server says something else',
+      ),
+      AuthErrorTarget.password,
+      _passwordInvalidMessage,
+    ),
+    (
+      '400 invalid_invitation explains the link',
+      const ApiException(
+        statusCode: 400,
+        code: 'invalid_invitation',
+        message: 'Server detail',
+      ),
+      AuthErrorTarget.form,
+      _invalidInvitationMessage,
+    ),
+    (
+      '429 wins even without a problem body',
+      const ApiException(statusCode: 429, code: 'http_429', message: ''),
+      AuthErrorTarget.form,
+      _rateLimitedMessage,
+    ),
+    (
+      '429 wins over another code',
+      const ApiException(
+        statusCode: 429,
+        code: 'password_invalid',
+        message: 'x',
+      ),
+      AuthErrorTarget.form,
+      _rateLimitedMessage,
+    ),
+    (
+      'network errors suggest checking the connection',
+      const ApiException(
+        statusCode: null,
+        code: 'network_error',
+        message: 'Die API ist derzeit nicht erreichbar.',
+      ),
+      AuthErrorTarget.form,
+      _networkMessage,
+    ),
+    (
+      'server errors never show the server text',
+      const ApiException(
+        statusCode: 500,
+        code: 'internal_error',
+        message: 'NullReferenceException at Foo',
+      ),
+      AuthErrorTarget.form,
+      _genericInvitationMessage,
+    ),
+    (
+      'an unknown 400 code falls back to the generic text',
+      const ApiException(
+        statusCode: 400,
+        code: 'validation_failed',
+        message: 'Password too long',
+      ),
+      AuthErrorTarget.form,
+      _genericInvitationMessage,
+    ),
+    (
+      'an unreadable response falls back to the generic text',
+      const FormatException('Expected a JSON object from the API.'),
+      AuthErrorTarget.form,
+      _genericInvitationMessage,
+    ),
+  ];
+  for (final (name, error, target, message) in cases) {
+    test(name, () async {
+      final (controller, apiFactory) = await signedOut();
+      apiFactory.acceptError = error;
+
+      await controller.acceptInvitation('invite-token', 'abcdef');
+
+      expect(controller.errorMessage, message);
+      expect(controller.errorTarget, target);
+      expect(controller.statusMessage, isNull);
+      expect(controller.account, isNull);
+    });
+  }
+
+  test('a corrected password succeeds after a password error', () async {
+    final (controller, apiFactory) = await signedOut();
+    apiFactory.acceptError = const ApiException(
+      statusCode: 400,
+      code: 'password_invalid',
+      message: 'x',
+    );
+    await controller.acceptInvitation('invite-token', 'abcdef');
+    expect(controller.errorTarget, AuthErrorTarget.password);
+
+    try {
+      await controller.acceptInvitation('invite-token', 'Abc1!x');
+
+      expect(controller.errorMessage, isNull);
+      expect(controller.errorTarget, AuthErrorTarget.form);
+      expect(controller.state, MobileAuthState.signedIn);
+      expect(apiFactory.acceptRequests.map((r) => r.password), [
+        'abcdef',
+        'Abc1!x',
+      ]);
+    } finally {
+      await controller.logout();
+    }
+  });
+
+  test('clearPasswordError removes only a password field error', () async {
+    final (controller, apiFactory) = await signedOut();
+    apiFactory.acceptError = const ApiException(
+      statusCode: 400,
+      code: 'invalid_invitation',
+      message: 'x',
+    );
+    await controller.acceptInvitation('invite-token', 'Abc1!x');
+    controller.clearPasswordError();
+    expect(controller.errorMessage, _invalidInvitationMessage);
+
+    apiFactory.acceptError = const ApiException(
+      statusCode: 400,
+      code: 'password_invalid',
+      message: 'x',
+    );
+    await controller.acceptInvitation('invite-token', 'abcdef');
+    var notifications = 0;
+    controller.addListener(() => notifications++);
+    controller.clearPasswordError();
+    expect(controller.errorMessage, isNull);
+    expect(controller.errorTarget, AuthErrorTarget.form);
+    expect(notifications, 1);
+  });
+
+  test('clearError resets a password error and its target', () async {
+    final (controller, apiFactory) = await signedOut();
+    apiFactory.acceptError = const ApiException(
+      statusCode: 400,
+      code: 'password_invalid',
+      message: 'x',
+    );
+    await controller.acceptInvitation('invite-token', 'abcdef');
+
+    controller.clearError();
+
+    expect(controller.errorMessage, isNull);
+    expect(controller.errorTarget, AuthErrorTarget.form);
+  });
+
+  test('a sign-in error after a password error targets the form', () async {
+    final (controller, apiFactory) = await signedOut();
+    apiFactory.acceptError = const ApiException(
+      statusCode: 400,
+      code: 'password_invalid',
+      message: 'x',
+    );
+    await controller.acceptInvitation('invite-token', 'abcdef');
+
+    await controller.login('a@example.test', 'wrong');
+
+    expect(
+      controller.errorMessage,
+      'E-Mail-Adresse oder Passwort stimmen nicht.',
+    );
+    expect(controller.errorTarget, AuthErrorTarget.form);
+  });
+}
+
 void _invitationAndRoleTests() {
   test('a link waits as pending token until taken or discarded', () {
     final controller = _controller(
@@ -1232,6 +1429,9 @@ class _FakeApiFactory {
 
   /// Nach der Annahme scheitert die Bestätigung der neuen Session.
   bool failSessionAfterAccept = false;
+
+  /// Fehler, mit dem der Server die Annahme ablehnt; danach null.
+  Object? acceptError;
   final acceptRequests = <ApiAcceptInvitationRequest>[];
   bool rejectLogoutAll = false;
   int logoutAllCalls = 0;
@@ -1279,6 +1479,10 @@ class _FakeApiClient extends ApiClient {
     ApiAcceptInvitationRequest request,
   ) async {
     factory.acceptRequests.add(request);
+    if (factory.acceptError case final error?) {
+      factory.acceptError = null;
+      throw error;
+    }
     if (!factory.acceptStartsSession || !request.startSession) return null;
     factory.activeSession = factory.sessions[_accountB];
     if (factory.failSessionAfterAccept) {
