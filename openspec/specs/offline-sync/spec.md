@@ -219,7 +219,7 @@ Nach der ersten abgeschlossenen Übergabe MUST der Server eine direkte Übernahm
 
 ### Requirement: Ein wartender Stand je Ressource
 
-Lokale Änderungen SHALL den noch nicht gesendeten Eintrag derselben Ressource ersetzen, sodass höchstens ein wartender Eintrag mit dem neuesten Stand übertragen wird. Bereits gesendete Einträge MUST unverändert bleiben. Änderungen des Nutzerprofils MUST einzeln warten, weil jede ihre ausdrücklich geänderten Felder oder den Übernahmemodus trägt.
+Lokale Änderungen SHALL den noch nicht gesendeten Eintrag derselben Ressource ersetzen, sodass höchstens ein wartender Eintrag mit dem neuesten Stand übertragen wird. Bereits gesendete Einträge MUST unverändert bleiben. Änderungen des Nutzerprofils, der Pausenvorgaben, des Körperziels, wiederverwendbarer Mahlzeiten und des Zielplans MUST einzeln warten. Bei den ersten vier entspricht der Body nicht der Arbeitskopie (geänderte Felder, Übernahmemodus, erwartetes aktives Ziel, Archivstatus).
 
 #### Scenario: Offline begonnen und beendet
 - **GIVEN** das Gerät ist offline
@@ -235,6 +235,11 @@ Lokale Änderungen SHALL den noch nicht gesendeten Eintrag derselben Ressource e
 - **GIVEN** das Gerät ist offline
 - **WHEN** der Nutzer erst die Größe und danach den Ruhepuls im Profil ändert
 - **THEN** warten zwei Einträge, der erste nur mit der Größe, der zweite nur mit dem Ruhepuls
+
+#### Scenario: Zwei Änderungen der Pausenvorgaben
+- **GIVEN** das Gerät ist offline
+- **WHEN** der Nutzer erst die Pause nach Aufwärmsätzen und danach die nach normalen Sätzen ändert
+- **THEN** warten zwei Einträge mit je einem Feld, und nach dem Senden hat der Server beide Werte
 
 ### Requirement: Selbstheilung eindeutiger Konflikte
 
