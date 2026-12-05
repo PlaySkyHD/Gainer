@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:gainer_mobile/data/models/api/ai_consent_api_models.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
+import 'package:gainer_mobile/data/models/api/health_consent_api_models.dart';
 import 'package:gainer_mobile/data/models/api/strava_api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
@@ -13,6 +14,7 @@ import 'package:gainer_mobile/data/repositories/nutrition/api_nutrition_online_p
 import 'package:gainer_mobile/data/repositories/nutrition/bls_food_catalog.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/privacy/ai_consent_repository.dart';
+import 'package:gainer_mobile/data/repositories/privacy/health_consent_repository.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -300,6 +302,12 @@ Future<UiDesignFixture> createUiDesignFixture({
       online: richData,
       openPrivacyPolicy: () async {},
     ),
+    // Wie nach erteilter Einwilligung: Screenshots zeigen die App.
+    healthConsent: HealthConsentRepository(
+      service: FixtureHealthConsentService(),
+      online: richData,
+      openPrivacyPolicy: () async {},
+    ),
     personalData: personalData,
     bodyViewModel: body,
     training: trainingLog,
@@ -557,6 +565,23 @@ class FixtureAiConsentService implements AiConsentService {
 
   @override
   Future<void> revoke() async => granted = false;
+}
+
+/// Einwilligung in die Verarbeitung von Gesundheitsdaten im Speicher, ohne
+/// Server; erteilt.
+class FixtureHealthConsentService implements HealthConsentService {
+  final _current = ApiHealthConsent(
+    granted: true,
+    currentVersion: 1,
+    version: 1,
+    grantedAt: DateTime.utc(2026, 12, 1, 9),
+  );
+
+  @override
+  Future<ApiHealthConsent> status() async => _current;
+
+  @override
+  Future<ApiHealthConsent> grant(int version) async => _current;
 }
 
 class _FixtureExerciseCatalog implements ExerciseCatalogProvider {

@@ -10,6 +10,11 @@ import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 
+/// Merkmal eines Kontos, das auf die Löschung durch den Betreiber wartet.
+const deletionRequestedLabel = 'Löschung angefordert';
+const deletionReasonConsentWithdrawn = 'Einwilligung widerrufen';
+const deletionReasonOwnRequest = 'Auf eigenen Wunsch';
+
 class AccountOperatorScreen extends StatefulWidget {
   const AccountOperatorScreen({required this.controller, super.key});
 
@@ -506,8 +511,20 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       ApiAccountStatus.pending => 'Ausstehend',
       ApiAccountStatus.deactivated => 'Deaktiviert',
     };
-    return account.isAccountOperator ? 'Admin · $status' : status;
+    final described = account.isAccountOperator ? 'Admin · $status' : status;
+    if (!account.deletionRequested) return described;
+    return '$described · $deletionRequestedLabel'
+        '${_deletionReason(account.deletionRequestReason)}';
   }
+
+  static String _deletionReason(ApiDeletionRequestReason? reason) =>
+      switch (reason) {
+        ApiDeletionRequestReason.consentWithdrawn =>
+          ' · $deletionReasonConsentWithdrawn',
+        ApiDeletionRequestReason.deletionRequested =>
+          ' · $deletionReasonOwnRequest',
+        null => '',
+      };
 
   bool _isOwnAccount(ApiAccountSummary account) =>
       account.accountId.toLowerCase() ==

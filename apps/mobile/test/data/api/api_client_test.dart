@@ -1465,6 +1465,231 @@ void main() {
       }
     });
 
+    test('reads, grants and revokes the health consent', () async {
+      final requests = <String>[];
+      final bodies = <String>[];
+      var revokeConflict = false;
+      final server = await _TestApiServer.start((request) async {
+        requests.add('${request.method} ${request.uri.path}');
+        bodies.add(await utf8.decoder.bind(request).join());
+        final path = request.uri.path;
+        if (path == '/api/v1/sync/changes') {
+          request.response.statusCode = HttpStatus.forbidden;
+          return _json(request, {
+            'status': 403,
+            'code': 'health_consent_required',
+          });
+        }
+        if (path == '/api/v1/account-operator/accounts') {
+          return _jsonList(request, [
+            {
+              'accountId': '11111111-1111-4111-8111-111111111111',
+              'email': 'revoked@example.test',
+              'isActive': false,
+              'status': 'deactivated',
+              'deletionRequestedAt': '2026-12-05T08:30:00+00:00',
+              'deletionRequestReason': 'consent_withdrawn',
+            },
+            {
+              'accountId': '22222222-2222-4222-8222-222222222222',
+              'email': 'member@example.test',
+              'isActive': true,
+              'status': 'active',
+              'deletionRequestedAt': null,
+              'deletionRequestReason': null,
+            },
+          ]);
+        }
+        if (request.method == 'DELETE') {
+          if (revokeConflict) {
+            request.response.statusCode = HttpStatus.conflict;
+            return _json(request, {
+              'status': 409,
+              'code': 'last_account_operator',
+            });
+          }
+          request.response.statusCode = HttpStatus.noContent;
+          return request.response.close();
+        }
+        final granted = request.method == 'PUT';
+        return _json(request, {
+          'granted': granted,
+          'version': granted ? 2 : null,
+          'grantedAt': granted ? '2026-12-04T12:00:00+00:00' : null,
+          'revokedAt': granted ? null : '2026-12-01T10:00:00+00:00',
+          'currentVersion': 2,
+        });
+      });
+      final api = ApiClient(
+        configuration: ApiConfiguration(
+          apiOrigin: server.origin,
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+      var required = 0;
+      api.onHealthConsentRequired = () => required++;
+      try {
+        final initial = await api.getHealthConsent();
+        expect(initial.granted, isFalse);
+        expect(initial.version, isNull);
+        expect(initial.revokedAt, DateTime.utc(2026, 12, 1, 10));
+        expect(initial.currentVersion, 2);
+
+        final granted = await api.grantHealthConsent(2);
+        expect(granted.granted, isTrue);
+        expect(granted.version, 2);
+        expect(granted.grantedAt, DateTime.utc(2026, 12, 4, 12));
+        expect(bodies[1], '{"version":2}');
+
+        await api.revokeHealthConsent();
+        expect(requests, [
+          'GET /api/v1/account/health-consent',
+          'PUT /api/v1/account/health-consent',
+          'DELETE /api/v1/account/health-consent',
+        ]);
+
+        revokeConflict = true;
+        await expectLater(
+          api.revokeHealthConsent(),
+          throwsA(
+            isA<ApiException>()
+                .having((error) => error.statusCode, 'statusCode', 409)
+                .having((error) => error.code, 'code', 'last_account_operator'),
+          ),
+        );
+        expect(required, 0);
+
+        await expectLater(
+          api.pullChanges(
+            after: 0,
+            limit: 10,
+            expectedAccountId: '11111111-1111-4111-8111-111111111111',
+          ),
+          throwsA(predicate<Object>(isHealthConsentRequired)),
+        );
+        expect(required, 1);
+
+        final accounts = await api.listAccounts();
+        expect(
+          accounts.first.deletionRequestedAt,
+          DateTime.utc(2026, 12, 5, 8, 30),
+        );
+        expect(
+          accounts.first.deletionRequestReason,
+          ApiDeletionRequestReason.consentWithdrawn,
+        );
+        expect(accounts.first.deletionRequested, isTrue);
+        expect(accounts.last.deletionRequestedAt, isNull);
+        expect(accounts.last.deletionRequestReason, isNull);
+        expect(accounts.last.deletionRequested, isFalse);
+      } finally {
+        api.close();
+        await server.close();
+      }
+    });
+
+    test(
+      'requests the account deletion and counts waiting deletions',
+      () async {
+        final requests = <String>[];
+        var conflict = false;
+        final server = await _TestApiServer.start((request) async {
+          requests.add('${request.method} ${request.uri.path}');
+          final path = request.uri.path;
+          if (path == '/api/v1/account/deletion-request') {
+            if (conflict) {
+              request.response.statusCode = HttpStatus.conflict;
+              return _json(request, {
+                'status': 409,
+                'code': 'last_account_operator',
+              });
+            }
+            request.response.statusCode = HttpStatus.noContent;
+            return request.response.close();
+          }
+          if (path ==
+              '/api/v1/account-operator/accounts/deletion-requests/count') {
+            return _json(request, {'count': 3});
+          }
+          if (path == '/api/v1/account-operator/accounts') {
+            return _jsonList(request, [
+              {
+                'accountId': '11111111-1111-4111-8111-111111111111',
+                'email': 'leaving@example.test',
+                'isActive': false,
+                'deletionRequestedAt': '2026-12-05T08:30:00Z',
+                'deletionRequestReason': 'deletion_requested',
+              },
+            ]);
+          }
+          request.response.statusCode = HttpStatus.notFound;
+          await request.response.close();
+        });
+        final api = ApiClient(
+          configuration: ApiConfiguration(
+            apiOrigin: server.origin,
+            allowInsecureLoopbackForDevelopment: true,
+          ),
+        );
+        try {
+          await api.requestAccountDeletion();
+          expect(await api.countDeletionRequests(), 3);
+          final accounts = await api.listAccounts();
+          expect(
+            accounts.single.deletionRequestReason,
+            ApiDeletionRequestReason.deletionRequested,
+          );
+          conflict = true;
+          await expectLater(
+            api.requestAccountDeletion(),
+            throwsA(
+              isA<ApiException>().having(
+                (error) => error.code,
+                'code',
+                'last_account_operator',
+              ),
+            ),
+          );
+          expect(requests, [
+            'POST /api/v1/account/deletion-request',
+            'GET /api/v1/account-operator/accounts/deletion-requests/count',
+            'GET /api/v1/account-operator/accounts',
+            'POST /api/v1/account/deletion-request',
+          ]);
+        } finally {
+          api.close();
+          await server.close();
+        }
+      },
+    );
+
+    test(
+      'only a 403 with health_consent_required counts as missing consent',
+      () {
+        expect(
+          isHealthConsentRequired(
+            const ApiException(
+              statusCode: 403,
+              code: healthConsentRequiredCode,
+              message: 'x',
+            ),
+          ),
+          isTrue,
+        );
+        expect(
+          isHealthConsentRequired(
+            const ApiException(
+              statusCode: 403,
+              code: 'forbidden',
+              message: 'x',
+            ),
+          ),
+          isFalse,
+        );
+        expect(isHealthConsentRequired(StateError('x')), isFalse);
+      },
+    );
+
     test('drives the Strava integration through the server', () async {
       final requests = <String>[];
       final bodies = <String>[];

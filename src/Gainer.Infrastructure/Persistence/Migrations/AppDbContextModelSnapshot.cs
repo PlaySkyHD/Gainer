@@ -23,6 +23,46 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Gainer.Core.Access.AccountDeletionRequest", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("account_deletion_requests", "identity");
+                });
+
+            modelBuilder.Entity("Gainer.Core.Access.HealthConsent", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("GrantedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("health_consents", "identity", t =>
+                        {
+                            t.HasCheckConstraint("CK_health_consents_version", "\"Version\" IS NULL OR \"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Ai.AiConsent", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -25162,6 +25202,24 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("user_tokens", "identity");
+                });
+
+            modelBuilder.Entity("Gainer.Core.Access.AccountDeletionRequest", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Gainer.Core.Access.AccountDeletionRequest", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Access.HealthConsent", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Gainer.Core.Access.HealthConsent", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Gainer.Core.Ai.AiConsent", b =>

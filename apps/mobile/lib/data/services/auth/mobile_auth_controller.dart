@@ -28,6 +28,7 @@ import '../../repositories/nutrition/api_nutrition_online_provider.dart';
 import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
 import '../../repositories/privacy/ai_consent_repository.dart';
+import '../../repositories/privacy/health_consent_repository.dart';
 import '../../repositories/profile/personal_data.dart';
 import '../../repositories/profile/profile_repository.dart';
 import '../../repositories/release_notes/release_notes_repository.dart';
@@ -67,6 +68,10 @@ const _accountLockedMessage = 'Dieses Konto ist gesperrt.';
 const _accountDeletedMessage =
     'Dieses Konto wurde gelöscht. Die Daten auf diesem Gerät wurden entfernt.';
 const _accountDeletedCleanupPendingMessage = 'Dieses Konto wurde gelöscht.';
+
+/// Hinweis auf der Anmeldung nach „Ablehnen“ der Gesundheits-Einwilligung.
+const healthConsentDeclinedMessage =
+    'Gainer ist ohne Einwilligung nicht nutzbar.';
 
 class MobileAppConfiguration {
   const MobileAppConfiguration({required this.api});
@@ -543,6 +548,30 @@ class MobileAuthController extends ChangeNotifier
     }
   }
 
+  /// Lädt die Zahl der Konten, die auf ihre Löschung warten. Nur Admins der
+  /// Kontoverwaltung fragen; für alle anderen bleibt der Wert 0. Ohne
+  /// Verbindung oder bei einem Fehler bleibt der bisherige Wert.
+  Future<void> refreshDeletionRequests() async {
+    final scope = account;
+    if (scope == null || !scope.isSessionActive()) return;
+    if (!scope.accountOperator.value) {
+      scope.pendingDeletionRequests.value = 0;
+      return;
+    }
+    if (!scope.online) return;
+    try {
+      final count = await scope.api.countDeletionRequests();
+      if (_disposed || !identical(account, scope)) return;
+      scope.pendingDeletionRequests.value = count;
+    } on ApiException catch (error) {
+      if (_disposed || !identical(account, scope)) return;
+      // 403: Die Rolle ist entzogen; die Kontoverwaltung verschwindet ohnehin.
+      if (error.statusCode == 403) scope.pendingDeletionRequests.value = 0;
+    } catch (_) {
+      // Der nächste Vordergrund versucht es erneut.
+    }
+  }
+
   Future<List<ApiAccountSummary>> listOperatorAccounts() =>
       _asOperator((api) => api.listAccounts());
 
@@ -591,6 +620,44 @@ class MobileAuthController extends ChangeNotifier
       if (error.statusCode == 403) await refreshAccountRole();
       rethrow;
     }
+  }
+
+  /// „Ablehnen“ der Gesundheits-Einwilligung: meldet über den normalen
+  /// Abmeldeweg ab (lokale Einträge bleiben) und erklärt auf der Anmeldung,
+  /// dass Gainer ohne Einwilligung nicht nutzbar ist.
+  Future<void> declineHealthConsent() async {
+    await logout();
+    statusMessage = null;
+    errorTarget = AuthErrorTarget.form;
+    errorMessage = healthConsentDeclinedMessage;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Widerruft die Gesundheits-Einwilligung. Der Server sperrt das Konto
+  /// sofort und widerruft alle Sitzungen; die App schließt es danach wie bei
+  /// `account_deactivated`: Der Checkpoint bleibt, damit jeder Start den
+  /// Refresh erneut versucht und eine spätere Löschung (`account_deleted`)
+  /// die lokale Kopie entfernt. Offline oder bei einer Ablehnung (etwa 409
+  /// `last_account_operator`) wirft die Methode und das Konto bleibt offen.
+  Future<void> revokeHealthConsent() =>
+      _lockOwnAccount((api) => api.revokeHealthConsent());
+
+  /// Fordert die Löschung des eigenen Kontos an. Der Server sperrt es sofort;
+  /// die App schließt es danach wie nach dem Widerruf der Einwilligung.
+  Future<void> requestAccountDeletion() =>
+      _lockOwnAccount((api) => api.requestAccountDeletion());
+
+  /// Führt eine Aktion aus, nach der der Server das eigene Konto gesperrt
+  /// hat, und schließt es dann wie bei `account_deactivated`.
+  Future<void> _lockOwnAccount(
+    Future<void> Function(ApiClient api) action,
+  ) async {
+    final scope = _onlineScope();
+    await action(scope.api);
+    await _onSessionRejected(
+      scope.generation,
+      SessionRejection.accountDeactivated,
+    );
   }
 
   /// Signs every device of the account out, this one included. Throws while
@@ -727,6 +794,47 @@ class MobileAuthController extends ChangeNotifier
     return (api, installDb);
   }
 
+  /// Einwilligung in die Verarbeitung von Gesundheitsdaten für das zu
+  /// öffnende Konto; nur im Speicher, mit dem Scope verworfen. Jede Antwort
+  /// `health_consent_required` dieser Sitzung setzt den Stand auf fehlend.
+  HealthConsentRepository _healthConsentFor(
+    ApiClient api, {
+    required bool online,
+    required int generation,
+    required void Function() onGranted,
+  }) {
+    final consent = HealthConsentRepository(
+      service: ApiHealthConsentService(api),
+      online: online,
+      openPrivacyPolicy: () =>
+          externalUrls.openExternalUrl(configuration.privacyPolicyUri),
+      onGranted: onGranted,
+    );
+    api.onHealthConsentRequired = () {
+      if (generation == _sessionGeneration) consent.markRequired();
+    };
+    return consent;
+  }
+
+  /// Nach der Einwilligung gehen wartende Änderungen hinaus, solange das
+  /// Konto noch dasselbe ist.
+  void _syncAfterConsent(int generation, AccountScope scope) {
+    if (identical(account, scope) && _sessionGeneration == generation) {
+      unawaited(scope.syncScheduler.onForeground());
+    }
+  }
+
+  /// Fehlt die Einwilligung, zeigt die App den Einwilligungsbildschirm.
+  /// Offline oder ohne Antwort bleibt der Stand unbekannt und blockiert
+  /// nichts.
+  static void _loadHealthConsent(
+    HealthConsentRepository consent, {
+    required bool online,
+  }) {
+    if (!online) return;
+    unawaited(consent.refresh().then<void>((_) {}, onError: (Object _) {}));
+  }
+
   Future<void> _openAccount(
     ApiSession session, {
     required bool online,
@@ -740,6 +848,13 @@ class MobileAuthController extends ChangeNotifier
     final generation = ++_sessionGeneration;
     api.onSessionRejected = (reason) =>
         unawaited(_onSessionRejected(generation, reason));
+    late final AccountScope nextScope;
+    final healthConsent = _healthConsentFor(
+      api,
+      online: online,
+      generation: generation,
+      onGranted: () => _syncAfterConsent(generation, nextScope),
+    );
     final identity = InstallationIdentityStore(installDb);
     final sync = SyncRepository(
       store: store,
@@ -832,7 +947,6 @@ class MobileAuthController extends ChangeNotifier
       localDate: DateTime.now().toIso8601String().substring(0, 10),
       energyCalculator: energyCalculator,
     );
-    late final AccountScope nextScope;
     final syncScheduler = SyncForegroundScheduler(
       synchronize: () => nextScope.synchronize(),
       isActive: () =>
@@ -879,6 +993,7 @@ class MobileAuthController extends ChangeNotifier
           identical(account, nextScope) && _sessionGeneration == generation,
       online: online,
       aiConsent: aiConsent,
+      healthConsent: healthConsent,
       personalData: personalData,
       bodyViewModel: bodyViewModel,
       training: training,
@@ -911,6 +1026,9 @@ class MobileAuthController extends ChangeNotifier
     );
     account = nextScope;
     nextScope.nativeLifecycle.activate();
+    _loadHealthConsent(healthConsent, online: online);
+    // Admins sehen, wie viele Konten auf ihre Löschung warten.
+    unawaited(refreshDeletionRequests());
     unawaited(nextScope.personalData.ready);
     // Der Apple-Health-Import startet nach dem ersten Sync-Versuch, damit
     // gezogene Tage und Einheiten anderer Geräte schon lokal liegen; danach
@@ -1178,6 +1296,7 @@ class AccountScope {
     required this.isSessionActive,
     required this.online,
     required this.aiConsent,
+    required this.healthConsent,
     required this.personalData,
     required this.bodyViewModel,
     required this.training,
@@ -1209,6 +1328,10 @@ class AccountScope {
   late final ValueNotifier<bool> accountOperator = ValueNotifier(
     session.isAccountOperator,
   );
+
+  /// Konten, die auf ihre Löschung warten; nur für Admins der
+  /// Kontoverwaltung, sonst 0 (`MobileAuthController.refreshDeletionRequests`).
+  final ValueNotifier<int> pendingDeletionRequests = ValueNotifier(0);
   final int generation;
   final ApiClient api;
   final LocalDatabase database;
@@ -1220,6 +1343,10 @@ class AccountScope {
 
   /// Zustimmung zur KI-Auswertung durch OpenAI; nur für dieses Konto.
   final AiConsentRepository aiConsent;
+
+  /// Einwilligung in die Verarbeitung von Gesundheitsdaten; nur für dieses
+  /// Konto. `false` zeigt den Einwilligungsbildschirm vor der Shell.
+  final HealthConsentRepository healthConsent;
 
   /// „Persönliche Daten“: Profil, Übernahme der alten Werte, Hinweis.
   final PersonalData personalData;
@@ -1362,7 +1489,9 @@ class AccountScope {
     healthViewModel.dispose();
     progressViewModel.dispose();
     aiConsent.dispose();
+    healthConsent.dispose();
     accountOperator.dispose();
+    pendingDeletionRequests.dispose();
     if (closeApi) api.close();
     await store.close();
   }

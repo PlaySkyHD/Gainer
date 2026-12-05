@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Text.Json;
+using Gainer.Core.Access;
 using Gainer.Core.Ai;
 using Gainer.Core.Security;
 using Gainer.Core.BodyTracking;
@@ -102,6 +103,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     /// <summary>Gets the consent of users to AI evaluation by OpenAI.</summary>
     public DbSet<AiConsent> AiConsents => Set<AiConsent>();
 
+    /// <summary>Gets the consent of users to the processing of their health data and its revocation.</summary>
+    public DbSet<HealthConsent> HealthConsents => Set<HealthConsent>();
+
+    /// <summary>Gets the marks of locked accounts that asked for deletion.</summary>
+    public DbSet<AccountDeletionRequest> AccountDeletionRequests => Set<AccountDeletionRequest>();
+
     public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
 
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
@@ -163,6 +170,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureIntegrations(builder);
         ConfigureMemory(builder);
         ConfigureAiConsent(builder);
+        ConfigureHealthConsent(builder);
         ApplyStorageConventions(builder.Model);
         ApplyUserQueryFilters(builder);
     }
@@ -179,6 +187,38 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             consent.HasOne<AppUser>()
                 .WithOne()
                 .HasForeignKey<AiConsent>(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>
+    /// One consent row per user who consented or revoked, and one mark per locked account that asked for deletion;
+    /// deleting the user removes both.
+    /// </summary>
+    private static void ConfigureHealthConsent(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<HealthConsent>(consent =>
+        {
+            consent.ToTable("health_consents", DatabaseSchemas.Identity, table =>
+                table.HasCheckConstraint(
+                    "CK_health_consents_version",
+                    "\"Version\" IS NULL OR \"Version\" > 0"));
+            consent.HasKey(item => item.UserId);
+            consent.Property(item => item.UserId).ValueGeneratedNever();
+            consent.HasOne<AppUser>()
+                .WithOne()
+                .HasForeignKey<HealthConsent>(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AccountDeletionRequest>(request =>
+        {
+            request.ToTable("account_deletion_requests", DatabaseSchemas.Identity);
+            request.HasKey(item => item.UserId);
+            request.Property(item => item.UserId).ValueGeneratedNever();
+            request.Property(item => item.Reason).HasConversion<string>().HasMaxLength(32);
+            request.HasOne<AppUser>()
+                .WithOne()
+                .HasForeignKey<AccountDeletionRequest>(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

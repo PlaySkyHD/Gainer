@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../models/api/ai_consent_api_models.dart';
 import '../../models/api/api_models.dart';
+import '../../models/api/health_consent_api_models.dart';
 import '../../models/api/strava_api_models.dart';
 import '../../models/api/sync_api_models.dart';
 
@@ -85,6 +86,17 @@ enum SessionRejection {
   bool get concernsAccount => this != expired;
 }
 
+/// Problem code of a request rejected without valid consent to the
+/// processing of health data (`403`).
+const healthConsentRequiredCode = 'health_consent_required';
+
+/// The server rejected a request because the account has not consented to
+/// the processing of health data. Such a request waits until consent.
+bool isHealthConsentRequired(Object error) => switch (error) {
+  ApiException(statusCode: 403, code: healthConsentRequiredCode) => true,
+  _ => false,
+};
+
 /// How [ApiClient._request] authenticates and treats a 401 response.
 enum _RequestAuth { bearer, allowUnauthorized, anonymous }
 
@@ -132,6 +144,11 @@ class ApiClient {
   /// and again after new tokens arrive.
   SessionRejection? get sessionRejection => _sessionRejection;
   SessionRejection? _sessionRejection;
+
+  /// Called whenever the server rejects a request with
+  /// `403 health_consent_required`: the account has no valid consent to the
+  /// processing of health data.
+  void Function()? onHealthConsentRequired;
 
   bool get hasDeviceSession => _refreshToken != null;
 
@@ -328,6 +345,39 @@ class ApiClient {
   /// Widerruft die Zustimmung; auch ohne Zustimmung erfolgreich.
   Future<void> revokeAiConsent() async {
     await _mutate('DELETE', _aiConsentPath);
+  }
+
+  static const _healthConsentPath = '/api/v1/account/health-consent';
+
+  /// Einwilligung des Kontos in die Verarbeitung von Gesundheitsdaten.
+  Future<ApiHealthConsent> getHealthConsent() async {
+    final response = await _request('GET', _healthConsentPath);
+    return ApiHealthConsent.fromJson(_asObject(response.data));
+  }
+
+  /// Willigt in die Fassung [version] ein; eine andere als die aktuelle lehnt
+  /// der Server mit `health_consent_version_mismatch` ab.
+  Future<ApiHealthConsent> grantHealthConsent(int version) async {
+    final response = await _mutate(
+      'PUT',
+      _healthConsentPath,
+      body: {'version': version},
+    );
+    return ApiHealthConsent.fromJson(_asObject(response.data));
+  }
+
+  /// Widerruft die Einwilligung (204). Der Server deaktiviert dabei das Konto
+  /// und widerruft alle Sitzungen; als einziger aktiver Admin antwortet er
+  /// mit 409 `last_account_operator` und ändert nichts.
+  Future<void> revokeHealthConsent() async {
+    await _mutate('DELETE', _healthConsentPath);
+  }
+
+  /// Fordert die Löschung des eigenen Kontos an (204). Der Server sperrt das
+  /// Konto sofort und widerruft alle Sitzungen; als einziger aktiver Admin
+  /// antwortet er mit 409 `last_account_operator` und ändert nichts.
+  Future<void> requestAccountDeletion() async {
+    await _mutate('POST', '/api/v1/account/deletion-request');
   }
 
   Future<ApiStravaStatus> getStravaStatus() async {
@@ -618,6 +668,20 @@ class ApiClient {
     final tokens = ApiTokenResponse.fromJson(_asObject(response.data));
     _applyTokens(tokens);
     return tokens;
+  }
+
+  /// Zahl der Konten, die auf ihre Löschung warten. Nur für Admins der
+  /// Kontoverwaltung; sonst 403.
+  Future<int> countDeletionRequests() async {
+    final response = await _request(
+      'GET',
+      '/api/v1/account-operator/accounts/deletion-requests/count',
+    );
+    final count = _asObject(response.data)['count'];
+    if (count is! int || count < 0) {
+      throw const FormatException('Invalid deletion request count.');
+    }
+    return count;
   }
 
   Future<List<ApiAccountSummary>> listAccounts() async {
@@ -1019,6 +1083,9 @@ class ApiClient {
     final status = response.statusCode ?? 0;
     if (status >= 400 && !(allow401 && status == 401)) {
       final problem = _problemFromResponse(response.data);
+      if (status == 403 && problem.code == healthConsentRequiredCode) {
+        onHealthConsentRequired?.call();
+      }
       throw ApiException(
         statusCode: status,
         code: problem.code ?? 'http_$status',

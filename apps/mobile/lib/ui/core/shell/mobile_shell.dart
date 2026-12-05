@@ -106,6 +106,21 @@ class MobileShell extends StatelessWidget {
     );
   }
 
+  /// Wechselt zu „Mehr“ und öffnet die Kontoverwaltung darüber; danach
+  /// zählt die App die wartenden Löschungen neu.
+  Future<void> _openAccountOperator(
+    BuildContext context,
+    MobileShellViewModel model,
+  ) async {
+    model.selectTab(MobileArea.more.index);
+    await Navigator.of(context, rootNavigator: true).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => AccountOperatorScreen(controller: controller),
+      ),
+    );
+    await controller.refreshDeletionRequests();
+  }
+
   Widget _tabs() {
     return ChangeNotifierProvider<MobileShellViewModel>.value(
       value: controller.shell,
@@ -120,7 +135,11 @@ class MobileShell extends StatelessWidget {
             status: account.syncStatus,
             synchronize: account.synchronize,
             onOpenConflicts: () => openSyncScreen(context, account),
-            child: content,
+            child: DeletionRequestsBanner(
+              count: account.pendingDeletionRequests,
+              onOpen: () => _openAccountOperator(context, model),
+              child: content,
+            ),
           ),
           tabBuilder: (context, area) => CupertinoTabView(
             builder: (context) => switch (area) {
@@ -483,6 +502,9 @@ class _MoreScreen extends StatelessWidget {
             context,
             (_) => PrivacyScreen(
               consent: account.aiConsent,
+              healthConsent: account.healthConsent,
+              revokeHealthConsent: controller.revokeHealthConsent,
+              requestAccountDeletion: controller.requestAccountDeletion,
               openPrivacyPolicy: () => controller.externalUrls.openExternalUrl(
                 controller.configuration.privacyPolicyUri,
               ),

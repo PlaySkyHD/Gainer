@@ -1043,6 +1043,15 @@ enum ApiAccountStatus {
   deactivated,
 }
 
+/// Warum ein Konto auf die Löschung wartet.
+enum ApiDeletionRequestReason {
+  /// Die Person hat die Gesundheits-Einwilligung widerrufen.
+  consentWithdrawn,
+
+  /// Die Person hat die Löschung ihres Kontos angefordert.
+  deletionRequested,
+}
+
 class ApiAccountSummary {
   const ApiAccountSummary({
     required this.accountId,
@@ -1050,6 +1059,8 @@ class ApiAccountSummary {
     required this.isActive,
     this.isAccountOperator = false,
     ApiAccountStatus? status,
+    this.deletionRequestedAt,
+    this.deletionRequestReason,
   }) : status =
            status ??
            (isActive ? ApiAccountStatus.active : ApiAccountStatus.deactivated);
@@ -1062,6 +1073,17 @@ class ApiAccountSummary {
   final bool isAccountOperator;
   final ApiAccountStatus status;
 
+  /// Zeitpunkt, zu dem das Konto seine Löschung angefordert hat (Widerruf
+  /// der Gesundheits-Einwilligung oder ausdrücklicher Wunsch).
+  final DateTime? deletionRequestedAt;
+
+  /// Grund der angeforderten Löschung; null ohne Anforderung oder bei einem
+  /// unbekannten Grund.
+  final ApiDeletionRequestReason? deletionRequestReason;
+
+  /// Das Konto wartet auf die Löschung durch den Betreiber.
+  bool get deletionRequested => deletionRequestedAt != null;
+
   factory ApiAccountSummary.fromJson(Map<String, dynamic> json) =>
       ApiAccountSummary(
         accountId: _requiredString(json, 'accountId'),
@@ -1073,6 +1095,15 @@ class ApiAccountSummary {
           'active' => ApiAccountStatus.active,
           'pending' => ApiAccountStatus.pending,
           'deactivated' => ApiAccountStatus.deactivated,
+          _ => null,
+        },
+        deletionRequestedAt: switch (json['deletionRequestedAt']) {
+          final String value => DateTime.tryParse(value),
+          _ => null,
+        },
+        deletionRequestReason: switch (json['deletionRequestReason']) {
+          'consent_withdrawn' => ApiDeletionRequestReason.consentWithdrawn,
+          'deletion_requested' => ApiDeletionRequestReason.deletionRequested,
           _ => null,
         },
       );

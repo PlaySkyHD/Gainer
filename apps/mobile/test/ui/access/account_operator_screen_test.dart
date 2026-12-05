@@ -364,6 +364,52 @@ void _roleTests() {
     expect(find.text('Zum Admin machen'), findsNothing);
   });
 
+  testWidgets('accounts waiting for deletion show the mark and reason', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory()
+      ..accounts.addAll([
+        ApiAccountSummary(
+          accountId: _formerId,
+          email: 'former@example.test',
+          isActive: false,
+          status: ApiAccountStatus.deactivated,
+          deletionRequestedAt: DateTime.utc(2026, 12, 5, 8, 30),
+          deletionRequestReason: ApiDeletionRequestReason.consentWithdrawn,
+        ),
+        ApiAccountSummary(
+          accountId: _pendingId,
+          email: 'leaving@example.test',
+          isActive: false,
+          status: ApiAccountStatus.deactivated,
+          deletionRequestedAt: DateTime.utc(2026, 12, 5, 9),
+          deletionRequestReason: ApiDeletionRequestReason.deletionRequested,
+        ),
+      ]);
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+
+    expect(
+      find.text(
+        'Deaktiviert · $deletionRequestedLabel · '
+        '$deletionReasonConsentWithdrawn',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Deaktiviert · $deletionRequestedLabel · $deletionReasonOwnRequest',
+      ),
+      findsOneWidget,
+    );
+    // Konten ohne Anforderung tragen kein Merkmal.
+    expect(find.text('Aktiv'), findsOneWidget);
+    expect(find.textContaining(deletionRequestedLabel), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('admin rights are granted from the context sheet', (
     tester,
   ) async {

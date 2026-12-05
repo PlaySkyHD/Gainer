@@ -16,6 +16,7 @@ namespace Gainer.Api.Controllers;
 
 /// <summary>Registers passkeys for signed-in accounts and signs devices in with them.</summary>
 [ApiController]
+[AllowWithoutHealthConsent]
 [Route(ApiConstants.Version1Route + "/auth/passkeys")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class PasskeysController(

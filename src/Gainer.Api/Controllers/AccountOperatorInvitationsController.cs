@@ -10,6 +10,7 @@ namespace Gainer.Api.Controllers;
 
 /// <summary>Creates identity-only invitations for manual sharing.</summary>
 [ApiController]
+[AllowWithoutHealthConsent]
 [Authorize(Policy = AccountOperatorAuthorization.PolicyName)]
 [Route(ApiConstants.Version1Route + "/account-operator/invitations")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]

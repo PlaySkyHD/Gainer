@@ -17,7 +17,8 @@ namespace Gainer.Infrastructure.Persistence;
 public sealed class AccountStatusService(
     IdentityStore database,
     UserManager<AppUser> userManager,
-    IDeviceSessionService deviceSessions) : IAccountStatusService
+    IDeviceSessionService deviceSessions,
+    TimeProvider timeProvider) : IAccountStatusService
 {
     // Serializes every change that can lower the number of active admins. Under READ COMMITTED the waiting transaction
     // then counts with the other one's committed state.
@@ -31,6 +32,69 @@ public sealed class AccountStatusService(
         CancellationToken cancellationToken = default)
     {
         await using IDbContextTransaction transaction = await BeginLockedAsync(cancellationToken);
+        AccountChangeResult result = await ChangeActiveLockedAsync(accountId, isActive, cancellationToken);
+        if (result != AccountChangeResult.Changed)
+        {
+            return result;
+        }
+
+        if (isActive)
+        {
+            // Reactivated: the operator settled the deletion request, so lists and the banner stop counting it.
+            await database.Set<AccountDeletionRequest>()
+                .IgnoreQueryFilters()
+                .Where(request => request.UserId == accountId)
+                .ExecuteDeleteAsync(CancellationToken.None);
+        }
+
+        await transaction.CommitAsync(CancellationToken.None);
+        return AccountChangeResult.Changed;
+    }
+
+    /// <inheritdoc />
+    public async Task<AccountChangeResult> LockForDeletionAsync(
+        Guid accountId,
+        AccountDeletionRequestReason reason,
+        CancellationToken cancellationToken = default)
+    {
+        await using IDbContextTransaction transaction = await BeginLockedAsync(cancellationToken);
+        AccountChangeResult result = await ChangeActiveLockedAsync(accountId, false, cancellationToken);
+        if (result != AccountChangeResult.Changed)
+        {
+            return result;
+        }
+
+        DateTime nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        string reasonName = reason.ToString();
+        // A repeated request keeps the first reason and time.
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO identity.account_deletion_requests ("UserId", "Reason", "RequestedAtUtc")
+            VALUES ({accountId}, {reasonName}, {nowUtc})
+            ON CONFLICT ("UserId") DO NOTHING
+            """,
+            CancellationToken.None);
+        if (reason == AccountDeletionRequestReason.ConsentWithdrawn)
+        {
+            await database.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO identity.health_consents ("UserId", "Version", "GrantedAtUtc", "RevokedAtUtc")
+                VALUES ({accountId}, NULL, NULL, {nowUtc})
+                ON CONFLICT ("UserId") DO UPDATE SET "RevokedAtUtc" = EXCLUDED."RevokedAtUtc"
+                """,
+                CancellationToken.None);
+        }
+
+        await transaction.CommitAsync(CancellationToken.None);
+        return AccountChangeResult.Changed;
+    }
+
+    /// <summary>Changes the active state inside the locked transaction; the caller commits.</summary>
+    private async Task<AccountChangeResult> ChangeActiveLockedAsync(
+        Guid accountId,
+        bool isActive,
+        CancellationToken cancellationToken)
+    {
         AppUser? user = await FindFreshAsync(accountId, cancellationToken);
         if (user is null)
         {
@@ -57,7 +121,6 @@ public sealed class AccountStatusService(
             await deviceSessions.RemoveExpiredSignalsAsync(CancellationToken.None);
         }
 
-        await transaction.CommitAsync(CancellationToken.None);
         return AccountChangeResult.Changed;
     }
 

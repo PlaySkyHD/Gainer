@@ -169,7 +169,9 @@ public static class GainerConnectorExtensions
                             context.Response.Headers.WWWAuthenticate =
                                 $"Bearer resource_metadata=\"{metadata}\", scope=\"{scope}\"";
                             break;
-                        case StatusCodes.Status403Forbidden:
+                        // Missing health-data consent is no scope problem; a new authorization would not help.
+                        case StatusCodes.Status403Forbidden
+                            when !context.Items.ContainsKey(HealthConsentEndpointRules.RefusedItem):
                             context.Response.Headers.WWWAuthenticate =
                                 $"Bearer error=\"insufficient_scope\", scope=\"{scope}\", resource_metadata=\"{metadata}\"";
                             break;

@@ -603,6 +603,12 @@ public sealed class AccountDeletionTests
                 Version = 1,
             });
             context.AiConsents.Add(new AiConsent { Version = AiConsentPolicy.CurrentVersion, GrantedAtUtc = now });
+            // health_consents: the template trigger already gave the account its consent row.
+            context.AccountDeletionRequests.Add(new AccountDeletionRequest
+            {
+                Reason = AccountDeletionRequestReason.DeletionRequested,
+                RequestedAtUtc = now,
+            });
         });
 
         // Strava: a connection with an export.

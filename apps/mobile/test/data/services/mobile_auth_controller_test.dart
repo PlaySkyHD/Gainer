@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
+import 'package:gainer_mobile/data/models/api/health_consent_api_models.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
@@ -26,6 +27,7 @@ void main() {
   group('invitation links and admin role', _invitationAndRoleTests);
   group('invitation acceptance errors', _invitationErrorTests);
   group('locked and deleted accounts', _accountRejectionTests);
+  group('health consent and deletion requests', _healthConsentTests);
 
   test(
     'a sign-in without a stored session is not restored at startup',
@@ -1454,6 +1456,19 @@ class _FakeApiFactory {
   Completer<void>? registrationGate;
   Completer<void>? registrationEntered;
 
+  /// Gesundheits-Einwilligung am Server; ohne sie lehnt er Fach-Anfragen
+  /// mit `health_consent_required` ab.
+  bool healthConsentGranted = true;
+  int healthConsentGets = 0;
+  final healthConsentGrants = <int>[];
+
+  /// Fehler für Widerruf bzw. Löschanfrage; sonst sperrt der Server das
+  /// Konto und lehnt jeden Refresh mit `account_deactivated` ab.
+  Object? lockError;
+  final lockRequests = <String>[];
+  int deletionCount = 0;
+  int deletionCountRequests = 0;
+
   ApiClient call(ApiConfiguration configuration) =>
       _FakeApiClient(configuration: configuration, factory: this);
 }
@@ -1564,6 +1579,50 @@ class _FakeApiClient extends ApiClient {
       registeredAtUtc: now,
       lastSeenAtUtc: now,
     );
+  }
+
+  @override
+  Future<ApiHealthConsent> getHealthConsent() async {
+    factory.healthConsentGets++;
+    return _healthConsent;
+  }
+
+  @override
+  Future<ApiHealthConsent> grantHealthConsent(int version) async {
+    factory.healthConsentGrants.add(version);
+    factory.healthConsentGranted = true;
+    return _healthConsent;
+  }
+
+  ApiHealthConsent get _healthConsent => ApiHealthConsent(
+    granted: factory.healthConsentGranted,
+    currentVersion: 1,
+    version: factory.healthConsentGranted ? 1 : null,
+  );
+
+  @override
+  Future<void> revokeHealthConsent() => _lock('revoke');
+
+  @override
+  Future<void> requestAccountDeletion() => _lock('deletion');
+
+  Future<void> _lock(String kind) async {
+    factory.lockRequests.add(kind);
+    if (factory.lockError case final error?) throw error;
+    factory.refreshRejection = SessionRejection.accountDeactivated;
+  }
+
+  @override
+  Future<int> countDeletionRequests() async {
+    factory.deletionCountRequests++;
+    if (factory.activeSession?.isAccountOperator != true) {
+      throw const ApiException(
+        statusCode: 403,
+        code: 'forbidden',
+        message: 'forbidden',
+      );
+    }
+    return factory.deletionCount;
   }
 
   @override
@@ -2007,6 +2066,145 @@ void _accountRejectionTests() {
       expect(databases.keys, {_accountA, _accountB});
     } finally {
       controller.dispose();
+    }
+  });
+}
+
+void _healthConsentTests() {
+  const lastAdmin = ApiException(
+    statusCode: 409,
+    code: 'last_account_operator',
+    message: 'last admin',
+  );
+
+  Future<
+    (MobileAuthController, _MemorySecureSession, Map<String, LocalDatabase>)
+  >
+  signedIn(_FakeApiFactory apiFactory) async {
+    final secure = _MemorySecureSession();
+    final databases = <String, LocalDatabase>{};
+    final controller = _controller(
+      secure: secure,
+      databases: databases,
+      apiFactory: apiFactory,
+    );
+    await controller.initialize();
+    await controller.login('a@example.test', 'password');
+    await pumpEventQueue();
+    return (controller, secure, databases);
+  }
+
+  test('opening an account loads the consent state', () async {
+    final apiFactory = _FakeApiFactory()..healthConsentGranted = false;
+    final (controller, _, _) = await signedIn(apiFactory);
+    try {
+      expect(apiFactory.healthConsentGets, 1);
+      expect(controller.account!.healthConsent.granted.value, isFalse);
+    } finally {
+      controller.dispose();
+    }
+  });
+
+  test(
+    'health_consent_required from any request marks consent missing',
+    () async {
+      final apiFactory = _FakeApiFactory();
+      final (controller, _, _) = await signedIn(apiFactory);
+      try {
+        final consent = controller.account!.healthConsent;
+        expect(consent.granted.value, isTrue);
+
+        controller.account!.api.onHealthConsentRequired!();
+
+        expect(consent.granted.value, isFalse);
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
+  test('„Ablehnen“ signs out, keeps local data and explains why', () async {
+    final apiFactory = _FakeApiFactory()..healthConsentGranted = false;
+    final (controller, secure, databases) = await signedIn(apiFactory);
+    try {
+      await controller.declineHealthConsent();
+
+      expect(controller.state, MobileAuthState.signedOut);
+      expect(controller.account, isNull);
+      expect(controller.errorMessage, healthConsentDeclinedMessage);
+      expect(secure.value, isNull);
+      expect(databases.keys, {_accountA});
+    } finally {
+      controller.dispose();
+    }
+  });
+
+  for (final kind in ['revoke', 'deletion']) {
+    Future<void> lock(MobileAuthController controller) => kind == 'revoke'
+        ? controller.revokeHealthConsent()
+        : controller.requestAccountDeletion();
+
+    test('$kind closes the account like account_deactivated', () async {
+      final apiFactory = _FakeApiFactory();
+      final (controller, secure, databases) = await signedIn(apiFactory);
+      try {
+        await lock(controller);
+
+        expect(apiFactory.lockRequests, [kind]);
+        expect(controller.state, MobileAuthState.signedOut);
+        expect(controller.account, isNull);
+        expect(controller.errorMessage, _lockedMessage);
+        // Der Checkpoint bleibt: Jeder Start fragt erneut, eine spätere
+        // Löschung (`account_deleted`) entfernt die lokale Kopie.
+        expect(secure.value, isNotNull);
+        expect(databases.keys, {_accountA});
+      } finally {
+        controller.dispose();
+      }
+    });
+
+    test('$kind as the only admin keeps the account open', () async {
+      final apiFactory = _FakeApiFactory()..lockError = lastAdmin;
+      final (controller, secure, _) = await signedIn(apiFactory);
+      try {
+        await expectLater(lock(controller), throwsA(lastAdmin));
+
+        expect(controller.state, MobileAuthState.signedIn);
+        expect(controller.account, isNotNull);
+        expect(secure.value, isNotNull);
+      } finally {
+        controller.dispose();
+      }
+    });
+  }
+
+  test('only admins ask for waiting deletions', () async {
+    final apiFactory = _FakeApiFactory()..deletionCount = 2;
+    final (member, _, _) = await signedIn(apiFactory);
+    try {
+      await member.refreshDeletionRequests();
+      expect(apiFactory.deletionCountRequests, 0);
+      expect(member.account!.pendingDeletionRequests.value, 0);
+    } finally {
+      member.dispose();
+    }
+
+    apiFactory.sessions[_accountA] = const ApiSession(
+      userId: _accountA,
+      email: 'a@example.test',
+      isAccountOperator: true,
+    );
+    final (admin, _, _) = await signedIn(apiFactory);
+    try {
+      // Das Öffnen des Kontos fragt bereits.
+      expect(apiFactory.deletionCountRequests, 1);
+      expect(admin.account!.pendingDeletionRequests.value, 2);
+
+      apiFactory.deletionCount = 0;
+      await admin.refreshDeletionRequests();
+      expect(admin.account!.pendingDeletionRequests.value, 0);
+    } finally {
+      admin.dispose();
     }
   });
 }

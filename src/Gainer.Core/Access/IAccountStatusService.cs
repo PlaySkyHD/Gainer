@@ -21,9 +21,19 @@ public interface IAccountStatusService
 {
     /// <summary>
     /// Sets an account's active state and revokes its existing sessions when it is deactivated. Refuses to deactivate
-    /// the last active admin.
+    /// the last active admin. A reactivation removes a deletion request of the account.
     /// </summary>
     Task<AccountChangeResult> SetActiveAsync(Guid accountId, bool isActive, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Locks the account on its own request in one transaction: deactivates it, revokes its sessions, marks it for
+    /// deletion with the reason (keeping an earlier mark) and, for <see cref="AccountDeletionRequestReason.ConsentWithdrawn" />,
+    /// stores the revocation of the health-data consent. Refuses for the last active admin and then changes nothing.
+    /// </summary>
+    Task<AccountChangeResult> LockForDeletionAsync(
+        Guid accountId,
+        AccountDeletionRequestReason reason,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Grants or revokes the admin role of an active account; refuses to revoke the last active admin.</summary>
     Task<AccountChangeResult> SetAccountOperatorAsync(
@@ -45,19 +55,27 @@ public enum AccountLifecycleStatus
     Deactivated,
 }
 
-/// <summary>Identity-only account metadata used by the operator boundary.</summary>
+/// <summary>
+/// Account metadata used by the operator boundary: Identity fields and, as the only other values, time and reason of a
+/// deletion request.
+/// </summary>
 public sealed record AccountIdentitySummary(
     Guid AccountId,
     string Email,
     bool IsActive,
     bool IsAccountOperator,
-    AccountLifecycleStatus Status);
+    AccountLifecycleStatus Status,
+    DateTimeOffset? DeletionRequestedAt = null,
+    AccountDeletionRequestReason? DeletionRequestReason = null);
 
 /// <summary>Lists account metadata without exposing any fitness repositories.</summary>
 public interface IAccountDirectoryService
 {
     /// <summary>Returns the small private-beta account directory.</summary>
     Task<IReadOnlyList<AccountIdentitySummary>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Counts the accounts marked for deletion that the operator still has to delete.</summary>
+    Task<int> CountDeletionRequestsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Reads from the database whether the account is active and has the admin role right now.</summary>
     Task<bool> IsActiveAccountOperatorAsync(Guid accountId, CancellationToken cancellationToken = default);

@@ -1,5 +1,6 @@
 using Gainer.Api.Controllers;
 using Gainer.Contracts.Nutrition;
+using Gainer.Core.Access;
 using Gainer.Core.Ai;
 using Gainer.Core.Nutrition;
 using Microsoft.AspNetCore.Authorization;
@@ -294,6 +295,19 @@ public sealed class NutritionApiControllerTests
         public Task RevokeAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
+    /// <summary>Without persistence the session user has agreed to the health-data notice.</summary>
+    private sealed class GrantedHealthConsents : IHealthConsents
+    {
+        public Task<HealthConsentStatus> GetAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new HealthConsentStatus(HealthConsentPolicy.CurrentVersion, DateTime.UtcNow, null));
+
+        public Task<HealthConsentStatus> GrantAsync(int version, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<AccountDeletionRequestResult> RevokeAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
     private static HttpRequestMessage LabelScanRequest(HttpContent content) =>
         new(HttpMethod.Post, "/api/v1/nutrition/label-scans") { Content = content };
 
@@ -328,6 +342,7 @@ public sealed class NutritionApiControllerTests
         builder.Services.AddSingleton<IMealEstimator>(estimator ?? new StubMealEstimator());
         builder.Services.AddSingleton<INutritionLabelScanner>(scanner ?? new StubLabelScanner());
         builder.Services.AddSingleton<IAiConsents>(consents ?? new StubAiConsents(AiConsentPolicy.CurrentVersion));
+        builder.Services.AddSingleton<IHealthConsents>(new GrantedHealthConsents());
         builder.Services.AddSingleton<IExternalFoodCatalog>(new StubCatalog(new FoodCatalogException("unused", "unused", false)));
         WebApplication app = builder.Build();
         app.MapGainerApi();

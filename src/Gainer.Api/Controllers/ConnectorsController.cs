@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Gainer.Api.Composition;
+using Gainer.Api.Security;
 using Gainer.Contracts.Security;
 using Gainer.Core.Access;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +10,7 @@ namespace Gainer.Api.Controllers;
 
 /// <summary>Lists and revokes assistants connected to the signed-in account.</summary>
 [ApiController]
+[AllowWithoutHealthConsent]
 [Authorize]
 [Route(ApiConstants.Version1Route + "/auth/connectors")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]

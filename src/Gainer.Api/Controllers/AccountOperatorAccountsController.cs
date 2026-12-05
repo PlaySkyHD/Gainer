@@ -10,6 +10,7 @@ namespace Gainer.Api.Controllers;
 
 /// <summary>Manages account availability and the admin role without exposing fitness data.</summary>
 [ApiController]
+[AllowWithoutHealthConsent]
 [Authorize(Policy = AccountOperatorAuthorization.PolicyName)]
 [Route(ApiConstants.Version1Route + "/account-operator/accounts")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
@@ -19,7 +20,7 @@ public sealed class AccountOperatorAccountsController(
     IAccountDirectoryService directory,
     IUserContext userContext) : ControllerBase
 {
-    /// <summary>Lists only the Identity metadata required for account management.</summary>
+    /// <summary>Lists the Identity metadata required for account management, accounts marked for deletion first.</summary>
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<AccountSummaryResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<AccountSummaryResponse>>> List(
@@ -31,8 +32,17 @@ public sealed class AccountOperatorAccountsController(
             item.Email,
             item.IsActive,
             item.IsAccountOperator,
-            StatusName(item.Status))));
+            StatusName(item.Status),
+            item.DeletionRequestedAt,
+            item.DeletionRequestReason is { } reason ? AccountDeletionRequestReasons.Name(reason) : null)));
     }
+
+    /// <summary>Counts accounts marked for deletion, for the hint the app shows to admins.</summary>
+    [HttpGet("deletion-requests/count")]
+    [ProducesResponseType<DeletionRequestCountResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<DeletionRequestCountResponse>> CountDeletionRequests(
+        CancellationToken cancellationToken) =>
+        Ok(new DeletionRequestCountResponse(await directory.CountDeletionRequestsAsync(cancellationToken)));
 
     /// <summary>Activates or deactivates an account and revokes its existing sessions.</summary>
     [HttpPut("{accountId:guid}/status")]

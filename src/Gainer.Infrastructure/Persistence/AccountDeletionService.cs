@@ -81,6 +81,8 @@ public sealed partial class AccountDeletionService(
         Owned<UserProfile>(),
         Owned<UserMemoryEntry>(),
         Owned<AiConsent>(),
+        Owned<HealthConsent>(),
+        Owned<AccountDeletionRequest>(),
         Owned<StravaExport>(),
         Owned<StravaConnection>(),
 

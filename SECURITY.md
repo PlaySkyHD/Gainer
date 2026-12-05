@@ -32,6 +32,7 @@ Nutze für Tests nur eigene Konten und eigene Daten. Greife nicht auf Daten ande
 - Nutzerisolation: Jeder Nutzer darf nur seine eigenen Daten sehen und ändern
 - Authentifizierung, Einladungen und Sitzungen: Einladungslinks öffnen die App als Universal Link und tragen das Token im URL-Fragment, das kein Server erhält; die Annahme kann direkt eine Geräte-Session starten
 - Rollen: Der Betreiber (`AccountOwner`) entsteht nur per Server-Befehl; Admins (`AccountOperator`) verwalten Konten, Einladungen und Adminrechte ohne Zugriff auf Fitnessdaten, mindestens ein aktiver Admin bleibt immer erhalten; sie löschen nur deaktivierte fremde Konten mit allen Daten, danach erfahren die Geräte des Kontos beim Refresh bis zu 90 Tage lang (`account_deactivated`/`account_deleted`), dass das Konto gesperrt beziehungsweise gelöscht ist; nach einer Löschung entfernen sie ihre lokale Kopie
+- Einwilligung in Gesundheitsdaten: Ohne Einwilligung in die aktuelle Fassung lehnt die API jede authentifizierte Anfrage an Fachendpunkte und MCP mit `403 health_consent_required` ab; ein Widerruf oder eine Löschanfrage aus der App sperrt das eigene Konto sofort und markiert es für die Löschung durch einen Admin
 - Sync-API (Mutationen, Konflikte, Idempotenz)
 - Weitergabe von Daten an Drittdienste (Open Food Facts, OpenAI, Apple Health)
 - Server-Backups: restic verschlüsselt Datenbank-Dump und Data-Protection-Keys vor dem Upload in den S3-Speicher (Backblaze B2); Schlüssel und Repository-Passwort liegen nur auf dem Server

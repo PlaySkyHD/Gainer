@@ -129,6 +129,7 @@ public static class GainerApiExtensions
         app.UseMiddleware<DeviceSessionValidationMiddleware>();
         app.UseRateLimiter();
         app.UseAuthorization();
+        app.UseMiddleware<HealthConsentEnforcementMiddleware>();
         app.MapControllers();
         app.MapGainerMcp();
 

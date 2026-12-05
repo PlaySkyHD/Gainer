@@ -1745,6 +1745,40 @@ void main() {
   }
 
   test(
+    'a push without health consent waits and is sent after consent',
+    () async {
+      mutationFailureCode = healthConsentRequiredCode;
+      mutationFailureStatus = 403;
+      final (store, database, api, repository) = await fixture();
+      var consentRequired = 0;
+      api.onHealthConsentRequired = () => consentRequired++;
+      await commitCheckInCreate(store);
+
+      await expectLater(
+        repository.synchronize(now: DateTime.utc(2026, 10, 12)),
+        throwsA(predicate<Object>(isHealthConsentRequired)),
+      );
+
+      expect(consentRequired, 1);
+      expect(await database.select(database.localConflicts).get(), isEmpty);
+      final waiting = (await store.readOutbox()).single;
+      expect(waiting.status, LocalMutationStatus.pending);
+      expect(waiting.nextAttemptAtUtc, isNull);
+
+      // Nach der Einwilligung nimmt der Server die Änderung an.
+      mutationFailureCode = null;
+      final report = await repository.synchronize(
+        now: DateTime.utc(2026, 10, 12),
+      );
+
+      expect(report.state, SyncRunState.synced);
+      expect(acceptedMutationIds, {mutationId});
+      api.close();
+      await database.close();
+    },
+  );
+
+  test(
     'a 401 push still pauses the outbox instead of creating a conflict',
     () async {
       mutationFailureCode = 'authentication_required';

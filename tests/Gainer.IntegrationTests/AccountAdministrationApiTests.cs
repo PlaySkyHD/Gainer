@@ -25,7 +25,7 @@ public sealed class AccountAdministrationApiTests
     private const string OwnerEmail = "owner@example.test";
     private const string Password = "Admin-password-42!";
     private const string AccountsPath = "/api/v1/account-operator/accounts";
-    private static readonly string[] ExpectedListFields = ["accountId", "email", "isActive", "isAccountOperator", "status"];
+    private static readonly string[] ExpectedListFields = ["accountId", "email", "isActive", "isAccountOperator", "status", "deletionRequestedAt", "deletionRequestReason"];
     private static readonly HttpStatusCode[] OneSuccessOneConflict = [HttpStatusCode.NoContent, HttpStatusCode.Conflict];
     private readonly List<string> keyRingPaths = [];
 
