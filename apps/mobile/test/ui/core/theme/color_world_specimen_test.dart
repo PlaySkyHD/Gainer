@@ -195,7 +195,8 @@ void _specimenGoldens() {
     for (final world in GainerColorWorlds.all) {
       for (final variant in _variants) {
         testWidgets('${world.id} ${variant.suffix}', (tester) async {
-          tester.view.physicalSize = const Size(1180, 860);
+          // Offene Satzzeilen mit Vorwert tragen „Vorschlag“ (#648) und sind höher.
+          tester.view.physicalSize = const Size(1180, 880);
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.resetPhysicalSize);
           addTearDown(tester.view.resetDevicePixelRatio);

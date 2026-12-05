@@ -144,12 +144,13 @@ const setNoteTitle = 'Notiz zum Satz';
 ///   Haken ist ein Signalquadrat.
 /// - [current] (erster offener Satz des Trainings): Zeilenkontur in
 ///   Textfarbe, Satznummer als Feld mit Rahmen in Textfarbe, Haken als
-///   Rahmen in Textfarbe. Die Vorwerte stehen voll als Entwurf in den Feldern
-///   (R5 E #4); gespeichert wird erst mit dem Haken. Darunter stehen
-///   „zuletzt 95 × 8“ und, solange der Satz keine Notiz hat, die leise
-///   Zeilenaktion „Notiz zum Satz“.
-/// - Sonst offen: Felder mit Vorwerten als Platzhalter, Haken als Rahmen in
-///   Steuerfarbe.
+///   Rahmen in Textfarbe. Darunter stehen „zuletzt 95 × 8“ und, solange der
+///   Satz keine Notiz hat, die leise Zeilenaktion „Notiz zum Satz“.
+/// - Sonst offen: Haken als Rahmen in Steuerfarbe.
+///
+/// In jedem offenen Satz stehen Vorwerte dezent als Platzhalter in leeren
+/// Feldern, je Feld mit „Vorschlag“ darunter (#648); gespeichert werden sie
+/// erst, wenn der Nutzer sie einträgt oder übernimmt.
 class SetRow extends StatelessWidget {
   const SetRow({
     required this.loggedSet,
@@ -183,8 +184,8 @@ class SetRow extends StatelessWidget {
   final WeightUnit unit;
   final bool showRir;
 
-  /// Vorwert an derselben Position; zeigt sich nur in leeren Feldern, im
-  /// aktuellen Satz voll als Entwurf, sonst blass.
+  /// Vorwert an derselben Position; zeigt sich nur in leeren Feldern, dezent
+  /// und als „Vorschlag“ gekennzeichnet.
   final LoggedSet? previous;
   final FocusNode weightFocus;
   final FocusNode repetitionsFocus;
@@ -211,7 +212,7 @@ class SetRow extends StatelessWidget {
   final bool recorded;
 
   /// Erster offener Satz des laufenden Trainings: Satznummer mit Rahmen,
-  /// Zeilenkontur in Textfarbe und die Vorwerte als Entwurf.
+  /// Zeilenkontur in Textfarbe und „zuletzt …“ darunter.
   final bool current;
 
   /// Signalgruppe der erledigten Haken einer Übung (`sets-<blockId>`): Sie
@@ -230,9 +231,12 @@ class SetRow extends StatelessWidget {
         : formatWeight(previous!.weightKg!, unit);
     final repetitionsPlaceholder = previous?.repetitions?.toString();
     final notes = set.notes?.trim() ?? '';
-    // Der aktuelle Satz zeigt die Vorwerte voll als Entwurf; gespeichert
-    // wird erst mit dem Haken, „Beenden“ verwirft ihn.
     final draft = current && !recorded;
+    // Offene Zeilen mit Vorwert halten den Platz der Beschriftung
+    // „Vorschlag“ unter allen Wertfeldern frei: Beim Tippen springt nichts.
+    final reserveSuggestion =
+        !recorded &&
+        (weightPlaceholder != null || repetitionsPlaceholder != null);
 
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +256,7 @@ class SetRow extends StatelessWidget {
               label: setWeightLabel(kind, unit),
               text: _weightText(set.weightKg),
               placeholder: weightPlaceholder,
-              draft: draft,
+              reserveSuggestion: reserveSuggestion,
               recorded: recorded,
               maxChars: 5,
               keyboard: const TextInputType.numberWithOptions(decimal: true),
@@ -272,7 +276,7 @@ class SetRow extends StatelessWidget {
             label: 'Wdh.',
             text: set.repetitions?.toString() ?? '',
             placeholder: repetitionsPlaceholder,
-            draft: draft,
+            reserveSuggestion: reserveSuggestion,
             recorded: recorded,
             keyboard: TextInputType.number,
             focusNode: repetitionsFocus,
@@ -289,6 +293,7 @@ class SetRow extends StatelessWidget {
             child: _NumberInput<double>(
               label: 'RIR',
               text: _rirText(set.rir),
+              reserveSuggestion: reserveSuggestion,
               recorded: recorded,
               keyboard: const TextInputType.numberWithOptions(decimal: true),
               focusNode: rirFocus,
@@ -875,10 +880,10 @@ class _SetNote extends StatelessWidget {
 
 /// Zahlenfeld als Eingabebox. Der Wert wird beim Verlassen des Feldes
 /// übernommen; ungültige Eingaben bleiben stehen und werden rot. Ein Vorwert
-/// steht als Platzhalter in normaler Schrift, ein eingetragener Wert halbfett.
-/// Im aktuellen Satz ([draft]) steht der Vorwert voll wie ein eingetragener
-/// Wert, bleibt aber ein Platzhalter: Gespeichert wird er erst mit dem
-/// Haken, eine Ziffer ersetzt ihn.
+/// steht in jedem Satz als Platzhalter in normaler Schrift und
+/// Platzhalterfarbe mit „Vorschlag“ darunter, ein eingetragener Wert
+/// halbfett. Ob ein Vorschlag sichtbar ist, folgt dem angezeigten Text: Das
+/// erste eigene Zeichen nimmt ihn weg, auch wenn es noch nichts speichert.
 class _NumberInput<T> extends StatefulWidget {
   const _NumberInput({
     required this.label,
@@ -890,7 +895,7 @@ class _NumberInput<T> extends StatefulWidget {
     required this.onCommit,
     required this.onFocusChanged,
     this.placeholder,
-    this.draft = false,
+    this.reserveSuggestion = false,
     this.recorded = false,
     this.maxChars = 3,
   });
@@ -902,8 +907,9 @@ class _NumberInput<T> extends StatefulWidget {
   final String text;
   final String? placeholder;
 
-  /// Aktueller Satz: Der Vorwert steht voll als ungespeicherter Entwurf.
-  final bool draft;
+  /// Die Zeile hält unter dem Feld Platz für „Vorschlag“ frei, auch wenn
+  /// dieses Feld gerade keinen Vorschlag zeigt.
+  final bool reserveSuggestion;
 
   /// Satz ist erfasst: Die Feldfläche tritt zurück.
   final bool recorded;
@@ -926,6 +932,9 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   String? _error;
   bool _focused = false;
 
+  /// Ob das Feld gerade keinen Text zeigt; nur dann ist ein Vorwert sichtbar.
+  bool _empty = true;
+
   /// Ob das Feld schon beim Aufsetzen des Fingers den Fokus hatte. Erst nach
   /// dem Tipp ist das nicht mehr ablesbar: Dann hat das Feld ihn schon.
   bool _focusedAtPointerDown = false;
@@ -936,7 +945,16 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   void initState() {
     super.initState();
     _controller.text = widget.text;
+    _empty = _controller.text.isEmpty;
+    _controller.addListener(_handleTextChanged);
     _focus.addListener(_handleFocusChanged);
+  }
+
+  /// Baut neu, sobald das Feld leer wird oder Text bekommt, auch bei
+  /// unvollständigem oder ungültigem Text, der noch nichts speichert.
+  void _handleTextChanged() {
+    final empty = _controller.text.isEmpty;
+    if (empty != _empty) setState(() => _empty = empty);
   }
 
   @override
@@ -957,6 +975,7 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   void dispose() {
     // Der Fokusknoten gehört dem Screen und wird dort entsorgt.
     _focus.removeListener(_handleFocusChanged);
+    _controller.removeListener(_handleTextChanged);
     _controller.dispose();
     super.dispose();
   }
@@ -1020,27 +1039,36 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final placeholder = widget.placeholder;
-    final showsPlaceholder = widget.text.isEmpty && placeholder != null;
+    final suggests = _empty && placeholder != null;
     final error = _error;
+    const margin = (_rowHeight - GainerSizes.setField) / 2;
+    final reserve = widget.reserveSuggestion && error == null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Die Zeile ist 52 hoch, das Feld 42: Ein Tipp in den Rand darüber
-        // oder darunter trifft das Feld trotzdem.
+        // oder darunter trifft das Feld trotzdem. Mit Vorschlag steht dessen
+        // Beschriftung im unteren Rand, außerhalb der Eingabefläche.
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _focusFromMargin,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: (_rowHeight - GainerSizes.setField) / 2,
-            ),
-            child: Semantics(
-              label: widget.label,
-              value: showsPlaceholder ? 'Vorwert $placeholder' : null,
-              child: LayoutBuilder(
-                builder: (context, constraints) =>
-                    _field(context, colors, constraints.maxWidth, error),
-              ),
+            padding: EdgeInsets.only(top: margin, bottom: reserve ? 0 : margin),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  label: widget.label,
+                  value: suggests
+                      ? 'Vorwert $placeholder, Vorschlag, noch nicht eingetragen'
+                      : null,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) =>
+                        _field(context, colors, constraints.maxWidth, error),
+                  ),
+                ),
+                if (reserve) _SuggestionLabel(visible: suggests),
+              ],
             ),
           ),
         ),
@@ -1056,8 +1084,8 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   }
 
   /// Zahl in Geist Mono (`readoutM`, Spec 4.2): eingetragen halbfett, ein
-  /// Vorwert als Platzhalter in Regular und Platzhalterfarbe, im aktuellen
-  /// Satz als Entwurf halbfett in Textfarbe (R5 E #4). Die Schrift wächst
+  /// Vorwert als Platzhalter in Regular und Platzhalterfarbe, auch im
+  /// aktuellen Satz und unabhängig vom Fokus (#648). Die Schrift wächst
   /// bis 1,3-fach und schrumpft in schmalen Spalten, damit fünf Zeichen
   /// („102,5“) ins Feld passen.
   Widget _field(
@@ -1086,11 +1114,13 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
             keyboardType: widget.keyboard,
             placeholder: widget.placeholder,
             textAlign: TextAlign.center,
-            // Vorwert: Regular in Platzhalterfarbe; eigener Wert: halbfett in
-            // Textfarbe. Der Unterschied liegt nicht nur in der Farbe. Der
-            // Entwurf des aktuellen Satzes steht voll; „zuletzt …“ darunter
-            // und der offene Haken sagen, dass er noch nicht gespeichert ist.
-            placeholderStyle: _placeholderStyle(colors, fontSize),
+            // Vorwert: Regular in Platzhalterfarbe mit „Vorschlag“ darunter;
+            // eigener Wert: halbfett in Textfarbe. Der Unterschied liegt
+            // nicht nur in der Farbe.
+            placeholderStyle: GainerTypography.readoutMPlaceholder.copyWith(
+              fontSize: fontSize,
+              color: colors.placeholderText,
+            ),
             style: GainerTypography.readoutM.copyWith(
               fontSize: fontSize,
               color: colors.primaryText,
@@ -1105,17 +1135,6 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
       ),
     );
   }
-
-  TextStyle _placeholderStyle(GainerColors colors, double fontSize) =>
-      widget.draft
-      ? GainerTypography.readoutM.copyWith(
-          fontSize: fontSize,
-          color: colors.primaryText,
-        )
-      : GainerTypography.readoutMPlaceholder.copyWith(
-          fontSize: fontSize,
-          color: colors.placeholderText,
-        );
 
   /// Offene Felder sind Feldflächen (Radius 8, 42 hoch); in einem erfassten
   /// Satz stehen die Werte ohne Fläche. Fokus zeigt ein 2-pt-Rand in
@@ -1145,6 +1164,48 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
 
 /// Innenabstand links und rechts im Zahlenfeld.
 const _fieldInset = 4.0;
+
+/// Schlüssel einer sichtbaren Beschriftung „Vorschlag“.
+const suggestionLabelKey = ValueKey('set-suggestion-label');
+
+/// „Vorschlag“ unter einem Feld mit sichtbarem Vorwert, zentriert in Caption
+/// und Sekundärtext. Ohne Vorschlag bleibt der Platz unsichtbar frei, damit
+/// die Zeile beim Tippen nicht springt. Das Feld sagt den Vorschlag selbst an.
+class _SuggestionLabel extends StatelessWidget {
+  const _SuggestionLabel({required this.visible});
+
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return ExcludeSemantics(
+      child: Visibility(
+        visible: visible,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 1, bottom: 2),
+          // Schmale Spalten (320 pt, große Schrift) verkleinern das Wort,
+          // statt es abzuschneiden.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'Vorschlag',
+              // Nur der sichtbare Vorschlag trägt den Schlüssel.
+              key: visible ? suggestionLabelKey : null,
+              textAlign: TextAlign.center,
+              style: GainerTypography.caption.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Fehler unter einem Zahlenfeld: Achteck und Text in Rot (Spec 3.4).
 class _ErrorLine extends StatelessWidget {
