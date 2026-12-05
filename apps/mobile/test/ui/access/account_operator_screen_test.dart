@@ -647,6 +647,29 @@ void _deleteTests() {
     expect(find.text('Erneut versuchen'), findsNothing);
   });
 
+  testWidgets('an account another admin already deleted leaves the list', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory()
+      .._addFormer()
+      ..deleteError = const ApiException(
+        statusCode: 404,
+        code: 'not_found',
+        message: 'gone',
+      );
+    final controller = await _signedInOperator(tester, directory);
+    await _pumpScreen(tester, controller);
+
+    await _openDeleteDialog(tester);
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('former@example.test'), findsNothing);
+    expect(find.text('Erneut versuchen'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('without a connection the action is disabled and explained', (
     tester,
   ) async {

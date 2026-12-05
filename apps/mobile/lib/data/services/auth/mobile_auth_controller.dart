@@ -1023,6 +1023,13 @@ class MobileAuthController extends ChangeNotifier
     String accountId, {
     required String apiOrigin,
   }) async {
+    // Vorher sperren: Scheitert das Entfernen, öffnet ein Start ohne
+    // Verbindung das gelöschte Konto nicht offline.
+    try {
+      await _lockedAccounts.mark(accountId);
+    } catch (_) {
+      // Das Entfernen unten versucht es trotzdem.
+    }
     try {
       await accountDatabaseDeleter(accountId);
     } catch (_) {

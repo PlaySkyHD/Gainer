@@ -1341,6 +1341,7 @@ MobileAuthController _controller({
   required _FakeApiFactory apiFactory,
   PasskeyPlatform? passkeys,
   Future<LocalDatabase> Function()? installation,
+  Future<void> Function(String accountId)? deleter,
 }) => MobileAuthController(
   passkeys: passkeys ?? _FakePasskeys(),
   configuration: MobileAppConfiguration(
@@ -1356,7 +1357,8 @@ MobileAuthController _controller({
   installationDatabaseFactory:
       installation ?? () async => LocalDatabase(NativeDatabase.memory()),
   // Wie auf dem Gerät: nur die Datenbank dieses Kontos verschwindet.
-  accountDatabaseDeleter: (accountId) async => databases.remove(accountId),
+  accountDatabaseDeleter:
+      deleter ?? (accountId) async => databases.remove(accountId),
 );
 
 class _MemorySecureSession implements SecureSessionPlatform {
@@ -1896,6 +1898,53 @@ void _accountRejectionTests() {
     expect(secure.value, isNull);
     expect(databases.keys, {_accountB});
     deleted.dispose();
+  });
+
+  test('a deleted account whose removal failed stays closed offline', () async {
+    final secure = _MemorySecureSession();
+    final apiFactory = _FakeApiFactory();
+    await leaveTwoAccounts(secure, <String, LocalDatabase>{}, apiFactory);
+    final installationFactory = installation();
+    // Ein normaler Start macht das Konto in dieser Installation bekannt.
+    final known = _controller(
+      secure: secure,
+      databases: <String, LocalDatabase>{},
+      apiFactory: apiFactory,
+      installation: installationFactory,
+    );
+    await known.initialize();
+    expect(known.state, MobileAuthState.signedIn);
+    final checkpoint = secure.value;
+    await known.logout();
+    secure.value = checkpoint;
+    known.dispose();
+    apiFactory.refreshRejection = SessionRejection.accountDeleted;
+
+    final failed = _controller(
+      secure: secure,
+      databases: <String, LocalDatabase>{},
+      apiFactory: apiFactory,
+      installation: installationFactory,
+      deleter: (_) async => throw const FileSystemException('busy'),
+    );
+    await failed.initialize();
+    expect(failed.errorMessage, 'Dieses Konto wurde gelöscht.');
+    expect(secure.value, isNotNull);
+    failed.dispose();
+
+    apiFactory
+      ..refreshRejection = null
+      ..offline = true;
+    final offline = _controller(
+      secure: secure,
+      databases: <String, LocalDatabase>{},
+      apiFactory: apiFactory,
+      installation: installationFactory,
+    );
+    await offline.initialize();
+    expect(offline.state, MobileAuthState.signedOut);
+    expect(offline.account, isNull);
+    offline.dispose();
   });
 
   test('a reactivated account opens again, also offline later', () async {

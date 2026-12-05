@@ -22,7 +22,9 @@ Verworfen: nur den Identity-Nutzer löschen und auf Kaskaden vertrauen. Die `Res
 
 ### D4 Bereinigung nach 90 Tagen
 
-Die Bereinigung läuft beim Deaktivieren und beim Löschen, in derselben Transaktion: Marker älter als 90 Tage und widerrufene Sitzungen mit Widerruf älter als 90 Tage werden entfernt. Unabhängig davon prüft der Refresh die 90 Tage selbst, damit das Ergebnis nicht vom Zeitpunkt der Bereinigung abhängt. Ein eigener Worker ist für eine Handvoll Konten nicht nötig.
+`AccountSignalCleanupWorker` (Hosted Service) entfernt einmal täglich, erstmals fünf Minuten nach dem Start, Marker älter als 90 Tage und widerrufene Sitzungen mit Widerruf älter als 90 Tage. Zusätzlich läuft dieselbe Bereinigung beim Deaktivieren und beim Löschen in deren Transaktion. So bleibt kein Rest länger als 90 Tage und einen Tag, auch wenn lange niemand ein Konto deaktiviert oder löscht. Unabhängig davon prüft der Refresh die 90 Tage selbst, damit das Ergebnis nicht vom Zeitpunkt der Bereinigung abhängt. Ein Fehler eines Laufs wird protokolliert, der nächste Lauf versucht es erneut.
+
+Verworfen: nur beim Deaktivieren und Löschen bereinigen (Review-Befund: Reste blieben bei seltenen Admin-Aktionen unbegrenzt und widersprächen der Datenschutzseite).
 
 ### D5 Strava ohne Nutzerkontext
 
@@ -34,9 +36,9 @@ Vor der Transaktion prüft der Dienst Existenz und Status, damit ein abgelehntes
 
 ### D7 App
 
-Der API-Client reicht den `code` eines abgelehnten Refresh an den Controller weiter. `account_deleted` schließt das Konto, löscht die lokale Datenbank dieses Kontos und den Checkpoint. `account_deactivated` schließt das Konto, behält den Checkpoint und zeigt die Anmeldung mit „Dieses Konto ist gesperrt.“; beim nächsten Start versucht `restore` den Refresh erneut. Ein Merker `locked-account-id` in der Installationsdatenbank verhindert, dass ein Start ohne Netz das gesperrte Konto offline öffnet; die nächste Online-Öffnung eines Kontos oder die Löschung entfernt ihn. Scheitert das Löschen der Datei `accounts/account-<id>.sqlite`, bleibt der Checkpoint, damit der nächste Start erneut löscht, und der Hinweis lautet nur „Dieses Konto wurde gelöscht.“ Meldet sich auf dem Gerät ein anderes Konto an, ersetzt dessen Checkpoint den gesperrten; das Signal erreicht dieses Gerät dann nicht mehr. Das Runbook nennt diese Grenze zusammen mit der 90-Tage-Grenze.
+Der API-Client reicht den `code` eines abgelehnten Refresh an den Controller weiter. `account_deleted` schließt das Konto, löscht die lokale Datenbank dieses Kontos und den Checkpoint. `account_deactivated` schließt das Konto, behält den Checkpoint und zeigt die Anmeldung mit „Dieses Konto ist gesperrt.“; beim nächsten Start versucht `restore` den Refresh erneut. Ein Merker `locked-account-id` in der Installationsdatenbank verhindert, dass ein Start ohne Netz das gesperrte Konto offline öffnet; die nächste Online-Öffnung eines Kontos oder die Löschung entfernt ihn. Bei `account_deleted` setzt die App diesen Merker vor dem Löschen der Datei `accounts/account-<id>.sqlite` (Pfad aus demselben Helfer wie beim Öffnen). Scheitert das Löschen, bleibt der Checkpoint, damit der nächste Start erneut löscht, ein Start ohne Netz öffnet das Konto wegen des Merkers nicht, und der Hinweis lautet nur „Dieses Konto wurde gelöscht.“ Hat ein anderer Admin das Konto schon gelöscht (404), entfernt die Kontoverwaltung die Zeile wie nach Erfolg. Meldet sich auf dem Gerät ein anderes Konto an, ersetzt dessen Checkpoint den gesperrten; das Signal erreicht dieses Gerät dann nicht mehr. Das Runbook nennt diese Grenze zusammen mit der 90-Tage-Grenze.
 
 ## Risiken
 
-- Ein Gerät, das länger als 90 Tage offline war oder auf dem inzwischen ein anderes Konto angemeldet ist, behält die lokale Kopie, bis die App entfernt wird.
+- Ein Gerät, das länger als 90 Tage offline war oder auf dem inzwischen ein anderes Konto angemeldet ist, behält die lokale Kopie, bis die App entfernt wird. Dasselbe gilt, wenn zwischen Deaktivieren und Löschen mehr als 90 Tage liegen; das Runbook verlangt deshalb, zeitnah nach dem Deaktivieren zu löschen.
 - Eine Wiederherstellung aus einem Backup bringt gelöschte Konten zurück; das Runbook verlangt, die Löschungen seit dem Snapshot erneut auszuführen.

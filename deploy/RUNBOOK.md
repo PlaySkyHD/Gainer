@@ -274,7 +274,7 @@ Ein Admin löscht ein Konto in der App unter Mehr → Kontoverwaltung. Gelöscht
 **Grenzen:**
 
 - Backups enthalten die Daten noch bis zu 12 Monate (Retention 7/5/12 in `deploy/scripts/backup.sh`). Wer `BACKUP_KEEP_MONTHLY` über 12 setzt, muss die Angabe auf `/datenschutz` (`deploy/Caddyfile`) und in der Textvorlage anpassen.
-- Die Geräte der Person löschen ihre lokale Kopie beim nächsten Kontakt mit dem Server. Dafür bleiben Sitzungs-ID, Token-Hashes und Konto-GUID bis zu 90 Tage gespeichert. War ein Gerät länger offline oder ist darauf inzwischen ein anderes Konto angemeldet, bleibt die lokale Kopie, bis die App entfernt wird.
+- Die Geräte der Person löschen ihre lokale Kopie beim nächsten Kontakt mit dem Server. Dafür bleiben Sitzungs-ID, Token-Hashes und Konto-GUID bis zu 90 Tage gespeichert. War ein Gerät länger offline oder ist darauf inzwischen ein anderes Konto angemeldet, bleibt die lokale Kopie, bis die App entfernt wird. Deshalb zeitnah nach dem Deaktivieren löschen: Liegen mehr als 90 Tage dazwischen, erfahren die Geräte von der Löschung nichts mehr.
 - Bereits an Strava oder einen verbundenen KI-Assistenten übertragene Daten löscht Gainer dort nicht.
 
 Textvorlage:

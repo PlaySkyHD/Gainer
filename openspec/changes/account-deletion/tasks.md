@@ -12,6 +12,7 @@
 
 - [x] 2.1 `DELETE /api/v1/account-operator/accounts/{id}`: 204, 404, 409 `account_not_deactivated`, 409 `operator_self_deletion`, 403 für Nicht-Admins; OpenAPI aktualisiert. Prüfung: `AccountAdministrationApiTests`.
 - [x] 2.2 `DeviceSessionService.RefreshAsync`: `AccountDeactivated` (D3) und `AccountDeleted` (Marker) bis 90 Tage; Reaktivierung und Ablauf liefern `invalid_refresh_token`; `AuthenticationController` mappt auf `account_deactivated`/`account_deleted`. Bereinigung beim Deaktivieren (D4). Prüfung: `AuthenticationApiTests`.
+- [x] 2.3 `AccountSignalCleanupWorker` bereinigt täglich (D4); Ablehnung unter der Sperre nach Reaktivierung; Connector-Tokens ohne Kontosignal. Prüfung: `AccountDeletionTests` (`TheDailyCleanupRemovesExpiredSignalsAndSurvivesFailures`, `AReactivationBeforeTheLockStopsTheDeletion`, `ConnectorTokensNeverCarryAnAccountSignal`).
 
 ## 3. App
 
@@ -19,6 +20,7 @@
 - [x] 3.2 `MobileAuthController`: `account_deleted` löscht lokale Datenbank und Checkpoint nur dieses Kontos und zeigt den Löschhinweis; `account_deactivated` behält den Checkpoint, zeigt „Dieses Konto ist gesperrt.“ und versucht beim Start erneut; beides beim Start und während der Nutzung. Prüfung: `test/data/services/mobile_auth_controller_test.dart`.
 - [x] 3.3 Kontoverwaltung: „Endgültig löschen …“ nur für deaktivierte fremde Konten, Rückfrage, Fortschritt, Erfolg, Fehler mit „Erneut versuchen“, offline „Online erforderlich“, Textgröße 2 ohne Überlauf. Prüfung: `test/ui/access/account_operator_screen_test.dart`; Goldens der Kontoverwaltung über `goldens.yml` erneuert.
 - [x] 3.4 Anmeldebildschirm zeigt die beiden Hinweise. Prüfung: `test/ui/access/auth_screen_test.dart`.
+- [x] 3.5 Gelöschtes Konto mit gescheitertem Entfernen öffnet nicht offline (Merker vor dem Entfernen); gemeinsamer Pfad-Helfer für Öffnen und Löschen; 404 beim Löschen entfernt die Zeile. Prüfung: `mobile_auth_controller_test.dart` („a deleted account whose removal failed stays closed offline“, ohne Fix rot), `test/data/local/local_database_path_test.dart`, `account_operator_screen_test.dart`.
 
 ## 4. Datenschutzseite und Runbook
 

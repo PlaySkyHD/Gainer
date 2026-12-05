@@ -250,7 +250,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       _error = null;
     });
     try {
-      await widget.controller.deleteOperatorAccount(account.accountId);
+      await _deleteIgnoringGone(account.accountId);
       if (!mounted) return;
       setState(() {
         _accounts = [
@@ -277,6 +277,16 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
           _deletingId = null;
         });
       }
+    }
+  }
+
+  /// Hat ein anderer Admin das Konto schon gelöscht (404), ist das Ziel
+  /// erreicht; ein erneuter Versuch würde nur wieder scheitern.
+  Future<void> _deleteIgnoringGone(String accountId) async {
+    try {
+      await widget.controller.deleteOperatorAccount(accountId);
+    } on ApiException catch (error) {
+      if (error.statusCode != 404) rethrow;
     }
   }
 

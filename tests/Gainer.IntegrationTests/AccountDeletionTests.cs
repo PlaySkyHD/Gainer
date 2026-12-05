@@ -13,6 +13,7 @@ using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -198,6 +199,97 @@ public sealed class AccountDeletionTests
             new[] { youngRevoked, oldActive },
             await check.DeviceSessions.Select(item => item.Id).ToArrayAsync(TestContext.CancellationToken),
             SequenceOrder.InAnyOrder);
+    }
+
+    [TestMethod]
+    public async Task AReactivationBeforeTheLockStopsTheDeletion()
+    {
+        IReadOnlyList<AccountTable> tables = AccountDeletionTables.All(AccountDeletionTables.Model());
+        Guid account = await AddUserAsync("reactivated", isActive: true, emailConfirmed: true);
+        await SignInAsync(account);
+        await ConnectStravaAsync(account, athleteId: 4402);
+        await AddMemoryAsync(account);
+        await DeactivateAsync(account);
+        IReadOnlyDictionary<string, long> before = await CountAsync(tables, account);
+        // Another admin reactivates the account while this deletion talks to Strava, before it takes the lock.
+        strava.DuringDeauthorize = async () =>
+        {
+            await using AppDbContext other = PostgreSqlTestFixture.CreateContext(connectionString);
+            await other.Users.Where(item => item.Id == account)
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.IsActive, true), TestContext.CancellationToken);
+        };
+
+        AccountDeletionResult result = await DeleteAsync(account);
+
+        Assert.AreEqual(AccountDeletionResult.NotDeactivated, result);
+        Assert.AreSequenceEqual(before.ToArray(), (await CountAsync(tables, account)).ToArray(), SequenceOrder.InAnyOrder);
+        await using AppDbContext check = PostgreSqlTestFixture.CreateContext(connectionString);
+        Assert.IsFalse(await check.DeletedAccountSessions.AnyAsync(item => item.AccountId == account, TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task ConnectorTokensNeverCarryAnAccountSignal()
+    {
+        const string client = "assistant-client";
+        Guid account = await AddUserAsync("connector-signal", isActive: true, emailConfirmed: true);
+        string connectorToken;
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, account))
+        {
+            connectorToken = (await CreateSessions(context)
+                .CreateConnectorAsync(account, "Assistant", client, cancellationToken: TestContext.CancellationToken)).RefreshToken;
+        }
+
+        await DeactivateAsync(account);
+        Assert.AreEqual(DeviceSessionRefreshStatus.Invalid, (await RefreshConnectorAsync(connectorToken, client)).Status);
+        // An app refresh with the connector token is rejected before the account's state is read.
+        Assert.AreEqual(DeviceSessionRefreshStatus.Invalid, (await RefreshAsync(connectorToken)).Status);
+
+        Assert.AreEqual(AccountDeletionResult.Deleted, await DeleteAsync(account));
+        Assert.AreEqual(DeviceSessionRefreshStatus.Invalid, (await RefreshConnectorAsync(connectorToken, client)).Status);
+        await using AppDbContext check = PostgreSqlTestFixture.CreateContext(connectionString);
+        Assert.IsFalse(await check.DeletedAccountSessions.AnyAsync(item => item.AccountId == account, TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task TheDailyCleanupRemovesExpiredSignalsAndSurvivesFailures()
+    {
+        DateTimeOffset now = time.GetUtcNow();
+        Guid oldMarker = Guid.NewGuid();
+        Guid youngMarker = Guid.NewGuid();
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString))
+        {
+            context.DeletedAccountSessions.AddRange(
+                Marker(oldMarker, now - TimeSpan.FromDays(91)),
+                Marker(youngMarker, now - TimeSpan.FromDays(1)));
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        var services = new ServiceCollection();
+        services.AddScoped(_ => PostgreSqlTestFixture.CreateContext(connectionString));
+        services.AddScoped<IDeviceSessionService>(provider => CreateSessions(provider.GetRequiredService<AppDbContext>()));
+        await using (ServiceProvider provider = services.BuildServiceProvider())
+        {
+            await new AccountSignalCleanupWorker(
+                    provider.GetRequiredService<IServiceScopeFactory>(),
+                    time,
+                    NullLogger<AccountSignalCleanupWorker>.Instance)
+                .RunOnceAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext check = PostgreSqlTestFixture.CreateContext(connectionString))
+        {
+            Assert.AreSequenceEqual(
+                new[] { youngMarker },
+                await check.DeletedAccountSessions.Select(item => item.Id).ToArrayAsync(TestContext.CancellationToken));
+        }
+
+        // A failing pass is logged and the worker keeps running.
+        await using ServiceProvider broken = new ServiceCollection().BuildServiceProvider();
+        await new AccountSignalCleanupWorker(
+                broken.GetRequiredService<IServiceScopeFactory>(),
+                time,
+                NullLogger<AccountSignalCleanupWorker>.Instance)
+            .RunOnceAsync(TestContext.CancellationToken);
     }
 
     private async Task AssertMarkersAsync(SeededAccount deleted)
@@ -732,6 +824,12 @@ public sealed class AccountDeletionTests
         return result.Session!.RefreshToken;
     }
 
+    private async Task<DeviceSessionRefreshResult> RefreshConnectorAsync(string refreshToken, string client)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
+        return await CreateSessions(context).RefreshConnectorAsync(refreshToken, client, TestContext.CancellationToken);
+    }
+
     private async Task<DeviceSessionRefreshResult> RefreshAsync(string refreshToken)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
@@ -788,10 +886,21 @@ public sealed class AccountDeletionTests
 
         public StravaApiException? DeauthorizeFailure { get; set; }
 
-        public Task DeauthorizeAsync(string accessToken, CancellationToken cancellationToken = default)
+        /// <summary>Runs during the deauthorization, before the deletion takes its lock.</summary>
+        public Func<Task>? DuringDeauthorize { get; set; }
+
+        public async Task DeauthorizeAsync(string accessToken, CancellationToken cancellationToken = default)
         {
             Deauthorized.Add(accessToken);
-            return DeauthorizeFailure is null ? Task.CompletedTask : Task.FromException(DeauthorizeFailure);
+            if (DuringDeauthorize is { } during)
+            {
+                await during();
+            }
+
+            if (DeauthorizeFailure is not null)
+            {
+                throw DeauthorizeFailure;
+            }
         }
 
         public Task<StravaTokens> ExchangeCodeAsync(string code, CancellationToken cancellationToken = default) =>

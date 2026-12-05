@@ -70,6 +70,15 @@ Vor dem Löschen SHALL der Dienst eine bestehende Strava-Verbindung des Kontos m
 - **WHEN** die App ihren alten Refresh-Token einlöst
 - **THEN** antwortet die API mit 401 und Code `invalid_refresh_token`
 
+### Requirement: Kontosignale werden täglich bereinigt
+
+Die API SHALL einmal täglich Marker gelöschter Konten und widerrufene Sitzungen entfernen, deren Löschung oder Widerruf länger als 90 Tage zurückliegt, unabhängig davon, ob ein Admin Konten ändert. Ein fehlgeschlagener Lauf MUST protokolliert und beim nächsten Lauf wiederholt werden.
+
+#### Scenario: Reste verschwinden
+- **GIVEN** ein Marker eines vor 91 Tagen gelöschten Kontos und kein Admin ändert seitdem ein Konto
+- **WHEN** die tägliche Bereinigung läuft
+- **THEN** ist der Marker entfernt, jüngere Marker bleiben
+
 ### Requirement: App reagiert auf gesperrte und gelöschte Konten
 
 Bei `401 account_deleted` SHALL die App das Konto schließen, dessen lokale Datenbank und Checkpoint löschen und die Anmeldung mit „Dieses Konto wurde gelöscht. Die Daten auf diesem Gerät wurden entfernt.“ zeigen. Bei `401 account_deactivated` SHALL sie das Konto schließen, den Checkpoint behalten, „Dieses Konto ist gesperrt.“ zeigen und den Refresh bei jedem Start erneut versuchen. Andere Konten MUST unberührt bleiben.
