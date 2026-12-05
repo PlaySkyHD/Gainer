@@ -656,6 +656,29 @@ function Invoke-FlutterChecksPhase {
     finally {
         Pop-Location
     }
+    Invoke-DartComplexityCheck
+}
+
+# Sonar S3776 (cognitive complexity at most 15) for all of apps/mobile/lib with the pinned
+# tool package tools/dart-complexity; Sonar stays the binding gate.
+function Invoke-DartComplexityCheck {
+    $python = Get-Command 'python3', 'python' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $python) {
+        throw 'Python 3 is required for scripts/check_dart_cognitive_complexity.py.'
+    }
+    $originalPath = $env:PATH
+    Push-Location (Join-Path $repositoryRoot 'tools/dart-complexity')
+    try {
+        # The check script calls `dart` from PATH; use the pinned SDK, not a global one.
+        $env:PATH = (Split-Path -Parent $dartCommand) + [System.IO.Path]::PathSeparator + $originalPath
+        Invoke-Checked $dartCommand @('pub', 'get', '--enforce-lockfile')
+        Invoke-Checked $dartCommand @('test')
+        Invoke-Checked $python.Source @((Join-Path $repositoryRoot 'scripts/check_dart_cognitive_complexity.py'), '--all')
+    }
+    finally {
+        $env:PATH = $originalPath
+        Pop-Location
+    }
 }
 
 function Invoke-FlutterTestsPhase {

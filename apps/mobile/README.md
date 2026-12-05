@@ -33,9 +33,19 @@ pwsh ./scripts/Verify-Mobile.ps1
 
 The script rejects a non-stable channel, another Flutter revision or another
 Dart version before resolving packages. It runs Dart formatting, Pigeon code
-generation, analysis and widget tests. Add `-BuildIosSimulator` on macOS with
+generation, analysis, the cognitive complexity check and widget tests. Add `-BuildIosSimulator` on macOS with
 the pinned Xcode installation to include an unsigned simulator build. Windows
 cannot build iOS targets.
+
+The cognitive complexity check reports every declaration in `lib` above 15,
+the limit of Sonar rule S3776, before the PR gate does. Its tool package
+`tools/dart-complexity` pins its own dependencies apart from this app. Set it up
+once with `dart pub get --enforce-lockfile` in that directory. Then, with the
+pinned SDK's `dart` on `PATH`, `python3 scripts/check_dart_cognitive_complexity.py`
+checks the Dart files changed since `origin/main` (committed, staged, unstaged
+and new), and `--all` checks all of `lib` like the FlutterChecks phase.
+Generated code is skipped as in Sonar. The check has no recursion increment
+and does not score standalone field lambdas, so Sonar stays the binding gate.
 
 Mobile CI caches the official macOS Flutter SDK archive and only the public
 `pub.dev` package and hash directories. Cache keys include the runner OS and
