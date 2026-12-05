@@ -502,7 +502,7 @@ Der Workflow `sonar-backend.yml` SHALL für push und pull_request denselben `pat
 - **THEN** schlägt `test_sonar_backend_paths` mit den nicht abgedeckten Dateien fehl.
 
 ### Requirement: PR-Watch wertet bearbeitete Kommentare
-Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne fehlgeschlagenen Check. Der Bericht SHALL den `--since`-Wert nennen, der genau die als Handlung gemeldeten Kommentare ausblendet.
+Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne fehlgeschlagenen Check; nicht geprüfte Dependencies in Verification zählen als bekannt. Der Bericht SHALL den `--since`-Wert nennen, der genau die als Handlung gemeldeten Kommentare ausblendet.
 
 #### Scenario: Befund per Edit nach dem Platzhalter
 - **GIVEN** ein Bot-Kommentar wurde vor `--since` erstellt und danach mit einem Ergebnis bearbeitet
@@ -531,6 +531,16 @@ Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since
 
 #### Scenario: Gitar-Kommentar mit offenem oder unbekanntem Inhalt
 - **GIVEN** ein Gitar-Kommentar mit `✅ Approved`, aber offenem Finding, unbekanntem Abschnitt oder Zusatztext, oder derselbe Text von einem anderen Autor oder als Inline-Kommentar
+- **WHEN** der Helfer den PR prüft
+- **THEN** meldet er den Kommentar als Handlung.
+
+#### Scenario: Gitar-Approval mit nicht geprüften Dependencies
+- **GIVEN** ein neuer Gitar-Kommentar mit `✅ Approved` ohne Befund, dessen Verification `Dependencies 0/<N> checked`, einen Unterabschnitt `Dependencies` mit `0/<N> checked`, Paketzeilen mit `Not checked` und `<M> more dependencies` zeigt, und alle Checks am Head sind grün
+- **WHEN** der Helfer den sonst sauberen PR prüft
+- **THEN** steht der Kommentar als Info im Bericht, nennt keinen `--since`-Wert und der Helfer endet mit Exit 0.
+
+#### Scenario: Geprüfte oder unklare Dependencies
+- **GIVEN** derselbe Kommentar, aber mit einem Zähler ungleich `0/<N>`, widersprüchlichen Gesamtzahlen, einer Paketzeile mit anderem Status oder Zusatztext, einem unbekannten Unterabschnitt oder Dependency-Text außerhalb des Dependencies-Teils
 - **WHEN** der Helfer den PR prüft
 - **THEN** meldet er den Kommentar als Handlung.
 
