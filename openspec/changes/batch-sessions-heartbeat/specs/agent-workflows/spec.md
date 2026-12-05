@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Session pro Issue im Batch
-Bietet die Laufzeit Sessions mit eigenem gebundenen Worktree und eigenem PR-Watch, SHALL der Batch-Orchestrator je Issue eine solche Session mit `deliver-issue <n> --mode <modus>` auf frischem `origin/main` und eigenem Branch starten, seriell erst nach Merge und geschlossenem Issue der vorherigen. Die Session SHALL den gebundenen Worktree nutzen und ihren PR selbst registrieren und beobachten. Ohne diese Fähigkeit SHALL der Subagent-Weg als Rückfall gelten.
+Bietet die Laufzeit Sessions mit gebundenem Worktree und PR-Watch, SHALL der Batch-Orchestrator je Issue eine solche Session mit `deliver-issue <n> --mode <modus>` und Batch-Lauf-ID auf frischem `origin/main` und eigenem Branch starten, seriell erst nach Merge und geschlossenem Issue oder endgültiger Blockade der vorherigen. Die Session SHALL den gebundenen Worktree nutzen und ihren PR selbst beobachten. Ohne diese Fähigkeit SHALL der Subagent-Weg als Rückfall gelten.
 
 #### Scenario: Laufzeit mit Sessions und PR-Watch
 - **GIVEN** ein Batch mit zwei bereiten Issues und eine Laufzeit, die Sessions mit eigenem Worktree und PR-Watch bietet
@@ -13,13 +13,23 @@ Bietet die Laufzeit Sessions mit eigenem gebundenen Worktree und eigenem PR-Watc
 - **WHEN** der Orchestrator ein Issue liefert
 - **THEN** delegiert er es als Subagent nach dem Rückfallweg
 
+#### Scenario: Vorheriges Issue endgültig blockiert
+- **GIVEN** die Session des ersten Issues endet mit einem endgültigen Blocker ohne Merge
+- **WHEN** der Orchestrator den Batch fortsetzt
+- **THEN** startet er die Session des nächsten unabhängigen Issues, statt auf den Merge zu warten
+
 ### Requirement: Heartbeat bei Batches
-Bietet die Laufzeit einen persistenten Scheduler, SHALL der Orchestrator zu Beginn jedes Batches einen an ihn gebundenen Heartbeat alle 30 Minuten einrichten, dessen Prompt den Laufdatensatz unter `<git-common-dir>/agent-delivery/` nennt. Der Heartbeat SHALL neue PRs verknüpfen, eine seit über 20 Minuten stille Session ohne Watch und Abschlussbericht mit Stand anstoßen, nach fertigem Schritt den nächsten starten und sich nach dem Endbericht löschen. Er SHALL NOT PR-Watches ersetzen.
+Bietet die Laufzeit einen persistenten Scheduler, SHALL der Orchestrator zu Beginn jedes Batches einen an ihn gebundenen Heartbeat alle 30 Minuten einrichten, dessen Prompt den Laufdatensatz unter `<git-common-dir>/agent-delivery/` nennt. Er SHALL neue PRs verknüpfen, eine über 20 Minuten stille Session ohne Watch, Abschlussbericht und offene Nutzerfrage mit Stand anstoßen, nach fertigem Schritt den nächsten starten und sich nach dem Endbericht löschen. Er SHALL NOT PR-Watches ersetzen.
 
 #### Scenario: Gestoppte Session wird angestoßen
 - **GIVEN** eine Batch-Session hat ihren Turn nach einem Teilskill beendet, ohne PR-Watch und ohne Abschlussbericht, und ist seit über 20 Minuten still
 - **WHEN** der Heartbeat ausgelöst wird
 - **THEN** stößt er die Session mit dem Stand aus dem Laufdatensatz an, ohne einen zweiten PR oder Worktree anzulegen
+
+#### Scenario: Session wartet auf Nutzerantwort
+- **GIVEN** eine Hybrid-Session wartet ohne PR-Watch seit über 20 Minuten auf eine Antwort des Nutzers
+- **WHEN** der Heartbeat ausgelöst wird
+- **THEN** meldet er die offene Frage und stößt die Session nicht an
 
 #### Scenario: Nach Endbericht gelöscht
 - **GIVEN** der Orchestrator hat den Endbericht des Batches erstellt
@@ -35,7 +45,7 @@ Während eines Batches entstehende Issues SHALL außerhalb der laufenden Auswahl
 - **THEN** startet der Orchestrator eine neue Runde mit neu eingefrorener Auswahl und neuer Lauf-ID, ohne die Issues in die abgeschlossene Runde aufzunehmen
 
 ### Requirement: Brief verbietet Turn-Ende nach Teilskill
-Jeder Brief an eine Batch-Session oder einen delegierten Delivery-Lauf SHALL festlegen, dass der Lauf seinen Turn nie nach einem Teilskill beendet, sondern erst beim Warten auf den PR-Watch oder nach dem Abschlussbericht.
+Jeder Brief an eine Batch-Session oder einen delegierten Delivery-Lauf SHALL die Batch-Lauf-ID nennen und festlegen, dass der Lauf seinen Turn nie nach einem Teilskill beendet, sondern erst beim Warten auf den PR-Watch oder nach dem Abschlussbericht.
 
 #### Scenario: Teilskill abgeschlossen
 - **GIVEN** eine Batch-Session hat `openspec-verify-change` abgeschlossen
