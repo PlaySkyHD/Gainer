@@ -1,3 +1,3 @@
 tags:
   golden:
-    description: Pixel comparisons against reference PNGs in test/**/goldens that match x86-64 Linux (ubuntu-latest, as in CI). Other platforms (macOS, ARM Linux) rasterize slightly differently; run there with --exclude-tags golden, CI checks the goldens. Regenerate (--update-goldens) only on x86-64 Linux or via the goldens.yml workflow.
+    description: Pixel comparisons against reference PNGs in test/**/goldens that match x86-64 Linux (ubuntu-latest, as in CI). Other platforms (macOS, ARM Linux) rasterize slightly differently; run there with --exclude-tags golden, CI checks the goldens. Regenerate (--update-goldens) only on x86-64 Linux or via the goldens.yml workflow. Before pushing or starting goldens.yml, run new or changed golden test files once locally with flutter test --tags golden <file>; only image comparison differences or a missing new reference may fail there, see apps/mobile/README.md.

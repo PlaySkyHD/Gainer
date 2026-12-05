@@ -145,6 +145,12 @@ does. The goldens are checked in the Sonar app pipeline (`sonar-app.yml`,
 `ubuntu-latest`), and locally on x86-64 Linux with `flutter test --tags golden`.
 Regenerate references only on x86-64 Linux with
 `flutter test --update-goldens --tags golden`.
+Before pushing or starting `goldens.yml`, run each new or changed golden test
+file once locally with `flutter test --tags golden <file>` from `apps/mobile` and
+read the whole output. Fix runtime, finder, layout and other assertion errors.
+On macOS and ARM Linux only the expected image comparison differences (for a new
+reference, the missing PNG) may fail in this smoke run; they do not replace the
+later comparison on x86-64 Linux, and the references are not written there.
 Without x86-64 Linux, push the branch and run
 `gh workflow run goldens.yml --ref <branch>`. After the run, download its artifact
 with `gh run download <run-id> -n goldens -D <empty-directory>` (gh does not
