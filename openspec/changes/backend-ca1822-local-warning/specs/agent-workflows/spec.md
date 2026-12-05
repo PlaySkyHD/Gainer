@@ -14,9 +14,9 @@ Das Repository SHALL die Roslyn-Regeln CA1822, CA1859, CA1861 und CA1869 sowie d
 - **THEN** bricht der Build mit MSTEST0037 ab, bevor Sonar die Verletzung meldet.
 
 #### Scenario: Generierte Migration
-- **GIVEN** eine neue EF-Migration enthält konstante Spaltenlisten wie `new[] { "UserId", "Date" }`
+- **GIVEN** eine neue EF-Migration enthält konstante Spaltenlisten wie `new[] { "UserId", "Date" }` und eine Instanzmethode ohne Instanzzugriff
 - **WHEN** der Agent `dotnet build Gainer.slnx` ausführt
-- **THEN** meldet der Build für diese Datei kein CA1861.
+- **THEN** meldet der Build für diese Datei weder CA1861 noch CA1822.
 
 #### Scenario: Instanzmethode ohne Instanzzugriff
 - **GIVEN** eine neue Klasse enthält `internal int Value() => 123;` als Instanzmethode, die keine Instanzmember nutzt
