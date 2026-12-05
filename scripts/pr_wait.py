@@ -25,9 +25,10 @@ waiting. A review bot comment that still shows its progress spinner is
 pending, not action: the bot writes its result into it later. A finished
 top-level gitar-bot[bot] comment whose every section is known and harmless (a
 CI analysis while no check failed, an approval without open findings, its
-verification and options boilerplate) is info, not action. The report names
-the --since value that hides the comments it lists as action, so a recheck
-after handling them wakes only on new comments or new edits.
+verification and options boilerplate, including dependencies it lists as not
+checked) is info, not action. The report names the --since value that hides
+the comments it lists as action, so a recheck after handling them wakes only
+on new comments or new edits.
 
 Exit codes: 0 ready or merged, 1 action needed, 2 bad input or GitHub not
 readable, 3 still pending (with --once, or when --timeout ends the wait).
@@ -75,6 +76,13 @@ VERIFICATION_LINES = frozenset({
     "For more verification details, comment `gitar display:verbose`.",
     "[Set up](https://docs.gitar.ai/features/functional-validation)",
 })
+# Verification may list dependencies Gitar did not check; these forms count only inside its Dependencies block.
+DEPENDENCIES_PART = "Dependencies"
+UNCHECKED_DEPENDENCY = "Not checked"
+DEPENDENCY_COUNTER = re.compile(r"0/(\d+) checked", re.ASCII)
+PARENT_DEPENDENCY_COUNTER = re.compile(r"Dependencies 0/(\d+) checked", re.ASCII)
+DEPENDENCY_LINE = re.compile(r"⬜ `([^\s`]+)` Not checked")
+MORE_DEPENDENCIES = re.compile(r"\d+ more dependencies", re.ASCII)
 GITAR_BOILERPLATE = frozenset({
     "> [!TIP]",
     "> Comment Gitar fix CI or enable auto-apply: gitar auto-apply:on",
@@ -510,12 +518,45 @@ def review_reason(section, _checks_failed):
     return "Code Review approved, no issues found" if clean else None
 
 
+def plain_summary(section):
+    """Whether the summary holds nothing but the bold title and the badges."""
+    return " ".join(section.summary.split()) == " ".join([section.title, *section.badges])
+
+
+def is_dependency_line(line):
+    """A package line `<name>@<version>` marked as not checked; scoped names may contain @ themselves."""
+    match = DEPENDENCY_LINE.fullmatch(line)
+    name, _, version = match.group(1).rpartition("@") if match else ("", "", "")
+    return bool(name and version)
+
+
+def dependency_total(section):
+    """The total of a Dependencies block that checked none of them, or None when it shows anything else."""
+    counters = [DEPENDENCY_COUNTER.fullmatch(badge) for badge in section.badges]
+    if section.children or len(counters) != 1 or not counters[0] or not plain_summary(section):
+        return None
+    lines = text_lines(section)
+    packages = [line for line in lines if is_dependency_line(line)]
+    known = all(is_dependency_line(line) or MORE_DEPENDENCIES.fullmatch(line) for line in lines)
+    statuses = section.body_badges == [UNCHECKED_DEPENDENCY] * len(packages)
+    return counters[0].group(1) if known and statuses else None
+
+
 def verification_reason(section, _checks_failed):
-    """Neutral only when it shows badges, every one says that nothing was checked, and all else is known text."""
-    badges = set(all_badges(section))
-    known = (set(text_lines(section, nested=True)) <= VERIFICATION_LINES
-             and all(child.title in VERIFICATION_PARTS for child in section.children))
-    return "" if known and badges and badges <= NEUTRAL_VERIFICATION else None
+    """Neutral only when every badge says that nothing was checked and all else is known text. One Dependencies
+    block may list unchecked dependencies; every dependency counter must then show the same total."""
+    parts = [child for child in section.children if child.title == DEPENDENCIES_PART]
+    totals = {dependency_total(part) for part in parts}
+    totals |= {counter.group(1) for counter in map(PARENT_DEPENDENCY_COUNTER.fullmatch, section.badges) if counter}
+    if None in totals or len(totals) > 1 or len(parts) != len(totals) or not plain_summary(section):
+        return None
+    rest = Section(badges=[badge for badge in section.badges if not PARENT_DEPENDENCY_COUNTER.fullmatch(badge)],
+                   text=section.text, body_badges=section.body_badges,
+                   children=[child for child in section.children if child.title != DEPENDENCIES_PART])
+    badges = set(all_badges(rest))
+    known = (set(text_lines(rest, nested=True)) <= VERIFICATION_LINES
+             and all(child.title in VERIFICATION_PARTS for child in rest.children))
+    return "" if known and (badges or parts) and badges <= NEUTRAL_VERIFICATION else None
 
 
 GITAR_SECTIONS = {
