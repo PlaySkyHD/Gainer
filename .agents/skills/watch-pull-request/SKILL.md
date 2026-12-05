@@ -21,7 +21,7 @@ Vor dem ersten Lauf die aktuelle UTC-Zeit als Cursor festhalten (`date -u +%Y-%m
 
 Den ersten passenden Weg wählen:
 
-1. **Hintergrund:** Bei tatsächlich über Aufrufe hinweg unterstützter Hintergrundausführung genau einen Lauf `python3 scripts/pr_wait.py <pr> --timeout 110 --since <cursor>` starten und über das Prozess- oder Session-Handle warten, das die Umgebung dafür zurückgibt. Kein Hintergrundprozess, dessen Lebensdauer mit dem Werkzeugaufruf endet.
+1. **Hintergrund:** Bei tatsächlich über Aufrufe hinweg unterstützter Hintergrundausführung, wenn der Lauf seinen Turn bis zur Benachrichtigung beenden darf, genau einen Lauf `python3 scripts/pr_wait.py <pr> --timeout 110 --since <cursor>` starten und über das Prozess- oder Session-Handle warten, das die Umgebung dafür zurückgibt. Kein Hintergrundprozess, dessen Lebensdauer mit dem Werkzeugaufruf endet.
 2. **Aktiv im Vordergrund:** Muss der Lauf aktiv bleiben, kurze begrenzte Läufe `python3 scripts/pr_wait.py <pr> --timeout <ganze Minuten> --interval <Sekunden> --since <cursor>` ausführen, etwa `--timeout 8 --interval 60`. `--timeout` zählt ganze Minuten (mindestens 1), `--interval` Sekunden (mindestens 10). Minuten samt Poll- und Netzwerklaufzeit unter der Laufzeitgrenze eines Werkzeugaufrufs halten.
 3. **Sonst:** einmal `python3 scripts/pr_wait.py <pr> --once --since <cursor>` ausführen und den wartenden Zustand mit Cursor und Head als Wiederaufnahmepunkt übergeben; keine Verfügbarkeit vortäuschen.
 
