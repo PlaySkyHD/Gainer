@@ -179,7 +179,7 @@ Externe Tester bekommen einen Build erst nach Apples Beta App Review. Weil Gaine
 
 #### 6. Löschanfragen
 
-Eine Kontolöschung in der App gibt es noch nicht; sie ist als Backlog-Idee #637 erfasst. Löschanfragen kommen per Mail an den Betreiber. Bis dahin das Konto in Mehr → Kontoverwaltung deaktivieren. Das ist keine Löschung: Die Daten bleiben gespeichert, der Tester kann sich nur nicht mehr anmelden. Diese Einschränkung in der Antwort nennen.
+Löschanfragen von Testern kommen per Mail an den Betreiber und laufen über den Ablauf unter [Löschanfragen](#löschanfragen): deaktivieren, in der Kontoverwaltung endgültig löschen, mit der Textvorlage antworten.
 
 #### 7. Texte zum Kopieren
 
@@ -259,6 +259,38 @@ Scope (documented exception in `.agents/instructions/security.instructions.md`):
 
 The GitHub workflow `admin-exercise-muscles.yml` has been removed. The command still exists in the API image and reads its payload from standard input or `GAINER_EXERCISE_MUSCLE_FIX`. Run it only manually on the server, never while a deployment is queued or running, and only after all devices have synced: a pending local edit of the same exercise becomes a conflict. Delete any leftover repository secret `EXERCISE_MUSCLE_FIX` (it holds an email address and exercise names). An automated path needs a decision and its own documentation here.
 
+### Löschanfragen
+
+Ein Admin löscht ein Konto in der App unter Mehr → Kontoverwaltung. Gelöscht werden nur deaktivierte fremde Konten; die Löschung zeigt keine Fitnessdaten. Es gibt keinen Server-Befehl dafür.
+
+1. **Anfrage prüfen:** Die Mail muss von der Adresse des Kontos kommen. Sonst nur an diese Adresse zurückfragen und nichts löschen.
+2. **Deaktivieren:** In der Kontoverwaltung den Schalter des Kontos ausschalten. Die Geräte der Person zeigen dann „Dieses Konto ist gesperrt.“
+3. **Endgültig löschen:** In der Zeile des deaktivierten Kontos „Endgültig löschen …“ wählen und bestätigen. Gainer löscht alle Daten des Kontos, widerruft Sitzungen, Passkeys und MCP-Verbindungen und meldet Strava ab, soweit Strava erreichbar ist. Das API-Log enthält dazu nur „Account <GUID> deleted at <Zeitpunkt>“.
+4. **Antworten** mit der Vorlage unten, innerhalb eines Monats nach Eingang der Anfrage.
+5. **Löschliste:** Die beantwortete Mail mit Datum aufbewahren. Die beantworteten Anfragen sind die Löschliste; eine eigene Liste mit Mail-Adressen gibt es nicht.
+
+**Nach jeder Wiederherstellung** aus einem Backup (siehe [Manual backup and restore](#manual-backup-and-restore)): Alle beantworteten Löschanfragen ab dem Zeitpunkt des Snapshots heraussuchen und die betroffenen Konten erneut deaktivieren und löschen, bevor die wiederhergestellte Datenbank produktiv genutzt wird.
+
+**Grenzen:**
+
+- Backups enthalten die Daten noch bis zu 12 Monate (Retention 7/5/12 in `deploy/scripts/backup.sh`). Wer `BACKUP_KEEP_MONTHLY` über 12 setzt, muss die Angabe auf `/datenschutz` (`deploy/Caddyfile`) und in der Textvorlage anpassen.
+- Die Geräte der Person löschen ihre lokale Kopie beim nächsten Kontakt mit dem Server. Dafür bleiben Sitzungs-ID, Token-Hashes und Konto-GUID bis zu 90 Tage gespeichert. War ein Gerät länger offline oder ist darauf inzwischen ein anderes Konto angemeldet, bleibt die lokale Kopie, bis die App entfernt wird.
+- Bereits an Strava oder einen verbundenen KI-Assistenten übertragene Daten löscht Gainer dort nicht.
+
+Textvorlage:
+
+```text
+Hallo,
+
+dein Gainer-Konto und alle zugehörigen Daten sind seit <Datum> vom Gainer-Server gelöscht. Sitzungen, Passkeys und verbundene Apps sind damit ungültig.
+
+- Verschlüsselte Sicherungen enthalten die Daten noch bis zu 12 Monate und werden danach automatisch überschrieben. Wird eine Sicherung wiederhergestellt, lösche ich dein Konto erneut.
+- Die App auf deinen Geräten löscht ihre lokale Kopie, sobald sie sich das nächste Mal mit dem Server verbindet. War ein Gerät länger als 90 Tage offline, entferne die App bitte selbst.
+- Daten, die du an Strava oder einen KI-Assistenten übertragen hast, löschst du bitte dort.
+
+Viele Grüße
+```
+
 ## Backup and isolated restore
 
 The backup job stores restic snapshots in an S3-compatible bucket. Restic encrypts data client-side with `restic_password`; the provider's encryption at rest is an additional layer. The backup job publishes no port. `backup.sh` and `restore.sh` accept only `s3:` repositories and exit with 64 for anything else, including the former `azure:` and `rclone:` repositories.
@@ -320,7 +352,7 @@ To restore the state from before a failed or wrong migration, find the pre-migra
 restic snapshots --host gainer-vps --tag pre-migration
 ```
 
-Then restore it into a separate database as above with `-e RESTIC_SNAPSHOT=<id>`; without it the restore takes the latest snapshot. Compare the restored database before you switch anything over: a data rollback is always a deliberate manual step, never automatic.
+Then restore it into a separate database as above with `-e RESTIC_SNAPSHOT=<id>`; without it the restore takes the latest snapshot. Compare the restored database before you switch anything over: a data rollback is always a deliberate manual step, never automatic. Before using a restored database in production, delete again every account from the answered deletion requests since the snapshot time (see [Löschanfragen](#löschanfragen)).
 
 Record identity/tracking/training/sync counts and the latest migration printed by the restore script. Recover Data Protection keys only after verifying the isolated database. Host-Caddy certificates are reissuable and are not part of this application backup.
 

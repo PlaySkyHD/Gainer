@@ -10,6 +10,19 @@ class InvitationAcceptedWithoutSessionException implements Exception {
   const InvitationAcceptedWithoutSessionException();
 }
 
+/// Der Server hat den Refresh beim Start abgelehnt, weil das Konto des
+/// Checkpoints gesperrt oder gelöscht ist. Der Checkpoint bleibt stehen;
+/// der Aufrufer entscheidet über ihn und die lokalen Daten von [accountId].
+class AccountSessionRejectedException implements Exception {
+  const AccountSessionRejectedException({
+    required this.reason,
+    required this.accountId,
+  });
+
+  final SessionRejection reason;
+  final String accountId;
+}
+
 /// Owns session bootstrap and keeps the device session's refresh token in the
 /// platform's secure storage, bound to the API host.
 class ApiSessionService {
@@ -41,6 +54,14 @@ class ApiSessionService {
     _persistRotations(checkpoint);
 
     final session = await api.getSession();
+    final rejection = api.sessionRejection;
+    if (session == null && rejection != null && rejection.concernsAccount) {
+      api.onRefreshTokenRotated = null;
+      throw AccountSessionRejectedException(
+        reason: rejection,
+        accountId: checkpoint.userId,
+      );
+    }
     if (session == null || session.userId != checkpoint.userId) {
       await _clearLocalSession();
       return null;

@@ -17,6 +17,10 @@ import 'package:gainer_mobile/ui/features/access/account_operator_screen.dart';
 const _operatorId = '10000000-0000-4000-8000-000000000001';
 const _memberId = '20000000-0000-4000-8000-000000000002';
 const _pendingId = '30000000-0000-4000-8000-000000000003';
+const _formerId = '40000000-0000-4000-8000-000000000004';
+const _deleteLabel = 'Endgültig löschen …';
+const _deleteWarning =
+    'Alle Daten dieses Kontos werden gelöscht und lassen sich nicht wiederherstellen. Sicherungen enthalten sie noch bis zu 12 Monate.';
 const _inviteLink = 'https://api.example.test/accept-invitation#token=abc123';
 
 final _configuration = MobileAppConfiguration(
@@ -25,6 +29,7 @@ final _configuration = MobileAppConfiguration(
 
 void main() {
   _roleTests();
+  group('deleting deactivated accounts', _deleteTests);
 
   testWidgets('signed-out operator screen reports accounts as unavailable', (
     tester,
@@ -506,6 +511,266 @@ void _roleTests() {
   });
 }
 
+void _deleteTests() {
+  testWidgets('only a deactivated foreign account offers deletion', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory()
+      ..accounts.add(
+        const ApiAccountSummary(
+          accountId: _pendingId,
+          email: 'pending@example.test',
+          isActive: false,
+          status: ApiAccountStatus.pending,
+        ),
+      )
+      .._addFormer();
+    final controller = await _signedInOperator(tester, directory);
+    await _pumpScreen(tester, controller);
+
+    for (final email in [
+      'operator@example.test',
+      'member@example.test',
+      'pending@example.test',
+    ]) {
+      await tester.tap(find.text(email));
+      await tester.pumpAndSettle();
+      expect(find.text(_deleteLabel), findsNothing, reason: email);
+      await _dismissSheet(tester);
+    }
+
+    await tester.tap(find.text('former@example.test'));
+    await tester.pumpAndSettle();
+    expect(find.text(_deleteLabel), findsOneWidget);
+    expect(find.text('Online erforderlich'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling keeps the account; confirming removes the row', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory().._addFormer();
+    final controller = await _signedInOperator(tester, directory);
+    await _pumpScreen(tester, controller);
+
+    await _openDeleteDialog(tester);
+    expect(find.text('Konto endgültig löschen?'), findsOneWidget);
+    expect(
+      find.textContaining('former@example.test\n\n$_deleteWarning'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    expect(directory.deletions, isEmpty);
+    expect(find.text('former@example.test'), findsOneWidget);
+
+    await _openDeleteDialog(tester);
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+
+    expect(directory.deletions, [_formerId]);
+    expect(find.text('former@example.test'), findsNothing);
+    expect(
+      tester.takeAnnouncements().map((item) => item.message),
+      contains('Konto gelöscht'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a running deletion shows progress and locks the rows', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final gate = Completer<void>();
+    final directory = _OperatorDirectory()
+      .._addFormer()
+      ..deleteGate = gate;
+    final controller = await _signedInOperator(tester, directory);
+    await _pumpScreen(tester, controller);
+
+    await _openDeleteDialog(tester);
+    await tester.tap(find.text('Löschen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const ValueKey('account-deleting')), findsOneWidget);
+    expect(find.text('Wird gelöscht …'), findsOneWidget);
+    for (final gainerSwitch in tester.widgetList<GainerSwitch>(
+      find.byType(GainerSwitch),
+    )) {
+      expect(gainerSwitch.onChanged, isNull);
+    }
+    await tester.tap(find.text('member@example.test'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Zum Admin machen'), findsNothing);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('former@example.test'), findsNothing);
+    expect(find.byKey(const ValueKey('account-deleting')), findsNothing);
+  });
+
+  testWidgets('a failed deletion keeps the row and retries on request', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory()
+      .._addFormer()
+      ..deleteError = const ApiException(
+        statusCode: 500,
+        code: 'server_error',
+        message: 'failed',
+      );
+    final controller = await _signedInOperator(tester, directory);
+    await _pumpScreen(tester, controller);
+
+    await _openDeleteDialog(tester);
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('former@example.test'), findsOneWidget);
+    expect(
+      find.text('Das Konto konnte nicht gelöscht werden.'),
+      findsOneWidget,
+    );
+    expect(find.text('Erneut versuchen'), findsOneWidget);
+    expect(directory.deletions, isEmpty);
+
+    directory.deleteError = null;
+    await tester.tap(find.text('Erneut versuchen'));
+    await tester.pumpAndSettle();
+
+    expect(directory.deletions, [_formerId]);
+    expect(find.text('former@example.test'), findsNothing);
+    expect(find.text('Erneut versuchen'), findsNothing);
+  });
+
+  testWidgets('without a connection the action is disabled and explained', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory()
+      .._addFormer()
+      ..deleteError = const ApiException(
+        statusCode: null,
+        code: 'network_error',
+        message: 'offline',
+      );
+    final controller = await _signedInOperator(tester, directory);
+    await _pumpScreen(tester, controller);
+
+    await _openDeleteDialog(tester);
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Online erforderlich. Prüfe deine Verbindung.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('former@example.test'));
+    await tester.pumpAndSettle();
+    expect(find.text('Online erforderlich'), findsOneWidget);
+    await tester.tap(find.text(_deleteLabel));
+    await tester.pumpAndSettle();
+    expect(find.text('Konto endgültig löschen?'), findsNothing);
+    await _dismissSheet(tester);
+
+    // Wieder online: Ein erfolgreicher Abruf gibt die Aktion frei.
+    directory.deleteError = null;
+    await tester.tap(find.text('Liste aktualisieren'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('former@example.test'));
+    await tester.pumpAndSettle();
+    expect(find.text('Online erforderlich'), findsNothing);
+    expect(directory.deletions, isEmpty);
+  });
+
+  for (final textScale in [1.3, 2.0]) {
+    testWidgets('delete error and retry fit at text size $textScale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final directory = _OperatorDirectory()
+        .._addFormer()
+        ..deleteError = const ApiException(
+          statusCode: null,
+          code: 'network_error',
+          message: 'offline',
+        );
+      final controller = await _signedInOperator(tester, directory);
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: GainerTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: AccountOperatorScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Das Textfeld hat ein eigenes, waagerechtes Scrollable.
+      final scrollable = find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first;
+
+      Future<void> reveal(Finder target) async {
+        await tester.scrollUntilVisible(target, 100, scrollable: scrollable);
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        expect(target, findsOneWidget);
+      }
+
+      final row = find.text('former@example.test');
+      await reveal(row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_deleteLabel));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Löschen'));
+      await tester.pumpAndSettle();
+
+      for (final target in [
+        row,
+        find.text('Online erforderlich. Prüfe deine Verbindung.'),
+        find.text('Erneut versuchen'),
+      ]) {
+        await reveal(target);
+      }
+      expect(tester.takeException(), isNull);
+
+      await reveal(row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Online erforderlich'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
+Future<void> _openDeleteDialog(WidgetTester tester) async {
+  await tester.tap(find.text('former@example.test'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(_deleteLabel));
+  await tester.pumpAndSettle();
+}
+
+/// Schließt ein offenes Aktions-Sheet über die Abdeckung.
+Future<void> _dismissSheet(WidgetTester tester) async {
+  await tester.tapAt(const Offset(10, 10));
+  await tester.pumpAndSettle();
+}
+
 void _useTallView(WidgetTester tester) {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
@@ -598,9 +863,21 @@ class _OperatorDirectory {
   String? roleFailure;
   Completer<void>? createGate;
   Completer<void>? statusGate;
+  final deletions = <String>[];
+  Completer<void>? deleteGate;
+  Object? deleteError;
 }
 
 extension on _OperatorDirectory {
+  void _addFormer() => accounts.add(
+    const ApiAccountSummary(
+      accountId: _formerId,
+      email: 'former@example.test',
+      isActive: false,
+      status: ApiAccountStatus.deactivated,
+    ),
+  );
+
   void _promoteMember() {
     accounts[1] = const ApiAccountSummary(
       accountId: _memberId,
@@ -697,6 +974,14 @@ class _OperatorApi extends ApiClient {
       isActive: isActive,
       isAccountOperator: current.isAccountOperator,
     );
+  }
+
+  @override
+  Future<void> deleteAccount(String accountId) async {
+    await directory.deleteGate?.future;
+    if (directory.deleteError case final error?) throw error;
+    directory.deletions.add(accountId);
+    directory.accounts.removeWhere((account) => account.accountId == accountId);
   }
 
   @override

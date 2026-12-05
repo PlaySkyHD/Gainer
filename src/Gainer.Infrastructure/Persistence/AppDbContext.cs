@@ -39,6 +39,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     /// <summary>Refresh tokens discarded by grace-period retries; presenting one revokes its session.</summary>
     public DbSet<DeviceSessionDiscardedToken> DeviceSessionDiscardedTokens => Set<DeviceSessionDiscardedToken>();
 
+    /// <summary>Hash-only markers of app sessions whose account was deleted.</summary>
+    public DbSet<DeletedAccountSession> DeletedAccountSessions => Set<DeletedAccountSession>();
+
     public DbSet<BodyGoal> BodyGoals => Set<BodyGoal>();
 
     public DbSet<DailyCheckIn> DailyCheckIns => Set<DailyCheckIn>();
@@ -1203,6 +1206,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             discarded.HasKey(item => item.TokenHash);
             discarded.Property(item => item.TokenHash).HasColumnType(ByteaColumnType);
             discarded.HasIndex(item => item.SessionId);
+        });
+        modelBuilder.Entity<DeletedAccountSession>(marker =>
+        {
+            marker.ToTable("deleted_account_sessions", DatabaseSchemas.Identity, table =>
+                table.HasCheckConstraint(
+                    "CK_identity_deleted_account_sessions_token_hash",
+                    "octet_length(\"RefreshTokenHash\") = 32"));
+            marker.HasKey(item => item.Id);
+            marker.Property(item => item.Id).ValueGeneratedNever();
+            marker.Property(item => item.RefreshTokenHash).HasColumnType(ByteaColumnType).IsRequired();
+            marker.Property(item => item.PreviousRefreshTokenHash).HasColumnType(ByteaColumnType);
+            marker.HasIndex(item => item.RefreshTokenHash).IsUnique();
+            marker.HasIndex(item => item.PreviousRefreshTokenHash);
+            marker.HasIndex(item => item.DeletedAt);
         });
     }
 

@@ -24898,6 +24898,39 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.ToTable("users", "identity");
                 });
 
+            modelBuilder.Entity("Gainer.Infrastructure.Persistence.DeletedAccountSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("PreviousRefreshTokenHash")
+                        .HasColumnType("bytea");
+
+                    b.Property<byte[]>("RefreshTokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt");
+
+                    b.HasIndex("PreviousRefreshTokenHash");
+
+                    b.HasIndex("RefreshTokenHash")
+                        .IsUnique();
+
+                    b.ToTable("deleted_account_sessions", "identity", t =>
+                        {
+                            t.HasCheckConstraint("CK_identity_deleted_account_sessions_token_hash", "octet_length(\"RefreshTokenHash\") = 32");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Infrastructure.Persistence.DeviceSession", b =>
                 {
                     b.Property<Guid>("Id")

@@ -108,7 +108,9 @@
             <li>Deine Daten bleiben gespeichert, bis dein Konto gelöscht wird.</li>
             <li>Gelöschte Trainings werden zunächst nur als gelöscht markiert. Abgelaufene Sitzungen und Einladungen verschwinden nicht sofort.</li>
             <li>Backups: Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.</li>
-            <li>Die Löschung deines Kontos kannst du per E-Mail beantragen.</li>
+            <li>Die Löschung deines Kontos kannst du per E-Mail beantragen. Der Betreiber löscht dann dein Konto mit allen Daten auf dem Gainer-Server.</li>
+            <li>Sicherungen enthalten deine Daten danach noch bis zu 12 Monate. Nach einer Wiederherstellung aus einer Sicherung führt der Betreiber die Löschung erneut aus.</li>
+            <li>Nach der Löschung bleibt nur die zufällige Kennung deines Kontos mit den Prüfwerten deiner Anmeldungen bis zu 90 Tage gespeichert, damit deine Geräte ihre lokale Kopie löschen können.</li>
             </ul>
 
             <h2>Apple Health</h2>
@@ -141,7 +143,7 @@
 
             <h2>Deine Rechte</h2>
             <p>Nach der DSGVO hast du das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.</p>
-            <p>Einen Export deiner Daten erstellst du in der App unter „Mehr → Daten exportieren“. Die Löschung deines Kontos beantragst du per E-Mail an {$GAINER_PRIVACY_CONTACT_EMAIL:[nicht konfiguriert]}; in der App ist das noch nicht möglich.</p>
+            <p>Einen Export deiner Daten erstellst du in der App unter „Mehr → Daten exportieren“. Die Löschung deines Kontos beantragst du per E-Mail an {$GAINER_PRIVACY_CONTACT_EMAIL:[nicht konfiguriert]}; der Betreiber löscht es dann, wie unter „Wie lange Gainer Daten speichert“ beschrieben.</p>
             </body>
             </html>
             HTML 200

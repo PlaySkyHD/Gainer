@@ -151,6 +151,7 @@ internal sealed class DeviceSessionService(
             DeviceSessionRefreshResult? result = await TryRefreshAsync(
                 presentedHash,
                 attempt > 0,
+                kind,
                 session => session.Kind == kind
                     && (connectorClientHash is null
                         || (session.ConnectorClientHash is { } stored && stored.AsSpan().SequenceEqual(connectorClientHash))),
@@ -172,16 +173,33 @@ internal sealed class DeviceSessionService(
     private async Task<DeviceSessionRefreshResult?> TryRefreshAsync(
         byte[] presentedHash,
         bool afterConflict,
+        DeviceSessionKind kind,
         Func<DeviceSession, bool> presentedByOwner,
         CancellationToken cancellationToken)
     {
         DeviceSession? session = await FindSessionAsync(presentedHash, cancellationToken);
         DateTimeOffset now = timeProvider.GetUtcNow();
+        if (session is null)
+        {
+            return new DeviceSessionRefreshResult(
+                kind == DeviceSessionKind.App && await IsDeletedAccountSessionAsync(presentedHash, now, cancellationToken)
+                    ? DeviceSessionRefreshStatus.AccountDeleted
+                    : DeviceSessionRefreshStatus.Invalid);
+        }
+
         // A token of another session kind or client is rejected before anything changes, so it
         // neither rotates nor revokes the session it belongs to.
-        if (session is null
-            || !presentedByOwner(session)
-            || session.RevokedAt is not null
+        if (!presentedByOwner(session))
+        {
+            return new DeviceSessionRefreshResult(DeviceSessionRefreshStatus.Invalid);
+        }
+
+        if (IsDeactivatedAccountSession(session, now))
+        {
+            return new DeviceSessionRefreshResult(DeviceSessionRefreshStatus.AccountDeactivated);
+        }
+
+        if (session.RevokedAt is not null
             || session.ExpiresAt <= now
             || !session.User.IsActive
             || !session.User.EmailConfirmed)
@@ -271,6 +289,40 @@ internal sealed class DeviceSessionService(
 
     public Task RevokeAllAsync(Guid userId, CancellationToken cancellationToken = default) =>
         RevokeWhereAsync(item => item.UserId == userId, cancellationToken);
+
+    public async Task RemoveExpiredSignalsAsync(CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset cutoff = timeProvider.GetUtcNow() - AccountSignalPolicy.Retention;
+        await database.DeletedAccountSessions
+            .Where(item => item.DeletedAt <= cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+        await database.DeviceSessions
+            .Where(item => item.RevokedAt != null && item.RevokedAt <= cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// An app session the deactivation revoked, within the signal period. The reason comes from the account's state,
+    /// so a device keeps asking until the account is deleted; after a reactivation the session is simply invalid.
+    /// </summary>
+    private static bool IsDeactivatedAccountSession(DeviceSession session, DateTimeOffset now) =>
+        session.Kind == DeviceSessionKind.App
+        && session.User.EmailConfirmed
+        && !session.User.IsActive
+        && session.RevokedAt is DateTimeOffset revokedAt
+        && now - revokedAt < AccountSignalPolicy.Retention;
+
+    private Task<bool> IsDeletedAccountSessionAsync(
+        byte[] presentedHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        DateTimeOffset cutoff = now - AccountSignalPolicy.Retention;
+        return database.DeletedAccountSessions.AnyAsync(
+            item => (item.RefreshTokenHash == presentedHash || item.PreviousRefreshTokenHash == presentedHash)
+                && item.DeletedAt > cutoff,
+            cancellationToken);
+    }
 
     /// <summary>Revokes the matching sessions that are not revoked yet; returns how many.</summary>
     private Task<int> RevokeWhereAsync(

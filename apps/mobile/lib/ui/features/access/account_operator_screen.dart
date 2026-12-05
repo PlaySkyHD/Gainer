@@ -37,6 +37,17 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
   /// angesagt wird.
   int _errorCount = 0;
 
+  /// Konto, das gerade gelöscht wird; seine Zeile zeigt Fortschritt.
+  String? _deletingId;
+
+  /// Letzter fehlgeschlagener Löschversuch; die Zeile bietet „Erneut
+  /// versuchen“ an.
+  ({String accountId, String message})? _deleteFailure;
+
+  /// Die letzte Anfrage scheiterte an der Verbindung. Eine erfolgreiche
+  /// Anfrage setzt es zurück.
+  bool _connectionLost = false;
+
   /// Die Rolle des eigenen Kontos; verliert es sie, schließt sich die Seite.
   ValueListenable<bool>? _ownRole;
 
@@ -44,6 +55,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       'Konten konnten nicht geladen werden. Prüfe deine Verbindung und Rolle.';
   static const _lastAdminMessage =
       'Es muss mindestens ein aktiver Admin bleiben.';
+  static const _onlineRequired = 'Online erforderlich';
 
   void _fail(String message) => setState(() {
     _error = message;
@@ -89,9 +101,13 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
     try {
       final accounts = await widget.controller.listOperatorAccounts();
       if (!mounted) return;
-      setState(() => _accounts = accounts);
-    } catch (_) {
+      setState(() {
+        _accounts = accounts;
+        _connectionLost = false;
+      });
+    } catch (error) {
       if (!mounted) return;
+      _connectionLost = _isConnectionError(error);
       _fail(_loadError);
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -186,6 +202,102 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
       );
     }
   }
+
+  /// Bietet für ein deaktiviertes fremdes Konto das endgültige Löschen an;
+  /// ohne Verbindung bleibt die Aktion sichtbar, aber gesperrt.
+  Future<void> _showDeleteActions(ApiAccountSummary account) async {
+    if (_busy) return;
+    final online = _online;
+    final confirmed = await showGainerActionSheet<bool>(
+      context: context,
+      title: account.email,
+      groups: [
+        [
+          GainerSheetAction(
+            label: 'Endgültig löschen …',
+            icon: CupertinoIcons.trash,
+            value: true,
+            destructive: true,
+            enabled: online,
+            hint: online ? null : _onlineRequired,
+          ),
+        ],
+      ],
+    );
+    if (confirmed != true || !mounted || _busy) return;
+    if (!await _confirmDelete(account)) return;
+    await _delete(account);
+  }
+
+  Future<bool> _confirmDelete(ApiAccountSummary account) async {
+    final confirmed = await confirmGainerDelete(
+      context,
+      title: 'Konto endgültig löschen?',
+      message:
+          '${account.email}\n\nAlle Daten dieses Kontos werden gelöscht und lassen sich nicht wiederherstellen. Sicherungen enthalten sie noch bis zu 12 Monate.',
+    );
+    return confirmed && mounted && !_busy;
+  }
+
+  /// Löscht das Konto; Erfolg entfernt die Zeile, ein Fehler lässt sie mit
+  /// Meldung und „Erneut versuchen“ stehen.
+  Future<void> _delete(ApiAccountSummary account) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _deletingId = account.accountId;
+      _deleteFailure = null;
+      _error = null;
+    });
+    try {
+      await widget.controller.deleteOperatorAccount(account.accountId);
+      if (!mounted) return;
+      setState(() {
+        _accounts = [
+          for (final other in _accounts)
+            if (other.accountId != account.accountId) other,
+        ];
+        _connectionLost = false;
+      });
+      unawaited(showGainerConfirmation(context, 'Konto gelöscht'));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _connectionLost = _isConnectionError(error);
+        _deleteFailure = (
+          accountId: account.accountId,
+          message: _deleteMessageFor(error),
+        );
+        _errorCount++;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _deletingId = null;
+        });
+      }
+    }
+  }
+
+  static String _deleteMessageFor(Object error) {
+    if (_isConnectionError(error)) {
+      return '$_onlineRequired. Prüfe deine Verbindung.';
+    }
+    final code = error is ApiException ? error.code : null;
+    return switch (code) {
+      'account_not_deactivated' =>
+        'Nur deaktivierte Konten lassen sich löschen. Aktualisiere die Liste.',
+      'operator_self_deletion' => 'Das eigene Konto lässt sich nicht löschen.',
+      _ => 'Das Konto konnte nicht gelöscht werden.',
+    };
+  }
+
+  static bool _isConnectionError(Object error) =>
+      error is ApiException && error.code == 'network_error';
+
+  bool get _online =>
+      (widget.controller.account?.online ?? false) && !_connectionLost;
 
   /// Vergeben für Konten ohne Rolle, sonst Entziehen; das eigene Konto gibt
   /// die Rechte nur ab, solange ein anderer aktiver Admin bleibt.
@@ -306,21 +418,66 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         ),
       ];
     }
-    return [for (final account in _accounts) _accountRow(account)];
+    return [
+      for (final account in _accounts) ...[
+        _accountRow(account),
+        if (_deleteFailure case (accountId: final id, message: final message)
+            when id == account.accountId)
+          ..._deleteFailureChildren(account, message),
+      ],
+    ];
   }
 
   Widget _accountRow(ApiAccountSummary account) {
-    final active = account.status == ApiAccountStatus.active;
+    final deleting = _deletingId == account.accountId;
     return GainerListRow(
       key: ValueKey('account-${account.accountId}'),
       title: account.email,
-      subtitle: _describe(account),
-      // Rollen gibt es nur für aktive Konten; ausstehende haben noch kein
-      // Passwort, Aktivieren bewirkt bei ihnen nichts.
-      onTap: active && !_busy ? () => _showRoleActions(account) : null,
-      trailing: _statusSwitch(account),
+      subtitle: deleting ? 'Wird gelöscht …' : _describe(account),
+      onTap: _rowAction(account),
+      trailing: deleting
+          ? const CupertinoActivityIndicator(key: ValueKey('account-deleting'))
+          : _statusSwitch(account),
     );
   }
+
+  /// Rollen gibt es nur für aktive Konten; ausstehende haben noch kein
+  /// Passwort, Aktivieren bewirkt bei ihnen nichts. Deaktivierte fremde
+  /// Konten lassen sich löschen.
+  VoidCallback? _rowAction(ApiAccountSummary account) {
+    if (_busy) return null;
+    if (account.status == ApiAccountStatus.active) {
+      return () => _showRoleActions(account);
+    }
+    if (_isDeletable(account)) return () => _showDeleteActions(account);
+    return null;
+  }
+
+  bool _isDeletable(ApiAccountSummary account) =>
+      account.status == ApiAccountStatus.deactivated && !_isOwnAccount(account);
+
+  List<Widget> _deleteFailureChildren(
+    ApiAccountSummary account,
+    String message,
+  ) => [
+    GainerErrorText(
+      message,
+      occurrence: _errorCount,
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.s,
+        GainerSpacing.m,
+        GainerSpacing.s,
+      ),
+    ),
+    GainerListRow(
+      key: ValueKey('account-delete-retry-${account.accountId}'),
+      title: 'Erneut versuchen',
+      leadingIcon: CupertinoIcons.arrow_clockwise,
+      enabled: !_busy,
+      onTap: () => _delete(account),
+    ),
+  ];
 
   /// Ausstehende Konten haben keinen Schalter; das eigene lässt sich nicht
   /// deaktivieren.
@@ -396,7 +553,7 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
         const SizedBox(height: GainerSpacing.l),
         GainerGroupedSection(
           header: 'Konten',
-          footer: 'Tippe auf ein aktives Konto, um Adminrechte zu vergeben oder zu entziehen.',
+          footer: 'Tippe auf ein aktives Konto, um Adminrechte zu vergeben oder zu entziehen, und auf ein deaktiviertes, um es endgültig zu löschen.',
           children: [
             ..._accountChildren(),
             GainerListRow(

@@ -61,6 +61,12 @@ const _routeAccountChangedMessage =
 const _operatorAccessRequiredMessage = 'Operator access is required.';
 const _operatorOnlineRequiredMessage =
     'Operatoraktionen erfordern eine Online-Sitzung.';
+const _sessionExpiredMessage =
+    'Deine Anmeldung ist abgelaufen. Melde dich erneut an; deine lokalen Daten bleiben auf dem Gerät.';
+const _accountLockedMessage = 'Dieses Konto ist gesperrt.';
+const _accountDeletedMessage =
+    'Dieses Konto wurde gelöscht. Die Daten auf diesem Gerät wurden entfernt.';
+const _accountDeletedCleanupPendingMessage = 'Dieses Konto wurde gelöscht.';
 
 class MobileAppConfiguration {
   const MobileAppConfiguration({required this.api});
@@ -124,6 +130,7 @@ class MobileAuthController extends ChangeNotifier
     ExternalUrlPlatform? externalUrls,
     Future<LocalDatabase> Function(String accountId)? accountDatabaseFactory,
     Future<LocalDatabase> Function()? installationDatabaseFactory,
+    Future<void> Function(String accountId)? accountDatabaseDeleter,
   }) : apiFactory = apiFactory ?? _createDefaultApi,
        secureSessions = secureSessions ?? PigeonSecureSessionPlatform(),
        passkeys = passkeys ?? PigeonPasskeyPlatform(),
@@ -146,7 +153,9 @@ class MobileAuthController extends ChangeNotifier
        accountDatabaseFactory =
            accountDatabaseFactory ?? LocalDatabase.openForAccount,
        installationDatabaseFactory =
-           installationDatabaseFactory ?? LocalDatabase.openInstallationStore;
+           installationDatabaseFactory ?? LocalDatabase.openInstallationStore,
+       accountDatabaseDeleter =
+           accountDatabaseDeleter ?? LocalDatabase.deleteForAccount;
 
   final MobileAppConfiguration configuration;
   final ApiClient Function(ApiConfiguration configuration) apiFactory;
@@ -167,6 +176,10 @@ class MobileAuthController extends ChangeNotifier
   final ExternalUrlPlatform externalUrls;
   final Future<LocalDatabase> Function(String accountId) accountDatabaseFactory;
   final Future<LocalDatabase> Function() installationDatabaseFactory;
+
+  /// Entfernt die lokale Datenbank eines gelöschten Kontos; die Datenbanken
+  /// anderer Konten auf dem Gerät bleiben.
+  final Future<void> Function(String accountId) accountDatabaseDeleter;
   final MobileShellViewModel shell = MobileShellViewModel();
   MobileAuthState state = MobileAuthState.starting;
   AccountScope? account;
@@ -185,6 +198,10 @@ class MobileAuthController extends ChangeNotifier
   /// erscheint (Update) oder still gespeichert wird (Neuinstallation).
   bool get restoredAccountAtStartup => _restoredAccountAtStartup;
   bool _restoredAccountAtStartup = false;
+
+  /// Merker für ein gesperrtes Konto in der Installationsdatenbank.
+  _LockedAccountMarker get _lockedAccounts =>
+      _LockedAccountMarker(_installationDatabase);
 
   /// Installationsweiter Merker der gesehenen Release Notes; null, solange
   /// die Installationsdatenbank nicht offen ist.
@@ -219,23 +236,16 @@ class MobileAuthController extends ChangeNotifier
           if (!_disposed) notifyListeners();
           return;
         }
+      } on AccountSessionRejectedException catch (rejection) {
+        // Gesperrt oder gelöscht: kein Konto öffnen, auch nicht offline.
+        await _signOutAfterStartupRejection(api, rejection);
+        return;
       } on Exception catch (error) {
         // Only a real server rejection signs out. Outages (5xx), rate limits
         // (429), blocked redirects and non-JSON bodies (captive portal) keep
         // the stored session and open the offline profile.
         if (!_isTransientRestoreFailure(error)) rethrow;
-        final checkpoint = await sessions.restoreOffline();
-        if (checkpoint == null) rethrow;
-        await _openAccount(
-          ApiSession(
-            userId: checkpoint.userId,
-            email: checkpoint.email,
-            isAccountOperator: false,
-          ),
-          online: false,
-          restored: true,
-        );
-        if (!_disposed) notifyListeners();
+        if (!await _restoreOffline(sessions, api)) rethrow;
         return;
       }
       api.close();
@@ -246,6 +256,48 @@ class MobileAuthController extends ChangeNotifier
       errorMessage = 'Die gespeicherte Sitzung konnte nicht wiederhergestellt werden. Melde dich erneut an.';
     }
     if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _signOutAfterStartupRejection(
+    ApiClient api,
+    AccountSessionRejectedException rejection,
+  ) async {
+    api.close();
+    _api = null;
+    await _handleSessionRejection(
+      rejection.reason,
+      accountId: rejection.accountId,
+      apiOrigin: api.configuration.canonicalApiOrigin,
+    );
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Öffnet das Konto des Checkpoints ohne Verbindung. Liefert false ohne
+  /// brauchbaren Checkpoint. Ein gesperrtes Konto öffnet auch offline nicht;
+  /// der nächste Start mit Verbindung fragt den Server erneut.
+  Future<bool> _restoreOffline(
+    ApiSessionService sessions,
+    ApiClient api,
+  ) async {
+    final checkpoint = await sessions.restoreOffline();
+    if (checkpoint == null) return false;
+    if (await _lockedAccounts.isLocked(checkpoint.userId)) {
+      api.close();
+      _api = null;
+      _showSignedOut(_accountLockedMessage);
+    } else {
+      await _openAccount(
+        ApiSession(
+          userId: checkpoint.userId,
+          email: checkpoint.email,
+          isAccountOperator: false,
+        ),
+        online: false,
+        restored: true,
+      );
+    }
+    if (!_disposed) notifyListeners();
+    return true;
   }
 
   static bool _isTransientRestoreFailure(Exception error) {
@@ -500,6 +552,10 @@ class MobileAuthController extends ChangeNotifier
   Future<void> setOperatorAccountStatus(String accountId, bool isActive) =>
       _asOperator((api) => api.setAccountStatus(accountId, isActive));
 
+  /// Löscht ein deaktiviertes fremdes Konto endgültig.
+  Future<void> deleteOperatorAccount(String accountId) =>
+      _asOperator((api) => api.deleteAccount(accountId));
+
   /// Vergibt oder entzieht die Admin-Rolle. Betrifft es das eigene Konto,
   /// lädt die App die Rolle danach neu.
   Future<void> setOperatorAccountRole(
@@ -668,11 +724,14 @@ class MobileAuthController extends ChangeNotifier
     if (api == null || installDb == null) {
       throw StateError('App storage is not ready.');
     }
+    // Der Server hat das Konto bestätigt: Eine frühere Sperre ist vorbei.
+    if (online) await _lockedAccounts.clear();
     final db = await accountDatabaseFactory(session.userId);
     final store = LocalSyncStore(database: db, accountId: session.userId);
     await store.ensureAccountBound();
     final generation = ++_sessionGeneration;
-    api.onSessionRejected = () => unawaited(_onSessionRejected(generation));
+    api.onSessionRejected = (reason) =>
+        unawaited(_onSessionRejected(generation, reason));
     final identity = InstallationIdentityStore(installDb);
     final sync = SyncRepository(
       store: store,
@@ -904,22 +963,94 @@ class MobileAuthController extends ChangeNotifier
     }
   }
 
-  Future<void> _onSessionRejected(int generation) async {
+  Future<void> _onSessionRejected(
+    int generation,
+    SessionRejection reason,
+  ) async {
     final api = _api;
-    if (_disposed || api == null || generation != _sessionGeneration) return;
+    final accountId = account?.session.userId;
+    if (_disposed ||
+        api == null ||
+        accountId == null ||
+        generation != _sessionGeneration) {
+      return;
+    }
     final apiOrigin = api.configuration.canonicalApiOrigin;
     await _closeCurrentAccount();
     if (_disposed || generation + 1 != _sessionGeneration) return;
     _api = null;
+    await _handleSessionRejection(
+      reason,
+      accountId: accountId,
+      apiOrigin: apiOrigin,
+    );
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Reagiert auf einen abgelehnten Refresh, nachdem das Konto geschlossen
+  /// ist: beim Start wie während der Nutzung.
+  Future<void> _handleSessionRejection(
+    SessionRejection reason, {
+    required String accountId,
+    required String apiOrigin,
+  }) async {
+    switch (reason) {
+      case SessionRejection.accountDeleted:
+        await _removeDeletedAccount(accountId, apiOrigin: apiOrigin);
+      case SessionRejection.accountDeactivated:
+        await _markAccountLocked(accountId);
+      case SessionRejection.expired:
+        await _clearCheckpoint(apiOrigin);
+        _showSignedOut(_sessionExpiredMessage);
+    }
+  }
+
+  /// Gesperrtes Konto: Der Checkpoint bleibt, damit der nächste Start den
+  /// Refresh erneut versucht und eine spätere Löschung noch ankommt.
+  Future<void> _markAccountLocked(String accountId) async {
+    try {
+      await _lockedAccounts.mark(accountId);
+    } catch (_) {
+      // Ohne Merker öffnet ein Start ohne Verbindung das Konto offline.
+    }
+    _showSignedOut(_accountLockedMessage);
+  }
+
+  /// Gelöschtes Konto: entfernt nur dessen lokale Datenbank, dann den
+  /// Checkpoint. Scheitert das Entfernen, bleibt der Checkpoint, damit der
+  /// nächste Start es erneut versucht.
+  Future<void> _removeDeletedAccount(
+    String accountId, {
+    required String apiOrigin,
+  }) async {
+    try {
+      await accountDatabaseDeleter(accountId);
+    } catch (_) {
+      _showSignedOut(_accountDeletedCleanupPendingMessage);
+      return;
+    }
+    await _clearCheckpoint(apiOrigin);
+    try {
+      await _lockedAccounts.clear();
+    } catch (_) {
+      // Der Merker nennt nur ein Konto, das es nicht mehr gibt.
+    }
+    _showSignedOut(_accountDeletedMessage);
+  }
+
+  Future<void> _clearCheckpoint(String apiOrigin) async {
     try {
       await secureSessions.clearCheckpoint(apiOrigin);
     } catch (_) {
       // The stored token is already rejected by the server.
     }
+  }
+
+  void _showSignedOut(String message) {
     state = MobileAuthState.signedOut;
     statusMessage = null;
-    errorMessage = 'Deine Anmeldung ist abgelaufen. Melde dich erneut an; deine lokalen Daten bleiben auf dem Gerät.';
-    if (!_disposed) notifyListeners();
+    errorTarget = AuthErrorTarget.form;
+    errorMessage = message;
   }
 
   ApiClient _newApi() => apiFactory(
@@ -977,6 +1108,46 @@ class MobileAuthController extends ChangeNotifier
     }
     shell.dispose();
     super.dispose();
+  }
+}
+
+/// Merkt sich in der Installationsdatenbank das zuletzt als gesperrt
+/// gemeldete Konto, damit ein Start ohne Verbindung es nicht offline öffnet.
+class _LockedAccountMarker {
+  const _LockedAccountMarker(this.database);
+
+  static const key = 'locked-account-id';
+
+  final LocalDatabase? database;
+
+  Future<bool> isLocked(String accountId) async {
+    final db = database;
+    if (db == null) return false;
+    final row = await (db.select(
+      db.installationMetadata,
+    )..where((table) => table.key.equals(key))).getSingleOrNull();
+    return row?.value == accountId.toLowerCase();
+  }
+
+  Future<void> mark(String accountId) async {
+    final db = database;
+    if (db == null) return;
+    await db
+        .into(db.installationMetadata)
+        .insertOnConflictUpdate(
+          InstallationMetadataCompanion.insert(
+            key: key,
+            value: accountId.toLowerCase(),
+          ),
+        );
+  }
+
+  Future<void> clear() async {
+    final db = database;
+    if (db == null) return;
+    await (db.delete(
+      db.installationMetadata,
+    )..where((table) => table.key.equals(key))).go();
   }
 }
 

@@ -123,6 +123,22 @@ class LocalDatabase extends _$LocalDatabase {
     return LocalDatabase(NativeDatabase.createInBackground(file));
   }
 
+  /// Löscht die lokale Datenbank genau dieses Kontos samt Journal-Dateien.
+  /// Die Datenbank muss geschlossen sein; Datenbanken anderer Konten bleiben.
+  static Future<void> deleteForAccount(String accountId) async {
+    _validateAccountId(accountId);
+    final root = await getApplicationSupportDirectory();
+    final base = p.join(
+      root.path,
+      'accounts',
+      'account-${accountId.toLowerCase()}.sqlite',
+    );
+    for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+      final file = File('$base$suffix');
+      if (await file.exists()) await file.delete();
+    }
+  }
+
   /// Stable installation identity is stored in a separate global database,
   /// never in a user account database and never derived from personal data.
   static Future<LocalDatabase> openInstallationStore() async {

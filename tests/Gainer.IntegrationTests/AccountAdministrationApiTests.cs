@@ -217,6 +217,62 @@ public sealed class AccountAdministrationApiTests
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [TestMethod]
+    public async Task OnlyDeactivatedForeignAccountsAreDeletedByAnAdmin()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        using HttpClient client = CreateClient(app);
+        TestSession owner = await CreateOwnerAsync(app, client);
+        (Guid activeId, TestSession member) = await InviteAndAcceptAsync(client, owner, "active@example.test");
+        (Guid deactivatedId, _) = await InviteAndAcceptAsync(client, owner, "deactivated@example.test");
+        await IssueInvitationAsync(client, owner, "pending@example.test");
+        Guid pendingId = (await ListAsync(client, owner)).Single(account => account.Email == "pending@example.test").AccountId;
+        await AssertStatusAsync(HttpStatusCode.NoContent, SetActiveAsync(client, owner, deactivatedId, isActive: false));
+
+        // A member without the admin role is refused before anything happens.
+        await AssertStatusAsync(HttpStatusCode.Forbidden, DeleteAccountAsync(client, member, deactivatedId));
+        await AssertProblemAsync("operator_self_deletion", DeleteAccountAsync(client, owner, owner.AccountId!.Value));
+        await AssertProblemAsync("account_not_deactivated", DeleteAccountAsync(client, owner, activeId));
+        await AssertProblemAsync("account_not_deactivated", DeleteAccountAsync(client, owner, pendingId));
+        await AssertStatusAsync(HttpStatusCode.NotFound, DeleteAccountAsync(client, owner, Guid.NewGuid()));
+
+        using (HttpResponseMessage deleted = await DeleteAccountAsync(client, owner, deactivatedId))
+        {
+            Assert.AreEqual(HttpStatusCode.NoContent, deleted.StatusCode);
+            Assert.IsEmpty(await deleted.Content.ReadAsByteArrayAsync(TestContext.CancellationToken));
+        }
+
+        IReadOnlyList<AccountSummaryResponse> accounts = await ListAsync(client, owner);
+        Assert.DoesNotContain(deactivatedId, accounts.Select(account => account.AccountId));
+        Assert.HasCount(3, accounts);
+        await AssertStatusAsync(HttpStatusCode.NotFound, DeleteAccountAsync(client, owner, deactivatedId));
+    }
+
+    [TestMethod]
+    public async Task RefreshTellsTheDeviceThatItsAccountIsLockedAndLaterDeleted()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        using HttpClient client = CreateClient(app);
+        TestSession owner = await CreateOwnerAsync(app, client);
+        (Guid lockedId, TokenResponse locked) = await InviteAndAcceptWithTokensAsync(client, owner, "locked@example.test");
+        (Guid reactivatedId, TokenResponse reactivated) =
+            await InviteAndAcceptWithTokensAsync(client, owner, "reactivated@example.test");
+
+        await AssertStatusAsync(HttpStatusCode.NoContent, SetActiveAsync(client, owner, lockedId, isActive: false));
+        await AssertRefreshRejectedAsync(client, locked.RefreshToken, "account_deactivated");
+        // Asking again does not change the answer: the device retries on every start.
+        await AssertRefreshRejectedAsync(client, locked.RefreshToken, "account_deactivated");
+
+        await AssertStatusAsync(HttpStatusCode.NoContent, DeleteAccountAsync(client, owner, lockedId));
+        await AssertRefreshRejectedAsync(client, locked.RefreshToken, "account_deleted");
+
+        // After a reactivation the old session stays revoked and carries no signal.
+        await AssertStatusAsync(HttpStatusCode.NoContent, SetActiveAsync(client, owner, reactivatedId, isActive: false));
+        await AssertStatusAsync(HttpStatusCode.NoContent, SetActiveAsync(client, owner, reactivatedId, isActive: true));
+        await AssertRefreshRejectedAsync(client, reactivated.RefreshToken, "invalid_refresh_token");
+        await AssertRefreshRejectedAsync(client, "unknown-refresh-token", "invalid_refresh_token");
+    }
+
     private async Task<WebApplication> CreateApplicationAsync(RoleRemovalRendezvous? rendezvous = null)
     {
         string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
@@ -310,6 +366,44 @@ public sealed class AccountAdministrationApiTests
         Guid accountId,
         bool isAccountOperator) =>
         SendAsync(client, admin, HttpMethod.Put, $"{AccountsPath}/{accountId}/role", new SetAccountRoleRequest(isAccountOperator));
+
+    private static Task<HttpResponseMessage> SetActiveAsync(
+        HttpClient client,
+        TestSession admin,
+        Guid accountId,
+        bool isActive) =>
+        SendAsync(client, admin, HttpMethod.Put, $"{AccountsPath}/{accountId}/status", new SetAccountStatusRequest(isActive));
+
+    private static Task<HttpResponseMessage> DeleteAccountAsync(HttpClient client, TestSession admin, Guid accountId) =>
+        SendAsync(client, admin, HttpMethod.Delete, $"{AccountsPath}/{accountId}");
+
+    /// <summary>Like <see cref="InviteAndAcceptAsync"/>, but returns the device's tokens to refresh them later.</summary>
+    private static async Task<(Guid AccountId, TokenResponse Tokens)> InviteAndAcceptWithTokensAsync(
+        HttpClient client,
+        TestSession admin,
+        string email)
+    {
+        InvitationResponse invitation = await IssueInvitationAsync(client, admin, email);
+        string token = Uri.UnescapeDataString(invitation.ActivationPath["/accept-invitation#token=".Length..]);
+        using HttpResponseMessage accepted = await client.PostAsJsonAsync(
+            "/api/v1/auth/invitations/accept",
+            new AcceptInvitationRequest(token, Password, StartSession: true, DeviceName: "Test iPhone"));
+        Assert.AreEqual(HttpStatusCode.OK, accepted.StatusCode, await accepted.Content.ReadAsStringAsync());
+        TokenResponse tokens = await accepted.Content.ReadFromJsonAsync<TokenResponse>()
+            ?? throw new InvalidOperationException("The acceptance response was empty.");
+        return (await BearerTestClient.ResolveAccountIdAsync(client, tokens.AccessToken), tokens);
+    }
+
+    private static async Task AssertRefreshRejectedAsync(HttpClient client, string refreshToken, string code)
+    {
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/v1/auth/refresh",
+            new RefreshTokenRequest(refreshToken));
+        string json = await response.Content.ReadAsStringAsync();
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode, json);
+        using JsonDocument problem = JsonDocument.Parse(json);
+        Assert.AreEqual(code, problem.RootElement.GetProperty("code").GetString());
+    }
 
     private static async Task<IReadOnlyList<AccountSummaryResponse>> ListAsync(HttpClient client, TestSession admin)
     {

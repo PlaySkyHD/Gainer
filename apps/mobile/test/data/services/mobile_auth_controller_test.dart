@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
@@ -24,6 +25,7 @@ void main() {
 
   group('invitation links and admin role', _invitationAndRoleTests);
   group('invitation acceptance errors', _invitationErrorTests);
+  group('locked and deleted accounts', _accountRejectionTests);
 
   test(
     'a sign-in without a stored session is not restored at startup',
@@ -417,7 +419,7 @@ void main() {
             identical(controller.account, scope) && scope.isSessionActive();
       };
 
-      scope.api.onSessionRejected!();
+      scope.api.onSessionRejected!(SessionRejection.expired);
       await pumpEventQueue();
 
       expect(calls, 1);
@@ -447,7 +449,7 @@ void main() {
         expect(apiFactory.loginDeviceNames, ['Gainer iPhone']);
         expect(secure.value, isNotNull);
 
-        controller.account!.api.onSessionRejected!();
+        controller.account!.api.onSessionRejected!(SessionRejection.expired);
         await pumpEventQueue();
 
         expect(controller.state, MobileAuthState.signedOut);
@@ -1338,6 +1340,7 @@ MobileAuthController _controller({
   required Map<String, LocalDatabase> databases,
   required _FakeApiFactory apiFactory,
   PasskeyPlatform? passkeys,
+  Future<LocalDatabase> Function()? installation,
 }) => MobileAuthController(
   passkeys: passkeys ?? _FakePasskeys(),
   configuration: MobileAppConfiguration(
@@ -1350,8 +1353,10 @@ MobileAuthController _controller({
     accountId,
     () => LocalDatabase(NativeDatabase.memory()),
   ),
-  installationDatabaseFactory: () async =>
-      LocalDatabase(NativeDatabase.memory()),
+  installationDatabaseFactory:
+      installation ?? () async => LocalDatabase(NativeDatabase.memory()),
+  // Wie auf dem Gerät: nur die Datenbank dieses Kontos verschwindet.
+  accountDatabaseDeleter: (accountId) async => databases.remove(accountId),
 );
 
 class _MemorySecureSession implements SecureSessionPlatform {
@@ -1403,6 +1408,11 @@ class _FakeApiFactory {
 
   /// Thrown by `getSession` when set, e.g. a 503 or a captive-portal body.
   Object? sessionError;
+
+  /// Grund, mit dem der Server den Refresh ablehnt; `getSession` liefert
+  /// dann null wie nach einem abgelehnten Refresh.
+  SessionRejection? refreshRejection;
+  int sessionRequests = 0;
 
   /// Thrown by `pullChanges` when set: the pull never completes.
   Object? pullError;
@@ -1514,6 +1524,7 @@ class _FakeApiClient extends ApiClient {
 
   @override
   Future<ApiSession?> getSession() async {
+    factory.sessionRequests++;
     final error = factory.sessionError;
     if (error != null) throw error;
     if (factory.offline) {
@@ -1523,8 +1534,12 @@ class _FakeApiClient extends ApiClient {
         message: 'offline',
       );
     }
+    if (factory.refreshRejection != null) return null;
     return factory.activeSession;
   }
+
+  @override
+  SessionRejection? get sessionRejection => factory.refreshRejection;
 
   @override
   Future<SyncClientRegistrationResponse> registerSyncClient(
@@ -1669,4 +1684,280 @@ class _FakePasskeys implements PasskeyPlatform {
       userHandle: Uint8List.fromList([5]),
     );
   }
+}
+
+const _lockedMessage = 'Dieses Konto ist gesperrt.';
+const _deletedMessage =
+    'Dieses Konto wurde gelöscht. Die Daten auf diesem Gerät wurden entfernt.';
+
+void _accountRejectionTests() {
+  late Directory temp;
+  setUp(() => temp = Directory.systemTemp.createTempSync('gainer-auth-'));
+  tearDown(() => temp.deleteSync(recursive: true));
+
+  /// Installationsdatenbank, die wie auf dem Gerät einen Neustart übersteht.
+  Future<LocalDatabase> Function() installation() =>
+      () async => LocalDatabase(
+        NativeDatabase(File('${temp.path}/installation.sqlite')),
+      );
+
+  /// Meldet B und danach A an und beendet die App mit dem Checkpoint von A.
+  /// Beide Konten haben danach lokale Daten auf dem Gerät.
+  Future<void> leaveTwoAccounts(
+    _MemorySecureSession secure,
+    Map<String, LocalDatabase> databases,
+    _FakeApiFactory apiFactory,
+  ) async {
+    final first = _controller(
+      secure: secure,
+      databases: databases,
+      apiFactory: apiFactory,
+    );
+    await first.initialize();
+    await first.login('b@example.test', 'password');
+    await first.login('a@example.test', 'password');
+    final checkpoint = secure.value;
+    await first.logout();
+    secure.value = checkpoint;
+    first.dispose();
+  }
+
+  test(
+    'account_deleted during use removes only this account\'s data',
+    () async {
+      final secure = _MemorySecureSession();
+      final databases = <String, LocalDatabase>{};
+      final controller = _controller(
+        secure: secure,
+        databases: databases,
+        apiFactory: _FakeApiFactory(),
+      );
+      try {
+        await controller.initialize();
+        await controller.login('b@example.test', 'password');
+        await controller.login('a@example.test', 'password');
+        expect(databases.keys, {_accountA, _accountB});
+
+        controller.account!.api.onSessionRejected!(
+          SessionRejection.accountDeleted,
+        );
+        await pumpEventQueue();
+
+        expect(controller.state, MobileAuthState.signedOut);
+        expect(controller.account, isNull);
+        expect(controller.errorMessage, _deletedMessage);
+        expect(secure.value, isNull);
+        expect(databases.keys, {_accountB});
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
+  test(
+    'account_deleted at startup removes only this account\'s data',
+    () async {
+      final secure = _MemorySecureSession();
+      final databases = <String, LocalDatabase>{};
+      final apiFactory = _FakeApiFactory();
+      await leaveTwoAccounts(secure, databases, apiFactory);
+      apiFactory.refreshRejection = SessionRejection.accountDeleted;
+      final controller = _controller(
+        secure: secure,
+        databases: databases,
+        apiFactory: apiFactory,
+      );
+      try {
+        await controller.initialize();
+
+        expect(controller.state, MobileAuthState.signedOut);
+        expect(controller.account, isNull);
+        expect(controller.errorMessage, _deletedMessage);
+        expect(secure.value, isNull);
+        expect(databases.keys, {_accountB});
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
+  test(
+    'a failed removal keeps the checkpoint so the next start retries',
+    () async {
+      final secure = _MemorySecureSession();
+      final apiFactory = _FakeApiFactory()
+        ..refreshRejection = SessionRejection.accountDeleted;
+      secure.value = Uint8List.fromList(_accountA.codeUnits);
+      final controller = MobileAuthController(
+        configuration: MobileAppConfiguration(
+          api: Uri.parse('https://api.example.test'),
+        ),
+        apiFactory: apiFactory.call,
+        secureSessions: secure,
+        nativeFeatures: _FakeNativeFeatures(),
+        passkeys: _FakePasskeys(),
+        accountDatabaseFactory: (_) async =>
+            LocalDatabase(NativeDatabase.memory()),
+        installationDatabaseFactory: () async =>
+            LocalDatabase(NativeDatabase.memory()),
+        accountDatabaseDeleter: (_) async =>
+            throw const FileSystemException('busy'),
+      );
+      try {
+        await controller.initialize();
+
+        expect(controller.state, MobileAuthState.signedOut);
+        expect(controller.errorMessage, 'Dieses Konto wurde gelöscht.');
+        expect(secure.value, isNotNull);
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
+  test(
+    'account_deactivated during use keeps checkpoint and local data',
+    () async {
+      final secure = _MemorySecureSession();
+      final databases = <String, LocalDatabase>{};
+      final controller = _controller(
+        secure: secure,
+        databases: databases,
+        apiFactory: _FakeApiFactory(),
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+
+        controller.account!.api.onSessionRejected!(
+          SessionRejection.accountDeactivated,
+        );
+        await pumpEventQueue();
+
+        expect(controller.state, MobileAuthState.signedOut);
+        expect(controller.account, isNull);
+        expect(controller.errorMessage, _lockedMessage);
+        expect(secure.value, isNotNull);
+        expect(databases.keys, {_accountA});
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
+  test('a locked account retries on every start, stays closed offline and '
+      'is cleaned up once deleted', () async {
+    final secure = _MemorySecureSession();
+    final databases = <String, LocalDatabase>{};
+    final apiFactory = _FakeApiFactory();
+    await leaveTwoAccounts(secure, databases, apiFactory);
+    apiFactory.refreshRejection = SessionRejection.accountDeactivated;
+
+    Future<MobileAuthController> start() async {
+      final controller = _controller(
+        secure: secure,
+        databases: databases,
+        apiFactory: apiFactory,
+        installation: installation(),
+      );
+      await controller.initialize();
+      return controller;
+    }
+
+    final locked = await start();
+    expect(locked.state, MobileAuthState.signedOut);
+    expect(locked.account, isNull);
+    expect(locked.errorMessage, _lockedMessage);
+    expect(secure.value, isNotNull);
+    locked.dispose();
+
+    final requestsBefore = apiFactory.sessionRequests;
+    final again = await start();
+    expect(apiFactory.sessionRequests, requestsBefore + 1);
+    expect(again.errorMessage, _lockedMessage);
+    again.dispose();
+
+    // Ohne Verbindung öffnet das gesperrte Konto nicht offline.
+    apiFactory
+      ..refreshRejection = null
+      ..offline = true;
+    final offline = await start();
+    expect(offline.state, MobileAuthState.signedOut);
+    expect(offline.account, isNull);
+    expect(offline.errorMessage, _lockedMessage);
+    expect(secure.value, isNotNull);
+    offline.dispose();
+
+    apiFactory
+      ..offline = false
+      ..refreshRejection = SessionRejection.accountDeleted;
+    final deleted = await start();
+    expect(deleted.errorMessage, _deletedMessage);
+    expect(secure.value, isNull);
+    expect(databases.keys, {_accountB});
+    deleted.dispose();
+  });
+
+  test('a reactivated account opens again, also offline later', () async {
+    final secure = _MemorySecureSession();
+    final apiFactory = _FakeApiFactory();
+    await leaveTwoAccounts(secure, <String, LocalDatabase>{}, apiFactory);
+    apiFactory.refreshRejection = SessionRejection.accountDeactivated;
+
+    Future<MobileAuthController> start() async {
+      final controller = _controller(
+        secure: secure,
+        databases: <String, LocalDatabase>{},
+        apiFactory: apiFactory,
+        installation: installation(),
+      );
+      await controller.initialize();
+      return controller;
+    }
+
+    final locked = await start();
+    expect(locked.errorMessage, _lockedMessage);
+    locked.dispose();
+
+    apiFactory.refreshRejection = null;
+    final online = await start();
+    expect(online.state, MobileAuthState.signedIn);
+    final checkpoint = secure.value;
+    await online.logout();
+    secure.value = checkpoint;
+    online.dispose();
+
+    apiFactory.offline = true;
+    final offline = await start();
+    try {
+      expect(offline.state, MobileAuthState.offlineKnownUser);
+      expect(offline.errorMessage, isNull);
+    } finally {
+      await offline.logout();
+      offline.dispose();
+    }
+  });
+
+  test('a plain rejected refresh at startup still clears the checkpoint '
+      'without a hint', () async {
+    final secure = _MemorySecureSession();
+    final databases = <String, LocalDatabase>{};
+    final apiFactory = _FakeApiFactory();
+    await leaveTwoAccounts(secure, databases, apiFactory);
+    apiFactory.refreshRejection = SessionRejection.expired;
+    final controller = _controller(
+      secure: secure,
+      databases: databases,
+      apiFactory: apiFactory,
+    );
+    try {
+      await controller.initialize();
+      expect(controller.state, MobileAuthState.signedOut);
+      expect(controller.errorMessage, isNull);
+      expect(secure.value, isNull);
+      expect(databases.keys, {_accountA, _accountB});
+    } finally {
+      controller.dispose();
+    }
+  });
 }

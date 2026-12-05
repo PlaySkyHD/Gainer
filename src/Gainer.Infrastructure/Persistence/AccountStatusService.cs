@@ -51,8 +51,10 @@ public sealed class AccountStatusService(
 
         if (!isActive)
         {
-            // Same transaction: a deactivated account never keeps a session.
+            // Same transaction: a deactivated account never keeps a session. The revoked sessions stay as markers,
+            // so the account's devices learn that it is locked and, later, that it was deleted.
             await deviceSessions.RevokeAllAsync(accountId, CancellationToken.None);
+            await deviceSessions.RemoveExpiredSignalsAsync(CancellationToken.None);
         }
 
         await transaction.CommitAsync(CancellationToken.None);

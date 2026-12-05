@@ -71,7 +71,14 @@ public sealed class AuthenticationController(
         DeviceSessionRefreshResult result = await deviceSessions.RefreshAsync(request.RefreshToken, cancellationToken);
         if (result is not { Status: DeviceSessionRefreshStatus.Refreshed, Session: IssuedDeviceSession session })
         {
-            return Failure("invalid_refresh_token");
+            // Only the holder of the session's token learns why: the device keeps a locked account's token and
+            // removes its local copy once the account is deleted.
+            return Failure(result.Status switch
+            {
+                DeviceSessionRefreshStatus.AccountDeactivated => "account_deactivated",
+                DeviceSessionRefreshStatus.AccountDeleted => "account_deleted",
+                _ => "invalid_refresh_token",
+            });
         }
 
         AppUser? user = await userManager.FindByIdAsync(session.UserId.ToString());
