@@ -29,6 +29,12 @@ public enum HealthConsentRule
 /// <summary>The single classification used by the middleware and the route guard test.</summary>
 public static class HealthConsentEndpointRules
 {
+    /// <summary>
+    /// Set on the request when the middleware refused it, so the MCP challenge does not ask for a new authorization:
+    /// a new token would not help without consent in the app.
+    /// </summary>
+    public const string RefusedItem = "Gainer.HealthConsentRefused";
+
     public static HealthConsentRule Classify(Endpoint endpoint)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
@@ -73,6 +79,7 @@ internal sealed class HealthConsentEnforcementMiddleware(RequestDelegate next)
 
         // Written directly: the problem-details service would replace the stable code with the generic one.
         ProblemDetails problem = HealthConsentProblems.Required(context);
+        context.Items[HealthConsentEndpointRules.RefusedItem] = true;
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         await context.Response.WriteAsJsonAsync(problem, ProblemJsonOptions, "application/problem+json", context.RequestAborted);
     }

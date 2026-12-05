@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Gainer.IntegrationTests;
 
@@ -163,7 +164,11 @@ public sealed class HealthConsentApiTests
             Assert.AreEqual(0, await view.ProcessedMutations.CountAsync(TestContext.CancellationToken), "A refused push must not apply anything.");
         }
 
-        await AssertConsentRequiredAsync(await SendMcpAsync(app, connectorToken));
+        using (HttpResponseMessage mcpRefused = await SendMcpAsync(app, connectorToken))
+        {
+            Assert.IsEmpty(mcpRefused.Headers.WwwAuthenticate, "Missing consent must not ask the client for a new authorization.");
+            await AssertConsentRequiredAsync(mcpRefused);
+        }
 
         // Exempt routes keep working: consent, session, sessions of connectors and passkeys.
         Assert.AreEqual(HttpStatusCode.OK, (await client.GetAsync(ConsentPath, TestContext.CancellationToken)).StatusCode);
@@ -308,6 +313,35 @@ public sealed class HealthConsentApiTests
 
         Assert.AreEqual(0, await CountAsync(adminClient, admin), "A reactivation settles the request.");
         Assert.IsNull((await ListAsync(adminClient, admin)).Single(account => account.AccountId == memberId).DeletionRequestReason);
+    }
+
+    [TestMethod]
+    public async Task AFailedMarkLeavesTheAccountActiveAndTheConsentStanding()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        (HttpClient member, Guid memberId) = await SignInWithoutConsentAsync(app, "atomic@example.test");
+        await GrantAsync(member);
+        await using (var connection = new NpgsqlConnection(connectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await using var command = new NpgsqlCommand(
+                """
+                CREATE FUNCTION identity.test_fail_mark() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'mark fails'; END $$;
+                CREATE TRIGGER test_fail_mark BEFORE INSERT ON identity.account_deletion_requests
+                    FOR EACH ROW EXECUTE FUNCTION identity.test_fail_mark();
+                """,
+                connection);
+            await command.ExecuteNonQueryAsync(TestContext.CancellationToken);
+        }
+
+        using HttpResponseMessage failed = await member.DeleteAsync(ConsentPath, TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.InternalServerError, failed.StatusCode);
+        Assert.IsTrue((await GetAsync(member)).Granted, "The session and the consent survive, so the person can retry.");
+        await using AppDbContext view = PostgreSqlTestFixture.CreateContext(connectionString, memberId);
+        Assert.IsTrue((await view.Users.SingleAsync(user => user.Id == memberId, TestContext.CancellationToken)).IsActive);
+        Assert.IsNull((await view.HealthConsents.SingleAsync(TestContext.CancellationToken)).RevokedAtUtc);
     }
 
     [TestMethod]

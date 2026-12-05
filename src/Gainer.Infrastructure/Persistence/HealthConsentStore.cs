@@ -49,27 +49,9 @@ public sealed class HealthConsentStore(
     }
 
     /// <inheritdoc />
-    public async Task<AccountDeletionRequestResult> RevokeAsync(CancellationToken cancellationToken = default)
-    {
-        Guid userId = CurrentUserId();
-        AccountDeletionRequestResult result = await deletionRequests.RequestAsync(
-            AccountDeletionRequestReason.ConsentWithdrawn,
-            cancellationToken);
-        if (result != AccountDeletionRequestResult.Requested)
-        {
-            return result;
-        }
-
-        DateTime revokedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
-        await context.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            INSERT INTO identity.health_consents ("UserId", "Version", "GrantedAtUtc", "RevokedAtUtc")
-            VALUES ({userId}, NULL, NULL, {revokedAtUtc})
-            ON CONFLICT ("UserId") DO UPDATE SET "RevokedAtUtc" = EXCLUDED."RevokedAtUtc"
-            """,
-            CancellationToken.None);
-        return result;
-    }
+    // The status service stores the revocation time in the same transaction as the lock and the mark.
+    public Task<AccountDeletionRequestResult> RevokeAsync(CancellationToken cancellationToken = default) =>
+        deletionRequests.RequestAsync(AccountDeletionRequestReason.ConsentWithdrawn, cancellationToken);
 
     private Guid CurrentUserId() => userContext.UserId ?? throw new UserIsolationViolationException();
 }

@@ -25,6 +25,16 @@ public interface IAccountStatusService
     /// </summary>
     Task<AccountChangeResult> SetActiveAsync(Guid accountId, bool isActive, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Locks the account on its own request in one transaction: deactivates it, revokes its sessions, marks it for
+    /// deletion with the reason (keeping an earlier mark) and, for <see cref="AccountDeletionRequestReason.ConsentWithdrawn" />,
+    /// stores the revocation of the health-data consent. Refuses for the last active admin and then changes nothing.
+    /// </summary>
+    Task<AccountChangeResult> LockForDeletionAsync(
+        Guid accountId,
+        AccountDeletionRequestReason reason,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Grants or revokes the admin role of an active account; refuses to revoke the last active admin.</summary>
     Task<AccountChangeResult> SetAccountOperatorAsync(
         Guid accountId,
