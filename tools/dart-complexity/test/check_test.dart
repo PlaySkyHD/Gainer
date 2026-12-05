@@ -1,0 +1,164 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+import '../check.dart';
+
+String flatIfs(int count) {
+  final body = List.generate(
+    count,
+    (i) => '  if (a == $i) print(a);',
+  ).join('\n');
+  return 'void flat(int a) {\n$body\n}\n';
+}
+
+int scoreOf(String source, String name) {
+  final result = checkSource('memory.dart', source);
+  expect(result.errors, isEmpty);
+  final match = result.violations.where((v) => v['name'] == name);
+  return match.isEmpty ? -1 : match.single['score'] as int;
+}
+
+List<Map<String, Object>> violations(String source) {
+  final result = checkSource('memory.dart', source);
+  expect(result.errors, isEmpty);
+  return result.violations;
+}
+
+/// Wraps [body] so that the declaration scores [body] + 14 flat ifs; the
+/// result reads 15 + (score of body - 1) and makes small scores visible.
+String padded(String body) =>
+    'void padded(int a, bool b, bool c, bool d, bool e) {\n'
+    '${List.generate(14, (i) => '  if (a == $i) print(a);').join('\n')}\n'
+    '$body\n}\n';
+
+void main() {
+  group('limit', () {
+    test('exactly 15 passes', () {
+      final result = checkSource('memory.dart', flatIfs(15));
+      expect(result.errors, isEmpty);
+      expect(result.declarations, 1);
+      expect(result.violations, isEmpty);
+    });
+
+    test('16 fails with name, line and score', () {
+      expect(violations(flatIfs(16)), [
+        {'path': 'memory.dart', 'name': 'flat', 'line': 1, 'score': 16},
+      ]);
+    });
+  });
+
+  group('metric calibration', () {
+    // Each body scores n; with 14 flat ifs the declaration scores 14 + n.
+    test('nested ifs score 3', () {
+      expect(
+        scoreOf(padded('  if (b) {\n    if (c) print(a);\n  }'), 'padded'),
+        17,
+      );
+    });
+
+    test('nested conditional expression scores 3', () {
+      expect(scoreOf(padded('  print(b ? (c ? 1 : 2) : 3);'), 'padded'), 17);
+    });
+
+    test('mixed boolean sequence scores 3', () {
+      expect(scoreOf(padded('  print(b && c || d && e);'), 'padded'), 17);
+    });
+
+    test('if inside a closure in a member scores 2', () {
+      expect(
+        scoreOf(
+          padded('  [1].forEach((x) {\n    if (b) print(x);\n  });'),
+          'padded',
+        ),
+        16,
+      );
+    });
+
+    test('control words in strings and comments score 0', () {
+      final source = flatIfs(15).replaceFirst(
+        '{\n',
+        "{\n  // if (a) while (b) for (;;) {}\n  print('if (a) && b || c ? d : e');\n",
+      );
+      expect(violations(source), isEmpty);
+    });
+  });
+
+  group('regression of PR #681', () {
+    test('_openAccount at 22f181c0 scores 19', () {
+      final source = File('test/fixtures/open_account_22f181c0.dart.txt')
+          .readAsStringSync();
+      expect(scoreOf(source, 'MobileAuthController._openAccount'), 19);
+    });
+
+    test('_openAccount at f453af80 scores 13 and passes', () {
+      final source = File('test/fixtures/open_account_f453af80.dart.txt')
+          .readAsStringSync();
+      final result = checkSource('memory.dart', source);
+      expect(result.errors, isEmpty);
+      expect(result.declarations, greaterThan(0));
+      expect(result.violations, isEmpty);
+    });
+  });
+
+  group('errors', () {
+    test('a syntax error is an error, not a score of 0', () {
+      final result = checkSource('broken.dart', 'void broken( { if (');
+      expect(result.violations, isEmpty);
+      expect(result.errors.single['path'], 'broken.dart');
+      expect(result.errors.single['message'], startsWith('syntax error'));
+    });
+
+    test('suppression comments are rejected', () {
+      for (final directive in [
+        '// cognitive_complexity:ignore',
+        '// cognitive_complexity:ignore_for_file',
+      ]) {
+        final result = checkSource(
+          'ignored.dart',
+          '$directive\n${flatIfs(16)}',
+        );
+        expect(result.violations, isEmpty, reason: directive);
+        expect(
+          result.errors.single['message'],
+          contains('not allowed'),
+          reason: directive,
+        );
+      }
+    });
+
+    test('a directive inside a string is not a suppression', () {
+      final source =
+          "const text = '// cognitive_complexity:ignore';\n${flatIfs(16)}";
+      final result = checkSource('memory.dart', source);
+      expect(result.errors, isEmpty);
+      expect(result.violations.single['score'], 16);
+    });
+
+    test('malformed input is rejected', () {
+      expect(() => checkInput({'files': 'x'}), throwsFormatException);
+      expect(() => checkInput([]), throwsFormatException);
+      expect(
+        () => checkInput({
+          'files': [
+            {'path': 'a.dart'},
+          ],
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('input with several files sums declarations', () {
+      final output = checkInput({
+        'files': [
+          {'path': 'a.dart', 'source': flatIfs(16)},
+          {'path': 'b.dart', 'source': 'void ok() {}\nvoid broken( {'},
+        ],
+      });
+      expect(output['checkedFiles'], 2);
+      expect(output['checkedDeclarations'], 1);
+      expect((output['violations'] as List).single['path'], 'a.dart');
+      expect((output['errors'] as List).single['path'], 'b.dart');
+    });
+  });
+}

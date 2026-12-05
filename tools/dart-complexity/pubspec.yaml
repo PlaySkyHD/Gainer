@@ -1,0 +1,13 @@
+name: gainer_dart_complexity
+description: Local check of Sonar S3776 (cognitive complexity) for apps/mobile/lib.
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  analyzer: 13.3.0
+  cognitive_complexity: 2.1.0
+
+dev_dependencies:
+  test: 1.33.0

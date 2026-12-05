@@ -7,6 +7,9 @@ on:
       - apps/mobile/**
       - scripts/Verify-Mobile.ps1
       - scripts/check_ios_sources.py
+      - scripts/check_dart_cognitive_complexity.py
+      - tests/skills/test_dart_cognitive_complexity.py
+      - tools/dart-complexity/**
       - .github/workflows/mobile.yml
       - .github/actions/setup-flutter-linux/**
   pull_request:
@@ -15,6 +18,9 @@ on:
       - apps/mobile/**
       - scripts/Verify-Mobile.ps1
       - scripts/check_ios_sources.py
+      - scripts/check_dart_cognitive_complexity.py
+      - tests/skills/test_dart_cognitive_complexity.py
+      - tools/dart-complexity/**
       - .github/workflows/mobile.yml
       - .github/actions/setup-flutter-linux/**
   workflow_dispatch:

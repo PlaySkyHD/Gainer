@@ -1,0 +1,237 @@
+// Excerpt: MobileAuthController._openAccount from apps/mobile/lib/data/services/auth/mobile_auth_controller.dart
+// at commit 22f181c0, lines 797-1029, wrapped in its class. Only parsed, never compiled.
+class MobileAuthController {
+  Future<void> _openAccount(
+    ApiSession session, {
+    required bool online,
+    bool restored = false,
+  }) async {
+    _restoredAccountAtStartup = restored;
+    final (api, installDb) = await _readyStorage(online: online);
+    final db = await accountDatabaseFactory(session.userId);
+    final store = LocalSyncStore(database: db, accountId: session.userId);
+    await store.ensureAccountBound();
+    final generation = ++_sessionGeneration;
+    api.onSessionRejected = (reason) =>
+        unawaited(_onSessionRejected(generation, reason));
+    late final AccountScope nextScope;
+    bool isCurrent() =>
+        identical(account, nextScope) && _sessionGeneration == generation;
+    // Einwilligung in die Verarbeitung von Gesundheitsdaten; nur im
+    // Speicher, mit dem Scope verworfen. Nach der Einwilligung gehen
+    // wartende Änderungen hinaus.
+    final healthConsent = HealthConsentRepository(
+      service: ApiHealthConsentService(api),
+      online: online,
+      openPrivacyPolicy: () =>
+          externalUrls.openExternalUrl(configuration.privacyPolicyUri),
+      onGranted: () {
+        if (isCurrent()) unawaited(nextScope.syncScheduler.onForeground());
+      },
+    );
+    api.onHealthConsentRequired = () {
+      if (generation == _sessionGeneration) healthConsent.markRequired();
+    };
+    final identity = InstallationIdentityStore(installDb);
+    final sync = SyncRepository(
+      store: store,
+      api: api,
+      installationIdentity: identity,
+      displayName: ApiSessionService.defaultDeviceName,
+      handoverSecrets: handoverSecrets,
+    );
+    final body = BodyRepository(store: store);
+    final personalData = PersonalData(
+      store: store,
+      profiles: ProfileRepository(
+        store: store,
+        ids: newUuidV4,
+        clock: DateTime.now,
+      ),
+    );
+    // KI-Zustimmung des Kontos; nur im Speicher, mit dem Scope verworfen.
+    final aiConsent = AiConsentRepository(
+      service: ApiAiConsentService(api),
+      online: online,
+      openPrivacyPolicy: () =>
+          externalUrls.openExternalUrl(configuration.privacyPolicyUri),
+    );
+    final training = TrainingLogRepository(
+      store: store,
+      catalog: ApiExerciseCatalogProvider(api, store: store),
+      mobilityCatalog: ApiMobilityCatalogProvider(api, store: store),
+      muscleSuggestions: ApiMuscleSuggestionService(api),
+      aiConsent: aiConsent,
+      personalData: personalData,
+    );
+    final restTimerStore = RestTimerStore(store: store);
+    // Pausenvorgaben des Kontos; Timer und Timer-Sheet lesen sie hierüber.
+    final restSettings = TrainingRestSettingsRepository(
+      store: store,
+      ids: newUuidV4,
+      clock: DateTime.now,
+    );
+    final activeWorkout = ActiveWorkoutController(
+      training,
+      restTimerFactory: (workoutId) => RestTimerController(
+        workoutId: workoutId,
+        store: restTimerStore,
+        notifications: nativeFeatures,
+        haptics: haptics,
+        alerts: nativeFeatures,
+        preferences: training.preferences,
+        restSettings: restSettings,
+      ),
+    );
+    final cardio = CardioRepository(store: store, personalData: personalData);
+    final cardioSession = CardioSessionController(
+      repository: cardio,
+      platform: nativeFeatures,
+      notifications: nativeFeatures,
+      trainingPreferences: training.preferences,
+    )..openSettings = nativeFeatures.openSettings;
+    final cardioHealth = CardioHealthExporter(
+      store: store,
+      repository: cardio,
+      platform: nativeFeatures,
+    );
+    final nutrition = NutritionRepository(
+      store: store,
+      online: online ? ApiNutritionOnlineProvider(api) : null,
+      capture: capture,
+      scheduleProjection: training.readScheduleProjection,
+      localFoods: BlsFoodCatalog(),
+    );
+    final energyCalculator = EnergyCalculatorFeature(
+      nutrition: nutrition,
+      body: body,
+      personalData: personalData,
+      observed: _observedExpenditure(api, online: online),
+    );
+    final bodyViewModel = BodyViewModel(
+      body,
+      trainingPreferences: training.preferences,
+      health: CheckInHealthCoordinator(
+        platform: health,
+        accountId: session.userId,
+      ),
+      energyCalculator: energyCalculator,
+    );
+    final nutritionViewModel = NutritionViewModel(
+      repository: nutrition,
+      aiConsent: aiConsent,
+      dictation: dictation,
+      localDate: DateTime.now().toIso8601String().substring(0, 10),
+      energyCalculator: energyCalculator,
+    );
+    final syncScheduler = SyncForegroundScheduler(
+      synchronize: () => nextScope.synchronize(),
+      isActive: () =>
+          identical(account, nextScope) && _sessionGeneration == generation,
+    );
+    final healthViewModel = HealthReviewViewModel(
+      HealthReviewCoordinator(
+        store: store,
+        bodyRepository: body,
+        platform: health,
+        accountId: session.userId,
+        currentSessionIdentity: () {
+          if (!identical(account, nextScope) ||
+              _sessionGeneration != generation) {
+            return null;
+          }
+          return HealthSessionIdentity(
+            accountId: session.userId,
+            generation: generation,
+          );
+        },
+      ),
+      trainingPreferences: training.preferences,
+    );
+    final progressViewModel = ProgressViewModel(
+      InsightsRepository(api, store: store),
+    );
+    final healthImport = _healthImporter(
+      store: store,
+      cardio: cardio,
+      installDb: installDb,
+      isActive: () =>
+          identical(account, nextScope) && _sessionGeneration == generation,
+    );
+    nextScope = AccountScope(
+      session: session,
+      generation: generation,
+      api: api,
+      database: db,
+      store: store,
+      sync: sync,
+      syncScheduler: syncScheduler,
+      isSessionActive: () =>
+          identical(account, nextScope) && _sessionGeneration == generation,
+      online: online,
+      aiConsent: aiConsent,
+      healthConsent: healthConsent,
+      personalData: personalData,
+      bodyViewModel: bodyViewModel,
+      training: training,
+      restSettings: restSettings,
+      activeWorkout: activeWorkout,
+      cardio: cardio,
+      cardioSession: cardioSession,
+      cardioHealth: cardioHealth,
+      nutritionViewModel: nutritionViewModel,
+      healthViewModel: healthViewModel,
+      progressViewModel: progressViewModel,
+      healthImport: healthImport,
+      trainingLiveActivity: TrainingLiveActivityCoordinator(
+        activeWorkout: activeWorkout,
+        platform: nativeFeatures,
+        preferences: training.preferences,
+        readHistory: training.readDiary,
+        isSessionActive: () =>
+            identical(account, nextScope) && _sessionGeneration == generation,
+      ),
+      nativeLifecycle: NativeFeatureLifecycleCoordinator(
+        installationDatabase: installDb,
+        body: bodyViewModel,
+        nutrition: nutritionViewModel,
+        snapshots: snapshots,
+        haptics: haptics,
+        isSessionActive: () =>
+            identical(account, nextScope) && _sessionGeneration == generation,
+      ),
+    );
+    account = nextScope;
+    nextScope.nativeLifecycle.activate();
+    // Fehlt die Einwilligung, zeigt die App den Einwilligungsbildschirm.
+    // Ohne Antwort bleibt der Stand unbekannt und blockiert nichts.
+    if (online) {
+      unawaited(
+        healthConsent.refresh().then<void>((_) {}, onError: (Object _) {}),
+      );
+    }
+    // Admins sehen, wie viele Konten auf ihre Löschung warten.
+    unawaited(refreshDeletionRequests());
+    unawaited(nextScope.personalData.ready);
+    // Der Apple-Health-Import startet nach dem ersten Sync-Versuch, damit
+    // gezogene Tage und Einheiten anderer Geräte schon lokal liegen; danach
+    // läuft er bei jeder Rückkehr in die App.
+    unawaited(
+      nextScope.syncScheduler.start().whenComplete(() {
+        if (identical(account, nextScope) && _sessionGeneration == generation) {
+          nextScope.healthImport?.activate();
+        }
+      }),
+    );
+    unawaited(nextScope.cardioSession.load());
+    unawaited(
+      nextScope.activeWorkout.load().whenComplete(
+        nextScope.trainingLiveActivity.activate,
+      ),
+    );
+    state = online
+        ? MobileAuthState.signedIn
+        : MobileAuthState.offlineKnownUser;
+    unawaited(_retryPendingNativeRoute(nextScope, generation));
+  }
+}
