@@ -445,10 +445,10 @@ Das Repository SHALL die Roslyn-Regeln CA1822, CA1859, CA1861 und CA1869 sowie d
 - **THEN** bricht der Build mit CA1822 ab, bevor Sonar `external_roslyn:CA1822` meldet; als `static` deklariert baut dieselbe Methode ohne Diagnose.
 
 ### Requirement: T3-Registrierung delegierter Delivery-Läufe
-Ein delegierter Delivery-Lauf ohne eigenen T3-Thread SHALL die PR-URL sofort, ohne Kanal spätestens in seiner Übergabe, an den Orchestrator melden, keine thread-gebundenen T3-PR-Tools aufrufen und nach dem PR-Wartefallback ohne T3 warten. Der Orchestrator SHALL den PR mit `link_pull_request` registrieren und keinen zusätzlichen Watch anlegen. Ein fehlgeschlagener T3-Aufruf im delegierten Lauf ist ein Umweg, kein Blocker.
+Im Rückfall ohne eigene Session SHALL ein delegierter Delivery-Lauf ohne eigenen T3-Thread die PR-URL sofort, ohne Kanal spätestens in seiner Übergabe, an den Orchestrator melden, keine thread-gebundenen T3-PR-Tools aufrufen und nach dem PR-Wartefallback ohne T3 warten. Der Orchestrator SHALL den PR mit `link_pull_request` registrieren und keinen zusätzlichen Watch anlegen. Ein fehlgeschlagener T3-Aufruf im delegierten Lauf ist ein Umweg, kein Blocker.
 
 #### Scenario: Subagent legt einen PR an
-- **GIVEN** deliver-issue läuft als delegierter Subagent eines Batches
+- **GIVEN** deliver-issue läuft im Rückfallweg als delegierter Subagent eines Batches
 - **WHEN** der Lauf einen PR erstellt
 - **THEN** gibt er die PR-URL an den Orchestrator zurück, und der Orchestrator verknüpft den PR bei T3.
 
@@ -1394,3 +1394,45 @@ Das Repository SHALL mit `scripts/check_dart_cognitive_complexity.py` und dem ge
 - **GIVEN** ein PR fügt einen externen Empfänger hinzu und weder Issue noch Diff belegen die Prüfung der Datenschutzerklärung
 - **WHEN** das Review den Diff prüft
 - **THEN** meldet es einen Befund mit Verweis auf die Regel im Readiness-Vertrag und verlangt keine kosmetischen Manifest-Diffs
+
+### Requirement: Session pro Issue im Batch
+Bietet die Laufzeit Sessions mit eigenem gebundenen Worktree und eigenem PR-Watch, SHALL der Batch-Orchestrator je Issue eine solche Session mit `deliver-issue <n> --mode <modus>` auf frischem `origin/main` und eigenem Branch starten, seriell erst nach Merge und geschlossenem Issue der vorherigen. Die Session SHALL den gebundenen Worktree nutzen und ihren PR selbst registrieren und beobachten. Ohne diese Fähigkeit SHALL der Subagent-Weg als Rückfall gelten.
+
+#### Scenario: Laufzeit mit Sessions und PR-Watch
+- **GIVEN** ein Batch mit zwei bereiten Issues und eine Laufzeit, die Sessions mit eigenem Worktree und PR-Watch bietet
+- **WHEN** der Orchestrator die Auswahl liefert
+- **THEN** startet er für das erste Issue eine eigene Session, verknüpft deren PR zusätzlich bei sich, notiert die Session-ID im Laufdatensatz und startet die zweite Session erst nach Merge und geschlossenem Issue
+
+#### Scenario: Laufzeit ohne Sessions
+- **GIVEN** die Laufzeit bietet keine Sessions mit gebundenem Worktree und PR-Watch
+- **WHEN** der Orchestrator ein Issue liefert
+- **THEN** delegiert er es als Subagent nach dem Rückfallweg
+
+### Requirement: Heartbeat bei Batches
+Bietet die Laufzeit einen persistenten Scheduler, SHALL der Orchestrator zu Beginn jedes Batches einen an ihn gebundenen Heartbeat alle 30 Minuten einrichten, dessen Prompt den Laufdatensatz unter `<git-common-dir>/agent-delivery/` nennt. Der Heartbeat SHALL neue PRs verknüpfen, eine seit über 20 Minuten stille Session ohne Watch und Abschlussbericht mit Stand anstoßen, nach fertigem Schritt den nächsten starten und sich nach dem Endbericht löschen. Er SHALL NOT PR-Watches ersetzen.
+
+#### Scenario: Gestoppte Session wird angestoßen
+- **GIVEN** eine Batch-Session hat ihren Turn nach einem Teilskill beendet, ohne PR-Watch und ohne Abschlussbericht, und ist seit über 20 Minuten still
+- **WHEN** der Heartbeat ausgelöst wird
+- **THEN** stößt er die Session mit dem Stand aus dem Laufdatensatz an, ohne einen zweiten PR oder Worktree anzulegen
+
+#### Scenario: Nach Endbericht gelöscht
+- **GIVEN** der Orchestrator hat den Endbericht des Batches erstellt
+- **WHEN** der Heartbeat das nächste Mal ausgelöst wird
+- **THEN** löscht er sich selbst und startet keinen weiteren Schritt
+
+### Requirement: Folgerunden nach einem Batch
+Während eines Batches entstehende Issues SHALL außerhalb der laufenden Auswahl bleiben. Nur auf Nutzerwunsch SHALL der Orchestrator nach dem Endbericht eine neue Runde mit frisch eingefrorener Auswahl und eigener Lauf-ID starten.
+
+#### Scenario: Retro-Issues aus einem laufenden Batch
+- **GIVEN** während eines Batches entstehen neue Retro-Issues und der Nutzer bittet um eine Folgerunde
+- **WHEN** der Endbericht des Batches vorliegt
+- **THEN** startet der Orchestrator eine neue Runde mit neu eingefrorener Auswahl und neuer Lauf-ID, ohne die Issues in die abgeschlossene Runde aufzunehmen
+
+### Requirement: Brief verbietet Turn-Ende nach Teilskill
+Jeder Brief an eine Batch-Session oder einen delegierten Delivery-Lauf SHALL festlegen, dass der Lauf seinen Turn nie nach einem Teilskill beendet, sondern erst beim Warten auf den PR-Watch oder nach dem Abschlussbericht.
+
+#### Scenario: Teilskill abgeschlossen
+- **GIVEN** eine Batch-Session hat `openspec-verify-change` abgeschlossen
+- **WHEN** sie den nächsten Schritt bestimmt
+- **THEN** setzt sie den Lauf fort, statt ihren Turn zu beenden
