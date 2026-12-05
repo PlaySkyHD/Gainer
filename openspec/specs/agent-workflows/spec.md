@@ -1207,7 +1207,7 @@ Die Sync-Instructions SHALL die Regel „Ein wartender Stand je Ressource“ auf
 - **THEN** nimmt er den Typ in `forceableAggregateTypes` auf, sodass neue Änderungen den wartenden Eintrag zusammenfassen
 
 ### Requirement: PR-Wartefallback ohne T3
-Ohne T3-Watch SHALL ein Lauf vor dem ersten `scripts/pr_wait.py`-Aufruf einen UTC-Cursor festhalten, jedem Aufruf als `--since` übergeben und ihn nur auf den `--since`-Wert eines Berichts vorrücken, dessen Kommentare bearbeitet sind. Er SHALL über das Handle eines Hintergrundlaufs, begrenzte Vordergrundläufe oder `--once` mit Übergabe warten und keine eigenen Prozess-Watcher per `pgrep -f`, Shell-Schleife oder PID-Datei bauen. Ein Timeout SHALL nie als bereit gelten.
+Ohne T3-Watch SHALL ein Lauf vor dem ersten `scripts/pr_wait.py`-Aufruf einen UTC-Cursor festhalten, jedem Aufruf als `--since` übergeben und nur auf den `--since`-Wert eines Berichts mit bearbeiteten Kommentaren vorrücken. Er SHALL per Hintergrund-Handle, begrenztem Vordergrundlauf oder `--once` mit Übergabe warten, ohne eigene Prozess-Watcher (`pgrep -f`, Shell-Schleife, PID-Datei). Pausen SHALL auf die `--timeout`-Restzeit gekappt sein. Ein Timeout SHALL nie als bereit gelten.
 
 #### Scenario: Kommentar zwischen zwei Warteabschnitten
 - **GIVEN** ein erster Warteabschnitt mit `--since t1` endet mit Timeout, danach schreibt ein Reviewer zur Zeit t2 einen Kommentar
@@ -1223,6 +1223,21 @@ Ohne T3-Watch SHALL ein Lauf vor dem ersten `scripts/pr_wait.py`-Aufruf einen UT
 - **GIVEN** die Umgebung unterstützt weder Hintergrundausführung über Aufrufe hinweg noch einen Minutenlauf
 - **WHEN** der Lauf auf den PR warten soll
 - **THEN** prüft er einmal mit `--once --since <cursor>` und übergibt den wartenden Zustand mit Cursor und Head als Wiederaufnahmepunkt.
+
+#### Scenario: Letzte Pause wird auf die Restzeit gekappt
+- **GIVEN** `--timeout 1 --interval 50` und ein PR, dessen Snapshots sofort und dauerhaft pending lesen
+- **WHEN** der Helfer wartet
+- **THEN** schläft er 50 s und danach 10 s, startet Snapshots bei 0, 50 und 60 s und endet nach dem Snapshot bei 60 s mit dem pending-Bericht und Exit 3.
+
+#### Scenario: Langsamer Snapshot ist der Abschluss
+- **GIVEN** `--timeout 1` und ein Snapshot, dessen Lesen bei 0 s beginnt und bei 61 s endet
+- **WHEN** er pending liefert
+- **THEN** endet der Helfer sofort mit Exit 3, ohne Pause und ohne weiteren Snapshot; liefert derselbe Snapshot frisch bereit oder Handlung, endet er mit Exit 0 beziehungsweise 1.
+
+#### Scenario: Lesefehler an der Deadline
+- **GIVEN** `--timeout 1 --interval 50` und ein PR, dessen Lesen dauerhaft fehlschlägt
+- **WHEN** der Helfer wartet
+- **THEN** versucht er bei 0, 50 und 60 s zu lesen und endet nach dem Fehlversuch bei 60 s mit „not readable“ und Exit 2, ohne weiteren Schlaf oder Retry und ohne einen älteren Snapshot als Antwort.
 
 ### Requirement: Hinweis auf veralteten Checkout bei Sessionstart
 Claude und Codex SHALL bei SessionStart neben dem Graph-Helfer einen lesenden Helfer ausführen, der origin/main ohne Force holt und dem Arbeitsbaum fehlende main-Commits samt Anzahl, HEAD- und origin/main-SHA als Kontext meldet. Ohne fehlende Commits SHALL er nichts ausgeben. Fehler SHALL er als „Aktualität nicht bestätigt“ melden. Er MUST mit Exit 0 enden und darf Checkout, Index und Dateien nicht ändern.
