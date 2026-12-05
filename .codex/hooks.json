@@ -9,6 +9,12 @@
             "command": "python3 \"$(git rev-parse --show-toplevel)/.agents/hooks/graphify_session_start.py\"",
             "timeout": 400,
             "statusMessage": "Graphify Code-only aktualisieren"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.agents/hooks/stale_checkout_notice.py\"",
+            "timeout": 60,
+            "statusMessage": "Aktualität gegenüber origin/main prüfen"
           }
         ]
       }
