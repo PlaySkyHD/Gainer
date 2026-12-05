@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_conflict_recovery.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 
@@ -74,6 +75,28 @@ Future<LocalMutation> _createWorkout(
       createdAtUtc: _now,
     ),
   );
+}
+
+/// Typen außerhalb von `forceableAggregateTypes`, die je Änderung einzeln
+/// warten. Muss den Ausnahmen der Spec `offline-sync`, Anforderung „Ein
+/// wartender Stand je Ressource“, entsprechen.
+const _separatelyWaitingTypes = {
+  'user-profile',
+  'training-rest-settings',
+  'body-goal',
+  'reusable-meal',
+  'nutrition-target-schedule',
+};
+
+/// Alle Aggregattypen, die `lib/` als `…Type`-Konstante mit Literal deklariert.
+Set<String> _declaredAggregateTypes() {
+  final declaration = RegExp(r"const _?\w*Type = '([a-z][a-z-]*)';");
+  return {
+    for (final file in Directory('lib').listSync(recursive: true))
+      if (file is File && file.path.endsWith('.dart'))
+        for (final match in declaration.allMatches(file.readAsStringSync()))
+          match.group(1)!,
+  };
 }
 
 String _titleOf(Object? body) =>
@@ -608,6 +631,54 @@ void main() {
       final outbox = await store.readOutbox();
       expect(outbox.single.aggregateId, keep);
       expect(await store.readAggregate('training-plan', keep), isNotNull);
+    });
+
+    test('every listed exception waits per change, in order', () async {
+      for (final type in _separatelyWaitingTypes) {
+        final id = nextId();
+        final first = await commit(
+          type,
+          id,
+          LocalMutationOperation.update,
+          'A',
+          baseVersion: 3,
+          serverVersion: 3,
+        );
+        final second = await commit(
+          type,
+          id,
+          LocalMutationOperation.update,
+          'B',
+          baseVersion: 3,
+          serverVersion: 3,
+        );
+        final outbox = (await store.readOutbox(aggregateType: type))
+            .where((m) => m.aggregateId == id)
+            .toList();
+        expect(outbox.map((m) => m.mutationId), [
+          first.mutationId,
+          second.mutationId,
+        ], reason: type);
+        expect(outbox.map(nameOf), ['A', 'B'], reason: type);
+        expect(outbox.map((m) => m.baseVersion), [3, 3], reason: type);
+      }
+    });
+
+    test('every app type outside the forceable set is a listed exception', () {
+      expect(
+        _separatelyWaitingTypes.intersection(forceableAggregateTypes),
+        isEmpty,
+      );
+      final declared = _declaredAggregateTypes();
+      expect(declared, containsAll(forceableAggregateTypes));
+      expect(
+        declared.difference(forceableAggregateTypes),
+        _separatelyWaitingTypes,
+        reason:
+            'A type outside forceableAggregateTypes waits per change. Add it '
+            'to the exceptions of the offline-sync requirement "Ein '
+            'wartender Stand je Ressource" and to _separatelyWaitingTypes.',
+      );
     });
   });
 }

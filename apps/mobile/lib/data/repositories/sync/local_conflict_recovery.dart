@@ -658,6 +658,11 @@ const trainingRestSettingsAggregateType = 'training-rest-settings';
 /// Aggregattypen, deren Mutationsnutzlast der Arbeitskopie entspricht. Bei
 /// Körperzielen (erwartetes aktives Ziel), wiederverwendbaren Mahlzeiten
 /// (Archivstatus im Body) und Zielplänen fehlt diese Gleichheit.
+///
+/// Nur diese Typen fassen wartende Outbox-Einträge zusammen
+/// (`LocalSyncStore._coalescingTail`). Jeder Typ außerhalb wartet je Änderung
+/// einzeln und steht als Ausnahme in der Spec `offline-sync`, Anforderung
+/// „Ein wartender Stand je Ressource“.
 const forceableAggregateTypes = {
   'workout',
   _trainingPlanType,
