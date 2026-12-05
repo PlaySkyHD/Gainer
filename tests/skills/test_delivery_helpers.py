@@ -356,6 +356,11 @@ class WorktreeTests(unittest.TestCase):
                 patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
             self.assertEqual(1, worktrees.main())
             self.assertIn("timed out", err.getvalue())
+        with patch.object(worktrees.subprocess, "run", side_effect=failing(code=128)), \
+                patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, worktrees.main())
+            self.assertIn("check-ignore", err.getvalue())
+            self.assertIn("fatal: broken", err.getvalue())
 
 class LayerTests(unittest.TestCase):
     def test_invalid_metadata_and_missing_sources_fail_closed(self):

@@ -71,7 +71,9 @@ def main():
     try:
         print(json.dumps(prepare_worktree(args.repo, args.branch, args.path), indent=2))
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        print(f"Worktree preparation failed: {error}", file=sys.stderr)
+        detail = (getattr(error, "stderr", None) or "").strip()
+        print(f"Worktree preparation failed: {error}" + (f" ({detail})" if detail else ""),
+              file=sys.stderr)
         return 1
     return 0
 
