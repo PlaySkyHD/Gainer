@@ -26,6 +26,8 @@ sonar = module("sonar_reader", ".agents/skills/read-sonar-issues/scripts/read_so
 layers = module("skill_layers", "scripts/check_skill_layers.py")
 HEAD = "a" * 40
 OLD = "b" * 40
+USER_EDITS = "user edits"
+NESTED = ".worktrees"
 
 
 def listing(sha):
@@ -191,7 +193,7 @@ class SonarTests(unittest.TestCase):
 
 class WorktreeTests(unittest.TestCase):
     def test_cli_creates_worktree_and_reports_collision_without_traceback(self):
-        args = ["prepare_worktree.py", "--repo", str(self.clone), "--branch", "fix/cli", "--path", str(self.home / "cli")]
+        args = self.cli_args(self.home / "cli")
         with patch.object(sys, "argv", args), patch.object(sys, "stdout", new_callable=io.StringIO) as out:
             self.assertEqual(0, worktrees.main())
             self.assertEqual(self.latest, json.loads(out.getvalue())["baseSha"])
@@ -241,7 +243,13 @@ class WorktreeTests(unittest.TestCase):
         self.run_git(self.seed, "commit", "-am", "advance remote")
         self.run_git(self.seed, "push", "origin", "main")
         self.latest = self.run_git(self.seed, "rev-parse", "HEAD")
-        (self.clone / "file").write_text("user edits")
+        (self.clone / "file").write_text(USER_EDITS)
+
+    def cli_args(self, target):
+        return ["prepare_worktree.py", "--repo", str(self.clone), "--branch", "fix/cli", "--path", str(target)]
+
+    def exclude(self, rules):
+        (self.clone / ".git" / "info" / "exclude").write_text(rules)
 
     def run_git(self, cwd, *args):
         return subprocess.run(["git", "-C", str(cwd), *args], check=True,
@@ -256,7 +264,7 @@ class WorktreeTests(unittest.TestCase):
         self.assertEqual("second", (target / "file").read_text())
         self.assertEqual(previous, self.run_git(self.clone, "rev-parse", "HEAD"))
         self.assertEqual("main", self.run_git(self.clone, "branch", "--show-current"))
-        self.assertEqual("user edits", (self.clone / "file").read_text())
+        self.assertEqual(USER_EDITS, (self.clone / "file").read_text())
         with self.assertRaises(ValueError):
             worktrees.prepare_worktree(self.clone, "fix/issue-42", self.home / "collision")
         self.assertFalse((self.home / "collision").exists())
@@ -268,8 +276,86 @@ class WorktreeTests(unittest.TestCase):
             worktrees.prepare_worktree(self.clone, "fix/issue-43", target)
         self.assertFalse(target.exists())
         self.assertNotIn("fix/issue-43", self.run_git(self.clone, "branch"))
-        self.assertEqual("user edits", (self.clone / "file").read_text())
+        self.assertEqual(USER_EDITS, (self.clone / "file").read_text())
 
+
+    def assert_rejected_before_fetch(self, target, branch, error=ValueError):
+        status = self.run_git(self.clone, "status", "--short")
+        stale = self.run_git(self.clone, "rev-parse", "refs/remotes/origin/main")
+        with patch.object(worktrees, "git", wraps=worktrees.git) as spy:
+            with self.assertRaises(error) as raised:
+                worktrees.prepare_worktree(self.clone, branch, target)
+        self.assertNotIn("fetch", [call.args[1] for call in spy.call_args_list])
+        self.assertEqual(stale, self.run_git(self.clone, "rev-parse", "refs/remotes/origin/main"))
+        self.assertFalse(Path(target).exists())
+        self.assertNotIn(branch, self.run_git(self.clone, "branch"))
+        self.assertEqual(status, self.run_git(self.clone, "status", "--short"))
+        self.assertEqual(USER_EDITS, (self.clone / "file").read_text())
+        return raised.exception
+
+    def test_unignored_target_inside_repository_is_rejected_before_fetch(self):
+        target = self.clone / NESTED / "nested"
+        error = self.assert_rejected_before_fetch(target, "fix/unignored")
+        self.assertIn("must be git-ignored", str(error))
+        self.assertFalse((self.clone / NESTED).exists())
+        args = self.cli_args(target)
+        with patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, worktrees.main())
+            self.assertIn("must be git-ignored", err.getvalue())
+
+    def test_ignored_target_with_spaces_is_created_from_fresh_remote(self):
+        self.exclude("my worktrees/\n")
+        target = self.clone / "my worktrees" / "issue 1"
+        result = worktrees.prepare_worktree(self.clone, "fix/ignored", target)
+        self.assertEqual(self.latest, result["baseSha"])
+        self.assertEqual(self.latest, self.run_git(target, "rev-parse", "HEAD"))
+        self.assertEqual("M file", self.run_git(self.clone, "status", "--short"))
+
+    def test_negated_ignore_rule_rejects_target(self):
+        self.exclude(".worktrees/*\n!.worktrees/keep\n")
+        self.assert_rejected_before_fetch(self.clone / NESTED / "keep", "fix/negated")
+
+    def test_newline_in_path_cannot_smuggle_an_ignored_path(self):
+        # Newline-separated stdin would read "ignored/x" as a second, ignored path.
+        self.exclude("ignored/\n")
+        self.assert_rejected_before_fetch(self.clone / "plain\nignored" / "x", "fix/newline")
+
+    def test_symlinks_are_checked_at_their_real_target(self):
+        outside = self.home / "outside"
+        outside.mkdir()
+        self.exclude("link\n")
+        (self.clone / "link").symlink_to(outside)
+        result = worktrees.prepare_worktree(self.clone, "fix/external-real", self.clone / "link" / "wt")
+        self.assertEqual(str(outside / "wt"), result["worktree"])
+        alias = self.home / "alias"
+        alias.symlink_to(self.clone)
+        self.assert_rejected_before_fetch(alias / "unignored", "fix/internal-real")
+
+    def test_ignore_check_errors_never_count_as_approval(self):
+        real_run = subprocess.run
+
+        def failing(code=None, timeout=False):
+            def run(args, **kwargs):
+                if args[:2] != ["git", "check-ignore"]:
+                    return real_run(args, **kwargs)
+                self.assertEqual(["git", "check-ignore", "-q", "--no-index", "--stdin", "-z"], args)
+                self.assertTrue(kwargs["input"].endswith("\0"))
+                if timeout:
+                    raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+                return subprocess.CompletedProcess(args, code, "", "fatal: broken")
+            return run
+
+        target = self.clone / NESTED / "x"
+        self.exclude(".worktrees/\n")
+        with patch.object(worktrees.subprocess, "run", side_effect=failing(code=128)):
+            self.assert_rejected_before_fetch(target, "fix/code-128", subprocess.CalledProcessError)
+        with patch.object(worktrees.subprocess, "run", side_effect=failing(timeout=True)):
+            self.assert_rejected_before_fetch(target, "fix/timeout", subprocess.TimeoutExpired)
+        args = self.cli_args(target)
+        with patch.object(worktrees.subprocess, "run", side_effect=failing(timeout=True)), \
+                patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(1, worktrees.main())
+            self.assertIn("timed out", err.getvalue())
 
 class LayerTests(unittest.TestCase):
     def test_invalid_metadata_and_missing_sources_fail_closed(self):
