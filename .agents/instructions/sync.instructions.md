@@ -14,7 +14,7 @@ paths:
 
 # Sync
 
-- Ein wartender Stand je Ressource. Neue Änderungen fassen den noch nicht gesendeten Outbox-Eintrag zusammen; Zwischenschritte einzeln nachzuspielen erzeugt Konflikte, sobald ein früher Schritt hängt. Das gilt nur für Typen in `forceableAggregateTypes` (`local_conflict_recovery.dart`). Trägt der Body eines neuen Typs nur die geänderten Felder (wie `user-profile`), wartet jede Änderung einzeln; diese Ausnahme im selben Change in der Spec `offline-sync`, Anforderung „Ein wartender Stand je Ressource“, ergänzen.
+- Ein wartender Stand je Ressource. Neue Änderungen fassen den noch nicht gesendeten Outbox-Eintrag zusammen; Zwischenschritte einzeln nachzuspielen erzeugt Konflikte, sobald ein früher Schritt hängt. Das gilt nur für Typen in `forceableAggregateTypes` (`local_conflict_recovery.dart`). Ein neuer Typ, dessen Mutationsbody der Arbeitskopie entspricht, kommt in diese Menge; das schaltet auch das Erzwingen bei Konflikten frei. Jeder Typ außerhalb (etwa Body nur mit geänderten Feldern wie `user-profile`) wartet je Änderung einzeln; diese Ausnahme im selben Change in der Spec `offline-sync`, Anforderung „Ein wartender Stand je Ressource“, ergänzen.
 - Abhängigkeiten zuerst senden (Übung vor Training). Eine fehlende Referenz ist kein Konflikt, sondern ein Grund zu warten.
 - Ist das Gerät nicht Schreibgerät, sieht der Nutzer das sofort und kann übernehmen. Sonst sammeln sich unbemerkt Änderungen.
 - Datenbankfehler nicht als Versionskonflikt melden. Ein Unique-Fehler als `stale_base_version` erscheint in der App als „neuere Version auf dem Server“, auch mit nur einem Gerät, und die Selbstheilung greift nicht. Unerklärliche Konflikte zuerst als Integrationstest gegen Postgres nachstellen.

@@ -6,7 +6,7 @@ Bei #654 (PR #667) erhielt die neue Sync-Ressource `TrainingRestSettings` je Spe
 
 ## What Changes
 
-- `.agents/instructions/sync.instructions.md`, erste Regel: Zusammenfassen gilt für Typen in `forceableAggregateTypes`. Trägt der Body eines neuen Typs nur die geänderten Felder (wie `user-profile`), wartet jede Änderung einzeln, und der Change ergänzt diese Ausnahme in der Spec `offline-sync`, Anforderung „Ein wartender Stand je Ressource“.
+- `.agents/instructions/sync.instructions.md`, erste Regel: Zusammenfassen gilt für Typen in `forceableAggregateTypes`. Ein neuer Typ, dessen Mutationsbody der Arbeitskopie entspricht, kommt in diese Menge (Kriterium aus dem Kommentar über der Menge; schaltet auch das Erzwingen frei). Jeder Typ außerhalb (etwa Body nur mit geänderten Feldern wie `user-profile`, aber auch Körperziel, wiederverwendbare Mahlzeit, Zielplan) wartet je Änderung einzeln, und der Change ergänzt diese Ausnahme in der Spec `offline-sync`, Anforderung „Ein wartender Stand je Ressource“.
 - Neue Anforderung in `agent-workflows` und Strukturtest `tests/skills/test_sync_instructions.py`.
 - Entscheidung: kein design.md; eine Regelzeile an einer Stelle. Verworfen: eine Kopie der Regel in `mobile.instructions.md` (Dopplung) und eine automatische Prüfung, ob die Spec jeden nicht zusammengefassten Typ nennt (Spec nennt Fachbegriffe, keine Codetypen; Abgleich bleibt Review).
 - Non-Goals: keine Änderung an Sync-Code, an `forceableAggregateTypes` oder an der Spec `offline-sync` (die Spec-Lücke zu den Pausenvorgaben behebt #668).

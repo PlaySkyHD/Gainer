@@ -23,8 +23,10 @@ class SyncCoalescingRuleTests(unittest.TestCase):
         for needle in (
             "`forceableAggregateTypes`",
             "`local_conflict_recovery.dart`",
+            "dessen Mutationsbody der Arbeitskopie entspricht, kommt in diese Menge",
+            "Jeder Typ außerhalb",
             "`user-profile`",
-            "wartet jede Änderung einzeln",
+            "wartet je Änderung einzeln",
             "Spec `offline-sync`",
             "Anforderung „Ein wartender Stand je Ressource“",
         ):
