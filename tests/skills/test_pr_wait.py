@@ -202,6 +202,123 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(10, len(pr_wait.snippet("x" * 50, limit=10)))
 
 
+FIXTURES = Path(__file__).resolve().parent / "fixtures/gitar"
+CI_AND_REVIEW = (FIXTURES / "ci_failed_and_approved_pr658.md").read_text()
+APPROVED = (FIXTURES / "approved_pr673.md").read_text()
+APPROVED_EDIT = (FIXTURES / "approved_pr678.md").read_text()
+REVIEW_START = "<details>\n<summary><b>Code Review</b>"
+VERIFICATION_START = "<details>\n<summary><b>Verification</b>"
+# PR #678 first carried only the CI analysis, then Gitar edited the review into the same comment.
+CI_ONLY = CI_AND_REVIEW[:CI_AND_REVIEW.index(REVIEW_START)] + CI_AND_REVIEW[CI_AND_REVIEW.index(VERIFICATION_START):]
+REVIEW = CI_AND_REVIEW[CI_AND_REVIEW.index(REVIEW_START):CI_AND_REVIEW.index(VERIFICATION_START)]
+APPROVED_REVIEW = APPROVED[:APPROVED.index(VERIFICATION_START)]
+
+
+def gitar(body, login=GITAR, path=None):
+    """A Gitar comment written before SINCE and last edited after it."""
+    return comment(login, "2026-12-01T09:00:00Z", path=path, user_type="Bot", updated="2026-12-01T11:00:00Z",
+                   body=body)
+
+
+def run(snap):
+    verdict, report = pr_wait.evaluate(snap)
+    return verdict, report, pr_wait.render(snap, verdict, report), pr_wait.EXIT_CODES[verdict]
+
+
+class GitarCommentTests(unittest.TestCase):
+    def test_real_gitar_formats_with_green_checks_are_info_and_ready(self):
+        for name, body in (("pr658", CI_AND_REVIEW), ("pr673", APPROVED), ("pr678", APPROVED_EDIT),
+                           ("pr678 first", CI_ONLY)):
+            with self.subTest(name):
+                verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
+                self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
+                self.assertEqual([], report.blockers)
+                self.assertNotIn("action:", text)
+                self.assertIn(f"info: comment from {GITAR} needs no action", text)
+                self.assertFalse(any("--since" in line for line in report.info), report.info)
+
+    def test_ci_analysis_with_a_failed_check_needs_action(self):
+        checks = [check("Build and test"), check("Issue linkage", conclusion="failure", check_id=3)]
+        for body in (CI_AND_REVIEW, CI_ONLY):
+            verdict, report, text, code = run(snapshot(checks=checks, comments=[gitar(body)]))
+            self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
+            self.assertIn(f"action: comment from {GITAR}: <details> <summary><b>CI failed</b>", text)
+            self.assertIn("action: failed check: Issue linkage", text)
+
+    def test_ci_analysis_with_running_or_missing_checks_or_unread_sonar_stays_pending(self):
+        running = [check("Issue linkage", status="in_progress", conclusion=None)]
+        unread = {APP_KEY: pr_wait.SonarState(error="timed out")}
+        older = {APP_KEY: pr_wait.SonarState({"commit": {"sha": OLD}})}
+        for name, snap in (("running", snapshot(checks=running, comments=[gitar(CI_ONLY)])),
+                           ("missing", snapshot(checks=[], comments=[gitar(CI_ONLY)])),
+                           ("sonar unread", snapshot(sonar=unread, comments=[gitar(CI_AND_REVIEW)])),
+                           ("sonar pending", snapshot(sonar=older, comments=[gitar(APPROVED)]))):
+            with self.subTest(name):
+                verdict, report, text, code = run(snap)
+                self.assertEqual((pr_wait.PENDING, 3), (verdict, code), text)
+                self.assertEqual([], report.blockers)
+
+    def test_approval_lifts_no_change_request_inline_comment_or_conflict(self):
+        reviews = [{"user": {"login": "lead"}, "state": "CHANGES_REQUESTED", "body": "No", "html_url": "u1"}]
+        comments = [gitar(APPROVED), gitar(APPROVED, path="lib/a.dart")]
+        snap = snapshot(pr=pull(mergeable_state="dirty"), reviews=reviews, comments=comments)
+        verdict, report, text, code = run(snap)
+        self.assertEqual((pr_wait.ACTION, 1), (verdict, code))
+        self.assertIn("changes requested by lead", report.blockers[0])
+        self.assertIn(f"comment from {GITAR} on lib/a.dart:12", report.blockers[1])
+        self.assertIn("merge conflict", report.blockers[2])
+        self.assertEqual(3, len(report.blockers), report.blockers)
+
+    def test_open_mixed_unknown_or_foreign_gitar_content_stays_action(self):
+        open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
+        cases = {
+            "mixed counter": CI_AND_REVIEW.replace("1 closed / 1 findings", "1 closed / 2 findings"),
+            "open badge": APPROVED.replace("<kbd>🟢 Low risk</kbd>", "<kbd>🟢 Low risk</kbd> <kbd>1 open</kbd>"),
+            "changes badge": APPROVED.replace("✅ Approved", "⚠️ Changes requested"),
+            "no approval": APPROVED.replace("<kbd>✅ Approved</kbd> ", ""),
+            "no verdict text": APPROVED.replace("No issues found.", "One more thing."),
+            "open finding": open_finding,
+            "finding without counter": APPROVED_REVIEW.replace("</details>", REVIEW[REVIEW.index("<details>", 1):]),
+            "unknown section": APPROVED + "\n<details>\n<summary><b>Security</b></summary>\n\nLeak\n</details>\n",
+            "extra text": APPROVED + "\nPlease also rename the helper.\n",
+            "verdict mid sentence": APPROVED.replace("No issues found.", "No issues found in the docs, but a column drops."),
+            "tip with extra text": CI_AND_REVIEW.replace("gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"),
+            "verification text": APPROVED.replace("<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"),
+            "failed rule": APPROVED.replace("No rules evaluated", "1 rule failed"),
+            "rule without badge": APPROVED.replace("<b>Rules</b> <kbd>No rules evaluated</kbd>", "<b>Rules</b> 1 failed")
+            .replace("<kbd>Not enabled</kbd>", ""),
+            "nested badge": CI_AND_REVIEW.replace("<kbd>1 closed / 1 findings</kbd>",
+                                                  "<kbd>1 closed / 1 findings</kbd> <kbd><b>1 open</b></kbd>"),
+            "boilerplate only": APPROVED[APPROVED.index(VERIFICATION_START):],
+            "unbalanced": APPROVED_REVIEW.replace("</details>", ""),
+            "quoted": "CI failed earlier; the <b>Code Review</b> said ✅ Approved, No issues found.",
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(body)]))
+                self.assertEqual(pr_wait.ACTION, verdict, report.info)
+        verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(APPROVED, login="reviewer")]))
+        self.assertEqual(pr_wait.ACTION, verdict)
+
+    def test_spinner_wins_over_an_approval(self):
+        verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(SPINNER + APPROVED)]))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual([], report.blockers)
+
+    def test_only_actionable_comments_set_the_since_hint(self):
+        later_info = comment(GITAR, "2026-12-01T09:00:00Z", user_type="Bot", updated="2026-12-01T12:00:00Z",
+                             body=APPROVED)
+        report = pr_wait.evaluate(snapshot(comments=[later_info, comment("reviewer", "2026-12-01T10:30:00Z")]))[1]
+        hint = [line for line in report.info if "--since" in line]
+        self.assertEqual(["once these comments are handled, recheck with --since 2026-12-01T10:30:00Z"], hint)
+        finding = APPROVED.replace("No issues found.", "Found 1 issue.")
+        edited = comment(GITAR, "2026-12-01T09:00:00Z", user_type="Bot", updated="2026-12-01T12:00:00Z",
+                         body=finding)
+        verdict, report = pr_wait.evaluate(snapshot(comments=[edited], since="2026-12-01T11:00:00Z"))
+        self.assertEqual(pr_wait.ACTION, verdict)
+        self.assertIn("recheck with --since 2026-12-01T12:00:00Z", report.info[-1])
+
+
 class ReadTests(unittest.TestCase):
     def test_gh_api_builds_arguments_and_items_parse_one_value_per_line(self):
         done = subprocess.CompletedProcess([], 0, stdout='{"a": 1}\n\n"b"\n')

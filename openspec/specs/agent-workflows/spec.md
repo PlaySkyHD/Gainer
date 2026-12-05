@@ -477,7 +477,7 @@ Der Workflow `sonar-backend.yml` SHALL für push und pull_request denselben `pat
 - **THEN** schlägt `test_sonar_backend_paths` mit den nicht abgedeckten Dateien fehl.
 
 ### Requirement: PR-Watch wertet bearbeitete Kommentare
-Der PR-Watch-Helfer SHALL einen Kommentar nach dem Zeitpunkt seiner letzten Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar, der noch seinen Lade-Spinner zeigt, SHALL als ausstehend gelten, nicht als Handlung. Meldet der Helfer Kommentare als Handlung, SHALL der Bericht den `--since`-Wert nennen, der genau diese Kommentare in ihrem aktuellen Stand ausblendet.
+Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne fehlgeschlagenen Check. Der Bericht SHALL den `--since`-Wert nennen, der genau die als Handlung gemeldeten Kommentare ausblendet.
 
 #### Scenario: Befund per Edit nach dem Platzhalter
 - **GIVEN** ein Bot-Kommentar wurde vor `--since` erstellt und danach mit einem Ergebnis bearbeitet
@@ -493,6 +493,21 @@ Der PR-Watch-Helfer SHALL einen Kommentar nach dem Zeitpunkt seiner letzten Bear
 - **GIVEN** der Bericht meldete Kommentare und nannte einen `--since`-Wert
 - **WHEN** der Helfer mit diesem Wert erneut prüft und kein Kommentar seither bearbeitet oder neu erstellt wurde
 - **THEN** meldet er diese Kommentare nicht erneut.
+
+#### Scenario: Überholte Gitar-CI-Analyse und Approval ohne Befund
+- **GIVEN** ein neuer Gitar-Kommentar enthält eine „CI failed“-Analyse und ein `✅ Approved`-Review mit vollständig geschlossenen Findings, und kein Check am Head ist fehlgeschlagen
+- **WHEN** der Helfer den sonst sauberen PR prüft
+- **THEN** steht der Kommentar als Info im Bericht, nennt keinen `--since`-Wert und der Helfer endet mit Exit 0.
+
+#### Scenario: Gitar-CI-Analyse bei rotem Check
+- **GIVEN** derselbe Gitar-Kommentar und ein fehlgeschlagener Check am Head
+- **WHEN** der Helfer den PR prüft
+- **THEN** meldet er Kommentar und Check als Handlung.
+
+#### Scenario: Gitar-Kommentar mit offenem oder unbekanntem Inhalt
+- **GIVEN** ein Gitar-Kommentar mit `✅ Approved`, aber offenem Finding, unbekanntem Abschnitt oder Zusatztext, oder derselbe Text von einem anderen Autor oder als Inline-Kommentar
+- **WHEN** der Helfer den PR prüft
+- **THEN** meldet er den Kommentar als Handlung.
 
 ### Requirement: Statuswechsel per Helfer
 Der Skill set-issue-status SHALL einen Helfer bereitstellen, der einen Zielstatus per eindeutigem Namen über alle Seiten auflöst, setzt und Status sowie open/closed durch erneutes Lesen bestätigt. GraphQL-Fehler SHALL auch bei HTTP 200 als Fehler gelten; bei passendem Status SHALL er nicht schreiben. Fremde Assignees, Wiederöffnen oder Rückstufung gestarteter Arbeit SHALL ohne Schreiben blockieren, die beiden letzten außer bei ausdrücklicher Freigabe.
