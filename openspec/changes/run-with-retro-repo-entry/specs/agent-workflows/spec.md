@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Repository-Einstieg in run-with-retro
-`run-with-retro` SHALL vor dem Aufruf des Zielskills die vorhandenen Repository-Einstiegsdateien prüfen und neben automatisch geladenen Anweisungen die vorhandene `CLAUDE.md` lesen. Eine fehlende `AGENTS.md` SHALL diese Prüfung nicht ersetzen. Der Agent SHALL nur existierende Dateien laden, bereits gelesene Fassungen wiederverwenden und keine zusätzliche Root-Datei oder Regelkopie anlegen.
+`run-with-retro` SHALL vor dem Aufruf des Zielskills die vorhandenen Repository-Einstiegsdateien prüfen und neben automatisch geladenen Anweisungen die vorhandene `CLAUDE.md` lesen. Eine fehlende `AGENTS.md` SHALL diese Prüfung nicht ersetzen. Der Agent SHALL nur existierende Dateien laden, bereits gelesene oder automatisch geladene Fassungen wiederverwenden und keine zusätzliche Root-Datei oder Regelkopie anlegen.
 
 #### Scenario: Repository mit CLAUDE.md ohne AGENTS.md
 - **GIVEN** ein Repository mit `CLAUDE.md` im Root und ohne `AGENTS.md`

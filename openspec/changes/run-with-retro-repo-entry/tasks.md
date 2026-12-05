@@ -2,7 +2,7 @@
 
 ## 1. Regel
 
-- [x] 1.1 `.agents/skills/run-with-retro/SKILL.md`: vor Schritt 1 den Absatz zum Repository-Einstieg ergänzen (vorhandene Einstiegsdateien prüfen, `CLAUDE.md` lesen, fehlende `AGENTS.md` ersetzt die Prüfung nicht, nur existierende Dateien, gelesene Fassungen wiederverwenden). Prüfung: Test aus 2.1.
+- [x] 1.1 `.agents/skills/run-with-retro/SKILL.md`: vor Schritt 1 den Absatz zum Repository-Einstieg ergänzen (vorhandene Einstiegsdateien prüfen, `CLAUDE.md` lesen, fehlende `AGENTS.md` ersetzt die Prüfung nicht, nur existierende Dateien, gelesene oder automatisch geladene Fassungen wiederverwenden). Prüfung: Test aus 2.1.
 
 ## 2. Prüfung
 
