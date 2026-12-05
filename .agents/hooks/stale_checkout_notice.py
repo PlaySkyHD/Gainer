@@ -10,9 +10,11 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 FETCH_TIMEOUT = 20
 GIT_TIMEOUT = 10
+TOTAL_BUDGET = 50
 REV_PARSE = "rev-parse"
 MAIN_REF = "refs/remotes/origin/main"
 FETCH_REFSPEC = f"refs/heads/main:{MAIN_REF}"
@@ -32,47 +34,58 @@ class GitExit(CheckError):
     """Git ran but returned a non-zero exit code."""
 
 
-def git(root, *args, timeout=GIT_TIMEOUT):
-    environment = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
-    try:
-        result = subprocess.run(
-            ["git", *args], cwd=root, env=environment, stdin=subprocess.DEVNULL,
-            capture_output=True, text=True, timeout=timeout, check=False,
-        )
-    except FileNotFoundError:
-        raise CheckError("Git ist nicht verfügbar.") from None
-    except subprocess.TimeoutExpired:
-        raise CheckError(f"git {args[0]} nach {timeout} s abgebrochen.") from None
-    if result.returncode != 0:
-        raise GitExit(f"git {args[0]} meldet Exit {result.returncode}.")
-    return result.stdout.strip()
+class Git:
+    """Runs bounded Git commands in one directory within a shared time budget."""
+
+    def __init__(self, cwd):
+        self.cwd = cwd
+        # The clients stop the hook after 60 s without any output; stay below that.
+        self.deadline = time.monotonic() + TOTAL_BUDGET
+
+    def __call__(self, *args, timeout=GIT_TIMEOUT):
+        limit = min(timeout, self.deadline - time.monotonic())
+        if limit <= 0:
+            raise CheckError(f"Zeitbudget von {TOTAL_BUDGET} s vor git {args[0]} erschöpft.")
+        environment = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+        try:
+            result = subprocess.run(
+                ["git", *args], cwd=self.cwd, env=environment, stdin=subprocess.DEVNULL,
+                capture_output=True, text=True, timeout=limit, check=False,
+            )
+        except FileNotFoundError:
+            raise CheckError("Git ist nicht verfügbar.") from None
+        except subprocess.TimeoutExpired:
+            raise CheckError(f"git {args[0]} nach {limit:.0f} s abgebrochen.") from None
+        if result.returncode != 0:
+            raise GitExit(f"git {args[0]} meldet Exit {result.returncode}.")
+        return result.stdout.strip()
 
 
-def git_root(cwd):
-    if not cwd.is_dir():
+def git_root(git):
+    if not git.cwd.is_dir():
         raise CheckError("Arbeitsverzeichnis der Session existiert nicht.")
     try:
-        return Path(git(cwd, REV_PARSE, "--show-toplevel")).resolve()
+        return Path(git(REV_PARSE, "--show-toplevel")).resolve()
     except GitExit:
         raise CheckError("Arbeitsverzeichnis ist kein Git-Repository.") from None
 
 
-def fetch_main(root):
+def fetch_main(git):
     try:
-        git(root, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+        git("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance",
             "origin", FETCH_REFSPEC, timeout=FETCH_TIMEOUT)
     except CheckError as error:
         raise CheckError(f"origin/main konnte nicht geholt werden: {error}") from None
 
 
-def compare(root):
-    head = git(root, REV_PARSE, "--verify", "HEAD^{commit}")
+def compare(git):
+    head = git(REV_PARSE, "--verify", "HEAD^{commit}")
     try:
-        main = git(root, REV_PARSE, "--verify", f"{MAIN_REF}^{{commit}}")
+        main = git(REV_PARSE, "--verify", f"{MAIN_REF}^{{commit}}")
     except GitExit:
         raise CheckError("origin/main fehlt lokal.") from None
-    missing = int(git(root, "rev-list", "--count", f"HEAD..{MAIN_REF}"))
-    own = int(git(root, "rev-list", "--count", f"{MAIN_REF}..HEAD"))
+    missing = int(git("rev-list", "--count", f"HEAD..{MAIN_REF}"))
+    own = int(git("rev-list", "--count", f"{MAIN_REF}..HEAD"))
     return head, main, missing, own
 
 
@@ -111,9 +124,11 @@ def read_cwd():
 
 
 def check():
-    root = git_root(read_cwd())
-    fetch_main(root)
-    return notice(root, *compare(root))
+    git = Git(read_cwd())
+    root = git_root(git)
+    git.cwd = root
+    fetch_main(git)
+    return notice(root, *compare(git))
 
 
 def main():

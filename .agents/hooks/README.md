@@ -43,8 +43,10 @@ Beide Clients führen in derselben SessionStart-Gruppe zusätzlich
 `stale_checkout_notice.py` aus. Die Handler laufen unabhängig; keiner setzt die
 Reihenfolge des anderen voraus. Der Helfer ermittelt die Git-Wurzel wie oben,
 holt `refs/heads/main` von `origin` nach `refs/remotes/origin/main` (ohne Force,
-ohne Tags, höchstens 20 Sekunden, ohne Passwortabfrage) und zählt die Commits
-von origin/main, die HEAD fehlen.
+ohne Tags, ohne Auto-Maintenance, höchstens 20 Sekunden, ohne Git-Anmeldeabfrage)
+und zählt die Commits von origin/main, die HEAD fehlen. Alle Git-Aufrufe teilen
+sich höchstens 50 Sekunden, damit der Hook vor dem Client-Timeout von 60
+Sekunden immer eine Ausgabe liefert.
 
 - Nichts fehlt (auch Feature-Branch mit main): keine Ausgabe.
 - Rückstand: Kontext „N Commits hinter origin/main“ mit HEAD- und

@@ -168,6 +168,12 @@ class StaleCheckoutNoticeTests(unittest.TestCase):
             data = self.assert_warning(self.start_in(self.clone))
         self.assertIn(f"nach {hook.FETCH_TIMEOUT} s abgebrochen", data[SYSTEM])
 
+    def test_exhausted_total_budget_warns_before_client_timeout(self):
+        self.assertLess(hook.TOTAL_BUDGET, 60)
+        with patch.object(hook, "TOTAL_BUDGET", 0):
+            data = self.assert_warning(self.start_in(self.clone))
+        self.assertIn("Zeitbudget", data[SYSTEM])
+
     def test_missing_main_on_remote_or_missing_origin_warns(self):
         empty = self.base / "empty.git"
         self.run_git(self.base, "init", "-q", "--bare", str(empty))
