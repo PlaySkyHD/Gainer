@@ -207,6 +207,8 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures/gitar"
 CI_AND_REVIEW = (FIXTURES / "ci_failed_and_approved_pr658.md").read_text()
 APPROVED = (FIXTURES / "approved_pr673.md").read_text()
 APPROVED_EDIT = (FIXTURES / "approved_pr678.md").read_text()
+# Gitar's comment on PR #692 (issuecomment-7441501215), trailing spaces trimmed: unchecked dependencies.
+DEPENDENCIES = (FIXTURES / "approved_dependencies_pr692.md").read_text()
 REVIEW_START = "<details>\n<summary><b>Code Review</b>"
 VERIFICATION_START = "<details>\n<summary><b>Verification</b>"
 # PR #678 first carried only the CI analysis, then Gitar edited the review into the same comment.
@@ -229,7 +231,7 @@ def run(snap):
 class GitarCommentTests(unittest.TestCase):
     def test_real_gitar_formats_with_green_checks_are_info_and_ready(self):
         for name, body in (("pr658", CI_AND_REVIEW), ("pr673", APPROVED), ("pr678", APPROVED_EDIT),
-                           ("pr678 first", CI_ONLY)):
+                           ("pr678 first", CI_ONLY), ("pr692", DEPENDENCIES)):
             with self.subTest(name):
                 verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
@@ -305,6 +307,79 @@ class GitarCommentTests(unittest.TestCase):
         verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(SPINNER + APPROVED)]))
         self.assertEqual(pr_wait.PENDING, verdict)
         self.assertEqual([], report.blockers)
+
+    def test_unchecked_dependencies_need_no_action_for_any_total(self):
+        lines = "".join(f"⬜ `pkg{n}@1.0.{n}` <kbd>Not checked</kbd>\n" for n in range(5))
+        bodies = {
+            "two": DEPENDENCIES.replace("0/51 checked", "0/2 checked").replace("46 more dependencies", ""),
+            "none": DEPENDENCIES.replace("0/51 checked", "0/0 checked").replace("46 more dependencies", "")
+            .replace(DEPENDENCIES[DEPENDENCIES.index("<dl>"):DEPENDENCIES.index("</dl>") + 5], ""),
+            "other packages": DEPENDENCIES.replace(
+                DEPENDENCIES[DEPENDENCIES.index("⬜"):DEPENDENCIES.index("\n\n</dd>")], lines.strip()),
+            "scoped package": DEPENDENCIES.replace("`args@2.7.0`", "`@types/node@20.1.0`"),
+        }
+        for name, body in bodies.items():
+            with self.subTest(name):
+                self.assertNotEqual(DEPENDENCIES, body)
+                verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
+                self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
+                self.assertFalse(any("--since" in line for line in report.info), report.info)
+                self.assertIn(f"info: comment from {GITAR} needs no action (Code Review approved", text)
+
+    def test_checked_or_unclear_dependencies_stay_action(self):
+        child = "<summary><b>Dependencies</b> <kbd>0/51 checked</kbd></summary>"
+        start = DEPENDENCIES.index("<details>\n" + child)
+        part = DEPENDENCIES[start:DEPENDENCIES.index("<details>\n<summary><b>Functional")]
+        line = "⬜ `analyzer@13.3.0` <kbd>Not checked</kbd>"
+        parent = " <kbd>Dependencies 0/51 checked</kbd>"
+        rules = "<b>Rules</b> <kbd>No rules evaluated</kbd>"
+        cases = {
+            "checked parent": DEPENDENCIES.replace("Dependencies 0/51 checked", "Dependencies 3/51 checked"),
+            "checked child": DEPENDENCIES.replace(child, child.replace("0/51", "1/51")),
+            "summary text": DEPENDENCIES.replace(child, child.replace("</kbd>", "</kbd> 2 vulnerable")),
+            "checked both": DEPENDENCIES.replace("0/51 checked", "3/51 checked"),
+            "contradicting totals": DEPENDENCIES.replace(child, child.replace("0/51", "0/50")),
+            "missing status": DEPENDENCIES.replace(line, "⬜ `analyzer@13.3.0`"),
+            "plain status": DEPENDENCIES.replace(line, "⬜ `analyzer@13.3.0` Not checked"),
+            "vulnerable": DEPENDENCIES.replace(line, "⬜ `analyzer@13.3.0` <kbd>Vulnerable</kbd>"),
+            "extra status": DEPENDENCIES.replace(line, line + " <kbd>1 CVE</kbd>"),
+            "finding symbol": DEPENDENCIES.replace(line, line.replace("⬜", "⚠️")),
+            "extra text": DEPENDENCIES.replace(line, line + " but outdated"),
+            "more with text": DEPENDENCIES.replace("46 more dependencies", "46 more dependencies, 2 vulnerable"),
+            "package without version": DEPENDENCIES.replace("`analyzer@13.3.0`", "`analyzer`"),
+            "unknown nested part": DEPENDENCIES.replace("</dl>", "</dl>\n<details>\n<summary><b>CVEs</b></summary>\n\n"
+                                                        "None\n</details>"),
+            "unknown verification part": DEPENDENCIES.replace(parent, "")
+            .replace(part, part.replace("<b>Dependencies</b>", "<b>Licenses</b>")),
+            "two dependency parts": DEPENDENCIES.replace(part, part + part),
+            "parent badge without part": DEPENDENCIES.replace(part, ""),
+            "package line outside the part": DEPENDENCIES.replace(rules, rules + "\n\n" + line),
+            "parent badge in the review": DEPENDENCIES.replace("risk</kbd>", "risk</kbd>" + parent),
+            "rule failed beside dependencies": DEPENDENCIES.replace("No rules evaluated", "1 rule failed"),
+            "open review beside dependencies": DEPENDENCIES.replace("No issues found.", "Found 1 issue."),
+            "dependencies without review": DEPENDENCIES[DEPENDENCIES.index(VERIFICATION_START):],
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertNotEqual(DEPENDENCIES, body)
+                verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
+                self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
+                self.assertIn(f"action: comment from {GITAR}", text)
+
+    def test_unchecked_dependencies_keep_author_inline_spinner_and_check_guards(self):
+        running = [check("Build and test", status="in_progress", conclusion=None)]
+        failed = [check("Build and test", conclusion="failure")]
+        cases = {
+            "foreign author": (snapshot(comments=[gitar(DEPENDENCIES, login="reviewer")]), pr_wait.ACTION),
+            "inline": (snapshot(comments=[gitar(DEPENDENCIES, path="lib/a.dart")]), pr_wait.ACTION),
+            "spinner": (snapshot(comments=[gitar(SPINNER + DEPENDENCIES)]), pr_wait.PENDING),
+            "running check": (snapshot(checks=running, comments=[gitar(DEPENDENCIES)]), pr_wait.PENDING),
+            "failed check": (snapshot(checks=failed, comments=[gitar(DEPENDENCIES)]), pr_wait.ACTION),
+        }
+        for name, (snap, expected) in cases.items():
+            with self.subTest(name):
+                verdict, _report, text, code = run(snap)
+                self.assertEqual((expected, pr_wait.EXIT_CODES[expected]), (verdict, code), text)
 
     def test_only_actionable_comments_set_the_since_hint(self):
         later_info = comment(GITAR, "2026-12-01T09:00:00Z", user_type="Bot", updated="2026-12-01T12:00:00Z",
