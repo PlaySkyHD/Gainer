@@ -41,6 +41,11 @@ class WorkflowSelectionTests(unittest.TestCase):
                 self.assertIn(skill, case)
         self.assertIn("ursprünglichen Arbeitsziel", body)
 
+    def test_explicit_full_send_or_full_stop_takes_precedence(self):
+        intro = section(ARCHITECTURE, SELECTION).split("\n- ", 1)[0]
+        self.assertIn("full-send oder full-stop", intro)
+        self.assertIn("Vorrang", intro)
+
     def test_selection_section_follows_pr_skill_paragraph(self):
         text = read(ARCHITECTURE)
         self.assertLess(text.index("PR-Skills aus tstack"), text.index(SELECTION))
@@ -62,7 +67,7 @@ class WorkflowSelectionTests(unittest.TestCase):
         self.assertNotIn("[deliver-issue](", body)
 
     def test_deliver_issue_names_implementation_with_pr(self):
-        self.assertIn("Implementierungsaufträge mit gewünschtem PR", description(DELIVER_ISSUE))
+        self.assertIn("Implementierungsaufträge mit gewünschtem PR, sobald ein refinetes Issue vorliegt", description(DELIVER_ISSUE))
 
 
 if __name__ == "__main__":

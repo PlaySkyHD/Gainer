@@ -49,7 +49,7 @@ PR-Skills aus tstack für Arbeit außerhalb der Issue-Delivery: file-pr (L2) ste
 
 ## Workflow-Auswahl
 
-Den Workflow nach dem ursprünglichen Arbeitsziel wählen, nicht nach dem letzten technischen Schritt. Ein erwähnter PR verengt einen Implementierungsauftrag nicht auf PR-Filing. Die Auswahl erteilt keine zusätzlichen Push-, Merge- oder Deployment-Rechte; engere Nutzergrenzen bleiben erhalten.
+Den Workflow nach dem ursprünglichen Arbeitsziel wählen, nicht nach dem letzten technischen Schritt. Ein erwähnter PR verengt einen Implementierungsauftrag nicht auf PR-Filing. Ein ausdrücklich ausgelöstes full-send oder full-stop hat Vorrang und setzt die Änderung auf dem tstack-Weg außerhalb der Issue-Delivery um. Die Auswahl erteilt keine zusätzlichen Push-, Merge- oder Deployment-Rechte; engere Nutzergrenzen bleiben erhalten.
 
 - Implementierung im Repository mit späterem PR, mit vorhandenem oder neu anzulegendem Issue: vor Code über deliver-issue. Issue und Refinement entstehen vorher im zuständigen Ablauf (create-idea, refinement); ein unvorbereitetes Issue wird nicht direkt implementiert.
 - Ausdrücklich eigenständiger PR für einen bereits vorbereiteten Branch: file-pr, mit Pflicht-Issue-Verknüpfung. Ruft full-send file-pr als eigenen Filing-Schritt auf, gilt das ebenfalls als eigenständiges Filing.
