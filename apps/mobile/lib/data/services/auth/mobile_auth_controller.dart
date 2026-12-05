@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/models/access/invitation_password_policy.dart';
+import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
@@ -34,6 +35,7 @@ import '../../repositories/sync/local_sync_store.dart';
 import '../../repositories/sync/sync_repository.dart';
 import '../../repositories/sync/sync_status.dart';
 import '../../repositories/timer/rest_timer_store.dart';
+import '../../repositories/timer/training_rest_settings_repository.dart';
 import '../../repositories/training/api_exercise_catalog_provider.dart';
 import '../../repositories/training/mobility_catalog_provider.dart';
 import '../../repositories/training/muscle_suggestion_service.dart';
@@ -704,6 +706,12 @@ class MobileAuthController extends ChangeNotifier
       personalData: personalData,
     );
     final restTimerStore = RestTimerStore(store: store);
+    // Pausenvorgaben des Kontos; Timer und Timer-Sheet lesen sie hierüber.
+    final restSettings = TrainingRestSettingsRepository(
+      store: store,
+      ids: newUuidV4,
+      clock: DateTime.now,
+    );
     final activeWorkout = ActiveWorkoutController(
       training,
       restTimerFactory: (workoutId) => RestTimerController(
@@ -713,6 +721,7 @@ class MobileAuthController extends ChangeNotifier
         haptics: haptics,
         alerts: nativeFeatures,
         preferences: training.preferences,
+        restSettings: restSettings,
       ),
     );
     final cardio = CardioRepository(store: store, personalData: personalData);
@@ -806,6 +815,7 @@ class MobileAuthController extends ChangeNotifier
       personalData: personalData,
       bodyViewModel: bodyViewModel,
       training: training,
+      restSettings: restSettings,
       activeWorkout: activeWorkout,
       cardio: cardio,
       cardioSession: cardioSession,
@@ -985,6 +995,7 @@ class AccountScope {
     required this.personalData,
     required this.bodyViewModel,
     required this.training,
+    required this.restSettings,
     required this.activeWorkout,
     required this.cardio,
     required this.cardioSession,
@@ -1028,6 +1039,9 @@ class AccountScope {
   final PersonalData personalData;
   final BodyViewModel bodyViewModel;
   final TrainingLogRepository training;
+
+  /// Synchronisierte Pausenvorgaben (Aufwärmen, Normal) dieses Kontos.
+  final TrainingRestSettingsSource restSettings;
   final ActiveWorkoutController activeWorkout;
 
   /// Cardio-Einheiten, Entwurf und Einstellungen (`cardio.preferences`).

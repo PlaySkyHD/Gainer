@@ -34,7 +34,7 @@ public sealed partial class ConnectorFlowTests
         "save_training_plan", "archive_training_plan", "reorder_training_plans", "save_training_schedule",
         "reschedule_workout", "shift_training_schedule", "delete_training_schedule", "log_workout", "update_workout",
         "delete_workout", "save_exercise", "archive_exercise", "merge_exercises", "apply_calculated_nutrition_targets",
-        "save_user_memory", "delete_user_memory",
+        "save_user_memory", "delete_user_memory", "set_training_rest_settings",
     ];
 
     private static readonly string[] AppendingTools =

@@ -273,6 +273,76 @@ public sealed class SyncClientApiTests
         Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldRegistration));
     }
 
+    [TestMethod]
+    public async Task ProtocolElevenAppsAreAskedToUpdateOnceTheRestSettingsAreInTheFeed()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid userId = await CreateUserAsync(app);
+        using HttpClient client = app.GetTestClient();
+        client.BaseAddress = new Uri(TestOrigin);
+        await client.AuthenticateAsync(Email, Password);
+        Guid clientId = Guid.NewGuid();
+        using (HttpResponseMessage registration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{clientId}",
+            new RegisterSyncClientRequest(clientId, "Neues iPhone", SyncProtocol.CurrentVersion, false), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, registration.StatusCode, await registration.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        Guid settingsId = TrainingRestSettingsIdentity.For(userId);
+        PushMutationRequest Save(int protocol, long sequence) => new(
+            protocol,
+            clientId,
+            sequence,
+            "saveTrainingRestSettings",
+            [new ResourceVersionRequest("TrainingRestSettings", settingsId, 0)],
+            null,
+            JsonSerializer.SerializeToElement(new { trainingRestSettingsId = settingsId, baseVersion = 0, warmupRestSeconds = 90 }, WebJson));
+
+        // A protocol-11 app cannot write the settings, and still pulls while none exist.
+        using (HttpResponseMessage oldPush = await client.PutAsJsonAsync(
+            $"/api/v1/sync/mutations/{Guid.NewGuid()}", Save(SyncProtocol.SequenceScheduleVersion, 1), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, oldPush.StatusCode, await oldPush.Content.ReadAsStringAsync(TestContext.CancellationToken));
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldPush));
+        }
+        using (HttpResponseMessage before = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.SequenceScheduleVersion}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, before.StatusCode);
+        }
+        using (HttpResponseMessage push = await client.PutAsJsonAsync(
+            $"/api/v1/sync/mutations/{Guid.NewGuid()}", Save(SyncProtocol.CurrentVersion, 1), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, push.StatusCode, await push.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        using (HttpResponseMessage old = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.SequenceScheduleVersion}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, old.StatusCode);
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(old));
+        }
+        using (HttpResponseMessage current = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.TrainingRestSettingsVersion}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, current.StatusCode);
+            PullChangesResponse page = (await current.Content.ReadFromJsonAsync<PullChangesResponse>(TestContext.CancellationToken))!;
+            SyncChangeResponse change = page.Batches.Single().Changes.Single();
+            Assert.AreEqual("TrainingRestSettings", change.ResourceType);
+            Assert.AreEqual(settingsId, change.ResourceId);
+            Assert.AreEqual(90, change.Snapshot!.Value.GetProperty("warmupRestSeconds").GetInt32());
+            Assert.AreEqual(180, change.Snapshot!.Value.GetProperty("normalRestSeconds").GetInt32());
+        }
+
+        Guid oldDevice = Guid.NewGuid();
+        using HttpResponseMessage oldRegistration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{oldDevice}",
+            new RegisterSyncClientRequest(oldDevice, "Altes iPhone", SyncProtocol.SequenceScheduleVersion, false), cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.Conflict, oldRegistration.StatusCode);
+        Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldRegistration));
+    }
+
     private static async Task<string?> ProblemCodeAsync(HttpResponseMessage response)
     {
         using JsonDocument problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

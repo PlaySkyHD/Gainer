@@ -18,6 +18,7 @@ import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart'
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
 import 'package:gainer_mobile/data/repositories/timer/rest_timer_store.dart';
+import 'package:gainer_mobile/data/repositories/timer/training_rest_settings_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/mobility_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
@@ -259,6 +260,11 @@ Future<UiDesignFixture> createUiDesignFixture({
   );
   // Mit richData wie in der App mit Pausentimer, damit „Timer“ bedienbar ist.
   final restTimerStore = RestTimerStore(store: store);
+  final restSettings = TrainingRestSettingsRepository(
+    store: store,
+    ids: newUuidV4,
+    clock: DateTime.now,
+  );
   final activeWorkout = richData
       ? ActiveWorkoutController(
           trainingLog,
@@ -269,6 +275,7 @@ Future<UiDesignFixture> createUiDesignFixture({
             haptics: native,
             alerts: native,
             preferences: trainingLog.preferences,
+            restSettings: restSettings,
           ),
         )
       : ActiveWorkoutController(trainingLog);
@@ -296,6 +303,7 @@ Future<UiDesignFixture> createUiDesignFixture({
     personalData: personalData,
     bodyViewModel: body,
     training: trainingLog,
+    restSettings: restSettings,
     activeWorkout: activeWorkout,
     cardio: cardioRepository,
     cardioSession: CardioSessionController(

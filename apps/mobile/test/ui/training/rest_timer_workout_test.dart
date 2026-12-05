@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
@@ -16,6 +19,7 @@ import '../core/kennung_finder.dart';
 import 'rest_timer_test_support.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
+import 'workout_flow_test_support.dart' as flow;
 
 /// Aktives Training mit Pausentimern aus dem Test-Fixture, so wie der
 /// Übung mit einem leeren Satz. `strengthBlock` füllt Werte vor und wäre sofort vollständig.
@@ -137,6 +141,35 @@ void main() {
     await active.restTimer!.close();
     await settle(tester);
     expect(find.byType(RestTimerBar), findsNothing);
+  });
+
+  testWidgets('Schnellstart Aufwärmen legt keinen Satz an', (tester) async {
+    final id = await seedActive(
+      blocks: [_withOpenSet(strengthBlock('Bankdrücken', 1, id: 'bench'))],
+    );
+    await pumpWorkout(tester, id);
+    final before = await flow.storedWorkout(tester, harness, id);
+    unawaited(
+      showRestTimerSheet(
+        tester.element(find.byType(WorkoutScreen)),
+        active.restTimer!,
+      ),
+    );
+    await settle(tester);
+
+    await tester.tap(find.text('Aufwärmen · 2:00'));
+    await settle(tester);
+
+    expect(active.restTimer!.phase, RestTimerPhase.running);
+    expect(active.restTimer!.nextKind, RestKind.warmup);
+    expect(active.restTimer!.remainingSeconds, 120);
+    final after = await flow.storedWorkout(tester, harness, id);
+    expect(
+      after!.exercises.single.sets,
+      hasLength(before!.exercises.single.sets.length),
+    );
+    await active.restTimer!.close();
+    await settle(tester);
   });
 
   testWidgets('Timeransicht öffnen und schließen behält Fokus und Eingabe', (

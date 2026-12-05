@@ -6,6 +6,7 @@ import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../core/components/gainer_grouped_section.dart';
 import '../../core/components/gainer_list_row.dart';
 import '../../core/components/gainer_pill_button.dart';
+import '../../core/components/gainer_section_header.dart';
 import '../../core/components/gainer_sheet.dart';
 import '../../core/components/gainer_swipe_to_delete.dart';
 import '../../core/components/gainer_time_picker.dart';
@@ -13,6 +14,7 @@ import '../../core/components/gainer_toolbar_button.dart';
 import '../../core/theme.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
+import 'rest_timer_settings_editor.dart';
 
 /// Sheet „Timersound“: Liste der Töne mit Häkchen. Antippen spielt den Ton zur
 /// Probe und wählt ihn; das Häkchen oben rechts schließt.
@@ -49,8 +51,9 @@ Future<void> showRestTimerSoundSheet(
   );
 }
 
-/// Sheet „Timer bearbeiten“: Shortcuts löschen, per Ziehgriff sortieren und
-/// über die Minuten/Sekunden-Auswahl hinzufügen.
+/// Sheet „Timer bearbeiten“: zuerst die Pausenzeiten Aufwärmen und Normal
+/// (nur mit Quelle der Vorgaben), darunter die Shortcuts: löschen, per
+/// Ziehgriff sortieren und über die Minuten/Sekunden-Auswahl hinzufügen.
 Future<void> showRestTimerEditSheet(
   BuildContext context,
   RestTimerController controller,
@@ -61,7 +64,22 @@ Future<void> showRestTimerEditSheet(
       animation: controller,
       builder: (context, _) => _OptionSheetBody(
         title: 'Timer bearbeiten',
-        children: [_ShortcutList(controller: controller)],
+        children: [
+          if (controller.restSettings != null) ...[
+            RestTimerSettingsEditor(controller: controller),
+            const SizedBox(height: GainerSpacing.l),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                GainerSpacing.m - GainerSpacing.xxs,
+                0,
+                GainerSpacing.m - GainerSpacing.xxs,
+                GainerSpacing.xs,
+              ),
+              child: GainerSectionHeader(title: 'Schnellwahl'),
+            ),
+          ],
+          _ShortcutList(controller: controller),
+        ],
       ),
     ),
   );

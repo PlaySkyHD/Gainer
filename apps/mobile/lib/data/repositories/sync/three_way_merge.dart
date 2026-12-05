@@ -3,6 +3,7 @@ import '../../../domain/models/body/user_profile.dart';
 import '../../../domain/models/health/daily_activity.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/water_intake.dart';
+import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -50,6 +51,8 @@ import '../../../domain/models/training/workout_validation.dart';
 /// - Profil: je Feld wie oben; die Initialisierungsmarker beider Seiten
 ///   bleiben. Übernahmen (`fillMissingOnly`) führt `foreign_change_merge`
 ///   nie zusammen.
+/// - Pausenvorgaben: je Feld wie oben. Die eigene Seite enthält nur die
+///   Felder, die wartende Änderungen nennen (`foreign_change_merge`).
 /// - Lehnt das Domänenmodell den Stand ab, ist es ein Konflikt.
 ///
 /// Gibt den zusammengeführten Arbeitsstand zurück oder `null` bei einem
@@ -261,7 +264,16 @@ final Map<String, _MergeSpec> _specs = {
     normalize: _normalizedProfile,
     carry: _profileMarkers,
   ),
+  'training-rest-settings': const _MergeSpec(
+    normalize: _normalizedRestSettings,
+  ),
 };
+
+/// Prüft die Grenzen beider Werte; ein ungültiger Stand ist ein Konflikt.
+Map<String, Object?> _normalizedRestSettings(Map<String, dynamic> json) {
+  final settings = TrainingRestSettings.fromJson(json)..requireValid();
+  return settings.toJson();
+}
 
 /// Prüft die Grenzen; ein ungültiger zusammengeführter Stand ist ein Konflikt.
 /// Das Geburtsdatum darf wie auf dem Server bis heute in UTC+14 reichen, damit

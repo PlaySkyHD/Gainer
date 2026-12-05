@@ -104,21 +104,24 @@ public sealed class SyncMutationProcessor(
         catch (Exception exception) when (exception is DailyCheckInConflictException or CustomExerciseConflictException or
             BodyGoalConflictException or TrainingPlanConflictException or TrainingScheduleConflictException or WorkoutConflictException or
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
-            CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException or DailyActivityConflictException)
+            CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException or DailyActivityConflictException or
+            TrainingRestSettingsConflictException)
         {
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
         catch (Exception exception) when (exception is DailyCheckInNotFoundException or CustomExerciseNotFoundException or
             TrainingPlanNotFoundException or TrainingScheduleNotFoundException or WorkoutNotFoundException or NutritionDayNotFoundException or
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
-            WaterIntakeNotFoundException or UserProfileNotFoundException or DailyActivityNotFoundException)
+            WaterIntakeNotFoundException or UserProfileNotFoundException or DailyActivityNotFoundException or
+            TrainingRestSettingsNotFoundException)
         {
             throw new SyncMutationConflictException("resource_not_found", "The resource is no longer available.");
         }
         catch (Exception exception) when (exception is NutritionValidationException or UserProfileValidationException
-            or DailyActivityValidationException)
+            or DailyActivityValidationException or TrainingRestSettingsValidationException)
         {
-            throw new SyncMutationValidationException(InvalidPayload, "The nutrition, profile or daily activity payload is invalid.");
+            throw new SyncMutationValidationException(
+                InvalidPayload, "The nutrition, profile, daily activity or rest settings payload is invalid.");
         }
         catch (DailyActivityDayExistsException)
         {

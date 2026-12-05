@@ -1,8 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_controller.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_option_sheets.dart';
+import 'package:gainer_mobile/ui/features/training/rest_timer_settings_editor.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 
 import 'rest_timer_test_support.dart';
@@ -10,14 +13,16 @@ import 'training_test_support.dart';
 
 Future<void> _pumpSheet(
   WidgetTester tester,
-  RestTimerController controller,
-) async {
+  RestTimerController controller, {
+  double textScale = 1,
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     trainingTestApp(
+      textScale: textScale,
       home: Align(
         alignment: Alignment.bottomCenter,
         child: RestTimerSheet(controller: controller),
@@ -341,9 +346,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.shortcuts.seconds, [120, 60]);
 
+        // Die Pausenzeiten stehen darüber; „+“ kann unter dem Rand liegen.
+        await tester.ensureVisible(find.byIcon(CupertinoIcons.plus).last);
+        await tester.pumpAndSettle();
         await tester.tap(find.byIcon(CupertinoIcons.plus).last);
         await tester.pumpAndSettle();
         expect(find.text('Neuer Timer'), findsOneWidget);
+        await tester.ensureVisible(find.text('Hinzufügen'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Hinzufügen'));
         await tester.pumpAndSettle();
 
@@ -384,5 +394,188 @@ void main() {
         });
       },
     );
+  });
+
+  group('Pausenzeiten bearbeiten', () {
+    Finder row(String kind) => find.byKey(ValueKey('rest-settings-$kind'));
+    Finder save() => find.byKey(const ValueKey('rest-settings-save'));
+    Finder cancel() => find.byKey(const ValueKey('rest-settings-cancel'));
+    Finder preset(String text) => find.descendant(
+      of: find.byType(RestTimerDurationPicker),
+      matching: find.text(text),
+    );
+
+    Future<RestTimerController> openEditor(
+      WidgetTester tester,
+      RestTimerFixture fixture, {
+      double textScale = 1,
+    }) async {
+      final controller = fixture.controllerFor();
+      await controller.load();
+      await _pumpSheet(tester, controller, textScale: textScale);
+      await _openMenu(tester);
+      // Auch bei großer Schrift und hohem Sheet bleibt das Menü im Bild.
+      expect(
+        tester.getRect(find.text('Timer bearbeiten')).top,
+        greaterThanOrEqualTo(0),
+      );
+      await tester.tap(find.text('Timer bearbeiten'));
+      await tester.pumpAndSettle();
+      return controller;
+    }
+
+    Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    String valueOf(WidgetTester tester, String kind) =>
+        tester.widget<GainerListRow>(row(kind)).value!;
+
+    testWidgets('steht vor der Schnellwahl mit Vorgaben und Hinweis', (tester) {
+      return runRestTimerTest((fixture) async {
+        await openEditor(tester, fixture);
+
+        expect(find.text('Pausenzeiten'), findsWidgets);
+        expect(valueOf(tester, 'warmup'), '2:00');
+        expect(valueOf(tester, 'normal'), '3:00');
+        expect(find.text(restSettingsEditorFooter), findsOneWidget);
+        expect(find.text(restSettingsPendingHint), findsNothing);
+        expect(
+          tester.getRect(row('normal')).bottom,
+          lessThan(tester.getTopLeft(find.text('Schnellwahl')).dy),
+        );
+        // Ohne Entwurf gibt es nichts zu speichern.
+        expect(save(), findsNothing);
+      });
+    });
+
+    testWidgets('Speichern sichert nur geänderte Werte, noch nicht synchron', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final controller = await openEditor(tester, fixture);
+
+        await tapVisible(tester, row('warmup'));
+        await tapVisible(tester, preset('1:30'));
+        expect(valueOf(tester, 'warmup'), '1:30');
+        expect(fixture.restSettings.saves, isEmpty);
+
+        await tapVisible(tester, save());
+
+        expect(fixture.restSettings.saves, [(warmup: 90, normal: null)]);
+        expect(controller.presetSeconds(RestKind.warmup), 90);
+        expect(valueOf(tester, 'warmup'), '1:30');
+        expect(find.text(restSettingsPendingHint), findsOneWidget);
+        expect(save(), findsNothing);
+
+        await tester.tap(find.byKey(restTimerOptionDoneKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Aufwärmen · 1:30'), findsOneWidget);
+        expect(find.text('Normal · 3:00'), findsOneWidget);
+      });
+    });
+
+    testWidgets('gleicher Wert wie gespeichert bietet kein Speichern an', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        await openEditor(tester, fixture);
+
+        await tapVisible(tester, row('normal'));
+        await tapVisible(tester, preset('5:00'));
+        expect(save(), findsOneWidget);
+        await tapVisible(tester, preset('3:00'));
+        expect(save(), findsNothing);
+        expect(fixture.restSettings.saves, isEmpty);
+      });
+    });
+
+    testWidgets('Abbrechen verwirft den Entwurf ohne Speichern', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = await openEditor(tester, fixture);
+
+        await tapVisible(tester, row('normal'));
+        await tapVisible(tester, preset('5:00'));
+        expect(valueOf(tester, 'normal'), '5:00');
+
+        await tapVisible(tester, cancel());
+
+        expect(valueOf(tester, 'normal'), '3:00');
+        expect(fixture.restSettings.saves, isEmpty);
+        expect(controller.presetSeconds(RestKind.normal), 180);
+        expect(find.text(restSettingsPendingHint), findsNothing);
+      });
+    });
+
+    testWidgets(
+      'Fehler zeigt die Nachricht, der Entwurf bleibt zum Wiederholen',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final controller = await openEditor(tester, fixture);
+          fixture.restSettings.failNext =
+              const TrainingRestSettingsSaveException(
+                'Pausenzeiten gerade nicht speicherbar.',
+              );
+
+          await tapVisible(tester, row('normal'));
+          await tapVisible(tester, preset('5:00'));
+          await tapVisible(tester, save());
+
+          expect(
+            find.text('Pausenzeiten gerade nicht speicherbar.'),
+            findsOneWidget,
+          );
+          expect(valueOf(tester, 'normal'), '5:00');
+          expect(controller.presetSeconds(RestKind.normal), 180);
+
+          await tapVisible(tester, save());
+
+          expect(fixture.restSettings.saves, hasLength(2));
+          expect(fixture.restSettings.saves.last, (warmup: null, normal: 300));
+          expect(controller.presetSeconds(RestKind.normal), 300);
+          expect(
+            find.text('Pausenzeiten gerade nicht speicherbar.'),
+            findsNothing,
+          );
+        });
+      },
+    );
+
+    testWidgets('laufende Pause bleibt beim Speichern unverändert', (tester) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startRest(RestKind.normal);
+        await advanceRestTimer(tester, fixture.clock, 30);
+
+        await controller.saveRestSettings(normalRestSeconds: 240);
+
+        expect(controller.phase, RestTimerPhase.running);
+        expect(controller.remainingSeconds, 150);
+        expect(fixture.notifications.scheduled, hasLength(1));
+        await controller.close();
+        expect(controller.remainingSeconds, 240);
+      });
+    });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('Textgröße $scale läuft nicht über', (tester) {
+        return runRestTimerTest((fixture) async {
+          await openEditor(tester, fixture, textScale: scale);
+
+          await tapVisible(tester, row('warmup'));
+          await tapVisible(tester, preset('5:00'));
+          await tester.ensureVisible(save());
+          await tester.pumpAndSettle();
+
+          expect(save().hitTestable(), findsOneWidget);
+          expect(cancel().hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      });
+    }
   });
 }

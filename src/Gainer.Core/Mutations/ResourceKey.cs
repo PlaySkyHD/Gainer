@@ -51,4 +51,7 @@ public enum ResourceKind
 
     /// <summary>Daily activity totals (steps, active energy) from Apple Health, one per local day (sync protocol 10).</summary>
     DailyActivityDay = 16,
+
+    /// <summary>The rest timer presets for warm-up and normal sets, one per user (sync protocol 12).</summary>
+    TrainingRestSettings = 17,
 }

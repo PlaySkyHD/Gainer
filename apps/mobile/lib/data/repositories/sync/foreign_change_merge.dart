@@ -5,9 +5,11 @@ import 'package:drift/drift.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
-import 'local_conflict_recovery.dart' show userProfileAggregateType;
+import 'local_conflict_recovery.dart'
+    show trainingRestSettingsAggregateType, userProfileAggregateType;
 import 'local_sync_store.dart' show newUuidV4;
 import 'three_way_merge.dart';
+import 'training_rest_settings_sync.dart';
 import 'user_profile_sync.dart';
 
 /// Konfliktcode, unter dem eine vom Server abgelehnte Basis wartet; nur er
@@ -24,7 +26,8 @@ const _staleBaseVersion = 'stale_base_version';
 /// neuen Serverstand. Entspricht der zusammengeführte Stand schon dem fremden
 /// (beide Seiten haben dasselbe geändert), entfallen die wartenden Einträge
 /// und die Ressource ist synchron. Läuft in der Transaktion des Pulls. Das
-/// Profil hat eigene Regeln ([_mergeForeignProfileChange]).
+/// Profil und die Pausenvorgaben haben eigene Regeln
+/// ([_mergeForeignProfileChange], [_mergeForeignRestSettingsChange]).
 ///
 /// Gibt `null` zurück, wenn kein sicherer Merge möglich ist; dann bleibt das
 /// bisherige Verhalten (sichtbarer Konflikt). Kein Merge, wenn:
@@ -45,6 +48,16 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
 }) async {
   if (aggregateType == userProfileAggregateType) {
     return _mergeForeignProfileChange(
+      database: database,
+      accountId: accountId,
+      aggregateId: aggregateId,
+      local: local,
+      snapshot: snapshot,
+      version: version,
+    );
+  }
+  if (aggregateType == trainingRestSettingsAggregateType) {
+    return _mergeForeignRestSettingsChange(
       database: database,
       accountId: accountId,
       aggregateId: aggregateId,
@@ -135,7 +148,7 @@ Future<LocalAggregateEnvelope<Object?>?> _mergeForeignProfileChange({
   required int version,
 }) async {
   const type = userProfileAggregateType;
-  final base = _profileBase(local);
+  final base = _baseOrEmpty(local, emptyUserProfileSnapshot);
   final baseVersion = local.serverVersion ?? 0;
   final working = local.workingCopy;
   if (base == null ||
@@ -195,13 +208,88 @@ Future<LocalAggregateEnvelope<Object?>?> _mergeForeignProfileChange({
   );
 }
 
-/// Gezogener Stand des Profils; ohne gezogenen Stand das leere Profil.
-Map<String, dynamic>? _profileBase(LocalAggregateEnvelope<Object?> local) {
+/// Merge für die Pausenvorgaben. Die eigene Seite sind nur die Felder, die
+/// wartende Änderungen nennen; der Ersatz-Eintrag nennt genau diese Felder mit
+/// ihren zusammengeführten Werten. Hat das Gerät die Ressource nie gezogen,
+/// ist die Basis der Standardstand in Version 0, auch für die Anlage. Ein
+/// Konflikt bleibt nur, wenn beide Seiten dasselbe Feld verschieden ändern.
+Future<LocalAggregateEnvelope<Object?>?> _mergeForeignRestSettingsChange({
+  required LocalDatabase database,
+  required String accountId,
+  required String aggregateId,
+  required LocalAggregateEnvelope<Object?> local,
+  required Object? snapshot,
+  required int version,
+}) async {
+  const type = trainingRestSettingsAggregateType;
+  final base = _baseOrEmpty(local, emptyTrainingRestSettingsSnapshot);
+  final baseVersion = local.serverVersion ?? 0;
+  final working = local.workingCopy;
+  if (base == null ||
+      working is! Map<String, dynamic> ||
+      snapshot is! Map<String, dynamic> ||
+      version <= baseVersion) {
+    return null;
+  }
+  final rows = await _resourceRows(database, accountId, type, aggregateId);
+  if (rows.isEmpty ||
+      (rows.first.baseVersion ?? 0) != baseVersion ||
+      !rows.every(_mergeableSingletonEdit) ||
+      await _hasOtherConflicts(database, type, aggregateId)) {
+    return null;
+  }
+  final merged = threeWayMerge(
+    base: base,
+    ours: trainingRestSettingsOwnEdits(
+      base: base,
+      working: working,
+      edits: rows,
+    ),
+    theirs: snapshot,
+    aggregateType: type,
+  );
+  if (merged == null) return null;
+  if (matchesForeignState(
+    merged: merged,
+    theirs: snapshot,
+    aggregateType: type,
+  )) {
+    // Der fremde Stand enthält schon alle eigenen Werte: nichts zu senden.
+    await _dropWaiting(database, accountId, type, aggregateId, rows);
+    return serverEnvelope(
+      aggregateId: local.aggregateId,
+      snapshot: snapshot,
+      version: version,
+    );
+  }
+  await _replaceWaiting(
+    database,
+    accountId: accountId,
+    aggregateType: type,
+    aggregateId: aggregateId,
+    rows: rows,
+    version: version,
+    body: trainingRestSettingsMergedBody(merged, rows),
+  );
+  return LocalAggregateEnvelope(
+    aggregateId: local.aggregateId,
+    serverSnapshot: snapshot,
+    workingCopy: merged,
+    serverVersion: version,
+    optimisticVersion: local.optimisticVersion + 1,
+    syncState: LocalSyncState.pending,
+  );
+}
+
+/// Gezogener Stand einer Ressource mit fester ID; ohne gezogenen Stand
+/// [empty], der Stand in Version 0.
+Map<String, dynamic>? _baseOrEmpty(
+  LocalAggregateEnvelope<Object?> local,
+  Map<String, dynamic> empty,
+) {
   final base = local.serverSnapshot;
   if (base is Map<String, dynamic>) return base;
-  return base == null && local.serverVersion == null
-      ? emptyUserProfileSnapshot
-      : null;
+  return base == null && local.serverVersion == null ? empty : null;
 }
 
 /// Mindestens eine normale Änderung, die erste auf der gezogenen Basis, alle
@@ -215,7 +303,7 @@ bool _profileRowsMergeable(
 ) =>
     edits.isNotEmpty &&
     (edits.first.baseVersion ?? 0) == baseVersion &&
-    edits.every(_mergeableProfileEdit) &&
+    edits.every(_mergeableSingletonEdit) &&
     fills.every((row) => row.status != LocalMutationStatus.conflict.name);
 
 /// Alle Outbox-Zeilen der Ressource, auch bestätigte: Deren Batch steht noch
@@ -342,9 +430,10 @@ bool _mergeableRow(LocalOutboxData row) =>
     _operationOf(row) == LocalMutationOperation.update.name &&
     _waitsUnsent(row);
 
-/// Wie [_mergeableRow], beim Profil zählt auch die Anlage: Der Server
-/// speichert sie wie eine Änderung auf Version 0.
-bool _mergeableProfileEdit(LocalOutboxData row) {
+/// Wie [_mergeableRow], bei Ressourcen mit fester ID (Profil,
+/// Pausenvorgaben) zählt auch die Anlage: Der Server speichert sie wie eine
+/// Änderung auf Version 0.
+bool _mergeableSingletonEdit(LocalOutboxData row) {
   final operation = _operationOf(row);
   return (operation == LocalMutationOperation.create.name ||
           operation == LocalMutationOperation.update.name) &&

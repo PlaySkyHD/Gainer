@@ -24352,6 +24352,44 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.Training.TrainingRestSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("NormalRestSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("WarmupRestSeconds")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("training_rest_settings", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_training_rest_settings_normal_rest", "\"NormalRestSeconds\" >= 5 AND \"NormalRestSeconds\" <= 1800");
+
+                            t.HasCheckConstraint("CK_training_rest_settings_warmup_rest", "\"WarmupRestSeconds\" >= 5 AND \"WarmupRestSeconds\" <= 1800");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Training.TrainingSchedule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25414,6 +25452,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId", "PlanId")
                         .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.TrainingRestSettings", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

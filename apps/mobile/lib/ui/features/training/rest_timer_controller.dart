@@ -9,6 +9,7 @@ import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/timer/rest_timer_shortcuts.dart';
 import '../../../domain/models/timer/rest_timer_sound.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
+import '../../../domain/models/timer/training_rest_settings.dart';
 
 /// Pausentimer eines aktiven Trainings. Der Zustand liegt im Speicher und wird
 /// bei jeder Änderung über [RestTimerStore] gesichert. Die Restzeit wird immer
@@ -24,6 +25,7 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     required this.haptics,
     required this.alerts,
     this.preferences,
+    this.restSettings,
     DateTime Function()? clock,
     bool observeLifecycle = true,
   }) : _clock = clock ?? DateTime.now {
@@ -40,6 +42,10 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Timerton und automatischer Start. Ohne Einstellungen gelten die Standardwerte.
   final TrainingPreferences? preferences;
+
+  /// Synchronisierte Pausenvorgaben Aufwärmen/Normal. Ohne Quelle (oder vor
+  /// ihrem ersten Wert) gelten die Standardwerte; der Timer schreibt sie nie.
+  final TrainingRestSettingsSource? restSettings;
   final DateTime Function() _clock;
 
   late RestTimerState _state;
@@ -56,11 +62,24 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   bool _notificationsUnavailable = false;
   Timer? _ticker;
   Future<void> _notificationQueue = Future<void>.value();
+  StoredTrainingRestSettings _storedRestSettings =
+      StoredTrainingRestSettings.unsaved;
+  StreamSubscription<StoredTrainingRestSettings>? _restSettingsSubscription;
 
   RestTimerState get state => _state;
   RestTimerPhase get phase => _state.phase;
   RestTimerShortcuts get shortcuts => _shortcuts;
   DateTime get now => _clock();
+
+  /// Aktuelle Pausenvorgaben samt Sync-Zustand für Schnellstarts und Editor.
+  StoredTrainingRestSettings get storedRestSettings => _storedRestSettings;
+
+  /// Art der nächsten Pause; bestimmt die Dauer im Bereit-Zustand.
+  RestKind get nextKind => _state.nextKind;
+
+  /// Vorgabe für [kind] aus den Pausenvorgaben.
+  int presetSeconds(RestKind kind) =>
+      _storedRestSettings.settings.secondsFor(kind);
 
   /// Gewählter Ablaufton für Benachrichtigung und Ersatzton in der App.
   String get soundId =>
@@ -81,8 +100,9 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     return (remainingSeconds / base).clamp(0, 1).toDouble();
   }
 
-  /// Lädt den gespeicherten Zustand und die Shortcuts. Ein laufender Timer
-  /// wird nicht neu geplant: die Benachrichtigung existiert bereits.
+  /// Lädt den gespeicherten Zustand, die Shortcuts und die Pausenvorgaben
+  /// und beobachtet danach deren Änderungen. Ein laufender Timer wird nicht
+  /// neu geplant: die Benachrichtigung existiert bereits.
   Future<void> load() async {
     final loaded = await store.load(workoutId, now: _clock());
     try {
@@ -93,11 +113,14 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     if (_ended) return;
     _adopt(loaded);
     notifyListeners();
+    await _loadRestSettings();
   }
 
+  /// Startet aus Bereit (Bereit-Dauer), aus Pause (Restzeit) oder nach Ablauf
+  /// mit der Vorgabe der nächsten Pausenart.
   Future<void> start() async {
     if (_ended || _state.phase == RestTimerPhase.running) return;
-    await _commit(_state.start(now: _clock()));
+    await _commit(_fresh().start(now: _clock()));
   }
 
   Future<void> stop() async {
@@ -114,12 +137,51 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     await _commit(next);
   }
 
-  /// Beendet den Timer und setzt ihn auf die zuletzt gestartete Dauer zurück.
+  /// Beendet den Timer; bereit steht danach die Vorgabe der nächsten
+  /// Pausenart, nicht die zuletzt gestartete Dauer.
   Future<void> close() async {
     if (_ended) return;
-    final next = _state.close();
+    final next = _state.close(readySeconds: presetSeconds(_state.nextKind));
     if (identical(next, _state)) return;
     await _commit(next);
+  }
+
+  /// Schnellstart „Aufwärmen“ oder „Normal“: merkt die Art und startet sofort
+  /// mit ihrer Vorgabe. Pausiert ersetzt er die angehaltene Pause; eine
+  /// laufende Pause bleibt unverändert.
+  Future<void> startRest(RestKind kind) async {
+    if (_ended || _state.phase == RestTimerPhase.running) return;
+    final ready = _state.close(readySeconds: presetSeconds(kind));
+    final next = ready.selectNextKind(kind, readySeconds: presetSeconds(kind));
+    await _commit(next.start(now: _clock()));
+  }
+
+  /// Wählt die Art der nächsten Pause nach einem neu erfassten Satz. Bereit
+  /// steht danach ihre Vorgabe; laufende, angehaltene und abgelaufene Pausen
+  /// behalten Restzeit und Benachrichtigung.
+  Future<void> selectNextKind(RestKind kind) async {
+    if (_ended) return;
+    final next = _state.selectNextKind(kind, readySeconds: presetSeconds(kind));
+    if (identical(next, _state)) return;
+    await _commitKeepingNotification(next);
+  }
+
+  /// Speichert geänderte Pausenvorgaben über [restSettings] und übernimmt das
+  /// Ergebnis sofort. Wirft [TrainingRestSettingsSaveException] bei Fehlern.
+  Future<StoredTrainingRestSettings> saveRestSettings({
+    int? warmupRestSeconds,
+    int? normalRestSeconds,
+  }) async {
+    final source = restSettings;
+    if (source == null) {
+      throw StateError('No rest settings source configured.');
+    }
+    final saved = await source.save(
+      warmupRestSeconds: warmupRestSeconds,
+      normalRestSeconds: normalRestSeconds,
+    );
+    await _applyRestSettings(saved);
+    return saved;
   }
 
   /// Startet den Timer sofort mit der Dauer des Shortcuts. Nur im Bereit- oder
@@ -129,17 +191,23 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     final now = _clock();
     // Pausiert ersetzt der Shortcut die angehaltene Pause durch eine neue.
     final base = _state.phase == RestTimerPhase.paused
-        ? _state.close()
+        ? _state.close(readySeconds: presetSeconds(_state.nextKind))
         : _state;
     await _commit(base.selectShortcut(seconds, now: now).start(now: now));
   }
 
-  /// Startet den Timer mit der zuletzt gewählten Dauer, wenn er bereit oder
-  /// abgelaufen ist. Ein laufender oder pausierter Timer bleibt unverändert.
+  /// Startet den Timer mit der Bereit-Dauer (der Vorgabe der vorgewählten
+  /// Pausenart), wenn er bereit oder abgelaufen ist. Ein laufender oder
+  /// pausierter Timer bleibt unverändert.
   Future<void> autoStart() async {
     if (_ended || !_canStartFresh) return;
-    await _commit(_state.start(now: _clock()));
+    await _commit(_fresh().start(now: _clock()));
   }
+
+  /// Nach Ablauf beginnt eine neue Pause mit der Vorgabe der nächsten Art.
+  RestTimerState _fresh() => _state.acknowledgeNextSetRecorded(
+    readySeconds: presetSeconds(_state.nextKind),
+  );
 
   bool get _canStartFresh =>
       _state.phase == RestTimerPhase.ready ||
@@ -196,10 +264,11 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Aufrufen, sobald ein Satz vollständig erfasst ist. Erst dann verlässt ein
-  /// abgelaufener Timer die 0:00-Anzeige; Teileingaben tun das nicht.
+  /// abgelaufener Timer die 0:00-Anzeige (zur Vorgabe der nächsten
+  /// Pausenart); Teileingaben tun das nicht.
   Future<void> onSetRecorded() async {
     if (_ended || _state.phase != RestTimerPhase.expired) return;
-    await _commit(_state.acknowledgeNextSetRecorded());
+    await _commit(_fresh());
   }
 
   /// Räumt Zustand und Benachrichtigung beim Beenden oder Löschen des
@@ -207,6 +276,8 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> endForWorkout() async {
     if (_ended) return;
     _ended = true;
+    unawaited(_restSettingsSubscription?.cancel());
+    _restSettingsSubscription = null;
     _ticker?.cancel();
     _ticker = null;
     _state = RestTimerState.ready(
@@ -240,6 +311,8 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _ended = true;
     _disposed = true;
+    unawaited(_restSettingsSubscription?.cancel());
+    _restSettingsSubscription = null;
     _ticker?.cancel();
     _ticker = null;
     if (_observingLifecycle) WidgetsBinding.instance.removeObserver(this);
@@ -271,6 +344,52 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
       _persist(next),
       running ? _enqueueSchedule(next) : _enqueueCancel(),
     ]);
+  }
+
+  /// Ändert nur Pausenart oder Bereit-Dauer: Phase und Zielzeit bleiben, also
+  /// auch die geplante Benachrichtigung.
+  Future<void> _commitKeepingNotification(RestTimerState next) {
+    _state = next;
+    notifyListeners();
+    return _persist(next);
+  }
+
+  /// Liest die Vorgaben einmal (damit sie nach [load] feststehen) und
+  /// beobachtet danach Änderungen, lokal wie aus dem Sync.
+  Future<void> _loadRestSettings() async {
+    final source = restSettings;
+    if (source == null || _restSettingsSubscription != null) return;
+    try {
+      await _applyRestSettings(await source.read(), resetReady: true);
+    } catch (_) {
+      // Ohne lesbare Vorgaben gelten die Standardwerte.
+    }
+    if (_ended || _restSettingsSubscription != null) return;
+    _restSettingsSubscription = source.watch().listen(
+      (stored) => unawaited(_applyRestSettings(stored)),
+      onError: (Object _) {},
+    );
+  }
+
+  /// Übernimmt neue Vorgaben. Nur im Bereit-Zustand ersetzt eine geänderte
+  /// Vorgabe der nächsten Art die Bereit-Dauer ([resetReady]: auch ohne
+  /// Änderung, beim Laden); alle anderen Phasen bleiben unverändert.
+  Future<void> _applyRestSettings(
+    StoredTrainingRestSettings stored, {
+    bool resetReady = false,
+  }) async {
+    if (_disposed) return;
+    final previous = _storedRestSettings.settings;
+    _storedRestSettings = stored;
+    final kind = _state.nextKind;
+    final preset = stored.settings.secondsFor(kind);
+    final changed = resetReady || previous.secondsFor(kind) != preset;
+    final next = changed && !_ended ? _state.withReadyDuration(preset) : _state;
+    if (identical(next, _state)) {
+      notifyListeners();
+      return;
+    }
+    await _commitKeepingNotification(next);
   }
 
   Future<void> _saveShortcuts(RestTimerShortcuts next) async {

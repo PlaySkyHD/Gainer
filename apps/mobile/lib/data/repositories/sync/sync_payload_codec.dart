@@ -6,8 +6,10 @@ import '../../models/local/local_mutation.dart';
 import 'local_conflict_recovery.dart'
     show
         dailyActivityAggregateType,
+        trainingRestSettingsAggregateType,
         userProfileAggregateType,
         waterIntakeAggregateType;
+import 'training_rest_settings_sync.dart';
 import 'user_profile_sync.dart';
 
 const _bodyGoalType = 'body-goal';
@@ -43,6 +45,7 @@ class SyncPayloadCodec {
         'WaterIntakeDay' => _waterIntakeDayType,
         'DailyActivityDay' => _dailyActivityDayType,
         'UserProfile' => userProfileAggregateType,
+        'TrainingRestSettings' => trainingRestSettingsAggregateType,
         _ => null,
       };
 
@@ -85,6 +88,8 @@ class SyncPayloadCodec {
         return 'setDailyActivity';
       case userProfileAggregateType:
         return 'saveUserProfile';
+      case trainingRestSettingsAggregateType:
+        return 'saveTrainingRestSettings';
       default:
         throw ArgumentError.value(mutation.aggregateType, 'aggregateType');
     }
@@ -189,6 +194,12 @@ class SyncPayloadCodec {
         };
       case userProfileAggregateType:
         return userProfileServerPayload(
+          mutation.aggregateId,
+          body,
+          baseVersion,
+        );
+      case trainingRestSettingsAggregateType:
+        return trainingRestSettingsServerPayload(
           mutation.aggregateId,
           body,
           baseVersion,
@@ -719,6 +730,9 @@ class SyncPayloadCodec {
     final snapshot = Map<String, dynamic>.from(snapshotValue);
     if (resourceType == 'UserProfile') {
       return normalizeUserProfileSnapshot(snapshot);
+    }
+    if (resourceType == 'TrainingRestSettings') {
+      return normalizeTrainingRestSettingsSnapshot(snapshot);
     }
     if (resourceType == 'DailyCheckIn' || resourceType == 'CustomExercise') {
       final values = snapshot['values'];

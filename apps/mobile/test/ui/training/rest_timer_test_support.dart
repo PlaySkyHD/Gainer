@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:gainer_mobile/data/services/native/rest_timer_alert_port.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_shortcuts.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_controller.dart';
 
@@ -77,6 +80,63 @@ class MemoryRestTimerStore extends RestTimerStore {
   }
 }
 
+/// Pausenvorgaben im Arbeitsspeicher statt des synchronisierten Repositorys.
+/// [emit] simuliert eine Änderung aus dem Sync, [failNext] einen Fehler beim
+/// nächsten Speichern.
+class FakeTrainingRestSettings implements TrainingRestSettingsSource {
+  StoredTrainingRestSettings current = StoredTrainingRestSettings.unsaved;
+  final _changes = StreamController<StoredTrainingRestSettings>.broadcast();
+  final saves = <({int? warmup, int? normal})>[];
+  Object? failNext;
+
+  @override
+  Future<StoredTrainingRestSettings> read() async => current;
+
+  @override
+  Stream<StoredTrainingRestSettings> watch() async* {
+    yield current;
+    yield* _changes.stream;
+  }
+
+  @override
+  Future<StoredTrainingRestSettings> save({
+    int? warmupRestSeconds,
+    int? normalRestSeconds,
+  }) async {
+    saves.add((warmup: warmupRestSeconds, normal: normalRestSeconds));
+    final error = failNext;
+    if (error != null) {
+      failNext = null;
+      throw error;
+    }
+    _set(
+      StoredTrainingRestSettings(
+        settings: current.settings.copyWith(
+          warmupRestSeconds: warmupRestSeconds,
+          normalRestSeconds: normalRestSeconds,
+        ),
+        pending: true,
+        saved: true,
+      ),
+    );
+    return current;
+  }
+
+  /// Neuer Stand, etwa vom Server eines anderen Geräts.
+  void emit(TrainingRestSettings settings, {bool pending = false}) => _set(
+    StoredTrainingRestSettings(
+      settings: settings,
+      pending: pending,
+      saved: true,
+    ),
+  );
+
+  void _set(StoredTrainingRestSettings next) {
+    current = next;
+    _changes.add(next);
+  }
+}
+
 class FakeTimerNotifications implements TimerNotificationPlatform {
   bool permission = true;
   int permissionRequests = 0;
@@ -142,13 +202,17 @@ class RestTimerFixture {
   final notifications = FakeTimerNotifications();
   final haptics = FakeHaptics();
   final alerts = FakeRestTimerAlerts();
+  final restSettings = FakeTrainingRestSettings();
 
   /// Einstellungen im Arbeitsspeicher; der Controller liest Ton und Auto-Start daraus.
   late final preferences = TrainingPreferences(store: store.store);
 
   final _controllers = <RestTimerController>[];
 
-  RestTimerController controllerFor({bool observeLifecycle = false}) {
+  RestTimerController controllerFor({
+    bool observeLifecycle = false,
+    bool withRestSettings = true,
+  }) {
     final controller = RestTimerController(
       workoutId: restTimerWorkoutId,
       store: store,
@@ -156,6 +220,7 @@ class RestTimerFixture {
       haptics: haptics,
       alerts: alerts,
       preferences: preferences,
+      restSettings: withRestSettings ? restSettings : null,
       clock: clock.read,
       observeLifecycle: observeLifecycle,
     );
@@ -214,6 +279,7 @@ ActiveWorkoutController activeWorkoutWithTimers(
     haptics: fixture.haptics,
     alerts: fixture.alerts,
     preferences: harness.repository.preferences,
+    restSettings: fixture.restSettings,
     clock: fixture.clock.read,
     observeLifecycle: false,
   ),

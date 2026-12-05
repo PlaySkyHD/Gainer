@@ -11,7 +11,8 @@ namespace Gainer.Core.Sync;
 /// Core does not reference <c>Gainer.Contracts</c>, so the protocol numbers are repeated here. A unit test keeps
 /// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>,
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
-/// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c> and <c>CurrentVersion</c>.
+/// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
+/// <c>TrainingRestSettingsVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -73,8 +74,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolEleven = 11;
 
+    /// <summary>
+    /// The training rest settings (rest timer presets for warm-up and normal sets). Protocol-11 apps do not know the
+    /// resource and would stop pulling at it; connector writes of the settings need an active writer on this version.
+    /// </summary>
+    public const int ProtocolTwelve = 12;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolEleven;
+    public const int CurrentVersion = ProtocolTwelve;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -92,6 +99,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,
         [nameof(ResourceKind.UserProfile)] = ProtocolEight,
         [nameof(ResourceKind.DailyActivityDay)] = ProtocolTen,
+        [nameof(ResourceKind.TrainingRestSettings)] = ProtocolTwelve,
     };
 
     /// <summary>Resource types with an entry in the table.</summary>

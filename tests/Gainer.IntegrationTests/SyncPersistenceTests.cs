@@ -381,6 +381,7 @@ public sealed class SyncPersistenceTests
         [nameof(ResourceKind.WaterIntakeDay)] = "setWaterIntake",
         [nameof(ResourceKind.UserProfile)] = "saveUserProfile",
         [nameof(ResourceKind.DailyActivityDay)] = "setDailyActivity",
+        [nameof(ResourceKind.TrainingRestSettings)] = "saveTrainingRestSettings",
     };
 
     public static IEnumerable<object[]> TypesNewerThanProtocolThree =>

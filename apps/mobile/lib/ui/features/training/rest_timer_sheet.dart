@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/timer/rest_timer_state.dart';
+import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'rest_timer_controller.dart';
@@ -198,6 +199,8 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
         _controls(phase),
         if (showShortcuts) ...[
           const SizedBox(height: GainerSpacing.l),
+          _RestKindQuickStarts(controller: controller),
+          const SizedBox(height: GainerSpacing.m),
           _shortcuts(controller),
         ],
         if (active) ...[const SizedBox(height: GainerSpacing.l), endButton],
@@ -287,7 +290,7 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
                   if (column > 0) const SizedBox(width: GainerSpacing.xs),
                   Expanded(
                     child: start + column < seconds.length
-                        ? _ShortcutKey(
+                        ? _ShortcutKey.duration(
                             seconds: seconds[start + column],
                             selected: seconds[start + column] == selected,
                             onPressed: () => controller.startShortcut(
@@ -308,29 +311,122 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
 /// Spalten der Schnellwahl.
 const _shortcutColumns = 3;
 
+/// Ab dieser Textgröße stehen die Schnellstarts untereinander; dieselbe
+/// Grenze, bis zu der die Tasten darüber mitwachsen.
+const _quickStartStackTextScale = 1.3;
+
+/// Schnellstarts „Aufwärmen · M:SS“ und „Normal · M:SS“ mit der aktuellen
+/// Vorgabe, als eigene Gruppe über den freien Shortcuts. Ein Tipp startet
+/// sofort eine Pause dieser Art, ohne einen Satz anzulegen.
+class _RestKindQuickStarts extends StatelessWidget {
+  const _RestKindQuickStarts({required this.controller});
+
+  final RestTimerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >= _quickStartStackTextScale;
+    final keys = [
+      for (final kind in RestKind.values)
+        KeyedSubtree(
+          key: ValueKey('rest-timer-quick-start-${kind.name}'),
+          child: _ShortcutKey.restKind(
+            kind: kind,
+            seconds: controller.presetSeconds(kind),
+            onPressed: () => controller.startRest(kind),
+          ),
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const GainerKennung('Pausenzeiten'),
+        const SizedBox(height: GainerSpacing.xs),
+        if (stacked)
+          for (final (index, key) in keys.indexed) ...[
+            if (index > 0) const SizedBox(height: GainerSpacing.xs),
+            key,
+          ]
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (index, key) in keys.indexed) ...[
+                if (index > 0) const SizedBox(width: GainerSpacing.xs),
+                Expanded(child: key),
+              ],
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 /// Taste der Schnellwahl (52 hoch, Radius 14): Feld mit der Dauer in Geist
 /// 600; die gewählte Dauer mit Auswahlfläche und 1,5-pt-Rahmen (R5 D.7).
+/// Schnellstarts einer Pausenart nutzen dieselbe Form, wachsen aber mit der
+/// Schrift und brechen um, statt die Schrift zu verkleinern.
 class _ShortcutKey extends StatelessWidget {
   const _ShortcutKey({
-    required this.seconds,
+    required this.text,
+    required this.semanticLabel,
     required this.selected,
+    required this.fitText,
     required this.onPressed,
   });
 
-  final int seconds;
+  _ShortcutKey.duration({
+    required int seconds,
+    required bool selected,
+    required VoidCallback onPressed,
+  }) : this(
+         text: formatRestTimerCountdown(seconds),
+         semanticLabel: 'Timer auf ${formatRestTimerCountdown(seconds)}',
+         selected: selected,
+         fitText: true,
+         onPressed: onPressed,
+       );
+
+  _ShortcutKey.restKind({
+    required RestKind kind,
+    required int seconds,
+    required VoidCallback onPressed,
+  }) : this(
+         text: '${restKindLabel(kind)} · ${formatRestTimerCountdown(seconds)}',
+         semanticLabel:
+             '${restKindPauseName(kind)} ${spokenRestDuration(seconds)} starten',
+         selected: false,
+         fitText: false,
+         onPressed: onPressed,
+       );
+
+  final String text;
+  final String semanticLabel;
   final bool selected;
+
+  /// true: feste Höhe, die Schrift verkleinert sich bei Bedarf (kurze
+  /// Dauern); false: mindestens 52 hoch, der Text bricht um.
+  final bool fitText;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final text = formatRestTimerCountdown(seconds);
     final fill = selected ? colors.selectionFill : colors.elevatedSurface;
     final radius = BorderRadius.circular(GainerRadii.windowKey);
+    final label = Text(
+      text,
+      textAlign: TextAlign.center,
+      style: GainerTypography.button.copyWith(
+        color: colors.primaryText,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Timer auf $text',
+      label: semanticLabel,
       excludeSemantics: true,
       onTap: onPressed,
       child: GainerKeyPress(
@@ -343,7 +439,16 @@ class _ShortcutKey extends StatelessWidget {
           child: Transform.translate(
             offset: GainerPressFeedback.pressedOffset(context, pressed),
             child: Container(
-              height: GainerSizes.windowKey,
+              height: fitText ? GainerSizes.windowKey : null,
+              constraints: const BoxConstraints(
+                minHeight: GainerSizes.windowKey,
+              ),
+              padding: fitText
+                  ? null
+                  : const EdgeInsets.symmetric(
+                      horizontal: GainerSpacing.s,
+                      vertical: GainerSpacing.xs,
+                    ),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: GainerPressFeedback.pressedFill(
@@ -362,16 +467,9 @@ class _ShortcutKey extends StatelessWidget {
                 selected: selected,
                 radius: radius,
               ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  text,
-                  style: GainerTypography.button.copyWith(
-                    color: colors.primaryText,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
+              child: fitText
+                  ? FittedBox(fit: BoxFit.scaleDown, child: label)
+                  : label,
             ),
           ),
         ),

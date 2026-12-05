@@ -1,0 +1,27 @@
+{
+  "rules": [
+    "Die ID der Pausenvorgaben ist je Konto fest: UUID Version 8 (RFC 9562) aus den ersten 16 Byte von SHA-256 über die 16 Byte des Namensraums 6f2c9a41-3d7e-4b85-a1c6-0e94d2b7f358 (Netzwerk-Bytefolge) und die UTF-8-Bytes der klein geschriebenen Nutzer-ID im Format 8-4-4-4-12.",
+    "Danach Byte 6 = (Byte 6 & 0x0f) | 0x80 (Version 8) und Byte 8 = (Byte 8 & 0x3f) | 0x80 (Variante RFC 4122). Ausgabe klein geschrieben.",
+    "Groß- und Kleinschreibung der Nutzer-ID ändert die ID nicht."
+  ],
+  "cases": [
+    {
+      "name": "kleinste-id",
+      "description": "Nutzer-ID mit fast nur Nullen.",
+      "userId": "00000000-0000-0000-0000-000000000001",
+      "expected": "f447d5fd-869a-8130-9af8-ff0889dbda6a"
+    },
+    {
+      "name": "gemischte-id",
+      "description": "Gewöhnliche Nutzer-ID.",
+      "userId": "6f9619ff-8b86-d011-b42d-00c04fc964ff",
+      "expected": "63470c7b-35b7-8936-8193-2e8c33f6d82d"
+    },
+    {
+      "name": "grossbuchstaben",
+      "description": "Groß geschriebene Nutzer-ID ergibt dieselbe ID wie klein geschrieben.",
+      "userId": "C0FFEE00-1234-4ABC-8DEF-0123456789AB",
+      "expected": "855d7a12-3628-8830-8688-7d6ead2c1a0f"
+    }
+  ]
+}

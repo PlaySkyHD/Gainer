@@ -47,6 +47,7 @@ Rules of thumb that carry caveats; say them as such:
 | Is the training working? | `get_training_analysis` | Start every proposed change here: status per exercise, fatigue signals (for example FailureOnMostSets) and the app's recommendation. |
 | What can replace an exercise? | `get_exercise_alternatives` | Ranked by muscle overlap. Check the substitute still fits the reason for the original (for example a stretched-position exercise). |
 | Does an exercise exist? | `search_exercises` | Before suggesting an exercise by name. |
+| How long does my rest timer run? | `get_training_rest_settings` | The presets the app's rest timer starts with after warm-up and normal sets, not measured rests; compare them with the rest evidence above only as settings. Change them with `set_training_rest_settings` only when the user asks. |
 
 - The muscle levels in `get_muscle_volume` match the evidence bands: Low (under 4), Medium (under 10), High (10 to 20), VeryHigh (over 20). VeryHigh is not "too much"; it means a high-volume phase with less gain per set.
 - Exercises listed without muscles are not counted, so volume can read too low. Mention them.

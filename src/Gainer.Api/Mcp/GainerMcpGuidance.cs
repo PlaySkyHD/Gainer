@@ -14,7 +14,8 @@ public static class GainerMcpGuidance
         Gainer is the user's fitness tracker. These tools read only the connected user's own training, cardio,
         nutrition, body, personal and recovery data. If the user allowed writing when connecting, further tools log and
         change nutrition, water, check-ins, the body goal, personal data, Strava settings, training plans, the training
-        rhythm, finished workouts and own exercises. Without them, point the user to the Gainer app. Cardio has no
+        rhythm, the rest timer presets, finished workouts and own exercises. Without them, point the user to the Gainer
+        app. Rest presets are the durations the timer starts with, not measured rests. Cardio has no
         write tool: it is recorded in the app or imported from Apple Health (watch workouts, source healthKit), and
         Apple Health also supplies daily steps and active energy, which reach Gainer when the app opens.
         - Write only when the user asks for it, and say first what you will log (food, amount, meal, day; workout,

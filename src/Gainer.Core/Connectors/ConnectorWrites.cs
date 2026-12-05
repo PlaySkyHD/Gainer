@@ -79,6 +79,14 @@ public interface IConnectorWriteSession
     /// </summary>
     Task<UserProfileSnapshot> SaveUserProfileAsync(UserProfileChange change, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Saves the rest timer presets; needs <see cref="IConnectorWriter.WriteAsync{T}(int, Func{IConnectorWriteSession, CancellationToken, Task{T}}, CancellationToken)"/>
+    /// with <see cref="SyncResourceProtocol.ProtocolTwelve"/>, because older apps do not know the settings.
+    /// </summary>
+    Task<TrainingRestSettingsSnapshot> SaveTrainingRestSettingsAsync(
+        TrainingRestSettingsChange change,
+        CancellationToken cancellationToken);
+
     Task<WaterIntakeDaySnapshot> SetWaterIntakeAsync(
         Guid waterIntakeDayId,
         DateOnly localDate,
