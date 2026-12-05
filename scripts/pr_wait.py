@@ -518,6 +518,11 @@ def review_reason(section, _checks_failed):
     return "Code Review approved, no issues found" if clean else None
 
 
+def plain_summary(section):
+    """Whether the summary holds nothing but the bold title and the badges."""
+    return " ".join(section.summary.split()) == " ".join([section.title, *section.badges])
+
+
 def is_dependency_line(line):
     """A package line `<name>@<version>` marked as not checked; scoped names may contain @ themselves."""
     match = DEPENDENCY_LINE.fullmatch(line)
@@ -528,8 +533,7 @@ def is_dependency_line(line):
 def dependency_total(section):
     """The total of a Dependencies block that checked none of them, or None when it shows anything else."""
     counters = [DEPENDENCY_COUNTER.fullmatch(badge) for badge in section.badges]
-    summary = " ".join(section.summary.split())
-    if section.children or len(counters) != 1 or not counters[0] or summary != f"{section.title} {section.badges[0]}":
+    if section.children or len(counters) != 1 or not counters[0] or not plain_summary(section):
         return None
     lines = text_lines(section)
     packages = [line for line in lines if is_dependency_line(line)]
@@ -544,7 +548,7 @@ def verification_reason(section, _checks_failed):
     parts = [child for child in section.children if child.title == DEPENDENCIES_PART]
     totals = {dependency_total(part) for part in parts}
     totals |= {counter.group(1) for counter in map(PARENT_DEPENDENCY_COUNTER.fullmatch, section.badges) if counter}
-    if None in totals or len(totals) > 1 or len(parts) != len(totals):
+    if None in totals or len(totals) > 1 or len(parts) != len(totals) or not plain_summary(section):
         return None
     rest = Section(badges=[badge for badge in section.badges if not PARENT_DEPENDENCY_COUNTER.fullmatch(badge)],
                    text=section.text, body_badges=section.body_badges,

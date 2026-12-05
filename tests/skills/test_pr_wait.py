@@ -337,6 +337,7 @@ class GitarCommentTests(unittest.TestCase):
             "checked parent": DEPENDENCIES.replace("Dependencies 0/51 checked", "Dependencies 3/51 checked"),
             "checked child": DEPENDENCIES.replace(child, child.replace("0/51", "1/51")),
             "summary text": DEPENDENCIES.replace(child, child.replace("</kbd>", "</kbd> 2 vulnerable")),
+            "parent summary text": DEPENDENCIES.replace("checked</kbd></summary>", "checked</kbd> 3 vulnerable</summary>", 1),
             "checked both": DEPENDENCIES.replace("0/51 checked", "3/51 checked"),
             "contradicting totals": DEPENDENCIES.replace(child, child.replace("0/51", "0/50")),
             "missing status": DEPENDENCIES.replace(line, "⬜ `analyzer@13.3.0`"),
