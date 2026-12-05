@@ -47,6 +47,14 @@ Graphify ist als L2-Werkzeugworkflow zentral registriert. Animationsaufgaben sin
 
 PR-Skills aus tstack für Arbeit außerhalb der Issue-Delivery: file-pr (L2) stellt einen knappen PR, babysit-pr (L2) begleitet ihn durch CI, Sonar und Konflikte, full-send (L3) liefert bis zum Merge, full-stop (L4) bis zur Merge-Bereitschaft. sol-loop und council (L1) holen Reviews anderer Anbieter; sie ergänzen code-review und ersetzen es nicht. Issue-Delivery bleibt bei deliver-issue und pr-delivery. Alle PR-Wege prüfen den aktuellen Head mit `python3 scripts/pr_wait.py <pr> --once`, bevor sie einen PR als bereit melden.
 
+## Workflow-Auswahl
+
+Den Workflow nach dem ursprünglichen Arbeitsziel wählen, nicht nach dem letzten technischen Schritt. Ein erwähnter PR verengt einen Implementierungsauftrag nicht auf PR-Filing. Die Auswahl erteilt keine zusätzlichen Push-, Merge- oder Deployment-Rechte; engere Nutzergrenzen bleiben erhalten.
+
+- Implementierung im Repository mit späterem PR, mit vorhandenem oder neu anzulegendem Issue: vor Code über deliver-issue. Issue und Refinement entstehen vorher im zuständigen Ablauf (create-idea, refinement); ein unvorbereitetes Issue wird nicht direkt implementiert.
+- Ausdrücklich eigenständiger PR für einen bereits vorbereiteten Branch: file-pr, mit Pflicht-Issue-Verknüpfung. Ruft full-send file-pr als eigenen Filing-Schritt auf, gilt das ebenfalls als eigenständiges Filing.
+- Offener PR während autorisierter vollständiger Issue-Delivery: der Auftrag endet nicht mit dem PR. pr-delivery führt den bestehenden PR weiter oder speichert einen belegten Warte- oder Blockadezustand; kein zweiter PR und kein neuer Worktree für bereits erledigte Schritte.
+
 ## Übergaben und Wiederaufnahme
 
 Vor Issue-Delivery gilt der gemeinsame [Design-/Readiness-Vertrag](refinement-readiness.md): Refinement veröffentlicht eine ohne alten Chat umsetzbare Lösung, Delivery validiert sie in beiden Modi und blockiert fehlende materielle Planung. Ein Todo-Status allein ersetzt diese Prüfung nicht.
