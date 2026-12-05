@@ -67,21 +67,35 @@ branch conflicts.
 
 ### Everywhere else: `pr_wait.py`
 
+Before the first wait, note the current UTC time as the cursor
+(`date -u +%Y-%m-%dT%H:%M:%SZ`) and pass it to every run. Without `--since`,
+each run counts only comments newer than its own start and loses the ones that
+arrived in between. Move the cursor only to the `--since` value of a report
+whose comments you handled; a later start time, a timeout or a new head does
+not replace it.
+
 Wait with the same script from the repository root, as one background command
-(`run_in_background` in Claude Code):
+(`run_in_background` in Claude Code), and wait for it through the handle the
+environment returns:
 
 ```bash
-python3 scripts/pr_wait.py <pr> --timeout 110
+python3 scripts/pr_wait.py <pr> --timeout 110 --since <cursor>
 ```
 
 It polls every minute and ends at the first `action:` line or when the PR is
 ready or merged. It then prints the same report as the gate check, so the wake
-carries everything you need. At the timeout it exits 3 with the pending list.
+carries everything you need. At the timeout it exits 3 with the pending list;
+that is never ready.
 
+If you must stay active instead, run short bounded foreground runs, for example
+`--timeout 8 --interval 60 --since <cursor>`: `--timeout` counts whole minutes,
+`--interval` seconds. If neither is possible, run `--once --since <cursor>` and
+hand back the waiting state with cursor and head.
+
+Never find the watcher with `pgrep -f` or `ps` to loop or `tail --pid` on it:
+your own shell's command line contains the pattern, so the wait never ends.
 Start it again after you push, after you handle an exit 1, and after a resume.
-It counts comments newer than its start time. When you resume, pass
-`--since <UTC time of your last check>` so comments that arrived in between are
-not lost. Run only one watcher per PR.
+Run only one watcher per PR.
 
 With either watcher: when an event needs no action, end your turn without a
 message. Never post or say "still waiting".

@@ -336,6 +336,29 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(3, pr_wait.watch(self.args("--since", SINCE)))
         self.assertIn("pending: no checks reported", out.getvalue())
 
+    def test_a_fixed_cursor_keeps_a_comment_written_between_two_waits(self):
+        written = []
+        running = [check("Build and test", status="in_progress", conclusion=None)]
+
+        def fake_fetch(_repo, _number, since=None):
+            return snapshot(checks=running, comments=list(written), since=since)
+
+        def wait(since):
+            with patch.object(pr_wait, "fetch_snapshot", side_effect=fake_fetch), \
+                    patch.object(pr_wait.time, "monotonic", side_effect=[0, 61]), \
+                    patch.object(sys, "stderr", io.StringIO()), \
+                    patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+                return pr_wait.watch(self.args("--since", since)), out.getvalue()
+
+        self.assertEqual(3, wait(SINCE)[0])
+        written.append(comment("reviewer", "2026-12-01T11:00:00Z"))
+        code, report = wait(SINCE)
+        self.assertEqual(1, code)
+        self.assertIn("comment from reviewer", report)
+        code, report = wait("2026-12-01T12:00:00Z")
+        self.assertEqual(3, code)
+        self.assertNotIn("comment from reviewer", report)
+
 
 if __name__ == "__main__":
     unittest.main()
