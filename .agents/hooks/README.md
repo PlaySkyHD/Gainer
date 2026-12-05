@@ -36,3 +36,34 @@ python3 .agents/hooks/graphify_session_start.py <<<'{"hook_event_name":"SessionS
 
 Verträge: [Codex Hooks](https://learn.chatgpt.com/docs/hooks),
 [Claude Hooks](https://code.claude.com/docs/en/hooks).
+
+## Hinweis auf veralteten Checkout
+
+Beide Clients führen in derselben SessionStart-Gruppe zusätzlich
+`stale_checkout_notice.py` aus. Die Handler laufen unabhängig; keiner setzt die
+Reihenfolge des anderen voraus. Der Helfer ermittelt die Git-Wurzel wie oben,
+holt `refs/heads/main` von `origin` nach `refs/remotes/origin/main` (ohne Force,
+ohne Tags, ohne Auto-Maintenance, höchstens 20 Sekunden, ohne Git-Anmeldeabfrage)
+und zählt die Commits von origin/main, die HEAD fehlen. Alle Git-Aufrufe teilen
+sich höchstens 50 Sekunden, damit der Hook vor dem Client-Timeout von 60
+Sekunden immer eine Ausgabe liefert.
+
+- Nichts fehlt (auch Feature-Branch mit main): keine Ausgabe.
+- Rückstand: Kontext „N Commits hinter origin/main“ mit HEAD- und
+  origin/main-SHA. Skills und Regeln aus diesem Arbeitsbaum sind dann nicht
+  aktuell.
+- Divergenz: Kontext mit fehlenden main-Commits und eigenen Commits; ein
+  Fast-forward ist nicht möglich.
+- Fetchfehler, Timeout, fehlendes Git oder origin/main, kein Repository oder
+  ungültige Eingabe: sichtbare Warnung „Aktualität gegenüber origin/main nicht
+  bestätigt“. Remote-URL und Git-Fehlerausgabe erscheinen nicht.
+
+Der Helfer endet immer mit Exit 0 und ändert außer dem Remote-Tracking-Ref
+nichts: kein Merge, Checkout, Reset oder Stash. Das Aktualisieren gehört dem
+Batch-Vertrag (`.agents/skills/batch-delivery.md`, „Skillbasis vor dem
+Preflight“). Codex verlangt auch für diesen Hook die einmalige Prüfung über
+`/hooks`. Manueller Aufruf:
+
+```bash
+python3 .agents/hooks/stale_checkout_notice.py <<<'{"hook_event_name":"SessionStart"}'
+```

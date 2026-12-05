@@ -8,6 +8,11 @@
             "type": "command",
             "command": "python3 \"$(git rev-parse --show-toplevel)/.agents/hooks/graphify_session_start.py\"",
             "timeout": 400
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.agents/hooks/stale_checkout_notice.py\"",
+            "timeout": 60
           }
         ]
       }
