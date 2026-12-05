@@ -1,6 +1,6 @@
 ---
 name: deliver-issue
-description: Liefere ein GitHub-Issue von Nummer oder URL bis zum grünen, gemergten PR und anschließender Retro. Beginne auf aktuellem origin/main in einem eigenen Worktree.
+description: Liefere ein GitHub-Issue von Nummer oder URL bis zum grünen, gemergten PR und anschließender Retro. Auch für Implementierungsaufträge mit gewünschtem PR, sobald ein refinetes Issue vorliegt. Beginne auf aktuellem origin/main in einem eigenen Worktree.
 metadata:
   layer: "4"
   direct_skills: ["claim-issue", "complete-parent-issue", "graphify", "implement-animation-plan", "implement-issue", "improve-animations", "pr-delivery", "prepare-worktree", "read-issue", "refine-issue", "retro", "set-issue-status"]

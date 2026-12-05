@@ -1,6 +1,6 @@
 ---
 name: file-pr
-description: File a concise pull request. Use when the user asks to file, open, or create a PR. Issue delivery uses create-pull-request instead.
+description: File a concise pull request for an already prepared branch as a standalone request. Use when the user asks to file, open, or create a PR for existing work. Implementation requests that also want a PR go through deliver-issue; issue delivery uses create-pull-request instead.
 metadata:
   layer: "2"
   direct_skills: ["create-issue", "leaving-pr-comments"]
@@ -10,6 +10,12 @@ metadata:
 **Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.
 
 # File PR
+
+This skill files a standalone PR for a branch that is already prepared. If the
+PR is only the last step of an ongoing implementation or issue request, do not
+file it: return the routing correction to the caller, pointing to the section
+"Workflow-Auswahl" in the skill architecture. Do not start issue delivery from
+here. A call from full-send as its own filing step is a standalone filing.
 
 Before filing, check whether a PR for this branch already exists. Review the
 diff locally against the base branch (usually `origin/main`) to make sure its
@@ -102,8 +108,9 @@ secrets and private details.
 
 Every PR against `main` needs a linked issue, or the required `Issue linkage`
 check fails. Without a matching issue, create one first with
-[create-issue](../create-issue/SKILL.md). Reference it as `Issue: #<n>` in the
-body, not with `Fixes`. After opening the PR, link it:
+[create-issue](../create-issue/SKILL.md). This applies to standalone PRs only;
+an issue created here does not replace issue delivery for implementation work.
+Reference it as `Issue: #<n>` in the body, not with `Fixes`. After opening the PR, link it:
 
 ```bash
 python3 .agents/skills/create-pull-request/scripts/issue_linkage.py link --repo <owner/repo> --pr <pr> --issue <n>
@@ -135,5 +142,5 @@ comment is needed, use [leaving-pr-comments](../leaving-pr-comments/SKILL.md).
 
 Adapted from [`skills/file-pr`](https://github.com/t3dotgg/tstack/blob/11e37a74d0a6868c121cd0910ab2b3bd9873b92a/skills/file-pr/SKILL.md)
 in t3dotgg/tstack, MIT License, see [LICENSE](LICENSE). Gainer changes: layer
-contract, screenshots, issue linkage, and a hand-back to the caller instead of calling
-`babysit-pr`.
+contract, screenshots, issue linkage, a routing hand-back for implementation work,
+and a hand-back to the caller instead of calling `babysit-pr`.
