@@ -15,9 +15,12 @@ background run wakes the agent once.
 Comments count when they were written or last edited after --since. The
 default is the head commit's time with --once and the start time while
 waiting. A review bot comment that still shows its progress spinner is
-pending, not action: the bot writes its result into it later. The report
-names the --since value that hides the comments it lists, so a recheck after
-handling them wakes only on new comments or new edits.
+pending, not action: the bot writes its result into it later. A finished
+top-level gitar-bot[bot] comment whose every section is known and harmless (a
+CI analysis while no check failed, an approval without open findings, its
+verification and options boilerplate) is info, not action. The report names
+the --since value that hides the comments it lists as action, so a recheck
+after handling them wakes only on new comments or new edits.
 
 Exit codes: 0 ready or merged, 1 action needed, 2 bad input or GitHub not
 readable, 3 still pending (with --once, or when --timeout ends the wait).
@@ -25,6 +28,7 @@ readable, 3 still pending (with --once, or when --timeout ends the wait).
 import argparse
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 import importlib.util
 import json
 from pathlib import Path
@@ -49,6 +53,15 @@ CHANGES_REQUESTED = "CHANGES_REQUESTED"
 QUIET_BOTS = ("sonarqubecloud", "github-actions")
 # Review bots that post a placeholder first and edit their result into it.
 WORKING_MARKERS = ("gitar-spin.svg",)
+# Gitar's summary comment: known <details> sections that may need no action (see gitar_reason).
+GITAR_BOT = "gitar-bot[bot]"
+APPROVED_BADGE = "✅ Approved"
+CLOSED_MARK = "✅"
+RISK_SUFFIX = " risk"
+FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
+CLEAN_REVIEW = ("No issues found", "No open issues found")
+NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
+GITAR_BOILERPLATE = ("> [!TIP]", "> Comment ", "Was this helpful?")
 ACTIONS_APP = "github-actions"
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
 EXIT_CODES = {READY: 0, MERGED: 0, ACTION: 1, PENDING: 3}
@@ -243,18 +256,20 @@ def is_unfinished_suite(suite):
     return bool(has_runs) and status_of(suite) != COMPLETED
 
 
+def failed_checks(checks):
+    """The newest runs that finished without success."""
+    return [check for check in latest_checks(checks)
+            if status_of(check) == COMPLETED and check.get("conclusion") in FAILED]
+
+
 def check_lines(snapshot, report):
     checks = latest_checks(snapshot.checks)
     if not checks:
         report.pending.append("no checks reported on the head yet")
-    running = []
-    for check in checks:
-        conclusion = check.get("conclusion")
-        if status_of(check) != COMPLETED:
-            running.append(check["name"])
-        elif conclusion in FAILED:
-            title = (check.get("output") or {}).get("title") or conclusion
-            report.blockers.append(f"failed check: {check['name']} ({title}) {url_of(check)}".rstrip())
+    running = [check["name"] for check in checks if status_of(check) != COMPLETED]
+    for check in failed_checks(checks):
+        title = (check.get("output") or {}).get("title") or check["conclusion"]
+        report.blockers.append(f"failed check: {check['name']} ({title}) {url_of(check)}".rstrip())
     if running:
         report.pending.append("checks running: " + ", ".join(running))
     starting = sum(map(is_unfinished_suite, snapshot.suites))
@@ -360,16 +375,158 @@ def is_being_written(comment):
     return any(marker in (comment.get("body") or "") for marker in WORKING_MARKERS)
 
 
+@dataclass
+class Section:
+    """One <details> block: the bold title and badges of its summary, its own text and nested blocks."""
+    title: str = ""
+    summary: str = ""
+    badges: list = field(default_factory=list)
+    text: str = ""
+    body_badges: list = field(default_factory=list)
+    children: list = field(default_factory=list)
+
+
+class SectionParser(HTMLParser):
+    """Splits a bot comment into its nested <details> blocks; text outside them stays on the root."""
+
+    def __init__(self):
+        super().__init__()
+        self.root = Section()
+        self.stack = [self.root]
+        self.in_summary = False
+        self.capture = None
+        self.buffer = []
+        self.broken = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "details":
+            section = Section()
+            self.stack[-1].children.append(section)
+            self.stack.append(section)
+        elif tag == "summary":
+            self.in_summary = True
+        elif tag in ("b", "kbd"):
+            self.capture, self.buffer = tag, []
+
+    def handle_endtag(self, tag):
+        if tag == "details":
+            self.broken = self.broken or len(self.stack) == 1
+            if len(self.stack) > 1:
+                self.stack.pop()
+        elif tag == "summary":
+            self.in_summary = False
+        elif tag == self.capture:
+            self.capture = None
+            self.add_inline(tag, " ".join("".join(self.buffer).split()))
+
+    def add_inline(self, tag, text):
+        section = self.stack[-1]
+        if tag == "kbd":
+            (section.badges if self.in_summary else section.body_badges).append(text)
+        elif self.in_summary and not section.title:
+            section.title = text
+
+    def handle_data(self, data):
+        if self.capture:
+            self.buffer.append(data)
+        section = self.stack[-1]
+        if self.in_summary:
+            section.summary += data
+        else:
+            section.text += data
+
+
+def parse_sections(body):
+    """The comment's block tree, or None when its <details> tags do not pair up."""
+    parser = SectionParser()
+    parser.feed(body)
+    parser.close()
+    return None if parser.broken or len(parser.stack) > 1 else parser.root
+
+
+def all_badges(section):
+    return section.badges + section.body_badges + [badge for child in section.children for badge in all_badges(child)]
+
+
+def all_closed(section):
+    return all(child.summary.strip().startswith(CLOSED_MARK) and all_closed(child) for child in section.children)
+
+
+def ci_reason(section, checks_failed):
+    """A CI analysis is history once no newest check run on the head has failed."""
+    if checks_failed or section.children:
+        return None
+    return "CI analysis, no check on the head failed"
+
+
+def review_reason(section, _checks_failed):
+    """An approval counts only when it shows no open finding."""
+    counters = [FINDINGS_COUNTER.fullmatch(badge) for badge in section.badges]
+    counters = [counter for counter in counters if counter]
+    others = [badge for badge in section.badges
+              if badge != APPROVED_BADGE and not badge.endswith(RISK_SUFFIX) and not FINDINGS_COUNTER.fullmatch(badge)]
+    if APPROVED_BADGE not in section.badges or others or len(counters) > 1:
+        return None
+    if counters:
+        closed, total = map(int, counters[0].groups())
+        clean = 0 < total == closed and all_closed(section)
+        return f"Code Review approved, all {total} findings closed" if clean else None
+    clean = not section.children and any(phrase in section.text for phrase in CLEAN_REVIEW)
+    return "Code Review approved, no issues found" if clean else None
+
+
+def verification_reason(section, _checks_failed):
+    return "" if set(all_badges(section)) <= NEUTRAL_VERIFICATION else None
+
+
+GITAR_SECTIONS = {
+    "CI failed": ci_reason,
+    "Code Review": review_reason,
+    "Verification": verification_reason,
+    "Options": lambda section, checks_failed: "",
+}
+
+
+def gitar_reason(body, checks_failed):
+    """Why a finished Gitar summary needs no action, or None. Every block must be known and harmless,
+    the loose text only Gitar's tip and footer, and at least one block a CI analysis or a review."""
+    root = parse_sections(body)
+    if root is None:
+        return None
+    loose = [line.strip() for line in root.text.splitlines() if line.strip()]
+    if not all(line.startswith(GITAR_BOILERPLATE) for line in loose):
+        return None
+    reasons = [GITAR_SECTIONS.get(section.title, lambda *_: None)(section, checks_failed)
+               for section in root.children]
+    if None in reasons:
+        return None
+    return "; ".join(reason for reason in reasons if reason) or None
+
+
+def harmless_reason(comment, checks_failed):
+    """Only Gitar's top-level summary comment can need no action; inline comments and other authors always do."""
+    if login_of(comment) != GITAR_BOT or comment.get("path"):
+        return None
+    return gitar_reason(comment.get("body") or "", checks_failed)
+
+
 def comment_lines(snapshot, report, own):
     fresh = [comment for comment in snapshot.comments
              if login_of(comment) not in own and not login_of(comment).startswith(QUIET_BOTS)
              and written_at(comment) > snapshot.since]
     report.pending += [f"comment from {login_of(comment)} is still being written {url_of(comment)}".rstrip()
                        for comment in fresh if is_being_written(comment)]
-    done = [comment for comment in fresh if not is_being_written(comment)]
-    report.blockers += [comment_line(comment) for comment in done]
-    if done:
-        newest = max(map(written_at, done))
+    checks_failed = bool(failed_checks(snapshot.checks))
+    actionable = []
+    for comment in (comment for comment in fresh if not is_being_written(comment)):
+        reason = harmless_reason(comment, checks_failed)
+        if reason:
+            report.info.append(f"comment from {login_of(comment)} needs no action ({reason}) {url_of(comment)}")
+        else:
+            actionable.append(comment)
+    report.blockers += [comment_line(comment) for comment in actionable]
+    if actionable:
+        newest = max(map(written_at, actionable))
         report.info.append(f"once these comments are handled, recheck with --since {newest}")
 
 

@@ -35,8 +35,9 @@ It reads the PR head and reports, one `action:` line each, every failed check
 this head, a merge conflict, a branch behind `main`, open change requests, and
 new comments from people and review bots. `pending:` lines name what is still
 running, including a Sonar analysis that has not reached the head yet.
-`info:` lines show how far `main` moved and which of this PR's files it
-touched. Exit codes: 0 ready or merged, 1 action needed, 2 not readable,
+`info:` lines show how far `main` moved, which of this PR's files it
+touched, and Gitar summary comments that need nothing: a CI analysis while no
+check failed, or an approval without open findings. Exit codes: 0 ready or merged, 1 action needed, 2 not readable,
 3 still pending.
 
 Handle every `action:` line before you report or wait again. Do not report the
