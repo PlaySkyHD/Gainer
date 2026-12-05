@@ -79,10 +79,18 @@ def all_files(root):
     if not lib.is_dir():
         raise CheckError(f"{LIB} fehlt")
     found = []
-    for directory, _, names in os.walk(lib):
+    for directory, subdirectories, names in os.walk(lib, onerror=walk_error):
         relative_dir = Path(directory).relative_to(root).as_posix()
+        # os.walk does not descend into directory symlinks; their files would be skipped silently.
+        links = [name for name in subdirectories if os.path.islink(os.path.join(directory, name))]
+        if links:
+            raise CheckError(f"{relative_dir}/{links[0]}: Verzeichnis-Symlink wird nicht geprüft")
         found.extend(f"{relative_dir}/{name}" for name in names)
     return sorted(found)
+
+
+def walk_error(error):
+    raise CheckError(f"{error.filename}: nicht lesbar ({error.strerror})")
 
 
 def read_sources(root, paths):
@@ -94,7 +102,8 @@ def read_sources(root, paths):
         if not resolved.startswith(lib + os.sep):
             raise CheckError(f"{relative}: zeigt aus {LIB} heraus")
         try:
-            with open(resolved, encoding="utf-8") as handle:
+            # utf-8-sig drops a byte order mark, which the strict Dart parser rejects.
+            with open(resolved, encoding="utf-8-sig") as handle:
                 files.append({"path": relative, "source": handle.read()})
         except (OSError, UnicodeDecodeError) as error:
             raise CheckError(f"{relative}: nicht lesbar ({error})") from error

@@ -177,6 +177,38 @@ class AllModeTests(RepoTestCase):
                          fake.paths)
         self.assertIn("3 Dateien geprüft", out)
 
+    def test_all_rejects_directory_symlinks(self):
+        outside = Path(self.repo, "outside")
+        write(self.repo, "outside/hidden.dart")
+        os.symlink(outside, Path(self.repo, LIB, "linked"))
+        fake = FakeDart()
+
+        code, _, err, _ = self.run_check(["--all"], fake)
+
+        self.assertEqual(2, code)
+        self.assertIsNone(fake.paths)
+        self.assertIn("linked", err)
+
+    @unittest.skipIf(os.name != "posix" or os.geteuid() == 0, "needs POSIX permissions without root")
+    def test_all_reports_unreadable_directories(self):
+        locked = Path(self.repo, LIB, "locked")
+        write(self.repo, f"{LIB}/locked/hidden.dart")
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o755)
+        fake = FakeDart()
+
+        code, _, err, _ = self.run_check(["--all"], fake)
+
+        self.assertEqual(2, code)
+        self.assertIsNone(fake.paths)
+        self.assertIn("locked", err)
+
+    def test_byte_order_mark_is_not_sent_to_the_driver(self):
+        Path(self.repo, LIB, "kept.dart").write_bytes(b"\xef\xbb\xbf" + SOURCE.encode())
+        sources = check.read_sources(Path(self.repo), [f"{LIB}/kept.dart"])
+
+        self.assertEqual(SOURCE, sources[0]["source"])
+
     def test_all_and_base_are_exclusive(self):
         err, root, fake = io.StringIO(), Path(self.repo), FakeDart()
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
