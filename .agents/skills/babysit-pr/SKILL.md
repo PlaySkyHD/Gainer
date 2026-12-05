@@ -87,9 +87,11 @@ ready or merged. It then prints the same report as the gate check, so the wake
 carries everything you need. At the timeout it exits 3 with the pending list;
 that is never ready.
 
-If you must stay active instead, run short bounded foreground runs, for example
-`--timeout 8 --interval 60 --since <cursor>`: `--timeout` counts whole minutes,
-`--interval` seconds. If neither is possible, run `--once --since <cursor>` and
+If you must stay active instead, run short bounded foreground runs with
+`--timeout <minutes> --interval <seconds> --since <cursor>` that end, polls and
+network included, within your tool call's time limit; `--timeout` counts whole
+minutes, `--interval` seconds. If you do not know that limit, use
+`--timeout 1 --interval 30`. If neither is possible, run `--once --since <cursor>` and
 hand back the waiting state with cursor and head.
 
 Never find the watcher with `pgrep -f` or `ps` to loop or `tail --pid` on it:
