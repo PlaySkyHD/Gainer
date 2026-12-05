@@ -10,6 +10,7 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
+import 'package:gainer_mobile/ui/features/training/set_row.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
 import '../../support/personal_data_support.dart';
@@ -290,15 +291,14 @@ void main() {
       expect(find.text('7'), findsOneWidget);
       // Vorwerte stehen in Platzhalterfarbe (gilt als Text, ≥ 4,5:1) und in
       // Geist Mono Regular; eingetragene Werte halbfett (Spec 9.3). Der
-      // Unterschied liegt nicht nur in der Farbe. Nur der aktuelle Satz
-      // zeigt sie voll als Entwurf (R5 E #4).
-      final placeholder = tester.widget<Text>(find.text('100').last);
-      expect(placeholder.style?.color, colors.placeholderText);
-      expect(placeholder.style?.fontWeight, FontWeight.w400);
-      expect(placeholder.style?.fontFamily, GainerFonts.mono);
-      final draft = tester.widget<Text>(find.text('100').first);
-      expect(draft.style?.color, colors.primaryText);
-      expect(draft.style?.fontWeight, FontWeight.w600);
+      // Unterschied liegt nicht nur in der Farbe. Das gilt auch im aktuellen
+      // Satz; jedes Feld mit Vorwert trägt „Vorschlag“ (#648).
+      for (final placeholder in tester.widgetList<Text>(find.text('100'))) {
+        expect(placeholder.style?.color, colors.placeholderText);
+        expect(placeholder.style?.fontWeight, FontWeight.w400);
+        expect(placeholder.style?.fontFamily, GainerFonts.mono);
+      }
+      expect(find.byKey(suggestionLabelKey), findsWidgets);
       final set = (await stored(tester, id))!.exercises.single.sets.first;
       expect(set.weightKg, isNull);
       expect(set.repetitions, isNull);
@@ -334,7 +334,9 @@ void main() {
     final values = _semanticsValues(
       tester.getSemantics(find.byType(WorkoutScreen)),
     ).toList();
-    expect(values, contains('Vorwert 100'));
+    expect(values, contains('Vorwert 100, Vorschlag, noch nicht eingetragen'));
+    // Die sichtbare Beschriftung steckt im Feld und wird nicht doppelt gelesen.
+    expect(find.bySemanticsLabel('Vorschlag'), findsNothing);
     handle.dispose();
   });
 

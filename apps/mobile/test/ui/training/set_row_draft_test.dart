@@ -43,6 +43,29 @@ WorkoutBlock _squat(String id, List<LoggedSet> sets) => WorkoutBlock(
 CupertinoTextField _field(WidgetTester tester, int index) => tester
     .widget<CupertinoTextField>(find.byType(CupertinoTextField).at(index));
 
+/// VoiceOver-Wert des Zahlenfelds an [index] (Lesereihenfolge).
+String? _fieldValue(WidgetTester tester, int index) => tester
+    .widget<Semantics>(
+      find
+          .ancestor(
+            of: find.byType(CupertinoTextField).at(index),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  {'Kg', 'Wdh.'}.contains(widget.properties.label),
+            ),
+          )
+          .first,
+    )
+    .properties
+    .value;
+
+/// Sichtbare Beschriftungen „Vorschlag“ in der Satzzeile [setId].
+Finder _suggestionsIn(String setId) => find.descendant(
+  of: find.byKey(ValueKey(setId)),
+  matching: find.byKey(suggestionLabelKey),
+);
+
 /// Fläche der Satzzeile [setId] (Tönung der erledigten Zeile, R5 D.6).
 Color? _rowFill(WidgetTester tester, String setId) {
   final box = tester.widget<AnimatedContainer>(
@@ -73,9 +96,9 @@ BoxDecoration _setNumberFace(WidgetTester tester, String label) {
   return face.decoration! as BoxDecoration;
 }
 
-/// Satzzeile R5 (E #4, D.6): Der aktuelle Satz zeigt die Vorwerte voll als
-/// Entwurf, gespeichert wird erst mit dem Haken; die Satznummer trägt kein
-/// Signal mehr, erledigte Zeilen sind getönt.
+/// Satzzeile R5 (E #4, D.6) und #648: Vorwerte stehen in jedem offenen Satz
+/// dezent als „Vorschlag“ und werden erst mit Eingabe oder Haken gespeichert;
+/// die Satznummer trägt kein Signal mehr, erledigte Zeilen sind getönt.
 void main() {
   late TrainingHarness harness;
   late ActiveWorkoutController active;
@@ -107,9 +130,24 @@ void main() {
   BuildContext pageContext(WidgetTester tester) =>
       tester.element(find.byType(SetRow).first);
 
-  testWidgets('aktueller Satz zeigt die Vorwerte voll, ungespeichert', (
+  /// Erwartet je Feld (Lesereihenfolge) einen dezenten Vorschlag [value].
+  void expectSuggestion(WidgetTester tester, int index, String value) {
+    final colors = GainerDesign.colorsOf(pageContext(tester));
+    final field = _field(tester, index);
+    expect(field.placeholder, value);
+    expect(field.controller!.text, isEmpty);
+    expect(field.placeholderStyle?.fontWeight, FontWeight.w400);
+    expect(field.placeholderStyle?.color, colors.placeholderText);
+    expect(
+      _fieldValue(tester, index),
+      'Vorwert $value, Vorschlag, noch nicht eingetragen',
+    );
+  }
+
+  testWidgets('Vorschläge in jedem offenen Satz dezent, gekennzeichnet', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     await _seedPrevious(tester, harness);
     final id = await openWorkout(tester, const [
       LoggedSet(setId: 's1'),
@@ -117,18 +155,19 @@ void main() {
     ]);
     final colors = GainerDesign.colorsOf(pageContext(tester));
 
-    // Satz 1 ist der aktuelle: Entwurf in readoutM 600 und Textfarbe.
-    final draft = _field(tester, 0);
-    expect(draft.placeholder, '95');
-    expect(draft.placeholderStyle?.fontWeight, FontWeight.w600);
-    expect(draft.placeholderStyle?.color, colors.primaryText);
-    expect(_field(tester, 1).placeholder, '8');
-    expect(_field(tester, 1).placeholderStyle?.fontWeight, FontWeight.w600);
-    // Satz 2 bleibt ein blasser Vorwert in Platzhalterfarbe.
-    final later = _field(tester, 2);
-    expect(later.placeholder, '95');
-    expect(later.placeholderStyle?.fontWeight, FontWeight.w400);
-    expect(later.placeholderStyle?.color, colors.placeholderText);
+    // Aktueller und späterer Satz: beide Regular in Platzhalterfarbe.
+    expectSuggestion(tester, 0, '95');
+    expectSuggestion(tester, 1, '8');
+    expectSuggestion(tester, 2, '95');
+    expectSuggestion(tester, 3, '7');
+    // Je Feld „Vorschlag“ in Caption und Sekundärtext.
+    expect(_suggestionsIn('s1'), findsNWidgets(2));
+    expect(_suggestionsIn('s2'), findsNWidgets(2));
+    final label = tester.widget<Text>(find.byKey(suggestionLabelKey).first);
+    expect(label.style?.color, colors.secondaryText);
+    expect(label.style?.fontSize, GainerTypography.caption.fontSize);
+    // Die Beschriftung wird nicht doppelt vorgelesen.
+    expect(find.bySemanticsLabel('Vorschlag'), findsNothing);
     // Darunter „zuletzt 95 × 8“, nur am aktuellen Satz.
     expect(find.text('zuletzt 95 × 8'), findsOneWidget);
     expect(find.text('zuletzt 95 × 7'), findsNothing);
@@ -136,10 +175,113 @@ void main() {
     expect(hint.style?.color, colors.secondaryText);
     expect(hint.style?.fontSize, GainerTypography.footnote.fontSize);
 
-    // Nichts ist gespeichert, bis der Haken tippt.
+    // Fokus ändert nichts und speichert nichts.
+    await tester.tap(find.byType(CupertinoTextField).at(1));
+    await tester.pump();
+    expectSuggestion(tester, 1, '8');
+    expect(_suggestionsIn('s1'), findsNWidgets(2));
+
     final sets = await storedSets(tester, id);
     expect(sets.first.weightKg, isNull);
     expect(sets.first.repetitions, isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('Fokus im vorherigen Satz: Folgesatz bleibt Vorschlag', (
+    tester,
+  ) async {
+    await _seedPrevious(tester, harness);
+    final id = await openWorkout(tester, const [
+      LoggedSet(setId: 's1', weightKg: 95, repetitions: 8),
+      LoggedSet(setId: 's2'),
+    ]);
+
+    // Das Wiederholungsfeld des erledigten Satzes 1 hat den Fokus; Satz 2
+    // ist der aktuelle.
+    await tester.tap(find.byType(CupertinoTextField).at(1));
+    await tester.pump();
+    expect(_field(tester, 1).focusNode!.hasFocus, isTrue);
+    expect(find.text('zuletzt 95 × 7'), findsOneWidget);
+
+    expectSuggestion(tester, 2, '95');
+    expectSuggestion(tester, 3, '7');
+    expect(_suggestionsIn('s2'), findsNWidgets(2));
+    // Der erfasste Satz trägt keine Kennzeichnung und keine Leerzeile.
+    expect(_suggestionsIn('s1'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('s1')),
+        matching: find.text('Vorschlag'),
+      ),
+      findsNothing,
+    );
+    final sets = await storedSets(tester, id);
+    expect(sets.last.weightKg, isNull);
+    expect(sets.last.repetitions, isNull);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('eigene Eingabe nimmt nur die Kennzeichnung ihres Feldes', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _seedPrevious(tester, harness);
+    final id = await openWorkout(tester, const [
+      LoggedSet(setId: 's1'),
+      LoggedSet(setId: 's2'),
+    ]);
+    final row = find.byKey(const ValueKey('s1'));
+    final height = tester.getSize(row).height;
+    final weight = find.byType(CupertinoTextField).at(0);
+
+    // Unvollständiger Dezimaltext speichert nichts, nimmt aber den Vorschlag.
+    await tester.enterText(weight, '102,');
+    await tester.pump();
+    expect(_suggestionsIn('s1'), findsOneWidget);
+    expect(_fieldValue(tester, 0), isNull);
+    expectSuggestion(tester, 1, '8');
+    expect(tester.getSize(row).height, height);
+    expect(_field(tester, 0).focusNode!.hasFocus, isTrue);
+    expect((await storedSets(tester, id)).first.weightKg, isNull);
+
+    // Gültige Eingabe: gespeichert, Zeile springt nicht.
+    await tester.enterText(weight, '102,5');
+    await tester.pump();
+    expect(_suggestionsIn('s1'), findsOneWidget);
+    expect(tester.getSize(row).height, height);
+    expect((await storedSets(tester, id)).first.weightKg, 102.5);
+
+    // Ungültige Eingabe: Fehler statt Vorschlag, kein Vorwert in der Ansage.
+    await tester.enterText(weight, 'abc');
+    await tester.pump();
+    expect(find.text('Kein gültiges Gewicht'), findsOneWidget);
+    expect(_suggestionsIn('s1'), findsOneWidget);
+    expect(_fieldValue(tester, 0), isNull);
+
+    // Vollständig löschen: Vorschlag kehrt zurück, nichts wird übernommen.
+    await tester.enterText(weight, '');
+    await tester.pump();
+    expectSuggestion(tester, 0, '95');
+    expect(_suggestionsIn('s1'), findsNWidgets(2));
+    expect(tester.getSize(row).height, height);
+    expect((await storedSets(tester, id)).first.weightKg, isNull);
+
+    // Eigener Teilwert bleibt bei der Übernahme, nur das leere Feld füllt.
+    await tester.enterText(weight, '100');
+    await tester.pump();
+    await tester.tap(labelled('Satz 1, Vorwert übernehmen'));
+    await settle(tester);
+    final sets = await storedSets(tester, id);
+    expect(sets.first.weightKg, 100);
+    expect(sets.first.repetitions, 8);
+    expect(_suggestionsIn('s1'), findsNothing);
+    // Satz 2 ist nun der aktuelle und bleibt dezent gekennzeichnet.
+    expectSuggestion(tester, 2, '95');
+    expectSuggestion(tester, 3, '7');
+    expect(_suggestionsIn('s2'), findsNWidgets(2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    semantics.dispose();
   });
 
   testWidgets('der Haken übernimmt den Entwurf', (tester) async {
@@ -155,7 +297,7 @@ void main() {
     final sets = await storedSets(tester, id);
     expect(sets.first.weightKg, 95);
     expect(sets.first.repetitions, 8);
-    // Der Entwurf wandert zum nächsten offenen Satz.
+    // „zuletzt …“ wandert zum nächsten offenen Satz.
     expect(find.text('zuletzt 95 × 7'), findsOneWidget);
     expect(find.text('zuletzt 95 × 8'), findsNothing);
     await tester.pump(const Duration(seconds: 2));
@@ -187,6 +329,7 @@ void main() {
 
     expect(_field(tester, 0).placeholder, isNull);
     expect(find.textContaining('zuletzt'), findsNothing);
+    expect(find.text('Vorschlag'), findsNothing);
     expect(labelled('Satz 1'), findsOneWidget);
   });
 
@@ -276,6 +419,135 @@ void main() {
         // Graphit hell: Die Tönung ist die Panelfläche, also unsichtbar.
         expect(colors.doneTint, colors.surface);
       }
+    });
+  }
+
+  // #648 AK5: Vorschlagszahl und „Vorschlag“ bleiben in jeder Welt, hell
+  // und dunkel, auch mit „Kontrast erhöhen“, auf ihrer Fläche lesbar.
+  for (final world in GainerColorWorlds.all) {
+    for (final brightness in Brightness.values) {
+      for (final highContrast in [false, true]) {
+        final name =
+            '${world.id} ${brightness.name}${highContrast ? ' HC' : ''}';
+        testWidgets('Vorschlag lesbar ($name)', (tester) async {
+          final weight = FocusNode();
+          final repetitions = FocusNode();
+          final rir = FocusNode();
+          addTearDown(weight.dispose);
+          addTearDown(repetitions.dispose);
+          addTearDown(rir.dispose);
+          await tester.pumpWidget(
+            inPalette(
+              brightness: brightness,
+              highContrast: highContrast,
+              world: world,
+              elevated: true,
+              SizedBox(
+                width: 360,
+                child: SetRow(
+                  loggedSet: const LoggedSet(setId: 's1'),
+                  previous: const LoggedSet(
+                    setId: 'p1',
+                    weightKg: 95,
+                    repetitions: 8,
+                  ),
+                  label: '1',
+                  kind: ExerciseKind.strength,
+                  unit: WeightUnit.kg,
+                  showRir: false,
+                  current: true,
+                  weightFocus: weight,
+                  repetitionsFocus: repetitions,
+                  rirFocus: rir,
+                  onWeightChanged: (_) {},
+                  onRepetitionsChanged: (_) {},
+                  onRirChanged: (_) {},
+                  onLabelTap: () {},
+                  onNotesTap: () {},
+                  menuSections: const [],
+                ),
+              ),
+            ),
+          );
+          final label = find.byKey(suggestionLabelKey).first;
+          final colors = GainerDesign.colorsOf(tester.element(label));
+          expect(
+            contrastRatio(colors.secondaryText, backdropAround(tester, label)),
+            greaterThanOrEqualTo(4.5),
+          );
+          final number = find.text('95');
+          expect(
+            contrastRatio(
+              colors.placeholderText,
+              backdropAround(tester, number),
+            ),
+            greaterThanOrEqualTo(4.5),
+          );
+        });
+      }
+    }
+  }
+
+  // #648 AK6: Auf 320 pt (Zeile 288 breit) mit RIR-Spalte, Fehlertext und
+  // Notizaktion läuft bei Textgröße 1,0 / 1,3 / 2,0 nichts über.
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('Vorschlag auf 320 pt bei Textgröße $scale', (tester) async {
+      final weight = FocusNode();
+      final repetitions = FocusNode();
+      final rir = FocusNode();
+      addTearDown(weight.dispose);
+      addTearDown(repetitions.dispose);
+      addTearDown(rir.dispose);
+      await tester.pumpWidget(
+        inPalette(
+          brightness: Brightness.light,
+          highContrast: false,
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: SizedBox(
+                width: 288,
+                child: SetRow(
+                  loggedSet: const LoggedSet(setId: 's1'),
+                  previous: const LoggedSet(
+                    setId: 'p1',
+                    weightKg: 102.5,
+                    repetitions: 10,
+                  ),
+                  label: '1',
+                  kind: ExerciseKind.strength,
+                  unit: WeightUnit.kg,
+                  showRir: true,
+                  current: true,
+                  weightFocus: weight,
+                  repetitionsFocus: repetitions,
+                  rirFocus: rir,
+                  onWeightChanged: (_) {},
+                  onRepetitionsChanged: (_) {},
+                  onRirChanged: (_) {},
+                  onLabelTap: () {},
+                  onNotesTap: () {},
+                  menuSections: const [],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(suggestionLabelKey), findsNWidgets(2));
+      expect(find.text(setNoteTitle), findsOneWidget);
+      for (final label in tester.widgetList<Text>(
+        find.byKey(suggestionLabelKey),
+      )) {
+        expect(label.maxLines, isNull);
+      }
+      // Fehlertext ersetzt den Vorschlag des Feldes und bleibt lesbar.
+      await tester.enterText(find.byType(CupertinoTextField).first, 'abc');
+      await tester.pump();
+      expect(find.text('Kein gültiges Gewicht'), findsOneWidget);
+      expect(find.byKey(suggestionLabelKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 
