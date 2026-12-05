@@ -12,6 +12,13 @@ behind, draft), change requests, and comments from people and review bots.
 merged, or needs action, and prints the report once at the end, so a
 background run wakes the agent once.
 
+--timeout bounds the waiting, not each read: no pause runs past the deadline,
+so the last pause is cut to the time left. The snapshot read after that pause,
+or one still running when the deadline passes, is the last attempt: pending
+ends with 3, a read error with 2, a fresh ready or action keeps 0 or 1. That
+closing read can take as long as its GitHub and Sonar calls need, so a wait
+may end somewhat after --timeout.
+
 Comments count when they were written or last edited after --since. The
 default is the head commit's time with --once and the start time while
 waiting. A review bot comment that still shows its progress spinner is
@@ -596,6 +603,13 @@ def render(snapshot, verdict, report):
     return "\n".join(lines)
 
 
+def pause(deadline, interval):
+    """Sleep one interval, but never past the deadline."""
+    remaining = min(interval, max(0, deadline - time.monotonic()))
+    if remaining > 0:
+        time.sleep(remaining)
+
+
 def watch(args):
     since = args.since or datetime.now(timezone.utc).strftime(TIME_FORMAT)
     deadline = time.monotonic() + args.timeout * 60
@@ -607,10 +621,10 @@ def watch(args):
         except READ_FAILURES as error:
             failures += 1
             log(f"read failed ({failures}/{MAX_FAILED_POLLS}): {error}")
-            if failures >= MAX_FAILED_POLLS:
+            if failures >= MAX_FAILED_POLLS or time.monotonic() >= deadline:
                 print(f"#{args.pr} not readable: {error}", flush=True)
                 return READ_ERROR
-            time.sleep(args.interval)
+            pause(deadline, args.interval)
             continue
         failures = 0
         verdict, report = evaluate(snapshot)
@@ -621,7 +635,7 @@ def watch(args):
         if progress != last:
             log(f"#{args.pr} waiting: {progress}")
             last = progress
-        time.sleep(args.interval)
+        pause(deadline, args.interval)
 
 
 def parse_target(raw, repo):
@@ -642,7 +656,7 @@ def parse_args(argv):
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"owner/name (default {DEFAULT_REPO})")
     parser.add_argument("--once", action="store_true", help="print one report and exit")
     parser.add_argument("--since", help="count comments written or edited after this UTC time, e.g. 2026-12-01T12:00:00Z")
-    parser.add_argument("--timeout", type=int, default=110, help="minutes to wait (default 110)")
+    parser.add_argument("--timeout", type=int, default=110, help="minutes to wait; pauses stop at this deadline, one closing read may follow (default 110)")
     parser.add_argument("--interval", type=int, default=60, help="seconds between polls (default 60, min 10)")
     args = parser.parse_args(argv)
     try:
