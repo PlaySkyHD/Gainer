@@ -38,7 +38,7 @@ public sealed partial class AccountDeletionService(
     /// immediately, so rows another row of the same account points to with RESTRICT come after that row. The
     /// coverage test compares these types with the EF model.
     /// </summary>
-    internal static readonly IReadOnlyList<AccountDeletionStep> Steps =
+    internal static readonly IReadOnlyList<IAccountDeletionStep> Steps =
     [
         // Sync metadata: the state, handovers, change feed and processed mutations point to the clients.
         Owned<UserSyncState>(),
@@ -123,7 +123,7 @@ public sealed partial class AccountDeletionService(
         await database.Workouts.IgnoreQueryFilters()
             .Where(item => item.UserId == accountId && item.SourceWorkoutId != null)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.SourceWorkoutId, (Guid?)null), CancellationToken.None);
-        foreach (AccountDeletionStep step in Steps)
+        foreach (IAccountDeletionStep step in Steps)
         {
             await step.DeleteAsync(database, accountId, CancellationToken.None);
         }
@@ -209,24 +209,24 @@ public sealed partial class AccountDeletionService(
 }
 
 /// <summary>Deletes every row of one table that belongs to an account.</summary>
-internal abstract class AccountDeletionStep
+internal interface IAccountDeletionStep
 {
     /// <summary>The EF entity type this step deletes.</summary>
-    public abstract Type EntityType { get; }
+    Type EntityType { get; }
 
-    public abstract Task DeleteAsync(AppDbContext database, Guid accountId, CancellationToken cancellationToken);
+    Task DeleteAsync(AppDbContext database, Guid accountId, CancellationToken cancellationToken);
 }
 
-internal sealed class AccountDeletionStep<T> : AccountDeletionStep
+internal sealed class AccountDeletionStep<T> : IAccountDeletionStep
     where T : class
 {
     private readonly LambdaExpression owner;
 
     public AccountDeletionStep(LambdaExpression owner) => this.owner = owner;
 
-    public override Type EntityType => typeof(T);
+    public Type EntityType => typeof(T);
 
-    public override Task DeleteAsync(AppDbContext database, Guid accountId, CancellationToken cancellationToken)
+    public Task DeleteAsync(AppDbContext database, Guid accountId, CancellationToken cancellationToken)
     {
         // item => item.Owner == accountId, with the owner converted to Guid? so both key types share one filter.
         ParameterExpression item = owner.Parameters[0];

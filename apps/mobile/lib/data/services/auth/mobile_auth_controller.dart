@@ -713,19 +713,27 @@ class MobileAuthController extends ChangeNotifier
         )
       : null;
 
+  /// API und Installationsdatenbank für ein zu öffnendes Konto. Online hat
+  /// der Server das Konto bestätigt; eine frühere Sperre ist dann vorbei.
+  Future<(ApiClient, LocalDatabase)> _readyStorage({
+    required bool online,
+  }) async {
+    final api = _api;
+    final installDb = _installationDatabase;
+    if (api == null || installDb == null) {
+      throw StateError('App storage is not ready.');
+    }
+    if (online) await _lockedAccounts.clear();
+    return (api, installDb);
+  }
+
   Future<void> _openAccount(
     ApiSession session, {
     required bool online,
     bool restored = false,
   }) async {
     _restoredAccountAtStartup = restored;
-    final api = _api;
-    final installDb = _installationDatabase;
-    if (api == null || installDb == null) {
-      throw StateError('App storage is not ready.');
-    }
-    // Der Server hat das Konto bestätigt: Eine frühere Sperre ist vorbei.
-    if (online) await _lockedAccounts.clear();
+    final (api, installDb) = await _readyStorage(online: online);
     final db = await accountDatabaseFactory(session.userId);
     final store = LocalSyncStore(database: db, accountId: session.userId);
     await store.ensureAccountBound();
