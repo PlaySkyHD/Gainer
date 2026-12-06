@@ -57,7 +57,7 @@ public sealed class NutritionDayTemplateMutationHandler(
         template.DayKind = mutation.DayKind;
 
         NutritionDayTemplateEntry[] entries = mutation.Entries
-            .Select(input => ToTemplateEntry(template.Id, NutritionDayMutationHandler.CreateEntry(Guid.Empty, input)))
+            .Select(input => ToTemplateEntry(template.Id, NutritionDayMutationHandler.CreateEntry(Guid.Empty, input, NutritionMealTimes.Default(input.Meal))))
             .ToArray();
         context.NutritionDayTemplateEntries.AddRange(entries);
         await SaveOrConflictAsync(cancellationToken);

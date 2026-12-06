@@ -785,4 +785,44 @@ void main() {
       );
     });
   });
+
+  group('Uhrzeit je Eintrag', () {
+    Map<String, Object?> timed(Map<String, Object?> entry, String? time) => {
+      ...entry,
+      'localTime': ?time,
+    };
+    List<String?> times(Map<String, Object?>? day) => [
+      for (final entry in day!['entries']! as List)
+        (entry as Map)['localTime'] as String?,
+    ];
+
+    test('ein wartender Stand ohne Uhrzeit übernimmt die vom Server', () {
+      final merged = _mergeDays(
+        [_entry('a', 'Skyr')],
+        [_entry('a', 'Skyr', amount: 150, local: true)],
+        [timed(_entry('a', 'Skyr'), '08:00')],
+      );
+      expect(times(merged), ['08:00']);
+      expect((merged!['entries']! as List).single['amountGrams'], 150);
+    });
+
+    test('eigene Uhrzeit und fremde Menge führen zusammen', () {
+      final merged = _mergeDays(
+        [timed(_entry('a', 'Skyr'), '08:00')],
+        [timed(_entry('a', 'Skyr', local: true), '09:15')],
+        [timed(_entry('a', 'Skyr', amount: 200), '08:00')],
+      );
+      expect(times(merged), ['09:15']);
+      expect((merged!['entries']! as List).single['amountGrams'], 200);
+    });
+
+    test('verschiedene Uhrzeiten auf beiden Seiten sind ein Konflikt', () {
+      final merged = _mergeDays(
+        [timed(_entry('a', 'Skyr'), '08:00')],
+        [timed(_entry('a', 'Skyr', local: true), '09:15')],
+        [timed(_entry('a', 'Skyr'), '10:00')],
+      );
+      expect(merged, isNull);
+    });
+  });
 }

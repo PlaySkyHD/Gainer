@@ -48,7 +48,8 @@ internal static class NutritionSnapshots
                 entry.Kilocalories, entry.ProteinGrams, entry.CarbohydrateGrams, entry.FatGrams, entry.SaltGrams, entry.FiberGrams),
             per100,
             source,
-            NutritionPortion.From(entry.PieceGrams, entry.PieceCount));
+            NutritionPortion.From(entry.PieceGrams, entry.PieceCount),
+            entry is NutritionEntry diaryEntry ? diaryEntry.LocalTime : null);
     }
 
     private static decimal? Scale(decimal? value, decimal factor) =>

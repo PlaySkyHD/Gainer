@@ -36,7 +36,9 @@ public sealed class GainerNutritionWriteTools(
         "recentEntryId (from list_recent_foods), or name with kcalPer100g and optionally macros per 100 g when the " +
         "user states the values or no product fits. Amount in grams or pieces; without an amount a recent food takes " +
         "its habitual portion in this meal (byMeal of list_recent_foods, otherwise its last portion; a portion in " +
-        "pieces is logged as pieces of the newest piece weight) and a product its serving size. A repeated identical call within 2 minutes returns " +
+        "pieces is logged as pieces of the newest piece weight) and a product its serving size. Without time an entry " +
+        "for today gets the current local time, other days the meal's usual time (Breakfast 08:00, Lunch 12:00, " +
+        "Dinner 19:00, Snacks 15:00). A repeated identical call within 2 minutes returns " +
         "the first result marked AlreadyDone; pass again=true only when the user wants the same food twice." + WriteHint)]
     public async Task<WriteResult<NutritionDayWriteResult>> LogFood(
         RequestContext<CallToolRequestParams> request,
@@ -56,10 +58,12 @@ public sealed class GainerNutritionWriteTools(
         [Description("Amount in grams.")] decimal? grams = null,
         [Description("Amount in pieces, for foods with a piece weight.")] decimal? pieces = null,
         [Description("Portions of a saved meal, 0.01 to 100.")] decimal? portions = null,
+        [Description("Local time eaten (HH:mm); default now for today, else the meal's usual time.")] string? time = null,
         [Description("True to log the same again although an identical call was saved less than 2 minutes ago (the user really wants it twice).")] bool again = false,
         CancellationToken cancellationToken = default)
     {
         DateOnly day = McpWrites.Day(timeProvider, date);
+        TimeOnly localTime = EntryTime(day, meal, time);
         var food = new FoodInput(barcode, recentEntryId, name, brand, kcalPer100g, proteinPer100g, carbsPer100g,
             fatPer100g, fiberPer100g, saltPer100g);
         if (savedMealId is not null && (barcode is not null || recentEntryId is not null || name is not null))
@@ -71,7 +75,7 @@ public sealed class GainerNutritionWriteTools(
         IReadOnlyList<FoodAmount> items = savedMealId is { } mealId
             ? await SavedMealAsync(mealId, portions, cancellationToken)
             : [await foods.ResolveAsync(food, grams, pieces, meal, cancellationToken)];
-        string arguments = string.Join('|', Iso(day), meal, savedMealId, Invariant(portions), FoodSources.Describe(food, grams, pieces));
+        string arguments = string.Join('|', Iso(day), meal, time, savedMealId, Invariant(portions), FoodSources.Describe(food, grams, pieces));
         return await deduplicator.RunOnceAsync(request.User, "log_food", arguments, again, () => McpWrites.RunAsync(() =>
             writer.WriteAsync(async (session, token) =>
             {
@@ -83,7 +87,7 @@ public sealed class GainerNutritionWriteTools(
                 {
                     Guid entryId = Guid.NewGuid();
                     added.Add(entryId);
-                    entries.Add(Input(entryId, meal, position++, item));
+                    entries.Add(Input(entryId, meal, position++, item, localTime));
                 }
 
                 NutritionDaySnapshot saved = await SaveAsync(session, day, current, entries, current?.DayKind, token);
@@ -96,7 +100,7 @@ public sealed class GainerNutritionWriteTools(
 
     [McpServerTool(Name = "update_nutrition_entry", Title = "Eintrag ändern", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Changes the amount (grams or pieces) or the meal of one logged entry. Entry IDs come from " +
+    [Description("Changes the amount (grams or pieces), the meal or the local time of one logged entry. Entry IDs come from " +
         "get_nutrition_days. Needs the user's confirmation: the first call changes nothing and returns a summary and a " +
         "confirmationToken (unless the client asks the user itself); show the summary, and only after the user agrees " +
         "call again with the same arguments and the token. The token is valid for 5 minutes and only for this change." +
@@ -108,23 +112,28 @@ public sealed class GainerNutritionWriteTools(
         [Description("New amount in grams.")] decimal? grams = null,
         [Description("New amount in pieces, for entries with a piece weight.")] decimal? pieces = null,
         [Description("New meal: Breakfast, Lunch, Dinner or Snacks.")] MealType? meal = null,
+        [Description("New local time eaten (HH:mm); the meal stays unless given.")] string? time = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
         DateOnly day = McpWrites.Day(timeProvider, date);
-        if (grams is null && pieces is null && meal is null)
+        if (grams is null && pieces is null && meal is null && time is null)
         {
-            throw new McpException("Give grams, pieces or meal to change.");
+            throw new McpException("Give grams, pieces, meal or time to change.");
         }
+
+        TimeOnly? newTime = time is null ? null : ParseTime(time);
 
         (NutritionDaySnapshot current, NutritionEntrySnapshot entry) = await EntryAsync(day, entryId, cancellationToken);
         FoodAmount amount = grams is null && pieces is null
             ? new FoodAmount(entry.ProductName, entry.Brand, entry.AmountGrams, entry.Per100Grams, entry.Source, entry.Portion)
             : FoodSources.Amount(entry.ProductName, entry.Brand, entry.Per100Grams, entry.Source, entry.Portion?.PieceGrams, grams, pieces);
         MealType target = meal ?? entry.Meal;
+        TimeOnly targetTime = newTime ?? entry.LocalTime ?? NutritionMealTimes.Default(target);
         string question = $"„{entry.ProductName}“ am {McpWrites.Date(day)} ändern: {McpWrites.Number(entry.AmountGrams)} g " +
-            $"{Meal(entry.Meal)} → {McpWrites.Number(amount.Grams)} g {Meal(target)}?";
-        string operation = string.Join('|', Iso(day), entryId, current.Version, Invariant(amount.Grams), Invariant(amount.Portion?.PieceCount), target);
+            $"{Meal(entry.Meal)} {Clock(entry.LocalTime)} → {McpWrites.Number(amount.Grams)} g {Meal(target)} {Clock(targetTime)}?";
+        string operation = string.Join('|', Iso(day), entryId, current.Version, Invariant(amount.Grams),
+            Invariant(amount.Portion?.PieceCount), target, NutritionMealTimes.Format(targetTime));
         if (confirmations.Check<NutritionDayWriteResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
         {
             return pending;
@@ -135,7 +144,7 @@ public sealed class GainerNutritionWriteTools(
             NutritionDaySnapshot day2 = await CurrentAsync(day, current.Version, token);
             List<NutritionEntryInput> entries = Inputs(day2).Where(item => item.EntryId != entryId).ToList();
             int position = target == entry.Meal ? entry.Position : NextPosition(entries, target);
-            entries.Add(Input(entryId, target, position, amount));
+            entries.Add(Input(entryId, target, position, amount, targetTime));
             NutritionDaySnapshot saved = await SaveAsync(session, day, day2, entries, day2.DayKind, token);
             return Done($"„{entry.ProductName}“ am {McpWrites.Date(day)} geändert.", saved, [entryId]);
         }, cancellationToken));
@@ -251,7 +260,7 @@ public sealed class GainerNutritionWriteTools(
                     {
                         Guid entryId = Guid.NewGuid();
                         added.Add(entryId);
-                        entries.Add(Input(entryId, meal, position++, Amount(entry)));
+                        entries.Add(Input(entryId, meal, position++, Amount(entry), NutritionMealTimes.Default(meal)));
                     }
                 }
 
@@ -317,14 +326,26 @@ public sealed class GainerNutritionWriteTools(
             current?.NutritionDayId ?? Guid.NewGuid(), day, current?.Version ?? 0, entries, dayKind, cancellationToken);
 
     internal static List<NutritionEntryInput> Inputs(NutritionDaySnapshot? day) =>
-        (day?.Entries ?? []).Select(entry => Input(entry.EntryId, entry.Meal, entry.Position, Amount(entry))).ToList();
+        (day?.Entries ?? []).Select(entry => Input(entry.EntryId, entry.Meal, entry.Position, Amount(entry), entry.LocalTime)).ToList();
 
     internal static FoodAmount Amount(NutritionEntrySnapshot entry) =>
         new(entry.ProductName, entry.Brand, entry.AmountGrams, entry.Per100Grams, entry.Source, entry.Portion);
 
-    internal static NutritionEntryInput Input(Guid entryId, MealType meal, int position, FoodAmount item) =>
+    internal static NutritionEntryInput Input(Guid entryId, MealType meal, int position, FoodAmount item, TimeOnly? localTime = null) =>
         NutritionEntryInput.Create(entryId, meal, position, item.Name, item.Grams, item.Per100Grams,
-            new NutritionItemDetails(item.Brand, item.Source, item.Portion));
+            new NutritionItemDetails(item.Brand, item.Source, item.Portion)).WithLocalTime(localTime);
+
+    /// <summary>The given time, else now for today and the meal's usual time for other days, as in the app.</summary>
+    private TimeOnly EntryTime(DateOnly day, MealType meal, string? time)
+    {
+        if (time is not null) return ParseTime(time);
+        return day == McpDates.Today(timeProvider) ? McpDates.Now(timeProvider) : NutritionMealTimes.Default(meal);
+    }
+
+    private static TimeOnly ParseTime(string time) =>
+        NutritionMealTimes.Parse(time) ?? throw new McpException("time must be a local time like 07:45.");
+
+    private static string Clock(TimeOnly? time) => time is { } value ? $"{NutritionMealTimes.Format(value)} Uhr" : string.Empty;
 
     internal static int NextPosition(IEnumerable<NutritionEntryInput> entries, MealType meal) =>
         entries.Where(item => item.Meal == meal).Select(item => item.Position + 1).DefaultIfEmpty(0).Max();

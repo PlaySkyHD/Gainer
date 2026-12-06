@@ -692,6 +692,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasPrecision(9, 2)
                         .HasColumnType("numeric(9,2)");
 
+                    b.Property<TimeOnly>("LocalTime")
+                        .HasColumnType("time without time zone");
+
                     b.Property<string>("Meal")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -760,6 +763,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_nutrition_entries_fiber", "(\"FiberGrams\" IS NULL OR \"FiberGrams\" >= 0) AND (\"FiberGramsPerBasis\" IS NULL OR \"FiberGramsPerBasis\" >= 0)");
 
                             t.HasCheckConstraint("CK_nutrition_entries_kcal", "\"Kilocalories\" >= 0");
+
+                            t.HasCheckConstraint("CK_nutrition_entries_local_time", "extract(second from \"LocalTime\") = 0");
 
                             t.HasCheckConstraint("CK_nutrition_entries_macros", "(\"ProteinGrams\" IS NULL OR \"ProteinGrams\" >= 0) AND (\"CarbohydrateGrams\" IS NULL OR \"CarbohydrateGrams\" >= 0) AND (\"FatGrams\" IS NULL OR \"FatGrams\" >= 0)");
 

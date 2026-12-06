@@ -10,6 +10,13 @@ internal static class McpDates
 
     public static DateOnly Today(TimeProvider timeProvider) => timeProvider.Today(TimeZone);
 
+    /// <summary>The current local time of day in whole minutes.</summary>
+    public static TimeOnly Now(TimeProvider timeProvider)
+    {
+        TimeOnly now = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), TimeZone).DateTime);
+        return new TimeOnly(now.Hour, now.Minute);
+    }
+
     /// <summary>The local day of a UTC instant.</summary>
     public static DateOnly LocalDate(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone));

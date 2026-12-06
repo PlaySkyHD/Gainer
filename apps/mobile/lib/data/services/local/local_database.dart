@@ -89,6 +89,12 @@ class InstallationMetadata extends Table {
 const trainingSchemaVersionKey = 'training-schema-version';
 const currentTrainingSchemaVersion = 2;
 
+/// Sync metadata key holding the nutrition schema version of an account
+/// database. Databases without it hold nutrition days from before entries
+/// had a local time and reload them once.
+const nutritionSchemaVersionKey = 'nutrition-schema-version';
+const currentNutritionSchemaVersion = 1;
+
 /// Prefix of the sync metadata key that marks an outbox entry as sent under
 /// protocol 4, before the schema 5 upgrade. See
 /// [LocalDatabase.markSentBeforeProtocol5].
@@ -168,6 +174,13 @@ class LocalDatabase extends _$LocalDatabase {
         LocalSyncMetadataCompanion.insert(
           key: trainingSchemaVersionKey,
           valueJson: '$currentTrainingSchemaVersion',
+        ),
+      );
+      // Nor nutrition days from before the entry time.
+      await into(localSyncMetadata).insert(
+        LocalSyncMetadataCompanion.insert(
+          key: nutritionSchemaVersionKey,
+          valueJson: '$currentNutritionSchemaVersion',
         ),
       );
     },

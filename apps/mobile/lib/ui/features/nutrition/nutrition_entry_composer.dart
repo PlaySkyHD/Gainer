@@ -143,14 +143,11 @@ bool _largeText(BuildContext context, [double threshold = 1.15]) =>
 GainerListRow _entryListRow(
   BuildContext context, {
   required String title,
-  required double amountGrams,
-  required double? pieceCount,
-  required String? brand,
+  required String subtitle,
   required double kilocalories,
   Key? key,
 }) {
   final kcal = '${_fmtKcal(kilocalories)} kcal';
-  final subtitle = _entrySubtitle(amountGrams, pieceCount, brand);
   if (_largeText(context, 1.5)) {
     return GainerListRow(
       key: key,
@@ -167,6 +164,17 @@ GainerListRow _entryListRow(
     prominent: true,
   );
 }
+
+/// Untertitel einer Eintragszeile: Uhrzeit (nur Tagebuch), Menge und Marke.
+String _entryRowSubtitle(
+  double amountGrams,
+  double? pieceCount,
+  String? brand, {
+  NutritionTime? localTime,
+}) => [
+  ?localTime?.format(),
+  _entrySubtitle(amountGrams, pieceCount, brand),
+].join(' · ');
 
 /// Filter der Suche: Segment, bei großer Schrift Auswahl-Chips, die
 /// umbrechen dürfen.
@@ -487,10 +495,17 @@ class _AmountStep extends StatelessWidget {
     required this.onUnitChanged,
     required this.actionLabel,
     required this.onSubmit,
+    this.entryTime,
+    this.onTimeChanged,
     this.busy = false,
   });
 
   final _FoodChoice food;
+
+  /// Uhrzeit des neuen Eintrags; null bei einem Gerichtsbestandteil, der
+  /// keine Uhrzeit hat.
+  final NutritionTime? entryTime;
+  final ValueChanged<NutritionTime>? onTimeChanged;
   final TextEditingController grams;
   final TextEditingController pieces;
   final bool inPieces;
@@ -610,6 +625,18 @@ class _AmountStep extends StatelessWidget {
           const SizedBox(height: GainerSpacing.s),
         ],
         _amountCard(context, amount),
+        if (entryTime case final time?) ...[
+          const SizedBox(height: GainerSpacing.s),
+          GainerGroupedSection(
+            children: [
+              _EntryTimeRow(
+                key: const ValueKey('nutrition-amount-time'),
+                value: time,
+                onChanged: onTimeChanged,
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: GainerSpacing.l),
         GainerPillButton(
           key: const ValueKey('nutrition-amount-add'),
@@ -1165,4 +1192,40 @@ class _AmountFieldRow extends StatelessWidget {
       );
     },
   );
+}
+
+/// Zeile „Uhrzeit“ eines Ernährungseintrags; Antippen klappt die Zeitwahl
+/// (24 Stunden, minutengenau) direkt darunter auf. Ohne [value] steht
+/// [fallback] als Platzhalter da und die Wahl beginnt dort.
+class _EntryTimeRow extends StatelessWidget {
+  const _EntryTimeRow({
+    required this.value,
+    required this.onChanged,
+    this.fallback,
+    super.key,
+  });
+
+  final NutritionTime? value;
+  final NutritionTime? fallback;
+  final ValueChanged<NutritionTime>? onChanged;
+
+  /// Beliebiger Kalendertag; die Zeile zeigt und liefert nur die Uhrzeit.
+  static final _day = DateTime(2000);
+
+  @override
+  Widget build(BuildContext context) {
+    final changed = onChanged;
+    return GainerDateRow(
+      title: 'Uhrzeit',
+      mode: GainerDateMode.time,
+      minuteStep: 1,
+      value: value?.onDay(_day),
+      anchor: fallback?.onDay(_day),
+      placeholder: fallback?.format() ?? '',
+      format: (picked) => NutritionTime.fromDateTime(picked).format(),
+      onChanged: changed == null
+          ? null
+          : (picked) => changed(NutritionTime.fromDateTime(picked)),
+    );
+  }
 }

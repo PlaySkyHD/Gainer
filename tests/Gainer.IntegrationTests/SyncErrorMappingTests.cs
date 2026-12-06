@@ -292,6 +292,17 @@ public sealed class SyncErrorMappingTests
             NutritionDay(Guid.NewGuid(), Day, 0, Entry(Guid.NewGuid(), fiberGramsPer100Grams: -1m)), "invalid_payload");
     }
 
+    [TestMethod]
+    public async Task EntryTimesOtherThanHoursAndMinutesAreInvalidPayloads()
+    {
+        (string connectionString, Guid user, Guid client) = await SetupAsync();
+
+        await ExpectInvalid(connectionString, user, client, 1,
+            NutritionDay(Guid.NewGuid(), Day, 0, Entry(Guid.NewGuid(), localTime: "25:00")), "invalid_payload");
+        await ExpectInvalid(connectionString, user, client, 1,
+            NutritionDay(Guid.NewGuid(), Day, 0, Entry(Guid.NewGuid(), localTime: "07:30:15")), "invalid_payload");
+    }
+
     private static JsonElement WaterPayload(Guid dayId, DateOnly localDate) =>
         JsonSerializer.SerializeToElement(new { waterIntakeDayId = dayId, localDate, baseVersion = 0, amountMl = 200 }, JsonOptions);
 
@@ -339,7 +350,8 @@ public sealed class SyncErrorMappingTests
         decimal kilocaloriesPer100Grams = 120m,
         decimal basisGrams = 100m,
         decimal? saltGramsPer100Grams = null,
-        decimal? fiberGramsPer100Grams = null) => new
+        decimal? fiberGramsPer100Grams = null,
+        string? localTime = null) => new
         {
             entryId,
             meal = "Lunch",
@@ -354,6 +366,7 @@ public sealed class SyncErrorMappingTests
             saltGramsPer100Grams,
             fiberGramsPer100Grams,
             source = new { provider = (string?)null, barcode = (string?)null, retrievedAtUtc = (DateTime?)null, basisGrams },
+            localTime,
         };
 
     private static object Workout(Guid workoutId, Guid exerciseId, Guid workoutExerciseId, Guid setId) => new

@@ -269,7 +269,8 @@ public sealed class NutritionController(
             entry.Source.RetrievedAtUtc,
             entry.Source.BasisGrams),
         entry.Portion?.PieceGrams,
-        entry.Portion?.PieceCount);
+        entry.Portion?.PieceCount,
+        entry.LocalTime is { } time ? NutritionMealTimes.Format(time) : null);
 
     private static NutritionTotalsResponse Totals(NutritionTotals totals) => new(
         totals.Kilocalories,

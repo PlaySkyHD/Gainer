@@ -93,4 +93,7 @@ public sealed class NutritionEntry : NutritionEntryValues
     public Guid NutritionDayId { get; init; }
     public NutritionDay NutritionDay { get; init; } = null!;
     public string AmountUnit { get; set; } = "g";
+
+    /// <summary>Local time of day the food was eaten, in whole minutes; meal and position still decide the order.</summary>
+    public TimeOnly LocalTime { get; set; }
 }

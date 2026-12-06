@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Gainer.Core.Mutations;
 
 namespace Gainer.Core.Nutrition;
@@ -45,6 +46,26 @@ public sealed record NutritionEntryInput
     public NutritionPer100Grams Per100Grams { get; }
     public NutritionSourceSnapshot? Source { get; }
     public NutritionPortion? Portion { get; }
+
+    /// <summary>
+    /// Time of day of a diary entry; null when the sender has none (older apps, templates, MCP without time). The
+    /// handler then keeps the stored time of the same entry or takes the default of the meal.
+    /// </summary>
+    public TimeOnly? LocalTime { get; private init; }
+
+    /// <summary>The same entry eaten at <paramref name="localTime"/>; only whole minutes are valid.</summary>
+    public NutritionEntryInput WithLocalTime(TimeOnly? localTime)
+    {
+        if (localTime is { } time && !NutritionMealTimes.IsWholeMinute(time))
+        {
+            throw new NutritionValidationException(new Dictionary<string, string>
+            {
+                [nameof(LocalTime)] = "LocalTime must be whole minutes.",
+            });
+        }
+
+        return this with { LocalTime = localTime };
+    }
 
     public static NutritionEntryInput Create(
         Guid entryId,
@@ -166,7 +187,10 @@ public sealed record NutritionEntrySnapshot(
     NutritionTotals Totals,
     NutritionPer100Grams Per100Grams,
     NutritionSourceSnapshot? Source,
-    NutritionPortion? Portion = null);
+    NutritionPortion? Portion = null,
+    [property: JsonConverter(typeof(NutritionTimeJsonConverter))]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    TimeOnly? LocalTime = null);
 
 public sealed record NutritionDaySnapshot(
     Guid NutritionDayId,

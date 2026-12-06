@@ -1105,8 +1105,11 @@ void main() {
     expect(entry.pieceGrams, 50);
     expect(entry.pieceCount, 4);
     expect(entry.totals.kilocalories, 310);
-    // Name, darunter die Menge, rechts die Kalorien.
-    expect(find.text('4 Stück · 200 g'), findsOneWidget);
+    // Name, darunter Uhrzeit und Menge, rechts die Kalorien.
+    expect(
+      find.text('${entry.localTime!.format()} · 4 Stück · 200 g'),
+      findsOneWidget,
+    );
     expect(find.text('310 kcal'), findsWidgets);
   });
 

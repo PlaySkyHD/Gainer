@@ -616,3 +616,12 @@ Für Pausenvorgaben MUST die App fremde Änderungen je Feld zusammenführen: eig
 - **GIVEN** das Telefon hat offline Normal auf 200 und der Assistent Normal auf 240 gesetzt
 - **WHEN** das Telefon synchronisiert
 - **THEN** erscheinen die Pausenvorgaben in der Konfliktliste, und nach der Auflösung sendet die App eine Änderung auf der aktuellen Basis
+
+### Requirement: Ernährungstage einmalig neu laden
+
+Die App SHALL nach dem Update einmalig alle lokal gespeicherten Ernährungstage ohne wartende Änderung oder offenen Konflikt verwerfen und vollständig neu vom Server ziehen. Wartende Outbox-Einträge MUST erhalten bleiben und gesendet werden. Der Server SHALL nach der Migration für jeden betroffenen Ernährungstag einen neuen Feed-Eintrag mit Uhrzeiten anbieten, ohne die Version des Tags zu erhöhen.
+
+#### Scenario: Update mit lokalen Tagen
+- **GIVEN** die App hat 30 Ernährungstage lokal und eine wartende Änderung an heute
+- **WHEN** die aktualisierte App startet und synchronisiert
+- **THEN** zeigen alle Tage die Uhrzeiten vom Server und die wartende Änderung wird ohne Konflikt gesendet

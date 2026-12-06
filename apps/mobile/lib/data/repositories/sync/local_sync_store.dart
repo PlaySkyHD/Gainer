@@ -77,6 +77,8 @@ const _trainingAggregateTypes = [
 /// werden (höchstens eine je Nutzer, z. B. der Trainingsrhythmus).
 const _recreatableAggregateTypes = {'training-schedule'};
 
+const _nutritionDayAggregateType = 'nutrition-day';
+
 const _trainingResourceTypes = [
   'Workout',
   'WorkoutTemplate',
@@ -749,6 +751,58 @@ class LocalSyncStore {
     });
   }
 
+  /// One-time reload of nutrition days after entries gained a local time.
+  /// Removes every local `nutrition-day` without a waiting outbox entry or
+  /// open conflict and resets the global pull cursor, so the next pull
+  /// delivers all days again with their times. Outbox entries and days that
+  /// still wait for the server stay; the merge takes the server time, and
+  /// the server fills a time the waiting state lacks. Idempotent: once the
+  /// schema version is stored, nothing changes.
+  Future<void> migrateNutritionSchema() {
+    return database.transaction(() async {
+      await _bindAccountInTransaction();
+      final versionRow =
+          await (database.select(database.localSyncMetadata)
+                ..where((t) => t.key.equals(nutritionSchemaVersionKey)))
+              .getSingleOrNull();
+      final stored = versionRow == null
+          ? null
+          : jsonDecode(versionRow.valueJson);
+      if (stored is int && stored >= currentNutritionSchemaVersion) return;
+
+      final waiting = database.selectOnly(database.localOutbox)
+        ..addColumns([database.localOutbox.aggregateId])
+        ..where(
+          database.localOutbox.aggregateType.equals(_nutritionDayAggregateType),
+        );
+      final conflicted = database.selectOnly(database.localConflicts)
+        ..addColumns([database.localConflicts.aggregateId])
+        ..where(
+          database.localConflicts.aggregateType.equals(
+            _nutritionDayAggregateType,
+          ),
+        );
+      await (database.delete(database.localResources)..where(
+            (t) =>
+                t.aggregateType.equals(_nutritionDayAggregateType) &
+                t.aggregateId.isNotInQuery(waiting) &
+                t.aggregateId.isNotInQuery(conflicted),
+          ))
+          .go();
+      await (database.delete(
+        database.localSyncMetadata,
+      )..where((t) => t.key.equals(pullCursorMetadataKey))).go();
+      await database
+          .into(database.localSyncMetadata)
+          .insertOnConflictUpdate(
+            LocalSyncMetadataCompanion.insert(
+              key: nutritionSchemaVersionKey,
+              valueJson: jsonEncode(currentNutritionSchemaVersion),
+            ),
+          );
+    });
+  }
+
   Future<void> deleteMutation(String mutationId) async {
     await ensureAccountBound();
     await (database.delete(database.localOutbox)..where(
@@ -857,8 +911,15 @@ class LocalSyncStore {
   /// reset also runs on app start before any repository reads local data.
   Future<void> ensureAccountBound() async {
     await database.transaction(_bindAccountInTransaction);
+    if (_schemasMigrated) return;
     await migrateTrainingSchema();
+    await migrateNutritionSchema();
+    // Jeder Zugriff bindet das Konto; die einmaligen Resets brauchen danach
+    // keine weiteren Lesetransaktionen.
+    _schemasMigrated = true;
   }
+
+  bool _schemasMigrated = false;
 
   /// Freezes local writes only after every mutation has reached the server and
   /// been reconciled through pull. This closes the race before server handover.
@@ -924,6 +985,7 @@ class LocalSyncStore {
       _accountOwnerIdKey,
       _localWritesFrozenKey,
       trainingSchemaVersionKey,
+      nutritionSchemaVersionKey,
       'sync-lease',
     }.contains(key)) {
       throw ArgumentError.value(

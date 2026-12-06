@@ -13,8 +13,10 @@ const accountId = '00000000-0000-4000-8000-000000000004';
 
 void main() {
   for (final variant in const [
-    (name: 'light', brightness: Brightness.light),
-    (name: 'dark', brightness: Brightness.dark),
+    (name: 'light', brightness: Brightness.light, scale: 1.0),
+    (name: 'dark', brightness: Brightness.dark, scale: 1.0),
+    // Uhrzeit im Untertitel jeder Zeile bei großer Schrift.
+    (name: 'light_scale2', brightness: Brightness.light, scale: 2.0),
   ]) {
     testWidgets('nutrition day with entries ${variant.name}', (tester) async {
       tester.view.physicalSize = const Size(390, 1480);
@@ -139,8 +141,10 @@ void main() {
           debugShowCheckedModeBanner: false,
           theme: GainerTheme.forBrightness(variant.brightness),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(platformBrightness: variant.brightness),
+            data: MediaQuery.of(context).copyWith(
+              platformBrightness: variant.brightness,
+              textScaler: TextScaler.linear(variant.scale),
+            ),
             child: GainerDesign(child: child!),
           ),
           home: NutritionScreen(viewModel: viewModel),
