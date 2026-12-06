@@ -7,6 +7,7 @@ import '../../../domain/models/nutrition/nutrition.dart' show NutritionTime;
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
+import 'caffeine_half_life_estimate_sheet.dart';
 import 'personal_data_view_model.dart';
 
 /// Öffnet die Koffein-Einstellungen als eigene Seite, etwa aus dem
@@ -113,21 +114,62 @@ class CaffeineSettingsSection extends StatelessWidget {
       caption:
           'Erlaubt sind 1,5 bis 10 Stunden in Schritten von 0,5 Stunden. '
           'Standard 5 h.',
-      editor: (value, onChanged) => _CaffeineStepper(
-        valueKey: const ValueKey('caffeine-half-life-value'),
-        label: formatCaffeineHalfLife(value),
-        spokenUnit: '${formatGermanNumber(value)} Stunden',
-        onDecrease: value > CaffeineLimits.minHalfLifeHours
-            ? () => onChanged(value - CaffeineLimits.halfLifeStepHours)
-            : null,
-        onIncrease: value < CaffeineLimits.maxHalfLifeHours
-            ? () => onChanged(value + CaffeineLimits.halfLifeStepHours)
-            : null,
-        stepLabel: '0,5 Stunden',
+      editor: (value, onChanged) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CaffeineStepper(
+            valueKey: const ValueKey('caffeine-half-life-value'),
+            label: formatCaffeineHalfLife(value),
+            spokenUnit: '${formatGermanNumber(value)} Stunden',
+            onDecrease: value > CaffeineLimits.minHalfLifeHours
+                ? () => onChanged(value - CaffeineLimits.halfLifeStepHours)
+                : null,
+            onIncrease: value < CaffeineLimits.maxHalfLifeHours
+                ? () => onChanged(value + CaffeineLimits.halfLifeStepHours)
+                : null,
+            stepLabel: '0,5 Stunden',
+          ),
+          const SizedBox(height: GainerSpacing.s),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              label: 'Halbwertszeit schätzen',
+              button: true,
+              onTap: () => _estimateHalfLife(context, onChanged),
+              excludeSemantics: true,
+              child: GainerTextAction(
+                key: const ValueKey('caffeine-half-life-estimate'),
+                label: 'Schätzen',
+                onPressed: () => _estimateHalfLife(context, onChanged),
+              ),
+            ),
+          ),
+        ],
       ),
       onSave: model.saveCaffeineHalfLife,
     ),
   );
+
+  /// Der Assistent speichert ein neues Ergebnis selbst; der −/+-Wert folgt
+  /// ihm, damit „Sichern“ es nicht wieder überschreibt. Das gilt auch, wenn
+  /// das Sheet während des Speicherns weggewischt wurde.
+  Future<void> _estimateHalfLife(
+    BuildContext context,
+    ValueChanged<double> onChanged,
+  ) async {
+    double? saving;
+    final hours = await showCaffeineHalfLifeEstimate(
+      context,
+      current: model.caffeine.halfLifeHours,
+      onSave: (hours) async {
+        saving = hours;
+        final error = await model.saveCaffeineHalfLife(hours);
+        if (error != null) saving = null;
+        return error;
+      },
+    );
+    if (hours ?? saving case final value?) onChanged(value);
+  }
 
   Future<void> _editTolerance(BuildContext context) => showGainerSheet<void>(
     context: context,
