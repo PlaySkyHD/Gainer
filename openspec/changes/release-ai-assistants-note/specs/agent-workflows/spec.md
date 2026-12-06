@@ -9,7 +9,7 @@ Der Skill `release` SHALL den Abschnitt `## KI-Assistenten` nach „Fehlerbehebu
 - **THEN** enthalten sie `## KI-Assistenten` mit der Aufforderung, den Gainer-Connector zu aktualisieren oder neu zu verbinden, und einem Punkt zum geänderten Bereich ohne Tool-Namen, Links oder Issue-Nummern
 
 #### Scenario: Keine MCP-Änderung
-- **GIVEN** `git diff --stat <lastTag>..<targetSha> -- src/Gainer.Api/Mcp` ist leer und kein Change hat die Capability `ai-connector`
+- **GIVEN** `git diff --stat <lastTag>..<targetSha> -- src/Gainer.Api/Mcp` ist leer, kein Change hat die Capability `ai-connector` und kein Change ändert einen Typ, den ein MCP-Tool liefert
 - **WHEN** der Skill die Notes schreibt
 - **THEN** enthalten sie keinen Abschnitt „KI-Assistenten“
 
