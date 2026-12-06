@@ -29,12 +29,13 @@ def iso(timestamp):
 
 class FakeAsc:
     def __init__(self, age_days=70, numbers=("3.1", "812.1"), groups=None, submit_status=201,
-                 existing_submission=False, pages=1):
+                 existing_submission=False, pages=1, submit_code="ENTITY_UNPROCESSABLE.INVALID_QC_STATE"):
         self.age_days = age_days
         self.numbers = list(numbers)
         self.groups = groups if groups is not None else {"Extern": False}
         self.submit_status = submit_status
         self.existing_submission = existing_submission
+        self.submit_code = submit_code
         self.pages = pages
         self.localizations = {}
         self.calls = []
@@ -74,6 +75,8 @@ class FakeAsc:
         if path == "/v1/betaAppReviewSubmissions" and method == "POST":
             if self.submit_status == 409:
                 return 409, json.dumps({"errors": [{"code": "ENTITY_ERROR", "detail": "conflict"}]}).encode()
+            if self.submit_status == 422:
+                return 422, json.dumps({"errors": [{"code": self.submit_code, "detail": "invalid state"}]}).encode()
             return 201, self.json({"id": "sub1"})
         if path == "/v1/builds/new/betaAppReviewSubmission":
             return 200, self.json({"id": "sub0"} if self.existing_submission else None)
@@ -279,6 +282,26 @@ class DistributeTests(unittest.TestCase):
         self.assertEqual(1, result.code)
         self.assertIn("409", result.out)
 
+    def test_existing_submission_on_422_invalid_qc_state_is_success(self):
+        # #705: App Store Connect answers a repeated submission with 422 INVALID_QC_STATE.
+        result = distribute(FakeAsc(submit_status=422, existing_submission=True))
+        self.assertEqual(0, result.code, result.out)
+        self.assertIn("already submitted", result.summary)
+
+    def test_422_invalid_qc_state_without_submission_fails(self):
+        result = distribute(FakeAsc(submit_status=422, existing_submission=False))
+        self.assertEqual(1, result.code)
+        self.assertIn("422", result.out)
+        self.assertIn("INVALID_QC_STATE", result.out)
+
+    def test_422_with_other_code_fails_without_reading_submission(self):
+        api = FakeAsc(submit_status=422, existing_submission=True, submit_code="ENTITY_UNPROCESSABLE.OTHER")
+        result = distribute(api)
+        self.assertEqual(1, result.code)
+        self.assertIn("422", result.out)
+        self.assertIn("ENTITY_UNPROCESSABLE.OTHER", result.out)
+        self.assertNotIn("/v1/builds/new/betaAppReviewSubmission", [path for _, path, _, _ in api.calls])
+
     def test_rejects_invalid_arguments(self):
         result = Run(FakeAsc(), ["distribute", "--version", "v1", "--build-number", "813"])
         self.assertEqual(1, result.code)
@@ -315,6 +338,12 @@ class AssignTests(unittest.TestCase):
         self.assertEqual(0, result.code, result.out)
         self.assertIn("already submitted", result.summary)
         self.assertEqual([], self.localization_writes(api))
+
+    def test_existing_submission_on_422_invalid_qc_state_is_success(self):
+        api = FakeAsc(submit_status=422, existing_submission=True)
+        result = assign(api)
+        self.assertEqual(0, result.code, result.out)
+        self.assertIn("already submitted", result.summary)
 
     def test_without_group_writes_nothing_and_notices(self):
         api = FakeAsc()

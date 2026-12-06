@@ -36,6 +36,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 GET = "GET"
 BUNDLE_ENV = "IOS_BUNDLE_ID"
 GROUP_ENV = "TESTFLIGHT_EXTERNAL_GROUP"
+# Code suffix of App Store Connect's 422 for a build already in beta review (#705).
+INVALID_QC_STATE = "INVALID_QC_STATE"
 
 
 def client_from(env, transport, clock, sleep, sign):
@@ -145,14 +147,19 @@ def add_to_group(client, group_id, build_id):
 def submit_for_review(client, build_id):
     payload = {"data": {"type": "betaAppReviewSubmissions",
                         "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}}
-    status, _ = client.call("POST", "/v1/betaAppReviewSubmissions", payload, accept=(201, 409))
+    status, data = client.call("POST", "/v1/betaAppReviewSubmissions", payload, accept=(201, 409, 422))
     if status == 201:
         return "submitted"
-    # 409: only an existing submission of this build counts as success.
+    codes = [str(e.get("code") or "") for e in data.get("errors", []) if isinstance(e, dict)]
+    shown = f"HTTP {status} {', '.join(codes)}".strip()
+    # 422 INVALID_QC_STATE: App Store Connect's answer for a build already in beta review (#705).
+    if status == 422 and not any(code.endswith(INVALID_QC_STATE) for code in codes):
+        raise asc.TestFlightError(f"App Store Connect rejected the beta review submission ({shown}).")
+    # 409 or 422 INVALID_QC_STATE: only an existing submission of this build counts as success.
     status, data = client.call(GET, f"/v1/builds/{build_id}/betaAppReviewSubmission", accept=(200, 404))
     if status == 200 and data.get("data"):
         return "already submitted"
-    raise asc.TestFlightError("App Store Connect rejected the beta review submission (HTTP 409) and the build "
+    raise asc.TestFlightError(f"App Store Connect rejected the beta review submission ({shown}) and the build "
                               "has no submission; check the beta app description and review information.")
 
 
