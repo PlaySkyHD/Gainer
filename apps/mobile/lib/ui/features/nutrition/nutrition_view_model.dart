@@ -1232,11 +1232,6 @@ class NutritionViewModel extends ChangeNotifier {
     return succeeded && !_disposed;
   }
 
-  /// Liest den angezeigten Tag neu und übernimmt ihn, solange er noch
-  /// angezeigt wird; sonst stünde der Stand von Tag A unter Tag B. Ein
-  /// Neuladen desselben Tages währenddessen verwirft ihn nicht: Das Laden
-  /// liest bei einem übernommenen Stand selbst neu ([_dayRevision]). Eine
-  /// inzwischen gespeicherte Wasseränderung bleibt erhalten.
   /// Der Vortag dient nur der Koffeinkurve. Lässt er sich nicht lesen, zeigt
   /// der gewählte Tag trotzdem seinen Stand, die Kurve dann ohne Vortag.
   Future<NutritionDay?> _previousDayOrNull(String date) async {
@@ -1247,6 +1242,11 @@ class NutritionViewModel extends ChangeNotifier {
     }
   }
 
+  /// Liest den angezeigten Tag neu und übernimmt ihn, solange er noch
+  /// angezeigt wird; sonst stünde der Stand von Tag A unter Tag B. Ein
+  /// Neuladen desselben Tages währenddessen verwirft ihn nicht: Das Laden
+  /// liest bei einem übernommenen Stand selbst neu ([_dayRevision]). Eine
+  /// inzwischen gespeicherte Wasseränderung bleibt erhalten.
   Future<void> _refresh() async {
     final date = localDate;
     final waterRevision = _waterRevision;
