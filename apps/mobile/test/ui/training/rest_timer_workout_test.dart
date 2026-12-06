@@ -157,7 +157,13 @@ void main() {
     );
     await settle(tester);
 
-    await tester.tap(find.text('Aufwärmen · 2:00'));
+    // Die Taste im Sheet, nicht die gleich beschriftete unten im Training.
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('rest-timer-quick-start-warmup')),
+        matching: find.text('Aufwärmen · 2:00'),
+      ),
+    );
     await settle(tester);
 
     expect(active.restTimer!.phase, RestTimerPhase.running);
@@ -501,6 +507,8 @@ void main() {
 
     await tester.tap(_labelled('Weitere Aktionen'));
     await settle(tester);
+    await tester.ensureVisible(find.text('Training löschen'));
+    await settle(tester);
     await tester.tap(find.text('Training löschen'));
     await settle(tester);
     await tester.tap(
@@ -596,11 +604,13 @@ void main() {
     expect(find.text('RIR anzeigen'), findsOneWidget);
   });
 
-  group('„Pause starten“ unten', () {
-    Finder quickStart() => find.byKey(const ValueKey('rest-timer-quick-start'));
+  group('Pausentasten unten', () {
+    Finder normal() => find.byKey(const ValueKey('workout-rest-start-normal'));
+    Finder warmup() => find.byKey(const ValueKey('workout-rest-start-warmup'));
+    Finder single() => find.byKey(const ValueKey('rest-timer-quick-start'));
 
-    GainerPillVariant variant(WidgetTester tester) =>
-        tester.widget<GainerPillButton>(quickStart()).variant;
+    GainerPillVariant variant(WidgetTester tester, Finder finder) =>
+        tester.widget<GainerPillButton>(finder).variant;
 
     WorkoutBlock twoEmptySets() => WorkoutBlock(
       workoutExerciseId: 'bench',
@@ -613,17 +623,7 @@ void main() {
       ],
     );
 
-    testWidgets('nach einem erfassten Satz gefüllt und über der Zahlenleiste, '
-        'nach der Pause wieder ruhig', (tester) async {
-      final id = await seedActive(blocks: [twoEmptySets()]);
-      await pumpWorkout(tester, id);
-
-      // Vor dem ersten Satz ist die Pause nicht die Aktion des Moments.
-      expect(quickStart(), findsOneWidget);
-      expect(variant(tester), GainerPillVariant.tonal);
-      expect(find.textContaining('Pause starten · '), findsOneWidget);
-
-      _showKeyboard(tester);
+    Future<void> recordSet(WidgetTester tester) async {
       await tester.tap(_field(0));
       await settle(tester);
       await tester.enterText(_field(0), '80');
@@ -632,19 +632,37 @@ void main() {
       await settle(tester);
       await tester.enterText(_field(1), '8');
       await settle(tester);
+    }
+
+    testWidgets('nach einem erfassten Satz ist Normal gefüllt und über der '
+        'Zahlenleiste, nach der Pause wieder ruhig', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      await pumpWorkout(tester, id);
+
+      // Vor dem ersten Satz ist die Pause nicht die Aktion des Moments.
+      expect(find.text('Aufwärmen · 2:00'), findsOneWidget);
+      expect(find.text('Normal · 3:00'), findsOneWidget);
+      expect(single(), findsNothing);
+      expect(variant(tester, normal()), GainerPillVariant.tonal);
+      expect(variant(tester, warmup()), GainerPillVariant.tonal);
+
+      _showKeyboard(tester);
+      await recordSet(tester);
 
       // Satz erfasst, Tastatur noch offen: ein Tipp startet die Pause.
       expect(find.byType(GainerNumericAccessoryBar), findsOneWidget);
-      expect(quickStart().hitTestable(), findsOneWidget);
-      expect(variant(tester), GainerPillVariant.filled);
-      final button = tester.getRect(quickStart());
+      expect(normal().hitTestable(), findsOneWidget);
+      expect(warmup().hitTestable(), findsOneWidget);
+      expect(variant(tester, normal()), GainerPillVariant.filled);
+      expect(variant(tester, warmup()), GainerPillVariant.tonal);
       final accessory = tester.getRect(find.byType(GainerNumericAccessoryBar));
-      expect(button.bottom, lessThanOrEqualTo(accessory.top));
+      expect(tester.getRect(normal()).bottom, lessThanOrEqualTo(accessory.top));
 
-      await tester.tap(quickStart());
+      await tester.tap(normal());
       await settle(tester);
       expect(active.restTimer!.phase, RestTimerPhase.running);
-      expect(quickStart(), findsNothing);
+      expect(active.restTimer!.remainingSeconds, 180);
+      expect(normal(), findsNothing);
 
       await active.restTimer!.close();
       await settle(tester);
@@ -652,7 +670,111 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await settle(tester);
       // Kein neuer Satz seit der Pause: wieder ruhig.
-      expect(variant(tester), GainerPillVariant.tonal);
+      expect(variant(tester, normal()), GainerPillVariant.tonal);
+      disposeActive();
+    });
+
+    testWidgets('Aufwärmen startet die Aufwärmvorgabe und wird vorgewählt', (
+      tester,
+    ) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      await pumpWorkout(tester, id);
+
+      final before = await flow.storedWorkout(tester, harness, id);
+      await tester.tap(warmup());
+      await settle(tester);
+
+      final timer = active.restTimer!;
+      expect(timer.phase, RestTimerPhase.running);
+      expect(timer.remainingSeconds, 120);
+      expect(timer.nextKind, RestKind.warmup);
+      final after = await flow.storedWorkout(tester, harness, id);
+      expect(
+        after!.exercises.single.sets,
+        hasLength(before!.exercises.single.sets.length),
+      );
+
+      await timer.close();
+      await settle(tester);
+      // Nach der Pause steht Aufwärmen als vorgewählte Art bereit; ohne
+      // neuen Satz bleiben beide Tasten ruhig.
+      expect(timer.nextKind, RestKind.warmup);
+      expect(find.text('Aufwärmen · 2:00'), findsOneWidget);
+      expect(variant(tester, warmup()), GainerPillVariant.tonal);
+      expect(variant(tester, normal()), GainerPillVariant.tonal);
+      disposeActive();
+    });
+
+    testWidgets('vorgewählte Taste startet die angepasste Bereit-Dauer, die '
+        'andere bleibt bei ihrer Vorgabe', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      await pumpWorkout(tester, id);
+
+      // +15 s aus der großen Ansicht gelten nur für die nächste Pause.
+      await tester.runAsync(() => active.restTimer!.adjust(15));
+      await settle(tester);
+      expect(find.text('Normal · 3:15'), findsOneWidget);
+      expect(find.text('Aufwärmen · 2:00'), findsOneWidget);
+
+      await tester.tap(normal());
+      await settle(tester);
+      expect(active.restTimer!.phase, RestTimerPhase.running);
+      expect(active.restTimer!.remainingSeconds, 195);
+      await active.restTimer!.close();
+      await settle(tester);
+      disposeActive();
+    });
+
+    testWidgets('VoiceOver nennt Art und Dauer', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      await pumpWorkout(tester, id);
+
+      expect(
+        find.bySemanticsLabel('Aufwärmpause 2 Minuten starten'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Normale Pause 3 Minuten starten'),
+        findsOneWidget,
+      );
+      disposeActive();
+    });
+
+    testWidgets('Schalter „Zwei Pausentasten“ aus zeigt die Einzeltaste und '
+        'bleibt gespeichert', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      await pumpWorkout(tester, id);
+
+      await tester.tap(_labelled('Weitere Aktionen'));
+      await settle(tester);
+      final row = find.byKey(const ValueKey('workout-menu-rest-kind-buttons'));
+      expect(row, findsOneWidget);
+      expect(
+        tester
+            .widget<GainerSwitch>(
+              find.descendant(of: row, matching: find.byType(GainerSwitch)),
+            )
+            .value,
+        isTrue,
+      );
+      await tester.tap(
+        find.descendant(of: row, matching: find.byType(GainerSwitch)),
+      );
+      await settle(tester);
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+
+      expect(single(), findsOneWidget);
+      expect(find.textContaining('Pause starten · 3:00'), findsOneWidget);
+      expect(normal(), findsNothing);
+      expect(warmup(), findsNothing);
+      final stored = await harness.repository.preferences.read();
+      expect(stored.restKindButtons, isFalse);
+
+      await tester.tap(single());
+      await settle(tester);
+      expect(active.restTimer!.phase, RestTimerPhase.running);
+      expect(active.restTimer!.remainingSeconds, 180);
       disposeActive();
     });
 
@@ -678,54 +800,55 @@ void main() {
       );
       await tester.tap(find.text('Öffnen'));
       await settle(tester);
-      await tester.tap(_field(0));
-      await settle(tester);
-      await tester.enterText(_field(0), '80');
-      await settle(tester);
-      await tester.tap(_field(1));
-      await settle(tester);
-      await tester.enterText(_field(1), '8');
-      await settle(tester);
+      await recordSet(tester);
       FocusManager.instance.primaryFocus?.unfocus();
       await settle(tester);
-      expect(variant(tester), GainerPillVariant.filled);
+      expect(variant(tester, normal()), GainerPillVariant.filled);
 
       await tester.tap(_labelled('Minimieren'));
       await settle(tester);
       await tester.tap(find.text('Öffnen'));
       await settle(tester);
 
-      expect(variant(tester), GainerPillVariant.filled);
+      expect(variant(tester, normal()), GainerPillVariant.filled);
       disposeActive();
     });
 
-    testWidgets('bei Textgröße 2 mit Tastatur ohne Überlauf', (tester) async {
-      final id = await seedActive(blocks: [twoEmptySets()]);
-      usePhoneSize(tester);
-      await tester.pumpWidget(
-        trainingTestApp(
-          textScale: 2,
-          home: WorkoutScreen(
-            repository: harness.repository,
-            activeWorkout: active,
-            workoutId: id,
+    for (final scale in [1.2, 1.3, 2.0]) {
+      testWidgets('bei Textgröße $scale mit Tastatur ohne Überlauf', (
+        tester,
+      ) async {
+        final id = await seedActive(blocks: [twoEmptySets()]);
+        usePhoneSize(tester);
+        await tester.pumpWidget(
+          trainingTestApp(
+            textScale: scale,
+            home: WorkoutScreen(
+              repository: harness.repository,
+              activeWorkout: active,
+              workoutId: id,
+            ),
           ),
-        ),
-      );
-      await settle(tester);
-      _showKeyboard(tester);
-      await tester.tap(_field(0));
-      await settle(tester);
-      await tester.enterText(_field(0), '80');
-      await settle(tester);
-      await tester.tap(_field(1));
-      await settle(tester);
-      await tester.enterText(_field(1), '8');
-      await settle(tester);
+        );
+        await settle(tester);
+        _showKeyboard(tester);
+        await recordSet(tester);
 
-      expect(tester.takeException(), isNull);
-      expect(quickStart().hitTestable(), findsOneWidget);
-      disposeActive();
-    });
+        expect(tester.takeException(), isNull);
+        expect(normal().hitTestable(), findsOneWidget);
+        expect(warmup().hitTestable(), findsOneWidget);
+        final w = tester.getRect(warmup());
+        final n = tester.getRect(normal());
+        expect(w.height, greaterThanOrEqualTo(44));
+        expect(n.height, greaterThanOrEqualTo(44));
+        if (scale >= 1.3) {
+          // Untereinander ab der Stapel-Schwelle.
+          expect(w.bottom, lessThanOrEqualTo(n.top));
+        } else {
+          expect(w.top, n.top);
+        }
+        disposeActive();
+      });
+    }
   });
 }

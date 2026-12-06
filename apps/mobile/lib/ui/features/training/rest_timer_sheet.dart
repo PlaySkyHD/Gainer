@@ -7,6 +7,7 @@ import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'rest_kind_quick_start_bar.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
 import 'rest_timer_menu.dart';
@@ -311,10 +312,6 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
 /// Spalten der Schnellwahl.
 const _shortcutColumns = 3;
 
-/// Ab dieser Textgröße stehen die Schnellstarts untereinander; dieselbe
-/// Grenze, bis zu der die Tasten darüber mitwachsen.
-const _quickStartStackTextScale = 1.3;
-
 /// Schnellstarts „Aufwärmen · M:SS“ und „Normal · M:SS“ mit der aktuellen
 /// Vorgabe, als eigene Gruppe über den freien Shortcuts. Ein Tipp startet
 /// sofort eine Pause dieser Art, ohne einen Satz anzulegen.
@@ -326,7 +323,8 @@ class _RestKindQuickStarts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stacked =
-        MediaQuery.textScalerOf(context).scale(1) >= _quickStartStackTextScale;
+        MediaQuery.textScalerOf(context).scale(1) >=
+        restKindQuickStartStackTextScale;
     final keys = [
       for (final kind in RestKind.values)
         KeyedSubtree(

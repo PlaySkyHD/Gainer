@@ -208,11 +208,11 @@ void main() {
     });
   }
 
-  testWidgets('ohne Pause: „Pause starten“ bei 2,0', (tester) async {
+  testWidgets('ohne Pause: Pausentasten bei 2,0', (tester) async {
     final id = await seedActive(tester);
     await pumpWorkout(tester, id, 2);
     expect(
-      find.byKey(const ValueKey('rest-timer-quick-start')),
+      find.byKey(const ValueKey('workout-rest-start-warmup')),
       findsOneWidget,
     );
     await revealAll(tester, 'ohne Pause');

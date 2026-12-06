@@ -108,6 +108,9 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Details auf dem Sperrbildschirm freigegeben (Training, Übung, Satzposition).
   bool get liveActivityDetails => _settings.liveActivityDetails;
 
+  /// Unten „Aufwärmen“ und „Normal“ statt einer Taste „Pause starten“.
+  bool get restKindButtons => _settings.restKindButtons;
+
   /// Vorwerte je Block-ID, eine Position je Satz. `null` ohne Vorwert.
   Map<String, List<LoggedSet?>> get previousValues {
     final current = _workout;
@@ -364,6 +367,9 @@ class WorkoutViewModel extends ChangeNotifier {
 
   Future<void> setLiveActivityDetails(bool enabled) =>
       _updateSettings((v) => v.copyWith(liveActivityDetails: enabled));
+
+  Future<void> setRestKindButtons(bool enabled) =>
+      _updateSettings((v) => v.copyWith(restKindButtons: enabled));
 
   Future<void> setWarmupSettings(WarmupSettings warmup) =>
       _updateSettings((v) => v.copyWith(warmup: warmup));
