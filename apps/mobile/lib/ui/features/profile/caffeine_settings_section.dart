@@ -151,17 +151,24 @@ class CaffeineSettingsSection extends StatelessWidget {
   );
 
   /// Der Assistent speichert ein neues Ergebnis selbst; der −/+-Wert folgt
-  /// ihm, damit „Sichern“ es nicht wieder überschreibt.
+  /// ihm, damit „Sichern“ es nicht wieder überschreibt. Das gilt auch, wenn
+  /// das Sheet während des Speicherns weggewischt wurde.
   Future<void> _estimateHalfLife(
     BuildContext context,
     ValueChanged<double> onChanged,
   ) async {
+    final before = model.caffeine.halfLifeHours;
     final hours = await showCaffeineHalfLifeEstimate(
       context,
-      current: model.caffeine.halfLifeHours,
+      current: before,
       onSave: model.saveCaffeineHalfLife,
     );
-    if (hours != null) onChanged(hours);
+    final saved = model.caffeine.halfLifeHours;
+    if (hours != null) {
+      onChanged(hours);
+    } else if (saved != before) {
+      onChanged(saved);
+    }
   }
 
   Future<void> _editTolerance(BuildContext context) => showGainerSheet<void>(

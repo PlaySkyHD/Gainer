@@ -6,7 +6,7 @@ Seit #709 lässt sich die Koffein-Halbwertszeit von Hand zwischen 1,5 und 10 h e
 
 ## What Changes
 
-- Reine App-Funktion `estimateCaffeineHalfLife` (`caffeine-half-life-estimate-v1`): 5 h × Rauchen 0,65 × Pille 1,5, auf 0,5 h gerundet (x,25/x,75 aufrunden), begrenzt auf 1,5–10 h; Konstanten und Quellen an einer Stelle.
+- Reine App-Funktion `CaffeineHalfLifeEstimate.estimate` (`caffeine-half-life-estimate-v1`): 5 h × Rauchen 0,65 × Pille 1,5, auf 0,5 h gerundet (x,25/x,75 aufrunden), begrenzt auf 1,5–10 h; Konstanten und Quellen an einer Stelle.
 - Im Sheet „Halbwertszeit“ der Koffein-Einstellungen unter dem −/+-Wert eine Taste „Schätzen“ (VoiceOver „Halbwertszeit schätzen“).
 - Sheet „Halbwertszeit schätzen“: Einleitung, zwei Fragen ohne Vorauswahl, Ergebnis immer mit Hinweis, aufklappbare Quellen, „Übernehmen“ (erst mit beiden Antworten) und „Abbrechen“.
 - „Übernehmen“ speichert nur die Halbwertszeit über das bestehende Profilfeld (wie eine manuelle Änderung, offline über die Outbox) und setzt den Wert im Halbwertszeit-Sheet; die Antworten bleiben nur im Speicher des offenen Sheets.

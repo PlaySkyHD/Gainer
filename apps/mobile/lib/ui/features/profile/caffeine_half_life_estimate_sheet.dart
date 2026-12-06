@@ -92,7 +92,7 @@ class _CaffeineHalfLifeEstimateSheetState
               key: const ValueKey('caffeine-estimate-cancel'),
               icon: CupertinoIcons.xmark,
               semanticLabel: 'Abbrechen',
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: _saving ? null : () => Navigator.of(context).pop(),
             ),
             trailing: GainerPillButton(
               key: const ValueKey('caffeine-estimate-apply'),

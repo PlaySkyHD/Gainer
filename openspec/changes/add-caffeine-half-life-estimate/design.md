@@ -2,7 +2,7 @@
 
 ## D1 Berechnung
 
-`estimateCaffeineHalfLife({required bool smokes, required bool oralContraceptive})` in `apps/mobile/lib/domain/models/nutrition/caffeine_half_life_estimate.dart`, neben `caffeine_settings.dart`. Rohwert = `CaffeineDefaults.halfLifeHours` × (Rauchen ? 0,65 : 1) × (Pille ? 1,5 : 1). Rundung auf das nächste Vielfache von 0,5 h mit `(x / 0,5).round() * 0,5`; Dart rundet ,5 von null weg, also x,25 → x,5 und x,75 → x+1. Danach auf `CaffeineLimits` begrenzt. Fälle: 5,0 / 3,5 / 7,5 / 5,0 h. Die Faktoren und Quellen (Primärstudien, Theophyllin-Analogie für die Kombination als schwächster Teil) stehen als Kommentar an den Konstanten; die Quellenliste für das Sheet steht in derselben Datei, damit Code und Anzeige nicht auseinanderlaufen.
+`CaffeineHalfLifeEstimate.estimate(smokes:, oralContraceptive:)` (Rundung und Begrenzung in `roundAndClamp`) in `apps/mobile/lib/domain/models/nutrition/caffeine_half_life_estimate.dart`, neben `caffeine_settings.dart`. Rohwert = `CaffeineDefaults.halfLifeHours` × (Rauchen ? 0,65 : 1) × (Pille ? 1,5 : 1). Rundung auf das nächste Vielfache von 0,5 h mit `(x / 0,5).round() * 0,5`; Dart rundet ,5 von null weg, also x,25 → x,5 und x,75 → x+1. Danach auf `CaffeineLimits` begrenzt. Fälle: 5,0 / 3,5 / 7,5 / 5,0 h. Die Faktoren und Quellen (Primärstudien, Theophyllin-Analogie für die Kombination als schwächster Teil) stehen als Kommentar an den Konstanten; die Quellenliste für das Sheet steht in derselben Datei, damit Code und Anzeige nicht auseinanderlaufen.
 
 ## D2 Einstieg
 

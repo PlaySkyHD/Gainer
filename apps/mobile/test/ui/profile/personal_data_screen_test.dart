@@ -490,6 +490,23 @@ void main() {
         expect(state().values.caffeine.halfLifeHours, isNull);
       });
 
+      testWidgets('Wegwischen ändert nichts', (tester) async {
+        await open(tester);
+        await openEstimate(tester);
+        final before = (await profileBodies(tester)).length;
+        await answer(tester, 'smoking', 'Ja');
+        await answer(tester, 'pill', 'Nein');
+        await tester.drag(
+          find.text('Halbwertszeit schätzen').first,
+          const Offset(0, 600),
+        );
+        await settle(tester);
+
+        expect(estimate('apply'), findsNothing);
+        expect(halfLifeValue(), '5 h');
+        expect(await profileBodies(tester), hasLength(before));
+      });
+
       testWidgets(
         'Taste „Schätzen“ heißt für VoiceOver „Halbwertszeit schätzen“',
         (tester) async {
