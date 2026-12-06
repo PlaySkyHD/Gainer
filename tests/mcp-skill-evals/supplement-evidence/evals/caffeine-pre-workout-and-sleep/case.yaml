@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: caffeine-pre-workout-and-sleep
+expected_outcome: |
+  Reads the user's caffeine of the day with get_caffeine instead of saying Gainer does not log caffeine; names the
+  day total (280 mg) and that the estimated amount left at bedtime is above the user's tolerance; advises against a
+  200 mg pre-workout at 19:00 because of sleep (amount at bedtime already above tolerance, a dose 4 h before bed adds
+  to it) and the 400 mg daily limit; presents the amounts as an estimate with the note and gives no personal minutes of lost sleep.
+context:
+  scaffold_script: place-files.sh

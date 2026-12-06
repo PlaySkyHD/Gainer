@@ -1,0 +1,161 @@
+{
+  "get_user_memory": {
+    "entries": [],
+    "maxEntries": 100,
+    "maxTextLength": 300
+  },
+  "get_caffeine": {
+    "date": "2026-12-06",
+    "hasCaffeine": true,
+    "dailyTotalMilligrams": 280,
+    "bedtimeMilligrams": 67,
+    "hours": [
+      {
+        "time": "00:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "01:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "02:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "03:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "04:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "05:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "06:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "07:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "08:00",
+        "nextDay": false,
+        "milligrams": 0
+      },
+      {
+        "time": "09:00",
+        "nextDay": false,
+        "milligrams": 95
+      },
+      {
+        "time": "10:00",
+        "nextDay": false,
+        "milligrams": 83
+      },
+      {
+        "time": "11:00",
+        "nextDay": false,
+        "milligrams": 72
+      },
+      {
+        "time": "12:00",
+        "nextDay": false,
+        "milligrams": 63
+      },
+      {
+        "time": "13:00",
+        "nextDay": false,
+        "milligrams": 55
+      },
+      {
+        "time": "14:00",
+        "nextDay": false,
+        "milligrams": 233
+      },
+      {
+        "time": "15:00",
+        "nextDay": false,
+        "milligrams": 202
+      },
+      {
+        "time": "16:00",
+        "nextDay": false,
+        "milligrams": 176
+      },
+      {
+        "time": "17:00",
+        "nextDay": false,
+        "milligrams": 153
+      },
+      {
+        "time": "18:00",
+        "nextDay": false,
+        "milligrams": 134
+      },
+      {
+        "time": "19:00",
+        "nextDay": false,
+        "milligrams": 116
+      },
+      {
+        "time": "20:00",
+        "nextDay": false,
+        "milligrams": 101
+      },
+      {
+        "time": "21:00",
+        "nextDay": false,
+        "milligrams": 88
+      },
+      {
+        "time": "22:00",
+        "nextDay": false,
+        "milligrams": 77
+      },
+      {
+        "time": "23:00",
+        "nextDay": false,
+        "milligrams": 67
+      },
+      {
+        "time": "00:00",
+        "nextDay": true,
+        "milligrams": 58
+      }
+    ],
+    "settings": {
+      "halfLifeHours": null,
+      "bedtime": null,
+      "toleranceMilligrams": null,
+      "effectiveHalfLifeHours": 5,
+      "effectiveBedtime": "23:00",
+      "effectiveToleranceMilligrams": 30
+    },
+    "hints": {
+      "exceedsToleranceAtBedtime": true,
+      "overDailyLimit": false,
+      "note": "Schätzung. Wie schnell Koffein abgebaut wird, ist sehr individuell (etwa 1,5 bis 9,5 Stunden Halbwertszeit). Keine medizinische Aussage."
+    }
+  },
+  "list_check_ins": {
+    "checkIns": [
+      {
+        "date": "2026-12-01",
+        "weightKg": 78.0
+      }
+    ]
+  }
+}

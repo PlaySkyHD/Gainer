@@ -39,7 +39,8 @@ Check it in five steps (Derivation) and give the verdict:
 
 ## Using Gainer data
 
-- Gainer logs kcal, protein, carbohydrate, fat, salt and fibre only. It does not log vitamins, minerals or caffeine. Say so instead of estimating micronutrient intake from logged foods.
+- Gainer logs kcal, protein, carbohydrate, fat, salt, fibre and caffeine. It does not log vitamins or minerals. Say so instead of estimating micronutrient intake from logged foods.
+- Caffeine question (dose, pre-workout, sleep): read `get_caffeine` for the day in question. It gives the day total, the estimated amount left at the user's bedtime, `exceedsToleranceAtBedtime` and `overDailyLimit`; `get_nutrition_days` shows `caffeineMilligrams` per entry for single doses, and `get_profile` the user's half-life, bedtime and tolerance. Follow the caffeine rules in `fitness-data-principles` (entries without a value are unknown, the amounts are estimates, pass on the note, sleep effects are study averages) instead of restating them here.
 - Protein question: read `get_nutrition_averages` over at least 14 days and compare with about 1.6 g/kg; days without entries are missing, not zero. Use the weight from the latest `list_check_ins` entry and name its date; if there is none, ask.
 - For mg/kg doses (caffeine, bicarbonate), use the same check-in weight.
 - Creatine loading raises scale weight by 1–2 kg. Mention this when the user reads a weight jump in `list_check_ins` right after starting creatine.
