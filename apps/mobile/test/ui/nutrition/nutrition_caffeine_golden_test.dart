@@ -6,8 +6,9 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_sheet.dart';
 
 /// Kaffee am Morgen, Espresso am Nachmittag und Restkoffein vom Vorabend:
-/// über 400 mg und zur Schlafenszeit über der Toleranz, damit beide Hinweise
-/// im Bild stehen.
+/// über 400 mg und zur Schlafenszeit über der Toleranz, damit der Über-Satz
+/// mit Symbol und der 400-mg-Hinweis im Bild stehen; der Bereich zur
+/// Schlafwirkung ist eingeklappt.
 CaffeineCurve _curve() => CaffeineCurve(
   day: const [
     (minute: 480, milligrams: 180),
@@ -15,6 +16,14 @@ CaffeineCurve _curve() => CaffeineCurve(
     (minute: 960, milligrams: 100),
   ],
   previousDay: const [(minute: 1260, milligrams: 90)],
+  settings: const CaffeineSettings(),
+);
+
+/// Ein Kaffee am Morgen: zur Schlafenszeit unter der Toleranz, damit der
+/// Unter-Satz ohne Symbol im Bild steht.
+CaffeineCurve _underCurve() => CaffeineCurve(
+  day: const [(minute: 480, milligrams: 100)],
+  previousDay: const [],
   settings: const CaffeineSettings(),
 );
 
@@ -90,6 +99,41 @@ void main() {
         find.byType(GainerSheetFrame),
         matchesGoldenFile(
           'goldens/nutrition_caffeine_sheet_${variant.name}.png',
+        ),
+      );
+    }, tags: ['golden']);
+
+    testWidgets('caffeine sheet sleep info open ${variant.name}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(390, variant.scale > 1 ? 3000 : 1700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        _app(
+          variant.brightness,
+          variant.scale,
+          CupertinoPageScaffold(
+            child: GainerSheetFrame(
+              child: CaffeineSheet(curve: _underCurve(), onOpenSettings: () {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('caffeine-sleep-info')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byKey(const ValueKey('caffeine-sleep-info-body')),
+        findsOneWidget,
+      );
+      await expectLater(
+        find.byType(GainerSheetFrame),
+        matchesGoldenFile(
+          'goldens/nutrition_caffeine_sheet_sleep_info_${variant.name}.png',
         ),
       );
     }, tags: ['golden']);

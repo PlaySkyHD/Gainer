@@ -24,9 +24,15 @@ public sealed class GainerCaffeineTools(
         "(entries with a caffeine value only), the amount left at the usual bedtime, the amount left at every full " +
         "hour from 00:00 to the end of the curve (24:00, or one hour after a bedtime past midnight; caffeine of the " +
         "evening before counts), the caffeine settings in effect (half-life, bedtime, tolerance; set_profile changes " +
-        "them) and hints: overTolerance (amount at bedtime above the tolerance), overDailyLimit (day total above the " +
-        "400 mg BfR/EFSA guideline for healthy adults) and the note. hasCaffeine is false when neither the day nor " +
-        "the day before holds caffeine. Always pass on the note: it is an estimate, not a medical statement. Defaults to today.")]
+        "them) and hints: exceedsToleranceAtBedtime (rounded amount at bedtime above the tolerance; equal is not above), " +
+        "overDailyLimit (day total above the 400 mg BfR/EFSA guideline for healthy adults) and the note. hasCaffeine is " +
+        "false when neither the day nor the day before holds caffeine. Always pass on the note: it is an estimate, not a " +
+        "medical statement. On sleep, caffeine changes on average (meta-analysis Gardiner et al. 2023, Sleep Medicine " +
+        "Reviews 69:101764): total sleep time -45 min, sleep efficiency -7 %, sleep onset latency +9 min, wake after " +
+        "sleep onset +12 min, light sleep (N1) +6.1 min, deep sleep (N3/N4) -11.4 min; coffee (107 mg) at least 8.8 h " +
+        "and a pre-workout (217.5 mg) at least 13.2 h before bed showed no shorter sleep. Call these study averages, " +
+        "never the user's personal effect, and never state personal minutes of lost sleep: the study has no per-mg " +
+        "dose response. Defaults to today.")]
     public async Task<CaffeineResult> GetCaffeine(
         [Description("Local day (YYYY-MM-DD); default today.")] DateOnly? date = null,
         CancellationToken cancellationToken = default)
@@ -71,8 +77,11 @@ public sealed record CaffeineResult(
     CaffeineSettingsResult Settings,
     CaffeineHintsResult Hints);
 
-/// <summary>The hints the app shows with the curve; <paramref name="Note"/> belongs to every answer.</summary>
-public sealed record CaffeineHintsResult(bool OverTolerance, bool OverDailyLimit, string Note);
+/// <summary>
+/// The hints the app shows with the curve. <paramref name="ExceedsToleranceAtBedtime"/> drives the app's sleep sentence
+/// (above or not above the tolerance); <paramref name="Note"/> belongs to every answer.
+/// </summary>
+public sealed record CaffeineHintsResult(bool ExceedsToleranceAtBedtime, bool OverDailyLimit, string Note);
 
 /// <summary>The rounded amount left at a full hour (local time "HH:mm"), on the next day when after midnight.</summary>
 public sealed record CaffeineHourResult(string Time, bool NextDay, int Milligrams);

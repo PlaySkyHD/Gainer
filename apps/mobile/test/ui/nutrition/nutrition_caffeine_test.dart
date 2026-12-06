@@ -1,7 +1,8 @@
 // Koffein im Ernährungstag (#709): Zeile unter dem Panel Tagesziel, Sheet mit
 // Kurve, Hinweisen und Schätzungshinweis, Weg zu den Einstellungen und die
-// Anzeige im Mengenschritt.
+// Anzeige im Mengenschritt. Tageshinweis und Bereich zur Schlafwirkung: #716.
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
@@ -11,6 +12,7 @@ import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/nutrition/caffeine_curve.dart';
+import 'package:gainer_mobile/domain/models/nutrition/caffeine_sleep.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
@@ -27,6 +29,24 @@ const _today = '2026-10-12';
 const _yesterday = '2026-10-11';
 const _row = ValueKey('nutrition-caffeine-row');
 const _chart = ValueKey('caffeine-chart');
+const _bedtimeNote = ValueKey('caffeine-bedtime-note');
+const _sleepInfo = ValueKey('caffeine-sleep-info');
+const _sleepInfoBody = ValueKey('caffeine-sleep-info-body');
+
+String _over(int mg, int tolerance) =>
+    'Zur Schlafenszeit sind voraussichtlich noch etwa $mg mg aktiv, über '
+    'deiner Toleranz von $tolerance mg. Das kann Einschlafen und Tiefschlaf '
+    'beeinträchtigen.';
+
+String _under(int mg, int tolerance) =>
+    'Zur Schlafenszeit voraussichtlich etwa $mg mg, unter deiner Toleranz '
+    'von $tolerance mg.';
+
+/// Warnsymbol im Tageshinweis.
+Finder _bedtimeWarning() => find.descendant(
+  of: find.byKey(_bedtimeNote),
+  matching: find.byIcon(CupertinoIcons.exclamationmark_triangle),
+);
 
 int _nextEntry = 100;
 
@@ -59,7 +79,8 @@ class _PreviousDayFailingRepository extends NutritionRepository {
 }
 
 /// Ernährungstag heute 10:00 mit [today] und [yesterday]; mit [personal]
-/// stehen die Koffein-Einstellungen bereit.
+/// stehen die Koffein-Einstellungen bereit. [localDate] wählt den
+/// angezeigten Tag.
 Future<NutritionViewModel> _pump(
   WidgetTester tester, {
   List<NutritionEntry> today = const [],
@@ -67,6 +88,7 @@ Future<NutritionViewModel> _pump(
   double scale = 1,
   PersonalData? personal,
   bool previousDayFails = false,
+  String localDate = _today,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
@@ -94,7 +116,7 @@ Future<NutritionViewModel> _pump(
   });
   final viewModel = NutritionViewModel(
     repository: repository,
-    localDate: _today,
+    localDate: localDate,
     personalData: personal,
   );
   addTearDown(viewModel.dispose);
@@ -229,7 +251,11 @@ void main() {
         '49 mg, Toleranz 30 mg.',
       );
       // 49 mg zur Schlafenszeit liegen über 30 mg.
-      expect(find.text(caffeineToleranceNote), findsOneWidget);
+      expect(find.text(_over(49, 30)), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(_sleepInfo)).flagsCollection.isExpanded,
+        Tristate.isFalse,
+      );
       expect(find.text(caffeineDailyLimitNote), findsNothing);
       expect(
         find.text(
@@ -282,7 +308,7 @@ void main() {
       expect(find.text(caffeineDailyLimitNote), findsOneWidget);
     });
 
-    testWidgets('Toleranz: Hinweis nur über der gerundeten Restmenge', (
+    testWidgets('Tageshinweis: über nur oberhalb der gerundeten Restmenge', (
       tester,
     ) async {
       // 150 mg um 15:00 sind um 23:00 gerundet 49 mg.
@@ -292,17 +318,159 @@ void main() {
         at15,
         settings: const CaffeineSettings(toleranceMilligrams: 50),
       );
-      expect(find.text(caffeineToleranceNote), findsNothing);
+      expect(find.text(_under(49, 50)), findsOneWidget);
+      expect(_bedtimeWarning(), findsNothing);
 
       await _pumpSheet(
         tester,
         at15,
         settings: const CaffeineSettings(toleranceMilligrams: 45),
       );
-      expect(find.text(caffeineToleranceNote), findsOneWidget);
+      expect(find.text(_over(49, 45)), findsOneWidget);
+      expect(_bedtimeWarning(), findsOneWidget);
     });
 
-    for (final scale in [1.3, 2.0]) {
+    testWidgets('60 mg bei Toleranz 30 mg: Über-Satz mit Symbol direkt unter '
+        'der Kurve', (tester) async {
+      final semantics = tester.ensureSemantics();
+      // 60 mg genau zur Schlafenszeit 23:00.
+      await _pumpSheet(tester, [(minute: 1380, milligrams: 60)]);
+
+      expect(find.text(_over(60, 30)), findsOneWidget);
+      expect(_bedtimeWarning(), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(_bedtimeNote)).dy,
+        greaterThan(tester.getBottomLeft(find.byKey(_chart)).dy),
+      );
+      expect(
+        tester.getSemantics(find.text(_over(60, 30))).label,
+        _over(60, 30),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('30 mg bei Toleranz 30 mg: Gleichstand zählt als unter', (
+      tester,
+    ) async {
+      await _pumpSheet(tester, [(minute: 1380, milligrams: 30)]);
+
+      expect(find.text(_under(30, 30)), findsOneWidget);
+      expect(_bedtimeWarning(), findsNothing);
+    });
+
+    testWidgets('gestern: „rechnerisch“ in der Vergangenheit', (tester) async {
+      final viewModel = await _pump(
+        tester,
+        yesterday: [_drink('Kaffee', caffeine: 150)],
+        localDate: _yesterday,
+      );
+      expect(viewModel.caffeineDayIsPast, isTrue);
+      await _openSheet(tester);
+
+      expect(
+        find.text(
+          'Zur Schlafenszeit waren rechnerisch noch etwa 49 mg aktiv, über '
+          'deiner Toleranz von 30 mg. Das konnte Einschlafen und Tiefschlaf '
+          'beeinträchtigen.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('voraussichtlich'), findsNothing);
+    });
+
+    testWidgets('Schlafwirkung: eingeklappt, auf- und zuklappbar, bei jedem '
+        'Öffnen wieder eingeklappt', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, today: [_drink('Kaffee', caffeine: 150)]);
+      await _openSheet(tester);
+      Tristate expanded() => tester
+          .getSemantics(find.byKey(_sleepInfo))
+          .flagsCollection
+          .isExpanded;
+
+      expect(find.byKey(_sleepInfoBody), findsNothing);
+      expect(expanded(), Tristate.isFalse);
+
+      await tester.ensureVisible(find.byKey(_sleepInfo));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_sleepInfo));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_sleepInfoBody), findsOneWidget);
+      expect(expanded(), Tristate.isTrue);
+      for (final text in [
+        'Gesamtschlafzeit −45 min',
+        'Schlafeffizienz −7 %',
+        'Einschlaflatenz +9 min',
+        'Wachzeit nach dem Einschlafen +12 min',
+        'Leichter Schlaf (N1) +6,1 min',
+        'Tiefschlaf (N3/N4) −11,4 min',
+        'Kaffee (107 mg): etwa 9 Stunden',
+        'Pre-Workout (217,5 mg): etwa 13 Stunden',
+        'Durchschnittswerte aus Studien, nicht deine persönliche Wirkung.',
+        'Quelle: Gardiner et al. (2023), Sleep Medicine Reviews.',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      // Der Bereich steht zwischen Tageshinweis und Schätzungshinweis.
+      final top = tester.getTopLeft(find.byKey(_sleepInfo)).dy;
+      expect(
+        top,
+        greaterThan(tester.getBottomLeft(find.byKey(_bedtimeNote)).dy),
+      );
+      expect(
+        tester.getBottomLeft(find.byKey(_sleepInfoBody)).dy,
+        lessThan(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('caffeine-estimate-note')))
+              .dy,
+        ),
+      );
+
+      await tester.tap(find.byKey(_sleepInfo));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_sleepInfoBody), findsNothing);
+      expect(expanded(), Tristate.isFalse);
+
+      // Aufklappen, Sheet schließen und neu öffnen: wieder eingeklappt.
+      await tester.tap(find.byKey(_sleepInfo));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(CaffeineSheet))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(CaffeineSheet), findsNothing);
+      await _openSheet(tester);
+      expect(find.byKey(_sleepInfoBody), findsNothing);
+      expect(expanded(), Tristate.isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets('keine persönliche Minutenangabe außerhalb der Studienwerte', (
+      tester,
+    ) async {
+      for (final past in [false, true]) {
+        for (final mg in [10.0, 30.0, 90.0]) {
+          final sentence = caffeineBedtimeSentence(
+            milligrams: mg.round(),
+            toleranceMilligrams: 30,
+            past: past,
+          );
+          expect(sentence.text, isNot(contains('min')));
+          expect(sentence.text, isNot(contains('Stunde')));
+        }
+      }
+      await _pumpSheet(tester, [(minute: 1380, milligrams: 90)]);
+      final texts = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(CaffeineSheet),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((text) => text.data ?? '')
+          .where((text) => text.contains('min'));
+      expect(texts, isEmpty);
+    });
+
+    for (final scale in [1.3, 1.5, 2.0]) {
       testWidgets('Textgröße $scale: alles erreichbar, nichts läuft über', (
         tester,
       ) async {
@@ -320,7 +488,8 @@ void main() {
           matching: find.byType(Scrollable),
         );
         for (final key in const [
-          ValueKey('caffeine-tolerance-note'),
+          ValueKey('caffeine-bedtime-note'),
+          ValueKey('caffeine-sleep-info'),
           ValueKey('caffeine-daily-limit-note'),
           ValueKey('caffeine-estimate-note'),
           ValueKey('caffeine-settings'),
@@ -335,6 +504,19 @@ void main() {
         }
         await tester.tap(find.byKey(const ValueKey('caffeine-settings')));
         expect(opened, 1);
+
+        // Ausgeklappt bleibt jede Zeile per Scrollen erreichbar.
+        await tester.scrollUntilVisible(
+          find.byKey(_sleepInfo),
+          -120,
+          scrollable: scroll,
+        );
+        await tester.tap(find.byKey(_sleepInfo));
+        await tester.pumpAndSettle();
+        final source = find.text(CaffeineSleepInfo.source);
+        await tester.scrollUntilVisible(source, 120, scrollable: scroll);
+        expect(source, findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
     }
 
@@ -359,6 +541,11 @@ void main() {
       await settle(tester);
       await _openSheet(tester);
 
+      // Der Bereich zur Schlafwirkung schiebt die Zeile nach unten.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('caffeine-settings')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('caffeine-settings')));
       await settle(tester);
       expect(find.byType(CaffeineSettingsScreen), findsOneWidget);
@@ -386,7 +573,7 @@ void main() {
         tester.getSemantics(find.byKey(_chart)).label,
         contains('Toleranz 50 mg'),
       );
-      expect(find.text(caffeineToleranceNote), findsNothing);
+      expect(find.text(_under(49, 50)), findsOneWidget);
       semantics.dispose();
     });
   });
