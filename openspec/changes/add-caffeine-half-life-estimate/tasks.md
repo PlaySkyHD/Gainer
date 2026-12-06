@@ -4,7 +4,7 @@
 
 - [x] 1.1 `estimateCaffeineHalfLife` mit Konstanten, Quellenkommentar und Quellenliste (D1); Unit-Test der vier Fälle, Rundung (x,25/x,75) und Begrenzung.
 - [x] 1.2 Sheet „Halbwertszeit schätzen“ und Taste „Schätzen“ im Halbwertszeit-Sheet (D2, D3); Widget-Tests: „Übernehmen“ erst mit beiden Antworten, Übernehmen setzt −/+-Wert und speichert nur das Halbwertszeit-Feld, gleicher Wert ohne Speichern, Abbrechen ändert nichts, Antworten nach erneutem Öffnen leer, Quellen erreichbar, VoiceOver-Labels.
-- [ ] 1.3 Goldens des Sheets bei Textgröße 1 und 2 (hell, dunkel) über `goldens.yml`.
+- [x] 1.3 Goldens des Sheets bei Textgröße 1 und 2 (hell, dunkel) über `goldens.yml`.
 
 ## 2. Abschluss
 
