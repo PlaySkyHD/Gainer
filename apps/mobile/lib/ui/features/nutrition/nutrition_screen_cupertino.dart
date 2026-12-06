@@ -2481,8 +2481,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       brand: food.brand,
       amountGrams: amountGrams,
       per100Grams: food.per100Grams,
-      pieceGrams: food.pieceGrams,
-      pieceCount: pieces,
+      pieces: (grams: food.pieceGrams, count: pieces),
       localTime: localTime,
       feedback: feedback,
     ),
@@ -2854,9 +2853,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
           context,
           key: ValueKey('day-template-entry-${entry.entryId}'),
           title: entry.productName,
-          amountGrams: entry.amountGrams,
-          pieceCount: entry.pieceCount,
-          brand: entry.brand,
+          subtitle: _entryRowSubtitle(
+            entry.amountGrams,
+            entry.pieceCount,
+            entry.brand,
+          ),
           kilocalories: entry.totals.kilocalories,
         ),
       ),
@@ -2980,8 +2981,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                   routeContext,
                   c,
                   entry,
-                  meal,
-                  time: time,
+                  (meal: meal, time: time),
                   refresh: () => setRouteState(() {}),
                   onMealChanged: (selected) =>
                       setRouteState(() => meal = selected),
@@ -3050,8 +3050,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     BuildContext routeContext,
     _EntryEditControllers c,
     NutritionEntry entry,
-    NutritionMeal meal, {
-    required NutritionTime? time,
+    ({NutritionMeal meal, NutritionTime? time}) placement, {
     required VoidCallback refresh,
     required ValueChanged<NutritionMeal> onMealChanged,
     required ValueChanged<NutritionTime> onTimeChanged,
@@ -3066,7 +3065,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         GainerListRow(
           key: const ValueKey('nutrition-edit-meal'),
           title: 'Mahlzeit',
-          value: _mealName(meal),
+          value: _mealName(placement.meal),
           showChevron: true,
           onTap: () async {
             final selected = await _chooseMealValue();
@@ -3077,7 +3076,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         // Standardzeit seiner Mahlzeit, die der Server ihm gibt.
         _EntryTimeRow(
           key: const ValueKey('nutrition-edit-time'),
-          value: time,
+          value: placement.time,
           fallback: NutritionTime.defaultFor(entry.meal),
           onChanged: onTimeChanged,
         ),
@@ -3334,9 +3333,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
           context,
           key: ValueKey('meal-component-${component.componentId}'),
           title: component.name,
-          amountGrams: component.amountGrams,
-          pieceCount: component.pieceCount,
-          brand: component.brand,
+          subtitle: _entryRowSubtitle(
+            component.amountGrams,
+            component.pieceCount,
+            component.brand,
+          ),
           kilocalories: component.totals.kilocalories,
         ),
       ),
@@ -3754,8 +3755,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
             saltGrams: _nullable(_salt.text),
             fiberGrams: _nullable(_fiber.text),
           ),
-          pieceGrams: _nullable(_pieceGrams.text),
-          pieceCount: _nullable(_pieceCount.text),
+          pieces: (
+            grams: _nullable(_pieceGrams.text),
+            count: _nullable(_pieceCount.text),
+          ),
           feedback: NutritionAddFeedback(undoable: _addingMultiple),
         );
         if (!mounted) return;
@@ -5466,11 +5469,13 @@ class _MealSection extends StatelessWidget {
         context,
         key: ValueKey('nutrition-entry-${entry.entryId}'),
         title: entry.productName,
-        amountGrams: entry.amountGrams,
-        pieceCount: entry.pieceCount,
-        brand: entry.brand,
+        subtitle: _entryRowSubtitle(
+          entry.amountGrams,
+          entry.pieceCount,
+          entry.brand,
+          localTime: entry.localTime,
+        ),
         kilocalories: entry.totals.kilocalories,
-        localTime: entry.localTime,
       ),
     ),
   );

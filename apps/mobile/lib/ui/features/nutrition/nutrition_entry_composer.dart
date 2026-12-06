@@ -143,18 +143,11 @@ bool _largeText(BuildContext context, [double threshold = 1.15]) =>
 GainerListRow _entryListRow(
   BuildContext context, {
   required String title,
-  required double amountGrams,
-  required double? pieceCount,
-  required String? brand,
+  required String subtitle,
   required double kilocalories,
-  NutritionTime? localTime,
   Key? key,
 }) {
   final kcal = '${_fmtKcal(kilocalories)} kcal';
-  final subtitle = [
-    ?localTime?.format(),
-    _entrySubtitle(amountGrams, pieceCount, brand),
-  ].join(' · ');
   if (_largeText(context, 1.5)) {
     return GainerListRow(
       key: key,
@@ -171,6 +164,17 @@ GainerListRow _entryListRow(
     prominent: true,
   );
 }
+
+/// Untertitel einer Eintragszeile: Uhrzeit (nur Tagebuch), Menge und Marke.
+String _entryRowSubtitle(
+  double amountGrams,
+  double? pieceCount,
+  String? brand, {
+  NutritionTime? localTime,
+}) => [
+  ?localTime?.format(),
+  _entrySubtitle(amountGrams, pieceCount, brand),
+].join(' · ');
 
 /// Filter der Suche: Segment, bei großer Schrift Auswahl-Chips, die
 /// umbrechen dürfen.
