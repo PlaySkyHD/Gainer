@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
+import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/strava/strava_service.dart';
 import '../../../data/repositories/sync/data_export_service.dart';
@@ -148,6 +149,7 @@ class MobileShell extends StatelessWidget {
                 activeWorkout: account.activeWorkout,
                 cardio: _cardioOf(account),
                 onOpenCalendarDay: model.openCalendarDay,
+                weekReview: _weekReviewOf(account),
               ),
               MobileArea.nutrition => NutritionScreen(
                 viewModel: account.nutritionViewModel,
@@ -204,6 +206,7 @@ class MobileShell extends StatelessWidget {
                 personalData: account.personalData,
                 onOpenPersonalData: () =>
                     openPersonalData(context, account.personalData),
+                weekReview: _weekReviewOf(account),
               ),
               MobileArea.more => _MoreScreen(
                 controller: controller,
@@ -216,6 +219,14 @@ class MobileShell extends StatelessWidget {
     );
   }
 }
+
+/// Wochenrückschau aus den lokalen Daten des Kontos.
+WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
+  training: account.training,
+  nutrition: account.nutritionViewModel.repository,
+  body: account.bodyViewModel.repository,
+  cardio: account.cardio,
+);
 
 CardioFeature _cardioOf(AccountScope account) => CardioFeature(
   repository: account.cardio,

@@ -11,7 +11,7 @@
     "Rundung: averageKilocalories, averageProteinGrams, averageSteps, averageMilliliters ganzzahlig, Hälfte weg von null. Übrige Zahlen werden auf 2 Nachkommastellen verglichen.",
     "Sätze (summary; Minus U+2212; Zahlen ohne Tausenderpunkt, Dezimalkomma, Gewicht ohne Nachkommanull, z. B. −1 kg): 1. Training: '{n} von {Ziel} Trainingstagen' (Ziel 1: 'Trainingstag'), ohne Ziel '{n} Trainingstage' (1: '1 Trainingstag'); dann ', Volumen +x %' / ', Volumen −x %' / ', Volumen wie Vorwoche' (nur mit Änderung); dann ', 1 neuer Rekord' / ', k neue Rekorde' (k ≥ 1); Punkt.",
     "2. Ernährung: 'Kalorienziel an x von y Tagen' (y ≥ 1), sonst '{n} von 7 Tagen erfasst'; dann ', Protein an x von y' (y ≥ 1); Punkt.",
-    "3. Gewicht: mit changeKg 'Gewicht {+v|−v} {Einheit} zur Vorwoche' mit v = |changeKg| in weightUnit (1 kg = 2,2046226218 lb) auf 0,1 gerundet (Hälfte weg von null), bei 0 'Gewicht unverändert zur Vorwoche'; mit goal ', {Statuswort}'; Punkt. Ohne changeKg, aber mit goal: 'Körperziel: {Statuswort}.' Statuswort: OnTrack 'auf Kurs' (maintain 'stabil'), TooSlow 'zu langsam' (ohne Zieldatum 'kaum Bewegung'), WrongDirection 'falsche Richtung' (maintain 'entfernt sich'), Reached 'Ziel erreicht', InsufficientData 'zu wenig Messungen'."
+    "3. Gewicht: mit changeKg 'Gewicht {+v|−v} {Einheit} zur Vorwoche' mit v = |changeKg| in weightUnit (Einheit kg oder lbs; 1 kg = 2,2046226218 lbs) auf 0,1 gerundet (Hälfte weg von null), bei 0 'Gewicht unverändert zur Vorwoche'; mit goal ', {Statuswort}'; Punkt. Ohne changeKg, aber mit goal: 'Körperziel: {Statuswort}.' Statuswort: OnTrack 'auf Kurs' (maintain 'stabil'), TooSlow 'zu langsam' (ohne Zieldatum 'kaum Bewegung'), WrongDirection 'falsche Richtung' (maintain 'entfernt sich'), Reached 'Ziel erreicht', InsufficientData 'zu wenig Messungen'."
   ],
   "cases": [
     {
@@ -957,7 +957,7 @@
         "water": null,
         "summary": [
           "2 Trainingstage, Volumen +140 %, 3 neue Rekorde.",
-          "Gewicht −1,1 lb zur Vorwoche."
+          "Gewicht −1,1 lbs zur Vorwoche."
         ]
       }
     },

@@ -6,6 +6,7 @@ import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
+import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
@@ -28,6 +29,9 @@ import '../training/training_schedule_sheet.dart';
 import '../training/training_statistics_view_model.dart'
     show readStatisticsWeightUnit;
 import '../training/workout_screen.dart';
+import '../week_review/week_review_card.dart';
+import '../week_review/week_review_sheet.dart';
+import '../week_review/week_review_view_model.dart';
 import 'calendar_day_view.dart';
 import 'calendar_format.dart';
 import 'calendar_month_grid.dart';
@@ -58,6 +62,7 @@ class CalendarScreen extends StatefulWidget {
     this.refresh,
     this.personalData,
     this.onOpenPersonalData,
+    this.weekReview,
     this.clock,
     super.key,
   });
@@ -113,6 +118,9 @@ class CalendarScreen extends StatefulWidget {
   final PersonalData? personalData;
   final VoidCallback? onOpenPersonalData;
 
+  /// Daten der Wochenrückschau; ohne Wert fehlt die Karte „Deine Woche“.
+  final WeekReviewSource? weekReview;
+
   /// Uhr für die Dauer im Hintergrund; Tests setzen sie. Standard:
   /// [DateTime.now].
   final DateTime Function()? clock;
@@ -128,6 +136,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
     nutrition: widget.nutrition,
   );
   late final AppLifecycleListener _lifecycle;
+
+  /// Karte „Deine Woche“; null ohne [CalendarScreen.weekReview].
+  late final WeekReviewViewModel? _weekReview = switch (widget.weekReview) {
+    final source? => WeekReviewViewModel(
+      source: source,
+      // Heute wie der Kalender: aus der Uhr der Trainingsdaten.
+      clock: () => widget.training.nowUtc().toLocal(),
+    ),
+    null => null,
+  };
   Timer? _midnight;
   bool _wasVisible = true;
 
@@ -199,6 +217,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _lifecycle.dispose();
     _midnight?.cancel();
     _viewModel.dispose();
+    _weekReview?.dispose();
     super.dispose();
   }
 
@@ -211,6 +230,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _refreshSteps(),
     _refreshBodyComposition(),
     _refreshGoal(),
+    ?_weekReview?.load(),
   ]);
 
   /// Liest das lokal gesicherte Ziel. Ein Fehler lässt das Ziel des
@@ -547,6 +567,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
         const SizedBox(height: GainerSpacing.m),
       ],
+      if (_weekReview case final review?)
+        _weekReviewCard(review, model.selected),
       if (projection == null || day == null)
         if (model.isLoading)
           const Center(child: CupertinoActivityIndicator())
@@ -578,6 +600,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
     ];
   }
+
+  /// Karte „Deine Woche“ über den Tagespanels von heute, solange die
+  /// Vorwoche Daten hat und auf diesem Gerät nicht gesehen wurde.
+  Widget _weekReviewCard(WeekReviewViewModel review, LocalDay selected) =>
+      ListenableBuilder(
+        listenable: review,
+        builder: (context, _) {
+          if (!review.showCardOn(selected)) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: GainerSpacing.m),
+            child: WeekReviewCard(
+              model: review,
+              onOpen: () => showWeekReviewSheet(context, review),
+              onDismiss: () {
+                GainerHaptics.selection();
+                review.markSeen();
+              },
+            ),
+          );
+        },
+      );
 
   /// Öffnet den Check-in des gewählten Tages, ersatzweise den Körper-Tab;
   /// null, wenn es keins von beiden gibt.

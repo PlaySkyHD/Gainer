@@ -27,7 +27,7 @@ Die Bausteine existieren in App und Server mit gemeinsamen Fixtures: Verlauf (`T
 - **Cardio**: nicht gelöschte Einheiten der Woche, `sessions`, `totalMinutes` = (Sekunden + 30) / 60 ganzzahlig, `targetMinutes` ebenso aus der Summe von `CardioAnalysis.TimeInZone`.
 - **Schritte**: je Tag der höhere Wert aus Tagesaktivität und Check-in-Schritten (0 ist ein Wert), `averageSteps` gerundet, `days`.
 - **Wasser**: je Tag die gespeicherte Menge (0 ist ein Wert), `averageMilliliters` gerundet, `days`.
-- **Rundung**: ganzzahlige Durchschnitte kaufmännisch (Hälfte weg von null). Gewicht wird erst für die Anzeige in die Kontoeinheit umgerechnet (1 kg = 2,2046226218 lb) und auf 0,1 gerundet.
+- **Rundung**: ganzzahlige Durchschnitte kaufmännisch (Hälfte weg von null). Gewicht wird erst für die Anzeige in die Kontoeinheit umgerechnet (Einheit kg oder lbs, 1 kg = 2,2046226218 lbs) und auf 0,1 gerundet.
 
 ### Sätze
 
@@ -43,8 +43,14 @@ Minuszeichen ist U+2212, Zahlen deutsch formatiert.
 
 - `computeWeekReview` in `apps/mobile/lib/domain/models/insights/week_review.dart`, Eingaben aus den lokalen Repositories; ein View-Model lädt sie beim Anzeigen neu (wie „Offline und Aktualität“).
 - Erste Woche mit Daten = Montag des frühesten Tages mit Training, Ernährungseintrag, Gewicht, Cardio, Schritten oder Wasser.
-- Merker „zuletzt gesehene Woche“ als Datum in den reinen Telefon-Einstellungen; Abmelden löscht ihn mit den übrigen lokalen Daten.
+- Merker „zuletzt gesehene Woche“ als Datum in den reinen Telefon-Einstellungen, wie diese je Konto auf dem Gerät getrennt und nicht synchronisiert; er bleibt wie die übrigen lokalen Daten des Kontos beim Abmelden erhalten (lokale Profile bleiben bestehen) und ist für ein anderes Konto unsichtbar.
 - Karte ohne Satz (nur Cardio, Schritte oder Wasser): Die Karte zeigt „Cardio, Schritte und Wasser ansehen“ statt einer leeren Zeile.
+
+- Öffnen des Sheets aus der Statistik setzt den Merker ebenfalls; die Karte erscheint in dieser Woche dann nicht mehr.
+- Die Statistikzeile erscheint, sobald die erste Woche mit Daten die Vorwoche oder früher ist.
+- Eine Woche ohne Daten zeigt im Sheet nur „Keine Einträge in dieser Woche“, ohne die sechs Abschnitte.
+- Der Zeitraum nennt das Jahr nur, wenn die Woche in einem anderen Jahr endet als heute.
+- Das Sheet hat eine feste Höhe von 90 %, damit es beim Blättern nicht springt; der Inhalt scrollt.
 
 ### Server
 

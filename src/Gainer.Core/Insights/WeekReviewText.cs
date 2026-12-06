@@ -91,7 +91,7 @@ public static class WeekReviewText
         return unit == ProfileWeightUnit.Lb ? kilograms * poundsPerKilogram : kilograms;
     }
 
-    private static string UnitLabel(ProfileWeightUnit unit) => unit == ProfileWeightUnit.Lb ? "lb" : "kg";
+    private static string UnitLabel(ProfileWeightUnit unit) => unit == ProfileWeightUnit.Lb ? "lbs" : "kg";
 
     private static string Number(decimal value) =>
         value.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',');

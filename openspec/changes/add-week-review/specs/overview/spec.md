@@ -4,7 +4,7 @@
 
 ### Requirement: Karte Deine Woche
 
-Die Übersicht SHALL nur für heute als erste Karte „Deine Woche“ mit Zeitraum der Vorwoche und Zusammenfassung (höchstens drei Zeilen) zeigen, von Montag bis Sonntag, wenn die Vorwoche Daten hat und diese Woche auf dem Gerät weder geöffnet noch per × geschlossen wurde. Tippen MUST das Sheet „Wochenrückschau“ öffnen. Der Merker MUST lokal je Gerät liegen und beim Abmelden gelöscht werden.
+Die Übersicht SHALL nur für heute als erste Karte „Deine Woche“ mit Zeitraum der Vorwoche und Zusammenfassung (höchstens drei Zeilen) zeigen, von Montag bis Sonntag, wenn die Vorwoche Daten hat und diese Woche auf dem Gerät weder geöffnet noch per × geschlossen wurde. Tippen MUST das Sheet „Wochenrückschau“ öffnen. Der Merker MUST lokal je Gerät und Konto liegen und DARF NICHT synchronisiert werden.
 
 #### Scenario: Montag
 - **GIVEN** die Vorwoche hat Trainings

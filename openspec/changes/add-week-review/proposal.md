@@ -18,7 +18,7 @@ Non-Goals: Push- oder lokale Benachrichtigungen, KI-Text, laufende Woche, gespei
 
 Breaking Changes: keine. Kein neuer App-Endpunkt, keine Migration, keine Sync-Änderung.
 
-Security: Das MCP-Tool liest nur Daten des angemeldeten Nutzers (Nutzer aus der Sitzung, Test mit zwei Nutzern). Der lokale Merker enthält nur ein Datum, wird nicht synchronisiert und beim Abmelden mit den übrigen lokalen Daten gelöscht.
+Security: Das MCP-Tool liest nur Daten des angemeldeten Nutzers (Nutzer aus der Sitzung, Test mit zwei Nutzern). Der lokale Merker enthält nur ein Datum, wird nicht synchronisiert und liegt wie die übrigen lokalen Daten je Konto getrennt.
 
 ## Capabilities
 

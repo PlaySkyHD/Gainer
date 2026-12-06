@@ -6,6 +6,7 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_body_composition_sync.dart';
 import 'package:gainer_mobile/data/repositories/health/health_steps_sync.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
+import 'package:gainer_mobile/data/repositories/insights/week_review_source.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
@@ -221,6 +222,14 @@ class CalendarHarness {
     resetClock();
   }
 
+  /// Wochenrückschau aus den lokalen Daten dieses Harness.
+  LocalWeekReviewSource weekReview() => LocalWeekReviewSource(
+    training: repository,
+    nutrition: nutrition,
+    body: body,
+    cardio: cardio,
+  );
+
   Future<void> dispose() => training.dispose();
 }
 
@@ -346,6 +355,7 @@ Future<void> pumpCalendar(
   Widget Function(Widget calendar)? wrap,
   DateTime Function()? clock,
   ActiveWorkoutController? activeWorkout,
+  WeekReviewSource? weekReview,
 }) async {
   final active = activeWorkout ?? ActiveWorkoutController(harness.repository);
   if (activeWorkout == null) addTearDown(active.dispose);
@@ -365,6 +375,7 @@ Future<void> pumpCalendar(
     isVisible: isVisible,
     takeRequestedDay: takeRequestedDay,
     refresh: refresh,
+    weekReview: weekReview,
     clock: clock,
   );
   await tester.pumpWidget(
