@@ -154,6 +154,7 @@ class ApiFoodProduct {
     this.saltGramsPer100Grams,
     this.servingGrams,
     this.fiberGramsPer100Grams,
+    this.caffeineMilligramsPer100Grams,
   });
 
   final String barcode;
@@ -168,6 +169,9 @@ class ApiFoodProduct {
 
   /// Fehlt bei älteren Servern.
   final double? fiberGramsPer100Grams;
+
+  /// Koffein in mg pro 100 g; fehlt bei älteren Servern und ohne Angabe.
+  final double? caffeineMilligramsPer100Grams;
 
   /// Portionsgröße in Gramm (z. B. ein Ei); dient als Stückgewicht.
   final double? servingGrams;
@@ -196,6 +200,10 @@ class ApiFoodProduct {
       saltGramsPer100Grams: _nullableDouble(json, 'saltGramsPer100Grams'),
       servingGrams: _nullableDouble(json, 'servingGrams'),
       fiberGramsPer100Grams: _nullableDouble(json, 'fiberGramsPer100Grams'),
+      caffeineMilligramsPer100Grams: _nullableDouble(
+        json,
+        'caffeineMilligramsPer100Grams',
+      ),
       qualityIndicators: indicators.cast<String>(),
       retrievedAtUtc: DateTime.parse(_requiredString(json, 'retrievedAtUtc'))
           .toUtc(),

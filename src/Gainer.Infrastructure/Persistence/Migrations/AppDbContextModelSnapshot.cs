@@ -532,6 +532,14 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<decimal?>("CaffeineMilligrams")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("CaffeineMilligramsPerBasis")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
                     b.Property<decimal?>("CarbohydrateGrams")
                         .HasPrecision(9, 2)
                         .HasColumnType("numeric(9,2)");
@@ -625,6 +633,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_nutrition_day_template_entries_basis", "\"BasisGrams\" > 0 AND \"KilocaloriesPerBasis\" >= 0");
 
+                            t.HasCheckConstraint("CK_nutrition_day_template_entries_caffeine", "(\"CaffeineMilligrams\" IS NULL OR \"CaffeineMilligrams\" >= 0) AND (\"CaffeineMilligramsPerBasis\" IS NULL OR \"CaffeineMilligramsPerBasis\" >= 0)");
+
                             t.HasCheckConstraint("CK_nutrition_day_template_entries_meal", "\"Meal\" IN ('Breakfast', 'Lunch', 'Dinner', 'Snacks')");
 
                             t.HasCheckConstraint("CK_nutrition_day_template_entries_name", "length(trim(\"ProductName\")) > 0");
@@ -659,6 +669,14 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<string>("Brand")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
+
+                    b.Property<decimal?>("CaffeineMilligrams")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("CaffeineMilligramsPerBasis")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<decimal?>("CarbohydrateGrams")
                         .HasPrecision(9, 2)
@@ -759,6 +777,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_nutrition_entries_basis", "\"BasisGrams\" > 0 AND \"KilocaloriesPerBasis\" >= 0");
 
                             t.HasCheckConstraint("CK_nutrition_entries_basis_macros", "(\"ProteinGramsPerBasis\" IS NULL OR \"ProteinGramsPerBasis\" >= 0) AND (\"CarbohydrateGramsPerBasis\" IS NULL OR \"CarbohydrateGramsPerBasis\" >= 0) AND (\"FatGramsPerBasis\" IS NULL OR \"FatGramsPerBasis\" >= 0)");
+
+                            t.HasCheckConstraint("CK_nutrition_entries_caffeine", "(\"CaffeineMilligrams\" IS NULL OR \"CaffeineMilligrams\" >= 0) AND (\"CaffeineMilligramsPerBasis\" IS NULL OR \"CaffeineMilligramsPerBasis\" >= 0)");
 
                             t.HasCheckConstraint("CK_nutrition_entries_fiber", "(\"FiberGrams\" IS NULL OR \"FiberGrams\" >= 0) AND (\"FiberGramsPerBasis\" IS NULL OR \"FiberGramsPerBasis\" >= 0)");
 
@@ -1043,6 +1063,14 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<decimal?>("CaffeineMilligrams")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("CaffeineMilligramsPer100Grams")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
                     b.Property<decimal?>("CarbohydrateGrams")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
@@ -1131,6 +1159,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_reusable_meal_components_basis", "\"BasisGrams\" > 0");
 
+                            t.HasCheckConstraint("CK_reusable_meal_components_caffeine", "(\"CaffeineMilligrams\" IS NULL OR \"CaffeineMilligrams\" >= 0) AND (\"CaffeineMilligramsPer100Grams\" IS NULL OR (\"CaffeineMilligramsPer100Grams\" >= 0 AND \"CaffeineMilligramsPer100Grams\" <= 100000))");
+
                             t.HasCheckConstraint("CK_reusable_meal_components_fiber", "(\"FiberGrams\" IS NULL OR \"FiberGrams\" >= 0) AND (\"FiberGramsPer100Grams\" IS NULL OR (\"FiberGramsPer100Grams\" >= 0 AND \"FiberGramsPer100Grams\" <= 100))");
 
                             t.HasCheckConstraint("CK_reusable_meal_components_kcal", "\"Kilocalories\" >= 0 AND \"KilocaloriesPer100Grams\" >= 0");
@@ -1194,6 +1224,16 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("date");
 
+                    b.Property<TimeOnly?>("CaffeineBedtime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<decimal?>("CaffeineHalfLifeHours")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("numeric(3,1)");
+
+                    b.Property<int?>("CaffeineToleranceMilligrams")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1237,9 +1277,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_user_profiles_birth_date", "\"BirthDate\" IS NULL OR \"BirthDate\" >= DATE '1900-01-01'");
 
+                            t.HasCheckConstraint("CK_user_profiles_caffeine_bedtime", "\"CaffeineBedtime\" IS NULL OR extract(second from \"CaffeineBedtime\") = 0");
+
+                            t.HasCheckConstraint("CK_user_profiles_caffeine_half_life", "\"CaffeineHalfLifeHours\" IS NULL OR (\"CaffeineHalfLifeHours\" >= 1.5 AND \"CaffeineHalfLifeHours\" <= 10 AND mod(\"CaffeineHalfLifeHours\" * 2, 1) = 0)");
+
+                            t.HasCheckConstraint("CK_user_profiles_caffeine_tolerance", "\"CaffeineToleranceMilligrams\" IS NULL OR (\"CaffeineToleranceMilligrams\" >= 0 AND \"CaffeineToleranceMilligrams\" <= 200 AND \"CaffeineToleranceMilligrams\" % 5 = 0)");
+
                             t.HasCheckConstraint("CK_user_profiles_height", "\"HeightCm\" IS NULL OR (\"HeightCm\" >= 100 AND \"HeightCm\" <= 250)");
 
-                            t.HasCheckConstraint("CK_user_profiles_initialized_fields", "\"InitializedFields\" >= 0 AND \"InitializedFields\" <= 63");
+                            t.HasCheckConstraint("CK_user_profiles_initialized_fields", "\"InitializedFields\" >= 0 AND \"InitializedFields\" <= 511");
 
                             t.HasCheckConstraint("CK_user_profiles_max_heart_rate", "\"MaxHeartRateBpm\" IS NULL OR (\"MaxHeartRateBpm\" >= 100 AND \"MaxHeartRateBpm\" <= 250)");
 

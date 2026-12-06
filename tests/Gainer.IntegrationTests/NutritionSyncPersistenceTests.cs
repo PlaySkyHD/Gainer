@@ -527,6 +527,101 @@ public sealed class NutritionSyncPersistenceTests
     }
 
     [TestMethod]
+    public async Task CaffeineIsStoredPerEntryAndComponentWhileOlderPayloadsStayEmpty()
+    {
+        (string connectionString, Guid user, Guid otherUser) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        Guid dayId = Guid.NewGuid();
+        ProcessSyncMutationCommand saveDay = Command(
+            Guid.NewGuid(), client, 1, "saveNutritionDay", dayId, 0,
+            new
+            {
+                nutritionDayId = dayId,
+                localDate = new DateOnly(2026, 12, 6),
+                baseVersion = 0,
+                entries = new object[]
+                {
+                    new
+                    {
+                        entryId = Guid.NewGuid(),
+                        meal = "Breakfast",
+                        position = 0,
+                        productName = "Espresso",
+                        amountGrams = 60m,
+                        kilocaloriesPer100Grams = 2m,
+                        proteinGramsPer100Grams = 0m,
+                        carbohydrateGramsPer100Grams = 0m,
+                        fatGramsPer100Grams = 0m,
+                        localTime = "07:30",
+                        caffeineMilligramsPer100Grams = 133m,
+                    },
+                    // An app without caffeine sends no key at all.
+                    new
+                    {
+                        entryId = Guid.NewGuid(),
+                        meal = "Breakfast",
+                        position = 1,
+                        productName = "Brot",
+                        amountGrams = 50m,
+                        kilocaloriesPer100Grams = 250m,
+                        proteinGramsPer100Grams = 8m,
+                        carbohydrateGramsPer100Grams = 48m,
+                        fatGramsPer100Grams = 2m,
+                    },
+                },
+            });
+        Guid mealId = Guid.NewGuid();
+        ProcessSyncMutationCommand saveMeal = SmartCommand(
+            Guid.NewGuid(), client, 2, "saveReusableMeal", "ReusableMeal", mealId, 0,
+            new
+            {
+                reusableMealId = mealId,
+                baseVersion = 0,
+                name = "Cola und Kekse",
+                standardPortion = 1m,
+                components = new object[]
+                {
+                    new { componentId = Guid.NewGuid(), position = 0, name = "Cola", amountGrams = 330m, kilocaloriesPer100Grams = 42m, caffeineMilligramsPer100Grams = 10m },
+                    new { componentId = Guid.NewGuid(), position = 1, name = "Kekse", amountGrams = 30m, kilocaloriesPer100Grams = 480m },
+                },
+            });
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(context, user).ProcessAsync(saveDay, TestContext.CancellationToken);
+            _ = await Processor(context, user).ProcessAsync(saveMeal, TestContext.CancellationToken);
+        }
+        await using (AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            NutritionDaySnapshot day = await new NutritionQueries(reader).GetDayAsync(new DateOnly(2026, 12, 6), TestContext.CancellationToken)
+                ?? throw new AssertFailedException();
+            Assert.AreEqual(79.8m, day.Totals.CaffeineMilligrams);
+            Assert.AreEqual(133m, day.Entries[0].Per100Grams.CaffeineMilligrams);
+            Assert.IsNull(day.Entries[1].Totals.CaffeineMilligrams);
+            Assert.IsNull(day.Entries[1].Per100Grams.CaffeineMilligrams);
+
+            ReusableMealSnapshot meal = await new SmartNutritionQueries(reader).GetReusableMealAsync(mealId, TestContext.CancellationToken)
+                ?? throw new AssertFailedException();
+            Assert.AreEqual(33m, NutritionCalculator.Sum(meal.Components.Select(item => item.Totals)).CaffeineMilligrams);
+            Assert.AreEqual(10m, meal.Components.Single(item => item.Name == "Cola").Per100Grams.CaffeineMilligrams);
+            Assert.IsNull(meal.Components.Single(item => item.Name == "Kekse").Totals.CaffeineMilligrams);
+
+            string pulled = await reader.ChangeItems
+                .Where(item => item.ResourceType == "NutritionDay")
+                .Select(item => item.SnapshotJson!)
+                .SingleAsync(TestContext.CancellationToken);
+            JsonElement espresso = JsonDocument.Parse(pulled).RootElement.GetProperty("entries")[0];
+            Assert.AreEqual(79.8m, espresso.GetProperty("totals").GetProperty("caffeineMilligrams").GetDecimal());
+            Assert.AreEqual(133m, espresso.GetProperty("per100Grams").GetProperty("caffeineMilligrams").GetDecimal());
+        }
+        await using (AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, otherUser))
+        {
+            Assert.IsNull(await new NutritionQueries(foreign).GetDayAsync(new DateOnly(2026, 12, 6), TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
     public async Task CalculatedTargetRoundTripsThroughSyncAndStaysWithItsOwner()
     {
         (string connectionString, Guid user, Guid otherUser) = await CreateDatabaseAsync();

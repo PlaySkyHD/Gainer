@@ -55,6 +55,21 @@ void main() {
     expect(find.text('Open Food Facts'), findsOneWidget);
   });
 
+  testWidgets('nennt die Quelle der Koffein-Richtwerte', (tester) async {
+    await open(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('licenses-caffeine')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('BfR-FAQ Koffein'), findsOneWidget);
+    expect(
+      find.textContaining('BfR-FAQ Koffein (Stand 05/2026, nach EFSA 2015)'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Gruppenköpfe sind Kennungen, „Produkte“ ohne Klammer', (
     tester,
   ) async {

@@ -1,4 +1,5 @@
-import '../nutrition/nutrition.dart' show isValidLocalDate;
+import '../nutrition/caffeine_settings.dart';
+import '../nutrition/nutrition.dart' show NutritionTime, isValidLocalDate;
 import '../training/unknown_wire_value_exception.dart';
 import '../training/workout_input.dart' show WeightUnit;
 
@@ -21,6 +22,9 @@ enum UserProfileField {
   maxHeartRateBpm,
   restingHeartRateBpm,
   weightUnit,
+  caffeineHalfLifeHours,
+  caffeineBedtime,
+  caffeineToleranceMilligrams,
 }
 
 /// Angaben, die der Kalorienrechner braucht; #424 meldet sie als fehlend.
@@ -68,7 +72,22 @@ class UserProfile {
     this.restingHeartRateBpm,
     this.weightUnit,
     this.initializedFields = const {},
-  });
+  }) : caffeine = CaffeineSettingsValues.empty;
+
+  /// [base] mit den Koffein-Einstellungen [caffeine]; eigener Konstruktor,
+  /// damit der allgemeine höchstens sieben Parameter hat.
+  UserProfile._withCaffeine(UserProfile base, this.caffeine)
+    : birthDate = base.birthDate,
+      heightCm = base.heightCm,
+      sex = base.sex,
+      maxHeartRateBpm = base.maxHeartRateBpm,
+      restingHeartRateBpm = base.restingHeartRateBpm,
+      weightUnit = base.weightUnit,
+      initializedFields = base.initializedFields;
+
+  /// Dieselben Werte mit den Koffein-Einstellungen [values].
+  UserProfile withCaffeine(CaffeineSettingsValues values) =>
+      UserProfile._withCaffeine(this, values);
 
   /// Lokaler Kalendertag `YYYY-MM-DD`.
   final String? birthDate;
@@ -80,6 +99,10 @@ class UserProfile {
   /// Gespeicherte Einheit; leer heißt „nicht gewählt“, siehe
   /// [effectiveWeightUnit].
   final WeightUnit? weightUnit;
+
+  /// Halbwertszeit, Schlafenszeit und Toleranz der Koffeinkurve; leere Werte
+  /// wirken als Standard ([CaffeineSettingsValues.effective]).
+  final CaffeineSettingsValues caffeine;
   final Set<UserProfileField> initializedFields;
 
   /// Einheit für die Anzeige. Der Standard kg wird nie gespeichert, sonst
@@ -112,6 +135,10 @@ class UserProfile {
     UserProfileField.maxHeartRateBpm => maxHeartRateBpm,
     UserProfileField.restingHeartRateBpm => restingHeartRateBpm,
     UserProfileField.weightUnit => weightUnit,
+    UserProfileField.caffeineHalfLifeHours => caffeine.halfLifeHours,
+    UserProfileField.caffeineBedtime => caffeine.bedtime,
+    UserProfileField.caffeineToleranceMilligrams =>
+      caffeine.toleranceMilligrams,
   };
 
   /// Übernimmt [fields] aus [source], auch leere Werte; die übrigen bleiben.
@@ -142,6 +169,24 @@ class UserProfile {
         source.weightUnit,
       ),
       initializedFields: initializedFields,
+    ).withCaffeine(
+      CaffeineSettingsValues(
+        halfLifeHours: pick(
+          UserProfileField.caffeineHalfLifeHours,
+          caffeine.halfLifeHours,
+          source.caffeine.halfLifeHours,
+        ),
+        bedtime: pick(
+          UserProfileField.caffeineBedtime,
+          caffeine.bedtime,
+          source.caffeine.bedtime,
+        ),
+        toleranceMilligrams: pick(
+          UserProfileField.caffeineToleranceMilligrams,
+          caffeine.toleranceMilligrams,
+          source.caffeine.toleranceMilligrams,
+        ),
+      ),
     );
   }
 
@@ -155,7 +200,7 @@ class UserProfile {
     restingHeartRateBpm: restingHeartRateBpm,
     weightUnit: weightUnit,
     initializedFields: {...initializedFields, ...fields},
-  );
+  ).withCaffeine(caffeine);
 
   /// Felder, die leer und nie ausdrücklich gesetzt oder geleert wurden und in
   /// [source] einen Wert haben: genau die, die eine Übernahme füllen darf.
@@ -204,6 +249,18 @@ class UserProfile {
       UserProfileLimits.maxRestingHeartRateBpm,
       'Der Ruhepuls',
     );
+    final halfLife = caffeine.halfLifeHours;
+    if (halfLife != null && !CaffeineLimits.isValidHalfLife(halfLife)) {
+      errors[UserProfileField.caffeineHalfLifeHours.name] =
+          'Die Halbwertszeit muss zwischen 1,5 und 10 Stunden liegen '
+          '(in Schritten von 0,5 Stunden).';
+    }
+    final tolerance = caffeine.toleranceMilligrams;
+    if (tolerance != null && !CaffeineLimits.isValidTolerance(tolerance)) {
+      errors[UserProfileField.caffeineToleranceMilligrams.name] =
+          'Die Toleranz muss zwischen 0 und 200 mg liegen '
+          '(in Schritten von 5 mg).';
+    }
     return errors;
   }
 
@@ -225,9 +282,10 @@ class UserProfile {
       for (final name in (json['initializedFields'] as List?) ?? const [])
         ?_fieldNamed(name),
     },
-  );
+  ).withCaffeine(_caffeineFromJson(json));
 
-  /// Die sechs Werte mit Sync-Namen; leere Werte bleiben `null`.
+  /// Alle Werte mit Sync-Namen; leere Werte bleiben `null`. Die Schlafenszeit
+  /// steht als „HH:mm“.
   Map<String, Object?> valuesJson() => {
     UserProfileField.birthDate.name: birthDate,
     UserProfileField.heightCm.name: heightCm,
@@ -235,6 +293,10 @@ class UserProfile {
     UserProfileField.maxHeartRateBpm.name: maxHeartRateBpm,
     UserProfileField.restingHeartRateBpm.name: restingHeartRateBpm,
     UserProfileField.weightUnit.name: weightUnitToWire(weightUnit),
+    UserProfileField.caffeineHalfLifeHours.name: caffeine.halfLifeHours,
+    UserProfileField.caffeineBedtime.name: caffeine.bedtime?.format(),
+    UserProfileField.caffeineToleranceMilligrams.name:
+        caffeine.toleranceMilligrams,
   };
 
   Map<String, Object?> toJson() => {
@@ -254,6 +316,7 @@ class UserProfile {
       other.maxHeartRateBpm == maxHeartRateBpm &&
       other.restingHeartRateBpm == restingHeartRateBpm &&
       other.weightUnit == weightUnit &&
+      other.caffeine == caffeine &&
       other.initializedFields.length == initializedFields.length &&
       other.initializedFields.containsAll(initializedFields);
 
@@ -265,6 +328,7 @@ class UserProfile {
     maxHeartRateBpm,
     restingHeartRateBpm,
     weightUnit,
+    caffeine,
     Object.hashAllUnordered(initializedFields),
   );
 }
@@ -291,6 +355,24 @@ String? weightUnitToWire(WeightUnit? unit) => switch (unit) {
   WeightUnit.kg => 'Kg',
   WeightUnit.lbs => 'Lb',
 };
+
+/// Koffein-Einstellungen der flachen Arbeitskopie bzw. des Snapshots.
+CaffeineSettingsValues _caffeineFromJson(Map<String, dynamic> json) =>
+    CaffeineSettingsValues(
+      halfLifeHours: (json[UserProfileField.caffeineHalfLifeHours.name] as num?)
+          ?.toDouble(),
+      bedtime: switch (json[UserProfileField.caffeineBedtime.name]) {
+        null => null,
+        final String value => NutritionTime.parse(value),
+        final Object other => throw FormatException(
+          'Invalid caffeine bedtime.',
+          other,
+        ),
+      },
+      toleranceMilligrams:
+          (json[UserProfileField.caffeineToleranceMilligrams.name] as num?)
+              ?.toInt(),
+    );
 
 UserProfileField? _fieldNamed(Object? name) {
   for (final field in UserProfileField.values) {

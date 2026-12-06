@@ -614,6 +614,8 @@ class _AmountStep extends StatelessWidget {
           const SizedBox(height: GainerSpacing.s),
           _PortionMacros(per100Grams: food.per100Grams, portion: portion),
         ],
+        // Koffein nur, wenn das Lebensmittel einen Wert kennt.
+        _PortionCaffeine(per100Grams: food.per100Grams, portion: portion),
         const SizedBox(height: GainerSpacing.m),
         if (pieceGrams != null) ...[
           GainerSegmentedControl<bool>(
@@ -865,6 +867,46 @@ class _PortionMacros extends StatelessWidget {
         const SizedBox(width: GainerMacroDot.gap),
         Flexible(child: Text('${_names[macro]} $value', style: style)),
       ],
+    );
+  }
+}
+
+/// „Koffein 80 mg“ der gewählten Menge in `meta` Sekundärtext; nur, wenn
+/// das Lebensmittel einen Koffeinwert hat, sonst nichts. Ohne gültige Menge
+/// steht „–“.
+class _PortionCaffeine extends StatelessWidget {
+  const _PortionCaffeine({required this.per100Grams, required this.portion});
+
+  final NutritionTotals per100Grams;
+  final NutritionTotals? portion;
+
+  @override
+  Widget build(BuildContext context) {
+    if (per100Grams.caffeineMilligrams == null) return const SizedBox.shrink();
+    final colors = GainerDesign.colorsOf(context);
+    final milligrams = portion?.caffeineMilligrams;
+    final value = milligrams == null ? '–' : '${_fmtKcal(milligrams)} mg';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.xxs,
+        GainerSpacing.xs,
+        GainerSpacing.xxs,
+        0,
+      ),
+      child: Semantics(
+        label: milligrams == null
+            ? 'Koffein dieser Menge: keine gültige Menge'
+            : 'Koffein dieser Menge: ${_fmtKcal(milligrams)} Milligramm',
+        excludeSemantics: true,
+        child: Text(
+          'Koffein $value',
+          key: const ValueKey('nutrition-amount-caffeine'),
+          style: GainerTypography.meta.copyWith(
+            color: colors.secondaryText,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
     );
   }
 }

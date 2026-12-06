@@ -60,6 +60,47 @@ public sealed class NutritionCalculationTests
     }
 
     [TestMethod]
+    public void CaffeineIsScaledSummedAndStaysMissingWithoutValues()
+    {
+        NutritionTotals espresso = NutritionCalculator.Calculate(60m, new NutritionPer100Grams(2m, null, null, null, CaffeineMilligrams: 133m));
+        NutritionTotals water = NutritionCalculator.Calculate(250m, new NutritionPer100Grams(0m, null, null, null));
+        Assert.AreEqual(79.8m, espresso.CaffeineMilligrams);
+        Assert.IsNull(water.CaffeineMilligrams);
+
+        NutritionTotals cola = NutritionCalculator.Calculate(80m, new NutritionPer100Grams(42m, null, null, null, CaffeineMilligrams: 10m));
+        Assert.AreEqual(8m, NutritionCalculator.Sum([cola, water]).CaffeineMilligrams);
+        Assert.IsNull(NutritionCalculator.Sum([water]).CaffeineMilligrams);
+        Assert.AreEqual(159.6m, NutritionCalculator.Scale(espresso, 2m).CaffeineMilligrams);
+        Assert.AreEqual(
+            100_000m,
+            NutritionCalculator.Calculate(100m, new NutritionPer100Grams(0m, null, null, null, CaffeineMilligrams: 100_000m)).CaffeineMilligrams);
+
+        foreach (decimal invalid in new[] { -1m, 100_001m })
+        {
+            NutritionValidationException error = Assert.Throws<NutritionValidationException>(() =>
+                NutritionCalculator.Calculate(100m, new NutritionPer100Grams(100m, null, null, null, CaffeineMilligrams: invalid)));
+            Assert.IsTrue(error.Errors.ContainsKey("CaffeineMilligramsPer100Grams"));
+            NutritionValidationException entryError = Assert.Throws<NutritionValidationException>(() =>
+                NutritionEntryInput.Create(
+                    Guid.NewGuid(), MealType.Snacks, 0, "Kaffee", 100m,
+                    new NutritionPer100Grams(2m, null, null, null, CaffeineMilligrams: invalid), new NutritionItemDetails()));
+            Assert.IsTrue(entryError.Errors.ContainsKey("CaffeineMilligramsPer100Grams"));
+        }
+    }
+
+    [TestMethod]
+    public void CopyingEntryValuesCarriesCaffeine()
+    {
+        var source = new NutritionEntry { CaffeineMilligrams = 79.8m, CaffeineMilligramsPerBasis = 133m };
+        var copy = new NutritionDayTemplateEntry();
+
+        copy.CopyValuesFrom(source);
+
+        Assert.AreEqual(79.8m, copy.CaffeineMilligrams);
+        Assert.AreEqual(133m, copy.CaffeineMilligramsPerBasis);
+    }
+
+    [TestMethod]
     public void EstimatedComponentsCarryFiberAndRejectInvalidFiber()
     {
         MealEstimateComponentDraft soup = MealEstimateComponentDraft.Create(

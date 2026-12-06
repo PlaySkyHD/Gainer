@@ -7,6 +7,9 @@ import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/nutrition/caffeine_settings.dart';
+import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart'
+    show NutritionTime;
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -287,6 +290,128 @@ void main() {
     });
   });
 
+  group('Koffein', () {
+    Finder caffeine(String key) => find.byKey(ValueKey('caffeine-$key'));
+    Finder stepper(IconData icon) => find.descendant(
+      of: find.byType(GainerCard),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is GainerStepperButton && widget.icon == icon,
+      ),
+    );
+
+    Future<void> openRow(WidgetTester tester, String key) async {
+      await scrollIntoView(tester, caffeine(key));
+      await tester.tap(caffeine(key));
+      await settle(tester);
+    }
+
+    testWidgets('zeigt die wirksamen Werte und „Standard“', (tester) async {
+      await open(tester);
+      await scrollIntoView(tester, caffeine('tolerance'));
+
+      expect(find.text('Koffein'), findsOneWidget);
+      expect(find.text('5 h'), findsOneWidget);
+      expect(find.text('23:00'), findsOneWidget);
+      expect(find.text('30 mg'), findsOneWidget);
+      expect(find.text('Standard'), findsNWidgets(3));
+    });
+
+    testWidgets('Halbwertszeit in 0,5-h-Schritten, sofort gespeichert', (
+      tester,
+    ) async {
+      await open(tester);
+      await openRow(tester, 'half-life');
+
+      await tester.tap(stepper(CupertinoIcons.plus));
+      await tester.pump();
+      expect(find.text('5,5 h'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('caffeine-setting-save')));
+      await settle(tester);
+
+      expect(state().values.caffeine.halfLifeHours, 5.5);
+      expect(
+        state().values.initializedFields,
+        contains(UserProfileField.caffeineHalfLifeHours),
+      );
+      expect(find.text('5,5 h'), findsOneWidget);
+      expect(find.text('Standard'), findsNWidgets(2));
+    });
+
+    testWidgets('an den Grenzen sind die Schritte gesperrt', (tester) async {
+      await seed(
+        tester,
+        const UserProfile().withCaffeine(
+          const CaffeineSettingsValues(
+            halfLifeHours: 10,
+            toleranceMilligrams: 0,
+          ),
+        ),
+      );
+      await open(tester);
+
+      await openRow(tester, 'half-life');
+      expect(
+        tester.widget<GainerStepperButton>(stepper(CupertinoIcons.plus)).onStep,
+        isNull,
+      );
+      await tester.tap(stepper(CupertinoIcons.minus));
+      await tester.pump();
+      expect(find.text('9,5 h'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('caffeine-setting-save')));
+      await settle(tester);
+
+      await openRow(tester, 'tolerance');
+      expect(
+        tester
+            .widget<GainerStepperButton>(stepper(CupertinoIcons.minus))
+            .onStep,
+        isNull,
+      );
+      await tester.tap(stepper(CupertinoIcons.plus));
+      await tester.pump();
+      expect(find.text('5 mg'), findsOneWidget);
+    });
+
+    testWidgets('Toleranz in 5-mg-Schritten; „Standard verwenden“ leert', (
+      tester,
+    ) async {
+      await open(tester);
+      await openRow(tester, 'tolerance');
+      await tester.tap(stepper(CupertinoIcons.plus));
+      await tester.pump();
+      await tester.tap(stepper(CupertinoIcons.plus));
+      await tester.pump();
+      expect(find.text('40 mg'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('caffeine-setting-save')));
+      await settle(tester);
+      expect(state().values.caffeine.toleranceMilligrams, 40);
+
+      await openRow(tester, 'tolerance');
+      await tester.tap(find.byKey(const ValueKey('caffeine-setting-default')));
+      await settle(tester);
+      expect(state().values.caffeine.toleranceMilligrams, isNull);
+      expect(
+        state().values.initializedFields,
+        contains(UserProfileField.caffeineToleranceMilligrams),
+      );
+      expect(find.text('30 mg'), findsOneWidget);
+    });
+
+    testWidgets('Schlafenszeit über die Uhrzeitwahl', (tester) async {
+      await open(tester);
+      await openRow(tester, 'bedtime');
+      tester
+          .widget<GainerTimeOfDayPicker>(find.byType(GainerTimeOfDayPicker))
+          .onChanged(22 * 60 + 30);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('caffeine-setting-save')));
+      await settle(tester);
+
+      expect(state().values.caffeine.bedtime, const NutritionTime(22, 30));
+      expect(find.text('22:30'), findsOneWidget);
+    });
+  });
+
   group('von selbst geöffnet', () {
     testWidgets('„Später“ schließt die Seite, sichtbar gemeldet', (
       tester,
@@ -342,6 +467,9 @@ void main() {
         row('max-heart-rate'),
         row('resting-heart-rate'),
         row('weight-unit'),
+        find.byKey(const ValueKey('caffeine-half-life')),
+        find.byKey(const ValueKey('caffeine-bedtime')),
+        find.byKey(const ValueKey('caffeine-tolerance')),
       ]) {
         await scrollIntoView(tester, finder);
         expect(finder, findsOneWidget);
@@ -353,6 +481,20 @@ void main() {
       await settle(tester);
       expect(
         find.byKey(const ValueKey('personal-data-number-field')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+
+      await scrollIntoView(
+        tester,
+        find.byKey(const ValueKey('caffeine-tolerance')),
+      );
+      await tester.tap(find.byKey(const ValueKey('caffeine-tolerance')));
+      await settle(tester);
+      expect(
+        find.byKey(const ValueKey('caffeine-setting-default')),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

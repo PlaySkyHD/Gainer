@@ -154,6 +154,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         entry.Property(item => item.BasisGrams).HasPrecision(9, 2);
         entry.Property(item => item.KilocaloriesPerBasis).HasPrecision(9, 2);
         entry.Property(item => item.PieceCount).HasPrecision(7, 2);
+        entry.Property(item => item.CaffeineMilligrams).HasPrecision(12, 2);
+        entry.Property(item => item.CaffeineMilligramsPerBasis).HasPrecision(12, 2);
     }
 
     /// <inheritdoc />
@@ -295,11 +297,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                     "CK_user_profiles_weight_unit",
                     "\"WeightUnit\" IS NULL OR \"WeightUnit\" IN ('Kg', 'Lb')");
                 table.HasCheckConstraint(
+                    "CK_user_profiles_caffeine_half_life",
+                    "\"CaffeineHalfLifeHours\" IS NULL OR (\"CaffeineHalfLifeHours\" >= 1.5 AND \"CaffeineHalfLifeHours\" <= 10 AND mod(\"CaffeineHalfLifeHours\" * 2, 1) = 0)");
+                table.HasCheckConstraint(
+                    "CK_user_profiles_caffeine_bedtime",
+                    "\"CaffeineBedtime\" IS NULL OR extract(second from \"CaffeineBedtime\") = 0");
+                table.HasCheckConstraint(
+                    "CK_user_profiles_caffeine_tolerance",
+                    $"\"CaffeineToleranceMilligrams\" IS NULL OR (\"CaffeineToleranceMilligrams\" >= 0 AND \"CaffeineToleranceMilligrams\" <= {UserProfileLimits.MaxCaffeineToleranceMilligrams} AND \"CaffeineToleranceMilligrams\" % {UserProfileLimits.CaffeineToleranceStepMilligrams} = 0)");
+                table.HasCheckConstraint(
                     "CK_user_profiles_initialized_fields",
                     $"\"InitializedFields\" >= 0 AND \"InitializedFields\" <= {(int)UserProfileLimits.AllFields}");
             });
             profile.HasKey(item => item.Id);
             profile.Property(item => item.HeightCm).HasPrecision(4, 1);
+            profile.Property(item => item.CaffeineHalfLifeHours).HasPrecision(3, 1);
             profile.Property(item => item.Sex).HasConversion<string>().HasMaxLength(8);
             profile.Property(item => item.WeightUnit).HasConversion<string>().HasMaxLength(8);
             profile.Property(item => item.Version).IsConcurrencyToken();
@@ -961,6 +973,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint("CK_nutrition_entries_basis_macros", "(\"ProteinGramsPerBasis\" IS NULL OR \"ProteinGramsPerBasis\" >= 0) AND (\"CarbohydrateGramsPerBasis\" IS NULL OR \"CarbohydrateGramsPerBasis\" >= 0) AND (\"FatGramsPerBasis\" IS NULL OR \"FatGramsPerBasis\" >= 0)");
                 table.HasCheckConstraint("CK_nutrition_entries_salt", "(\"SaltGrams\" IS NULL OR \"SaltGrams\" >= 0) AND (\"SaltGramsPerBasis\" IS NULL OR \"SaltGramsPerBasis\" >= 0)");
                 table.HasCheckConstraint("CK_nutrition_entries_fiber", "(\"FiberGrams\" IS NULL OR \"FiberGrams\" >= 0) AND (\"FiberGramsPerBasis\" IS NULL OR \"FiberGramsPerBasis\" >= 0)");
+                table.HasCheckConstraint("CK_nutrition_entries_caffeine", "(\"CaffeineMilligrams\" IS NULL OR \"CaffeineMilligrams\" >= 0) AND (\"CaffeineMilligramsPerBasis\" IS NULL OR \"CaffeineMilligramsPerBasis\" >= 0)");
                 table.HasCheckConstraint("CK_nutrition_entries_local_time", "extract(second from \"LocalTime\") = 0");
                 table.HasCheckConstraint("CK_nutrition_entries_pieces", "(\"PieceGrams\" IS NULL OR \"PieceGrams\" > 0) AND (\"PieceCount\" IS NULL OR (\"PieceCount\" > 0 AND \"PieceGrams\" IS NOT NULL))");
             });
@@ -1012,6 +1025,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint("CK_reusable_meal_components_per100_macros", "(\"ProteinGramsPer100Grams\" IS NULL OR \"ProteinGramsPer100Grams\" >= 0) AND (\"CarbohydrateGramsPer100Grams\" IS NULL OR \"CarbohydrateGramsPer100Grams\" >= 0) AND (\"FatGramsPer100Grams\" IS NULL OR \"FatGramsPer100Grams\" >= 0)");
                 table.HasCheckConstraint("CK_reusable_meal_components_salt", "(\"SaltGrams\" IS NULL OR \"SaltGrams\" >= 0) AND (\"SaltGramsPer100Grams\" IS NULL OR (\"SaltGramsPer100Grams\" >= 0 AND \"SaltGramsPer100Grams\" <= 100))");
                 table.HasCheckConstraint("CK_reusable_meal_components_fiber", "(\"FiberGrams\" IS NULL OR \"FiberGrams\" >= 0) AND (\"FiberGramsPer100Grams\" IS NULL OR (\"FiberGramsPer100Grams\" >= 0 AND \"FiberGramsPer100Grams\" <= 100))");
+                table.HasCheckConstraint("CK_reusable_meal_components_caffeine", "(\"CaffeineMilligrams\" IS NULL OR \"CaffeineMilligrams\" >= 0) AND (\"CaffeineMilligramsPer100Grams\" IS NULL OR (\"CaffeineMilligramsPer100Grams\" >= 0 AND \"CaffeineMilligramsPer100Grams\" <= 100000))");
                 table.HasCheckConstraint("CK_reusable_meal_components_pieces", "(\"PieceGrams\" IS NULL OR \"PieceGrams\" > 0) AND (\"PieceCount\" IS NULL OR (\"PieceCount\" > 0 AND \"PieceGrams\" IS NOT NULL))");
             });
             component.HasKey(item => item.Id);
@@ -1032,6 +1046,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             component.Property(item => item.SaltGramsPer100Grams).HasPrecision(10, 2);
             component.Property(item => item.FiberGrams).HasPrecision(10, 2);
             component.Property(item => item.FiberGramsPer100Grams).HasPrecision(10, 2);
+            component.Property(item => item.CaffeineMilligrams).HasPrecision(12, 2);
+            component.Property(item => item.CaffeineMilligramsPer100Grams).HasPrecision(12, 2);
             component.Property(item => item.PieceGrams).HasPrecision(9, 2);
             component.Property(item => item.PieceCount).HasPrecision(7, 2);
             component.Property(item => item.BasisGrams).HasPrecision(10, 2);
@@ -1069,6 +1085,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint("CK_nutrition_day_template_entries_name", "length(trim(\"ProductName\")) > 0");
                 table.HasCheckConstraint("CK_nutrition_day_template_entries_amount", "\"AmountGrams\" > 0");
                 table.HasCheckConstraint("CK_nutrition_day_template_entries_basis", "\"BasisGrams\" > 0 AND \"KilocaloriesPerBasis\" >= 0");
+                table.HasCheckConstraint("CK_nutrition_day_template_entries_caffeine", "(\"CaffeineMilligrams\" IS NULL OR \"CaffeineMilligrams\" >= 0) AND (\"CaffeineMilligramsPerBasis\" IS NULL OR \"CaffeineMilligramsPerBasis\" >= 0)");
             });
             ConfigureEntryValues(entry);
             entry.HasIndex(item => new { item.UserId, item.NutritionDayTemplateId, item.Meal, item.Position }).IsUnique();

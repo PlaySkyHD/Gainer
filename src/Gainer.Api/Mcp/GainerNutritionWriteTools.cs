@@ -34,7 +34,8 @@ public sealed class GainerNutritionWriteTools(
         "in the app. Give exactly one source: barcode (from search_foods or get_food_by_barcode), savedMealId (from " +
         "list_saved_meals; logs every component, scaled by portions, default the meal's standard portion), " +
         "recentEntryId (from list_recent_foods), or name with kcalPer100g and optionally macros per 100 g when the " +
-        "user states the values or no product fits. Amount in grams or pieces; without an amount a recent food takes " +
+        "user states the values or no product fits (caffeineMilligramsPer100Grams: caffeine in mg per 100 g, only " +
+        "when known). Amount in grams or pieces; without an amount a recent food takes " +
         "its habitual portion in this meal (byMeal of list_recent_foods, otherwise its last portion; a portion in " +
         "pieces is logged as pieces of the newest piece weight) and a product its serving size. Without time an entry " +
         "for today gets the current local time, other days the meal's usual time (Breakfast 08:00, Lunch 12:00, " +
@@ -55,6 +56,7 @@ public sealed class GainerNutritionWriteTools(
         [Description("Fat in g per 100 g, with name.")] decimal? fatPer100g = null,
         [Description("Fiber in g per 100 g, with name.")] decimal? fiberPer100g = null,
         [Description("Salt in g per 100 g, with name.")] decimal? saltPer100g = null,
+        [Description("Caffeine in mg per 100 g, with name.")] decimal? caffeineMilligramsPer100Grams = null,
         [Description("Amount in grams.")] decimal? grams = null,
         [Description("Amount in pieces, for foods with a piece weight.")] decimal? pieces = null,
         [Description("Portions of a saved meal, 0.01 to 100.")] decimal? portions = null,
@@ -65,7 +67,10 @@ public sealed class GainerNutritionWriteTools(
         DateOnly day = McpWrites.Day(timeProvider, date);
         TimeOnly localTime = EntryTime(day, meal, time);
         var food = new FoodInput(barcode, recentEntryId, name, brand, kcalPer100g, proteinPer100g, carbsPer100g,
-            fatPer100g, fiberPer100g, saltPer100g);
+            fatPer100g, fiberPer100g, saltPer100g)
+        {
+            CaffeineMilligramsPer100Grams = caffeineMilligramsPer100Grams,
+        };
         if (savedMealId is not null && (barcode is not null || recentEntryId is not null || name is not null))
         {
             throw new McpException("Give exactly one food source.");
@@ -100,7 +105,7 @@ public sealed class GainerNutritionWriteTools(
 
     [McpServerTool(Name = "update_nutrition_entry", Title = "Eintrag ändern", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Changes the amount (grams or pieces), the meal or the local time of one logged entry. Entry IDs come from " +
+    [Description("Changes the amount (grams or pieces), the meal, the local time or the caffeine per 100 g of one logged entry. Entry IDs come from " +
         "get_nutrition_days. Needs the user's confirmation: the first call changes nothing and returns a summary and a " +
         "confirmationToken (unless the client asks the user itself); show the summary, and only after the user agrees " +
         "call again with the same arguments and the token. The token is valid for 5 minutes and only for this change." +
@@ -113,27 +118,33 @@ public sealed class GainerNutritionWriteTools(
         [Description("New amount in pieces, for entries with a piece weight.")] decimal? pieces = null,
         [Description("New meal: Breakfast, Lunch, Dinner or Snacks.")] MealType? meal = null,
         [Description("New local time eaten (HH:mm); the meal stays unless given.")] string? time = null,
+        [Description("Caffeine in mg per 100 g, for an entry that lacks it or has a wrong value.")] decimal? caffeineMilligramsPer100Grams = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
         DateOnly day = McpWrites.Day(timeProvider, date);
-        if (grams is null && pieces is null && meal is null && time is null)
+        if (grams is null && pieces is null && meal is null && time is null && caffeineMilligramsPer100Grams is null)
         {
-            throw new McpException("Give grams, pieces, meal or time to change.");
+            throw new McpException("Give grams, pieces, meal, time or caffeineMilligramsPer100Grams to change.");
         }
 
         TimeOnly? newTime = time is null ? null : ParseTime(time);
 
         (NutritionDaySnapshot current, NutritionEntrySnapshot entry) = await EntryAsync(day, entryId, cancellationToken);
+        NutritionPer100Grams per100 = entry.Per100Grams with
+        {
+            CaffeineMilligrams = caffeineMilligramsPer100Grams ?? entry.Per100Grams.CaffeineMilligrams,
+        };
         FoodAmount amount = grams is null && pieces is null
-            ? new FoodAmount(entry.ProductName, entry.Brand, entry.AmountGrams, entry.Per100Grams, entry.Source, entry.Portion)
-            : FoodSources.Amount(entry.ProductName, entry.Brand, entry.Per100Grams, entry.Source, entry.Portion?.PieceGrams, grams, pieces);
+            ? new FoodAmount(entry.ProductName, entry.Brand, entry.AmountGrams, per100, entry.Source, entry.Portion)
+            : FoodSources.Amount(entry.ProductName, entry.Brand, per100, entry.Source, entry.Portion?.PieceGrams, grams, pieces);
         MealType target = meal ?? entry.Meal;
         TimeOnly targetTime = newTime ?? entry.LocalTime ?? NutritionMealTimes.Default(target);
         string question = $"„{entry.ProductName}“ am {McpWrites.Date(day)} ändern: {McpWrites.Number(entry.AmountGrams)} g " +
-            $"{Meal(entry.Meal)} {Clock(entry.LocalTime)} → {McpWrites.Number(amount.Grams)} g {Meal(target)} {Clock(targetTime)}?";
+            $"{Meal(entry.Meal)} {Clock(entry.LocalTime)}{Caffeine(entry.Per100Grams)} → {McpWrites.Number(amount.Grams)} g " +
+            $"{Meal(target)} {Clock(targetTime)}{Caffeine(per100)}?";
         string operation = string.Join('|', Iso(day), entryId, current.Version, Invariant(amount.Grams),
-            Invariant(amount.Portion?.PieceCount), target, NutritionMealTimes.Format(targetTime));
+            Invariant(amount.Portion?.PieceCount), target, NutritionMealTimes.Format(targetTime), Invariant(per100.CaffeineMilligrams));
         if (confirmations.Check<NutritionDayWriteResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
         {
             return pending;
@@ -344,6 +355,10 @@ public sealed class GainerNutritionWriteTools(
 
     private static TimeOnly ParseTime(string time) =>
         NutritionMealTimes.Parse(time) ?? throw new McpException("time must be a local time like 07:45.");
+
+    private static string Caffeine(NutritionPer100Grams per100) => per100.CaffeineMilligrams is { } caffeine
+        ? $", {McpWrites.Number(caffeine)} mg Koffein pro 100 g"
+        : string.Empty;
 
     private static string Clock(TimeOnly? time) => time is { } value ? $"{NutritionMealTimes.Format(value)} Uhr" : string.Empty;
 

@@ -244,7 +244,7 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
             name,
             Brand(product),
             100m,
-            new NutritionPer100Grams(kcal.Value, protein, carbohydrates, fat, salt, fiber),
+            new NutritionPer100Grams(kcal.Value, protein, carbohydrates, fat, salt, fiber, Caffeine(nutrients)),
             quality,
             retrievedAtUtc,
             false,
@@ -306,6 +306,19 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
         if (salt is null && NonNegative(Decimal(nutrients, "sodium_100g")) is { } sodium)
             salt = decimal.Round(sodium * SaltPerSodium, 2, MidpointRounding.AwayFromZero);
         return salt <= NutritionLimits.MaxSaltGramsPer100Grams ? salt : null;
+    }
+
+    /// <summary>
+    /// Caffeine in mg per 100 g; Open Food Facts normalizes <c>caffeine_100g</c> to grams. Negative values and values
+    /// above 100 g stay empty.
+    /// </summary>
+    private static decimal? Caffeine(JsonElement nutrients)
+    {
+        const decimal milligramsPerGram = 1000m;
+        decimal? grams = NonNegative(Decimal(nutrients, "caffeine_100g"));
+        return grams * milligramsPerGram is { } milligrams && milligrams <= NutritionLimits.MaxCaffeineMilligramsPer100Grams
+            ? decimal.Round(milligrams, 2, MidpointRounding.AwayFromZero)
+            : null;
     }
 
     private const decimal SaltPerSodium = 2.5m;

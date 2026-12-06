@@ -262,7 +262,8 @@ public sealed class NutritionController(
             entry.Per100Grams.CarbohydrateGrams,
             entry.Per100Grams.FatGrams,
             entry.Per100Grams.SaltGrams,
-            entry.Per100Grams.FiberGrams),
+            entry.Per100Grams.FiberGrams,
+            entry.Per100Grams.CaffeineMilligrams),
         entry.Source is null ? null : new NutritionSourceResponse(
             entry.Source.Provider,
             entry.Source.Barcode,
@@ -278,7 +279,8 @@ public sealed class NutritionController(
         totals.CarbohydrateGrams,
         totals.FatGrams,
         totals.SaltGrams,
-        totals.FiberGrams);
+        totals.FiberGrams,
+        totals.CaffeineMilligrams);
 
     private static ReusableMealResponse ReusableMeal(ReusableMealSnapshot meal) => new(
         meal.ReusableMealId,
@@ -299,7 +301,8 @@ public sealed class NutritionController(
                 item.Per100Grams.CarbohydrateGrams,
                 item.Per100Grams.FatGrams,
                 item.Per100Grams.SaltGrams,
-                item.Per100Grams.FiberGrams),
+                item.Per100Grams.FiberGrams,
+                item.Per100Grams.CaffeineMilligrams),
             item.Source is null ? null : new NutritionSourceResponse(
                 item.Source.Provider,
                 item.Source.Barcode,

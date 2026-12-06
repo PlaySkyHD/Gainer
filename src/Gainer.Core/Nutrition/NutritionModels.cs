@@ -47,6 +47,7 @@ public abstract class NutritionEntryValues : UserOwnedEntity
     public decimal? FatGrams { get; set; }
     public decimal? SaltGrams { get; set; }
     public decimal? FiberGrams { get; set; }
+    public decimal? CaffeineMilligrams { get; set; }
     public string? Provider { get; set; }
     public string? Barcode { get; set; }
     public DateTime? RetrievedAtUtc { get; set; }
@@ -57,6 +58,7 @@ public abstract class NutritionEntryValues : UserOwnedEntity
     public decimal? FatGramsPerBasis { get; set; }
     public decimal? SaltGramsPerBasis { get; set; }
     public decimal? FiberGramsPerBasis { get; set; }
+    public decimal? CaffeineMilligramsPerBasis { get; set; }
 
     /// <summary>Copies every value except the identifier and the owner.</summary>
     public void CopyValuesFrom(NutritionEntryValues source)
@@ -75,6 +77,7 @@ public abstract class NutritionEntryValues : UserOwnedEntity
         FatGrams = source.FatGrams;
         SaltGrams = source.SaltGrams;
         FiberGrams = source.FiberGrams;
+        CaffeineMilligrams = source.CaffeineMilligrams;
         Provider = source.Provider;
         Barcode = source.Barcode;
         RetrievedAtUtc = source.RetrievedAtUtc;
@@ -85,6 +88,7 @@ public abstract class NutritionEntryValues : UserOwnedEntity
         FatGramsPerBasis = source.FatGramsPerBasis;
         SaltGramsPerBasis = source.SaltGramsPerBasis;
         FiberGramsPerBasis = source.FiberGramsPerBasis;
+        CaffeineMilligramsPerBasis = source.CaffeineMilligramsPerBasis;
     }
 }
 

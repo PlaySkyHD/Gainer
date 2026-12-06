@@ -1,3 +1,4 @@
+using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using Gainer.Core.Sync;
 
@@ -46,6 +47,10 @@ internal sealed record UserProfileSyncPayload(
     internal static SyncMutationValidationException Invalid(string message) => new(InvalidPayloadCode, message);
 }
 
+/// <summary>
+/// The values as the app sends them, flat. Apps without caffeine settings omit those three keys; they stay empty and,
+/// as the app does not name them in <c>explicitFields</c>, the stored settings stay.
+/// </summary>
 internal sealed record UserProfileValuesPayload(
     DateOnly? BirthDate,
     decimal? HeightCm,
@@ -54,13 +59,26 @@ internal sealed record UserProfileValuesPayload(
     int? RestingHeartRateBpm,
     string? WeightUnit)
 {
+    public decimal? CaffeineHalfLifeHours { get; init; }
+
+    /// <summary>"HH:mm".</summary>
+    public string? CaffeineBedtime { get; init; }
+
+    public int? CaffeineToleranceMilligrams { get; init; }
+
     public UserProfileValues ToValues() => new(
         BirthDate,
         HeightCm,
         Parse<ProfileSex>(Sex, "The sex is invalid."),
         MaxHeartRateBpm,
         RestingHeartRateBpm,
-        Parse<ProfileWeightUnit>(WeightUnit, "The weight unit is invalid."));
+        Parse<ProfileWeightUnit>(WeightUnit, "The weight unit is invalid."),
+        CaffeineSettingsValues.From(CaffeineHalfLifeHours, ParseBedtime(CaffeineBedtime), CaffeineToleranceMilligrams));
+
+    private static TimeOnly? ParseBedtime(string? value) =>
+        value is null
+            ? null
+            : NutritionMealTimes.Parse(value) ?? throw UserProfileSyncPayload.Invalid("The bedtime must be HH:mm.");
 
     /// <summary>Only the defined names; numbers and combinations are rejected.</summary>
     private static TEnum? Parse<TEnum>(string? value, string message)

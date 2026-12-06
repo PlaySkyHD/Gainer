@@ -7,6 +7,7 @@ import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
+import 'caffeine_settings_section.dart';
 import 'personal_data_view_model.dart';
 
 /// Öffnet „Persönliche Daten“ höchstens einmal. Aus Mehr, Cardio und Training
@@ -31,7 +32,8 @@ Future<void> openPersonalData(
 );
 
 /// Alle Angaben über die Person an einer Stelle: Basisdaten für den
-/// Kalorienrechner, Herzdaten für Cardio-Zonen und die Gewichtseinheit.
+/// Kalorienrechner, Herzdaten für Cardio-Zonen, die Gewichtseinheit und die
+/// Koffein-Einstellungen.
 class PersonalDataScreen extends StatefulWidget {
   const PersonalDataScreen({
     required this.personalData,
@@ -225,6 +227,8 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           ),
         ],
       ),
+      const SizedBox(height: GainerSpacing.l),
+      CaffeineSettingsSection(model: model),
     ];
   }
 }

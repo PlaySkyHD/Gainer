@@ -32,7 +32,8 @@ internal static class NutritionSnapshots
             Scale(entry.CarbohydrateGramsPerBasis, basisFactor),
             Scale(entry.FatGramsPerBasis, basisFactor),
             Scale(entry.SaltGramsPerBasis, basisFactor),
-            Scale(entry.FiberGramsPerBasis, basisFactor));
+            Scale(entry.FiberGramsPerBasis, basisFactor),
+            Scale(entry.CaffeineMilligramsPerBasis, basisFactor));
         NutritionSourceSnapshot? source = string.IsNullOrWhiteSpace(entry.Provider) &&
             string.IsNullOrWhiteSpace(entry.Barcode) && entry.RetrievedAtUtc is null
                 ? null
@@ -45,7 +46,8 @@ internal static class NutritionSnapshots
             entry.Brand,
             entry.AmountGrams,
             new NutritionTotals(
-                entry.Kilocalories, entry.ProteinGrams, entry.CarbohydrateGrams, entry.FatGrams, entry.SaltGrams, entry.FiberGrams),
+                entry.Kilocalories, entry.ProteinGrams, entry.CarbohydrateGrams, entry.FatGrams, entry.SaltGrams, entry.FiberGrams,
+                entry.CaffeineMilligrams),
             per100,
             source,
             NutritionPortion.From(entry.PieceGrams, entry.PieceCount),

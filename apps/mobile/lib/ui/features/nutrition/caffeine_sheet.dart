@@ -1,0 +1,212 @@
+import 'package:flutter/cupertino.dart';
+
+import '../../../domain/models/nutrition/caffeine_curve.dart';
+import '../../core/components/components.dart';
+import '../../core/theme.dart';
+import '../profile/personal_data_view_model.dart' show formatCaffeineHalfLife;
+import 'caffeine_curve_chart.dart';
+import 'nutrition_view_model.dart';
+
+/// Hinweis, der immer unter der Kurve steht.
+const caffeineEstimateNote =
+    'Schätzung. Wie schnell Koffein abgebaut wird, ist sehr individuell '
+    '(etwa 1,5 bis 9,5 Stunden Halbwertszeit). Keine medizinische Aussage.';
+
+/// Hinweis, wenn die gerundete Restmenge zur Schlafenszeit über der
+/// Toleranz liegt.
+const caffeineToleranceNote =
+    'Zur Schlafenszeit voraussichtlich über deiner Toleranz';
+
+/// Hinweis, wenn die Tagessumme 400 mg übersteigt (BfR/EFSA).
+const caffeineDailyLimitNote =
+    'Mehr als 400 mg an diesem Tag. Laut BfR und EFSA sind bis 400 mg am '
+    'Tag für gesunde Erwachsene unbedenklich.';
+
+/// Zeile „Koffein“ unter dem Panel Tagesziel: Tagessumme und Restmenge zur
+/// Schlafenszeit. Der Screen zeigt sie nur, wenn der Tag oder der Vortag
+/// Koffein enthält ([CaffeineCurve.visible]). Tippen öffnet das Sheet.
+class NutritionCaffeineRow extends StatelessWidget {
+  const NutritionCaffeineRow({
+    required this.curve,
+    required this.onTap,
+    super.key,
+  });
+
+  final CaffeineCurve curve;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GainerGroupedSection(
+    children: [
+      GainerListRow(
+        key: const ValueKey('nutrition-caffeine-row'),
+        title: 'Koffein',
+        subtitle:
+            'zur Schlafenszeit '
+            '~${formatCaffeineMilligrams(curve.bedtimeMilligrams)}',
+        value: formatCaffeineMilligrams(curve.dailyTotalMilligrams),
+        showChevron: true,
+        onTap: onTap,
+      ),
+    ],
+  );
+}
+
+/// Öffnet das Koffein-Sheet des angezeigten Tags. Es folgt [viewModel],
+/// damit geänderte Einstellungen sofort in der Kurve stehen. Ohne
+/// [onOpenSettings] fehlt die Zeile „Einstellungen“.
+Future<void> showCaffeineSheet(
+  BuildContext context, {
+  required NutritionViewModel viewModel,
+  VoidCallback? onOpenSettings,
+}) => showGainerSheet<void>(
+  context: context,
+  builder: (_) => ListenableBuilder(
+    listenable: viewModel,
+    builder: (context, _) => switch (viewModel.caffeineCurve) {
+      final curve? => CaffeineSheet(
+        curve: curve,
+        onOpenSettings: onOpenSettings,
+      ),
+      null => const SizedBox.shrink(),
+    },
+  ),
+);
+
+/// Inhalt des Koffein-Sheets: Tagessumme und Restmenge, die Kurve, Hinweise,
+/// der Schätzungshinweis und der Weg zu den Einstellungen. Scrollt bei
+/// großer Schrift.
+class CaffeineSheet extends StatelessWidget {
+  const CaffeineSheet({required this.curve, this.onOpenSettings, super.key});
+
+  final CaffeineCurve curve;
+  final VoidCallback? onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const GainerSheetHeader(title: 'Koffein'),
+      Flexible(
+        child: SingleChildScrollView(
+          key: const ValueKey('caffeine-sheet-scroll'),
+          padding: const EdgeInsets.fromLTRB(
+            GainerSpacing.m,
+            GainerSpacing.s,
+            GainerSpacing.m,
+            GainerSpacing.l,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _figures(),
+              const SizedBox(height: GainerSpacing.m),
+              GainerCard(child: CaffeineCurveChart(curve: curve)),
+              ..._notes(),
+              const SizedBox(height: GainerSpacing.m),
+              const _CaffeineNote(
+                text: caffeineEstimateNote,
+                key: _estimateKey,
+              ),
+              if (onOpenSettings case final open?) ...[
+                const SizedBox(height: GainerSpacing.l),
+                _settings(open),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+
+  static const _estimateKey = ValueKey('caffeine-estimate-note');
+
+  Widget _figures() => GainerGroupedSection(
+    children: [
+      GainerListRow(
+        key: const ValueKey('caffeine-daily-total'),
+        title: 'Tagessumme',
+        value: formatCaffeineMilligrams(curve.dailyTotalMilligrams),
+      ),
+      GainerListRow(
+        key: const ValueKey('caffeine-bedtime-amount'),
+        title:
+            'Zur Schlafenszeit '
+            '(${formatCaffeineMinute(curve.bedtimeMinute)})',
+        value: '~${formatCaffeineMilligrams(curve.bedtimeMilligrams)}',
+      ),
+    ],
+  );
+
+  List<Widget> _notes() => [
+    if (curve.overTolerance) ...[
+      const SizedBox(height: GainerSpacing.m),
+      const _CaffeineNote(
+        key: ValueKey('caffeine-tolerance-note'),
+        text: caffeineToleranceNote,
+        warning: true,
+      ),
+    ],
+    if (curve.overDailyLimit) ...[
+      const SizedBox(height: GainerSpacing.m),
+      const _CaffeineNote(
+        key: ValueKey('caffeine-daily-limit-note'),
+        text: caffeineDailyLimitNote,
+        warning: true,
+      ),
+    ],
+  ];
+
+  Widget _settings(VoidCallback open) {
+    final settings = curve.settings;
+    return GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('caffeine-settings'),
+          title: 'Einstellungen',
+          subtitle:
+              'Halbwertszeit ${formatCaffeineHalfLife(settings.halfLifeHours)}'
+              ' · Schlafenszeit ${settings.bedtime.format()}'
+              ' · Toleranz '
+              '${formatCaffeineMilligrams(settings.toleranceMilligrams)}',
+          showChevron: true,
+          onTap: open,
+        ),
+      ],
+    );
+  }
+}
+
+/// Hinweistext; Warnungen tragen zusätzlich ein Symbol, damit die Farbe
+/// nicht allein spricht.
+class _CaffeineNote extends StatelessWidget {
+  const _CaffeineNote({required this.text, this.warning = false, super.key});
+
+  final String text;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final style = warning
+        ? GainerTypography.body.copyWith(color: colors.primaryText)
+        : GainerTypography.footnote.copyWith(color: colors.secondaryText);
+    if (!warning) return Text(text, style: style);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(
+            CupertinoIcons.exclamationmark_triangle,
+            size: MediaQuery.textScalerOf(context).scale(18),
+            color: colors.warning,
+          ),
+        ),
+        const SizedBox(width: GainerSpacing.xs),
+        Flexible(child: Text(text, style: style)),
+      ],
+    );
+  }
+}

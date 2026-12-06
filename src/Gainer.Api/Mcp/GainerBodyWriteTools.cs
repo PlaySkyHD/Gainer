@@ -211,8 +211,12 @@ public sealed class GainerBodyWriteTools(
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Saves the user's personal data: birth date, height in cm (100 to 250, one decimal), sex for the " +
         "calorie formulas (Male or Female), maximum heart rate (100 to 250 bpm), resting heart rate (30 to 120 bpm) " +
-        "and the weight unit the app shows (Kg or Lb). Only the given values change; clear lists fields to empty " +
-        "(birthDate, heightCm, sex, maxHeartRateBpm, restingHeartRateBpm, weightUnit)." + ConfirmHint +
+        "and the weight unit the app shows (Kg or Lb), and the caffeine settings of the caffeine curve: half-life " +
+        "(1.5 to 10 h in steps of 0.5), usual bedtime (HH:mm; before 12:00 counts as after midnight) and the caffeine " +
+        "still acceptable at bedtime (0 to 200 mg in steps of 5); empty caffeine settings mean 5 h, 23:00 and 30 mg. " +
+        "Only the given values change; clear lists fields to empty (birthDate, heightCm, sex, maxHeartRateBpm, " +
+        "restingHeartRateBpm, weightUnit, caffeineHalfLifeHours, caffeineBedtime, caffeineToleranceMilligrams)." +
+        ConfirmHint +
         " Filling an empty field needs no confirmation; changing or clearing a stored value does.")]
     public async Task<WriteResult<ProfileResult>> SetProfile(
         RequestContext<CallToolRequestParams> request,
@@ -222,11 +226,15 @@ public sealed class GainerBodyWriteTools(
         [Description("Maximum heart rate in bpm.")] int? maxHeartRateBpm = null,
         [Description("Resting heart rate in bpm.")] int? restingHeartRateBpm = null,
         [Description("Kg or Lb.")] ProfileWeightUnit? weightUnit = null,
+        [Description("Caffeine half-life in hours, 1.5 to 10 in steps of 0.5.")] decimal? caffeineHalfLifeHours = null,
+        [Description("Usual bedtime (HH:mm).")] string? caffeineBedtime = null,
+        [Description("Caffeine still acceptable at bedtime in mg, 0 to 200 in steps of 5.")] int? caffeineToleranceMilligrams = null,
         [Description("Fields to clear.")] IReadOnlyList<string>? clear = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
-        var requested = new UserProfileValues(birthDate, heightCm, sex, maxHeartRateBpm, restingHeartRateBpm, weightUnit);
+        var requested = new UserProfileValues(birthDate, heightCm, sex, maxHeartRateBpm, restingHeartRateBpm, weightUnit,
+            ProfileWrites.Caffeine(caffeineHalfLifeHours, caffeineBedtime, caffeineToleranceMilligrams));
         UserProfileFields named = UserProfileFieldRules.Present(requested) | ProfileWrites.Cleared(requested, clear);
         ProfileWrites.RequireValid(requested, timeProvider.GetUtcNow().UtcDateTime);
         UserProfileSnapshot? stored = await profiles.GetAsync(cancellationToken);

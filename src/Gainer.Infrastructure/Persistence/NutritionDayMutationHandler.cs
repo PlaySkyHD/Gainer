@@ -154,6 +154,7 @@ public sealed class NutritionDayMutationHandler(
             FatGrams = totals.FatGrams,
             SaltGrams = totals.SaltGrams,
             FiberGrams = totals.FiberGrams,
+            CaffeineMilligrams = totals.CaffeineMilligrams,
             Provider = input.Source?.Provider,
             Barcode = input.Source?.Barcode,
             RetrievedAtUtc = input.Source?.RetrievedAtUtc,
@@ -164,6 +165,7 @@ public sealed class NutritionDayMutationHandler(
             FatGramsPerBasis = Scale(input.Per100Grams.FatGrams, factor),
             SaltGramsPerBasis = Scale(input.Per100Grams.SaltGrams, factor),
             FiberGramsPerBasis = Scale(input.Per100Grams.FiberGrams, factor),
+            CaffeineMilligramsPerBasis = Scale(input.Per100Grams.CaffeineMilligrams, factor),
         };
     }
 

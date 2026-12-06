@@ -15,7 +15,11 @@ public sealed record FoodInput(
     decimal? CarbohydratePer100Grams = null,
     decimal? FatPer100Grams = null,
     decimal? FiberPer100Grams = null,
-    decimal? SaltPer100Grams = null);
+    decimal? SaltPer100Grams = null)
+{
+    /// <summary>Caffeine in mg per 100 g of a food with stated values; null when unknown.</summary>
+    public decimal? CaffeineMilligramsPer100Grams { get; init; }
+}
 
 /// <summary>A resolved food with its values per 100 g and the amount to log.</summary>
 public sealed record FoodAmount(
@@ -166,7 +170,8 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
                 food.CarbohydratePer100Grams,
                 food.FatPer100Grams,
                 food.SaltPer100Grams,
-                food.FiberPer100Grams),
+                food.FiberPer100Grams,
+                food.CaffeineMilligramsPer100Grams),
             new NutritionSourceSnapshot(AssistantProvider, null, timeProvider.GetUtcNow().UtcDateTime, 100m),
             null,
             null);
@@ -185,6 +190,7 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
         Invariant(food.FatPer100Grams),
         Invariant(food.FiberPer100Grams),
         Invariant(food.SaltPer100Grams),
+        Invariant(food.CaffeineMilligramsPer100Grams),
         Invariant(grams),
         Invariant(pieces));
 

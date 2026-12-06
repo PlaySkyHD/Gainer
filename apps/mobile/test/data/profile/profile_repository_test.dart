@@ -5,6 +5,9 @@ import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart'
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/nutrition/caffeine_settings.dart';
+import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart'
+    show NutritionTime;
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 
 import '../../support/contract_fixture.dart';
@@ -81,6 +84,9 @@ void main() {
         'maxHeartRateBpm': null,
         'restingHeartRateBpm': null,
         'weightUnit': null,
+        'caffeineHalfLifeHours': null,
+        'caffeineBedtime': null,
+        'caffeineToleranceMilligrams': null,
       },
       'explicitFields': ['heightCm', 'sex'],
       'fillMissingOnly': false,
@@ -131,6 +137,68 @@ void main() {
     expect(await store.readOutbox(), hasLength(3));
   });
 
+  test('Koffein-Einstellungen: nur geänderte Felder gehen hinaus', () async {
+    final saved = await profiles.saveProfile(
+      const UserProfile().withCaffeine(
+        const CaffeineSettingsValues(
+          halfLifeHours: 6.5,
+          bedtime: NutritionTime(22, 30),
+        ),
+      ),
+      fields: {
+        UserProfileField.caffeineHalfLifeHours,
+        UserProfileField.caffeineBedtime,
+      },
+    );
+
+    expect(saved.caffeine.effective.halfLifeHours, 6.5);
+    expect(saved.caffeine.effective.bedtime, const NutritionTime(22, 30));
+    // Die Toleranz bleibt leer und wirkt als Standard.
+    expect(saved.caffeine.toleranceMilligrams, isNull);
+    expect(saved.caffeine.effective.toleranceMilligrams, 30);
+    expect(await profiles.readProfile(), saved);
+
+    final body = (await store.readOutbox()).single.body! as Map;
+    expect(body['explicitFields'], [
+      'caffeineHalfLifeHours',
+      'caffeineBedtime',
+    ]);
+    expect(body['values'], containsPair('caffeineHalfLifeHours', 6.5));
+    expect(body['values'], containsPair('caffeineBedtime', '22:30'));
+    expect(body['values'], containsPair('caffeineToleranceMilligrams', null));
+
+    // Eine andere Änderung nennt die Koffein-Felder nicht und lässt sie.
+    final other = await profiles.saveProfile(
+      const UserProfile(heightCm: 180),
+      fields: {UserProfileField.heightCm},
+    );
+    expect(other.caffeine.halfLifeHours, 6.5);
+    expect(
+      (await store.readOutbox()).last.body,
+      containsPair('explicitFields', ['heightCm']),
+    );
+  });
+
+  test('ungültige Koffein-Einstellungen speichern nichts', () async {
+    for (final caffeine in const [
+      CaffeineSettingsValues(halfLifeHours: 1),
+      CaffeineSettingsValues(halfLifeHours: 10.5),
+      CaffeineSettingsValues(halfLifeHours: 5.2),
+      CaffeineSettingsValues(toleranceMilligrams: 205),
+      CaffeineSettingsValues(toleranceMilligrams: 12),
+      CaffeineSettingsValues(toleranceMilligrams: -5),
+    ]) {
+      await expectLater(
+        profiles.saveProfile(
+          const UserProfile().withCaffeine(caffeine),
+          fields: UserProfileField.values.toSet(),
+        ),
+        throwsA(isA<UserProfileValidationException>()),
+      );
+    }
+    expect(await store.readOutbox(), isEmpty);
+  });
+
   test('ungültige Werte speichern nichts', () async {
     for (final profile in [
       const UserProfile(heightCm: 99),
@@ -177,6 +245,9 @@ void main() {
         'maxHeartRateBpm': 190,
         'restingHeartRateBpm': null,
         'weightUnit': 'Lb',
+        'caffeineHalfLifeHours': null,
+        'caffeineBedtime': null,
+        'caffeineToleranceMilligrams': null,
       },
       'fillMissingOnly': true,
     });

@@ -19,7 +19,9 @@ import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
+import '../profile/caffeine_settings_section.dart';
 import '../training/training_schedule_sheet.dart';
+import 'caffeine_sheet.dart';
 import 'energy_calculator_labels.dart';
 import 'energy_calculator_sheet.dart';
 import 'energy_calculator_view_model.dart';
@@ -174,6 +176,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   final _fat = TextEditingController();
   final _salt = TextEditingController();
   final _fiber = TextEditingController();
+  final _caffeine = TextEditingController();
   final _pieceGrams = TextEditingController();
   final _pieceCount = TextEditingController();
   final _addPieces = TextEditingController();
@@ -386,6 +389,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       _fat,
       _salt,
       _fiber,
+      _caffeine,
       _pieceGrams,
       _pieceCount,
       _addPieces,
@@ -533,6 +537,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         onManage: _editTargets,
         onDayKind: () => _chooseDayKind(snapshot),
       ),
+      ?_caffeineRow(vm),
       // Der Hinweis gehört zum heutigen Ziel und steht unter der Karte, nicht
       // in ihr: Die Karte gibt als Ganzes beim Drücken nach.
       if (hint != null && calculator != null && showsToday)
@@ -892,6 +897,30 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 .weightUnit ??
             WeightUnit.kg,
       );
+
+  /// Zeile „Koffein“ unter dem Panel Tagesziel, wie die Hinweise unter der
+  /// Karte statt in ihr: Die Karte gibt als Ganzes beim Drücken nach. Null,
+  /// wenn weder der Tag noch der Vortag Koffein enthält.
+  Widget? _caffeineRow(NutritionViewModel vm) {
+    final curve = vm.caffeineCurve;
+    if (curve == null || !curve.visible) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.s),
+      child: NutritionCaffeineRow(curve: curve, onTap: () => _openCaffeine(vm)),
+    );
+  }
+
+  /// Koffein-Sheet des Tags; „Einstellungen“ führt zur Seite „Koffein“.
+  Future<void> _openCaffeine(NutritionViewModel vm) {
+    final personalData = vm.personalData;
+    return showCaffeineSheet(
+      context,
+      viewModel: vm,
+      onOpenSettings: personalData == null
+          ? null
+          : () => openCaffeineSettings(context, personalData),
+    );
+  }
 
   Future<void> _chooseDayKind(NutritionSnapshot snapshot) async {
     final result = await showDayKindSheet(
@@ -1529,6 +1558,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             fat: _fat,
             salt: _salt,
             fiber: _fiber,
+            caffeine: _caffeine,
             pieceGrams: _pieceGrams,
             pieceCount: _pieceCount,
           ),
@@ -3026,6 +3056,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           fatGrams: _nullable(c.fat.text),
           saltGrams: _nullable(c.salt.text),
           fiberGrams: _nullable(c.fiber.text),
+          caffeineMilligrams: _nullable(c.caffeine.text),
         ),
         pieceGrams: _nullable(c.pieceGrams.text),
         pieceCount: _nullable(c.pieceCount.text),
@@ -3754,6 +3785,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             fatGrams: _nullable(_fat.text),
             saltGrams: _nullable(_salt.text),
             fiberGrams: _nullable(_fiber.text),
+            caffeineMilligrams: _nullable(_caffeine.text),
           ),
           pieces: (
             grams: _nullable(_pieceGrams.text),
@@ -3779,6 +3811,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
               fatGrams: _nullable(_fat.text),
               saltGrams: _nullable(_salt.text),
               fiberGrams: _nullable(_fiber.text),
+              caffeineMilligrams: _nullable(_caffeine.text),
             ),
             source: null,
             pieceGrams: _nullable(_pieceGrams.text),
@@ -3803,6 +3836,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       _fat,
       _salt,
       _fiber,
+      _caffeine,
       _pieceGrams,
       _pieceCount,
     ]) {
@@ -4079,6 +4113,7 @@ typedef _FoodFields = ({
   TextEditingController fat,
   TextEditingController salt,
   TextEditingController fiber,
+  TextEditingController caffeine,
   TextEditingController pieceGrams,
   TextEditingController pieceCount,
 });
@@ -4102,6 +4137,7 @@ List<Widget> _foodFormGroups(
     :fat,
     :salt,
     :fiber,
+    :caffeine,
     :pieceGrams,
     :pieceCount,
   ) = fields;
@@ -4188,9 +4224,41 @@ List<Widget> _foodFormGroups(
           fieldKey: const ValueKey('nutrition-entry-salt'),
           onChanged: onChanged,
         ),
+        _CaffeineFieldRow(controller: caffeine, onChanged: onChanged),
       ],
     ),
   ];
+}
+
+/// „Koffein (mg pro 100 g)“ unter Salz; meldet einen Wert außerhalb von 0
+/// bis 100.000 mg direkt am Feld.
+class _CaffeineFieldRow extends StatelessWidget {
+  const _CaffeineFieldRow({required this.controller, this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final value = _nullable(controller.text);
+      final invalid =
+          controller.text.trim().isNotEmpty &&
+          (value == null ||
+              value < 0 ||
+              value > NutritionTotals.maxCaffeineMilligramsPer100Grams);
+      return GainerTextFieldRow(
+        label: 'Koffein',
+        unit: 'mg',
+        controller: controller,
+        keyboardType: _decimalKeyboard,
+        fieldKey: const ValueKey('nutrition-entry-caffeine'),
+        onChanged: onChanged,
+        errorText: invalid ? caffeineLimitMessage : null,
+      );
+    },
+  );
 }
 
 /// Setzt die Menge auf Anzahl × Gewicht pro Stück, sobald beides gültig ist.
@@ -4220,6 +4288,7 @@ FoodComponentDraft _draftFrom(
     fatGrams: _nullable(c.fat.text),
     saltGrams: _nullable(c.salt.text),
     fiberGrams: _nullable(c.fiber.text),
+    caffeineMilligrams: _nullable(c.caffeine.text),
   ),
   source: source,
   pieceGrams: _nullable(c.pieceGrams.text),
@@ -4875,6 +4944,9 @@ class _EntryEditControllers {
       fiber = TextEditingController(
         text: _optionalGrams(entry.per100Grams.fiberGrams),
       ),
+      caffeine = TextEditingController(
+        text: _optionalGrams(entry.per100Grams.caffeineMilligrams),
+      ),
       pieceGrams = TextEditingController(
         text: _optionalGrams(entry.pieceGrams),
       ),
@@ -4894,6 +4966,7 @@ class _EntryEditControllers {
   final TextEditingController fat;
   final TextEditingController salt;
   final TextEditingController fiber;
+  final TextEditingController caffeine;
   final TextEditingController pieceGrams;
   final TextEditingController pieceCount;
 
@@ -4907,6 +4980,7 @@ class _EntryEditControllers {
     fat: fat,
     salt: salt,
     fiber: fiber,
+    caffeine: caffeine,
     pieceGrams: pieceGrams,
     pieceCount: pieceCount,
   );
@@ -4921,6 +4995,7 @@ class _EntryEditControllers {
     fat,
     salt,
     fiber,
+    caffeine,
     pieceGrams,
     pieceCount,
   ];
@@ -5790,6 +5865,7 @@ class _IngredientControllers {
       fat = TextEditingController(),
       salt = TextEditingController(),
       fiber = TextEditingController(),
+      caffeine = TextEditingController(),
       pieceGrams = TextEditingController(),
       pieceCount = TextEditingController();
 
@@ -5817,6 +5893,9 @@ class _IngredientControllers {
       fiber = TextEditingController(
         text: _optionalGrams(component.per100Grams.fiberGrams),
       ),
+      caffeine = TextEditingController(
+        text: _optionalGrams(component.per100Grams.caffeineMilligrams),
+      ),
       pieceGrams = TextEditingController(
         text: _optionalGrams(component.pieceGrams),
       ),
@@ -5835,6 +5914,7 @@ class _IngredientControllers {
   final TextEditingController fat;
   final TextEditingController salt;
   final TextEditingController fiber;
+  final TextEditingController caffeine;
   final TextEditingController pieceGrams;
   final TextEditingController pieceCount;
 
@@ -5848,6 +5928,7 @@ class _IngredientControllers {
     fat: fat,
     salt: salt,
     fiber: fiber,
+    caffeine: caffeine,
     pieceGrams: pieceGrams,
     pieceCount: pieceCount,
   );
@@ -5862,6 +5943,7 @@ class _IngredientControllers {
     fat.dispose();
     salt.dispose();
     fiber.dispose();
+    caffeine.dispose();
     pieceGrams.dispose();
     pieceCount.dispose();
   }

@@ -100,6 +100,7 @@ class NutritionTotals {
     this.fatGrams,
     this.saltGrams,
     this.fiberGrams,
+    this.caffeineMilligrams,
   });
 
   final double kilocalories;
@@ -113,6 +114,14 @@ class NutritionTotals {
   /// Ballaststoffe in Gramm; fehlt bei Einträgen ohne Angabe.
   final double? fiberGrams;
 
+  /// Koffein in Milligramm; fehlt bei Einträgen ohne Angabe (zählt nicht als
+  /// 0 mg).
+  final double? caffeineMilligrams;
+
+  /// Obergrenze für Koffein pro 100 g; Spiegel von
+  /// `NutritionLimits.MaxCaffeineMilligramsPer100Grams` im Backend.
+  static const maxCaffeineMilligramsPer100Grams = 100000.0;
+
   factory NutritionTotals.fromJson(Map<String, dynamic> json) =>
       NutritionTotals(
         kilocalories: _number(json, 'kilocalories'),
@@ -121,6 +130,7 @@ class NutritionTotals {
         fatGrams: _nullableNumber(json, 'fatGrams'),
         saltGrams: _nullableNumber(json, 'saltGrams'),
         fiberGrams: _nullableNumber(json, 'fiberGrams'),
+        caffeineMilligrams: _nullableNumber(json, 'caffeineMilligrams'),
       );
 
   Map<String, Object?> toJson() => {
@@ -130,6 +140,7 @@ class NutritionTotals {
     'fatGrams': fatGrams,
     if (saltGrams != null) 'saltGrams': saltGrams,
     if (fiberGrams != null) 'fiberGrams': fiberGrams,
+    if (caffeineMilligrams != null) 'caffeineMilligrams': caffeineMilligrams,
   };
 
   NutritionTotals scaled(double factor) => NutritionTotals(
@@ -139,6 +150,7 @@ class NutritionTotals {
     fatGrams: _scale(fatGrams, factor),
     saltGrams: _scale(saltGrams, factor),
     fiberGrams: _scale(fiberGrams, factor),
+    caffeineMilligrams: _scale(caffeineMilligrams, factor),
   );
 
   static NutritionTotals get zero => const NutritionTotals(kilocalories: 0);
@@ -361,6 +373,7 @@ class NutritionDay {
       fatGrams: sum((v) => v.fatGrams),
       saltGrams: sum((v) => v.saltGrams),
       fiberGrams: sum((v) => v.fiberGrams),
+      caffeineMilligrams: sum((v) => v.caffeineMilligrams),
     );
   }
 
@@ -1028,6 +1041,7 @@ NutritionTotals calculatePer100Totals({
     fatGrams: _scale(totals.fatGrams, 100 / amountGrams),
     saltGrams: _scale(totals.saltGrams, 100 / amountGrams),
     fiberGrams: _scale(totals.fiberGrams, 100 / amountGrams),
+    caffeineMilligrams: _scale(totals.caffeineMilligrams, 100 / amountGrams),
   );
 }
 
@@ -1151,6 +1165,7 @@ void _validateTotals(NutritionTotals totals) {
     ('fatGrams', totals.fatGrams),
     ('saltGrams', totals.saltGrams),
     ('fiberGrams', totals.fiberGrams),
+    ('caffeineMilligrams', totals.caffeineMilligrams),
   ]) {
     if (value != null && (!value.isFinite || value < 0)) {
       throw NutritionValidationException({
@@ -1158,7 +1173,17 @@ void _validateTotals(NutritionTotals totals) {
       });
     }
   }
+  if ((totals.caffeineMilligrams ?? 0) >
+      NutritionTotals.maxCaffeineMilligramsPer100Grams) {
+    throw const NutritionValidationException({
+      'caffeineMilligrams': caffeineLimitMessage,
+    });
+  }
 }
+
+/// Meldung, wenn Koffein pro 100 g über der Obergrenze liegt.
+const caffeineLimitMessage =
+    'Koffein kann höchstens 100.000 mg pro 100 g betragen.';
 
 void validateTargetSchedule(List<NutritionTargetVersion> versions) {
   final errors = <String, String>{};

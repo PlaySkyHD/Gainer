@@ -15,7 +15,8 @@ public sealed record FoodCatalogProductResponse(
     string Source,
     decimal? SaltGramsPer100Grams = null,
     decimal? ServingGrams = null,
-    decimal? FiberGramsPer100Grams = null);
+    decimal? FiberGramsPer100Grams = null,
+    decimal? CaffeineMilligramsPer100Grams = null);
 
 public sealed record FoodCatalogSearchResponse(
     IReadOnlyList<FoodCatalogProductResponse> Products,

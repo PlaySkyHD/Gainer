@@ -8,7 +8,8 @@ public sealed record NutritionTotalsResponse(
     decimal? CarbohydrateGrams,
     decimal? FatGrams,
     decimal? SaltGrams = null,
-    decimal? FiberGrams = null);
+    decimal? FiberGrams = null,
+    decimal? CaffeineMilligrams = null);
 
 public sealed record NutritionSourceResponse(
     string? Provider,

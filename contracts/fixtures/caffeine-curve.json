@@ -1,0 +1,417 @@
+{
+  "rules": [
+    "Restmenge zur Minute t (Minuten ab 00:00 des gewählten Tags): Summe über Einträge mit Koffeinwert und Zeitpunkt t_i <= t von d_i * 0,5^((t - t_i) / 60 / h); Aufnahme gilt als sofort.",
+    "Einträge des Vortags zählen mit t_i = Minute - 1440 (Wanduhrzeit, ohne Sommerzeitkorrektur).",
+    "Einträge ohne Koffeinwert (null) zählen weder in der Kurve noch in der Tagessumme.",
+    "Anzeigewerte auf ganze mg runden, 0,5 aufrunden (kaufmännisch).",
+    "Schlafenszeit vor 12:00 liegt nach Mitternacht: bedtimeMinute = Minute + 1440, sonst Minute.",
+    "Die Kurve reicht von Minute 0 bis endMinute = max(1440, bedtimeMinute + 60).",
+    "dailyTotalMilligrams summiert nur Einträge des gewählten Tags und rundet auf ganze mg (0,5 aufrunden); overDailyLimit gilt erst, wenn diese gerundete Summe 400 mg übersteigt.",
+    "overTolerance: gerundete Restmenge zur Schlafenszeit größer als die Toleranz.",
+    "visible: der Tag oder der Vortag enthält mindestens einen Eintrag mit Koffeinwert."
+  ],
+  "cases": [
+    {
+      "name": "Beispiel aus dem Issue: 150 mg um 15:00, Schlafenszeit nach Mitternacht",
+      "halfLifeHours": 5,
+      "bedtime": "01:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "15:00",
+          "caffeineMilligrams": 150
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 150,
+        "visible": true,
+        "bedtimeMinute": 1500,
+        "bedtimeMilligrams": 38,
+        "endMinute": 1560,
+        "samples": [
+          {
+            "minute": 900,
+            "milligrams": 150
+          },
+          {
+            "minute": 1200,
+            "milligrams": 75
+          },
+          {
+            "minute": 1440,
+            "milligrams": 43
+          },
+          {
+            "minute": 1500,
+            "milligrams": 38
+          }
+        ],
+        "overTolerance": true,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Restkoffein vom Vorabend",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "day": [],
+      "previousDay": [
+        {
+          "time": "22:00",
+          "caffeineMilligrams": 200
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 6,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 152
+          },
+          {
+            "minute": 60,
+            "milligrams": 132
+          },
+          {
+            "minute": 1380,
+            "milligrams": 6
+          },
+          {
+            "minute": 1440,
+            "milligrams": 5
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Genau 400 mg ohne Hinweis",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "time": "12:00",
+          "caffeineMilligrams": 200
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 400,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 69,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 480,
+            "milligrams": 200
+          },
+          {
+            "minute": 720,
+            "milligrams": 315
+          },
+          {
+            "minute": 1380,
+            "milligrams": 69
+          }
+        ],
+        "overTolerance": true,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "401 mg mit Hinweis",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "08:00",
+          "caffeineMilligrams": 201
+        },
+        {
+          "time": "12:00",
+          "caffeineMilligrams": 200
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 401,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 69,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 480,
+            "milligrams": 201
+          },
+          {
+            "minute": 720,
+            "milligrams": 315
+          },
+          {
+            "minute": 1380,
+            "milligrams": 69
+          }
+        ],
+        "overTolerance": true,
+        "overDailyLimit": true
+      }
+    },
+    {
+      "name": "Eintrag ohne Koffeinwert zählt nicht, spätere Einträge erst ab ihrer Uhrzeit",
+      "halfLifeHours": 5,
+      "bedtime": "22:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "07:00",
+          "caffeineMilligrams": null
+        },
+        {
+          "time": "08:00",
+          "caffeineMilligrams": 90
+        },
+        {
+          "time": "16:00",
+          "caffeineMilligrams": 80
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 170,
+        "visible": true,
+        "bedtimeMinute": 1320,
+        "bedtimeMilligrams": 48,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 420,
+            "milligrams": 0
+          },
+          {
+            "minute": 480,
+            "milligrams": 90
+          },
+          {
+            "minute": 960,
+            "milligrams": 110
+          },
+          {
+            "minute": 1320,
+            "milligrams": 48
+          }
+        ],
+        "overTolerance": true,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Kurze Halbwertszeit und halbe mg werden aufgerundet",
+      "halfLifeHours": 1.5,
+      "bedtime": "22:30",
+      "toleranceMilligrams": 0,
+      "day": [
+        {
+          "time": "12:00",
+          "caffeineMilligrams": 25
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 25,
+        "visible": true,
+        "bedtimeMinute": 1350,
+        "bedtimeMilligrams": 0,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 720,
+            "milligrams": 25
+          },
+          {
+            "minute": 810,
+            "milligrams": 13
+          },
+          {
+            "minute": 900,
+            "milligrams": 6
+          },
+          {
+            "minute": 1350,
+            "milligrams": 0
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Lange Halbwertszeit",
+      "halfLifeHours": 10,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 200,
+      "day": [
+        {
+          "time": "07:30",
+          "caffeineMilligrams": 133
+        },
+        {
+          "time": "14:00",
+          "caffeineMilligrams": 45
+        }
+      ],
+      "previousDay": [
+        {
+          "time": "20:00",
+          "caffeineMilligrams": 90
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 178,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 83,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 68
+          },
+          {
+            "minute": 450,
+            "milligrams": 174
+          },
+          {
+            "minute": 840,
+            "milligrams": 156
+          },
+          {
+            "minute": 1380,
+            "milligrams": 83
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Tagessumme mit Nachkommastellen: 400,2 mg ergibt 400 mg ohne Hinweis",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "08:00",
+          "caffeineMilligrams": 200.1
+        },
+        {
+          "time": "12:00",
+          "caffeineMilligrams": 200.1
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 400,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 69,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 480,
+            "milligrams": 200
+          },
+          {
+            "minute": 1380,
+            "milligrams": 69
+          }
+        ],
+        "overTolerance": true,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Tagessumme 400,5 mg ergibt 401 mg mit Hinweis",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "08:00",
+          "caffeineMilligrams": 200.25
+        },
+        {
+          "time": "12:00",
+          "caffeineMilligrams": 200.25
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 401,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 69,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 480,
+            "milligrams": 200
+          }
+        ],
+        "overTolerance": true,
+        "overDailyLimit": true
+      }
+    },
+    {
+      "name": "Kein Koffein",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "08:00",
+          "caffeineMilligrams": null
+        }
+      ],
+      "previousDay": [
+        {
+          "time": "09:00",
+          "caffeineMilligrams": null
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": false,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 0,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 0
+          },
+          {
+            "minute": 1380,
+            "milligrams": 0
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false
+      }
+    }
+  ]
+}

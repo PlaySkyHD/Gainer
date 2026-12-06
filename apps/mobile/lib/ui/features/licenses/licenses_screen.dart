@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/nutrition/bls_food_catalog.dart';
+import '../../../data/repositories/nutrition/caffeine_reference_values.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'font_license_screen.dart';
@@ -22,6 +23,18 @@ class LicensesScreen extends StatelessWidget {
             key: ValueKey('licenses-bls'),
             title: 'Bundeslebensmittelschlüssel 4.0',
             subtitle: 'Max Rubner-Institut · CC BY 4.0',
+          ),
+        ],
+      ),
+      const SizedBox(height: GainerSpacing.l),
+      const GainerGroupedSection(
+        header: 'Koffein',
+        footer: caffeineReferenceSource,
+        children: [
+          GainerListRow(
+            key: ValueKey('licenses-caffeine'),
+            title: 'BfR-FAQ Koffein',
+            subtitle: 'Stand 05/2026 · nach EFSA 2015',
           ),
         ],
       ),

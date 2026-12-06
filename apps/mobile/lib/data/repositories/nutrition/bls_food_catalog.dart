@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../domain/models/nutrition/food_search.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import 'caffeine_reference_values.dart';
 
 /// Lokaler Katalog allgemeiner Lebensmittel; sucht ohne Netz.
 abstract interface class LocalFoodCatalog {
@@ -65,6 +66,7 @@ class BlsFoodCatalog implements LocalFoodCatalog {
 
 /// Liest das Asset-Format von `tool/extract_bls.py`:
 /// `foods` als `[code, name, kcal, protein, carbs, fat, fiber, salt]`.
+/// Koffein kommt nicht aus dem Asset, sondern aus [caffeineReferenceValues].
 FoodSearchIndex parseBlsCatalog(String source) {
   final json = jsonDecode(source);
   if (json is! Map<String, dynamic> || json['foods'] is! List) {
@@ -77,10 +79,11 @@ FoodSearchIndex parseBlsCatalog(String source) {
       throw const FormatException('Ungültiger Lebensmitteleintrag.');
     }
     final kcal = value(row[2]);
-    if (row[0] is! String || row[1] is! String || kcal == null) continue;
+    final code = row[0];
+    if (code is! String || row[1] is! String || kcal == null) continue;
     foods.add(
       LocalFood(
-        code: row[0] as String,
+        code: code,
         name: row[1] as String,
         per100Grams: NutritionTotals(
           kilocalories: kcal,
@@ -89,6 +92,7 @@ FoodSearchIndex parseBlsCatalog(String source) {
           fatGrams: value(row[5]),
           fiberGrams: value(row[6]),
           saltGrams: value(row[7]),
+          caffeineMilligrams: caffeineReferenceValues[code],
         ),
       ),
     );

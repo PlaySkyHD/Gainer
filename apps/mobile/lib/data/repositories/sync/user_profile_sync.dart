@@ -11,7 +11,7 @@ const userProfileValuesKey = 'values';
 const userProfileExplicitFieldsKey = 'explicitFields';
 const userProfileFillMissingOnlyKey = 'fillMissingOnly';
 
-/// Nutzlast von `saveUserProfile`. Nur die sechs Werte, die ausdrücklich
+/// Nutzlast von `saveUserProfile`. Nur die Werte, die ausdrücklich
 /// geänderten Felder und der Modus gehen hinaus; Initialisierungsmarker setzt
 /// nur der Server. Fehlt einer normalen Änderung die Feldliste, sendet die App
 /// keine: Der Server lehnt das ab, statt alle Felder zu überschreiben.

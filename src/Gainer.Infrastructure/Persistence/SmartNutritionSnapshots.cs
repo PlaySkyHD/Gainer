@@ -48,7 +48,8 @@ internal static class SmartNutritionSnapshots
                 component.CarbohydrateGramsPer100Grams,
                 component.FatGramsPer100Grams,
                 component.SaltGramsPer100Grams,
-                component.FiberGramsPer100Grams),
+                component.FiberGramsPer100Grams,
+                component.CaffeineMilligramsPer100Grams),
             new NutritionItemDetails(
                 component.Brand, source, NutritionPortion.From(component.PieceGrams, component.PieceCount)));
     }

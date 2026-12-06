@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Gainer.Core.BodyTracking;
+using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using ModelContextProtocol.Server;
 
@@ -23,7 +24,9 @@ public sealed class GainerBodyTools(
         OpenWorld = false, UseStructuredContent = true)]
     [Description("The user's personal data as stored in Gainer: birth date and the age it gives today, height in cm, " +
         "sex for the calorie formulas (Male or Female), maximum and resting heart rate in bpm and the weight unit the " +
-        "app shows (Kg or Lb). Every value may be empty; empty means not entered, never estimate it. " +
+        "app shows (Kg or Lb). Every value may be empty; empty means not entered, never estimate it. caffeine holds the " +
+        "settings of the caffeine curve as stored (half-life in h, bedtime HH:mm, tolerance in mg; empty when not " +
+        "entered) and the values in effect (empty settings mean 5 h, 23:00 and 30 mg). " +
         "missingForCalculator lists the values the calorie calculator still needs.")]
     public async Task<ProfileResult> GetProfile(CancellationToken cancellationToken = default) =>
         ProfileResult.From(await profiles.GetAsync(cancellationToken), McpDates.Today(timeProvider));
@@ -104,6 +107,9 @@ public sealed record ProfileResult(
     ProfileWeightUnit? WeightUnit,
     IReadOnlyList<string> MissingForCalculator)
 {
+    /// <summary>The caffeine settings as stored and in effect.</summary>
+    public CaffeineSettingsResult Caffeine { get; init; } = CaffeineSettingsResult.From(null);
+
     public static ProfileResult From(UserProfileSnapshot? profile, DateOnly today)
     {
         UserProfileValues values = profile?.Values ?? new UserProfileValues();
@@ -116,7 +122,34 @@ public sealed record ProfileResult(
             values.MaxHeartRateBpm,
             values.RestingHeartRateBpm,
             values.WeightUnit,
-            UserProfileFieldRules.MissingRequired(values));
+            UserProfileFieldRules.MissingRequired(values))
+        {
+            Caffeine = CaffeineSettingsResult.From(values.Caffeine),
+        };
+    }
+}
+
+/// <summary>
+/// The caffeine settings: the stored values (null when not entered) and those in effect; bedtimes as "HH:mm".
+/// </summary>
+public sealed record CaffeineSettingsResult(
+    decimal? HalfLifeHours,
+    string? Bedtime,
+    int? ToleranceMilligrams,
+    decimal EffectiveHalfLifeHours,
+    string EffectiveBedtime,
+    int EffectiveToleranceMilligrams)
+{
+    public static CaffeineSettingsResult From(CaffeineSettingsValues? values)
+    {
+        EffectiveCaffeineSettings effective = CaffeineSettings.Effective(values);
+        return new CaffeineSettingsResult(
+            values?.HalfLifeHours,
+            values?.Bedtime is { } bedtime ? NutritionMealTimes.Format(bedtime) : null,
+            values?.ToleranceMilligrams,
+            effective.HalfLifeHours,
+            NutritionMealTimes.Format(effective.Bedtime),
+            effective.ToleranceMilligrams);
     }
 }
 

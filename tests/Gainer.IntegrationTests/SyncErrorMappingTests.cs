@@ -293,6 +293,18 @@ public sealed class SyncErrorMappingTests
     }
 
     [TestMethod]
+    [DataRow(-1.0)]
+    [DataRow(100_001.0)]
+    public async Task CaffeineOutsideItsRangeIsAnInvalidPayload(double caffeine)
+    {
+        (string connectionString, Guid user, Guid client) = await SetupAsync();
+
+        await ExpectInvalid(connectionString, user, client, 1,
+            NutritionDay(Guid.NewGuid(), Day, 0, Entry(Guid.NewGuid(), caffeineMilligramsPer100Grams: (decimal)caffeine)),
+            "invalid_payload");
+    }
+
+    [TestMethod]
     public async Task EntryTimesOtherThanHoursAndMinutesAreInvalidPayloads()
     {
         (string connectionString, Guid user, Guid client) = await SetupAsync();
@@ -351,7 +363,8 @@ public sealed class SyncErrorMappingTests
         decimal basisGrams = 100m,
         decimal? saltGramsPer100Grams = null,
         decimal? fiberGramsPer100Grams = null,
-        string? localTime = null) => new
+        string? localTime = null,
+        decimal? caffeineMilligramsPer100Grams = null) => new
         {
             entryId,
             meal = "Lunch",
@@ -365,6 +378,7 @@ public sealed class SyncErrorMappingTests
             fatGramsPer100Grams = (decimal?)3m,
             saltGramsPer100Grams,
             fiberGramsPer100Grams,
+            caffeineMilligramsPer100Grams,
             source = new { provider = (string?)null, barcode = (string?)null, retrievedAtUtc = (DateTime?)null, basisGrams },
             localTime,
         };

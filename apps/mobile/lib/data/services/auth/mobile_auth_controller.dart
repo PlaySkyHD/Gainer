@@ -946,6 +946,7 @@ class MobileAuthController extends ChangeNotifier
       dictation: dictation,
       localDate: DateTime.now().toIso8601String().substring(0, 10),
       energyCalculator: energyCalculator,
+      personalData: personalData,
     );
     final syncScheduler = SyncForegroundScheduler(
       synchronize: () => nextScope.synchronize(),

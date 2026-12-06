@@ -40,12 +40,14 @@ public sealed class ReusableMealComponent : UserOwnedEntity
     public decimal? FatGrams { get; set; }
     public decimal? SaltGrams { get; set; }
     public decimal? FiberGrams { get; set; }
+    public decimal? CaffeineMilligrams { get; set; }
     public decimal KilocaloriesPer100Grams { get; set; }
     public decimal? ProteinGramsPer100Grams { get; set; }
     public decimal? CarbohydrateGramsPer100Grams { get; set; }
     public decimal? FatGramsPer100Grams { get; set; }
     public decimal? SaltGramsPer100Grams { get; set; }
     public decimal? FiberGramsPer100Grams { get; set; }
+    public decimal? CaffeineMilligramsPer100Grams { get; set; }
     public decimal BasisGrams { get; set; } = 100m;
     public string? Provider { get; set; }
     public string? Barcode { get; set; }

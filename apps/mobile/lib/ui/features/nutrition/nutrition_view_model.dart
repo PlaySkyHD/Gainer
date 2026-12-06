@@ -8,10 +8,14 @@ import '../../../data/repositories/nutrition/api_nutrition_online_provider.dart'
 import '../../../data/repositories/nutrition/nutrition_preferences.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/privacy/ai_consent_repository.dart';
+import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/sync/local_sync_store.dart'
     show LocalResourceChangedException;
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../domain/models/nutrition/caffeine_curve.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/nutrition_averages.dart'
+    show shiftLocalDate;
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import 'energy_calculator_view_model.dart';
 
@@ -22,12 +26,47 @@ class NutritionViewModel extends ChangeNotifier {
     this.dictation,
     this.energyCalculator,
     this.aiConsent,
+    this.personalData,
   }) : _today = localDateOf(repository.clock()) {
     if (!isValidLocalDate(localDate)) {
       throw ArgumentError.value(localDate, 'localDate');
     }
     repository.preferences.values.addListener(_notify);
+    if (personalData case final data?) {
+      data.state.addListener(_notify);
+      unawaited(data.ready);
+    }
   }
+
+  /// Persönliche Daten mit den Koffein-Einstellungen; ohne gelten die
+  /// Standardwerte.
+  final PersonalData? personalData;
+
+  /// Vortag des angezeigten Tags, für das Restkoffein vom Vorabend; null,
+  /// solange er nicht gelesen ist.
+  NutritionDay? previousDay;
+
+  /// Wirksame Koffein-Einstellungen aus dem Profil.
+  CaffeineSettings get caffeineSettings =>
+      personalData?.state.value.values.caffeine.effective ??
+      const CaffeineSettings();
+
+  /// Koffeinkurve des angezeigten Tags samt Vortag; null ohne Tagesstand.
+  CaffeineCurve? get caffeineCurve {
+    final day = snapshot?.day;
+    if (day == null) return null;
+    final previous = previousDay;
+    return CaffeineCurve.fromEntries(
+      day: day.entries,
+      previousDay: previous != null && previous.localDate == _previousOf(day)
+          ? previous.entries
+          : const [],
+      settings: caffeineSettings,
+    );
+  }
+
+  static String _previousOf(NutritionDay day) =>
+      shiftLocalDate(day.localDate, -1);
 
   final NutritionRepository repository;
 
@@ -181,6 +220,7 @@ class NutritionViewModel extends ChangeNotifier {
         next = await repository.read(date);
       }
       await repository.preferences.read();
+      final previous = await _previousDayOrNull(date);
       if (_disposed || generation != _dayLoadGeneration) return;
       // Kam während des Ladens eine Wasseränderung für diesen Tag an, ist ihr
       // Stand neuer als der gelesene.
@@ -192,6 +232,7 @@ class NutritionViewModel extends ChangeNotifier {
       }
       localDate = date;
       snapshot = next;
+      previousDay = previous;
       _failedDate = null;
     } catch (error) {
       if (!_disposed && generation == _dayLoadGeneration) {
@@ -1191,6 +1232,16 @@ class NutritionViewModel extends ChangeNotifier {
     return succeeded && !_disposed;
   }
 
+  /// Der Vortag dient nur der Koffeinkurve. Lässt er sich nicht lesen, zeigt
+  /// der gewählte Tag trotzdem seinen Stand, die Kurve dann ohne Vortag.
+  Future<NutritionDay?> _previousDayOrNull(String date) async {
+    try {
+      return await repository.readPreviousDay(date);
+    } on Object {
+      return null;
+    }
+  }
+
   /// Liest den angezeigten Tag neu und übernimmt ihn, solange er noch
   /// angezeigt wird; sonst stünde der Stand von Tag A unter Tag B. Ein
   /// Neuladen desselben Tages währenddessen verwirft ihn nicht: Das Laden
@@ -1200,6 +1251,7 @@ class NutritionViewModel extends ChangeNotifier {
     final date = localDate;
     final waterRevision = _waterRevision;
     var next = await repository.read(date);
+    final previous = await _previousDayOrNull(date);
     if (_disposed || date != localDate) return;
     final current = snapshot;
     if (_waterRevision != waterRevision &&
@@ -1208,6 +1260,7 @@ class NutritionViewModel extends ChangeNotifier {
       next = next.withWater(current.waterMl);
     }
     snapshot = next;
+    previousDay = previous;
     _dayRevision++;
   }
 
@@ -1260,6 +1313,7 @@ class NutritionViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     repository.preferences.values.removeListener(_notify);
+    personalData?.state.removeListener(_notify);
     super.dispose();
   }
 

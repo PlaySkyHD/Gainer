@@ -91,6 +91,25 @@ public sealed class OpenFoodFactsCatalogTests
     }
 
     [TestMethod]
+    public async Task CaffeineIsReadInMilligramsAndImplausibleValuesAreDropped()
+    {
+        OpenFoodFactsCatalog withCaffeine = Create(new QueueHandler(Response(HttpStatusCode.OK, Product(caffeine: 0.032m))));
+        FoodCatalogProduct product = await withCaffeine.GetByBarcodeAsync("12345678", TestContext.CancellationToken);
+        Assert.AreEqual(32m, product.NutrientsPer100Grams.CaffeineMilligrams);
+
+        OpenFoodFactsCatalog none = Create(new QueueHandler(Response(HttpStatusCode.OK, Product())));
+        Assert.IsNull((await none.GetByBarcodeAsync("12345678", TestContext.CancellationToken)).NutrientsPer100Grams.CaffeineMilligrams);
+
+        foreach (decimal invalid in new[] { -0.01m, 150m })
+        {
+            OpenFoodFactsCatalog implausible = Create(new QueueHandler(Response(HttpStatusCode.OK, Product(caffeine: invalid))));
+            FoodCatalogProduct kept = await implausible.GetByBarcodeAsync("12345678", TestContext.CancellationToken);
+            Assert.IsNull(kept.NutrientsPer100Grams.CaffeineMilligrams, $"caffeine_100g {invalid}");
+            Assert.AreEqual(250m, kept.NutrientsPer100Grams.Kilocalories, "The product stays usable.");
+        }
+    }
+
+    [TestMethod]
     public async Task FiberIsReadAndImplausibleValuesAreDropped()
     {
         OpenFoodFactsCatalog withFiber = Create(new QueueHandler(Response(HttpStatusCode.OK, Product(fiber: 6.5m))));
@@ -358,7 +377,8 @@ public sealed class OpenFoodFactsCatalogTests
         decimal? sodium = null,
         string? servingQuantity = null,
         string? servingUnit = null,
-        decimal? fiber = null)
+        decimal? fiber = null,
+        decimal? caffeine = null)
     {
         var nutrientParts = new List<string>();
         if (kcal is not null) nutrientParts.Add($"\"energy-kcal_100g\":{kcal.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
@@ -369,6 +389,7 @@ public sealed class OpenFoodFactsCatalogTests
         if (salt is not null) nutrientParts.Add($"\"salt_100g\":{salt.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
         if (sodium is not null) nutrientParts.Add($"\"sodium_100g\":{sodium.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
         if (fiber is not null) nutrientParts.Add($"\"fiber_100g\":{fiber.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        if (caffeine is not null) nutrientParts.Add($"\"caffeine_100g\":{caffeine.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
         return "{\"product\":{\"code\":\"" + barcode +
             "\",\"product_name\":\"Test product\",\"brands\":\"Test brand\",\"nutrition_data_per\":\"100g\"," +
             (servingQuantity is null ? "" : $"\"serving_quantity\":{servingQuantity},") +

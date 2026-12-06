@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gainer.Core.Mutations;
 using Gainer.Core.Profile;
 using static Gainer.UnitTests.ContractFixture;
@@ -10,8 +11,12 @@ public sealed class UserProfileDomainTests
     private const string IdFixture = "user-profile-id.json";
     private static readonly DateTime UtcNow = new(2026, 11, 30, 9, 0, 0, DateTimeKind.Utc);
     private static readonly Guid ProfileId = Guid.NewGuid();
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
     private static readonly string[] AllNames =
-        ["birthDate", "heightCm", "sex", "maxHeartRateBpm", "restingHeartRateBpm", "weightUnit"];
+    [
+        "birthDate", "heightCm", "sex", "maxHeartRateBpm", "restingHeartRateBpm", "weightUnit",
+        "caffeineHalfLifeHours", "caffeineBedtime", "caffeineToleranceMilligrams",
+    ];
     private static readonly string[] CalculatorNames = ["birthDate", "heightCm", "sex"];
     private static readonly string[] BirthDateAndSex = ["birthDate", "sex"];
 
@@ -61,6 +66,84 @@ public sealed class UserProfileDomainTests
     }
 
     [TestMethod]
+    public void CaffeineSettingsAcceptTheirBoundsAndSteps()
+    {
+        var values = new UserProfileValues(Caffeine: new CaffeineSettingsValues(1.5m, new TimeOnly(0, 30), 0));
+        Assert.AreEqual(values, Save(values).Change.Values);
+        Assert.AreEqual(10m, Save(new UserProfileValues(Caffeine: new CaffeineSettingsValues(HalfLifeHours: 10m)))
+            .Change.Values.Caffeine!.HalfLifeHours);
+        Assert.AreEqual(6.5m, Save(new UserProfileValues(Caffeine: new CaffeineSettingsValues(HalfLifeHours: 6.5m)))
+            .Change.Values.Caffeine!.HalfLifeHours);
+        Assert.AreEqual(200, Save(new UserProfileValues(Caffeine: new CaffeineSettingsValues(ToleranceMilligrams: 200)))
+            .Change.Values.Caffeine!.ToleranceMilligrams);
+    }
+
+    [TestMethod]
+    [DataRow(1.0, null)]
+    [DataRow(10.5, null)]
+    [DataRow(5.2, null)]
+    [DataRow(null, 205)]
+    [DataRow(null, 12)]
+    [DataRow(null, -5)]
+    public void CaffeineSettingsOutsideTheirBoundsOrStepsAreRejected(double? halfLifeHours, int? toleranceMilligrams)
+    {
+        var values = new UserProfileValues(Caffeine: new CaffeineSettingsValues(
+            halfLifeHours is { } hours ? (decimal)hours : null, ToleranceMilligrams: toleranceMilligrams));
+        IReadOnlyDictionary<string, string> errors = Errors(values);
+        Assert.HasCount(1, errors);
+        Assert.IsTrue(errors.ContainsKey(halfLifeHours is null ? "caffeineToleranceMilligrams" : "caffeineHalfLifeHours"));
+        Assert.IsTrue(Errors(new UserProfileValues(Caffeine: new CaffeineSettingsValues(Bedtime: new TimeOnly(23, 0, 30))))
+            .ContainsKey("caffeineBedtime"));
+    }
+
+    [TestMethod]
+    public void EmptyCaffeineSettingsTakeTheDefaults()
+    {
+        Assert.AreEqual(
+            new EffectiveCaffeineSettings(5m, new TimeOnly(23, 0), 30), CaffeineSettings.Effective(null));
+        Assert.AreEqual(
+            new EffectiveCaffeineSettings(6.5m, new TimeOnly(22, 30), 30),
+            CaffeineSettings.Effective(new CaffeineSettingsValues(6.5m, new TimeOnly(22, 30))));
+        Assert.IsNull(CaffeineSettingsValues.From(null, null, null));
+        Assert.AreEqual(new CaffeineSettingsValues(ToleranceMilligrams: 50), CaffeineSettingsValues.From(null, null, 50));
+    }
+
+    [TestMethod]
+    public void CaffeineSettingsFollowTheFieldRulesAndReachTheSnapshot()
+    {
+        var profile = new UserProfile { CaffeineHalfLifeHours = 7m, CaffeineToleranceMilligrams = 50 };
+        UserProfileFieldRules.ApplyExplicit(
+            profile,
+            new UserProfileValues(HeightCm: 180m, Caffeine: new CaffeineSettingsValues(Bedtime: new TimeOnly(22, 30))),
+            UserProfileFields.HeightCm | UserProfileFields.CaffeineBedtime | UserProfileFields.CaffeineToleranceMilligrams);
+
+        Assert.AreEqual(7m, profile.CaffeineHalfLifeHours, "A field the change does not name stays.");
+        Assert.AreEqual(new TimeOnly(22, 30), profile.CaffeineBedtime);
+        Assert.IsNull(profile.CaffeineToleranceMilligrams);
+        UserProfileValues values = UserProfileSnapshot.From(profile).Values;
+        Assert.AreEqual(new CaffeineSettingsValues(7m, new TimeOnly(22, 30)), values.Caffeine);
+        Assert.AreEqual(
+            UserProfileFields.HeightCm | UserProfileFields.CaffeineHalfLifeHours | UserProfileFields.CaffeineBedtime,
+            UserProfileFieldRules.Present(values));
+        Assert.AreEqual(new TimeOnly(22, 30), UserProfileFieldRules.Value(values, UserProfileFields.CaffeineBedtime));
+    }
+
+    [TestMethod]
+    public void SnapshotJsonCarriesTheCaffeineSettingsFlat()
+    {
+        var values = new UserProfileValues(HeightCm: 180m, Caffeine: new CaffeineSettingsValues(6.5m, new TimeOnly(22, 30), 50));
+
+        JsonElement json = JsonSerializer.SerializeToElement(values, WebJson);
+
+        Assert.AreEqual(6.5m, json.GetProperty("caffeineHalfLifeHours").GetDecimal());
+        Assert.AreEqual("22:30", json.GetProperty("caffeineBedtime").GetString());
+        Assert.AreEqual(50, json.GetProperty("caffeineToleranceMilligrams").GetInt32());
+        Assert.IsFalse(json.TryGetProperty("caffeine", out _));
+        JsonElement empty = JsonSerializer.SerializeToElement(new UserProfileValues(), WebJson);
+        Assert.AreEqual(JsonValueKind.Null, empty.GetProperty("caffeineBedtime").ValueKind);
+    }
+
+    [TestMethod]
     public void MutationDeclaresItsResourceAndRejectsAModeMixOrUnknownFlags()
     {
         SaveUserProfileMutation mutation = SaveUserProfileMutation.Create(
@@ -73,7 +156,7 @@ public sealed class UserProfileDomainTests
         _ = Assert.Throws<UserProfileValidationException>(() => SaveUserProfileMutation.Create(
             Metadata(), new UserProfileChange(ProfileId, 0, new UserProfileValues(), UserProfileFields.Sex, FillMissingOnly: true), UtcNow));
         _ = Assert.Throws<UserProfileValidationException>(() => SaveUserProfileMutation.Create(
-            Metadata(), new UserProfileChange(ProfileId, 0, new UserProfileValues(), (UserProfileFields)64), UtcNow));
+            Metadata(), new UserProfileChange(ProfileId, 0, new UserProfileValues(), (UserProfileFields)512), UtcNow));
         _ = Assert.Throws<ArgumentException>(() => SaveUserProfileMutation.Create(
             Metadata(), new UserProfileChange(Guid.Empty, 0, new UserProfileValues(), UserProfileFields.None), UtcNow));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => SaveUserProfileMutation.Create(
