@@ -27,7 +27,8 @@ public sealed record NutritionEntryResponse(
     NutritionTotalsResponse Per100Grams,
     NutritionSourceResponse? Source,
     decimal? PieceGrams = null,
-    decimal? PieceCount = null);
+    decimal? PieceCount = null,
+    string? LocalTime = null);
 
 public sealed record NutritionDayResponse(
     Guid? NutritionDayId,

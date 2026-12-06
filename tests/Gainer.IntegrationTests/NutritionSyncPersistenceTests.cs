@@ -12,6 +12,7 @@ namespace Gainer.IntegrationTests;
 public sealed class NutritionSyncPersistenceTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly string[] CoffeeAndSnackTimes = ["07:30", "15:00"];
     [TestMethod]
     public async Task SaveRetryConflictDeleteAndPullAreIdempotentAndUserScoped()
     {
@@ -362,6 +363,85 @@ public sealed class NutritionSyncPersistenceTests
         Assert.IsNull(schedule.Versions[0].SaltGrams);
         Assert.AreEqual(6m, schedule.Versions[0].EffectiveSaltGrams);
         Assert.AreEqual(5m, schedule.Versions[1].SaltGrams);
+    }
+
+    [TestMethod]
+    public async Task EntriesWithoutTimeKeepTheirStoredTimeOrTakeTheMealDefaultWithoutConflict()
+    {
+        (string connectionString, Guid user, Guid otherUser) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        Guid otherClient = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        await RegisterAsync(connectionString, otherUser, otherClient);
+        Guid dayId = Guid.NewGuid();
+        Guid coffeeId = Guid.NewGuid();
+        Guid snackId = Guid.NewGuid();
+        var date = new DateOnly(2026, 12, 5);
+        object Coffee(string? localTime, Guid? entryId = null) => new
+        {
+            entryId = entryId ?? coffeeId,
+            meal = "Breakfast",
+            position = 0,
+            productName = "Kaffee",
+            amountGrams = 200m,
+            kilocaloriesPer100Grams = 2m,
+            localTime,
+        };
+        ProcessSyncMutationCommand newApp = Command(Guid.NewGuid(), client, 1, "saveNutritionDay", dayId, 0,
+            new { nutritionDayId = dayId, localDate = date, baseVersion = 0, entries = new[] { Coffee("07:30") } });
+        // An app without the time field sends neither the coffee's time nor one for the new snack.
+        ProcessSyncMutationCommand olderApp = Command(Guid.NewGuid(), client, 2, "saveNutritionDay", dayId, 1,
+            new
+            {
+                nutritionDayId = dayId,
+                localDate = date,
+                baseVersion = 1,
+                entries = new object[]
+                {
+                    new { entryId = coffeeId, meal = "Breakfast", position = 0, productName = "Kaffee", amountGrams = 200m, kilocaloriesPer100Grams = 2m },
+                    new { entryId = snackId, meal = "Snacks", position = 0, productName = "Apfel", amountGrams = 150m, kilocaloriesPer100Grams = 52m },
+                },
+            });
+        Guid otherDayId = Guid.NewGuid();
+        ProcessSyncMutationCommand otherUserDay = Command(Guid.NewGuid(), otherClient, 1, "saveNutritionDay", otherDayId, 0,
+            new { nutritionDayId = otherDayId, localDate = date, baseVersion = 0, entries = new[] { Coffee("09:10", Guid.NewGuid()) } });
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            // A conflict would throw; both saves apply.
+            _ = await Processor(context, user).ProcessAsync(newApp, TestContext.CancellationToken);
+            _ = await Processor(context, user).ProcessAsync(olderApp, TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, otherUser))
+        {
+            _ = await Processor(context, otherUser).ProcessAsync(otherUserDay, TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            NutritionDaySnapshot day = await new NutritionQueries(reader).GetDayAsync(date, TestContext.CancellationToken)
+                ?? throw new AssertFailedException();
+            Assert.AreEqual(2, day.Version);
+            Assert.AreEqual(new TimeOnly(7, 30), day.Entries.Single(item => item.EntryId == coffeeId).LocalTime);
+            Assert.AreEqual(new TimeOnly(15, 0), day.Entries.Single(item => item.EntryId == snackId).LocalTime);
+            string feedSnapshot = await reader.ChangeItems
+                .Where(item => item.ResourceId == dayId && item.ResourceVersion == 2)
+                .Select(item => item.SnapshotJson!)
+                .SingleAsync(TestContext.CancellationToken);
+            string[] times = JsonDocument.Parse(feedSnapshot).RootElement.GetProperty("entries").EnumerateArray()
+                .Select(item => item.GetProperty("localTime").GetString()!)
+                .ToArray();
+            Assert.AreSequenceEqual(CoffeeAndSnackTimes, times);
+        }
+
+        await using (AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, otherUser))
+        {
+            NutritionDaySnapshot day = await new NutritionQueries(reader).GetDayAsync(date, TestContext.CancellationToken)
+                ?? throw new AssertFailedException();
+            Assert.AreEqual(otherDayId, day.NutritionDayId);
+            Assert.AreEqual(new TimeOnly(9, 10), day.Entries.Single().LocalTime);
+        }
     }
 
     [TestMethod]

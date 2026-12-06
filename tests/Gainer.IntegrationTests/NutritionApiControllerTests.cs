@@ -76,7 +76,8 @@ public sealed class NutritionApiControllerTests
             Guid.NewGuid(), MealType.Breakfast, 0, "Oats", null, 150m,
             new NutritionTotals(555m, 19.5m, null, 10.5m),
             new NutritionPer100Grams(370m, 13m, null, 7m),
-            new NutritionSourceSnapshot("Open Food Facts", "12345678", DateTime.UtcNow, 100m));
+            new NutritionSourceSnapshot("Open Food Facts", "12345678", DateTime.UtcNow, 100m),
+            LocalTime: new TimeOnly(7, 5));
         var day = new NutritionDaySnapshot(
             Guid.NewGuid(), date, [entry], entry.Totals, DateTime.UtcNow, DateTime.UtcNow, 1);
         var target = NutritionTargetVersionDraft.Create(Guid.NewGuid(), date, new NutritionMacroTargets(500m, 150m, 250m, 60m));
@@ -90,6 +91,7 @@ public sealed class NutritionApiControllerTests
         Assert.AreEqual("Breakfast", response.Entries.Single().Meal);
         Assert.IsNull(response.Entries.Single().Totals.CarbohydrateGrams);
         Assert.AreEqual("Open Food Facts", response.Entries.Single().Source?.Provider);
+        Assert.AreEqual("07:05", response.Entries.Single().LocalTime);
         Assert.AreEqual(entry.EntryId, recent.Entries.Single().EntryId);
         Assert.AreEqual(-55m, response.Progress?.Kilocalories.RemainingOrOver);
         Assert.IsTrue(response.Progress?.Kilocalories.IsComplete);

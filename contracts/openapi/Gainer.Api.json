@@ -5823,6 +5823,12 @@
               "string"
             ],
             "format": "double"
+          },
+          "localTime": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

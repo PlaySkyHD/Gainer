@@ -246,6 +246,11 @@ class NutritionViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// Vorbelegte Uhrzeit eines neuen Eintrags in der gewählten Mahlzeit:
+  /// heute die aktuelle Uhrzeit, sonst die Standardzeit der Mahlzeit.
+  NutritionTime get newEntryTime =>
+      repository.newEntryTime(localDate, selectedMeal);
+
   /// „+“ in der Werkzeugleiste: Für heute wählt sie die Mahlzeit nach
   /// Tageszeit vor, außer der Nutzer hat in den letzten
   /// [mealChoiceStickiness] heute selbst eine gewählt. Vergangene und
@@ -311,6 +316,7 @@ class NutritionViewModel extends ChangeNotifier {
     required NutritionTotals per100Grams,
     double? pieceGrams,
     double? pieceCount,
+    NutritionTime? localTime,
     NutritionAddFeedback feedback = const NutritionAddFeedback(),
   }) => _addEntry(
     (entryId, position) => NutritionEntry(
@@ -324,6 +330,7 @@ class NutritionViewModel extends ChangeNotifier {
       source: null,
       pieceGrams: pieceGrams,
       pieceCount: pieceCount,
+      localTime: localTime ?? newEntryTime,
     ),
     feedback,
   );
@@ -777,6 +784,7 @@ class NutritionViewModel extends ChangeNotifier {
     NutritionFood food, {
     required double amountGrams,
     double? pieceCount,
+    NutritionTime? localTime,
     NutritionAddFeedback feedback = const NutritionAddFeedback(),
   }) => _addEntry(
     (entryId, position) => NutritionEntry(
@@ -790,6 +798,7 @@ class NutritionViewModel extends ChangeNotifier {
       source: food.source,
       pieceGrams: food.pieceGrams,
       pieceCount: pieceCount,
+      localTime: localTime ?? newEntryTime,
     ),
     feedback,
   );

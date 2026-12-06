@@ -203,6 +203,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
   _FoodChoice? _pickedFood;
   bool _amountInPieces = false;
 
+  /// Im Mengenschritt gewählte Uhrzeit; null zeigt und speichert die
+  /// vorbelegte ([NutritionViewModel.newEntryTime]).
+  NutritionTime? _entryTime;
+
   /// Führt nach einem Eintrag im Modus „Mehrere hinzufügen“ zurück zur
   /// Seite, auf der das Lebensmittel gewählt wurde.
   VoidCallback? _afterMultipleSave;
@@ -1016,6 +1020,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
           : null,
       onUnitChanged: (inPieces) =>
           setSheetState(() => _setAmountUnit(inPieces)),
+      onTimeChanged: (time) => setSheetState(() => _entryTime = time),
     );
     return _EntrySheetSize(
       fitContent: amount,
@@ -1050,6 +1055,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// 1 Stück, sonst 100 g.
   void _prepareAmount(_FoodChoice food) {
     _pickedFood = food;
+    _entryTime = null;
     if (food.presetGrams case final grams?) {
       final pieces = food.presetPieces;
       _amountInPieces = pieces != null;
@@ -1563,6 +1569,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         target,
         onDraft,
         actions.onUnitChanged,
+        actions.onTimeChanged,
       ),
       _NutritionEntryMode.estimate => _estimateTools(vm, actions.onSelectMode),
       _NutritionEntryMode.salt => _saltTools(target, onDraft),
@@ -1599,6 +1606,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     FoodAddTarget target,
     ValueChanged<FoodComponentDraft> onDraft,
     ValueChanged<bool> onUnitChanged,
+    ValueChanged<NutritionTime> onTimeChanged,
   ) {
     final food = _pickedFood;
     if (food == null) return const [];
@@ -1612,6 +1620,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
         onUnitChanged: onUnitChanged,
         // Der Knopf nennt das Ziel, damit klar ist, wohin der Eintrag geht.
         actionLabel: day ? _addToMealLabel(vm.selectedMeal) : _applyLabel,
+        entryTime: day ? _entryTime ?? vm.newEntryTime : null,
+        onTimeChanged: onTimeChanged,
         busy: vm.isSaving,
         onSubmit: day && !vm.canSave
             ? null
@@ -2424,6 +2434,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
           food,
           amountGrams: amount,
           pieces: pieces,
+          // Unverändert gilt die angezeigte, vorbelegte Uhrzeit.
+          localTime: _entryTime,
           feedback: NutritionAddFeedback(undoable: _addingMultiple),
         );
         final multiple = _addingMultiple;
@@ -2452,11 +2464,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
     required double amountGrams,
     required double? pieces,
     required NutritionAddFeedback feedback,
+    NutritionTime? localTime,
   }) => switch (food.food) {
     final found? => widget.viewModel.addFood(
       found,
       amountGrams: amountGrams,
       pieceCount: pieces,
+      localTime: localTime,
       feedback: feedback,
     ),
     null => widget.viewModel.addManualEntry(
@@ -2466,6 +2480,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       per100Grams: food.per100Grams,
       pieceGrams: food.pieceGrams,
       pieceCount: pieces,
+      localTime: localTime,
       feedback: feedback,
     ),
   };
@@ -2927,6 +2942,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
   Future<void> _editEntry(NutritionEntry entry) async {
     var meal = entry.meal;
+    var time = entry.localTime;
     String? editError;
     await Navigator.of(
       context,
@@ -2944,7 +2960,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 title: 'Eintrag bearbeiten',
                 closeKey: const ValueKey('nutrition-edit-close'),
                 error: editError,
-                dirty: meal != entry.meal || c.changed,
+                dirty:
+                    meal != entry.meal || time != entry.localTime || c.changed,
                 saving: widget.viewModel.isSaving,
                 onSave: _isEntryEditBlocked(c)
                     ? null
@@ -2952,7 +2969,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                         routeContext,
                         c,
                         entry,
-                        meal,
+                        (meal: meal, time: time),
                         onError: (message) =>
                             setRouteState(() => editError = message),
                       ),
@@ -2961,9 +2978,12 @@ class _NutritionScreenState extends State<NutritionScreen> {
                   c,
                   entry,
                   meal,
+                  time: time,
                   refresh: () => setRouteState(() {}),
                   onMealChanged: (selected) =>
                       setRouteState(() => meal = selected),
+                  onTimeChanged: (selected) =>
+                      setRouteState(() => time = selected),
                 ),
               ),
             ),
@@ -2983,9 +3003,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
     BuildContext routeContext,
     _EntryEditControllers c,
     NutritionEntry entry,
-    NutritionMeal meal, {
+    ({NutritionMeal meal, NutritionTime? time}) placement, {
     required ValueChanged<String?> onError,
   }) async {
+    final meal = placement.meal;
     final brand = c.brand.text.trim().isEmpty ? null : c.brand.text;
     onError(null);
     final saved = await widget.viewModel.updateEntry(
@@ -3006,6 +3027,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         pieceGrams: _nullable(c.pieceGrams.text),
         pieceCount: _nullable(c.pieceCount.text),
         clearPieces: true,
+        localTime: placement.time,
       ),
     );
     if (!routeContext.mounted) return;
@@ -3026,8 +3048,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
     _EntryEditControllers c,
     NutritionEntry entry,
     NutritionMeal meal, {
+    required NutritionTime? time,
     required VoidCallback refresh,
     required ValueChanged<NutritionMeal> onMealChanged,
+    required ValueChanged<NutritionTime> onTimeChanged,
   }) => [
     if (widget.viewModel.isSaving)
       const Padding(
@@ -3045,6 +3069,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
             final selected = await _chooseMealValue();
             if (selected != null) onMealChanged(selected);
           },
+        ),
+        // Ein Eintrag aus einem Stand vor der Uhrzeit zeigt die
+        // Standardzeit seiner Mahlzeit, die der Server ihm gibt.
+        _EntryTimeRow(
+          key: const ValueKey('nutrition-edit-time'),
+          value: time,
+          fallback: NutritionTime.defaultFor(entry.meal),
+          onChanged: onTimeChanged,
         ),
       ],
     ),
@@ -5435,6 +5467,7 @@ class _MealSection extends StatelessWidget {
         pieceCount: entry.pieceCount,
         brand: entry.brand,
         kilocalories: entry.totals.kilocalories,
+        localTime: entry.localTime,
       ),
     ),
   );
@@ -6173,6 +6206,7 @@ class _EntryActions {
     required this.onQuickAdd,
     required this.onMultiple,
     required this.onUnitChanged,
+    required this.onTimeChanged,
   });
 
   /// Wechselt zu einer anderen Seite des Sheets.
@@ -6189,4 +6223,7 @@ class _EntryActions {
 
   /// Wechselt die Mengeneinheit zwischen Gramm und Stück.
   final ValueChanged<bool> onUnitChanged;
+
+  /// Setzt die Uhrzeit des neuen Eintrags im Mengenschritt.
+  final ValueChanged<NutritionTime> onTimeChanged;
 }

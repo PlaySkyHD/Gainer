@@ -540,7 +540,15 @@ public sealed class SyncMutationExecutor(
                 item.FatGramsPer100Grams,
                 item.SaltGramsPer100Grams,
                 item.FiberGramsPer100Grams),
-            new NutritionItemDetails(item.Brand, item.Source, NutritionPortion.From(item.PieceGrams, item.PieceCount)))).ToArray();
+            new NutritionItemDetails(item.Brand, item.Source, NutritionPortion.From(item.PieceGrams, item.PieceCount)),
+            ParseLocalTime(item.LocalTime))).ToArray();
+
+    /// <summary>Older apps send no time; a sent value must be "HH:mm".</summary>
+    private static TimeOnly? ParseLocalTime(string? value) =>
+        value is null
+            ? null
+            : NutritionMealTimes.Parse(value)
+                ?? throw new SyncMutationValidationException(InvalidPayloadCode, "The entry time must be HH:mm.");
 
     private static NutritionDayKind? ParseDayKind(string? value)
     {
@@ -726,5 +734,6 @@ public sealed class SyncMutationExecutor(
         decimal? SaltGramsPer100Grams = null,
         decimal? PieceGrams = null,
         decimal? PieceCount = null,
-        decimal? FiberGramsPer100Grams = null);
+        decimal? FiberGramsPer100Grams = null,
+        string? LocalTime = null);
 }

@@ -19,6 +19,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | How was a single workout? | `get_workout_summary` | `get_workout` for every set and the block "Dehnen & Mobilität" (`mobilityEntries`, total `mobilitySeconds`); these entries are no sets and never count in sets, volume or records |
 | Are my muscles trained evenly? | `get_muscle_volume` (`planned` or `trained`) | `list_training_plans` |
 | Am I eating to my targets? | `get_nutrition_averages` | `get_nutrition_days` for single days, `get_nutrition_targets` for the target history |
+| When did I eat what during the day? | `get_nutrition_days` (`localTime` HH:mm per entry) | meal and position still order the day; entries logged before times existed carry their meal's usual time (08:00, 12:00, 19:00, 15:00) |
 | How are my weight, body fat, lean body mass, sleep and recovery? How active was I (steps, active energy)? | `list_check_ins` (lean body mass is everything but fat, not muscle mass) | `get_overview` for body fat and lean body mass over a period, `get_body_goals` for the goal |
 | How far am I from my goal? Am I on track? | `get_body_goals` (progress) | `get_overview` (goal.progress) |
 | How was my cardio? | `list_cardio_sessions` | `get_cardio_session` for heart rate, time in the target zone and HRV; `activityLabel` names the machine or sport (Rad-Ergometer, Laufen, Rudergerät …), so compare sessions of the same type; `source` `healthKit` marks a workout imported from Apple Health (`sourceName`, e.g. the watch) |
@@ -64,9 +65,9 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 
 | The user wants to | Tool | Confirmation |
 |---|---|---|
-| log food they ate | `log_food` with a barcode from `search_foods`, a saved meal, an entry from `list_recent_foods`, or stated values | none |
+| log food they ate | `log_food` with a barcode from `search_foods`, a saved meal, an entry from `list_recent_foods`, or stated values; `time` (HH:mm) when they say when they ate it | none |
 | log a whole planned day | `apply_day_template` | none |
-| correct or remove a logged food | `update_nutrition_entry`, `delete_nutrition_entry` (entry IDs from `get_nutrition_days`) | yes |
+| correct or remove a logged food, or change when they ate it | `update_nutrition_entry` (amount, meal or `time`), `delete_nutrition_entry` (entry IDs from `get_nutrition_days`) | yes |
 | mark a day as training or rest day | `set_day_kind` | when replacing the user's choice |
 | keep a day or meal for later | `save_day_template`, `save_saved_meal` | when changing an existing one |
 | note how a saved meal is prepared (e.g. oven temperature and time) | `save_saved_meal` with `preparationNotes` (read via `list_saved_meals`; omitted keeps the text, empty clears it) | when changing an existing one |

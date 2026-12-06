@@ -22,6 +22,8 @@ public sealed class NutritionDayMutationHandler(
             .Include(item => item.Entries)
             .SingleOrDefaultAsync(item => item.Id == mutation.NutritionDayId, cancellationToken);
         DateTime utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        // Senders without a time (older apps, MCP without time) keep the stored time of the same entry.
+        Dictionary<Guid, TimeOnly> storedTimes = day?.Entries.ToDictionary(item => item.Id, item => item.LocalTime) ?? [];
         await using IDbContextTransaction? transaction = context.Database.CurrentTransaction is null
             ? await context.Database.BeginTransactionAsync(cancellationToken)
             : null;
@@ -56,7 +58,7 @@ public sealed class NutritionDayMutationHandler(
         day.DayKind = mutation.DayKind;
 
         NutritionEntry[] replacementEntries = mutation.Entries
-            .Select(input => CreateEntry(day.Id, input))
+            .Select(input => CreateEntry(day.Id, input, ResolveTime(input, storedTimes)))
             .ToArray();
         foreach (NutritionEntry entry in replacementEntries)
         {
@@ -117,7 +119,12 @@ public sealed class NutritionDayMutationHandler(
     private Guid CurrentUserId() =>
         userContext.UserId ?? throw new UnauthorizedAccessException("An authenticated user is required.");
 
-    internal static NutritionEntry CreateEntry(Guid dayId, NutritionEntryInput input)
+    /// <summary>The sent time, else the stored time of the same entry, else the default of its meal.</summary>
+    private static TimeOnly ResolveTime(NutritionEntryInput input, Dictionary<Guid, TimeOnly> storedTimes) =>
+        input.LocalTime
+        ?? (storedTimes.TryGetValue(input.EntryId, out TimeOnly stored) ? stored : NutritionMealTimes.Default(input.Meal));
+
+    internal static NutritionEntry CreateEntry(Guid dayId, NutritionEntryInput input, TimeOnly localTime)
     {
         NutritionTotals totals = NutritionCalculator.Calculate(input.AmountGrams, input.Per100Grams);
         decimal basis = input.Source?.BasisGrams ?? 100m;
@@ -135,6 +142,7 @@ public sealed class NutritionDayMutationHandler(
             NutritionDayId = dayId,
             Meal = input.Meal,
             Position = input.Position,
+            LocalTime = localTime,
             ProductName = input.ProductName,
             Brand = input.Brand,
             AmountGrams = input.AmountGrams,

@@ -604,7 +604,7 @@ class NutritionRepository {
       });
     }
     // Je Versuch neu: Eine Wiederholung nach einem Sync legt neue IDs an.
-    final created = _copiesAtEnd(day, meal, copied);
+    final created = _copiesAtEnd(day, meal, copied, newEntryTime(toDate, meal));
     await _saveDay(day.withEntries([...day.entries, ...created]), dayRow);
     return [for (final entry in created) entry.entryId];
   });
@@ -615,6 +615,7 @@ class NutritionRepository {
     NutritionDay day,
     NutritionMeal meal,
     List<NutritionEntry> entries,
+    NutritionTime localTime,
   ) {
     var position = day.entries
         .where((item) => item.meal == meal)
@@ -635,6 +636,7 @@ class NutritionRepository {
           source: entry.source,
           pieceGrams: entry.pieceGrams,
           pieceCount: entry.pieceCount,
+          localTime: localTime,
         ),
     ];
   }
@@ -716,10 +718,25 @@ class NutritionRepository {
     return pickDayRow(await store.readAggregates(_nutritionDayType), localDate);
   }
 
+  /// Uhrzeit eines neuen Eintrags an [localDate] ohne Angabe des Nutzers:
+  /// heute die aktuelle lokale Uhrzeit, sonst die Standardzeit von [meal].
+  NutritionTime newEntryTime(String localDate, NutritionMeal meal) {
+    final now = clock();
+    return localDate == _dateString(now)
+        ? NutritionTime.fromDateTime(now)
+        : NutritionTime.defaultFor(meal);
+  }
+
+  /// Ein neuer Eintrag ohne Uhrzeit erhält [newEntryTime]; ein bestehender
+  /// behält, was er trägt.
   Future<void> saveEntry(String localDate, NutritionEntry entry) =>
       _serializedDay(() async {
         final (:row, :day) = await _readDay(localDate);
-        await _saveDay(day.replace(entry), row);
+        final isNew = !day.entries.any((item) => item.entryId == entry.entryId);
+        final timed = isNew && entry.localTime == null
+            ? entry.copyWith(localTime: newEntryTime(localDate, entry.meal))
+            : entry;
+        await _saveDay(day.replace(timed), row);
       });
 
   Future<void> removeEntry(String localDate, String entryId) =>
@@ -943,9 +960,10 @@ class NutritionRepository {
             ) +
         1;
     // Je Versuch neu: Eine Wiederholung nach einem Sync legt neue IDs an.
+    final localTime = newEntryTime(localDate, meal);
     final created = [
       for (final component in reusable.components)
-        _scaledEntry(component, meal, position++, scale),
+        _scaledEntry(component, meal, position++, scale, localTime),
     ];
     await _saveDay(day.withEntries([...day.entries, ...created]), dayRow);
     return [for (final entry in created) entry.entryId];
@@ -956,6 +974,7 @@ class NutritionRepository {
     NutritionMeal meal,
     int position,
     double scale,
+    NutritionTime localTime,
   ) {
     // Stückzahl mit der Portion skalieren; Gramm daraus ableiten, damit
     // beide zusammenpassen.
@@ -976,6 +995,7 @@ class NutritionRepository {
       source: component.source,
       pieceGrams: pieceGrams,
       pieceCount: pieceCount,
+      localTime: localTime,
     );
   }
 
@@ -1023,21 +1043,7 @@ class NutritionRepository {
         'entries': 'Ein leerer Tag kann keine Vorlage werden.',
       });
     }
-    final entries = [
-      for (final entry in day.entries)
-        NutritionEntry(
-          entryId: ids(),
-          meal: entry.meal,
-          position: entry.position,
-          productName: entry.productName,
-          brand: entry.brand,
-          amountGrams: entry.amountGrams,
-          per100Grams: entry.per100Grams,
-          source: entry.source,
-          pieceGrams: entry.pieceGrams,
-          pieceCount: entry.pieceCount,
-        ),
-    ];
+    final entries = [for (final entry in day.entries) entry.forTemplate(ids())];
     final now = clock().toUtc();
     if (overwriteId != null) {
       final existing = await _required(_dayTemplateType, overwriteId);
@@ -1176,6 +1182,7 @@ class NutritionRepository {
             source: entry.source,
             pieceGrams: entry.pieceGrams,
             pieceCount: entry.pieceCount,
+            localTime: NutritionTime.defaultFor(meal),
           ),
         );
       }

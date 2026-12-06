@@ -30,7 +30,7 @@ public sealed class GainerNutritionTools(
 
     [McpServerTool(Name = "get_nutrition_days", Title = "Ernährungstage", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("Logged nutrition per local day: every entry (entry ID, meal, product, brand, grams, pieces, kcal and macros), " +
+    [Description("Logged nutrition per local day: every entry (entry ID, meal, local time HH:mm, product, brand, grams, pieces, kcal and macros), " +
         "the day totals, the day type the user chose (DayKind: Training or Rest, if set), the nutrition target version " +
         "in effect that day, the AutomaticDayKind from the training schedule (Training when a strength workout was " +
         "finished that day or a workout of the rhythm is due, done, missed or moved in there; otherwise Rest, also " +
@@ -303,7 +303,8 @@ public sealed class GainerNutritionTools(
         entry.AmountGrams,
         entry.Portion?.PieceCount,
         entry.Totals,
-        entry.EntryId);
+        entry.EntryId,
+        entry.LocalTime is { } time ? NutritionMealTimes.Format(time) : null);
 
     internal static NutritionTargetResult Target(NutritionTargetVersionDraft target) => new(
         target.Name,
@@ -348,7 +349,10 @@ public sealed record AppliedTargetResult(
     decimal CarbohydrateGrams,
     decimal FatGrams);
 
-/// <summary>A logged entry; <paramref name="EntryId"/> identifies it for update_nutrition_entry and delete_nutrition_entry.</summary>
+/// <summary>
+/// A logged entry; <paramref name="EntryId"/> identifies it for update_nutrition_entry and delete_nutrition_entry,
+/// <paramref name="LocalTime"/> is the local time of day ("HH:mm") of diary entries and empty for templates.
+/// </summary>
 public sealed record NutritionEntryResult(
     MealType Meal,
     string Product,
@@ -356,7 +360,8 @@ public sealed record NutritionEntryResult(
     decimal Grams,
     decimal? Pieces,
     NutritionTotals Nutrition,
-    Guid? EntryId = null);
+    Guid? EntryId = null,
+    string? LocalTime = null);
 
 /// <summary>The observed total energy expenditure of one window and of the window 7 days earlier.</summary>
 public sealed record EnergyExpenditureToolResult(

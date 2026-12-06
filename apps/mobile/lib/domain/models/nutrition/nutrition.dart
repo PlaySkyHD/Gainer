@@ -22,6 +22,68 @@ String nutritionDayKindToWire(NutritionDayKind value) => switch (value) {
   NutritionDayKind.rest => 'Rest',
 };
 
+/// Lokale Uhrzeit eines Ernährungseintrags mit Minutengenauigkeit; auf dem
+/// Draht als „HH:mm“ (24 Stunden, zweistellig).
+class NutritionTime implements Comparable<NutritionTime> {
+  const NutritionTime(this.hour, this.minute)
+    : assert(hour >= 0 && hour < 24),
+      assert(minute >= 0 && minute < 60);
+
+  /// Uhrzeit von [value] in dessen Zeitzone, Sekunden abgeschnitten.
+  factory NutritionTime.fromDateTime(DateTime value) =>
+      NutritionTime(value.hour, value.minute);
+
+  /// Liest „HH:mm“; alles andere (Sekunden, einstellige Stunde, 24:00) wirft
+  /// eine [FormatException].
+  factory NutritionTime.parse(String value) {
+    final match = _pattern.firstMatch(value);
+    if (match == null) {
+      throw FormatException('Ungültige Uhrzeit: $value');
+    }
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    if (hour > 23 || minute > 59) {
+      throw FormatException('Ungültige Uhrzeit: $value');
+    }
+    return NutritionTime(hour, minute);
+  }
+
+  static final _pattern = RegExp(r'^(\d{2}):(\d{2})$');
+
+  /// Standardzeit je Mahlzeit; Spiegel von `NutritionMealTimes` im Backend.
+  static NutritionTime defaultFor(NutritionMeal meal) => switch (meal) {
+    NutritionMeal.breakfast => const NutritionTime(8, 0),
+    NutritionMeal.lunch => const NutritionTime(12, 0),
+    NutritionMeal.dinner => const NutritionTime(19, 0),
+    NutritionMeal.snacks => const NutritionTime(15, 0),
+  };
+
+  final int hour;
+  final int minute;
+
+  /// „HH:mm“, zugleich die Anzeige in der App.
+  String format() =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  /// Dieser Zeitpunkt am Kalendertag von [day] (lokal).
+  DateTime onDay(DateTime day) =>
+      DateTime(day.year, day.month, day.day, hour, minute);
+
+  @override
+  int compareTo(NutritionTime other) =>
+      (hour * 60 + minute).compareTo(other.hour * 60 + other.minute);
+
+  @override
+  bool operator ==(Object other) =>
+      other is NutritionTime && other.hour == hour && other.minute == minute;
+
+  @override
+  int get hashCode => Object.hash(hour, minute);
+
+  @override
+  String toString() => format();
+}
+
 class NutritionValidationException implements Exception {
   const NutritionValidationException(this.fields);
   final Map<String, String> fields;
@@ -125,6 +187,7 @@ class NutritionEntry {
     required this.source,
     this.pieceGrams,
     this.pieceCount,
+    this.localTime,
   }) : productName = productName.trim(),
        brand = brand?.trim().isEmpty == true ? null : brand?.trim() {
     validateNutritionEntry(this);
@@ -147,6 +210,11 @@ class NutritionEntry {
   /// [amountGrams] = [pieceCount] × [pieceGrams].
   final double? pieceCount;
 
+  /// Lokale Uhrzeit des Eintrags. Tageseinträge tragen sie; Vorlagen-Einträge
+  /// und Einträge aus einem Stand vor der Uhrzeit nicht (dann ergänzt der
+  /// Server sie).
+  final NutritionTime? localTime;
+
   NutritionTotals get totals => per100Grams.scaled(amountGrams / 100);
 
   factory NutritionEntry.fromJson(Map<String, dynamic> json) => NutritionEntry(
@@ -164,6 +232,11 @@ class NutritionEntry {
         : NutritionSource.fromJson(_object(json['source'], 'source')),
     pieceGrams: _portionValue(json, 'pieceGrams'),
     pieceCount: _portionValue(json, 'pieceCount'),
+    localTime: switch (json['localTime']) {
+      null => null,
+      final String value => NutritionTime.parse(value),
+      _ => throw const FormatException('Invalid localTime.'),
+    },
   );
 
   Map<String, Object?> toJson() => {
@@ -178,6 +251,7 @@ class NutritionEntry {
     'source': source?.toJson(),
     if (pieceGrams != null) 'pieceGrams': pieceGrams,
     if (pieceCount != null) 'pieceCount': pieceCount,
+    if (localTime case final time?) 'localTime': time.format(),
   };
 
   NutritionEntry copyWith({
@@ -193,6 +267,8 @@ class NutritionEntry {
     double? pieceGrams,
     double? pieceCount,
     bool clearPieces = false,
+    NutritionTime? localTime,
+    bool clearLocalTime = false,
   }) => NutritionEntry(
     entryId: entryId,
     meal: meal ?? this.meal,
@@ -204,6 +280,22 @@ class NutritionEntry {
     source: clearSource ? null : source ?? this.source,
     pieceGrams: clearPieces ? pieceGrams : pieceGrams ?? this.pieceGrams,
     pieceCount: clearPieces ? pieceCount : pieceCount ?? this.pieceCount,
+    localTime: clearLocalTime ? null : localTime ?? this.localTime,
+  );
+
+  /// Kopie mit neuer ID für eine Tagesvorlage; Vorlagen speichern keine
+  /// Uhrzeit.
+  NutritionEntry forTemplate(String entryId) => NutritionEntry(
+    entryId: entryId,
+    meal: meal,
+    position: position,
+    productName: productName,
+    brand: brand,
+    amountGrams: amountGrams,
+    per100Grams: per100Grams,
+    source: source,
+    pieceGrams: pieceGrams,
+    pieceCount: pieceCount,
   );
 }
 
@@ -348,7 +440,14 @@ class NutritionDayTemplate {
     required List<NutritionEntry> entries,
     this.updatedAtUtc,
   }) : name = name.trim(),
-       entries = List.unmodifiable(_orderedEntries(entries)) {
+       entries = List.unmodifiable(
+         _orderedEntries([
+           for (final entry in entries)
+             entry.localTime == null
+                 ? entry
+                 : entry.copyWith(clearLocalTime: true),
+         ]),
+       ) {
     if (templateId.isEmpty) {
       throw const NutritionValidationException({
         'templateId': 'Vorlage ohne ID.',
