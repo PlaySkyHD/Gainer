@@ -144,6 +144,7 @@ class ApiNutritionOnlineProvider implements NutritionOnlineProvider {
       fatGrams: value.fatGramsPer100Grams,
       saltGrams: value.saltGramsPer100Grams,
       fiberGrams: value.fiberGramsPer100Grams,
+      caffeineMilligrams: value.caffeineMilligramsPer100Grams,
     ),
     pieceGrams: value.servingGrams,
     source: NutritionSource(

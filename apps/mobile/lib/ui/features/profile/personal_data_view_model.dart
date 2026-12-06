@@ -7,6 +7,8 @@ import '../../../data/repositories/profile/profile_repository.dart'
     show ProfileSaveException;
 import '../../../domain/models/body/user_profile.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/nutrition/caffeine_settings.dart';
+import '../../../domain/models/nutrition/nutrition.dart' show NutritionTime;
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/german_date_time.dart';
 
@@ -18,6 +20,9 @@ String personalDataFieldLabel(UserProfileField field) => switch (field) {
   UserProfileField.maxHeartRateBpm => 'Max. Herzfrequenz',
   UserProfileField.restingHeartRateBpm => 'Ruhepuls',
   UserProfileField.weightUnit => 'Gewichtseinheit',
+  UserProfileField.caffeineHalfLifeHours => 'Halbwertszeit',
+  UserProfileField.caffeineBedtime => 'Schlafenszeit',
+  UserProfileField.caffeineToleranceMilligrams => 'Toleranz',
 };
 
 /// „Persönliche Daten fehlen: Größe, Geschlecht“.
@@ -138,6 +143,41 @@ class PersonalDataViewModel extends ChangeNotifier {
   Future<String?> saveWeightUnit(WeightUnit unit) =>
       _save(UserProfileField.weightUnit, UserProfile(weightUnit: unit));
 
+  /// Gespeicherte Koffein-Einstellungen; leere Werte wirken als Standard.
+  CaffeineSettingsValues get caffeineValues => profile.caffeine;
+
+  /// Wirksame Koffein-Einstellungen, Standardwerte eingesetzt.
+  CaffeineSettings get caffeine => profile.caffeine.effective;
+
+  /// „5 h“, „6,5 h“.
+  String get caffeineHalfLifeLabel =>
+      formatCaffeineHalfLife(caffeine.halfLifeHours);
+
+  /// „23:00“.
+  String get caffeineBedtimeLabel => caffeine.bedtime.format();
+
+  /// „30 mg“.
+  String get caffeineToleranceLabel => '${caffeine.toleranceMilligrams} mg';
+
+  Future<String?> saveCaffeineHalfLife(double? hours) => _save(
+    UserProfileField.caffeineHalfLifeHours,
+    const UserProfile().withCaffeine(
+      CaffeineSettingsValues(halfLifeHours: hours),
+    ),
+  );
+
+  Future<String?> saveCaffeineBedtime(NutritionTime? bedtime) => _save(
+    UserProfileField.caffeineBedtime,
+    const UserProfile().withCaffeine(CaffeineSettingsValues(bedtime: bedtime)),
+  );
+
+  Future<String?> saveCaffeineTolerance(int? milligrams) => _save(
+    UserProfileField.caffeineToleranceMilligrams,
+    const UserProfile().withCaffeine(
+      CaffeineSettingsValues(toleranceMilligrams: milligrams),
+    ),
+  );
+
   Future<String?> _save(UserProfileField field, UserProfile values) async {
     _saving = field;
     _notify();
@@ -176,3 +216,6 @@ String _isoDate(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-'
     '${day.month.toString().padLeft(2, '0')}-'
     '${day.day.toString().padLeft(2, '0')}';
+
+/// Halbwertszeit wie „5 h“ oder „6,5 h“.
+String formatCaffeineHalfLife(double hours) => '${formatGermanNumber(hours)} h';

@@ -101,5 +101,6 @@ public sealed class FoodCatalogController(IExternalFoodCatalog catalog) : Contro
         product.Source,
         product.NutrientsPer100Grams.SaltGrams,
         product.ServingGrams,
-        product.NutrientsPer100Grams.FiberGrams);
+        product.NutrientsPer100Grams.FiberGrams,
+        product.NutrientsPer100Grams.CaffeineMilligrams);
 }

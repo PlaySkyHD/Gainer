@@ -451,6 +451,11 @@ class NutritionRepository {
     );
   }
 
+  /// Der Vortag von [localDate] aus dem lokalen Stand, etwa für das
+  /// Restkoffein vom Vorabend; leer, wenn es dort keinen Tag gibt.
+  Future<NutritionDay> readPreviousDay(String localDate) async =>
+      (await _readDay(shiftLocalDate(localDate, -1))).day;
+
   /// Rhythmus-Vorschau für die Tagesart. Fehlen Trainingsdaten, zählt jeder
   /// Tag ohne Festlegung als Ruhetag, statt das Essen-Tab zu blockieren.
   Future<TrainingScheduleProjection> readProjection() async {

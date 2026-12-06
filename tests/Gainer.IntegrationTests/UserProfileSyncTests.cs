@@ -98,6 +98,13 @@ public sealed class UserProfileSyncTests
     [DataRow("birthDate", "1899-12-31")]
     [DataRow("sex", "Other")]
     [DataRow("weightUnit", "Stone")]
+    [DataRow("caffeineHalfLifeHours", 1.0)]
+    [DataRow("caffeineHalfLifeHours", 10.5)]
+    [DataRow("caffeineHalfLifeHours", 5.2)]
+    [DataRow("caffeineToleranceMilligrams", 205)]
+    [DataRow("caffeineToleranceMilligrams", 12)]
+    [DataRow("caffeineBedtime", "25:00")]
+    [DataRow("caffeineBedtime", "23:00:30")]
     public async Task ValuesOutsideTheLimitsAreRejected(string field, object value)
     {
         (string connectionString, Guid user, _) = await CreateDatabaseAsync();
@@ -108,6 +115,49 @@ public sealed class UserProfileSyncTests
         await ExpectInvalid(connectionString, user, phone, 1, Save(UserProfileIdentity.For(user), 0, values, [field]));
         await ExpectInvalid(connectionString, user, phone, 1, Fill(UserProfileIdentity.For(user), 0, values));
         await AssertNoProfileAsync(connectionString, user);
+    }
+
+    [TestMethod]
+    public async Task CaffeineSettingsSyncFlatAndAnOlderAppKeepsThem()
+    {
+        (string connectionString, Guid user, Guid other) = await CreateDatabaseAsync();
+        Guid phone = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, phone);
+        Guid id = UserProfileIdentity.For(user);
+
+        UserProfileSnapshot saved = await Apply(connectionString, user, phone, 1, Save(id, 0,
+            new { heightCm = 180m, caffeineHalfLifeHours = 7m, caffeineBedtime = "22:30" },
+            ["heightCm", "caffeineHalfLifeHours", "caffeineBedtime"]));
+        Assert.AreEqual(new CaffeineSettingsValues(7m, new TimeOnly(22, 30)), saved.Values.Caffeine);
+        Assert.AreEqual(30, CaffeineSettings.Effective(saved.Values.Caffeine).ToleranceMilligrams);
+
+        // An app without caffeine settings neither sends nor names them: the height changes, the settings stay.
+        UserProfileSnapshot older = await Apply(connectionString, user, phone, 2,
+            Save(id, 1, new { heightCm = 181m }, HeightOnly));
+        Assert.AreEqual(181m, older.Values.HeightCm);
+        Assert.AreEqual(new CaffeineSettingsValues(7m, new TimeOnly(22, 30)), older.Values.Caffeine);
+
+        UserProfileSnapshot cleared = await Apply(connectionString, user, phone, 3,
+            Save(id, 2, new { caffeineToleranceMilligrams = 50 }, ["caffeineBedtime", "caffeineToleranceMilligrams"]));
+        Assert.AreEqual(new CaffeineSettingsValues(7m, null, 50), cleared.Values.Caffeine);
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            SyncChangeFeedPage feed = await new SyncChangeFeed(context).GetAsync(0, 50, SyncProtocol.CurrentVersion, TestContext.CancellationToken);
+            JsonElement values = (feed.Batches.SelectMany(batch => batch.Changes).ToArray()[1].Snapshot
+                ?? throw new AssertFailedException("Snapshot missing.")).GetProperty("values");
+            Assert.AreEqual(7m, values.GetProperty("caffeineHalfLifeHours").GetDecimal());
+            Assert.AreEqual("22:30", values.GetProperty("caffeineBedtime").GetString());
+            Assert.AreEqual(JsonValueKind.Null, values.GetProperty("caffeineToleranceMilligrams").ValueKind);
+            Assert.IsFalse(values.TryGetProperty("caffeine", out _));
+            UserProfile stored = await context.UserProfiles.SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(7m, stored.CaffeineHalfLifeHours);
+            Assert.IsTrue(stored.InitializedFields.HasFlag(UserProfileFields.CaffeineToleranceMilligrams));
+        }
+        await using (AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, other))
+        {
+            Assert.IsNull(await new UserProfileQueries(foreign).GetAsync(TestContext.CancellationToken));
+        }
     }
 
     [TestMethod]

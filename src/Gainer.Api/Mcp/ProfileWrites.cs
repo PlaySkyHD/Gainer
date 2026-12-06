@@ -1,4 +1,5 @@
 using System.Globalization;
+using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using ModelContextProtocol;
 
@@ -7,6 +8,15 @@ namespace Gainer.Api.Mcp;
 /// <summary>Arguments, confirmation key and German summary of <c>set_profile</c>.</summary>
 internal static class ProfileWrites
 {
+    /// <summary>The caffeine settings of the arguments; the bedtime must be "HH:mm".</summary>
+    public static CaffeineSettingsValues? Caffeine(decimal? halfLifeHours, string? bedtime, int? toleranceMilligrams) =>
+        CaffeineSettingsValues.From(
+            halfLifeHours,
+            bedtime is null
+                ? null
+                : NutritionMealTimes.Parse(bedtime) ?? throw new McpException("caffeineBedtime must be a local time like 23:00."),
+            toleranceMilligrams);
+
     /// <summary>The fields named in <paramref name="clear"/>; a field cannot be given and cleared at once.</summary>
     public static UserProfileFields Cleared(UserProfileValues requested, IReadOnlyList<string>? clear)
     {
@@ -60,14 +70,14 @@ internal static class ProfileWrites
     public static string Operation(long version, UserProfileFields changed, UserProfileValues requested) =>
         string.Join('|', UserProfileFieldRules.All
             .Where(flag => changed.HasFlag(flag))
-            .Select(flag => $"{flag}={Text(UserProfileFieldRules.Value(requested, flag))}")
+            .Select(flag => $"{flag}={Text(flag, UserProfileFieldRules.Value(requested, flag))}")
             .Prepend(version.ToString(CultureInfo.InvariantCulture)));
 
     public static string Question(UserProfileFields changed, UserProfileValues current, UserProfileValues requested) =>
         "Persönliche Daten ändern: " + string.Join(", ", UserProfileFieldRules.All
             .Where(flag => changed.HasFlag(flag))
-            .Select(flag => $"{Label(flag)} {Text(UserProfileFieldRules.Value(current, flag))} → " +
-                Text(UserProfileFieldRules.Value(requested, flag)))) + "?";
+            .Select(flag => $"{Label(flag)} {Text(flag, UserProfileFieldRules.Value(current, flag))} → " +
+                Text(flag, UserProfileFieldRules.Value(requested, flag)))) + "?";
 
     private static string Label(UserProfileFields flag) => flag switch
     {
@@ -76,16 +86,23 @@ internal static class ProfileWrites
         UserProfileFields.Sex => "Geschlecht",
         UserProfileFields.MaxHeartRateBpm => "Maximale Herzfrequenz",
         UserProfileFields.RestingHeartRateBpm => "Ruhepuls",
+        UserProfileFields.CaffeineHalfLifeHours => "Koffein-Halbwertszeit",
+        UserProfileFields.CaffeineBedtime => "Schlafenszeit",
+        UserProfileFields.CaffeineToleranceMilligrams => "Koffein-Toleranz",
         _ => "Gewichtseinheit",
     };
 
-    /// <summary>A value as the app shows it; heart rates are the only whole numbers of the profile.</summary>
-    private static string Text(object? value) => value switch
+    /// <summary>A value of <paramref name="flag"/> as the app shows it.</summary>
+    private static string Text(UserProfileFields flag, object? value) => value switch
     {
         DateOnly date => McpWrites.Date(date),
+        decimal hours when flag == UserProfileFields.CaffeineHalfLifeHours => $"{McpWrites.Number(hours)} h",
         decimal height => $"{McpWrites.Number(height)} cm",
+        TimeOnly time => NutritionMealTimes.Format(time),
         ProfileSex sex => sex == ProfileSex.Male ? "männlich" : "weiblich",
         ProfileWeightUnit unit => unit == ProfileWeightUnit.Kg ? "kg" : "lb",
+        int milligrams when flag == UserProfileFields.CaffeineToleranceMilligrams =>
+            $"{milligrams.ToString(CultureInfo.InvariantCulture)} mg",
         int bpm => $"{bpm.ToString(CultureInfo.InvariantCulture)} bpm",
         _ => "leer",
     };

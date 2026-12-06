@@ -501,6 +501,12 @@ public sealed record SavedMealComponentInput(
     [property: Description("Amount in grams.")] decimal? Grams = null,
     [property: Description("Amount in pieces.")] decimal? Pieces = null)
 {
+    [Description("Caffeine in mg per 100 g, with name.")]
+    public decimal? CaffeineMilligramsPer100Grams { get; init; }
+
     public FoodInput Food() => new(
-        Barcode, RecentEntryId, Name, Brand, KcalPer100g, ProteinPer100g, CarbsPer100g, FatPer100g, FiberPer100g, SaltPer100g);
+        Barcode, RecentEntryId, Name, Brand, KcalPer100g, ProteinPer100g, CarbsPer100g, FatPer100g, FiberPer100g, SaltPer100g)
+    {
+        CaffeineMilligramsPer100Grams = CaffeineMilligramsPer100Grams,
+    };
 }

@@ -36,6 +36,8 @@ public static class NutritionLimits
     public const decimal MaxFiberGramsPer100Grams = 100m;
     public const decimal MaxDailyFiberTargetGrams = 100m;
     public const decimal DefaultDailyFiberTargetGrams = 30m;
+    /// <summary>Upper bound of caffeine per 100 g; keeps the scaled value of the largest amount inside numeric(12,2).</summary>
+    public const decimal MaxCaffeineMilligramsPer100Grams = 100_000m;
     public const decimal MacroEnergyMismatchThreshold = 0.10m;
     public const decimal MacroDistributionTotalPercent = 100m;
 
@@ -54,6 +56,8 @@ public static class NutritionLimits
         ValidateOptional(values.FatGrams, "FatGramsPer100Grams", MaxMacroGramsPer100Grams, errors);
         ValidateOptional(values.SaltGrams, "SaltGramsPer100Grams", MaxSaltGramsPer100Grams, errors);
         ValidateOptional(values.FiberGrams, "FiberGramsPer100Grams", MaxFiberGramsPer100Grams, errors);
+        ValidateOptional(
+            values.CaffeineMilligrams, "CaffeineMilligramsPer100Grams", MaxCaffeineMilligramsPer100Grams, errors);
     }
 
     private static void ValidateOptional(decimal? value, string field, decimal maximum, Dictionary<string, string> errors)

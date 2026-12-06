@@ -56,6 +56,7 @@ class FoodComponentDraft {
       per100Grams.fatGrams,
       per100Grams.saltGrams,
       per100Grams.fiberGrams,
+      per100Grams.caffeineMilligrams,
     ];
     if (macros.any((value) => value != null && value < 0)) {
       return 'Nährwerte dürfen nicht negativ sein.';
@@ -65,6 +66,10 @@ class FoodComponentDraft {
     }
     if ((per100Grams.fiberGrams ?? 0) > 100) {
       return 'Ballaststoffe können höchstens 100 g pro 100 g betragen.';
+    }
+    if ((per100Grams.caffeineMilligrams ?? 0) >
+        NutritionTotals.maxCaffeineMilligramsPer100Grams) {
+      return caffeineLimitMessage;
     }
     try {
       validatePortion(amountGrams, pieceGrams, pieceCount);

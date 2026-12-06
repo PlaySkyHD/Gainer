@@ -293,6 +293,7 @@ void main() {
           'Ballaststoffe',
           'Fett',
           'Salz',
+          'Koffein',
         ]) {
           await reach(field(label));
           expect(
@@ -317,6 +318,7 @@ void main() {
         ('Ballaststoffe', '10'),
         ('Fett', '7'),
         ('Salz', '1'),
+        ('Koffein', '80'),
       ]) {
         await reach(field(label));
         await tester.enterText(field(label), value);
@@ -327,6 +329,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nutrition-entry-save')));
       await tester.pumpAndSettle();
       expect(harness.viewModel.snapshot!.day.entries, hasLength(1));
+      expect(
+        harness
+            .viewModel
+            .snapshot!
+            .day
+            .entries
+            .single
+            .per100Grams
+            .caffeineMilligrams,
+        80,
+      );
 
       if (multiple) {
         // Das Sheet bleibt offen, ohne Schließen sind die Felder schon leer.

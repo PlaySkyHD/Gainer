@@ -310,7 +310,8 @@ public sealed class SyncMutationExecutor(
                                 item.CarbohydrateGramsPer100Grams,
                                 item.FatGramsPer100Grams,
                                 item.SaltGramsPer100Grams,
-                                item.FiberGramsPer100Grams),
+                                item.FiberGramsPer100Grams,
+                                item.CaffeineMilligramsPer100Grams),
                             new NutritionItemDetails(
                                 item.Brand, item.Source, NutritionPortion.From(item.PieceGrams, item.PieceCount)))).ToArray();
                     ReusableMealDraft values = ReusableMealDraft.Create(
@@ -539,7 +540,8 @@ public sealed class SyncMutationExecutor(
                 item.CarbohydrateGramsPer100Grams,
                 item.FatGramsPer100Grams,
                 item.SaltGramsPer100Grams,
-                item.FiberGramsPer100Grams),
+                item.FiberGramsPer100Grams,
+                item.CaffeineMilligramsPer100Grams),
             new NutritionItemDetails(item.Brand, item.Source, NutritionPortion.From(item.PieceGrams, item.PieceCount)))
             .WithLocalTime(ParseLocalTime(item.LocalTime))).ToArray();
 
@@ -681,7 +683,8 @@ public sealed class SyncMutationExecutor(
         decimal? SaltGramsPer100Grams = null,
         decimal? PieceGrams = null,
         decimal? PieceCount = null,
-        decimal? FiberGramsPer100Grams = null);
+        decimal? FiberGramsPer100Grams = null,
+        decimal? CaffeineMilligramsPer100Grams = null);
     private sealed record SaveNutritionTargetSchedulePayload(
         Guid NutritionTargetScheduleId,
         long BaseVersion,
@@ -735,5 +738,6 @@ public sealed class SyncMutationExecutor(
         decimal? PieceGrams = null,
         decimal? PieceCount = null,
         decimal? FiberGramsPer100Grams = null,
-        string? LocalTime = null);
+        string? LocalTime = null,
+        decimal? CaffeineMilligramsPer100Grams = null);
 }

@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
 using Gainer.Core.Mutations;
+using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
 
 namespace Gainer.Core.Profile;
@@ -30,6 +32,9 @@ public enum UserProfileFields
     MaxHeartRateBpm = 8,
     RestingHeartRateBpm = 16,
     WeightUnit = 32,
+    CaffeineHalfLifeHours = 64,
+    CaffeineBedtime = 128,
+    CaffeineToleranceMilligrams = 256,
 }
 
 /// <summary>
@@ -46,6 +51,15 @@ public sealed class UserProfile : UserOwnedEntity
     public int? MaxHeartRateBpm { get; set; }
     public int? RestingHeartRateBpm { get; set; }
     public ProfileWeightUnit? WeightUnit { get; set; }
+
+    /// <summary>Caffeine half-life in hours; null means the default of <see cref="CaffeineSettings"/>.</summary>
+    public decimal? CaffeineHalfLifeHours { get; set; }
+
+    /// <summary>Usual bedtime in whole minutes; a time before 12:00 lies after midnight. Null means the default.</summary>
+    public TimeOnly? CaffeineBedtime { get; set; }
+
+    /// <summary>Caffeine still acceptable at bedtime in mg; null means the default.</summary>
+    public int? CaffeineToleranceMilligrams { get; set; }
     public UserProfileFields InitializedFields { get; set; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
@@ -61,11 +75,14 @@ public static class UserProfileLimits
     public const int MinRestingHeartRateBpm = 30;
     public const int MaxRestingHeartRateBpm = 120;
     public const int MinBirthYear = 1900;
+    public const int MaxCaffeineToleranceMilligrams = 200;
+    public const int CaffeineToleranceStepMilligrams = 5;
 
     /// <summary>All field flags; the initialization markers never hold more.</summary>
     public const UserProfileFields AllFields = UserProfileFields.BirthDate | UserProfileFields.HeightCm |
         UserProfileFields.Sex | UserProfileFields.MaxHeartRateBpm | UserProfileFields.RestingHeartRateBpm |
-        UserProfileFields.WeightUnit;
+        UserProfileFields.WeightUnit | UserProfileFields.CaffeineHalfLifeHours | UserProfileFields.CaffeineBedtime |
+        UserProfileFields.CaffeineToleranceMilligrams;
 
     /// <summary>Earliest accepted birth date, 1900-01-01.</summary>
     public static DateOnly MinBirthDate => new(MinBirthYear, 1, 1);
@@ -77,14 +94,30 @@ public static class UserProfileLimits
     public static DateOnly LatestBirthDate(DateTime utcNow) => DateOnly.FromDateTime(utcNow.AddHours(14));
 }
 
-/// <summary>The six profile values; null means empty.</summary>
+/// <summary>
+/// The profile values; null means empty. The caffeine settings are bundled in <see cref="Caffeine"/>, but sync
+/// snapshots carry them flat next to the other values (<c>caffeineHalfLifeHours</c>, <c>caffeineBedtime</c> as
+/// "HH:mm", <c>caffeineToleranceMilligrams</c>), like the payload the app sends.
+/// </summary>
 public sealed record UserProfileValues(
     DateOnly? BirthDate = null,
     decimal? HeightCm = null,
     ProfileSex? Sex = null,
     int? MaxHeartRateBpm = null,
     int? RestingHeartRateBpm = null,
-    ProfileWeightUnit? WeightUnit = null);
+    ProfileWeightUnit? WeightUnit = null,
+    [property: JsonIgnore] CaffeineSettingsValues? Caffeine = null)
+{
+    /// <summary>Wire form of <see cref="CaffeineSettingsValues.HalfLifeHours"/>.</summary>
+    public decimal? CaffeineHalfLifeHours => Caffeine?.HalfLifeHours;
+
+    /// <summary>Wire form of <see cref="CaffeineSettingsValues.Bedtime"/>, as "HH:mm".</summary>
+    [JsonConverter(typeof(NutritionTimeJsonConverter))]
+    public TimeOnly? CaffeineBedtime => Caffeine?.Bedtime;
+
+    /// <summary>Wire form of <see cref="CaffeineSettingsValues.ToleranceMilligrams"/>.</summary>
+    public int? CaffeineToleranceMilligrams => Caffeine?.ToleranceMilligrams;
+}
 
 /// <summary>Wire names of the profile fields and the rules that copy them between values and the stored profile.</summary>
 public static class UserProfileFieldRules
@@ -115,6 +148,14 @@ public static class UserProfileFieldRules
             (profile, values) => profile.RestingHeartRateBpm = values.RestingHeartRateBpm),
         new(UserProfileFields.WeightUnit, "weightUnit", values => values.WeightUnit,
             profile => profile.WeightUnit, (profile, values) => profile.WeightUnit = values.WeightUnit),
+        new(UserProfileFields.CaffeineHalfLifeHours, "caffeineHalfLifeHours", values => values.Caffeine?.HalfLifeHours,
+            profile => profile.CaffeineHalfLifeHours,
+            (profile, values) => profile.CaffeineHalfLifeHours = values.Caffeine?.HalfLifeHours),
+        new(UserProfileFields.CaffeineBedtime, "caffeineBedtime", values => values.Caffeine?.Bedtime,
+            profile => profile.CaffeineBedtime, (profile, values) => profile.CaffeineBedtime = values.Caffeine?.Bedtime),
+        new(UserProfileFields.CaffeineToleranceMilligrams, "caffeineToleranceMilligrams",
+            values => values.Caffeine?.ToleranceMilligrams, profile => profile.CaffeineToleranceMilligrams,
+            (profile, values) => profile.CaffeineToleranceMilligrams = values.Caffeine?.ToleranceMilligrams),
     ];
 
     /// <summary>Each single field flag, in field order.</summary>
@@ -298,6 +339,7 @@ public static class UserProfileValidation
             errors["restingHeartRateBpm"] = $"The resting heart rate must lie between {UserProfileLimits.MinRestingHeartRateBpm} and {UserProfileLimits.MaxRestingHeartRateBpm} bpm.";
         }
         if (values.WeightUnit is { } unit && !Enum.IsDefined(unit)) errors["weightUnit"] = "The weight unit must be Kg or Lb.";
+        CaffeineSettings.Collect(values.Caffeine, errors);
     }
 }
 
@@ -323,7 +365,9 @@ public sealed record UserProfileSnapshot(
                 profile.Sex,
                 profile.MaxHeartRateBpm,
                 profile.RestingHeartRateBpm,
-                profile.WeightUnit),
+                profile.WeightUnit,
+                CaffeineSettingsValues.From(
+                    profile.CaffeineHalfLifeHours, profile.CaffeineBedtime, profile.CaffeineToleranceMilligrams)),
             UserProfileFieldRules.Names(profile.InitializedFields),
             profile.CreatedAtUtc,
             profile.UpdatedAtUtc,

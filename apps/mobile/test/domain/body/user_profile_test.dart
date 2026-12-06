@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/nutrition/caffeine_settings.dart';
+import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart'
+    show NutritionTime;
 import 'package:gainer_mobile/domain/models/training/unknown_wire_value_exception.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 
@@ -135,6 +138,9 @@ void main() {
       'maxHeartRateBpm': 190,
       'restingHeartRateBpm': null,
       'weightUnit': null,
+      'caffeineHalfLifeHours': null,
+      'caffeineBedtime': null,
+      'caffeineToleranceMilligrams': null,
       'initializedFields': ['heightCm', 'sex'],
     });
     expect(UserProfile.fromJson(json), profile);
@@ -143,6 +149,70 @@ void main() {
       UserProfile.fromJson({'weightUnit': 'Lb', 'heightCm': 180}).weightUnit,
       WeightUnit.lbs,
     );
+  });
+
+  group('Koffein', () {
+    test('leer wirkt als 5 h, 23:00 und 30 mg', () {
+      final effective = const UserProfile().caffeine.effective;
+      expect(effective.halfLifeHours, 5);
+      expect(effective.bedtime, const NutritionTime(23, 0));
+      expect(effective.toleranceMilligrams, 30);
+    });
+
+    test('Grenzen und Schritte', () {
+      String? halfLife(double hours) => const UserProfile()
+          .withCaffeine(CaffeineSettingsValues(halfLifeHours: hours))
+          .validate(DateTime.utc(2026, 12, 6))['caffeineHalfLifeHours'];
+      String? tolerance(int mg) => const UserProfile()
+          .withCaffeine(CaffeineSettingsValues(toleranceMilligrams: mg))
+          .validate(DateTime.utc(2026, 12, 6))['caffeineToleranceMilligrams'];
+
+      for (final valid in [1.5, 2, 6.5, 10]) {
+        expect(halfLife(valid.toDouble()), isNull, reason: '$valid h');
+      }
+      for (final invalid in [1.0, 10.5, 5.2]) {
+        expect(halfLife(invalid), isNotNull, reason: '$invalid h');
+      }
+      for (final valid in [0, 5, 30, 200]) {
+        expect(tolerance(valid), isNull, reason: '$valid mg');
+      }
+      for (final invalid in [-5, 12, 205]) {
+        expect(tolerance(invalid), isNotNull, reason: '$invalid mg');
+      }
+    });
+
+    test('JSON hin und zurück, Schlafenszeit als „HH:mm“', () {
+      final profile = const UserProfile(heightCm: 180).withCaffeine(
+        const CaffeineSettingsValues(
+          halfLifeHours: 6.5,
+          bedtime: NutritionTime(22, 30),
+          toleranceMilligrams: 50,
+        ),
+      );
+      final json = profile.toJson();
+      expect(json, containsPair('caffeineHalfLifeHours', 6.5));
+      expect(json, containsPair('caffeineBedtime', '22:30'));
+      expect(json, containsPair('caffeineToleranceMilligrams', 50));
+      expect(UserProfile.fromJson(json), profile);
+    });
+
+    test('Übernahme einzelner Felder lässt die übrigen', () {
+      final current = const UserProfile().withCaffeine(
+        const CaffeineSettingsValues(halfLifeHours: 7, toleranceMilligrams: 40),
+      );
+      final next = current.withFieldsFrom(
+        const UserProfile().withCaffeine(
+          const CaffeineSettingsValues(halfLifeHours: 3),
+        ),
+        {UserProfileField.caffeineHalfLifeHours},
+      );
+      expect(next.caffeine.halfLifeHours, 3);
+      expect(next.caffeine.toleranceMilligrams, 40);
+      expect(
+        next.marking({UserProfileField.caffeineHalfLifeHours}).caffeine,
+        next.caffeine,
+      );
+    });
   });
 
   test('unbekannte Werte aus dem Sync verlangen ein Update', () {

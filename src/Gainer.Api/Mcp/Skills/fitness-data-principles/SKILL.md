@@ -20,10 +20,11 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | Are my muscles trained evenly? | `get_muscle_volume` (`planned` or `trained`) | `list_training_plans` |
 | Am I eating to my targets? | `get_nutrition_averages` | `get_nutrition_days` for single days, `get_nutrition_targets` for the target history |
 | When did I eat what during the day? | `get_nutrition_days` (`localTime` HH:mm per entry) | meal and position still order the day; entries logged before times existed carry their meal's usual time (08:00, 12:00, 19:00, 15:00) |
+| How much caffeine did I have, how much is left at bedtime? | `get_caffeine` (day total, estimated amount left at bedtime and per full hour, settings in effect, hints) | `get_nutrition_days` for the entries (`caffeineMilligrams` per entry and day, only entries with a value) |
 | How are my weight, body fat, lean body mass, sleep and recovery? How active was I (steps, active energy)? | `list_check_ins` (lean body mass is everything but fat, not muscle mass) | `get_overview` for body fat and lean body mass over a period, `get_body_goals` for the goal |
 | How far am I from my goal? Am I on track? | `get_body_goals` (progress) | `get_overview` (goal.progress) |
 | How was my cardio? | `list_cardio_sessions` | `get_cardio_session` for heart rate, time in the target zone and HRV; `activityLabel` names the machine or sport (Rad-Ergometer, Laufen, Rudergerät …), so compare sessions of the same type; `source` `healthKit` marks a workout imported from Apple Health (`sourceName`, e.g. the watch) |
-| What are my age, height, sex, maximum or resting heart rate and weight unit in Gainer? | `get_profile` | `list_check_ins` for the body weight |
+| What are my age, height, sex, maximum or resting heart rate, weight unit and caffeine settings in Gainer? | `get_profile` | `list_check_ins` for the body weight |
 | How long does my rest timer run after warm-up and normal sets? | `get_training_rest_settings` | presets only; Gainer records no actual rest times |
 | How much do I really burn? | `get_energy_expenditure` (observed from intake and weight trend, 28 days) | `get_nutrition_averages` for the intake, `list_check_ins` for the weights |
 | Calculate my calorie target; what would a new calculation give? How fast, and how long to my target weight? (only when asked) | `preview_nutrition_targets` (saves nothing; `scenarios` compares several paces in one call) | `get_nutrition_targets` to compare with the current target |
@@ -42,6 +43,7 @@ Before you give advice, call `get_user_memory`. It holds what the user told assi
 - Warm-up sets do not count in sets and volume unless the tool was asked to include them.
 - Workout summaries and records use effective weights including the body weight share; recommendations use the weight the user logged.
 - Birth date, age, height, sex for the calorie formulas, maximum and resting heart rate and the weight unit come from `get_profile`. An empty value was not entered; do not estimate it.
+- Caffeine counts only entries with a caffeine value; an entry without one is unknown, not 0 mg. The curve of `get_caffeine` is an estimate from the half-life, which differs a lot between people: always pass on its `note`, never present the amounts as measured, and give no medical advice. Empty caffeine settings mean 5 h half-life, bedtime 23:00 and 30 mg tolerance.
 - `get_training_rest_settings` gives the rest timer presets (warm-up and normal sets, in seconds) the app's timer starts with on every device. They are presets, not measured rests: never present them as how long the user actually rested. `saved` false means the defaults 120 and 180 seconds apply.
 - Steps and active energy in `list_check_ins` come from Apple Health per day, also on days without a weight (`weightKg` null); they reach Gainer when the app opens with Health access. A day without a value has no data, not 0. Active energy is a wearable estimate that can be far off: never add it to the calorie target or suggest "eating it back"; the calculator does not use it.
 - Cardio sessions are recorded in the Gainer app or imported automatically from Apple Health (watch workouts, `source` `healthKit`); an imported session is counted once even if Strava also has it. There is no tool to log cardio.
@@ -67,7 +69,7 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 |---|---|---|
 | log food they ate | `log_food` with a barcode from `search_foods`, a saved meal, an entry from `list_recent_foods`, or stated values; `time` (HH:mm) when they say when they ate it | none |
 | log a whole planned day | `apply_day_template` | none |
-| correct or remove a logged food, or change when they ate it | `update_nutrition_entry` (amount, meal or `time`), `delete_nutrition_entry` (entry IDs from `get_nutrition_days`) | yes |
+| correct or remove a logged food, or change when they ate it | `update_nutrition_entry` (amount, meal, `time` or `caffeineMilligramsPer100Grams`), `delete_nutrition_entry` (entry IDs from `get_nutrition_days`) | yes |
 | mark a day as training or rest day | `set_day_kind` | when replacing the user's choice |
 | keep a day or meal for later | `save_day_template`, `save_saved_meal` | when changing an existing one |
 | note how a saved meal is prepared (e.g. oven temperature and time) | `save_saved_meal` with `preparationNotes` (read via `list_saved_meals`; omitted keeps the text, empty clears it) | when changing an existing one |
@@ -77,7 +79,7 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | log water | `log_water` with `addMl` (or `totalMl` to set the day) | when setting a stored total |
 | log weight, body fat, lean body mass (not muscle mass), sleep or steps | `save_check_in` | when correcting a stored check-in |
 | start a new weight goal | `set_body_goal` | when an active goal exists |
-| enter or correct birth date, height, sex, heart rates or weight unit | `set_profile` (`clear` empties a field) | when changing or clearing a stored value |
+| enter or correct birth date, height, sex, heart rates, weight unit or caffeine settings (half-life, bedtime, tolerance) | `set_profile` (`clear` empties a field) | when changing or clearing a stored value |
 | turn the Strava export on or off | `update_strava_settings` | yes |
 | create or change a training plan | `save_training_plan` (entry IDs from `get_training_plan` keep entries) | when changing an existing plan |
 | remove a plan or change the order of plans | `archive_training_plan`, `reorder_training_plans` | archiving: yes |

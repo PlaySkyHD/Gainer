@@ -6,16 +6,20 @@ public sealed record NutritionPer100Grams(
     decimal? CarbohydrateGrams,
     decimal? FatGrams,
     decimal? SaltGrams = null,
-    decimal? FiberGrams = null);
+    decimal? FiberGrams = null,
+    decimal? CaffeineMilligrams = null);
 
-/// <summary>Salt and fiber are optional: entries without a value leave it null and do not count towards that total.</summary>
+/// <summary>
+/// Salt, fiber and caffeine are optional: entries without a value leave it null and do not count towards that total.
+/// </summary>
 public sealed record NutritionTotals(
     decimal Kilocalories,
     decimal? ProteinGrams,
     decimal? CarbohydrateGrams,
     decimal? FatGrams,
     decimal? SaltGrams = null,
-    decimal? FiberGrams = null)
+    decimal? FiberGrams = null,
+    decimal? CaffeineMilligrams = null)
 {
     public static NutritionTotals Empty { get; } = new(0m, 0m, 0m, 0m);
 }
@@ -38,6 +42,9 @@ public static class NutritionCalculator
         ValidateOptional(values.FiberGrams, "FiberGramsPer100Grams", errors);
         if (values.FiberGrams > NutritionLimits.MaxFiberGramsPer100Grams)
             errors["FiberGramsPer100Grams"] = "FiberGramsPer100Grams cannot exceed 100.";
+        ValidateOptional(values.CaffeineMilligrams, "CaffeineMilligramsPer100Grams", errors);
+        if (values.CaffeineMilligrams > NutritionLimits.MaxCaffeineMilligramsPer100Grams)
+            errors["CaffeineMilligramsPer100Grams"] = "CaffeineMilligramsPer100Grams cannot exceed 100000.";
         if (errors.Count > 0)
         {
             throw new NutritionValidationException(errors);
@@ -50,7 +57,8 @@ public static class NutritionCalculator
             Scale(values.CarbohydrateGrams, factor),
             Scale(values.FatGrams, factor),
             Scale(values.SaltGrams, factor),
-            Scale(values.FiberGrams, factor));
+            Scale(values.FiberGrams, factor),
+            Scale(values.CaffeineMilligrams, factor));
     }
 
     public static NutritionTotals Sum(IEnumerable<NutritionTotals> values)
@@ -63,7 +71,8 @@ public static class NutritionCalculator
             SumOptional(items.Select(item => item.CarbohydrateGrams)),
             SumOptional(items.Select(item => item.FatGrams)),
             SumOptional(items.Select(item => item.SaltGrams)),
-            SumOptional(items.Select(item => item.FiberGrams)));
+            SumOptional(items.Select(item => item.FiberGrams)),
+            SumOptional(items.Select(item => item.CaffeineMilligrams)));
     }
 
     public static NutritionTotals Scale(NutritionTotals values, decimal factor)
@@ -83,7 +92,8 @@ public static class NutritionCalculator
             Scale(values.CarbohydrateGrams, factor),
             Scale(values.FatGrams, factor),
             Scale(values.SaltGrams, factor),
-            Scale(values.FiberGrams, factor));
+            Scale(values.FiberGrams, factor),
+            Scale(values.CaffeineMilligrams, factor));
     }
 
     public static decimal CalculateMacroEnergy(
