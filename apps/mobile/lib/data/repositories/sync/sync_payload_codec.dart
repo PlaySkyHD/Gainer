@@ -562,6 +562,8 @@ class SyncPayloadCodec {
             'saltGramsPer100Grams': per100['saltGrams'],
           if (per100['fiberGrams'] != null)
             'fiberGramsPer100Grams': per100['fiberGrams'],
+          // Ohne Uhrzeit behält der Server die gespeicherte Zeit des Eintrags.
+          if (entry['localTime'] != null) 'localTime': entry['localTime'],
           ..._portionPayload(entry),
         };
       });
