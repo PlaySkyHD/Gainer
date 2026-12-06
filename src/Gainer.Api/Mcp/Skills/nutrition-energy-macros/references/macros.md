@@ -50,7 +50,7 @@ Gainer's calculator uses 2.0 g/kg by default (1.6–2.2 allowed), which is insid
 | Protein before vs after training: no difference in lean mass (SMD −0.08) | Casuso & Goossens 2025, Nutrients, https://doi.org/10.3390/nu17132070; companion stand Kerksick et al. 2017, J Int Soc Sports Nutr, https://doi.org/10.1186/s12970-017-0189-4 | Limited to moderate |
 | Protein before sleep raises overnight synthesis and "can augment" adaptations in young, not older men; uneven protein totals between groups confound the studies | Snijders et al. 2019, Front Nutr, https://doi.org/10.3389/fnut.2019.00017; Reis et al. 2021, J Sci Med Sport, https://doi.org/10.1016/j.jsams.2020.07.016 | Limited |
 
-Default (Derivation): at least 3–4 meals of about 0.4 g/kg or 20–40 g. Do not claim that more than 25–30 g per meal is "wasted". The daily total comes first; timing around training is secondary. `get_nutrition_days` lists the entries with their meal, so the spread can be checked.
+Default (Derivation): at least 3–4 meals of about 0.4 g/kg or 20–40 g. Do not claim that more than 25–30 g per meal is "wasted". The daily total comes first; timing around training is secondary. `get_nutrition_days` lists the entries with their meal and local time (`localTime`, HH:mm), so the spread over the day and the gaps between protein portions can be checked. Entries logged before times existed carry their meal's usual time (08:00, 12:00, 19:00, 15:00); do not read their gaps as measured.
 
 ## Carbohydrates and fat
 
