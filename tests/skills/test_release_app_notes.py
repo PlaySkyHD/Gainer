@@ -29,6 +29,10 @@ BODY = f"""{MARKER}
 ## Sonstiges
 
 - Fällt weg.
+
+## KI-Assistenten
+
+- Aktualisiere den Gainer-Connector.
 """
 
 
@@ -36,13 +40,15 @@ class AppNotesTests(unittest.TestCase):
     def test_keeps_only_user_sections_in_fixed_order(self):
         notes = release_app_notes.app_notes(BODY, "v0.3.0")
         self.assertEqual("0.3.0", notes["version"])
-        self.assertEqual(["Neu und verbessert", "Fehlerbehebungen"], [s["title"] for s in notes["sections"]])
+        self.assertEqual(["Neu und verbessert", "Fehlerbehebungen", "KI-Assistenten"],
+                         [s["title"] for s in notes["sections"]])
 
     def test_strips_markup_and_joins_continuation_lines(self):
         notes = release_app_notes.app_notes(BODY, "v0.3.0")
         self.assertEqual(["Neue Heatmap im Fortschritt. Mit Wochenansicht.", "Zweiter Punkt mit Betonung."],
                          notes["sections"][0]["items"])
         self.assertEqual(["Der Timer läuft weiter."], notes["sections"][1]["items"])
+        self.assertEqual(["Aktualisiere den Gainer-Connector."], notes["sections"][2]["items"])
 
     def test_drops_marker_comments_and_other_sections(self):
         text = json.dumps(release_app_notes.app_notes(BODY, "v0.3.0"), ensure_ascii=False)
@@ -52,6 +58,12 @@ class AppNotesTests(unittest.TestCase):
     def test_only_internal_section_gives_empty_sections(self):
         body = f"{MARKER}\n\n## Intern\n\n- Nur intern.\n"
         self.assertEqual({"version": "0.3.0", "sections": []}, release_app_notes.app_notes(body, "v0.3.0"))
+
+    def test_only_ai_assistants_section_gives_app_notes(self):
+        body = f"{MARKER}\n\n## KI-Assistenten\n\n- Connector aktualisieren.\n\n## Intern\n\n- Weg.\n"
+        self.assertEqual({"version": "0.3.0",
+                          "sections": [{"title": "KI-Assistenten", "items": ["Connector aktualisieren."]}]},
+                         release_app_notes.app_notes(body, "v0.3.0"))
 
     def test_empty_section_is_omitted(self):
         body = f"{MARKER}\n\n## Neu und verbessert\n\n- Neu.\n\n## Fehlerbehebungen\n\n"
@@ -83,7 +95,8 @@ class WhatsNewTextTests(unittest.TestCase):
     def test_plain_text_format(self):
         text = release_app_notes.whats_new_text(release_app_notes.app_notes(BODY, "v0.3.0"))
         self.assertEqual("Neu und verbessert:\n• Neue Heatmap im Fortschritt. Mit Wochenansicht.\n"
-                         "• Zweiter Punkt mit Betonung.\n\nFehlerbehebungen:\n• Der Timer läuft weiter.", text)
+                         "• Zweiter Punkt mit Betonung.\n\nFehlerbehebungen:\n• Der Timer läuft weiter.\n\n"
+                         "KI-Assistenten:\n• Aktualisiere den Gainer-Connector.", text)
 
     def test_empty_sections_give_empty_text(self):
         self.assertEqual("", release_app_notes.whats_new_text({"version": "0.3.0", "sections": []}))

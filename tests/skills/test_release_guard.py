@@ -93,6 +93,19 @@ class ValidateTests(unittest.TestCase):
             self.assertIn('app_notes={"version":"0.3.0","sections":[]}', lines)
             self.assertIn("has_app_notes=false", lines)
 
+    def test_ai_assistants_only_notes_have_app_notes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "out"
+            os.environ["GITHUB_OUTPUT"] = str(output)
+            self.addCleanup(os.environ.pop, "GITHUB_OUTPUT", None)
+            body = MARKER + "\n\n## KI-Assistenten\n\n- Connector aktualisieren.\n\n## Intern\n\n- Weg.\n"
+            code, out = run_guard(FakeApi(releases=[draft(body=body)]))
+            self.assertEqual(0, code, out)
+            lines = output.read_text().splitlines()
+            self.assertIn('app_notes={"version":"0.3.0","sections":[{"title":"KI-Assistenten",'
+                          '"items":["Connector aktualisieren."]}]}', lines)
+            self.assertIn("has_app_notes=true", lines)
+
     def test_missing_draft(self):
         self.assert_rejected(FakeApi(releases=[]), "skill 'release'")
 
