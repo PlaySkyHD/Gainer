@@ -1003,6 +1003,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
     void pickFood(_FoodChoice food) => setSheetState(() {
       vm.dismissActionError();
       _prepareAmount(food);
+      // Die angezeigte Uhrzeit gilt beim Speichern, auch wenn der Schritt
+      // länger offen bleibt.
+      if (target is DayMealTarget) _entryTime = vm.newEntryTime;
       navigation.pickedFrom = navigation.mode;
       navigation.mode = _NutritionEntryMode.amount;
     });

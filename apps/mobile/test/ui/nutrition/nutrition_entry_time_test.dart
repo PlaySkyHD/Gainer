@@ -19,6 +19,9 @@ const _entryId = '00000000-0000-4000-8000-000000000101';
 const _amountTime = ValueKey('nutrition-amount-time');
 const _editTime = ValueKey('nutrition-edit-time');
 
+/// Lokale Uhr der Tests; jeder Test beginnt heute um 10:00.
+var _now = DateTime(2026, 10, 12, 10);
+
 /// Ein Eintrag „Skyr natur“ gestern um 07:30 in den Snacks; er erscheint
 /// heute unter „Zuletzt verwendet“.
 NutritionEntry _skyr({String id = _entryId}) => NutritionEntry(
@@ -39,6 +42,7 @@ Future<NutritionViewModel> _pump(
   double scale = 1,
   Size size = const Size(393, 852),
 }) async {
+  _now = DateTime(2026, 10, 12, 10);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -51,7 +55,7 @@ Future<NutritionViewModel> _pump(
     ids: () =>
         '00000000-0000-4000-8000-${(nextId++).toString().padLeft(12, '0')}',
     // Heute 10:00 lokal.
-    clock: () => DateTime(2026, 10, 12, 10),
+    clock: () => _now,
   );
   await repository.saveEntry(_yesterday, _skyr());
   final viewModel = NutritionViewModel(repository: repository, localDate: date);
@@ -150,6 +154,25 @@ void main() {
     expect(today.single.localTime, const NutritionTime(10, 0));
     expect(today.single.meal, NutritionMeal.snacks);
     handle.dispose();
+  });
+
+  testWidgets('Mengenschritt: die angezeigte Uhrzeit gilt, auch wenn der '
+      'Schritt Minuten offen bleibt', (tester) async {
+    final viewModel = await _pump(tester);
+    await _openAmount(tester);
+    final row = find.byKey(_amountTime);
+    await _scrollIntoView(tester, row);
+    expect(
+      find.descendant(of: row, matching: find.text('10:00')),
+      findsOneWidget,
+    );
+
+    _now = DateTime(2026, 10, 12, 10, 7);
+    await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
+    await tester.pumpAndSettle();
+
+    final today = await _entriesOf(tester, viewModel, _today);
+    expect(today.single.localTime, const NutritionTime(10, 0));
   });
 
   testWidgets('Mengenschritt: Antippen öffnet die Zeitwahl, die gewählte '
