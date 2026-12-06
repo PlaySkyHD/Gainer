@@ -21,9 +21,9 @@ Payload-Feld `localTime` optional, Snapshot-Feld `localTime` als „HH:mm“ üb
 ## D5 App
 
 - Modell `NutritionEntry.localTime` (`NutritionTime`, nullable, nur bei Tageseinträgen gesetzt; Vorlagen speichern keine). Serialisierung nur bei gesetztem Wert.
-- Mengenschritt: Zeile „Uhrzeit“ mit Cupertino-Zeitwahl, vorbelegt mit aktueller Uhrzeit für heute, sonst Standardzeit der gewählten Mahlzeit. Bearbeiten-Sheet: dieselbe Zeile. Eintragszeile: Uhrzeit dezent im Untertitel.
+- Mengenschritt: Zeile „Uhrzeit“ mit vorhandene Cupertino-Zeitwahl (`GainerDateRow` im Zeitmodus mit `GainerTimeOfDayPicker`, Minutenschritt 1), vorbelegt mit aktueller Uhrzeit für heute, sonst Standardzeit der gewählten Mahlzeit. Bearbeiten-Sheet: dieselbe Zeile. Eintragszeile: Uhrzeit dezent im Untertitel.
 - Vorlage anwenden: Standardzeit der Mahlzeit. Gericht für heute einfügen: aktuelle Uhrzeit, sonst Standardzeit.
-- Local-Store: Schema-Schlüssel `nutrition-schema-version`. Einmalig werden Ernährungstage ohne wartenden Outbox-Eintrag gelöscht und der Pull-Cursor zurückgesetzt. Tage mit wartenden Einträgen bleiben; die Zusammenführung übernimmt die Uhrzeit vom Server, und fehlende Uhrzeiten im gesendeten Stand ergänzt der Server (D2).
+- Local-Store: Schema-Schlüssel `nutrition-schema-version`. Einmalig werden Ernährungstage ohne wartenden Outbox-Eintrag und ohne offenen Konflikt gelöscht und der Pull-Cursor zurückgesetzt. Tage mit wartenden Einträgen bleiben; die Zusammenführung übernimmt die Uhrzeit vom Server, und fehlende Uhrzeiten im gesendeten Stand ergänzt der Server (D2).
 
 ## D6 MCP
 
