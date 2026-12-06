@@ -540,8 +540,8 @@ public sealed class SyncMutationExecutor(
                 item.FatGramsPer100Grams,
                 item.SaltGramsPer100Grams,
                 item.FiberGramsPer100Grams),
-            new NutritionItemDetails(item.Brand, item.Source, NutritionPortion.From(item.PieceGrams, item.PieceCount)),
-            ParseLocalTime(item.LocalTime))).ToArray();
+            new NutritionItemDetails(item.Brand, item.Source, NutritionPortion.From(item.PieceGrams, item.PieceCount)))
+            .WithLocalTime(ParseLocalTime(item.LocalTime))).ToArray();
 
     /// <summary>Older apps send no time; a sent value must be "HH:mm".</summary>
     private static TimeOnly? ParseLocalTime(string? value) =>

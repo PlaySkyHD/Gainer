@@ -333,7 +333,7 @@ public sealed class GainerNutritionWriteTools(
 
     internal static NutritionEntryInput Input(Guid entryId, MealType meal, int position, FoodAmount item, TimeOnly? localTime = null) =>
         NutritionEntryInput.Create(entryId, meal, position, item.Name, item.Grams, item.Per100Grams,
-            new NutritionItemDetails(item.Brand, item.Source, item.Portion), localTime);
+            new NutritionItemDetails(item.Brand, item.Source, item.Portion)).WithLocalTime(localTime);
 
     /// <summary>The given time, else now for today and the meal's usual time for other days, as in the app.</summary>
     private TimeOnly EntryTime(DateOnly day, MealType meal, string? time)

@@ -84,7 +84,7 @@ public sealed class NutritionMealTimesTests
 
     private static NutritionEntryInput Create(TimeOnly? localTime) =>
         NutritionEntryInput.Create(Guid.NewGuid(), MealType.Lunch, 0, "Reis", 100m,
-            new NutritionPer100Grams(130m, 3m, 28m, 0m), localTime: localTime);
+            new NutritionPer100Grams(130m, 3m, 28m, 0m)).WithLocalTime(localTime);
 
     private static NutritionEntrySnapshot Snapshot(TimeOnly? localTime) => new(
         Guid.NewGuid(), MealType.Breakfast, 0, "Hafer", null, 50m,

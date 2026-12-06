@@ -24,11 +24,9 @@ public sealed record NutritionEntryInput
         string productName,
         decimal amountGrams,
         NutritionPer100Grams per100Grams,
-        NutritionItemDetails details,
-        TimeOnly? localTime)
+        NutritionItemDetails details)
     {
         EntryId = entryId;
-        LocalTime = localTime;
         Meal = meal;
         Position = position;
         ProductName = productName.Trim();
@@ -53,7 +51,21 @@ public sealed record NutritionEntryInput
     /// Time of day of a diary entry; null when the sender has none (older apps, templates, MCP without time). The
     /// handler then keeps the stored time of the same entry or takes the default of the meal.
     /// </summary>
-    public TimeOnly? LocalTime { get; }
+    public TimeOnly? LocalTime { get; private init; }
+
+    /// <summary>The same entry eaten at <paramref name="localTime"/>; only whole minutes are valid.</summary>
+    public NutritionEntryInput WithLocalTime(TimeOnly? localTime)
+    {
+        if (localTime is { } time && !NutritionMealTimes.IsWholeMinute(time))
+        {
+            throw new NutritionValidationException(new Dictionary<string, string>
+            {
+                [nameof(LocalTime)] = "LocalTime must be whole minutes.",
+            });
+        }
+
+        return this with { LocalTime = localTime };
+    }
 
     public static NutritionEntryInput Create(
         Guid entryId,
@@ -62,8 +74,7 @@ public sealed record NutritionEntryInput
         string? productName,
         decimal amountGrams,
         NutritionPer100Grams per100Grams,
-        NutritionItemDetails? details = null,
-        TimeOnly? localTime = null)
+        NutritionItemDetails? details = null)
     {
         ArgumentNullException.ThrowIfNull(per100Grams);
         details ??= new NutritionItemDetails();
@@ -77,8 +88,6 @@ public sealed record NutritionEntryInput
         if (string.IsNullOrWhiteSpace(productName)) errors[nameof(ProductName)] = "ProductName is required.";
         if (productName.Length > 200) errors[nameof(ProductName)] = "ProductName is too long.";
         if (brand?.Length > 160) errors[nameof(Brand)] = "Brand is too long.";
-        if (localTime is { } time && !NutritionMealTimes.IsWholeMinute(time))
-            errors[nameof(LocalTime)] = "LocalTime must be whole minutes.";
         ValidateRanges(amountGrams, per100Grams, source, errors);
         try
         {
@@ -92,7 +101,7 @@ public sealed record NutritionEntryInput
         }
         portion?.Validate(amountGrams, errors);
         if (errors.Count > 0) throw new NutritionValidationException(errors);
-        return new NutritionEntryInput(entryId, meal, position, productName, amountGrams, per100Grams, details, localTime);
+        return new NutritionEntryInput(entryId, meal, position, productName, amountGrams, per100Grams, details);
     }
 
     /// <summary>The same per-100-gram ranges as reusable meal components; they keep every stored value inside its column range.</summary>

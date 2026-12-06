@@ -911,9 +911,15 @@ class LocalSyncStore {
   /// reset also runs on app start before any repository reads local data.
   Future<void> ensureAccountBound() async {
     await database.transaction(_bindAccountInTransaction);
+    if (_schemasMigrated) return;
     await migrateTrainingSchema();
     await migrateNutritionSchema();
+    // Jeder Zugriff bindet das Konto; die einmaligen Resets brauchen danach
+    // keine weiteren Lesetransaktionen.
+    _schemasMigrated = true;
   }
+
+  bool _schemasMigrated = false;
 
   /// Freezes local writes only after every mutation has reached the server and
   /// been reconciled through pull. This closes the race before server handover.
