@@ -1,0 +1,22 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Karte Deine Woche
+
+Die Übersicht SHALL nur für heute als erste Karte „Deine Woche“ mit Zeitraum der Vorwoche und Zusammenfassung (höchstens drei Zeilen) zeigen, von Montag bis Sonntag, wenn die Vorwoche Daten hat und diese Woche auf dem Gerät weder geöffnet noch per × geschlossen wurde. Tippen MUST das Sheet „Wochenrückschau“ öffnen. Der Merker MUST lokal je Gerät liegen und beim Abmelden gelöscht werden.
+
+#### Scenario: Montag
+- **GIVEN** die Vorwoche hat Trainings
+- **WHEN** der Nutzer am Montag die Übersicht für heute öffnet
+- **THEN** steht oben die Karte „Deine Woche“ mit dem Zeitraum der Vorwoche
+
+#### Scenario: Geschlossen
+- **GIVEN** der Nutzer hat die Karte am Dienstag per × geschlossen
+- **WHEN** er am Donnerstag die Übersicht öffnet
+- **THEN** fehlt die Karte, und ab dem nächsten Montag erscheint die Karte der dann abgeschlossenen Woche
+
+#### Scenario: Ohne Daten oder anderer Tag
+- **GIVEN** die Vorwoche hat keine Daten oder der Nutzer sieht sich gestern an
+- **WHEN** die Übersicht angezeigt wird
+- **THEN** erscheint keine Karte „Deine Woche“
