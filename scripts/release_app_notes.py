@@ -1,13 +1,14 @@
 """User-facing release notes for the app and TestFlight, derived from the draft release body.
 
-Pure functions without network access. Only the sections "Neu und verbessert" and
-"Fehlerbehebungen" are kept; the marker line, "Intern", other sections and HTML comments are
-dropped. Used by release_guard.py (app asset) and testflight_whats_new.py (What to Test).
+Pure functions without network access. Only the sections "Neu und verbessert",
+"Fehlerbehebungen" and "KI-Assistenten" are kept, in this order; the marker line, "Intern",
+other sections and HTML comments are dropped. Used by release_guard.py (app asset) and
+testflight_whats_new.py (What to Test).
 """
 import json
 import re
 
-SECTIONS = ("Neu und verbessert", "Fehlerbehebungen")
+SECTIONS = ("Neu und verbessert", "Fehlerbehebungen", "KI-Assistenten")
 WHATS_NEW_LIMIT = 4000
 ELLIPSIS = "…"
 
