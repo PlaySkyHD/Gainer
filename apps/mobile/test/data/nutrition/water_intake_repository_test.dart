@@ -443,4 +443,11 @@ void main() {
       'waterGoalMl': 2500,
     });
   });
+
+  test('readAll liefert jede gespeicherte Tagesmenge, auch 0 ml', () async {
+    await water.add(_day, 500);
+    await water.setAmount('2026-10-24', 0);
+
+    expect(await water.readAll(), {_day: 500, '2026-10-24': 0});
+  });
 }

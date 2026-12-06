@@ -68,6 +68,15 @@ class WaterIntakeRepository {
     return existing == null ? 0 : _amountOf(existing.workingCopy);
   }
 
+  /// Gespeicherte Menge je Tag in ml, je Datum eine Zeile (bestätigte
+  /// zuerst); Tage ohne Zeile fehlen, eine gespeicherte 0 bleibt ein Wert.
+  Future<Map<String, int>> readAll() async => {
+    for (final row in onePerLocalDate(
+      await store.readAggregates(waterIntakeAggregateType),
+    ))
+      ?dayRowDate(row): _amountOf(row.workingCopy),
+  };
+
   /// Zeile von [localDate]. Eine vom Server bestätigte Zeile geht vor, auch
   /// unter anderer ID (z. B. von einer älteren App-Version angelegt): Konnte
   /// der Pull einen lokalen Tag nicht übernehmen, weil dessen Eintrag gerade

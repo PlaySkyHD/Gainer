@@ -1,12 +1,14 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_repository.dart';
+import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_statistics_area.dart';
+import '../week_review/week_review_row.dart';
 import 'exercise_statistics_screen.dart';
 import 'muscle_map_screen.dart';
 import 'training_analysis_screen.dart';
@@ -23,6 +25,7 @@ class TrainingStatisticsSection extends StatefulWidget {
     required this.repository,
     this.cardio,
     this.onOpenCalendarDay,
+    this.weekReview,
     super.key,
   });
 
@@ -34,6 +37,9 @@ class TrainingStatisticsSection extends StatefulWidget {
   /// Öffnet einen in der Heatmap gewählten Tag im Kalender; ohne Wert fehlt
   /// die Schaltfläche „Im Kalender öffnen“.
   final ValueChanged<LocalDay>? onOpenCalendarDay;
+
+  /// Daten der Wochenrückschau; ohne Wert fehlt die Zeile oben.
+  final WeekReviewSource? weekReview;
 
   @override
   State<TrainingStatisticsSection> createState() =>
@@ -88,6 +94,7 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            ?_weekReviewRow(),
             if (model.heatmap case final heatmap?
                 when heatmap.trainingDays > 0) ...[
               const GainerSectionHeader(title: 'Trainingstage'),
@@ -159,6 +166,15 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
       },
     );
   }
+
+  /// Zeile „Wochenrückschau“ oben; ohne Daten der Rückschau null.
+  Widget? _weekReviewRow() => switch (widget.weekReview) {
+    final source? => WeekReviewStatisticsRow(
+      source: source,
+      clock: () => widget.repository.nowUtc().toLocal(),
+    ),
+    null => null,
+  };
 
   Widget _exerciseList(TrainingStatisticsViewModel model, GainerColors colors) {
     if (model.isLoading && !model.hasLoaded) {

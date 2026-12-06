@@ -3,12 +3,17 @@ namespace Gainer.Core.Nutrition;
 /// <summary>A stored nutrition day; <paramref name="Totals"/> is null when it has no entries.</summary>
 public sealed record NutritionAverageDayInput(DateOnly Date, NutritionTotals? Totals, NutritionDayKind? DayKind);
 
-/// <summary>The kcal of a target version and of its separate rest-day target, if any.</summary>
+/// <summary>
+/// The kcal of a target version and of its separate rest-day target, if any; protein likewise for the week review
+/// (the averages read only kcal).
+/// </summary>
 public sealed record NutritionAverageTargetInput(
     DateOnly EffectiveFrom,
     DateOnly? EffectiveUntil,
     decimal Kilocalories,
-    decimal? RestDayKilocalories);
+    decimal? RestDayKilocalories,
+    decimal? ProteinGrams = null,
+    decimal? RestDayProteinGrams = null);
 
 /// <summary>One calendar day of the window; the target is set only for logged days.</summary>
 public sealed record NutritionAverageDay(DateOnly Date, decimal? Kilocalories, decimal? TargetKilocalories, bool WithinTarget);
@@ -96,17 +101,42 @@ public static class NutritionAverages
         NutritionDayKind? chosenKind,
         Func<NutritionDayKind> automaticKind)
     {
-        NutritionAverageTargetInput? version = targets
+        NutritionAverageTargetInput? version = VersionOn(targets, date);
+        if (version is null) return null;
+        return IsRestDay(version, chosenKind, automaticKind) && version.RestDayKilocalories is { } rest
+            ? rest
+            : version.Kilocalories;
+    }
+
+    /// <summary>The protein target on a day, chosen like <see cref="TargetOn"/>; null without a protein target.</summary>
+    public static decimal? ProteinTargetOn(
+        IEnumerable<NutritionAverageTargetInput> targets,
+        DateOnly date,
+        NutritionDayKind? chosenKind,
+        Func<NutritionDayKind> automaticKind)
+    {
+        NutritionAverageTargetInput? version = VersionOn(targets, date);
+        if (version is null) return null;
+        decimal? protein = IsRestDay(version, chosenKind, automaticKind) && version.RestDayKilocalories is not null
+            ? version.RestDayProteinGrams
+            : version.ProteinGrams;
+        return protein is > 0 ? protein : null;
+    }
+
+    private static NutritionAverageTargetInput? VersionOn(IEnumerable<NutritionAverageTargetInput> targets, DateOnly date) =>
+        targets
             .Where(item => item.EffectiveFrom <= date && (item.EffectiveUntil is null || item.EffectiveUntil >= date))
             .OrderBy(item => item.EffectiveFrom)
             .LastOrDefault();
-        if (version is null) return null;
-        NutritionDayKind? kind = DayTarget.KindOn(version.RestDayKilocalories is not null, chosenKind, automaticKind);
-        return kind == NutritionDayKind.Rest && version.RestDayKilocalories is { } rest ? rest : version.Kilocalories;
-    }
+
+    private static bool IsRestDay(
+        NutritionAverageTargetInput version,
+        NutritionDayKind? chosenKind,
+        Func<NutritionDayKind> automaticKind) =>
+        DayTarget.KindOn(version.RestDayKilocalories is not null, chosenKind, automaticKind) == NutritionDayKind.Rest;
 
     /// <summary>Within ±10 % of the day's target, inclusive.</summary>
-    private static bool IsWithin(decimal kilocalories, decimal? target) =>
+    internal static bool IsWithin(decimal kilocalories, decimal? target) =>
         target is { } value && Math.Abs(kilocalories - value) <= value * 0.10m;
 
     private static decimal? Average(IEnumerable<decimal?> values)

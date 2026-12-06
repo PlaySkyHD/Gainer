@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 
+import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -31,6 +32,7 @@ class TrainingHomeScreen extends StatefulWidget {
     required this.activeWorkout,
     this.cardio,
     this.onOpenCalendarDay,
+    this.weekReview,
     super.key,
   });
 
@@ -42,6 +44,9 @@ class TrainingHomeScreen extends StatefulWidget {
 
   /// Öffnet einen Tag im Kalender, etwa aus der Heatmap der Statistik.
   final ValueChanged<LocalDay>? onOpenCalendarDay;
+
+  /// Daten der Wochenrückschau für die Statistik; ohne Wert fehlt die Zeile.
+  final WeekReviewSource? weekReview;
 
   @override
   State<TrainingHomeScreen> createState() => _TrainingHomeScreenState();
@@ -319,6 +324,7 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               repository: widget.repository,
               cardio: widget.cardio?.repository,
               onOpenCalendarDay: widget.onOpenCalendarDay,
+              weekReview: widget.weekReview,
             ),
           },
         ],

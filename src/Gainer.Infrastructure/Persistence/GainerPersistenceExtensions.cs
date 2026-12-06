@@ -92,6 +92,7 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<IWorkoutSummaryQueries, InsightQueries>();
         builder.Services.AddScoped<ITrainingAnalysisQueries, TrainingAnalysisQueries>();
         builder.Services.AddScoped<ITrainingScheduleQueries, TrainingScheduleQueries>();
+        builder.Services.AddScoped<IWeekReviewQueries, WeekReviewQueries>();
         builder.Services.AddScoped<IUserMemory, UserMemoryStore>();
         builder.Services.AddScoped<IAiConsents, AiConsentStore>();
         builder.Services.AddScoped<IHealthConsents, HealthConsentStore>();

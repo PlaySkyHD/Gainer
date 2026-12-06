@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
+import 'package:gainer_mobile/data/repositories/insights/week_review_source.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/api_nutrition_online_provider.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/bls_food_catalog.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
@@ -36,6 +37,7 @@ import 'package:gainer_mobile/data/services/platform/pigeon_native_features_plat
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/insights/week_review.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/mobility_exercise.dart';
@@ -70,14 +72,24 @@ int fixtureHeartRateBpm = fixtureDefaultHeartRateBpm;
 /// Without [completePersonalData] the profile is empty and the one-time
 /// prompt is still due (widget tests of #424). [richData] adds a realistic
 /// history (weights, meals, targets, finished workouts) for the screenshot
-/// tool; existing flows keep the sparse default.
+/// tool; existing flows keep the sparse default. Unless [showWeekReview],
+/// the previous week counts as seen, so the card „Deine Woche“ does not push
+/// the overview of the existing scenarios down.
 Future<UiDesignFixture> createUiDesignFixture({
   bool completePersonalData = true,
   bool richData = false,
+  bool showWeekReview = false,
 }) async {
   fixtureHeartRateBpm = fixtureDefaultHeartRateBpm;
   final database = LocalDatabase(NativeDatabase.memory());
   final store = LocalSyncStore(database: database, accountId: _accountId);
+  if (!showWeekReview) {
+    final today = LocalDay.of(DateTime.now());
+    await store.writeSyncMetadata(
+      weekReviewSeenWeekKey,
+      mondayOf(today).addDays(-7).toIso(),
+    );
+  }
   final api = _FixtureApi(rich: richData);
   final native = _FixtureNativeFeatures();
   final session = const ApiSession(

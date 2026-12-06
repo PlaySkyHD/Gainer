@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
 using Gainer.Core.Training;
 using ModelContextProtocol;
@@ -6,9 +7,15 @@ using ModelContextProtocol.Server;
 
 namespace Gainer.Api.Mcp;
 
-/// <summary>Trend tiles, training heatmap and muscle map of the app's training statistics, computed as in the app.</summary>
+/// <summary>
+/// Trend tiles, training heatmap and muscle map of the app's training statistics and the week review, computed as in
+/// the app.
+/// </summary>
 [McpServerToolType]
-public sealed class GainerStatisticsTools(ITrainingAnalysisQueries analysis, TimeProvider timeProvider)
+public sealed class GainerStatisticsTools(
+    ITrainingAnalysisQueries analysis,
+    IWeekReviewQueries weekReviews,
+    TimeProvider timeProvider)
 {
     [McpServerTool(Name = "get_training_trends", Title = "Trainingsverlauf", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
@@ -130,6 +137,84 @@ public sealed class GainerStatisticsTools(ITrainingAnalysisQueries analysis, Tim
             volume.ExercisesWithoutMuscles.Select(item => new ExerciseReferenceResult(item.ExerciseId, item.Name)).ToList());
     }
 
+    [McpServerTool(Name = "get_week_review", Title = "Wochenrückschau", ReadOnly = true, Idempotent = true,
+        OpenWorld = false, UseStructuredContent = true)]
+    [Description("The app's week review (week-review-v1) of one completed week, Monday to Sunday in local days " +
+        "(Europe/Berlin), computed as in the app; default the last completed week. Each area is null without data in " +
+        "the week; missing days are missing, not zero. training: distinct training days, the weekly goal of the " +
+        "current rhythm (sequence only, null otherwise), completed workouts, sets and volume in kg × repetitions " +
+        "without warm-ups, the previous week's volume and the change in whole percent (null when the previous week has " +
+        "no volume), and new records of the week (per exercise and kind the highest value that beat an earlier one: " +
+        "maxWeight and estimatedOneRepMax in kg, volume in kg × repetitions, maxRepetitions). nutrition: logged days " +
+        "(days with entries), average kcal and protein in grams over logged days, days within ±10 % of the kcal target " +
+        "and days with at least 90 % of the protein target, each out of the logged days with that target (rest-day " +
+        "target when the day counts as rest day, as in get_nutrition_averages). weight: average of the daily highest " +
+        "weight in kg, change against the previous week's average (null without weights there), weigh-in days and the " +
+        "progress of the body goal active on Sunday. cardio: sessions, total minutes and minutes in the target zone " +
+        "(no weekly cardio goal, it is stored only on the phone). steps: average per day with steps (the higher of " +
+        "daily activity and check-in). water: average ml per day with a stored amount. summary: the sentences of the " +
+        "app's card in German, weights in the account's unit.")]
+    public async Task<WeekReviewResult> GetWeekReview(
+        [Description("Monday of a completed week (YYYY-MM-DD); default the Monday of the last completed week.")]
+        DateOnly? weekStart = null,
+        CancellationToken cancellationToken = default)
+    {
+        DateOnly today = McpDates.Today(timeProvider);
+        DateOnly start = weekStart ?? today.AddDays(-(((int)today.DayOfWeek + 6) % 7) - 7);
+        if (start.DayOfWeek != DayOfWeek.Monday) throw new McpException("weekStart must be a Monday.");
+        if (start.AddDays(7) > today) throw new McpException("The week of weekStart is not completed yet.");
+
+        WeekReviewData data = await weekReviews.InputAsync(start, today, McpDates.TimeZone, cancellationToken);
+        WeekReview review = WeekReviewCalculator.Compute(data.Input);
+        return new WeekReviewResult
+        {
+            AlgorithmVersion = WeekReviewCalculator.AlgorithmVersion,
+            WeekStart = review.WeekStart,
+            WeekEnd = review.WeekEnd,
+            HasData = review.HasData,
+            Training = review.Training is { } training ? TrainingResult(training) : null,
+            Nutrition = review.Nutrition is { } nutrition
+                ? new WeekReviewNutritionResult(
+                    nutrition.LoggedDays,
+                    nutrition.AverageKilocalories,
+                    nutrition.AverageProteinGrams,
+                    nutrition.CaloriesHitDays,
+                    nutrition.CaloriesTargetDays,
+                    nutrition.ProteinHitDays,
+                    nutrition.ProteinTargetDays)
+                : null,
+            Weight = review.Weight is { } weight ? WeightResult(weight) : null,
+            Cardio = review.Cardio is { } cardio
+                ? new WeekReviewCardioResult(cardio.Sessions, cardio.TotalMinutes, cardio.TargetMinutes)
+                : null,
+            Steps = review.Steps is { } steps ? new WeekReviewStepsResult(steps.Average, steps.Days) : null,
+            Water = review.Water is { } water ? new WeekReviewWaterResult(water.Average, water.Days) : null,
+            Summary = WeekReviewText.Summary(review, data.WeightUnit),
+        };
+    }
+
+    private static WeekReviewTrainingResult TrainingResult(WeekReviewTraining training) => new()
+    {
+        TrainingDays = training.TrainingDays,
+        WeeklyGoal = training.WeeklyGoal,
+        Workouts = training.Workouts,
+        Sets = training.Sets,
+        VolumeKgRepetitions = Round(training.VolumeKg),
+        PreviousVolumeKgRepetitions = Round(training.PreviousVolumeKg),
+        VolumeChangePercent = training.VolumeChangePercent,
+        NewRecords = training.Records
+            .Select(item => new WeekReviewRecordResult(item.ExerciseId, item.ExerciseName, item.Kind, Round(item.Value)))
+            .ToList(),
+    };
+
+    private static WeekReviewWeightResult WeightResult(WeekReviewWeight weight) => new(
+        Round(weight.AverageWeightKg),
+        Round(weight.ChangeKg),
+        weight.WeighInDays,
+        weight.Goal is { } goal
+            ? new WeekReviewGoalResult(goal.Status, Round(goal.RemainingKg), Round(goal.OffsetFromTargetKg))
+            : null);
+
     private static decimal Minutes(TimeSpan duration) => Round(duration.Ticks / TimeSpan.TicksPerSecond / 60m);
 
     private static decimal Round(decimal value) => TrainingStatistics.RoundForOutput(value);
@@ -194,3 +279,73 @@ public sealed record MuscleContributionResult(
     decimal WeightedSets);
 
 public sealed record ExerciseReferenceResult(Guid ExerciseId, string Name);
+
+/// <summary>The week review of one completed week; every area is null without data in the week.</summary>
+public sealed class WeekReviewResult
+{
+    public required string AlgorithmVersion { get; init; }
+
+    public required DateOnly WeekStart { get; init; }
+
+    public required DateOnly WeekEnd { get; init; }
+
+    public required bool HasData { get; init; }
+
+    public WeekReviewTrainingResult? Training { get; init; }
+
+    public WeekReviewNutritionResult? Nutrition { get; init; }
+
+    public WeekReviewWeightResult? Weight { get; init; }
+
+    public WeekReviewCardioResult? Cardio { get; init; }
+
+    public WeekReviewStepsResult? Steps { get; init; }
+
+    public WeekReviewWaterResult? Water { get; init; }
+
+    public required IReadOnlyList<string> Summary { get; init; }
+}
+
+public sealed class WeekReviewTrainingResult
+{
+    public required int TrainingDays { get; init; }
+
+    public int? WeeklyGoal { get; init; }
+
+    public required int Workouts { get; init; }
+
+    public required int Sets { get; init; }
+
+    public required decimal VolumeKgRepetitions { get; init; }
+
+    public required decimal PreviousVolumeKgRepetitions { get; init; }
+
+    public int? VolumeChangePercent { get; init; }
+
+    public required IReadOnlyList<WeekReviewRecordResult> NewRecords { get; init; }
+}
+
+public sealed record WeekReviewRecordResult(Guid ExerciseId, string ExerciseName, RecordKind Kind, decimal Value);
+
+public sealed record WeekReviewNutritionResult(
+    int LoggedDays,
+    int AverageKilocalories,
+    int? AverageProteinGrams,
+    int CaloriesTargetHitDays,
+    int CaloriesTargetDays,
+    int ProteinTargetHitDays,
+    int ProteinTargetDays);
+
+public sealed record WeekReviewWeightResult(
+    decimal AverageWeightKg,
+    decimal? ChangeKg,
+    int WeighInDays,
+    WeekReviewGoalResult? Goal);
+
+public sealed record WeekReviewGoalResult(BodyGoalPace Status, decimal? RemainingKg, decimal? OffsetFromTargetKg);
+
+public sealed record WeekReviewCardioResult(int Sessions, int TotalMinutes, int MinutesInTargetZone);
+
+public sealed record WeekReviewStepsResult(int AverageSteps, int Days);
+
+public sealed record WeekReviewWaterResult(int AverageMilliliters, int Days);

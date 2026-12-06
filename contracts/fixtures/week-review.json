@@ -1,0 +1,1222 @@
+{
+  "algorithmVersion": "week-review-v1",
+  "rules": [
+    "Woche: weekStart (Montag) bis weekStart + 6 (weekEnd), lokale Kalendertage in timeZone; Vorwoche weekStart − 7 bis weekStart − 1. Lokaler Tag eines Trainings oder einer Cardio-Einheit = Datum von startedAtUtc in timeZone. Jeder Bereich ist null, wenn die Woche dort keine Daten hat; hasData = mindestens ein Bereich nicht null.",
+    "Training: gezählte Trainings (endedAtUtc gesetzt, deletedAtUtc null) der Woche, alle Übungen vom Typ strength. trainingDays = verschiedene lokale Tage; sets und volumeKg nach training-trends.json ohne Aufwärmsätze; previousVolumeKg ebenso für die Vorwoche. volumeChangePercent = (volumeKg − previousVolumeKg) × 100 / previousVolumeKg, auf ganze Zahl gerundet (Hälfte weg von null); null bei previousVolumeKg 0. weeklyGoal wird durchgereicht.",
+    "Rekorde: je Übung mit Training in der Woche der Rekordverlauf (training-statistics.json) aller gezählten Trainings; je Art (maxWeight, estimatedOneRepMax, volume, maxRepetitions) zählen Ereignisse aus Trainings der Woche, die nicht das erste Ereignis des Verlaufs sind; davon der höchste Wert. Sortierung nach Übungsname (ordinal), dann Art in obiger Reihenfolge.",
+    "Ernährung: erfasster Tag = Tag mit totals. Ziel eines Tages wie nutrition-averages.json (Version, Tagesart; die Fixture legt die Tagesart an jedem erfassten Tag unter einer Version mit Ruhetag-Ziel fest); Proteinziel = proteinGrams bzw. am Ruhetag restDayProteinGrams derselben Version. Kalorien getroffen: |kcal − Ziel| ≤ 10 % des Ziels; Protein getroffen: Protein ≥ 90 % des Ziels; beide inklusive, fehlendes Protein ist nicht getroffen. caloriesTargetDays/proteinTargetDays = erfasste Tage mit Ziel. Durchschnitte über erfasste Tage mit Wert.",
+    "Gewicht: Check-ins mit weightKg > 0, je Tag der höchste. averageWeightKg = Mittel der Woche, changeKg = averageWeightKg − Mittel der Vorwoche (null, wenn eines fehlt), weighInDays = Tage mit Gewicht. goal: das Körperziel mit startDate ≤ weekEnd und (endedDate null oder endedDate > weekEnd), bei mehreren das mit dem spätesten startDate; Ergebnis von body-goal-progress-v1 für weekEnd aus allen Check-in-Gewichten; null ohne solches Ziel. maintain = Art maintain oder Start gleich Ziel.",
+    "Cardio: nicht gelöschte Einheiten der Woche; totalMinutes = (Summe von endedAtUtc − startedAtUtc in Sekunden + 30) ganzzahlig / 60, targetMinutes ebenso aus der Summe von timeInZoneSeconds (cardio-analysis.json).",
+    "Schritte: je Tag der höhere Wert aus dailyActivity und Check-in-steps, 0 ist ein Wert. Wasser: je Tag die Menge, 0 ist ein Wert.",
+    "Rundung: averageKilocalories, averageProteinGrams, averageSteps, averageMilliliters ganzzahlig, Hälfte weg von null. Übrige Zahlen werden auf 2 Nachkommastellen verglichen.",
+    "Sätze (summary; Minus U+2212; Zahlen ohne Tausenderpunkt, Dezimalkomma, Gewicht ohne Nachkommanull, z. B. −1 kg): 1. Training: '{n} von {Ziel} Trainingstagen' (Ziel 1: 'Trainingstag'), ohne Ziel '{n} Trainingstage' (1: '1 Trainingstag'); dann ', Volumen +x %' / ', Volumen −x %' / ', Volumen wie Vorwoche' (nur mit Änderung); dann ', 1 neuer Rekord' / ', k neue Rekorde' (k ≥ 1); Punkt.",
+    "2. Ernährung: 'Kalorienziel an x von y Tagen' (y ≥ 1), sonst '{n} von 7 Tagen erfasst'; dann ', Protein an x von y' (y ≥ 1); Punkt.",
+    "3. Gewicht: mit changeKg 'Gewicht {+v|−v} {Einheit} zur Vorwoche' mit v = |changeKg| in weightUnit (Einheit kg oder lbs; 1 kg = 2,2046226218 lbs) auf 0,1 gerundet (Hälfte weg von null), bei 0 'Gewicht unverändert zur Vorwoche'; mit goal ', {Statuswort}'; Punkt. Ohne changeKg, aber mit goal: 'Körperziel: {Statuswort}.' Statuswort: OnTrack 'auf Kurs' (maintain 'stabil'), TooSlow 'zu langsam' (ohne Zieldatum 'kaum Bewegung'), WrongDirection 'falsche Richtung' (maintain 'entfernt sich'), Reached 'Ziel erreicht', InsufficientData 'zu wenig Messungen'."
+  ],
+  "cases": [
+    {
+      "name": "volle-woche",
+      "description": "Alle Bereiche; Wochenziel; Aufwärmsatz ausgeschlossen; Rekord nur mit früherem Wert (Rudern erstmals, Kniebeuge Gleichstand); Kalorien genau ±10 % und Protein genau 90 % getroffen, 89,9 % nicht; Ruhetag-Ziel; Sonntag fehlt; Schritte höherer Wert je Tag; Wasser 0 ml zählt.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "kg",
+      "weeklyGoal": 3,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        },
+        {
+          "id": "squat",
+          "name": "Kniebeuge"
+        },
+        {
+          "id": "row",
+          "name": "Rudern"
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "h1",
+          "title": "h1",
+          "startedAtUtc": "2026-11-10T08:00:00Z",
+          "endedAtUtc": "2026-11-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "h1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "h1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "h1-squat-1",
+              "sourceExerciseId": "squat",
+              "exerciseNameSnapshot": "Kniebeuge",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "h1-squat-1-0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "p1",
+          "title": "p1",
+          "startedAtUtc": "2026-11-17T17:00:00Z",
+          "endedAtUtc": "2026-11-17T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "p1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "p1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "p1-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "p1-squat-1",
+              "sourceExerciseId": "squat",
+              "exerciseNameSnapshot": "Kniebeuge",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "p1-squat-1-0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "p1-squat-1-1",
+                  "setType": "normal",
+                  "weightKg": 95,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-11-23T17:00:00Z",
+          "endedAtUtc": "2026-11-23T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "warmup",
+                  "weightKg": 40,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "w1-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 6
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-squat-1",
+              "sourceExerciseId": "squat",
+              "exerciseNameSnapshot": "Kniebeuge",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-squat-1-0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-11-25T17:00:00Z",
+          "endedAtUtc": "2026-11-25T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-row-0",
+              "sourceExerciseId": "row",
+              "exerciseNameSnapshot": "Rudern",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-row-0-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-squat-1",
+              "sourceExerciseId": "squat",
+              "exerciseNameSnapshot": "Kniebeuge",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-squat-1-0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w3",
+          "title": "w3",
+          "startedAtUtc": "2026-11-27T17:00:00Z",
+          "endedAtUtc": "2026-11-27T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w3-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w3-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "running",
+          "title": "running",
+          "startedAtUtc": "2026-11-28T17:00:00Z",
+          "endedAtUtc": null,
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "running-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "running-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 200,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "deleted",
+          "title": "deleted",
+          "startedAtUtc": "2026-11-28T10:00:00Z",
+          "endedAtUtc": "2026-11-28T11:00:00Z",
+          "deletedAtUtc": "2026-11-28T12:00:00Z",
+          "exercises": [
+            {
+              "workoutExerciseId": "deleted-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "deleted-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 200,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "nutritionTargets": [
+        {
+          "effectiveFrom": "2026-11-01",
+          "effectiveUntil": null,
+          "kilocalories": 2000,
+          "proteinGrams": 150,
+          "restDayKilocalories": 1800,
+          "restDayProteinGrams": 140
+        }
+      ],
+      "nutritionDays": [
+        {
+          "localDate": "2026-11-23",
+          "dayKind": "training",
+          "totals": {
+            "kilocalories": 2200,
+            "proteinGrams": 135
+          }
+        },
+        {
+          "localDate": "2026-11-24",
+          "dayKind": "training",
+          "totals": {
+            "kilocalories": 1800,
+            "proteinGrams": 134.85
+          }
+        },
+        {
+          "localDate": "2026-11-25",
+          "dayKind": "rest",
+          "totals": {
+            "kilocalories": 1700,
+            "proteinGrams": 130
+          }
+        },
+        {
+          "localDate": "2026-11-26",
+          "dayKind": "training",
+          "totals": {
+            "kilocalories": 2500,
+            "proteinGrams": 160
+          }
+        },
+        {
+          "localDate": "2026-11-27",
+          "dayKind": "training",
+          "totals": {
+            "kilocalories": 2050,
+            "proteinGrams": 150
+          }
+        },
+        {
+          "localDate": "2026-11-28",
+          "dayKind": "rest",
+          "totals": {
+            "kilocalories": 2000,
+            "proteinGrams": 140
+          }
+        },
+        {
+          "localDate": "2026-11-29",
+          "dayKind": "rest"
+        }
+      ],
+      "checkIns": [
+        {
+          "localDate": "2026-11-16",
+          "weightKg": 82.6
+        },
+        {
+          "localDate": "2026-11-19",
+          "weightKg": 82.5
+        },
+        {
+          "localDate": "2026-11-22",
+          "weightKg": 82.4
+        },
+        {
+          "localDate": "2026-11-23",
+          "weightKg": 82.3
+        },
+        {
+          "localDate": "2026-11-24",
+          "steps": 9500
+        },
+        {
+          "localDate": "2026-11-26",
+          "weightKg": 82.2,
+          "steps": 7001
+        },
+        {
+          "localDate": "2026-11-29",
+          "weightKg": 82.1
+        }
+      ],
+      "bodyGoals": [
+        {
+          "kind": "cut",
+          "startWeightKg": 84,
+          "targetWeightKg": 78,
+          "startDate": "2026-10-01",
+          "targetDate": "2027-02-01",
+          "endedDate": null
+        }
+      ],
+      "cardioSessions": [
+        {
+          "startedAtUtc": "2026-11-24T06:00:00Z",
+          "endedAtUtc": "2026-11-24T06:45:00Z",
+          "timeInZoneSeconds": 1800
+        },
+        {
+          "startedAtUtc": "2026-11-28T08:00:00Z",
+          "endedAtUtc": "2026-11-28T09:00:30Z",
+          "timeInZoneSeconds": 2430
+        },
+        {
+          "startedAtUtc": "2026-11-27T08:00:00Z",
+          "endedAtUtc": "2026-11-27T09:00:00Z",
+          "timeInZoneSeconds": 600,
+          "deleted": true
+        }
+      ],
+      "dailyActivity": [
+        {
+          "localDate": "2026-11-23",
+          "steps": 8000
+        },
+        {
+          "localDate": "2026-11-24",
+          "steps": 9000
+        },
+        {
+          "localDate": "2026-11-25",
+          "steps": 0
+        }
+      ],
+      "water": [
+        {
+          "localDate": "2026-11-23",
+          "milliliters": 2000
+        },
+        {
+          "localDate": "2026-11-24",
+          "milliliters": 0
+        },
+        {
+          "localDate": "2026-11-25",
+          "milliliters": 2501
+        }
+      ],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": true,
+        "training": {
+          "trainingDays": 3,
+          "weeklyGoal": 3,
+          "workouts": 3,
+          "sets": 5,
+          "volumeKg": 2440,
+          "previousVolumeKg": 2250,
+          "volumeChangePercent": 8,
+          "records": [
+            {
+              "exercise": "bench",
+              "exerciseName": "Bankdrücken",
+              "kind": "maxRepetitions",
+              "value": 6
+            }
+          ]
+        },
+        "nutrition": {
+          "loggedDays": 6,
+          "averageKilocalories": 2042,
+          "averageProteinGrams": 142,
+          "caloriesHitDays": 4,
+          "caloriesTargetDays": 6,
+          "proteinHitDays": 5,
+          "proteinTargetDays": 6
+        },
+        "weight": {
+          "averageWeightKg": 82.2,
+          "changeKg": -0.3,
+          "weighInDays": 3,
+          "goal": {
+            "status": "OnTrack",
+            "maintain": false,
+            "hasTargetDate": true,
+            "remainingKg": 4.1,
+            "offsetFromTargetKg": null
+          }
+        },
+        "cardio": {
+          "sessions": 2,
+          "totalMinutes": 106,
+          "targetMinutes": 71
+        },
+        "steps": {
+          "averageSteps": 6125,
+          "days": 4
+        },
+        "water": {
+          "averageMilliliters": 1500,
+          "days": 3
+        },
+        "summary": [
+          "3 von 3 Trainingstagen, Volumen +8 %, 1 neuer Rekord.",
+          "Kalorienziel an 4 von 6 Tagen, Protein an 5 von 6.",
+          "Gewicht −0,3 kg zur Vorwoche, auf Kurs."
+        ]
+      }
+    },
+    {
+      "name": "ohne-ziele-mit-luecken",
+      "description": "Kein Wochenziel, kein Ernährungsziel; erste Ausführung ist kein Rekord; Vorwoche ohne Volumen; fünf von sieben Tagen erfasst, Tag nur mit Tagesart fehlt, Protein nur über Tage mit Wert; Gewicht nur in dieser Woche ohne Ziel ergibt keinen Satz; nur 0 ml Wasser.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "kg",
+      "weeklyGoal": null,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        },
+        {
+          "id": "squat",
+          "name": "Kniebeuge"
+        },
+        {
+          "id": "row",
+          "name": "Rudern"
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-11-23T17:00:00Z",
+          "endedAtUtc": "2026-11-23T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "nutritionTargets": [],
+      "nutritionDays": [
+        {
+          "localDate": "2026-11-23",
+          "totals": {
+            "kilocalories": 2000,
+            "proteinGrams": 100
+          }
+        },
+        {
+          "localDate": "2026-11-24",
+          "totals": {
+            "kilocalories": 2100
+          }
+        },
+        {
+          "localDate": "2026-11-25",
+          "dayKind": "rest"
+        },
+        {
+          "localDate": "2026-11-26",
+          "totals": {
+            "kilocalories": 2200,
+            "proteinGrams": 101
+          }
+        },
+        {
+          "localDate": "2026-11-27",
+          "totals": {
+            "kilocalories": 1900,
+            "proteinGrams": 100
+          }
+        },
+        {
+          "localDate": "2026-11-29",
+          "totals": {
+            "kilocalories": 2300,
+            "proteinGrams": 100
+          }
+        }
+      ],
+      "checkIns": [
+        {
+          "localDate": "2026-11-25",
+          "weightKg": 70.0
+        },
+        {
+          "localDate": "2026-11-28",
+          "weightKg": 70.2
+        }
+      ],
+      "bodyGoals": [],
+      "cardioSessions": [],
+      "dailyActivity": [],
+      "water": [
+        {
+          "localDate": "2026-11-29",
+          "milliliters": 0
+        }
+      ],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": true,
+        "training": {
+          "trainingDays": 1,
+          "weeklyGoal": null,
+          "workouts": 1,
+          "sets": 1,
+          "volumeKg": 500,
+          "previousVolumeKg": 0,
+          "volumeChangePercent": null,
+          "records": []
+        },
+        "nutrition": {
+          "loggedDays": 5,
+          "averageKilocalories": 2100,
+          "averageProteinGrams": 100,
+          "caloriesHitDays": 0,
+          "caloriesTargetDays": 0,
+          "proteinHitDays": 0,
+          "proteinTargetDays": 0
+        },
+        "weight": {
+          "averageWeightKg": 70.1,
+          "changeKg": null,
+          "weighInDays": 2,
+          "goal": null
+        },
+        "cardio": null,
+        "steps": null,
+        "water": {
+          "averageMilliliters": 0,
+          "days": 1
+        },
+        "summary": [
+          "1 Trainingstag.",
+          "5 von 7 Tagen erfasst."
+        ]
+      }
+    },
+    {
+      "name": "halbe-prozent-und-halten-in-lb",
+      "description": "Volumen −8,5 % rundet auf −9 % (Hälfte weg von null); Wochenziel 1; Gewicht in lb, Änderung rundet auf 0,0 lb (unverändert); Halten auf Kurs heißt stabil.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "lb",
+      "weeklyGoal": 1,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        },
+        {
+          "id": "squat",
+          "name": "Kniebeuge"
+        },
+        {
+          "id": "row",
+          "name": "Rudern"
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "p1",
+          "title": "p1",
+          "startedAtUtc": "2026-11-18T17:00:00Z",
+          "endedAtUtc": "2026-11-18T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "p1-squat-0",
+              "sourceExerciseId": "squat",
+              "exerciseNameSnapshot": "Kniebeuge",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "p1-squat-0-0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-11-24T17:00:00Z",
+          "endedAtUtc": "2026-11-24T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-squat-0",
+              "sourceExerciseId": "squat",
+              "exerciseNameSnapshot": "Kniebeuge",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-squat-0-0",
+                  "setType": "normal",
+                  "weightKg": 91.5,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "nutritionTargets": [],
+      "nutritionDays": [],
+      "checkIns": [
+        {
+          "localDate": "2026-11-17",
+          "weightKg": 80.0
+        },
+        {
+          "localDate": "2026-11-20",
+          "weightKg": 80.0
+        },
+        {
+          "localDate": "2026-11-24",
+          "weightKg": 80.02
+        },
+        {
+          "localDate": "2026-11-27",
+          "weightKg": 80.0
+        }
+      ],
+      "bodyGoals": [
+        {
+          "kind": "maintain",
+          "startWeightKg": 80,
+          "targetWeightKg": 80,
+          "startDate": "2026-10-01",
+          "targetDate": null,
+          "endedDate": null
+        }
+      ],
+      "cardioSessions": [],
+      "dailyActivity": [],
+      "water": [],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": true,
+        "training": {
+          "trainingDays": 1,
+          "weeklyGoal": 1,
+          "workouts": 1,
+          "sets": 1,
+          "volumeKg": 915,
+          "previousVolumeKg": 1000,
+          "volumeChangePercent": -9,
+          "records": []
+        },
+        "nutrition": null,
+        "weight": {
+          "averageWeightKg": 80.01,
+          "changeKg": 0.01,
+          "weighInDays": 2,
+          "goal": {
+            "status": "OnTrack",
+            "maintain": true,
+            "hasTargetDate": false,
+            "remainingKg": null,
+            "offsetFromTargetKg": 0
+          }
+        },
+        "cardio": null,
+        "steps": null,
+        "water": null,
+        "summary": [
+          "1 von 1 Trainingstag, Volumen −9 %.",
+          "Gewicht unverändert zur Vorwoche, stabil."
+        ]
+      }
+    },
+    {
+      "name": "zeitumstellung",
+      "description": "Woche 19.–25. Oktober über das Ende der Sommerzeit: Training um 00:30 Sommerzeit am Montag zählt, 23:30 Winterzeit am Sonntag zählt, 00:30 am Montag danach nicht; drei Rekordarten mit früherem Wert; Gewicht in lb.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-10-19",
+      "weightUnit": "lb",
+      "weeklyGoal": null,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        },
+        {
+          "id": "squat",
+          "name": "Kniebeuge"
+        },
+        {
+          "id": "row",
+          "name": "Rudern"
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "p1",
+          "title": "p1",
+          "startedAtUtc": "2026-10-18T21:30:00Z",
+          "endedAtUtc": "2026-10-18T22:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "p1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "p1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-18T22:30:00Z",
+          "endedAtUtc": "2026-10-18T23:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-25T22:30:00Z",
+          "endedAtUtc": "2026-10-25T23:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "n1",
+          "title": "n1",
+          "startedAtUtc": "2026-10-25T23:30:00Z",
+          "endedAtUtc": "2026-10-26T00:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "n1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "n1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 65,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "nutritionTargets": [],
+      "nutritionDays": [],
+      "checkIns": [
+        {
+          "localDate": "2026-10-15",
+          "weightKg": 80.0
+        },
+        {
+          "localDate": "2026-10-22",
+          "weightKg": 79.5
+        }
+      ],
+      "bodyGoals": [],
+      "cardioSessions": [
+        {
+          "startedAtUtc": "2026-10-18T22:10:00Z",
+          "endedAtUtc": "2026-10-18T22:40:00Z",
+          "timeInZoneSeconds": 0
+        },
+        {
+          "startedAtUtc": "2026-10-25T23:10:00Z",
+          "endedAtUtc": "2026-10-25T23:40:00Z",
+          "timeInZoneSeconds": 1800
+        }
+      ],
+      "dailyActivity": [],
+      "water": [],
+      "expected": {
+        "weekEnd": "2026-10-25",
+        "hasData": true,
+        "training": {
+          "trainingDays": 2,
+          "weeklyGoal": null,
+          "workouts": 2,
+          "sets": 2,
+          "volumeKg": 1200,
+          "previousVolumeKg": 500,
+          "volumeChangePercent": 140,
+          "records": [
+            {
+              "exercise": "bench",
+              "exerciseName": "Bankdrücken",
+              "kind": "maxWeight",
+              "value": 60
+            },
+            {
+              "exercise": "bench",
+              "exerciseName": "Bankdrücken",
+              "kind": "estimatedOneRepMax",
+              "value": 80
+            },
+            {
+              "exercise": "bench",
+              "exerciseName": "Bankdrücken",
+              "kind": "volume",
+              "value": 600
+            }
+          ]
+        },
+        "nutrition": null,
+        "weight": {
+          "averageWeightKg": 79.5,
+          "changeKg": -0.5,
+          "weighInDays": 1,
+          "goal": null
+        },
+        "cardio": {
+          "sessions": 1,
+          "totalMinutes": 30,
+          "targetMinutes": 0
+        },
+        "steps": null,
+        "water": null,
+        "summary": [
+          "2 Trainingstage, Volumen +140 %, 3 neue Rekorde.",
+          "Gewicht −1,1 lbs zur Vorwoche."
+        ]
+      }
+    },
+    {
+      "name": "koerperziel-ohne-vergleich",
+      "description": "Kein Training; Gewicht nur in dieser Woche mit aktivem Aufbauziel ergibt „Körperziel: …“; ein am 19. November beendetes Ziel zählt nicht; Schritte 5.000,5 runden auf 5.001.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "kg",
+      "weeklyGoal": null,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        },
+        {
+          "id": "squat",
+          "name": "Kniebeuge"
+        },
+        {
+          "id": "row",
+          "name": "Rudern"
+        }
+      ],
+      "workouts": [],
+      "nutritionTargets": [],
+      "nutritionDays": [],
+      "checkIns": [
+        {
+          "localDate": "2026-11-24",
+          "weightKg": 70.5
+        }
+      ],
+      "bodyGoals": [
+        {
+          "kind": "cut",
+          "startWeightKg": 75,
+          "targetWeightKg": 70,
+          "startDate": "2026-09-01",
+          "targetDate": null,
+          "endedDate": "2026-11-19"
+        },
+        {
+          "kind": "bulk",
+          "startWeightKg": 70,
+          "targetWeightKg": 75,
+          "startDate": "2026-11-20",
+          "targetDate": null,
+          "endedDate": null
+        }
+      ],
+      "cardioSessions": [],
+      "dailyActivity": [
+        {
+          "localDate": "2026-11-23",
+          "steps": 5000
+        },
+        {
+          "localDate": "2026-11-24",
+          "steps": 5001
+        }
+      ],
+      "water": [],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": true,
+        "training": null,
+        "nutrition": null,
+        "weight": {
+          "averageWeightKg": 70.5,
+          "changeKg": null,
+          "weighInDays": 1,
+          "goal": {
+            "status": "InsufficientData",
+            "maintain": false,
+            "hasTargetDate": false,
+            "remainingKg": 4.5,
+            "offsetFromTargetKg": null
+          }
+        },
+        "cardio": null,
+        "steps": {
+          "averageSteps": 5001,
+          "days": 2
+        },
+        "water": null,
+        "summary": [
+          "Körperziel: zu wenig Messungen."
+        ]
+      }
+    },
+    {
+      "name": "nur-cardio",
+      "description": "Nur eine Cardio-Einheit: Daten vorhanden, aber kein Satz.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "kg",
+      "weeklyGoal": null,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        },
+        {
+          "id": "squat",
+          "name": "Kniebeuge"
+        },
+        {
+          "id": "row",
+          "name": "Rudern"
+        }
+      ],
+      "workouts": [],
+      "nutritionTargets": [],
+      "nutritionDays": [],
+      "checkIns": [],
+      "bodyGoals": [],
+      "cardioSessions": [
+        {
+          "startedAtUtc": "2026-11-26T17:00:00Z",
+          "endedAtUtc": "2026-11-26T17:20:29Z",
+          "timeInZoneSeconds": 629
+        }
+      ],
+      "dailyActivity": [],
+      "water": [],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": true,
+        "training": null,
+        "nutrition": null,
+        "weight": null,
+        "cardio": {
+          "sessions": 1,
+          "totalMinutes": 20,
+          "targetMinutes": 10
+        },
+        "steps": null,
+        "water": null,
+        "summary": []
+      }
+    },
+    {
+      "name": "woche-ohne-daten",
+      "description": "Daten nur in Vor- und Folgewoche: jeder Bereich null, keine Sätze.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "kg",
+      "weeklyGoal": null,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        },
+        {
+          "id": "squat",
+          "name": "Kniebeuge"
+        },
+        {
+          "id": "row",
+          "name": "Rudern"
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "p1",
+          "title": "p1",
+          "startedAtUtc": "2026-11-18T17:00:00Z",
+          "endedAtUtc": "2026-11-18T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "p1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "p1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "n1",
+          "title": "n1",
+          "startedAtUtc": "2026-11-30T17:00:00Z",
+          "endedAtUtc": "2026-11-30T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "n1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "n1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "nutritionTargets": [
+        {
+          "effectiveFrom": "2026-11-01",
+          "effectiveUntil": null,
+          "kilocalories": 2000,
+          "proteinGrams": 150
+        }
+      ],
+      "nutritionDays": [
+        {
+          "localDate": "2026-11-22",
+          "totals": {
+            "kilocalories": 2000,
+            "proteinGrams": 150
+          }
+        },
+        {
+          "localDate": "2026-11-24",
+          "dayKind": "rest"
+        }
+      ],
+      "checkIns": [
+        {
+          "localDate": "2026-11-22",
+          "weightKg": 80,
+          "steps": 4000
+        }
+      ],
+      "bodyGoals": [],
+      "cardioSessions": [],
+      "dailyActivity": [],
+      "water": [
+        {
+          "localDate": "2026-11-30",
+          "milliliters": 500
+        }
+      ],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": false,
+        "training": null,
+        "nutrition": null,
+        "weight": null,
+        "cardio": null,
+        "steps": null,
+        "water": null,
+        "summary": []
+      }
+    }
+  ]
+}
