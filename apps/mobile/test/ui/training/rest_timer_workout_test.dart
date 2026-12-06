@@ -705,6 +705,26 @@ void main() {
       disposeActive();
     });
 
+    testWidgets('vorgewählte Taste startet die angepasste Bereit-Dauer, die '
+        'andere bleibt bei ihrer Vorgabe', (tester) async {
+      final id = await seedActive(blocks: [twoEmptySets()]);
+      await pumpWorkout(tester, id);
+
+      // +15 s aus der großen Ansicht gelten nur für die nächste Pause.
+      await tester.runAsync(() => active.restTimer!.adjust(15));
+      await settle(tester);
+      expect(find.text('Normal · 3:15'), findsOneWidget);
+      expect(find.text('Aufwärmen · 2:00'), findsOneWidget);
+
+      await tester.tap(normal());
+      await settle(tester);
+      expect(active.restTimer!.phase, RestTimerPhase.running);
+      expect(active.restTimer!.remainingSeconds, 195);
+      await active.restTimer!.close();
+      await settle(tester);
+      disposeActive();
+    });
+
     testWidgets('VoiceOver nennt Art und Dauer', (tester) async {
       final id = await seedActive(blocks: [twoEmptySets()]);
       await pumpWorkout(tester, id);
