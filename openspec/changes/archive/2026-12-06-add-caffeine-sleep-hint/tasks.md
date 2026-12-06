@@ -12,7 +12,7 @@
 ## 3. Backend
 
 - [x] 3.1 `get_caffeine`: `hints.exceedsToleranceAtBedtime`, Tool-Beschreibung mit Studienwerten als Durchschnitt, Quelle und Verbot persönlicher Minutenangaben; Skill `fitness-data-principles` ergänzt
-- [x] 3.2 `ConnectorFlowTests`: `exceedsToleranceAtBedtime` true für Nutzer A, false bei Gleichstand bzw. unter der Toleranz für Nutzer B (zwei Nutzer)
+- [x] 3.2 `ConnectorFlowTests`: `exceedsToleranceAtBedtime` für Nutzer A über der Toleranz true, bei Gleichstand false, knapp darüber true; Nutzer B mit eigenen Standardeinstellungen (zwei Nutzer)
 
 ## 4. Prüfung
 
