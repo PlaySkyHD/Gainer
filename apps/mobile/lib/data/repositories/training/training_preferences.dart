@@ -19,6 +19,7 @@ final class TrainingPreferenceValues {
     this.liveActivityDetails = true,
     this.timerSoundId = RestTimerSound.defaultId,
     this.autoStartRestTimer = false,
+    this.restKindButtons = true,
     this.warmup = const WarmupSettings(),
     this.warmupOverrides = const {},
   });
@@ -38,6 +39,10 @@ final class TrainingPreferenceValues {
   /// Startet den Pausentimer, sobald ein Satz erfasst ist.
   final bool autoStartRestTimer;
 
+  /// Unten im Training „Aufwärmen“ und „Normal“ als eigene Pausentasten;
+  /// aus: eine Taste „Pause starten“ mit der vorgewählten Art.
+  final bool restKindButtons;
+
   /// Globale Aufwärmhinweis-Einstellungen.
   final WarmupSettings warmup;
 
@@ -50,6 +55,7 @@ final class TrainingPreferenceValues {
     bool? liveActivityDetails,
     String? timerSoundId,
     bool? autoStartRestTimer,
+    bool? restKindButtons,
     WarmupSettings? warmup,
     Map<String, ExerciseWarmupOverride>? warmupOverrides,
   }) => TrainingPreferenceValues(
@@ -58,6 +64,7 @@ final class TrainingPreferenceValues {
     liveActivityDetails: liveActivityDetails ?? this.liveActivityDetails,
     timerSoundId: timerSoundId ?? this.timerSoundId,
     autoStartRestTimer: autoStartRestTimer ?? this.autoStartRestTimer,
+    restKindButtons: restKindButtons ?? this.restKindButtons,
     warmup: warmup ?? this.warmup,
     warmupOverrides: warmupOverrides ?? this.warmupOverrides,
   );
@@ -68,6 +75,7 @@ final class TrainingPreferenceValues {
     'liveActivityDetails': liveActivityDetails,
     'timerSoundId': timerSoundId,
     'autoStartRestTimer': autoStartRestTimer,
+    'restKindButtons': restKindButtons,
     'warmup': warmup.toJson(),
     'warmupOverrides': {
       for (final entry in warmupOverrides.entries)
@@ -83,6 +91,7 @@ final class TrainingPreferenceValues {
       other.liveActivityDetails == liveActivityDetails &&
       other.timerSoundId == timerSoundId &&
       other.autoStartRestTimer == autoStartRestTimer &&
+      other.restKindButtons == restKindButtons &&
       other.warmup == warmup &&
       mapEquals(other.warmupOverrides, warmupOverrides);
 
@@ -93,6 +102,7 @@ final class TrainingPreferenceValues {
     liveActivityDetails,
     timerSoundId,
     autoStartRestTimer,
+    restKindButtons,
     warmup,
     Object.hashAllUnordered(
       warmupOverrides.entries.map((e) => Object.hash(e.key, e.value)),
@@ -207,6 +217,7 @@ class TrainingPreferences {
           : true,
       timerSoundId: RestTimerSound.resolveId(raw['timerSoundId']),
       autoStartRestTimer: raw['autoStartRestTimer'] == true,
+      restKindButtons: raw['restKindButtons'] != false,
       warmup: WarmupSettings.fromJson(raw['warmup']),
       warmupOverrides: _decodeOverrides(raw['warmupOverrides']),
     );

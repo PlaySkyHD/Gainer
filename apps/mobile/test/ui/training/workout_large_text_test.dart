@@ -155,13 +155,39 @@ void main() {
     );
   });
 
-  testWidgets('bei 2,0 auf 320 pt steht der aktuelle Satz samt „Notiz zum '
-      'Satz“ über „Pause starten“ im ersten Bild', (tester) async {
-    // Mit Pausentimer, damit unten „Pause starten“ steht wie im Training.
+  testWidgets('bei 2,0 auf 320 pt stehen die Eingaben des aktuellen Satzes '
+      'über den Pausentasten im ersten Bild', (tester) async {
+    // Mit Pausentimer, damit unten die Pausentasten stehen wie im Training.
     final fixture = RestTimerFixture();
     addTearDown(fixture.disposeControllers);
     active.dispose();
     active = activeWorkoutWithTimers(harness, fixture);
+    await pumpWorkout(tester, size: const Size(320, 568), textScale: 2);
+
+    // Die zwei gestapelten Tasten sind höher als die Einzeltaste: die
+    // Eingaben bleiben frei, „Notiz zum Satz“ erreicht man durch Scrollen.
+    final field = tester.getRect(find.byType(CupertinoTextField).first);
+    final pause = tester.getRect(
+      find.byKey(const ValueKey('workout-rest-start-warmup')),
+    );
+    expect(field.top, greaterThan(0));
+    expect(field.bottom, lessThanOrEqualTo(pause.top));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bei 2,0 auf 320 pt steht mit der Einzeltaste der aktuelle Satz '
+      'samt „Notiz zum Satz“ über „Pause starten“ im ersten Bild', (
+    tester,
+  ) async {
+    final fixture = RestTimerFixture();
+    addTearDown(fixture.disposeControllers);
+    active.dispose();
+    active = activeWorkoutWithTimers(harness, fixture);
+    await tester.runAsync(
+      () => harness.repository.preferences.update(
+        (v) => v.copyWith(restKindButtons: false),
+      ),
+    );
     await pumpWorkout(tester, size: const Size(320, 568), textScale: 2);
 
     final note = tester.getRect(find.byKey(const ValueKey('set-note-s1')));

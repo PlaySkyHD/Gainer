@@ -163,6 +163,14 @@ class _WorkoutMenuSheet extends StatelessWidget {
           ),
         ),
         GainerListRow(
+          key: const ValueKey('workout-menu-rest-kind-buttons'),
+          title: 'Zwei Pausentasten',
+          trailing: GainerSwitch(
+            value: viewModel.restKindButtons,
+            onChanged: viewModel.setRestKindButtons,
+          ),
+        ),
+        GainerListRow(
           title: 'Aufwärmhinweis',
           value: stacked ? null : warmup,
           subtitle: stacked ? warmup : null,

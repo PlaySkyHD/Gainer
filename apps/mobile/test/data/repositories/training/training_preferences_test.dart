@@ -28,6 +28,34 @@ void main() {
     expect((await preferences.read()).liveActivityDetails, isFalse);
   });
 
+  test('Zwei Pausentasten sind standardmäßig an, auch für alte gespeicherte '
+      'Einstellungen, und Aus bleibt ohne Sync erhalten', () async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final store = LocalSyncStore(database: database, accountId: _accountA);
+    expect(
+      (await TrainingPreferences(store: store).read()).restKindButtons,
+      isTrue,
+    );
+
+    // Gespeichert von einer App-Version ohne den Schalter.
+    await store.writeSyncMetadata(trainingPreferencesKey, {'showRir': true});
+    expect(
+      (await TrainingPreferences(store: store).read()).restKindButtons,
+      isTrue,
+    );
+
+    await TrainingPreferences(store: store)
+        .update((values) => values.copyWith(restKindButtons: false));
+    final reopened = TrainingPreferences(
+      store: LocalSyncStore(database: database, accountId: _accountA),
+    );
+    final stored = await reopened.read();
+    expect(stored.restKindButtons, isFalse);
+    expect(stored.showRir, isTrue);
+    expect(await store.readOutbox(), isEmpty);
+  });
+
   test('zwei schnelle Änderungen verwerfen sich nicht gegenseitig', () async {
     final database = LocalDatabase(NativeDatabase.memory());
     addTearDown(database.close);

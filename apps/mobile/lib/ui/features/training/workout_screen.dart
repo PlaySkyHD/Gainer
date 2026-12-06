@@ -18,6 +18,7 @@ import 'exercise_picker_sheet.dart';
 import 'mobility_block_card.dart';
 import 'reorder_blocks_sheet.dart';
 import 'repeat_workout_sheet.dart';
+import 'rest_kind_quick_start_bar.dart';
 import 'rest_timer_bar.dart';
 import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
@@ -788,7 +789,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final timer = workout == null ? null : _restTimerFor(workout);
     _observeTimer(timer);
     return ListenableBuilder(
-      listenable: Listenable.merge([_editingNumber, _restSuggested, ?timer]),
+      listenable: Listenable.merge([
+        _editingNumber,
+        _restSuggested,
+        _viewModel,
+        ?timer,
+      ]),
       builder: (context, _) {
         final editing = _editingNumber.value;
         final showTimer = timer != null && timer.phase != RestTimerPhase.ready;
@@ -875,21 +881,32 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         GainerSpacing.m,
         GainerSpacing.xs,
       ),
-      child: GainerPillButton(
-        key: const ValueKey('rest-timer-quick-start'),
-        icon: CupertinoIcons.timer,
-        // Tonal, bis seit der letzten Pause ein Satz erfasst ist; danach
-        // die Signaltaste des Screens (Farbe blendet in 160 ms über).
-        variant: suggested ? GainerPillVariant.filled : GainerPillVariant.tonal,
-        expand: true,
-        label:
-            'Pause starten · '
-            '${formatRestTimerCountdown(timer.remainingSeconds)}',
-        onPressed: () {
-          unawaited(GainerHaptics.confirm());
-          unawaited(timer.start());
-        },
-      ),
+      child: _viewModel.restKindButtons
+          ? RestKindQuickStartBar(timer: timer, suggested: suggested)
+          : _singleQuickStart(timer, suggested: suggested),
+    );
+  }
+
+  /// Eine Taste „Pause starten“ mit der vorgewählten Art, wenn die zwei
+  /// Pausentasten in den Optionen ausgeschaltet sind.
+  Widget _singleQuickStart(
+    RestTimerController timer, {
+    required bool suggested,
+  }) {
+    return GainerPillButton(
+      key: const ValueKey('rest-timer-quick-start'),
+      icon: CupertinoIcons.timer,
+      // Tonal, bis seit der letzten Pause ein Satz erfasst ist; danach
+      // die Signaltaste des Screens (Farbe blendet in 160 ms über).
+      variant: suggested ? GainerPillVariant.filled : GainerPillVariant.tonal,
+      expand: true,
+      label:
+          'Pause starten · '
+          '${formatRestTimerCountdown(timer.remainingSeconds)}',
+      onPressed: () {
+        unawaited(GainerHaptics.confirm());
+        unawaited(timer.start());
+      },
     );
   }
 

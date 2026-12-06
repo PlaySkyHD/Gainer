@@ -87,7 +87,7 @@ final trainingUsabilityScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'training-rest-suggested',
-    'Ein Satz erfasst: „Pause starten“ als Signaltaste',
+    'Ein Satz erfasst: „Normal · 3:00“ als Signaltaste neben „Aufwärmen · 2:00“',
     (d) async {
       await _startPlanWorkout(d);
       await d.tap(_semantics('Satz 1, Vorwert übernehmen').first);
