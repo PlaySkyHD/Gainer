@@ -55,7 +55,8 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("01:00", settings.GetProperty("effectiveBedtime").GetString());
             Assert.AreEqual(30, settings.GetProperty("effectiveToleranceMilligrams").GetInt32());
             JsonElement hints = root.GetProperty("hints");
-            Assert.IsTrue(hints.GetProperty("overTolerance").GetBoolean());
+            Assert.IsTrue(hints.GetProperty("exceedsToleranceAtBedtime").GetBoolean());
+            Assert.IsFalse(hints.TryGetProperty("overTolerance", out _));
             Assert.IsFalse(hints.GetProperty("overDailyLimit").GetBoolean());
             Assert.AreEqual(GainerCaffeineTools.EstimateNote, hints.GetProperty("note").GetString());
         }
@@ -117,6 +118,16 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(50, settings.GetProperty("toleranceMilligrams").GetInt32());
         }
 
+        // 300 mg at 15:00 with a 7 h half-life are exactly 150 mg at 22:00: equal to the tolerance is not above it.
+        await ConfirmAndWriteAsync(mcp, "set_profile", new()
+        {
+            ["caffeineBedtime"] = "22:00",
+            ["caffeineToleranceMilligrams"] = 150,
+        });
+        Assert.IsFalse(await ExceedsToleranceAsync(mcp));
+        await ConfirmAndWriteAsync(mcp, "set_profile", new() { ["caffeineToleranceMilligrams"] = 145 });
+        Assert.IsTrue(await ExceedsToleranceAsync(mcp));
+
         // The other user sees only their own caffeine with the default settings.
         await using (McpClient foreign = await ConnectAsUserAsync(app, "caffeine-other@example.test"))
         using (JsonDocument caffeine = await JsonAsync(foreign, "get_caffeine", []))
@@ -125,10 +136,21 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(300, root.GetProperty("dailyTotalMilligrams").GetInt32());
             Assert.AreEqual(5m, root.GetProperty("settings").GetProperty("effectiveHalfLifeHours").GetDecimal());
             Assert.AreEqual("23:00", root.GetProperty("settings").GetProperty("effectiveBedtime").GetString());
+            // 300 mg · 0.5^(480 / 300) = 99 mg at 23:00, above the default 30 mg; the owner's 150 mg tolerance does not apply.
+            Assert.AreEqual(99, root.GetProperty("bedtimeMilligrams").GetInt32());
+            Assert.IsTrue(root.GetProperty("hints").GetProperty("exceedsToleranceAtBedtime").GetBoolean());
         }
 
         await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
         Assert.AreEqual(0, await otherContext.UserProfiles.CountAsync(TestContext.CancellationToken));
+    }
+
+    private async Task<bool> ExceedsToleranceAsync(McpClient mcp)
+    {
+        using JsonDocument caffeine = await JsonAsync(mcp, "get_caffeine", []);
+        JsonElement root = caffeine.RootElement;
+        Assert.AreEqual(150, root.GetProperty("bedtimeMilligrams").GetInt32());
+        return root.GetProperty("hints").GetProperty("exceedsToleranceAtBedtime").GetBoolean();
     }
 
     private static int Hour(JsonElement caffeine, string time, bool nextDay) => caffeine.GetProperty("hours")

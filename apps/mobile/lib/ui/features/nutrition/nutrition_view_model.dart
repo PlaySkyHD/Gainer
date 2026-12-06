@@ -65,6 +65,14 @@ class NutritionViewModel extends ChangeNotifier {
     );
   }
 
+  /// Der angezeigte Tag liegt vor dem heutigen Kalendertag; das Sheet
+  /// spricht dann „rechnerisch“ statt „voraussichtlich“.
+  bool get caffeineDayIsPast {
+    final day = snapshot?.day;
+    if (day == null) return false;
+    return day.localDate.compareTo(localDateOf(repository.clock())) < 0;
+  }
+
   static String _previousOf(NutritionDay day) =>
       shiftLocalDate(day.localDate, -1);
 

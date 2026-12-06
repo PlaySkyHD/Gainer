@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/nutrition/caffeine_curve.dart';
+import '../../../domain/models/nutrition/caffeine_sleep.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../profile/personal_data_view_model.dart' show formatCaffeineHalfLife;
@@ -11,11 +12,6 @@ import 'nutrition_view_model.dart';
 const caffeineEstimateNote =
     'Schätzung. Wie schnell Koffein abgebaut wird, ist sehr individuell '
     '(etwa 1,5 bis 9,5 Stunden Halbwertszeit). Keine medizinische Aussage.';
-
-/// Hinweis, wenn die gerundete Restmenge zur Schlafenszeit über der
-/// Toleranz liegt.
-const caffeineToleranceNote =
-    'Zur Schlafenszeit voraussichtlich über deiner Toleranz';
 
 /// Hinweis, wenn die Tagessumme 400 mg übersteigt (BfR/EFSA).
 const caffeineDailyLimitNote =
@@ -66,6 +62,7 @@ Future<void> showCaffeineSheet(
     builder: (context, _) => switch (viewModel.caffeineCurve) {
       final curve? => CaffeineSheet(
         curve: curve,
+        past: viewModel.caffeineDayIsPast,
         onOpenSettings: onOpenSettings,
       ),
       null => const SizedBox.shrink(),
@@ -73,13 +70,20 @@ Future<void> showCaffeineSheet(
   ),
 );
 
-/// Inhalt des Koffein-Sheets: Tagessumme und Restmenge, die Kurve, Hinweise,
-/// der Schätzungshinweis und der Weg zu den Einstellungen. Scrollt bei
-/// großer Schrift.
+/// Inhalt des Koffein-Sheets: Tagessumme und Restmenge, die Kurve, der
+/// Tageshinweis zur Schlafenszeit, Hinweise, der einklappbare Bereich zur
+/// Schlafwirkung, der Schätzungshinweis und der Weg zu den Einstellungen.
+/// Scrollt bei großer Schrift. [past] markiert einen vergangenen Tag.
 class CaffeineSheet extends StatelessWidget {
-  const CaffeineSheet({required this.curve, this.onOpenSettings, super.key});
+  const CaffeineSheet({
+    required this.curve,
+    this.past = false,
+    this.onOpenSettings,
+    super.key,
+  });
 
   final CaffeineCurve curve;
+  final bool past;
   final VoidCallback? onOpenSettings;
 
   @override
@@ -104,6 +108,8 @@ class CaffeineSheet extends StatelessWidget {
               const SizedBox(height: GainerSpacing.m),
               GainerCard(child: CaffeineCurveChart(curve: curve)),
               ..._notes(),
+              const SizedBox(height: GainerSpacing.m),
+              const CaffeineSleepInfoSection(),
               const SizedBox(height: GainerSpacing.m),
               const _CaffeineNote(
                 text: caffeineEstimateNote,
@@ -139,24 +145,30 @@ class CaffeineSheet extends StatelessWidget {
     ],
   );
 
-  List<Widget> _notes() => [
-    if (curve.overTolerance) ...[
+  List<Widget> _notes() {
+    final bedtime = caffeineBedtimeSentence(
+      milligrams: curve.bedtimeMilligrams,
+      toleranceMilligrams: curve.settings.toleranceMilligrams,
+      past: past,
+    );
+    return [
       const SizedBox(height: GainerSpacing.m),
-      const _CaffeineNote(
-        key: ValueKey('caffeine-tolerance-note'),
-        text: caffeineToleranceNote,
-        warning: true,
+      _CaffeineNote(
+        key: const ValueKey('caffeine-bedtime-note'),
+        text: bedtime.text,
+        warning: bedtime.exceeds,
+        prominent: true,
       ),
-    ],
-    if (curve.overDailyLimit) ...[
-      const SizedBox(height: GainerSpacing.m),
-      const _CaffeineNote(
-        key: ValueKey('caffeine-daily-limit-note'),
-        text: caffeineDailyLimitNote,
-        warning: true,
-      ),
-    ],
-  ];
+      if (curve.overDailyLimit) ...[
+        const SizedBox(height: GainerSpacing.m),
+        const _CaffeineNote(
+          key: ValueKey('caffeine-daily-limit-note'),
+          text: caffeineDailyLimitNote,
+          warning: true,
+        ),
+      ],
+    ];
+  }
 
   Widget _settings(VoidCallback open) {
     final settings = curve.settings;
@@ -179,17 +191,24 @@ class CaffeineSheet extends StatelessWidget {
 }
 
 /// Hinweistext; Warnungen tragen zusätzlich ein Symbol, damit die Farbe
-/// nicht allein spricht.
+/// nicht allein spricht. [prominent] setzt den Text ohne Warnung in
+/// Fließtextgröße.
 class _CaffeineNote extends StatelessWidget {
-  const _CaffeineNote({required this.text, this.warning = false, super.key});
+  const _CaffeineNote({
+    required this.text,
+    this.warning = false,
+    this.prominent = false,
+    super.key,
+  });
 
   final String text;
   final bool warning;
+  final bool prominent;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final style = warning
+    final style = warning || prominent
         ? GainerTypography.body.copyWith(color: colors.primaryText)
         : GainerTypography.footnote.copyWith(color: colors.secondaryText);
     if (!warning) return Text(text, style: style);
@@ -209,4 +228,94 @@ class _CaffeineNote extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Einklappbarer Bereich „Wie wirkt Koffein auf den Schlaf?“ mit den
+/// Studienwerten aus [CaffeineSleepInfo]. Startet bei jedem Öffnen des
+/// Sheets eingeklappt; der Zustand wird nicht gespeichert.
+class CaffeineSleepInfoSection extends StatefulWidget {
+  const CaffeineSleepInfoSection({super.key});
+
+  @override
+  State<CaffeineSleepInfoSection> createState() =>
+      _CaffeineSleepInfoSectionState();
+}
+
+class _CaffeineSleepInfoSectionState extends State<CaffeineSleepInfoSection> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => GainerGroupedSection(
+    children: [
+      GainerListRow(
+        key: const ValueKey('caffeine-sleep-info'),
+        title: CaffeineSleepInfo.title,
+        expanded: _open,
+        onTap: () {
+          GainerHaptics.selection();
+          setState(() => _open = !_open);
+        },
+      ),
+      if (_open) const _CaffeineSleepInfoBody(),
+    ],
+  );
+}
+
+class _CaffeineSleepInfoBody extends StatelessWidget {
+  const _CaffeineSleepInfoBody();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final body = GainerTypography.body.copyWith(color: colors.primaryText);
+    final footnote = GainerTypography.footnote.copyWith(
+      color: colors.secondaryText,
+    );
+    return Padding(
+      key: const ValueKey('caffeine-sleep-info-body'),
+      padding: const EdgeInsets.fromLTRB(
+        GainerSpacing.m,
+        GainerSpacing.s,
+        GainerSpacing.m,
+        GainerSpacing.m,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(CaffeineSleepInfo.intro, style: body),
+          for (final line in CaffeineSleepInfo.effects)
+            _Bullet(text: line, style: body),
+          const SizedBox(height: GainerSpacing.s),
+          Text(CaffeineSleepInfo.spacingIntro, style: body),
+          for (final line in CaffeineSleepInfo.spacing)
+            _Bullet(text: line, style: body),
+          const SizedBox(height: GainerSpacing.s),
+          Text(CaffeineSleepInfo.averageNote, style: footnote),
+          const SizedBox(height: GainerSpacing.xs),
+          Text(CaffeineSleepInfo.source, style: footnote),
+        ],
+      ),
+    );
+  }
+}
+
+/// Listenpunkt; VoiceOver liest nur den Text.
+class _Bullet extends StatelessWidget {
+  const _Bullet({required this.text, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: GainerSpacing.xs),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(child: Text('•', style: style)),
+        const SizedBox(width: GainerSpacing.s),
+        Flexible(child: Text(text, style: style)),
+      ],
+    ),
+  );
 }
