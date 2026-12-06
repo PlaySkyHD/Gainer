@@ -45,7 +45,7 @@ public sealed partial class ConnectorFlowTests
         {
             JsonElement root = caffeine.RootElement;
             Assert.IsTrue(root.GetProperty("hasCaffeine").GetBoolean());
-            Assert.AreEqual(150m, root.GetProperty("dailyTotalMilligrams").GetDecimal());
+            Assert.AreEqual(150, root.GetProperty("dailyTotalMilligrams").GetInt32());
             Assert.AreEqual(38, root.GetProperty("bedtimeMilligrams").GetInt32());
             Assert.AreEqual(75, Hour(root, "20:00", nextDay: false));
             Assert.AreEqual(38, Hour(root, "01:00", nextDay: true));
@@ -79,7 +79,7 @@ public sealed partial class ConnectorFlowTests
         using (JsonDocument caffeine = await JsonAsync(mcp, "get_caffeine", new() { ["date"] = Iso(Today) }))
         {
             JsonElement root = caffeine.RootElement;
-            Assert.AreEqual(300m, root.GetProperty("dailyTotalMilligrams").GetDecimal());
+            Assert.AreEqual(300, root.GetProperty("dailyTotalMilligrams").GetInt32());
             Assert.AreEqual(6m, root.GetProperty("settings").GetProperty("halfLifeHours").GetDecimal());
             // 300 mg · 0.5^(300 / 360) = 168.4 mg at 20:00, 300 mg · 0.5^(600 / 360) = 94.5 mg at 01:00.
             Assert.AreEqual(168, Hour(root, "20:00", nextDay: false));
@@ -98,12 +98,31 @@ public sealed partial class ConnectorFlowTests
         Assert.IsTrue(invalid.IsError);
         Assert.Contains("caffeineHalfLifeHours", Text(invalid));
 
+        // Changing stored settings asks first and names every changed value as the app shows it.
+        var change = new Dictionary<string, object?>
+        {
+            ["caffeineHalfLifeHours"] = 7m,
+            ["caffeineBedtime"] = "22:30",
+            ["caffeineToleranceMilligrams"] = 50,
+        };
+        string question = await ConfirmationQuestionAsync(mcp, "set_profile", change);
+        Assert.Contains("Koffein-Halbwertszeit 6 h → 7 h", question);
+        Assert.Contains("Schlafenszeit 01:00 → 22:30", question);
+        await ConfirmAndWriteAsync(mcp, "set_profile", change);
+        using (JsonDocument profile = await JsonAsync(mcp, "get_profile", []))
+        {
+            JsonElement settings = profile.RootElement.GetProperty("caffeine");
+            Assert.AreEqual(7m, settings.GetProperty("halfLifeHours").GetDecimal());
+            Assert.AreEqual("22:30", settings.GetProperty("bedtime").GetString());
+            Assert.AreEqual(50, settings.GetProperty("toleranceMilligrams").GetInt32());
+        }
+
         // The other user sees only their own caffeine with the default settings.
         await using (McpClient foreign = await ConnectAsUserAsync(app, "caffeine-other@example.test"))
         using (JsonDocument caffeine = await JsonAsync(foreign, "get_caffeine", []))
         {
             JsonElement root = caffeine.RootElement;
-            Assert.AreEqual(300m, root.GetProperty("dailyTotalMilligrams").GetDecimal());
+            Assert.AreEqual(300, root.GetProperty("dailyTotalMilligrams").GetInt32());
             Assert.AreEqual(5m, root.GetProperty("settings").GetProperty("effectiveHalfLifeHours").GetDecimal());
             Assert.AreEqual("23:00", root.GetProperty("settings").GetProperty("effectiveBedtime").GetString());
         }

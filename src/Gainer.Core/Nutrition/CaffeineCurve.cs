@@ -35,15 +35,17 @@ public sealed class CaffeineCurve
     {
         this.doses = doses;
         this.halfLifeMinutes = halfLifeMinutes;
-        DailyTotalMilligrams = dailyTotalMilligrams;
+        DailyTotalMilligrams = (int)decimal.Round(dailyTotalMilligrams, 0, MidpointRounding.AwayFromZero);
         BedtimeMinute = bedtimeMinute;
         EndMinute = Math.Max(MinutesPerDay, bedtimeMinute + MinutesPerHour);
         BedtimeMilligrams = MilligramsAt(bedtimeMinute);
         OverTolerance = BedtimeMilligrams > toleranceMilligrams;
     }
 
-    /// <summary>Caffeine of the chosen day only; entries without a value do not count.</summary>
-    public decimal DailyTotalMilligrams { get; }
+    /// <summary>
+    /// Caffeine of the chosen day only, rounded to whole mg like the app shows it; entries without a value do not count.
+    /// </summary>
+    public int DailyTotalMilligrams { get; }
 
     /// <summary>The day or the day before holds at least one entry with caffeine.</summary>
     public bool Visible => doses.Length > 0;
@@ -60,7 +62,7 @@ public sealed class CaffeineCurve
     /// <summary>The rounded amount at bedtime is above the tolerance.</summary>
     public bool OverTolerance { get; }
 
-    /// <summary>The day's total is above the 400 mg BfR/EFSA guideline for healthy adults.</summary>
+    /// <summary>The rounded day's total is above the 400 mg BfR/EFSA guideline for healthy adults.</summary>
     public bool OverDailyLimit => DailyTotalMilligrams > DailyLimitMilligrams;
 
     public static CaffeineCurve Create(

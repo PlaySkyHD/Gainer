@@ -28,7 +28,7 @@ public sealed class CaffeineCurveFixtureTests
             Intakes(item.GetProperty("day")), Intakes(item.GetProperty("previousDay")), settings);
 
         JsonElement expected = item.GetProperty("expected");
-        Assert.AreEqual(expected.GetProperty("dailyTotalMilligrams").GetDecimal(), curve.DailyTotalMilligrams);
+        Assert.AreEqual(expected.GetProperty("dailyTotalMilligrams").GetInt32(), curve.DailyTotalMilligrams);
         Assert.AreEqual(expected.GetProperty("visible").GetBoolean(), curve.Visible);
         Assert.AreEqual(expected.GetProperty("bedtimeMinute").GetInt32(), curve.BedtimeMinute);
         Assert.AreEqual(expected.GetProperty("bedtimeMilligrams").GetInt32(), curve.BedtimeMilligrams);

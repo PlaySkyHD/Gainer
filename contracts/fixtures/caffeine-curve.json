@@ -6,7 +6,7 @@
     "Anzeigewerte auf ganze mg runden, 0,5 aufrunden (kaufmännisch).",
     "Schlafenszeit vor 12:00 liegt nach Mitternacht: bedtimeMinute = Minute + 1440, sonst Minute.",
     "Die Kurve reicht von Minute 0 bis endMinute = max(1440, bedtimeMinute + 60).",
-    "dailyTotalMilligrams summiert nur Einträge des gewählten Tags; overDailyLimit gilt erst über 400 mg.",
+    "dailyTotalMilligrams summiert nur Einträge des gewählten Tags und rundet auf ganze mg (0,5 aufrunden); overDailyLimit gilt erst, wenn diese gerundete Summe 400 mg übersteigt.",
     "overTolerance: gerundete Restmenge zur Schlafenszeit größer als die Toleranz.",
     "visible: der Tag oder der Vortag enthält mindestens einen Eintrag mit Koffeinwert."
   ],
@@ -306,6 +306,74 @@
         ],
         "overTolerance": false,
         "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Tagessumme mit Nachkommastellen: 400,2 mg ergibt 400 mg ohne Hinweis",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "08:00",
+          "caffeineMilligrams": 200.1
+        },
+        {
+          "time": "12:00",
+          "caffeineMilligrams": 200.1
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 400,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 69,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 480,
+            "milligrams": 200
+          },
+          {
+            "minute": 1380,
+            "milligrams": 69
+          }
+        ],
+        "overTolerance": true,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Tagessumme 400,5 mg ergibt 401 mg mit Hinweis",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "day": [
+        {
+          "time": "08:00",
+          "caffeineMilligrams": 200.25
+        },
+        {
+          "time": "12:00",
+          "caffeineMilligrams": 200.25
+        }
+      ],
+      "previousDay": [],
+      "expected": {
+        "dailyTotalMilligrams": 401,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 69,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 480,
+            "milligrams": 200
+          }
+        ],
+        "overTolerance": true,
+        "overDailyLimit": true
       }
     },
     {

@@ -48,6 +48,16 @@ NutritionEntry _drink(
   localTime: time,
 );
 
+/// Repository, dessen Vortag sich nicht lesen lässt (etwa eine defekte
+/// lokale Arbeitskopie).
+class _PreviousDayFailingRepository extends NutritionRepository {
+  _PreviousDayFailingRepository({required super.store, super.ids, super.clock});
+
+  @override
+  Future<NutritionDay> readPreviousDay(String localDate) =>
+      Future.error(const FormatException('defekter Vortag'));
+}
+
 /// Ernährungstag heute 10:00 mit [today] und [yesterday]; mit [personal]
 /// stehen die Koffein-Einstellungen bereit.
 Future<NutritionViewModel> _pump(
@@ -56,6 +66,7 @@ Future<NutritionViewModel> _pump(
   List<NutritionEntry> yesterday = const [],
   double scale = 1,
   PersonalData? personal,
+  bool previousDayFails = false,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
@@ -64,12 +75,15 @@ Future<NutritionViewModel> _pump(
   final database = LocalDatabase(NativeDatabase.memory());
   addTearDown(database.close);
   var nextId = 500;
-  final repository = NutritionRepository(
-    store: LocalSyncStore(database: database, accountId: _accountId),
-    ids: () =>
-        '00000000-0000-4000-8000-${(nextId++).toString().padLeft(12, '0')}',
-    clock: () => DateTime(2026, 10, 12, 10),
-  );
+  final repository =
+      (previousDayFails
+      ? _PreviousDayFailingRepository.new
+      : NutritionRepository.new)(
+        store: LocalSyncStore(database: database, accountId: _accountId),
+        ids: () =>
+            '00000000-0000-4000-8000-${(nextId++).toString().padLeft(12, '0')}',
+        clock: () => DateTime(2026, 10, 12, 10),
+      );
   await tester.runAsync(() async {
     for (final entry in yesterday) {
       await repository.saveEntry(_yesterday, entry);
@@ -177,6 +191,20 @@ void main() {
       expect(find.byKey(_row), findsOneWidget);
       expect(find.text('0 mg'), findsOneWidget);
       expect(find.text('zur Schlafenszeit ~6 mg'), findsOneWidget);
+    });
+
+    testWidgets('ein unlesbarer Vortag blockiert den Tag nicht', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        today: [_drink('Kaffee', caffeine: 150)],
+        previousDayFails: true,
+      );
+
+      expect(find.byKey(_row), findsOneWidget);
+      expect(find.text('150 mg'), findsOneWidget);
+      expect(find.text('zur Schlafenszeit ~49 mg'), findsOneWidget);
     });
   });
 

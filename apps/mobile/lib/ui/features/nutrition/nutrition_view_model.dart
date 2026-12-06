@@ -220,7 +220,7 @@ class NutritionViewModel extends ChangeNotifier {
         next = await repository.read(date);
       }
       await repository.preferences.read();
-      final previous = await repository.readPreviousDay(date);
+      final previous = await _previousDayOrNull(date);
       if (_disposed || generation != _dayLoadGeneration) return;
       // Kam während des Ladens eine Wasseränderung für diesen Tag an, ist ihr
       // Stand neuer als der gelesene.
@@ -1237,11 +1237,21 @@ class NutritionViewModel extends ChangeNotifier {
   /// Neuladen desselben Tages währenddessen verwirft ihn nicht: Das Laden
   /// liest bei einem übernommenen Stand selbst neu ([_dayRevision]). Eine
   /// inzwischen gespeicherte Wasseränderung bleibt erhalten.
+  /// Der Vortag dient nur der Koffeinkurve. Lässt er sich nicht lesen, zeigt
+  /// der gewählte Tag trotzdem seinen Stand, die Kurve dann ohne Vortag.
+  Future<NutritionDay?> _previousDayOrNull(String date) async {
+    try {
+      return await repository.readPreviousDay(date);
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> _refresh() async {
     final date = localDate;
     final waterRevision = _waterRevision;
     var next = await repository.read(date);
-    final previous = await repository.readPreviousDay(date);
+    final previous = await _previousDayOrNull(date);
     if (_disposed || date != localDate) return;
     final current = snapshot;
     if (_waterRevision != waterRevision &&

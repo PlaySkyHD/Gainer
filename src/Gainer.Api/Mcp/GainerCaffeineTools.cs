@@ -65,7 +65,7 @@ public sealed class GainerCaffeineTools(
 public sealed record CaffeineResult(
     DateOnly Date,
     bool HasCaffeine,
-    decimal DailyTotalMilligrams,
+    int DailyTotalMilligrams,
     int BedtimeMilligrams,
     IReadOnlyList<CaffeineHourResult> Hours,
     CaffeineSettingsResult Settings,

@@ -69,8 +69,10 @@ class CaffeineCurve {
     return time.hour * 60 + time.minute;
   }
 
-  /// Tagessumme nur des gewählten Tags in ganzen mg.
-  int get dailyTotalMilligrams => _dailyTotal.round();
+  /// Tagessumme nur des gewählten Tags in ganzen mg (0,5 aufgerundet). Erst
+  /// auf Hundertstel, damit Gleitkommareste wie 400,4999… wie auf dem Server
+  /// (decimal) als 400,5 zählen.
+  int get dailyTotalMilligrams => ((_dailyTotal * 100).round() / 100).round();
 
   /// Schlafenszeit als Minute; vor 12:00 gilt sie als nach Mitternacht.
   int get bedtimeMinute {
