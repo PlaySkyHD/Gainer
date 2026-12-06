@@ -105,7 +105,10 @@ class CaffeineSheet extends StatelessWidget {
               GainerCard(child: CaffeineCurveChart(curve: curve)),
               ..._notes(),
               const SizedBox(height: GainerSpacing.m),
-              _CaffeineNote(text: caffeineEstimateNote, key: _estimateKey),
+              const _CaffeineNote(
+                text: caffeineEstimateNote,
+                key: _estimateKey,
+              ),
               if (onOpenSettings case final open?) ...[
                 const SizedBox(height: GainerSpacing.l),
                 _settings(open),
