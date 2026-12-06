@@ -27,9 +27,27 @@ const weekReviewNoData = 'Keine Daten';
 /// Rekorde im Sheet; weitere stehen als „+ n weitere“.
 const _shownRecords = 3;
 
+/// Modelle, deren Sheet gerade geladen oder gezeigt wird; ein Doppeltipp
+/// öffnet es nur einmal.
+final _openModels = Expando<bool>('weekReviewSheetOpen');
+
 /// Öffnet das Sheet „Wochenrückschau“ mit der Vorwoche. Es rechnet vorher
-/// aus den lokalen Daten neu und merkt die Vorwoche als gesehen.
+/// aus den lokalen Daten neu und merkt die Vorwoche als gesehen. Ein zweiter
+/// Aufruf, solange das Sheet lädt oder offen ist, tut nichts.
 Future<void> showWeekReviewSheet(
+  BuildContext context,
+  WeekReviewViewModel model,
+) async {
+  if (_openModels[model] ?? false) return;
+  _openModels[model] = true;
+  try {
+    await _loadAndShow(context, model);
+  } finally {
+    _openModels[model] = null;
+  }
+}
+
+Future<void> _loadAndShow(
   BuildContext context,
   WeekReviewViewModel model,
 ) async {

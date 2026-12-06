@@ -78,6 +78,23 @@ void main() {
     expect(card, findsNothing);
   });
 
+  testWidgets('Doppeltipp auf die Karte öffnet das Sheet nur einmal', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      await harness.finishedEmpty('Push', oct(14));
+    });
+    await pumpCalendar(tester, harness, weekReview: harness.weekReview());
+
+    await tester.tap(card);
+    await tester.tap(card);
+    await settle(tester);
+
+    expect(sheet, findsOneWidget);
+  });
+
   testWidgets('× blendet die Karte aus, auch nach erneutem Laden', (
     tester,
   ) async {

@@ -28,7 +28,7 @@ public sealed class WeekReviewInput
 
     public IReadOnlyDictionary<Guid, ExerciseFactorInput> ExerciseFactors { get; init; } = new Dictionary<Guid, ExerciseFactorInput>();
 
-    /// <summary>Display names of the exercises; a missing one falls back to the name in the workout.</summary>
+    /// <summary>Display names of the exercises; a missing one falls back to the name in the latest workout of the week.</summary>
     public IReadOnlyDictionary<Guid, string> ExerciseNames { get; init; } = new Dictionary<Guid, string>();
 
     public int? WeeklyGoal { get; init; }
@@ -210,7 +210,8 @@ public static class WeekReviewCalculator
     private static string ExerciseName(WeekReviewInput input, TrainingWorkoutInput[] week, Guid exerciseId) =>
         input.ExerciseNames.TryGetValue(exerciseId, out string? name)
             ? name
-            : week.SelectMany(workout => workout.Exercises)
+            : week.OrderBy(workout => workout.StartedAtUtc)
+                .SelectMany(workout => workout.Exercises)
                 .Where(block => block.SourceExerciseId == exerciseId)
                 .Select(block => block.Name)
                 .OfType<string>()

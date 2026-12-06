@@ -389,7 +389,9 @@ Map<String, String> _exerciseNames(
 ) {
   final byId = catalogIndex(catalog);
   final names = <String, String>{};
-  for (final workout in week) {
+  final ordered = [...week]
+    ..sort((a, b) => a.startedAtUtc.compareTo(b.startedAtUtc));
+  for (final workout in ordered) {
     for (final block in workout.exercises) {
       final id = block.sourceExerciseId;
       names[id] = byId[id]?.name ?? block.exerciseNameSnapshot;
@@ -646,9 +648,10 @@ String? _weightSentence(WeekReviewWeight weight, WeightUnit unit) {
   final change = weight.changeKg;
   if (change == null) return word == null ? null : 'Körperziel: $word.';
   final shown = weekReviewWeightChange(change, unit);
+  final sign = change > 0 ? '+' : _minus;
   final difference = shown == 0
       ? 'Gewicht unverändert zur Vorwoche'
-      : 'Gewicht ${change > 0 ? '+' : _minus}${_decimal(shown)} '
+      : 'Gewicht $sign${_decimal(shown)} '
             '${weekReviewUnitLabel(unit)} zur Vorwoche';
   return word == null ? '$difference.' : '$difference, $word.';
 }

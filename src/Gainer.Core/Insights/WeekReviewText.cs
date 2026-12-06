@@ -26,8 +26,8 @@ public static class WeekReviewText
     private static string TrainingSentence(WeekReviewTraining training)
     {
         string days = training.WeeklyGoal is { } goal
-            ? $"{training.TrainingDays} von {goal} {(goal == 1 ? "Trainingstag" : "Trainingstagen")}"
-            : $"{training.TrainingDays} {(training.TrainingDays == 1 ? "Trainingstag" : "Trainingstage")}";
+            ? $"{training.TrainingDays} von {goal} {GoalDays(goal)}"
+            : $"{training.TrainingDays} {TrainingDays(training.TrainingDays)}";
         string volume = training.VolumeChangePercent switch
         {
             null => string.Empty,
@@ -43,6 +43,10 @@ public static class WeekReviewText
         };
         return $"{days}{volume}{records}.";
     }
+
+    private static string GoalDays(int goal) => goal == 1 ? "Trainingstag" : "Trainingstagen";
+
+    private static string TrainingDays(int days) => days == 1 ? "Trainingstag" : "Trainingstage";
 
     private static string NutritionSentence(WeekReviewNutrition nutrition)
     {
@@ -64,9 +68,10 @@ public static class WeekReviewText
         }
 
         decimal shown = decimal.Round(Math.Abs(ToUnit(change, unit)), 1, MidpointRounding.AwayFromZero);
+        string sign = change > 0 ? "+" : Minus;
         string difference = shown == 0
             ? "Gewicht unverändert zur Vorwoche"
-            : $"Gewicht {(change > 0 ? "+" : Minus)}{Number(shown)} {UnitLabel(unit)} zur Vorwoche";
+            : $"Gewicht {sign}{Number(shown)} {UnitLabel(unit)} zur Vorwoche";
         return word is null ? $"{difference}." : $"{difference}, {word}.";
     }
 
