@@ -21,14 +21,41 @@ Nach jedem abgeschlossenen fachlichen Schritt gilt zusätzlich [der Abschlussver
 
 ## Heartbeat und Stillstand
 
-Bietet die Laufzeit einen persistenten Scheduler außerhalb des Agent-Prozesses (in T3, falls verfügbar, `schedule_task`, an den Orchestrator-Thread gebunden), richtet der Orchestrator zu Beginn jedes Batches einen Heartbeat ein: alle 30 Minuten, an den Orchestrator gebunden. Der Prompt nennt den Laufdatensatz unter `<git-common-dir>/agent-delivery/` (die eigene `claims/batch-<lauf-id>.json` mit den Session-IDs), nicht den Chat. Stille misst er an der letzten Aktivität, die die Laufzeit für die Session meldet. Je Heartbeat:
+Dieser Abschnitt gilt für Batches und eigenständig laufende `deliver-issue`-Sessions. Der übrige Batch-Vertrag wird dadurch nicht auf Einzel-Delivery ausgedehnt.
+
+Bietet die Laufzeit einen persistenten Scheduler außerhalb des Agent-Prozesses (in T3, falls verfügbar, `schedule_task` mit `schedule: {"type":"interval","everyMs":1800000}` und `bindToCurrentThread:true`), richtet der verantwortliche Thread einen an ihn gebundenen Heartbeat alle 30 Minuten ein:
+
+- Bei Batches bleibt der Orchestrator zuständig und richtet ihn zu Batchbeginn ein.
+- Bei eigenständiger Einzel-Delivery übernimmt die Delivery-Session diese Rolle, sobald der Nutzer im laufenden Auftrag Abwesenheit ankündigt, ohne weitere Erinnerung. Das gilt auch bei aktivem PR-Watch; dieser verhindert keinen noch fehlenden Heartbeat.
+- Wird die Issue-Session bereits durch einen Batch überwacht, bleibt dessen Orchestrator Eigentümer. Die Kind-Session richtet keinen zweiten Heartbeat ein.
+
+Vor Einrichtung oder Wiederaufnahme den eigenen Laufdatensatz und vorhandene Scheduler-Aufgaben abgleichen. Einen vorhandenen eigenen Heartbeat wiederverwenden oder aktualisieren, Scheduler-ID und Zuständigkeit im eigenen Laufdatensatz erhalten; keine fremden Aufgaben übernehmen. Nach Einrichtung Intervall und nächsten Termin berichten. Ohne persistenten Scheduler entfällt der Heartbeat mit gemeldeter Einschränkung; keinen eigenen Poll- oder Sleep-Prozess bauen.
+
+Der Prompt nennt Issue beziehungsweise Batch-Auswahl, Lauf-ID, zuständige Session-ID und den absoluten Laufdatensatz, nicht den Chat. Das Git-Common-Dir zur Laufzeit über `git rev-parse --path-format=absolute --git-common-dir` auflösen:
+
+- Einzel-Delivery: `<git-common-dir>/agent-delivery/<issue>.json`.
+- Batch: die eigene `<git-common-dir>/agent-delivery/claims/batch-<lauf-id>.json` mit den Session-IDs.
+
+Stille misst der Heartbeat ausschließlich an der letzten Aktivität, die die Laufzeit für die Session meldet; Chat-Schweigen oder Dateizeitstempel belegen keine Inaktivität. Abwesenheit ist kein neuer Auftrag und hebt weder eine ausdrücklich verlangte Pause noch offene Nutzerfragen auf. Je Heartbeat:
 
 - Lauf aktiv oder wartet auf einen PR-Watch: nur neue PRs verknüpfen.
-- Eine Session endete ohne Watch, ohne Abschlussbericht und ohne offene Nutzerfrage und ist länger als 20 Minuten still: mit dem Stand aus dem Laufdatensatz anstoßen, ohne zweiten PR oder Worktree. Wartet sie auf eine Nutzerantwort oder meldet `blocked-needs-refinement`, nur melden, nicht anstoßen.
-- Schritt fertig oder Lauf endgültig blockiert: Nutzungsgrenze prüfen, sofern ein Pacer konfiguriert ist, dann den nächsten Schritt starten.
-- Endbericht vorhanden, auch nach endgültigem Abbruch: Heartbeat löschen.
+- Eine Session endete ohne Watch, Abschlussbericht, offene Nutzerfrage, ausdrückliche Pause oder Refinement-Blocker und ist laut Laufzeit länger als 20 Minuten still: mit dem Stand aus dem Laufdatensatz im bestehenden Worktree und PR anstoßen, ohne zweiten PR oder Worktree. Wartet sie auf eine Nutzerantwort, ist pausiert oder meldet `blocked-needs-refinement`, nur den Wartezustand melden, nicht anstoßen.
+- Batch-Schritt fertig oder endgültig blockiert: Nutzungsgrenze prüfen, sofern ein Pacer konfiguriert ist, dann den nächsten autorisierten Schritt der eingefrorenen Auswahl nach dem bestehenden Batch-Vertrag starten.
+- Einzel-Delivery fertig: nur einen ausdrücklich beauftragten Folgeschritt unter den folgenden Übergaberegeln übergeben. Endgültig blockierte Delivery startet keinen automatischen Folgeschritt.
 
-Der Heartbeat ersetzt keine PR-Watches. Ohne persistenten Scheduler entfällt er; Pfade und Grenzwerte eines Pacers gehören in die eigene Umgebung, nicht ins Repo.
+Der Heartbeat ersetzt keine PR-Watches; diese bleiben für CI- und Review-Ereignisse zuständig. Pfade und Grenzwerte eines Pacers gehören in die eigene Umgebung, nicht ins Repo.
+
+### Ausdrücklich beauftragter Folgeschritt
+
+Nur einen tatsächlich erteilten Auftrag übernehmen, beispielsweise Release-Vorbereitung in eigener Session nach abgeschlossener Delivery. Auftrag, Auftragsdatum in UTC, Startbedingung und gewünschte Sessionform sowohl im Laufdatensatz als auch im Heartbeat-Prompt festhalten. Keine neue Arbeit allein aus Abwesenheit ableiten. Die Startbedingung „nach Merge“ ist erst nach bestätigtem Merge, erfüllter Delivery einschließlich Retro und ohne fachlichen Blocker erfüllt; ein konkreter engerer Nutzerauftrag bleibt maßgeblich. Vor dem nächsten Schritt die Nutzungsgrenze prüfen, sofern ein Pacer konfiguriert ist.
+
+Pro Folgeschritt einen stabilen Schlüssel im eigenen Laufdatensatz verwenden und den Status `pending` → `starting` → `started` samt zurückgegebener Session-ID dauerhaft festhalten. Vor dem Launch `starting` speichern. Bei späteren Ticks `starting` und `started` gegen die Laufzeit abgleichen und eine vorhandene Session übernehmen. Einen unklaren Launch-Ausgang klären oder als Blocker melden, niemals blind erneut starten. Beispielsweise besitzt T3 `t3_thread_launch` keinen Retry-Schlüssel; der gespeicherte Übergabestatus ist keine Exactly-once-Garantie des Tools.
+
+Nach bestätigter Übergabe ist der Folgeschritt für den ursprünglichen Delivery-Heartbeat erledigt; die neue Session bearbeitet den übergebenen Auftrag. Ein Threadstart allein führt keinen Release-Dispatch aus. Bei Release-Vorbereitung bleiben Draft und Dispatch von der ausdrücklichen Zustimmung zu konkreter Version, SHA und Notes gemäß dem Zielskill abhängig.
+
+### Aufräumen
+
+Nach Endbericht ohne offenen Folgeschritt beziehungsweise nach bestätigter Übergabe den eigenen Heartbeat löschen; auch nach endgültigem Abbruch mit gemeldetem Blocker. Ein reiner Delivery-Endbericht überspringt keinen noch ausstehenden ausdrücklich beauftragten Folgeschritt. Nur die eigene Scheduler-Aufgabe löschen. Spätere Ticks dürfen weder eine zweite Übergabe noch neue PRs oder Worktrees erzeugen.
 
 ## Folgerunden
 

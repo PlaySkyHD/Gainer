@@ -17,6 +17,8 @@ Unmittelbar nach Issue-Lesen Assignees und laufende Arbeit prüfen. Erst nach re
 
 Unterstütze `--mode hybrid|agentic`, Standard hybrid, gemäß [Modusvertrag](../batch-delivery.md). Beide Modi starten ausschließlich mit vollständig veröffentlichtem Refinement ohne offene materielle Fragen. Bei erst nach bereitem Start auftretenden materiellen Fragen liefert agentic `blocked-needs-refinement` statt Rückfrage-Schleife oder stiller Produktannahme. Im Hybrid-Modus solche neuen wesentlichen Fragen gezielt klären und abhängige Arbeit anhalten. Den Modus an alle untergeordneten Schritte weitergeben.
 
+Kündigt der Nutzer während einer eigenständigen Delivery Abwesenheit an, den [zentralen Heartbeat-Vertrag](../batch-delivery.md#heartbeat-und-stillstand) sofort anwenden; bei Überwachung durch einen Batch bleibt dessen Orchestrator zuständig.
+
 Lies [die Architektur](../architecture.md). Eingabe: eine Issue-Nummer oder URL, optional Repository. Der explizite Auftrag „deliver issue“ umfasst Implementierung, PR, normale Reparaturen, Merge nach grünen Kriterien und das Erstellen belegter Retro-Issues. Ein engerer Nutzerauftrag begrenzt diese Befugnisse.
 
 Optional den Preflight-Abschlussdatensatz des Batch-Aufrufers übernehmen: Lauf-ID, fachlicher Schritt, stabile Abschluss-ID, Ergebnis/Belege und Retro-Status. Bei erneuter Prüfung desselben Schritts diese ID wiederverwenden, eine erledigte Retro nicht wiederholen und nur zusätzliche Evidenz im nächsten eigenen fachlichen Abschluss behandeln. Eine noch ausstehende Retro separat nachholen.
