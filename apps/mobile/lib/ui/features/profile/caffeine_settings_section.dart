@@ -157,18 +157,18 @@ class CaffeineSettingsSection extends StatelessWidget {
     BuildContext context,
     ValueChanged<double> onChanged,
   ) async {
-    final before = model.caffeine.halfLifeHours;
+    double? saving;
     final hours = await showCaffeineHalfLifeEstimate(
       context,
-      current: before,
-      onSave: model.saveCaffeineHalfLife,
+      current: model.caffeine.halfLifeHours,
+      onSave: (hours) async {
+        saving = hours;
+        final error = await model.saveCaffeineHalfLife(hours);
+        if (error != null) saving = null;
+        return error;
+      },
     );
-    final saved = model.caffeine.halfLifeHours;
-    if (hours != null) {
-      onChanged(hours);
-    } else if (saved != before) {
-      onChanged(saved);
-    }
+    if (hours ?? saving case final value?) onChanged(value);
   }
 
   Future<void> _editTolerance(BuildContext context) => showGainerSheet<void>(

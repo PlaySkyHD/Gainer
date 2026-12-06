@@ -490,6 +490,26 @@ void main() {
         expect(state().values.caffeine.halfLifeHours, isNull);
       });
 
+      testWidgets('Wegwischen während des Speicherns zieht den Wert nach', (
+        tester,
+      ) async {
+        await open(tester);
+        await openEstimate(tester);
+        await answer(tester, 'smoking', 'Nein');
+        await answer(tester, 'pill', 'Ja');
+        await tester.tap(estimate('apply'));
+        await tester.pump();
+        await tester.drag(
+          find.text('Halbwertszeit schätzen').first,
+          const Offset(0, 600),
+        );
+        await settle(tester);
+
+        expect(estimate('apply'), findsNothing);
+        expect(halfLifeValue(), '7,5 h');
+        expect(state().values.caffeine.halfLifeHours, 7.5);
+      });
+
       testWidgets('Wegwischen ändert nichts', (tester) async {
         await open(tester);
         await openEstimate(tester);

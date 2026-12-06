@@ -67,7 +67,9 @@ class _CaffeineHalfLifeEstimateSheetState
       _error = null;
     });
     final error = await widget.onSave(hours);
-    if (!mounted) return;
+    // Weggewischt während des Speicherns: Das Sheet ist schon zu, ein pop
+    // schlösse das Sheet darunter.
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
     if (error == null) {
       Navigator.of(context).pop(hours);
       return;
