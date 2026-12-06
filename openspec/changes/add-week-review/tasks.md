@@ -19,14 +19,14 @@
 
 ## 4. App
 
-- [ ] 4.1 `computeWeekReview` und `weekReviewSummary` in `apps/mobile/lib/domain/models/insights/week_review.dart`.
-- [ ] 4.2 Dart-Fixturetest gegen `week-review.json`.
-- [ ] 4.3 View-Model aus lokalen Repositories, erste Woche mit Daten, lokaler Merker der gesehenen Woche (je Konto, nicht synchronisiert); Unit-Tests zur Sichtbarkeit (Montag, Sonntag, Wochenwechsel, anderer Tag, Vorwoche ohne Daten).
-- [ ] 4.4 Karte „Deine Woche“ in der Übersicht für heute mit × und VoiceOver-Label; Widget-Test.
-- [ ] 4.5 Sheet „Wochenrückschau“ mit Blättern, Abschnitten, „Keine Daten“ und Hinweiszeile; Widget-Tests (Blättern, Offline nachgetragen).
-- [ ] 4.6 Zeile „Wochenrückschau“ im Statistik-Segment; Widget-Test.
-- [ ] 4.7 Goldens (leer, teilweise, voll; Textgröße 1 und 2) über `goldens.yml`.
+- [x] 4.1 `computeWeekReview` und `weekReviewSummary` in `apps/mobile/lib/domain/models/insights/week_review.dart`.
+- [x] 4.2 Dart-Fixturetest gegen `week-review.json`.
+- [x] 4.3 View-Model aus lokalen Repositories, erste Woche mit Daten, lokaler Merker der gesehenen Woche (je Konto, nicht synchronisiert); Unit-Tests zur Sichtbarkeit (Montag, Sonntag, Wochenwechsel, anderer Tag, Vorwoche ohne Daten).
+- [x] 4.4 Karte „Deine Woche“ in der Übersicht für heute mit × und VoiceOver-Label; Widget-Test.
+- [x] 4.5 Sheet „Wochenrückschau“ mit Blättern, Abschnitten, „Keine Daten“ und Hinweiszeile; Widget-Tests (Blättern, Offline nachgetragen).
+- [x] 4.6 Zeile „Wochenrückschau“ im Statistik-Segment; Widget-Test.
+- [x] 4.7 Goldens (leer, teilweise, voll; Textgröße 1 und 2) über `goldens.yml`.
 
 ## 5. Abschluss
 
-- [ ] 5.1 Format, Analyzer und betroffene Tests lokal; `openspec validate add-week-review --strict`.
+- [x] 5.1 Format, Analyzer und betroffene Tests lokal; `openspec validate add-week-review --strict`.
