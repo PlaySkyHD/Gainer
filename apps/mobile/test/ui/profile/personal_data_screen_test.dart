@@ -4,6 +4,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
+import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart'
+    show userProfileAggregateType;
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
@@ -335,6 +337,182 @@ void main() {
       );
       expect(find.text('5,5 h'), findsOneWidget);
       expect(find.text('Standard'), findsNWidgets(2));
+    });
+
+    group('Halbwertszeit schätzen', () {
+      Finder estimate(String key) =>
+          find.byKey(ValueKey('caffeine-estimate-$key'));
+
+      Future<void> openEstimate(WidgetTester tester) async {
+        await openRow(tester, 'half-life');
+        await tester.tap(
+          find.byKey(const ValueKey('caffeine-half-life-estimate')),
+        );
+        await settle(tester);
+      }
+
+      String? halfLifeValue() =>
+          (find
+                      .byKey(const ValueKey('caffeine-half-life-value'))
+                      .evaluate()
+                      .single
+                      .widget
+                  as Text)
+              .data;
+
+      Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pump();
+      }
+
+      Future<void> answer(WidgetTester tester, String key, String label) async {
+        await tapVisible(
+          tester,
+          find.descendant(of: estimate(key), matching: find.text(label)),
+        );
+      }
+
+      GainerPillButton apply(WidgetTester tester) =>
+          tester.widget<GainerPillButton>(estimate('apply'));
+
+      Future<List<Object?>> profileBodies(WidgetTester tester) async => [
+        for (final mutation in (await tester.runAsync(
+          () => store.readOutbox(aggregateType: userProfileAggregateType),
+        ))!)
+          mutation.body,
+      ];
+
+      testWidgets('„Übernehmen“ erst mit beiden Antworten', (tester) async {
+        await open(tester);
+        await openEstimate(tester);
+
+        expect(
+          find.text(
+            'Zwei Fragen für einen groben Richtwert. Deine Antworten werden '
+            'nicht gespeichert.',
+          ),
+          findsOneWidget,
+        );
+        expect(apply(tester).onPressed, isNull);
+        await answer(tester, 'smoking', 'Ja');
+        expect(apply(tester).onPressed, isNull);
+        expect(estimate('result'), findsNothing);
+
+        await answer(tester, 'pill', 'Nein');
+        expect(apply(tester).onPressed, isNotNull);
+        expect(
+          find.text('Geschätzte Halbwertszeit: 3,5 Stunden'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel(
+            RegExp(
+              r'^Geschätzte Halbwertszeit: 3,5 Stunden\. Schätzung\..*'
+              r'Keine medizinische Aussage\.$',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        await answer(tester, 'pill', 'Ja');
+        expect(
+          find.text('Geschätzte Halbwertszeit: 5 Stunden'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('Übernehmen setzt den Wert und speichert nur ihn', (
+        tester,
+      ) async {
+        await open(tester);
+        final before = (await profileBodies(tester)).length;
+        await openEstimate(tester);
+        await answer(tester, 'smoking', 'Ja');
+        await answer(tester, 'pill', 'Nein');
+        await tester.tap(estimate('apply'));
+        await settle(tester);
+
+        expect(estimate('apply'), findsNothing);
+        expect(halfLifeValue(), '3,5 h');
+        expect(state().values.caffeine.halfLifeHours, 3.5);
+        final bodies = await profileBodies(tester);
+        expect(bodies, hasLength(before + 1));
+        final body = '${bodies.last}';
+        expect(body, contains('3.5'));
+        expect(
+          body,
+          isNot(matches(RegExp('smok|pill|contracept', caseSensitive: false))),
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey('caffeine-half-life-estimate')),
+        );
+        await settle(tester);
+        expect(estimate('result'), findsNothing);
+        expect(apply(tester).onPressed, isNull);
+      });
+
+      testWidgets('gleicher Wert schließt ohne Speichern', (tester) async {
+        await open(tester);
+        await openEstimate(tester);
+        final before = (await profileBodies(tester)).length;
+        await answer(tester, 'smoking', 'Nein');
+        await answer(tester, 'pill', 'Nein');
+        await tester.tap(estimate('apply'));
+        await settle(tester);
+
+        expect(estimate('apply'), findsNothing);
+        expect(await profileBodies(tester), hasLength(before));
+        expect(state().values.caffeine.halfLifeHours, isNull);
+      });
+
+      testWidgets('Abbrechen ändert nichts, Quellen erreichbar', (
+        tester,
+      ) async {
+        await open(tester);
+        await openEstimate(tester);
+        final before = (await profileBodies(tester)).length;
+        await answer(tester, 'smoking', 'Ja');
+        await answer(tester, 'pill', 'Ja');
+        await tapVisible(tester, estimate('sources'));
+        expect(
+          find.textContaining('Tantcheva-Poór et al. 1999'),
+          findsOneWidget,
+        );
+
+        await tester.tap(estimate('cancel'));
+        await settle(tester);
+        expect(estimate('apply'), findsNothing);
+        expect(halfLifeValue(), '5 h');
+        expect(await profileBodies(tester), hasLength(before));
+        expect(state().values.caffeine.halfLifeHours, isNull);
+      });
+
+      testWidgets(
+        'Taste „Schätzen“ heißt für VoiceOver „Halbwertszeit schätzen“',
+        (tester) async {
+          await open(tester);
+          await openRow(tester, 'half-life');
+          expect(
+            find.bySemanticsLabel('Halbwertszeit schätzen'),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets('Textgröße 2 läuft nicht über', (tester) async {
+        await open(tester, textScale: 2);
+        await openEstimate(tester);
+        await answer(tester, 'smoking', 'Ja');
+        await answer(tester, 'pill', 'Ja');
+        await tapVisible(tester, estimate('sources'));
+        await tester.ensureVisible(estimate('source-list'));
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        expect(estimate('source-list'), findsOneWidget);
+      });
     });
 
     testWidgets('an den Grenzen sind die Schritte gesperrt', (tester) async {
