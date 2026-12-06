@@ -33,7 +33,7 @@ Eine Formel in `Gainer.Core.Nutrition.CaffeineCurve` und in der App (`domain/mod
 Die Zeile „Koffein“ steht als eigene Zeile direkt unter der Tageskarte (die Karte ist als Ganzes tippbar und öffnet die Ziele; eine tippbare Zeile darin würde das mit auslösen) und erscheint nur, wenn der Tag oder der Vortag Koffein enthält; dafür lädt das View-Model den Vortag lokal mit. Das Sheet zeichnet die Kurve mit einem eigenen `CustomPainter` nach Vorbild `cardio_heart_rate_chart.dart` (Abtastung alle 10 Minuten), Schlafenszeit als senkrechte, Toleranz als waagrechte gestrichelte Linie mit Beschriftung, sodass Farbe keine Information allein trägt. Das Diagramm ist für VoiceOver ein Element mit Zusammenfassung. Die Einstellungen stehen als Gruppe „Koffein“ auf „Persönliche Daten“ und sind aus dem Sheet über „Einstellungen“ erreichbar; dort öffnet sich eine Seite „Koffein“ mit denselben drei Zeilen.
 
 ### D7 MCP
-`get_caffeine(date?)` rechnet serverseitig mit `CaffeineCurve` aus den Einträgen des Tags und des Vortags und den wirksamen Einstellungen; Stundenwerte von 00:00 bis zum Kurvenende. Nutzerbindung über die bestehenden Abfragen der Sitzung.
+`get_caffeine(date?)` rechnet serverseitig mit `CaffeineCurve` aus den Einträgen des Tags und des Vortags und den wirksamen Einstellungen; Stundenwerte von 00:00 bis zum Kurvenende (`time` „HH:mm“, `nextDay`, `milligrams`); `hints` bündelt Toleranz-, Tagesmengen- und Schätzungshinweis, `settings` gespeicherte und wirksame Einstellungen (dieselbe Form als `caffeine` in `get_profile`). Nutzerbindung über die bestehenden Abfragen der Sitzung.
 
 ## Risiken
 

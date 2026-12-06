@@ -16,8 +16,8 @@
 - [x] 2.3 Richtwerttabelle für BLS-Codes und Lizenzhinweis (D3); Tests für Espresso und entkoffeinierten Kaffee.
 - [x] 2.4 Feld „Koffein (mg pro 100 g)“ im Formular, Anzeige im Mengenschritt nur mit Wert; Widget-Tests inkl. Grenzen.
 - [x] 2.5 Profil-Einstellungen im Modell und Sync, Gruppe „Koffein“ auf „Persönliche Daten“ (D5, D6); Tests für Grenzen, Schritte und gesendete Felder.
-- [ ] 2.6 Zeile „Koffein“ unter der Tageskarte mit Vortag, Sheet mit `CustomPainter`, Hinweisen, Schätzungshinweis, Einstellungen-Weg, VoiceOver-Zusammenfassung (D6); Widget-Tests für Zeile, Sheet, Hinweise (400/401 mg, Toleranz), große Schrift, Semantik; Goldens bei Textgröße 1 und 2 über `goldens.yml`.
+- [x] 2.6 Zeile „Koffein“ unter der Tageskarte mit Vortag, Sheet mit `CustomPainter`, Hinweisen, Schätzungshinweis, Einstellungen-Weg, VoiceOver-Zusammenfassung (D6); Widget-Tests für Zeile, Sheet, Hinweise (400/401 mg, Toleranz), große Schrift, Semantik; Goldens bei Textgröße 1 und 2 über `goldens.yml`.
 
 ## 3. Abschluss
 
-- [ ] 3.1 `openspec validate add-caffeine-tracking --strict`, lokal Build, Format, betroffene Unit-, Integrations- und Flutter-Tests grün; CI-Jobs (Backend, Mobile, Goldens im linux-tests-Job, Sonar) belegt pr-delivery am Head.
+- [x] 3.1 `openspec validate add-caffeine-tracking --strict`, lokal Build, Format, betroffene Unit-, Integrations- und Flutter-Tests grün; CI-Jobs (Backend, Mobile, Goldens im linux-tests-Job, Sonar) belegt pr-delivery am Head.
