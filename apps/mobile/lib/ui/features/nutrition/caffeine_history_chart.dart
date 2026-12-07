@@ -208,7 +208,7 @@ class _Pager extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    final caption = GainerTypography.caption;
+    const caption = GainerTypography.caption;
     // Größere Schrift braucht Platz für die Beschriftungen über und unter
     // der Fläche; die Fläche selbst bleibt gleich hoch.
     final labelHeight = scaler.scale(caption.fontSize!) * 1.4;
@@ -275,7 +275,7 @@ class _PinchZoomState extends State<_PinchZoom> {
     if (_changed || start == null || distance == null || start == 0) return;
     final ratio = distance / start;
     final zoom = widget.history.zoom;
-    final values = CaffeineZoom.values;
+    const values = CaffeineZoom.values;
     CaffeineZoom? target;
     if (ratio < 0.8 && zoom.index < values.length - 1) {
       target = values[zoom.index + 1];
