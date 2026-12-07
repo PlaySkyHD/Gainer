@@ -121,10 +121,11 @@ void _expectNutrients(
   List<String> problems,
   Set<String> used,
 ) {
-  final values = container is Map<String, dynamic>
-      ? container
-      : const <String, dynamic>{};
-  for (final MapEntry(:key, :value) in values.entries) {
+  if (container is! Map<String, dynamic>) {
+    problems.add('per100Grams: kein Objekt ($container)');
+    return;
+  }
+  for (final MapEntry(:key, :value) in container.entries) {
     final rule = _nutrientRules[key];
     if (rule == null) {
       problems.add('per100Grams.$key: serialisiert, aber nicht zugeordnet');
@@ -462,8 +463,11 @@ void main() {
         'source': null,
         'per100Grams': {
           'kilocalories': 250,
-          'fiberGrams': null,
+          'proteinGrams': null,
+          'carbohydrateGrams': null,
+          'fatGrams': null,
           'saltGrams': null,
+          'fiberGrams': null,
           'caffeineMilligrams': null,
         },
         'pieceGrams': null,
@@ -480,6 +484,17 @@ void main() {
         _componentRules,
       );
       expect(sentNull, sent);
+      // Auch ein roher älterer Outbox-Body mit null (ohne totals) wird
+      // korrekt übersetzt.
+      final sentRaw = _sentMeal({
+        ..._mealBody([fromMissing]),
+        'components': [explicitNull],
+      });
+      expect(
+        _parity(explicitNull, sentRaw[0], _componentRules).problems,
+        isEmpty,
+      );
+      expect(sentRaw, sent);
     });
   });
 
@@ -541,6 +556,15 @@ void main() {
           startsWith('source: Payload'),
           'localTime: fehlt im Payload',
         ]),
+      );
+    });
+
+    test('meldet einen Nährwert-Container, der kein Objekt ist', () {
+      final broken = {...model, 'per100Grams': null};
+
+      expect(
+        _parity(broken, sent, _entryRules).problems,
+        contains('per100Grams: kein Objekt (null)'),
       );
     });
 
