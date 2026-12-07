@@ -139,7 +139,7 @@ public sealed class GainerStatisticsTools(
 
     [McpServerTool(Name = "get_week_review", Title = "Wochenrückschau", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("The app's week review (week-review-v1) of one completed week, Monday to Sunday in local days " +
+    [Description("The app's week review (week-review-v2) of one completed week, Monday to Sunday in local days " +
         "(Europe/Berlin), computed as in the app; default the last completed week. Each area is null without data in " +
         "the week; missing days are missing, not zero. training: distinct training days, the weekly goal of the " +
         "current rhythm (sequence only, null otherwise), completed workouts, sets and volume in kg × repetitions " +
@@ -153,7 +153,11 @@ public sealed class GainerStatisticsTools(
         "progress of the body goal active on Sunday. cardio: sessions, total minutes and minutes in the target zone " +
         "(no weekly cardio goal, it is stored only on the phone). steps: average per day with steps (the higher of " +
         "daily activity and check-in). water: average ml per day with a stored amount. summary: the sentences of the " +
-        "app's card in German, weights in the account's unit.")]
+        "app's card in German, weights in the account's unit. days: seven entries Monday to Sunday with date, " +
+        "workouts (counted as in training; 0 means no workout), kilocalories and proteinGrams (whole numbers), calories " +
+        "and protein (hit, missed or noTarget by the same rules as the weekly counts), steps and cardioMinutes (minutes " +
+        "of the sessions started that day; their sum may differ from cardio's total by rounding). Missing values are " +
+        "null, not zero.")]
     public async Task<WeekReviewResult> GetWeekReview(
         [Description("Monday of a completed week (YYYY-MM-DD); default the Monday of the last completed week.")]
         DateOnly? weekStart = null,
@@ -190,8 +194,29 @@ public sealed class GainerStatisticsTools(
             Steps = review.Steps is { } steps ? new WeekReviewStepsResult(steps.Average, steps.Days) : null,
             Water = review.Water is { } water ? new WeekReviewWaterResult(water.Average, water.Days) : null,
             Summary = WeekReviewText.Summary(review, data.WeightUnit),
+            Days = review.Days.Select(DayResult).ToList(),
         };
     }
+
+    private static WeekReviewDayResult DayResult(WeekReviewDay day) => new()
+    {
+        Date = day.Date,
+        Workouts = day.Workouts,
+        Kilocalories = day.Kilocalories,
+        ProteinGrams = day.ProteinGrams,
+        Calories = StatusName(day.Calories),
+        Protein = StatusName(day.Protein),
+        Steps = day.Steps,
+        CardioMinutes = day.CardioMinutes,
+    };
+
+    private static string? StatusName(WeekReviewTargetStatus? status) => status switch
+    {
+        WeekReviewTargetStatus.Hit => "hit",
+        WeekReviewTargetStatus.Missed => "missed",
+        WeekReviewTargetStatus.NoTarget => "noTarget",
+        _ => null,
+    };
 
     private static WeekReviewTrainingResult TrainingResult(WeekReviewTraining training) => new()
     {
@@ -304,6 +329,29 @@ public sealed class WeekReviewResult
     public WeekReviewWaterResult? Water { get; init; }
 
     public required IReadOnlyList<string> Summary { get; init; }
+
+    /// <summary>Seven days, Monday to Sunday; missing values are null.</summary>
+    public required IReadOnlyList<WeekReviewDayResult> Days { get; init; }
+}
+
+/// <summary>Values of one local day; <see cref="Calories"/> and <see cref="Protein"/> are hit, missed or noTarget.</summary>
+public sealed class WeekReviewDayResult
+{
+    public required DateOnly Date { get; init; }
+
+    public required int Workouts { get; init; }
+
+    public int? Kilocalories { get; init; }
+
+    public int? ProteinGrams { get; init; }
+
+    public string? Calories { get; init; }
+
+    public string? Protein { get; init; }
+
+    public int? Steps { get; init; }
+
+    public int? CardioMinutes { get; init; }
 }
 
 public sealed class WeekReviewTrainingResult

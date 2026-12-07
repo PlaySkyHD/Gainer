@@ -10,6 +10,8 @@ namespace Gainer.IntegrationTests;
 /// <summary>The week review of the last completed week, computed for the signed-in user only.</summary>
 public sealed partial class ConnectorFlowTests
 {
+    private static readonly int[] WorkoutsOnMondayAndWednesday = [1, 0, 1, 0, 0, 0, 0];
+
     [TestMethod]
     public async Task AssistantReadsTheLastCompletedWeekOfItsOwnerOnly()
     {
@@ -44,7 +46,7 @@ public sealed partial class ConnectorFlowTests
         using (JsonDocument review = await JsonAsync(mcp, "get_week_review", []))
         {
             JsonElement root = review.RootElement;
-            Assert.AreEqual("week-review-v1", root.GetProperty("algorithmVersion").GetString());
+            Assert.AreEqual("week-review-v2", root.GetProperty("algorithmVersion").GetString());
             Assert.AreEqual(Iso(weekStart), root.GetProperty("weekStart").GetString());
             Assert.AreEqual(Iso(weekStart.AddDays(6)), root.GetProperty("weekEnd").GetString());
             Assert.IsTrue(root.GetProperty("hasData").GetBoolean());
@@ -74,6 +76,16 @@ public sealed partial class ConnectorFlowTests
             string[] summary = root.GetProperty("summary").EnumerateArray().Select(item => item.GetString()!).ToArray();
             Assert.StartsWith("2 Trainingstage", summary[0]);
             Assert.DoesNotContain("Fremd", root.GetRawText());
+
+            JsonElement[] days = root.GetProperty("days").EnumerateArray().ToArray();
+            Assert.AreSequenceEqual(
+                Enumerable.Range(0, 7).Select(offset => Iso(weekStart.AddDays(offset))).ToArray(),
+                days.Select(day => day.GetProperty("date").GetString()!).ToArray());
+            Assert.AreSequenceEqual(
+                WorkoutsOnMondayAndWednesday,
+                days.Select(day => day.GetProperty("workouts").GetInt32()).ToArray(),
+                root.GetRawText());
+            Assert.IsTrue(days.All(day => day.GetProperty("kilocalories").ValueKind == JsonValueKind.Null && day.GetProperty("calories").ValueKind == JsonValueKind.Null), root.GetRawText());
         }
 
         using (JsonDocument earlier = await JsonAsync(mcp, "get_week_review", new() { ["weekStart"] = Iso(weekStart.AddDays(-7)) }))

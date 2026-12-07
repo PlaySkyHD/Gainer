@@ -14,7 +14,7 @@ import '../../support/contract_fixture.dart';
 
 /// Die Wochenrückschau rechnet wie der Server (`get_week_review`).
 void main() {
-  test('Fixture hat die Version week-review-v1', () {
+  test('Fixture hat die Version des Modells', () {
     final fixture = jsonDecode(
       File('../../contracts/fixtures/week-review.json').readAsStringSync(),
     ) as Map<String, Object?>;
@@ -41,6 +41,66 @@ void _verify(Map<String, Object?> testCase) {
   _expectAverage(review.water, expected['water'], 'averageMilliliters');
   final unit = testCase['weightUnit'] == 'lb' ? WeightUnit.lbs : WeightUnit.kg;
   expect(weekReviewSummary(review, unit), expected['summary']);
+  _expectDays(review.days, expected['days']);
+  _expectDaysMatchWeek(review);
+}
+
+void _expectDays(List<WeekReviewDay> actual, Object? expected) {
+  final want = fixtureList(expected);
+  expect(actual, hasLength(want.length), reason: 'days');
+  for (final (index, item) in want.indexed) {
+    final day = actual[index];
+    expect(
+      {
+        'date': day.date.toIso(),
+        'workouts': day.workouts,
+        'kilocalories': day.kilocalories,
+        'proteinGrams': day.proteinGrams,
+        'calories': day.calories?.name,
+        'protein': day.protein?.name,
+        'steps': day.steps,
+        'cardioMinutes': day.cardioMinutes,
+      },
+      item,
+      reason: 'days[$index]',
+    );
+  }
+}
+
+/// Die Tage ergeben die Wochenwerte: Trainingstage, Zieltage, Schritt- und
+/// Ernährungstage.
+void _expectDaysMatchWeek(WeekReview review) {
+  final days = review.days;
+  int count(bool Function(WeekReviewDay day) test) => days.where(test).length;
+  bool rated(WeekReviewTargetStatus? status) =>
+      status == WeekReviewTargetStatus.hit ||
+      status == WeekReviewTargetStatus.missed;
+  expect(
+    [for (final day in days) day.date],
+    [for (var i = 0; i < 7; i++) review.weekStart.addDays(i)],
+  );
+  expect(count((day) => day.workouts > 0), review.training?.trainingDays ?? 0);
+  expect(
+    days.fold(0, (sum, day) => sum + day.workouts),
+    review.training?.workouts ?? 0,
+  );
+  final nutrition = review.nutrition;
+  expect(count((day) => day.kilocalories != null), nutrition?.loggedDays ?? 0);
+  expect(
+    count((day) => day.calories == WeekReviewTargetStatus.hit),
+    nutrition?.caloriesHitDays ?? 0,
+  );
+  expect(
+    count((day) => rated(day.calories)),
+    nutrition?.caloriesTargetDays ?? 0,
+  );
+  expect(
+    count((day) => day.protein == WeekReviewTargetStatus.hit),
+    nutrition?.proteinHitDays ?? 0,
+  );
+  expect(count((day) => rated(day.protein)), nutrition?.proteinTargetDays ?? 0);
+  expect(count((day) => day.steps != null), review.steps?.days ?? 0);
+  expect(days.any((day) => day.cardioMinutes != null), review.cardio != null);
 }
 
 WeekReviewInput _input(Map<String, Object?> testCase) {

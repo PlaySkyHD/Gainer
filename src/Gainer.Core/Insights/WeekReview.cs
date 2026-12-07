@@ -88,6 +88,36 @@ public sealed record WeekReviewCardio(int Sessions, int TotalMinutes, int Target
 
 public sealed record WeekReviewAverage(int Average, int Days);
 
+/// <summary>Whether a logged day met its target; <see cref="NoTarget"/> when the day has none.</summary>
+public enum WeekReviewTargetStatus
+{
+    Hit,
+    Missed,
+    NoTarget,
+}
+
+/// <summary>Values of one local day of the week; a missing value is null, never zero.</summary>
+public sealed class WeekReviewDay
+{
+    public required DateOnly Date { get; init; }
+
+    /// <summary>Workouts of the day counted as in <see cref="WeekReviewTraining.Workouts"/>; 0 means none.</summary>
+    public int Workouts { get; init; }
+
+    public int? Kilocalories { get; init; }
+
+    public int? ProteinGrams { get; init; }
+
+    public WeekReviewTargetStatus? Calories { get; init; }
+
+    public WeekReviewTargetStatus? Protein { get; init; }
+
+    /// <summary>The higher of daily activity and check-in; 0 is a value.</summary>
+    public int? Steps { get; init; }
+
+    public int? CardioMinutes { get; init; }
+}
+
 /// <summary>A closed week; every area is null without data in the week, never zero.</summary>
 public sealed class WeekReview
 {
@@ -107,6 +137,9 @@ public sealed class WeekReview
 
     public WeekReviewAverage? Water { get; init; }
 
+    /// <summary>Seven days, Monday to Sunday, also without data.</summary>
+    public IReadOnlyList<WeekReviewDay> Days { get; init; } = [];
+
     public bool HasData =>
         Training is not null || Nutrition is not null || Weight is not null || Cardio is not null || Steps is not null ||
         Water is not null;
@@ -118,7 +151,7 @@ public sealed class WeekReview
 /// </summary>
 public static class WeekReviewCalculator
 {
-    public const string AlgorithmVersion = "week-review-v1";
+    public const string AlgorithmVersion = "week-review-v2";
 
     public static WeekReview Compute(WeekReviewInput input)
     {
@@ -128,35 +161,96 @@ public static class WeekReviewCalculator
             throw new ArgumentException("The week starts on a Monday.", nameof(input));
         }
 
+        TrainingData training = TrainingData.Of(input);
+        List<LoggedDay> logged = LoggedDays(input);
+        Dictionary<DateOnly, int> steps = ValuePerDay(StepValues(input), input.WeekStart);
         return new WeekReview
         {
             WeekStart = input.WeekStart,
-            Training = Training(input),
-            Nutrition = Nutrition(input),
+            Training = Training(input, training),
+            Nutrition = Nutrition(logged),
             Weight = Weight(input),
             Cardio = Cardio(input),
-            Steps = Steps(input),
-            Water = Average(input.Water, input.WeekStart),
+            Steps = Average(steps),
+            Water = Average(ValuePerDay(input.Water, input.WeekStart)),
+            Days = Days(input, training, logged, steps),
         };
+    }
+
+    /// <summary>Counted workouts, their check-in weights and trend entries, shared by the training area and the days.</summary>
+    private sealed record TrainingData(
+        TrainingWorkoutInput[] Counted,
+        TrainingWorkoutInput[] Week,
+        CheckInWeight[] Weights,
+        IReadOnlyList<WorkoutTrendEntry> Entries)
+    {
+        public static TrainingData Of(WeekReviewInput input)
+        {
+            TrainingWorkoutInput[] counted = input.Workouts.Where(TrainingStatistics.IsCounted).ToArray();
+            TrainingWorkoutInput[] week = counted
+                .Where(workout => InWeek(LocalDays.DateOf(workout.StartedAtUtc, input.TimeZone), input.WeekStart))
+                .ToArray();
+            if (week.Length == 0) return new TrainingData(counted, week, [], []);
+
+            CheckInWeight[] weights = input.CheckIns
+                .Where(item => item.WeightKg is > 0)
+                .Select(item => new CheckInWeight(item.Date, item.WeightKg!.Value))
+                .ToArray();
+            IReadOnlyList<WorkoutTrendEntry> entries = TrainingTrends.Entries(
+                counted, weights, input.ExerciseFactors, input.TimeZone, includeWarmups: false);
+            return new TrainingData(counted, week, weights, entries);
+        }
+    }
+
+    /// <summary>A logged nutrition day with its target statuses, shared by the nutrition area and the days.</summary>
+    private sealed record LoggedDay(
+        DateOnly Date,
+        NutritionTotals Totals,
+        WeekReviewTargetStatus Calories,
+        WeekReviewTargetStatus Protein);
+
+    private static List<WeekReviewDay> Days(
+        WeekReviewInput input,
+        TrainingData training,
+        List<LoggedDay> logged,
+        Dictionary<DateOnly, int> steps)
+    {
+        Dictionary<DateOnly, int> workouts = training.Entries
+            .Where(entry => InWeek(entry.Day, input.WeekStart))
+            .GroupBy(entry => entry.Day)
+            .ToDictionary(group => group.Key, group => group.Count());
+        Dictionary<DateOnly, LoggedDay> nutrition = logged.ToDictionary(day => day.Date);
+        Dictionary<DateOnly, int> cardio = WeekSessions(input)
+            .GroupBy(item => LocalDays.DateOf(item.StartedAtUtc, input.TimeZone))
+            .ToDictionary(group => group.Key, group => Minutes(group.Sum(Seconds)));
+        return Enumerable.Range(0, 7)
+            .Select(offset => input.WeekStart.AddDays(offset))
+            .Select(date =>
+            {
+                LoggedDay? day = nutrition.GetValueOrDefault(date);
+                return new WeekReviewDay
+                {
+                    Date = date,
+                    Workouts = workouts.GetValueOrDefault(date),
+                    Kilocalories = day is null ? null : RoundWhole(day.Totals.Kilocalories),
+                    ProteinGrams = day?.Totals.ProteinGrams is { } protein ? RoundWhole(protein) : null,
+                    Calories = day?.Calories,
+                    Protein = day?.Protein,
+                    Steps = steps.TryGetValue(date, out int value) ? value : null,
+                    CardioMinutes = cardio.TryGetValue(date, out int minutes) ? minutes : null,
+                };
+            })
+            .ToList();
     }
 
     private static bool InWeek(DateOnly date, DateOnly weekStart) => date >= weekStart && date <= weekStart.AddDays(6);
 
-    private static WeekReviewTraining? Training(WeekReviewInput input)
+    private static WeekReviewTraining? Training(WeekReviewInput input, TrainingData training)
     {
         DateOnly start = input.WeekStart;
-        TrainingWorkoutInput[] counted = input.Workouts.Where(TrainingStatistics.IsCounted).ToArray();
-        TrainingWorkoutInput[] week = counted
-            .Where(workout => InWeek(LocalDays.DateOf(workout.StartedAtUtc, input.TimeZone), start))
-            .ToArray();
-        if (week.Length == 0) return null;
+        if (training.Week.Length == 0) return null;
 
-        CheckInWeight[] weights = input.CheckIns
-            .Where(item => item.WeightKg is > 0)
-            .Select(item => new CheckInWeight(item.Date, item.WeightKg!.Value))
-            .ToArray();
-        IReadOnlyList<WorkoutTrendEntry> entries = TrainingTrends.Entries(
-            counted, weights, input.ExerciseFactors, input.TimeZone, includeWarmups: false);
+        IReadOnlyList<WorkoutTrendEntry> entries = training.Entries;
         WorkoutTrendEntry[] thisWeek = entries.Where(entry => InWeek(entry.Day, start)).ToArray();
         decimal volume = thisWeek.Sum(entry => entry.VolumeKg);
         decimal previous = entries.Where(entry => InWeek(entry.Day, start.AddDays(-7))).Sum(entry => entry.VolumeKg);
@@ -172,7 +266,7 @@ public static class WeekReviewCalculator
             volume,
             previous,
             change,
-            Records(input, counted, week, weights));
+            Records(input, training.Counted, training.Week, training.Weights));
     }
 
     /// <summary>Record events of the week with an earlier value of the same kind, the highest per exercise and kind.</summary>
@@ -217,43 +311,51 @@ public static class WeekReviewCalculator
                 .OfType<string>()
                 .LastOrDefault() ?? string.Empty;
 
-    private static WeekReviewNutrition? Nutrition(WeekReviewInput input)
+    /// <summary>Days of the week with totals (the last entry per date) and their kcal and protein status.</summary>
+    private static List<LoggedDay> LoggedDays(WeekReviewInput input)
     {
-        var logged = new List<(DateOnly Date, NutritionTotals Totals, NutritionDayKind? Kind)>();
+        var logged = new List<LoggedDay>();
         foreach (IGrouping<DateOnly, NutritionAverageDayInput> group in input.NutritionDays
             .Where(day => InWeek(day.Date, input.WeekStart))
-            .GroupBy(day => day.Date))
+            .GroupBy(day => day.Date)
+            .OrderBy(group => group.Key))
         {
             NutritionAverageDayInput day = group.Last();
-            if (day.Totals is { } totals) logged.Add((day.Date, totals, day.DayKind));
-        }
-        if (logged.Count == 0) return null;
+            if (day.Totals is not { } totals) continue;
 
-        int caloriesHit = 0, caloriesTargets = 0, proteinHit = 0, proteinTargets = 0;
-        foreach ((DateOnly date, NutritionTotals totals, NutritionDayKind? kind) in logged)
-        {
+            DateOnly date = day.Date;
             NutritionDayKind Automatic() => input.AutomaticDayKind(date);
-            if (NutritionAverages.TargetOn(input.NutritionTargets, date, kind, Automatic) is { } kcalTarget)
+            WeekReviewTargetStatus calories = NutritionAverages.TargetOn(input.NutritionTargets, date, day.DayKind, Automatic) switch
             {
-                caloriesTargets++;
-                if (NutritionAverages.IsWithin(totals.Kilocalories, kcalTarget)) caloriesHit++;
-            }
-            if (NutritionAverages.ProteinTargetOn(input.NutritionTargets, date, kind, Automatic) is { } proteinTarget)
+                null => WeekReviewTargetStatus.NoTarget,
+                decimal target => Status(NutritionAverages.IsWithin(totals.Kilocalories, target)),
+            };
+            WeekReviewTargetStatus protein = NutritionAverages.ProteinTargetOn(input.NutritionTargets, date, day.DayKind, Automatic) switch
             {
-                proteinTargets++;
-                if (totals.ProteinGrams is { } protein && protein >= proteinTarget * 0.9m) proteinHit++;
-            }
+                null => WeekReviewTargetStatus.NoTarget,
+                decimal target => Status(totals.ProteinGrams is { } grams && grams >= target * 0.9m),
+            };
+            logged.Add(new LoggedDay(date, totals, calories, protein));
         }
+
+        return logged;
+    }
+
+    private static WeekReviewTargetStatus Status(bool hit) => hit ? WeekReviewTargetStatus.Hit : WeekReviewTargetStatus.Missed;
+
+    private static WeekReviewNutrition? Nutrition(List<LoggedDay> logged)
+    {
+        if (logged.Count == 0) return null;
 
         decimal[] proteins = logged.Select(day => day.Totals.ProteinGrams).OfType<decimal>().ToArray();
         return new WeekReviewNutrition(
             logged.Count,
             RoundWhole(logged.Average(day => day.Totals.Kilocalories)),
             proteins.Length == 0 ? null : RoundWhole(proteins.Average()),
-            caloriesHit,
-            caloriesTargets,
-            proteinHit,
-            proteinTargets);
+            logged.Count(day => day.Calories == WeekReviewTargetStatus.Hit),
+            logged.Count(day => day.Calories != WeekReviewTargetStatus.NoTarget),
+            logged.Count(day => day.Protein == WeekReviewTargetStatus.Hit),
+            logged.Count(day => day.Protein != WeekReviewTargetStatus.NoTarget));
     }
 
     private static WeekReviewWeight? Weight(WeekReviewInput input)
@@ -297,14 +399,19 @@ public static class WeekReviewCalculator
         .Select(group => group.Max(item => item.WeightKg))
         .ToArray();
 
+    private static WeekReviewCardioSession[] WeekSessions(WeekReviewInput input) => input.CardioSessions
+        .Where(item => !item.Deleted && InWeek(LocalDays.DateOf(item.StartedAtUtc, input.TimeZone), input.WeekStart))
+        .ToArray();
+
+    private static long Seconds(WeekReviewCardioSession session) =>
+        (session.EndedAtUtc - session.StartedAtUtc).Ticks / TimeSpan.TicksPerSecond;
+
     private static WeekReviewCardio? Cardio(WeekReviewInput input)
     {
-        WeekReviewCardioSession[] sessions = input.CardioSessions
-            .Where(item => !item.Deleted && InWeek(LocalDays.DateOf(item.StartedAtUtc, input.TimeZone), input.WeekStart))
-            .ToArray();
+        WeekReviewCardioSession[] sessions = WeekSessions(input);
         if (sessions.Length == 0) return null;
 
-        long seconds = sessions.Sum(item => (item.EndedAtUtc - item.StartedAtUtc).Ticks / TimeSpan.TicksPerSecond);
+        long seconds = sessions.Sum(Seconds);
         long inZone = sessions.Sum(item => item.TimeInZone.Ticks / TimeSpan.TicksPerSecond);
         return new WeekReviewCardio(sessions.Length, Minutes(seconds), Minutes(inZone));
     }
@@ -312,24 +419,21 @@ public static class WeekReviewCalculator
     /// <summary>Whole minutes, half a minute rounds up, as the app's cardio statistics.</summary>
     private static int Minutes(long seconds) => (int)((seconds + 30) / 60);
 
-    private static WeekReviewAverage? Steps(WeekReviewInput input)
-    {
-        IEnumerable<WeekReviewDayValue> fromCheckIns = input.CheckIns
-            .Where(item => item.Steps is not null)
-            .Select(item => new WeekReviewDayValue(item.Date, item.Steps!.Value));
-        return Average(input.DailySteps.Concat(fromCheckIns), input.WeekStart);
-    }
+    /// <summary>Steps of the daily activity and the check-ins.</summary>
+    private static IEnumerable<WeekReviewDayValue> StepValues(WeekReviewInput input) => input.DailySteps.Concat(input.CheckIns
+        .Where(item => item.Steps is not null)
+        .Select(item => new WeekReviewDayValue(item.Date, item.Steps!.Value)));
 
-    /// <summary>Average over the days of the week with a value (the highest per day); 0 is a value.</summary>
-    private static WeekReviewAverage? Average(IEnumerable<WeekReviewDayValue> values, DateOnly weekStart)
-    {
-        int[] days = values
-            .Where(item => InWeek(item.Date, weekStart))
-            .GroupBy(item => item.Date)
-            .Select(group => group.Max(item => item.Value))
-            .ToArray();
-        return days.Length == 0 ? null : new WeekReviewAverage(RoundWhole(days.Sum(day => (decimal)day) / days.Length), days.Length);
-    }
+    /// <summary>The highest value per day of the week starting on <paramref name="weekStart"/>; 0 is a value.</summary>
+    private static Dictionary<DateOnly, int> ValuePerDay(IEnumerable<WeekReviewDayValue> values, DateOnly weekStart) => values
+        .Where(item => InWeek(item.Date, weekStart))
+        .GroupBy(item => item.Date)
+        .ToDictionary(group => group.Key, group => group.Max(item => item.Value));
+
+    /// <summary>Average over the days with a value.</summary>
+    private static WeekReviewAverage? Average(Dictionary<DateOnly, int> days) => days.Count == 0
+        ? null
+        : new WeekReviewAverage(RoundWhole(days.Values.Sum(day => (decimal)day) / days.Count), days.Count);
 
     private static int RoundWhole(decimal value) => (int)decimal.Round(value, 0, MidpointRounding.AwayFromZero);
 }

@@ -12,7 +12,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | Question | Start with | Then, if needed |
 |---|---|---|
 | How am I doing? How did the last weeks go? | `get_overview` (7, 30 or 90 days) | the same tool with `endDaysAgo` for the period before, `get_training_trends` |
-| How was my week? How did last week go? | `get_week_review` (a completed week Monday to Sunday, default the last one; `weekStart` for an earlier Monday; the app's figures and sentences, an area without data is null) | `get_training_trends` or `get_overview` for longer periods, `get_workout_summary` for a single workout |
+| How was my week? How did last week go? | `get_week_review` (a completed week Monday to Sunday, default the last one; `weekStart` for an earlier Monday; the app's figures and sentences with per-day values Monday to Sunday, an area or day value without data is null) | `get_training_trends` or `get_overview` for longer periods, `get_workout_summary` for a single workout |
 | What is on today? What comes next? | `get_training_today` | `get_training_schedule` for the next days or missed workouts |
 | How is exercise X developing, why is it stuck, what should I change? | `get_exercise_context` (accepts the exercise name) | `get_exercise_alternatives` for replacements |
 | Which stretches, mobility drills or foam-roll exercises exist, e.g. for calves or the back? | `search_mobility_exercises` (filters kind and region) | not part of `search_exercises`; no sets, volume or statistics |
