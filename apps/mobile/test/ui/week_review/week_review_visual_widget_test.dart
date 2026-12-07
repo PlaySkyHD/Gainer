@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/insights/week_review.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
@@ -44,8 +47,9 @@ Future<void> _pumpSheet(
   bool disableAnimations = false,
   double textScale = 1,
   bool settle = true,
+  double width = _sheetWidth,
 }) async {
-  tester.view.physicalSize = const Size(_sheetWidth, 844);
+  tester.view.physicalSize = Size(width, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -200,6 +204,40 @@ void main() {
       _needle(tester),
       moreOrLessEquals(_scaleWidth(tester) * 0.5, epsilon: 1),
     );
+  });
+
+  testWidgets('390-pt-Telefon mit Geist: Beschriftung links, Spalten 44 pt', (
+    tester,
+  ) async {
+    // Die Testschrift ist breiter als Geist; hier zählt die echte Breite.
+    final geist = File('assets/fonts/geist/Geist-Regular.ttf');
+    await tester.runAsync(
+      () =>
+          (FontLoader(GainerFonts.sans)..addFont(
+                Future.value(ByteData.sublistView(geist.readAsBytesSync())),
+              ))
+              .load(),
+    );
+    // Sheet-Inhalt bei 390 pt Bildschirm: 2 × 8 pt Sheet-Rand.
+    await _pumpSheet(tester, width: 390 - 16);
+
+    final strip = find.byKey(const ValueKey('week-review-strip'));
+    final labelText = find.descendant(
+      of: strip,
+      matching: find.text('Schritte'),
+    );
+    final label = tester.getTopLeft(labelText);
+    final cells = find.descendant(
+      of: find.byKey(const ValueKey('week-review-strip-steps')),
+      matching: find.byKey(const ValueKey('week-review-cell-filled-1')),
+    );
+    expect(
+      tester.getCenter(cells).dy,
+      closeTo(tester.getCenter(labelText).dy, 2),
+    );
+    expect(label.dx, lessThan(tester.getTopLeft(cells).dx));
+    expect(tester.getSize(_day(0)).width, greaterThanOrEqualTo(44));
+    expect(tester.takeException(), isNull);
   });
 
   for (final scale in [1.3, 1.5, 2.0]) {
