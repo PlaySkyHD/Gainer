@@ -127,6 +127,23 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         result = self.brief(self.head, "HEAD", LOW)
         self.assertIn(f"- `{DART_FILE}` (am Head gelöscht, nur im Diff prüfen)", result.stdout)
 
+    def test_moved_file_keeps_old_path_and_its_instruction(self):
+        (self.repo / "docs").mkdir()
+        self.git("mv", DART_FILE, "docs/a.dart")
+        self.git("commit", "-q", "-m", "move")
+        result = self.brief(self.head, "HEAD", LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"- `{DART_FILE}` (am Head gelöscht, nur im Diff prüfen)", result.stdout)
+        self.assertIn("- `docs/a.dart`", result.stdout)
+        self.assertIn("mobile.instructions.md", result.stdout)
+
+    def test_non_ascii_path_is_listed_unquoted(self):
+        (self.repo / "apps/mobile/lib/ä.dart").write_text("x\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "umlaut")
+        result = self.brief(self.head, "HEAD", LOW)
+        self.assertIn("- `apps/mobile/lib/ä.dart`", result.stdout)
+
     def test_unknown_revision_fails(self):
         result = self.brief("does-not-exist", self.head, MEDIUM)
         self.assertEqual(result.returncode, 1)

@@ -46,6 +46,12 @@ def resolve_commit(cwd, revision):
     return fields[0]
 
 
+def changed_files(root, base, head, *options):
+    """Name both sides of a move (--no-renames) and print non-ASCII paths unquoted."""
+    output = git(root, "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", *options, base, head)
+    return [path for path in output.splitlines() if path]
+
+
 def safe_path(path):
     """Only read files below the working directory or the system temp directory (Sonar S8707)."""
     resolved = os.path.realpath(path)
@@ -187,8 +193,8 @@ def main(argv=None):
         root = git(os.getcwd(), "rev-parse", "--show-toplevel").strip()
         base = resolve_commit(root, args.base)
         head = resolve_commit(root, args.head)
-        changed = [path for path in git(root, "diff", "--name-only", base, head).splitlines() if path]
-        deleted = git(root, "diff", "--name-only", "--diff-filter=D", base, head).splitlines()
+        changed = changed_files(root, base, head)
+        deleted = changed_files(root, base, head, "--diff-filter=D")
         brief = build_brief(args, root, base, head, changed, prior, deleted)
     except BriefError as error:
         print(f"review_brief: {error}", file=sys.stderr)
