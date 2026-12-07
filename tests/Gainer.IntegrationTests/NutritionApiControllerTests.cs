@@ -443,6 +443,8 @@ public sealed class NutritionApiControllerTests
             Task.FromResult(RecentFoods.Compute(recent.Select(entry => new RecentFoodUse(day?.LocalDate ?? default, entry)), limit));
         public Task<IReadOnlyList<NutritionDaySnapshot>> GetDaysAsync(DateOnly from, DateOnly through, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<NutritionDaySnapshot>>([]);
+        public Task<DateOnly?> GetFirstCaffeineDateAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<DateOnly?>(null);
     }
 
     private sealed class RequestUserNutritionQueries(IHttpContextAccessor accessor) : INutritionQueries
@@ -463,6 +465,8 @@ public sealed class NutritionApiControllerTests
 
         public Task<IReadOnlyList<NutritionDaySnapshot>> GetDaysAsync(DateOnly from, DateOnly through, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<NutritionDaySnapshot>>([]);
+        public Task<DateOnly?> GetFirstCaffeineDateAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<DateOnly?>(null);
     }
 
     private sealed class HeaderAuthenticationHandler(

@@ -1,5 +1,6 @@
 // Wischbarer Koffeinverlauf im Sheet (#752): Linien, Perioden, Grenzen,
-// Zoom, „Zu …“, VoiceOver, reduzierte Bewegung, Laden und Fehler.
+// Zoom, „Zu …“, VoiceOver, reduzierte Bewegung, Laden und Fehler; dazu
+// die Kennzahlen unter der Kurve (#753).
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
@@ -16,6 +17,7 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_curve_chart.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_history_chart.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_history_view_model.dart';
+import 'package:gainer_mobile/ui/features/nutrition/caffeine_metrics_section.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_sheet.dart';
 
 const _accountId = '00000000-0000-4000-8000-000000000752';
@@ -457,6 +459,154 @@ void main() {
         await _settle(tester);
         await _swipe(tester, toPast: true);
         expect(find.byKey(_toSelected), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('Kennzahlen (#753)', () {
+    const metrics = ValueKey('caffeine-metrics');
+    // Rechenbeispiel aus #753: Mo 300 mg und Di 100 mg um 08:00, jetzt
+    // Mi 12:00; Mi 18:00 ist geplant und zählt nicht (AK 5).
+    final example = <_Drink>[
+      (date: '2026-10-12', minute: 480, milligrams: 300),
+      (date: '2026-10-13', minute: 480, milligrams: 100),
+      (date: '2026-10-14', minute: 1080, milligrams: 500),
+    ];
+    final wednesdayNoon = DateTime(2026, 10, 14, 12);
+
+    testWidgets('Woche zeigt das Rechenbeispiel, „Tag“ keine Kennzahlen '
+        '(AK 1, 2, 5)', (tester) async {
+      final repository = await _repository(tester, example, now: wednesdayNoon);
+      await _pumpSheet(tester, repository, selectedDate: '2026-10-14');
+      expect(find.byKey(metrics), findsNothing);
+
+      await tester.tap(find.text('Woche'));
+      await _settle(tester);
+      expect(find.byKey(metrics), findsOneWidget);
+      expect(find.text('Kennzahlen · 12.–18. Okt.'), findsOneWidget);
+      expect(find.text('Ø Koffeinspiegel'), findsOneWidget);
+      expect(find.text('~48 mg'), findsOneWidget);
+      expect(find.text('Nächte über Toleranz'), findsOneWidget);
+      expect(find.text('Tage nie bei 0 mg'), findsOneWidget);
+      expect(find.text('1 von 2'), findsNWidgets(2));
+      expect(find.text('Ø Tagessumme'), findsOneWidget);
+      expect(find.text('200 mg'), findsOneWidget);
+      expect(find.text('an 2 Tagen mit Koffein'), findsOneWidget);
+      expect(find.text(caffeineMetricsNote), findsOneWidget);
+      // Zahlen oben bleiben beim gewählten Tag (Mi: nur das Geplante).
+      expect(find.text('500 mg'), findsOneWidget);
+
+      await tester.tap(find.text('Tag'));
+      await _settle(tester);
+      expect(find.byKey(metrics), findsNothing);
+    });
+
+    testWidgets('Wischen wechselt die Kennzahlen; vor dem ersten '
+        'Koffein-Tag keine Gruppe (AK 3, 4)', (tester) async {
+      final repository = await _repository(tester, example, now: wednesdayNoon);
+      // Gewählt ist ein Tag der Vorwoche, vor dem ersten Koffein-Tag.
+      await _pumpSheet(tester, repository, selectedDate: '2026-10-07');
+      await tester.tap(find.text('Woche'));
+      await _settle(tester);
+      expect(_titleText(tester), '5.–11. Okt.');
+      expect(find.byKey(metrics), findsNothing);
+
+      await _swipe(tester, toPast: false);
+      expect(_titleText(tester), '12.–18. Okt.');
+      expect(find.text('~48 mg'), findsOneWidget);
+      // Der Tageshinweis oben gehört weiter zum gewählten Tag.
+      expect(find.text('0 mg'), findsOneWidget);
+    });
+
+    testWidgets('Woche in der Zukunft: keine Gruppe (AK 4)', (tester) async {
+      final repository = await _repository(tester, example, now: wednesdayNoon);
+      await _pumpSheet(tester, repository, selectedDate: '2026-10-20');
+      await tester.tap(find.text('Woche'));
+      await _settle(tester);
+      expect(_titleText(tester), '19.–25. Okt.');
+      expect(find.byKey(metrics), findsNothing);
+    });
+
+    testWidgets('ohne gezählte Nacht und Tag entfallen die Zeilen; ohne '
+        'Koffein bis jetzt „Kein Koffein“ (AK 4, 5)', (tester) async {
+      final repository = await _repository(tester, [
+        (date: _today, minute: 720, milligrams: 200),
+      ], now: DateTime(2026, 10, 12, 10));
+      await _pumpSheet(tester, repository);
+      await tester.tap(find.text('Woche'));
+      await _settle(tester);
+
+      expect(find.byKey(metrics), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(metrics), matching: find.text('~0 mg')),
+        findsOneWidget,
+      );
+      expect(find.text('Nächte über Toleranz'), findsNothing);
+      expect(find.text('Tage nie bei 0 mg'), findsNothing);
+      expect(find.text('Kein Koffein'), findsOneWidget);
+      expect(find.textContaining('Tagen mit Koffein'), findsNothing);
+    });
+
+    testWidgets('VoiceOver liest „Durchschnittlicher …“ statt „Ø“ (AK 6)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final repository = await _repository(tester, example, now: wednesdayNoon);
+      await _pumpSheet(tester, repository, selectedDate: '2026-10-14');
+      await tester.tap(find.text('Woche'));
+      await _settle(tester);
+
+      expect(
+        find.bySemanticsLabel(
+          'Durchschnittlicher Koffeinspiegel, etwa 48 Milligramm',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Durchschnittliche Tagessumme, 200 Milligramm, an 2 Tagen mit '
+          'Koffein',
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('Ø')), findsNothing);
+      // Keine Wertung und keine Schlafminuten.
+      for (final word in ['zu viel', 'ungesund', 'Minuten Schlaf']) {
+        expect(find.textContaining(word), findsNothing);
+      }
+      handle.dispose();
+    });
+
+    for (final scale in const [1.3, 1.5, 2.0]) {
+      testWidgets('Textgröße $scale: Kennzahlen laufen nicht über (AK 7)', (
+        tester,
+      ) async {
+        final repository = await _repository(
+          tester,
+          example,
+          now: wednesdayNoon,
+        );
+        await _pumpSheet(
+          tester,
+          repository,
+          scale: scale,
+          selectedDate: '2026-10-14',
+        );
+        await tester.tap(find.text('Woche'));
+        await _settle(tester);
+        await tester.scrollUntilVisible(
+          find.text(caffeineMetricsNote),
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const ValueKey('caffeine-sheet-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('an 2 Tagen mit Koffein'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

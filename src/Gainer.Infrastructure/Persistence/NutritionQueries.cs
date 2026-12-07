@@ -31,6 +31,13 @@ public sealed class NutritionQueries(AppDbContext context) : INutritionQueries
         return days.Select(day => NutritionSnapshots.Day(day)).ToList();
     }
 
+    public async Task<DateOnly?> GetFirstCaffeineDateAsync(CancellationToken cancellationToken = default) =>
+        await context.NutritionEntries
+            .AsNoTracking()
+            .Where(item => item.CaffeineMilligrams != null)
+            .Select(item => (DateOnly?)item.NutritionDay.LocalDate)
+            .MinAsync(cancellationToken);
+
     public async Task<IReadOnlyList<RecentFoodSnapshot>> GetRecentFoodsAsync(
         int limit,
         CancellationToken cancellationToken = default)

@@ -11,6 +11,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_history_chart.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_history_view_model.dart';
+import 'package:gainer_mobile/ui/features/nutrition/caffeine_metrics_section.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_sheet.dart';
 
 const _accountId = '00000000-0000-4000-8000-000000000752';
@@ -262,5 +263,54 @@ void main() {
         );
       }, tags: ['golden']);
     }
+
+    // Kennzahlen (#753) der abgeschlossenen Vorwoche: alle vier Zeilen.
+    testWidgets('caffeine metrics week ${variant.name}', (tester) async {
+      final history = await _history(tester, _weekDrinks);
+      await tester.runAsync(() async {
+        history.setZoom(CaffeineZoom.week);
+        history.showPage(history.pageOf(history.period) - 1);
+        await history.ensureLoaded(history.period);
+      });
+      tester.view.physicalSize = const Size(390, 860);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        _app(
+          variant.brightness,
+          1,
+          CupertinoPageScaffold(
+            child: Padding(
+              padding: const EdgeInsets.all(GainerSpacing.m),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GainerCard(
+                    child: CaffeineHistoryChart(
+                      history: history,
+                      selected: history.timeline().day(_today),
+                    ),
+                  ),
+                  CaffeineMetricsSection(history: history),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Kennzahlen · 5.–11. Okt.'), findsOneWidget);
+      expect(find.text('Nächte über Toleranz'), findsOneWidget);
+      expect(find.text('Tage nie bei 0 mg'), findsOneWidget);
+      await expectLater(
+        find.byType(CupertinoPageScaffold),
+        matchesGoldenFile(
+          'goldens/nutrition_caffeine_metrics_week_${variant.name}.png',
+        ),
+      );
+    }, tags: ['golden']);
   }
 }
