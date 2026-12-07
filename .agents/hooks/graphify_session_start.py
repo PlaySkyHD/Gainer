@@ -109,7 +109,10 @@ def report(message, *, warning=False):
     if warning:
         context += " Der Graph ist nicht als aktuell bestätigt; bis zur Reparatur direkt im Quellcode recherchieren."
     else:
-        context += " Lokal unter graphify-out/graph.json, nicht in Git. Zur Navigation graphify query verwenden."
+        context += (
+            " Lokal unter graphify-out/graph.json, nicht in Git. Zur Code-Navigation graphify query verwenden;"
+            " Markdown wie Skills, Regeln und Specs enthält der Graph nicht, dort direkt git grep."
+        )
     payload = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
     if warning:
         payload["systemMessage"] = message

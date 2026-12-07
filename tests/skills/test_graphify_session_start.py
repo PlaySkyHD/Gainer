@@ -92,6 +92,15 @@ class GraphifySessionStartTests(unittest.TestCase):
         self.assertTrue((self.repo / 'graphify-out/graph.json').is_file())
         self.assertFalse((subdir / 'graphify-out').exists())
 
+    def test_success_hint_separates_code_navigation_from_markdown(self):
+        context = self.context(self.start())
+        self.assertIn('Zur Code-Navigation graphify query verwenden', context)
+        self.assertIn('dort direkt git grep', context)
+        (self.repo / 'fail').touch()
+        warning = self.context(self.start())
+        self.assertNotIn('Code-Navigation', warning)
+        self.assertNotIn('git grep', warning)
+
     def test_both_clients_refresh_for_all_session_start_sources(self):
         for config in ['.claude/settings.json', '.codex/hooks.json']:
             data = json.loads((ROOT / config).read_text())
