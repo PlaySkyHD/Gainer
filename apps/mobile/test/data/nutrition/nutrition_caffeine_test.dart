@@ -197,15 +197,42 @@ void main() {
       },
     );
 
-    test('der Vortag wird lokal mitgelesen', () async {
+    test('Bereich und Koffein-Grenzen werden lokal gelesen', () async {
+      expect(await repository.readCaffeineBounds(), (first: null, last: null));
       await repository.saveEntry(
-        _yesterday,
+        '2026-11-20',
         _entry(1, caffeine: 200, localTime: const NutritionTime(22, 0)),
       );
-      final previous = await repository.readPreviousDay(_today);
-      expect(previous.localDate, _yesterday);
-      expect(previous.entries.single.per100Grams.caffeineMilligrams, 200);
-      expect((await repository.readPreviousDay('2026-12-01')).entries, isEmpty);
+      await repository.saveEntry('2026-11-25', _entry(2));
+      await repository.saveEntry(_yesterday, _entry(3, caffeine: 80));
+      await repository.saveEntry('2026-12-24', _entry(4, caffeine: 0));
+
+      final days = await repository.readDaysBetween('2026-11-28', _today);
+      expect(days.map((day) => day.localDate), [_yesterday]);
+      // Ein Tag ohne Koffeinwert zählt nicht, ein Eintrag mit 0 mg schon.
+      expect(await repository.readCaffeineBounds(), (
+        first: '2026-11-20',
+        last: '2026-12-24',
+      ));
+    });
+
+    test('Restkoffein von vor drei Tagen zählt im View-Model', () async {
+      // Bisher zählte nur der Vortag; jetzt das 7-Tage-Fenster.
+      await repository.saveEntry(
+        '2026-12-03',
+        _entry(1, caffeine: 25600, localTime: const NutritionTime(0, 0)),
+      );
+      final viewModel = NutritionViewModel(
+        repository: repository,
+        localDate: _today,
+      );
+      addTearDown(viewModel.dispose);
+      await viewModel.load();
+
+      // 25.600 mg · 0,5^(72 / 5) ≈ 1,2 mg um 00:00 von heute.
+      final curve = viewModel.caffeineCurve!;
+      expect(curve.milligramsAt(0), 1);
+      expect(curve.visible, isTrue);
     });
 
     test('das View-Model rechnet die Kurve mit dem Vortag', () async {

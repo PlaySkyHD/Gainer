@@ -6,21 +6,27 @@ using Gainer.Core.Profile;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
 namespace Gainer.IntegrationTests;
 
-/// <summary>Caffeine through MCP: log_food, update_nutrition_entry, get_caffeine and the settings of set_profile.</summary>
+/// <summary>
+/// Caffeine through MCP: log_food, update_nutrition_entry, get_caffeine, get_caffeine_timeline and the settings of
+/// set_profile. Entries after now count only on the line with planned entries, so these tests fix the server clock.
+/// </summary>
 public sealed partial class ConnectorFlowTests
 {
     [TestMethod]
     public async Task AssistantReadsTheCaffeineCurveOnlyForItsOwner()
     {
-        await using WebApplication app = await CreateApplicationAsync();
+        // Not before 16:00, after the 15:00 coffee: logged entries up to now count on the day line.
+        var clock = new CaffeineClock(new TimeOnly(16, 0));
+        await using WebApplication app = await CreateApplicationAsync(services => services.AddSingleton<TimeProvider>(clock));
         Guid owner = await CreateUserAsync(app, "caffeine-owner@example.test");
         Guid other = await CreateUserAsync(app, "caffeine-other@example.test");
-        await SeedCaffeineAsync(other, Today, 300m);
+        await SeedCaffeineAsync(other, Today, (new TimeOnly(15, 0), 300m));
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
         await appClient.AuthenticateAsync("caffeine-owner@example.test", Password);
@@ -145,6 +151,103 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(0, await otherContext.UserProfiles.CountAsync(TestContext.CancellationToken));
     }
 
+    [TestMethod]
+    public async Task AssistantReadsTodaysCaffeineWithoutFurtherCaffeineAfterNow()
+    {
+        // Example 3 of #752 with the default settings (half-life 5 h, bedtime 23:00, tolerance 30 mg).
+        var clock = new CaffeineClock(new TimeOnly(12, 0));
+        await using WebApplication app = await CreateApplicationAsync(services => services.AddSingleton<TimeProvider>(clock));
+        Guid owner = await CreateUserAsync(app, "caffeine-now@example.test");
+        await SeedCaffeineAsync(owner, Today, (new TimeOnly(8, 0), 100m), (new TimeOnly(16, 0), 100m));
+        await using McpClient mcp = await ConnectAsUserAsync(app, "caffeine-now@example.test");
+        clock.Pin();
+
+        using JsonDocument caffeine = await JsonAsync(mcp, "get_caffeine", []);
+        JsonElement root = caffeine.RootElement;
+        Assert.IsTrue(root.GetProperty("hasCaffeine").GetBoolean());
+        Assert.AreEqual(200, root.GetProperty("dailyTotalMilligrams").GetInt32());
+        // 100 mg · 0.5^(900 / 300) = 12.5 mg: the 16:00 entry lies after now and does not count.
+        Assert.AreEqual(13, root.GetProperty("bedtimeMilligrams").GetInt32());
+        Assert.IsFalse(root.GetProperty("hints").GetProperty("exceedsToleranceAtBedtime").GetBoolean());
+        Assert.AreEqual(57, Hour(root, "12:00", nextDay: false));
+        Assert.AreEqual(33, Hour(root, "16:00", nextDay: false));
+        Assert.AreEqual(13, Hour(root, "23:00", nextDay: false));
+    }
+
+    [TestMethod]
+    public async Task AssistantReadsTheCaffeineTimelineOnlyForItsOwner()
+    {
+        var clock = new CaffeineClock(new TimeOnly(12, 0));
+        await using WebApplication app = await CreateApplicationAsync(services => services.AddSingleton<TimeProvider>(clock));
+        Guid owner = await CreateUserAsync(app, "timeline-owner@example.test");
+        Guid other = await CreateUserAsync(app, "timeline-other@example.test");
+        await SeedCaffeineAsync(owner, Today.AddDays(-1), (new TimeOnly(18, 0), 200m));
+        await SeedCaffeineAsync(owner, Today, (new TimeOnly(8, 0), 100m), (new TimeOnly(16, 0), 100m));
+        await SeedCaffeineAsync(other, Today.AddDays(-1), (new TimeOnly(15, 0), 300m));
+        await SeedCaffeineAsync(other, Today, (new TimeOnly(15, 0), 300m));
+        await using McpClient mcp = await ConnectAsUserAsync(app, "timeline-owner@example.test");
+        clock.Pin();
+
+        using (JsonDocument timeline = await JsonAsync(mcp, "get_caffeine_timeline", new()
+        {
+            ["from"] = Iso(Today.AddDays(-1)),
+            ["through"] = Iso(Today),
+        }))
+        {
+            JsonElement root = timeline.RootElement;
+            Assert.IsTrue(root.GetProperty("hasCaffeine").GetBoolean());
+            Assert.AreEqual(GainerCaffeineTools.EstimateNote, root.GetProperty("note").GetString());
+            Assert.AreEqual(5m, root.GetProperty("settings").GetProperty("effectiveHalfLifeHours").GetDecimal());
+            Assert.AreEqual("23:00", root.GetProperty("settings").GetProperty("effectiveBedtime").GetString());
+            JsonElement[] hours = root.GetProperty("hours").EnumerateArray().ToArray();
+            Assert.HasCount(48, hours);
+            Assert.AreEqual(Iso(Today.AddDays(-1)), hours[0].GetProperty("date").GetString());
+            Assert.AreEqual("00:00", hours[0].GetProperty("time").GetString());
+            Assert.AreEqual(Iso(Today), hours[^1].GetProperty("date").GetString());
+            Assert.AreEqual("23:00", hours[^1].GetProperty("time").GetString());
+            // The other user's 300 mg at 15:00 yesterday do not show.
+            Assert.AreEqual(0, hours[16].GetProperty("milligrams").GetInt32());
+            Assert.AreEqual(87, hours[24].GetProperty("milligrams").GetInt32());
+            // Up to now (12:00) there is no line with planned entries; after it the 16:00 entry counts there only.
+            Assert.IsTrue(hours.Take(37).All(hour => IsEmpty(hour, "withPlannedMilligrams")));
+            Assert.IsTrue(hours.Skip(37).All(hour => !IsEmpty(hour, "withPlannedMilligrams")));
+            Assert.AreEqual(64, hours[37].GetProperty("withPlannedMilligrams").GetInt32());
+            Assert.AreEqual(42, hours[40].GetProperty("milligrams").GetInt32());
+            Assert.AreEqual(142, hours[40].GetProperty("withPlannedMilligrams").GetInt32());
+            JsonElement[] days = root.GetProperty("days").EnumerateArray().ToArray();
+            Assert.HasCount(2, days);
+            Assert.AreEqual(Iso(Today.AddDays(-1)), days[0].GetProperty("date").GetString());
+            Assert.AreEqual(200, days[0].GetProperty("dailyTotalMilligrams").GetInt32());
+            Assert.AreEqual(100, days[0].GetProperty("bedtimeMilligrams").GetInt32());
+            Assert.IsTrue(days[0].GetProperty("exceedsToleranceAtBedtime").GetBoolean());
+            Assert.IsFalse(days[0].GetProperty("overDailyLimit").GetBoolean());
+            Assert.AreEqual(200, days[1].GetProperty("dailyTotalMilligrams").GetInt32());
+            Assert.AreEqual(16, days[1].GetProperty("bedtimeMilligrams").GetInt32());
+            Assert.IsFalse(days[1].GetProperty("exceedsToleranceAtBedtime").GetBoolean());
+        }
+
+        using (JsonDocument week = await JsonAsync(mcp, "get_caffeine_timeline", []))
+        {
+            JsonElement hours = week.RootElement.GetProperty("hours");
+            Assert.AreEqual(7 * 24, hours.GetArrayLength());
+            Assert.AreEqual(Iso(Today.AddDays(-6)), hours[0].GetProperty("date").GetString());
+            Assert.AreEqual(Iso(Today), hours[hours.GetArrayLength() - 1].GetProperty("date").GetString());
+        }
+
+        CallToolResult tooLong = await CallAsync(mcp, "get_caffeine_timeline", new()
+        {
+            ["from"] = Iso(Today.AddDays(-31)),
+            ["through"] = Iso(Today),
+        });
+        Assert.IsTrue(tooLong.IsError);
+        CallToolResult reversed = await CallAsync(mcp, "get_caffeine_timeline", new()
+        {
+            ["from"] = Iso(Today),
+            ["through"] = Iso(Today.AddDays(-1)),
+        });
+        Assert.IsTrue(reversed.IsError);
+    }
+
     private async Task<bool> ExceedsToleranceAsync(McpClient mcp)
     {
         using JsonDocument caffeine = await JsonAsync(mcp, "get_caffeine", []);
@@ -159,27 +262,53 @@ public sealed partial class ConnectorFlowTests
         .GetProperty("milligrams")
         .GetInt32();
 
-    private async Task SeedCaffeineAsync(Guid userId, DateOnly date, decimal milligrams)
+    private async Task SeedCaffeineAsync(Guid userId, DateOnly date, params (TimeOnly Time, decimal Milligrams)[] doses)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         DateTime now = DateTime.UtcNow;
         var day = new NutritionDay { Id = Guid.NewGuid(), LocalDate = date, CreatedAtUtc = now, UpdatedAtUtc = now, Version = 1 };
-        day.Entries.Add(new NutritionEntry
+        foreach ((TimeOnly time, decimal milligrams) in doses)
         {
-            Id = Guid.NewGuid(),
-            NutritionDayId = day.Id,
-            Meal = MealType.Snacks,
-            Position = 0,
-            LocalTime = new TimeOnly(15, 0),
-            ProductName = "Fremder Kaffee",
-            AmountGrams = 300m,
-            Kilocalories = 6m,
-            CaffeineMilligrams = milligrams,
-            BasisGrams = 100m,
-            KilocaloriesPerBasis = 2m,
-            CaffeineMilligramsPerBasis = milligrams / 3m,
-        });
+            day.Entries.Add(new NutritionEntry
+            {
+                Id = Guid.NewGuid(),
+                NutritionDayId = day.Id,
+                Meal = MealType.Snacks,
+                Position = day.Entries.Count,
+                LocalTime = time,
+                ProductName = "Fremder Kaffee",
+                AmountGrams = 300m,
+                Kilocalories = 6m,
+                CaffeineMilligrams = milligrams,
+                BasisGrams = 100m,
+                KilocaloriesPerBasis = 2m,
+                CaffeineMilligramsPerBasis = milligrams / 3m,
+            });
+        }
+
         context.NutritionDays.Add(day);
         await context.SaveChangesAsync(TestContext.CancellationToken);
+    }
+
+    /// <summary>
+    /// The server clock for caffeine tests: never before <c>time</c> of today (Europe/Berlin), later only with the real
+    /// time, and exactly at it once pinned. Sign-in and consent protect their requests with an expiry that ASP.NET Core
+    /// Data Protection checks against the real clock, so the clock may not lie before the real time while connecting.
+    /// Pin it after connecting, when only read tools follow.
+    /// </summary>
+    private sealed class CaffeineClock(TimeOnly time) : TimeProvider
+    {
+        private readonly DateTimeOffset target = new(
+            TimeZoneInfo.ConvertTimeToUtc(Today.ToDateTime(time), Gainer.Core.Insights.LocalDays.Default), TimeSpan.Zero);
+
+        private volatile bool pinned;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            DateTimeOffset real = System.GetUtcNow();
+            return pinned || real < target ? target : real;
+        }
+
+        public void Pin() => pinned = true;
     }
 }
