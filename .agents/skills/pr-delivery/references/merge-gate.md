@@ -18,4 +18,4 @@ Sonar-Quellen für dieses Repo (API vollständig paginieren):
 `/api/hotspots/search?projectKey=<key>&pullRequest=<n>`.
 Keys: `playskyhd_gainer_backend` und `playskyhd_gainer_app`; vor Nutzung in den aktuellen Workflows verifizieren. Veraltete PR-Analysen dürfen kein neues Head freigeben: Remote-PR-Head mit `headSha.result` von read-sonar-issues abgleichen; nur `verified` ist grün. Projekt/PR, `headSha.analysed` und `analysisDate` dokumentieren. Den Remote-Head prüft der Aufrufer vorher und am Ende; den Sonar-Check am Head meldet `scripts/pr_wait.py`. Fehlende Zuordnung ist unbekannt. Secrets niemals ausgeben.
 
-Infrastrukturfehler nur nach Diagnose erneut ausführen (etwa belegter Simulator-Boot-Timeout). Wiederholte echte Fehler reparieren; nie durch wiederholte Re-Runs einen zufällig grünen Lauf suchen.
+Infrastrukturfehler nur nach Diagnose erneut ausführen (etwa die Simulator-Meldungen aus pr-delivery Schritt 5), höchstens einmal je Fehler. Scheitert derselbe Schritt im Rerun erneut, die Ursache mit Run-URL und Meldung melden statt weiter neu zu starten. Wiederholte echte Fehler reparieren; nie durch wiederholte Re-Runs einen zufällig grünen Lauf suchen.
