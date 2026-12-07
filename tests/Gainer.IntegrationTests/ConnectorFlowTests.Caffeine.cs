@@ -248,6 +248,57 @@ public sealed partial class ConnectorFlowTests
         Assert.IsTrue(reversed.IsError);
     }
 
+    [TestMethod]
+    public async Task AssistantReadsTheCaffeineFiguresOnlyFromItsOwnEntries()
+    {
+        // Worked example of #753: Monday 300 mg and Tuesday 100 mg at 08:00, now Wednesday 12:00 (here: today), default
+        // settings (half-life 5 h, bedtime 23:00, tolerance 30 mg).
+        var clock = new CaffeineClock(new TimeOnly(12, 0));
+        await using WebApplication app = await CreateApplicationAsync(services => services.AddSingleton<TimeProvider>(clock));
+        Guid owner = await CreateUserAsync(app, "figures-owner@example.test");
+        Guid other = await CreateUserAsync(app, "figures-other@example.test");
+        await SeedCaffeineAsync(owner, Today.AddDays(-2), (new TimeOnly(8, 0), 300m));
+        await SeedCaffeineAsync(owner, Today.AddDays(-1), (new TimeOnly(8, 0), 100m));
+        // Planned for later today: never counts in the figures.
+        await SeedCaffeineAsync(owner, Today, (new TimeOnly(18, 0), 500m));
+        // The other user's earlier first caffeine day must not move the start of the owner's interval.
+        await SeedCaffeineAsync(other, Today.AddDays(-5), (new TimeOnly(8, 0), 400m));
+        await using McpClient mcp = await ConnectAsUserAsync(app, "figures-owner@example.test");
+        clock.Pin();
+
+        foreach (DateOnly from in new[] { Today.AddDays(-2), Today.AddDays(-5) })
+        {
+            using JsonDocument week = await JsonAsync(mcp, "get_caffeine_timeline", new()
+            {
+                ["from"] = Iso(from),
+                ["through"] = Iso(from.AddDays(6)),
+            });
+            JsonElement summary = week.RootElement.GetProperty("summary");
+            Assert.AreEqual(48, summary.GetProperty("averageLevelMilligrams").GetInt32(), Iso(from));
+            Assert.AreEqual(1, summary.GetProperty("nightsOverTolerance").GetInt32());
+            Assert.AreEqual(2, summary.GetProperty("nightsCounted").GetInt32());
+            Assert.AreEqual(1, summary.GetProperty("daysNeverZero").GetInt32());
+            Assert.AreEqual(2, summary.GetProperty("daysCounted").GetInt32());
+            Assert.AreEqual(200, summary.GetProperty("averageDailyTotalMilligrams").GetInt32());
+            Assert.AreEqual(2, summary.GetProperty("daysWithCaffeine").GetInt32());
+        }
+
+        // Entirely in the future or before the first caffeine day: no figures.
+        foreach ((DateOnly from, DateOnly through) in new[]
+                 {
+                     (Today.AddDays(1), Today.AddDays(3)),
+                     (Today.AddDays(-9), Today.AddDays(-3)),
+                 })
+        {
+            using JsonDocument empty = await JsonAsync(mcp, "get_caffeine_timeline", new()
+            {
+                ["from"] = Iso(from),
+                ["through"] = Iso(through),
+            });
+            Assert.IsTrue(IsEmpty(empty.RootElement, "summary"), Iso(from));
+        }
+    }
+
     private async Task<bool> ExceedsToleranceAsync(McpClient mcp)
     {
         using JsonDocument caffeine = await JsonAsync(mcp, "get_caffeine", []);

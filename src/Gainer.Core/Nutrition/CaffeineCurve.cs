@@ -44,6 +44,15 @@ public sealed class CaffeineTimeline
     /// <summary>The absolute minute of now; doses after it are planned.</summary>
     public long NowMinute { get; }
 
+    /// <summary>Every counted dose as absolute minute and mg, in input order.</summary>
+    internal IReadOnlyList<(long Minute, double Milligrams)> Doses => doses;
+
+    /// <summary>Every intake with a caffeine value, in the same order as <see cref="Doses"/>.</summary>
+    internal IReadOnlyList<CaffeineIntake> Intakes => intakes;
+
+    /// <summary>The half-life in minutes.</summary>
+    internal double HalfLifeMinutes => halfLifeMinutes;
+
     /// <summary>The calendar day of now.</summary>
     public DateOnly Today => DateOnly.FromDayNumber((int)(NowMinute / MinutesPerDay));
 

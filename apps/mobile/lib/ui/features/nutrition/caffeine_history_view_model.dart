@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../domain/models/nutrition/caffeine_curve.dart';
+import '../../../domain/models/nutrition/caffeine_metrics.dart';
 import '../../../domain/models/nutrition/caffeine_period.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 
@@ -232,6 +233,23 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
       _loading.remove(block);
       _notify();
     }
+  }
+
+  /// Kennzahlen der sichtbaren Woche oder des sichtbaren Monats bis jetzt
+  /// (#753); null im Zoom „Tag“, solange die Seite nicht geladen ist, ohne
+  /// je erfasstes Koffein oder wenn die Periode vor dem ersten Koffein-Tag
+  /// oder in der Zukunft liegt. Die Blöcke der Seite enthalten die sieben
+  /// Tage Vorlauf des Rechenfensters.
+  CaffeineMetrics? metrics() {
+    final period = _period;
+    if (period.zoom == CaffeineZoom.day) return null;
+    if (loadOf(period) != CaffeineHistoryLoad.ready) return null;
+    return CaffeineMetrics.compute(
+      timeline: timeline(),
+      firstDay: period.firstDay,
+      dayCount: period.dayCount,
+      firstCaffeineDay: _firstDay,
+    );
   }
 
   /// Zeitachse aus allen gelesenen Tagen mit der aktuellen Uhrzeit.

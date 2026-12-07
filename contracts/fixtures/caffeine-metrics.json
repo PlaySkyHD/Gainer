@@ -1,0 +1,763 @@
+{
+  "rules": [
+    "Zeitachse, 7-Tage-Fenster und A(t) wie contracts/fixtures/caffeine-curve.json. Tagesversatz dayOffset relativ zu einem frei wählbaren Tag; period.firstDayOffset und period.dayCount legen die Periode fest (Woche Mo–So oder Kalendermonat).",
+    "Es zählen nur Einträge mit Koffeinwert und t_i <= jetzt (Geplantes nie); damit gilt A = Hauptlinie M.",
+    "Intervall [S, E): S = max(00:00 des ersten Periodentags, 00:00 von firstCaffeineDayOffset), E = min(00:00 nach dem letzten Periodentag, jetzt). firstCaffeineDayOffset null (nie Koffein) oder E <= S: expected null.",
+    "averageLevelMilligrams = gerundet (1 / (E - S)) * Integral von S bis E über A(t) dt, exakt: jede Dose trägt auf [max(t_i, S), min(t_i + 10080, E)] mit d_i * (h / ln 2) * (0,5^((a - t_i) / h) - 0,5^((b - t_i) / h)) bei, h in Minuten. exactAverageLevel ist der unrunde Wert auf 4 Nachkommastellen (Toleranz 0,0001).",
+    "nightsCounted: Periodentage D mit 00:00 von D >= S und Schlafenszeit von D <= jetzt (vor 12:00 = nach Mitternacht, also D + 1). nightsOverTolerance: davon gerundetes A(Schlafenszeit) > Toleranz; gleich zählt nicht.",
+    "daysCounted: Periodentage D mit 00:00 von D >= S und 24:00 von D <= jetzt. daysNeverZero: davon Tage, an denen das gerundete A(t) für jede Minute 00:00 bis 23:59 größer als 0 ist.",
+    "daysWithCaffeine: Tage in [S, E) mit mindestens einem gezählten Eintrag in [S, E). averageDailyTotalMilligrams: Mittel ihrer exakten Tagessummen (Einträge haben höchstens 2 Nachkommastellen; exakt in Hundertsteln rechnen, nicht in Gleitkomma), erst auf Hundertstel, dann auf ganze mg gerundet, jeweils 0,5 weg von null; null bei daysWithCaffeine = 0.",
+    "Rundung auf ganze mg: 0,5 weg von null."
+  ],
+  "cases": [
+    {
+      "name": "Rechenbeispiel aus #753: Woche, jetzt Mittwoch 12:00",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 300
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        }
+      ],
+      "now": {
+        "dayOffset": 2,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 48,
+        "exactAverageLevel": 47.8153,
+        "nightsOverTolerance": 1,
+        "nightsCounted": 2,
+        "daysNeverZero": 1,
+        "daysCounted": 2,
+        "averageDailyTotalMilligrams": 200,
+        "daysWithCaffeine": 2
+      }
+    },
+    {
+      "name": "Geplantes nach jetzt und Einträge ohne Koffeinwert ändern nichts",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 300
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        },
+        {
+          "dayOffset": 2,
+          "time": "18:00",
+          "caffeineMilligrams": 500
+        },
+        {
+          "dayOffset": 3,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 1,
+          "time": "12:00",
+          "caffeineMilligrams": null
+        }
+      ],
+      "now": {
+        "dayOffset": 2,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 48,
+        "exactAverageLevel": 47.8153,
+        "nightsOverTolerance": 1,
+        "nightsCounted": 2,
+        "daysNeverZero": 1,
+        "daysCounted": 2,
+        "averageDailyTotalMilligrams": 200,
+        "daysWithCaffeine": 2
+      }
+    },
+    {
+      "name": "Periode vollständig vor dem ersten Koffein-Tag: keine Kennzahlen",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 300
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        }
+      ],
+      "now": {
+        "dayOffset": 2,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": -7,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": null
+    },
+    {
+      "name": "Periode vollständig in der Zukunft: keine Kennzahlen",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 300
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        }
+      ],
+      "now": {
+        "dayOffset": 2,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 7,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": null
+    },
+    {
+      "name": "Noch nie Koffein: keine Kennzahlen",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [],
+      "now": {
+        "dayOffset": 2,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": null,
+      "expected": null
+    },
+    {
+      "name": "Erster Koffein-Tag heute, Eintrag erst geplant: Y = 0 und N = 0",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "12:00",
+          "caffeineMilligrams": 200
+        }
+      ],
+      "now": {
+        "dayOffset": 0,
+        "time": "10:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 0,
+        "exactAverageLevel": 0.0,
+        "nightsOverTolerance": 0,
+        "nightsCounted": 0,
+        "daysNeverZero": 0,
+        "daysCounted": 0,
+        "averageDailyTotalMilligrams": null,
+        "daysWithCaffeine": 0
+      }
+    },
+    {
+      "name": "Gleichstand mit der Toleranz zählt nicht als über",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "13:00",
+          "caffeineMilligrams": 120
+        }
+      ],
+      "now": {
+        "dayOffset": 1,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 23,
+        "exactAverageLevel": 23.0534,
+        "nightsOverTolerance": 0,
+        "nightsCounted": 1,
+        "daysNeverZero": 0,
+        "daysCounted": 1,
+        "averageDailyTotalMilligrams": 120,
+        "daysWithCaffeine": 1
+      }
+    },
+    {
+      "name": "Schlafenszeit nach Mitternacht am letzten Periodentag zählt, sobald sie vorbei ist; Restkoffein aus der Vorwoche",
+      "halfLifeHours": 5,
+      "bedtime": "01:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -1,
+          "time": "22:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 0,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 1,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 2,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 3,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 4,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 5,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 6,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 6,
+          "time": "21:00",
+          "caffeineMilligrams": 100
+        }
+      ],
+      "now": {
+        "dayOffset": 7,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": -1,
+      "expected": {
+        "averageLevelMilligrams": 52,
+        "exactAverageLevel": 52.2182,
+        "nightsOverTolerance": 1,
+        "nightsCounted": 7,
+        "daysNeverZero": 7,
+        "daysCounted": 7,
+        "averageDailyTotalMilligrams": 164,
+        "daysWithCaffeine": 7
+      }
+    },
+    {
+      "name": "Schlafenszeit nach Mitternacht am letzten Periodentag noch nicht vorbei",
+      "halfLifeHours": 5,
+      "bedtime": "01:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -1,
+          "time": "22:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 0,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 1,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 2,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 3,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 4,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 5,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 6,
+          "time": "09:00",
+          "caffeineMilligrams": 150
+        },
+        {
+          "dayOffset": 6,
+          "time": "21:00",
+          "caffeineMilligrams": 100
+        }
+      ],
+      "now": {
+        "dayOffset": 7,
+        "time": "00:30"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": -1,
+      "expected": {
+        "averageLevelMilligrams": 52,
+        "exactAverageLevel": 52.2182,
+        "nightsOverTolerance": 0,
+        "nightsCounted": 6,
+        "daysNeverZero": 7,
+        "daysCounted": 7,
+        "averageDailyTotalMilligrams": 164,
+        "daysWithCaffeine": 7
+      }
+    },
+    {
+      "name": "Monat, erster Koffein-Tag mitten in der Periode, Lücke von drei Tagen, abgeschlossen",
+      "halfLifeHours": 6.5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 10,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 11,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 12,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 13,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 14,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 15,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 16,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 20,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 21,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 22,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 23,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 24,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 25,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 26,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 27,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 28,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 29,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 30,
+          "time": "08:00",
+          "caffeineMilligrams": 200
+        },
+        {
+          "dayOffset": 12,
+          "time": "14:30",
+          "caffeineMilligrams": 95.5
+        },
+        {
+          "dayOffset": 20,
+          "time": "14:30",
+          "caffeineMilligrams": 95.5
+        },
+        {
+          "dayOffset": 25,
+          "time": "14:30",
+          "caffeineMilligrams": 95.5
+        }
+      ],
+      "now": {
+        "dayOffset": 40,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 31
+      },
+      "firstCaffeineDayOffset": 10,
+      "expected": {
+        "averageLevelMilligrams": 72,
+        "exactAverageLevel": 71.5807,
+        "nightsOverTolerance": 18,
+        "nightsCounted": 21,
+        "daysNeverZero": 17,
+        "daysCounted": 21,
+        "averageDailyTotalMilligrams": 216,
+        "daysWithCaffeine": 18
+      }
+    },
+    {
+      "name": "Ø Tagessumme mit Nachkommastellen rundet erst am Mittel, 0,5 weg von null",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 100.25
+        },
+        {
+          "dayOffset": 0,
+          "time": "15:00",
+          "caffeineMilligrams": 100.25
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 100.5
+        }
+      ],
+      "now": {
+        "dayOffset": 2,
+        "time": "00:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 43,
+        "exactAverageLevel": 43.3768,
+        "nightsOverTolerance": 1,
+        "nightsCounted": 2,
+        "daysNeverZero": 1,
+        "daysCounted": 2,
+        "averageDailyTotalMilligrams": 151,
+        "daysWithCaffeine": 2
+      }
+    },
+    {
+      "name": "Schwelle Toleranz: zur Schlafenszeit 30,5 mg (31, über), 30,49 mg (30), 30 mg (gleich) und 29 mg (darunter)",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "13:00",
+          "caffeineMilligrams": 122
+        },
+        {
+          "dayOffset": 8,
+          "time": "13:00",
+          "caffeineMilligrams": 121.96
+        },
+        {
+          "dayOffset": 16,
+          "time": "13:00",
+          "caffeineMilligrams": 120
+        },
+        {
+          "dayOffset": 24,
+          "time": "13:00",
+          "caffeineMilligrams": 116
+        }
+      ],
+      "now": {
+        "dayOffset": 31,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 31
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 5,
+        "exactAverageLevel": 4.6535,
+        "nightsOverTolerance": 1,
+        "nightsCounted": 31,
+        "daysNeverZero": 4,
+        "daysCounted": 31,
+        "averageDailyTotalMilligrams": 120,
+        "daysWithCaffeine": 4
+      }
+    },
+    {
+      "name": "Rundungsgrenze 0 mg: Minimum genau 0,5 mg zählt als nie bei 0, 0,49875 mg nicht",
+      "halfLifeHours": 6,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "23:59",
+          "caffeineMilligrams": 8
+        },
+        {
+          "dayOffset": 8,
+          "time": "23:59",
+          "caffeineMilligrams": 7.98
+        }
+      ],
+      "now": {
+        "dayOffset": 20,
+        "time": "12:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 14
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 0,
+        "exactAverageLevel": 0.4117,
+        "nightsOverTolerance": 0,
+        "nightsCounted": 14,
+        "daysNeverZero": 1,
+        "daysCounted": 14,
+        "averageDailyTotalMilligrams": 8,
+        "daysWithCaffeine": 2
+      }
+    },
+    {
+      "name": "Ø Tagessumme knapp unter der Rundungsgrenze: 150,49 mg ergibt 150 mg",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 100.24
+        },
+        {
+          "dayOffset": 0,
+          "time": "15:00",
+          "caffeineMilligrams": 100.24
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 100.5
+        }
+      ],
+      "now": {
+        "dayOffset": 2,
+        "time": "00:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 43,
+        "exactAverageLevel": 43.3738,
+        "nightsOverTolerance": 1,
+        "nightsCounted": 2,
+        "daysNeverZero": 1,
+        "daysCounted": 2,
+        "averageDailyTotalMilligrams": 150,
+        "daysWithCaffeine": 2
+      }
+    },
+    {
+      "name": "Ø Tagessumme mit Mittel 100,4967 mg: erst auf Hundertstel (100,50), dann auf ganze mg gerundet ergibt 101 mg",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        },
+        {
+          "dayOffset": 2,
+          "time": "08:00",
+          "caffeineMilligrams": 101.49
+        }
+      ],
+      "now": {
+        "dayOffset": 3,
+        "time": "00:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 29,
+        "exactAverageLevel": 29.0584,
+        "nightsOverTolerance": 0,
+        "nightsCounted": 3,
+        "daysNeverZero": 2,
+        "daysCounted": 3,
+        "averageDailyTotalMilligrams": 101,
+        "daysWithCaffeine": 3
+      }
+    },
+    {
+      "name": "Ø Tagessumme genau auf der Hundertstel-Grenze: Mittel 101,495 mg ergibt 101,50 und damit 102 mg",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 167.89
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 35.1
+        }
+      ],
+      "now": {
+        "dayOffset": 2,
+        "time": "00:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 30,
+        "exactAverageLevel": 29.8329,
+        "nightsOverTolerance": 0,
+        "nightsCounted": 2,
+        "daysNeverZero": 1,
+        "daysCounted": 2,
+        "averageDailyTotalMilligrams": 102,
+        "daysWithCaffeine": 2
+      }
+    }
+  ]
+}

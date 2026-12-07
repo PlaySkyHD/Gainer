@@ -10,6 +10,7 @@ import '../profile/personal_data_view_model.dart' show formatCaffeineHalfLife;
 import 'caffeine_curve_chart.dart';
 import 'caffeine_history_chart.dart';
 import 'caffeine_history_view_model.dart';
+import 'caffeine_metrics_section.dart';
 import 'nutrition_view_model.dart';
 
 /// Hinweis, der immer unter der Kurve steht.
@@ -116,7 +117,7 @@ class _CaffeineSheetHostState extends State<_CaffeineSheetHost> {
 }
 
 /// Inhalt des Koffein-Sheets: Tagessumme und Restmenge des gewählten Tags,
-/// der wischbare Verlauf ([history]), der
+/// der wischbare Verlauf ([history]) mit seinen Kennzahlen, der
 /// Tageshinweis zur Schlafenszeit, Hinweise, der einklappbare Bereich zur
 /// Schlafwirkung, der Schätzungshinweis und der Weg zu den Einstellungen.
 /// Scrollt bei großer Schrift. [past] markiert einen vergangenen Tag.
@@ -157,6 +158,7 @@ class CaffeineSheet extends StatelessWidget {
               GainerCard(
                 child: CaffeineHistoryChart(history: history, selected: curve),
               ),
+              CaffeineMetricsSection(history: history),
               ..._notes(),
               const SizedBox(height: GainerSpacing.m),
               const CaffeineSleepInfoSection(),

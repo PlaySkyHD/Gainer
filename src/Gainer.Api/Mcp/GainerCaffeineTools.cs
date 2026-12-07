@@ -69,7 +69,15 @@ public sealed class GainerCaffeineTools(
         "day template); withPlannedMilligrams is set only for hours after now and only when such planned entries lie " +
         "in the range, otherwise omitted. A rounded 0 means the caffeine is back at zero. days: per day the total in " +
         "mg, the amount left at bedtime, exceedsToleranceAtBedtime and overDailyLimit (400 mg guideline) as get_caffeine " +
-        "computes them (today without further caffeine, future days with their planned entries). Also the settings in " +
+        "computes them (today without further caffeine, future days with their planned entries). summary: figures over " +
+        "[S, E) with S = max(00:00 of from, 00:00 of the user's first day with caffeine) and E = min(00:00 after " +
+        "through, now), from logged entries up to now only (never planned ones): averageLevelMilligrams (average " +
+        "amount in the body over the interval), nightsOverTolerance of nightsCounted (days from S whose bedtime has " +
+        "passed, rounded amount at bedtime above the tolerance; equal is not above), daysNeverZero of daysCounted " +
+        "(completed days whose rounded amount never reached 0 mg), averageDailyTotalMilligrams (average total of the " +
+        "daysWithCaffeine days with caffeine; null when there are none); summary is missing when the range lies " +
+        "entirely before the first caffeine day or in the future. These are estimates from logged entries, not a " +
+        "personal forecast or a medical assessment; never call amounts too much or unhealthy. Also the settings in " +
         "effect and the note. Always pass on the note: it is an estimate, not a medical statement; never state " +
         "personal minutes of lost sleep. Defaults to the last 7 days through today; at most 31 days; through may lie " +
         "in the future.")]
@@ -91,6 +99,9 @@ public sealed class GainerCaffeineTools(
             hours.Add(Hour(timeline, minute, planned && minute > timeline.NowMinute));
         }
 
+        DateOnly? firstCaffeine = await nutrition.GetFirstCaffeineDateAsync(cancellationToken);
+        CaffeineMetrics? metrics = CaffeineMetrics.Compute(timeline, start, end, firstCaffeine);
+
         var days = new List<CaffeineTimelineDayResult>();
         bool hasCaffeine = false;
         for (DateOnly day = start; day <= end; day = day.AddDays(1))
@@ -107,6 +118,7 @@ public sealed class GainerCaffeineTools(
             hasCaffeine,
             hours,
             days,
+            metrics is null ? null : CaffeineTimelineSummaryResult.From(metrics),
             CaffeineSettingsResult.From(stored),
             EstimateNote);
     }
@@ -178,8 +190,37 @@ public sealed record CaffeineTimelineResult(
     bool HasCaffeine,
     IReadOnlyList<CaffeineTimelineHourResult> Hours,
     IReadOnlyList<CaffeineTimelineDayResult> Days,
+    CaffeineTimelineSummaryResult? Summary,
     CaffeineSettingsResult Settings,
     string Note);
+
+/// <summary>
+/// Figures over the range up to now from logged entries only, as the app shows them under the week and month curve.
+/// <paramref name="AverageDailyTotalMilligrams"/> is null without a day with caffeine.
+/// </summary>
+public sealed record CaffeineTimelineSummaryResult(
+    int AverageLevelMilligrams,
+    int NightsOverTolerance,
+    int NightsCounted,
+    int DaysNeverZero,
+    int DaysCounted,
+    int? AverageDailyTotalMilligrams,
+    int DaysWithCaffeine)
+{
+    /// <summary>The result of computed figures.</summary>
+    public static CaffeineTimelineSummaryResult From(CaffeineMetrics metrics)
+    {
+        ArgumentNullException.ThrowIfNull(metrics);
+        return new CaffeineTimelineSummaryResult(
+            metrics.AverageLevelMilligrams,
+            metrics.NightsOverTolerance,
+            metrics.NightsCounted,
+            metrics.DaysNeverZero,
+            metrics.DaysCounted,
+            metrics.AverageDailyTotalMilligrams,
+            metrics.DaysWithCaffeine);
+    }
+}
 
 /// <summary>
 /// The rounded amount at a full hour (local "HH:mm") without further caffeine and, after now when planned entries lie in
