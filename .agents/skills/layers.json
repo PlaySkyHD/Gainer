@@ -39,7 +39,9 @@
     "code-review": {
       "layer": 1,
       "calls": [],
-      "scripts": []
+      "scripts": [
+        ".agents/skills/code-review/scripts/review_brief.py"
+      ]
     },
     "codebase-design": {
       "layer": 1,

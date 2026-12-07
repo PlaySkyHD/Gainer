@@ -1,0 +1,152 @@
+"""Review brief script of the code-review skill: instruction matching and end-to-end output in a temporary repository."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / ".agents/skills/code-review/scripts/review_brief.py"
+sys.path.insert(0, str(SCRIPT.parent))
+import review_brief  # noqa: E402
+
+GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+           "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
+           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+SKILL_FILE = ".agents/skills/x/SKILL.md"
+DART_FILE = "apps/mobile/lib/a.dart"
+LOW = "low"
+MEDIUM = "medium"
+
+
+def names(paths):
+    return {Path(path).name for path in paths}
+
+
+class InstructionMatchingTests(unittest.TestCase):
+    """Matching against the real .agents/instructions of this repository."""
+
+    def required(self, changed):
+        return names(review_brief.required_instructions(ROOT, changed))
+
+    def test_skill_and_mobile_files_select_their_instructions(self):
+        required = self.required([SKILL_FILE, DART_FILE])
+        self.assertTrue({"agent-config.instructions.md", "mobile.instructions.md",
+                         "code-review.instructions.md", "security.instructions.md"} <= required)
+        self.assertTrue(required.isdisjoint({"backend.instructions.md", "ios.instructions.md",
+                                             "sync.instructions.md"}))
+
+    def test_backend_globs_match_nested_and_top_level_sources(self):
+        self.assertIn("backend.instructions.md", self.required(["src/Gainer.Api/X.cs"]))
+        self.assertIn("backend.instructions.md", self.required(["src/a.cs"]))
+
+    def test_single_star_does_not_cross_directories(self):
+        self.assertTrue(review_brief.glob_regex("src/*.cs").match("src/a.cs"))
+        self.assertFalse(review_brief.glob_regex("src/*.cs").match("src/b/a.cs"))
+
+    def test_frontmatter_paths_with_and_without_quotes(self):
+        text = '---\ndescription: "x"\npaths:\n  - "apps/**"\n  - docs/*.md\nother: y\n---\n# Body\npaths:\n  - "z/**"\n'
+        self.assertEqual(review_brief.frontmatter_paths(text), ["apps/**", "docs/*.md"])
+
+    def test_instruction_without_paths_has_none(self):
+        self.assertIsNone(review_brief.frontmatter_paths("---\ndescription: 'x'\napplyTo: '**'\n---\n# Body\n"))
+
+
+class ReviewBriefEndToEndTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.repo = Path(self.temp.name) / "repo"
+        self.repo.mkdir()
+        shutil.copytree(ROOT / ".agents/instructions", self.repo / ".agents/instructions")
+        (self.repo / "CLAUDE.md").write_text("# x\n")
+        (self.repo / ".claude").mkdir()
+        (self.repo / ".claude/CLAUDE.md").write_text("# x\n")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "base")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        for path in (SKILL_FILE, DART_FILE):
+            (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / path).write_text("x\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "head")
+        self.head = self.git("rev-parse", "HEAD").strip()
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.repo, env={**os.environ, **GIT_ENV}, check=True,
+                              capture_output=True, text=True).stdout
+
+    def run_script(self, *args):
+        env = {**os.environ, **GIT_ENV, "TMPDIR": self.temp.name}
+        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=env,
+                              capture_output=True, text=True, timeout=60)
+
+    def brief(self, base, head, level, *extra):
+        return self.run_script("--base", base, "--head", head, "--level", level, *extra)
+
+    def test_brief_names_shas_files_and_required_paths(self):
+        result = self.brief("HEAD~1", "main", MEDIUM, "--issue", "736")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        brief = result.stdout
+        self.assertIn(f"Lies den vollständigen Diff `git diff {self.base} {self.head}`", brief)
+        for path in (SKILL_FILE, DART_FILE, ".agents/instructions/agent-config.instructions.md",
+                     ".agents/instructions/mobile.instructions.md", ".agents/instructions/code-review.instructions.md",
+                     ".agents/instructions/security.instructions.md", "tools/openspec/node_modules/.bin/openspec"):
+            self.assertIn(path, brief)
+        self.assertNotIn("backend.instructions.md", brief)
+        self.assertIn("`AGENTS.md`: fehlt (geprüft)", brief)
+        self.assertIn("`CLAUDE.md`: vorhanden", brief)
+        self.assertIn("höchstens 5", brief)
+        self.assertIn("#736", brief)
+
+    def test_low_level_requires_reading_every_file_at_head(self):
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"Lies jede Datei der Dateiliste am Head `{self.head}`", result.stdout)
+        self.assertIn(f"gelesen am Head `{self.head}`", result.stdout)
+        self.assertIn("höchstens 3", result.stdout)
+
+    def test_prior_file_content_is_included(self):
+        prior = Path(self.temp.name) / "prior.md"
+        prior.write_text("Befund 1: behoben in abc\n")
+        result = self.brief(self.base, self.head, LOW, "--prior", str(prior))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("## Bisherige Befunde und Antworten", result.stdout)
+        self.assertIn("Befund 1: behoben in abc", result.stdout)
+
+    def test_deleted_file_is_marked(self):
+        self.git("rm", "-q", DART_FILE)
+        self.git("commit", "-q", "-m", "delete")
+        result = self.brief(self.base, "HEAD", LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(DART_FILE, result.stdout)
+        self.git("commit", "-q", "--allow-empty", "-m", "noop")
+        result = self.brief(self.head, "HEAD", LOW)
+        self.assertIn(f"- `{DART_FILE}` (am Head gelöscht, nur im Diff prüfen)", result.stdout)
+
+    def test_unknown_revision_fails(self):
+        result = self.brief("does-not-exist", self.head, MEDIUM)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("does-not-exist", result.stderr)
+
+    def test_option_like_revision_is_not_a_git_argument(self):
+        result = self.run_script("--base=--output=/tmp/x", "--head", self.head, "--level", MEDIUM)
+        self.assertEqual(result.returncode, 1)
+
+    def test_prior_outside_working_and_temp_directories_fails(self):
+        outside = tempfile.TemporaryDirectory(dir=Path.home())
+        self.addCleanup(outside.cleanup)
+        prior = Path(outside.name) / "prior.md"
+        prior.write_text("x\n")
+        result = self.brief(self.base, self.head, LOW, "--prior", str(prior))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("outside the working and temp directories (allowed:", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
