@@ -269,10 +269,9 @@ class _WeekContent extends StatelessWidget {
     final index = selectedDay;
     return [
       Padding(
-        padding: const EdgeInsets.only(
-          left: GainerSpacing.m,
-          right: GainerSpacing.xxs,
-        ),
+        // Schmaler Rand, damit die Spalten neben der Beschriftung 44 pt
+        // breit bleiben (Bildschirm ab 390 pt).
+        padding: const EdgeInsets.only(left: 14, right: 2),
         child: WeekReviewStrip(
           key: const ValueKey('week-review-strip'),
           rows: rows,
@@ -369,10 +368,11 @@ class _SectionBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final children = <Widget>[
       for (final lead in section.leads)
-        // Schlüssel je Kennzahl, nicht je Woche: Fehlt eine Leitzahl in
-        // einer Woche, übernimmt keine andere ihre Skala.
+        // Schlüssel je Kennzahl, nicht je Woche und nicht je Beschriftung:
+        // Fehlt eine Leitzahl, übernimmt keine andere ihre Skala; „1
+        // Trainingstag“ und „3 Trainingstage“ behalten dieselbe.
         _Lead(
-          key: ValueKey('week-review-lead-${lead.label}'),
+          key: ValueKey('week-review-lead-${lead.id}'),
           lead: lead,
           fillFromZero: fillFromZero,
         ),
@@ -487,9 +487,10 @@ class _Row extends StatelessWidget {
 /// Zeile eines Abschnitts; ohne [value] eine Textzeile.
 typedef WeekReviewRow = ({String label, String? value});
 
-/// Leitzahl eines Abschnitts; [progress] ist der Anteil am Ziel, ohne Ziel
-/// null (keine Skala).
+/// Leitzahl eines Abschnitts; [id] bleibt über Wochen gleich (Schlüssel der
+/// Skala), [progress] ist der Anteil am Ziel, ohne Ziel null (keine Skala).
 typedef WeekReviewLead = ({
+  String id,
   String value,
   String label,
   String? detail,
@@ -558,6 +559,7 @@ List<WeekReviewLead> _trainingLeads(WeekReviewTraining? t) {
   if (t == null) return const [];
   return [
     (
+      id: 'training-days',
       value: weekReviewRatio(t.trainingDays, t.weeklyGoal),
       label: t.trainingDays == 1 ? 'Trainingstag' : 'Trainingstage',
       detail: null,
@@ -610,6 +612,7 @@ List<WeekReviewLead> _nutritionLeads(WeekReviewNutrition? n) {
   return [
     if (n.caloriesTargetDays > 0)
       (
+        id: 'calories',
         value: weekReviewRatio(n.caloriesHitDays, n.caloriesTargetDays),
         label: 'Kalorienziel getroffen',
         detail: null,
@@ -617,6 +620,7 @@ List<WeekReviewLead> _nutritionLeads(WeekReviewNutrition? n) {
       ),
     if (n.proteinTargetDays > 0)
       (
+        id: 'protein',
         value: weekReviewRatio(n.proteinHitDays, n.proteinTargetDays),
         label: 'Proteinziel getroffen',
         detail: null,
@@ -639,6 +643,7 @@ List<WeekReviewLead> _weightLeads(WeekReviewWeight? w, WeightUnit unit) {
   if (w == null) return const [];
   return [
     (
+      id: 'weight',
       value: formatStatisticsWeight(w.averageWeightKg, unit),
       label: 'Ø Gewicht',
       detail: switch (w.changeKg) {
@@ -663,6 +668,7 @@ List<WeekReviewLead> _cardioLeads(WeekReviewCardio? c, int targetMinutes) {
   if (c == null) return const [];
   return [
     (
+      id: 'cardio',
       value: '${_number(c.targetMinutes)} / ${_number(targetMinutes)} min',
       label: 'im Zielbereich',
       detail: null,
@@ -690,6 +696,7 @@ List<WeekReviewLead> _averageLeads(
   if (average == null) return const [];
   return [
     (
+      id: label,
       value: '${_number(average.average)}$suffix',
       label: label,
       detail: null,

@@ -4,6 +4,7 @@ import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/training_statistics.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_sheet.dart';
+import 'package:gainer_mobile/ui/features/week_review/week_review_strip.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_visuals.dart';
 
 final _monday = LocalDay(2026, 11, 23);
@@ -382,5 +383,45 @@ void main() {
     expect(sections[2].leads.single.detail, '↓ −0,4 kg zur Vorwoche');
     expect(sections[3].leads, isEmpty);
     expect(sections[3].rows, isEmpty);
+  });
+
+  group('weekReviewStripStacked', () {
+    // „Kalorien“ ist in Geist 12 pt 44,5 pt breit. Sheet-Inhalt bei 390 pt
+    // Bildschirm: 390 − 2 × 8 Sheet-Rand − 14 − 2 Streifenrand = 358 pt.
+    bool stacked(double width, {double scale = 1, bool interactive = true}) =>
+        weekReviewStripStacked(
+          width: width,
+          labelWidth: 45,
+          textScale: scale,
+          interactive: interactive,
+        );
+
+    test('390-pt-Telefon: Beschriftung links, Spalten ≥ 44 pt', () {
+      expect(stacked(358), isFalse);
+      expect(stacked(358, scale: 1.5), isFalse);
+    });
+
+    test('über Textgröße 1,5 immer über der Zeile', () {
+      expect(stacked(600, scale: 1.6), isTrue);
+      expect(stacked(600, scale: 1.6, interactive: false), isTrue);
+    });
+
+    test('schmales Gerät: tippbare Spalten stapeln, die Karte nicht', () {
+      expect(stacked(343), isTrue);
+      expect(stacked(300, interactive: false), isFalse);
+    });
+  });
+
+  test('Leitzahl Training behält ihre Kennung bei 1 und 3 Tagen', () {
+    String idOf(int days) => weekReviewSections(
+      WeekReview(
+        weekStart: _monday,
+        training: _training(trainingDays: days),
+      ),
+      unit: WeightUnit.kg,
+      cardioTargetMinutes: 150,
+    ).first.leads.single.id;
+
+    expect(idOf(1), idOf(3));
   });
 }

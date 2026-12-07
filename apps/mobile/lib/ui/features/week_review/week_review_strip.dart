@@ -2,14 +2,29 @@ import 'package:flutter/cupertino.dart';
 
 import '../../core/theme.dart';
 import '../training/training_heatmap_card.dart' show trainingHeatmapColor;
-import 'week_review_tiles.dart' show weekReviewStacked;
+import 'week_review_tiles.dart' show weekReviewStackedTextScale;
 import 'week_review_visuals.dart';
 
 /// Kantenlänge einer Zelle; wächst nicht mit der Schrift.
 const _cell = 18.0;
 
-/// Abstand zwischen Zeilenbeschriftung und Zellen.
-const _labelGap = GainerSpacing.xs;
+/// Abstand zwischen Zeilenbeschriftung und Zellen; knapp, damit die
+/// Spalten im Sheet ab 390 pt Bildschirmbreite 44 pt breit bleiben.
+const _labelGap = GainerSpacing.xxs;
+
+/// Stehen die Zeilenbeschriftungen über den Zeilen statt links? Ja über
+/// Textskalierung 1,5 und bei tippbaren Spalten, die neben der Beschriftung
+/// schmaler als 44 pt würden.
+bool weekReviewStripStacked({
+  required double width,
+  required double labelWidth,
+  required double textScale,
+  required bool interactive,
+}) {
+  if (textScale > weekReviewStackedTextScale) return true;
+  final columns = (width - labelWidth - _labelGap) / 7;
+  return interactive && columns < GainerSizes.minHit;
+}
 
 /// Tagesstreifen Montag bis Sonntag: Zeilen mit Beschriftung links (ab
 /// Textskalierung > 1,5 oder zu schmalen Spalten darüber) und Zellen in
@@ -42,10 +57,12 @@ class WeekReviewStrip extends StatelessWidget {
     final labelWidth = _labelWidth(labelStyle, scaler);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = (constraints.maxWidth - labelWidth - _labelGap) / 7;
-        final stacked =
-            weekReviewStacked(context) ||
-            (onSelect != null && columns < GainerSizes.minHit);
+        final stacked = weekReviewStripStacked(
+          width: constraints.maxWidth,
+          labelWidth: labelWidth,
+          textScale: scaler.scale(1),
+          interactive: onSelect != null,
+        );
         final inset = stacked ? 0.0 : labelWidth + _labelGap;
         final grid = ExcludeSemantics(
           child: _Grid(
