@@ -38,7 +38,7 @@ Map<String, Object?> _fixture(String name) =>
             .singleWhere((item) => item['name'] == name)['expected']!
         as Map<String, Object?>;
 
-final _targets = NutritionTargetVersion(
+final _targets = const NutritionTargetVersion(
   targetVersionId: '00000000-0000-4000-8000-000000000071',
   name: 'Ziele',
   category: NutritionTargetCategory.custom,
@@ -52,7 +52,7 @@ final _targets = NutritionTargetVersion(
   proteinPercent: null,
   carbohydratePercent: null,
   fatPercent: null,
-  restDay: const NutritionDayTarget(
+  restDay: NutritionDayTarget(
     inputMode: NutritionTargetInputMode.percent,
     kilocalories: 2200,
     proteinGrams: 165,

@@ -118,7 +118,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.drag(
-      find.byKey(ValueKey('nutrition-entry-$entryId')),
+      find.byKey(const ValueKey('nutrition-entry-$entryId')),
       const Offset(-500, 0),
     );
     await tester.pumpAndSettle();
@@ -168,7 +168,7 @@ void main() {
         CupertinoApp(home: NutritionScreen(viewModel: viewModel)),
       );
       await tester.pumpAndSettle();
-      final row = find.byKey(ValueKey('nutrition-entry-$entryId'));
+      final row = find.byKey(const ValueKey('nutrition-entry-$entryId'));
       await tester.ensureVisible(row);
       await tester.tap(row);
       await tester.pumpAndSettle();
@@ -973,12 +973,12 @@ void main() {
       [],
       online: _EstimateOnline([
         component('Pizza Margherita', 350, 890, 3.5),
-        NutritionEstimateComponent(
+        const NutritionEstimateComponent(
           name: 'Reis',
           amountGrams: 200,
-          totals: const NutritionTotals(kilocalories: 260),
+          totals: NutritionTotals(kilocalories: 260),
           confidence: 'medium',
-          dataGaps: const [],
+          dataGaps: [],
           sourceUrl: 'https://www.fddb.info/db/de/lebensmittel/reis/index.html',
         ),
       ]),
@@ -1131,14 +1131,11 @@ void main() {
   ) async {
     final harness = await _pumpDiary(tester, []);
     await harness.viewModel.addFood(
-      NutritionFood(
+      const NutritionFood(
         name: 'Ei, Größe M',
         brand: null,
-        per100Grams: const NutritionTotals(kilocalories: 155),
-        source: const NutritionSource(
-          provider: 'Open Food Facts',
-          basisGrams: 100,
-        ),
+        per100Grams: NutritionTotals(kilocalories: 155),
+        source: NutritionSource(provider: 'Open Food Facts', basisGrams: 100),
         pieceGrams: 50,
       ),
       amountGrams: 50,

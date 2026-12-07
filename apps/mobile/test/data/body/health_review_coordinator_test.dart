@@ -263,7 +263,7 @@ void main() {
 
   test('day collision asks for a decision; replacement preserves other check-in fields', () async {
     await body.saveCheckIn(
-      DailyCheckInInput(
+      const DailyCheckInInput(
         localDate: '2026-10-12',
         weightKg: 70,
         caloriesKcal: 2100,

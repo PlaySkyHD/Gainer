@@ -16,7 +16,7 @@ import '../training/training_test_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000008';
 
-final _version = NutritionTargetVersion(
+final _version = const NutritionTargetVersion(
   targetVersionId: '00000000-0000-4000-8000-000000000061',
   name: 'Ziele',
   category: NutritionTargetCategory.custom,
@@ -30,7 +30,7 @@ final _version = NutritionTargetVersion(
   proteinPercent: null,
   carbohydratePercent: null,
   fatPercent: null,
-  restDay: const NutritionDayTarget(
+  restDay: NutritionDayTarget(
     inputMode: NutritionTargetInputMode.percent,
     kilocalories: 2200,
     proteinGrams: 165,

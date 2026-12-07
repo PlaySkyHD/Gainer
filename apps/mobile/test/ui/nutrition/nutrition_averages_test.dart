@@ -41,7 +41,7 @@ Future<NutritionRepository> seededRepository({
     await repository.saveTargetSchedule(
       NutritionTargetSchedule(
         versions: [
-          NutritionTargetVersion(
+          const NutritionTargetVersion(
             targetVersionId: '00000000-0000-4000-8000-000000000060',
             name: 'Erhalt',
             category: NutritionTargetCategory.maintenance,

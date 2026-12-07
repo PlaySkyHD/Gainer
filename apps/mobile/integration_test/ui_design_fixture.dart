@@ -166,7 +166,7 @@ Future<UiDesignFixture> createUiDesignFixture({
       name: 'Ganzkörper A',
       previousValueSource: PreviousValueSource.exercise,
       entries: [
-        PlanEntry(
+        const PlanEntry(
           entryId: 'plan-entry-1',
           exerciseId: '00000000-0000-4000-8000-000000000004',
           workingSets: 3,
@@ -268,7 +268,7 @@ Future<UiDesignFixture> createUiDesignFixture({
       platform: native,
       accountId: _accountId,
       currentSessionIdentity: () =>
-          HealthSessionIdentity(accountId: _accountId, generation: 1),
+          const HealthSessionIdentity(accountId: _accountId, generation: 1),
     ),
     trainingPreferences: trainingLog.preferences,
   );

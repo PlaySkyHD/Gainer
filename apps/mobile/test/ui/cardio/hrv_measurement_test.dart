@@ -157,7 +157,7 @@ void main() {
 
     test('mit heutigem Check-in wird dieser korrigiert', () async {
       await body.saveCheckIn(
-        DailyCheckInInput(
+        const DailyCheckInInput(
           localDate: '2026-10-19',
           weightKg: 71,
           caloriesKcal: null,

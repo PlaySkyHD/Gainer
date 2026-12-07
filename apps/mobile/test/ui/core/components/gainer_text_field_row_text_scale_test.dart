@@ -41,9 +41,9 @@ void main() {
       await tester.pumpWidget(
         componentHarness(
           textScale: scale,
-          child: SingleChildScrollView(
+          child: const SingleChildScrollView(
             child: Column(
-              children: const [
+              children: [
                 GainerTextFieldRow(
                   label: 'Gewicht pro Stück',
                   unit: 'kg',

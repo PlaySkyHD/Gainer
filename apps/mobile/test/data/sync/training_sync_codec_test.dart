@@ -615,12 +615,12 @@ void main() {
     });
 
     test('custom exercise update sends muscle keys', () {
-      final exercise = CatalogExercise(
+      final exercise = const CatalogExercise(
         id: _exerciseId,
         name: 'Schrägbankdrücken',
         exerciseType: ExerciseKind.strength,
-        primaryMuscles: const [Muscle.chest],
-        secondaryMuscles: const [Muscle.triceps, Muscle.frontDelts],
+        primaryMuscles: [Muscle.chest],
+        secondaryMuscles: [Muscle.triceps, Muscle.frontDelts],
         isBase: false,
       ).toJson();
       final payload =
@@ -641,7 +641,7 @@ void main() {
     });
 
     test('custom exercise archive sends id and base version only', () {
-      final exercise = CatalogExercise(
+      final exercise = const CatalogExercise(
         id: _exerciseId,
         name: 'Rudern',
         exerciseType: ExerciseKind.strength,
@@ -665,7 +665,7 @@ void main() {
 
     test('merge sends source version and target id', () {
       final body = {
-        ...CatalogExercise(
+        ...const CatalogExercise(
           id: _exerciseId,
           name: 'Rudern',
           exerciseType: ExerciseKind.strength,

@@ -17,12 +17,12 @@ MobilityEntry _entry(String id, {int seconds = 30, bool perSide = false}) =>
       perSide: perSide,
     );
 
-final _bench = CatalogExercise(
+final _bench = const CatalogExercise(
   id: 'bench',
   name: 'Bankdrücken',
   exerciseType: ExerciseKind.strength,
-  primaryMuscles: const [Muscle.chest],
-  secondaryMuscles: const [Muscle.triceps],
+  primaryMuscles: [Muscle.chest],
+  secondaryMuscles: [Muscle.triceps],
   isBase: false,
 );
 

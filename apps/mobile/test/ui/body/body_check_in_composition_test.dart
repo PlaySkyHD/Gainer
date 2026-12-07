@@ -232,7 +232,7 @@ void main() {
   ) async {
     final h = _harness(tester, FakeHealthPlatform());
     await h.repository.saveCheckIn(
-      DailyCheckInInput(
+      const DailyCheckInInput(
         localDate: '2026-10-12',
         weightKg: 80,
         bodyFatPercent: 15,

@@ -32,7 +32,7 @@ void main() {
   });
 
   Future<void> storeFullCheckIn() => repository.saveCheckIn(
-    DailyCheckInInput(
+    const DailyCheckInInput(
       localDate: '2026-10-24',
       weightKg: 82,
       caloriesKcal: 2400,
@@ -67,7 +67,7 @@ void main() {
     await repository.updateSteps(localDate: '2026-10-24', steps: 12000);
 
     await repository.saveCheckIn(
-      DailyCheckInInput(
+      const DailyCheckInInput(
         localDate: '2026-10-24',
         weightKg: 81.5,
         steps: readByEditor,
