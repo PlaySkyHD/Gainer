@@ -52,9 +52,49 @@ public sealed class WeekReviewFixtureTests
                 ? new JsonObject { ["averageMilliliters"] = water.Average, ["days"] = water.Days }
                 : null,
             ["summary"] = Array(WeekReviewText.Summary(review, unit)),
+            ["days"] = new JsonArray(review.Days.Select(day => (JsonNode)Day(day)).ToArray()),
         };
         AssertJsonMatches(caseName, expected, actual);
+        AssertDaysMatchTheWeek(review);
     }
+
+    [TestMethod]
+    public void FixtureHasTheAlgorithmVersion()
+    {
+        using JsonDocument fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", FileName)));
+        Assert.AreEqual(WeekReviewCalculator.AlgorithmVersion, fixture.RootElement.GetProperty("algorithmVersion").GetString());
+    }
+
+    /// <summary>The days add up to the week: training days, target days, step days and logged days.</summary>
+    private static void AssertDaysMatchTheWeek(WeekReview review)
+    {
+        IReadOnlyList<WeekReviewDay> days = review.Days;
+        Assert.HasCount(7, days);
+        Assert.AreSequenceEqual(
+            Enumerable.Range(0, 7).Select(review.WeekStart.AddDays).ToArray(),
+            days.Select(day => day.Date).ToArray());
+        Assert.AreEqual(review.Training?.TrainingDays ?? 0, days.Count(day => day.Workouts > 0));
+        Assert.AreEqual(review.Training?.Workouts ?? 0, days.Sum(day => day.Workouts));
+        Assert.AreEqual(review.Nutrition?.LoggedDays ?? 0, days.Count(day => day.Kilocalories is not null));
+        Assert.AreEqual(review.Nutrition?.CaloriesHitDays ?? 0, days.Count(day => day.Calories == WeekReviewTargetStatus.Hit));
+        Assert.AreEqual(review.Nutrition?.CaloriesTargetDays ?? 0, days.Count(day => day.Calories is WeekReviewTargetStatus.Hit or WeekReviewTargetStatus.Missed));
+        Assert.AreEqual(review.Nutrition?.ProteinHitDays ?? 0, days.Count(day => day.Protein == WeekReviewTargetStatus.Hit));
+        Assert.AreEqual(review.Nutrition?.ProteinTargetDays ?? 0, days.Count(day => day.Protein is WeekReviewTargetStatus.Hit or WeekReviewTargetStatus.Missed));
+        Assert.AreEqual(review.Steps?.Days ?? 0, days.Count(day => day.Steps is not null));
+        Assert.AreEqual(review.Cardio is not null, days.Any(day => day.CardioMinutes is not null));
+    }
+
+    private static JsonObject Day(WeekReviewDay day) => new()
+    {
+        ["date"] = Iso(day.Date),
+        ["workouts"] = day.Workouts,
+        ["kilocalories"] = day.Kilocalories,
+        ["proteinGrams"] = day.ProteinGrams,
+        ["calories"] = day.Calories is { } calories ? Camel(calories.ToString()) : null,
+        ["protein"] = day.Protein is { } protein ? Camel(protein.ToString()) : null,
+        ["steps"] = day.Steps,
+        ["cardioMinutes"] = day.CardioMinutes,
+    };
 
     [TestMethod]
     public void WeekMustStartOnMonday()

@@ -1,5 +1,5 @@
 {
-  "algorithmVersion": "week-review-v1",
+  "algorithmVersion": "week-review-v2",
   "rules": [
     "Woche: weekStart (Montag) bis weekStart + 6 (weekEnd), lokale Kalendertage in timeZone; Vorwoche weekStart − 7 bis weekStart − 1. Lokaler Tag eines Trainings oder einer Cardio-Einheit = Datum von startedAtUtc in timeZone. Jeder Bereich ist null, wenn die Woche dort keine Daten hat; hasData = mindestens ein Bereich nicht null.",
     "Training: gezählte Trainings (endedAtUtc gesetzt, deletedAtUtc null) der Woche, alle Übungen vom Typ strength. trainingDays = verschiedene lokale Tage; sets und volumeKg nach training-trends.json ohne Aufwärmsätze; previousVolumeKg ebenso für die Vorwoche. volumeChangePercent = (volumeKg − previousVolumeKg) × 100 / previousVolumeKg, auf ganze Zahl gerundet (Hälfte weg von null); null bei previousVolumeKg 0. weeklyGoal wird durchgereicht.",
@@ -8,6 +8,7 @@
     "Gewicht: Check-ins mit weightKg > 0, je Tag der höchste. averageWeightKg = Mittel der Woche, changeKg = averageWeightKg − Mittel der Vorwoche (null, wenn eines fehlt), weighInDays = Tage mit Gewicht. goal: das Körperziel mit startDate ≤ weekEnd und (endedDate null oder endedDate > weekEnd), bei mehreren das mit dem spätesten startDate; Ergebnis von body-goal-progress-v1 für weekEnd aus allen Check-in-Gewichten; null ohne solches Ziel. maintain = Art maintain oder Start gleich Ziel.",
     "Cardio: nicht gelöschte Einheiten der Woche; totalMinutes = (Summe von endedAtUtc − startedAtUtc in Sekunden + 30) ganzzahlig / 60, targetMinutes ebenso aus der Summe von timeInZoneSeconds (cardio-analysis.json).",
     "Schritte: je Tag der höhere Wert aus dailyActivity und Check-in-steps, 0 ist ein Wert. Wasser: je Tag die Menge, 0 ist ein Wert.",
+    "Tage (days): genau 7 Einträge weekStart bis weekEnd, auch ohne Daten. date = lokaler Tag. workouts = Trainingseinträge des Tages wie training.workouts (0 = kein Training). kilocalories und proteinGrams = Summen des erfassten Tages, ganzzahlig (Hälfte weg von null); null ohne Eintrag bzw. ohne Proteinangabe. calories und protein = hit, missed oder noTarget nach denselben Regeln wie caloriesHitDays/proteinHitDays (Tag ohne Ziel bzw. Proteinziel ≤ 0: noTarget; fehlendes Protein bei Ziel: missed); null ohne Eintrag. steps = höherer Wert aus dailyActivity und Check-in, 0 ist ein Wert, null ohne Wert. cardioMinutes = (Summe der Sekunden der nicht gelöschten Einheiten mit diesem lokalen Starttag + 30) ganzzahlig / 60, null ohne Einheit; die Summe über die Tage darf wegen Rundung je Tag von cardio.totalMinutes abweichen. Konsistenz: Tage mit workouts > 0 = trainingDays, calories hit = caloriesHitDays, calories hit oder missed = caloriesTargetDays (Protein ebenso), steps nicht null = steps.days, kilocalories nicht null = loggedDays.",
     "Rundung: averageKilocalories, averageProteinGrams, averageSteps, averageMilliliters ganzzahlig, Hälfte weg von null. Übrige Zahlen werden auf 2 Nachkommastellen verglichen.",
     "Sätze (summary; Minus U+2212; Zahlen ohne Tausenderpunkt, Dezimalkomma, Gewicht ohne Nachkommanull, z. B. −1 kg): 1. Training: '{n} von {Ziel} Trainingstagen' (Ziel 1: 'Trainingstag'), ohne Ziel '{n} Trainingstage' (1: '1 Trainingstag'); dann ', Volumen +x %' / ', Volumen −x %' / ', Volumen wie Vorwoche' (nur mit Änderung); dann ', 1 neuer Rekord' / ', k neue Rekorde' (k ≥ 1); Punkt.",
     "2. Ernährung: 'Kalorienziel an x von y Tagen' (y ≥ 1), sonst '{n} von 7 Tagen erfasst'; dann ', Protein an x von y' (y ≥ 1); Punkt.",
@@ -481,6 +482,78 @@
           "3 von 3 Trainingstagen, Volumen +8 %, 1 neuer Rekord.",
           "Kalorienziel an 4 von 6 Tagen, Protein an 5 von 6.",
           "Gewicht −0,3 kg zur Vorwoche, auf Kurs."
+        ],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 1,
+            "kilocalories": 2200,
+            "proteinGrams": 135,
+            "calories": "hit",
+            "protein": "hit",
+            "steps": 8000,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 0,
+            "kilocalories": 1800,
+            "proteinGrams": 135,
+            "calories": "hit",
+            "protein": "missed",
+            "steps": 9500,
+            "cardioMinutes": 45
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 1,
+            "kilocalories": 1700,
+            "proteinGrams": 130,
+            "calories": "hit",
+            "protein": "hit",
+            "steps": 0,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": 2500,
+            "proteinGrams": 160,
+            "calories": "missed",
+            "protein": "hit",
+            "steps": 7001,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 1,
+            "kilocalories": 2050,
+            "proteinGrams": 150,
+            "calories": "hit",
+            "protein": "hit",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": 2000,
+            "proteinGrams": 140,
+            "calories": "missed",
+            "protein": "hit",
+            "steps": null,
+            "cardioMinutes": 61
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          }
         ]
       }
     },
@@ -627,6 +700,78 @@
         "summary": [
           "1 Trainingstag.",
           "5 von 7 Tagen erfasst."
+        ],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 1,
+            "kilocalories": 2000,
+            "proteinGrams": 100,
+            "calories": "noTarget",
+            "protein": "noTarget",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 0,
+            "kilocalories": 2100,
+            "proteinGrams": null,
+            "calories": "noTarget",
+            "protein": "noTarget",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": 2200,
+            "proteinGrams": 101,
+            "calories": "noTarget",
+            "protein": "noTarget",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 0,
+            "kilocalories": 1900,
+            "proteinGrams": 100,
+            "calories": "noTarget",
+            "protein": "noTarget",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": 2300,
+            "proteinGrams": 100,
+            "calories": "noTarget",
+            "protein": "noTarget",
+            "steps": null,
+            "cardioMinutes": null
+          }
         ]
       }
     },
@@ -764,6 +909,78 @@
         "summary": [
           "1 von 1 Trainingstag, Volumen −9 %.",
           "Gewicht unverändert zur Vorwoche, stabil."
+        ],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 1,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          }
         ]
       }
     },
@@ -958,6 +1175,78 @@
         "summary": [
           "2 Trainingstage, Volumen +140 %, 3 neue Rekorde.",
           "Gewicht −1,1 lbs zur Vorwoche."
+        ],
+        "days": [
+          {
+            "date": "2026-10-19",
+            "workouts": 1,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": 30
+          },
+          {
+            "date": "2026-10-20",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-10-21",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-10-22",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-10-23",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-10-24",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-10-25",
+            "workouts": 1,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          }
         ]
       }
     },
@@ -1046,6 +1335,78 @@
         "water": null,
         "summary": [
           "Körperziel: zu wenig Messungen."
+        ],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": 5000,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": 5001,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          }
         ]
       }
     },
@@ -1097,7 +1458,323 @@
         },
         "steps": null,
         "water": null,
-        "summary": []
+        "summary": [],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": 20
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "tageswerte",
+      "description": "Tageswerte: zwei Trainings am Dienstag (ein Trainingstag, Gleichstand kein Rekord); Ziel erst ab Mittwoch, Montag ohne Ziel (noTarget); kcal 1950,5 und Protein 120,5 runden weg von null, 2300,4 kcal ab; Donnerstag ohne Proteinangabe bei Proteinziel (missed); Schritte 0 aus dem Check-in sind ein Wert, Sonntag der höhere aus Tagesaktivität und Check-in; zwei Cardio-Einheiten am Freitag (1.840 s, 31 min), am Samstag genau 30 s (1 min), Tagesminuten zusammen 32 gegenüber 31 in der Woche.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "kg",
+      "weeklyGoal": null,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-11-24T06:00:00Z",
+          "endedAtUtc": "2026-11-24T07:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-11-24T17:00:00Z",
+          "endedAtUtc": "2026-11-24T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "nutritionTargets": [
+        {
+          "effectiveFrom": "2026-11-25",
+          "effectiveUntil": null,
+          "kilocalories": 2000,
+          "proteinGrams": 150
+        }
+      ],
+      "nutritionDays": [
+        {
+          "localDate": "2026-11-23",
+          "dayKind": "training",
+          "totals": {
+            "kilocalories": 2100,
+            "proteinGrams": 120.5
+          }
+        },
+        {
+          "localDate": "2026-11-25",
+          "dayKind": "training",
+          "totals": {
+            "kilocalories": 1950.5,
+            "proteinGrams": 135
+          }
+        },
+        {
+          "localDate": "2026-11-26",
+          "dayKind": "training",
+          "totals": {
+            "kilocalories": 2300.4
+          }
+        }
+      ],
+      "checkIns": [
+        {
+          "localDate": "2026-11-28",
+          "steps": 0
+        },
+        {
+          "localDate": "2026-11-29",
+          "steps": 4500
+        }
+      ],
+      "bodyGoals": [],
+      "cardioSessions": [
+        {
+          "startedAtUtc": "2026-11-27T08:00:00Z",
+          "endedAtUtc": "2026-11-27T08:20:20Z",
+          "timeInZoneSeconds": 600
+        },
+        {
+          "startedAtUtc": "2026-11-27T17:00:00Z",
+          "endedAtUtc": "2026-11-27T17:10:20Z",
+          "timeInZoneSeconds": 0
+        },
+        {
+          "startedAtUtc": "2026-11-28T10:00:00Z",
+          "endedAtUtc": "2026-11-28T10:00:30Z",
+          "timeInZoneSeconds": 0
+        }
+      ],
+      "dailyActivity": [
+        {
+          "localDate": "2026-11-27",
+          "steps": 6000
+        },
+        {
+          "localDate": "2026-11-29",
+          "steps": 4000
+        }
+      ],
+      "water": [],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": true,
+        "training": {
+          "trainingDays": 1,
+          "weeklyGoal": null,
+          "workouts": 2,
+          "sets": 2,
+          "volumeKg": 1200,
+          "previousVolumeKg": 0,
+          "volumeChangePercent": null,
+          "records": []
+        },
+        "nutrition": {
+          "loggedDays": 3,
+          "averageKilocalories": 2117,
+          "averageProteinGrams": 128,
+          "caloriesHitDays": 1,
+          "caloriesTargetDays": 2,
+          "proteinHitDays": 1,
+          "proteinTargetDays": 2
+        },
+        "weight": null,
+        "cardio": {
+          "sessions": 3,
+          "totalMinutes": 31,
+          "targetMinutes": 10
+        },
+        "steps": {
+          "averageSteps": 3500,
+          "days": 3
+        },
+        "water": null,
+        "summary": [
+          "1 Trainingstag.",
+          "Kalorienziel an 1 von 2 Tagen, Protein an 1 von 2."
+        ],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 0,
+            "kilocalories": 2100,
+            "proteinGrams": 121,
+            "calories": "noTarget",
+            "protein": "noTarget",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 2,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 0,
+            "kilocalories": 1951,
+            "proteinGrams": 135,
+            "calories": "hit",
+            "protein": "hit",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": 2300,
+            "proteinGrams": null,
+            "calories": "missed",
+            "protein": "missed",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": 6000,
+            "cardioMinutes": 31
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": 0,
+            "cardioMinutes": 1
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": 4500,
+            "cardioMinutes": null
+          }
+        ]
       }
     },
     {
@@ -1215,7 +1892,79 @@
         "cardio": null,
         "steps": null,
         "water": null,
-        "summary": []
+        "summary": [],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          }
+        ]
       }
     }
   ]

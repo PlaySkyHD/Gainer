@@ -211,6 +211,23 @@ typedef WeekReviewCardio = ({
 
 typedef WeekReviewAverage = ({int average, int days});
 
+/// Ob ein erfasster Tag sein Ziel traf; [noTarget], wenn er keines hat.
+enum WeekReviewTargetStatus { hit, missed, noTarget }
+
+/// Werte eines lokalen Tages der Woche; ein fehlender Wert ist null, nie 0.
+/// [workouts] zählt wie `training.workouts` (0 = kein Training), [steps] ist
+/// der höhere Wert aus Tagesaktivität und Check-in (0 ist ein Wert).
+typedef WeekReviewDay = ({
+  LocalDay date,
+  int workouts,
+  int? kilocalories,
+  int? proteinGrams,
+  WeekReviewTargetStatus? calories,
+  WeekReviewTargetStatus? protein,
+  int? steps,
+  int? cardioMinutes,
+});
+
 /// Abgeschlossene Woche; jeder Bereich ist ohne Daten null, nie 0.
 final class WeekReview {
   const WeekReview({
@@ -221,9 +238,10 @@ final class WeekReview {
     this.cardio,
     this.steps,
     this.water,
+    this.days = const [],
   });
 
-  static const algorithmVersion = 'week-review-v1';
+  static const algorithmVersion = 'week-review-v2';
 
   final LocalDay weekStart;
   final WeekReviewTraining? training;
@@ -232,6 +250,9 @@ final class WeekReview {
   final WeekReviewCardio? cardio;
   final WeekReviewAverage? steps;
   final WeekReviewAverage? water;
+
+  /// Sieben Tage Montag bis Sonntag, auch ohne Daten.
+  final List<WeekReviewDay> days;
 
   LocalDay get weekEnd => weekStart.addDays(6);
 
@@ -244,26 +265,133 @@ final class WeekReview {
       water != null;
 }
 
-/// Wochenrückschau nach `week-review-v1`; eine reine Funktion. Der Server
+/// Wochenrückschau nach `week-review-v2`; eine reine Funktion. Der Server
 /// rechnet dasselbe in `WeekReview.cs`, beide gegen
 /// `contracts/fixtures/week-review.json`.
 WeekReview computeWeekReview(WeekReviewInput input) {
   if (input.weekStart.weekday != DateTime.monday) {
     throw ArgumentError.value(input.weekStart, 'weekStart', 'Kein Montag.');
   }
+  final training = _trainingData(input);
+  final logged = _loggedDays(input);
+  final steps = _valuePerDay([
+    ...input.dailySteps,
+    for (final checkIn in input.checkIns)
+      if (checkIn.steps case final steps?)
+        (date: checkIn.localDate, value: steps),
+  ], input.weekStart);
   return WeekReview(
     weekStart: input.weekStart,
-    training: _training(input),
-    nutrition: _nutrition(input),
+    training: _training(input, training),
+    nutrition: _nutrition(logged),
     weight: _weight(input),
     cardio: _cardio(input),
-    steps: _average([
-      ...input.dailySteps,
-      for (final checkIn in input.checkIns)
-        if (checkIn.steps case final steps?)
-          (date: checkIn.localDate, value: steps),
-    ], input.weekStart),
-    water: _average(input.water, input.weekStart),
+    steps: _average(steps),
+    water: _average(_valuePerDay(input.water, input.weekStart)),
+    days: _days(input, training, logged, steps),
+  );
+}
+
+/// Gezählte Trainings, Gewichte und Verlaufseinträge; gemeinsam für den
+/// Bereich Training und die Tage.
+typedef _TrainingData = ({
+  List<Workout> counted,
+  List<Workout> week,
+  List<DailyCheckIn> checkIns,
+  List<WorkoutTrendEntry> entries,
+});
+
+/// Erfasster Ernährungstag mit dem Status von Kalorien und Protein;
+/// gemeinsam für den Bereich Ernährung und die Tage.
+typedef _LoggedDay = ({
+  NutritionDay day,
+  WeekReviewTargetStatus calories,
+  WeekReviewTargetStatus protein,
+});
+
+_TrainingData _trainingData(WeekReviewInput input) {
+  final counted = input.workouts.where(isCountedWorkout).toList();
+  final week = [
+    for (final workout in counted)
+      if (_inWeek(input.dayOf(workout.startedAtUtc), input.weekStart)) workout,
+  ];
+  if (week.isEmpty) {
+    return (
+      counted: counted,
+      week: week,
+      checkIns: const [],
+      entries: const [],
+    );
+  }
+  final checkIns = _weighed(input.checkIns);
+  return (
+    counted: counted,
+    week: week,
+    checkIns: checkIns,
+    entries: workoutTrendEntries(
+      counted,
+      checkIns: checkIns,
+      catalog: input.catalog,
+      includeWarmups: false,
+      dayOf: input.dayOf,
+    ),
+  );
+}
+
+List<WeekReviewDay> _days(
+  WeekReviewInput input,
+  _TrainingData training,
+  List<_LoggedDay> logged,
+  Map<String, int> steps,
+) {
+  final workouts = <String, int>{};
+  for (final entry in training.entries) {
+    if (!_inWeek(entry.day, input.weekStart)) continue;
+    final key = entry.day.toIso();
+    workouts[key] = (workouts[key] ?? 0) + 1;
+  }
+  final seconds = <String, int>{};
+  for (final session in _weekSessions(input)) {
+    final key = input.dayOf(session.startedAtUtc).toIso();
+    seconds[key] = (seconds[key] ?? 0) + _seconds(session);
+  }
+  final nutrition = {for (final item in logged) item.day.localDate: item};
+  return [
+    for (var offset = 0; offset < 7; offset++)
+      _day(
+        input.weekStart.addDays(offset),
+        workouts: workouts,
+        nutrition: nutrition,
+        steps: steps,
+        seconds: seconds,
+      ),
+  ];
+}
+
+WeekReviewDay _day(
+  LocalDay date, {
+  required Map<String, int> workouts,
+  required Map<String, _LoggedDay> nutrition,
+  required Map<String, int> steps,
+  required Map<String, int> seconds,
+}) {
+  final key = date.toIso();
+  final logged = nutrition[key];
+  final protein = logged?.day.totals.proteinGrams;
+  return (
+    date: date,
+    workouts: workouts[key] ?? 0,
+    kilocalories: logged == null
+        ? null
+        : _roundWhole(logged.day.totals.kilocalories),
+    proteinGrams: protein == null ? null : _roundWhole(protein),
+    calories: logged?.calories,
+    protein: logged?.protein,
+    steps: steps[key],
+    cardioMinutes: switch (seconds[key]) {
+      final value? => _minutes(value),
+      null => null,
+    },
   );
 }
 
@@ -292,23 +420,11 @@ List<DailyCheckIn> _weighed(List<DailyCheckIn> checkIns) => [
     if (checkIn.weightKg > 0) checkIn,
 ];
 
-WeekReviewTraining? _training(WeekReviewInput input) {
+WeekReviewTraining? _training(WeekReviewInput input, _TrainingData training) {
   final start = input.weekStart;
-  final counted = input.workouts.where(isCountedWorkout).toList();
-  final week = [
-    for (final workout in counted)
-      if (_inWeek(input.dayOf(workout.startedAtUtc), start)) workout,
-  ];
-  if (week.isEmpty) return null;
+  if (training.week.isEmpty) return null;
 
-  final checkIns = _weighed(input.checkIns);
-  final entries = workoutTrendEntries(
-    counted,
-    checkIns: checkIns,
-    catalog: input.catalog,
-    includeWarmups: false,
-    dayOf: input.dayOf,
-  );
+  final entries = training.entries;
   final thisWeek = [
     for (final entry in entries)
       if (_inWeek(entry.day, start)) entry,
@@ -328,7 +444,12 @@ WeekReviewTraining? _training(WeekReviewInput input) {
     volumeChangePercent: previous == 0
         ? null
         : _roundWhole((volume - previous) * 100 / previous),
-    records: _records(input, counted, week, checkIns),
+    records: _records(
+      input,
+      training.counted,
+      training.week,
+      training.checkIns,
+    ),
   );
 }
 
@@ -400,52 +521,13 @@ Map<String, String> _exerciseNames(
   return names;
 }
 
-WeekReviewNutrition? _nutrition(WeekReviewInput input) {
+/// Erfasste Tage der Woche (je Datum der letzte Stand) mit dem Status von
+/// Kalorien und Protein.
+List<_LoggedDay> _loggedDays(WeekReviewInput input) {
   final byDate = <String, NutritionDay>{
     for (final day in input.nutritionDays)
       if (_isoInWeek(day.localDate, input.weekStart)) day.localDate: day,
   };
-  final logged = [
-    for (final day in byDate.values)
-      if (day.entries.isNotEmpty) day,
-  ];
-  if (logged.isEmpty) return null;
-
-  final targets = _dayTargets(input, logged);
-  final proteinTargets = [
-    for (final item in targets)
-      if (item.target.proteinGrams > 0) item,
-  ];
-  final proteins = [for (final day in logged) ?day.totals.proteinGrams];
-  return WeekReviewNutrition(
-    loggedDays: logged.length,
-    averageKilocalories: _roundWhole(
-      _sum([for (final day in logged) day.totals.kilocalories]) / logged.length,
-    ),
-    averageProteinGrams: proteins.isEmpty
-        ? null
-        : _roundWhole(_sum(proteins) / proteins.length),
-    caloriesHitDays: targets
-        .where((item) => _caloriesHit(item.day, item.target))
-        .length,
-    caloriesTargetDays: targets.length,
-    proteinHitDays: proteinTargets
-        .where(
-          (item) => _proteinHit(
-            item.day.totals.proteinGrams,
-            item.target.proteinGrams,
-          ),
-        )
-        .length,
-    proteinTargetDays: proteinTargets.length,
-  );
-}
-
-/// Erfasste Tage mit ihrem Tagesziel; Tage ohne Ziel fehlen.
-List<({NutritionDay day, NutritionDayTarget target})> _dayTargets(
-  WeekReviewInput input,
-  List<NutritionDay> logged,
-) {
   final projection =
       input.projection ??
       TrainingScheduleProjection(
@@ -455,16 +537,64 @@ List<({NutritionDay day, NutritionDayTarget target})> _dayTargets(
         today: input.weekStart,
       );
   return [
-    for (final day in logged)
-      if (dayTarget(
+    for (final day in byDate.values)
+      if (day.entries.isNotEmpty)
+        _loggedDay(
+          day,
+          dayTarget(
             localDate: day.localDate,
             targets: input.nutritionTargets,
             manualKind: day.dayKind,
             projection: projection,
-          )?.target
-          case final target?)
-        (day: day, target: target),
+          )?.target,
+        ),
   ];
+}
+
+_LoggedDay _loggedDay(NutritionDay day, NutritionDayTarget? target) {
+  if (target == null) {
+    return (
+      day: day,
+      calories: WeekReviewTargetStatus.noTarget,
+      protein: WeekReviewTargetStatus.noTarget,
+    );
+  }
+  return (
+    day: day,
+    calories: _status(_caloriesHit(day, target)),
+    protein: target.proteinGrams > 0
+        ? _status(_proteinHit(day.totals.proteinGrams, target.proteinGrams))
+        : WeekReviewTargetStatus.noTarget,
+  );
+}
+
+WeekReviewTargetStatus _status(bool hit) =>
+    hit ? WeekReviewTargetStatus.hit : WeekReviewTargetStatus.missed;
+
+WeekReviewNutrition? _nutrition(List<_LoggedDay> logged) {
+  if (logged.isEmpty) return null;
+  int count(bool Function(_LoggedDay item) test) => logged.where(test).length;
+  final proteins = [for (final item in logged) ?item.day.totals.proteinGrams];
+  return WeekReviewNutrition(
+    loggedDays: logged.length,
+    averageKilocalories: _roundWhole(
+      _sum([for (final item in logged) item.day.totals.kilocalories]) /
+          logged.length,
+    ),
+    averageProteinGrams: proteins.isEmpty
+        ? null
+        : _roundWhole(_sum(proteins) / proteins.length),
+    caloriesHitDays: count(
+      (item) => item.calories == WeekReviewTargetStatus.hit,
+    ),
+    caloriesTargetDays: count(
+      (item) => item.calories != WeekReviewTargetStatus.noTarget,
+    ),
+    proteinHitDays: count((item) => item.protein == WeekReviewTargetStatus.hit),
+    proteinTargetDays: count(
+      (item) => item.protein != WeekReviewTargetStatus.noTarget,
+    ),
+  );
 }
 
 double _sum(List<double> values) => values.fold(0, (sum, value) => sum + value);
@@ -552,19 +682,21 @@ WeekReviewGoalStatus? _goalStatus(
   );
 }
 
+/// Nicht gelöschte Cardio-Einheiten mit lokalem Starttag in der Woche.
+List<WeekReviewCardioSession> _weekSessions(WeekReviewInput input) => [
+  for (final session in input.cardioSessions)
+    if (!session.deleted &&
+        _inWeek(input.dayOf(session.startedAtUtc), input.weekStart))
+      session,
+];
+
+int _seconds(WeekReviewCardioSession session) =>
+    session.endedAtUtc.difference(session.startedAtUtc).inSeconds;
+
 WeekReviewCardio? _cardio(WeekReviewInput input) {
-  final sessions = [
-    for (final session in input.cardioSessions)
-      if (!session.deleted &&
-          _inWeek(input.dayOf(session.startedAtUtc), input.weekStart))
-        session,
-  ];
+  final sessions = _weekSessions(input);
   if (sessions.isEmpty) return null;
-  final seconds = sessions.fold(
-    0,
-    (sum, item) =>
-        sum + item.endedAtUtc.difference(item.startedAtUtc).inSeconds,
-  );
+  final seconds = sessions.fold(0, (sum, item) => sum + _seconds(item));
   final inZone = sessions.fold(
     0,
     (sum, item) => sum + item.timeInZone.inSeconds,
@@ -579,14 +711,19 @@ WeekReviewCardio? _cardio(WeekReviewInput input) {
 /// Ganze Minuten, eine halbe rundet auf (wie die Cardio-Statistik).
 int _minutes(int seconds) => (seconds + 30) ~/ 60;
 
-/// Ø über die Tage der Woche mit Wert (je Tag der höchste); 0 ist ein Wert.
-WeekReviewAverage? _average(List<WeekReviewDayValue> values, LocalDay start) {
+/// Höchster Wert je Tag der Woche ab [start]; 0 ist ein Wert.
+Map<String, int> _valuePerDay(List<WeekReviewDayValue> values, LocalDay start) {
   final byDay = <String, int>{};
   for (final item in values) {
     if (!_isoInWeek(item.date, start)) continue;
     final kept = byDay[item.date];
     if (kept == null || item.value > kept) byDay[item.date] = item.value;
   }
+  return byDay;
+}
+
+/// Ø über die Tage mit Wert.
+WeekReviewAverage? _average(Map<String, int> byDay) {
   if (byDay.isEmpty) return null;
   final total = byDay.values.fold(0, (sum, value) => sum + value);
   return (average: _roundWhole(total / byDay.length), days: byDay.length);
