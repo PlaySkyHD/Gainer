@@ -66,9 +66,7 @@ public sealed record CaffeineMetrics(
             nightsCounted,
             daysOver,
             daysCounted,
-            totals.Length == 0
-                ? null
-                : (int)decimal.Round(totals.Sum() / totals.Length, 0, MidpointRounding.AwayFromZero),
+            totals.Length == 0 ? null : AverageTotal(totals),
             totals.Length);
     }
 
@@ -161,6 +159,13 @@ public sealed record CaffeineMetrics(
         }
 
         return (over, counted);
+    }
+
+    /// <summary>The mean of the day totals, first to hundredths, then to whole mg, as the app rounds it.</summary>
+    private static int AverageTotal(decimal[] totals)
+    {
+        decimal hundredths = decimal.Round(totals.Sum() / totals.Length, 2, MidpointRounding.AwayFromZero);
+        return (int)decimal.Round(hundredths, 0, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Exact totals per day of the counted entries in [start, end).</summary>

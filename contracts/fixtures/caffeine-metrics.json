@@ -679,6 +679,48 @@
         "averageDailyTotalMilligrams": 150,
         "daysWithCaffeine": 2
       }
+    },
+    {
+      "name": "Ø Tagessumme mit Mittel 100,4967 mg: erst auf Hundertstel (100,50), dann auf ganze mg gerundet ergibt 101 mg",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        },
+        {
+          "dayOffset": 2,
+          "time": "08:00",
+          "caffeineMilligrams": 101.49
+        }
+      ],
+      "now": {
+        "dayOffset": 3,
+        "time": "00:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 29,
+        "exactAverageLevel": 29.0584,
+        "nightsOverTolerance": 0,
+        "nightsCounted": 3,
+        "daysNeverZero": 2,
+        "daysCounted": 3,
+        "averageDailyTotalMilligrams": 101,
+        "daysWithCaffeine": 3
+      }
     }
   ]
 }
