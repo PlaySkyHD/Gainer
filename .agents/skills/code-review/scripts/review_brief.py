@@ -107,9 +107,8 @@ def required_instructions(root, changed):
     required = []
     for instruction in sorted((Path(root) / INSTRUCTIONS_DIR).glob("*.instructions.md")):
         globs = frontmatter_paths(instruction.read_text(encoding="utf-8"))
-        if instruction.name in ALWAYS_REQUIRED or globs is None:
-            required.append(f"{INSTRUCTIONS_DIR}/{instruction.name}")
-        elif any(glob_regex(glob).match(path) for glob in globs for path in changed):
+        always = instruction.name in ALWAYS_REQUIRED or globs is None
+        if always or any(glob_regex(glob).match(path) for glob in globs for path in changed):
             required.append(f"{INSTRUCTIONS_DIR}/{instruction.name}")
     return required
 

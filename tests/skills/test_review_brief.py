@@ -1,11 +1,15 @@
 """Review brief script of the code-review skill: instruction matching and end-to-end output in a temporary repository."""
+import contextlib
+import io
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / ".agents/skills/code-review/scripts/review_brief.py"
@@ -33,8 +37,8 @@ class InstructionMatchingTests(unittest.TestCase):
 
     def test_skill_and_mobile_files_select_their_instructions(self):
         required = self.required([SKILL_FILE, DART_FILE])
-        self.assertTrue({"agent-config.instructions.md", "mobile.instructions.md",
-                         "code-review.instructions.md", "security.instructions.md"} <= required)
+        self.assertLessEqual({"agent-config.instructions.md", "mobile.instructions.md",
+                              "code-review.instructions.md", "security.instructions.md"}, required)
         self.assertTrue(required.isdisjoint({"backend.instructions.md", "ios.instructions.md",
                                              "sync.instructions.md"}))
 
@@ -80,9 +84,23 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
                               capture_output=True, text=True).stdout
 
     def run_script(self, *args):
-        env = {**os.environ, **GIT_ENV, "TMPDIR": self.temp.name}
-        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=env,
-                              capture_output=True, text=True, timeout=60)
+        """Run main in-process (measured by coverage) from inside the temporary repository."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        previous = os.getcwd()
+        os.chdir(self.repo)
+        self.addCleanup(os.chdir, previous)
+        with mock.patch.dict(os.environ, GIT_ENV), contextlib.redirect_stdout(stdout), \
+                contextlib.redirect_stderr(stderr):
+            code = review_brief.main(list(args))
+        os.chdir(previous)
+        return types.SimpleNamespace(returncode=code, stdout=stdout.getvalue(), stderr=stderr.getvalue())
+
+    def test_command_line_entry_point(self):
+        env = {**os.environ, **GIT_ENV}
+        result = subprocess.run([sys.executable, str(SCRIPT), "--base", self.base, "--head", self.head,
+                                 "--level", LOW], cwd=self.repo, env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"Head: `{self.head}`", result.stdout)
 
     def brief(self, base, head, level, *extra):
         return self.run_script("--base", base, "--head", head, "--level", level, *extra)
@@ -158,6 +176,18 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn('- `apps/mobile/lib/a"b.dart` (am Head gelöscht, nur im Diff prüfen)', result.stdout)
         self.assertIn("mobile.instructions.md", result.stdout)
 
+    def test_missing_prior_file_fails(self):
+        missing = str(Path(self.temp.name) / "missing.md")
+        result = self.brief(self.base, self.head, LOW, "--prior", missing)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("cannot read --prior", result.stderr)
+
+    def test_outside_a_repository_fails(self):
+        shutil.rmtree(self.repo / ".git")
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("review_brief:", result.stderr)
+
     def test_unknown_revision_fails(self):
         result = self.brief("does-not-exist", self.head, MEDIUM)
         self.assertEqual(result.returncode, 1)
@@ -167,6 +197,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
     def test_option_like_revision_is_not_a_git_argument(self):
         result = self.run_script("--base=--output=/tmp/x", "--head", self.head, "--level", MEDIUM)
         self.assertEqual(result.returncode, 1)
+        self.assertIn("unknown revision", result.stderr)
 
     def test_prior_outside_working_and_temp_directories_fails(self):
         outside = tempfile.TemporaryDirectory(dir=Path.home())
