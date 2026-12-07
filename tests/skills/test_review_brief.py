@@ -144,6 +144,20 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         result = self.brief(self.head, "HEAD", LOW)
         self.assertIn("- `apps/mobile/lib/ä.dart`", result.stdout)
 
+    def test_paths_with_quotes_and_tabs_are_listed_verbatim(self):
+        (self.repo / 'apps/mobile/lib/a"b.dart').write_text("x\n")
+        (self.repo / "apps/mobile/lib/c\td.dart").write_text("x\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "special")
+        self.git("rm", "-q", 'apps/mobile/lib/a"b.dart')
+        self.git("commit", "-q", "-m", "delete special")
+        result = self.brief(self.head, "HEAD", LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- `apps/mobile/lib/c\td.dart`", result.stdout)
+        result = self.brief("HEAD~1", "HEAD", LOW)
+        self.assertIn('- `apps/mobile/lib/a"b.dart` (am Head gelöscht, nur im Diff prüfen)', result.stdout)
+        self.assertIn("mobile.instructions.md", result.stdout)
+
     def test_unknown_revision_fails(self):
         result = self.brief("does-not-exist", self.head, MEDIUM)
         self.assertEqual(result.returncode, 1)

@@ -47,9 +47,9 @@ def resolve_commit(cwd, revision):
 
 
 def changed_files(root, base, head, *options):
-    """Name both sides of a move (--no-renames) and print non-ASCII paths unquoted."""
-    output = git(root, "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", *options, base, head)
-    return [path for path in output.splitlines() if path]
+    """Name both sides of a move (--no-renames); -z keeps every path verbatim, without git's quoting."""
+    output = git(root, "diff", "--name-only", "-z", "--no-renames", *options, base, head)
+    return [path for path in output.split("\0") if path]
 
 
 def safe_path(path):
