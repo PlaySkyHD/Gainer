@@ -1,14 +1,17 @@
 {
   "rules": [
-    "Restmenge zur Minute t (Minuten ab 00:00 des gewählten Tags): Summe über Einträge mit Koffeinwert und Zeitpunkt t_i <= t von d_i * 0,5^((t - t_i) / 60 / h); Aufnahme gilt als sofort.",
-    "Einträge des Vortags zählen mit t_i = Minute - 1440 (Wanduhrzeit, ohne Sommerzeitkorrektur).",
-    "Einträge ohne Koffeinwert (null) zählen weder in der Kurve noch in der Tagessumme.",
-    "Anzeigewerte auf ganze mg runden, 0,5 aufrunden (kaufmännisch).",
+    "Zeitachse: absolute Wanduhr-Minute über Kalendertage (Kalendertag × 1440 + Minute des Tags), ohne Sommerzeitkorrektur. Minuten in samples, lines und exact zählen ab 00:00 des gewählten Tags D; Einträge tragen ihren Tagesversatz dayOffset relativ zu D.",
+    "Fenster: zur Minute t zählen alle Einträge mit Koffeinwert und t − 10080 <= t_i <= t (7 Tage, inklusive): A(t) = Summe d_i * 0,5^((t - t_i) / 60 / h); Aufnahme gilt als sofort.",
+    "Hauptlinie M (ohne weiteres Koffein) wie A, aber nur Einträge mit t_i <= jetzt; Mit Geplantem P = A über alle Einträge. Für t <= jetzt gilt M = A.",
+    "now: Zeitpunkt jetzt (dayOffset, time). Ohne now liegt jetzt am späteren Zeitpunkt aus endMinute von D und dem spätesten Eintrag. Heute ist der Kalendertag von jetzt.",
+    "Tageslinie L_D: D <= heute → M, D > heute → P. samples, bedtimeMilligrams und overTolerance beziehen sich auf L_D.",
+    "Einträge ohne Koffeinwert (null) zählen weder in den Linien noch in der Tagessumme.",
+    "Anzeigewerte auf ganze mg runden, 0,5 aufrunden (kaufmännisch). exact nennt unrunde Werte von A auf 4 Nachkommastellen (Toleranz 0,0001).",
     "Schlafenszeit vor 12:00 liegt nach Mitternacht: bedtimeMinute = Minute + 1440, sonst Minute.",
-    "Die Kurve reicht von Minute 0 bis endMinute = max(1440, bedtimeMinute + 60).",
-    "dailyTotalMilligrams summiert nur Einträge des gewählten Tags und rundet auf ganze mg (0,5 aufrunden); overDailyLimit gilt erst, wenn diese gerundete Summe 400 mg übersteigt.",
-    "overTolerance: gerundete Restmenge zur Schlafenszeit größer als die Toleranz.",
-    "visible: der Tag oder der Vortag enthält mindestens einen Eintrag mit Koffeinwert."
+    "Die Kurve des Tags reicht von Minute 0 bis endMinute = max(1440, bedtimeMinute + 60).",
+    "dailyTotalMilligrams summiert alle Einträge von D (auch nach jetzt) und rundet auf ganze mg (0,5 aufrunden); overDailyLimit gilt erst, wenn diese gerundete Summe 400 mg übersteigt.",
+    "overTolerance: gerundete L_D zur Schlafenszeit größer als die Toleranz.",
+    "visible: D enthält mindestens einen Eintrag mit Koffeinwert oder die gerundete L_D um 00:00 von D ist größer als 0."
   ],
   "cases": [
     {
@@ -16,13 +19,13 @@
       "halfLifeHours": 5,
       "bedtime": "01:00",
       "toleranceMilligrams": 30,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "15:00",
           "caffeineMilligrams": 150
         }
       ],
-      "previousDay": [],
       "expected": {
         "dailyTotalMilligrams": 150,
         "visible": true,
@@ -56,9 +59,9 @@
       "halfLifeHours": 5,
       "bedtime": "23:00",
       "toleranceMilligrams": 30,
-      "day": [],
-      "previousDay": [
+      "entries": [
         {
+          "dayOffset": -1,
           "time": "22:00",
           "caffeineMilligrams": 200
         }
@@ -96,17 +99,18 @@
       "halfLifeHours": 5,
       "bedtime": "23:00",
       "toleranceMilligrams": 30,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "08:00",
           "caffeineMilligrams": 200
         },
         {
+          "dayOffset": 0,
           "time": "12:00",
           "caffeineMilligrams": 200
         }
       ],
-      "previousDay": [],
       "expected": {
         "dailyTotalMilligrams": 400,
         "visible": true,
@@ -136,17 +140,18 @@
       "halfLifeHours": 5,
       "bedtime": "23:00",
       "toleranceMilligrams": 30,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "08:00",
           "caffeineMilligrams": 201
         },
         {
+          "dayOffset": 0,
           "time": "12:00",
           "caffeineMilligrams": 200
         }
       ],
-      "previousDay": [],
       "expected": {
         "dailyTotalMilligrams": 401,
         "visible": true,
@@ -176,21 +181,23 @@
       "halfLifeHours": 5,
       "bedtime": "22:00",
       "toleranceMilligrams": 30,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "07:00",
           "caffeineMilligrams": null
         },
         {
+          "dayOffset": 0,
           "time": "08:00",
           "caffeineMilligrams": 90
         },
         {
+          "dayOffset": 0,
           "time": "16:00",
           "caffeineMilligrams": 80
         }
       ],
-      "previousDay": [],
       "expected": {
         "dailyTotalMilligrams": 170,
         "visible": true,
@@ -224,13 +231,13 @@
       "halfLifeHours": 1.5,
       "bedtime": "22:30",
       "toleranceMilligrams": 0,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "12:00",
           "caffeineMilligrams": 25
         }
       ],
-      "previousDay": [],
       "expected": {
         "dailyTotalMilligrams": 25,
         "visible": true,
@@ -264,18 +271,19 @@
       "halfLifeHours": 10,
       "bedtime": "23:00",
       "toleranceMilligrams": 200,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "07:30",
           "caffeineMilligrams": 133
         },
         {
+          "dayOffset": 0,
           "time": "14:00",
           "caffeineMilligrams": 45
-        }
-      ],
-      "previousDay": [
+        },
         {
+          "dayOffset": -1,
           "time": "20:00",
           "caffeineMilligrams": 90
         }
@@ -313,17 +321,18 @@
       "halfLifeHours": 5,
       "bedtime": "23:00",
       "toleranceMilligrams": 30,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "08:00",
           "caffeineMilligrams": 200.1
         },
         {
+          "dayOffset": 0,
           "time": "12:00",
           "caffeineMilligrams": 200.1
         }
       ],
-      "previousDay": [],
       "expected": {
         "dailyTotalMilligrams": 400,
         "visible": true,
@@ -349,17 +358,18 @@
       "halfLifeHours": 5,
       "bedtime": "23:00",
       "toleranceMilligrams": 30,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "08:00",
           "caffeineMilligrams": 200.25
         },
         {
+          "dayOffset": 0,
           "time": "12:00",
           "caffeineMilligrams": 200.25
         }
       ],
-      "previousDay": [],
       "expected": {
         "dailyTotalMilligrams": 401,
         "visible": true,
@@ -381,14 +391,14 @@
       "halfLifeHours": 5,
       "bedtime": "23:00",
       "toleranceMilligrams": 30,
-      "day": [
+      "entries": [
         {
+          "dayOffset": 0,
           "time": "08:00",
           "caffeineMilligrams": null
-        }
-      ],
-      "previousDay": [
+        },
         {
+          "dayOffset": -1,
           "time": "09:00",
           "caffeineMilligrams": null
         }
@@ -411,6 +421,356 @@
         ],
         "overTolerance": false,
         "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Beispiel 1: älteres Restkoffein von vor zwei Tagen",
+      "halfLifeHours": 10,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -2,
+          "time": "22:00",
+          "caffeineMilligrams": 200
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 7,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 33
+          },
+          {
+            "minute": 1380,
+            "milligrams": 7
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false,
+        "lines": [
+          {
+            "minute": 0,
+            "actual": 33,
+            "main": 33,
+            "withPlanned": 33
+          }
+        ]
+      }
+    },
+    {
+      "name": "Beispiel 2: Fenstergrenze genau 7 Tage",
+      "halfLifeHours": 10,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -7,
+          "time": "00:00",
+          "caffeineMilligrams": 1000
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": false,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 0,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 0
+          },
+          {
+            "minute": 1,
+            "milligrams": 0
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false,
+        "exact": [
+          {
+            "minute": 0,
+            "actual": 0.0088
+          },
+          {
+            "minute": 1,
+            "actual": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Beispiel 3: Jetzt-Trennung, später geloggter Eintrag zählt erst ab seiner Uhrzeit",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        },
+        {
+          "dayOffset": 0,
+          "time": "16:00",
+          "caffeineMilligrams": 100
+        }
+      ],
+      "now": {
+        "dayOffset": 0,
+        "time": "12:00"
+      },
+      "expected": {
+        "dailyTotalMilligrams": 200,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 13,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 480,
+            "milligrams": 100
+          },
+          {
+            "minute": 720,
+            "milligrams": 57
+          },
+          {
+            "minute": 960,
+            "milligrams": 33
+          },
+          {
+            "minute": 1380,
+            "milligrams": 13
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false,
+        "lines": [
+          {
+            "minute": 720,
+            "actual": 57,
+            "main": 57,
+            "withPlanned": 57
+          },
+          {
+            "minute": 959,
+            "actual": 33,
+            "main": 33,
+            "withPlanned": 33
+          },
+          {
+            "minute": 960,
+            "actual": 133,
+            "main": 33,
+            "withPlanned": 133
+          },
+          {
+            "minute": 1380,
+            "actual": 50,
+            "main": 13,
+            "withPlanned": 50
+          }
+        ]
+      }
+    },
+    {
+      "name": "Beispiel 4: künftiger Tag rechnet mit Geplantem",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -1,
+          "time": "08:00",
+          "caffeineMilligrams": 100
+        },
+        {
+          "dayOffset": 0,
+          "time": "09:00",
+          "caffeineMilligrams": 200
+        }
+      ],
+      "now": {
+        "dayOffset": -1,
+        "time": "12:00"
+      },
+      "expected": {
+        "dailyTotalMilligrams": 200,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 29,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 11
+          },
+          {
+            "minute": 540,
+            "milligrams": 203
+          },
+          {
+            "minute": 1380,
+            "milligrams": 29
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false,
+        "lines": [
+          {
+            "minute": -60,
+            "actual": 13,
+            "main": 13,
+            "withPlanned": 13
+          },
+          {
+            "minute": 540,
+            "actual": 203,
+            "main": 3,
+            "withPlanned": 203
+          },
+          {
+            "minute": 1380,
+            "actual": 29,
+            "main": 0,
+            "withPlanned": 29
+          }
+        ]
+      }
+    },
+    {
+      "name": "Beispiel 5: Sichtbarkeit durch Restkoffein ohne eigene Einträge",
+      "halfLifeHours": 10,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -3,
+          "time": "20:00",
+          "caffeineMilligrams": 400
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 2,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 11
+          },
+          {
+            "minute": 1380,
+            "milligrams": 2
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Ohne Einträge und ohne Restkoffein unsichtbar",
+      "halfLifeHours": 10,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -7,
+          "time": "00:00",
+          "caffeineMilligrams": 50
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": false,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 0,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 0
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false
+      }
+    },
+    {
+      "name": "Sichtbarkeit an der Rundungsgrenze: 0,49 mg um 00:00 unsichtbar",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -1,
+          "time": "19:00",
+          "caffeineMilligrams": 0.98
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": false,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 0,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 0
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false,
+        "exact": [
+          {
+            "minute": 0,
+            "actual": 0.49
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sichtbarkeit an der Rundungsgrenze: genau 0,5 mg um 00:00 sichtbar",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -1,
+          "time": "19:00",
+          "caffeineMilligrams": 1
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 0,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 1
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false,
+        "exact": [
+          {
+            "minute": 0,
+            "actual": 0.5
+          }
+        ]
       }
     }
   ]

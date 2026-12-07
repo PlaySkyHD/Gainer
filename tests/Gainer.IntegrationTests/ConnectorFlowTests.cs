@@ -54,6 +54,7 @@ public sealed partial class ConnectorFlowTests
         "search_mobility_exercises",
         "search_foods", "get_food_by_barcode", "list_recent_foods", "get_profile", "preview_nutrition_targets",
         "get_user_memory", "get_energy_expenditure", "get_training_rest_settings", "get_caffeine", "get_week_review",
+        "get_caffeine_timeline",
     ];
     private static readonly string[] ExpectedSkills =
     [

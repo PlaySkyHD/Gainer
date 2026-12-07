@@ -451,10 +451,33 @@ class NutritionRepository {
     );
   }
 
-  /// Der Vortag von [localDate] aus dem lokalen Stand, etwa für das
-  /// Restkoffein vom Vorabend; leer, wenn es dort keinen Tag gibt.
-  Future<NutritionDay> readPreviousDay(String localDate) async =>
-      (await _readDay(shiftLocalDate(localDate, -1))).day;
+  /// Lokale Tage von [from] bis [to] einschließlich ohne Zielphasen, etwa
+  /// für das Restkoffein der Vortage (#752). Tage ohne Eintrag fehlen.
+  Future<List<NutritionDay>> readDaysBetween(String from, String to) async {
+    if (!isValidLocalDate(from) || !isValidLocalDate(to)) {
+      throw const NutritionValidationException({
+        'localDate': _invalidCalendarDayMessage,
+      });
+    }
+    return _readDaysBetween(from, to);
+  }
+
+  /// Frühester und spätester lokaler Tag mit mindestens einem
+  /// Koffein-Eintrag, für die Grenzen des Koffeinverlaufs; beide null ohne
+  /// Koffein.
+  Future<({String? first, String? last})> readCaffeineBounds() async {
+    String? first;
+    String? last;
+    for (final day in await _allDays()) {
+      if (!day.entries.any((e) => e.totals.caffeineMilligrams != null)) {
+        continue;
+      }
+      final date = day.localDate;
+      if (first == null || date.compareTo(first) < 0) first = date;
+      if (last == null || date.compareTo(last) > 0) last = date;
+    }
+    return (first: first, last: last);
+  }
 
   /// Rhythmus-Vorschau für die Tagesart. Fehlen Trainingsdaten, zählt jeder
   /// Tag ohne Festlegung als Ruhetag, statt das Essen-Tab zu blockieren.

@@ -16,6 +16,8 @@ import 'package:gainer_mobile/domain/models/nutrition/caffeine_sleep.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/nutrition/caffeine_curve_chart.dart';
+import 'package:gainer_mobile/ui/features/nutrition/caffeine_history_view_model.dart';
 import 'package:gainer_mobile/ui/features/nutrition/caffeine_sheet.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
@@ -68,23 +70,24 @@ NutritionEntry _drink(
   localTime: time,
 );
 
-/// Repository, dessen Vortag sich nicht lesen lässt (etwa eine defekte
-/// lokale Arbeitskopie).
+/// Repository, dessen Bereichslesen scheitert (etwa eine defekte lokale
+/// Arbeitskopie eines Vortags).
 class _PreviousDayFailingRepository extends NutritionRepository {
   _PreviousDayFailingRepository({required super.store, super.ids, super.clock});
 
   @override
-  Future<NutritionDay> readPreviousDay(String localDate) =>
+  Future<List<NutritionDay>> readDaysBetween(String from, String to) =>
       Future.error(const FormatException('defekter Vortag'));
 }
 
-/// Ernährungstag heute 10:00 mit [today] und [yesterday]; mit [personal]
+/// Ernährungstag heute 16:00 mit [today] und [yesterday]; mit [personal]
 /// stehen die Koffein-Einstellungen bereit. [localDate] wählt den
 /// angezeigten Tag.
 Future<NutritionViewModel> _pump(
   WidgetTester tester, {
   List<NutritionEntry> today = const [],
   List<NutritionEntry> yesterday = const [],
+  Map<String, List<NutritionEntry>> otherDays = const {},
   double scale = 1,
   PersonalData? personal,
   bool previousDayFails = false,
@@ -104,7 +107,7 @@ Future<NutritionViewModel> _pump(
         store: LocalSyncStore(database: database, accountId: _accountId),
         ids: () =>
             '00000000-0000-4000-8000-${(nextId++).toString().padLeft(12, '0')}',
-        clock: () => DateTime(2026, 10, 12, 10),
+        clock: () => DateTime(2026, 10, 12, 16),
       );
   await tester.runAsync(() async {
     for (final entry in yesterday) {
@@ -112,6 +115,11 @@ Future<NutritionViewModel> _pump(
     }
     for (final entry in today) {
       await repository.saveEntry(_today, entry);
+    }
+    for (final MapEntry(key: date, value: entries) in otherDays.entries) {
+      for (final entry in entries) {
+        await repository.saveEntry(date, entry);
+      }
     }
   });
   final viewModel = NutritionViewModel(
@@ -143,39 +151,85 @@ Future<void> _openSheet(WidgetTester tester) async {
   expect(find.byType(CaffeineSheet), findsOneWidget);
 }
 
-/// Sheet allein für eine Kurve aus [day] (Minute, mg) mit [settings].
-Future<void> _pumpSheet(
+/// Sheet allein für einen heutigen Tag mit [day] (Minute, mg) und
+/// [settings]; jetzt ist 23:30, alle Einträge liegen davor.
+Future<CaffeineHistoryViewModel> _pumpSheet(
   WidgetTester tester,
-  List<CaffeineIntake> day, {
+  List<({int minute, double milligrams})> day, {
   CaffeineSettings settings = const CaffeineSettings(),
   double scale = 1,
   VoidCallback? onOpenSettings,
+  DateTime? now,
+  NutritionRepository Function(LocalSyncStore store, DateTime Function() clock)?
+  repositoryOf,
+  bool disableAnimations = false,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  final database = LocalDatabase(NativeDatabase.memory());
+  addTearDown(database.close);
+  final store = LocalSyncStore(database: database, accountId: _accountId);
+  DateTime clock() => now ?? DateTime(2026, 10, 12, 23, 30);
+  final repository =
+      repositoryOf?.call(store, clock) ??
+      NutritionRepository(store: store, clock: clock);
+  await tester.runAsync(() async {
+    for (final intake in day) {
+      await repository.saveEntry(
+        _today,
+        _drink(
+          'Getränk',
+          caffeine: intake.milligrams,
+          time: NutritionTime(intake.minute ~/ 60, intake.minute % 60),
+        ),
+      );
+    }
+  });
+  final history = CaffeineHistoryViewModel(
+    repository: repository,
+    selectedDate: _today,
+    settingsOf: () => settings,
+  );
+  addTearDown(history.dispose);
+  await tester.runAsync(history.load);
   await tester.pumpWidget(
     CupertinoApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(scale),
+          disableAnimations: disableAnimations,
+        ),
         child: GainerDesign(child: child!),
       ),
       home: CupertinoPageScaffold(
-        child: CaffeineSheet(
-          curve: CaffeineCurve(
-            day: day,
-            previousDay: const [],
-            settings: settings,
+        child: ListenableBuilder(
+          listenable: history,
+          builder: (context, _) => CaffeineSheet(
+            curve: history.timeline().day(_today),
+            history: history,
+            onOpenSettings: onOpenSettings,
           ),
-          onOpenSettings: onOpenSettings,
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
+  return history;
 }
+
+/// Painter der Seite des gewählten Tags.
+CaffeineChartPainter _painter(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(
+      find.descendant(
+        of: find.byKey(_chart),
+        matching: find.byType(CustomPaint),
+      ),
+    )
+    .map((paint) => paint.painter)
+    .whereType<CaffeineChartPainter>()
+    .single;
 
 void main() {
   group('Zeile in der Tageskarte', () {
@@ -230,6 +284,52 @@ void main() {
     });
   });
 
+  group('Tageswerte mit 7-Tage-Fenster und Tageslinie (#752)', () {
+    testWidgets('Restkoffein von vor zwei Tagen zeigt die Zeile', (
+      tester,
+    ) async {
+      // 200 mg · 0,5^(26 / 5) ≈ 5 mg um 00:00; bisher zählte nur der Vortag.
+      await _pump(
+        tester,
+        otherDays: {
+          '2026-10-10': [
+            _drink('Energy', caffeine: 200, time: const NutritionTime(22, 0)),
+          ],
+        },
+      );
+
+      expect(find.byKey(_row), findsOneWidget);
+      expect(find.text('0 mg'), findsOneWidget);
+    });
+
+    testWidgets('ein künftiger Tag rechnet mit Geplantem (Beispiel 4)', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        today: [
+          _drink('Kaffee', caffeine: 100, time: const NutritionTime(8, 0)),
+        ],
+        otherDays: {
+          '2026-10-13': [
+            _drink('Kaffee', caffeine: 200, time: const NutritionTime(9, 0)),
+          ],
+        },
+        localDate: '2026-10-13',
+      );
+
+      expect(find.text('zur Schlafenszeit ~29 mg'), findsOneWidget);
+      await _openSheet(tester);
+      expect(
+        find.text(
+          'Zur Schlafenszeit voraussichtlich etwa 29 mg, unter deiner '
+          'Toleranz von 30 mg.',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('Sheet', () {
     testWidgets('zeigt Kurve, Hinweise und Schätzung; VoiceOver liest die '
         'Zusammenfassung', (tester) async {
@@ -275,21 +375,10 @@ void main() {
     ) async {
       await _pumpSheet(tester, [(minute: 900, milligrams: 150)]);
 
-      final painter =
-          tester
-                  .widgetList<CustomPaint>(
-                    find.descendant(
-                      of: find.byKey(_chart),
-                      matching: find.byType(CustomPaint),
-                    ),
-                  )
-                  .map((paint) => paint.painter)
-                  .whereType<CustomPainter>()
-                  .single
-              as dynamic;
-      expect(painter.bedtimeMinute, 1380);
-      expect(painter.toleranceMilligrams, 30);
-      expect(painter.endMinute, 1440);
+      final painter = _painter(tester);
+      expect(painter.data.marks.bedtime, 1380);
+      expect(painter.data.marks.tolerance, 30);
+      expect(painter.data.end - painter.data.start, 1440);
     });
 
     testWidgets('400 mg ohne, 401 mg mit Hinweis auf den Richtwert', (
@@ -483,10 +572,12 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
-        final scroll = find.descendant(
-          of: find.byKey(const ValueKey('caffeine-sheet-scroll')),
-          matching: find.byType(Scrollable),
-        );
+        final scroll = find
+            .descendant(
+              of: find.byKey(const ValueKey('caffeine-sheet-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         for (final key in const [
           ValueKey('caffeine-bedtime-note'),
           ValueKey('caffeine-sleep-info'),
