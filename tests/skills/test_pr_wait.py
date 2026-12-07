@@ -18,6 +18,7 @@ HEAD = "a" * 40
 OLD = "b" * 40
 APP_KEY = "playskyhd_gainer_app"
 SINCE = "2026-12-01T10:00:00Z"
+NOT_EXPECTED = f"Sonar: not expected, no Sonar workflow or check on {HEAD[:7]}"
 
 
 def pull(**changes):
@@ -69,6 +70,19 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual([], report.blockers)
         self.assertIn("2 commit(s) behind main", report.info)
         self.assertTrue(any("lib/a.dart" in line for line in report.info))
+        self.assertNotIn(NOT_EXPECTED, report.info)
+
+    def test_finished_checks_without_sonar_workflow_or_check_report_sonar_as_not_expected(self):
+        verdict, report = pr_wait.evaluate(snapshot())
+        self.assertEqual(pr_wait.READY, verdict)
+        self.assertEqual([NOT_EXPECTED], [line for line in report.info if line.startswith("Sonar")])
+
+    def test_running_or_missing_checks_without_sonar_do_not_report_sonar_as_not_expected(self):
+        running = snapshot(checks=[check("Build and test", status="in_progress", conclusion=None)])
+        for pending in (running, snapshot(checks=[])):
+            verdict, report = pr_wait.evaluate(pending)
+            self.assertEqual(pr_wait.PENDING, verdict)
+            self.assertNotIn(NOT_EXPECTED, report.info)
 
     def test_failed_sonar_lists_check_gate_issue_and_hotspot(self):
         checks = [check("[playskyhd_gainer_app] SonarCloud Code Analysis", conclusion="failure",

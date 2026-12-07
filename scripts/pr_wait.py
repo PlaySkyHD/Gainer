@@ -346,6 +346,10 @@ def sonar_findings(key, state):
 
 
 def sonar_lines(snapshot, report):
+    """Sonar state per expected project. With none expected and every check done, the head is not analysed:
+    the Sonar workflow path filters cover every indexed file. Runs after check_lines, which fills pending."""
+    if not snapshot.sonar and not report.pending:
+        report.info.append(f"Sonar: not expected, no Sonar workflow or check on {snapshot.head[:7]}")
     for key, state in sorted(snapshot.sonar.items()):
         if state.error:
             report.pending.append(f"Sonar {key}: not readable ({state.error})")
