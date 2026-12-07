@@ -3,7 +3,7 @@
 Ohne PyYAML, weil skills.yml keine Abhängigkeiten installiert: `case.yaml` und
 `prompt.md` werden als Text gelesen. Hat ein Fall `files/`, endet `prompt.md`
 mit `Input files: <Dateien>` (genau die Dateien unter `files/`), `case.yaml`
-setzt `scaffold_script: place-files.sh`, und `place-files.sh` ist ausführbar.
+setzt unter `context:` `scaffold_script: place-files.sh`, und `place-files.sh` ist ausführbar.
 Fälle ohne `files/` haben weder die Zeile noch `scaffold_script`.
 """
 
@@ -58,6 +58,16 @@ def _script_problem(script: Path) -> str | None:
     return None
 
 
+def _has_scaffold_under_context(case_lines: list[str]) -> bool:
+    in_context = False
+    for line in case_lines:
+        if line and not line[0].isspace():
+            in_context = line.rstrip() == "context:"
+        elif in_context and line.strip() == SCAFFOLD_LINE:
+            return True
+    return False
+
+
 def _problems(case: Path) -> list[str]:
     prompt_lines = (case / "prompt.md").read_text(encoding="utf-8").splitlines()
     case_lines = (case / "case.yaml").read_text(encoding="utf-8").splitlines()
@@ -68,8 +78,8 @@ def _problems(case: Path) -> list[str]:
         _input_files_problem(prompt_lines, files_dir),
         _script_problem(case / "place-files.sh"),
     ]
-    if not any(line.strip() == SCAFFOLD_LINE for line in case_lines):
-        problems.append(f"case.yaml enthält keine Zeile `{SCAFFOLD_LINE}`")
+    if not _has_scaffold_under_context(case_lines):
+        problems.append(f"case.yaml enthält unter `context:` keine Zeile `{SCAFFOLD_LINE}`")
     return [problem for problem in problems if problem]
 
 
