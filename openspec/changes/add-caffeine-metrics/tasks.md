@@ -13,7 +13,7 @@
 
 - [x] 3.1 `CaffeineHistoryViewModel.metrics`: Kennzahlen für die eingerastete Woche/Monat aus geladenen Blöcken und frühestem Koffein-Tag; Prüfung über die Widget-Tests in 3.2.
 - [x] 3.2 Gruppe „Kennzahlen“ im Sheet (Periodentitel, vier Zeilen, Fußnote, Semantik „Durchschnittlicher …“, Zeilen bei Y = 0 ausgeblendet, „Kein Koffein“); Widget-Tests in `test/ui/nutrition/caffeine_history_test.dart` (dort liegen Repository mit Uhr und Zoom-Helfer aus #752) für AK 2–7 inkl. Textgrößen 1,3/1,5/2,0.
-- [ ] 3.3 Golden Woche mit Kennzahlen in `test/ui/nutrition/nutrition_caffeine_golden_test.dart` (fester Mittag); lokal `flutter test --tags golden` ohne Laufzeitfehler, Referenzen aus `goldens.yml`.
+- [x] 3.3 Golden Woche mit Kennzahlen in `test/ui/nutrition/nutrition_caffeine_golden_test.dart` (fester Mittag); lokal `flutter test --tags golden` ohne Laufzeitfehler, Referenzen aus `goldens.yml`.
 - [x] 3.4 `flutter analyze`, `dart format --set-exit-if-changed lib test`, `python3 scripts/check_dart_cognitive_complexity.py`, betroffene Ernährungstests grün.
 
 ## 4. Server und MCP
