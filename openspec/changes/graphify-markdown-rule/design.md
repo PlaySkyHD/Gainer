@@ -2,7 +2,7 @@
 
 ## Kontext
 
-Der SessionStart-Hook baut den Graph mit `graphify extract . --code-only --no-cluster --max-workers 2`; `graphify update .` arbeitet AST-only. Markdown erzeugt keine Knoten. Zwei Stellen lenken Agenten trotzdem für jede Frage auf `graphify query`: die Regel in `CLAUDE.md` und der Satz „Zur Navigation graphify query verwenden.“ in `report()` des Hooks, der bei jedem Sessionstart als `additionalContext` erscheint.
+Der SessionStart-Hook baut den Graph mit `graphify extract . --code-only --no-cluster --max-workers 2`; `graphify update .` arbeitet AST-only. Markdown erzeugt keine Knoten. Zwei Stellen lenken Agenten trotzdem für jede Frage auf `graphify query`: die Regel in `CLAUDE.md` und der Satz „Zur Navigation graphify query verwenden.“ in `report()` des Hooks, der bei jedem Sessionstart als `additionalContext` erscheint. Eine dritte Stelle entstand nach dem Refinement mit #736: Der Abschnitt „Werkzeuge“ in `.agents/skills/code-review/scripts/review_brief.py` verlangt ebenfalls `graphify query` vor grep. Sie liegt außerhalb des refinten Scopes dieses Changes und wird als eigenes Issue nachgezogen.
 
 ## Entscheidungen
 
