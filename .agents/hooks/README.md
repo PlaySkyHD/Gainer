@@ -24,6 +24,16 @@ getrackt oder nicht ignoriert ist. Nach einem frischen Clone/Worktree erzeugt
 der erste Sessionstart den Graphen erneut. Versioniert werden nur Helfer,
 Client-Konfigurationen und Tests. Keine Git-Hooks oder Hintergrund-Watcher nötig.
 
+Fehlt einem Worktree `graphify-out/cache/ast`, kopiert der Helfer vor dem
+Extract diesen Ordner aus dem Hauptcheckout desselben Repositorys (Elternordner
+von `git rev-parse --path-format=absolute --git-common-dir`), unter demselben
+Lock. Der Cache ist an Dateiinhalt und relativen Pfad gebunden; der Extract
+verarbeitet danach nur geänderte Dateien, statt den ganzen Code neu zu lesen.
+Kopiert wird nur `cache/ast`, nie `graph.json`. Ohne Cache im Hauptcheckout
+läuft der Extract kalt; ein Kopierfehler steht im Log, die Kopie wird verworfen
+und der Extract läuft ebenfalls kalt. Ein vorhandener Worktree-Cache bleibt
+unberührt. Andere Worktrees dienen nicht als Quelle.
+
 Bei fehlender CLI, Timeout oder Fehler wird die Sitzung mit einer sichtbaren
 Warnung fortgesetzt: Der Graph gilt dann ausdrücklich nicht als aktuell.
 Extraktionsausgabe steht in `graphify-out/session-start.log`. Ein Build hat
