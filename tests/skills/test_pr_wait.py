@@ -77,9 +77,11 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(pr_wait.READY, verdict)
         self.assertEqual([NOT_EXPECTED], [line for line in report.info if line.startswith("Sonar")])
 
-    def test_running_or_missing_checks_without_sonar_do_not_report_sonar_as_not_expected(self):
+    def test_unfinished_or_missing_checks_without_sonar_do_not_report_sonar_as_not_expected(self):
         running = snapshot(checks=[check("Build and test", status="in_progress", conclusion=None)])
-        for pending in (running, snapshot(checks=[])):
+        starting = snapshot(suites=[{"status": "queued", "latest_check_runs_count": 0,
+                                     "app": {"slug": "github-actions"}}])
+        for pending in (running, snapshot(checks=[]), starting):
             verdict, report = pr_wait.evaluate(pending)
             self.assertEqual(pr_wait.PENDING, verdict)
             self.assertNotIn(NOT_EXPECTED, report.info)
