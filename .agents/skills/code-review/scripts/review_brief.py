@@ -150,7 +150,8 @@ def tooling_section():
             f"- OpenSpec: einmal pro Worktree `npm ci --ignore-scripts --prefix tools/openspec`, dann `{OPENSPEC_CLI}` "
             "statt `openspec`. „Nicht verfügbar“ ist kein Grund, die Spec-Prüfung auszulassen.",
             "- graphify: Fehlt `graphify-out/graph.json`, zuerst `graphify update .`; danach `graphify query "
-            "\"<frage>\"` vor grep oder dem Lesen von Quelldateien."]
+            "\"<frage>\"` vor grep oder dem Lesen von Quelldateien. Reine Markdown-Fragen (Instructions, Skills, "
+            "Specs) gehen ohne `graphify query` direkt per `git grep`, weil der Graph code-only ist."]
 
 
 def report_section(head):
