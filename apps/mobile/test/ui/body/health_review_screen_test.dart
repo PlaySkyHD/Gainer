@@ -74,11 +74,12 @@ void main() {
       final store = LocalSyncStore(database: database, accountId: accountId);
       final coordinator = HealthReviewCoordinator(
         store: store,
-        bodyRepository: BodyRepository(store: store),
+        bodyRepository: BodyRepository(store: store, clock: () => _goldenNow),
         platform: _HealthFake(),
         accountId: accountId,
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: accountId, generation: 1),
+        clock: () => _goldenNow,
       );
       final viewModel = HealthReviewViewModel(
         coordinator,
@@ -88,7 +89,10 @@ void main() {
         CupertinoApp(
           debugShowCheckedModeBanner: false,
           theme: GainerTheme.forBrightness(brightness),
-          home: HealthReviewScreen(viewModel: viewModel),
+          home: HealthReviewScreen(
+            viewModel: viewModel,
+            clock: () => _goldenNow,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -401,5 +405,9 @@ String _displayDate(DateTime value, DateTime today) =>
 
 /// Feste Uhr (mittags, fern von Mitternacht und Zeitumstellung).
 final _fixedNow = DateTime(2026, 10, 14, 12);
+
+/// Fester Tag der Golden-Referenzen. Mit der echten Uhr ändert sich die Länge
+/// der Startbeschriftung („30. Nov.“ → „1. Dez.“) und das Golden kippt.
+final _goldenNow = DateTime(2026, 12, 3, 12);
 
 String _today() => _formatDate(_fixedNow);
