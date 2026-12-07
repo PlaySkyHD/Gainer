@@ -21,6 +21,11 @@ ALWAYS_REQUIRED = ("code-review.instructions.md", "security.instructions.md")
 ENTRY_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md")
 OPENSPEC_CLI = "tools/openspec/node_modules/.bin/openspec"
 SUMMARY_LIMITS = {"medium": "höchstens 5 Befunde", "low": "höchstens 3 Befunde", "high": "ohne eigene Grenze"}
+RULES_INTRO = ("Lies jeden Pfad selbst, etwa mit `cat <pfad>`, auch wenn Regeln bereits automatisch geladen sind. "
+               "`code-review.instructions.md` wird nie automatisch geladen. Alle Pfade existieren im Repository, aus "
+               "dem dieser Brief erzeugt wurde; meldest du einen als fehlend, belege das mit `git ls-files <pfad>`. "
+               "Bestätige im Bericht je Pfad einzeln, dass du die Datei gelesen und ihre Regeln auf den Review-Scope "
+               "angewendet hast; ein pauschales „Regeln berücksichtigt“ genügt nicht.")
 LIST_ITEM = re.compile(r"\s*-\s+(\S.*)")
 KEY = re.compile(r"[A-Za-z_][\w-]*:")
 
@@ -135,9 +140,7 @@ def scope_section(base, head, changed, deleted):
 
 
 def rules_section(root, required):
-    lines = ["", "## Pflichtpfade", "",
-             "Bestätige im Bericht je Pfad einzeln, dass du die Datei gelesen und ihre Regeln auf den Review-Scope "
-             "angewendet hast; ein pauschales „Regeln berücksichtigt“ genügt nicht.", ""]
+    lines = ["", "## Pflichtpfade", "", RULES_INTRO, ""]
     lines.extend(f"- `{path}`" for path in required)
     for path in ENTRY_FILES:
         state = "vorhanden" if (Path(root) / path).is_file() else "fehlt (geprüft)"

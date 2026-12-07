@@ -132,6 +132,14 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn(f"gelesen am Head `{self.head}`", result.stdout)
         self.assertIn("höchstens 3", result.stdout)
 
+    def test_rules_section_requires_active_read(self):
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rules = result.stdout.split("## Pflichtpfade", 1)[1].split("\n## ", 1)[0]
+        for text in ("`cat <pfad>`", "`git ls-files <pfad>`", "`code-review.instructions.md` wird nie automatisch "
+                     "geladen", "ein pauschales „Regeln berücksichtigt“ genügt nicht"):
+            self.assertIn(text, rules)
+
     def test_tooling_section_names_markdown_exception(self):
         result = self.brief(self.base, self.head, LOW)
         self.assertEqual(result.returncode, 0, result.stderr)
