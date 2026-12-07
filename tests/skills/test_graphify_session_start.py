@@ -204,6 +204,7 @@ class GraphifySessionStartTests(unittest.TestCase):
         cache = self.repo / 'graphify-out/cache/ast'
         cache.mkdir(parents=True)
         (cache / 'entry.json').write_text(EMPTY_JSON)
+        (cache / 'pending.tmp').write_text('{')
         (self.repo / GRAPH_JSON).write_text('{"nodes": ["main only"], "edges": []}')
 
     def seen_cache(self, root):
@@ -234,14 +235,14 @@ class GraphifySessionStartTests(unittest.TestCase):
     def test_main_checkout_does_not_copy_its_own_cache(self):
         self.main_cache()
         result = self.start()
-        self.assertEqual('entry.json', self.seen_cache(self.repo))
+        self.assertEqual('entry.json,pending.tmp', self.seen_cache(self.repo))
         self.assertNotIn(SEEDED, self.context(result))
 
     def test_copy_error_falls_back_to_cold_extract_and_logs(self):
         linked = self.linked_worktree()
         self.main_cache()
 
-        def fail(source, target):
+        def fail(source, target, **_):
             Path(target).mkdir(parents=True)
             (Path(target) / 'partial.json').write_text('{')
             raise OSError('disk full')

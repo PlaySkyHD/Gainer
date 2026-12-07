@@ -44,7 +44,8 @@ def seed_ast_cache(root, directory, log):
         source = source_root / GRAPH_DIRECTORY / AST_CACHE
         if source_root == root or not source.is_dir():
             return False
-        shutil.copytree(source, target)
+        # Graphify writes entries via *.tmp + replace; such files may vanish mid-copy.
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns("*.tmp"))
         return True
     except (OSError, subprocess.SubprocessError) as error:
         # A partial copy would block the next attempt; the extract then runs cold.
