@@ -12,7 +12,10 @@ import '../../core/german_date_time.dart' show formatGermanSpan;
 import '../../core/theme.dart';
 import '../training/training_statistics_view_model.dart'
     show formatStatisticsWeight;
+import 'week_review_strip.dart';
+import 'week_review_tiles.dart';
 import 'week_review_view_model.dart';
+import 'week_review_visuals.dart';
 
 /// Hinweis unter den Abschnitten.
 const weekReviewFootnote =
@@ -61,8 +64,9 @@ Future<void> _loadAndShow(
   );
 }
 
-/// Sheet „Wochenrückschau“: Kopf mit Zeitraum und ‹ ›, Zusammenfassung und
-/// die Abschnitte Training, Ernährung, Gewicht, Cardio, Schritte, Wasser.
+/// Sheet „Wochenrückschau“: Kopf mit Zeitraum und ‹ ›, Tagesstreifen mit
+/// Tagesauswahl und die Abschnitte Training, Ernährung, Gewicht, Cardio,
+/// Schritte, Wasser mit Icon, Leitzahl und Skala.
 class WeekReviewSheet extends StatefulWidget {
   const WeekReviewSheet({required this.model, super.key});
 
@@ -75,6 +79,13 @@ class WeekReviewSheet extends StatefulWidget {
 class _WeekReviewSheetState extends State<WeekReviewSheet> {
   late LocalDay _week = widget.model.previousWeekStart;
 
+  /// Gewählter Tag (0 = Montag); null ohne Auswahl.
+  int? _selectedDay;
+
+  /// Nach dem ersten Wochenwechsel füllen neu erscheinende Skalen nicht mehr
+  /// von 0; vorhandene laufen per Feder zum neuen Wert.
+  bool _paged = false;
+
   WeekReviewViewModel get _model => widget.model;
 
   bool get _canGoBack {
@@ -86,7 +97,17 @@ class _WeekReviewSheetState extends State<WeekReviewSheet> {
 
   void _page(int weeks) {
     GainerHaptics.selection();
-    setState(() => _week = _week.addDays(7 * weeks));
+    setState(() {
+      _week = _week.addDays(7 * weeks);
+      _selectedDay = null;
+      _paged = true;
+    });
+  }
+
+  /// Wählt einen Tag; erneutes Tippen hebt die Auswahl auf.
+  void _selectDay(int index) {
+    GainerHaptics.selection();
+    setState(() => _selectedDay = _selectedDay == index ? null : index);
   }
 
   @override
@@ -106,17 +127,20 @@ class _WeekReviewSheetState extends State<WeekReviewSheet> {
         Expanded(
           child: SingleChildScrollView(
             key: const ValueKey('week-review-scroll'),
-            padding: const EdgeInsets.fromLTRB(
-              GainerSpacing.m,
-              GainerSpacing.s,
-              GainerSpacing.m,
-              GainerSpacing.l,
+            // Seitenränder setzt der Inhalt: Der Streifen reicht rechts fast
+            // bis zum Rand, damit seine Spalten 44 pt breit bleiben.
+            padding: const EdgeInsets.only(
+              top: GainerSpacing.s,
+              bottom: GainerSpacing.l,
             ),
             child: _WeekContent(
               review: review,
-              summary: _model.summaryOf(review),
+              today: _model.today,
               unit: _model.weightUnit,
               cardioTargetMinutes: _model.cardioWeeklyTargetMinutes,
+              selectedDay: _selectedDay,
+              onSelectDay: _selectDay,
+              fillFromZero: !_paged,
             ),
           ),
         ),
@@ -181,15 +205,23 @@ class _PeriodBar extends StatelessWidget {
 class _WeekContent extends StatelessWidget {
   const _WeekContent({
     required this.review,
-    required this.summary,
+    required this.today,
     required this.unit,
     required this.cardioTargetMinutes,
+    required this.selectedDay,
+    required this.onSelectDay,
+    required this.fillFromZero,
   });
 
   final WeekReview review;
-  final List<String> summary;
+  final LocalDay today;
   final WeightUnit unit;
   final int cardioTargetMinutes;
+  final int? selectedDay;
+  final ValueChanged<int> onSelectDay;
+  final bool fillFromZero;
+
+  static const _margin = EdgeInsets.symmetric(horizontal: GainerSpacing.m);
 
   @override
   Widget build(BuildContext context) {
@@ -199,7 +231,7 @@ class _WeekContent extends StatelessWidget {
     );
     if (!review.hasData) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
+        padding: const EdgeInsets.all(GainerSpacing.l),
         child: Text(
           weekReviewEmptyWeek,
           textAlign: TextAlign.center,
@@ -210,63 +242,206 @@ class _WeekContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (summary.isNotEmpty) ...[
-          Text(
-            summary.join(' '),
-            key: const ValueKey('week-review-summary'),
-            style: GainerTypography.body.copyWith(color: colors.primaryText),
-          ),
-          const SizedBox(height: GainerSpacing.l),
-        ],
+        ..._days(),
         for (final section in weekReviewSections(
           review,
           unit: unit,
           cardioTargetMinutes: cardioTargetMinutes,
         )) ...[
-          _Section(section: section),
+          Padding(
+            padding: _margin,
+            child: _Section(section: section, fillFromZero: fillFromZero),
+          ),
           const SizedBox(height: GainerSpacing.m),
         ],
-        Text(weekReviewFootnote, style: secondary),
+        Padding(
+          padding: _margin,
+          child: Text(weekReviewFootnote, style: secondary),
+        ),
       ],
     );
   }
+
+  /// Streifen und Detailzeile; ohne Tageswerte nichts.
+  List<Widget> _days() {
+    final rows = weekReviewStripRows(review);
+    if (rows.isEmpty) return const [];
+    final index = selectedDay;
+    return [
+      Padding(
+        // Schmaler Rand, damit die Spalten neben der Beschriftung 44 pt
+        // breit bleiben (Bildschirm ab 390 pt).
+        padding: const EdgeInsets.only(left: 14, right: 2),
+        child: WeekReviewStrip(
+          key: const ValueKey('week-review-strip'),
+          rows: rows,
+          selected: index,
+          onSelect: onSelectDay,
+          spokenDays: [
+            for (final day in review.days)
+              weekReviewDaySpoken(day, today: today),
+          ],
+        ),
+      ),
+      if (index != null)
+        Padding(
+          padding: _margin,
+          child: _DayDetail(review.days[index], today: today),
+        ),
+      const SizedBox(height: GainerSpacing.l),
+    ];
+  }
 }
 
-/// Ein Abschnitt als ein VoiceOver-Element: Titel, dann Zeilen.
-class _Section extends StatelessWidget {
-  const _Section({required this.section});
+/// Werte des gewählten Tages unter dem Streifen; VoiceOver liest sie schon
+/// an der Spalte.
+class _DayDetail extends StatelessWidget {
+  const _DayDetail(this.day, {required this.today});
 
-  final WeekReviewSection section;
+  final WeekReviewDay day;
+  final LocalDay today;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final rows = section.rows;
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.xs),
+      child: ExcludeSemantics(
+        child: Text(
+          weekReviewDayText(day, today: today),
+          key: const ValueKey('week-review-day-detail'),
+          style: GainerTypography.footnote.copyWith(color: colors.primaryText),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ein Abschnitt als ein VoiceOver-Element: Icon und Titel, Leitzahlen mit
+/// Skala, dann Zeilen.
+class _Section extends StatelessWidget {
+  const _Section({required this.section, required this.fillFromZero});
+
+  final WeekReviewSection section;
+  final bool fillFromZero;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final empty = section.leads.isEmpty && section.rows.isEmpty;
     return MergeSemantics(
       child: Column(
         key: ValueKey('week-review-section-${section.title}'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GainerSectionHeader(title: section.title),
+          Row(
+            children: [
+              WeekReviewAreaIcon(section.area, size: 18),
+              const SizedBox(width: GainerSpacing.xs),
+              Flexible(child: GainerSectionHeader(title: section.title)),
+            ],
+          ),
           const SizedBox(height: GainerSpacing.xs),
           GainerCard(
-            child: rows.isEmpty
+            child: empty
                 ? Text(
                     weekReviewNoData,
                     style: GainerTypography.body.copyWith(
                       color: colors.secondaryText,
                     ),
                   )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (index, row) in rows.indexed) ...[
-                        if (index > 0) const SizedBox(height: GainerSpacing.xs),
-                        _Row(row: row),
-                      ],
-                    ],
-                  ),
+                : _SectionBody(section: section, fillFromZero: fillFromZero),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionBody extends StatelessWidget {
+  const _SectionBody({required this.section, required this.fillFromZero});
+
+  final WeekReviewSection section;
+  final bool fillFromZero;
+
+  @override
+  Widget build(BuildContext context) {
+    final children = <Widget>[
+      for (final lead in section.leads)
+        // Schlüssel je Kennzahl, nicht je Woche und nicht je Beschriftung:
+        // Fehlt eine Leitzahl, übernimmt keine andere ihre Skala; „1
+        // Trainingstag“ und „3 Trainingstage“ behalten dieselbe.
+        _Lead(
+          key: ValueKey('week-review-lead-${lead.id}'),
+          lead: lead,
+          fillFromZero: fillFromZero,
+        ),
+      for (final row in section.rows) _Row(row: row),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, child) in children.indexed) ...[
+          if (index > 0) const SizedBox(height: GainerSpacing.xs),
+          child,
+        ],
+      ],
+    );
+  }
+}
+
+/// Leitzahl mit Beschriftung, Zusatz und optional Skala zum Ziel. Die Skala
+/// behält ihren Zustand beim Wochenwechsel und läuft per Feder zum neuen
+/// Wert.
+class _Lead extends StatelessWidget {
+  const _Lead({required this.lead, required this.fillFromZero, super.key});
+
+  final WeekReviewLead lead;
+  final bool fillFromZero;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final progress = lead.progress;
+    final detail = lead.detail;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: GainerSpacing.xxs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: GainerSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              GainerReadout(
+                value: lead.value,
+                size: GainerReadoutSize.m,
+                semanticsLabel: lead.value,
+              ),
+              Text(
+                lead.label,
+                style: GainerTypography.footnote.copyWith(
+                  color: colors.secondaryText,
+                ),
+              ),
+            ],
+          ),
+          if (detail != null)
+            Text(
+              detail,
+              style: GainerTypography.footnote.copyWith(
+                color: colors.primaryText,
+              ),
+            ),
+          if (progress != null) ...[
+            const SizedBox(height: GainerSpacing.xs),
+            GainerProgressBar(
+              consumed: progress,
+              target: 1,
+              warnWhenExceeded: false,
+              animateFromZero: fillFromZero,
+            ),
+          ],
         ],
       ),
     );
@@ -312,36 +487,90 @@ class _Row extends StatelessWidget {
 /// Zeile eines Abschnitts; ohne [value] eine Textzeile.
 typedef WeekReviewRow = ({String label, String? value});
 
-/// Abschnitt des Sheets; ohne Zeilen zeigt er „Keine Daten“.
-typedef WeekReviewSection = ({String title, List<WeekReviewRow> rows});
+/// Leitzahl eines Abschnitts; [id] bleibt über Wochen gleich (Schlüssel der
+/// Skala), [progress] ist der Anteil am Ziel, ohne Ziel null (keine Skala).
+typedef WeekReviewLead = ({
+  String id,
+  String value,
+  String label,
+  String? detail,
+  double? progress,
+});
 
-/// Abschnitte in fester Reihenfolge mit ihren beschrifteten Werten.
+/// Abschnitt des Sheets; ohne Leitzahl und Zeilen zeigt er „Keine Daten“.
+typedef WeekReviewSection = ({
+  WeekReviewArea area,
+  String title,
+  List<WeekReviewLead> leads,
+  List<WeekReviewRow> rows,
+});
+
+/// Abschnitte in fester Reihenfolge mit Leitzahlen und beschrifteten Werten.
 List<WeekReviewSection> weekReviewSections(
   WeekReview review, {
   required WeightUnit unit,
   required int cardioTargetMinutes,
 }) => [
-  (title: 'Training', rows: _trainingRows(review.training, unit)),
-  (title: 'Ernährung', rows: _nutritionRows(review.nutrition)),
-  (title: 'Gewicht', rows: _weightRows(review.weight, unit)),
-  (title: 'Cardio', rows: _cardioRows(review.cardio, cardioTargetMinutes)),
-  (title: 'Schritte', rows: _averageRows(review.steps, 'Ø Schritte', '')),
-  (title: 'Wasser', rows: _averageRows(review.water, 'Ø Wasser', ' ml')),
+  (
+    area: WeekReviewArea.training,
+    title: 'Training',
+    leads: _trainingLeads(review.training),
+    rows: _trainingRows(review.training, unit),
+  ),
+  (
+    area: WeekReviewArea.nutrition,
+    title: 'Ernährung',
+    leads: _nutritionLeads(review.nutrition),
+    rows: _nutritionRows(review.nutrition),
+  ),
+  (
+    area: WeekReviewArea.weight,
+    title: 'Gewicht',
+    leads: _weightLeads(review.weight, unit),
+    rows: _weightRows(review.weight),
+  ),
+  (
+    area: WeekReviewArea.cardio,
+    title: 'Cardio',
+    leads: _cardioLeads(review.cardio, cardioTargetMinutes),
+    rows: _cardioRows(review.cardio),
+  ),
+  (
+    area: WeekReviewArea.steps,
+    title: 'Schritte',
+    leads: _averageLeads(review.steps, 'Ø Schritte', ''),
+    rows: _averageRows(review.steps),
+  ),
+  (
+    area: WeekReviewArea.water,
+    title: 'Wasser',
+    leads: _averageLeads(review.water, 'Ø Wasser', ' ml'),
+    rows: _averageRows(review.water),
+  ),
 ];
 
 String _number(num value) => formatGermanNumber(value);
 
 String _days(int count) => '$count von 7 Tagen';
 
-List<WeekReviewRow> _trainingRows(WeekReviewTraining? t, WeightUnit unit) {
+double? _share(int count, int? of) => of == null || of <= 0 ? null : count / of;
+
+List<WeekReviewLead> _trainingLeads(WeekReviewTraining? t) {
   if (t == null) return const [];
   return [
     (
-      label: 'Trainingstage',
-      value: t.weeklyGoal == null
-          ? '${t.trainingDays}'
-          : '${t.trainingDays} von ${t.weeklyGoal}',
+      id: 'training-days',
+      value: weekReviewRatio(t.trainingDays, t.weeklyGoal),
+      label: t.trainingDays == 1 ? 'Trainingstag' : 'Trainingstage',
+      detail: null,
+      progress: _share(t.trainingDays, t.weeklyGoal),
     ),
+  ];
+}
+
+List<WeekReviewRow> _trainingRows(WeekReviewTraining? t, WeightUnit unit) {
+  if (t == null) return const [];
+  return [
     (label: 'Trainings', value: '${t.workouts}'),
     (label: 'Sätze', value: _number(t.sets)),
     (label: 'Volumen', value: formatStatisticsWeight(t.volumeKg, unit)),
@@ -351,11 +580,8 @@ List<WeekReviewRow> _trainingRows(WeekReviewTraining? t, WeightUnit unit) {
   ];
 }
 
-String _percent(int change) => switch (change) {
-  0 => 'wie Vorwoche',
-  > 0 => '+$change %',
-  _ => '−${-change} %',
-};
+String _percent(int change) =>
+    change == 0 ? '= wie Vorwoche' : weekReviewPercentChange(change);
 
 List<WeekReviewRow> _recordRows(
   List<WeekReviewRecord> records,
@@ -381,6 +607,28 @@ String _recordValue(
   RecordKind.maxRepetitions => '${_number(record.value)} Wdh.',
 };
 
+List<WeekReviewLead> _nutritionLeads(WeekReviewNutrition? n) {
+  if (n == null) return const [];
+  return [
+    if (n.caloriesTargetDays > 0)
+      (
+        id: 'calories',
+        value: weekReviewRatio(n.caloriesHitDays, n.caloriesTargetDays),
+        label: 'Kalorienziel getroffen',
+        detail: null,
+        progress: _share(n.caloriesHitDays, n.caloriesTargetDays),
+      ),
+    if (n.proteinTargetDays > 0)
+      (
+        id: 'protein',
+        value: weekReviewRatio(n.proteinHitDays, n.proteinTargetDays),
+        label: 'Proteinziel getroffen',
+        detail: null,
+        progress: _share(n.proteinHitDays, n.proteinTargetDays),
+      ),
+  ];
+}
+
 List<WeekReviewRow> _nutritionRows(WeekReviewNutrition? n) {
   if (n == null) return const [];
   return [
@@ -388,42 +636,48 @@ List<WeekReviewRow> _nutritionRows(WeekReviewNutrition? n) {
     (label: 'Ø Kalorien', value: '${_number(n.averageKilocalories)} kcal'),
     if (n.averageProteinGrams case final protein?)
       (label: 'Ø Protein', value: '${_number(protein)} g'),
-    if (n.caloriesTargetDays > 0)
-      (
-        label: 'Kalorienziel getroffen',
-        value: '${n.caloriesHitDays} von ${n.caloriesTargetDays} Tagen',
-      ),
-    if (n.proteinTargetDays > 0)
-      (
-        label: 'Proteinziel getroffen',
-        value: '${n.proteinHitDays} von ${n.proteinTargetDays} Tagen',
-      ),
   ];
 }
 
-List<WeekReviewRow> _weightRows(WeekReviewWeight? w, WeightUnit unit) {
+List<WeekReviewLead> _weightLeads(WeekReviewWeight? w, WeightUnit unit) {
   if (w == null) return const [];
   return [
     (
-      label: 'Ø Gewicht',
+      id: 'weight',
       value: formatStatisticsWeight(w.averageWeightKg, unit),
+      label: 'Ø Gewicht',
+      detail: switch (w.changeKg) {
+        final change? => '${weekReviewWeightTrend(change, unit)} zur Vorwoche',
+        null => null,
+      },
+      progress: null,
     ),
-    if (w.changeKg case final change?)
-      (label: 'Zur Vorwoche', value: _weightChange(change, unit)),
+  ];
+}
+
+List<WeekReviewRow> _weightRows(WeekReviewWeight? w) {
+  if (w == null) return const [];
+  return [
     (label: 'Messtage', value: _days(w.weighInDays)),
     if (w.goal case final goal?)
       (label: 'Körperziel', value: weekReviewStatusWord(goal)),
   ];
 }
 
-String _weightChange(double changeKg, WeightUnit unit) {
-  final shown = weekReviewWeightChange(changeKg, unit);
-  if (shown == 0) return 'unverändert';
-  final sign = changeKg > 0 ? '+' : '−';
-  return '$sign${_number(shown)} ${unit.label}';
+List<WeekReviewLead> _cardioLeads(WeekReviewCardio? c, int targetMinutes) {
+  if (c == null) return const [];
+  return [
+    (
+      id: 'cardio',
+      value: '${_number(c.targetMinutes)} / ${_number(targetMinutes)} min',
+      label: 'im Zielbereich',
+      detail: null,
+      progress: _share(c.targetMinutes, targetMinutes),
+    ),
+  ];
 }
 
-List<WeekReviewRow> _cardioRows(WeekReviewCardio? c, int targetMinutes) {
+List<WeekReviewRow> _cardioRows(WeekReviewCardio? c) {
   if (c == null) return const [];
   return [
     (label: 'Einheiten', value: '${c.sessions}'),
@@ -431,21 +685,27 @@ List<WeekReviewRow> _cardioRows(WeekReviewCardio? c, int targetMinutes) {
       label: 'Dauer',
       value: formatGermanSpan(Duration(minutes: c.totalMinutes)),
     ),
-    (
-      label: 'Im Zielbereich',
-      value: '${_number(c.targetMinutes)} / ${_number(targetMinutes)} min',
-    ),
   ];
 }
 
-List<WeekReviewRow> _averageRows(
+List<WeekReviewLead> _averageLeads(
   WeekReviewAverage? average,
   String label,
   String suffix,
 ) {
   if (average == null) return const [];
   return [
-    (label: label, value: '${_number(average.average)}$suffix'),
-    (label: 'Erfasst', value: _days(average.days)),
+    (
+      id: label,
+      value: '${_number(average.average)}$suffix',
+      label: label,
+      detail: null,
+      progress: null,
+    ),
   ];
+}
+
+List<WeekReviewRow> _averageRows(WeekReviewAverage? average) {
+  if (average == null) return const [];
+  return [(label: 'Erfasst', value: _days(average.days))];
 }

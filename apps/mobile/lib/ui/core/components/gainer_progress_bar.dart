@@ -11,6 +11,7 @@ class GainerProgressBar extends StatelessWidget {
     required this.consumed,
     required this.target,
     this.warnWhenExceeded = true,
+    this.animateFromZero = false,
   });
 
   final double? consumed;
@@ -19,6 +20,9 @@ class GainerProgressBar extends StatelessWidget {
   /// False für Mindestziele wie Ballaststoffe: Darüber bleibt die Skala voll
   /// statt in Warnfarbe.
   final bool warnWhenExceeded;
+
+  /// Beim ersten Aufbau einmal von 0 an füllen (`GainerScale.animateFromZero`).
+  final bool animateFromZero;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +35,7 @@ class GainerProgressBar extends StatelessWidget {
         progress: exceeded ? ratio : ratio.clamp(0.0, 1.0),
         emphasis: GainerScaleEmphasis.secondary,
         semanticsLabel: '',
+        animateFromZero: animateFromZero,
       ),
     );
   }
