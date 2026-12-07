@@ -25,10 +25,11 @@ class Mismatch(Exception):
 def safe_path(path):
     """Only read files below the working directory or the system temp directory (Sonar S8707)."""
     resolved = os.path.realpath(path)
-    for base in {os.path.realpath(os.getcwd()), os.path.realpath(tempfile.gettempdir())}:
+    bases = list(dict.fromkeys([os.path.realpath(os.getcwd()), os.path.realpath(tempfile.gettempdir())]))
+    for base in bases:
         if resolved == base or resolved.startswith(base + os.sep):
             return resolved
-    raise ValueError(f"path {path!r} is outside the working and temp directories")
+    raise ValueError(f"path {path!r} is outside the working and temp directories (allowed: {', '.join(bases)})")
 
 
 def read_text(path):

@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import os
 import subprocess
 from pathlib import Path
 import sys
@@ -105,13 +106,16 @@ class PublishIssueBodyTests(unittest.TestCase):
         argv = ["publish_issue_body.py", "--repo", "acme/demo", "--issue", "7",
                 "--body-file", __file__, "--base-body-file", __file__]
         err = io.StringIO()
-        with tempfile.TemporaryDirectory() as tmp, patch.object(sys, "argv", argv), \
-                patch.object(helper.os, "getcwd", return_value=tmp), \
+        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as tmp, \
+                patch.object(sys, "argv", argv), \
+                patch.object(helper.os, "getcwd", return_value=cwd), \
                 patch.object(helper.tempfile, "gettempdir", return_value=tmp), \
                 patch.object(helper, "request") as api, patch("sys.stderr", err):
             code = helper.main()
         self.assertEqual(code, 1)
-        self.assertIn("outside the working and temp directories", err.getvalue())
+        message = err.getvalue()
+        self.assertIn("outside the working and temp directories", message)
+        self.assertIn(f"(allowed: {os.path.realpath(cwd)}, {os.path.realpath(tmp)})", message)
         api.assert_not_called()
 
     def test_successful_main_prints_json_and_exits_zero(self):
