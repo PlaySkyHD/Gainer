@@ -46,8 +46,13 @@ void main() {
     'leer': _seedWithGap,
   };
   for (final MapEntry(key: name, value: seed) in scenarios.entries) {
-    for (final scale in [1.0, 2.0]) {
-      final suffix = '${name}_${scale.toStringAsFixed(0)}x';
+    for (final (scale, brightness) in [
+      (1.0, Brightness.light),
+      (2.0, Brightness.light),
+      if (name == 'voll') (1.0, Brightness.dark),
+    ]) {
+      final dark = brightness == Brightness.dark ? '_dunkel' : '';
+      final suffix = '${name}_${scale.toStringAsFixed(0)}x$dark';
 
       Future<void> pump(WidgetTester tester) async {
         usePhoneSize(tester);
@@ -57,11 +62,14 @@ void main() {
           tester,
           harness,
           textScale: scale,
+          brightness: brightness,
           weekReview: harness.weekReview(),
         );
       }
 
-      testWidgets('Karte Deine Woche $name, Textgröße $scale', (tester) async {
+      testWidgets('Karte Deine Woche $name, Textgröße $scale$dark', (
+        tester,
+      ) async {
         await pump(tester);
 
         expect(tester.takeException(), isNull);
@@ -71,7 +79,7 @@ void main() {
         );
       }, tags: ['golden']);
 
-      testWidgets('Sheet Wochenrückschau $name, Textgröße $scale', (
+      testWidgets('Sheet Wochenrückschau $name, Textgröße $scale$dark', (
         tester,
       ) async {
         await pump(tester);

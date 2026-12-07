@@ -151,6 +151,9 @@ String formatGermanMonthYear(DateTime value) {
 /// Ausgeschriebener Monat: 10 → „Oktober“.
 String germanMonthName(int month) => _monthsLong[month - 1];
 
+/// Ausgeschriebener Wochentag: 1 (Montag) → „Montag“.
+String germanWeekdayName(int weekday) => _weekdaysLong[weekday - 1];
+
 /// Abgekürzter Monat wie im Datum: 10 → „Okt.“, 3 → „März“.
 String germanMonthShort(int month) => _monthsShort[month - 1];
 

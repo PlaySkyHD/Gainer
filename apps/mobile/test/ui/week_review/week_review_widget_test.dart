@@ -58,7 +58,7 @@ void main() {
     expect(
       pressable.semanticLabel,
       'Deine Woche, 12. bis 18. Oktober, 1 Trainingstag. '
-      '1 von 7 Tagen erfasst.',
+      '1 von 7 Tagen erfasst. Training am Mittwoch.',
     );
     expect(
       arrow(tester, 'week-review-dismiss').semanticLabel,
@@ -229,7 +229,8 @@ void main() {
     );
     await tester.tap(row);
     await settle(tester);
-    expect(inSheet('1 Trainingstag.'), findsOneWidget);
+    expect(inSheet('Trainingstag'), findsOneWidget);
+    expect(inSheet('1 Trainingstag.'), findsNothing);
   });
 
   testWidgets('Statistik ohne Daten: keine Zeile', (tester) async {
