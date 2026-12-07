@@ -144,14 +144,14 @@ void main() {
           exerciseNameSnapshot: 'Bankdrücken',
           exerciseTypeSnapshot: ExerciseKind.strength,
           sets: [
-            LoggedSet(
+            const LoggedSet(
               setId: 's0',
               setType: SetType.warmup,
               weightKg: 40,
               repetitions: 10,
             ),
-            LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
-            LoggedSet(setId: 's2', weightKg: 80, repetitions: 6),
+            const LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
+            const LoggedSet(setId: 's2', weightKg: 80, repetitions: 6),
           ],
         ),
       ],

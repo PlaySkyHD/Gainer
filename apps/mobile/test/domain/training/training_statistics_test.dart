@@ -246,7 +246,7 @@ void main() {
 
     test('ohne Check-in am oder vor dem Starttag fehlt das Körpergewicht', () {
       final checkIns = [
-        DailyCheckIn(
+        const DailyCheckIn(
           localDate: '2026-10-16',
           weightKg: 80,
           caloriesKcal: null,

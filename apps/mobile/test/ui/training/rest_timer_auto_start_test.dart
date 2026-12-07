@@ -15,8 +15,8 @@ WorkoutBlock _emptyBench() => WorkoutBlock(
   exerciseNameSnapshot: 'Bankdrücken',
   exerciseTypeSnapshot: ExerciseKind.strength,
   sets: [
-    LoggedSet(setId: 'set-0'),
-    LoggedSet(setId: 'set-1'),
+    const LoggedSet(setId: 'set-0'),
+    const LoggedSet(setId: 'set-1'),
   ],
 );
 
@@ -41,7 +41,7 @@ void main() {
           sourceExerciseId: 'bench-source',
           exerciseNameSnapshot: 'Bankdrücken',
           exerciseTypeSnapshot: ExerciseKind.strength,
-          sets: [LoggedSet(setId: 'old-0', weightKg: 80, repetitions: 8)],
+          sets: [const LoggedSet(setId: 'old-0', weightKg: 80, repetitions: 8)],
         ),
       ],
     );

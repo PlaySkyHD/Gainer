@@ -73,7 +73,7 @@ void main() {
     'daily check-in upserts by local date and preserves creation time',
     () async {
       final originalId = await repository.saveCheckIn(
-        DailyCheckInInput(
+        const DailyCheckInInput(
           localDate: '2026-10-12',
           weightKg: 71,
           caloriesKcal: 2200,
@@ -85,7 +85,7 @@ void main() {
         ),
       );
       final again = await repository.saveCheckIn(
-        DailyCheckInInput(
+        const DailyCheckInInput(
           localDate: '2026-10-12',
           weightKg: 70.8,
           caloriesKcal: null,
@@ -169,7 +169,7 @@ void main() {
           targetDate: null,
         );
         await firstRepo.saveCheckIn(
-          DailyCheckInInput(
+          const DailyCheckInInput(
             localDate: '2026-10-12',
             weightKg: 72,
             caloriesKcal: null,
@@ -272,7 +272,7 @@ void main() {
           restingHrvMs: 52,
         );
         await repository.saveCheckIn(
-          DailyCheckInInput(
+          const DailyCheckInInput(
             localDate: '2026-10-12',
             weightKg: 71,
             caloriesKcal: null,

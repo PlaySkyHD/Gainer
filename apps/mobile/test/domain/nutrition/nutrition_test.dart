@@ -470,7 +470,7 @@ void main() {
   );
 
   test('target phases require valid nonoverlapping dates and four-four-nine percentages', () {
-    final phase = NutritionTargetVersion(
+    final phase = const NutritionTargetVersion(
       targetVersionId: 'phase-1',
       name: 'Cut',
       category: NutritionTargetCategory.cut,
@@ -486,7 +486,7 @@ void main() {
       fatPercent: 30,
     );
     expect(() => NutritionTargetSchedule(versions: [phase]), returnsNormally);
-    final invalid = NutritionTargetVersion(
+    final invalid = const NutritionTargetVersion(
       targetVersionId: 'phase-2',
       name: 'Bulk',
       category: NutritionTargetCategory.bulk,

@@ -32,7 +32,7 @@ void main() {
       await repository.saveTargetSchedule(
         NutritionTargetSchedule(
           versions: [
-            NutritionTargetVersion(
+            const NutritionTargetVersion(
               targetVersionId: '00000000-0000-4000-8000-000000000060',
               name: 'Aufbau',
               category: NutritionTargetCategory.bulk,

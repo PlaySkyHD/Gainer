@@ -71,11 +71,11 @@ void main() {
           leadingIcon: CupertinoIcons.person_2,
           trailing: GainerSwitch(value: true, onChanged: (_) {}),
         ),
-        GainerListRow(
+        const GainerListRow(
           title: 'Kontoverwaltung',
           subtitle: 'Deaktiviert',
           leadingIcon: CupertinoIcons.person_2,
-          trailing: const GainerSwitch(value: false, onChanged: null),
+          trailing: GainerSwitch(value: false, onChanged: null),
         ),
       ],
     ),
@@ -144,9 +144,9 @@ void main() {
 
   expectGoldenVariants(
     'gainer_action_sheet',
-    () => GainerActionSheet<String>(
+    () => const GainerActionSheet<String>(
       title: 'Bankdrücken',
-      quickActions: const [
+      quickActions: [
         GainerSheetAction(
           label: 'Verschieben',
           icon: CupertinoIcons.arrow_up_arrow_down,
@@ -164,7 +164,7 @@ void main() {
           destructive: true,
         ),
       ],
-      groups: const [
+      groups: [
         [
           GainerSheetAction(
             label: 'Notiz',
@@ -200,10 +200,10 @@ void main() {
 
   expectGoldenVariants(
     'gainer_stacked_dialog',
-    () => GainerStackedDialog<String>(
+    () => const GainerStackedDialog<String>(
       title: 'Gewicht oder Wiederholungen fehlen',
       message: 'Einige Sätze haben kein Gewicht oder keine Wiederholungen. Vorwerte können übernommen werden.',
-      actions: const [
+      actions: [
         GainerDialogAction(label: 'Ja, Vorwerte verwenden', value: 'prefill'),
         GainerDialogAction(
           label: 'Trotzdem beenden',
@@ -253,7 +253,7 @@ void main() {
 
   expectGoldenVariants(
     'gainer_text_field_row',
-    () => GainerGroupedSection(
+    () => const GainerGroupedSection(
       header: 'Gewicht',
       children: [
         GainerTextFieldRow(label: 'Startgewicht', unit: 'kg', placeholder: '0'),

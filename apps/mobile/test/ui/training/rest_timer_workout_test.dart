@@ -28,7 +28,7 @@ WorkoutBlock _emptyBench() => WorkoutBlock(
   sourceExerciseId: 'bench-source',
   exerciseNameSnapshot: 'Bankdrücken',
   exerciseTypeSnapshot: ExerciseKind.strength,
-  sets: [LoggedSet(setId: 'bench-set-0')],
+  sets: [const LoggedSet(setId: 'bench-set-0')],
 );
 
 /// Hängt einen leeren Satz an: Eine erledigte Übung wäre im laufenden
@@ -618,8 +618,8 @@ void main() {
       exerciseNameSnapshot: 'Bankdrücken',
       exerciseTypeSnapshot: ExerciseKind.strength,
       sets: [
-        LoggedSet(setId: 'bench-set-0'),
-        LoggedSet(setId: 'bench-set-1'),
+        const LoggedSet(setId: 'bench-set-0'),
+        const LoggedSet(setId: 'bench-set-1'),
       ],
     );
 

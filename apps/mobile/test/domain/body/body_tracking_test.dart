@@ -36,7 +36,7 @@ void main() {
     () {
       expect(
         () => validateDailyCheckIn(
-          DailyCheckInInput(
+          const DailyCheckInInput(
             localDate: '2026-10-12',
             weightKg: 72.5,
             caloriesKcal: null,
@@ -51,7 +51,7 @@ void main() {
       );
       expect(
         () => validateDailyCheckIn(
-          DailyCheckInInput(
+          const DailyCheckInInput(
             localDate: '2026-10-12',
             weightKg: 72.5,
             caloriesKcal: -1,
