@@ -21,12 +21,17 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid"
            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 SKILL_FILE = ".agents/skills/x/SKILL.md"
 DART_FILE = "apps/mobile/lib/a.dart"
+PRIOR = "--prior"
 LOW = "low"
 MEDIUM = "medium"
 
 
 def names(paths):
     return {Path(path).name for path in paths}
+
+
+def cli_args(base, head, level):
+    return ["--base", base, "--head", head, "--level", level]
 
 
 class InstructionMatchingTests(unittest.TestCase):
@@ -97,13 +102,13 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
 
     def test_command_line_entry_point(self):
         env = {**os.environ, **GIT_ENV}
-        result = subprocess.run([sys.executable, str(SCRIPT), "--base", self.base, "--head", self.head,
-                                 "--level", LOW], cwd=self.repo, env=env, capture_output=True, text=True, timeout=60)
+        result = subprocess.run([sys.executable, str(SCRIPT), *cli_args(self.base, self.head, LOW)], cwd=self.repo,
+                                env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"Head: `{self.head}`", result.stdout)
 
     def brief(self, base, head, level, *extra):
-        return self.run_script("--base", base, "--head", head, "--level", level, *extra)
+        return self.run_script(*cli_args(base, head, level), *extra)
 
     def test_brief_names_shas_files_and_required_paths(self):
         result = self.brief("HEAD~1", "main", MEDIUM, "--issue", "736")
@@ -130,7 +135,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
     def test_prior_file_content_is_included(self):
         prior = Path(self.temp.name) / "prior.md"
         prior.write_text("Befund 1: behoben in abc\n")
-        result = self.brief(self.base, self.head, LOW, "--prior", str(prior))
+        result = self.brief(self.base, self.head, LOW, PRIOR, str(prior))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("## Bisherige Befunde und Antworten", result.stdout)
         self.assertIn("Befund 1: behoben in abc", result.stdout)
@@ -178,7 +183,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
 
     def test_missing_prior_file_fails(self):
         missing = str(Path(self.temp.name) / "missing.md")
-        result = self.brief(self.base, self.head, LOW, "--prior", missing)
+        result = self.brief(self.base, self.head, LOW, PRIOR, missing)
         self.assertEqual(result.returncode, 1)
         self.assertIn("cannot read --prior", result.stderr)
 
@@ -204,7 +209,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.addCleanup(outside.cleanup)
         prior = Path(outside.name) / "prior.md"
         prior.write_text("x\n")
-        result = self.brief(self.base, self.head, LOW, "--prior", str(prior))
+        result = self.brief(self.base, self.head, LOW, PRIOR, str(prior))
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
         self.assertIn("outside the working and temp directories (allowed:", result.stderr)
