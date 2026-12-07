@@ -179,9 +179,16 @@ class CaffeineMetrics {
   }
 
   /// Mittel der Tagessummen, erst auf Hundertstel, dann auf ganze mg, wie
-  /// [CaffeineCurve.dailyTotalMilligrams].
+  /// [CaffeineCurve.dailyTotalMilligrams]. Gerechnet wird in ganzen
+  /// Hundertsteln (Einträge haben höchstens zwei Nachkommastellen), damit
+  /// ein Mittel wie 101,495 wie auf dem Server (decimal) auf 101,50 und
+  /// nicht durch Gleitkommareste auf 101,49 fällt.
   static int _averageTotal(Iterable<double> totals) {
-    final mean = totals.reduce((a, b) => a + b) / totals.length;
-    return ((mean * 100).round() / 100).round();
+    final cents = totals.fold<int>(
+      0,
+      (sum, total) => sum + (total * 100).round(),
+    );
+    final meanCents = (cents / totals.length).round();
+    return (meanCents / 100).round();
   }
 }

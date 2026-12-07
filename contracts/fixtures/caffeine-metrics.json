@@ -6,7 +6,7 @@
     "averageLevelMilligrams = gerundet (1 / (E - S)) * Integral von S bis E über A(t) dt, exakt: jede Dose trägt auf [max(t_i, S), min(t_i + 10080, E)] mit d_i * (h / ln 2) * (0,5^((a - t_i) / h) - 0,5^((b - t_i) / h)) bei, h in Minuten. exactAverageLevel ist der unrunde Wert auf 4 Nachkommastellen (Toleranz 0,0001).",
     "nightsCounted: Periodentage D mit 00:00 von D >= S und Schlafenszeit von D <= jetzt (vor 12:00 = nach Mitternacht, also D + 1). nightsOverTolerance: davon gerundetes A(Schlafenszeit) > Toleranz; gleich zählt nicht.",
     "daysCounted: Periodentage D mit 00:00 von D >= S und 24:00 von D <= jetzt. daysNeverZero: davon Tage, an denen das gerundete A(t) für jede Minute 00:00 bis 23:59 größer als 0 ist.",
-    "daysWithCaffeine: Tage in [S, E) mit mindestens einem gezählten Eintrag in [S, E). averageDailyTotalMilligrams: Mittel ihrer exakten Tagessummen, erst auf Hundertstel, dann auf ganze mg gerundet; null bei daysWithCaffeine = 0.",
+    "daysWithCaffeine: Tage in [S, E) mit mindestens einem gezählten Eintrag in [S, E). averageDailyTotalMilligrams: Mittel ihrer exakten Tagessummen (Einträge haben höchstens 2 Nachkommastellen; exakt in Hundertsteln rechnen, nicht in Gleitkomma), erst auf Hundertstel, dann auf ganze mg gerundet, jeweils 0,5 weg von null; null bei daysWithCaffeine = 0.",
     "Rundung auf ganze mg: 0,5 weg von null."
   ],
   "cases": [
@@ -720,6 +720,43 @@
         "daysCounted": 3,
         "averageDailyTotalMilligrams": 101,
         "daysWithCaffeine": 3
+      }
+    },
+    {
+      "name": "Ø Tagessumme genau auf der Hundertstel-Grenze: Mittel 101,495 mg ergibt 101,50 und damit 102 mg",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": 0,
+          "time": "08:00",
+          "caffeineMilligrams": 167.89
+        },
+        {
+          "dayOffset": 1,
+          "time": "08:00",
+          "caffeineMilligrams": 35.1
+        }
+      ],
+      "now": {
+        "dayOffset": 2,
+        "time": "00:00"
+      },
+      "period": {
+        "firstDayOffset": 0,
+        "dayCount": 7
+      },
+      "firstCaffeineDayOffset": 0,
+      "expected": {
+        "averageLevelMilligrams": 30,
+        "exactAverageLevel": 29.8329,
+        "nightsOverTolerance": 0,
+        "nightsCounted": 2,
+        "daysNeverZero": 1,
+        "daysCounted": 2,
+        "averageDailyTotalMilligrams": 102,
+        "daysWithCaffeine": 2
       }
     }
   ]
