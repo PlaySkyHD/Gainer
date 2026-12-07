@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Simulator-Infrastrukturfehler in pr-delivery
-pr-delivery SHALL die Simulator-Meldungen `Insufficient … boot phase budget` (Schritt „Boot iOS 17+ Simulator“) und `Exact simulator is not Booted` (Schritt „Verify the iOS Simulator is ready“) als Infrastruktur behandeln und ohne Codeänderung höchstens einmal je Fehler per `gh run rerun --failed` wiederholen, außer der Diff ändert `scripts/Verify-Mobile.ps1` oder `.github/workflows/mobile.yml`. Die Rerun-Grenze SHALL nur in den Merge-Kriterien stehen.
+pr-delivery SHALL die Simulator-Meldungen `Insufficient … boot phase budget` (Schritt „Boot iOS 17+ Simulator“) und `Exact simulator is not Booted` (Schritt „Verify the iOS Simulator is ready“) als Infrastruktur behandeln und ohne Codeänderung erneut ausführen, außer der Diff ändert `scripts/Verify-Mobile.ps1` oder `.github/workflows/mobile.yml`. Die Merge-Kriterien SHALL höchstens einen Rerun je Fehler festlegen; pr-delivery SHALL darauf verweisen.
 
 #### Scenario: Simulator nicht gebootet ohne Infrastruktur-Diff
 - **GIVEN** ein PR ändert weder `scripts/Verify-Mobile.ps1` noch `.github/workflows/mobile.yml`
