@@ -12,6 +12,8 @@
 - **ADDED statt MODIFIED.** „Regelabdeckung des unabhängigen Reviews“ und „Review-Brief per Skript“ kämen mit dem Zusatz über 500 Zeichen; die neue Pflicht wird eine eigene Anforderung.
 - **Test über `main(argv)` im Testprozess.** Der neue Test nutzt den Helfer `brief()`, damit das Coverage-Gate die geänderten Zeilen erfasst.
 
+- **Vermerkte Einstiegsdateien ausgenommen.** Fehlende optionale Einstiegsdateien (`AGENTS.md`) stehen mit „fehlt (geprüft)“ in derselben Liste; die Existenzaussage gilt nur für Pfade ohne diesen Vermerk, damit der Brief sich nicht widerspricht.
+
 ## Risiken
 
 Keine nennenswerten; reine Textänderung im erzeugten Brief.

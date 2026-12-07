@@ -6,7 +6,7 @@ In der ersten Review-Runde von PR #748 meldete der Reviewer `.agents/instruction
 
 ## What Changes
 
-- `.agents/skills/code-review/scripts/review_brief.py`, `rules_section()`: Der Einleitungssatz wird ersetzt. Der Brief verlangt, jeden Pfad selbst zu lesen, etwa mit `cat <pfad>`, auch wenn Regeln automatisch geladen sind. Er nennt, dass `code-review.instructions.md` nie automatisch geladen wird und alle Pfade im Repository existieren, aus dem der Brief erzeugt wurde. Einen als fehlend gemeldeten Pfad belegt der Reviewer mit `git ls-files <pfad>`. Die Bestätigung je Pfad bleibt.
+- `.agents/skills/code-review/scripts/review_brief.py`, `rules_section()`: Der Einleitungssatz wird ersetzt. Der Brief verlangt, jeden Pfad selbst zu lesen, etwa mit `cat <pfad>`, auch wenn Regeln automatisch geladen sind. Er nennt, dass `code-review.instructions.md` nie automatisch geladen wird und alle Pfade ohne den Vermerk „fehlt (geprüft)“ im Repository existieren, aus dem der Brief erzeugt wurde. Einen als fehlend gemeldeten Pfad belegt der Reviewer mit `git ls-files <pfad>`. Die Bestätigung je Pfad bleibt.
 - `tests/skills/test_review_brief.py`: Test für diese Anweisungen im Abschnitt „## Pflichtpfade“.
 
 Non-Goals: kein Symlink für `code-review.instructions.md` unter `.claude/rules/`; keine Änderung an `report_section()`, an der Logik von `required_instructions()` oder an `code-review/SKILL.md`.

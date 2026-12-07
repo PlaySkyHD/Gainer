@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Aktives Lesen der Pflichtpfade
-Der Abschnitt „Pflichtpfade“ des von `review_brief.py` erzeugten Briefs SHALL verlangen, jeden Pfad selbst zu lesen, auch wenn Regeln automatisch geladen sind. Er SHALL nennen, dass `code-review.instructions.md` nie automatisch geladen wird und alle Pfade existieren. Meldet der Reviewer einen Pfad als fehlend, SHALL er das mit `git ls-files <pfad>` belegen.
+Der Abschnitt „Pflichtpfade“ des von `review_brief.py` erzeugten Briefs SHALL verlangen, jeden Pfad selbst zu lesen, auch wenn Regeln automatisch geladen sind. Er SHALL nennen, dass `code-review.instructions.md` nie automatisch geladen wird und alle Pfade ohne den Vermerk „fehlt (geprüft)“ existieren. Meldet der Reviewer einen Pfad als fehlend, SHALL er das mit `git ls-files <pfad>` belegen.
 
 #### Scenario: Brief verlangt aktives Lesen
 - **GIVEN** eine beliebige Basis und ein beliebiger Head
