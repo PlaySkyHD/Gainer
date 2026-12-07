@@ -92,6 +92,7 @@ Future<CaffeineHistoryViewModel> _pumpSheet(
   double scale = 1,
   bool disableAnimations = false,
   bool load = true,
+  String selectedDate = _today,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
@@ -99,7 +100,7 @@ Future<CaffeineHistoryViewModel> _pumpSheet(
   addTearDown(tester.view.resetDevicePixelRatio);
   final history = CaffeineHistoryViewModel(
     repository: repository,
-    selectedDate: _today,
+    selectedDate: selectedDate,
     settingsOf: () => const CaffeineSettings(),
   );
   addTearDown(history.dispose);
@@ -117,7 +118,7 @@ Future<CaffeineHistoryViewModel> _pumpSheet(
         child: ListenableBuilder(
           listenable: history,
           builder: (context, _) => CaffeineSheet(
-            curve: history.timeline().day(_today),
+            curve: history.timeline().day(selectedDate),
             history: history,
           ),
         ),
@@ -343,6 +344,39 @@ void main() {
       await _settle(tester);
       expect(history.zoom, CaffeineZoom.day);
       expect(_titleText(tester), 'Heute');
+    });
+
+    testWidgets('„Zu …“ nennt den gewählten Tag, nicht den Wochen- oder '
+        'Monatsbeginn', (tester) async {
+      // Heute ist Mittwoch, der 14.; gewählt ist heute.
+      final repository = await _repository(tester, [
+        (date: '2026-09-01', minute: 480, milligrams: 100),
+        (date: '2026-10-14', minute: 480, milligrams: 100),
+      ], now: DateTime(2026, 10, 14, 12));
+      await _pumpSheet(tester, repository, selectedDate: '2026-10-14');
+
+      for (final zoom in const ['Woche', 'Monat']) {
+        await tester.tap(find.text(zoom));
+        await _settle(tester);
+        await _swipe(tester, toPast: true);
+        expect(find.text('Zu Heute'), findsOneWidget, reason: zoom);
+      }
+    });
+
+    testWidgets('„Zu …“ für einen anderen gewählten Tag nennt sein Datum', (
+      tester,
+    ) async {
+      // Heute ist Montag, der 12.; gewählt ist Mittwoch, der 14.
+      final repository = await _repository(tester, [
+        (date: '2026-10-01', minute: 480, milligrams: 100),
+        (date: '2026-10-14', minute: 480, milligrams: 100),
+      ]);
+      await _pumpSheet(tester, repository, selectedDate: '2026-10-14');
+
+      await tester.tap(find.text('Woche'));
+      await _settle(tester);
+      await _swipe(tester, toPast: true);
+      expect(find.text('Zu 14. Okt.'), findsOneWidget);
     });
 
     testWidgets('mit reduzierter Bewegung springt „Zu …“ ohne Animation '

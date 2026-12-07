@@ -704,6 +704,74 @@
         "overTolerance": false,
         "overDailyLimit": false
       }
+    },
+    {
+      "name": "Sichtbarkeit an der Rundungsgrenze: 0,49 mg um 00:00 unsichtbar",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -1,
+          "time": "19:00",
+          "caffeineMilligrams": 0.98
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": false,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 0,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 0
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false,
+        "exact": [
+          {
+            "minute": 0,
+            "actual": 0.49
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sichtbarkeit an der Rundungsgrenze: genau 0,5 mg um 00:00 sichtbar",
+      "halfLifeHours": 5,
+      "bedtime": "23:00",
+      "toleranceMilligrams": 30,
+      "entries": [
+        {
+          "dayOffset": -1,
+          "time": "19:00",
+          "caffeineMilligrams": 1
+        }
+      ],
+      "expected": {
+        "dailyTotalMilligrams": 0,
+        "visible": true,
+        "bedtimeMinute": 1380,
+        "bedtimeMilligrams": 0,
+        "endMinute": 1440,
+        "samples": [
+          {
+            "minute": 0,
+            "milligrams": 1
+          }
+        ],
+        "overTolerance": false,
+        "overDailyLimit": false,
+        "exact": [
+          {
+            "minute": 0,
+            "actual": 0.5
+          }
+        ]
+      }
     }
   ]
 }

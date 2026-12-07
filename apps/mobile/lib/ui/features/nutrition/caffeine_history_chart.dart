@@ -87,18 +87,17 @@ class _PeriodHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final selectedDate = caffeineLocalDate(history.selectedPeriod.firstDate);
+    // Der gewählte Tag selbst, nicht der Beginn seiner Woche oder seines
+    // Monats.
+    final selectedDate = caffeineLocalDate(
+      CaffeinePeriod.containing(
+        CaffeineZoom.day,
+        history.selectedDay,
+      ).firstDate,
+    );
     final target = selectedDate == today
         ? 'Heute'
-        : formatGermanDate(
-            caffeineLocalDate(
-              CaffeinePeriod.containing(
-                CaffeineZoom.day,
-                history.selectedDay,
-              ).firstDate,
-            ),
-            today: today,
-          );
+        : formatGermanDate(selectedDate, today: today);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
