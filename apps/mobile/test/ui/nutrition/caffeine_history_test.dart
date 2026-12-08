@@ -1191,4 +1191,19 @@ void main() {
     expect(label, contains('am Ende etwa 0 mg'));
     expect(label, contains('Mit Geplantem am Ende etwa 66 mg.'));
   });
+
+  test(
+    'Datum am Tageswechsel folgt der Uhr des Verlaufs, nicht der echten',
+    () {
+      // Jetzt liegt im Jahr 2025: Das Datum desselben Jahres steht ohne Jahr.
+      expect(
+        caffeineDayChangeLabel(_day('2025-10-12'), now: _at('2025-10-12', 12)),
+        '12. Okt.',
+      );
+      expect(
+        caffeineDayChangeLabel(_day('2026-01-01'), now: _at('2025-12-31', 12)),
+        contains('2026'),
+      );
+    },
+  );
 }

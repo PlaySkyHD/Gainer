@@ -64,6 +64,13 @@ String caffeineDaysTitle(int firstDay, int lastDay, {required DateTime today}) {
       '${formatGermanDate(last, today: today)}';
 }
 
+/// Datum am Tageswechsel („8. Dez.“); das Jahr steht nur außerhalb des
+/// Jahres von [now] (absolute Minute), nie abhängig von der echten Uhr.
+String caffeineDayChangeLabel(int day, {required int now}) => formatGermanDate(
+  caffeineDateOfDay(day),
+  today: caffeineDateOfDay(now ~/ CaffeineTimeline.minutesPerDay),
+);
+
 /// Titel eines Ausschnitts: in „Tag“ der Mitteltag ([middleDay], sonst der
 /// des Ausschnitts), in Woche und Monat die gezählten Tage.
 String caffeineWindowTitle(
@@ -482,7 +489,7 @@ class _ChartCanvas {
     for (final day in _days) {
       final midnight = day * _day;
       _vertical(midnight, _thin);
-      final label = _text(formatGermanDate(caffeineDateOfDay(day)));
+      final label = _text(caffeineDayChangeLabel(day, now: data.now));
       final x = scale.x(midnight);
       final y = plot.top - label.height - 2;
       final place = [x + 4, x - 4 - label.width]
