@@ -13,15 +13,50 @@ import time
 
 BUILD_TIMEOUT = 180
 LOCK_TIMEOUT = 180
+GIT = "git"
 GRAPH_DIRECTORY = "graphify-out"
+AST_CACHE = Path("cache") / "ast"
 
 
 def git_root(cwd):
     result = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"], cwd=cwd,
+        [GIT, "rev-parse", "--show-toplevel"], cwd=cwd,
         check=True, capture_output=True, text=True, timeout=10,
     )
     return Path(result.stdout.strip()).resolve()
+
+
+def main_checkout(root):
+    result = subprocess.run(
+        [GIT, "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root,
+        check=True, capture_output=True, text=True, timeout=10,
+    )
+    return Path(result.stdout.strip()).resolve().parent
+
+
+def seed_ast_cache(root, directory, log):
+    """Copy the main checkout's AST cache into a fresh worktree; never its graph."""
+    target = directory / AST_CACHE
+    # Copy into a staging directory and rename it only when complete, so a
+    # killed session never leaves a partial cache that blocks later seeding.
+    staging = target.with_name(target.name + ".seeding")
+    if target.exists():
+        return False
+    try:
+        source_root = main_checkout(root)
+        source = source_root / GRAPH_DIRECTORY / AST_CACHE
+        if source_root == root or not source.is_dir():
+            return False
+        shutil.rmtree(staging, ignore_errors=True)
+        # Graphify writes entries via *.tmp + replace; such files may vanish mid-copy.
+        shutil.copytree(source, staging, ignore=shutil.ignore_patterns("*.tmp"))
+        staging.rename(target)
+        return True
+    except (OSError, subprocess.SubprocessError) as error:
+        shutil.rmtree(staging, ignore_errors=True)
+        log.write(f"AST-Cache aus Hauptcheckout nicht übernommen: {error}\n")
+        log.flush()
+        return False
 
 
 def graphify_command():
@@ -80,7 +115,7 @@ def refresh_lock(directory):
 
 def refresh(root):
     ignored = subprocess.run(
-        ["git", "check-ignore", "--quiet", f"{GRAPH_DIRECTORY}/graph.json"],
+        [GIT, "check-ignore", "--quiet", f"{GRAPH_DIRECTORY}/graph.json"],
         cwd=root, check=False, timeout=10,
     )
     if ignored.returncode != 0:
@@ -91,6 +126,7 @@ def refresh(root):
     with refresh_lock(directory):
         environment = dict(os.environ, GRAPHIFY_NO_AUTO_REFRESH="1", PYTHONUNBUFFERED="1")
         with (directory / "session-start.log").open("w", encoding="utf-8") as log:
+            seeded = seed_ast_cache(root, directory, log)
             result = subprocess.run(
                 [executable, "extract", ".", "--code-only", "--no-cluster", "--max-workers", "2"],
                 cwd=root, env=environment, stdin=subprocess.DEVNULL,
@@ -101,7 +137,8 @@ def refresh(root):
         graph = json.loads((directory / "graph.json").read_text(encoding="utf-8"))
         nodes = graph["nodes"]
         edges = graph.get("edges", graph.get("links", []))
-        return f"Graphify Code-only aktualisiert: {len(nodes)} Knoten, {len(edges)} Beziehungen."
+        seeded_note = " (AST-Cache aus Hauptcheckout übernommen)" if seeded else ""
+        return f"Graphify Code-only aktualisiert{seeded_note}: {len(nodes)} Knoten, {len(edges)} Beziehungen."
 
 
 def report(message, *, warning=False):
