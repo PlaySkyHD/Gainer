@@ -346,7 +346,8 @@ class GitarCommentTests(unittest.TestCase):
                            ("pr678 first", CI_ONLY), ("pr692", DEPENDENCIES),
                            ("pr769", NOTICES), ("pr769 other date, day and link", NOTICES_VARIED),
                            ("pr779", OPEN_FINDINGS), ("pr781", AND_NO_ISSUES),
-                           ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found."))):
+                           ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found.")),
+                           ("verdict after a heading", APPROVED.replace(" No issues found.", " Summary\n\nNo issues found."))):
             with self.subTest(name):
                 verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
@@ -406,6 +407,7 @@ class GitarCommentTests(unittest.TestCase):
             "approval mid sentence": OPEN_FINDINGS.replace("No open findings; approved.",
                                                            "No open findings; approved, but a column drops."),
             "but no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but no issues were found."),
+            "but, line break, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but\nno issues were found."),
             "and no issues, but": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, AND_NO_ISSUES_END[:-1] + ", but a column drops."),
             "tip with extra text": CI_AND_REVIEW.replace("gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"),
             "verification text": APPROVED.replace("<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"),

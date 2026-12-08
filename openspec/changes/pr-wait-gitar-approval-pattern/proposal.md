@@ -6,7 +6,7 @@ Direkt nach #780 schrieb `gitar-bot[bot]` bei PR #781 wieder ein Top-Level-Revie
 
 ## What Changes
 
-- `CLEAN_REVIEW` in `scripts/pr_wait.py` wird eine kompilierte, case-insensitive Regex für die Schlussformel, geprüft per `search` gegen `section.text.strip()`: `(?:^|\.\s+|, and )(?:no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved)\.$`. Gegenüber dem Refinement trennt `\.\s+` statt `\. ` den vorigen Satz, damit eine Schlussformel als eigener Absatz wie bisher bei `endswith` erkannt bleibt. Sie deckt die vier bekannten Schlüsse ab und lehnt eingeschränkte Formeln („…, but no issues were found.“, „…, and no issues were found, but …“) ab.
+- `CLEAN_REVIEW` in `scripts/pr_wait.py` wird eine kompilierte, case-insensitive Regex für die Schlussformel, geprüft per `search` gegen `section.text.strip()`: `(?:^|\.\s+|\n[ \t]*\n|, and )(?:no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved)\.$`. Gegenüber dem Refinement trennen `\.\s+` statt `\. ` und zusätzlich eine Leerzeile (`\n[ \t]*\n`) die Formel vom vorigen Text. So bleibt eine Schlussformel als eigener Absatz wie bisher bei `endswith` erkannt, auch nach einer Zeile ohne Punkt (Gitar-Hinweis in PR #783). Ein bloßer Zeilenumbruch mitten im Satz zählt nicht. Sie deckt die vier bekannten Schlüsse ab und lehnt eingeschränkte Formeln („…, but no issues were found.“, „…, and no issues were found, but …“) ab.
 - Die übrigen Bedingungen in `review_reason` bleiben unverändert: Badge „✅ Approved“, nur Risiko-Badges oder genau ein Zähler, keine Unterabschnitte.
 - Neue Fixture `tests/skills/fixtures/gitar/approved_and_no_issues_pr781.md` und Tests in `GitarCommentTests`: Positivfall pr781 und zwei Negativfälle.
 
