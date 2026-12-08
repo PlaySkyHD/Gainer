@@ -391,6 +391,20 @@ class GitarCommentTests(unittest.TestCase):
         self.assertIn("merge conflict", report.blockers[2])
         self.assertEqual(3, len(report.blockers), report.blockers)
 
+    def test_qualified_clean_formulas_stay_action(self):
+        # Every known formula in lower case after a qualifying "but" (#784); capitalized ones count as their own sentence.
+        formulas = ("no issues found.", "no open issues found.", "no open findings; approved.", "no issues were found.")
+        prefixes = {"space": "A column drops, but ", "line break": "A column drops, but\n",
+                    "blank line": "A column drops, but\n\n", "ellipsis": "A column drops, but...\n\n",
+                    "abbreviation": "A column drops, but e.g. "}
+        for formula in formulas:
+            for separator, prefix in prefixes.items():
+                with self.subTest(formula=formula, separator=separator):
+                    body = AND_NO_ISSUES.replace(AND_NO_ISSUES_END, prefix + formula)
+                    self.assertNotEqual(AND_NO_ISSUES, body)
+                    verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(body)]))
+                    self.assertEqual(pr_wait.ACTION, verdict, report.info)
+
     def test_open_mixed_unknown_or_foreign_gitar_content_stays_action(self):
         open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
         cases = {
@@ -406,11 +420,6 @@ class GitarCommentTests(unittest.TestCase):
             "verdict mid sentence": APPROVED.replace("No issues found.", "No issues found in the docs, but a column drops."),
             "approval mid sentence": OPEN_FINDINGS.replace("No open findings; approved.",
                                                            "No open findings; approved, but a column drops."),
-            "but no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but no issues were found."),
-            "but, line break, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but\nno issues were found."),
-            "but, blank line, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but\n\nno issues were found."),
-            "but, ellipsis, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but...\n\nno issues found."),
-            "but, e.g. no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but e.g. no issues were found."),
             "and no issues, but": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, AND_NO_ISSUES_END[:-1] + ", but a column drops."),
             "tip with extra text": CI_AND_REVIEW.replace("gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"),
             "verification text": APPROVED.replace("<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"),
