@@ -468,7 +468,7 @@ void main() {
     const height = 100.0;
 
     Future<Pixels> paintSeries(WidgetTester tester, ChartSeries series) async {
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       await tester.pumpWidget(
         trainingTestApp(
           home: Center(

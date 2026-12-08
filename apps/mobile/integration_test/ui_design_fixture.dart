@@ -92,7 +92,7 @@ Future<UiDesignFixture> createUiDesignFixture({
   }
   final api = _FixtureApi(rich: richData);
   final native = _FixtureNativeFeatures();
-  final session = const ApiSession(
+  const session = ApiSession(
     userId: _accountId,
     email: 'gainer@example.test',
     isAccountOperator: false,

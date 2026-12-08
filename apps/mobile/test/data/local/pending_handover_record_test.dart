@@ -8,7 +8,7 @@ void main() {
   test(
     'source request record is discoverable before server assigns a handover ID',
     () {
-      final record = const PendingHandoverRecord(
+      const record = PendingHandoverRecord(
         apiOrigin: 'https://api.example.test',
         accountId: '11111111-1111-4111-8111-111111111111',
         requestId: '22222222-2222-4222-8222-222222222222',

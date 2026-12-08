@@ -89,7 +89,7 @@ void _graphitKeys() {
     testWidgets('filled: 56 hoch, Radius 12, Signal mit Tinte und Kontur', (
       tester,
     ) async {
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       await _pumpKey(
         tester,
         GainerPillButton(label: 'Sichern', expand: true, onPressed: () {}),
@@ -173,7 +173,7 @@ void _graphitKeys() {
 
     testWidgets('deaktiviert filled: Feld mit Platzhalterschrift, ohne Signal '
         'und ohne Kontur', (tester) async {
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       await _pumpKey(
         tester,
         const GainerPillButton(label: 'Hinzufügen', onPressed: null),
@@ -280,7 +280,7 @@ void _graphitKeys() {
     testWidgets('8 % zum Druckschatten und 1 pt nach unten, ohne Abblenden', (
       tester,
     ) async {
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       await _pumpKey(tester, GainerPillButton(label: 'Los', onPressed: () {}));
       expect(_offset(tester), Offset.zero);
       final gesture = await tester.startGesture(
@@ -314,7 +314,7 @@ void _graphitKeys() {
     testWidgets('bei reduzierter Bewegung nur Farbe, kein Versatz', (
       tester,
     ) async {
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       await _pumpKey(
         tester,
         GainerPillButton(
@@ -366,7 +366,7 @@ void _graphitKeys() {
           ),
         ),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Los')),
       );
@@ -451,7 +451,7 @@ void _graphitKeys() {
     testWidgets('„Pause starten“ tonal → Signal blendet in 160 ms über', (
       tester,
     ) async {
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       await _pumpKey(tester, pause(suggested: false));
       expect(_button(tester).color, colors.elevatedSurface);
       await _pumpKey(tester, pause(suggested: true));

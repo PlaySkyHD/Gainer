@@ -149,7 +149,7 @@ void main() {
     tester,
   ) async {
     _useSmallPhone(tester);
-    final display = GainerTypography.display;
+    const display = GainerTypography.display;
     final lineAtOne = display.fontSize! * display.height!;
     for (final title in _titles) {
       await tester.pumpWidget(

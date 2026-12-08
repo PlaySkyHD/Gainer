@@ -35,7 +35,7 @@ void main() {
         ),
       ),
     );
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final text = tester.widget<Text>(find.text('Satz hinzufügen'));
     // Leiser als Inhaltszeilen (R5 E #6).
     expect(text.style?.fontWeight, FontWeight.w500);
@@ -96,7 +96,7 @@ void main() {
         ),
       ),
     );
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     expect(
       tester.widget<Text>(find.text('Stufe')).style?.color,
       colors.disabledText,

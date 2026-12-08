@@ -175,7 +175,7 @@ void main() {
           ),
         ),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final button = find.byType(GainerToolbarButton);
       expect(tester.getSize(button), const Size.square(GainerSizes.toolKey));
       final decoration = face(tester, button);
@@ -239,7 +239,7 @@ void main() {
           ),
         ),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final group = find.byType(GainerToolbarGroup);
       final decoration = face(tester, group);
       expect(decoration.color, colors.elevatedSurface);

@@ -86,7 +86,7 @@ void _expectNothingCut(WidgetTester tester) {
 }
 
 void main() {
-  final colors = GainerColors.light;
+  const colors = GainerColors.light;
 
   testWidgets('mit Ziel: Kalorienbogen mit „kcal übrig“, Summen rechts, '
       'farbige Makrobalken (R5 D.1, D.2)', (tester) async {

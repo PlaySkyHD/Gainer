@@ -10,4 +10,5 @@ linter:
     avoid_print: true
     directives_ordering: true
     prefer_const_constructors: true
+    prefer_const_declarations: true
     prefer_single_quotes: true

@@ -261,7 +261,7 @@ void main() {
         ),
       ),
     );
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final navigator = find.byType(GainerDayNavigator);
     expect(tester.getSize(navigator).height, GainerSizes.toolKey);
     final field = tester.widget<DecoratedBox>(

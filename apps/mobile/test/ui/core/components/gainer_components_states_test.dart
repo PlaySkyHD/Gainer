@@ -156,7 +156,7 @@ void main() {
       await tester.pumpWidget(
         componentHarness(child: const GainerCard(child: Text('Inhalt'))),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final panel = _panel(tester, find.byType(GainerCard));
       expect(panel.face.color, colors.surface);
       expect(panel.face.boxShadow, isNull);
@@ -212,7 +212,7 @@ void main() {
           ),
         ),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       expect(findKennung('Verbindung'), findsOneWidget);
       final panel = _panel(tester, find.byType(GainerGroupedSection));
       expect((panel.edge.border! as Border).top.color, colors.edge);
@@ -255,7 +255,7 @@ void main() {
           ),
         ),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       expect(tester.getSize(find.byType(GainerListRow)).height, 52);
       final icon = tester.widget<Icon>(find.byIcon(CupertinoIcons.heart));
       expect(icon.size, 22);
@@ -363,7 +363,7 @@ void main() {
         ),
       );
       await tester.pumpWidget(row(expanded: false));
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       expect(
         tester.widget<Text>(find.text('23:00')).style?.color,
         colors.secondaryText,

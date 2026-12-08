@@ -154,7 +154,7 @@ Future<void> _pump(
 }
 
 void main() {
-  final colors = GainerColors.light;
+  const colors = GainerColors.light;
   const keyFinder = ValueKey('key');
 
   for (final key in _cases) {

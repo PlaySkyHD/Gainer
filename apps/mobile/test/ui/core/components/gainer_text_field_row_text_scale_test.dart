@@ -113,7 +113,7 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final field = tester.widget<CupertinoTextField>(
         find.byKey(const ValueKey('field')),
       );

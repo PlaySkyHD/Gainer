@@ -285,7 +285,7 @@ void main() {
         tester,
         initial: const AppearanceSettings(colorWorldId: 'mitternacht'),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
 
       for (final id in ['signal', 'mitternacht', 'iris']) {
         final selected = id == 'mitternacht';

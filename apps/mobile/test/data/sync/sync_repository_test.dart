@@ -1481,7 +1481,7 @@ void main() {
         4,
       );
 
-      final replacementId = 'f1234567-1234-4234-8234-123456789abc';
+      const replacementId = 'f1234567-1234-4234-8234-123456789abc';
       await store.retryConflictOnCurrentServerVersion(
         conflictId: conflict.conflictId,
         replacementMutationId: replacementId,

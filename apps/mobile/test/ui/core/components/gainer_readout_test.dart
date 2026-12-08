@@ -205,7 +205,7 @@ void main() {
         ],
       ),
     );
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final units = tester.widgetList<Text>(find.text('kg')).toList();
     expect(units.first.style?.fontSize, moreOrLessEquals(25.6));
     expect(units.last.style?.fontSize, 11);

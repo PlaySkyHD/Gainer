@@ -285,7 +285,7 @@ void main() {
       );
       await pumpWorkout(tester, id);
 
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       expect(find.text('100'), findsNWidgets(2));
       expect(find.text('8'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
