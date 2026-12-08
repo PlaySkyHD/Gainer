@@ -908,28 +908,79 @@ App und Server SHALL eine Hauptlinie M „Ohne weiteres Koffein“ (nur Einträg
 - **WHEN** der Nutzer den morgigen Tag öffnet
 - **THEN** zeigen Zeile und Hinweis zur Schlafenszeit etwa 29 mg mit „voraussichtlich“
 
-### Requirement: Koffeinverlauf über mehrere Tage
+### Requirement: Koffein-Kennzahlen
 
-Die Kurve im Koffein-Sheet SHALL sich horizontal wischen lassen und auf Perioden einrasten: Tag (00:00 bis Kurvenende), Woche (Mo–So) und Monat, umschaltbar per Segment „Tag | Woche | Monat“ und Pinch. Links MUST sie an der Periode des frühesten Koffein-Tags enden, rechts an der spätesten Periode mit jetzt, letztem geplantem Eintrag oder gerundetem Wert > 0, darüber zurückfedern. Tage MUST blockweise nachgeladen werden. Zahlen und Hinweise MUST beim Wischen beim gewählten Tag bleiben.
+Das Koffein-Sheet SHALL in Woche und Monat unter der Kurve die Gruppe „Kennzahlen“ mit dem Titel der gezählten Tage zeigen: Ø Koffeinspiegel, Nächte über Toleranz, Tage nie bei 0 mg und Ø Tagessumme über die 7 bzw. 30 Tage, deren Mittag im Ausschnitt liegt, aktualisiert nach dem Ausrollen. Sie MUST nur geloggte Einträge bis jetzt ab 00:00 des frühesten Koffein-Tags zählen, wie `contracts/fixtures/caffeine-metrics.json` rechnen und ohne medizinische Bewertung bleiben.
 
-#### Scenario: Wischen rastet ein
-- **GIVEN** das Sheet ist für einen Tag mit Koffein geöffnet
-- **WHEN** der Nutzer in „Tag“ nach rechts wischt bzw. in „Woche“ umschaltet
-- **THEN** zeigt die Kurve den Vortag bzw. die Woche Montag bis Sonntag des gewählten Tags, und Tagessumme und Tageshinweis bleiben die des gewählten Tags
+#### Scenario: Rechenbeispiel
+- **GIVEN** frühester Koffein-Tag Montag, Halbwertszeit 5 h, Schlafenszeit 23:00, Toleranz 30 mg, jetzt Mittwoch 12:00; Montag 300 mg um 08:00, Dienstag 100 mg um 08:00; gewählt ist Mittwoch
+- **WHEN** der Nutzer das Koffein-Sheet in der Zoomstufe Woche öffnet und die gezählten Tage Montag bis Mittwoch enthalten
+- **THEN** zeigt die Gruppe „Kennzahlen“ Ø Koffeinspiegel ~48 mg, Nächte über Toleranz 1 von 2, Tage nie bei 0 mg 1 von 2 und Ø Tagessumme 200 mg an 2 Tagen mit Koffein
+
+#### Scenario: Ausblenden
+- **GIVEN** die gezählten Tage liegen vollständig vor dem ersten Koffein-Tag oder in der Zukunft, oder die Zoomstufe ist Tag
+- **WHEN** das Sheet den Ausschnitt zeigt
+- **THEN** fehlt die Gruppe „Kennzahlen“
+
+#### Scenario: Geplantes zählt nicht
+- **GIVEN** ein Eintrag mit Koffein liegt nach jetzt
+- **WHEN** die Kennzahlen berechnet werden
+- **THEN** ändert er keine Kennzahl
+
+#### Scenario: Leere Zählungen
+- **GIVEN** in den gezählten Tagen ist bis jetzt noch keine Schlafenszeit erreicht und kein Tag abgeschlossen, und kein Eintrag mit Koffein liegt im Intervall
+- **WHEN** das Sheet die Kennzahlen zeigt
+- **THEN** fehlen die Zeilen „Nächte über Toleranz“ und „Tage nie bei 0 mg“, und „Ø Tagessumme“ zeigt „Kein Koffein“
+
+#### Scenario: VoiceOver
+- **WHEN** VoiceOver die Zeile „Ø Koffeinspiegel“ liest
+- **THEN** sagt es „Durchschnittlicher Koffeinspiegel“ statt „Ø“, und die Fußnote nennt Schätzung, Zeitraum bis jetzt und keine medizinische Aussage
+
+### Requirement: Durchgehender Koffeinverlauf
+
+Die Kurve im Koffein-Sheet SHALL in Tag, Woche und Monat (Segment und Pinch) ein durchgehender Streifen sein, der mit Schwung frei wischbar ist und nicht einrastet. Der Ausschnitt MUST 24 h (bis Schlafenszeit + 1 h, wenn sie nach Mitternacht liegt), 7 × 24 h bzw. 30 × 24 h lang sein. Die Y-Achse MUST links fest stehen und sich erst nach dem Ausrollen an den Ausschnitt anpassen. Tage MUST blockweise nachgeladen werden; Zahlen und Hinweise MUST beim gewählten Tag bleiben.
+
+#### Scenario: Wischen über Mitternacht
+- **GIVEN** das Sheet ist für einen Tag mit Koffein in „Tag“ geöffnet
+- **WHEN** der Nutzer den Ausschnitt auf 15:00 bis 15:00 am Folgetag wischt
+- **THEN** zeigt die Kurve ohne Lücke, mit einer Y-Achse und einer Datumslinie bei 00:00 den Verlauf, bleibt dort stehen, und Tagessumme und Tageshinweis bleiben die des gewählten Tags
+
+#### Scenario: Zurück zum gewählten Tag
+- **GIVEN** der Ausschnitt zeigt in „Tag“ nicht den gewählten Tag in der Mitte bzw. in Woche/Monat den gewählten Tag nicht unter den gezählten Tagen
+- **WHEN** der Nutzer „Zu …“ antippt
+- **THEN** zeigt die Kurve 00:00–24:00 des gewählten Tags bzw. dessen Mittag in der Mitte, bei reduzierter Bewegung ohne Animation
+
+#### Scenario: Skala nach dem Ausrollen
+- **GIVEN** der Nutzer wischt in einen Ausschnitt mit höherem Höchstwert
+- **WHEN** der Ausschnitt ausgerollt ist
+- **THEN** passt sich die Y-Achse in 250 ms an den Ausschnitt an, während des Wischens bleibt sie stehen, bei reduzierter Bewegung wechselt sie ohne Übergang
+
+### Requirement: Grenzen des Koffeinverlaufs
+
+Der Ausschnitt SHALL links frühestens um 00:00 des frühesten Koffein-Tags (spätestens des gewählten Tags) beginnen und rechts spätestens um 24:00 des spätesten Tags mit jetzt, letztem geplantem Eintrag oder gerundetem Wert > 0 enden, mindestens am Kurvenende des gewählten Tags. Darüber hinaus MUST er zurückfedern. Ist der Verlauf kürzer als der Ausschnitt, MUST dieser rechts enden.
 
 #### Scenario: Grenzen
 - **GIVEN** der früheste Koffein-Eintrag liegt am gewählten Tag
 - **WHEN** der Nutzer weiter in die Vergangenheit wischt
-- **THEN** federt die Kurve zurück und bleibt auf dem gewählten Tag
+- **THEN** federt die Kurve zurück, und der Ausschnitt beginnt um 00:00 des gewählten Tags
 
-#### Scenario: Zurück zum gewählten Tag
-- **GIVEN** die sichtbare Periode enthält den gewählten Tag nicht
-- **WHEN** der Nutzer „Zu …“ antippt
-- **THEN** springt die Kurve zur Periode des gewählten Tags, bei reduzierter Bewegung ohne Animation
+#### Scenario: Kurzer Verlauf
+- **GIVEN** der Verlauf reicht nur über zwei Tage
+- **WHEN** der Nutzer die Woche zeigt und wischt
+- **THEN** endet der Ausschnitt an der rechten Grenze und federt in beide Richtungen zurück
 
-### Requirement: Linien und Zugänglichkeit des Koffeinverlaufs
+### Requirement: Titel und gezählte Tage des Koffeinverlaufs
 
-Der Verlauf SHALL ab jetzt die Hauptlinie durchgezogen und „Mit Geplantem“ gestrichelt in Sekundärfarbe zeigen, letzteres nur bei abweichenden Einträgen nach jetzt und dann mit Legende; dazu eine beschriftete Linie „Jetzt“. Werte unter 0,5 mg MUST auf der Nulllinie liegen. Die Kurve MUST für VoiceOver anpassbar sein (nächste/vorige Periode) und Lade- und Fehlerzustand je Seite zeigen.
+Der Titel SHALL in „Tag“ den Tag in der Mitte des Ausschnitts nennen. In Woche und Monat MUST er die 7 bzw. 30 ganzen Kalendertage nennen, deren Mittag (12:00) im Ausschnitt liegt, und sich nach dem Ausrollen aktualisieren.
+
+#### Scenario: Mittagsregel
+- **GIVEN** die Zoomstufe ist Woche
+- **WHEN** der Ausschnitt um Do., 3. Dez. 12:00 bzw. 12:01 beginnt
+- **THEN** lautet der Titel „3.–9. Dez.“ bzw. „4.–10. Dez.“
+
+### Requirement: Linien und Zugänglichkeit des durchgehenden Koffeinverlaufs
+
+Der Verlauf SHALL ab jetzt die Hauptlinie durchgezogen und „Mit Geplantem“ gestrichelt in Sekundärfarbe zeigen, letzteres nur bei abweichenden Einträgen nach jetzt im Ausschnitt und dann mit Legende; dazu eine beschriftete Linie „Jetzt“. Werte unter 0,5 mg MUST auf der Nulllinie liegen. VoiceOver MUST den Ausschnitt um eine Länge verschieben können, und Lade- und Fehlerzustand MUST je Ausschnitt erscheinen.
 
 #### Scenario: Geplante Einträge
 - **GIVEN** heute 12:00 mit 100 mg um 08:00 und 100 mg um 16:00
@@ -941,40 +992,12 @@ Der Verlauf SHALL ab jetzt die Hauptlinie durchgezogen und „Mit Geplantem“ g
 - **WHEN** der Nutzer das Sheet öffnet
 - **THEN** zeigt die Kurve weder gestrichelte Linie noch Legende
 
-#### Scenario: VoiceOver auf anderer Periode
+#### Scenario: VoiceOver auf anderem Ausschnitt
 - **GIVEN** VoiceOver ist an und die Kurve zeigt nicht den gewählten Tag
 - **WHEN** VoiceOver die Kurve erreicht
-- **THEN** liest es „Koffeinverlauf“ mit Periode, Höchstwert, Endwert und Toleranz und bietet Anpassen für nächste/vorige Periode
+- **THEN** liest es „Koffeinverlauf“ mit Titel, Höchstwert, Endwert und Toleranz und bietet Anpassen, das den Ausschnitt um eine Länge verschiebt; an einer Grenze fehlt die jeweilige Richtung
 
 #### Scenario: Lesefehler
-- **GIVEN** ein Block lässt sich nicht lesen
-- **WHEN** die Seite angezeigt wird
-- **THEN** steht dort „Koffeinverlauf konnte nicht geladen werden.“ mit „Erneut versuchen“, das den Block erneut lädt
-
-### Requirement: Koffein-Kennzahlen
-
-Das Koffein-Sheet SHALL in den Zoomstufen Woche und Monat unter der Kurve die Gruppe „Kennzahlen“ mit dem Periodentitel zeigen: Ø Koffeinspiegel, Nächte über Toleranz, Tage nie bei 0 mg und Ø Tagessumme. Sie MUST nur geloggte Einträge bis jetzt ab 00:00 des frühesten Koffein-Tags zählen, wie `contracts/fixtures/caffeine-metrics.json` rechnen und ohne medizinische Bewertung bleiben.
-
-#### Scenario: Rechenbeispiel
-- **GIVEN** Woche mit frühestem Koffein-Tag Montag, Halbwertszeit 5 h, Schlafenszeit 23:00, Toleranz 30 mg, jetzt Mittwoch 12:00; Montag 300 mg um 08:00, Dienstag 100 mg um 08:00
-- **WHEN** der Nutzer das Koffein-Sheet in der Zoomstufe Woche öffnet
-- **THEN** zeigt die Gruppe „Kennzahlen“ Ø Koffeinspiegel ~48 mg, Nächte über Toleranz 1 von 2, Tage nie bei 0 mg 1 von 2 und Ø Tagessumme 200 mg an 2 Tagen mit Koffein
-
-#### Scenario: Ausblenden
-- **GIVEN** die sichtbare Periode liegt vollständig vor dem ersten Koffein-Tag oder in der Zukunft, oder die Zoomstufe ist Tag
-- **WHEN** das Sheet die Periode zeigt
-- **THEN** fehlt die Gruppe „Kennzahlen“
-
-#### Scenario: Geplantes zählt nicht
-- **GIVEN** ein Eintrag mit Koffein liegt nach jetzt
-- **WHEN** die Kennzahlen berechnet werden
-- **THEN** ändert er keine Kennzahl
-
-#### Scenario: Leere Zählungen
-- **GIVEN** in der Periode ist bis jetzt noch keine Schlafenszeit erreicht und kein Tag abgeschlossen, und kein Eintrag mit Koffein liegt im Intervall
-- **WHEN** das Sheet die Kennzahlen zeigt
-- **THEN** fehlen die Zeilen „Nächte über Toleranz“ und „Tage nie bei 0 mg“, und „Ø Tagessumme“ zeigt „Kein Koffein“
-
-#### Scenario: VoiceOver
-- **WHEN** VoiceOver die Zeile „Ø Koffeinspiegel“ liest
-- **THEN** sagt es „Durchschnittlicher Koffeinspiegel“ statt „Ø“, und die Fußnote nennt Schätzung, Zeitraum bis jetzt und keine medizinische Aussage
+- **GIVEN** ein Block im Ausschnitt lässt sich nicht lesen
+- **WHEN** der Ausschnitt angezeigt wird
+- **THEN** steht dort „Koffeinverlauf konnte nicht geladen werden.“ mit „Erneut versuchen“, das genau diese Blöcke erneut lädt
