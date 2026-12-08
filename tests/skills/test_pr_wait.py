@@ -313,6 +313,9 @@ NOTICES = (FIXTURES / "approved_notices_pr769.md").read_text()
 HIGH_VOLUME = ("> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
                " or by **January 1** at the latest.")
 TRIAL_END = "to keep code review, CI analysis, auto-apply, custom automations, and more."
+# Only the date, the day count and the link parameters of the notices may vary.
+NOTICES_VARIED = (NOTICES.replace("**January 1**", "**May 31**").replace("ends in 7 days", "ends in 1 day")
+                  .replace("upgrade?utm_source=github&", "upgrade?ref=pr&"))
 REVIEW_START = "<details>\n<summary><b>Code Review</b>"
 VERIFICATION_START = "<details>\n<summary><b>Verification</b>"
 # PR #678 first carried only the CI analysis, then Gitar edited the review into the same comment.
@@ -336,7 +339,7 @@ class GitarCommentTests(unittest.TestCase):
     def test_real_gitar_formats_with_green_checks_are_info_and_ready(self):
         for name, body in (("pr658", CI_AND_REVIEW), ("pr673", APPROVED), ("pr678", APPROVED_EDIT),
                            ("pr678 first", CI_ONLY), ("pr692", DEPENDENCIES),
-                           ("pr769", NOTICES)):
+                           ("pr769", NOTICES), ("pr769 other date, day and link", NOTICES_VARIED)):
             with self.subTest(name):
                 verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
