@@ -30,7 +30,9 @@ von `git rev-parse --path-format=absolute --git-common-dir`), unter demselben
 Lock. Der Cache ist an Dateiinhalt und relativen Pfad gebunden; der Extract
 verarbeitet danach nur geänderte Dateien, statt den ganzen Code neu zu lesen.
 Kopiert wird nur `cache/ast`, nie `graph.json`. Ohne Cache im Hauptcheckout
-läuft der Extract kalt; ein Kopierfehler steht im Log, die Kopie wird verworfen
+läuft der Extract kalt. Kopiert wird in `cache/ast.seeding` und erst nach
+vollständiger Kopie umbenannt; Reste eines abgebrochenen Laufs entfernt der
+nächste Start. Ein Kopierfehler steht im Log, die Kopie wird verworfen
 und der Extract läuft ebenfalls kalt. Ein vorhandener Worktree-Cache bleibt
 unberührt. Andere Worktrees dienen nicht als Quelle.
 

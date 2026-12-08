@@ -254,6 +254,18 @@ class GraphifySessionStartTests(unittest.TestCase):
         self.assertIn('Code-only aktualisiert', self.context(result))
         log = (linked / 'graphify-out/session-start.log').read_text()
         self.assertIn('AST-Cache aus Hauptcheckout nicht übernommen: disk full', log)
+        self.assertFalse((linked / 'graphify-out/cache/ast.seeding').exists())
+
+    def test_leftover_staging_from_killed_copy_is_replaced(self):
+        linked = self.linked_worktree()
+        self.main_cache()
+        leftover = linked / 'graphify-out/cache/ast.seeding'
+        leftover.mkdir(parents=True)
+        (leftover / 'partial.json').write_text('{')
+        result = self.start(linked)
+        self.assertEqual('entry.json', self.seen_cache(linked))
+        self.assertIn(SEEDED, self.context(result))
+        self.assertFalse(leftover.exists())
 
     def test_existing_worktree_cache_is_not_replaced(self):
         linked = self.linked_worktree()

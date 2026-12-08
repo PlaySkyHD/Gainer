@@ -37,6 +37,9 @@ def main_checkout(root):
 def seed_ast_cache(root, directory, log):
     """Copy the main checkout's AST cache into a fresh worktree; never its graph."""
     target = directory / AST_CACHE
+    # Copy into a staging directory and rename it only when complete, so a
+    # killed session never leaves a partial cache that blocks later seeding.
+    staging = target.with_name(target.name + ".seeding")
     if target.exists():
         return False
     try:
@@ -44,12 +47,13 @@ def seed_ast_cache(root, directory, log):
         source = source_root / GRAPH_DIRECTORY / AST_CACHE
         if source_root == root or not source.is_dir():
             return False
+        shutil.rmtree(staging, ignore_errors=True)
         # Graphify writes entries via *.tmp + replace; such files may vanish mid-copy.
-        shutil.copytree(source, target, ignore=shutil.ignore_patterns("*.tmp"))
+        shutil.copytree(source, staging, ignore=shutil.ignore_patterns("*.tmp"))
+        staging.rename(target)
         return True
     except (OSError, subprocess.SubprocessError) as error:
-        # A partial copy would block the next attempt; the extract then runs cold.
-        shutil.rmtree(target, ignore_errors=True)
+        shutil.rmtree(staging, ignore_errors=True)
         log.write(f"AST-Cache aus Hauptcheckout nicht übernommen: {error}\n")
         log.flush()
         return False
