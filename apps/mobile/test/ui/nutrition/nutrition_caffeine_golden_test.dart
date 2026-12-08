@@ -5,7 +5,7 @@ import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.d
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/nutrition/caffeine_curve.dart';
-import 'package:gainer_mobile/domain/models/nutrition/caffeine_period.dart';
+import 'package:gainer_mobile/domain/models/nutrition/caffeine_window.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
@@ -222,14 +222,23 @@ void main() {
     (name: 'light', brightness: Brightness.light),
     (name: 'dark', brightness: Brightness.dark),
   ]) {
-    for (final zoom in const [CaffeineZoom.week, CaffeineZoom.month]) {
+    // Tag über Mitternacht (15:00 bis 15:00), Woche und Monat (#774).
+    for (final zoom in CaffeineZoom.values) {
       testWidgets('caffeine history ${zoom.name} ${variant.name}', (
         tester,
       ) async {
         final history = await _history(tester, _weekDrinks);
         await tester.runAsync(() async {
           history.setZoom(zoom);
-          await history.ensureLoaded(history.period);
+          if (zoom == CaffeineZoom.day) {
+            history.settle(
+              CaffeineTimeline.dayNumberOf('2026-10-11') * 1440 + 900,
+            );
+          }
+          await history.ensureLoaded(
+            history.window.start - history.window.length,
+            history.window.end + history.window.length,
+          );
         });
         tester.view.physicalSize = const Size(390, 520);
         tester.view.devicePixelRatio = 1;
@@ -269,8 +278,11 @@ void main() {
       final history = await _history(tester, _weekDrinks);
       await tester.runAsync(() async {
         history.setZoom(CaffeineZoom.week);
-        history.showPage(history.pageOf(history.period) - 1);
-        await history.ensureLoaded(history.period);
+        history.settle(history.window.start - 7 * 1440);
+        await history.ensureLoaded(
+          history.window.start - history.window.length,
+          history.window.end + history.window.length,
+        );
       });
       tester.view.physicalSize = const Size(390, 860);
       tester.view.devicePixelRatio = 1;

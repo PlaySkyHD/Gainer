@@ -6,28 +6,35 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../domain/models/nutrition/caffeine_curve.dart';
 import '../../../domain/models/nutrition/caffeine_metrics.dart';
-import '../../../domain/models/nutrition/caffeine_period.dart';
+import '../../../domain/models/nutrition/caffeine_window.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 
-/// Ladezustand einer Seite des Koffeinverlaufs.
+/// Ladezustand eines Ausschnitts des Koffeinverlaufs.
 enum CaffeineHistoryLoad { loading, failed, ready }
 
-/// Zustand des wischbaren Koffeinverlaufs im Sheet (#752): Zoomstufe,
-/// sichtbare Periode, Wisch-Grenzen und blockweise gelesene Tage. Die
-/// Tageswerte oben im Sheet kommen nicht von hier, sondern bleiben beim
-/// gewählten Tag ([NutritionViewModel.caffeineCurve]).
+/// Zustand des durchgehenden Koffeinverlaufs im Sheet (#752, #774):
+/// Zoomstufe, sichtbarer Ausschnitt nach dem Ausrollen, Verlaufsgrenzen und
+/// blockweise gelesene Tage. Die Tageswerte oben im Sheet kommen nicht von
+/// hier, sondern bleiben beim gewählten Tag
+/// ([NutritionViewModel.caffeineCurve]).
 class CaffeineHistoryViewModel extends ChangeNotifier {
   CaffeineHistoryViewModel({
     required this.repository,
     required String selectedDate,
     required this.settingsOf,
   }) : selectedDay = CaffeineTimeline.dayNumberOf(selectedDate) {
-    _period = CaffeinePeriod.containing(CaffeineZoom.day, selectedDay);
+    _stored = CaffeineWindow.atSelected(
+      CaffeineZoom.day,
+      selectedDay,
+      length: lengthOf(CaffeineZoom.day),
+    );
   }
 
   /// Tage je Block; dazu liest jeder Block sieben Tage Vorlauf
   /// (Rechenfenster) und einen Tag danach (Schlafenszeit nach Mitternacht).
   static const blockDays = 31;
+
+  static const _minutesPerDay = CaffeineTimeline.minutesPerDay;
 
   final NutritionRepository repository;
 
@@ -37,7 +44,14 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
   /// Wirksame Koffein-Einstellungen, bei jedem Rechnen frisch gelesen.
   final CaffeineSettings Function() settingsOf;
 
-  late CaffeinePeriod _period;
+  late CaffeineWindow _stored;
+
+  /// Gerade sichtbarer Beginn des angezeigten Streifens, auch während des
+  /// Ausrollens; null ohne Streifen.
+  int Function()? _visibleStart;
+
+  int _jumps = 0;
+  int _layouts = 0;
   int? _firstDay;
   int? _lastDay;
   bool _boundsLoaded = false;
@@ -50,48 +64,106 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
 
   CaffeineSettings get settings => settingsOf();
 
-  /// Die Grenzen sind gelesen; vorher steht die Seitenzahl nicht fest.
+  /// Die Grenzen sind gelesen; vorher steht die Breite des Verlaufs nicht
+  /// fest.
   bool get boundsLoaded => _boundsLoaded;
 
-  CaffeineZoom get zoom => _period.zoom;
+  CaffeineZoom get zoom => window.zoom;
 
-  /// Die sichtbare Periode.
-  CaffeinePeriod get period => _period;
+  /// Der Ausschnitt nach dem letzten Ausrollen oder Sprung. Ändert sich das
+  /// Kurvenende des gewählten Tags (Schlafenszeit in den Einstellungen),
+  /// passt sich die Länge in „Tag“ an.
+  CaffeineWindow get window {
+    final length = lengthOf(_stored.zoom);
+    if (_stored.length != length) {
+      _stored = CaffeineWindow(
+        zoom: _stored.zoom,
+        start: _stored.start,
+        length: length,
+      ).clamp(left, right);
+      _layouts++;
+    }
+    return _stored;
+  }
 
-  /// Periode des gewählten Tags in der aktuellen Zoomstufe.
-  CaffeinePeriod get selectedPeriod =>
-      CaffeinePeriod.containing(zoom, selectedDay);
+  /// Zähler der Sprünge durch Zoom, „Zu …“ und VoiceOver; der Streifen
+  /// fährt bei jeder Änderung zum Ausschnitt.
+  int get jumps => _jumps;
 
-  /// Die sichtbare Periode enthält den gewählten Tag nicht („Zu …“).
-  bool get awayFromSelected => !_period.containsDay(selectedDay);
+  /// Zähler der Wechsel von Zoomstufe oder Länge; jeder Wechsel braucht
+  /// einen neuen Streifen.
+  int get layouts {
+    window; // normalisiert die Länge nach geänderter Schlafenszeit
+    return _layouts;
+  }
 
-  /// Erste erlaubte Periode: die mit dem frühesten Koffein-Tag, mindestens
-  /// die des gewählten Tags.
-  CaffeinePeriod get firstPeriod => CaffeinePeriod.containing(
-    zoom,
-    math.min(_firstDay ?? selectedDay, selectedDay),
+  /// Der Streifen meldet mit [of] seinen gerade sichtbaren Beginn, damit
+  /// Sprünge während des Ausrollens davon ausgehen.
+  void attachVisibleStart(int Function() of) => _visibleStart = of;
+
+  /// [of] gehört zum aktiven, zuletzt angemeldeten Streifen.
+  bool isVisibleStart(int Function() of) => _visibleStart == of;
+
+  /// Meldet [of] ab, sofern kein neuerer Streifen übernommen hat.
+  void detachVisibleStart(int Function() of) {
+    if (_visibleStart == of) _visibleStart = null;
+  }
+
+  /// Der gerade sichtbare Ausschnitt.
+  CaffeineWindow get _live {
+    final start = _visibleStart?.call();
+    return start == null ? window : window.at(start);
+  }
+
+  void _jump(CaffeineWindow next) {
+    _stored = next.clamp(left, right);
+    _jumps++;
+    _prefetch();
+    _notify();
+  }
+
+  /// Kurvenende des gewählten Tags ab 00:00 (24:00 oder Schlafenszeit
+  /// + 1 h).
+  int get selectedDayEnd => CaffeineTimeline(
+    doses: const [],
+    settings: settings,
+    now: 0,
+  ).day(CaffeineTimeline.dateOfDayNumber(selectedDay)).endMinute;
+
+  /// Ausschnittslänge der Stufe [zoom].
+  int lengthOf(CaffeineZoom zoom) =>
+      CaffeineWindow.lengthOf(zoom, dayEndMinute: selectedDayEnd);
+
+  /// Linke Verlaufsgrenze L: 00:00 des frühesten Koffein-Tags, spätestens
+  /// des gewählten Tags.
+  int get left =>
+      math.min(_firstDay ?? selectedDay, selectedDay) * _minutesPerDay;
+
+  /// Rechte Verlaufsgrenze R: 24:00 des spätesten Tags mit jetzt, letztem
+  /// Eintrag oder gerundetem Restkoffein, mindestens des gewählten Tags und
+  /// dessen Kurvenende.
+  int get right => math.max(
+    (math.max(_lastDay ?? selectedDay, selectedDay) + 1) * _minutesPerDay,
+    selectedDay * _minutesPerDay + selectedDayEnd,
   );
 
-  /// Letzte erlaubte Periode: die späteste mit jetzt, letztem Eintrag oder
-  /// gerundetem Restkoffein, mindestens die des gewählten Tags.
-  CaffeinePeriod get lastPeriod => CaffeinePeriod.containing(
-    zoom,
-    math.max(_lastDay ?? selectedDay, selectedDay),
-  );
+  /// Kleinster erlaubter Beginn des Ausschnitts.
+  int get minStart => window.minStart(left, right);
 
-  /// Anzahl Seiten zwischen den Grenzen.
-  int get pageCount => lastPeriod.offsetFrom(firstPeriod) + 1;
+  /// Größter erlaubter Beginn des Ausschnitts.
+  int get maxStart => window.maxStart(left, right);
 
-  /// Seitenindex einer Periode (0 = [firstPeriod]).
-  int pageOf(CaffeinePeriod period) => period.offsetFrom(firstPeriod);
-
-  /// Periode der Seite [page].
-  CaffeinePeriod periodAt(int page) => firstPeriod.shift(page);
+  /// Der gewählte Tag ist nicht im Blick („Zu …“): in „Tag“ nicht in der
+  /// Mitte [middleDay], in Woche und Monat nicht unter den gezählten Tagen.
+  bool awayFromSelected({int? middleDay}) => zoom == CaffeineZoom.day
+      ? (middleDay ?? window.middleDay) != selectedDay
+      : !window.counts(selectedDay);
 
   /// Liest die Grenzen und die Seite des gewählten Tags.
   Future<void> load() async {
     await _loadBounds();
-    await ensureLoaded(_period);
+    await ensureLoaded(window.start, window.end);
+    _prefetch();
   }
 
   Future<void> _loadBounds() async {
@@ -141,50 +213,53 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
     return (lastDose.minute + minutes) ~/ CaffeineTimeline.minutesPerDay;
   }
 
-  /// Zeigt die Periode der Seite [page] und lädt ihre Tage und die der
-  /// Nachbarseiten.
-  void showPage(int page) {
-    final next = periodAt(page);
-    if (next == _period) return;
-    _period = next;
+  /// Nach dem Ausrollen bei [start]: übernimmt den Ausschnitt und lädt ihn
+  /// samt Nachbarbereich.
+  void settle(int start) {
+    final next = window.at(start).clamp(left, right);
+    if (next == _stored) return;
+    _stored = next;
+    _prefetch();
     _notify();
-    unawaited(ensureLoaded(next));
-    unawaited(ensureLoaded(next.shift(1)));
-    unawaited(ensureLoaded(next.shift(-1)));
   }
 
-  /// Wechselt die Zoomstufe; die neue Periode enthält die Mitte der
-  /// bisherigen, beim Wechsel zu „Tag“ den gewählten Tag, wenn er sichtbar
-  /// war. Liegt sie außerhalb der Grenzen, gilt die nächste Grenze.
+  /// Lädt `[start − länge, start + 2·länge)` vor.
+  void prefetch(int start) {
+    final length = window.length;
+    unawaited(ensureLoaded(start - length, start + 2 * length));
+  }
+
+  void _prefetch() => prefetch(window.start);
+
+  /// Wechselt die Zoomstufe mit der Mitte des sichtbaren Ausschnitts; beim
+  /// Wechsel zu „Tag“ der gewählte Tag, wenn er sichtbar war. Begrenzt auf
+  /// die Grenzen.
   void setZoom(CaffeineZoom target) {
     if (target == zoom) return;
-    var next = _period.zoomTo(target, selectedDay: selectedDay);
-    final first = CaffeinePeriod.containing(
-      target,
-      math.min(_firstDay ?? selectedDay, selectedDay),
+    _layouts++;
+    _jump(
+      _live.zoomTo(target, length: lengthOf(target), selectedDay: selectedDay),
     );
-    final last = CaffeinePeriod.containing(
-      target,
-      math.max(_lastDay ?? selectedDay, selectedDay),
-    );
-    if (next.offsetFrom(first) < 0) next = first;
-    if (next.offsetFrom(last) > 0) next = last;
-    _period = next;
-    _notify();
-    unawaited(ensureLoaded(next));
   }
 
-  /// Zur Periode des gewählten Tags.
-  void showSelected() {
-    _period = selectedPeriod;
-    _notify();
-    unawaited(ensureLoaded(_period));
-  }
+  /// Zum gewählten Tag: in „Tag“ dessen 00:00, sonst sein Mittag in der
+  /// Mitte; begrenzt.
+  void showSelected() => _jump(
+    CaffeineWindow.atSelected(zoom, selectedDay, length: window.length),
+  );
 
-  /// Blöcke, die eine Periode braucht.
-  Iterable<int> _blocksOf(CaffeinePeriod period) sync* {
-    final first = _blockOf(period.firstDay);
-    final last = _blockOf(period.lastDay);
+  /// VoiceOver-Schritt um eine Ausschnittslänge ab dem sichtbaren Beginn,
+  /// begrenzt.
+  void step(int count) => _jump(_live.shift(count));
+
+  /// Ein Schritt um [count] Längen ab [from] ändert den Ausschnitt.
+  bool canStep(int count, {required int from}) =>
+      count > 0 ? from < maxStart : from > minStart;
+
+  /// Blöcke, die Minuten von [from] bis vor [to] brauchen.
+  Iterable<int> _blocksOf(int from, int to) sync* {
+    final first = _blockOf((from / _minutesPerDay).floor());
+    final last = _blockOf(((to - 1) / _minutesPerDay).floor());
     for (var block = first; block <= last; block++) {
       yield block;
     }
@@ -192,28 +267,31 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
 
   static int _blockOf(int day) => (day / blockDays).floor();
 
-  /// Ladezustand der Seite [period].
-  CaffeineHistoryLoad loadOf(CaffeinePeriod period) {
-    final blocks = _blocksOf(period).toList();
+  /// Ladezustand der Minuten von [from] bis vor [to].
+  CaffeineHistoryLoad loadOf(int from, int to) {
     if (!_boundsLoaded) return CaffeineHistoryLoad.loading;
+    final blocks = _blocksOf(from, to).toList();
     if (blocks.any(_failed.contains)) return CaffeineHistoryLoad.failed;
     if (blocks.every(_loaded.contains)) return CaffeineHistoryLoad.ready;
     return CaffeineHistoryLoad.loading;
   }
 
-  /// Liest fehlende Blöcke der Periode; gleichzeitige Aufrufe teilen sich
-  /// das Lesen.
-  Future<void> ensureLoaded(CaffeinePeriod period) => Future.wait([
-    for (final block in _blocksOf(period))
+  /// Ladezustand des Ausschnitts.
+  CaffeineHistoryLoad get windowLoad => loadOf(window.start, window.end);
+
+  /// Liest fehlende Blöcke für [from] bis vor [to]; gleichzeitige Aufrufe
+  /// teilen sich das Lesen.
+  Future<void> ensureLoaded(int from, int to) => Future.wait([
+    for (final block in _blocksOf(from, to))
       if (!_loaded.contains(block) && !_failed.contains(block))
         _loading[block] ??= _loadBlock(block),
   ]);
 
-  /// Liest die Blöcke einer fehlgeschlagenen Seite erneut.
-  Future<void> retry(CaffeinePeriod period) {
-    _blocksOf(period).forEach(_failed.remove);
+  /// Liest die fehlgeschlagenen Blöcke von [from] bis vor [to] erneut.
+  Future<void> retry(int from, int to) {
+    _blocksOf(from, to).forEach(_failed.remove);
     _notify();
-    return ensureLoaded(period);
+    return ensureLoaded(from, to);
   }
 
   Future<void> _loadBlock(int block) async {
@@ -235,19 +313,21 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
     }
   }
 
-  /// Kennzahlen der sichtbaren Woche oder des sichtbaren Monats bis jetzt
-  /// (#753); null im Zoom „Tag“, solange die Seite nicht geladen ist, ohne
-  /// je erfasstes Koffein oder wenn die Periode vor dem ersten Koffein-Tag
-  /// oder in der Zukunft liegt. Die Blöcke der Seite enthalten die sieben
-  /// Tage Vorlauf des Rechenfensters.
+  /// Kennzahlen über die gezählten Tage der Woche oder des Monats bis
+  /// jetzt (#753, #774); null im Zoom „Tag“, solange der Ausschnitt nicht
+  /// geladen ist, ohne je erfasstes Koffein oder wenn die gezählten Tage vor
+  /// dem ersten Koffein-Tag oder in der Zukunft liegen. Die Blöcke enthalten
+  /// die sieben Tage Vorlauf des Rechenfensters.
   CaffeineMetrics? metrics() {
-    final period = _period;
-    if (period.zoom == CaffeineZoom.day) return null;
-    if (loadOf(period) != CaffeineHistoryLoad.ready) return null;
+    final current = window;
+    if (current.zoom == CaffeineZoom.day) return null;
+    final first = current.countedFirstDay * _minutesPerDay;
+    final end = (current.countedLastDay + 1) * _minutesPerDay;
+    if (loadOf(first, end) != CaffeineHistoryLoad.ready) return null;
     return CaffeineMetrics.compute(
       timeline: timeline(),
-      firstDay: period.firstDay,
-      dayCount: period.dayCount,
+      firstDay: current.countedFirstDay,
+      dayCount: current.countedDayCount,
       firstCaffeineDay: _firstDay,
     );
   }

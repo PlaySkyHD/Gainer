@@ -3,24 +3,24 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/nutrition/caffeine_curve.dart';
-import '../../../domain/models/nutrition/caffeine_period.dart';
+import '../../../domain/models/nutrition/caffeine_window.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import 'caffeine_curve_chart.dart';
 import 'caffeine_history_view_model.dart';
 
-/// Fehlertext einer Seite, die sich nicht lesen ließ.
+/// Fehlertext eines Ausschnitts, der sich nicht lesen ließ.
 const caffeineHistoryError = 'Koffeinverlauf konnte nicht geladen werden.';
 
-/// Dauer von Zoomwechsel und Sprung „Zu …“.
+/// Dauer von Zoomwechsel, Sprung „Zu …“ und Skalenanpassung.
 const _transition = Duration(milliseconds: 250);
 
-/// Wischbarer Koffeinverlauf (#752): Segment „Tag | Woche | Monat“,
-/// Periodentitel mit „Zu …“, Seiten mit Einrasten und elastischen Rändern,
-/// Pinch zum Zoomen und Legende. [selected] ist die Tagessicht des
-/// gewählten Tags; ihre Seite liest VoiceOver wie bisher.
-class CaffeineHistoryChart extends StatelessWidget {
+/// Durchgehender Koffeinverlauf (#752, #774): Segment „Tag | Woche |
+/// Monat“, Titel mit „Zu …“, ein frei wischbarer Streifen mit fester
+/// y-Achse, Pinch zum Zoomen und Legende. [selected] ist die Tagessicht des
+/// gewählten Tags; ihren Ausschnitt liest VoiceOver wie bisher.
+class CaffeineHistoryChart extends StatefulWidget {
   const CaffeineHistoryChart({
     required this.history,
     required this.selected,
@@ -33,17 +33,30 @@ class CaffeineHistoryChart extends StatelessWidget {
   final double height;
 
   @override
+  State<CaffeineHistoryChart> createState() => _CaffeineHistoryChartState();
+}
+
+class _CaffeineHistoryChartState extends State<CaffeineHistoryChart> {
+  /// Tag in der Bildmitte, auch während des Wischens; meldet nur Wechsel.
+  late final _middleDay = ValueNotifier<int>(widget.history.window.middleDay);
+
+  @override
+  void dispose() {
+    _middleDay.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: history,
+    listenable: widget.history,
     builder: (context, _) {
+      final history = widget.history;
       final timeline = history.timeline();
-      final today = DateTime.fromMillisecondsSinceEpoch(
-        timeline.today * Duration.millisecondsPerDay,
-        isUtc: true,
-      );
-      final data = history.loadOf(history.period) == CaffeineHistoryLoad.ready
-          ? caffeineChartData(timeline, history.period)
-          : null;
+      final today = caffeineDateOfDay(timeline.today);
+      final window = history.window;
+      final planned =
+          history.windowLoad == CaffeineHistoryLoad.ready &&
+          caffeineChartData(timeline, window).planned != null;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -59,15 +72,23 @@ class CaffeineHistoryChart extends StatelessWidget {
             onChanged: history.setZoom,
           ),
           const SizedBox(height: GainerSpacing.s),
-          _PeriodHeader(history: history, today: caffeineLocalDate(today)),
+          ValueListenableBuilder<int>(
+            valueListenable: _middleDay,
+            builder: (context, middleDay, _) => _WindowHeader(
+              history: history,
+              today: today,
+              middleDay: middleDay,
+            ),
+          ),
           const SizedBox(height: GainerSpacing.xs),
           _Pager(
             history: history,
-            selected: selected,
-            height: height,
-            today: caffeineLocalDate(today),
+            selected: widget.selected,
+            height: widget.height,
+            today: today,
+            middleDay: _middleDay,
           ),
-          if (data?.planned != null) ...[
+          if (planned) ...[
             const SizedBox(height: GainerSpacing.s),
             const CaffeineChartLegend(),
           ],
@@ -77,24 +98,23 @@ class CaffeineHistoryChart extends StatelessWidget {
   );
 }
 
-/// Periodentitel und, außerhalb der Periode des gewählten Tags, „Zu …“.
-class _PeriodHeader extends StatelessWidget {
-  const _PeriodHeader({required this.history, required this.today});
+/// Titel des Ausschnitts und, wenn der gewählte Tag nicht im Blick ist,
+/// „Zu …“.
+class _WindowHeader extends StatelessWidget {
+  const _WindowHeader({
+    required this.history,
+    required this.today,
+    required this.middleDay,
+  });
 
   final CaffeineHistoryViewModel history;
   final DateTime today;
+  final int middleDay;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    // Der gewählte Tag selbst, nicht der Beginn seiner Woche oder seines
-    // Monats.
-    final selectedDate = caffeineLocalDate(
-      CaffeinePeriod.containing(
-        CaffeineZoom.day,
-        history.selectedDay,
-      ).firstDate,
-    );
+    final selectedDate = caffeineDateOfDay(history.selectedDay);
     final target = selectedDate == today
         ? 'Heute'
         : formatGermanDate(selectedDate, today: today);
@@ -103,14 +123,18 @@ class _PeriodHeader extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            caffeinePeriodTitle(history.period, today: today),
+            caffeineWindowTitle(
+              history.window,
+              today: today,
+              middleDay: middleDay,
+            ),
             key: const ValueKey('caffeine-period-title'),
             style: GainerTypography.headline.copyWith(
               color: colors.primaryText,
             ),
           ),
         ),
-        if (history.awayFromSelected)
+        if (history.awayFromSelected(middleDay: middleDay))
           Flexible(
             child: CupertinoButton(
               key: const ValueKey('caffeine-to-selected'),
@@ -129,7 +153,7 @@ class _PeriodHeader extends StatelessWidget {
   }
 }
 
-/// Legende, nur wenn „Mit Geplantem“ auf der Seite steht; die Linien
+/// Legende, nur wenn „Mit Geplantem“ im Ausschnitt steht; die Linien
 /// unterscheiden sich auch ohne Farbe (durchgezogen, gestrichelt).
 class CaffeineChartLegend extends StatelessWidget {
   const CaffeineChartLegend({super.key});
@@ -190,20 +214,22 @@ class _LegendLinePainter extends CustomPainter {
       old.color != color || old.dashed != dashed;
 }
 
-/// Seiten des Verlaufs. Je Zoomstufe ein eigener [PageView]; der Wechsel
-/// blendet über, bei reduzierter Bewegung ohne Übergang.
+/// Streifen des Verlaufs. Je Zoomstufe ein eigener [_TimelineStrip]; der
+/// Wechsel blendet über, bei reduzierter Bewegung ohne Übergang.
 class _Pager extends StatelessWidget {
   const _Pager({
     required this.history,
     required this.selected,
     required this.height,
     required this.today,
+    required this.middleDay,
   });
 
   final CaffeineHistoryViewModel history;
   final CaffeineCurve selected;
   final double height;
   final DateTime today;
+  final ValueNotifier<int> middleDay;
 
   @override
   Widget build(BuildContext context) {
@@ -223,11 +249,15 @@ class _Pager extends StatelessWidget {
           switchOutCurve: Curves.easeOut,
           child: !history.boundsLoaded
               ? const Center(child: CupertinoActivityIndicator())
-              : _PeriodPages(
-                  key: ValueKey(history.zoom),
+              : _TimelineStrip(
+                  // Eindeutig je Wechsel: Beim schnellen Zurückwechseln darf der
+                  // noch ausblendende Streifen derselben Stufe nicht
+                  // weiterverwendet werden.
+                  key: ValueKey(history.layouts),
                   history: history,
                   selected: selected,
                   today: today,
+                  middleDay: middleDay,
                 ),
         ),
       ),
@@ -303,156 +333,382 @@ class _PinchZoomState extends State<_PinchZoom> {
   );
 }
 
-/// Ein [PageView] je Zoomstufe. Wischen folgt dem Finger, rastet je
-/// Periode ein und federt an den Grenzen zurück. Ändert sich die Periode
-/// anders als durch Wischen (Zoom, „Zu …“, VoiceOver), folgt die Seite.
-class _PeriodPages extends StatefulWidget {
-  const _PeriodPages({
+/// Ein durchgehender Streifen je Zoomstufe (#774): feste y-Achse links,
+/// rechts ein horizontaler Scrollbereich über die ganze Verlaufslänge mit
+/// iOS-Schwung ohne Einrasten, der nur die Geste liefert; die Kurve zeichnet
+/// [CaffeineChartPainter] am Scroll-Offset. Die Skala bleibt während Ziehen
+/// und Ausrollen stehen und passt sich danach in 250 ms vom aktuellen Wert
+/// an. Ändert sich der Ausschnitt anders als durch Wischen (Zoom, „Zu …“,
+/// VoiceOver), fährt der Streifen dorthin.
+class _TimelineStrip extends StatefulWidget {
+  const _TimelineStrip({
     required this.history,
     required this.selected,
     required this.today,
+    required this.middleDay,
     super.key,
   });
 
   final CaffeineHistoryViewModel history;
   final CaffeineCurve selected;
   final DateTime today;
+  final ValueNotifier<int> middleDay;
 
   @override
-  State<_PeriodPages> createState() => _PeriodPagesState();
+  State<_TimelineStrip> createState() => _TimelineStripState();
 }
 
-class _PeriodPagesState extends State<_PeriodPages> {
-  late final PageController _controller = PageController(
-    initialPage: widget.history.pageOf(widget.history.period),
-  );
+class _TimelineStripState extends State<_TimelineStrip>
+    with SingleTickerProviderStateMixin {
+  ScrollController? _controller;
 
-  /// Seite, zu der gerade programmatisch gesprungen wird; währenddessen
-  /// zählen die überstrichenen Seiten nicht als gewählt.
-  int? _target;
+  /// Pixel je Minute; 0, solange nicht gemessen.
+  double _pixelsPerMinute = 0;
+
+  /// Zuletzt übernommener Ausschnitt des ViewModels.
+  late CaffeineWindow _synced = widget.history.window;
+
+  /// Gerade gezeichnete Skala; null, bis der Ausschnitt geladen ist.
+  final _top = ValueNotifier<double>(50);
+  bool _hasTop = false;
+  double _from = 50;
+  double _to = 50;
+  late final _scale = AnimationController(vsync: this, duration: _transition)
+    ..addListener(_animateTop);
+
+  /// Zuletzt gefolgter Sprung ([CaffeineHistoryViewModel.jumps]).
+  late int _jumps = widget.history.jumps;
+
+  CaffeineHistoryViewModel get history => widget.history;
+
+  /// Nur der zuletzt angemeldete Streifen ist aktiv; ein ausblendender
+  /// reagiert auf nichts mehr, auch nach schnellem Zoom hin und zurück.
+  bool get _current => history.isVisibleStart(_visibleStart);
+
+  /// Blöcke, die der gerade sichtbare Ausschnitt berührt; die Lade- und
+  /// Fehleranzeige folgt jedem Wechsel.
+  late final _blocks = ValueNotifier<(int, int)>(_blocksOf(_synced.start));
+
+  (int, int) _blocksOf(int start) {
+    int block(int minute) =>
+        (minute /
+                CaffeineTimeline.minutesPerDay /
+                CaffeineHistoryViewModel.blockDays)
+            .floor();
+    final from = start.clamp(_minStart, _maxStart);
+    return (block(from), block(from + _synced.length - 1));
+  }
+
+  /// Meldet dem ViewModel den sichtbaren Beginn.
+  int _visibleStart() => _start;
+
+  /// Erlaubte Startwerte dieses Streifens.
+  int get _minStart => _synced.minStart(history.left, history.right);
+  int get _maxStart => _synced.maxStart(history.left, history.right);
 
   @override
-  void didUpdateWidget(covariant _PeriodPages oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final page = widget.history.pageOf(widget.history.period);
-    if (!_controller.hasClients || _target == page) return;
-    final current = _controller.page?.round();
-    if (current == page) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _go(page));
-  }
-
-  Future<void> _go(int page) async {
-    if (!mounted || !_controller.hasClients) return;
-    _target = page;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.jumpToPage(page);
-    } else {
-      await _controller.animateToPage(
-        page,
-        duration: _transition,
-        curve: Curves.easeOut,
-      );
+  void initState() {
+    super.initState();
+    history.attachVisibleStart(_visibleStart);
+    // Beim Zoomwechsel steht die Skala des neuen Ausschnitts sofort fest.
+    if (history.windowLoad == CaffeineHistoryLoad.ready) {
+      final top = caffeineWindowTop(
+        caffeineChartData(history.timeline(), history.window),
+      ).toDouble();
+      _hasTop = true;
+      _from = _to = _top.value = top;
     }
-    if (mounted && _target == page) _target = null;
-  }
-
-  void _changed(int page) {
-    if (_target != null) return;
-    widget.history.showPage(page);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.middleDay.value = history.window.middleDay;
+    });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    history.detachVisibleStart(_visibleStart);
+    _controller?.dispose();
+    _blocks.dispose();
+    _scale.dispose();
+    _top.dispose();
     super.dispose();
+  }
+
+  void _animateTop() {
+    final t = Curves.easeOut.transform(_scale.value);
+    _top.value = _from + (_to - _from) * t;
+  }
+
+  double _offsetOf(int start) => (start - _minStart) * _pixelsPerMinute;
+
+  /// Beginn des gerade sichtbaren Ausschnitts aus dem Scroll-Offset; beim
+  /// Zurückfedern auch außerhalb der Grenzen.
+  int get _start {
+    final controller = _controller;
+    if (controller == null || !controller.hasClients || _pixelsPerMinute == 0) {
+      return _synced.start;
+    }
+    return _minStart + (controller.offset / _pixelsPerMinute).round();
+  }
+
+  bool get _reduced => MediaQuery.disableAnimationsOf(context);
+
+  /// Passt die Skala an den Ausschnitt des ViewModels an, wenn er geladen
+  /// ist: beim ersten Mal und bei reduzierter Bewegung sofort, sonst
+  /// animiert vom aktuellen Wert.
+  void _fitScale() {
+    if (!mounted ||
+        !_current ||
+        history.windowLoad != CaffeineHistoryLoad.ready) {
+      return;
+    }
+    final target = caffeineWindowTop(
+      caffeineChartData(history.timeline(), history.window),
+    ).toDouble();
+    // Gleiches Ziel: nur weiter, wenn ein Ziehen die Anpassung angehalten
+    // hat.
+    if (_hasTop &&
+        target == _to &&
+        (_scale.isAnimating || _top.value == target)) {
+      return;
+    }
+    if (!_hasTop || _reduced) {
+      _scale.stop();
+      _hasTop = true;
+      _from = _to = target;
+      _top.value = target;
+      return;
+    }
+    _from = _top.value;
+    _to = target;
+    unawaited(_scale.forward(from: 0));
+  }
+
+  bool get _scrolling =>
+      _controller?.hasClients == true &&
+      _controller!.position.isScrollingNotifier.value;
+
+  /// Fährt zum Ausschnitt des ViewModels, wenn er sich seit dem letzten
+  /// Mal geändert hat.
+  void _follow() {
+    if (!_current || history.jumps == _jumps) return;
+    _jumps = history.jumps;
+    final window = history.window;
+    _synced = window;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _moveTo(window.start));
+  }
+
+  Future<void> _moveTo(int start) async {
+    final controller = _controller;
+    if (!mounted || controller == null || !controller.hasClients) return;
+    final offset = _offsetOf(start);
+    if ((controller.offset - offset).abs() < 0.5) {
+      _fitScale();
+      return;
+    }
+    if (_reduced) {
+      controller.jumpTo(offset);
+    } else {
+      await controller.animateTo(
+        offset,
+        duration: _transition,
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || !_current) return false;
+    switch (notification) {
+      case ScrollStartNotification():
+        // Die Skala bleibt auf dem gerade gezeichneten Wert stehen.
+        _scale.stop();
+      case ScrollUpdateNotification():
+        _blocks.value = _blocksOf(_start);
+        final middle = _synced.at(_start).middleDay;
+        if (middle != widget.middleDay.value) {
+          widget.middleDay.value = middle;
+          history.prefetch(_start);
+        }
+      case ScrollEndNotification():
+        _settled();
+    }
+    return false;
+  }
+
+  /// Nach dem Ausrollen: Ausschnitt übernehmen, dann die Skala anpassen.
+  void _settled() {
+    final start = _start.clamp(_minStart, _maxStart);
+    history.settle(start);
+    _synced = history.window;
+    widget.middleDay.value = history.window.middleDay;
+    _fitScale();
   }
 
   @override
   Widget build(BuildContext context) {
-    final history = widget.history;
-    return PageView.builder(
-      key: const ValueKey('caffeine-pages'),
-      controller: _controller,
-      physics: const BouncingScrollPhysics(),
-      itemCount: history.pageCount,
-      onPageChanged: _changed,
-      itemBuilder: (context, page) => _Page(
-        history: history,
-        period: history.periodAt(page),
-        selected: widget.selected,
-        today: widget.today,
+    _follow();
+    if (!_scrolling) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scrolling) _fitScale();
+      });
+    }
+    final style = caffeineChartStyle(context);
+    final axisWidth = caffeineAxisWidth(style.label, style.scaler);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth - axisWidth - 2;
+        _measure(width);
+        return Row(
+          children: [
+            SizedBox(
+              width: axisWidth,
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: CaffeineYAxisPainter(
+                  top: _top,
+                  labelStyle: style.label,
+                  textScaler: style.scaler,
+                ),
+              ),
+            ),
+            Expanded(child: _semantics(_area(style, width))),
+            const SizedBox(width: 2),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Misst die Breite; bei neuer Breite bleibt der sichtbare Beginn.
+  void _measure(double width) {
+    final perMinute = width / _synced.length;
+    if (perMinute == _pixelsPerMinute) return;
+    final start = _start;
+    final first = _pixelsPerMinute == 0;
+    _pixelsPerMinute = perMinute;
+    if (first) {
+      _controller = ScrollController(
+        initialScrollOffset: _offsetOf(history.window.start),
+      );
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final controller = _controller;
+      if (mounted && controller != null && controller.hasClients) {
+        controller.jumpTo(_offsetOf(start));
+      }
+    });
+  }
+
+  Widget _area(CaffeineChartStyle style, double width) {
+    final extent = (_maxStart - _minStart) * _pixelsPerMinute;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(
+          painter: CaffeineChartPainter(
+            timeline: history.timeline(),
+            window: _synced,
+            startOf: () => _start,
+            top: _top,
+            ready: (from, to) =>
+                history.loadOf(from, to) == CaffeineHistoryLoad.ready,
+            style: style,
+            scroll: _controller,
+          ),
+        ),
+        NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: SingleChildScrollView(
+            key: const ValueKey('caffeine-strip'),
+            scrollDirection: Axis.horizontal,
+            controller: _controller,
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            child: SizedBox(width: width + extent),
+          ),
+        ),
+        _overlay(),
+      ],
+    );
+  }
+
+  /// Aktivitätsanzeige bzw. Fehler über der Fläche, solange der gerade
+  /// sichtbare Ausschnitt nicht geladen ist; neu bewertet bei jedem
+  /// Wechsel der berührten Blöcke und jeder Meldung des ViewModels.
+  Widget _overlay() => ValueListenableBuilder<(int, int)>(
+    valueListenable: _blocks,
+    builder: (context, _, _) {
+      final from = _start.clamp(_minStart, _maxStart);
+      final to = from + _synced.length;
+      return switch (history.loadOf(from, to)) {
+        CaffeineHistoryLoad.ready => const SizedBox.shrink(),
+        CaffeineHistoryLoad.loading => _loading(from, to),
+        CaffeineHistoryLoad.failed => _failed(from, to),
+      };
+    },
+  );
+
+  Widget _loading(int from, int to) {
+    unawaited(Future.microtask(() => history.ensureLoaded(from, to)));
+    return const IgnorePointer(
+      child: Center(
+        key: ValueKey('caffeine-window-loading'),
+        child: CupertinoActivityIndicator(),
       ),
     );
   }
-}
 
-/// Inhalt einer Seite je Ladezustand; VoiceOver liest sie als ein Element
-/// mit Anpassen-Aktion für die nächste und vorige Periode.
-class _Page extends StatelessWidget {
-  const _Page({
-    required this.history,
-    required this.period,
-    required this.selected,
-    required this.today,
-  });
-
-  final CaffeineHistoryViewModel history;
-  final CaffeinePeriod period;
-  final CaffeineCurve selected;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) => switch (history.loadOf(period)) {
-    CaffeineHistoryLoad.loading => _loading(),
-    CaffeineHistoryLoad.failed => _failed(),
-    CaffeineHistoryLoad.ready => _chart(),
-  };
-
-  Widget _loading() {
-    unawaited(Future.microtask(() => history.ensureLoaded(period)));
-    return const Center(
-      key: ValueKey('caffeine-page-loading'),
-      child: CupertinoActivityIndicator(),
-    );
-  }
-
-  Widget _failed() => Center(
-    key: const ValueKey('caffeine-page-error'),
+  Widget _failed(int from, int to) => Center(
+    key: const ValueKey('caffeine-window-error'),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         const GainerErrorText(caffeineHistoryError, haptic: false),
         CupertinoButton(
-          key: const ValueKey('caffeine-page-retry'),
-          onPressed: () => history.retry(period),
+          key: const ValueKey('caffeine-window-retry'),
+          onPressed: () => history.retry(from, to),
           child: const Text('Erneut versuchen'),
         ),
       ],
     ),
   );
 
-  Widget _chart() {
-    final data = caffeineChartData(history.timeline(), period);
+  /// VoiceOver liest den Streifen als ein Element; Anpassen verschiebt um
+  /// eine Ausschnittslänge, an einer Grenze fehlt die Richtung.
+  Widget _semantics(Widget child) {
+    final window = history.window;
     final isSelected =
-        period.zoom == CaffeineZoom.day &&
-        period.containsDay(history.selectedDay);
-    final page = history.pageOf(period);
+        window.zoom == CaffeineZoom.day &&
+        window.middleDay == history.selectedDay;
+    final ready = history.windowLoad == CaffeineHistoryLoad.ready;
+    final String? label;
+    if (isSelected) {
+      label = caffeineChartLabel(widget.selected);
+    } else if (ready) {
+      label = caffeineWindowLabel(
+        caffeineChartData(history.timeline(), window),
+        caffeineWindowTitle(window, today: widget.today),
+      );
+    } else {
+      label = null;
+    }
+    final start = window.start;
     return Semantics(
-      key: isSelected ? const ValueKey('caffeine-chart') : null,
+      key: const ValueKey('caffeine-chart'),
       container: true,
-      label: isSelected
-          ? caffeineChartLabel(selected)
-          : caffeinePeriodLabel(
-              data,
-              caffeinePeriodTitle(period, today: today),
-            ),
-      hint: 'Zum Wechseln der Periode nach oben oder unten wischen.',
-      onIncrease: page < history.pageCount - 1
-          ? () => history.showPage(page + 1)
+      label: label,
+      hint: 'Zum Verschieben nach oben oder unten wischen.',
+      onIncrease: history.canStep(1, from: start)
+          ? () => history.step(1)
           : null,
-      onDecrease: page > 0 ? () => history.showPage(page - 1) : null,
-      excludeSemantics: true,
-      child: CaffeinePeriodChart(data: data),
+      onDecrease: history.canStep(-1, from: start)
+          ? () => history.step(-1)
+          : null,
+      // Den Fehler mit „Erneut versuchen“ liest VoiceOver einzeln.
+      excludeSemantics: history.windowLoad != CaffeineHistoryLoad.failed,
+      child: child,
     );
   }
 }
