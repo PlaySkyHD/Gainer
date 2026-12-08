@@ -194,6 +194,13 @@ Future<void> _drag(WidgetTester tester, double windows) async {
   await _settle(tester);
 }
 
+/// Scrollt den Streifen, bis der Ausschnitt bei [start] beginnt.
+Future<void> _scrollTo(
+  WidgetTester tester,
+  CaffeineHistoryViewModel history,
+  int start,
+) => _drag(tester, (start - _start(tester)) / history.window.length);
+
 Future<void> _fling(WidgetTester tester, {required bool toPast}) async {
   await tester.fling(find.byKey(_strip), Offset(toPast ? 150 : -150, 0), 600);
   await _settle(tester);
@@ -295,6 +302,24 @@ void main() {
       final data = _visiblePainter(tester)!.data;
       expect(data.start, _at(_today, 0));
       expect(data.end, _at(_today, 0) + 1560);
+    });
+
+    testWidgets('geänderte Schlafenszeit bei offenem Sheet passt die Länge '
+        'an (AK 4)', (tester) async {
+      var settings = const CaffeineSettings(bedtime: NutritionTime(1, 0));
+      final repository = await _repository(tester, days);
+      final history = CaffeineHistoryViewModel(
+        repository: repository,
+        selectedDate: _today,
+        settingsOf: () => settings,
+      );
+      addTearDown(history.dispose);
+      await tester.runAsync(history.load);
+      expect(history.window.length, 1560);
+
+      settings = const CaffeineSettings();
+      expect(history.window.length, 1440);
+      expect(history.window.start, _at(_today, 0));
     });
 
     testWidgets('über Mitternacht: eine durchgehende Linie mit einer Skala, '
@@ -401,15 +426,12 @@ void main() {
       await _settle(tester);
 
       // Donnerstag, 15. Okt.
-      history.settle(_at('2026-10-15', 12));
-      await _settle(tester);
+      await _scrollTo(tester, history, _at('2026-10-15', 12));
       expect(_start(tester), _at('2026-10-15', 12));
       expect(_titleText(tester), '15.–21. Okt.');
-      history.settle(_at('2026-10-15', 12, 1));
-      await _settle(tester);
+      await _scrollTo(tester, history, _at('2026-10-15', 12, 1));
       expect(_titleText(tester), '16.–22. Okt.');
-      history.settle(_at('2026-09-28', 0));
-      await _settle(tester);
+      await _scrollTo(tester, history, _at('2026-09-28', 0));
       expect(_titleText(tester), '28. Sept. – 4. Okt.');
     });
 
@@ -505,6 +527,30 @@ void main() {
       expect(history.window.start, _at(_today, 0));
       expect(_titleText(tester), 'Heute');
       expect(find.byKey(_toSelected), findsNothing);
+    });
+
+    testWidgets('„Zu …“ während des Ausrollens führt zum gewählten Tag '
+        '(AK 8)', (tester) async {
+      final repository = await _repository(tester, [
+        (date: '2026-06-01', minute: 480, milligrams: 100),
+        ...days,
+      ]);
+      final history = await _pumpSheet(tester, repository);
+
+      await tester.fling(find.byKey(_strip), const Offset(300, 0), 2000);
+      for (
+        var i = 0;
+        i < 20 && find.byKey(_toSelected).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.tap(find.byKey(_toSelected));
+      await _settle(tester);
+      expect(_start(tester), _at(_today, 0));
+      expect(history.window.start, _at(_today, 0));
+      expect(_titleText(tester), 'Heute');
     });
 
     testWidgets('„Zu …“ in Woche stellt den Mittag in die Mitte (AK 8)', (
@@ -812,8 +858,7 @@ void main() {
       expect(find.byKey(metrics), findsNothing);
 
       // Rechts endet der Verlauf am 16.: Der Ausschnitt bleibt dort.
-      history.settle(_at('2026-10-12', 0));
-      await _settle(tester);
+      await _scrollTo(tester, history, _at('2026-10-12', 0));
       expect(_start(tester), _at('2026-10-10', 0));
       expect(_titleText(tester), '10.–16. Okt.');
       expect(find.text('Kennzahlen · 10.–16. Okt.'), findsOneWidget);

@@ -12,17 +12,12 @@
 
 ### Requirement: Durchgehender Koffeinverlauf
 
-Die Kurve im Koffein-Sheet SHALL in Tag, Woche und Monat (Segment und Pinch) ein durchgehender Streifen sein, der mit Schwung frei wischbar ist und nicht einrastet. Der Ausschnitt MUST 24 h (bis Schlafenszeit + 1 h, wenn sie nach Mitternacht liegt), 7 × 24 h bzw. 30 × 24 h lang sein. Die Y-Achse MUST links fest stehen und sich erst nach dem Ausrollen an den Ausschnitt anpassen. Grenzen, blockweises Laden und Zahlen oben bleiben.
+Die Kurve im Koffein-Sheet SHALL in Tag, Woche und Monat (Segment und Pinch) ein durchgehender Streifen sein, der mit Schwung frei wischbar ist und nicht einrastet. Der Ausschnitt MUST 24 h (bis Schlafenszeit + 1 h, wenn sie nach Mitternacht liegt), 7 × 24 h bzw. 30 × 24 h lang sein. Die Y-Achse MUST links fest stehen und sich erst nach dem Ausrollen an den Ausschnitt anpassen. Tage MUST blockweise nachgeladen werden; Zahlen und Hinweise MUST beim gewählten Tag bleiben.
 
 #### Scenario: Wischen über Mitternacht
 - **GIVEN** das Sheet ist für einen Tag mit Koffein in „Tag“ geöffnet
 - **WHEN** der Nutzer den Ausschnitt auf 15:00 bis 15:00 am Folgetag wischt
 - **THEN** zeigt die Kurve ohne Lücke, mit einer Y-Achse und einer Datumslinie bei 00:00 den Verlauf, bleibt dort stehen, und Tagessumme und Tageshinweis bleiben die des gewählten Tags
-
-#### Scenario: Grenzen
-- **GIVEN** der früheste Koffein-Eintrag liegt am gewählten Tag
-- **WHEN** der Nutzer weiter in die Vergangenheit wischt
-- **THEN** federt die Kurve zurück, und der Ausschnitt beginnt um 00:00 des gewählten Tags
 
 #### Scenario: Zurück zum gewählten Tag
 - **GIVEN** der Ausschnitt zeigt in „Tag“ nicht den gewählten Tag in der Mitte bzw. in Woche/Monat den gewählten Tag nicht unter den gezählten Tagen
@@ -33,6 +28,20 @@ Die Kurve im Koffein-Sheet SHALL in Tag, Woche und Monat (Segment und Pinch) ein
 - **GIVEN** der Nutzer wischt in einen Ausschnitt mit höherem Höchstwert
 - **WHEN** der Ausschnitt ausgerollt ist
 - **THEN** passt sich die Y-Achse in 250 ms an den Ausschnitt an, während des Wischens bleibt sie stehen, bei reduzierter Bewegung wechselt sie ohne Übergang
+
+### Requirement: Grenzen des Koffeinverlaufs
+
+Der Ausschnitt SHALL links frühestens um 00:00 des frühesten Koffein-Tags (spätestens des gewählten Tags) beginnen und rechts spätestens um 24:00 des spätesten Tags mit jetzt, letztem geplantem Eintrag oder gerundetem Wert > 0 enden, mindestens am Kurvenende des gewählten Tags. Darüber hinaus MUST er zurückfedern. Ist der Verlauf kürzer als der Ausschnitt, MUST dieser rechts enden.
+
+#### Scenario: Grenzen
+- **GIVEN** der früheste Koffein-Eintrag liegt am gewählten Tag
+- **WHEN** der Nutzer weiter in die Vergangenheit wischt
+- **THEN** federt die Kurve zurück, und der Ausschnitt beginnt um 00:00 des gewählten Tags
+
+#### Scenario: Kurzer Verlauf
+- **GIVEN** der Verlauf reicht nur über zwei Tage
+- **WHEN** der Nutzer die Woche zeigt und wischt
+- **THEN** endet der Ausschnitt an der rechten Grenze und federt in beide Richtungen zurück
 
 ### Requirement: Titel und gezählte Tage des Koffeinverlaufs
 
@@ -45,7 +54,7 @@ Der Titel SHALL in „Tag“ den Tag in der Mitte des Ausschnitts nennen. In Woc
 
 ### Requirement: Linien und Zugänglichkeit des durchgehenden Koffeinverlaufs
 
-Der Verlauf SHALL ab jetzt die Hauptlinie durchgezogen und „Mit Geplantem“ gestrichelt zeigen, letzteres nur bei abweichenden Einträgen nach jetzt im Ausschnitt und dann mit Legende; dazu eine beschriftete Linie „Jetzt“. Werte unter 0,5 mg MUST auf der Nulllinie liegen. VoiceOver MUST den Ausschnitt um eine Länge verschieben können, und Lade- und Fehlerzustand MUST je Ausschnitt erscheinen.
+Der Verlauf SHALL ab jetzt die Hauptlinie durchgezogen und „Mit Geplantem“ gestrichelt in Sekundärfarbe zeigen, letzteres nur bei abweichenden Einträgen nach jetzt im Ausschnitt und dann mit Legende; dazu eine beschriftete Linie „Jetzt“. Werte unter 0,5 mg MUST auf der Nulllinie liegen. VoiceOver MUST den Ausschnitt um eine Länge verschieben können, und Lade- und Fehlerzustand MUST je Ausschnitt erscheinen.
 
 #### Scenario: Geplante Einträge
 - **GIVEN** heute 12:00 mit 100 mg um 08:00 und 100 mg um 16:00

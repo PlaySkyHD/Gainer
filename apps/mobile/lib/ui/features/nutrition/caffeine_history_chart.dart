@@ -250,7 +250,7 @@ class _Pager extends StatelessWidget {
           child: !history.boundsLoaded
               ? const Center(child: CupertinoActivityIndicator())
               : _TimelineStrip(
-                  key: ValueKey(history.zoom),
+                  key: ValueKey((history.zoom, history.window.length)),
                   history: history,
                   selected: selected,
                   today: today,
@@ -377,9 +377,16 @@ class _TimelineStripState extends State<_TimelineStrip>
   /// aus und reagiert auf nichts mehr.
   late final CaffeineZoom _zoom = widget.history.zoom;
 
+  /// Zuletzt gefolgter Sprung ([CaffeineHistoryViewModel.jumps]).
+  late int _jumps = widget.history.jumps;
+
   CaffeineHistoryViewModel get history => widget.history;
 
-  bool get _current => history.zoom == _zoom;
+  bool get _current =>
+      history.zoom == _zoom && history.window.length == _synced.length;
+
+  /// Meldet dem ViewModel den sichtbaren Beginn.
+  int _visibleStart() => _start;
 
   /// Erlaubte Startwerte dieses Streifens.
   int get _minStart => _synced.minStart(history.left, history.right);
@@ -388,6 +395,15 @@ class _TimelineStripState extends State<_TimelineStrip>
   @override
   void initState() {
     super.initState();
+    history.attachVisibleStart(_visibleStart);
+    // Beim Zoomwechsel steht die Skala des neuen Ausschnitts sofort fest.
+    if (history.windowLoad == CaffeineHistoryLoad.ready) {
+      final top = caffeineWindowTop(
+        caffeineChartData(history.timeline(), history.window),
+      ).toDouble();
+      _hasTop = true;
+      _from = _to = _top.value = top;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.middleDay.value = history.window.middleDay;
     });
@@ -395,6 +411,7 @@ class _TimelineStripState extends State<_TimelineStrip>
 
   @override
   void dispose() {
+    history.detachVisibleStart(_visibleStart);
     _controller?.dispose();
     _scale.dispose();
     _top.dispose();
@@ -458,8 +475,9 @@ class _TimelineStripState extends State<_TimelineStrip>
   /// Fährt zum Ausschnitt des ViewModels, wenn er sich seit dem letzten
   /// Mal geändert hat.
   void _follow() {
+    if (!_current || history.jumps == _jumps) return;
+    _jumps = history.jumps;
     final window = history.window;
-    if (!_current || window == _synced) return;
     _synced = window;
     WidgetsBinding.instance.addPostFrameCallback((_) => _moveTo(window.start));
   }
@@ -595,24 +613,29 @@ class _TimelineStripState extends State<_TimelineStrip>
             child: SizedBox(width: width + extent),
           ),
         ),
-        ..._overlay(),
+        _overlay(),
       ],
     );
   }
 
-  /// Aktivitätsanzeige bzw. Fehler über der Fläche, solange der Ausschnitt
-  /// nicht geladen ist.
-  List<Widget> _overlay() => switch (history.windowLoad) {
-    CaffeineHistoryLoad.ready => const [],
-    CaffeineHistoryLoad.loading => [_loading()],
-    CaffeineHistoryLoad.failed => [_failed()],
-  };
+  /// Aktivitätsanzeige bzw. Fehler über der Fläche, solange der gerade
+  /// sichtbare Ausschnitt nicht geladen ist; neu bewertet bei jedem
+  /// Mitteltag-Wechsel und jeder Meldung des ViewModels.
+  Widget _overlay() => ValueListenableBuilder<int>(
+    valueListenable: widget.middleDay,
+    builder: (context, _, _) {
+      final from = _start.clamp(_minStart, _maxStart);
+      final to = from + _synced.length;
+      return switch (history.loadOf(from, to)) {
+        CaffeineHistoryLoad.ready => const SizedBox.shrink(),
+        CaffeineHistoryLoad.loading => _loading(from, to),
+        CaffeineHistoryLoad.failed => _failed(from, to),
+      };
+    },
+  );
 
-  Widget _loading() {
-    final window = history.window;
-    unawaited(
-      Future.microtask(() => history.ensureLoaded(window.start, window.end)),
-    );
+  Widget _loading(int from, int to) {
+    unawaited(Future.microtask(() => history.ensureLoaded(from, to)));
     return const IgnorePointer(
       child: Center(
         key: ValueKey('caffeine-window-loading'),
@@ -621,7 +644,7 @@ class _TimelineStripState extends State<_TimelineStrip>
     );
   }
 
-  Widget _failed() => Center(
+  Widget _failed(int from, int to) => Center(
     key: const ValueKey('caffeine-window-error'),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -629,7 +652,7 @@ class _TimelineStripState extends State<_TimelineStrip>
         const GainerErrorText(caffeineHistoryError, haptic: false),
         CupertinoButton(
           key: const ValueKey('caffeine-window-retry'),
-          onPressed: history.retry,
+          onPressed: () => history.retry(from, to),
           child: const Text('Erneut versuchen'),
         ),
       ],
