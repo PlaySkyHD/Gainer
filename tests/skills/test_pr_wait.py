@@ -308,6 +308,14 @@ APPROVED = (FIXTURES / "approved_pr673.md").read_text()
 APPROVED_EDIT = (FIXTURES / "approved_pr678.md").read_text()
 # Gitar's comment on PR #692 (issuecomment-7441501215), trailing spaces trimmed: unchecked dependencies.
 DEPENDENCIES = (FIXTURES / "approved_dependencies_pr692.md").read_text()
+# Gitar's comment on PR #769 (issuecomment-7502762522), trailing spaces trimmed: high-volume and trial notices.
+NOTICES = (FIXTURES / "approved_notices_pr769.md").read_text()
+HIGH_VOLUME = ("> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
+               " or by **January 1** at the latest.")
+TRIAL_END = "to keep code review, CI analysis, auto-apply, custom automations, and more."
+# Only the date, the day count and the link parameters of the notices may vary.
+NOTICES_VARIED = (NOTICES.replace("**January 1**", "**May 31**").replace("ends in 7 days", "ends in 1 day")
+                  .replace("upgrade?utm_source=github&", "upgrade?ref=pr&"))
 REVIEW_START = "<details>\n<summary><b>Code Review</b>"
 VERIFICATION_START = "<details>\n<summary><b>Verification</b>"
 # PR #678 first carried only the CI analysis, then Gitar edited the review into the same comment.
@@ -330,7 +338,8 @@ def run(snap):
 class GitarCommentTests(unittest.TestCase):
     def test_real_gitar_formats_with_green_checks_are_info_and_ready(self):
         for name, body in (("pr658", CI_AND_REVIEW), ("pr673", APPROVED), ("pr678", APPROVED_EDIT),
-                           ("pr678 first", CI_ONLY), ("pr692", DEPENDENCIES)):
+                           ("pr678 first", CI_ONLY), ("pr692", DEPENDENCIES),
+                           ("pr769", NOTICES), ("pr769 other date, day and link", NOTICES_VARIED)):
             with self.subTest(name):
                 verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
@@ -401,6 +410,29 @@ class GitarCommentTests(unittest.TestCase):
                 self.assertEqual(pr_wait.ACTION, verdict, report.info)
         verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(APPROVED, login="reviewer")]))
         self.assertEqual(pr_wait.ACTION, verdict)
+
+    def test_changed_gitar_notices_stay_action(self):
+        cases = {
+            "trial with extra sentence": NOTICES.replace(TRIAL_END, TRIAL_END + " Reply to this comment."),
+            "trial link to another domain": NOTICES.replace("https://app.gitar.ai/upgrade?", "https://example.com/upgrade?"),
+            "other high-volume text": NOTICES.replace(HIGH_VOLUME, "> This author is opening PRs at a high volume."),
+            "unknown line after important": NOTICES.replace("> [!IMPORTANT]\n", "> [!IMPORTANT]\n> Rotate your token.\n"),
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertNotEqual(NOTICES, body)
+                verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(body)]))
+                self.assertEqual(pr_wait.ACTION, verdict, report.info)
+
+    def test_open_finding_beside_gitar_notices_stays_action(self):
+        def with_review(review):
+            return NOTICES[:NOTICES.index(REVIEW_START)] + review + NOTICES[NOTICES.index(VERIFICATION_START):]
+        self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(comments=[gitar(with_review(REVIEW))]))[0])
+        open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
+        self.assertNotEqual(REVIEW, open_finding)
+        verdict, report, text, code = run(snapshot(comments=[gitar(with_review(open_finding))]))
+        self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
+        self.assertIn(f"action: comment from {GITAR}", text)
 
     def test_spinner_wins_over_an_approval(self):
         verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(SPINNER + APPROVED)]))
