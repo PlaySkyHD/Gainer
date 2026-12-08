@@ -148,7 +148,7 @@ void main() {
   testWidgets('Testschrift bei 390-pt-Telefon: Beschriftung über den Zellen', (
     tester,
   ) async {
-    // „Training“ ist in der Testschrift 96 pt breit; neben der Beschriftung
+    // „Schritte“ ist in der Testschrift 96 pt breit; neben der Beschriftung
     // blieben die Spalten schmaler als 44 pt. Den Pfad mit Geist prüft
     // week_review_real_font_test.dart.
     await pumpWeekReviewSheet(tester, width: 390 - 16);
