@@ -408,6 +408,7 @@ class GitarCommentTests(unittest.TestCase):
                                                            "No open findings; approved, but a column drops."),
             "but no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but no issues were found."),
             "but, line break, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but\nno issues were found."),
+            "but, blank line, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but\n\nno issues were found."),
             "and no issues, but": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, AND_NO_ISSUES_END[:-1] + ", but a column drops."),
             "tip with extra text": CI_AND_REVIEW.replace("gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"),
             "verification text": APPROVED.replace("<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"),
