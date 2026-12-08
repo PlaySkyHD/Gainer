@@ -1986,3 +1986,8 @@ code-review SHALL in T3 in jeder Runde parallel zum Claude-Review einen read-onl
 - **GIVEN** derselbe Kommentar, aber mit „…, but no issues were found.“ oder „…, and no issues were found, but a column drops.“ als Satzende
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
+
+#### Scenario: Kleingeschriebene Formel nach einschränkendem „but“
+- **GIVEN** derselbe Kommentar, dessen Satzende durch „A column drops, but“ und eine der kleingeschriebenen Formeln „no issues found.“, „no open issues found.“, „no open findings; approved.“ oder „no issues were found.“ ersetzt ist, getrennt durch Leerzeichen, Zeilenumbruch, Leerzeile, Auslassungspunkte mit Leerzeile oder „e.g. “
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt für jede Kombination `action needed`
