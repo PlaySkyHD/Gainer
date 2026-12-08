@@ -7,6 +7,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -37,13 +38,18 @@ class _RecordingRepository extends NutritionRepository {
 
   final ranges = <({String from, String to})>[];
   bool fail = false;
+
+  /// Bereiche ab diesem Datum scheitern.
+  String? failFrom;
   Completer<void>? hold;
 
   @override
   Future<List<NutritionDay>> readDaysBetween(String from, String to) async {
     ranges.add((from: from, to: to));
     await hold?.future;
-    if (fail) throw const FormatException('defekter Tag');
+    if (fail || (failFrom != null && from.compareTo(failFrom!) >= 0)) {
+      throw const FormatException('defekter Tag');
+    }
     return super.readDaysBetween(from, to);
   }
 }
@@ -669,9 +675,25 @@ void main() {
       expect(history.window.middle, _at('2026-10-11', 12));
     });
 
-    testWidgets('Pinch zoomt (AK 9)', (tester) async {
+    testWidgets('Pinch zoomt mit Haptik, Wischen ohne (AK 9)', (tester) async {
+      var haptics = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') haptics++;
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
       final repository = await _repository(tester, days);
       final history = await _pumpSheet(tester, repository);
+      await _fling(tester, toPast: true);
+      expect(haptics, 0);
 
       // Zwei Finger zusammenziehen: gröbere Stufe.
       final center = tester.getCenter(find.byKey(_strip));
@@ -690,6 +712,7 @@ void main() {
       await second.up();
       await _settle(tester);
       expect(history.zoom, CaffeineZoom.week);
+      expect(haptics, 1);
 
       // Auseinander: wieder feiner, der gewählte Tag liegt in der Woche.
       final third = await tester.startGesture(
@@ -708,6 +731,33 @@ void main() {
       expect(history.zoom, CaffeineZoom.day);
       expect(_titleText(tester), 'Heute');
       expect(_start(tester), _at(_today, 0));
+      expect(haptics, 2);
+    });
+
+    testWidgets('schneller Zoom hin und zurück während eines Sprungs: der '
+        'ausblendende Streifen ändert nichts mehr', (tester) async {
+      final repository = await _repository(tester, [
+        (date: '2026-09-01', minute: 480, milligrams: 100),
+        ...days,
+      ]);
+      final history = await _pumpSheet(tester, repository);
+
+      history.step(-1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(find.text('Woche'));
+      await tester.pump(const Duration(milliseconds: 30));
+      await tester.tap(find.text('Tag'));
+      await _settle(tester);
+      expect(history.zoom, CaffeineZoom.day);
+      expect(history.window.start, _start(tester));
+      expect(
+        _titleText(tester),
+        caffeineDayTitle(
+          history.window.middleDay,
+          today: caffeineDateOfDay(_day(_today)),
+        ),
+      );
     });
 
     testWidgets('senkrechtes Ziehen scrollt das Sheet, nicht den Ausschnitt '
@@ -987,6 +1037,38 @@ void main() {
       );
     });
 
+    testWidgets('ein beim Ziehen sichtbar werdender fehlerhafter Block zeigt '
+        'den Fehler sofort (AK 11)', (tester) async {
+      // Gewählt ist der letzte Tag eines Blocks; der nächste Block scheitert.
+      var selected = _day(_today);
+      while ((selected + 1) % CaffeineHistoryViewModel.blockDays != 0) {
+        selected++;
+      }
+      final date = CaffeineTimeline.dateOfDayNumber(selected);
+      final next = CaffeineTimeline.dateOfDayNumber(selected + 1);
+      final repository = await _repository(tester, [
+        (date: date, minute: 480, milligrams: 100),
+        (date: next, minute: 480, milligrams: 100),
+      ], now: DateTime.parse('${next}T12:00:00'));
+      repository.failFrom = CaffeineTimeline.dateOfDayNumber(selected + 1 - 7);
+      await _pumpSheet(tester, repository, selectedDate: date);
+      expect(find.text(caffeineHistoryError), findsNothing);
+
+      final width = tester.getSize(find.byKey(_strip)).width;
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(_strip)),
+      );
+      await gesture.moveBy(const Offset(-20, 0));
+      await tester.pump();
+      await gesture.moveBy(Offset(-width * 3 / 24, 0));
+      await tester.pump();
+      // Mitteltag unverändert, der Fehler steht trotzdem schon da.
+      expect(_titleText(tester), isNot('Heute'));
+      expect(find.text(caffeineHistoryError), findsOneWidget);
+      await gesture.up();
+      await _settle(tester);
+    });
+
     testWidgets('solange nichts gelesen ist, dreht sich die Anzeige; bis der '
         'Ausschnitt geladen ist, mit Achsen (AK 11)', (tester) async {
       final repository = await _repository(tester, morningAndPlanned);
@@ -1087,5 +1169,26 @@ void main() {
       await history.ensureLoaded(history.window.start, history.window.end);
       expect(history.windowLoad, CaffeineHistoryLoad.ready);
     });
+  });
+
+  test('VoiceOver nennt den Endwert genau am rechten Rand', () {
+    // Jetzt 30. Okt. 12:07, geplant 200 mg um 16:00; Monat bis 31. Okt.
+    final now = _at('2026-10-30', 12, 7);
+    final timeline = CaffeineTimeline(
+      doses: [(minute: _at('2026-10-30', 16), milligrams: 200)],
+      settings: const CaffeineSettings(),
+      now: now,
+    );
+    final window = CaffeineWindow(
+      zoom: CaffeineZoom.month,
+      start: _at('2026-10-31', 0) - 30 * 1440,
+      length: 30 * 1440,
+    );
+    final label = caffeineWindowLabel(
+      caffeineChartData(timeline, window),
+      'Titel',
+    );
+    expect(label, contains('am Ende etwa 0 mg'));
+    expect(label, contains('Mit Geplantem am Ende etwa 66 mg.'));
   });
 }

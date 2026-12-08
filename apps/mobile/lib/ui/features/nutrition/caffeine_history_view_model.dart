@@ -51,6 +51,7 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
   int Function()? _visibleStart;
 
   int _jumps = 0;
+  int _layouts = 0;
   int? _firstDay;
   int? _lastDay;
   bool _boundsLoaded = false;
@@ -80,6 +81,7 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
         start: _stored.start,
         length: length,
       ).clamp(left, right);
+      _layouts++;
     }
     return _stored;
   }
@@ -88,9 +90,19 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
   /// fährt bei jeder Änderung zum Ausschnitt.
   int get jumps => _jumps;
 
+  /// Zähler der Wechsel von Zoomstufe oder Länge; jeder Wechsel braucht
+  /// einen neuen Streifen.
+  int get layouts {
+    window; // normalisiert die Länge nach geänderter Schlafenszeit
+    return _layouts;
+  }
+
   /// Der Streifen meldet mit [of] seinen gerade sichtbaren Beginn, damit
   /// Sprünge während des Ausrollens davon ausgehen.
   void attachVisibleStart(int Function() of) => _visibleStart = of;
+
+  /// [of] gehört zum aktiven, zuletzt angemeldeten Streifen.
+  bool isVisibleStart(int Function() of) => _visibleStart == of;
 
   /// Meldet [of] ab, sofern kein neuerer Streifen übernommen hat.
   void detachVisibleStart(int Function() of) {
@@ -224,6 +236,7 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
   /// die Grenzen.
   void setZoom(CaffeineZoom target) {
     if (target == zoom) return;
+    _layouts++;
     _jump(
       _live.zoomTo(target, length: lengthOf(target), selectedDay: selectedDay),
     );

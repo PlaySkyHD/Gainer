@@ -90,6 +90,7 @@ typedef CaffeineChartData = ({
   List<CaffeineSample>? planned,
   int now,
   ({int tolerance, int bedtime}) marks,
+  ({double main, double? planned}) atEnd,
 });
 
 /// Abstand der Punkte je Zoomstufe in Minuten.
@@ -146,6 +147,12 @@ CaffeineChartData caffeineChartData(
     main: line(from, timeline.mainAt),
     planned: planned,
     now: timeline.now,
+    atEnd: (
+      main: CaffeineTimeline.plotted(timeline.mainAt(window.end)),
+      planned: planned == null
+          ? null
+          : CaffeineTimeline.plotted(timeline.withPlannedAt(window.end)),
+    ),
     marks: (
       tolerance: timeline.settings.toleranceMilligrams,
       bedtime: day.bedtimeMinute,
@@ -173,20 +180,17 @@ int caffeineWindowTop(CaffeineChartData data) => caffeineChartTop([
 /// bei „Mit Geplantem“ dessen Endwert.
 String caffeineWindowLabel(CaffeineChartData data, String title) {
   int rounded(double value) => value.round();
-  final main = _visible(data, data.main).toList();
-  final peak = main.fold<double>(
-    0,
-    (max, sample) => math.max(max, sample.milligrams),
-  );
-  final planned = data.planned == null
-      ? null
-      : _visible(data, data.planned!).lastOrNull;
+  final peak = _visible(
+    data,
+    data.main,
+  ).fold<double>(0, (max, sample) => math.max(max, sample.milligrams));
+  final planned = data.atEnd.planned;
   return 'Koffeinverlauf $title. Höchstens etwa '
       '${formatCaffeineMilligrams(rounded(peak))}, am Ende etwa '
-      '${formatCaffeineMilligrams(rounded(main.last.milligrams))}, '
+      '${formatCaffeineMilligrams(rounded(data.atEnd.main))}, '
       'Toleranz ${formatCaffeineMilligrams(data.marks.tolerance)}.'
       '${planned == null ? '' : ' Mit Geplantem am Ende etwa '
-                '${formatCaffeineMilligrams(rounded(planned.milligrams))}.'}';
+                '${formatCaffeineMilligrams(rounded(planned))}.'}';
 }
 
 /// Farben der Kurve; gebündelt, damit der Painter wenige Parameter hat.

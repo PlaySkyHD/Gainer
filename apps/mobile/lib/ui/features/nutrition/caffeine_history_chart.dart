@@ -250,7 +250,10 @@ class _Pager extends StatelessWidget {
           child: !history.boundsLoaded
               ? const Center(child: CupertinoActivityIndicator())
               : _TimelineStrip(
-                  key: ValueKey((history.zoom, history.window.length)),
+                  // Eindeutig je Wechsel: Beim schnellen Zurückwechseln darf der
+                  // noch ausblendende Streifen derselben Stufe nicht
+                  // weiterverwendet werden.
+                  key: ValueKey(history.layouts),
                   history: history,
                   selected: selected,
                   today: today,
@@ -373,17 +376,28 @@ class _TimelineStripState extends State<_TimelineStrip>
   late final _scale = AnimationController(vsync: this, duration: _transition)
     ..addListener(_animateTop);
 
-  /// Zoomstufe dieses Streifens; nach einem Wechsel blendet er nur noch
-  /// aus und reagiert auf nichts mehr.
-  late final CaffeineZoom _zoom = widget.history.zoom;
-
   /// Zuletzt gefolgter Sprung ([CaffeineHistoryViewModel.jumps]).
   late int _jumps = widget.history.jumps;
 
   CaffeineHistoryViewModel get history => widget.history;
 
-  bool get _current =>
-      history.zoom == _zoom && history.window.length == _synced.length;
+  /// Nur der zuletzt angemeldete Streifen ist aktiv; ein ausblendender
+  /// reagiert auf nichts mehr, auch nach schnellem Zoom hin und zurück.
+  bool get _current => history.isVisibleStart(_visibleStart);
+
+  /// Blöcke, die der gerade sichtbare Ausschnitt berührt; die Lade- und
+  /// Fehleranzeige folgt jedem Wechsel.
+  late final _blocks = ValueNotifier<(int, int)>(_blocksOf(_synced.start));
+
+  (int, int) _blocksOf(int start) {
+    int block(int minute) =>
+        (minute /
+                CaffeineTimeline.minutesPerDay /
+                CaffeineHistoryViewModel.blockDays)
+            .floor();
+    final from = start.clamp(_minStart, _maxStart);
+    return (block(from), block(from + _synced.length - 1));
+  }
 
   /// Meldet dem ViewModel den sichtbaren Beginn.
   int _visibleStart() => _start;
@@ -413,6 +427,7 @@ class _TimelineStripState extends State<_TimelineStrip>
   void dispose() {
     history.detachVisibleStart(_visibleStart);
     _controller?.dispose();
+    _blocks.dispose();
     _scale.dispose();
     _top.dispose();
     super.dispose();
@@ -508,6 +523,7 @@ class _TimelineStripState extends State<_TimelineStrip>
         // Die Skala bleibt auf dem gerade gezeichneten Wert stehen.
         _scale.stop();
       case ScrollUpdateNotification():
+        _blocks.value = _blocksOf(_start);
         final middle = _synced.at(_start).middleDay;
         if (middle != widget.middleDay.value) {
           widget.middleDay.value = middle;
@@ -620,9 +636,9 @@ class _TimelineStripState extends State<_TimelineStrip>
 
   /// Aktivitätsanzeige bzw. Fehler über der Fläche, solange der gerade
   /// sichtbare Ausschnitt nicht geladen ist; neu bewertet bei jedem
-  /// Mitteltag-Wechsel und jeder Meldung des ViewModels.
-  Widget _overlay() => ValueListenableBuilder<int>(
-    valueListenable: widget.middleDay,
+  /// Wechsel der berührten Blöcke und jeder Meldung des ViewModels.
+  Widget _overlay() => ValueListenableBuilder<(int, int)>(
+    valueListenable: _blocks,
     builder: (context, _, _) {
       final from = _start.clamp(_minStart, _maxStart);
       final to = from + _synced.length;
