@@ -29,9 +29,9 @@ pending, not action: the bot writes its result into it later. A finished
 top-level gitar-bot[bot] comment whose every section is known and harmless (a
 CI analysis while no check failed, an approval without open findings, its
 verification and options boilerplate, including dependencies it lists as not
-checked) is info, not action. The report names the --since value that hides
-the comments it lists as action, so a recheck after handling them wakes only
-on new comments or new edits.
+checked, and its usage and trial notices) is info, not action. The report
+names the --since value that hides the comments it lists as action, so a
+recheck after handling them wakes only on new comments or new edits.
 
 Exit codes: 0 ready or merged, 1 action needed, 2 bad input or GitHub not
 readable, 3 still pending (with --once, or when --timeout ends the wait).
@@ -98,7 +98,17 @@ GITAR_BOILERPLATE = frozenset({
     "> [!TIP]",
     "> Comment Gitar fix CI or enable auto-apply: gitar auto-apply:on",
     "Was this helpful? React with 👍 / 👎 | [Gitar](https://gitar.ai)",
+    "> [!NOTE]",
+    "> [!IMPORTANT]",
+    "---",
 })
+# Usage and trial notices Gitar puts outside its blocks; only the date, day count and link parameters vary.
+GITAR_NOTICES = (
+    re.compile(r"> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops, "
+               r"or by \*\*[A-Z][a-z]+ \d{1,2}\*\* at the latest\.", re.ASCII),
+    re.compile(r"> Your trial ends in \d+ days? — \[upgrade now\]\(https://app\.gitar\.ai/upgrade\?[^)\s]*\) "
+               r"to keep code review, CI analysis, auto-apply, custom automations, and more\.", re.ASCII),
+)
 ACTIONS_APP = "github-actions"
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
 EXIT_CODES = {READY: 0, MERGED: 0, ACTION: 1, PENDING: 3}
@@ -627,13 +637,18 @@ GITAR_SECTIONS = {
 }
 
 
+def is_gitar_boilerplate(line):
+    return line in GITAR_BOILERPLATE or any(notice.fullmatch(line) for notice in GITAR_NOTICES)
+
+
 def gitar_reason(body, checks_failed):
     """Why a finished Gitar summary needs no action, or None. Every block must be known and harmless,
-    the loose text only Gitar's tip and footer, and at least one block a CI analysis or a review."""
+    the loose text only Gitar's tip, footer, and usage and trial notices, and at least one block a CI
+    analysis or a review."""
     root = parse_sections(body)
     if root is None:
         return None
-    if not set(text_lines(root)) <= GITAR_BOILERPLATE:
+    if not all(is_gitar_boilerplate(line) for line in text_lines(root)):
         return None
     reasons = [GITAR_SECTIONS.get(section.title, lambda *_: None)(section, checks_failed)
                for section in root.children]
