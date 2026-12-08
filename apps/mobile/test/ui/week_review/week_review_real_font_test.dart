@@ -22,4 +22,15 @@ void main() {
     expect(tester.getSize(weekReviewDay(0)).width, greaterThanOrEqualTo(44));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('320-pt-Telefon mit Geist: Beschriftung über den Zellen', (
+    tester,
+  ) async {
+    // Neben der Beschriftung würden die Spalten noch schmaler.
+    await pumpWeekReviewSheet(tester, width: 320 - 16);
+
+    final row = stepsRowGeometry(tester);
+    expect(row.label.bottom, lessThanOrEqualTo(row.cell.top));
+    expect(tester.takeException(), isNull);
+  });
 }
