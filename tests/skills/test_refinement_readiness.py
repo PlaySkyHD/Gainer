@@ -66,5 +66,21 @@ class RefinementDecisionSourceTests(unittest.TestCase):
         self.assertNotIn("Entscheidungsabgleich", READINESS.read_text(encoding=ENCODING))
 
 
+class RefinementVisualDraftTests(unittest.TestCase):
+    def test_hybrid_shows_visual_draft_before_publishing(self):
+        items = [line for line in READINESS.read_text(encoding=ENCODING).splitlines() if "visuellen Entwurf zeigen" in line]
+        self.assertEqual(len(items), 1)
+        for needle in (
+            "neue sichtbare Elemente",
+            "im Klärungsmodus hybrid vor der Veröffentlichung",
+            "eigenständige HTML-Seite oder Bild, keine ASCII-Vorschau",
+            "Bestätigung des Nutzers mit Datum unter den Entscheidungen",
+            "Agentic erzeugt keinen Entwurf als Ersatz für eine fehlende Nutzerentscheidung",
+            "Schritt 6 von [refinement](refinement/SKILL.md)",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, items[0])
+
+
 if __name__ == "__main__":
     unittest.main()
