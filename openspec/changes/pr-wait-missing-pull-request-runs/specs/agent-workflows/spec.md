@@ -2,7 +2,7 @@
 
 ### Requirement: Fehlende pull_request-Läufe im PR-Bericht
 
-`scripts/pr_wait.py` SHALL am PR-Head je einen `pull_request`-Lauf von `ci.yml`, `openspec.yml`, `skills.yml` und `issue-linkage.yml` erwarten. Fehlt einer, SHALL der Bericht `pending` mit einer Zeile ausgeben: bis 5 Minuten nach Erstellung des PR „not created yet; wait“, danach Close/Reopen per REST oder, wenn nur `issue-linkage.yml` fehlt, den Dispatch aus create-pull-request. Mit allen Läufen SHALL der Bericht unverändert bleiben.
+`scripts/pr_wait.py` SHALL am Head eines PR gegen `main` je einen `pull_request`-Lauf von `ci.yml`, `openspec.yml`, `skills.yml` und `issue-linkage.yml` erwarten. Fehlt einer, SHALL der Bericht `pending` mit einer Zeile ausgeben: bis 5 Minuten nach Erstellung des PR „not created yet; wait“, danach Close/Reopen per REST oder, wenn nur `issue-linkage.yml` fehlt, den Dispatch aus create-pull-request. Mit allen Läufen SHALL der Bericht unverändert bleiben.
 
 #### Scenario: Läufe fehlen am älteren PR
 - **GIVEN** ein offener PR, älter als 5 Minuten, mit fertigen CodeQL- und Gitar-Checks und ohne `pull_request`-Lauf am Head
@@ -28,3 +28,8 @@
 - **GIVEN** derselbe Stand, aber ein Dispatch-Lauf von `issue-linkage.yml` ist noch nicht abgeschlossen oder der Check „Issue linkage“ existiert bereits am Head
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** nennt der Bericht keinen weiteren Dispatch: bei laufendem Dispatch Warten, mit vorhandenem Check keine Zeile zu fehlenden Läufen
+
+#### Scenario: Gestapelter PR
+- **GIVEN** ein offener PR, dessen Basis ein anderer Branch als `main` ist, ohne `pull_request`-Läufe am Head
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** enthält der Bericht keine Zeile zu fehlenden Läufen, weil diese Workflows nur gegen `main` laufen

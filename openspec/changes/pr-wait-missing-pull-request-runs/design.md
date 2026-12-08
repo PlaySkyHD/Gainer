@@ -7,6 +7,7 @@ Siehe proposal.md. `read_runs` liest die Läufe am Head (`actions/runs?head_sha=
 ## Decisions
 
 - **Konstante statt YAML-Parsing:** `PULL_REQUEST_WORKFLOWS` nennt die vier Workflows. `pr_wait.py` liest kein YAML und hat den Stand des PR-Heads nicht lokal. Ein Offline-Test vergleicht die Konstante mit den `pull_request`-Triggern ohne `paths` in `.github/workflows/*.yml`; `dependabot-lockfiles.yml` ist ausdrücklich ausgenommen, weil seine Jobs nur für Dependabot laufen.
+- **Nur PRs gegen `main`:** Die vier Workflows filtern auf `branches: [main]`. Ein gestapelter PR mit anderer Basis bekommt keine Läufe; Close/Reopen hilft dort nicht, deshalb erwartet `pr_wait.py` sie nur bei Basis `main` (Review-Befund).
 - **Nur `event == "pull_request"` zählt:** Push-Läufe auf `main` oder Dispatch-Läufe belegen keinen PR-Lauf am Head.
 - **Reihenfolge:** `missing_run_line` läuft in `check_lines` vor `issue_linkage_line` und damit vor `sonar_lines`; eine Zeile in `pending` unterdrückt „ready“ und „Sonar: not expected“ ohne weitere Änderung.
 - **5-Minuten-Grenze nur ab PR-Erstellung:** Direkt nach dem Anlegen legt GitHub die Läufe mit Verzögerung an; dann lautet die Zeile „not created yet; wait“. Nach späteren Pushes legt GitHub die Läufe bei `synchronize` in der Regel binnen Sekunden an, deshalb gilt dort sofort die Reparatur. Das Alter misst `pr.created_at` gegen den Lesezeitpunkt des Snapshots; fehlt eines davon, gilt der PR als älter.

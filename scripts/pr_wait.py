@@ -62,6 +62,7 @@ ISSUE_LINKAGE_CHECK = "Issue linkage"
 PULL_REQUEST_WORKFLOWS = (".github/workflows/ci.yml", ".github/workflows/openspec.yml",
                           ".github/workflows/skills.yml", ISSUE_LINKAGE_WORKFLOW)
 PULL_REQUEST_EVENT = "pull_request"
+PULL_REQUEST_BASE = "main"
 # GitHub may create the runs of a new PR minutes late; until then missing runs are waited for, not repaired.
 NEW_PR_SECONDS = 5 * 60
 FAILED = frozenset({"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"})
@@ -338,11 +339,13 @@ def is_new_pr(snapshot):
 
 
 def missing_run_line(snapshot, checks):
-    """A workflow that runs on every PR but has no pull_request run on the head: wait on a new PR, else name the
-    repair from create-pull-request. Close and reopen restarts them all; a lone missing Issue linkage run is
+    """A workflow that runs on every PR against main but has no pull_request run on the head: wait on a new PR,
+    else name the repair from create-pull-request. Close and reopen restarts them all; a lone missing Issue linkage run is
     dispatched, unless its check already exists or a dispatch still runs. None when nothing is missing."""
     ran = {run.get("path") for run in snapshot.runs if run.get("event") == PULL_REQUEST_EVENT}
-    missing = [path for path in PULL_REQUEST_WORKFLOWS if path not in ran]
+    # The workflows filter on branches: [main]; a stacked PR gets no runs until it targets main.
+    expected = PULL_REQUEST_WORKFLOWS if snapshot.base == PULL_REQUEST_BASE else ()
+    missing = [path for path in expected if path not in ran]
     names = ", ".join(Path(path).name for path in missing)
     dispatches = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW
                   and run.get("event") != PULL_REQUEST_EVENT and status_of(run) != COMPLETED]

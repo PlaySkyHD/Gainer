@@ -185,6 +185,14 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(["pull_request runs missing on the head: ci.yml, openspec.yml, issue-linkage.yml;"
                           " close and reopen the PR via REST (create-pull-request)"], undated)
 
+    def test_a_stacked_pr_does_not_expect_pull_request_runs(self):
+        stacked = pull(created_at=CREATED, base={"ref": "feature/base"})
+        linked = [check(name) for name in (*CODEQL_AND_GITAR, pr_wait.ISSUE_LINKAGE_CHECK)]
+        verdict, report = pr_wait.evaluate(snapshot(pr=stacked, read_at="2026-12-01T09:10:00Z", runs=[],
+                                                    checks=linked))
+        self.assertEqual(pr_wait.READY, verdict)
+        self.assertEqual([], report.pending)
+
     def test_all_pull_request_runs_leave_the_report_unchanged(self):
         linked = [check(name) for name in (*CODEQL_AND_GITAR, pr_wait.ISSUE_LINKAGE_CHECK)]
         verdict, report = self.missing_runs(pr_runs(), age_minutes=10, checks=linked)
