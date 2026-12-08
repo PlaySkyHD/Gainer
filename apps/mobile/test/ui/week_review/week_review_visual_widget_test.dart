@@ -1,74 +1,15 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gainer_mobile/domain/models/insights/week_review.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_sheet.dart';
-import 'package:gainer_mobile/ui/features/week_review/week_review_view_model.dart';
 
 import '../calendar/calendar_test_support.dart';
-import '../core/components/display_harness.dart';
 import '../feedback_test_support.dart';
 import '../training/training_plans_test_support.dart';
 import '../training/training_test_support.dart';
 import 'week_review_test_support.dart';
-
-/// Vorwoche 23.–29. November (heute [mondayMorning]); Schritte an drei Tagen,
-/// Cardio am Dienstag mit 75 min im Zielbereich (Wochenziel 150 min), in
-/// der Woche davor 30 min.
-WeekReviewInput _input() => WeekReviewInput(
-  weekStart: LocalDay(2026, 11, 23),
-  cardioSessions: [
-    _session(DateTime.utc(2026, 11, 17, 10), inZone: 30),
-    _session(DateTime.utc(2026, 11, 24, 10), inZone: 75),
-  ],
-  dailySteps: const [
-    (date: '2026-11-23', value: 2000),
-    (date: '2026-11-25', value: 8000),
-    (date: '2026-11-27', value: 12000),
-  ],
-);
-
-WeekReviewCardioSession _session(DateTime start, {required int inZone}) => (
-  startedAtUtc: start,
-  endedAtUtc: start.add(const Duration(minutes: 80)),
-  timeInZone: Duration(minutes: inZone),
-  deleted: false,
-);
-
-const _sheetWidth = 390.0;
-
-Future<void> _pumpSheet(
-  WidgetTester tester, {
-  bool disableAnimations = false,
-  double textScale = 1,
-  bool settle = true,
-  double width = _sheetWidth,
-}) async {
-  tester.view.physicalSize = Size(width, 844);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-  final model = WeekReviewViewModel(
-    source: FakeWeekReviewSource(_input()),
-    clock: mondayMorning,
-  );
-  addTearDown(model.dispose);
-  await model.load();
-  await tester.pumpWidget(
-    displayHarness(
-      disableAnimations: disableAnimations,
-      textScale: textScale,
-      padding: EdgeInsets.zero,
-      child: SizedBox(height: 800, child: WeekReviewSheet(model: model)),
-    ),
-  );
-  if (settle) await tester.pumpAndSettle();
-}
 
 /// Zeiger der einzigen Skala (Cardio) relativ zu ihrem linken Rand.
 double _needle(WidgetTester tester) {
@@ -98,15 +39,13 @@ double _needle(WidgetTester tester) {
 double _scaleWidth(WidgetTester tester) =>
     tester.getSize(find.byType(GainerScale).first).width;
 
-Finder _day(int index) => find.byKey(ValueKey('week-review-day-$index'));
-
 final _detail = find.byKey(const ValueKey('week-review-day-detail'));
 
 void main() {
   testWidgets('Sheet: Streifen nur mit Zeilen der Bereiche mit Daten', (
     tester,
   ) async {
-    await _pumpSheet(tester);
+    await pumpWeekReviewSheet(tester);
 
     expect(find.byKey(const ValueKey('week-review-summary')), findsNothing);
     expect(find.byKey(const ValueKey('week-review-strip')), findsOneWidget);
@@ -133,16 +72,16 @@ void main() {
   ) async {
     final haptics = recordHaptics(tester);
     final semantics = tester.ensureSemantics();
-    await _pumpSheet(tester);
+    await pumpWeekReviewSheet(tester);
     expect(_detail, findsNothing);
-    expect(tester.getSize(_day(0)).width, greaterThanOrEqualTo(44));
+    expect(tester.getSize(weekReviewDay(0)).width, greaterThanOrEqualTo(44));
 
-    await tester.tap(_day(0));
+    await tester.tap(weekReviewDay(0));
     await tester.pump();
     expect(find.text('Mo., 23. Nov. · 2.000 Schritte'), findsOneWidget);
     expect(haptics, ['HapticFeedbackType.selectionClick']);
     expect(
-      tester.getSemantics(_day(0)),
+      tester.getSemantics(weekReviewDay(0)),
       isSemantics(
         label: 'Montag, 23. November: 2.000 Schritte',
         isButton: true,
@@ -150,15 +89,15 @@ void main() {
       ),
     );
     expect(
-      tester.getSemantics(_day(1)),
+      tester.getSemantics(weekReviewDay(1)),
       isSemantics(isButton: true, isSelected: false),
     );
 
-    await tester.tap(_day(0));
+    await tester.tap(weekReviewDay(0));
     await tester.pump();
     expect(_detail, findsNothing);
 
-    await tester.tap(_day(5));
+    await tester.tap(weekReviewDay(5));
     await tester.pump();
     expect(find.text('Sa., 28. Nov. · Keine Einträge'), findsOneWidget);
 
@@ -170,7 +109,7 @@ void main() {
   });
 
   testWidgets('Skalen füllen beim ersten Aufbau einmal von 0', (tester) async {
-    await _pumpSheet(tester, settle: false);
+    await pumpWeekReviewSheet(tester, settle: false);
     final width = _scaleWidth(tester);
     expect(_needle(tester), lessThan(2));
 
@@ -182,7 +121,7 @@ void main() {
   testWidgets('Wochenwechsel: Skala läuft vom aktuellen Wert, nicht von 0', (
     tester,
   ) async {
-    await _pumpSheet(tester);
+    await pumpWeekReviewSheet(tester);
     final width = _scaleWidth(tester);
     expect(_needle(tester), moreOrLessEquals(width * 0.5, epsilon: 1));
 
@@ -198,7 +137,7 @@ void main() {
   testWidgets('reduzierte Bewegung: Skala steht nach dem ersten Frame', (
     tester,
   ) async {
-    await _pumpSheet(tester, disableAnimations: true, settle: false);
+    await pumpWeekReviewSheet(tester, disableAnimations: true, settle: false);
 
     expect(
       _needle(tester),
@@ -206,46 +145,26 @@ void main() {
     );
   });
 
-  testWidgets('390-pt-Telefon mit Geist: Beschriftung links, Spalten 44 pt', (
+  testWidgets('Testschrift bei 390-pt-Telefon: Beschriftung über den Zellen', (
     tester,
   ) async {
-    // Die Testschrift ist breiter als Geist; hier zählt die echte Breite.
-    final geist = File('assets/fonts/geist/Geist-Regular.ttf');
-    await tester.runAsync(
-      () =>
-          (FontLoader(GainerFonts.sans)..addFont(
-                Future.value(ByteData.sublistView(geist.readAsBytesSync())),
-              ))
-              .load(),
-    );
-    // Sheet-Inhalt bei 390 pt Bildschirm: 2 × 8 pt Sheet-Rand.
-    await _pumpSheet(tester, width: 390 - 16);
+    // „Schritte“ ist in der Testschrift 96 pt breit; neben der Beschriftung
+    // blieben die Spalten schmaler als 44 pt. Den Pfad mit Geist prüft
+    // week_review_real_font_test.dart.
+    await pumpWeekReviewSheet(tester, width: 390 - 16);
 
-    final strip = find.byKey(const ValueKey('week-review-strip'));
-    final labelText = find.descendant(
-      of: strip,
-      matching: find.text('Schritte'),
-    );
-    final label = tester.getTopLeft(labelText);
-    final cells = find.descendant(
-      of: find.byKey(const ValueKey('week-review-strip-steps')),
-      matching: find.byKey(const ValueKey('week-review-cell-filled-1')),
-    );
-    expect(
-      tester.getCenter(cells).dy,
-      closeTo(tester.getCenter(labelText).dy, 2),
-    );
-    expect(label.dx, lessThan(tester.getTopLeft(cells).dx));
-    expect(tester.getSize(_day(0)).width, greaterThanOrEqualTo(44));
+    final row = stepsRowGeometry(tester);
+    expect(row.label.bottom, lessThanOrEqualTo(row.cell.top));
+    expect(tester.getSize(weekReviewDay(0)).width, greaterThanOrEqualTo(44));
     expect(tester.takeException(), isNull);
   });
 
   for (final scale in [1.3, 1.5, 2.0]) {
     testWidgets('Sheet bei Textgröße $scale ohne Überlauf', (tester) async {
-      await _pumpSheet(tester, textScale: scale);
+      await pumpWeekReviewSheet(tester, textScale: scale);
 
       expect(tester.takeException(), isNull);
-      await tester.tap(_day(2));
+      await tester.tap(weekReviewDay(2));
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.text('Mi., 25. Nov. · 8.000 Schritte'), findsOneWidget);
