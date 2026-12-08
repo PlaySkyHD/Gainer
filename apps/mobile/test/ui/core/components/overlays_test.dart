@@ -152,7 +152,7 @@ void main() {
     testWidgets('Schnellaktionen sind Kacheln auf dem Feld mit Radius 12, '
         'Symbol in Textfarbe, Beschriftung in footnote', (tester) async {
       await _openSheet(tester, []);
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       // Die Kachel drückt wie eine Taste; ihre Fläche zeichnet die
       // Tastenfläche.
       final tile = tester.widget<GainerKeyFace>(
@@ -206,7 +206,7 @@ void main() {
           ),
         ),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final icon = find.byIcon(CupertinoIcons.doc_on_doc);
       expect(tester.widget<Icon>(icon).color, colors.accent);
       expect(

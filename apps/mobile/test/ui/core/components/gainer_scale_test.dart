@@ -89,7 +89,7 @@ Rect _union(List<Rect> rects) =>
     rects.reduce((value, rect) => value.expandToInclude(rect));
 
 void main() {
-  final light = GainerColors.light;
+  const light = GainerColors.light;
 
   testWidgets('liest „1.264 von 2.400 Kilokalorien“, die Grafik schweigt', (
     tester,
@@ -179,7 +179,7 @@ void main() {
       const GainerScale(progress: 0.5, semanticsLabel: 'Hälfte'),
       brightness: Brightness.dark,
     );
-    final dark = GainerColors.dark;
+    const dark = GainerColors.dark;
     expect(_draw(tester).stroked(dark.signalEdge), isEmpty);
     await _pump(
       tester,
@@ -187,7 +187,7 @@ void main() {
       brightness: Brightness.dark,
       highContrast: true,
     );
-    final contrast = GainerColors.darkHighContrast;
+    const contrast = GainerColors.darkHighContrast;
     expect(_draw(tester).stroked(contrast.signalEdge), hasLength(1));
   });
 

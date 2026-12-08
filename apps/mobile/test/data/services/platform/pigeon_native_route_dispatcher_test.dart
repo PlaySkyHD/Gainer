@@ -45,7 +45,7 @@ void main() {
       );
       addTearDown(dispatcher.dispose);
 
-      final channel = const BasicMessageChannel<Object?>(
+      const channel = BasicMessageChannel<Object?>(
         'dev.flutter.pigeon.gainer_mobile.MobileRouteFlutterApi.dispatchRoute',
         MobileRouteFlutterApi.pigeonChannelCodec,
       );
@@ -132,7 +132,7 @@ void main() {
     );
     addTearDown(dispatcher.dispose);
 
-    final channel = const BasicMessageChannel<Object?>(
+    const channel = BasicMessageChannel<Object?>(
       'dev.flutter.pigeon.gainer_mobile.MobileRouteFlutterApi.dispatchRoute',
       MobileRouteFlutterApi.pigeonChannelCodec,
     );
@@ -172,7 +172,7 @@ void main() {
         now: () => DateTime.utc(2026, 10, 12, 10),
       );
       addTearDown(dispatcher.dispose);
-      final channel = const BasicMessageChannel<Object?>(
+      const channel = BasicMessageChannel<Object?>(
         'dev.flutter.pigeon.gainer_mobile.MobileRouteFlutterApi.dispatchRoute',
         MobileRouteFlutterApi.pigeonChannelCodec,
       );

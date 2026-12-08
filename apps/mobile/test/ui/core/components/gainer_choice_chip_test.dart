@@ -56,7 +56,7 @@ void main() {
     await tester.pumpWidget(
       componentHarness(child: _dateChips(selected: 'Heute')),
     );
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
 
     final free = _chipFace(tester, 'Gestern');
     expect(free.color, colors.surface);
@@ -208,7 +208,7 @@ void main() {
         ),
       ),
     );
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final face = _chipFace(tester, 'Trainingstag');
     expect(face.color, colors.surface);
     expect((face.border! as Border).top.color, colors.edge);

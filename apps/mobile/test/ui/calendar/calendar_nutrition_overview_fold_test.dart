@@ -25,7 +25,7 @@ void main() {
       try {
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-        final world = GainerColorWorlds.standard;
+        const world = GainerColorWorlds.standard;
         await tester.pumpWidget(
           ScreenshotAppearance(
             world: world,

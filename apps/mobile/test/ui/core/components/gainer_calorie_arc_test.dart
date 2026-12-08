@@ -86,7 +86,7 @@ void main() {
         tester,
       ) async {
         await pumpArc(tester, progress);
-        final colors = GainerColors.light;
+        const colors = GainerColors.light;
         final needle = lines(draw(tester)).singleWhere(
           (line) =>
               line.$3.strokeWidth == 2 &&
@@ -115,7 +115,7 @@ void main() {
 
   testWidgets('Spur 270° mit Band 12 pt, Füllung bis zum Wert', (tester) async {
     await pumpArc(tester, 0.527);
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final all = arcs(draw(tester)).toList();
     final track = all.firstWhere(
       (arc) => arc.$4.color.toARGB32() == colors.track.toARGB32(),
@@ -142,7 +142,7 @@ void main() {
 
   testWidgets('Kerbe nur über dem Ziel: Spur läuft 4 pt weiter, Füllung '
       'Warnung', (tester) async {
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     await pumpArc(tester, 1.0);
     var track = arcs(
       draw(tester),
@@ -221,7 +221,7 @@ void main() {
     tester,
   ) async {
     await pumpArc(tester, 0.527);
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final edges = arcs(draw(tester)).where(
       (arc) =>
           arc.$4.style == PaintingStyle.stroke &&
@@ -235,7 +235,7 @@ void main() {
 
   testWidgets('dunkel ohne Kontur', (tester) async {
     await pumpArc(tester, 0.527, brightness: Brightness.dark);
-    final colors = GainerColors.dark;
+    const colors = GainerColors.dark;
     final edges = arcs(draw(tester)).where(
       (arc) =>
           arc.$4.strokeWidth == 1 &&
@@ -256,7 +256,7 @@ void main() {
 
   group('Bewegung', () {
     double fillSweep(WidgetTester tester) {
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       return arcs(draw(tester))
           .firstWhere(
             (arc) => arc.$4.color.toARGB32() == colors.signal.toARGB32(),
@@ -404,7 +404,7 @@ void main() {
         tester.getSize(find.byType(GainerCalorieArc)),
         const Size(168, 144),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final track = arcs(
         draw(tester),
       ).firstWhere((arc) => arc.$4.color.toARGB32() == colors.track.toARGB32());
@@ -431,7 +431,7 @@ void main() {
         tester,
       ) async {
         await pumpCompact(tester, progress);
-        final colors = GainerColors.light;
+        const colors = GainerColors.light;
         final (a, b, _) = lines(draw(tester)).singleWhere(
           (line) =>
               line.$3.strokeWidth == 2 &&
@@ -447,7 +447,7 @@ void main() {
       tester,
     ) async {
       await pumpCompact(tester, 1.13);
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final track = arcs(
         draw(tester),
       ).firstWhere((arc) => arc.$4.color.toARGB32() == colors.track.toARGB32());

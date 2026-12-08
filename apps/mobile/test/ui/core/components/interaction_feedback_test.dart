@@ -203,7 +203,7 @@ void main() {
           ),
         ),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Speichern')),
       );
@@ -303,7 +303,7 @@ void main() {
     for (final reduced in [false, true]) {
       testWidgets('Pressable als Taste: Fläche 8 % dunkler'
           '${reduced ? ', ohne Versatz' : ' und 1 pt tiefer'}', (tester) async {
-        final colors = GainerColors.light;
+        const colors = GainerColors.light;
         final key = GainerPressable(
           effect: GainerPressEffect.press,
           fill: colors.elevatedSurface,
@@ -430,7 +430,7 @@ void main() {
       ) async {
         final selections = <int>[];
         await tester.pumpWidget(componentHarness(child: control(selections)));
-        final colors = GainerColors.light;
+        const colors = GainerColors.light;
         expect(_segmentFill(tester, 'Pläne').a, 0);
 
         var gesture = await tester.startGesture(
@@ -468,7 +468,7 @@ void main() {
         await tester.pumpWidget(
           componentHarness(child: _reducedMotion(control([]))),
         );
-        final colors = GainerColors.light;
+        const colors = GainerColors.light;
         final gesture = await tester.startGesture(
           tester.getCenter(find.text('Pläne')),
         );
@@ -1036,7 +1036,7 @@ void main() {
         matchesSemantics(label: 'Ungültige E-Mail'),
       );
       // Fehler in Rot mit Achteck.
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       expect(
         _glyphs(tester, GainerGlyph.error).single.color,
         colors.destructive,
@@ -1101,7 +1101,7 @@ void main() {
         componentHarness(child: const GainerWarningText('12 g über Ziel')),
       );
       await tester.pump();
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       expect(_glyphs(tester, GainerGlyph.warning).single.color, colors.warning);
       expect(_glyphs(tester, GainerGlyph.error), isEmpty);
       expect(

@@ -533,7 +533,7 @@ void main() {
     testWidgets('62 hoch, Radius 18, Panelfläche zu 94 % mit Kante, '
         'Unschärfe und Schatten', (tester) async {
       await tester.pumpWidget(componentHarness(child: _tabBar()));
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final bar = find.byType(GainerFloatingTabBar);
       expect(tester.getSize(bar).height, GainerSizes.tabBar);
       final container = tester.widget<Container>(
@@ -559,7 +559,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(componentHarness(child: _tabBar(current: 1)));
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final chosen = _faceAround(tester, 'Training');
       expect(chosen.color, colors.selectionFill);
       expect(
@@ -640,7 +640,7 @@ void main() {
           child: Align(alignment: Alignment.topCenter, child: _segments()),
         ),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final track = tester.widget<Container>(
         find
             .descendant(
@@ -762,7 +762,7 @@ void main() {
     testWidgets('heute: Zahl 600 mit Strich, keine Umkehrung, 40 × 40 mit '
         'Radius 8', (tester) async {
       await tester.pumpWidget(componentHarness(child: _calendar()));
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final today = _dayFace(tester, 1);
       expect(today.color?.a ?? 0, 0);
       expect(today.borderRadius, BorderRadius.circular(GainerRadii.chip));
@@ -795,7 +795,7 @@ void main() {
       await tester.pumpWidget(
         componentHarness(child: _calendar(value: DateTime(2026, 12, 9))),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final chosen = _dayFace(tester, 9);
       expect(chosen.color, colors.selectionFill);
       final frame = _frameOf(
@@ -819,7 +819,7 @@ void main() {
       await tester.pumpWidget(
         componentHarness(child: _calendar(value: DateTime(2026, 12, 1))),
       );
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       expect(_dayFace(tester, 1).color, colors.selectionFill);
       final frame = _frameOf(
         tester,

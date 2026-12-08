@@ -71,7 +71,7 @@ void main() {
     testWidgets('große Anzeige in Geist Mono 600, gewählter Teil als '
         'Auswahlform', (tester) async {
       await tester.pumpWidget(harnessPicker());
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final hour = find.byKey(const ValueKey('gainer-time-hour'));
       final hourText = tester.widget<Text>(
         find.descendant(of: hour, matching: find.text('23')),
@@ -107,7 +107,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(harnessPicker());
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final chosen = find.byKey(const ValueKey('gainer-time-hour-23'));
       final text = tester.widget<Text>(
         find.descendant(of: chosen, matching: find.text('23')),
@@ -144,7 +144,7 @@ void main() {
     testWidgets('Minus und Plus sind Werkzeugtasten, die Schrittweite steht '
         'in footnote', (tester) async {
       await tester.pumpWidget(harnessPicker());
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final stepper = find.byType(GainerStepperButton).first;
       expect(tester.getSize(stepper), const Size.square(GainerSizes.toolKey));
       final face =
@@ -189,7 +189,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(harnessPicker());
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final hour = find.byKey(const ValueKey('gainer-time-hour'));
       final minute = find.byKey(const ValueKey('gainer-time-minute'));
       // Gezeichnete Fläche der großen Anzeige.
@@ -236,7 +236,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(harnessPicker());
-      final colors = GainerColors.light;
+      const colors = GainerColors.light;
       final stepper = find.byType(GainerStepperButton).first;
       final gesture = await tester.startGesture(tester.getCenter(stepper));
       await tester.pump(kPressTimeout);

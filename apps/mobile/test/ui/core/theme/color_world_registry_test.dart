@@ -25,7 +25,7 @@ void main() {
     });
 
     test('Ids und Namen sind eindeutig', () {
-      final worlds = GainerColorWorlds.all;
+      const worlds = GainerColorWorlds.all;
       expect(worlds.map((w) => w.id).toSet(), hasLength(worlds.length));
       expect(worlds.map((w) => w.name).toSet(), hasLength(worlds.length));
     });
@@ -61,7 +61,7 @@ void main() {
     });
 
     test('Mitternacht: Mint auf eigener Familie (R5 C.1)', () {
-      final world = GainerColorWorlds.mitternacht;
+      const world = GainerColorWorlds.mitternacht;
       expect(world.id, 'mitternacht');
       expect(world.name, 'Mitternacht');
       expect(world.summary, 'Mint auf Blau wie das App-Symbol');
@@ -73,7 +73,7 @@ void main() {
     });
 
     test('Iris: Lavendel in allen Stufen auf Graphit (R5 C.1)', () {
-      final iris = GainerColorWorlds.iris;
+      const iris = GainerColorWorlds.iris;
       expect(iris.id, 'iris');
       expect(iris.name, 'Iris');
       expect(iris.summary, 'Lavendel');
@@ -133,7 +133,7 @@ void main() {
     });
 
     test('die Standardwelt liefert die festen Paletten selbst', () {
-      final world = GainerColorWorlds.signal;
+      const world = GainerColorWorlds.signal;
       GainerPaletteSet set(Brightness b, {bool hc = false}) =>
           world.palettes(b, highContrast: hc);
       expect(set(Brightness.dark).page, same(GainerColors.dark));
@@ -169,7 +169,7 @@ void main() {
     });
 
     test('Mitternacht liefert MitternachtPalettes selbst', () {
-      final world = GainerColorWorlds.mitternacht;
+      const world = GainerColorWorlds.mitternacht;
       GainerPaletteSet set(Brightness b, {bool hc = false}) =>
           world.palettes(b, highContrast: hc);
       expect(set(Brightness.dark).page, same(MitternachtPalettes.dark));
@@ -296,7 +296,7 @@ void main() {
   }
 
   test('Welten unterscheiden sich untereinander (ΔE ≥ 0,12)', () {
-    final worlds = GainerColorWorlds.all;
+    const worlds = GainerColorWorlds.all;
     for (var i = 0; i < worlds.length; i++) {
       for (var j = i + 1; j < worlds.length; j++) {
         final a = worlds[i].signals;

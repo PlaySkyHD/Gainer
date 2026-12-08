@@ -36,7 +36,7 @@ void main() {
       GainerColors.forBrightness(Brightness.light, highContrast: true),
       same(GainerColors.lightHighContrast),
     );
-    final standard = GainerColorWorlds.standard;
+    const standard = GainerColorWorlds.standard;
     expect(
       standard.palettes(Brightness.dark, highContrast: true).sheet,
       same(GainerColors.darkElevatedHighContrast),

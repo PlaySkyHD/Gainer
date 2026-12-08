@@ -56,7 +56,7 @@ void main() {
         for (final marker in CalendarMarker.values)
           marker: await inkOf(tester, marker, brightness),
       };
-      final markers = CalendarMarker.values;
+      const markers = CalendarMarker.values;
       for (var i = 0; i < markers.length; i++) {
         for (var j = i + 1; j < markers.length; j++) {
           final a = shapes[markers[i]]!;

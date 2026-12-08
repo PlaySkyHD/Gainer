@@ -87,7 +87,7 @@ void main() {
 
     final fieldBottom = tester.getBottomLeft(find.byKey(field)).dy;
     final tabBarTop = tester.getTopLeft(find.text('Übersicht')).dy;
-    final keyboardTop = 844 - 300;
+    const keyboardTop = 844 - 300;
     expect(fieldBottom, closeTo(keyboardTop, 0.5));
     expect(tabBarTop, greaterThan(keyboardTop));
   });

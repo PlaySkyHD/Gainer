@@ -40,7 +40,7 @@ void main() {
 
   testWidgets('Kopfzeile: Farbmarke 8 × 8, Name, Wert rechts', (tester) async {
     await tester.pumpWidget(componentHarness(child: bars()));
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final dots = tester.widgetList<GainerMacroDot>(find.byType(GainerMacroDot));
     expect(dots.map((dot) => dot.macro), GainerMacro.values);
     for (final (index, dot) in dots.indexed) {
@@ -127,7 +127,7 @@ void main() {
 
   testWidgets('Balken in der Makrofarbe, über Ziel Warnung', (tester) async {
     await tester.pumpWidget(componentHarness(child: bars()));
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final scales = tester
         .widgetList<GainerScale>(find.byType(GainerScale))
         .toList();
@@ -145,7 +145,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(componentHarness(child: bars()));
-    final colors = GainerColors.light;
+    const colors = GainerColors.light;
     final lead = tester.widget<Text>(find.text('noch 60 g'));
     expect(lead.style?.fontWeight, FontWeight.w600);
     expect(lead.style?.color, colors.primaryText);

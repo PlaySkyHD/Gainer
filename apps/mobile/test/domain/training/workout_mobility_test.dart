@@ -17,7 +17,7 @@ MobilityEntry _entry(String id, {int seconds = 30, bool perSide = false}) =>
       perSide: perSide,
     );
 
-final _bench = const CatalogExercise(
+const _bench = CatalogExercise(
   id: 'bench',
   name: 'Bankdrücken',
   exerciseType: ExerciseKind.strength,
