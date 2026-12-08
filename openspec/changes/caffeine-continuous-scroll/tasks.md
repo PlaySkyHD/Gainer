@@ -19,5 +19,5 @@
 
 ## 5. Goldens und Prüfungen
 
-- [ ] 5.1 `nutrition_caffeine_golden_test.dart` umstellen (Tag über Mitternacht, Woche mit Kennzahlen, Monat, Sheet in Textgröße 2,0) und lokal mit `flutter test --tags golden` ohne Laufzeitfehler ausführen; Referenzbilder über `goldens.yml` (x86-64) erzeugen.
+- [x] 5.1 `nutrition_caffeine_golden_test.dart` umstellen (Tag über Mitternacht, Woche mit Kennzahlen, Monat, Sheet in Textgröße 2,0) und lokal mit `flutter test --tags golden` ohne Laufzeitfehler ausführen; Referenzbilder über `goldens.yml` (x86-64) erzeugen.
 - [x] 5.2 `flutter analyze`, `dart format --set-exit-if-changed lib test`, `python3 scripts/check_dart_cognitive_complexity.py`, `flutter test --reporter failures-only test/ui/nutrition test/domain/nutrition` grün.
