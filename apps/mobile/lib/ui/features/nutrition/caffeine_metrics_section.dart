@@ -12,10 +12,10 @@ const caffeineMetricsNote =
     'Durchschnitt über den Zeitraum bis jetzt, geschätzt aus geloggten '
     'Einträgen ohne Geplantes. Keine medizinische Aussage.';
 
-/// Gruppe „Kennzahlen“ unter der Kurve (#753), nur in Woche und Monat für
-/// die eingerastete Periode bis jetzt. Wechselt mit der Periode; ohne
-/// Kennzahlen ([CaffeineHistoryViewModel.metrics] null) bleibt sie leer.
-/// Keine eigene Animation: Der Inhalt folgt dem Seitenwechsel.
+/// Gruppe „Kennzahlen“ unter der Kurve (#753, #774), nur in Woche und Monat
+/// über die gezählten Tage des Ausschnitts bis jetzt. Wechselt nach dem
+/// Ausrollen; ohne Kennzahlen ([CaffeineHistoryViewModel.metrics] null)
+/// bleibt sie leer. Keine eigene Animation.
 class CaffeineMetricsSection extends StatelessWidget {
   const CaffeineMetricsSection({required this.history, super.key});
 
@@ -27,13 +27,11 @@ class CaffeineMetricsSection extends StatelessWidget {
     builder: (context, _) {
       final metrics = history.metrics();
       if (metrics == null) return const SizedBox.shrink();
-      final today = DateTime.fromMillisecondsSinceEpoch(
-        history.timeline().today * Duration.millisecondsPerDay,
-        isUtc: true,
-      );
-      final title = caffeinePeriodTitle(
-        history.period,
-        today: caffeineLocalDate(today),
+      final window = history.window;
+      final title = caffeineDaysTitle(
+        window.countedFirstDay,
+        window.countedLastDay,
+        today: caffeineDateOfDay(history.timeline().today),
       );
       return Padding(
         padding: const EdgeInsets.only(top: GainerSpacing.m),

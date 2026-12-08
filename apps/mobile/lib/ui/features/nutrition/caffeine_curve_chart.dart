@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/nutrition/caffeine_curve.dart';
-import '../../../domain/models/nutrition/caffeine_period.dart';
+import '../../../domain/models/nutrition/caffeine_window.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 
@@ -35,29 +36,54 @@ String caffeineChartLabel(CaffeineCurve curve) =>
 DateTime caffeineLocalDate(DateTime utcMidnight) =>
     DateTime(utcMidnight.year, utcMidnight.month, utcMidnight.day);
 
-/// Titel einer Periode: „Heute“ / „Mo., 8. Dez.“, „8.–14. Dez.“,
-/// „Dezember 2026“.
-String caffeinePeriodTitle(CaffeinePeriod period, {required DateTime today}) {
-  final first = caffeineLocalDate(period.firstDate);
-  final last = caffeineLocalDate(period.lastDate);
-  switch (period.zoom) {
-    case CaffeineZoom.day:
-      return formatGermanRelativeDate(first, today: today, weekday: true);
-    case CaffeineZoom.week:
-      if (first.month == last.month) {
-        return '${first.day}.–${formatGermanDate(last, today: today)}';
-      }
-      return '${formatGermanDate(first, today: today)} – '
-          '${formatGermanDate(last, today: today)}';
-    case CaffeineZoom.month:
-      return formatGermanMonthYear(first);
+/// Kalendertag [day] als lokales Datum.
+DateTime caffeineDateOfDay(int day) => caffeineLocalDate(
+  DateTime.fromMillisecondsSinceEpoch(
+    day * Duration.millisecondsPerDay,
+    isUtc: true,
+  ),
+);
+
+/// Titel eines Tags: „Heute“ / „Mo., 8. Dez.“.
+String caffeineDayTitle(int day, {required DateTime today}) =>
+    formatGermanRelativeDate(
+      caffeineDateOfDay(day),
+      today: today,
+      weekday: true,
+    );
+
+/// Titel der Tage [firstDay] bis [lastDay]: „2.–8. Dez.“ im selben Monat,
+/// sonst „28. Nov. – 4. Dez.“.
+String caffeineDaysTitle(int firstDay, int lastDay, {required DateTime today}) {
+  final first = caffeineDateOfDay(firstDay);
+  final last = caffeineDateOfDay(lastDay);
+  if (first.year == last.year && first.month == last.month) {
+    return '${first.day}.–${formatGermanDate(last, today: today)}';
   }
+  return '${formatGermanDate(first, today: today)} – '
+      '${formatGermanDate(last, today: today)}';
 }
 
-/// Inhalt einer Seite: beide Linien als gezeichnete Werte (unter 0,5 mg auf
-/// der Nulllinie), Zeitraum und Marken. Minuten sind absolut.
+/// Titel eines Ausschnitts: in „Tag“ der Mitteltag ([middleDay], sonst der
+/// des Ausschnitts), in Woche und Monat die gezählten Tage.
+String caffeineWindowTitle(
+  CaffeineWindow window, {
+  required DateTime today,
+  int? middleDay,
+}) => window.zoom == CaffeineZoom.day
+    ? caffeineDayTitle(middleDay ?? window.middleDay, today: today)
+    : caffeineDaysTitle(
+        window.countedFirstDay,
+        window.countedLastDay,
+        today: today,
+      );
+
+/// Inhalt eines Ausschnitts: beide Linien als gezeichnete Werte (unter
+/// 0,5 mg auf der Nulllinie) von einem Schritt vor [start] bis einen nach
+/// [end], dazu Marken. Minuten sind absolut; die Schlafenszeit zählt ab
+/// 00:00 jedes Tags.
 typedef CaffeineChartData = ({
-  CaffeinePeriod period,
+  CaffeineZoom zoom,
   int start,
   int end,
   List<CaffeineSample> main,
@@ -73,20 +99,20 @@ int caffeineSampleStep(CaffeineZoom zoom) => switch (zoom) {
   CaffeineZoom.month => 120,
 };
 
-/// Linien einer Periode. „Mit Geplantem“ steht nur ab jetzt und nur, wenn
-/// es sich in der Periode sichtbar von der Hauptlinie unterscheidet.
+/// Linien des Ausschnitts [window]. „Mit Geplantem“ steht nur ab jetzt und
+/// nur, wenn es sich im Ausschnitt sichtbar von der Hauptlinie
+/// unterscheidet.
 CaffeineChartData caffeineChartData(
   CaffeineTimeline timeline,
-  CaffeinePeriod period,
+  CaffeineWindow window,
 ) {
-  final day = timeline.day(CaffeineTimeline.dateOfDayNumber(period.firstDay));
-  final start = period.startMinute;
-  final end = period.endMinute(day.endMinute);
-  final step = caffeineSampleStep(period.zoom);
-  List<CaffeineSample> line(int from, double Function(int) value) => [
+  final step = caffeineSampleStep(window.zoom);
+  final from = window.start - step;
+  final to = window.end + step;
+  List<CaffeineSample> line(int start, double Function(int) value) => [
     for (final sample in timeline.samples(
-      from: from,
-      to: end,
+      from: start,
+      to: to,
       step: step,
       value: value,
     ))
@@ -95,27 +121,29 @@ CaffeineChartData caffeineChartData(
         milligrams: CaffeineTimeline.plotted(sample.milligrams),
       ),
   ];
-  final main = line(start, timeline.mainAt);
   List<CaffeineSample>? planned;
-  if (timeline.now < end && timeline.hasPlannedThrough(end)) {
+  if (timeline.now < window.end && timeline.hasPlannedThrough(window.end)) {
     final candidate = line(
-      math.max(start, timeline.now),
+      math.max(from, timeline.now),
       timeline.withPlannedAt,
     );
     final differs = candidate.any(
       (sample) =>
+          sample.minute >= window.start &&
+          sample.minute <= window.end &&
           (sample.milligrams -
-                  CaffeineTimeline.plotted(timeline.mainAt(sample.minute)))
-              .abs() >=
-          0.5,
+                      CaffeineTimeline.plotted(timeline.mainAt(sample.minute)))
+                  .abs() >=
+              0.5,
     );
     if (differs) planned = candidate;
   }
+  final day = timeline.day(CaffeineTimeline.dateOfDayNumber(window.middleDay));
   return (
-    period: period,
-    start: start,
-    end: end,
-    main: main,
+    zoom: window.zoom,
+    start: window.start,
+    end: window.end,
+    main: line(from, timeline.mainAt),
     planned: planned,
     now: timeline.now,
     marks: (
@@ -125,22 +153,40 @@ CaffeineChartData caffeineChartData(
   );
 }
 
-/// VoiceOver-Zusammenfassung einer Seite, die nicht den gewählten Tag
-/// zeigt: Höchst- und Endwert der Hauptlinie, Toleranz, bei „Mit
-/// Geplantem“ dessen Endwert.
-String caffeinePeriodLabel(CaffeineChartData data, String title) {
+/// Punkte von [line] innerhalb des Ausschnitts.
+Iterable<CaffeineSample> _visible(
+  CaffeineChartData data,
+  List<CaffeineSample> line,
+) => line.where(
+  (sample) => sample.minute >= data.start && sample.minute <= data.end,
+);
+
+/// Obere Grenze der y-Achse für den Ausschnitt: über beide Linien im
+/// sichtbaren Bereich und die Toleranz.
+int caffeineWindowTop(CaffeineChartData data) => caffeineChartTop([
+  ..._visible(data, data.main),
+  ..._visible(data, data.planned ?? const []),
+], data.marks.tolerance);
+
+/// VoiceOver-Zusammenfassung eines Ausschnitts, der nicht den gewählten Tag
+/// zeigt: Höchst- und Endwert der Hauptlinie am rechten Rand, Toleranz,
+/// bei „Mit Geplantem“ dessen Endwert.
+String caffeineWindowLabel(CaffeineChartData data, String title) {
   int rounded(double value) => value.round();
-  final peak = data.main.fold<double>(
+  final main = _visible(data, data.main).toList();
+  final peak = main.fold<double>(
     0,
     (max, sample) => math.max(max, sample.milligrams),
   );
-  final planned = data.planned;
+  final planned = data.planned == null
+      ? null
+      : _visible(data, data.planned!).lastOrNull;
   return 'Koffeinverlauf $title. Höchstens etwa '
       '${formatCaffeineMilligrams(rounded(peak))}, am Ende etwa '
-      '${formatCaffeineMilligrams(rounded(data.main.last.milligrams))}, '
+      '${formatCaffeineMilligrams(rounded(main.last.milligrams))}, '
       'Toleranz ${formatCaffeineMilligrams(data.marks.tolerance)}.'
       '${planned == null ? '' : ' Mit Geplantem am Ende etwa '
-                '${formatCaffeineMilligrams(rounded(planned.last.milligrams))}.'}';
+                '${formatCaffeineMilligrams(rounded(planned.milligrams))}.'}';
 }
 
 /// Farben der Kurve; gebündelt, damit der Painter wenige Parameter hat.
@@ -164,136 +210,250 @@ CaffeineChartColors caffeineChartColors(BuildContext context) {
   );
 }
 
-/// Eine Seite des Koffeinverlaufs nach Vorbild der Pulskurve: Hauptlinie in
-/// Textfarbe, „Mit Geplantem“ gestrichelt, Toleranz als waagrechte
-/// gestrichelte Linie, Schlafenszeit und „Jetzt“ senkrecht und beschriftet,
-/// damit Farbe keine Information allein trägt.
-class CaffeinePeriodChart extends StatelessWidget {
-  const CaffeinePeriodChart({required this.data, super.key});
+/// Höhe einer Beschriftungszeile über und unter der Kurvenfläche.
+double caffeineLabelRowHeight(TextStyle style, TextScaler scaler) =>
+    _measure('000', style, scaler).height * 1.4;
 
-  final CaffeineChartData data;
+/// Breite der festen y-Achse links.
+double caffeineAxisWidth(TextStyle style, TextScaler scaler) =>
+    _measure('000', style, scaler).width + 8;
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return CustomPaint(
-      size: Size.infinite,
-      painter: CaffeineChartPainter(
-        data: data,
-        colors: caffeineChartColors(context),
-        labelStyle: GainerTypography.caption.copyWith(
-          color: colors.secondaryText,
-        ),
-        textScaler: MediaQuery.textScalerOf(context),
-      ),
-    );
-  }
-}
+TextPainter _measure(String text, TextStyle style, TextScaler scaler) =>
+    TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
 
-class CaffeineChartPainter extends CustomPainter {
-  const CaffeineChartPainter({
-    required this.data,
-    required this.colors,
+/// Werte der drei Gitterlinien (0, Mitte, oben) bei Skala [top].
+List<double> _gridValues(double top) => [0, top / 2, top];
+
+/// Feste y-Achse links neben dem Streifen (#774): Beschriftung 0 / Mitte /
+/// oben zur gerade gezeichneten Skala [top].
+class CaffeineYAxisPainter extends CustomPainter {
+  CaffeineYAxisPainter({
+    required this.top,
     required this.labelStyle,
     this.textScaler = TextScaler.noScaling,
-  });
+  }) : super(repaint: top);
 
-  final CaffeineChartData data;
-  final CaffeineChartColors colors;
+  final ValueListenable<double> top;
   final TextStyle labelStyle;
   final TextScaler textScaler;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final axis = _text('000');
-    final labelHeight = axis.height * 1.4;
-    final plot = Rect.fromLTRB(
-      axis.width + 8,
-      labelHeight,
-      size.width - 2,
-      size.height - labelHeight,
-    );
-    final top = caffeineChartTop([
-      ...data.main,
-      ...?data.planned,
-    ], data.marks.tolerance);
-    final scale = (
-      plot: plot,
-      y: (num milligrams) => plot.bottom - plot.height * milligrams / top,
-      x: (int minute) =>
-          plot.left +
-          plot.width * (minute - data.start) / (data.end - data.start),
-    );
-
-    _paintGrid(canvas, plot, top, scale.y);
-    _paintAxis(canvas, scale);
-    _paintTolerance(canvas, plot, scale.y);
-    _paintBedtimes(canvas, scale);
-    _paintNow(canvas, scale);
-    _paintLine(canvas, data.main, scale, dashed: false);
-    if (data.planned case final planned?) {
-      _paintLine(canvas, planned, scale, dashed: true);
-    }
-  }
-
-  TextPainter _text(String text, {Color? color}) => TextPainter(
-    text: TextSpan(
-      text: text,
-      style: color == null ? labelStyle : labelStyle.copyWith(color: color),
-    ),
-    textDirection: TextDirection.ltr,
-    textScaler: textScaler,
-  )..layout();
-
-  void _paintGrid(Canvas canvas, Rect plot, int top, double Function(num) yOf) {
-    final grid = Paint()
-      ..color = colors.grid
-      ..strokeWidth = 0.5;
-    for (final value in {0, top ~/ 2, top}) {
-      final y = yOf(value);
-      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), grid);
-      final label = _text(formatGermanNumber(value));
+    final row = caffeineLabelRowHeight(labelStyle, textScaler);
+    final bottom = size.height - row;
+    final height = bottom - row;
+    final scale = top.value;
+    for (final value in _gridValues(scale)) {
+      final label = _measure(
+        formatGermanNumber(value.round()),
+        labelStyle,
+        textScaler,
+      );
+      final y = bottom - height * value / scale;
       label.paint(
         canvas,
-        Offset(plot.left - label.width - 6, y - label.height / 2),
+        Offset(size.width - label.width - 6, y - label.height / 2),
       );
     }
   }
 
-  void _paintAxis(Canvas canvas, _Scale scale) {
-    switch (data.period.zoom) {
-      case CaffeineZoom.day:
-        _paintHours(canvas, scale);
-        _paintDayChange(canvas, scale);
-      case CaffeineZoom.week:
-        _paintWeekdays(canvas, scale);
-      case CaffeineZoom.month:
-        _paintMonthDays(canvas, scale);
+  @override
+  bool shouldRepaint(covariant CaffeineYAxisPainter old) =>
+      old.top != top ||
+      old.labelStyle != labelStyle ||
+      old.textScaler != textScaler;
+}
+
+/// Kurvenfläche des durchgehenden Koffeinverlaufs nach Vorbild der
+/// Pulskurve (#752, #774). Liest bei jedem Frame den Beginn [startOf]
+/// (Scroll-Position) und die Skala [top] und zeichnet nur den Ausschnitt:
+/// Hauptlinie in Textfarbe, „Mit Geplantem“ gestrichelt, Toleranz als
+/// waagrechte gestrichelte Linie, Achsbeschriftung an absoluten Zeitpunkten,
+/// Tageswechsel, Schlafenszeiten und „Jetzt“ beschriftet, damit Farbe keine
+/// Information allein trägt. Solange [ready] für den Ausschnitt falsch ist,
+/// fehlen die Linien.
+class CaffeineChartPainter extends CustomPainter {
+  CaffeineChartPainter({
+    required this.timeline,
+    required this.window,
+    required this.startOf,
+    required this.top,
+    required this.ready,
+    required this.style,
+    Listenable? scroll,
+  }) : super(repaint: Listenable.merge([?scroll, top]));
+
+  final CaffeineTimeline timeline;
+
+  /// Zoomstufe und Länge; der Beginn kommt aus [startOf].
+  final CaffeineWindow window;
+  final int Function() startOf;
+  final ValueListenable<double> top;
+  final bool Function(int from, int to) ready;
+  final CaffeineChartStyle style;
+
+  /// Der gerade sichtbare Ausschnitt.
+  CaffeineWindow get visible => window.at(startOf());
+
+  /// Linien des gerade sichtbaren Ausschnitts.
+  CaffeineChartData get data => caffeineChartData(timeline, visible);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final row = caffeineLabelRowHeight(style.label, style.scaler);
+    final plot = Rect.fromLTRB(0, row, size.width, size.height - row);
+    final data = this.data;
+    final scale = top.value;
+    final painter = _ChartCanvas(
+      canvas: canvas,
+      style: style,
+      data: data,
+      scale: (
+        plot: plot,
+        y: (num milligrams) => plot.bottom - plot.height * milligrams / scale,
+        x: (int minute) =>
+            plot.left + plot.width * (minute - data.start) / window.length,
+      ),
+    );
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    painter.paintGrid(_gridValues(scale));
+    painter.paintAxis();
+    painter.paintTolerance();
+    painter.paintBedtimes();
+    painter.paintDayChanges();
+    painter.paintNow();
+    if (ready(data.start, data.end)) {
+      painter.paintLine(data.main, dashed: false);
+      if (data.planned case final planned?) {
+        painter.paintLine(planned, dashed: true);
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CaffeineChartPainter old) =>
+      !identical(old.timeline, timeline) ||
+      old.window != window ||
+      old.top != top ||
+      old.style != style;
+}
+
+/// Farben, Schrift und Textgröße der Kurve; gebündelt, damit die Painter
+/// wenige Parameter haben.
+typedef CaffeineChartStyle = ({
+  CaffeineChartColors colors,
+  TextStyle label,
+  TextScaler scaler,
+});
+
+/// Stil aus dem Design.
+CaffeineChartStyle caffeineChartStyle(BuildContext context) => (
+  colors: caffeineChartColors(context),
+  label: GainerTypography.caption.copyWith(
+    color: GainerDesign.colorsOf(context).secondaryText,
+  ),
+  scaler: MediaQuery.textScalerOf(context),
+);
+
+/// Maßstab der Kurvenfläche.
+typedef _Scale = ({
+  Rect plot,
+  double Function(num milligrams) y,
+  double Function(int minute) x,
+});
+
+/// Zeichnet einen Frame der Kurvenfläche.
+class _ChartCanvas {
+  _ChartCanvas({
+    required this.canvas,
+    required this.style,
+    required this.data,
+    required this.scale,
+  });
+
+  final Canvas canvas;
+  final CaffeineChartStyle style;
+  final CaffeineChartData data;
+  final _Scale scale;
+
+  static const _day = CaffeineTimeline.minutesPerDay;
+
+  CaffeineChartColors get colors => style.colors;
+  Rect get plot => scale.plot;
+
+  /// Rechter Rand der zuletzt gezeichneten Achsbeschriftung; überlappende
+  /// fallen weg.
+  double _lastLabelRight = double.negativeInfinity;
+
+  /// Erster und letzter Tag, die den Ausschnitt berühren können.
+  Iterable<int> get _days sync* {
+    final first = (data.start / _day).floor() - 1;
+    final last = (data.end / _day).floor();
+    for (var day = first; day <= last; day++) {
+      yield day;
     }
   }
 
-  void _label(Canvas canvas, _Scale scale, int minute, String text) {
-    final label = _text(text);
-    final x = (scale.x(minute) - label.width / 2).clamp(
-      scale.plot.left - label.width / 2,
-      scale.plot.right - label.width,
-    );
-    label.paint(canvas, Offset(x, scale.plot.bottom + 4));
+  TextPainter _text(String text, {Color? color}) => _measure(
+    text,
+    color == null ? style.label : style.label.copyWith(color: color),
+    style.scaler,
+  );
+
+  void paintGrid(List<double> values) {
+    final grid = Paint()
+      ..color = colors.grid
+      ..strokeWidth = 0.5;
+    for (final value in values) {
+      final y = scale.y(value);
+      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), grid);
+    }
   }
 
-  /// Uhrzeiten alle sechs Stunden unter der Fläche; passen sie bei großer
-  /// Schrift nicht nebeneinander, alle zwölf Stunden.
-  void _paintHours(Canvas canvas, _Scale scale) {
+  void paintAxis() {
+    switch (data.zoom) {
+      case CaffeineZoom.day:
+        _paintHours();
+      case CaffeineZoom.week:
+        _paintWeekdays();
+      case CaffeineZoom.month:
+        _paintMonthDays();
+    }
+  }
+
+  /// Beschriftung unter der Fläche, mittig an [minute] oder wie in Apple
+  /// Health rechts neben der Linie ([centered] falsch), damit sie am
+  /// linken Rand ganz sichtbar bleibt.
+  void _label(int minute, String text, {bool centered = true}) {
+    final label = _text(text);
+    final x = centered
+        ? scale.x(minute) - label.width / 2
+        : scale.x(minute) + 3;
+    if (x < _lastLabelRight + 4) return;
+    _lastLabelRight = x + label.width;
+    label.paint(canvas, Offset(x, plot.bottom + 4));
+  }
+
+  /// Uhrzeiten an Vielfachen von 6 h; passen sie bei großer Schrift nicht
+  /// nebeneinander, alle 12 h.
+  void _paintHours() {
     final length = data.end - data.start;
     final width = _text('00:00').width + 8;
     var step = 360;
-    while (step < CaffeineCurve.minutesPerDay &&
-        width * (length ~/ step + 1) > scale.plot.width) {
+    while (step < _day && width * (length ~/ step + 1) > plot.width) {
       step *= 2;
     }
-    for (var minute = 0; minute <= length; minute += step) {
-      _label(canvas, scale, data.start + minute, formatCaffeineMinute(minute));
+    final first = ((data.start - step) / step).ceil() * step;
+    for (var minute = first; minute <= data.end + step; minute += step) {
+      _vertical(minute, _thin, top: plot.bottom - 4);
+      _label(minute, formatCaffeineMinute(minute % _day), centered: false);
     }
   }
 
@@ -301,52 +461,60 @@ class CaffeineChartPainter extends CustomPainter {
     ..color = colors.grid
     ..strokeWidth = 1;
 
-  void _vertical(Canvas canvas, _Scale scale, int minute, Paint paint) {
+  void _vertical(int minute, Paint paint, {double? top}) {
     final x = scale.x(minute);
-    canvas.drawLine(
-      Offset(x, scale.plot.top),
-      Offset(x, scale.plot.bottom),
-      paint,
-    );
+    canvas.drawLine(Offset(x, top ?? plot.top), Offset(x, plot.bottom), paint);
   }
 
-  /// Reicht der Tag über 24:00, steht dort eine dünne Linie mit Datum.
-  void _paintDayChange(Canvas canvas, _Scale scale) {
-    final midnight = data.start + CaffeineCurve.minutesPerDay;
-    if (data.end <= midnight) return;
-    _vertical(canvas, scale, midnight, _thin);
-    final next = caffeineLocalDate(data.period.firstDate)
-        .add(const Duration(days: 1));
-    final label = _text('${next.day}.${next.month}.');
-    label.paint(
-      canvas,
-      Offset(scale.x(midnight) + 3, scale.plot.bottom - label.height - 2),
-    );
+  /// Beschriftungen über der Fläche (Schlafenszeit), damit das Datum am
+  /// Tageswechsel ihnen ausweicht.
+  final _topLabels = <Rect>[];
+
+  /// In „Tag“: Tageswechsel als dünne Linie mit Datum oben rechts daneben;
+  /// überdeckt es eine Schlafenszeit-Beschriftung, links daneben, sonst
+  /// entfällt es.
+  void paintDayChanges() {
+    if (data.zoom != CaffeineZoom.day) return;
+    for (final day in _days) {
+      final midnight = day * _day;
+      _vertical(midnight, _thin);
+      final label = _text(formatGermanDate(caffeineDateOfDay(day)));
+      final x = scale.x(midnight);
+      final y = plot.top - label.height - 2;
+      final place = [x + 4, x - 4 - label.width]
+          .map((left) => Offset(left, y) & label.size)
+          .where((rect) => !_topLabels.any(rect.overlaps))
+          .firstOrNull;
+      if (place != null) label.paint(canvas, place.topLeft);
+    }
   }
 
   static const _weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
   /// Wochentage mittig je Tag, dünne Linien beim Tageswechsel.
-  void _paintWeekdays(Canvas canvas, _Scale scale) {
-    for (var day = 0; day < 7; day++) {
-      final start = data.start + day * CaffeineCurve.minutesPerDay;
-      if (day > 0) _vertical(canvas, scale, start, _thin);
-      _label(canvas, scale, start + 720, _weekdays[day]);
+  void _paintWeekdays() {
+    for (final day in _days) {
+      _vertical(day * _day, _thin);
+      final weekday = caffeineDateOfDay(day).weekday;
+      _label(day * _day + _day ~/ 2, _weekdays[weekday - 1]);
     }
   }
 
-  /// „1.“, „8.“, „15.“, „22.“, „29.“ unter dem jeweiligen Tag.
-  void _paintMonthDays(Canvas canvas, _Scale scale) {
-    for (var day = 1; day <= data.period.dayCount; day += 7) {
-      final start = data.start + (day - 1) * CaffeineCurve.minutesPerDay;
-      if (day > 1) _vertical(canvas, scale, start, _thin);
-      _label(canvas, scale, start, '$day.');
+  /// „1.“, „8.“, „15.“, „22.“, „29.“ des jeweiligen Kalendermonats mit
+  /// dünner Linie am Tagesbeginn.
+  void _paintMonthDays() {
+    for (final day in _days) {
+      final date = caffeineDateOfDay(day);
+      if ((date.day - 1) % 7 != 0) continue;
+      _vertical(day * _day, _thin);
+      _label(day * _day, '${date.day}.', centered: false);
     }
   }
 
-  /// Gestrichelte Toleranzlinie mit „Toleranz 30 mg“ darüber.
-  void _paintTolerance(Canvas canvas, Rect plot, double Function(num) yOf) {
-    final y = yOf(data.marks.tolerance);
+  /// Gestrichelte Toleranzlinie mit „Toleranz 30 mg“ darüber am linken
+  /// Rand.
+  void paintTolerance() {
+    final y = scale.y(data.marks.tolerance);
     final dash = Paint()
       ..color = colors.label
       ..strokeWidth = 1.5;
@@ -363,60 +531,39 @@ class CaffeineChartPainter extends CustomPainter {
     label.paint(canvas, Offset(plot.left + 4, y - label.height - 2));
   }
 
-  /// Tag: Schlafenszeit als Linie mit „Schlafen 23:00“ oben. Woche: je Tag
-  /// eine dünne Markierung oben ohne Text. Monat: keine.
-  void _paintBedtimes(Canvas canvas, _Scale scale) {
+  TextPainter _sleepLabel(int bedtime) =>
+      _text('Schlafen ${formatCaffeineMinute(bedtime)}', color: colors.line);
+
+  /// Tag: Schlafenszeit je Tag als Linie mit „Schlafen 23:00“ oben links
+  /// daneben. Woche: je Tag eine dünne Markierung oben ohne Text. Monat:
+  /// keine.
+  void paintBedtimes() {
+    if (data.zoom == CaffeineZoom.month) return;
     final marker = Paint()
       ..color = colors.marker
       ..strokeWidth = 1.5;
-    switch (data.period.zoom) {
-      case CaffeineZoom.day:
-        final minute = data.start + data.marks.bedtime;
-        _vertical(canvas, scale, minute, marker);
-        _topLabel(
-          canvas,
-          scale,
-          minute,
-          'Schlafen ${formatCaffeineMinute(data.marks.bedtime)}',
-        );
-      case CaffeineZoom.week:
-        for (var day = 0; day < 7; day++) {
-          final minute =
-              data.start +
-              day * CaffeineCurve.minutesPerDay +
-              data.marks.bedtime;
-          if (minute >= data.end) continue;
-          final x = scale.x(minute);
-          canvas.drawLine(
-            Offset(x, scale.plot.top),
-            Offset(x, scale.plot.top + 8),
-            marker,
-          );
-        }
-      case CaffeineZoom.month:
-        break;
+    final bedtime = data.marks.bedtime;
+    for (final day in _days) {
+      final minute = day * _day + bedtime;
+      final x = scale.x(minute);
+      if (data.zoom == CaffeineZoom.week) {
+        canvas.drawLine(Offset(x, plot.top), Offset(x, plot.top + 8), marker);
+        continue;
+      }
+      _vertical(minute, marker);
+      final label = _sleepLabel(bedtime);
+      final offset = Offset(x - 4 - label.width, plot.top - label.height - 2);
+      label.paint(canvas, offset);
+      _topLabels.add(offset & label.size);
     }
   }
 
-  /// Beschriftung über der Fläche; steht die Linie weit rechts, links von
-  /// ihr.
-  void _topLabel(Canvas canvas, _Scale scale, int minute, String text) {
-    final x = scale.x(minute);
-    final label = _text(text, color: colors.line);
-    final left = x + 4 + label.width > scale.plot.right
-        ? x - 4 - label.width
-        : x + 4;
-    label.paint(canvas, Offset(left, scale.plot.top - label.height - 2));
-  }
-
-  /// Senkrechte Linie „Jetzt“, wenn jetzt in der Periode liegt; die
+  /// Senkrechte Linie „Jetzt“, wenn jetzt im Ausschnitt liegt; die
   /// Beschriftung steht innen oben, damit sie die Schlafenszeit nicht
   /// verdeckt.
-  void _paintNow(Canvas canvas, _Scale scale) {
+  void paintNow() {
     if (data.now <= data.start || data.now >= data.end) return;
     _vertical(
-      canvas,
-      scale,
       data.now,
       Paint()
         ..color = colors.label
@@ -424,18 +571,11 @@ class CaffeineChartPainter extends CustomPainter {
     );
     final x = scale.x(data.now);
     final label = _text('Jetzt');
-    final left = x - 3 - label.width < scale.plot.left
-        ? x + 3
-        : x - 3 - label.width;
-    label.paint(canvas, Offset(left, scale.plot.top + 2));
+    final left = x - 3 - label.width < plot.left ? x + 3 : x - 3 - label.width;
+    label.paint(canvas, Offset(left, plot.top + 2));
   }
 
-  void _paintLine(
-    Canvas canvas,
-    List<CaffeineSample> samples,
-    _Scale scale, {
-    required bool dashed,
-  }) {
+  void paintLine(List<CaffeineSample> samples, {required bool dashed}) {
     if (samples.isEmpty) return;
     final path = Path();
     for (final (index, sample) in samples.indexed) {
@@ -454,21 +594,7 @@ class CaffeineChartPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     canvas.drawPath(dashed ? caffeineDashed(path) : path, paint);
   }
-
-  @override
-  bool shouldRepaint(covariant CaffeineChartPainter old) =>
-      old.data != data ||
-      old.colors != colors ||
-      old.labelStyle != labelStyle ||
-      old.textScaler != textScaler;
 }
-
-/// Maßstab einer Seite.
-typedef _Scale = ({
-  Rect plot,
-  double Function(num milligrams) y,
-  double Function(int minute) x,
-});
 
 /// Gestrichelte Version von [source]: 6 px Strich, 4 px Lücke.
 Path caffeineDashed(Path source) {
