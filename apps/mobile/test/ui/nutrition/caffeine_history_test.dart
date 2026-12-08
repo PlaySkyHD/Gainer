@@ -273,6 +273,29 @@ void main() {
       expect(main.last.milligrams, 0);
       expect(main.first.milligrams, greaterThan(0.5));
     });
+
+    test('die Skala umfasst die Linien an den Rändern des Ausschnitts, auch '
+        'zwischen zwei Punkten', () {
+      // „Mit Geplantem“ beginnt jetzt (Minute 0) und hat den nächsten Punkt
+      // erst nach dem Monats-Abstand; am linken Rand (Minute 2) steht die
+      // gezeichnete Linie noch bei etwa 198 mg.
+      const CaffeineChartData data = (
+        zoom: CaffeineZoom.month,
+        start: 2,
+        end: 1000,
+        main: [(minute: 0, milligrams: 0.0), (minute: 1000, milligrams: 0.0)],
+        planned: [
+          (minute: 0, milligrams: 200.0),
+          (minute: 120, milligrams: 80.0),
+          (minute: 1000, milligrams: 0.0),
+        ],
+        now: 0,
+        marks: (tolerance: 30, bedtime: 1380),
+        atEnd: (main: 0.0, planned: 0.0),
+      );
+
+      expect(caffeineWindowTop(data), greaterThanOrEqualTo(198));
+    });
   });
 
   group('Durchgehender Streifen', () {

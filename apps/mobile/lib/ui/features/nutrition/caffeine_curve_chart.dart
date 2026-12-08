@@ -175,11 +175,38 @@ Iterable<CaffeineSample> _visible(
   (sample) => sample.minute >= data.start && sample.minute <= data.end,
 );
 
+/// Gezeichneter Wert von [line] bei [minute]: linear zwischen den
+/// Nachbarpunkten, so wie der Painter sie verbindet.
+double? _drawnAt(List<CaffeineSample> line, int minute) {
+  for (var i = 1; i < line.length; i++) {
+    final a = line[i - 1];
+    final b = line[i];
+    if (minute < a.minute || minute > b.minute) continue;
+    if (a.minute == b.minute) return b.milligrams;
+    final t = (minute - a.minute) / (b.minute - a.minute);
+    return a.milligrams + (b.milligrams - a.milligrams) * t;
+  }
+  return null;
+}
+
+/// Sichtbare Punkte von [line] samt der gezeichneten Werte an beiden
+/// Rändern; ein Abschnitt zwischen zwei Punkten außerhalb zählt mit.
+Iterable<CaffeineSample> _drawn(
+  CaffeineChartData data,
+  List<CaffeineSample> line,
+) sync* {
+  yield* _visible(data, line);
+  for (final minute in [data.start, data.end]) {
+    final value = _drawnAt(line, minute);
+    if (value != null) yield (minute: minute, milligrams: value);
+  }
+}
+
 /// Obere Grenze der y-Achse für den Ausschnitt: über beide Linien im
 /// sichtbaren Bereich und die Toleranz.
 int caffeineWindowTop(CaffeineChartData data) => caffeineChartTop([
-  ..._visible(data, data.main),
-  ..._visible(data, data.planned ?? const []),
+  ..._drawn(data, data.main),
+  ..._drawn(data, data.planned ?? const []),
 ], data.marks.tolerance);
 
 /// VoiceOver-Zusammenfassung eines Ausschnitts, der nicht den gewählten Tag
