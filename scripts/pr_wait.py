@@ -78,11 +78,11 @@ APPROVED_BADGE = "✅ Approved"
 CLOSED_MARK = "✅"
 RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
-# The closing formula of a clean review, as its own sentence, its own paragraph or the last ", and" clause (#782);
-# as its own paragraph only with a capital N, as with the former endswith; any qualifier or further text
-# keeps the comment as action.
+# The closing formula of a clean review, as its own sentence or paragraph or as the last ", and" clause (#782).
+# A sentence or paragraph must start with a capital N, as with the former endswith; any qualifier or further
+# text keeps the comment as action.
 CLEAN_REVIEW = re.compile(
-    r"(?:^|\.\s+|\n[ \t]*\n(?=(?-i:N))|, and )"
+    r"(?:^|(?:\.\s+|\n[ \t]*\n)(?=(?-i:N))|, and )"
     r"(?:no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved)\.$",
     re.IGNORECASE)
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
