@@ -78,8 +78,11 @@ APPROVED_BADGE = "✅ Approved"
 CLOSED_MARK = "✅"
 RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
-# Whole known lines only: any further sentence keeps the comment as action.
-CLEAN_REVIEW = ("No issues found.", "No open issues found.", "No open findings; approved.")
+# The closing formula of a clean review, as its own sentence or as the last ", and" clause (#782);
+# any qualifier or further text keeps the comment as action.
+CLEAN_REVIEW = re.compile(
+    r"(?:^|\.\s+|, and )(?:no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved)\.$",
+    re.IGNORECASE)
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
 VERIFICATION_PARTS = frozenset({"Functional validation"})
 VERIFICATION_LINES = frozenset({
@@ -584,7 +587,7 @@ def review_reason(section, _checks_failed):
         closed, total = map(int, counters[0].groups())
         clean = 0 < total == closed and all_closed(section)
         return f"Code Review approved, all {total} findings closed" if clean else None
-    clean = not section.children and section.text.strip().endswith(CLEAN_REVIEW)
+    clean = not section.children and CLEAN_REVIEW.search(section.text.strip())
     return "Code Review approved, no issues found" if clean else None
 
 
