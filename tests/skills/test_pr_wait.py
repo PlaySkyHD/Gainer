@@ -312,6 +312,9 @@ DEPENDENCIES = (FIXTURES / "approved_dependencies_pr692.md").read_text()
 NOTICES = (FIXTURES / "approved_notices_pr769.md").read_text()
 # Gitar's comment on PR #779 (issuecomment-7517813872), trailing spaces trimmed: "No open findings; approved."
 OPEN_FINDINGS = (FIXTURES / "approved_open_findings_pr779.md").read_text()
+# Gitar's comment on PR #781 (issuecomment-7518482488), trailing spaces trimmed: "…, and no issues were found."
+AND_NO_ISSUES = (FIXTURES / "approved_and_no_issues_pr781.md").read_text()
+AND_NO_ISSUES_END = "matching unit tests, and no issues were found."
 HIGH_VOLUME = ("> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
                " or by **January 1** at the latest.")
 TRIAL_END = "to keep code review, CI analysis, auto-apply, custom automations, and more."
@@ -342,7 +345,9 @@ class GitarCommentTests(unittest.TestCase):
         for name, body in (("pr658", CI_AND_REVIEW), ("pr673", APPROVED), ("pr678", APPROVED_EDIT),
                            ("pr678 first", CI_ONLY), ("pr692", DEPENDENCIES),
                            ("pr769", NOTICES), ("pr769 other date, day and link", NOTICES_VARIED),
-                           ("pr779", OPEN_FINDINGS)):
+                           ("pr779", OPEN_FINDINGS), ("pr781", AND_NO_ISSUES),
+                           ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found.")),
+                           ("verdict after a heading", APPROVED.replace(" No issues found.", " Summary\n\nNo issues found."))):
             with self.subTest(name):
                 verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
@@ -350,8 +355,9 @@ class GitarCommentTests(unittest.TestCase):
                 self.assertNotIn("action:", text)
                 self.assertIn(f"info: comment from {GITAR} needs no action", text)
                 self.assertFalse(any("--since" in line for line in report.info), report.info)
-        text = run(snapshot(comments=[gitar(OPEN_FINDINGS)]))[2]
-        self.assertIn(f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text)
+        for body in (OPEN_FINDINGS, AND_NO_ISSUES):
+            text = run(snapshot(comments=[gitar(body)]))[2]
+            self.assertIn(f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text)
 
     def test_ci_analysis_with_a_failed_check_needs_action(self):
         checks = [check("Build and test"), check("Issue linkage", conclusion="failure", check_id=3)]
@@ -400,6 +406,12 @@ class GitarCommentTests(unittest.TestCase):
             "verdict mid sentence": APPROVED.replace("No issues found.", "No issues found in the docs, but a column drops."),
             "approval mid sentence": OPEN_FINDINGS.replace("No open findings; approved.",
                                                            "No open findings; approved, but a column drops."),
+            "but no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but no issues were found."),
+            "but, line break, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but\nno issues were found."),
+            "but, blank line, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but\n\nno issues were found."),
+            "but, ellipsis, no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but...\n\nno issues found."),
+            "but, e.g. no issues": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, "matching unit tests, but e.g. no issues were found."),
+            "and no issues, but": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, AND_NO_ISSUES_END[:-1] + ", but a column drops."),
             "tip with extra text": CI_AND_REVIEW.replace("gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"),
             "verification text": APPROVED.replace("<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"),
             "failed rule": APPROVED.replace("No rules evaluated", "1 rule failed"),
