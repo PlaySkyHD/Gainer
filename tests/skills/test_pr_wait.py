@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import importlib.util
 import io
 from pathlib import Path
+import re
 import subprocess
 import sys
 import unittest
@@ -19,6 +20,8 @@ OLD = "b" * 40
 APP_KEY = "playskyhd_gainer_app"
 SINCE = "2026-12-01T10:00:00Z"
 NOT_EXPECTED = f"Sonar: not expected, no Sonar workflow or check on {HEAD[:7]}"
+CREATED = "2026-12-01T09:00:00Z"
+CODEQL_AND_GITAR = ("Analyze (csharp)", "Gitar")
 
 
 def pull(**changes):
@@ -33,9 +36,25 @@ def check(name, status="completed", conclusion="success", check_id=1, title=None
             "app": {"slug": "github-actions"}, "output": {"title": title}, "html_url": f"https://ci/{name}"}
 
 
+def workflow_run(path, run_id=1, event="pull_request", conclusion="success", status="completed"):
+    return {"id": run_id, "path": path, "event": event, "status": status, "conclusion": conclusion}
+
+
+def pr_runs(*extra, linkage=True):
+    """pull_request runs of every workflow that runs on each PR, plus the given runs."""
+    paths = [path for path in pr_wait.PULL_REQUEST_WORKFLOWS if linkage or path != pr_wait.ISSUE_LINKAGE_WORKFLOW]
+    return [workflow_run(path, run_id=100 + index) for index, path in enumerate(paths)] + list(extra)
+
+
 def snapshot(**changes):
+    """An open PR whose every pull_request workflow ran; without given runs, any given checks gain Issue linkage."""
     values = {"number": 7, "pr": pull(), "checks": [check("Build and test")], "viewer": "agent", "since": SINCE}
     values.update(changes)
+    if "runs" not in changes:
+        values["runs"] = pr_runs()
+        names = {item["name"] for item in values["checks"]}
+        if values["checks"] and pr_wait.ISSUE_LINKAGE_CHECK not in names:
+            values["checks"] = [*values["checks"], check(pr_wait.ISSUE_LINKAGE_CHECK, check_id=99)]
     return pr_wait.Snapshot(**values)
 
 
@@ -44,8 +63,8 @@ def comment(login, created, path=None, user_type="User", updated=None, body="Ple
             "body": body, "html_url": f"https://github.com/o/r/pull/7#{login}", "path": path, "line": 12}
 
 
-def linkage_run(run_id, conclusion, status="completed"):
-    return {"id": run_id, "path": pr_wait.ISSUE_LINKAGE_WORKFLOW, "status": status, "conclusion": conclusion}
+def linkage_run(run_id, conclusion, status="completed", event="pull_request"):
+    return workflow_run(pr_wait.ISSUE_LINKAGE_WORKFLOW, run_id, event, conclusion, status)
 
 
 GITAR = "gitar-bot[bot]"
@@ -122,7 +141,7 @@ class EvaluateTests(unittest.TestCase):
         self.assertIn("no checks reported", pr_wait.evaluate(snapshot(checks=[]))[1].pending[0])
 
     def test_issue_linkage_startup_failure_without_its_check_is_pending_with_dispatch(self):
-        runs = [linkage_run(1, "startup_failure"), linkage_run(2, "startup_failure")]
+        runs = pr_runs(linkage_run(1, "startup_failure"), linkage_run(2, "startup_failure"), linkage=False)
         verdict, report = pr_wait.evaluate(snapshot(runs=runs))
         self.assertEqual(pr_wait.PENDING, verdict)
         self.assertEqual(["Issue linkage missing on the head; run gh workflow run issue-linkage.yml --repo o/r"
@@ -131,16 +150,72 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=runs, checks=checks))[0])
 
     def test_issue_linkage_run_that_started_or_still_runs_is_never_dispatched(self):
-        started = [linkage_run(3, "startup_failure"), linkage_run(5, "cancelled"), linkage_run(4, "failure")]
+        started = pr_runs(linkage_run(3, "startup_failure"), linkage_run(5, "cancelled"), linkage_run(4, "failure"),
+                          linkage=False)
         pending = pr_wait.evaluate(snapshot(runs=started))[1].pending
         self.assertEqual(["Issue linkage missing on the head; run gh run rerun 5 --repo o/r"], pending)
-        running = [linkage_run(3, "cancelled"), linkage_run(6, None, status="in_progress")]
+        running = pr_runs(linkage_run(3, "cancelled"), linkage_run(6, None, status="in_progress"), linkage=False)
         verdict, report = pr_wait.evaluate(snapshot(runs=running))
         self.assertEqual(pr_wait.PENDING, verdict)
         self.assertEqual(["Issue linkage missing on the head; issue-linkage.yml run 6 still running,"
                           " wait for it, do not dispatch"], report.pending)
-        other = [{"id": 7, "path": ".github/workflows/ci.yml", "status": "completed", "conclusion": "failure"}]
-        self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=other))[0])
+        other = pr_runs(workflow_run(".github/workflows/ci.yml", 7, conclusion="failure"))
+        linked = [check("Build and test"), check(pr_wait.ISSUE_LINKAGE_CHECK)]
+        self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=other, checks=linked))[0])
+
+    def missing_runs(self, runs, age_minutes, checks=None):
+        read_at = f"2026-12-01T09:{age_minutes:02d}:00Z"
+        checks = checks or [check(name) for name in CODEQL_AND_GITAR]
+        return pr_wait.evaluate(snapshot(pr=pull(created_at=CREATED), read_at=read_at, runs=runs, checks=checks))
+
+    def test_missing_pull_request_runs_on_an_older_pr_are_pending_with_close_and_reopen(self):
+        pushed = [workflow_run(".github/workflows/ci.yml", event="push"), workflow_run(".github/workflows/codeql.yml")]
+        verdict, report = self.missing_runs(pushed, age_minutes=10)
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual(["pull_request runs missing on the head: ci.yml, openspec.yml, skills.yml, issue-linkage.yml;"
+                          " close and reopen the PR via REST (create-pull-request)"], report.pending)
+        self.assertNotIn(NOT_EXPECTED, report.info)
+
+    def test_missing_pull_request_runs_on_a_fresh_pr_are_only_waited_for(self):
+        verdict, report = self.missing_runs([], age_minutes=4)
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual(["pull_request runs not created yet: ci.yml, openspec.yml, skills.yml, issue-linkage.yml;"
+                          " wait"], report.pending)
+        undated = pr_wait.evaluate(snapshot(runs=[workflow_run(".github/workflows/skills.yml")]))[1].pending
+        self.assertEqual(["pull_request runs missing on the head: ci.yml, openspec.yml, issue-linkage.yml;"
+                          " close and reopen the PR via REST (create-pull-request)"], undated)
+
+    def test_all_pull_request_runs_leave_the_report_unchanged(self):
+        linked = [check(name) for name in (*CODEQL_AND_GITAR, pr_wait.ISSUE_LINKAGE_CHECK)]
+        verdict, report = self.missing_runs(pr_runs(), age_minutes=10, checks=linked)
+        self.assertEqual(pr_wait.READY, verdict)
+        self.assertEqual([], report.pending)
+        self.assertIn(NOT_EXPECTED, report.info)
+
+    def test_only_a_missing_issue_linkage_run_is_dispatched(self):
+        verdict, report = self.missing_runs(pr_runs(linkage=False), age_minutes=10)
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual(["issue-linkage.yml run missing on the head; dispatch per create-pull-request step 4:"
+                          " gh workflow run issue-linkage.yml --repo o/r --ref main -f pr_number=7"], report.pending)
+        dispatched = pr_runs(linkage_run(9, None, status="in_progress", event="workflow_dispatch"), linkage=False)
+        pending = self.missing_runs(dispatched, age_minutes=10)[1].pending
+        self.assertEqual(["issue-linkage.yml run missing on the head; dispatched run 9 still running, wait for it"],
+                         pending)
+        linked = [check(name) for name in (*CODEQL_AND_GITAR, pr_wait.ISSUE_LINKAGE_CHECK)]
+        self.assertEqual(pr_wait.READY, self.missing_runs(pr_runs(linkage=False), 10, checks=linked)[0])
+        self.assertIn("not created yet: issue-linkage.yml; wait",
+                      self.missing_runs(pr_runs(linkage=False), age_minutes=1)[1].pending[0])
+
+    def test_pull_request_workflows_match_every_unfiltered_pull_request_trigger(self):
+        """Workflows whose pull_request trigger has no paths filter run on every PR against main."""
+        unfiltered = set()
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            match = re.search(r"^  pull_request:\n((?:    .*\n|\s*#.*\n)*)", path.read_text(), re.MULTILINE)
+            if match and "paths:" not in match.group(1):
+                unfiltered.add(f".github/workflows/{path.name}")
+        self.assertIn(".github/workflows/ci.yml", unfiltered)
+        expected = set(pr_wait.PULL_REQUEST_WORKFLOWS) | {".github/workflows/dependabot-lockfiles.yml"}
+        self.assertEqual(expected, unfiltered)
 
     def test_merge_states(self):
         cases = {"dirty": "merge conflict with main", "behind": "branch is behind main", "draft": "a draft"}
@@ -450,8 +525,8 @@ class ReadTests(unittest.TestCase):
         with patch.object(pr_wait, "gh_text", side_effect=ValueError("bad")), patch.object(sys, "stderr", io.StringIO()):
             self.assertEqual((None, []), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
 
-    def test_read_runs_adds_unfinished_dispatches_only_when_issue_linkage_ran_on_the_head(self):
-        dispatched = linkage_run(9, None, status="in_progress")
+    def test_read_runs_adds_unfinished_issue_linkage_dispatches(self):
+        dispatched = linkage_run(9, None, status="in_progress", event="workflow_dispatch")
         calls = []
 
         def items(path, jq):
@@ -465,19 +540,21 @@ class ReadTests(unittest.TestCase):
         self.assertEqual([linkage_run(1, "startup_failure"), dispatched], runs)
         self.assertTrue(all("event=workflow_dispatch" in path for path in calls[1:]), calls)
         self.assertEqual(3, len(calls))
-        pending = pr_wait.evaluate(snapshot(runs=runs))[1].pending
+        pending = pr_wait.evaluate(snapshot(runs=pr_runs(*runs, linkage=False)))[1].pending
         self.assertEqual(["Issue linkage missing on the head; issue-linkage.yml run 9 still running,"
                           " wait for it, do not dispatch"], pending)
         with patch.object(pr_wait, "gh_items", return_value=[]) as none:
             self.assertEqual([], pr_wait.read_runs("repos/o/r", HEAD))
-        none.assert_called_once()
+        self.assertEqual(3, none.call_count)
 
     def test_fetch_snapshot_reads_everything_for_an_open_pr(self):
         def items(path, jq=pr_wait.EACH_AS_JSON):
             if path.endswith("/pulls/7"):
                 return [pull()]
+            if "event=workflow_dispatch" in path:
+                return []
             if "/actions/runs" in path:
-                self.assertIn("{id, path, status, conclusion}", jq)
+                self.assertIn("{id, path, event, status, conclusion}", jq)
                 return [{"path": ".github/workflows/sonar-app.yml", "conclusion": "success"}]
             if "/check-" in path:
                 return []

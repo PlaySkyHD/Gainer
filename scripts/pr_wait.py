@@ -7,6 +7,9 @@
 Reads every check on the PR head (CI and Sonar), the Sonar quality gate with
 its open issues and hotspots for exactly that head, mergeability (conflicts,
 behind, draft), change requests, and comments from people and review bots.
+A workflow that runs on every PR (PULL_REQUEST_WORKFLOWS) but has no
+pull_request run on the head keeps the PR pending: within 5 minutes of its
+creation as a wait, later with the repair from create-pull-request.
 
 --once prints one report. Without it, the script polls until the PR is ready,
 merged, or needs action, and prints the report once at the end, so a
@@ -54,6 +57,13 @@ SONAR_WORKFLOWS = {
 SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
 ISSUE_LINKAGE_WORKFLOW = ".github/workflows/issue-linkage.yml"
 ISSUE_LINKAGE_CHECK = "Issue linkage"
+# Workflows whose pull_request trigger has no paths filter: each PR head against main gets one run of every one.
+# dependabot-lockfiles.yml is left out on purpose, its jobs run for Dependabot only (test_pr_wait checks this list).
+PULL_REQUEST_WORKFLOWS = (".github/workflows/ci.yml", ".github/workflows/openspec.yml",
+                          ".github/workflows/skills.yml", ISSUE_LINKAGE_WORKFLOW)
+PULL_REQUEST_EVENT = "pull_request"
+# GitHub may create the runs of a new PR minutes late; until then missing runs are waited for, not repaired.
+NEW_PR_SECONDS = 5 * 60
 FAILED = frozenset({"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"})
 COMPLETED = "completed"
 CHANGES_REQUESTED = "CHANGES_REQUESTED"
@@ -137,6 +147,7 @@ class Snapshot:
     runs: list = field(default_factory=list)
     behind: int | None = None
     overlap: list = field(default_factory=list)
+    read_at: str = ""
 
     @property
     def head(self):
@@ -237,18 +248,19 @@ def read_base_drift(repo, number, head, base):
 
 
 def read_runs(base, head):
-    """Workflow runs of the head, plus unfinished Issue linkage dispatches: those run on main, not on the head."""
-    fields = "{id, path, status, conclusion} | tojson"
+    """Workflow runs of the head, plus unfinished Issue linkage dispatches: those run on main, not on the head.
+    The dispatches count whether or not the head has a pull_request run of issue-linkage.yml (see missing_run_lines)."""
+    fields = "{id, path, event, status, conclusion} | tojson"
     runs = gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}", f".workflow_runs[] | {fields}")
-    if any(run.get("path") == ISSUE_LINKAGE_WORKFLOW for run in runs):
-        for status in ("queued", "in_progress"):
-            runs += gh_items(f"{base}/actions/workflows/{Path(ISSUE_LINKAGE_WORKFLOW).name}/runs"
-                             f"?event=workflow_dispatch&status={status}&per_page=20", f".workflow_runs[] | {fields}")
+    for status in ("queued", "in_progress"):
+        runs += gh_items(f"{base}/actions/workflows/{Path(ISSUE_LINKAGE_WORKFLOW).name}/runs"
+                         f"?event=workflow_dispatch&status={status}&per_page=20", f".workflow_runs[] | {fields}")
     return runs
 
 
 def fetch_snapshot(repo, number, since=None):
-    snapshot = Snapshot(number, gh_items(f"repos/{repo}/pulls/{number}", "tojson")[0])
+    read_at = datetime.now(timezone.utc).strftime(TIME_FORMAT)
+    snapshot = Snapshot(number, gh_items(f"repos/{repo}/pulls/{number}", "tojson")[0], read_at=read_at)
     if not is_open(snapshot.pr):
         return snapshot
     head = snapshot.head
@@ -301,6 +313,7 @@ def check_lines(snapshot, report):
     starting = sum(map(is_unfinished_suite, snapshot.suites))
     if starting and not running:
         report.pending.append(f"{starting} check suite(s) not started or not finished")
+    missing_run_lines(snapshot, checks, report)
     issue_linkage_line(snapshot, checks, report)
 
 
@@ -308,13 +321,55 @@ def newest_id(runs):
     return max(run.get("id") or 0 for run in runs)
 
 
-def issue_linkage_line(snapshot, checks, report):
-    """A missing Issue linkage check names its repair: wait, rerun the PR run, or dispatch (create-pull-request)."""
-    runs = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW]
-    if not runs or any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks):
-        return
+def repo_of(snapshot):
     match = PR_URL.match(url_of(snapshot.pr))
-    repo = match.group(1) if match else DEFAULT_REPO
+    return match.group(1) if match else DEFAULT_REPO
+
+
+def is_new_pr(snapshot):
+    """Whether the PR was created less than NEW_PR_SECONDS before the snapshot; without both times it is not."""
+    created = snapshot.pr.get("created_at") or ""
+    if not (TIME_PATTERN.fullmatch(created) and TIME_PATTERN.fullmatch(snapshot.read_at)):
+        return False
+    age = datetime.strptime(snapshot.read_at, TIME_FORMAT) - datetime.strptime(created, TIME_FORMAT)
+    return age.total_seconds() < NEW_PR_SECONDS
+
+
+def missing_run_lines(snapshot, checks, report):
+    """A workflow that runs on every PR but has no pull_request run on the head: wait on a new PR, else name the
+    repair from create-pull-request. Close and reopen restarts them all; a lone missing Issue linkage run is
+    dispatched, unless its check already exists or a dispatch still runs."""
+    ran = {run.get("path") for run in snapshot.runs if run.get("event") == PULL_REQUEST_EVENT}
+    missing = [path for path in PULL_REQUEST_WORKFLOWS if path not in ran]
+    if not missing:
+        return
+    names = ", ".join(Path(path).name for path in missing)
+    dispatches = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW
+                  and run.get("event") != PULL_REQUEST_EVENT and status_of(run) != COMPLETED]
+    if is_new_pr(snapshot):
+        report.pending.append(f"pull_request runs not created yet: {names}; wait")
+    elif missing != [ISSUE_LINKAGE_WORKFLOW]:
+        report.pending.append(f"pull_request runs missing on the head: {names};"
+                              " close and reopen the PR via REST (create-pull-request)")
+    elif any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks):
+        return
+    elif dispatches:
+        report.pending.append(f"{names} run missing on the head; dispatched run {newest_id(dispatches)}"
+                              " still running, wait for it")
+    else:
+        report.pending.append(f"{names} run missing on the head; dispatch per create-pull-request step 4:"
+                              f" gh workflow run {names} --repo {repo_of(snapshot)} --ref main"
+                              f" -f pr_number={snapshot.number}")
+
+
+def issue_linkage_line(snapshot, checks, report):
+    """A missing Issue linkage check after a pull_request run of issue-linkage.yml names its repair: wait, rerun
+    the PR run, or dispatch (create-pull-request). Without such a run missing_run_lines reports it."""
+    runs = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW]
+    pull_request_ran = any(run.get("event") == PULL_REQUEST_EVENT for run in runs)
+    if not pull_request_ran or any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks):
+        return
+    repo = repo_of(snapshot)
     missing = f"{ISSUE_LINKAGE_CHECK} missing on the head"
     unfinished = [run for run in runs if status_of(run) != COMPLETED]
     started = [run for run in runs if run.get("conclusion") != "startup_failure"]
