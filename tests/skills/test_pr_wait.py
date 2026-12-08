@@ -310,6 +310,8 @@ APPROVED_EDIT = (FIXTURES / "approved_pr678.md").read_text()
 DEPENDENCIES = (FIXTURES / "approved_dependencies_pr692.md").read_text()
 # Gitar's comment on PR #769 (issuecomment-7502762522), trailing spaces trimmed: high-volume and trial notices.
 NOTICES = (FIXTURES / "approved_notices_pr769.md").read_text()
+# Gitar's comment on PR #779 (issuecomment-7517813872), trailing spaces trimmed: "No open findings; approved."
+OPEN_FINDINGS = (FIXTURES / "approved_open_findings_pr779.md").read_text()
 HIGH_VOLUME = ("> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
                " or by **January 1** at the latest.")
 TRIAL_END = "to keep code review, CI analysis, auto-apply, custom automations, and more."
@@ -339,7 +341,8 @@ class GitarCommentTests(unittest.TestCase):
     def test_real_gitar_formats_with_green_checks_are_info_and_ready(self):
         for name, body in (("pr658", CI_AND_REVIEW), ("pr673", APPROVED), ("pr678", APPROVED_EDIT),
                            ("pr678 first", CI_ONLY), ("pr692", DEPENDENCIES),
-                           ("pr769", NOTICES), ("pr769 other date, day and link", NOTICES_VARIED)):
+                           ("pr769", NOTICES), ("pr769 other date, day and link", NOTICES_VARIED),
+                           ("pr779", OPEN_FINDINGS)):
             with self.subTest(name):
                 verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
@@ -347,6 +350,8 @@ class GitarCommentTests(unittest.TestCase):
                 self.assertNotIn("action:", text)
                 self.assertIn(f"info: comment from {GITAR} needs no action", text)
                 self.assertFalse(any("--since" in line for line in report.info), report.info)
+        text = run(snapshot(comments=[gitar(OPEN_FINDINGS)]))[2]
+        self.assertIn(f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text)
 
     def test_ci_analysis_with_a_failed_check_needs_action(self):
         checks = [check("Build and test"), check("Issue linkage", conclusion="failure", check_id=3)]
@@ -393,6 +398,8 @@ class GitarCommentTests(unittest.TestCase):
             "unknown section": APPROVED + "\n<details>\n<summary><b>Security</b></summary>\n\nLeak\n</details>\n",
             "extra text": APPROVED + "\nPlease also rename the helper.\n",
             "verdict mid sentence": APPROVED.replace("No issues found.", "No issues found in the docs, but a column drops."),
+            "approval mid sentence": OPEN_FINDINGS.replace("No open findings; approved.",
+                                                           "No open findings; approved, but a column drops."),
             "tip with extra text": CI_AND_REVIEW.replace("gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"),
             "verification text": APPROVED.replace("<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"),
             "failed rule": APPROVED.replace("No rules evaluated", "1 rule failed"),

@@ -79,7 +79,7 @@ CLOSED_MARK = "✅"
 RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
 # Whole known lines only: any further sentence keeps the comment as action.
-CLEAN_REVIEW = ("No issues found.", "No open issues found.")
+CLEAN_REVIEW = ("No issues found.", "No open issues found.", "No open findings; approved.")
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
 VERIFICATION_PARTS = frozenset({"Functional validation"})
 VERIFICATION_LINES = frozenset({
