@@ -249,7 +249,7 @@ def read_base_drift(repo, number, head, base):
 
 def read_runs(base, head):
     """Workflow runs of the head, plus unfinished Issue linkage dispatches: those run on main, not on the head.
-    The dispatches count whether or not the head has a pull_request run of issue-linkage.yml (see missing_run_lines)."""
+    The dispatches count whether or not the head has a pull_request run of issue-linkage.yml (see missing_run_line)."""
     fields = "{id, path, event, status, conclusion} | tojson"
     runs = gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}", f".workflow_runs[] | {fields}")
     for status in ("queued", "in_progress"):
@@ -313,7 +313,9 @@ def check_lines(snapshot, report):
     starting = sum(map(is_unfinished_suite, snapshot.suites))
     if starting and not running:
         report.pending.append(f"{starting} check suite(s) not started or not finished")
-    missing_run_lines(snapshot, checks, report)
+    missing = missing_run_line(snapshot, checks)
+    if missing:
+        report.pending.append(missing)
     issue_linkage_line(snapshot, checks, report)
 
 
@@ -335,36 +337,32 @@ def is_new_pr(snapshot):
     return age.total_seconds() < NEW_PR_SECONDS
 
 
-def missing_run_lines(snapshot, checks, report):
+def missing_run_line(snapshot, checks):
     """A workflow that runs on every PR but has no pull_request run on the head: wait on a new PR, else name the
     repair from create-pull-request. Close and reopen restarts them all; a lone missing Issue linkage run is
-    dispatched, unless its check already exists or a dispatch still runs."""
+    dispatched, unless its check already exists or a dispatch still runs. None when nothing is missing."""
     ran = {run.get("path") for run in snapshot.runs if run.get("event") == PULL_REQUEST_EVENT}
     missing = [path for path in PULL_REQUEST_WORKFLOWS if path not in ran]
-    if not missing:
-        return
     names = ", ".join(Path(path).name for path in missing)
     dispatches = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW
                   and run.get("event") != PULL_REQUEST_EVENT and status_of(run) != COMPLETED]
-    if is_new_pr(snapshot):
-        report.pending.append(f"pull_request runs not created yet: {names}; wait")
-    elif missing != [ISSUE_LINKAGE_WORKFLOW]:
-        report.pending.append(f"pull_request runs missing on the head: {names};"
-                              " close and reopen the PR via REST (create-pull-request)")
-    elif any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks):
-        return
-    elif dispatches:
-        report.pending.append(f"{names} run missing on the head; dispatched run {newest_id(dispatches)}"
-                              " still running, wait for it")
-    else:
-        report.pending.append(f"{names} run missing on the head; dispatch per create-pull-request step 4:"
-                              f" gh workflow run {names} --repo {repo_of(snapshot)} --ref main"
-                              f" -f pr_number={snapshot.number}")
+    linked = any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks)
+    line = None
+    if missing and is_new_pr(snapshot):
+        line = f"pull_request runs not created yet: {names}; wait"
+    elif missing and missing != [ISSUE_LINKAGE_WORKFLOW]:
+        line = f"pull_request runs missing on the head: {names}; close and reopen the PR via REST (create-pull-request)"
+    elif missing and dispatches and not linked:
+        line = f"{names} run missing on the head; dispatched run {newest_id(dispatches)} still running, wait for it"
+    elif missing and not linked:
+        line = (f"{names} run missing on the head; dispatch per create-pull-request step 4: gh workflow run {names}"
+                f" --repo {repo_of(snapshot)} --ref main -f pr_number={snapshot.number}")
+    return line
 
 
 def issue_linkage_line(snapshot, checks, report):
     """A missing Issue linkage check after a pull_request run of issue-linkage.yml names its repair: wait, rerun
-    the PR run, or dispatch (create-pull-request). Without such a run missing_run_lines reports it."""
+    the PR run, or dispatch (create-pull-request). Without such a run missing_run_line reports it."""
     runs = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW]
     pull_request_ran = any(run.get("event") == PULL_REQUEST_EVENT for run in runs)
     if not pull_request_ran or any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks):
