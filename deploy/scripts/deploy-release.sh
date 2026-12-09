@@ -42,7 +42,7 @@ trap rollback ERR
 # up to its closing quote, an unquoted one up to the first blank (so an inline comment is ignored).
 # A digest is dropped.
 image_tags_in() {
-    local value quote
+    local env_file="$1" value quote
     while IFS= read -r value; do
         value="${value%$'\r'}"
         value="${value#"${value%%[![:space:]]*}"}"
@@ -55,7 +55,7 @@ image_tags_in() {
         fi
         value="${value%%@*}"
         [[ "${value##*/}" == *:* ]] && printf '%s\n' "${value##*:}"
-    done < <(sed -n 's/^GAINER_[A-Z_]*_IMAGE=//p' "$1" 2>/dev/null)
+    done < <(sed -n 's/^GAINER_[A-Z_]*_IMAGE=//p' "${env_file}" 2>/dev/null)
     return 0
 }
 
