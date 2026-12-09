@@ -18,10 +18,14 @@ and downloads the official ARM64 archive for the same Flutter 3.47.7 revision
 and Dart 3.13.5 used by the Windows SDK. It verifies the archive SHA-256 and
 checks the runner architecture before use, avoiding Rosetta translation. The
 macOS job runs doctor, simulator build and native tests (the screenshot capture
-is paused in CI). Formatting,
+is paused in CI). It starts the simulator boot in the background right after the
+Xcode check, builds app, extensions and the XCTest bundle once with
+`build-for-testing` and runs XCTest with `test-without-building`. Formatting,
 Pigeon bindings, analysis and the Flutter tests run in parallel Linux jobs with
 the pinned Linux archive; the tests are split across shards by
 `tool/test_shard.py`, which fails unless every test file is in exactly one shard.
+The signed build waits for these jobs and does not repeat them. The SonarQube
+coverage run uses the same shards, and `tool/merge_lcov.py` merges their reports.
 `pubspec.lock` locks all Dart packages.
 
 On Windows, install or extract the pinned Flutter SDK to
