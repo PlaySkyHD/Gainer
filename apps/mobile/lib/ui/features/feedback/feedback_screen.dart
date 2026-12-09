@@ -245,6 +245,9 @@ class _FeedbackTextInput extends StatelessWidget {
           CupertinoTextField.borderless(
             key: const ValueKey('feedback-text'),
             controller: controller,
+            // Das Diktat schreibt laufend Präfix plus Transkript ins Feld;
+            // Tippen währenddessen ginge beim nächsten Abruf verloren.
+            readOnly: dictation?.isListening ?? false,
             placeholder: feedbackPlaceholder,
             minLines: 4,
             maxLines: 12,

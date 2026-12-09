@@ -221,12 +221,16 @@ void main() {
 
     await tester.tap(_dictate);
     await tester.pump();
+    // Während des Zuhörens ist das Feld gesperrt, damit Tippen nicht vom
+    // nächsten Transkript überschrieben wird.
+    expect(tester.widget<CupertinoTextField>(_text).readOnly, isTrue);
     await tester.tap(find.text('Fertig'));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
 
     expect(dictation.stopped, isTrue);
     expect(find.text('Diktieren'), findsOneWidget);
+    expect(tester.widget<CupertinoTextField>(_text).readOnly, isFalse);
   });
 
   testWidgets('denied dictation shows the settings hint', (tester) async {
