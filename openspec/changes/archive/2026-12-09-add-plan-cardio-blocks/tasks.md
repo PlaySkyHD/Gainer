@@ -16,4 +16,4 @@
 
 ## 3. Spec
 
-- [ ] 3.1 `openspec validate add-plan-cardio-blocks --strict`, im selben PR archivieren, danach `openspec validate --specs --strict`.
+- [x] 3.1 `openspec validate add-plan-cardio-blocks --strict`, im selben PR archivieren, danach `openspec validate --specs --strict`.
