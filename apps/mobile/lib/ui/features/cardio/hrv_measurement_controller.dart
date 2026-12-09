@@ -241,9 +241,11 @@ class HrvMeasurementController extends ChangeNotifier {
     }
     final watch = usesWatch ? session.watchMeasurement : null;
     _watch = watch;
-    if (watch != null) await watch.beginMeasurement(id);
+    if (watch != null && !await _beginOnWatch(watch, id)) return;
     _sessionId = id;
-    _startedAt = now.toUtc();
+    // Erst nach der Anmeldung bei der Uhr: Beim ersten Mal fragt iOS dort nach
+    // der HRV-Freigabe, und diese Zeit darf das Messfenster nicht kürzen.
+    _startedAt = _clock().toUtc();
     _lastSequence = 0;
     _window.clear();
     _liveBpm = null;
@@ -254,8 +256,37 @@ class HrvMeasurementController extends ChangeNotifier {
     _notify();
   }
 
+  /// Messung, deren Anmeldung bei der Uhr noch läuft.
+  String? _beginningId;
+
+  /// Meldet die Messung bei der Uhr an. False, wenn währenddessen abgebrochen
+  /// oder der Controller verworfen wurde; Überwachung und Uhr sind dann
+  /// wieder beendet.
+  Future<bool> _beginOnWatch(WatchMeasurementLink watch, String id) async {
+    _beginningId = id;
+    try {
+      await watch.beginMeasurement(id);
+    } on Object {
+      // Ohne Anmeldung fehlt nur die HRV der Uhr; der Ruhepuls zählt weiter.
+    }
+    if (!_disposed && _beginningId == id) {
+      _beginningId = null;
+      return true;
+    }
+    if (_beginningId == id) _beginningId = null;
+    await _stopNative(id);
+    return false;
+  }
+
   /// Bricht die Messung ab, ohne etwas zu speichern.
   Future<void> cancel() async {
+    if (_beginningId != null) {
+      // Die Anmeldung bei der Uhr läuft noch; [_beginOnWatch] räumt auf.
+      _beginningId = null;
+      _busy = false;
+      _notify();
+      return;
+    }
     if (!isRunning) return;
     final id = _sessionId;
     _timer?.cancel();

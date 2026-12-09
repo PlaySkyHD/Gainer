@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
@@ -643,6 +645,54 @@ void main() {
       expect(controller.result!.restingHeartRateBpm, 58);
     });
 
+    test(
+      'die Health-Abfrage beim Anmelden kürzt das Messfenster nicht',
+      () async {
+        final gate = Completer<void>();
+        link.beginGate = gate;
+        final starting = controller.start();
+        await pumpEventQueue();
+        // Der Nutzer liest 20 s lang den Health-Dialog.
+        harness.now = t0.toUtc().add(const Duration(seconds: 20));
+        gate.complete();
+        await starting;
+
+        expect(controller.phase, HrvPhase.settling);
+        expect(controller.remaining, const Duration(seconds: 30));
+      },
+    );
+
+    test(
+      'Verlassen während der Anmeldung beendet Überwachung und Uhr',
+      () async {
+        final gate = Completer<void>();
+        link.beginGate = gate;
+        final starting = controller.start();
+        await pumpEventQueue();
+        controller.dispose();
+        gate.complete();
+        await starting;
+
+        expect(link.ended, ['hrv-1']);
+        expect(harness.platform.stopped, ['hrv-1']);
+      },
+    );
+
+    test('Abbrechen während der Anmeldung startet nichts', () async {
+      final gate = Completer<void>();
+      link.beginGate = gate;
+      final starting = controller.start();
+      await pumpEventQueue();
+      await controller.cancel();
+      gate.complete();
+      await starting;
+
+      expect(controller.phase, HrvPhase.idle);
+      expect(controller.canStart, isTrue);
+      expect(link.ended, ['hrv-1']);
+      expect(harness.platform.stopped, ['hrv-1']);
+    });
+
     testWidgets('Ergebnis nennt SDNN der Apple Watch mit Hinweis', (
       tester,
     ) async {
@@ -679,8 +729,14 @@ class _FakeMeasurementLink implements WatchMeasurementLink {
   int? sdnnMs;
   Object? failure;
 
+  /// Hält die Anmeldung an, etwa solange der Health-Dialog offen ist.
+  Completer<void>? beginGate;
+
   @override
-  Future<void> beginMeasurement(String sessionId) async => begun.add(sessionId);
+  Future<void> beginMeasurement(String sessionId) async {
+    await beginGate?.future;
+    begun.add(sessionId);
+  }
 
   @override
   void endMeasurement(String sessionId) => ended.add(sessionId);
