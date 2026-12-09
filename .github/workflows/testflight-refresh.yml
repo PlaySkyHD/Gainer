@@ -68,8 +68,10 @@ jobs:
     name: Upload app to TestFlight
     needs: decide
     if: ${{ needs.decide.outputs.upload == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)) }}
+    # Mobile CI's XCTest job reads this run's jobs and the build artifact.
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/mobile.yml
     with:
       build_signed_ipa: false

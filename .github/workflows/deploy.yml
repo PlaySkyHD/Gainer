@@ -86,16 +86,23 @@ jobs:
       packages: write
     strategy:
       fail-fast: true
+      # api and migrator copy the whole source tree before restore and publish, so every release
+      # changes all their build layers and a layer cache never hits. Exporting it still took
+      # 100 to 120 seconds per image; only edge and backup keep the GitHub Actions cache.
       matrix:
         include:
           - component: api
             dockerfile: deploy/Dockerfile.api
+            layer-cache: false
           - component: migrator
             dockerfile: deploy/Dockerfile.migrator
+            layer-cache: false
           - component: edge
             dockerfile: deploy/Dockerfile.edge
+            layer-cache: true
           - component: backup
             dockerfile: deploy/Dockerfile.backup
+            layer-cache: true
 
     steps:
       - name: Check out validated immutable revision
@@ -122,8 +129,8 @@ jobs:
           push: true
           tags: |
             ghcr.io/playskyhd/gainer-${{ matrix.component }}:sha-${{ needs.resolve-ref.outputs.sha }}
-          cache-from: type=gha,scope=${{ matrix.component }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+          cache-from: ${{ matrix.layer-cache && format('type=gha,scope={0}', matrix.component) || '' }}
+          cache-to: ${{ matrix.layer-cache && format('type=gha,mode=max,scope={0}', matrix.component) || '' }}
 
   deploy:
     name: Roll out to gainer.markfort.xyz

@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_release_workflow import jobs, section, text  # noqa: E402
+from test_release_workflow import READ_CONTENTS_AND_ACTIONS, jobs, permissions, section, text  # noqa: E402
 
 SECRET_IN_ENV = r"^          [A-Z_]+: \$\{\{ secrets\.[A-Z_]+ \}\}$"
 JOB_IF = r"(?m)^    if: \$\{\{ (.*) \}\}$"
@@ -37,6 +37,9 @@ class RefreshWorkflowTests(unittest.TestCase):
         for name in ("decide", "distribute"):
             self.assertRegex(self.jobs[name], r"(?m)^    timeout-minutes: \d+$")
             self.assertIn("    environment: ios-beta\n", self.jobs[name])
+
+    def test_upload_lets_the_xctest_job_read_this_run(self):
+        self.assertEqual(READ_CONTENTS_AND_ACTIONS, permissions(self.jobs["upload"]))
 
     def test_actions_are_pinned_and_checkout_is_main(self):
         for uses in re.findall(r"(?m)^\s+uses: (\S+)", self.source):

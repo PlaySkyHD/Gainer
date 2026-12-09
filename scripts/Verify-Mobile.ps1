@@ -30,6 +30,10 @@ else {
 $runStateRoot = Join-Path $repositoryRoot 'artifacts/mobile/phase-state'
 $doctorStatePath = Join-Path $runStateRoot 'doctor-status.json'
 $simulatorStatePath = Join-Path $runStateRoot 'simulator-status.json'
+# IosBuild compiles app, extensions and test bundle once into this folder; NativeTests and
+# UiCapture use these products instead of building again.
+$iosDerivedDataPath = Join-Path $repositoryRoot 'artifacts/mobile/ios-derived-data'
+$simulatorAppPath = Join-Path $iosDerivedDataPath 'Build/Products/Debug-iphonesimulator/Runner.app'
 
 if ([string]::IsNullOrWhiteSpace($FlutterSdkRoot)) {
     if (-not [string]::IsNullOrWhiteSpace($env:GAINER_FLUTTER_SDK_ROOT)) {
@@ -703,6 +707,12 @@ function Assert-IosBuildPrerequisites {
     if ($doctorState.runToken -ne $runToken -or -not $doctorState.xcodeConfirmed -or -not $doctorState.xcodeMatchesPin) {
         throw "The preceding Toolchain phase did not confirm pinned Xcode for this workflow run (expected token '$runToken')."
     }
+    Assert-PinnedXcode
+}
+
+# The simulator boot needs only the pinned Xcode, not Flutter or the doctor record, so CI can
+# start it before the Flutter SDK is installed.
+function Assert-PinnedXcode {
     if (-not [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
             [System.Runtime.InteropServices.OSPlatform]::OSX)) {
         throw 'An iOS Simulator build requires macOS and Xcode; this host is not macOS.'
@@ -720,25 +730,9 @@ function Assert-IosBuildPrerequisites {
     Write-Information ($xcodeVersion -join "`n") -InformationAction Continue
 }
 
-function Get-BootedSimulatorIdForBuild {
-    # The embedded watchOS companion app makes Flutter require a simulator device ID for the build.
-    if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
-        throw "Missing simulator boot record '$simulatorStatePath'; run SimulatorBoot before IosBuild."
-    }
-    $simulatorState = Get-Content -LiteralPath $simulatorStatePath -Raw | ConvertFrom-Json
-    if ($simulatorState.runToken -ne $runToken) {
-        throw "Simulator boot record is stale for this workflow run (expected token '$runToken')."
-    }
-    $simulatorId = [string]$simulatorState.simulatorId
-    if ($simulatorId -notmatch '^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$') {
-        throw "Simulator boot record has an invalid simulator ID '$simulatorId'."
-    }
-    return $simulatorId
-}
-
 function Assert-EmbeddedWatchApp {
-    $runnerInfoPlist = Join-Path $mobileRoot 'build/ios/iphonesimulator/Runner.app/Info.plist'
-    $watchInfoPlist = Join-Path $mobileRoot 'build/ios/iphonesimulator/Runner.app/Watch/GainerWatch.app/Info.plist'
+    $runnerInfoPlist = Join-Path $simulatorAppPath 'Info.plist'
+    $watchInfoPlist = Join-Path $simulatorAppPath 'Watch/GainerWatch.app/Info.plist'
     if (-not (Test-Path -LiteralPath $watchInfoPlist -PathType Leaf)) {
         throw "Embedded watch app Info.plist is missing: '$watchInfoPlist'."
     }
@@ -761,12 +755,29 @@ function Assert-EmbeddedWatchApp {
 function Invoke-IosBuildPhase {
     Assert-PinnedFlutter
     Assert-IosBuildPrerequisites
-    $simulatorId = Get-BootedSimulatorIdForBuild
     Push-Location $mobileRoot
     try {
-        Invoke-Checked $flutterCommand @('-d', $simulatorId, 'build', 'ios', '--simulator', '--no-codesign')
+        # Flutter only writes Generated.xcconfig and the plugin Swift package here; the Xcode
+        # build below runs Flutter's build script itself. A config-only run needs no simulator
+        # ID even with the watch companion app.
+        Invoke-Checked $flutterCommand @('build', 'ios', '--simulator', '--debug', '--config-only')
+        # One build for app, widget and watch extensions and the test bundle; NativeTests runs
+        # them with test-without-building. The generic destination does not wait for a
+        # simulator, so the build can run while CI still boots one; arm64 is the runner's and
+        # the simulator's architecture.
+        Invoke-Checked '/usr/bin/xcodebuild' @(
+            '-workspace', 'ios/Runner.xcworkspace',
+            '-scheme', 'Runner',
+            '-destination', 'generic/platform=iOS Simulator',
+            '-derivedDataPath', $iosDerivedDataPath,
+            '-quiet',
+            'ARCHS=arm64',
+            'CODE_SIGNING_ALLOWED=NO',
+            'CODE_SIGNING_REQUIRED=NO',
+            'build-for-testing'
+        )
         Assert-EmbeddedWatchApp
-        $widgetInfoPlist = Join-Path $mobileRoot 'build/ios/iphonesimulator/Runner.app/PlugIns/WidgetExtension.appex/Info.plist'
+        $widgetInfoPlist = Join-Path $simulatorAppPath 'PlugIns/WidgetExtension.appex/Info.plist'
         if (-not (Test-Path -LiteralPath $widgetInfoPlist -PathType Leaf)) {
             throw "Built Widget extension Info.plist is missing: '$widgetInfoPlist'."
         }
@@ -864,8 +875,7 @@ function Get-LocalSimulatorDeviceAfterBoot {
 }
 
 function Invoke-SimulatorBootPhase {
-    Assert-PinnedFlutter
-    Assert-IosBuildPrerequisites
+    Assert-PinnedXcode
     $selected = Get-SelectedIphoneSimulator
     $isGitHubActions = $env:GITHUB_ACTIONS -eq 'true'
     $target = if ($isGitHubActions) { New-OwnedCiSimulatorTarget $selected } else { Get-LocalSimulatorTarget $selected.Device }
@@ -914,8 +924,7 @@ function Invoke-SimulatorBootPhase {
 }
 
 function Invoke-SimulatorReadyPhase {
-    Assert-PinnedFlutter
-    Assert-IosBuildPrerequisites
+    Assert-PinnedXcode
     if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
         throw "Missing simulator boot record '$simulatorStatePath'; run SimulatorBoot first."
     }
@@ -942,9 +951,10 @@ function Invoke-SimulatorReadyPhase {
     Write-Information "SIMULATOR READY utc=$([DateTime]::UtcNow.ToString('o')) name=$($simulatorState.simulatorName) runtime=$($simulatorState.runtimeIdentifier) udid=$($simulatorState.simulatorId) state=Booted" -InformationAction Continue
 }
 
+# Needs only Xcode and the products of IosBuild, so CI runs it on a second runner that booted the
+# simulator while the first one built.
 function Invoke-NativeTestsPhase {
-    Assert-PinnedFlutter
-    Assert-IosBuildPrerequisites
+    Assert-PinnedXcode
     if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
         throw "Missing simulator boot record '$simulatorStatePath'; run SimulatorBoot first."
     }
@@ -961,22 +971,19 @@ function Invoke-NativeTestsPhase {
         Remove-Item -LiteralPath $resultBundlePath -Recurse -Force
     }
     New-Item -ItemType Directory -Force -Path $nativeTestRoot | Out-Null
-    Push-Location $mobileRoot
-    try {
-        Invoke-Checked '/usr/bin/xcodebuild' @(
-            '-workspace', 'ios/Runner.xcworkspace',
-            '-scheme', 'Runner',
-            '-destination', "platform=iOS Simulator,id=$($simulatorState.simulatorId)",
-            '-parallel-testing-enabled', 'NO',
-            '-resultBundlePath', $resultBundlePath,
-            'CODE_SIGNING_ALLOWED=NO',
-            'CODE_SIGNING_REQUIRED=NO',
-            'test'
-        )
+    # A local derived data folder can keep a test run of an older SDK; the newest belongs to this build.
+    $testRun = Get-ChildItem -LiteralPath (Join-Path $iosDerivedDataPath 'Build/Products') -Filter '*.xctestrun' -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if (-not $testRun) {
+        throw "No built test bundle under '$iosDerivedDataPath'; run the IosBuild phase first."
     }
-    finally {
-        Pop-Location
-    }
+    Invoke-Checked '/usr/bin/xcodebuild' @(
+        '-xctestrun', $testRun.FullName,
+        '-destination', "platform=iOS Simulator,id=$($simulatorState.simulatorId)",
+        '-parallel-testing-enabled', 'NO',
+        '-resultBundlePath', $resultBundlePath,
+        'test-without-building'
+    )
 }
 
 function Stop-SimulatorRunnerApp {
@@ -1072,7 +1079,7 @@ function Test-OwnedSimulatorBooted {
 
 function Get-RunnerBundleId {
     # Confirm the built bundle identity before terminating the app between attempts.
-    $runnerInfoPlist = Join-Path $mobileRoot 'build/ios/iphonesimulator/Runner.app/Info.plist'
+    $runnerInfoPlist = Join-Path $simulatorAppPath 'Info.plist'
     if (-not (Test-Path -LiteralPath $runnerInfoPlist -PathType Leaf)) {
         throw "Built Runner app Info.plist is missing: '$runnerInfoPlist'."
     }
@@ -1218,8 +1225,8 @@ if ($Phase -eq 'All') {
         Invoke-Phase $phaseName $phaseMap[$phaseName]
     }
     if ($BuildIosSimulator) {
-        # Boot first: the build of the app with its watch companion targets the booted simulator.
-        foreach ($phaseName in @('SimulatorBoot', 'IosBuild', 'SimulatorReady', 'NativeTests', 'UiCapture')) {
+        # The build does not need a simulator; CI boots it on a second runner during the build.
+        foreach ($phaseName in @('IosBuild', 'SimulatorBoot', 'SimulatorReady', 'NativeTests', 'UiCapture')) {
             Invoke-Phase $phaseName $phaseMap[$phaseName]
         }
     }

@@ -6,60 +6,82 @@ on:
     paths:
       - apps/mobile/**
       - .github/workflows/sonar-app.yml
+      - .github/actions/setup-flutter-linux/**
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
     paths:
       - apps/mobile/**
       - .github/workflows/sonar-app.yml
+      - .github/actions/setup-flutter-linux/**
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: sonar-app-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # One unsharded `flutter test --coverage` took 15 of the 17 minutes of this workflow. The shards
+  # run in parallel, and the analysis merges their reports. Shard size is balanced by
+  # tool/test_shard.py, which fails unless every test file is in exactly one shard.
+  tests:
+    name: App tests with coverage (shard ${{ matrix.shard }} of 4)
+    # Fork and Dependabot pull requests do not receive repository secrets, so they get no analysis.
+    if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pinned Flutter
+        uses: ./.github/actions/setup-flutter-linux
+
+      # The runner defaults to UTC, where no clock change happens. Date logic
+      # around daylight saving time only shows up in a zone that has it.
+      - name: Run tests with coverage
+        working-directory: apps/mobile
+        env:
+          TZ: Europe/Berlin
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          python3 tool/test_shard.py --total 4 --index $(( SHARD - 1 )) > "$RUNNER_TEMP/shard-files.txt"
+          mapfile -t files < "$RUNNER_TEMP/shard-files.txt"
+          flutter test --coverage --coverage-path "coverage/lcov-$SHARD.info" "${files[@]}"
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-coverage-${{ matrix.shard }}
+          path: apps/mobile/coverage/lcov-${{ matrix.shard }}.info
+          if-no-files-found: error
+          retention-days: 1
+
   analyze:
     name: App analysis
-    # Fork and Dependabot pull requests do not receive repository secrets.
+    needs: tests
     if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # Shallow clones reduce the relevance of the analysis
 
-      - name: Install verified Flutter stable SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(python3 -c 'import json; print(json.load(open("apps/mobile/tool/toolchain.json"))["flutter"]["version"])')"
-          if [[ "$version" != '3.47.7' ]]; then
-            echo "::error::apps/mobile/tool/toolchain.json pins Flutter $version; update the archive and SHA-256 in this workflow."
-            exit 1
-          fi
-          archive="$RUNNER_TEMP/flutter_linux_${version}-stable.tar.xz"
-          expected_sha256='af7455f540df951184c7953fbe3cf884766e7541dacf8571f9f582db03dd6230'
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' --tlsv1.2 \
-            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${version}-stable.tar.xz" \
-            --output "$archive"
-          printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check
-          mkdir -p "$RUNNER_TEMP/flutter-sdk"
-          tar -xf "$archive" -C "$RUNNER_TEMP/flutter-sdk"
-          echo "$RUNNER_TEMP/flutter-sdk/flutter/bin" >> "$GITHUB_PATH"
-
-      - name: Cache Dart packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.pub-cache/hosted/pub.dev
-            ~/.pub-cache/hosted-hashes/pub.dev
-          key: ${{ runner.os }}-dart-pub-${{ hashFiles('apps/mobile/pubspec.yaml', 'apps/mobile/pubspec.lock') }}
+      # The analysis needs resolved dependencies and a coverage report.
+      - name: Set up pinned Flutter
+        uses: ./.github/actions/setup-flutter-linux
 
       - name: Cache SonarQube Cloud packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -68,27 +90,16 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
-      # The analysis needs resolved dependencies and a coverage report.
-      - name: Resolve dependencies
-        run: flutter pub get --enforce-lockfile
-        working-directory: apps/mobile
-
-      # package:sqlite3 downloads its SQLite binaries from GitHub releases during every build and
-      # failed main runs with "618 jwt:expired". Its build hook checks a present file against the
-      # SHA-256 pinned in the package and only downloads on a mismatch, so a cache is safe.
-      - name: Cache SQLite binaries
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
-          key: ${{ runner.os }}-sqlite3-${{ hashFiles('apps/mobile/pubspec.lock') }}
+          pattern: app-coverage-*
+          path: ${{ runner.temp }}/app-coverage
+          merge-multiple: true
 
-      # The runner defaults to UTC, where no clock change happens. Date logic
-      # around daylight saving time only shows up in a zone that has it.
-      - name: Run tests with coverage
-        run: flutter test --coverage
+      - name: Merge coverage reports
         working-directory: apps/mobile
-        env:
-          TZ: Europe/Berlin
+        run: python3 tool/merge_lcov.py --output coverage/lcov.info "$RUNNER_TEMP"/app-coverage/lcov-*.info
 
       - name: SonarQube Cloud scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
