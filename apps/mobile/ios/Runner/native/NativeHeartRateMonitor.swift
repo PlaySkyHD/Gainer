@@ -619,11 +619,14 @@ final class NativeHeartRateMonitor {
     guard monitoring?.config.voiceEnabled == true,
       let minutes = monitoring?.voiceSchedule.due(now: now)
     else { return }
-    // Ein veralteter Puls (Signalverlust) wird nicht vorgelesen.
+    // Ein veralteter Puls (Signalverlust) wird nicht vorgelesen. Bei der Uhr zählt wie im
+    // Zonenalarm die Empfangszeit, weil ihre Werte verspätet ankommen dürfen.
     var bpm = latestBpm
-    if let latestAtMilliseconds,
-      now.timeIntervalSince1970 * 1000 - Double(latestAtMilliseconds) > CardioZoneAlarm.signalTimeoutSeconds * 1000
-    {
+    let lastAt: Date? =
+      isWatchSource
+      ? lastWatchReceiveAt
+      : latestAtMilliseconds.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
+    if let lastAt, now.timeIntervalSince(lastAt) > CardioZoneAlarm.signalTimeoutSeconds {
       bpm = nil
     }
     voice.speak(CardioVoiceText.intervalText(minutes: minutes, bpm: bpm))

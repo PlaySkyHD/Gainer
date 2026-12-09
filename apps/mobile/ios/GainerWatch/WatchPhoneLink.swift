@@ -77,6 +77,8 @@ final class WatchPhoneLink: ObservableObject {
     guard let data = GainerWatchWire.encodeData(message) else { return false }
     let workout = WatchWorkoutManager.shared
     if workout.isRunning {
+      // Ohne erreichbaren Weg nicht als gesendet melden, sonst bliebe ein Befehlsknopf 5 s gesperrt.
+      guard isReachable else { return false }
       Task {
         if await workout.sendToPhone(data) { return }
         self.sendViaConnectivity(data)
