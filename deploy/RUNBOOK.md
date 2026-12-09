@@ -260,6 +260,8 @@ After the health check passes and `/srv/gainer/current` points to the new releas
 
 Consequence for rollbacks: going back one release needs no pull. Going back further pulls the images from GHCR again, which the `Deploy production` dispatch with the older commit does anyway.
 
+Container logs are capped as well: every service in `deploy/compose.yaml` uses the `json-file` driver with `max-size: 10m` and `max-file: 5` (the `x-logging` anchor), so a crash loop keeps at most 50 MB of logs per container. `docker compose logs` still works but only reaches back that far. `scripts/Test-DeploymentTopology.ps1` fails in CI for a service without this rotation. Changing the logging settings recreates the containers on `up -d`: the first deploy with the cap restarts all running containers once, including `postgres`, inside `up -d --wait`. The health check and rollback cover this, and volumes stay. To check a container: `docker inspect gainer-postgres-1 --format '{{json .HostConfig.LogConfig}}'`. The host journal is separate (`journalctl --vacuum-size` below).
+
 Full disk: the symptoms are `No space left on device` in the PostgreSQL log, a crash loop of the database, `57P03` in the API log and `503` from `/health/ready` while `/health/live` stays `200`. To free space:
 
 ```sh

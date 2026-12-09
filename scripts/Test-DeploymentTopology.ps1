@@ -79,7 +79,19 @@ try {
         throw "The backup repository must use the s3: backend."
     }
 
-    Write-Host "Deployment topology passed: only 127.0.0.1:8081 is published."
+    foreach ($service in $configuration.services.PSObject.Properties) {
+        $logging = $service.Value.PSObject.Properties["logging"]
+        $options = if ($null -ne $logging) { $logging.Value.PSObject.Properties["options"] } else { $null }
+        if ($null -eq $logging -or
+            $logging.Value.driver -ne "json-file" -or
+            $null -eq $options -or
+            [string]$options.Value."max-size" -ne "10m" -or
+            [string]$options.Value."max-file" -ne "5") {
+            throw "Service '$($service.Name)' must rotate its json-file log with max-size 10m and max-file 5."
+        }
+    }
+
+    Write-Host "Deployment topology passed: only 127.0.0.1:8081 is published and every service log is capped."
 }
 finally {
     foreach ($entry in $previousEnvironment.GetEnumerator()) {
