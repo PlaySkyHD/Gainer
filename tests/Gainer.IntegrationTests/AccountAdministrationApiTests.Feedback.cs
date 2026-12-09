@@ -61,7 +61,8 @@ public sealed partial class AccountAdministrationApiTests
         Assert.AreEqual("Nach 82 kg stürzt die App ab", detail.Text);
         Assert.AreEqual(bug.Id, (await ReadAsync<FeedbackListResponse>(
             SendAsync(client, owner, HttpMethod.Get, FeedbackReviewPath + "?status=seen"))).Items.Single().Id);
-        await AssertStatusAsync(HttpStatusCode.NotFound, SendAsync(client, owner, HttpMethod.Get, $"{FeedbackReviewPath}/{Guid.NewGuid()}"));
+        await AssertCodeAsync(HttpStatusCode.NotFound, "feedback_not_found",
+            SendAsync(client, owner, HttpMethod.Get, $"{FeedbackReviewPath}/{Guid.NewGuid()}"));
         await AssertCodeAsync(HttpStatusCode.BadRequest, "feedback_invalid",
             SendAsync(client, owner, HttpMethod.Get, FeedbackReviewPath + "?status=all"));
 
@@ -71,7 +72,7 @@ public sealed partial class AccountAdministrationApiTests
             SendAsync(client, owner, HttpMethod.Post, $"{FeedbackReviewPath}/{bug.Id}/status", new SetFeedbackStatusRequest("discarded")));
         await AssertCodeAsync(HttpStatusCode.Conflict, "feedback_status_final",
             SendAsync(client, owner, HttpMethod.Post, $"{FeedbackReviewPath}/{bug.Id}/status", new SetFeedbackStatusRequest("adopted")));
-        await AssertStatusAsync(HttpStatusCode.NotFound,
+        await AssertCodeAsync(HttpStatusCode.NotFound, "feedback_not_found",
             SendAsync(client, owner, HttpMethod.Post, $"{FeedbackReviewPath}/{Guid.NewGuid()}/status", new SetFeedbackStatusRequest("adopted")));
         FeedbackListResponse done = await ReadAsync<FeedbackListResponse>(
             SendAsync(client, owner, HttpMethod.Get, FeedbackReviewPath + "?status=done"));

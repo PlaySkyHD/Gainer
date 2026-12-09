@@ -55,12 +55,12 @@ public sealed class AccountOperatorFeedbackController(IFeedbackReviewService rev
     /// <summary>Returns the full feedback; opening a new one marks it as seen.</summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType<FeedbackDetailResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
     {
         FeedbackDetail? detail = await review.OpenAsync(id, cancellationToken);
         return detail is null
-            ? NotFound()
+            ? Missing()
             : Ok(new FeedbackDetailResponse(
                 detail.Id,
                 FeedbackRules.ToWire(detail.Category),
@@ -78,7 +78,7 @@ public sealed class AccountOperatorFeedbackController(IFeedbackReviewService rev
     [HttpPost("{id:guid}/status")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<IActionResult> SetStatus(
         Guid id, SetFeedbackStatusRequest request, CancellationToken cancellationToken)
@@ -100,7 +100,7 @@ public sealed class AccountOperatorFeedbackController(IFeedbackReviewService rev
         return result switch
         {
             FeedbackStatusChange.Changed => NoContent(),
-            FeedbackStatusChange.NotFound => NotFound(),
+            FeedbackStatusChange.NotFound => Missing(),
             _ => SyncProblemResults.Create(
                 HttpContext,
                 StatusCodes.Status409Conflict,
@@ -108,4 +108,7 @@ public sealed class AccountOperatorFeedbackController(IFeedbackReviewService rev
                 "The feedback was already adopted or discarded."),
         };
     }
+
+    private ObjectResult Missing() => SyncProblemResults.Create(
+        HttpContext, StatusCodes.Status404NotFound, "feedback_not_found", "The feedback does not exist.");
 }
