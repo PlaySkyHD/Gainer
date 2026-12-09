@@ -182,6 +182,91 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(NativeHealthKit.stableWorkoutSyncIdentifier(accountId: "account", workoutId: workoutId))
   }
 
+  func testCardioSamplesCarryGainersOwnKeyAndOnlyOtherVersionsAreStale() throws {
+    let identifier = try XCTUnwrap(
+      NativeHealthKit.stableCardioSyncIdentifier(
+        accountId: "a1111111-1111-4111-8111-111111111111",
+        sessionId: "b2222222-2222-4222-8222-222222222222"
+      )
+    )
+    let metadata = NativeHealthKit.cardioSampleMetadata(identifier: identifier, version: 3)
+    XCTAssertEqual(metadata[NativeHealthKit.cardioSampleIdentifierKey] as? String, identifier)
+    XCTAssertEqual((metadata[NativeHealthKit.cardioSampleVersionKey] as? NSNumber)?.int64Value, 3)
+    // Proben dürfen keine Sync-Kennung tragen, sonst ersetzt HealthKit sie gegenseitig.
+    XCTAssertNil(metadata[HKMetadataKeySyncIdentifier])
+    XCTAssertNil(metadata[HKMetadataKeySyncVersion])
+
+    func stale(_ version: Int64, keep: Int64?) -> Bool {
+      NativeHealthKit.isStaleCardioSample(
+        metadata: NativeHealthKit.cardioSampleMetadata(identifier: identifier, version: version),
+        identifier: identifier,
+        keepVersion: keep
+      )
+    }
+    XCTAssertFalse(stale(3, keep: 3))
+    XCTAssertTrue(stale(2, keep: 3), "ersetztes Workout")
+    XCTAssertTrue(stale(4, keep: 3), "abgebrochener Versuch")
+    XCTAssertTrue(stale(3, keep: nil), "kein gültiges Workout")
+    XCTAssertFalse(
+      NativeHealthKit.isStaleCardioSample(
+        metadata: NativeHealthKit.cardioSampleMetadata(identifier: "gainer.cardio.v1.other", version: 1),
+        identifier: identifier,
+        keepVersion: 3
+      ),
+      "fremde Kennung bleibt"
+    )
+    XCTAssertFalse(NativeHealthKit.isStaleCardioSample(metadata: nil, identifier: identifier, keepVersion: 3))
+    XCTAssertTrue(
+      NativeHealthKit.isStaleCardioSample(
+        metadata: [NativeHealthKit.cardioSampleIdentifierKey: identifier],
+        identifier: identifier,
+        keepVersion: 3
+      ),
+      "ohne Version verwaist"
+    )
+
+    // Dieselbe Kennung leitet Dart für das Ledger ab (cardio_repository_test.dart).
+    XCTAssertEqual(
+      identifier,
+      "gainer.cardio.v1.6098a79ba0ef6bfc2bfbb31ecabfdeadf0e0bf06f8a5615ab7ed6bdf8d69c2ab"
+    )
+    XCTAssertTrue(NativeHealthKit.isCardioSyncIdentifier(identifier))
+    XCTAssertFalse(
+      NativeHealthKit.isCardioSyncIdentifier(
+        try XCTUnwrap(
+          NativeHealthKit.stableWorkoutSyncIdentifier(
+            accountId: "a1111111-1111-4111-8111-111111111111",
+            workoutId: "b2222222-2222-4222-8222-222222222222"
+          )
+        )
+      ),
+      "Krafttraining hat keine getaggten Proben"
+    )
+    XCTAssertFalse(NativeHealthKit.isCardioSyncIdentifier("gainer.cardio.v1.abc"))
+
+    XCTAssertTrue(NativeHealthKit.isUntaggedCardioSample(metadata: nil))
+    XCTAssertTrue(NativeHealthKit.isUntaggedCardioSample(metadata: [HKMetadataKeySyncVersion: NSNumber(value: 1)]))
+    XCTAssertFalse(NativeHealthKit.isUntaggedCardioSample(metadata: metadata))
+  }
+
+  func testOnlyGainerExportIdentifiersCanBeDeleted() throws {
+    let accountId = "a1111111-1111-4111-8111-111111111111"
+    let unitId = "b2222222-2222-4222-8222-222222222222"
+    let workout = try XCTUnwrap(
+      NativeHealthKit.stableWorkoutSyncIdentifier(accountId: accountId, workoutId: unitId)
+    )
+    let cardio = try XCTUnwrap(
+      NativeHealthKit.stableCardioSyncIdentifier(accountId: accountId, sessionId: unitId)
+    )
+    XCTAssertTrue(NativeHealthKit.validExportSyncIdentifier(workout))
+    XCTAssertTrue(NativeHealthKit.validExportSyncIdentifier(cardio))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier(workout.uppercased()))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier(String(workout.dropLast())))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier(workout + "0"))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier("gainer-checkin-a1-2026-10-18-weight"))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier("gainer.cardio.v1."))
+  }
+
   func testHealthExportRequiresACompletedBoundedInterval() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     XCTAssertTrue(

@@ -74,6 +74,24 @@ void main() {
     await database.close();
   });
 
+  test('finishing notifies the Apple Health hook; its failure does not stop finish', () async {
+    final controller = newController();
+    var calls = 0;
+    controller.onSessionFinished = () async {
+      calls++;
+      throw StateError('Apple Health antwortet nicht');
+    };
+    await controller.start();
+    now = t0.add(const Duration(minutes: 5));
+
+    final session = await controller.finish();
+
+    await pumpEventQueue();
+    expect(calls, 1);
+    expect(controller.isRunning, isFalse);
+    expect(await repository.readSession(session.sessionId), isNotNull);
+  });
+
   test('start, samples become buckets, finish saves the session', () async {
     final controller = newController();
     const zone = CardioTargetZone(lowBpm: 120, highBpm: 140);

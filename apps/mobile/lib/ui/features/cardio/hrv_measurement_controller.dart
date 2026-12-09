@@ -6,6 +6,7 @@ import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/cardio/cardio_preferences.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../data/services/platform/watch_platform.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/user_profile.dart' show UserProfileLimits;
 import '../../../domain/models/cardio/cardio_analysis.dart';
@@ -19,6 +20,10 @@ enum HrvPhase { idle, settling, measuring, result }
 /// `sessionId` (ohne Alarm, ohne Live Activity); es entsteht keine
 /// `CardioSession`. Läuft nie gleichzeitig mit einer Cardio-Einheit oder deren
 /// Erholung (siehe [blockedReason]).
+///
+/// Mit der Apple Watch als Quelle startet die Messung die Watch-App; der
+/// Ruhepuls ist der Median ihrer Live-Werte, die HRV der jüngste SDNN-Wert aus
+/// Apple Health der letzten 24 h ([RestingHrvMethod.sdnn]).
 class HrvMeasurementController extends ChangeNotifier {
   HrvMeasurementController({
     required this.platform,
@@ -70,6 +75,12 @@ class HrvMeasurementController extends ChangeNotifier {
   bool _disposed = false;
   Timer? _timer;
   List<RestingEntry> _history = const [];
+
+  /// Uhr der laufenden Messung; null mit Gurt.
+  WatchMeasurementLink? _watch;
+
+  /// Die laufende oder nächste Messung nutzt die Apple Watch.
+  bool get usesWatch => session.usesWatch && session.watchMeasurement != null;
 
   HrvPhase get phase => _phase;
   bool get isRunning =>
@@ -127,7 +138,9 @@ class HrvMeasurementController extends ChangeNotifier {
       return 'Während einer Cardio-Einheit ist keine HRV-Messung möglich. '
           'Beende zuerst die Einheit.';
     }
-    if (session.connectionState != HeartRateConnectionState.connected) {
+    // Die Uhr liefert erst, wenn die Messung die Watch-App gestartet hat.
+    if (session.connectionState != HeartRateConnectionState.connected &&
+        !usesWatch) {
       return 'Für die Messung brauchst du einen verbundenen Pulsgurt.';
     }
     return null;
@@ -226,8 +239,13 @@ class HrvMeasurementController extends ChangeNotifier {
       _notify();
       return;
     }
+    final watch = usesWatch ? session.watchMeasurement : null;
+    _watch = watch;
+    if (watch != null && !await _beginOnWatch(watch, id)) return;
     _sessionId = id;
-    _startedAt = now.toUtc();
+    // Erst nach der Anmeldung bei der Uhr: Beim ersten Mal fragt iOS dort nach
+    // der HRV-Freigabe, und diese Zeit darf das Messfenster nicht kürzen.
+    _startedAt = _clock().toUtc();
     _lastSequence = 0;
     _window.clear();
     _liveBpm = null;
@@ -238,8 +256,37 @@ class HrvMeasurementController extends ChangeNotifier {
     _notify();
   }
 
+  /// Messung, deren Anmeldung bei der Uhr noch läuft.
+  String? _beginningId;
+
+  /// Meldet die Messung bei der Uhr an. False, wenn währenddessen abgebrochen
+  /// oder der Controller verworfen wurde; Überwachung und Uhr sind dann
+  /// wieder beendet.
+  Future<bool> _beginOnWatch(WatchMeasurementLink watch, String id) async {
+    _beginningId = id;
+    try {
+      await watch.beginMeasurement(id);
+    } on Object {
+      // Ohne Anmeldung fehlt nur die HRV der Uhr; der Ruhepuls zählt weiter.
+    }
+    if (!_disposed && _beginningId == id) {
+      _beginningId = null;
+      return true;
+    }
+    if (_beginningId == id) _beginningId = null;
+    await _stopNative(id);
+    return false;
+  }
+
   /// Bricht die Messung ab, ohne etwas zu speichern.
   Future<void> cancel() async {
+    if (_beginningId != null) {
+      // Die Anmeldung bei der Uhr läuft noch; [_beginOnWatch] räumt auf.
+      _beginningId = null;
+      _busy = false;
+      _notify();
+      return;
+    }
     if (!isRunning) return;
     final id = _sessionId;
     _timer?.cancel();
@@ -295,11 +342,23 @@ class HrvMeasurementController extends ChangeNotifier {
   Future<void> _complete(String id) async {
     _timer?.cancel();
     _timer = null;
-    _result = RestingMeasurement.of(_window);
+    final watch = _watch;
+    _result = watch == null
+        ? RestingMeasurement.of(_window)
+        : RestingMeasurement.withSdnn(_window, sdnnMs: await _readSdnn(watch));
     _phase = HrvPhase.result;
     _sessionId = null;
     _notify();
     await _stopNative(id);
+  }
+
+  /// Jüngster SDNN-Wert der Uhr; ein Lesefehler gilt als „kein Wert“.
+  Future<int?> _readSdnn(WatchMeasurementLink watch) async {
+    try {
+      return await watch.readRecentSdnnMs();
+    } on Object {
+      return null;
+    }
   }
 
   Future<void> _abort(String message) async {
@@ -332,7 +391,7 @@ class HrvMeasurementController extends ChangeNotifier {
             '${now.month.toString().padLeft(2, '0')}-'
             '${now.day.toString().padLeft(2, '0')}',
         restingHeartRateBpm: result.restingHeartRateBpm!,
-        restingHrvMs: result.rmssdMs!,
+        restingHrvMs: result.hrvMs,
       );
       await _loadHistory();
       return true;
@@ -378,6 +437,8 @@ class HrvMeasurementController extends ChangeNotifier {
   }
 
   Future<void> _stopNative(String id) async {
+    // Die Uhr beendet ihre Sitzung, sobald die Messung vorbei ist.
+    _watch?.endMeasurement(id);
     try {
       await platform.stopMonitoring(id);
     } on Object {

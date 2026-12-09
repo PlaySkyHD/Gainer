@@ -108,10 +108,12 @@ explicitly enabled. That option implies a signed build, stays behind the
 `ios-beta` environment approval and successful simulator gate, and does not
 submit the app for public App Review or invite testers. The `ios-beta` GitHub
 Environment holds four non-secret identifier variables: `APPLE_TEAM_ID`, `IOS_BUNDLE_ID`,
-`IOS_WIDGET_BUNDLE_ID`, and `IOS_APP_GROUP_ID`. It also requires exactly four
+`IOS_WIDGET_BUNDLE_ID`, and `IOS_APP_GROUP_ID`. It also requires exactly five
 signing secrets: `IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64`,
 `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`,
-and `IOS_WIDGET_PROVISIONING_PROFILE_BASE64`. TestFlight additionally needs
+`IOS_WIDGET_PROVISIONING_PROFILE_BASE64`, and
+`IOS_WATCH_PROVISIONING_PROFILE_BASE64` (App Store profile of the embedded
+Apple Watch app `<IOS_BUNDLE_ID>.watchkitapp` with HealthKit). TestFlight additionally needs
 the three Environment secrets `APP_STORE_CONNECT_KEY_ID`,
 `APP_STORE_CONNECT_ISSUER_ID`, and `APP_STORE_CONNECT_PRIVATE_KEY`; these are
 read only when an upload is explicitly requested. See the [Apple Developer setup

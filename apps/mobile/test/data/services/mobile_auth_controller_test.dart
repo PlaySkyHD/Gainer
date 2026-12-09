@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/models/api/health_consent_api_models.dart';
@@ -21,6 +22,8 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
+import '../../support/fake_health_platform.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -28,6 +31,7 @@ void main() {
   group('invitation acceptance errors', _invitationErrorTests);
   group('locked and deleted accounts', _accountRejectionTests);
   group('health consent and deletion requests', _healthConsentTests);
+  group('Gewicht aus Apple Health', _healthWeightTests);
 
   test(
     'a sign-in without a stored session is not restored at startup',
@@ -1344,8 +1348,10 @@ MobileAuthController _controller({
   PasskeyPlatform? passkeys,
   Future<LocalDatabase> Function()? installation,
   Future<void> Function(String accountId)? deleter,
+  HealthPlatform? health,
 }) => MobileAuthController(
   passkeys: passkeys ?? _FakePasskeys(),
+  health: health,
   configuration: MobileAppConfiguration(
     api: Uri.parse('https://api.example.test'),
   ),
@@ -1420,6 +1426,9 @@ class _FakeApiFactory {
 
   /// Thrown by `pullChanges` when set: the pull never completes.
   Object? pullError;
+
+  /// Hält `pullChanges` an, bis der Test die Antwort freigibt.
+  Future<void>? pullGate;
 
   /// Thrown by `pushMutation` when set; without it no test pushes.
   Object? pushError;
@@ -1631,10 +1640,13 @@ class _FakeApiClient extends ApiClient {
     required String expectedAccountId,
     int limit = 200,
     int? protocolVersion,
-  }) async => switch (factory.pullError) {
-    final error? => throw error,
-    null => _emptyPull(after, protocolVersion),
-  };
+  }) async {
+    await factory.pullGate;
+    return switch (factory.pullError) {
+      final error? => throw error,
+      null => _emptyPull(after, protocolVersion),
+    };
+  }
 
   @override
   Future<SyncMutationResponse> pushMutation({
@@ -2205,6 +2217,252 @@ void _healthConsentTests() {
       expect(admin.account!.pendingDeletionRequests.value, 0);
     } finally {
       admin.dispose();
+    }
+  });
+}
+
+/// Die automatische Gewichtsübernahme hängt am Konto: erst nach einem
+/// vollständigen Pull, nie nach der Abmeldung (#786).
+void _healthWeightTests() {
+  late FakeHealthPlatform health;
+  late Map<String, LocalDatabase> databases;
+
+  Future<LocalDatabase> installationWithWeightAccess() async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    await database
+        .into(database.installationMetadata)
+        .insertOnConflictUpdate(
+          InstallationMetadataCompanion.insert(
+            key: 'health-weight-read-authorization-requested',
+            value: 'true',
+          ),
+        );
+    return database;
+  }
+
+  setUp(() {
+    databases = {};
+    health = FakeHealthPlatform()
+      ..bodyMass = [
+        BodyMassSample(
+          uuid: 'scale-1',
+          measuredAtUtc: DateTime.now().toUtc().subtract(
+            const Duration(minutes: 1),
+          ),
+          weightKilograms: 80.4,
+          sourceName: 'Waage',
+        ),
+      ];
+  });
+
+  MobileAuthController controllerWith(_FakeApiFactory apiFactory) {
+    final installation = installationWithWeightAccess();
+    return _controller(
+      secure: _MemorySecureSession(),
+      databases: databases,
+      apiFactory: apiFactory,
+      installation: () => installation,
+      health: health,
+    );
+  }
+
+  Future<List<double>> weights(AccountScope scope) async => [
+    for (final item in (await scope.bodyViewModel.repository.read()).checkIns)
+      item.value.weightKg,
+  ];
+
+  test(
+    'ohne vollständigen Pull liest und übernimmt die App kein Gewicht',
+    () async {
+      final apiFactory = _FakeApiFactory()
+        ..pullError = const ApiException(
+          statusCode: 503,
+          code: 'unavailable',
+          message: 'unavailable',
+        );
+      final controller = controllerWith(apiFactory);
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final scope = controller.account!;
+
+        await expectLater(scope.synchronize(), throwsA(isA<ApiException>()));
+        expect(await scope.healthWeight!.run(), 0);
+
+        expect(health.bodyMassReads, isEmpty);
+        expect(await weights(scope), isEmpty);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    },
+  );
+
+  test('nach dem Pull übernimmt die App das Gewicht', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+
+      final report = await scope.synchronize();
+      expect(report.pullCompleted, isTrue);
+      for (var i = 0; i < 50 && (await weights(scope)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(await weights(scope), [80.4]);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('weitere Syncs derselben Vordergrundphase lesen Apple Health nicht '
+      'erneut', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      await scope.synchronize();
+      for (var i = 0; i < 50 && (await weights(scope)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await scope.bodyViewModel.weightImport;
+      final reads = health.bodyMassReads.length;
+      expect(reads, greaterThan(0));
+
+      // Jeder Sync lädt danach den Körper-Tab neu.
+      await scope.synchronize();
+      await scope.synchronize();
+      await scope.bodyViewModel.weightImport;
+
+      expect(health.bodyMassReads, hasLength(reads));
+      expect(await weights(scope), [80.4]);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('ein Sync, der vor dem Verlassen der App begann, zählt auch '
+      'mitgenutzt nicht', () async {
+    final binding = TestWidgetsFlutterBinding.instance
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final scale = health.bodyMass;
+    health.bodyMass = [];
+    final apiFactory = _FakeApiFactory();
+    final controller = controllerWith(apiFactory);
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      await scope.synchronize();
+      await pumpEventQueue();
+      health.bodyMass = scale;
+      final reads = health.bodyMassReads.length;
+
+      // Der Sync-Bildschirm startet einen Lauf direkt im Repository; sein
+      // Pull hängt, während der Nutzer die App verlässt.
+      final gate = Completer<void>();
+      apiFactory.pullGate = gate.future;
+      final early = scope.sync.synchronize();
+      await pumpEventQueue();
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+      // Nach der Rückkehr schließt sich der Konto-Sync dem alten Lauf an.
+      final joined = scope.synchronize();
+      await pumpEventQueue();
+      apiFactory.pullGate = null;
+      gate.complete();
+      expect((await joined).pullCompleted, isTrue);
+      await early;
+      await pumpEventQueue();
+
+      expect(health.bodyMassReads, hasLength(reads));
+      expect(await weights(scope), isEmpty);
+
+      // Erst ein Pull, der in der neuen Phase beginnt, übernimmt.
+      await scope.synchronize();
+      for (var i = 0; i < 50 && (await weights(scope)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await weights(scope), [80.4]);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('ein erster Pull, während dessen der Nutzer die App verlässt, gibt '
+      'die Übernahme nicht frei', () async {
+    final binding = TestWidgetsFlutterBinding.instance
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final gate = Completer<void>();
+    final apiFactory = _FakeApiFactory()..pullGate = gate.future;
+    final controller = controllerWith(apiFactory);
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      // Der erste Sync nach dem Öffnen des Kontos hängt im Pull.
+      final first = scope.synchronize();
+      await pumpEventQueue();
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+      apiFactory.pullGate = null;
+      gate.complete();
+      expect((await first).pullCompleted, isTrue);
+      await pumpEventQueue();
+
+      expect(health.bodyMassReads, isEmpty);
+      expect(await weights(scope), isEmpty);
+
+      // Erst ein Pull, der nach der Rückkehr beginnt, übernimmt.
+      await scope.synchronize();
+      for (var i = 0; i < 50 && (await weights(scope)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await weights(scope), [80.4]);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('nach der Abmeldung läuft keine Gewichtsübernahme mehr', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final weight = controller.account!.healthWeight!;
+      await controller.account!.synchronize();
+      await weight.run();
+      final reads = health.bodyMassReads.length;
+
+      await controller.logout();
+
+      expect(await weight.onPullCompleted(weight.foregroundPhase), 0);
+      expect(await weight.run(), 0);
+      expect(health.bodyMassReads, hasLength(reads));
+    } finally {
+      if (controller.state != MobileAuthState.signedOut) {
+        await controller.logout();
+      }
+      controller.dispose();
     }
   });
 }

@@ -19,6 +19,9 @@ enum PlatformAuthorizationRequestResult { requestCompleted }
 /// Ergebnis eines Schreibversuchs nach Apple Health.
 enum PlatformHealthWriteStatus { saved, alreadyPresent, notAuthorized }
 
+/// Schreibrecht für Workouts in Apple Health, ohne nachzufragen gelesen.
+enum PlatformWorkoutWriteAccess { notDetermined, denied, authorized }
+
 /// Erscheinungsbild der nativen Oberflächen: `unspecified` folgt iOS, `light`
 /// und `dark` erzwingen den Modus (Mehr › Darstellung).
 enum PlatformInterfaceStyle { unspecified, light, dark }
@@ -617,6 +620,21 @@ abstract class MobilePlatformApi {
   @async
   PlatformWorkoutExportResult exportCardioSession(PlatformCardioExport export);
 
+  /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
+  @async
+  PlatformWorkoutWriteAccess workoutWriteAccess();
+
+  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
+  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
+  /// Dialog.
+  @async
+  bool workoutSyncAuthorizationPending();
+
+  /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
+  /// Proben. `false`, wenn Apple Health keines (mehr) hat.
+  @async
+  bool deleteExportedWorkout(String syncIdentifier);
+
   /// Erstellt mit Face ID einen Passkey für die Domain [relyingPartyId].
   /// Null, wenn der Nutzer abbricht.
   @async
@@ -657,10 +675,141 @@ abstract class MobilePlatformApi {
   /// Bricht das Diktat ab und verwirft den Text.
   @async
   void cancelDictation();
+
+  /// Ob eine Apple Watch gekoppelt und die Gainer-Watch-App installiert ist.
+  @async
+  PlatformWatchAvailability readWatchAvailability();
+
+  /// Startet die Watch-App mit einer Workout-Sitzung. [kind] ist `cardio`,
+  /// `strength` oder `measurement`; [activityType] die Cardio-Sportart.
+  /// False, wenn keine Uhr bereit ist.
+  @async
+  bool startWatchWorkout(String kind, String? activityType);
+
+  /// Sendet den Zustand der laufenden Einheit an die Uhr; `idle` beendet
+  /// dort die Workout-Sitzung.
+  @async
+  void updateWatchState(PlatformWatchState state);
+
+  /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
+  @async
+  List<PlatformWatchCommand> takeWatchCommands();
+
+  @async
+  PlatformAuthorizationRequestResult requestHeartRateVariabilityAuthorization();
+
+  /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
+  @async
+  PlatformHeartRateVariability? readLatestHeartRateVariability(
+    int sinceUtcEpochMilliseconds,
+  );
 }
 
 @FlutterApi()
 abstract class MobileRouteFlutterApi {
   @async
   void dispatchRoute(PlatformRoute route);
+}
+
+/// Meldet neue Befehle der Uhr; Dart holt sie mit `takeWatchCommands`.
+@FlutterApi()
+abstract class MobileWatchFlutterApi {
+  @async
+  void watchCommandsAvailable();
+}
+
+/// Apple Watch für Gainer: gekoppelt, Watch-App installiert, gerade erreichbar.
+class PlatformWatchAvailability {
+  const PlatformWatchAvailability({
+    required this.supported,
+    required this.paired,
+    required this.appInstalled,
+    required this.reachable,
+  });
+
+  final bool supported;
+  final bool paired;
+  final bool appInstalled;
+  final bool reachable;
+}
+
+/// Pulszone für die Anzeige auf der Uhr.
+class PlatformWatchZone {
+  const PlatformWatchZone({
+    required this.number,
+    required this.lowerBpm,
+    required this.upperBpm,
+  });
+
+  final int number;
+  final int lowerBpm;
+  final int upperBpm;
+}
+
+/// Zustand der laufenden iPhone-Einheit, den die Uhr spiegelt.
+class PlatformWatchState {
+  const PlatformWatchState({
+    required this.kind,
+    required this.canCompleteSet,
+    this.sessionId,
+    this.title,
+    this.startedAtUtcEpochMilliseconds,
+    this.zones,
+    this.exerciseName,
+    this.setLabel,
+    this.targetText,
+    this.setId,
+    this.restEndsAtUtcEpochMilliseconds,
+    this.restRemainingSeconds,
+  });
+
+  /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
+  final String kind;
+  final String? sessionId;
+  final String? title;
+  final int? startedAtUtcEpochMilliseconds;
+  final List<PlatformWatchZone>? zones;
+  final String? exerciseName;
+
+  /// Satzposition, z. B. „Satz 2 von 4“.
+  final String? setLabel;
+
+  /// Zielwert aus den Vorwerten, z. B. „80 kg × 8“.
+  final String? targetText;
+
+  /// Nächster offener Satz; „Satz erledigt“ bezieht sich auf ihn.
+  final String? setId;
+
+  /// True, wenn Vorwerte den nächsten offenen Satz vollständig machen.
+  final bool canCompleteSet;
+
+  /// Ende des laufenden Pausentimers.
+  final int? restEndsAtUtcEpochMilliseconds;
+
+  /// Restzeit eines angehaltenen Pausentimers.
+  final int? restRemainingSeconds;
+}
+
+/// Befehl der Uhr: `completeSet` oder `end` für die Einheit [sessionId].
+class PlatformWatchCommand {
+  const PlatformWatchCommand({
+    required this.type,
+    required this.sessionId,
+    this.setId,
+  });
+
+  final String type;
+  final String sessionId;
+  final String? setId;
+}
+
+/// Jüngster HRV-Wert (SDNN) aus Apple Health.
+class PlatformHeartRateVariability {
+  const PlatformHeartRateVariability({
+    required this.sdnnMs,
+    required this.endedAtUtcEpochMilliseconds,
+  });
+
+  final double sdnnMs;
+  final int endedAtUtcEpochMilliseconds;
 }

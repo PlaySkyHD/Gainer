@@ -720,12 +720,52 @@ function Assert-IosBuildPrerequisites {
     Write-Information ($xcodeVersion -join "`n") -InformationAction Continue
 }
 
+function Get-BootedSimulatorIdForBuild {
+    # The embedded watchOS companion app makes Flutter require a simulator device ID for the build.
+    if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
+        throw "Missing simulator boot record '$simulatorStatePath'; run SimulatorBoot before IosBuild."
+    }
+    $simulatorState = Get-Content -LiteralPath $simulatorStatePath -Raw | ConvertFrom-Json
+    if ($simulatorState.runToken -ne $runToken) {
+        throw "Simulator boot record is stale for this workflow run (expected token '$runToken')."
+    }
+    $simulatorId = [string]$simulatorState.simulatorId
+    if ($simulatorId -notmatch '^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$') {
+        throw "Simulator boot record has an invalid simulator ID '$simulatorId'."
+    }
+    return $simulatorId
+}
+
+function Assert-EmbeddedWatchApp {
+    $runnerInfoPlist = Join-Path $mobileRoot 'build/ios/iphonesimulator/Runner.app/Info.plist'
+    $watchInfoPlist = Join-Path $mobileRoot 'build/ios/iphonesimulator/Runner.app/Watch/GainerWatch.app/Info.plist'
+    if (-not (Test-Path -LiteralPath $watchInfoPlist -PathType Leaf)) {
+        throw "Embedded watch app Info.plist is missing: '$watchInfoPlist'."
+    }
+    Invoke-Checked '/usr/bin/plutil' @('-lint', $watchInfoPlist)
+    $isWatchApp = (& /usr/libexec/PlistBuddy -c 'Print :WKApplication' $watchInfoPlist | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $isWatchApp -ne 'true') {
+        throw "Embedded watch app is not a watchOS app (WKApplication '$isWatchApp')."
+    }
+    $runnerBundleId = (& /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $runnerInfoPlist | Out-String).Trim()
+    $companionId = (& /usr/libexec/PlistBuddy -c 'Print :WKCompanionAppBundleIdentifier' $watchInfoPlist | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $companionId -ne $runnerBundleId) {
+        throw "Embedded watch app names companion '$companionId' instead of '$runnerBundleId'."
+    }
+    $watchBundleId = (& /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $watchInfoPlist | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $watchBundleId -ne "$runnerBundleId.watchkitapp") {
+        throw "Embedded watch app has bundle identifier '$watchBundleId'; expected '$runnerBundleId.watchkitapp'."
+    }
+}
+
 function Invoke-IosBuildPhase {
     Assert-PinnedFlutter
     Assert-IosBuildPrerequisites
+    $simulatorId = Get-BootedSimulatorIdForBuild
     Push-Location $mobileRoot
     try {
-        Invoke-Checked $flutterCommand @('build', 'ios', '--simulator', '--no-codesign')
+        Invoke-Checked $flutterCommand @('-d', $simulatorId, 'build', 'ios', '--simulator', '--no-codesign')
+        Assert-EmbeddedWatchApp
         $widgetInfoPlist = Join-Path $mobileRoot 'build/ios/iphonesimulator/Runner.app/PlugIns/WidgetExtension.appex/Info.plist'
         if (-not (Test-Path -LiteralPath $widgetInfoPlist -PathType Leaf)) {
             throw "Built Widget extension Info.plist is missing: '$widgetInfoPlist'."
@@ -1178,7 +1218,8 @@ if ($Phase -eq 'All') {
         Invoke-Phase $phaseName $phaseMap[$phaseName]
     }
     if ($BuildIosSimulator) {
-        foreach ($phaseName in @('IosBuild', 'SimulatorBoot', 'SimulatorReady', 'NativeTests', 'UiCapture')) {
+        # Boot first: the build of the app with its watch companion targets the booted simulator.
+        foreach ($phaseName in @('SimulatorBoot', 'IosBuild', 'SimulatorReady', 'NativeTests', 'UiCapture')) {
             Invoke-Phase $phaseName $phaseMap[$phaseName]
         }
     }

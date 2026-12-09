@@ -102,6 +102,47 @@ void main() {
     expect(activeWorkout.hasActiveWorkout, isFalse);
   });
 
+  test(
+    'Beenden meldet Apple Health; ein Fehler dort bricht nicht ab',
+    () async {
+      final model = viewModel();
+      addTearDown(model.dispose);
+      await model.load();
+      var calls = 0;
+      activeWorkout.onWorkoutFinished = () async {
+        calls++;
+        throw StateError('Apple Health antwortet nicht');
+      };
+
+      harness.now = DateTime.utc(2026, 10, 17, 9);
+      final outcome = await model.requestFinish();
+
+      await pumpEventQueue();
+      expect(outcome, WorkoutFinishOutcome.finished);
+      expect(calls, 1);
+      expect(
+        (await repository.readWorkout(workoutId))?.endedAtUtc,
+        DateTime.utc(2026, 10, 17, 9),
+      );
+    },
+  );
+
+  test('Ein gescheitertes Beenden meldet Apple Health nichts', () async {
+    final model = viewModel();
+    addTearDown(model.dispose);
+    await model.load();
+    var calls = 0;
+    activeWorkout.onWorkoutFinished = () async => calls++;
+    await model.edit((w) => w.copyWith(title: 'Push D'));
+    repository.failSaves = true;
+    await model.edit((w) => w.copyWith(title: 'Push E'));
+
+    final outcome = await model.requestFinish();
+
+    expect(outcome, WorkoutFinishOutcome.failed);
+    expect(calls, 0);
+  });
+
   group('Aufwärmhinweis', () {
     const previous = [LoggedSet(setId: 'p1', weightKg: 40, repetitions: 8)];
 

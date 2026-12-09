@@ -25,8 +25,9 @@ Future<void> openHrvMeasurement(BuildContext context, CardioFeature feature) {
   );
 }
 
-/// Geführte Ruhemessung mit Pulsgurt: 30 s Einschwingen, dann 1 bis 5 min
-/// Messung. Ergebnis ist Ruhepuls (Median) und HRV (RMSSD) für den Check-in.
+/// Geführte Ruhemessung mit Pulsgurt oder Apple Watch: 30 s Einschwingen,
+/// dann 1 bis 5 min Messung. Ergebnis ist Ruhepuls (Median) und HRV für den
+/// Check-in: RMSSD vom Gurt bzw. der jüngste SDNN-Wert der Apple Watch.
 class HrvMeasurementScreen extends StatefulWidget {
   const HrvMeasurementScreen({
     required this.feature,
@@ -135,14 +136,18 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
     } else {
       GainerHaptics.warning();
     }
+    gainerAnnounce(context, _resultAnnouncement(result));
+  }
+
+  static String _resultAnnouncement(RestingMeasurement result) {
     final rate = result.restingHeartRateBpm;
-    final hrv = result.rmssdMs;
-    gainerAnnounce(
-      context,
-      result.isStorable && rate != null && hrv != null
-          ? 'Messung fertig. Ruhepuls ${formatBpm(rate)}, HRV $hrv ms.'
-          : 'Messung fertig. Aus dieser Messung lässt sich kein Wert ableiten.',
-    );
+    final hrv = result.hrvMs;
+    if (!result.isStorable || rate == null) {
+      return 'Messung fertig. Aus dieser Messung lässt sich kein Wert ableiten.';
+    }
+    return hrv == null
+        ? 'Messung fertig. Ruhepuls ${formatBpm(rate)}.'
+        : 'Messung fertig. Ruhepuls ${formatBpm(rate)}, HRV $hrv ms.';
   }
 
   /// Läuft eine Messung oder liegt ein ungesichertes Ergebnis vor, würde
@@ -470,6 +475,48 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
     ];
   }
 
+  /// Hinweis zur HRV der Apple Watch: SDNN ist mit RMSSD vom Gurt nicht
+  /// direkt vergleichbar; ohne Wert bleibt die HRV des Check-ins.
+  static String _watchHrvNote(RestingMeasurement result) =>
+      result.sdnnMs == null
+      ? 'Die Apple Watch hat in den letzten 24 Stunden keine HRV gemessen. '
+            'Gespeichert wird nur der Ruhepuls; eine HRV im Check-in bleibt.'
+      : 'Die HRV stammt von der Apple Watch (SDNN) und ist mit der HRV vom '
+            'Gurt (RMSSD) nicht direkt vergleichbar.';
+
+  static String? _resultFooter(RestingMeasurement result) {
+    if (!result.isStorable) {
+      return 'Aus dieser Messung lässt sich kein Wert ableiten: Es gab zu '
+          'wenige gültige Herzschläge oder der Puls lag außerhalb von '
+          '25 bis 150 bpm. Wiederhole die Messung in Ruhe.';
+    }
+    return result.method == RestingHrvMethod.sdnn
+        ? _watchHrvNote(result)
+        : null;
+  }
+
+  /// HRV der Uhr (SDNN) bzw. des Gurts (RMSSD) mit verworfenen Schlägen.
+  static List<Widget> _hrvRows(RestingMeasurement result) =>
+      switch (result.method) {
+        RestingHrvMethod.sdnn => [
+          GainerListRow(
+            key: const ValueKey('hrv-sdnn'),
+            title: 'HRV (SDNN, Apple Watch)',
+            value: result.sdnnMs == null ? '–' : '${result.sdnnMs} ms',
+          ),
+        ],
+        RestingHrvMethod.rmssd => [
+          GainerListRow(
+            title: 'HRV (RMSSD)',
+            value: result.rmssdMs == null ? '–' : '${result.rmssdMs} ms',
+          ),
+          GainerListRow(
+            title: 'Verworfene Schläge',
+            value: formatPercent(result.artifactRatio),
+          ),
+        ],
+      };
+
   List<Widget> _result(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final controller = _controller;
@@ -479,11 +526,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
     return [
       GainerGroupedSection(
         header: 'Ergebnis',
-        footer: storable
-            ? null
-            : 'Aus dieser Messung lässt sich kein Wert ableiten: Es gab zu '
-                  'wenige gültige Herzschläge oder der Puls lag außerhalb von '
-                  '25 bis 150 bpm. Wiederhole die Messung in Ruhe.',
+        footer: _resultFooter(result),
         children: [
           GainerListRow(
             title: 'Ruhepuls',
@@ -491,14 +534,7 @@ class _HrvMeasurementScreenState extends State<HrvMeasurementScreen> {
                 ? '–'
                 : formatBpm(result.restingHeartRateBpm!),
           ),
-          GainerListRow(
-            title: 'HRV (RMSSD)',
-            value: result.rmssdMs == null ? '–' : '${result.rmssdMs} ms',
-          ),
-          GainerListRow(
-            title: 'Verworfene Schläge',
-            value: formatPercent(result.artifactRatio),
-          ),
+          ..._hrvRows(result),
         ],
       ),
       const SizedBox(height: GainerSpacing.l),

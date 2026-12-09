@@ -28,6 +28,7 @@ import 'set_row.dart';
 import 'warmup_settings_sheet.dart';
 import 'workout_block_card.dart';
 import 'workout_elapsed_text.dart';
+import 'workout_heart_rate_text.dart';
 import 'workout_menu_sheet.dart';
 import 'workout_metadata_card.dart';
 import 'workout_summary_screen.dart';
@@ -135,7 +136,34 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_rememberOffset);
-    _viewModel.load().then((_) => _restorePosition());
+    _viewModel.load().then((_) {
+      _attachScreenLink();
+      return _restorePosition();
+    });
+  }
+
+  /// Befehle der Apple Watch für dieses Training.
+  late final WorkoutScreenLink _screenLink = WorkoutScreenLink(
+    workoutId: widget.workoutId,
+    applyPreviousValues: _viewModel.applyPreviousValues,
+    finish: _finishFromWatch,
+  );
+
+  /// „Beenden“ der Uhr. Schließt die App den Fehlwerte-Dialog ohne Wahl, etwa
+  /// beim Nach-vorn-Holen nach der Rückkehr aus dem Hintergrund, bleibt die
+  /// Anfrage vorgemerkt und der Dialog erscheint erneut.
+  Future<void> _finishFromWatch() => _finish(repeatIfDismissed: true);
+
+  /// Nach dem Laden für Befehle der Uhr anmelden. Wartet „Beenden“ der Uhr,
+  /// fragt der Screen jetzt wie beim Tipp auf „Beenden“.
+  void _attachScreenLink() {
+    if (!mounted || !(_viewModel.workout?.isActive ?? false)) return;
+    widget.activeWorkout.attachScreen(_screenLink);
+    if (widget.activeWorkout.takeFinishRequest(widget.workoutId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_finishFromWatch());
+      });
+    }
   }
 
   /// Merkt die Position laufend: Beim Verwerfen des Screens hängt die Liste
@@ -389,6 +417,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
             block.workoutExerciseId,
       });
     }
+    widget.activeWorkout.detachScreen(_screenLink);
     WidgetsBinding.instance.removeObserver(this);
     _observedTimer?.removeListener(_onTimerChanged);
     _scroll.dispose();
@@ -412,13 +441,13 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   /// Fragt bei fehlenden Pflichtwerten nach, beendet dann und zeigt die
   /// Zusammenfassung. „Training fortsetzen“ öffnet das Training wieder.
-  Future<void> _finish() async {
+  Future<void> _finish({bool repeatIfDismissed = false}) async {
     // Ein zweiter Tipp während Rückfrage, Speichern oder Zusammenfassung
     // würde das Training doppelt beenden.
     if (_finishing) return;
     _finishing = true;
     try {
-      await _finishOnce();
+      await _finishOnce(repeatIfDismissed: repeatIfDismissed);
     } finally {
       _finishing = false;
     }
@@ -426,7 +455,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   bool _finishing = false;
 
-  Future<void> _finishOnce() async {
+  Future<void> _finishOnce({required bool repeatIfDismissed}) async {
     var applyPreviousValues = false;
     final missing = _viewModel.missingValues;
     if (missing.count > 0) {
@@ -455,7 +484,15 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
         ],
       );
-      if (!mounted || choice == null) return;
+      if (!mounted) return;
+      if (choice == null) {
+        // Ohne Wahl schließt den Dialog nur die App (er hat keinen
+        // Hintergrund-Abbruch); „Beenden“ der Uhr gilt dann weiter.
+        if (repeatIfDismissed) {
+          widget.activeWorkout.requestFinish(widget.workoutId);
+        }
+        return;
+      }
       if (choice == _FinishChoice.continueTraining) return;
       applyPreviousValues = choice == _FinishChoice.previousValues;
     }
@@ -680,6 +717,24 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// die Trainingszeit in `timer` (Mono); rechts die Gruppe Timer und „…“
   /// und die tonale Kopftaste „Beenden“. Ein beendetes Training zeigt X,
   /// Titel und Datum.
+  /// Laufzeit und, mit verbundener Pulsquelle, der aktuelle Puls.
+  Widget _elapsedWithHeartRate(Workout workout) {
+    final elapsed = WorkoutElapsedText(
+      startedAtUtc: workout.startedAtUtc,
+      now: widget.repository.nowUtc,
+    );
+    final heartRate = widget.activeWorkout.cardio?.session.platform;
+    if (heartRate == null) return elapsed;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        elapsed,
+        const SizedBox(width: GainerSpacing.s),
+        WorkoutHeartRateText(platform: heartRate),
+      ],
+    );
+  }
+
   Widget _header(Workout? workout) {
     final active = workout?.isActive ?? false;
     final timer = workout == null ? null : _restTimerFor(workout);
@@ -703,10 +758,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       title: _titleInContent(workout) ? null : workout?.title ?? '',
       subtitle: switch (workout) {
         null => null,
-        final workout when workout.isActive => WorkoutElapsedText(
-          startedAtUtc: workout.startedAtUtc,
-          now: widget.repository.nowUtc,
-        ),
+        final workout when workout.isActive => _elapsedWithHeartRate(workout),
         // Datumsregel: mit Wochentag („Do., 15. Okt.“).
         final workout => Text(
           formatGermanWeekdayDate(

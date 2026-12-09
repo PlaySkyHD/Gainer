@@ -17,7 +17,7 @@ import 'cardio_zone_bar.dart';
 import 'cardio_zone_fields.dart';
 
 /// Unter dieser Dauer fragt die App, ob die Einheit verworfen werden soll.
-const cardioMinimumSaveDuration = Duration(seconds: 60);
+const cardioMinimumSaveDuration = CardioSessionController.minimumSaveDuration;
 
 /// Öffnet die Live-Ansicht der laufenden Einheit als Vollbild.
 Future<void> openCardioLive(BuildContext context, CardioFeature feature) {
@@ -41,6 +41,7 @@ class CardioLiveScreen extends StatefulWidget {
 class _CardioLiveScreenState extends State<CardioLiveScreen> {
   Timer? _ticker;
   bool _finishing = false;
+  bool _asking = false;
   bool _closing = false;
   String? _error;
 
@@ -108,9 +109,17 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
   );
 
   Future<void> _finish() async {
+    // Die Frage steht schon (Tipp und „Beenden“ der Uhr kurz nacheinander).
+    if (_asking) return;
     final session = widget.feature.session;
     final short = session.elapsed < cardioMinimumSaveDuration;
-    final action = await _askFinish(short, session.elapsed.inSeconds);
+    _asking = true;
+    final _FinishAction? action;
+    try {
+      action = await _askFinish(short, session.elapsed.inSeconds);
+    } finally {
+      _asking = false;
+    }
     if (!mounted || action == null || action == _FinishAction.cancel) return;
     // Eine längere Einheit geht nicht mit einem einzigen Tipp verloren.
     if (action == _FinishAction.discard && !short) {
@@ -199,7 +208,26 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     );
   }
 
+  /// Folgt Änderungen von außen, etwa „Beenden“ auf der Apple Watch: Eine
+  /// kurze Einheit stellt hier die übliche Frage; eine dort gespeicherte
+  /// Einheit zeigt die Erholung und danach die Einheit.
+  void _followExternalChanges(CardioSessionController session) {
+    final recovery = session.recovery;
+    if (_savedId == null &&
+        !session.isRunning &&
+        recovery != null &&
+        !_finishing) {
+      _savedId = recovery.sessionId;
+    }
+    if (session.takeFinishRequest() && !_finishing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_finishing) unawaited(_finish());
+      });
+    }
+  }
+
   void _closeWhenDone(BuildContext context, CardioSessionController session) {
+    _followExternalChanges(session);
     final savedId = _savedId;
     if (savedId != null && !session.isRecovering && !_closing) {
       // Erholung beendet oder übersprungen: weiter zur Einheit.

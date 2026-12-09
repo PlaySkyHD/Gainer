@@ -1,0 +1,263 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/services/native/watch_session_coordinator.dart';
+import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
+
+import '../../../integration_test/ui_design_fixture.dart'
+    show UiDesignFixture, createUiDesignFixture;
+import '../../support/fake_watch_platform.dart';
+import '../cardio/cardio_test_support.dart'
+    show CardioHarness, FakeHeartRate, phoneSize;
+import 'training_test_support.dart';
+
+const _askTitle = 'Training beenden?';
+
+WorkoutBlock _bench(List<LoggedSet> sets) => WorkoutBlock(
+  workoutExerciseId: 'bench',
+  sourceExerciseId: 'source-bench',
+  exerciseNameSnapshot: 'Bankdrücken',
+  exerciseTypeSnapshot: ExerciseKind.strength,
+  sets: sets,
+);
+
+/// „Beenden“ der Apple Watch im echten Trainingsscreen unter der echten Shell:
+/// Die Shell öffnet bzw. holt den Screen nach vorn, der Screen fragt nach
+/// fehlenden Werten wie beim Tipp auf „Beenden“.
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  group('Beenden von der Uhr mit Shell', () {
+    late UiDesignFixture fixture;
+    late FakeWatchPlatform watch;
+    late WatchSessionCoordinator coordinator;
+    late Workout workout;
+
+    Future<void> setUpShell(WidgetTester tester) async {
+      phoneSize(tester);
+      final created = await tester.runAsync(createUiDesignFixture);
+      if (created == null) throw StateError('Fixture fehlt.');
+      fixture = created;
+      final account = fixture.account;
+      workout = (await tester.runAsync(() async {
+        final started = await account.training.startEmpty(title: 'Push B');
+        final saved = await account.training.saveWorkout(
+          started.copyWith(
+            exercises: [
+              _bench(const [
+                LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
+                LoggedSet(setId: 's2'),
+              ]),
+            ],
+          ),
+        );
+        await account.activeWorkout.load();
+        return saved;
+      }))!;
+      watch = FakeWatchPlatform();
+      coordinator = WatchSessionCoordinator(
+        platform: watch,
+        cardio: account.cardioSession,
+        activeWorkout: account.activeWorkout,
+        training: account.training,
+        heartRate: FakeHeartRate(),
+        readZones: () async => const [],
+        isSessionActive: () => true,
+        openCardio: fixture.controller.shell.requestOpenCardio,
+        openWorkout: fixture.controller.shell.requestOpenWorkout,
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _settleDispose(tester, coordinator);
+        await tester.runAsync(fixture.dispose);
+      });
+      await tester.pumpWidget(fixture.app(GainerTheme.light));
+      await settle(tester);
+      coordinator.activate();
+      await tester.runAsync(coordinator.settle);
+    }
+
+    Future<void> openWorkout(WidgetTester tester) async {
+      fixture.controller.shell.requestOpenWorkout(workout.workoutId);
+      await settle(tester);
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+    }
+
+    /// „Beenden“ trifft von der Uhr ein und wird ausgeführt.
+    Future<void> endFromWatch(WidgetTester tester) async {
+      watch.queued.add(
+        WatchCommand(type: WatchCommandType.end, sessionId: workout.workoutId),
+      );
+      await tester.runAsync(coordinator.drainCommands);
+      await settle(tester);
+    }
+
+    testWidgets('offener Screen mit Fehlwerten: die Rückfrage bleibt stehen '
+        'und beendet', (tester) async {
+      await setUpShell(tester);
+      await openWorkout(tester);
+
+      await endFromWatch(tester);
+      expect(find.text(_askTitle), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(find.text(_askTitle), findsOneWidget);
+
+      await tester.tap(find.text('Ohne Werte beenden'));
+      await settle(tester);
+      final active = await tester.runAsync(
+        fixture.account.training.readActiveWorkout,
+      );
+      expect(active, isNull);
+    });
+
+    testWidgets('geschlossener Screen mit Fehlwerten: der Screen öffnet sich '
+        'und fragt', (tester) async {
+      await setUpShell(tester);
+      expect(find.byType(WorkoutScreen), findsNothing);
+
+      await endFromWatch(tester);
+
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(find.text(_askTitle), findsOneWidget);
+      await tester.tap(find.text('Weitertrainieren'));
+      await settle(tester);
+      expect(find.text(_askTitle), findsNothing);
+      final active = await tester.runAsync(
+        fixture.account.training.readActiveWorkout,
+      );
+      expect(active, isNotNull);
+    });
+
+    testWidgets('Rückkehr aus dem Hintergrund über die Live Activity verliert '
+        'die Rückfrage nicht', (tester) async {
+      await setUpShell(tester);
+      await openWorkout(tester);
+      _moveLifecycle(tester, const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
+      await endFromWatch(tester);
+
+      // Die Live Activity holt das Training nach vorn und schließt dabei
+      // alles darüber, auch den Dialog.
+      _moveLifecycle(tester, const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      fixture.controller.shell.requestOpenWorkout(workout.workoutId);
+      await settle(tester);
+
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(find.text(_askTitle), findsOneWidget);
+    });
+
+    testWidgets('Weitertrainieren merkt kein Beenden vor', (tester) async {
+      await setUpShell(tester);
+      await openWorkout(tester);
+      await endFromWatch(tester);
+      await tester.tap(find.text('Weitertrainieren'));
+      await settle(tester);
+
+      fixture.controller.shell.requestOpenWorkout(workout.workoutId);
+      await settle(tester);
+      expect(find.text(_askTitle), findsNothing);
+    });
+  });
+
+  group('Puls im Kopf des laufenden Trainings', () {
+    late TrainingHarness training;
+    late CardioHarness cardio;
+    late ActiveWorkoutController active;
+
+    setUp(() async {
+      training = await TrainingHarness.create(now: DateTime.now().toUtc());
+      cardio = await CardioHarness.create(now: DateTime.now().toUtc());
+      active = ActiveWorkoutController(training.repository)
+        ..cardio = cardio.feature;
+    });
+
+    tearDown(() async {
+      active.dispose();
+      await cardio.dispose();
+      await training.dispose();
+    });
+
+    Future<void> open(WidgetTester tester) async {
+      phoneSize(tester);
+      final workout = await tester.runAsync(() async {
+        final started = await training.repository.startEmpty(title: 'Push B');
+        await active.load();
+        return started;
+      });
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: WorkoutScreen(
+            repository: training.repository,
+            activeWorkout: active,
+            workoutId: workout!.workoutId,
+          ),
+        ),
+      );
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('zeigt den Puls der verbundenen Quelle', (tester) async {
+      cardio.platform
+        ..sensorId = appleWatchSensorId
+        ..latestBpm = 128
+        ..latestAt = DateTime.now().toUtc();
+      await open(tester);
+
+      expect(find.byKey(const ValueKey('workout-heart-rate')), findsOneWidget);
+      expect(find.text('128 bpm'), findsOneWidget);
+    });
+
+    testWidgets('ohne verbundene Quelle zeigt der Kopf keinen Puls', (
+      tester,
+    ) async {
+      cardio.platform
+        ..connection = HeartRateConnectionState.idle
+        ..latestBpm = 128
+        ..latestAt = DateTime.now().toUtc();
+      await open(tester);
+
+      expect(find.byKey(const ValueKey('workout-heart-rate')), findsNothing);
+      expect(find.textContaining('bpm'), findsNothing);
+    });
+  });
+}
+
+/// Beendet den Koordinator. Seine Warteschlange kann noch Arbeit aus der
+/// Fake-Zeit des Tests enthalten, die erst mit weiteren Frames fertig wird.
+Future<void> _settleDispose(
+  WidgetTester tester,
+  WatchSessionCoordinator coordinator,
+) async {
+  var done = false;
+  unawaited(coordinator.dispose().whenComplete(() => done = true));
+  for (var i = 0; i < 50 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(done, isTrue, reason: 'Der Koordinator endet.');
+}
+
+/// Wechselt den App-Zustand schrittweise, wie iOS es meldet.
+void _moveLifecycle(WidgetTester tester, List<AppLifecycleState> states) {
+  for (final state in states) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+}

@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -52,6 +53,10 @@ class FakeHeartRate implements HeartRatePlatform {
   var disconnects = 0;
   BluetoothProblem? problem;
   bool hasSensor = true;
+
+  /// Gemerkte Pulsquelle; `apple-watch` wie die Uhr.
+  String sensorId = 'sensor-1';
+  String sensorName = 'Polar H10';
   HeartRateConnectionState connection = HeartRateConnectionState.connected;
   int? latestBpm;
   DateTime? latestAt;
@@ -72,8 +77,8 @@ class FakeHeartRate implements HeartRatePlatform {
     return HeartRateStatus(
       bluetoothState: HeartRateBluetoothState.poweredOn,
       connectionState: connection,
-      sensorId: hasSensor ? 'sensor-1' : null,
-      sensorName: hasSensor ? 'Polar H10' : null,
+      sensorId: hasSensor ? sensorId : null,
+      sensorName: hasSensor ? sensorName : null,
       batteryPercent: 80,
       latestBpm: latestBpm,
       latestAtUtc: latestAt,
@@ -152,6 +157,12 @@ class FakeCardioHealth implements CardioHealthPlatform {
   var exports = 0;
   Object? failure;
 
+  /// Wirft beim Schreiben selbst (auch ohne Berechtigungsanfrage), wenn gesetzt.
+  Object? exportFailure;
+
+  /// Hält den Export an, bis das Future abgeschlossen ist.
+  Future<void>? exportGate;
+
   @override
   Future<void> requestWriteAuthorization() async {
     if (failure != null) throw failure!;
@@ -161,6 +172,8 @@ class FakeCardioHealth implements CardioHealthPlatform {
   Future<WorkoutExportReceipt> exportCardioSession(
     CardioHealthExport export,
   ) async {
+    await exportGate;
+    if (exportFailure case final error?) throw error;
     exports++;
     return WorkoutExportReceipt(
       status: HealthExportStatus.saved,
@@ -247,14 +260,18 @@ class CardioHarness {
 
   set now(DateTime value) => _clock.value = value;
 
+  /// Eine Instanz je Konto wie in der App: Detailansicht und automatisches
+  /// Sichern teilen ihr Änderungssignal.
+  late final CardioHealthExporter healthExporter = CardioHealthExporter(
+    store: store,
+    repository: repository,
+    platform: health,
+  );
+
   CardioFeature get feature => CardioFeature(
     repository: repository,
     session: controller,
-    health: CardioHealthExporter(
-      store: store,
-      repository: repository,
-      platform: health,
-    ),
+    health: healthExporter,
     strava: strava,
   );
 
@@ -263,6 +280,7 @@ class CardioHarness {
   static Future<CardioHarness> create({
     DateTime? now,
     bool personalData = false,
+    WatchPlatform? watch,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(database: database, accountId: accountId);
@@ -285,6 +303,7 @@ class CardioHarness {
       trainingPreferences: TrainingPreferences(store: store),
       autoPoll: false,
       clock: () => clock.value,
+      watchPlatform: watch,
     );
     return CardioHarness._(
       database,

@@ -45,7 +45,7 @@ Rule (Derivation): in high-stress weeks (exams, deadlines, family), expect slowe
 
 ## 4. Readiness data in Gainer
 
-`list_check_ins` holds sleep minutes, resting heart rate and resting HRV (RMSSD). No validated readiness marker (HRV, questionnaires, CK) was found for routine use in gym-goers, and no study gives thresholds for them. Use them as context only:
+`list_check_ins` holds sleep minutes, resting heart rate and resting HRV. HRV is RMSSD from a chest strap or SDNN when the user measured with the Apple Watch; the two are not directly comparable, and the check-in does not say which method a value came from. Read an HRV trend only roughly, especially if the user may have switched between strap and watch. No validated readiness marker (HRV, questionnaires, CK) was found for routine use in gym-goers, and no study gives thresholds for them. Use them as context only:
 
 - Mention a clear pattern the data shows, averaged only over nights with a check-in and with their count ("im Schnitt 5 h 40 min Schlaf an 5 von 7 Tagen mit Eintrag"), and connect it to the user's own report of how they feel. A day without a check-in is missing, not zero sleep.
 - Do not derive a training decision from one HRV or resting-pulse value, and do not read illness from them. If the user is worried about unusual values or feels ill, refer them to a doctor.

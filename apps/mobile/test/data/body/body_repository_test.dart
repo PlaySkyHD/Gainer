@@ -749,6 +749,39 @@ void main() {
       },
     );
 
+    test(
+      'ohne HRV (Apple Watch ohne SDNN) bleibt die vorhandene HRV des Tages',
+      () async {
+        // Wartender Wert ohne Check-in.
+        await repository.recordRestingMeasurement(
+          localDate: '2026-10-11',
+          restingHeartRateBpm: 61,
+          restingHrvMs: 40,
+        );
+        await repository.recordRestingMeasurement(
+          localDate: '2026-10-11',
+          restingHeartRateBpm: 57,
+        );
+        final pending = (await repository.read()).pendingResting.single;
+        expect((pending.restingHeartRateBpm, pending.restingHrvMs), (57, 40));
+
+        // Vorhandener Check-in.
+        await checkIn('2026-10-12');
+        await repository.recordRestingMeasurement(
+          localDate: '2026-10-12',
+          restingHeartRateBpm: 60,
+          restingHrvMs: 48,
+        );
+        final status = await repository.recordRestingMeasurement(
+          localDate: '2026-10-12',
+          restingHeartRateBpm: 56,
+        );
+        expect(status, RestingMeasurementStatus.savedToCheckIn);
+        final value = (await repository.read()).checkIns.single.value;
+        expect((value.restingHeartRateBpm, value.restingHrvMs), (56, 48));
+      },
+    );
+
     test('flushPendingResting überträgt Werte in einen später entstandenen Check-in', () async {
       await repository.recordRestingMeasurement(
         localDate: '2026-10-12',

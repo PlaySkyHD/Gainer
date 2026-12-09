@@ -9,6 +9,7 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 ## Unterstützte Umgebungen
 
 - iOS-App (Flutter) auf iPhone mit aktueller iOS-Version
+- Apple-Watch-App (watchOS 10 oder neuer) als Begleiter der iPhone-App
 - VoiceOver
 - dynamische Schriftgröße (wir testen bis zur doppelten Textgröße)
 - Hell- und Dunkelmodus
@@ -75,6 +76,11 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 
 - Die Live Activity (Training und Cardio) ist in Hell und Dunkel ein dunkles Anzeigefenster: Text 15,25:1, Sekundärtext 7,67:1. Zeiten stehen in SF Mono, die Ansagen sind unverändert. Die Satzquadrate sind für VoiceOver ausgeblendet, die Position steht als Text („Satz 2 von 4“).
 - Das Home-Widget zeigt sein Symbol in Textfarbe. Satzquadrate, Pausenbalken und der Ring der Dynamic Island stehen in Limette (Farbwelt Graphit), auf dem dunklen Fenster mit 14,09:1. Das Startbild hat die Seitenfarbe der Standard-Farbwelt Graphit, im Dunkelmodus gibt es keinen weißen Blitz.
+
+## Apple Watch
+
+- Die Watch-App nutzt SwiftUI-Systemschriften, die mit der Textgröße der Uhr wachsen; nur die große Pulszahl hat eine feste Größe. VoiceOver liest den Puls als ein Element („Puls 128 Schläge pro Minute“), die Zone steht als Text („Zone 3“), nicht nur als Farbe.
+- „Satz erledigt“ und „Beenden“ sind Standard-Schaltflächen. Kann die Uhr einen Satz nicht abhaken, steht stattdessen „Werte am iPhone eintragen“; ist das iPhone nicht erreichbar, sagt die Uhr das.
 
 Die verbindlichen Anforderungen stehen in den fachlichen Specs unter [`openspec/specs`](openspec/specs).
 

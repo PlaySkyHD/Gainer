@@ -33,6 +33,8 @@ final class GainerMobilePlatform: MobilePlatformApi {
     self.heartRateMonitor = NativeHeartRateMonitor(alerts: NativeCardioAlerts(sounds: sounds))
     // Nach einem Prozessende ist die Überwachung weg; eine alte Cardio-Activity soll nicht stehen bleiben.
     Task { [heartRateMonitor] in await heartRateMonitor.endOrphanedLiveActivities() }
+    // Pulswerte der Apple Watch laufen in denselben Monitor wie Gurtwerte.
+    NativeWatchConnectivity.shared.attach(monitor: heartRateMonitor)
   }
 
   func getPlatformHealth() async throws -> PlatformHealthCheck {
@@ -397,6 +399,18 @@ final class GainerMobilePlatform: MobilePlatformApi {
 
   func requestCardioWriteAuthorization() async throws -> PlatformAuthorizationRequestResult {
     try await handleHealthKitErrors { try await health.requestCardioWriteAuthorization() }
+  }
+
+  func workoutWriteAccess() async throws -> PlatformWorkoutWriteAccess {
+    health.workoutWriteAccess()
+  }
+
+  func workoutSyncAuthorizationPending() async throws -> Bool {
+    try await handleHealthKitErrors { try await health.workoutSyncAuthorizationPending() }
+  }
+
+  func deleteExportedWorkout(syncIdentifier: String) async throws -> Bool {
+    try await handleHealthKitErrors { try await health.deleteExportedWorkout(syncIdentifier: syncIdentifier) }
   }
 
   func exportCardioSession(export: PlatformCardioExport) async throws -> PlatformWorkoutExportResult {

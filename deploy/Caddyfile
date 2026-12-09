@@ -120,9 +120,12 @@
             <h2>Apple Health</h2>
             <p>Gainer liest und schreibt Apple-Health-Daten nur, wenn du es in iOS erlaubst. Gainer nutzt deine Apple-Health-Daten für deine Trainings- und Gesundheitsübersicht. Sie werden nicht verkauft und nicht für Werbung genutzt. Wenn du einen KI-Assistenten über MCP verbindest, kann er auch aus Apple Health übernommene Werte abrufen. Deine gespeicherten Daten liegen außerdem auf dem Gainer-Server und in verschlüsselten Backups.</p>
             <ul>
-            <li>Gelesen: Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf, Trainings, Herzfrequenz, aktive Energie sowie Geh-, Lauf- und Raddistanz.</li>
+            <li>Gelesen: Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf, Trainings, Herzfrequenz, Herzfrequenzvariabilität (HRV, nur für die Ruhemessung mit der Apple Watch), aktive Energie sowie Geh-, Lauf- und Raddistanz.</li>
             <li>Geschrieben: Gewicht, Körperfett, fettfreie Masse, Schlaf, Krafttrainings sowie Cardio mit Herzfrequenz, Distanz und Energie.</li>
             </ul>
+
+            <h2>Apple Watch</h2>
+            <p>Mit der Gainer-App auf der Apple Watch misst die Uhr während einer laufenden Einheit deinen Puls und sendet ihn direkt an dein iPhone; dort wird er wie der Puls eines Gurts verarbeitet. Die Uhr zeigt die laufende Einheit und kann sie bedienen. Sie speichert keine Gainer-Daten und legt kein eigenes Training in Apple Health an. Bei der Ruhemessung mit der Uhr übernimmt Gainer den jüngsten HRV-Wert der Apple Watch aus Apple Health der letzten 24 Stunden.</p>
 
             <h2>Empfänger und Drittländer</h2>
             <ul>

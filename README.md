@@ -20,7 +20,8 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 ### Cardio
 
-- Cardio-Einheiten mit Pulsgurt über Bluetooth, Zielzonen, Zonenalarm und Sprachansagen
+- Cardio-Einheiten mit Pulsgurt über Bluetooth oder der Apple Watch als Pulsquelle, Zielzonen, Zonenalarm und Sprachansagen
+- Apple-Watch-App: zeigt Puls, Zone und Dauer einer laufenden Cardio-Einheit bzw. Übung, Satz, Ziel und Pause im Training; „Satz erledigt“ und „Beenden“ steuern die Einheit auf dem iPhone
 - Vorlagen mit Phasen und Aufwärmen, Live Activity während der Einheit
 - HRV-Messung, Fortschrittsdiagramme und Export der Einheiten nach Apple Health
 - Automatischer Import von Lauf-, Geh- und Geräte-Workouts sowie Tagesschritten und aktiver Energie aus Apple Health
@@ -85,7 +86,7 @@ iOS-App (Flutter, Cupertino)              VPS (Docker Compose)
 ## Struktur
 
 ```text
-apps/mobile/                     Flutter-iOS-App, Swift-Code, Widget-Extension
+apps/mobile/                     Flutter-iOS-App, Swift-Code, Widget-Extension, Apple-Watch-App
 src/Gainer.Api/                  HTTP-API, Authentifizierung, Composition Root
 src/Gainer.Core/                 Domänenmodell und Anwendungsfälle
 src/Gainer.Infrastructure/       EF Core, Npgsql, Identity, Sync, OpenAI, Open Food Facts, Strava

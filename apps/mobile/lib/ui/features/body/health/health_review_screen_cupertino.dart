@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../../data/repositories/health/health_activity_importer.dart';
 import '../../../../data/repositories/health/health_review_coordinator.dart';
+import '../../../../data/repositories/health/health_weight_sync.dart';
+import '../../../../data/repositories/health/health_workout_auto_exporter.dart';
 import '../../../../data/services/platform/platform_ports.dart';
 import '../../../../domain/models/body/body_weight_format.dart';
 import '../../../../domain/models/training/training_schedule.dart';
@@ -16,12 +20,21 @@ class HealthReviewScreen extends StatefulWidget {
     required this.viewModel,
     this.clock,
     this.activityImport,
+    this.workoutAutoExport,
+    this.weightImport,
   });
   final HealthReviewViewModel viewModel;
+
+  /// Automatisches Sichern von Trainings; null ohne Apple Health (andere
+  /// Plattformen, Tests).
+  final HealthWorkoutAutoExporter? workoutAutoExport;
 
   /// Automatischer Import von Tagesaktivität und Workouts; null ohne Apple
   /// Health (andere Plattformen, Tests).
   final HealthActivityImporter? activityImport;
+
+  /// Automatische Übernahme des Gewichts; null ohne Apple Health oder Konto.
+  final HealthWeightSync? weightImport;
 
   /// Uhr für „heute“; Tests setzen einen festen Tag. Standard: [DateTime.now].
   final DateTime Function()? clock;
@@ -42,6 +55,25 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   bool _importing = false;
   HealthActivityImportResult? _importResult;
 
+  /// Schalter „Trainings automatisch sichern“; null, solange er lädt.
+  bool? _autoExport;
+
+  /// Schreibzugriff auf Trainings in Apple Health, ohne Dialog gelesen;
+  /// null, solange er lädt.
+  HealthWorkoutWriteAccess? _workoutWriteAccess;
+  // Workout erlaubt, Puls, Distanz oder Energie noch offen: Cardio wartet bis
+  // zur Nachfrage nach dem nächsten Training.
+  bool _samplesPending = false;
+
+  /// Liest den Zugriff nach der Rückkehr aus den iOS-Einstellungen neu.
+  AppLifecycleListener? _lifecycle;
+
+  /// Schalter „Gewicht automatisch übernehmen“; null, solange unbekannt.
+  bool? _weightAutoImport;
+
+  /// Ob der Gewicht-Lesezugriff schon einmal angefragt wurde.
+  bool _weightReadRequested = true;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -56,6 +88,153 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     widget.activityImport?.accessRequested.then((allowed) {
       if (mounted) setState(() => _importAllowed = allowed);
     }, onError: (Object _) {});
+    widget.workoutAutoExport?.setting.isEnabled().then((enabled) {
+      if (mounted) setState(() => _autoExport = enabled);
+    }, onError: (Object _) {});
+    if (widget.workoutAutoExport != null) {
+      _readWorkoutWriteAccess();
+      _lifecycle = AppLifecycleListener(onResume: _readWorkoutWriteAccess);
+    }
+    _readWeightImportState();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  /// Fragt nie nach: der Dialog erscheint erst nach dem nächsten Training.
+  Future<void> _readWorkoutWriteAccess() async {
+    final exporter = widget.workoutAutoExport;
+    if (exporter == null) return;
+    try {
+      final access = await exporter.platform.workoutWriteAccess();
+      final pending =
+          access == HealthWorkoutWriteAccess.authorized &&
+          await exporter.platform.workoutSyncAuthorizationPending();
+      if (!mounted) return;
+      setState(() {
+        _workoutWriteAccess = access;
+        _samplesPending = pending;
+      });
+    } on Object {
+      // Unbekannt: der allgemeine Hinweis bleibt.
+    }
+  }
+
+  Future<void> _readWeightImportState() async {
+    final sync = widget.weightImport;
+    if (sync == null) return;
+    try {
+      final enabled = await sync.enabled;
+      final requested = await sync.accessRequested;
+      if (!mounted) return;
+      setState(() {
+        _weightAutoImport = enabled;
+        _weightReadRequested = requested;
+      });
+    } on Object {
+      // Ohne lesbaren Stand bleibt der Schalter deaktiviert.
+    }
+  }
+
+  /// Schalter der automatischen Gewichtsübernahme. Einschalten fragt den
+  /// Gewicht-Lesezugriff an und übernimmt sofort.
+  Widget _weightAutoImportSection(HealthWeightSync sync) {
+    final enabled = _weightAutoImport;
+    return GainerGroupedSection(
+      footer: _weightAutoImportFooter(),
+      children: [
+        GainerListRow(
+          key: const ValueKey('health-weight-auto-import'),
+          title: 'Gewicht automatisch übernehmen',
+          leadingIcon: CupertinoIcons.arrow_down_circle,
+          trailing: GainerSwitch(
+            value: enabled ?? false,
+            onChanged: enabled == null
+                ? null
+                : (value) => _setWeightAutoImport(sync, value),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _weightAutoImportFooter() {
+    const base =
+        'Beim Öffnen kommen neue Messungen anderer Quellen, etwa einer '
+        'Waage, in deine Check-ins; ein eingegebenes Gewicht bleibt. '
+        'Übernommene Werte werden wie jeder Check-in mit dem '
+        'Gainer-Server synchronisiert.';
+    if (_weightReadRequested || _weightAutoImport != true) return base;
+    return '$base Startet, sobald Gainer einmal nach deinem Gewicht gefragt '
+        'hat: im Check-in oder mit „Gewichte laden“.';
+  }
+
+  Future<void> _setWeightAutoImport(HealthWeightSync sync, bool value) async {
+    setState(() => _weightAutoImport = value);
+    try {
+      await sync.setEnabled(value);
+    } on Object {
+      // Ungespeichert: der gelesene Stand gilt wieder.
+    }
+    await _readWeightImportState();
+  }
+
+  /// Ein Schalter für Krafttraining und Cardio. Die Berechtigung fragt Gainer
+  /// erst nach dem nächsten beendeten Training, nicht hier.
+  Widget _workoutAutoExportSection(HealthWorkoutAutoExporter exporter) =>
+      GainerGroupedSection(
+        header: 'Trainings sichern',
+        footer: _workoutAutoExportFooter(),
+        children: [
+          GainerListRow(
+            key: const ValueKey('health-workout-auto-export'),
+            title: 'Trainings automatisch sichern',
+            leadingIcon: CupertinoIcons.arrow_up_circle,
+            trailing: GainerSwitch(
+              value: _autoExport ?? true,
+              onChanged: _autoExport == null
+                  ? null
+                  : (value) => _setAutoExport(exporter, value),
+            ),
+          ),
+        ],
+      );
+
+  String _workoutAutoExportFooter() {
+    const base =
+        'Beendete Krafttrainings und Cardio-Einheiten gehen von selbst '
+        'nach Apple Health, auch Änderungen und Löschungen.';
+    return switch (_workoutWriteAccess) {
+      HealthWorkoutWriteAccess.notDetermined =>
+        '$base Gainer fragt einmal nach dem nächsten beendeten Training.',
+      HealthWorkoutWriteAccess.authorized when _samplesPending =>
+        '$base Für Puls, Distanz und Energie fragt Gainer einmal nach dem '
+            'nächsten beendeten Training; bis dahin warten Cardio-Einheiten.',
+      HealthWorkoutWriteAccess.denied =>
+        'Apple Health erlaubt Gainer gerade nicht, Trainings zu sichern. '
+            'Erlauben kannst du es in iOS unter '
+            'Health → Datenzugriff & Geräte → Gainer.',
+      HealthWorkoutWriteAccess.authorized || null => base,
+    };
+  }
+
+  Future<void> _setAutoExport(
+    HealthWorkoutAutoExporter exporter,
+    bool enabled,
+  ) async {
+    final previous = _autoExport;
+    setState(() => _autoExport = enabled);
+    try {
+      await exporter.setting.setEnabled(enabled);
+    } on Object {
+      if (mounted) setState(() => _autoExport = previous);
+      return;
+    }
+    // Eingeschaltet: vorhandene Einheiten gleich nachziehen.
+    if (enabled) unawaited(exporter.run());
   }
 
   void _prepare(HealthReviewViewModel vm) =>
@@ -139,6 +318,14 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         children: [
           if (widget.activityImport case final importer?)
             ..._activityImportChildren(context, importer),
+          if (widget.weightImport case final sync?) ...[
+            _weightAutoImportSection(sync),
+            const SizedBox(height: GainerSpacing.m),
+          ],
+          if (widget.workoutAutoExport case final exporter?) ...[
+            _workoutAutoExportSection(exporter),
+            const SizedBox(height: GainerSpacing.m),
+          ],
           _rangeSection(vm),
           ..._weightReviewChildren(context, vm, review),
           ..._statusChildren(context, vm),
@@ -200,7 +387,9 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
 
   Widget _rangeSection(HealthReviewViewModel vm) => GainerGroupedSection(
     header: 'Gewicht übernehmen',
-    footer: 'Gainer liest Apple Health erst, wenn du die Gewichte lädst.',
+    footer:
+        'Für einzelne Werte: Gainer liest Apple Health hier erst, wenn du '
+        'die Gewichte lädst.',
     children: [
       GainerDateRow(
         key: const ValueKey('health-from'),

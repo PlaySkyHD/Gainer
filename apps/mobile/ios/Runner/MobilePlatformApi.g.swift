@@ -200,6 +200,13 @@ enum PlatformHealthWriteStatus: Int, CaseIterable {
   case notAuthorized = 2
 }
 
+/// Schreibrecht für Workouts in Apple Health, ohne nachzufragen gelesen.
+enum PlatformWorkoutWriteAccess: Int, CaseIterable {
+  case notDetermined = 0
+  case denied = 1
+  case authorized = 2
+}
+
 /// Erscheinungsbild der nativen Oberflächen: `unspecified` folgt iOS, `light`
 /// und `dark` erzwingen den Modus (Mehr › Darstellung).
 enum PlatformInterfaceStyle: Int, CaseIterable {
@@ -1293,6 +1300,293 @@ struct PlatformDictationState: Hashable, CustomStringConvertible {
   }
 }
 
+/// Apple Watch für Gainer: gekoppelt, Watch-App installiert, gerade erreichbar.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformWatchAvailability: Hashable, CustomStringConvertible {
+  var supported: Bool
+  var paired: Bool
+  var appInstalled: Bool
+  var reachable: Bool
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformWatchAvailability? {
+    let supported = pigeonVar_list[0] as! Bool
+    let paired = pigeonVar_list[1] as! Bool
+    let appInstalled = pigeonVar_list[2] as! Bool
+    let reachable = pigeonVar_list[3] as! Bool
+
+    return PlatformWatchAvailability(
+      supported: supported,
+      paired: paired,
+      appInstalled: appInstalled,
+      reachable: reachable
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      supported,
+      paired,
+      appInstalled,
+      reachable,
+    ]
+  }
+  static func == (lhs: PlatformWatchAvailability, rhs: PlatformWatchAvailability) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.supported, rhs.supported) && MobilePlatformApiPigeonInternal.deepEquals(lhs.paired, rhs.paired) && MobilePlatformApiPigeonInternal.deepEquals(lhs.appInstalled, rhs.appInstalled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.reachable, rhs.reachable)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformWatchAvailability")
+    MobilePlatformApiPigeonInternal.deepHash(value: supported, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: paired, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: appInstalled, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: reachable, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformWatchAvailability(supported: \(String(describing: supported)), paired: \(String(describing: paired)), appInstalled: \(String(describing: appInstalled)), reachable: \(String(describing: reachable)))"
+  }
+}
+
+/// Pulszone für die Anzeige auf der Uhr.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformWatchZone: Hashable, CustomStringConvertible {
+  var number: Int64
+  var lowerBpm: Int64
+  var upperBpm: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformWatchZone? {
+    let number = pigeonVar_list[0] as! Int64
+    let lowerBpm = pigeonVar_list[1] as! Int64
+    let upperBpm = pigeonVar_list[2] as! Int64
+
+    return PlatformWatchZone(
+      number: number,
+      lowerBpm: lowerBpm,
+      upperBpm: upperBpm
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      number,
+      lowerBpm,
+      upperBpm,
+    ]
+  }
+  static func == (lhs: PlatformWatchZone, rhs: PlatformWatchZone) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.number, rhs.number) && MobilePlatformApiPigeonInternal.deepEquals(lhs.lowerBpm, rhs.lowerBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.upperBpm, rhs.upperBpm)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformWatchZone")
+    MobilePlatformApiPigeonInternal.deepHash(value: number, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: lowerBpm, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: upperBpm, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformWatchZone(number: \(String(describing: number)), lowerBpm: \(String(describing: lowerBpm)), upperBpm: \(String(describing: upperBpm)))"
+  }
+}
+
+/// Zustand der laufenden iPhone-Einheit, den die Uhr spiegelt.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformWatchState: Hashable, CustomStringConvertible {
+  /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
+  var kind: String
+  var sessionId: String? = nil
+  var title: String? = nil
+  var startedAtUtcEpochMilliseconds: Int64? = nil
+  var zones: [PlatformWatchZone]? = nil
+  var exerciseName: String? = nil
+  /// Satzposition, z. B. „Satz 2 von 4“.
+  var setLabel: String? = nil
+  /// Zielwert aus den Vorwerten, z. B. „80 kg × 8“.
+  var targetText: String? = nil
+  /// Nächster offener Satz; „Satz erledigt“ bezieht sich auf ihn.
+  var setId: String? = nil
+  /// True, wenn Vorwerte den nächsten offenen Satz vollständig machen.
+  var canCompleteSet: Bool
+  /// Ende des laufenden Pausentimers.
+  var restEndsAtUtcEpochMilliseconds: Int64? = nil
+  /// Restzeit eines angehaltenen Pausentimers.
+  var restRemainingSeconds: Int64? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformWatchState? {
+    let kind = pigeonVar_list[0] as! String
+    let sessionId: String? = nilOrValue(pigeonVar_list[1])
+    let title: String? = nilOrValue(pigeonVar_list[2])
+    let startedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[3])
+    let zones: [PlatformWatchZone]? = nilOrValue(pigeonVar_list[4])
+    let exerciseName: String? = nilOrValue(pigeonVar_list[5])
+    let setLabel: String? = nilOrValue(pigeonVar_list[6])
+    let targetText: String? = nilOrValue(pigeonVar_list[7])
+    let setId: String? = nilOrValue(pigeonVar_list[8])
+    let canCompleteSet = pigeonVar_list[9] as! Bool
+    let restEndsAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[10])
+    let restRemainingSeconds: Int64? = nilOrValue(pigeonVar_list[11])
+
+    return PlatformWatchState(
+      kind: kind,
+      sessionId: sessionId,
+      title: title,
+      startedAtUtcEpochMilliseconds: startedAtUtcEpochMilliseconds,
+      zones: zones,
+      exerciseName: exerciseName,
+      setLabel: setLabel,
+      targetText: targetText,
+      setId: setId,
+      canCompleteSet: canCompleteSet,
+      restEndsAtUtcEpochMilliseconds: restEndsAtUtcEpochMilliseconds,
+      restRemainingSeconds: restRemainingSeconds
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      kind,
+      sessionId,
+      title,
+      startedAtUtcEpochMilliseconds,
+      zones,
+      exerciseName,
+      setLabel,
+      targetText,
+      setId,
+      canCompleteSet,
+      restEndsAtUtcEpochMilliseconds,
+      restRemainingSeconds,
+    ]
+  }
+  static func == (lhs: PlatformWatchState, rhs: PlatformWatchState) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zones, rhs.zones) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseName, rhs.exerciseName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setLabel, rhs.setLabel) && MobilePlatformApiPigeonInternal.deepEquals(lhs.targetText, rhs.targetText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.canCompleteSet, rhs.canCompleteSet) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restEndsAtUtcEpochMilliseconds, rhs.restEndsAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restRemainingSeconds, rhs.restRemainingSeconds)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformWatchState")
+    MobilePlatformApiPigeonInternal.deepHash(value: kind, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: sessionId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: title, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: startedAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: zones, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: exerciseName, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setLabel, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: targetText, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: canCompleteSet, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: restEndsAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: restRemainingSeconds, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformWatchState(kind: \(String(describing: kind)), sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), zones: \(String(describing: zones)), exerciseName: \(String(describing: exerciseName)), setLabel: \(String(describing: setLabel)), targetText: \(String(describing: targetText)), setId: \(String(describing: setId)), canCompleteSet: \(String(describing: canCompleteSet)), restEndsAtUtcEpochMilliseconds: \(String(describing: restEndsAtUtcEpochMilliseconds)), restRemainingSeconds: \(String(describing: restRemainingSeconds)))"
+  }
+}
+
+/// Befehl der Uhr: `completeSet` oder `end` für die Einheit [sessionId].
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformWatchCommand: Hashable, CustomStringConvertible {
+  var type: String
+  var sessionId: String
+  var setId: String? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformWatchCommand? {
+    let type = pigeonVar_list[0] as! String
+    let sessionId = pigeonVar_list[1] as! String
+    let setId: String? = nilOrValue(pigeonVar_list[2])
+
+    return PlatformWatchCommand(
+      type: type,
+      sessionId: sessionId,
+      setId: setId
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      type,
+      sessionId,
+      setId,
+    ]
+  }
+  static func == (lhs: PlatformWatchCommand, rhs: PlatformWatchCommand) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.type, rhs.type) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformWatchCommand")
+    MobilePlatformApiPigeonInternal.deepHash(value: type, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: sessionId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setId, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformWatchCommand(type: \(String(describing: type)), sessionId: \(String(describing: sessionId)), setId: \(String(describing: setId)))"
+  }
+}
+
+/// Jüngster HRV-Wert (SDNN) aus Apple Health.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformHeartRateVariability: Hashable, CustomStringConvertible {
+  var sdnnMs: Double
+  var endedAtUtcEpochMilliseconds: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformHeartRateVariability? {
+    let sdnnMs = pigeonVar_list[0] as! Double
+    let endedAtUtcEpochMilliseconds = pigeonVar_list[1] as! Int64
+
+    return PlatformHeartRateVariability(
+      sdnnMs: sdnnMs,
+      endedAtUtcEpochMilliseconds: endedAtUtcEpochMilliseconds
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      sdnnMs,
+      endedAtUtcEpochMilliseconds,
+    ]
+  }
+  static func == (lhs: PlatformHeartRateVariability, rhs: PlatformHeartRateVariability) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.sdnnMs, rhs.sdnnMs) && MobilePlatformApiPigeonInternal.deepEquals(lhs.endedAtUtcEpochMilliseconds, rhs.endedAtUtcEpochMilliseconds)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformHeartRateVariability")
+    MobilePlatformApiPigeonInternal.deepHash(value: sdnnMs, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: endedAtUtcEpochMilliseconds, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformHeartRateVariability(sdnnMs: \(String(describing: sdnnMs)), endedAtUtcEpochMilliseconds: \(String(describing: endedAtUtcEpochMilliseconds)))"
+  }
+}
+
 private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -1311,45 +1605,61 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
     case 131:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return PlatformInterfaceStyle(rawValue: enumResultAsInt)
+        return PlatformWorkoutWriteAccess(rawValue: enumResultAsInt)
       }
       return nil
     case 132:
-      return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return PlatformInterfaceStyle(rawValue: enumResultAsInt)
+      }
+      return nil
     case 133:
-      return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
+      return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
     case 134:
-      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
+      return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
     case 135:
-      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
+      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
     case 136:
-      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
+      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
     case 137:
-      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
+      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
     case 138:
-      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
+      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
     case 139:
-      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
     case 140:
-      return PlatformRoute.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
     case 141:
-      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
+      return PlatformRoute.fromList(self.readValue() as! [Any?])
     case 142:
-      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
     case 143:
-      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
     case 144:
-      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
+      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
     case 145:
-      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
     case 146:
-      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
     case 147:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 148:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 149:
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+    case 150:
       return PlatformDictationState.fromList(self.readValue() as! [Any?])
+    case 151:
+      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
+    case 152:
+      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
+    case 153:
+      return PlatformWatchState.fromList(self.readValue() as! [Any?])
+    case 154:
+      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+    case 155:
+      return PlatformHeartRateVariability.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -1364,62 +1674,80 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformHealthWriteStatus {
       super.writeByte(130)
       super.writeValue(value.rawValue)
-    } else if let value = value as? PlatformInterfaceStyle {
+    } else if let value = value as? PlatformWorkoutWriteAccess {
       super.writeByte(131)
       super.writeValue(value.rawValue)
-    } else if let value = value as? PlatformHealthCheck {
+    } else if let value = value as? PlatformInterfaceStyle {
       super.writeByte(132)
-      super.writeValue(value.toList())
-    } else if let value = value as? PlatformCapturedImage {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? PlatformHealthCheck {
       super.writeByte(133)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyMassSample {
+    } else if let value = value as? PlatformCapturedImage {
       super.writeByte(134)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyCompositionSample {
+    } else if let value = value as? PlatformBodyMassSample {
       super.writeByte(135)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformSleepWindow {
+    } else if let value = value as? PlatformBodyCompositionSample {
       super.writeByte(136)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWorkoutExportResult {
+    } else if let value = value as? PlatformSleepWindow {
       super.writeByte(137)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityDetail {
+    } else if let value = value as? PlatformWorkoutExportResult {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityState {
+    } else if let value = value as? PlatformLiveActivityDetail {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformRoute {
+    } else if let value = value as? PlatformLiveActivityState {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSensor {
+    } else if let value = value as? PlatformRoute {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSample {
+    } else if let value = value as? PlatformHeartRateSensor {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioPhase {
+    } else if let value = value as? PlatformHeartRateSample {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioMonitoringConfig {
+    } else if let value = value as? PlatformCardioPhase {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateStatus {
+    } else if let value = value as? PlatformCardioMonitoringConfig {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioExport {
+    } else if let value = value as? PlatformHeartRateStatus {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformCardioExport {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(149)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformDictationState {
+      super.writeByte(150)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformWatchAvailability {
+      super.writeByte(151)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformWatchZone {
+      super.writeByte(152)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformWatchState {
+      super.writeByte(153)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformWatchCommand {
+      super.writeByte(154)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformHeartRateVariability {
+      super.writeByte(155)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1528,6 +1856,15 @@ protocol MobilePlatformApi {
   func stopCardioMonitoring(sessionId: String) async throws
   func requestCardioWriteAuthorization() async throws -> PlatformAuthorizationRequestResult
   func exportCardioSession(export: PlatformCardioExport) async throws -> PlatformWorkoutExportResult
+  /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
+  func workoutWriteAccess() async throws -> PlatformWorkoutWriteAccess
+  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
+  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
+  /// Dialog.
+  func workoutSyncAuthorizationPending() async throws -> Bool
+  /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
+  /// Proben. `false`, wenn Apple Health keines (mehr) hat.
+  func deleteExportedWorkout(syncIdentifier: String) async throws -> Bool
   /// Erstellt mit Face ID einen Passkey für die Domain [relyingPartyId].
   /// Null, wenn der Nutzer abbricht.
   func createPasskey(relyingPartyId: String, challenge: FlutterStandardTypedData, userId: FlutterStandardTypedData, userName: String) async throws -> PlatformPasskeyRegistration?
@@ -1547,6 +1884,20 @@ protocol MobilePlatformApi {
   func stopDictation() async throws
   /// Bricht das Diktat ab und verwirft den Text.
   func cancelDictation() async throws
+  /// Ob eine Apple Watch gekoppelt und die Gainer-Watch-App installiert ist.
+  func readWatchAvailability() async throws -> PlatformWatchAvailability
+  /// Startet die Watch-App mit einer Workout-Sitzung. [kind] ist `cardio`,
+  /// `strength` oder `measurement`; [activityType] die Cardio-Sportart.
+  /// False, wenn keine Uhr bereit ist.
+  func startWatchWorkout(kind: String, activityType: String?) async throws -> Bool
+  /// Sendet den Zustand der laufenden Einheit an die Uhr; `idle` beendet
+  /// dort die Workout-Sitzung.
+  func updateWatchState(state: PlatformWatchState) async throws
+  /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
+  func takeWatchCommands() async throws -> [PlatformWatchCommand]
+  func requestHeartRateVariabilityAuthorization() async throws -> PlatformAuthorizationRequestResult
+  /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
+  func readLatestHeartRateVariability(sinceUtcEpochMilliseconds: Int64) async throws -> PlatformHeartRateVariability?
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -2465,6 +2816,59 @@ class MobilePlatformApiSetup {
     } else {
       exportCardioSessionChannel.setMessageHandler(nil)
     }
+    /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
+    let workoutWriteAccessChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutWriteAccess\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      workoutWriteAccessChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.workoutWriteAccess()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      workoutWriteAccessChannel.setMessageHandler(nil)
+    }
+    /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
+    /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
+    /// Dialog.
+    let workoutSyncAuthorizationPendingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutSyncAuthorizationPending\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      workoutSyncAuthorizationPendingChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.workoutSyncAuthorizationPending()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      workoutSyncAuthorizationPendingChannel.setMessageHandler(nil)
+    }
+    /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
+    /// Proben. `false`, wenn Apple Health keines (mehr) hat.
+    let deleteExportedWorkoutChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.deleteExportedWorkout\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      deleteExportedWorkoutChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let syncIdentifierArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.deleteExportedWorkout(syncIdentifier: syncIdentifierArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      deleteExportedWorkoutChannel.setMessageHandler(nil)
+    }
     /// Erstellt mit Face ID einen Passkey für die Domain [relyingPartyId].
     /// Null, wenn der Nutzer abbricht.
     let createPasskeyChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.createPasskey\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
@@ -2595,6 +2999,111 @@ class MobilePlatformApiSetup {
     } else {
       cancelDictationChannel.setMessageHandler(nil)
     }
+    /// Ob eine Apple Watch gekoppelt und die Gainer-Watch-App installiert ist.
+    let readWatchAvailabilityChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readWatchAvailability\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      readWatchAvailabilityChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.readWatchAvailability()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      readWatchAvailabilityChannel.setMessageHandler(nil)
+    }
+    /// Startet die Watch-App mit einer Workout-Sitzung. [kind] ist `cardio`,
+    /// `strength` oder `measurement`; [activityType] die Cardio-Sportart.
+    /// False, wenn keine Uhr bereit ist.
+    let startWatchWorkoutChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.startWatchWorkout\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      startWatchWorkoutChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let kindArg = args[0] as! String
+        let activityTypeArg: String? = nilOrValue(args[1])
+        Task { @MainActor in
+          do {
+            let result = try await api.startWatchWorkout(kind: kindArg, activityType: activityTypeArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      startWatchWorkoutChannel.setMessageHandler(nil)
+    }
+    /// Sendet den Zustand der laufenden Einheit an die Uhr; `idle` beendet
+    /// dort die Workout-Sitzung.
+    let updateWatchStateChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.updateWatchState\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      updateWatchStateChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let stateArg = args[0] as! PlatformWatchState
+        Task { @MainActor in
+          do {
+            try await api.updateWatchState(state: stateArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      updateWatchStateChannel.setMessageHandler(nil)
+    }
+    /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
+    let takeWatchCommandsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.takeWatchCommands\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      takeWatchCommandsChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.takeWatchCommands()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      takeWatchCommandsChannel.setMessageHandler(nil)
+    }
+    let requestHeartRateVariabilityAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestHeartRateVariabilityAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      requestHeartRateVariabilityAuthorizationChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.requestHeartRateVariabilityAuthorization()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      requestHeartRateVariabilityAuthorizationChannel.setMessageHandler(nil)
+    }
+    /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
+    let readLatestHeartRateVariabilityChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readLatestHeartRateVariability\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      readLatestHeartRateVariabilityChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sinceUtcEpochMillisecondsArg = args[0] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.readLatestHeartRateVariability(sinceUtcEpochMilliseconds: sinceUtcEpochMillisecondsArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      readLatestHeartRateVariabilityChannel.setMessageHandler(nil)
+    }
   }
 }
 
@@ -2617,6 +3126,44 @@ class MobileRouteFlutterApi: MobileRouteFlutterApiProtocol {
       let channelName: String = "dev.flutter.pigeon.gainer_mobile.MobileRouteFlutterApi.dispatchRoute\(messageChannelSuffix)"
       let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
       channel.sendMessage([routeArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+}
+
+/// Meldet neue Befehle der Uhr; Dart holt sie mit `takeWatchCommands`.
+///
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol MobileWatchFlutterApiProtocol {
+  @MainActor func watchCommandsAvailable() async throws
+}
+class MobileWatchFlutterApi: MobileWatchFlutterApiProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: MobilePlatformApiPigeonCodec {
+    return MobilePlatformApiPigeonCodec.shared
+  }
+  @MainActor func watchCommandsAvailable() async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.gainer_mobile.MobileWatchFlutterApi.watchCommandsAvailable\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage(nil) { response in
         guard let listResponse = response as? [Any?] else {
           continuation.resume(throwing: createConnectionError(withChannelName: channelName))
           return

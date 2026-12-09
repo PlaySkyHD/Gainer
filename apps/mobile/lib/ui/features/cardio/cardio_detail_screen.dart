@@ -78,6 +78,27 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     super.initState();
     _load();
     _loadStrava();
+    // Das automatische Sichern läuft nach dem Beenden im Hintergrund weiter.
+    widget.feature.health.changes.addListener(_onExportChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.feature.health.changes.removeListener(_onExportChanged);
+    super.dispose();
+  }
+
+  /// Ein Export dieser oder einer anderen Einheit begann oder endete: Sperre
+  /// sofort zeigen, danach den Stand aus dem Ledger lesen.
+  Future<void> _onExportChanged() async {
+    if (!mounted) return;
+    setState(() {});
+    try {
+      final state = await widget.feature.health.exportState(widget.sessionId);
+      if (mounted) setState(() => _export = state);
+    } on Object {
+      // Der bisherige Stand bleibt sichtbar.
+    }
   }
 
   Future<void> _loadStrava() async {
@@ -228,10 +249,14 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         energyKcal: energy == null ? current.energyKcal : energy(current),
         notes: notes == null ? current.notes : notes(current),
       );
+      // Geänderte Inhalte sind in Apple Health erst nach einem neuen Export
+      // gesichert; ohne automatischen Lauf kommt kein Signal des Exporters.
+      final export = await _readExportState();
       if (mounted) {
         setState(() {
           _session = updated;
           _error = null;
+          _export = export ?? _export;
         });
       }
       return null;
@@ -277,6 +302,14 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       _notesError = error;
       if (error != null) _notesErrorCount++;
     });
+  }
+
+  Future<CardioExportState?> _readExportState() async {
+    try {
+      return await widget.feature.health.exportState(widget.sessionId);
+    } on Object {
+      return null;
+    }
   }
 
   Future<void> _exportToHealth() async {
@@ -591,6 +624,10 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     final colors = GainerDesign.colorsOf(context);
     final failed =
         _exportError != null || (_export.failed && !_export.exported);
+    // Auch das automatische Sichern sperrt die Zeile; ein Tippen liefe sonst
+    // parallel.
+    final busy =
+        _exporting || widget.feature.health.isExporting(widget.sessionId);
     return GainerGroupedSection(
       header: 'Apple Health',
       footer:
@@ -612,10 +649,10 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
             title: 'In Apple Health sichern',
             leadingIcon: CupertinoIcons.heart,
             isAction: true,
-            trailing: _exporting
+            trailing: busy
                 ? CupertinoActivityIndicator(color: colors.secondaryText)
                 : null,
-            onTap: _exporting ? null : _exportToHealth,
+            onTap: busy ? null : _exportToHealth,
           ),
       ],
     );

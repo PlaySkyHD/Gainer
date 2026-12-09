@@ -117,6 +117,9 @@ enum PlatformAuthorizationRequestResult { requestCompleted }
 /// Ergebnis eines Schreibversuchs nach Apple Health.
 enum PlatformHealthWriteStatus { saved, alreadyPresent, notAuthorized }
 
+/// Schreibrecht für Workouts in Apple Health, ohne nachzufragen gelesen.
+enum PlatformWorkoutWriteAccess { notDetermined, denied, authorized }
+
 /// Erscheinungsbild der nativen Oberflächen: `unspecified` folgt iOS, `light`
 /// und `dark` erzwingen den Modus (Mehr › Darstellung).
 enum PlatformInterfaceStyle { unspecified, light, dark }
@@ -1472,6 +1475,357 @@ class PlatformDictationState {
   }
 }
 
+/// Apple Watch für Gainer: gekoppelt, Watch-App installiert, gerade erreichbar.
+class PlatformWatchAvailability {
+  PlatformWatchAvailability({
+    required this.supported,
+    required this.paired,
+    required this.appInstalled,
+    required this.reachable,
+  });
+
+  bool supported;
+
+  bool paired;
+
+  bool appInstalled;
+
+  bool reachable;
+
+  List<Object?> _toList() {
+    return <Object?>[supported, paired, appInstalled, reachable];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformWatchAvailability decode(Object result) {
+    result as List<Object?>;
+    return PlatformWatchAvailability(
+      supported: result[0]! as bool,
+      paired: result[1]! as bool,
+      appInstalled: result[2]! as bool,
+      reachable: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformWatchAvailability ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(supported, other.supported) &&
+        _deepEquals(paired, other.paired) &&
+        _deepEquals(appInstalled, other.appInstalled) &&
+        _deepEquals(reachable, other.reachable);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformWatchAvailability(supported: $supported, paired: $paired, appInstalled: $appInstalled, reachable: $reachable)';
+  }
+}
+
+/// Pulszone für die Anzeige auf der Uhr.
+class PlatformWatchZone {
+  PlatformWatchZone({
+    required this.number,
+    required this.lowerBpm,
+    required this.upperBpm,
+  });
+
+  int number;
+
+  int lowerBpm;
+
+  int upperBpm;
+
+  List<Object?> _toList() {
+    return <Object?>[number, lowerBpm, upperBpm];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformWatchZone decode(Object result) {
+    result as List<Object?>;
+    return PlatformWatchZone(
+      number: result[0]! as int,
+      lowerBpm: result[1]! as int,
+      upperBpm: result[2]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformWatchZone || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(number, other.number) &&
+        _deepEquals(lowerBpm, other.lowerBpm) &&
+        _deepEquals(upperBpm, other.upperBpm);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformWatchZone(number: $number, lowerBpm: $lowerBpm, upperBpm: $upperBpm)';
+  }
+}
+
+/// Zustand der laufenden iPhone-Einheit, den die Uhr spiegelt.
+class PlatformWatchState {
+  PlatformWatchState({
+    required this.kind,
+    this.sessionId,
+    this.title,
+    this.startedAtUtcEpochMilliseconds,
+    this.zones,
+    this.exerciseName,
+    this.setLabel,
+    this.targetText,
+    this.setId,
+    required this.canCompleteSet,
+    this.restEndsAtUtcEpochMilliseconds,
+    this.restRemainingSeconds,
+  });
+
+  /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
+  String kind;
+
+  String? sessionId;
+
+  String? title;
+
+  int? startedAtUtcEpochMilliseconds;
+
+  List<PlatformWatchZone>? zones;
+
+  String? exerciseName;
+
+  /// Satzposition, z. B. „Satz 2 von 4“.
+  String? setLabel;
+
+  /// Zielwert aus den Vorwerten, z. B. „80 kg × 8“.
+  String? targetText;
+
+  /// Nächster offener Satz; „Satz erledigt“ bezieht sich auf ihn.
+  String? setId;
+
+  /// True, wenn Vorwerte den nächsten offenen Satz vollständig machen.
+  bool canCompleteSet;
+
+  /// Ende des laufenden Pausentimers.
+  int? restEndsAtUtcEpochMilliseconds;
+
+  /// Restzeit eines angehaltenen Pausentimers.
+  int? restRemainingSeconds;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      kind,
+      sessionId,
+      title,
+      startedAtUtcEpochMilliseconds,
+      zones,
+      exerciseName,
+      setLabel,
+      targetText,
+      setId,
+      canCompleteSet,
+      restEndsAtUtcEpochMilliseconds,
+      restRemainingSeconds,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformWatchState decode(Object result) {
+    result as List<Object?>;
+    return PlatformWatchState(
+      kind: result[0]! as String,
+      sessionId: result[1] as String?,
+      title: result[2] as String?,
+      startedAtUtcEpochMilliseconds: result[3] as int?,
+      zones: (result[4] as List<Object?>?)?.cast<PlatformWatchZone>(),
+      exerciseName: result[5] as String?,
+      setLabel: result[6] as String?,
+      targetText: result[7] as String?,
+      setId: result[8] as String?,
+      canCompleteSet: result[9]! as bool,
+      restEndsAtUtcEpochMilliseconds: result[10] as int?,
+      restRemainingSeconds: result[11] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformWatchState || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(kind, other.kind) &&
+        _deepEquals(sessionId, other.sessionId) &&
+        _deepEquals(title, other.title) &&
+        _deepEquals(
+          startedAtUtcEpochMilliseconds,
+          other.startedAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(zones, other.zones) &&
+        _deepEquals(exerciseName, other.exerciseName) &&
+        _deepEquals(setLabel, other.setLabel) &&
+        _deepEquals(targetText, other.targetText) &&
+        _deepEquals(setId, other.setId) &&
+        _deepEquals(canCompleteSet, other.canCompleteSet) &&
+        _deepEquals(
+          restEndsAtUtcEpochMilliseconds,
+          other.restEndsAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(restRemainingSeconds, other.restRemainingSeconds);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformWatchState(kind: $kind, sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, zones: $zones, exerciseName: $exerciseName, setLabel: $setLabel, targetText: $targetText, setId: $setId, canCompleteSet: $canCompleteSet, restEndsAtUtcEpochMilliseconds: $restEndsAtUtcEpochMilliseconds, restRemainingSeconds: $restRemainingSeconds)';
+  }
+}
+
+/// Befehl der Uhr: `completeSet` oder `end` für die Einheit [sessionId].
+class PlatformWatchCommand {
+  PlatformWatchCommand({
+    required this.type,
+    required this.sessionId,
+    this.setId,
+  });
+
+  String type;
+
+  String sessionId;
+
+  String? setId;
+
+  List<Object?> _toList() {
+    return <Object?>[type, sessionId, setId];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformWatchCommand decode(Object result) {
+    result as List<Object?>;
+    return PlatformWatchCommand(
+      type: result[0]! as String,
+      sessionId: result[1]! as String,
+      setId: result[2] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformWatchCommand || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(type, other.type) &&
+        _deepEquals(sessionId, other.sessionId) &&
+        _deepEquals(setId, other.setId);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformWatchCommand(type: $type, sessionId: $sessionId, setId: $setId)';
+  }
+}
+
+/// Jüngster HRV-Wert (SDNN) aus Apple Health.
+class PlatformHeartRateVariability {
+  PlatformHeartRateVariability({
+    required this.sdnnMs,
+    required this.endedAtUtcEpochMilliseconds,
+  });
+
+  double sdnnMs;
+
+  int endedAtUtcEpochMilliseconds;
+
+  List<Object?> _toList() {
+    return <Object?>[sdnnMs, endedAtUtcEpochMilliseconds];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformHeartRateVariability decode(Object result) {
+    result as List<Object?>;
+    return PlatformHeartRateVariability(
+      sdnnMs: result[0]! as double,
+      endedAtUtcEpochMilliseconds: result[1]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformHeartRateVariability ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(sdnnMs, other.sdnnMs) &&
+        _deepEquals(
+          endedAtUtcEpochMilliseconds,
+          other.endedAtUtcEpochMilliseconds,
+        );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformHeartRateVariability(sdnnMs: $sdnnMs, endedAtUtcEpochMilliseconds: $endedAtUtcEpochMilliseconds)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -1485,62 +1839,80 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformHealthWriteStatus) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    } else if (value is PlatformInterfaceStyle) {
+    } else if (value is PlatformWorkoutWriteAccess) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    } else if (value is PlatformHealthCheck) {
+    } else if (value is PlatformInterfaceStyle) {
       buffer.putUint8(132);
-      writeValue(buffer, value.encode());
-    } else if (value is PlatformCapturedImage) {
+      writeValue(buffer, value.index);
+    } else if (value is PlatformHealthCheck) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyMassSample) {
+    } else if (value is PlatformCapturedImage) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyCompositionSample) {
+    } else if (value is PlatformBodyMassSample) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformSleepWindow) {
+    } else if (value is PlatformBodyCompositionSample) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWorkoutExportResult) {
+    } else if (value is PlatformSleepWindow) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityDetail) {
+    } else if (value is PlatformWorkoutExportResult) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityState) {
+    } else if (value is PlatformLiveActivityDetail) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformRoute) {
+    } else if (value is PlatformLiveActivityState) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSensor) {
+    } else if (value is PlatformRoute) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSample) {
+    } else if (value is PlatformHeartRateSensor) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioPhase) {
+    } else if (value is PlatformHeartRateSample) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioMonitoringConfig) {
+    } else if (value is PlatformCardioPhase) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateStatus) {
+    } else if (value is PlatformCardioMonitoringConfig) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioExport) {
+    } else if (value is PlatformHeartRateStatus) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyRegistration) {
+    } else if (value is PlatformCardioExport) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyAssertion) {
+    } else if (value is PlatformPasskeyRegistration) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformDictationState) {
+    } else if (value is PlatformPasskeyAssertion) {
       buffer.putUint8(149);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformDictationState) {
+      buffer.putUint8(150);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformWatchAvailability) {
+      buffer.putUint8(151);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformWatchZone) {
+      buffer.putUint8(152);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformWatchState) {
+      buffer.putUint8(153);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformWatchCommand) {
+      buffer.putUint8(154);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformHeartRateVariability) {
+      buffer.putUint8(155);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1560,43 +1932,56 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : PlatformHealthWriteStatus.values[value];
       case 131:
         final value = readValue(buffer) as int?;
-        return value == null ? null : PlatformInterfaceStyle.values[value];
+        return value == null ? null : PlatformWorkoutWriteAccess.values[value];
       case 132:
-        return PlatformHealthCheck.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : PlatformInterfaceStyle.values[value];
       case 133:
-        return PlatformCapturedImage.decode(readValue(buffer)!);
+        return PlatformHealthCheck.decode(readValue(buffer)!);
       case 134:
-        return PlatformBodyMassSample.decode(readValue(buffer)!);
+        return PlatformCapturedImage.decode(readValue(buffer)!);
       case 135:
-        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
+        return PlatformBodyMassSample.decode(readValue(buffer)!);
       case 136:
-        return PlatformSleepWindow.decode(readValue(buffer)!);
+        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
       case 137:
-        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
+        return PlatformSleepWindow.decode(readValue(buffer)!);
       case 138:
-        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
+        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
       case 139:
-        return PlatformLiveActivityState.decode(readValue(buffer)!);
+        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
       case 140:
-        return PlatformRoute.decode(readValue(buffer)!);
+        return PlatformLiveActivityState.decode(readValue(buffer)!);
       case 141:
-        return PlatformHeartRateSensor.decode(readValue(buffer)!);
+        return PlatformRoute.decode(readValue(buffer)!);
       case 142:
-        return PlatformHeartRateSample.decode(readValue(buffer)!);
+        return PlatformHeartRateSensor.decode(readValue(buffer)!);
       case 143:
-        return PlatformCardioPhase.decode(readValue(buffer)!);
+        return PlatformHeartRateSample.decode(readValue(buffer)!);
       case 144:
-        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
+        return PlatformCardioPhase.decode(readValue(buffer)!);
       case 145:
-        return PlatformHeartRateStatus.decode(readValue(buffer)!);
+        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
       case 146:
-        return PlatformCardioExport.decode(readValue(buffer)!);
+        return PlatformHeartRateStatus.decode(readValue(buffer)!);
       case 147:
-        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+        return PlatformCardioExport.decode(readValue(buffer)!);
       case 148:
-        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
       case 149:
+        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+      case 150:
         return PlatformDictationState.decode(readValue(buffer)!);
+      case 151:
+        return PlatformWatchAvailability.decode(readValue(buffer)!);
+      case 152:
+        return PlatformWatchZone.decode(readValue(buffer)!);
+      case 153:
+        return PlatformWatchState.decode(readValue(buffer)!);
+      case 154:
+        return PlatformWatchCommand.decode(readValue(buffer)!);
+      case 155:
+        return PlatformHeartRateVariability.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -2724,6 +3109,68 @@ class MobilePlatformApi {
     return pigeonVar_replyValue! as PlatformWorkoutExportResult;
   }
 
+  /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
+  Future<PlatformWorkoutWriteAccess> workoutWriteAccess() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutWriteAccess$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PlatformWorkoutWriteAccess;
+  }
+
+  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
+  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
+  /// Dialog.
+  Future<bool> workoutSyncAuthorizationPending() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutSyncAuthorizationPending$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
+  /// Proben. `false`, wenn Apple Health keines (mehr) hat.
+  Future<bool> deleteExportedWorkout(String syncIdentifier) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.deleteExportedWorkout$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[syncIdentifier],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
   /// Erstellt mit Face ID einen Passkey für die Domain [relyingPartyId].
   /// Null, wenn der Nutzer abbricht.
   Future<PlatformPasskeyRegistration?> createPasskey(
@@ -2878,6 +3325,131 @@ class MobilePlatformApi {
       isNullValid: true,
     );
   }
+
+  /// Ob eine Apple Watch gekoppelt und die Gainer-Watch-App installiert ist.
+  Future<PlatformWatchAvailability> readWatchAvailability() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readWatchAvailability$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PlatformWatchAvailability;
+  }
+
+  /// Startet die Watch-App mit einer Workout-Sitzung. [kind] ist `cardio`,
+  /// `strength` oder `measurement`; [activityType] die Cardio-Sportart.
+  /// False, wenn keine Uhr bereit ist.
+  Future<bool> startWatchWorkout(String kind, String? activityType) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.startWatchWorkout$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[kind, activityType],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// Sendet den Zustand der laufenden Einheit an die Uhr; `idle` beendet
+  /// dort die Workout-Sitzung.
+  Future<void> updateWatchState(PlatformWatchState state) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.updateWatchState$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[state],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
+  Future<List<PlatformWatchCommand>> takeWatchCommands() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.takeWatchCommands$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>)
+        .cast<PlatformWatchCommand>();
+  }
+
+  Future<PlatformAuthorizationRequestResult>
+  requestHeartRateVariabilityAuthorization() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestHeartRateVariabilityAuthorization$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PlatformAuthorizationRequestResult;
+  }
+
+  /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
+  Future<PlatformHeartRateVariability?> readLatestHeartRateVariability(
+    int sinceUtcEpochMilliseconds,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readLatestHeartRateVariability$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sinceUtcEpochMilliseconds],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as PlatformHeartRateVariability?;
+  }
 }
 
 abstract class MobileRouteFlutterApi {
@@ -2907,6 +3479,46 @@ abstract class MobileRouteFlutterApi {
           final PlatformRoute arg_route = args[0]! as PlatformRoute;
           try {
             await api.dispatchRoute(arg_route);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+/// Meldet neue Befehle der Uhr; Dart holt sie mit `takeWatchCommands`.
+abstract class MobileWatchFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  Future<void> watchCommandsAvailable();
+
+  static void setUp(
+    MobileWatchFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty
+        ? '.$messageChannelSuffix'
+        : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.gainer_mobile.MobileWatchFlutterApi.watchCommandsAvailable$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            await api.watchCommandsAvailable();
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

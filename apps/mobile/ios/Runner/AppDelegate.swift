@@ -31,5 +31,8 @@ import UserNotifications
     NativeRouteDispatcher.shared.attach(
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
+    NativeWatchConnectivity.shared.attach(
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
   }
 }

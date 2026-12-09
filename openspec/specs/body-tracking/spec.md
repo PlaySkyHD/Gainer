@@ -188,7 +188,7 @@ Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und 
 
 ### Requirement: Gewicht aus und nach Apple Health
 
-Das Gewicht SHALL mit dem jüngsten Apple-Health-Wert des Check-in-Tags vorausgefüllt werden und editierbar bleiben. Liegt für den Tag kein Health-Wert einer anderen Quelle vor, MUST das gespeicherte Gewicht nach Apple Health geschrieben werden, ohne bei erneutem Speichern Duplikate zu erzeugen.
+Das Gewicht SHALL mit dem jüngsten Apple-Health-Wert des Check-in-Tags vorausgefüllt werden und editierbar bleiben. Liegt für den Tag kein Health-Wert einer anderen Quelle vor, MUST das gespeicherte Gewicht nach Apple Health geschrieben werden, ohne bei erneutem Speichern Duplikate zu erzeugen. Messungen anderer Quellen SHALL die App ohne Bestätigung übernehmen, wie unter „Automatische Gewichtsübernahme aus Apple Health“ beschrieben.
 
 #### Scenario: Vorausgefülltes Gewicht
 - **GIVEN** Apple Health enthält für heute 81,4 kg
@@ -278,7 +278,7 @@ Fehlende Berechtigungen oder Fehler beim Lesen oder Schreiben von Apple Health M
 
 ### Requirement: Freiwillige Health-Berechtigungen nach Nutzeraktion
 
-Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport, Workout-Export und Aktivitätsimport fragen getrennt. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen, außer Schritten, Körperzusammensetzung im Check-in und nach Freigabe Tagesaktivität und Workouts.
+Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport, Workout-Export und Aktivitätsimport fragen getrennt. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen, außer Schritten, Körperzusammensetzung und Gewicht in Check-ins sowie nach Freigabe Tagesaktivität und Workouts.
 
 #### Scenario: Health-Zugriff nicht erteilt
 - **GIVEN** der Nutzer erlaubt keinen Health-Zugriff oder es werden keine Werte geliefert
@@ -313,7 +313,7 @@ Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewich
 
 ### Requirement: Gewichtsimport mit Prüfung und Duplikatschutz
 
-Die App MUST auf ausdrückliche Anfrage Gewichtsproben des gewählten Zeitraums mit Einheit, Messzeit und Quelle zur Auswahl anzeigen. Erst ausdrückliche Bestätigung DARF daraus eigene Check-ins mit atomarer Outbox machen. Dieselbe Health-Probe MUST pro Gainer-Konto wiederholbar ohne Duplikat behandelt werden; bestehende Check-ins DÜRFEN nicht still überschrieben werden. Vor Bestätigung MUST die App erklären, dass bestätigte Check-ins in den eigenen Gainer-Server-Sync gelangen.
+Die App MUST auf ausdrückliche Anfrage Gewichtsproben des gewählten Zeitraums mit Einheit, Messzeit und Quelle zur Auswahl anzeigen. Im Prüfbildschirm DARF erst ausdrückliche Bestätigung daraus Check-ins mit atomarer Outbox machen und bestehende Check-ins nicht still überschreiben. Dieselbe Health-Probe MUST pro Konto ohne Duplikat bleiben, auch mit der automatischen Übernahme. Vor Bestätigung MUST die App erklären, dass bestätigte Check-ins in den eigenen Gainer-Server-Sync gelangen.
 
 #### Scenario: Messung prüfen und übernehmen
 - **GIVEN** eine gültige Health-Gewichtsprobe und Konto A als aktives Schreibgerät
@@ -322,8 +322,8 @@ Die App MUST auf ausdrückliche Anfrage Gewichtsproben des gewählten Zeitraums 
 
 #### Scenario: Probe erneut importieren oder Konto wechseln
 - **GIVEN** eine bereits importierte Probe von A oder ein bestehender Check-in am gleichen Tag
-- **WHEN** ein erneuter Import oder ein Import unter Konto B angefragt wird
-- **THEN** wird bei A kein Duplikat angelegt, ein fachlicher Tageskonflikt verlangt eine Entscheidung und B erhält keine Übernahme ohne eigene ausdrückliche Prüfung
+- **WHEN** im Prüfbildschirm ein erneuter Import oder ein Import unter Konto B angefragt wird
+- **THEN** wird bei A kein Duplikat angelegt, ein fachlicher Tageskonflikt verlangt eine Entscheidung und eine Bestätigung unter A erzeugt keinen Check-in für B
 
 #### Scenario: Review abbrechen
 - **GIVEN** Health-Werte werden im Review angezeigt
@@ -332,7 +332,7 @@ Die App MUST auf ausdrückliche Anfrage Gewichtsproben des gewählten Zeitraums 
 
 ### Requirement: Expliziter idempotenter Workout-Export
 
-Die App MUST ausschließlich eigene abgeschlossene Workouts nach ausdrücklicher Bestätigung nach Apple Health exportieren. Sie MUST Beginn, Ende und Trainingsart korrekt abbilden, unbekannte Energie-/Pulswerte weglassen und wiederholte Exportversuche anhand einer stabilen Zuordnung ohne Duplikate behandeln. Health-Ausfall DARF Gainer-Speichern oder Sync nicht zurückrollen. Exportierte Health-Einträge DÜRFEN durch Kontoabmeldung nicht pauschal gelöscht werden.
+Die App MUST nur eigene abgeschlossene Workouts nach Apple Health exportieren, nach Bestätigung oder per automatischem Sichern. Sie MUST Beginn, Ende und Trainingsart korrekt abbilden, unbekannte Energie-/Pulswerte weglassen und Wiederholungen über eine stabile Zuordnung ohne Duplikate behandeln. Health-Ausfall DARF Speichern oder Sync nicht zurückrollen; Abmelden DARF exportierte Einträge nicht pauschal löschen.
 
 #### Scenario: Export verliert lokale Bestätigung
 - **GIVEN** ein Workout wurde nach Health geschrieben, aber die App endet vor lokaler Bestätigung
@@ -818,3 +818,144 @@ Die App SHALL im Sheet „Halbwertszeit“ eine Taste „Schätzen“ anbieten, 
 #### Scenario: Abbrechen
 - **WHEN** der Nutzer nach beiden Antworten „Abbrechen“ tippt oder das Sheet wegwischt
 - **THEN** bleiben Profil und −/+-Wert unverändert
+
+### Requirement: Automatische Gewichtsübernahme aus Apple Health
+
+Die App MUST beim Öffnen und bei jeder Rückkehr Gewichtsmessungen der letzten 90 Tage einschließlich heute übernehmen, ein Lauf zur Zeit; Kalender und Körper-Tab starten nur einen, wenn in dieser Phase noch keiner las. Je Tag gilt die jüngste Messung fremder Quellen; eigene Gainer-Proben MUST NOT übernommen werden. Ein Tag ohne Check-in erhält einen nur mit Gewicht. Ein gespeichertes Gewicht SHALL nur ersetzt werden, wenn es selbst ein Health-Wert des Tages ist. Jede Probe zählt je Konto einmal.
+
+#### Scenario: Waagenwert ohne Check-in
+- **GIVEN** die Waage schreibt heute 80,4 kg nach Apple Health, es gibt noch keinen Check-in von heute, und der Gewichts-Lesezugriff wurde schon einmal angefragt
+- **WHEN** der Nutzer Gainer öffnet
+- **THEN** gibt es einen Check-in von heute mit 80,4 kg, der synchronisiert wird
+
+#### Scenario: Eigene Gainer-Probe
+- **GIVEN** Apple Health enthält für einen Tag ohne Check-in nur eine von Gainer geschriebene Gewichtsprobe
+- **WHEN** die automatische Übernahme läuft
+- **THEN** entsteht kein Check-in
+
+#### Scenario: Eingabe bleibt
+- **GIVEN** ein Check-in von heute mit eingegebenen 82,0 kg und eine fremde Messung von heute mit 80,4 kg
+- **WHEN** die automatische Übernahme läuft
+- **THEN** bleibt das Gewicht 82,0 kg
+
+#### Scenario: Neuere Messung ersetzt übernommenes Gewicht
+- **GIVEN** ein Check-in von heute mit 80,4 kg, übernommen aus einer Messung um 7:00 Uhr
+- **WHEN** die Waage um 9:00 Uhr 80,1 kg schreibt und die Übernahme läuft
+- **THEN** zeigt der Check-in 80,1 kg
+
+#### Scenario: Jüngste Messung und Zeitraum
+- **GIVEN** heute eine Messung um 7:00 Uhr mit 80,6 kg und um 8:00 Uhr mit 80,2 kg sowie eine Messung vor 90 Tagen
+- **WHEN** die automatische Übernahme läuft
+- **THEN** hat der Check-in von heute 80,2 kg und für den Tag vor 90 Tagen entsteht kein Check-in
+
+#### Scenario: Wiederholte und gleichzeitige Läufe
+- **GIVEN** eine fremde Messung wurde bereits übernommen
+- **WHEN** die Übernahme erneut läuft oder zwei Auslöser gleichzeitig kommen
+- **THEN** entsteht keine zweite Übernahme derselben Probe und Apple Health wird je Lauf nur einmal gelesen
+
+#### Scenario: Kein erneutes Lesen nach jedem Sync
+- **GIVEN** die Übernahme hat in dieser Vordergrundphase Apple Health gelesen
+- **WHEN** weitere Syncs folgen und Kalender oder Körper-Tab danach neu laden
+- **THEN** liest die App Apple Health bis zur nächsten Rückkehr nicht erneut
+
+### Requirement: Schalter und Freigabe der Gewichtsübernahme
+
+Der Schalter „Gewicht automatisch übernehmen“ unter „Mehr → Apple Health“ SHALL je Installation gespeichert und standardmäßig an sein; aus, übernimmt die App nichts automatisch, auch kein laufender Lauf. Die Übernahme MUST NOT selbst nach Berechtigungen fragen und startet erst, wenn der Gewicht-Lesezugriff auf dieser Installation schon einmal nach einer Nutzeraktion angefragt wurde. Fehler und fehlender Zugriff werden still übersprungen; danach laden Kalender und Körper-Tab neu.
+
+#### Scenario: Ausschalten während eines Laufs
+- **GIVEN** die Übernahme schreibt gerade Messungen mehrerer Tage
+- **WHEN** der Nutzer den Schalter ausschaltet, während der zweite Tag gespeichert wird
+- **THEN** bleibt nur der erste Tag übernommen und kein weiterer Tag wird geschrieben
+
+#### Scenario: Speichern beim Ausschalten scheitert
+- **GIVEN** der Schalter ist an
+- **WHEN** der Nutzer ihn ausschaltet und das Speichern scheitert
+- **THEN** bleibt der Schalter an, und die Übernahme läuft weiter
+
+#### Scenario: Schalter aus
+- **GIVEN** der Schalter „Gewicht automatisch übernehmen“ ist aus
+- **WHEN** die App öffnet und Apple Health eine neue Messung enthält
+- **THEN** übernimmt die App nichts; nach einer Neuinstallation ist der Schalter an
+
+#### Scenario: Gewichtsübernahme ohne frühere Anfrage
+- **GIVEN** der Gewicht-Lesezugriff wurde auf dieser Installation noch nie angefragt und Apple Health enthält eine fremde Messung
+- **WHEN** die App öffnet oder zurückkehrt
+- **THEN** fragt sie nicht nach Apple Health und übernimmt nichts
+- **AND** nach dem Health-Dialog im Check-in, dem manuellen Gewichtsimport oder dem Einschalten des Schalters übernimmt sie bei jedem Öffnen selbst
+
+### Requirement: Gewichtsübernahme erst nach vollständigem Pull
+
+Jeder Lauf der automatischen Gewichtsübernahme MUST einen vollständigen Pull in der aktuellen Vordergrundphase voraussetzen, damit „Eingabe behalten“ auch für Check-ins anderer Geräte und des KI-Assistenten gilt. Der erste vollständige Pull, der nach dem Öffnen oder einer Rückkehr beginnt, startet die Übernahme; ohne ihn übernimmt die App nichts. Ein Lauf schreibt nur in der Vordergrundphase, in der er begann.
+
+#### Scenario: Server-Eingabe bleibt
+- **GIVEN** auf dem Server liegt für heute ein von Hand eingegebener Check-in mit 82,0 kg, den das Gerät noch nicht gezogen hat, und Apple Health enthält für heute 80,4 kg einer Waage
+- **WHEN** die App zurückkehrt, Kalender oder Körper-Tab laden und danach der Pull läuft
+- **THEN** übernimmt die App vor dem Pull nichts, und nach dem Pull bleibt das Gewicht 82,0 kg ohne neue Änderung für den Server
+
+#### Scenario: Pull scheitert
+- **GIVEN** der Gewicht-Lesezugriff wurde schon angefragt und der Pull scheitert
+- **WHEN** die App öffnet oder Kalender und Körper-Tab laden
+- **THEN** liest die App kein Gewicht aus Apple Health und legt keinen Check-in an
+
+#### Scenario: Verlassen während eines Laufs
+- **GIVEN** die Übernahme liest nach dem Pull gerade Apple Health
+- **WHEN** der Nutzer die App verlässt und zurückkehrt
+- **THEN** schreibt der alte Lauf keinen Check-in, und erst der Pull der neuen Phase startet einen eigenen Lauf
+
+#### Scenario: Pull vor dem Verlassen
+- **GIVEN** ein Sync, etwa vom Sync-Bildschirm, beginnt, und der Nutzer verlässt die App, bevor sein Pull endet
+- **WHEN** nach der Rückkehr ein weiterer Sync diesen Lauf mitnutzt
+- **THEN** startet sein Pull keine Übernahme; erst ein Pull, der nach der Rückkehr beginnt
+
+#### Scenario: Verlassen während des ersten Pulls
+- **GIVEN** der erste Sync nach Anmeldung oder Kontowiederherstellung zieht noch
+- **WHEN** der Nutzer die App verlässt und zurückkehrt, bevor dieser Pull endet
+- **THEN** gibt dieser Pull keine Übernahme frei; erst ein Pull, der nach der Rückkehr beginnt
+
+### Requirement: Krafttrainings automatisch in Apple Health sichern
+
+Mit dem Schalter „Trainings automatisch sichern“ (Mehr → Apple Health, je Installation, standardmäßig an) MUST die App eigene Krafttrainings nach Serverbestätigung ohne Nutzeraktion exportieren, beim Öffnen, bei Rückkehr und nach dem Sync noch nicht oder in älterer Version exportierte der letzten 35 Tage nachziehen und in Gainer gelöschte exportierte Trainings in Apple Health löschen. Ohne Schreibrecht oder bei ausgeschaltetem Schalter MUST nichts automatisch geschehen.
+
+#### Scenario: Training nach Serverbestätigung sichern
+- **GIVEN** der Schalter ist an und Gainer darf Workouts schreiben
+- **WHEN** ein beendetes Krafttraining vom Server bestätigt ist
+- **THEN** exportiert die App es ohne Nutzeraktion nach Apple Health und vermerkt die Server-Version im Ledger
+
+#### Scenario: Geändertes Training ersetzen
+- **GIVEN** ein exportiertes Krafttraining mit Server-Version 2 im Ledger
+- **WHEN** es nach einer Änderung mit Server-Version 3 vorliegt
+- **THEN** exportiert die App es mit Version 3 und HealthKit ersetzt den Eintrag; ein unverändertes Training mit Version 2 wird nicht erneut geschrieben
+
+#### Scenario: Gelöschtes Training entfernen
+- **GIVEN** ein exportiertes Krafttraining
+- **WHEN** der Nutzer es in Gainer löscht
+- **THEN** löscht die App nur Gainers eigenes Workout mit dessen Sync-Identifier aus Apple Health und setzt das Ledger auf `deleted`; ein Fehler bleibt als wiederholbar stehen
+- **AND** die Löschung eines nie exportierten Trainings ruft Apple Health nicht auf
+
+#### Scenario: Schreibrecht einmal nach dem Beenden anfragen
+- **GIVEN** der Schalter ist an und der Workout-Schreibzugriff ist noch nicht bestimmt
+- **WHEN** die App startet oder zurückkehrt
+- **THEN** fragt sie nicht nach Apple Health
+- **AND** erst nach dem Beenden eines Trainings oder einer Cardio-Einheit fragt sie genau einmal in einem Systemdialog
+
+#### Scenario: Puls-Schreibrecht trotz erlaubtem Workout fehlt
+- **GIVEN** das Workout-Schreibrecht ist schon über den Krafttraining-Export erlaubt, Puls, Distanz und Energie sind noch unbestimmt
+- **WHEN** der Nutzer ein Training oder eine Cardio-Einheit beendet
+- **THEN** fragt die App genau einmal im Systemdialog nach den fehlenden Typen, bevor sie sichert, damit Cardio nicht ohne Puls in Apple Health landet
+- **AND** automatische Läufe sichern Cardio-Einheiten erst nach dieser Antwort, auch eine schon vor dem Dialog gespeicherte; Krafttrainings sichern sie weiter
+- **AND** bei verweigertem Workout fragt sie nicht nach den Proben
+
+#### Scenario: Schreibrecht verweigert
+- **GIVEN** der Schalter ist an und der Workout-Schreibzugriff ist verweigert
+- **WHEN** der Nutzer Mehr → Apple Health öffnet oder aus den iOS-Einstellungen zurückkehrt
+- **THEN** liest die App den Zugriff ohne Dialog und erklärt unter dem Schalter, wie er sich in iOS unter Health → Datenzugriff & Geräte → Gainer erlauben lässt, statt eine Nachfrage anzukündigen
+
+#### Scenario: Schalter aus
+- **GIVEN** der Schalter ist aus
+- **WHEN** ein Training beendet, geändert oder gelöscht wird
+- **THEN** schreibt und löscht die App nichts in Apple Health und fragt nicht; der Export über „Mehr → Apple Health“ funktioniert weiter
+
+#### Scenario: Exportfehler beim Beenden
+- **GIVEN** Apple Health meldet beim automatischen Export einen Fehler
+- **WHEN** der Nutzer ein Training beendet
+- **THEN** ist das Training beendet und gespeichert, der Fehler steht wiederholbar im Ledger und der nächste Lauf versucht es erneut

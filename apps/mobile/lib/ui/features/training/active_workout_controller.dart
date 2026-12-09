@@ -7,6 +7,27 @@ import '../../../domain/models/training/workout_model.dart';
 import '../cardio/cardio_feature.dart';
 import 'rest_timer_controller.dart';
 
+/// Offener Trainingsscreen eines Trainings. Befehle der Apple Watch laufen
+/// über ihn, damit Eingabe, Haptik und Rückfragen dort ankommen wie bei einem
+/// Tipp.
+class WorkoutScreenLink {
+  const WorkoutScreenLink({
+    required this.workoutId,
+    required this.applyPreviousValues,
+    required this.finish,
+  });
+
+  final String workoutId;
+
+  /// Wie ein Tipp auf den Satzstatus: Vorwerte in die leeren Felder.
+  final Future<bool> Function(String blockId, String setId) applyPreviousValues;
+
+  /// Wie „Beenden“ im Screen: Fehlwerte-Dialog, dann Zusammenfassung. Schließt
+  /// etwas den Dialog ohne Wahl, merkt der Screen „Beenden“ erneut vor
+  /// ([ActiveWorkoutController.requestFinish]).
+  final Future<void> Function() finish;
+}
+
 /// Hält das laufende Training des Kontos für Tagebuch, Trainingsleiste und
 /// Trainingsscreen. Hängt am `AccountScope`, damit ein Kontowechsel einen
 /// frischen Zustand ohne Daten des alten Kontos liefert.
@@ -32,6 +53,10 @@ class ActiveWorkoutController extends ChangeNotifier {
 
   /// Öffnet die App-Einstellungen; setzt der Live-Activity-Coordinator.
   Future<void> Function()? openLiveActivitySettings;
+
+  /// Nach dem Beenden eines Trainings durch den Nutzer; setzt das Konto
+  /// (automatisches Sichern in Apple Health). Fehler darin brechen nie ab.
+  Future<void> Function()? onWorkoutFinished;
   Workout? _active;
   RestTimerController? _restTimer;
 
@@ -44,6 +69,45 @@ class ActiveWorkoutController extends ChangeNotifier {
   /// standen, je Training. Beim Wiederöffnen klappen sie zu; die gemerkte
   /// Position gilt dann nicht mehr.
   final Map<String, Set<String>> _openCompleteBlocks = {};
+
+  /// Offener Trainingsscreen; null, wenn keiner offen ist.
+  WorkoutScreenLink? _screen;
+
+  /// „Beenden“ der Uhr, das auf den Trainingsscreen wartet (Fehlwerte-Dialog).
+  String? _finishRequestedFor;
+
+  /// Meldet den offenen Trainingsscreen an; ein neuerer ersetzt den älteren.
+  void attachScreen(WorkoutScreenLink screen) => _screen = screen;
+
+  /// Meldet den Screen ab, wenn er noch der angemeldete ist.
+  void detachScreen(WorkoutScreenLink screen) {
+    if (identical(_screen, screen)) _screen = null;
+  }
+
+  /// Offener Trainingsscreen des Trainings [workoutId]; sonst null.
+  WorkoutScreenLink? screenFor(String workoutId) =>
+      _screen?.workoutId == workoutId ? _screen : null;
+
+  /// Merkt „Beenden“ für das Training, bis sein Screen es übernimmt.
+  void requestFinish(String workoutId) {
+    if (_active?.workoutId == workoutId) _finishRequestedFor = workoutId;
+  }
+
+  /// True einmal, wenn „Beenden“ für [workoutId] wartet.
+  bool takeFinishRequest(String workoutId) {
+    if (_finishRequestedFor != workoutId) return false;
+    _finishRequestedFor = null;
+    return _active?.workoutId == workoutId;
+  }
+
+  /// Gibt wartendes „Beenden“ an den offenen Screen von [workoutId] weiter.
+  /// Die Shell ruft das, nachdem sie den Screen nach vorn geholt hat; ein
+  /// neu geöffneter Screen übernimmt die Anfrage selbst nach dem Laden.
+  void deliverFinishRequest(String workoutId) {
+    final screen = screenFor(workoutId);
+    if (screen == null || !takeFinishRequest(workoutId)) return;
+    unawaited(screen.finish());
+  }
 
   /// Abmelden oder Kontowechsel kann den Controller während eines `await`
   /// entsorgen; [notifyListeners] ignoriert danach jede Meldung.

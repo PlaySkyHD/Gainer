@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
+import '../../../data/repositories/health/health_weight_sync.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
@@ -15,9 +16,16 @@ class BodyViewModel extends ChangeNotifier {
   BodyViewModel(
     this.repository, {
     this.health,
+    this.weightSync,
     this.trainingPreferences,
     this.energyCalculator,
-  });
+  }) {
+    weightSync?.changes.addListener(_onWeightImported);
+  }
+
+  /// Automatische Übernahme des Gewichts aus Apple Health; läuft beim Laden
+  /// mit, und jede Übernahme (auch beim Öffnen der App) lädt die Check-ins neu.
+  final HealthWeightSync? weightSync;
 
   final BodyRepository repository;
 
@@ -107,7 +115,28 @@ class BodyViewModel extends ChangeNotifier {
     // Waagenwerte, die seit dem letzten Öffnen in Apple Health ankamen. Läuft
     // nach dem Laden, damit ein langsames Apple Health den Tab nicht aufhält.
     bodyCompositionSync = _syncBodyComposition();
+    weightImport = weightSync?.runIfDue();
   });
+
+  /// Der zuletzt beim Laden gestartete Gewichtsabgleich; Tests warten darauf.
+  @visibleForTesting
+  Future<int>? weightImport;
+
+  /// Neue Check-ins oder Gewichte aus Apple Health: nur die Check-ins neu
+  /// lesen, ohne erneuten Abgleich.
+  void _onWeightImported() => unawaited(_reloadSnapshot());
+
+  Future<void> _reloadSnapshot() async {
+    if (_disposed) return;
+    try {
+      final loaded = await repository.read();
+      if (_disposed) return;
+      snapshot = loaded;
+      _notify();
+    } on Object {
+      // Das nächste Laden zeigt den Stand; der Tab bleibt nutzbar.
+    }
+  }
 
   /// Beobachteter Gesamtumsatz für die Körperziel-Karte; null offline, bei
   /// Fehlern oder ohne beobachteten Wert.
@@ -283,6 +312,7 @@ class BodyViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    weightSync?.changes.removeListener(_onWeightImported);
     super.dispose();
   }
 }

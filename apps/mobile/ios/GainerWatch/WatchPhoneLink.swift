@@ -1,0 +1,119 @@
+import Foundation
+import WatchConnectivity
+
+/// Reicht die WCSession-Rückrufe an den Main Actor weiter; dekodiert wird vorher.
+private final class WatchPhoneBridge: NSObject, WCSessionDelegate {
+  weak var owner: WatchPhoneLink?
+
+  private func onMain(_ body: @escaping @MainActor (WatchPhoneLink) -> Void) {
+    Task { @MainActor [weak self] in
+      if let owner = self?.owner { body(owner) }
+    }
+  }
+
+  func session(
+    _ session: WCSession,
+    activationDidCompleteWith _: WCSessionActivationState,
+    error _: Error?
+  ) {
+    let state = GainerWatchWire.decode(GainerWatchState.self, from: session.receivedApplicationContext)
+    let reachable = session.isReachable
+    onMain { link in
+      link.reachabilityChanged(reachable)
+      if let state { link.apply(state) }
+    }
+  }
+
+  func sessionReachabilityDidChange(_ session: WCSession) {
+    let reachable = session.isReachable
+    onMain { $0.reachabilityChanged(reachable) }
+  }
+
+  func session(_: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+    guard let state = GainerWatchWire.decode(GainerWatchState.self, from: applicationContext) else { return }
+    onMain { $0.apply(state) }
+  }
+
+  func session(_: WCSession, didReceiveMessage message: [String: Any]) {
+    guard let state = GainerWatchWire.decode(GainerWatchState.self, from: message) else { return }
+    onMain { $0.apply(state) }
+  }
+}
+
+/// Verbindung zum iPhone: empfängt den Zustand der laufenden Einheit und sendet Puls
+/// und Befehle. Befehle gelten nur für die Session-ID, die das iPhone zuletzt gemeldet hat.
+@MainActor
+final class WatchPhoneLink: ObservableObject {
+  static let shared = WatchPhoneLink()
+
+  @Published private(set) var state = GainerWatchState.idle
+  @Published private(set) var isReachable = false
+  /// Befehl, der gesendet und vom iPhone noch nicht durch einen neuen Zustand beantwortet ist.
+  @Published private(set) var pendingCommand: GainerWatchCommandType?
+
+  private let bridge = WatchPhoneBridge()
+  private var activated = false
+
+  init() {
+    bridge.owner = self
+  }
+
+  func activate() {
+    guard !activated, WCSession.isSupported() else { return }
+    activated = true
+    let session = WCSession.default
+    session.delegate = bridge
+    session.activate()
+  }
+
+  /// Sendet Puls oder Befehl, wenn das iPhone erreichbar ist; das weckt die iPhone-App.
+  /// Ein verlorener Pulswert ist eine Lücke wie beim Gurt.
+  @discardableResult
+  func send(_ message: GainerWatchMessage) -> Bool {
+    let session = WCSession.default
+    guard session.activationState == .activated, session.isReachable,
+      let payload = GainerWatchWire.encode(message)
+    else { return false }
+    session.sendMessage(
+      payload, replyHandler: nil,
+      errorHandler: { _ in
+        // Verloren gegangene Befehle schickt die Uhr nicht erneut: Der Nutzer sieht den
+        // Zustand des iPhones und tippt bei Bedarf noch einmal.
+      })
+    return true
+  }
+
+  func complete(setId: String) {
+    sendCommand(.completeSet, setId: setId)
+  }
+
+  func end() {
+    sendCommand(.end, setId: nil)
+  }
+
+  private func sendCommand(_ type: GainerWatchCommandType, setId: String?) {
+    guard pendingCommand == nil, let sessionId = state.sessionId else { return }
+    guard send(.command(type, sessionId: sessionId, setId: setId)) else { return }
+    pendingCommand = type
+    // Antwortet das iPhone nicht mit einem neuen Zustand, wird der Knopf wieder frei.
+    Task { [weak self] in
+      try? await Task.sleep(nanoseconds: 5_000_000_000)
+      self?.pendingCommand = nil
+    }
+  }
+
+  fileprivate func reachabilityChanged(_ reachable: Bool) {
+    isReachable = reachable
+  }
+
+  fileprivate func apply(_ next: GainerWatchState) {
+    guard next.isValid else { return }
+    let wasActive = state.kind != .idle
+    if next != state { pendingCommand = nil }
+    state = next
+    // Die Einheit auf dem iPhone ist vorbei: Sitzung beenden und Workout verwerfen.
+    if wasActive, next.kind == .idle {
+      WatchWorkoutManager.shared.finish()
+    }
+  }
+}

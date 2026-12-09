@@ -611,6 +611,28 @@ abstract interface class CardioHealthPlatform {
   Future<WorkoutExportReceipt> exportCardioSession(CardioHealthExport export);
 }
 
+/// Workout-Schreibrecht in Apple Health, ohne Dialog gelesen.
+enum HealthWorkoutWriteAccess { notDetermined, denied, authorized }
+
+/// Automatisches Sichern von Krafttraining und Cardio in Apple Health.
+abstract interface class HealthWorkoutSyncPlatform {
+  /// Liest das Schreibrecht für Workouts; zeigt nie einen Dialog.
+  Future<HealthWorkoutWriteAccess> workoutWriteAccess();
+
+  /// Ob [requestWorkoutSyncAuthorization] noch etwas zu fragen hätte, etwa
+  /// Puls, wenn das Workout schon über den Krafttraining-Export erlaubt ist.
+  /// Zeigt nie einen Dialog.
+  Future<bool> workoutSyncAuthorizationPending();
+
+  /// Ein Systemdialog für Workout, Puls, Distanz und Energie. Nur nach einer
+  /// Nutzeraktion aufrufen.
+  Future<void> requestWorkoutSyncAuthorization();
+
+  /// Löscht Gainers eigenes Workout mit [syncIdentifier] samt zugeordneten
+  /// Proben. `false`, wenn Apple Health keines (mehr) hat.
+  Future<bool> deleteExportedWorkout(String syncIdentifier);
+}
+
 /// Erscheinungsbild der nativen Oberflächen (Spec 8.2): Hell und Dunkel
 /// gelten auch für Share-Sheet, Kamera, Passkey- und Systemdialoge sowie die
 /// Tastatur; Automatisch folgt wieder iOS.

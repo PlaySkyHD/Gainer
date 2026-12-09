@@ -274,6 +274,7 @@ public sealed partial class ConnectorFlowTests
             Skill principles = skills.Single(skill => skill.Name == GainerMcpGuidance.PrinciplesSkill);
             Assert.Contains("Gainer tool", principles.Description!);
             var named = new HashSet<string>(StringComparer.Ordinal);
+            var bodies = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (Skill skill in skills)
             {
                 Assert.AreEqual($"skill://{skill.Name}/SKILL.md", skill.Uri);
@@ -288,6 +289,7 @@ public sealed partial class ConnectorFlowTests
                     ReadResourceResult read = await mcp.ReadSkillResourceAsync(
                         skill, file.Uri, cancellationToken: TestContext.CancellationToken);
                     string body = read.Contents.OfType<TextResourceContents>().Single().Text;
+                    bodies[file.Uri] = body;
                     if (file.Uri == skill.Uri)
                     {
                         Assert.StartsWith("---", body);
@@ -307,6 +309,16 @@ public sealed partial class ConnectorFlowTests
                     Assert.DoesNotContain("list_coach_notes", body, file.Uri);
                 }
             }
+
+            // Resting HRV is RMSSD (strap) or SDNN (Apple Watch), and a check-in does not say which: no text may ask
+            // the assistant to compare within one method, and both name the missing marker.
+            string recovery = bodies["skill://training-progression-recovery/references/recovery-and-deload.md"];
+            Assert.Contains("does not say which method", recovery);
+            Assert.DoesNotContain("only within one method", recovery);
+            IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
+            Assert.Contains(
+                "the method is not marked per value",
+                tools.Single(tool => tool.Name == "list_check_ins").Description);
 
             Assert.Contains("get_exercise_context", named);
             Assert.Contains("log_food", named);
