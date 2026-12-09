@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
@@ -17,11 +19,26 @@ import '../../support/fake_health_platform.dart';
 const _account = '00000000-0000-4000-8000-000000000001';
 const _ledgerKey = 'health-ledger:body-mass';
 
+/// Zählt, wie oft alle Check-ins gelesen werden.
+class _CountingStore extends LocalSyncStore {
+  _CountingStore({required super.database, required super.accountId});
+
+  int checkInScans = 0;
+
+  @override
+  Future<List<LocalAggregateEnvelope<Object?>>> readAggregates(
+    String aggregateType,
+  ) {
+    if (aggregateType == 'daily-check-in') checkInScans++;
+    return super.readAggregates(aggregateType);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late LocalDatabase database;
-  late LocalSyncStore store;
+  late _CountingStore store;
   late BodyRepository body;
   late FakeHealthPlatform platform;
   late MemoryHealthImportAuthorizationFlag flag;
@@ -31,9 +48,9 @@ void main() {
   final now = DateTime(2026, 12, 9, 12);
   var id = 10;
 
-  setUp(() {
+  setUp(() async {
     database = LocalDatabase(NativeDatabase.memory());
-    store = LocalSyncStore(database: database, accountId: _account);
+    store = _CountingStore(database: database, accountId: _account);
     body = BodyRepository(
       store: store,
       ids: () =>
@@ -50,6 +67,9 @@ void main() {
       setting: setting,
       clock: () => now,
     );
+    // Wie in der App: Die Übernahme läuft erst nach einem vollständigen Pull.
+    expect(await sync.onPullCompleted(sync.foregroundPhase), 0);
+    platform.bodyMassReads.clear();
   });
 
   tearDown(() async {
@@ -127,14 +147,100 @@ void main() {
 
       expect(notified, 1);
     });
+  });
 
-    test('activate übernimmt beim Öffnen', () async {
+  group('Erst nach vollständigem Pull', () {
+    late HealthWeightSync fresh;
+
+    setUp(() {
+      fresh = HealthWeightSync(
+        platform: platform,
+        body: body,
+        authorizationFlag: flag,
+        setting: setting,
+        clock: () => now,
+      );
       platform.bodyMass = [scale('scale-1', today(7), 80.4)];
+    });
 
-      sync.activate();
-      await sync.run();
+    tearDown(() => fresh.dispose());
+
+    test('ohne Pull liest und übernimmt kein Auslöser etwas', () async {
+      fresh.activate();
+
+      expect(await fresh.run(), 0);
+      expect(await fresh.setEnabled(true), 0);
+
+      expect(platform.bodyMassReads, isEmpty);
+      expect((await body.read()).checkIns, isEmpty);
+    });
+
+    test('der erste Pull beim Öffnen übernimmt, weitere Pulls lesen nicht '
+        'erneut', () async {
+      fresh.activate();
+
+      expect(await fresh.onPullCompleted(fresh.foregroundPhase), 1);
+      expect(await fresh.onPullCompleted(fresh.foregroundPhase), 0);
 
       expect(await weights(), {'2026-12-09': 80.4});
+      expect(platform.bodyMassReads, hasLength(1));
+      // Laden von Kalender oder Körper-Tab in derselben Phase läuft.
+      await fresh.run();
+      expect(platform.bodyMassReads, hasLength(2));
+    });
+
+    test('ein Pull, der vor dem Verlassen der App begann, zählt nach der '
+        'Rückkehr nicht', () async {
+      final binding = TestWidgetsFlutterBinding.instance;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      fresh.activate();
+
+      // Ein Sync beginnt, dann verlässt der Nutzer die App.
+      final startedIn = fresh.foregroundPhase;
+      binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      // Sein Pull endet erst im Hintergrund.
+      expect(await fresh.onPullCompleted(startedIn), 0);
+      binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      // Kalender und Körper-Tab laden vor dem neuen Pull: keine Übernahme.
+      expect(await fresh.run(), 0);
+      expect(platform.bodyMassReads, isEmpty);
+      expect((await body.read()).checkIns, isEmpty);
+
+      // Der Pull der neuen Phase übernimmt.
+      expect(await fresh.onPullCompleted(fresh.foregroundPhase), 1);
+      expect(await weights(), {'2026-12-09': 80.4});
+    });
+
+    test('nach der Rückkehr in die App wartet die Übernahme wieder auf den '
+        'Pull', () async {
+      final binding = TestWidgetsFlutterBinding.instance;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      fresh.activate();
+      await fresh.onPullCompleted(fresh.foregroundPhase);
+
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+      platform.bodyMass = [
+        scale('scale-1', today(7), 80.4),
+        scale('scale-2', today(9), 80.1),
+      ];
+
+      expect(await fresh.run(), 0);
+      expect(await weights(), {'2026-12-09': 80.4});
+
+      expect(await fresh.onPullCompleted(fresh.foregroundPhase), 1);
+      expect(await weights(), {'2026-12-09': 80.1});
     });
   });
 
@@ -337,6 +443,28 @@ void main() {
       },
     );
 
+    test(
+      'Ausschalten während eines Laufs schreibt keinen weiteren Tag',
+      () async {
+        platform.bodyMass = [
+          scale('day-1', DateTime(2026, 12, 7, 7), 81),
+          scale('day-2', DateTime(2026, 12, 8, 7), 80.7),
+          scale('day-3', today(7), 80.4),
+        ];
+        var commits = 0;
+        body.beforeCheckInCommitForTesting = () async {
+          // Der Nutzer schaltet aus, während der zweite Tag gespeichert wird.
+          if (++commits == 2) await sync.setEnabled(false);
+        };
+
+        expect(await sync.run(), 1);
+
+        expect(await weights(), {'2026-12-07': 81});
+        expect(await outboxCount(), 1);
+        expect(await setting.isEnabled(), isFalse);
+      },
+    );
+
     test('Ausschalten fragt nichts an', () async {
       flag.requested = false;
 
@@ -418,6 +546,64 @@ void main() {
     );
   });
 
+  group('Aufwand je Lauf', () {
+    test('beibehaltene Tage lesen die Check-ins einmal je Lauf', () async {
+      final samples = <BodyMassSample>[];
+      for (var offset = 0; offset < 30; offset++) {
+        final day = DateTime(2026, 12, 9 - offset, 7);
+        await saveManual(
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}',
+          82,
+        );
+        samples.add(scale('scale-$offset', day, 80.4));
+      }
+      platform.bodyMass = samples;
+      final outbox = await outboxCount();
+      store.checkInScans = 0;
+
+      expect(await sync.run(), 0);
+      expect(store.checkInScans, 1);
+      expect(await sync.run(), 0);
+      expect(store.checkInScans, 2);
+
+      expect(await outboxCount(), outbox);
+      // Nichts als übernommen vermerkt: Ändert sich ein Check-in später,
+      // bleibt die Probe übernehmbar.
+      expect(await store.readSyncMetadata(_ledgerKey), isNull);
+    });
+
+    test('nur geänderte Tage lesen zusätzlich', () async {
+      await saveManual('2026-12-08', 82);
+      platform.bodyMass = [
+        scale('kept', DateTime(2026, 12, 8, 7), 80.4),
+        scale('new', today(7), 80.2),
+      ];
+      store.checkInScans = 0;
+
+      expect(await sync.run(), 1);
+
+      expect(store.checkInScans, 2);
+      expect(await weights(), {'2026-12-08': 82, '2026-12-09': 80.2});
+    });
+
+    test('ein beibehaltener Tag wird übernommen, sobald sein Gewicht ein '
+        'Health-Wert ist', () async {
+      await saveManual('2026-12-09', 82);
+      platform.bodyMass = [
+        scale('scale-1', today(7), 80.6),
+        scale('scale-2', today(8), 80.2),
+      ];
+      expect(await sync.run(), 0);
+
+      // Der Nutzer übernimmt im Check-in den Wert der ersten Messung.
+      await saveManual('2026-12-09', 80.6);
+
+      expect(await sync.run(), 1);
+      expect(await weights(), {'2026-12-09': 80.2});
+    });
+  });
+
   group('Kriterium 8: Ledger und gleichzeitige Auslöser', () {
     test('ein zweiter Lauf übernimmt dieselbe Probe nicht doppelt', () async {
       platform.bodyMass = [scale('scale-1', today(7), 80.4)];
@@ -477,7 +663,7 @@ void main() {
         ..bodyMass = [scale('scale-1', today(7), 80.4)]
         ..bodyMassGate = gate.future;
 
-      final run = guarded.run();
+      final run = guarded.onPullCompleted(guarded.foregroundPhase);
       await Future<void>.delayed(Duration.zero);
       active = false;
       gate.complete();

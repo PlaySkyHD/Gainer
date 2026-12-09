@@ -228,3 +228,17 @@ class MemoryHealthWeightAutoImportSetting
   @override
   Future<void> setEnabled(bool value) async => enabled = value;
 }
+
+/// Meldet [sync] einen vollständigen Pull wie `AccountScope`, ohne dabei
+/// Messungen aus [health] zu übernehmen; danach ist kein Lesen gezählt.
+Future<void> markWeightPulled(
+  HealthWeightSync sync,
+  FakeHealthPlatform health,
+) async {
+  final samples = health.bodyMass;
+  health.bodyMass = const [];
+  await sync.onPullCompleted(sync.foregroundPhase);
+  health
+    ..bodyMass = samples
+    ..bodyMassReads.clear();
+}

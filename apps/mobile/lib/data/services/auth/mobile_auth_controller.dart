@@ -1516,12 +1516,20 @@ class AccountScope {
   Future<SyncRunReport> _synchronizeAndRefresh({
     bool takeOverWriting = false,
   }) async {
+    // Vordergrundphase beim Start: Ein Pull, der die App im Hintergrund
+    // überdauert, gilt nicht für die Gewichtsübernahme nach der Rückkehr.
+    final weightPhase = healthWeight?.foregroundPhase;
     final report = await sync.synchronize(takeOverWriting: takeOverWriting);
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
     // Ein vollständiger Pull bestätigt den Profilstand; die Übernahme der
     // alten Werte geht danach weiter.
     await personalData.onSyncFinished(pulled: report.pullCompleted);
+    // Gewicht aus Apple Health erst nach dem Pull: Sonst überschriebe ein
+    // lokal angelegter Check-in beim Pull eine Eingabe anderer Geräte.
+    if (report.pullCompleted && weightPhase != null) {
+      unawaited(healthWeight?.onPullCompleted(weightPhase));
+    }
     if ({
       SyncRunState.idle,
       SyncRunState.synced,

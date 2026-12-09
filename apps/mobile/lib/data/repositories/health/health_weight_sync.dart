@@ -42,13 +42,21 @@ class InstallationHealthWeightAutoImportSetting
 }
 
 /// Übernimmt Gewichtsmessungen aus Apple Health (etwa von einer Waage)
-/// automatisch in die Check-ins: beim Öffnen des Kontos ([activate]), bei
-/// jeder Rückkehr in die App und wenn Kalender oder Körper-Tab laden ([run]).
+/// automatisch in die Check-ins: nach dem ersten vollständigen Pull beim
+/// Öffnen des Kontos und nach jeder Rückkehr in die App ([onPullCompleted])
+/// sowie wenn Kalender oder Körper-Tab laden ([run]).
+///
+/// Jeder Lauf setzt einen vollständigen Pull in der aktuellen
+/// Vordergrundphase voraus: Erst dann kennt die App die Check-ins anderer
+/// Geräte und des KI-Assistenten, und „Eingabe behalten“ gilt auch für sie.
+/// Ein lokal angelegter Check-in würde sonst beim Pull einen von Hand
+/// eingegebenen Server-Check-in desselben Tages überschreiben. Ohne Pull
+/// übernimmt der Lauf nichts; der nächste Auslöser versucht es erneut.
 ///
 /// Gelesen werden die letzten [recentDays] Tage einschließlich heute; je
 /// lokalem Tag gilt die jüngste Messung fremder Quellen, eigene Gainer-Proben
 /// nie. Die Konfliktregel („Eingabe behalten“) und das Proben-Ledger liegen in
-/// [BodyRepository.autoImportHealthWeight]. Ein Lauf auf einmal; weitere
+/// [BodyRepository.autoImportHealthWeights]. Ein Lauf auf einmal; weitere
 /// Auslöser schließen sich dem laufenden an.
 ///
 /// Fragt nie selbst nach Berechtigungen: Ein Lauf startet erst, wenn der
@@ -82,9 +90,22 @@ class HealthWeightSync {
   bool _activated = false;
   bool _disposed = false;
 
+  /// Ein vollständiger Pull, der in der aktuellen Vordergrundphase begann,
+  /// ist abgeschlossen.
+  bool _pulled = false;
+
+  /// Zählt die Vordergrundphasen; jedes Verlassen der App beginnt eine neue.
+  int _phase = 0;
+
+  /// Der Nutzer hat den Schalter gerade ausgeschaltet; gilt sofort, auch
+  /// bevor der Schalter gespeichert ist.
+  bool _switchedOff = false;
+
   static bool _always() => true;
 
   bool get _canRun => !_disposed && _isActive();
+
+  bool get _canWrite => _canRun && !_switchedOff;
 
   /// Meldet jeden Lauf, der mindestens einen Check-in angelegt oder geändert
   /// hat; Kalender und Körper-Tab laden dann neu.
@@ -96,12 +117,35 @@ class HealthWeightSync {
   /// Ob der Gewicht-Lesezugriff schon einmal angefragt wurde.
   Future<bool> get accessRequested => authorizationFlag.wasRequested();
 
-  /// Startet den ersten Lauf und danach einen bei jeder Rückkehr in die App.
+  /// Beendet beim Verlassen der App die Vordergrundphase: Nach der Rückkehr
+  /// wartet die Übernahme wieder auf einen vollständigen Pull.
   void activate() {
     if (_disposed || _activated) return;
     _activated = true;
-    _lifecycle = AppLifecycleListener(onResume: () => unawaited(run()));
-    unawaited(run());
+    _lifecycle = AppLifecycleListener(onHide: _endForegroundPhase);
+  }
+
+  void _endForegroundPhase() {
+    _phase++;
+    _pulled = false;
+  }
+
+  /// Die aktuelle Vordergrundphase. Ein Sync merkt sie sich bei seinem Start
+  /// und gibt sie an [onPullCompleted] weiter.
+  int get foregroundPhase => _phase;
+
+  /// Meldet einen vollständigen Pull, der in [startedInPhase] begann. Der
+  /// erste der aktuellen Vordergrundphase startet einen Lauf; weitere (etwa
+  /// nach jeder lokalen Änderung) nicht, damit Apple Health nicht bei jedem
+  /// Sync gelesen wird. Ein Pull, der vor dem Verlassen der App begann und
+  /// erst danach endet, zählt nicht: Er kennt die Änderungen anderer Geräte
+  /// während der Abwesenheit nicht.
+  Future<int> onPullCompleted(int startedInPhase) {
+    if (_disposed || _pulled || startedInPhase != _phase) {
+      return Future.value(0);
+    }
+    _pulled = true;
+    return run();
   }
 
   /// Ein Lauf; liefert die Zahl geänderter Check-ins. Läuft schon einer,
@@ -120,6 +164,7 @@ class HealthWeightSync {
   /// fragt dann den Gewicht-Lesezugriff an (HealthKit zeigt den Dialog nur
   /// für noch nicht entschiedene Typen) und übernimmt sofort.
   Future<int> setEnabled(bool value) async {
+    _switchedOff = !value;
     await setting.setEnabled(value);
     if (!value || !_canRun) return 0;
     try {
@@ -143,7 +188,7 @@ class HealthWeightSync {
   }
 
   Future<int> _run() async {
-    if (!_canRun) return 0;
+    if (!_canWrite || !_pulled) return 0;
     try {
       // Automatische Läufe fragen nie selbst an.
       if (!await setting.isEnabled() ||
@@ -156,9 +201,13 @@ class HealthWeightSync {
     }
     var changed = 0;
     try {
-      for (final day in await _latestForeignByDay()) {
-        if (!_canRun) break;
-        if (await _importDay(day)) changed++;
+      final days = await _latestForeignByDay();
+      // Ein ausgeschalteter Schalter beendet auch einen laufenden Lauf.
+      if (_canWrite && await setting.isEnabled()) {
+        changed = await body.autoImportHealthWeights(
+          days,
+          sessionGuard: () => _canWrite,
+        );
       }
     } on Object {
       // Ohne Zugriff oder bei gesperrtem Gerät: der nächste Lauf liest neu.
@@ -169,7 +218,7 @@ class HealthWeightSync {
 
   /// Jüngste fremde Messung je lokalem Tag und alle fremden Werte des Tages
   /// (gerundet), ältester Tag zuerst.
-  Future<List<_Day>> _latestForeignByDay() async {
+  Future<List<HealthWeightCandidate>> _latestForeignByDay() async {
     final now = _clock();
     final from = LocalDay.of(now).addDays(1 - recentDays).toDateTime();
     final fromUtc = from.toUtc();
@@ -187,36 +236,18 @@ class HealthWeightSync {
             !sample.measuredAtUtc.toUtc().isAfter(toUtc))
           sample,
     ]..sort((a, b) => a.measuredAtUtc.compareTo(b.measuredAtUtc));
-    final days = <String, _Day>{};
+    final days = <String, HealthWeightCandidate>{};
     for (final sample in foreign) {
       final localDate = LocalDay.of(sample.measuredAtUtc.toLocal()).toIso();
       final value = BodyRepository.healthWeightKey(sample.weightKilograms);
       days[localDate] = (
+        probeId: sample.uuid,
         localDate: localDate,
-        latest: sample,
-        values: {...?days[localDate]?.values, value},
+        weightKg: sample.weightKilograms,
+        healthValuesOfDay: {...?days[localDate]?.healthValuesOfDay, value},
       );
     }
     return days.values.toList()
       ..sort((a, b) => a.localDate.compareTo(b.localDate));
   }
-
-  /// Übernimmt die jüngste Messung eines Tages; true, wenn sich der Check-in
-  /// geändert hat. Ein Fehler betrifft nur diesen Tag.
-  Future<bool> _importDay(_Day day) async {
-    try {
-      final result = await body.autoImportHealthWeight(
-        probeId: day.latest.uuid,
-        localDate: day.localDate,
-        weightKg: day.latest.weightKilograms,
-        healthValuesOfDay: day.values,
-        sessionGuard: () => _canRun,
-      );
-      return result.status == HealthCheckInCommitStatus.imported;
-    } on Object {
-      return false;
-    }
-  }
 }
-
-typedef _Day = ({String localDate, BodyMassSample latest, Set<double> values});

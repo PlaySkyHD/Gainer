@@ -26,7 +26,7 @@ void main() {
   final now = DateTime(2026, 12, 9, 12);
   var id = 10;
 
-  setUp(() {
+  setUp(() async {
     database = LocalDatabase(NativeDatabase.memory());
     repository = BodyRepository(
       store: LocalSyncStore(database: database, accountId: _account),
@@ -51,6 +51,7 @@ void main() {
       setting: MemoryHealthWeightAutoImportSetting(),
       clock: () => now,
     );
+    await markWeightPulled(sync, platform);
     model = BodyViewModel(repository, weightSync: sync);
   });
 
