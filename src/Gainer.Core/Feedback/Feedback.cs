@@ -265,11 +265,7 @@ public static class FeedbackRules
         var builder = new StringBuilder(value.Length);
         foreach (char character in value)
         {
-            if (!char.IsControl(character))
-            {
-                builder.Append(character);
-            }
-            else if (keepLineBreaks && character is '\n' or '\t')
+            if (!char.IsControl(character) || (keepLineBreaks && character is '\n' or '\t'))
             {
                 builder.Append(character);
             }
