@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
+import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
@@ -13,6 +14,7 @@ import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
 import '../profile/personal_data_screen.dart';
 import 'active_workout_controller.dart';
+import 'cardio_block_card.dart';
 import 'completed_block_card.dart';
 import 'exercise_picker_sheet.dart';
 import 'mobility_block_card.dart';
@@ -1034,6 +1036,14 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       // Startzeit und Notiz im Menü „…“; eine Notiz bleibt als Zeile.
       WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
       SizedBox(height: compact ? GainerSpacing.xs : GainerSpacing.m),
+      if (CardioBlockCard.showsFor(workout, CardioBlockPlacement.before)) ...[
+        CardioBlockCard(
+          viewModel: _viewModel,
+          workout: workout,
+          placement: CardioBlockPlacement.before,
+        ),
+        SizedBox(height: compact ? GainerSpacing.xs : GainerSpacing.m),
+      ],
       if (workout.exercises.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
@@ -1053,6 +1063,14 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         glyph: CupertinoIcons.add,
         onPressed: _addExercise,
       ),
+      if (CardioBlockCard.showsFor(workout, CardioBlockPlacement.after)) ...[
+        const SizedBox(height: GainerSpacing.m),
+        CardioBlockCard(
+          viewModel: _viewModel,
+          workout: workout,
+          placement: CardioBlockPlacement.after,
+        ),
+      ],
       if (showsMobilityBlock(_viewModel, workout)) ...[
         const SizedBox(height: GainerSpacing.m),
         MobilityBlockCard(viewModel: _viewModel, workout: workout),

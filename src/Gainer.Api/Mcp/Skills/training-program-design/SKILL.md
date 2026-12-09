@@ -43,7 +43,7 @@ Rules of thumb that carry caveats; say them as such:
 |---|---|---|
 | How many sets does each muscle get? | `get_muscle_volume` with `trained` and `fourWeeks` | Average working sets per week over 28 days, warm-ups excluded; `week` is a noisy 7-day window. A primary muscle counts a set fully, a secondary muscle half: the same fractional rule as the evidence, so use the app's numbers and do not recount. |
 | What does the plan intend? | `get_muscle_volume` with `planned` | Without a plan ID it adds up every active plan **once**. A Gainer plan is one session; check how often each plan occurs per week with `get_training_schedule` before calling the sum a weekly volume. With a plan ID it shows sets per muscle in that session. |
-| What is in the plan? | `list_training_plans`, `get_training_plan` | Entries with working sets, warm-up sets and supersets. Plans have no structured rep or RIR targets; check the entry notes, else ask the user. |
+| What is in the plan? | `list_training_plans`, `get_training_plan` | Entries with working sets, warm-up sets and supersets, plus cardio blocks before or after the strength part. Plans have no structured rep or RIR targets; check the entry notes, else ask the user. |
 | Is the training working? | `get_training_analysis` | Start every proposed change here: status per exercise, fatigue signals (for example FailureOnMostSets) and the app's recommendation. |
 | What can replace an exercise? | `get_exercise_alternatives` | Ranked by muscle overlap. Check the substitute still fits the reason for the original (for example a stretched-position exercise). |
 | Does an exercise exist? | `search_exercises` | Before suggesting an exercise by name. |

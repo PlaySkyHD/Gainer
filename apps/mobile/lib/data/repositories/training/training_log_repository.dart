@@ -8,6 +8,7 @@ import '../../../domain/models/training/workout_rules.dart' as rules;
 import '../../../domain/models/training/workout_validation.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
+import '../cardio/cardio_repository.dart';
 import '../privacy/ai_consent_repository.dart';
 import '../profile/personal_data.dart';
 import '../sync/day_row_selection.dart';
@@ -47,6 +48,7 @@ class TrainingLogRepository {
     this.aiConsent,
     this.personalData,
     this.mobilityCatalog,
+    this.cardio,
   }) : _ids = ids ?? newUuidV4,
        _clock = clock ?? DateTime.now;
 
@@ -66,6 +68,10 @@ class TrainingLogRepository {
   /// Katalog für Dehnen, Mobilität und Faszienrolle; ohne Wert zeigt die
   /// Übungsverwaltung ihn nicht.
   final MobilityCatalogProvider? mobilityCatalog;
+
+  /// Cardio-Einheiten desselben Kontos; eine passende Einheit am Tag des
+  /// Trainings erledigt einen Cardio-Block. Ohne Wert zählt nur der Haken.
+  final CardioRepository? cardio;
 
   /// Trainingseinstellungen des Kontos; ein gemeinsamer Stand für alle Beobachter.
   late final TrainingPreferences preferences = TrainingPreferences(
@@ -399,6 +405,10 @@ class TrainingLogRepository {
                   ? null
                   : supersetIds.putIfAbsent(entry.supersetId!, newId),
             ),
+        ],
+        cardioBlocks: [
+          for (final block in source.cardioBlocks)
+            block.copyWith(cardioBlockId: newId()),
         ],
       ),
     );

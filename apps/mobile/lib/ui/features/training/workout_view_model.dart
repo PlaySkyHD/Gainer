@@ -7,6 +7,7 @@ import '../../../data/repositories/training/mobility_catalog_provider.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
+import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/previous_values.dart';
@@ -46,6 +47,7 @@ class WorkoutViewModel extends ChangeNotifier {
     required this.workoutId,
   }) : _preferences = repository.preferences {
     _preferences.weightUnit.addListener(_onWeightUnit);
+    repository.cardio?.changes.addListener(_onCardioChanged);
   }
 
   final TrainingLogRepository repository;
@@ -58,6 +60,7 @@ class WorkoutViewModel extends ChangeNotifier {
   Map<String, String?> _exerciseNotes = const {};
   Set<String> _baseExerciseIds = const {};
   Map<String, MobilityExercise> _mobilityCatalog = const {};
+  List<CardioSessionDay> _cardioSessionDays = const [];
   TrainingPreferenceValues _settings = const TrainingPreferenceValues();
   bool isLoading = false;
   String? errorMessage;
@@ -279,6 +282,76 @@ class WorkoutViewModel extends ChangeNotifier {
     return null;
   }
 
+  // Cardio-Blöcke
+
+  /// Warum der Block erledigt ist: eine Cardio-Einheit derselben Sportart am
+  /// lokalen Tag des Trainings (aufgezeichnet oder aus Apple Health), sonst der
+  /// Haken von Hand; null, solange er offen ist.
+  CardioBlockDoneBy? cardioDoneBy(WorkoutCardioBlock block) {
+    final startedAtUtc = _workout?.startedAtUtc;
+    if (startedAtUtc == null) {
+      return block.completed ? CardioBlockDoneBy.manual : null;
+    }
+    return cardioBlockDoneBy(
+      block,
+      localDayOf(startedAtUtc),
+      _cardioSessionDays,
+    );
+  }
+
+  /// Hakt einen Block von Hand ab oder öffnet ihn wieder. Ein durch eine
+  /// Cardio-Einheit erledigter Block bleibt erledigt.
+  Future<void> toggleCardioBlock(String blockId) {
+    final block = _cardioBlockById(blockId);
+    if (block == null ||
+        cardioDoneBy(block) == CardioBlockDoneBy.cardioSession) {
+      return Future.value();
+    }
+    return edit(
+      (w) => w.copyWith(
+        cardioBlocks: [
+          for (final candidate in w.cardioBlocks)
+            if (candidate.cardioBlockId == blockId)
+              candidate.copyWith(completed: !candidate.completed)
+            else
+              candidate,
+        ],
+      ),
+    );
+  }
+
+  WorkoutCardioBlock? _cardioBlockById(String blockId) {
+    for (final block
+        in _workout?.cardioBlocks ?? const <WorkoutCardioBlock>[]) {
+      if (block.cardioBlockId == blockId) return block;
+    }
+    return null;
+  }
+
+  /// Sportart und lokaler Tag aller Cardio-Einheiten; nur nötig, wenn das
+  /// Training Cardio-Blöcke hat.
+  Future<void> _loadCardioSessionDays() async {
+    final cardio = repository.cardio;
+    if (cardio == null || (_workout?.cardioBlocks.isEmpty ?? true)) return;
+    final sessions = await cardio.readSessions();
+    if (_disposed) return;
+    _cardioSessionDays = [
+      for (final session in sessions)
+        (
+          activityType: session.activityType,
+          day: localDayOf(session.startedAtUtc),
+        ),
+    ];
+  }
+
+  /// Eine Einheit kann während des Trainings dazukommen, etwa aus Apple
+  /// Health beim Öffnen der App.
+  void _onCardioChanged() {
+    unawaited(
+      _loadCardioSessionDays().then((_) => _notify(), onError: (Object _) {}),
+    );
+  }
+
   /// Namen kommen aus dem lokalen Katalog-Cache; nur wenn dort Einträge des
   /// Trainings fehlen, wird der Katalog geladen.
   Future<void> _loadMobilityNames() async {
@@ -358,6 +431,11 @@ class WorkoutViewModel extends ChangeNotifier {
       await _loadMobilityNames();
     } catch (_) {
       // Ohne Katalog zeigen die Einträge einen neutralen Namen.
+    }
+    try {
+      await _loadCardioSessionDays();
+    } catch (_) {
+      // Ohne Einheiten zählt nur der Haken von Hand.
     }
     _notify();
   }
@@ -919,6 +997,7 @@ class WorkoutViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _preferences.weightUnit.removeListener(_onWeightUnit);
+    repository.cardio?.changes.removeListener(_onCardioChanged);
     super.dispose();
   }
 }

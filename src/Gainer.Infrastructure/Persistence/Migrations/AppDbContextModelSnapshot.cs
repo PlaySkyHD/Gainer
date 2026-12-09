@@ -24391,6 +24391,61 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.Training.TrainingPlanCardioBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActivityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Intensity")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Placement")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TargetMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlanId", "Position")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "PlanId");
+
+                    b.ToTable("training_plan_cardio_blocks", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_training_plan_cardio_blocks_kind", "\"Kind\" IN ('warmup', 'cooldown', 'standalone')");
+
+                            t.HasCheckConstraint("CK_training_plan_cardio_blocks_minutes", "\"TargetMinutes\" BETWEEN 1 AND 180");
+
+                            t.HasCheckConstraint("CK_training_plan_cardio_blocks_placement", "\"Placement\" IN ('before', 'after')");
+
+                            t.HasCheckConstraint("CK_training_plan_cardio_blocks_position", "\"Position\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Training.TrainingPlanEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -24724,6 +24779,64 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_workouts_previous_value_source", "\"PreviousValueSource\" IN ('exercise', 'plan', 'workout')");
 
                             t.HasCheckConstraint("CK_workouts_title", "length(trim(\"Title\")) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.WorkoutCardioBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActivityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Intensity")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Placement")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TargetMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WorkoutId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "WorkoutId");
+
+                    b.HasIndex("WorkoutId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("workout_cardio_blocks", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_workout_cardio_blocks_kind", "\"Kind\" IN ('warmup', 'cooldown', 'standalone')");
+
+                            t.HasCheckConstraint("CK_workout_cardio_blocks_minutes", "\"TargetMinutes\" BETWEEN 1 AND 180");
+
+                            t.HasCheckConstraint("CK_workout_cardio_blocks_placement", "\"Placement\" IN ('before', 'after')");
+
+                            t.HasCheckConstraint("CK_workout_cardio_blocks_position", "\"Position\" >= 0");
                         });
                 });
 
@@ -25576,6 +25689,22 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Gainer.Core.Training.TrainingPlanCardioBlock", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Core.Training.TrainingPlan", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "PlanId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Gainer.Core.Training.TrainingPlanEntry", b =>
                 {
                     b.HasOne("Gainer.Core.Training.Exercise", null)
@@ -25693,6 +25822,22 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId", "SourceWorkoutId")
                         .HasPrincipalKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.WorkoutCardioBlock", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Core.Training.Workout", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "WorkoutId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Gainer.Core.Training.WorkoutExercise", b =>

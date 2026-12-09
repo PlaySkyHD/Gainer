@@ -42,8 +42,10 @@ public sealed class WorkoutMutationHandler(
         AddExercises(workout.Id, values.Exercises);
         IReadOnlyList<WorkoutMobilityEntryValues> mobility = values.MobilityEntries ?? [];
         AddMobilityEntries(workout.Id, mobility);
+        IReadOnlyList<WorkoutCardioBlockValues> cardio = values.CardioBlocks ?? [];
+        context.WorkoutCardioBlocks.AddRange(CardioBlockRows.WorkoutRows(workout.Id, cardio));
         await SaveOrConflictAsync(cancellationToken);
-        return Capture(workout, values.Exercises, mobility);
+        return Capture(workout, values.Exercises, mobility, cardio);
     }
 
     public async Task<WorkoutSnapshot> SaveAsync(
@@ -67,6 +69,8 @@ public sealed class WorkoutMutationHandler(
             .Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
         List<WorkoutMobilityEntry> existingMobility = await context.WorkoutMobilityEntries
             .Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
+        List<WorkoutCardioBlock> existingCardio = await context.WorkoutCardioBlocks
+            .Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken);
 
         await using IDbContextTransaction? transaction = context.Database.CurrentTransaction is null
             ? await context.Database.BeginTransactionAsync(cancellationToken)
@@ -78,15 +82,20 @@ public sealed class WorkoutMutationHandler(
         IReadOnlyList<WorkoutMobilityEntryValues> mobility = values.MobilityEntries
             ?? WorkoutSnapshots.ToMobilityValues(existingMobility);
         if (values.MobilityEntries is not null) context.WorkoutMobilityEntries.RemoveRange(existingMobility);
+        // The same holds for cardio blocks.
+        IReadOnlyList<WorkoutCardioBlockValues> cardio = values.CardioBlocks
+            ?? CardioBlockRows.ToWorkoutValues(existingCardio);
+        if (values.CardioBlocks is not null) context.WorkoutCardioBlocks.RemoveRange(existingCardio);
         await SaveOrConflictAsync(cancellationToken);
         Apply(workout, values);
         workout.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         workout.Version++;
         AddExercises(workout.Id, values.Exercises);
         if (values.MobilityEntries is not null) AddMobilityEntries(workout.Id, values.MobilityEntries);
+        if (values.CardioBlocks is not null) context.WorkoutCardioBlocks.AddRange(CardioBlockRows.WorkoutRows(workout.Id, values.CardioBlocks));
         await SaveOrConflictAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return Capture(workout, values.Exercises, mobility);
+        return Capture(workout, values.Exercises, mobility, cardio);
     }
 
     public async Task<DeleteWorkoutResult> DeleteAsync(
@@ -111,6 +120,8 @@ public sealed class WorkoutMutationHandler(
         context.WorkoutSets.RemoveRange(sets);
         context.WorkoutExercises.RemoveRange(exercises);
         context.WorkoutMobilityEntries.RemoveRange(mobility);
+        context.WorkoutCardioBlocks.RemoveRange(
+            await context.WorkoutCardioBlocks.Where(item => item.WorkoutId == workout.Id).ToListAsync(cancellationToken));
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         workout.DeletedAtUtc = now;
         workout.UpdatedAtUtc = now;
@@ -253,9 +264,10 @@ public sealed class WorkoutMutationHandler(
     private WorkoutSnapshot Capture(
         Workout workout,
         IReadOnlyList<WorkoutExerciseValues> exercises,
-        IReadOnlyList<WorkoutMobilityEntryValues> mobilityEntries)
+        IReadOnlyList<WorkoutMobilityEntryValues> mobilityEntries,
+        IReadOnlyList<WorkoutCardioBlockValues> cardioBlocks)
     {
-        WorkoutSnapshot snapshot = WorkoutSnapshots.Create(workout, exercises, mobilityEntries);
+        WorkoutSnapshot snapshot = WorkoutSnapshots.Create(workout, exercises, mobilityEntries, cardioBlocks);
         changeCollector?.CaptureUpsert(snapshot);
         return snapshot;
     }

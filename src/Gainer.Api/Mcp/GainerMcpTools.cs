@@ -17,6 +17,7 @@ public sealed class GainerMcpTools(
     IExerciseCatalogQueries catalog,
     IExerciseResolver exercises,
     IMobilityCatalogQueries mobility,
+    ICardioSessionQueries cardio,
     BodyGoalProgressReader goalProgress,
     TimeProvider timeProvider)
 {
@@ -142,7 +143,11 @@ public sealed class GainerMcpTools(
         "EndedAtUtc is null while the phone records the workout. mobilityEntries is the block \"Dehnen & Mobilität\" " +
         "at the end of the workout in order: catalog entry (as in search_mobility_exercises) with name, duration in " +
         "seconds and perSide (then the duration applies to each side); mobilitySeconds is its total with per-side " +
-        "entries counted twice. These entries are no sets and never count in sets, volume or records.")]
+        "entries counted twice. cardioBlocks are the cardio parts copied from the plan (placement before or after the " +
+        "strength part, kind warmup, cooldown or standalone, activity, target minutes, intensity note) with done and " +
+        "doneBy: cardioSession when a cardio session of the same activity started on the workout's local day " +
+        "(Europe/Berlin; recorded in Gainer or imported from Apple Health), else manual when the user ticked it off. " +
+        "These entries and blocks are no sets and never count in sets, volume or records.")]
     public async Task<WorkoutResult> GetWorkout(
         [Description("ID of the workout from list_workouts.")] Guid workoutId,
         CancellationToken cancellationToken = default)
@@ -153,7 +158,24 @@ public sealed class GainerMcpTools(
             throw new McpException("The workout was not found.");
         }
 
-        return Workout(workout, await MobilityNamesAsync(mobility, workout, cancellationToken));
+        return Workout(
+            workout,
+            await MobilityNamesAsync(mobility, workout, cancellationToken),
+            await CardioDaysAsync(cardio, workout, cancellationToken));
+    }
+
+    /// <summary>Activity and local day of the cardio sessions on the workout's day; no query without cardio blocks.</summary>
+    internal static async Task<IReadOnlyList<(string ActivityType, DateOnly Day)>> CardioDaysAsync(
+        ICardioSessionQueries cardio,
+        WorkoutSnapshot workout,
+        CancellationToken cancellationToken)
+    {
+        if (workout.CardioBlocks.Count == 0) return [];
+        DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
+        IReadOnlyList<CardioSessionSummary> sessions = await cardio.ListAsync(day, day, McpDates.TimeZone, cancellationToken);
+        return sessions
+            .Select(session => (session.ActivityType, LocalDays.DateOf(session.StartedAtUtc, McpDates.TimeZone)))
+            .ToList();
     }
 
     /// <summary>German catalog names of the workout's mobility entries; no query without entries.</summary>
@@ -168,7 +190,10 @@ public sealed class GainerMcpTools(
     }
 
     /// <summary>A workout as get_workout returns it.</summary>
-    internal static WorkoutResult Workout(WorkoutSnapshot workout, IReadOnlyDictionary<Guid, string> mobilityNames) =>
+    internal static WorkoutResult Workout(
+        WorkoutSnapshot workout,
+        IReadOnlyDictionary<Guid, string> mobilityNames,
+        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays) =>
         new(
             workout.WorkoutId,
             workout.Title,
@@ -195,7 +220,31 @@ public sealed class GainerMcpTools(
                     entry.DurationSeconds,
                     entry.PerSide))
                 .ToList(),
-            workout.MobilityEntries.Sum(entry => entry.PerSide ? entry.DurationSeconds * 2 : entry.DurationSeconds));
+            workout.MobilityEntries.Sum(entry => entry.PerSide ? entry.DurationSeconds * 2 : entry.DurationSeconds),
+            CardioBlocks(workout, cardioDays));
+
+    private static List<WorkoutCardioBlockResult> CardioBlocks(
+        WorkoutSnapshot workout,
+        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays)
+    {
+        DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
+        return workout.CardioBlocks
+            .Select(block =>
+            {
+                string? doneBy = CardioBlockCompletion.DoneBy(block, day, cardioDays);
+                return new WorkoutCardioBlockResult(
+                    block.CardioBlockId,
+                    block.Placement,
+                    block.Kind,
+                    block.ActivityType,
+                    CardioActivityTypes.Label(block.ActivityType),
+                    block.TargetMinutes,
+                    block.Intensity,
+                    doneBy is not null,
+                    doneBy);
+            })
+            .ToList();
+    }
 
     /// <summary>Exercises of the catalog and the user's own ones.</summary>
     [McpServerTool(Name = "search_exercises", Title = "Übungen suchen", ReadOnly = true, Idempotent = true,
@@ -377,7 +426,23 @@ public sealed record WorkoutResult(
     DateTime? EndedAtUtc,
     IReadOnlyList<WorkoutExerciseResult> Exercises,
     IReadOnlyList<WorkoutMobilityEntryResult> MobilityEntries,
-    int MobilitySeconds);
+    int MobilitySeconds,
+    IReadOnlyList<WorkoutCardioBlockResult> CardioBlocks);
+
+/// <summary>
+/// A cardio block of a workout. Done with DoneBy cardioSession when a session of the same activity started on the
+/// workout's local day, manual when ticked off by hand; null when open.
+/// </summary>
+public sealed record WorkoutCardioBlockResult(
+    Guid CardioBlockId,
+    string Placement,
+    string Kind,
+    string ActivityType,
+    string ActivityName,
+    int TargetMinutes,
+    string? Intensity,
+    bool Done,
+    string? DoneBy);
 
 /// <summary>One entry of the block "Dehnen &amp; Mobilität"; with PerSide the duration applies to each side.</summary>
 public sealed record WorkoutMobilityEntryResult(

@@ -60,6 +60,9 @@ public static class WorkoutValidation
             normalized.Add(NormalizeExercise(workout.Exercises[index], $"Exercises[{index}]", setIds, errors));
         }
         ValidateMobilityEntries(workout.MobilityEntries, errors);
+        CardioBlockValidation.Validate(workout.CardioBlocks, block => new TrainingPlanCardioBlockValues(
+            block.CardioBlockId, block.Placement, block.Kind, block.ActivityType, block.TargetMinutes, block.Intensity),
+            nameof(WorkoutValues.CardioBlocks), errors);
         if (errors.Count > 0)
         {
             throw new WorkoutValidationException(errors);
@@ -74,7 +77,10 @@ public static class WorkoutValidation
             workout.SourcePlanId,
             workout.SourceWorkoutId,
             normalized,
-            workout.MobilityEntries?.ToList());
+            workout.MobilityEntries?.ToList(),
+            workout.CardioBlocks?
+                .Select(block => block with { Intensity = CardioBlockValidation.NormalizeIntensity(block.Intensity) })
+                .ToList());
     }
 
     /// <summary>Null keeps the stored entries and is not checked; a list must fit the bounds of the block.</summary>

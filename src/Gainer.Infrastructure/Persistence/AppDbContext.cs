@@ -81,6 +81,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<TrainingPlanEntry> TrainingPlanEntries => Set<TrainingPlanEntry>();
 
+    public DbSet<TrainingPlanCardioBlock> TrainingPlanCardioBlocks => Set<TrainingPlanCardioBlock>();
+
     public DbSet<TrainingSchedule> TrainingSchedules => Set<TrainingSchedule>();
 
     public DbSet<TrainingScheduleSlot> TrainingScheduleSlots => Set<TrainingScheduleSlot>();
@@ -114,6 +116,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
 
     public DbSet<WorkoutMobilityEntry> WorkoutMobilityEntries => Set<WorkoutMobilityEntry>();
+
+    public DbSet<WorkoutCardioBlock> WorkoutCardioBlocks => Set<WorkoutCardioBlock>();
 
     public DbSet<SyncClient> SyncClients => Set<SyncClient>();
 
@@ -844,6 +848,71 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         });
 
         ConfigureWorkoutMobilityEntries(modelBuilder);
+        ConfigureCardioBlocks(modelBuilder);
+    }
+
+    /// <summary>Cardio blocks of plans and workouts: same bounds, cascading with their parent.</summary>
+    private static void ConfigureCardioBlocks(ModelBuilder modelBuilder)
+    {
+        const string placementCheck = "\"Placement\" IN ('before', 'after')";
+        const string kindCheck = "\"Kind\" IN ('warmup', 'cooldown', 'standalone')";
+        const string minutesCheck = "\"TargetMinutes\" BETWEEN 1 AND 180";
+        modelBuilder.Entity<TrainingPlanCardioBlock>(block =>
+        {
+            block.ToTable("training_plan_cardio_blocks", DatabaseSchemas.Training, table =>
+            {
+                table.HasCheckConstraint("CK_training_plan_cardio_blocks_position", PositionNonNegativeCheck);
+                table.HasCheckConstraint("CK_training_plan_cardio_blocks_placement", placementCheck);
+                table.HasCheckConstraint("CK_training_plan_cardio_blocks_kind", kindCheck);
+                table.HasCheckConstraint("CK_training_plan_cardio_blocks_minutes", minutesCheck);
+            });
+            block.HasKey(item => item.Id);
+            block.Property(item => item.Id).ValueGeneratedNever();
+            block.Property(item => item.UserId).ValueGeneratedNever();
+            block.Property(item => item.Placement).HasMaxLength(16).IsRequired();
+            block.Property(item => item.Kind).HasMaxLength(16).IsRequired();
+            block.Property(item => item.ActivityType).HasMaxLength(32).IsRequired();
+            block.Property(item => item.Intensity).HasMaxLength(CardioBlockValidation.MaximumIntensityLength);
+            block.HasIndex(item => new { item.PlanId, item.Position }).IsUnique();
+            block.HasIndex(item => new { item.UserId, item.PlanId });
+            block.HasOne<TrainingPlan>()
+                .WithMany()
+                .HasForeignKey(item => new { item.UserId, item.PlanId })
+                .HasPrincipalKey(item => new { item.UserId, item.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            block.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<WorkoutCardioBlock>(block =>
+        {
+            block.ToTable("workout_cardio_blocks", DatabaseSchemas.Training, table =>
+            {
+                table.HasCheckConstraint("CK_workout_cardio_blocks_position", PositionNonNegativeCheck);
+                table.HasCheckConstraint("CK_workout_cardio_blocks_placement", placementCheck);
+                table.HasCheckConstraint("CK_workout_cardio_blocks_kind", kindCheck);
+                table.HasCheckConstraint("CK_workout_cardio_blocks_minutes", minutesCheck);
+            });
+            block.HasKey(item => item.Id);
+            block.Property(item => item.Id).ValueGeneratedNever();
+            block.Property(item => item.UserId).ValueGeneratedNever();
+            block.Property(item => item.Placement).HasMaxLength(16).IsRequired();
+            block.Property(item => item.Kind).HasMaxLength(16).IsRequired();
+            block.Property(item => item.ActivityType).HasMaxLength(32).IsRequired();
+            block.Property(item => item.Intensity).HasMaxLength(CardioBlockValidation.MaximumIntensityLength);
+            block.HasIndex(item => new { item.WorkoutId, item.Position }).IsUnique();
+            block.HasIndex(item => new { item.UserId, item.WorkoutId });
+            block.HasOne<Workout>()
+                .WithMany()
+                .HasForeignKey(item => new { item.UserId, item.WorkoutId })
+                .HasPrincipalKey(item => new { item.UserId, item.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            block.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     private static void ConfigureWorkoutMobilityEntries(ModelBuilder modelBuilder)
