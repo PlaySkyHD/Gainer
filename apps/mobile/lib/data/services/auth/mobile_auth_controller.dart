@@ -1044,6 +1044,9 @@ class MobileAuthController extends ChangeNotifier
     );
     account = nextScope;
     nextScope.nativeLifecycle.activate();
+    // Zählt die Vordergrundphasen ab sofort mit: Verlässt der Nutzer die App
+    // während des ersten Pulls, gibt dieser die Gewichtsübernahme nicht frei.
+    nextScope.healthWeight?.activate();
     _loadHealthConsent(healthConsent, online: online);
     // Admins sehen, wie viele Konten auf ihre Löschung warten.
     unawaited(refreshDeletionRequests());
@@ -1055,7 +1058,6 @@ class MobileAuthController extends ChangeNotifier
       nextScope.syncScheduler.start().whenComplete(() {
         if (identical(account, nextScope) && _sessionGeneration == generation) {
           nextScope.healthImport?.activate();
-          nextScope.healthWeight?.activate();
         }
       }),
     );

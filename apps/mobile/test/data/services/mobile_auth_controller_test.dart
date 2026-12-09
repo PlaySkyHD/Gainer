@@ -2401,6 +2401,48 @@ void _healthWeightTests() {
     }
   });
 
+  test('ein erster Pull, während dessen der Nutzer die App verlässt, gibt '
+      'die Übernahme nicht frei', () async {
+    final binding = TestWidgetsFlutterBinding.instance
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final gate = Completer<void>();
+    final apiFactory = _FakeApiFactory()..pullGate = gate.future;
+    final controller = controllerWith(apiFactory);
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      // Der erste Sync nach dem Öffnen des Kontos hängt im Pull.
+      final first = scope.synchronize();
+      await pumpEventQueue();
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+      apiFactory.pullGate = null;
+      gate.complete();
+      expect((await first).pullCompleted, isTrue);
+      await pumpEventQueue();
+
+      expect(health.bodyMassReads, isEmpty);
+      expect(await weights(scope), isEmpty);
+
+      // Erst ein Pull, der nach der Rückkehr beginnt, übernimmt.
+      await scope.synchronize();
+      for (var i = 0; i < 50 && (await weights(scope)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await weights(scope), [80.4]);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
   test('nach der Abmeldung läuft keine Gewichtsübernahme mehr', () async {
     final controller = controllerWith(_FakeApiFactory());
     try {
