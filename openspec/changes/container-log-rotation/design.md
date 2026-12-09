@@ -9,7 +9,7 @@ Die fünf Services in `deploy/compose.yaml` haben keinen `logging`-Schlüssel; d
 - **Erweiterung `x-logging` mit YAML-Anker** (`&default_logging`), an jedem Service `logging: *default_logging`. Compose löst den Anker auf; `docker inspect … .HostConfig.LogConfig` zeigt danach `{"Type":"json-file","Config":{"max-file":"5","max-size":"10m"}}` (im Refinement mit Docker 29.9.1 / Compose v5.6.0 geprüft).
 - **Obergrenze 10 MB × 5 Dateien** = 50 MB je Container, bei fünf Containern höchstens 250 MB. Genug Verlauf für Diagnose nach einem Vorfall.
 - **`json-file` bleibt**, damit `docker compose logs` und vertraute Werkzeuge unverändert funktionieren.
-- **Prüfung im gerenderten Modell:** Das Topologie-Skript iteriert über alle Services (einschließlich Profil `operations`) und verlangt `logging.driver = json-file` sowie nicht leere `options.max-size` und `options.max-file`. So fällt auch ein neuer Service ohne Anker auf.
+- **Prüfung im gerenderten Modell:** Das Topologie-Skript iteriert über alle Services (einschließlich Profil `operations`) und verlangt `logging.driver = json-file` sowie `options.max-size = 10m` und `options.max-file = 5`. So fällt auch ein neuer Service ohne Anker auf.
 
 ## Verworfen
 
