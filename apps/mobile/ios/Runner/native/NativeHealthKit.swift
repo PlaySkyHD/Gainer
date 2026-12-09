@@ -227,6 +227,31 @@ final class NativeHealthKit {
     return identifiers.compactMap { HKObjectType.quantityType(forIdentifier: $0) }
   }
 
+  /// Gainers eigener Schlüssel auf Cardio-Proben: Kennung der Einheit und Exportversion. Bewusst
+  /// nicht `HKMetadataKeySyncIdentifier`, sonst ersetzte HealthKit Proben gegenseitig. Damit lassen
+  /// sich ersetzte Proben auch nach dem Speichern des neuen Workouts noch finden und löschen.
+  static let cardioSampleIdentifierKey = "GainerCardioSyncIdentifier"
+  static let cardioSampleVersionKey = "GainerCardioSyncVersion"
+
+  static func cardioSampleMetadata(identifier: String, version: Int64) -> [String: Any] {
+    [cardioSampleIdentifierKey: identifier, cardioSampleVersionKey: NSNumber(value: version)]
+  }
+
+  /// Ob eine Gainer-Probe dieser Einheit weg muss: jede Version außer der des gültigen Workouts.
+  /// Niedrigere stammen von ersetzten Workouts, höhere von abgebrochenen Versuchen; ohne gültiges
+  /// Workout (`keepVersion` nil) ist jede verwaist. Fremde Kennungen bleiben unberührt.
+  static func isStaleCardioSample(metadata: [String: Any]?, identifier: String, keepVersion: Int64?) -> Bool {
+    guard let metadata, metadata[cardioSampleIdentifierKey] as? String == identifier else { return false }
+    guard let version = (metadata[cardioSampleVersionKey] as? NSNumber)?.int64Value else { return true }
+    return version != keepVersion
+  }
+
+  /// Altbestand ohne Gainer-Schlüssel, geschrieben vor dessen Einführung. Er ist nur über die
+  /// Zuordnung zum alten Workout auffindbar.
+  static func isUntaggedCardioSample(metadata: [String: Any]?) -> Bool {
+    metadata?[cardioSampleIdentifierKey] == nil
+  }
+
   private static func syncMetadata(identifier: String, version: Int64) -> [String: Any] {
     [
       HKMetadataKeySyncIdentifier: identifier,
@@ -682,6 +707,11 @@ final class NativeHealthKit {
   /// Indoor-Workout. Distanz und Energie fließen nur ein, wenn sie eingetragen sind. Fehlt die
   /// Erlaubnis für einen einzelnen Probentyp, entfallen nur dessen Proben; ohne Workout-Erlaubnis
   /// gibt es einen Fehler.
+  ///
+  /// HealthKit ersetzt beim Speichern nur das Workout gleicher Kennung; dessen Puls-, Distanz- und
+  /// Energieproben blieben stehen und zählten doppelt. Jeder Aufruf räumt sie deshalb auf, auch
+  /// `alreadyPresent`, und wirft, wenn das scheitert: Dart vermerkt den Fehlversuch und versucht es
+  /// erneut, bis nichts Ersetztes mehr übrig ist.
   func exportCardioSession(_ export: NativeCardioExport) async throws -> NativeWorkoutExportResult {
     guard isAvailable(), export.syncVersion > 0, let kind = Self.cardioWorkoutKind(for: export.activityType),
       (1...60).contains(export.sampleIntervalSeconds),
@@ -702,16 +732,28 @@ final class NativeHealthKit {
     let highestVersion = existing.compactMap { sample -> Int64? in
       (sample.metadata?[HKMetadataKeySyncVersion] as? NSNumber)?.int64Value
     }.max()
-    if let highestVersion, highestVersion >= export.syncVersion {
-      return NativeWorkoutExportResult(
-        status: "alreadyPresent",
-        syncIdentifier: syncIdentifier,
-        syncVersion: highestVersion
-      )
+    do {
+      if let highestVersion, highestVersion >= export.syncVersion {
+        // Holt ein nach einem früheren Speichern gescheitertes Aufräumen nach.
+        try await removeStaleCardioSamples(syncIdentifier: syncIdentifier, keepVersion: highestVersion)
+        return NativeWorkoutExportResult(
+          status: "alreadyPresent",
+          syncIdentifier: syncIdentifier,
+          syncVersion: highestVersion
+        )
+      }
+      // Vor jedem Schreiben: Altbestand ohne Gainer-Schlüssel hängt nur am alten Workout und wäre
+      // nach dem Ersetzen nicht mehr auffindbar. Verwaiste Proben abgebrochener Versuche gehen mit.
+      // Ein Fehler bricht ab, bevor etwas geschrieben ist.
+      let untagged = try await associatedSamples(of: existing).filter {
+        Self.isUntaggedCardioSample(metadata: $0.metadata)
+      }
+      if !untagged.isEmpty { try await store.delete(untagged) }
+      try await removeStaleCardioSamples(syncIdentifier: syncIdentifier, keepVersion: highestVersion)
+    } catch {
+      throw NativeHealthKitError.saveFailed
     }
-    // HealthKit ersetzt beim Speichern nur das Workout gleicher Kennung; dessen Puls-, Distanz- und
-    // Energieproben blieben stehen und zählten doppelt. Sie werden nach dem Speichern entfernt.
-    let replacedSamples = (try? await associatedSamples(of: existing)) ?? []
+    let sampleMetadata = Self.cardioSampleMetadata(identifier: syncIdentifier, version: export.syncVersion)
 
     var samples: [HKSample] = []
     func canShare(_ type: HKQuantityType) -> Bool {
@@ -730,7 +772,8 @@ final class NativeHealthKit {
             type: heartRateType,
             quantity: HKQuantity(unit: unit, doubleValue: Double(window.bpm)),
             start: window.start,
-            end: window.end
+            end: window.end,
+            metadata: sampleMetadata
           ))
       }
     }
@@ -742,7 +785,8 @@ final class NativeHealthKit {
           type: distanceType,
           quantity: HKQuantity(unit: .meterUnit(with: .kilo), doubleValue: distanceKm),
           start: export.startedAt,
-          end: export.completedAt
+          end: export.completedAt,
+          metadata: sampleMetadata
         ))
     }
     if let energyKcal = export.energyKcal, energyKcal > 0,
@@ -753,7 +797,8 @@ final class NativeHealthKit {
           type: energyType,
           quantity: HKQuantity(unit: .kilocalorie(), doubleValue: energyKcal),
           start: export.startedAt,
-          end: export.completedAt
+          end: export.completedAt,
+          metadata: sampleMetadata
         ))
     }
 
@@ -799,8 +844,9 @@ final class NativeHealthKit {
         if !leftovers.isEmpty { try? await store.delete(leftovers) }
         throw error
       }
-      // Bestmöglich: Bleibt eine alte Probe stehen, ist das neue Workout trotzdem gültig.
-      if !replacedSamples.isEmpty { try? await store.delete(replacedSamples) }
+      // Die Proben des ersetzten Workouts. Scheitert das, wirft der Aufruf; der nächste landet im
+      // `alreadyPresent`-Zweig und räumt dort auf.
+      try await removeStaleCardioSamples(syncIdentifier: syncIdentifier, keepVersion: export.syncVersion)
       return NativeWorkoutExportResult(
         status: "saved",
         syncIdentifier: syncIdentifier,
@@ -879,6 +925,29 @@ final class NativeHealthKit {
 
   /// Proben, die den Workouts zugeordnet sind, nur für Typen mit Teilen-Recht (andere lassen sich
   /// ohnehin nicht löschen).
+  /// Löscht Gainers eigene Proben dieser Einheit außer denen von `keepVersion`. Das Prädikat
+  /// verlangt Gainers Schlüssel mit dieser Kennung und Gainer als Quelle. Wirft bei Abfrage- oder
+  /// Löschfehler.
+  private func removeStaleCardioSamples(syncIdentifier: String, keepVersion: Int64?) async throws {
+    let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      HKQuery.predicateForObjects(
+        withMetadataKey: Self.cardioSampleIdentifierKey,
+        operatorType: .equalTo,
+        value: syncIdentifier
+      ),
+      HKQuery.predicateForObjects(from: HKSource.default()),
+    ])
+    var stale: [HKSample] = []
+    for sampleType in Self.associatedSampleTypes()
+    where store.authorizationStatus(for: sampleType) == .sharingAuthorized {
+      let found = try await fetchSamples(type: sampleType, predicate: predicate)
+      stale.append(contentsOf: found.filter {
+        Self.isStaleCardioSample(metadata: $0.metadata, identifier: syncIdentifier, keepVersion: keepVersion)
+      })
+    }
+    if !stale.isEmpty { try await store.delete(stale) }
+  }
+
   private func associatedSamples(of workouts: [HKWorkout]) async throws -> [HKSample] {
     var samples: [HKSample] = []
     for workout in workouts {

@@ -398,8 +398,19 @@ void main() {
         await exporter.export(id);
         health.failWith = StateError('boom');
         await expectLater(exporter.export(id), throwsStateError);
+        // Der frühere Eintrag bleibt für Ersetzen und Löschen stehen; als
+        // vollständig gesichert gilt die Einheit erst nach einem neuen
+        // Erfolg, weil Apple Health ersetzte Proben noch halten kann.
+        expect(
+          await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id)),
+          allOf(
+            containsPair('status', 'saved'),
+            containsPair('lastAttemptFailed', true),
+          ),
+        );
         state = await exporter.exportState(id);
-        expect(state.exported, isTrue);
+        expect(state.exported, isFalse);
+        expect(state.failed, isTrue);
       },
     );
 
@@ -514,6 +525,27 @@ void main() {
         expect(await needsExport(), isFalse);
       },
     );
+
+    test('a failed attempt with unchanged contents is retried, so Health can '
+        'finish removing replaced samples', () async {
+      // Apple Health hält das Workout schon, das Aufräumen alter Proben
+      // scheiterte aber: Der Aufruf wirft, das Ledger behält den Eintrag.
+      final id = repository.newSessionId();
+      await repository.saveFinished(finished(id));
+      await exporter.export(id);
+      Future<bool> needsExport() async => CardioHealthExporter.needsExport(
+        (await store.readAggregate(cardioSessionAggregateType, id))!,
+        await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id)),
+      );
+
+      health.failWith = StateError('cleanup');
+      await expectLater(exporter.export(id), throwsStateError);
+      expect(await needsExport(), isTrue);
+
+      health.failWith = null;
+      await exporter.export(id, requestAuthorization: false);
+      expect(await needsExport(), isFalse);
+    });
 
     test('ledger entries without a content hash compare versions', () async {
       final id = repository.newSessionId();

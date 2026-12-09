@@ -132,9 +132,12 @@ class CardioHealthExporter {
 
   /// Ob ein automatischer Lauf die Einheit (erneut) exportieren muss: noch nie
   /// gesichert, zuletzt gescheitert oder mit geänderten Inhalten. Einträge vor
-  /// dem Inhalts-Hash vergleichen die Version.
+  /// dem Inhalts-Hash vergleichen die Version. Ein gescheiterter letzter
+  /// Versuch zählt auch bei gleichen Inhalten: Apple Health kann das Workout
+  /// schon halten, aber ersetzte Proben noch nicht entfernt haben.
   static bool needsExport(LocalAggregateEnvelope<Object?> row, Object? ledger) {
     if (ledger is! Map || !_isExported(ledger)) return true;
+    if (ledger['lastAttemptFailed'] == true) return true;
     final session = CardioSession.fromJson(
       (row.workingCopy as Map).cast<String, dynamic>(),
     );

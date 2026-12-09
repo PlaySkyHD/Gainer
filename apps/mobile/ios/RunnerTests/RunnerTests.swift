@@ -182,6 +182,54 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(NativeHealthKit.stableWorkoutSyncIdentifier(accountId: "account", workoutId: workoutId))
   }
 
+  func testCardioSamplesCarryGainersOwnKeyAndOnlyOtherVersionsAreStale() throws {
+    let identifier = try XCTUnwrap(
+      NativeHealthKit.stableCardioSyncIdentifier(
+        accountId: "a1111111-1111-4111-8111-111111111111",
+        sessionId: "b2222222-2222-4222-8222-222222222222"
+      )
+    )
+    let metadata = NativeHealthKit.cardioSampleMetadata(identifier: identifier, version: 3)
+    XCTAssertEqual(metadata[NativeHealthKit.cardioSampleIdentifierKey] as? String, identifier)
+    XCTAssertEqual((metadata[NativeHealthKit.cardioSampleVersionKey] as? NSNumber)?.int64Value, 3)
+    // Proben dürfen keine Sync-Kennung tragen, sonst ersetzt HealthKit sie gegenseitig.
+    XCTAssertNil(metadata[HKMetadataKeySyncIdentifier])
+    XCTAssertNil(metadata[HKMetadataKeySyncVersion])
+
+    func stale(_ version: Int64, keep: Int64?) -> Bool {
+      NativeHealthKit.isStaleCardioSample(
+        metadata: NativeHealthKit.cardioSampleMetadata(identifier: identifier, version: version),
+        identifier: identifier,
+        keepVersion: keep
+      )
+    }
+    XCTAssertFalse(stale(3, keep: 3))
+    XCTAssertTrue(stale(2, keep: 3), "ersetztes Workout")
+    XCTAssertTrue(stale(4, keep: 3), "abgebrochener Versuch")
+    XCTAssertTrue(stale(3, keep: nil), "kein gültiges Workout")
+    XCTAssertFalse(
+      NativeHealthKit.isStaleCardioSample(
+        metadata: NativeHealthKit.cardioSampleMetadata(identifier: "gainer.cardio.v1.other", version: 1),
+        identifier: identifier,
+        keepVersion: 3
+      ),
+      "fremde Kennung bleibt"
+    )
+    XCTAssertFalse(NativeHealthKit.isStaleCardioSample(metadata: nil, identifier: identifier, keepVersion: 3))
+    XCTAssertTrue(
+      NativeHealthKit.isStaleCardioSample(
+        metadata: [NativeHealthKit.cardioSampleIdentifierKey: identifier],
+        identifier: identifier,
+        keepVersion: 3
+      ),
+      "ohne Version verwaist"
+    )
+
+    XCTAssertTrue(NativeHealthKit.isUntaggedCardioSample(metadata: nil))
+    XCTAssertTrue(NativeHealthKit.isUntaggedCardioSample(metadata: [HKMetadataKeySyncVersion: NSNumber(value: 1)]))
+    XCTAssertFalse(NativeHealthKit.isUntaggedCardioSample(metadata: metadata))
+  }
+
   func testOnlyGainerExportIdentifiersCanBeDeleted() throws {
     let accountId = "a1111111-1111-4111-8111-111111111111"
     let unitId = "b2222222-2222-4222-8222-222222222222"
