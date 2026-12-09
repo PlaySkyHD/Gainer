@@ -42,6 +42,13 @@ Mit „Trainings automatisch sichern“ (standardmäßig an) MUST die App eigene
 - **THEN** zeigt die Detailansicht die Einheit nicht als gesichert, sondern den fehlgeschlagenen Export mit Wiederholungsmöglichkeit
 - **AND** die App behält Sync-Identifier und Version des früheren Exports, damit ein späterer Export ihn ersetzt und eine Löschung ihn findet
 
+#### Scenario: Entfernen ersetzter Proben scheitert
+- **GIVEN** eine geänderte Einheit, deren neues Workout Apple Health schon hält
+- **WHEN** das Abfragen oder Löschen der Puls-, Distanz- oder Energieproben der alten Version scheitert
+- **THEN** meldet der Export einen Fehler statt „gesichert“, die Detailansicht zeigt den fehlgeschlagenen Export und der nächste automatische Lauf versucht es erneut, auch bei unveränderten Inhalten
+- **AND** jeder Exportaufruf, auch bei schon vorhandener Version, löscht nur Gainers eigene Proben dieser Einheit mit anderer Version, erkannt an Gainers eigenem Metadaten-Schlüssel, bis keine ersetzte Probe mehr übrig ist
+- **AND** scheitert schon das Abfragen der alten Proben, bricht der Export ab, bevor er etwas schreibt
+
 #### Scenario: Gelöschte Einheit entfernen
 - **GIVEN** eine exportierte Einheit
 - **WHEN** der Nutzer sie in Gainer löscht
