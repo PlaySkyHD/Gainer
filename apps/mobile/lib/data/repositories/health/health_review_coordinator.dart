@@ -3,6 +3,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../services/platform/platform_ports.dart';
 import '../body/body_repository.dart';
 import '../sync/local_sync_store.dart';
+import 'health_export_ledger.dart';
 
 enum HealthImportReviewStatus { imported, duplicate, dayConflict, skipped }
 
@@ -218,6 +219,11 @@ class HealthReviewCoordinator {
     return List.unmodifiable(values);
   }
 
+  /// Ledger-Eintrag des Exports eines Workouts.
+  static String ledgerKey(String workoutId) => '$ledgerPrefix$workoutId';
+
+  static const ledgerPrefix = 'health-ledger:workout-export:';
+
   /// Exports only a server-confirmed completed workout after an explicit user confirmation.
   /// HealthKit handles the stable identifier/version mapping; this local ledger records its receipt.
   Future<WorkoutExportReceipt> exportWorkout({
@@ -229,6 +235,19 @@ class HealthReviewCoordinator {
         'Der Health-Export erfordert eine ausdrückliche Bestätigung.',
       );
     }
+    return _export(workoutId, requestAuthorization: true);
+  }
+
+  /// Automatischer Export bei eingeschaltetem „Trainings automatisch sichern“.
+  /// Fragt nie nach Berechtigungen: Der Aufrufer prüft vorher, dass Gainer
+  /// Workouts schreiben darf.
+  Future<WorkoutExportReceipt> exportWorkoutAutomatically(String workoutId) =>
+      _export(workoutId, requestAuthorization: false);
+
+  Future<WorkoutExportReceipt> _export(
+    String workoutId, {
+    required bool requestAuthorization,
+  }) async {
     final session = _requireActiveSession();
     await store.ensureAccountBound();
     _requireActiveSession(session);
@@ -262,8 +281,10 @@ class HealthReviewCoordinator {
     if (!available) {
       throw StateError('Apple Health ist auf diesem Gerät nicht verfügbar.');
     }
-    await platform.requestWorkoutWriteAuthorization();
-    _requireActiveSession(session);
+    if (requestAuthorization) {
+      await platform.requestWorkoutWriteAuthorization();
+      _requireActiveSession(session);
+    }
     final request = CompletedWorkoutHealthExport(
       accountId: accountId,
       workoutId: workoutId,
@@ -275,7 +296,7 @@ class HealthReviewCoordinator {
     try {
       final receipt = await platform.exportCompletedWorkout(request);
       _requireActiveSession(session);
-      await store.writeSyncMetadata('health-ledger:workout-export:$workoutId', {
+      await store.writeSyncMetadata(ledgerKey(workoutId), {
         'accountId': accountId,
         'workoutId': workoutId,
         'serverVersion': row.serverVersion,
@@ -287,21 +308,25 @@ class HealthReviewCoordinator {
       _requireActiveSession(session);
       return receipt;
     } catch (error) {
-      if (_isActiveSession(session)) {
-        await store.writeSyncMetadata(
-          'health-ledger:workout-export:$workoutId',
-          {
-            'accountId': accountId,
-            'workoutId': workoutId,
-            'serverVersion': row.serverVersion,
-            'status': 'failed',
-            'retryable': true,
-            'recordedAtUtc': DateTime.now().toUtc().toIso8601String(),
-          },
-        );
+      // Ein früherer erfolgreicher Export bleibt stehen: Er zeigt, dass ein
+      // Eintrag in Apple Health liegt, den eine Löschung entfernen muss.
+      if (_isActiveSession(session) && !await _wasExported(workoutId)) {
+        await store.writeSyncMetadata(ledgerKey(workoutId), {
+          'accountId': accountId,
+          'workoutId': workoutId,
+          'serverVersion': row.serverVersion,
+          'status': 'failed',
+          'retryable': true,
+          'recordedAtUtc': DateTime.now().toUtc().toIso8601String(),
+        });
       }
       rethrow;
     }
+  }
+
+  Future<bool> _wasExported(String workoutId) async {
+    final raw = await store.readSyncMetadata(ledgerKey(workoutId));
+    return raw is Map && isInHealthLedgerStatus(raw['status']);
   }
 
   static String localDateForSample(BodyMassSample sample) =>

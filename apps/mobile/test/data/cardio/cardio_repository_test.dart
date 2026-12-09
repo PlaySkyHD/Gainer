@@ -403,6 +403,75 @@ void main() {
       },
     );
 
+    test('automatic export asks for nothing', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(finished(id));
+      await exporter.export(id, requestAuthorization: false);
+      expect(health.authorizations, 0);
+      expect(health.exports, hasLength(1));
+      expect(
+        await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id)),
+        allOf(
+          containsPair('contentHash', isA<String>()),
+          containsPair('serverConfirmed', false),
+        ),
+      );
+    });
+
+    test(
+      'changed contents need a new export with a higher version than in Health',
+      () async {
+        final id = repository.newSessionId();
+        await repository.saveFinished(finished(id));
+        await exporter.export(id);
+        Future<bool> needsExport() async => CardioHealthExporter.needsExport(
+          (await store.readAggregate(cardioSessionAggregateType, id))!,
+          await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id)),
+        );
+        expect(await needsExport(), isFalse);
+
+        await repository.updateDetails(id, notes: 'Locker');
+        expect(await needsExport(), isFalse);
+
+        await repository.updateDetails(id, energyKcal: 80, notes: 'Locker');
+        expect(await needsExport(), isTrue);
+        // Health hält schon eine höhere Version (anderes Gerät, optimistische
+        // Version vor der Server-Version): Der Export liegt darüber.
+        final entry = Map<String, Object?>.from(
+          await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id))
+              as Map,
+        )..['syncVersion'] = 7;
+        await store.writeSyncMetadata(
+          CardioHealthExporter.ledgerKey(id),
+          entry,
+        );
+
+        await exporter.export(id);
+
+        expect(health.exports.last.syncVersion, 8);
+        expect(health.exports.last.energyKcal, 80);
+        expect(await needsExport(), isFalse);
+      },
+    );
+
+    test('ledger entries without a content hash compare versions', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(finished(id));
+      final row = (await store.readAggregate(cardioSessionAggregateType, id))!;
+      Map<String, Object?> legacy(int version) => {
+        'status': 'saved',
+        'syncIdentifier': 'gainer.cardio.v1.legacy',
+        'syncVersion': version,
+      };
+      expect(CardioHealthExporter.needsExport(row, legacy(1)), isFalse);
+      expect(CardioHealthExporter.needsExport(row, legacy(0)), isTrue);
+      expect(CardioHealthExporter.needsExport(row, null), isTrue);
+      expect(
+        CardioHealthExporter.needsExport(row, {'status': 'failed'}),
+        isTrue,
+      );
+    });
+
     test('rejects unknown and deleted sessions', () async {
       await expectLater(exporter.export(testId(9)), throwsStateError);
       final id = repository.newSessionId();
