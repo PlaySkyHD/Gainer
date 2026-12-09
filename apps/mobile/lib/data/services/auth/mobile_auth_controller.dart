@@ -939,6 +939,9 @@ class MobileAuthController extends ChangeNotifier
     api.onSessionRejected = (reason) =>
         unawaited(_onSessionRejected(generation, reason));
     late final AccountScope nextScope;
+    // Gilt nur, solange dieser Scope das aktive Konto derselben Sitzung ist.
+    bool scopeActive() =>
+        identical(account, nextScope) && _sessionGeneration == generation;
     final healthConsent = _healthConsentFor(
       api,
       online: online,
@@ -1031,8 +1034,7 @@ class MobileAuthController extends ChangeNotifier
       body: body,
       authorizationFlag: weightReadRequested,
       setting: InstallationHealthWeightAutoImportSetting(installDb),
-      isActive: () =>
-          identical(account, nextScope) && _sessionGeneration == generation,
+      isActive: scopeActive,
     );
     final bodyViewModel = BodyViewModel(
       body,
@@ -1055,8 +1057,7 @@ class MobileAuthController extends ChangeNotifier
     );
     final syncScheduler = SyncForegroundScheduler(
       synchronize: () => nextScope.synchronize(),
-      isActive: () =>
-          identical(account, nextScope) && _sessionGeneration == generation,
+      isActive: scopeActive,
     );
     final healthViewModel = HealthReviewViewModel(
       HealthReviewCoordinator(
@@ -1066,8 +1067,7 @@ class MobileAuthController extends ChangeNotifier
         accountId: session.userId,
         weightReadRequested: weightReadRequested,
         currentSessionIdentity: () {
-          if (!identical(account, nextScope) ||
-              _sessionGeneration != generation) {
+          if (!scopeActive()) {
             return null;
           }
           return HealthSessionIdentity(
@@ -1085,8 +1085,7 @@ class MobileAuthController extends ChangeNotifier
       store: store,
       cardio: cardio,
       installDb: installDb,
-      isActive: () =>
-          identical(account, nextScope) && _sessionGeneration == generation,
+      isActive: scopeActive,
     );
     final healthWorkoutExport = _healthWorkoutExporter(
       store: store,
@@ -1094,8 +1093,7 @@ class MobileAuthController extends ChangeNotifier
       cardioHealth: cardioHealth,
       cardio: cardio,
       installDb: installDb,
-      isActive: () =>
-          identical(account, nextScope) && _sessionGeneration == generation,
+      isActive: scopeActive,
     );
     activeWorkout.onWorkoutFinished = healthWorkoutExport?.afterUserFinished;
     cardioSession.onSessionFinished = healthWorkoutExport?.afterUserFinished;
@@ -1107,8 +1105,7 @@ class MobileAuthController extends ChangeNotifier
       store: store,
       sync: sync,
       syncScheduler: syncScheduler,
-      isSessionActive: () =>
-          identical(account, nextScope) && _sessionGeneration == generation,
+      isSessionActive: scopeActive,
       online: online,
       aiConsent: aiConsent,
       healthConsent: healthConsent,
@@ -1131,16 +1128,14 @@ class MobileAuthController extends ChangeNotifier
         platform: nativeFeatures,
         preferences: training.preferences,
         readHistory: training.readDiary,
-        isSessionActive: () =>
-            identical(account, nextScope) && _sessionGeneration == generation,
+        isSessionActive: scopeActive,
       ),
       watchSession: _watchSession(
         cardio: cardio,
         cardioSession: cardioSession,
         activeWorkout: activeWorkout,
         training: training,
-        isActive: () =>
-            identical(account, nextScope) && _sessionGeneration == generation,
+        isActive: scopeActive,
       ),
       nativeLifecycle: NativeFeatureLifecycleCoordinator(
         installationDatabase: installDb,
@@ -1148,8 +1143,7 @@ class MobileAuthController extends ChangeNotifier
         nutrition: nutritionViewModel,
         snapshots: snapshots,
         haptics: haptics,
-        isSessionActive: () =>
-            identical(account, nextScope) && _sessionGeneration == generation,
+        isSessionActive: scopeActive,
       ),
     );
     account = nextScope;
@@ -1163,7 +1157,7 @@ class MobileAuthController extends ChangeNotifier
     // läuft er bei jeder Rückkehr in die App.
     unawaited(
       nextScope.syncScheduler.start().whenComplete(() {
-        if (identical(account, nextScope) && _sessionGeneration == generation) {
+        if (scopeActive()) {
           nextScope.healthImport?.activate();
           nextScope.healthWorkoutExport?.activate();
           nextScope.healthWeight?.activate();
