@@ -43,8 +43,10 @@ class InstallationHealthWeightAutoImportSetting
 
 /// Übernimmt Gewichtsmessungen aus Apple Health (etwa von einer Waage)
 /// automatisch in die Check-ins: nach dem ersten vollständigen Pull beim
-/// Öffnen des Kontos und nach jeder Rückkehr in die App ([onPullCompleted])
-/// sowie wenn Kalender oder Körper-Tab laden ([run]).
+/// Öffnen des Kontos und nach jeder Rückkehr in die App ([onPullCompleted]).
+/// Laden Kalender oder Körper-Tab ([runIfDue]), läuft nur dann ein Lauf, wenn
+/// in dieser Vordergrundphase noch keiner Apple Health gelesen hat, etwa weil
+/// die Freigabe erst danach kam. Sonst läse jeder Sync 90 Tage neu.
 ///
 /// Jeder Lauf setzt einen vollständigen Pull in der aktuellen
 /// Vordergrundphase voraus: Erst dann kennt die App die Check-ins anderer
@@ -58,6 +60,10 @@ class InstallationHealthWeightAutoImportSetting
 /// nie. Die Konfliktregel („Eingabe behalten“) und das Proben-Ledger liegen in
 /// [BodyRepository.autoImportHealthWeights]. Ein Lauf auf einmal; weitere
 /// Auslöser schließen sich dem laufenden an.
+///
+/// Ein Lauf schreibt nur, solange seine Vordergrundphase gilt: Verlässt der
+/// Nutzer die App währenddessen, endet er ohne weitere Check-ins, und der
+/// Pull der neuen Phase startet danach einen eigenen.
 ///
 /// Fragt nie selbst nach Berechtigungen: Ein Lauf startet erst, wenn der
 /// Gewicht-Lesezugriff auf diesem Gerät schon einmal nach einer Nutzeraktion
@@ -86,6 +92,15 @@ class HealthWeightSync {
 
   final _changes = ValueNotifier<int>(0);
   Future<int>? _running;
+
+  /// Vordergrundphase, in der [_running] begann.
+  int _runningPhase = 0;
+
+  /// Lauf der aktuellen Phase, der auf einen alten [_running] wartet.
+  Future<int>? _followUp;
+
+  /// Vordergrundphase, in der zuletzt ein Lauf Apple Health gelesen hat.
+  int? _readPhase;
   AppLifecycleListener? _lifecycle;
   bool _activated = false;
   bool _disposed = false;
@@ -148,13 +163,33 @@ class HealthWeightSync {
     return run();
   }
 
-  /// Ein Lauf; liefert die Zahl geänderter Check-ins. Läuft schon einer,
-  /// liefert dies dessen Ergebnis. Wirft nie.
+  /// Ein Lauf; liefert die Zahl geänderter Check-ins. Läuft schon einer der
+  /// aktuellen Vordergrundphase, liefert dies dessen Ergebnis. Einer aus einer
+  /// früheren Phase schreibt nichts mehr; nach ihm folgt ein eigener Lauf.
+  /// Wirft nie.
   Future<int> run() {
     final running = _running;
-    if (running != null) return running;
-    final next = _run();
+    if (running == null) return _start();
+    if (_runningPhase == _phase) return running;
+    return _followUp ??= running.then((_) {
+      _followUp = null;
+      return run();
+    });
+  }
+
+  /// Wie [run], aber nur, wenn in der aktuellen Vordergrundphase noch kein
+  /// Lauf Apple Health gelesen hat. Für das Laden von Kalender und Körper-Tab,
+  /// das nach jedem Sync folgt.
+  Future<int> runIfDue() {
+    if (_readPhase == _phase && _running == null) return Future.value(0);
+    return run();
+  }
+
+  Future<int> _start() {
+    final phase = _phase;
+    final next = _run(phase);
     _running = next;
+    _runningPhase = phase;
     return next.whenComplete(() {
       if (identical(_running, next)) _running = null;
     });
@@ -164,8 +199,15 @@ class HealthWeightSync {
   /// fragt dann den Gewicht-Lesezugriff an (HealthKit zeigt den Dialog nur
   /// für noch nicht entschiedene Typen) und übernimmt sofort.
   Future<int> setEnabled(bool value) async {
+    final switchedOff = _switchedOff;
     _switchedOff = !value;
-    await setting.setEnabled(value);
+    try {
+      await setting.setEnabled(value);
+    } on Object {
+      // Der gespeicherte und angezeigte Wert gilt weiter.
+      _switchedOff = switchedOff;
+      rethrow;
+    }
     if (!value || !_canRun) return 0;
     try {
       if (!await platform.isAvailable()) return 0;
@@ -187,8 +229,11 @@ class HealthWeightSync {
     // erst bei ihrem eigenen dispose ab, das auch danach laufen kann.
   }
 
-  Future<int> _run() async {
-    if (!_canWrite || !_pulled) return 0;
+  /// Ob ein Lauf aus [phase] noch schreiben darf.
+  bool _current(int phase) => _canWrite && _pulled && _phase == phase;
+
+  Future<int> _run(int phase) async {
+    if (!_current(phase)) return 0;
     try {
       // Automatische Läufe fragen nie selbst an.
       if (!await setting.isEnabled() ||
@@ -202,11 +247,13 @@ class HealthWeightSync {
     var changed = 0;
     try {
       final days = await _latestForeignByDay();
-      // Ein ausgeschalteter Schalter beendet auch einen laufenden Lauf.
-      if (_canWrite && await setting.isEnabled()) {
+      _readPhase = phase;
+      // Ein ausgeschalteter Schalter oder das Verlassen der App beendet auch
+      // einen laufenden Lauf, vor jedem einzelnen Check-in.
+      if (_current(phase) && await setting.isEnabled()) {
         changed = await body.autoImportHealthWeights(
           days,
-          sessionGuard: () => _canWrite,
+          sessionGuard: () => _current(phase),
         );
       }
     } on Object {

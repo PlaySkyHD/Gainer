@@ -115,7 +115,7 @@ class BodyViewModel extends ChangeNotifier {
     // Waagenwerte, die seit dem letzten Öffnen in Apple Health ankamen. Läuft
     // nach dem Laden, damit ein langsames Apple Health den Tab nicht aufhält.
     bodyCompositionSync = _syncBodyComposition();
-    weightImport = weightSync?.run();
+    weightImport = weightSync?.runIfDue();
   });
 
   /// Der zuletzt beim Laden gestartete Gewichtsabgleich; Tests warten darauf.

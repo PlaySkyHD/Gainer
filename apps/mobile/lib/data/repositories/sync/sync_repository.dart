@@ -210,6 +210,14 @@ class SyncRepository implements MobileSyncActions {
     createdAtUtc: createdAtUtc,
   );
 
+  /// Ob [synchronize] mit [takeOverWriting] jetzt einem laufenden Lauf
+  /// beiträte, statt einen eigenen zu starten. Dessen Pull begann dann schon
+  /// vor dem Aufruf.
+  bool joinsRunningSync({bool takeOverWriting = false}) {
+    final active = _activeSync;
+    return active != null && (!takeOverWriting || active.takesOver);
+  }
+
   @override
   Future<SyncRunReport> synchronize({
     bool takeOverWriting = false,
@@ -217,7 +225,9 @@ class SyncRepository implements MobileSyncActions {
   }) {
     final active = _activeSync;
     if (active != null) {
-      if (!takeOverWriting || active.takesOver) return active.run;
+      if (joinsRunningSync(takeOverWriting: takeOverWriting)) {
+        return active.run;
+      }
       // Ein Lauf ohne Übernahme beantwortet die Bitte nicht: Die Übernahme
       // folgt direkt nach ihm, und der Aufrufer erhält ihren Bericht.
       final queued = _queuedTakeOver ??= (
