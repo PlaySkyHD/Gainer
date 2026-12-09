@@ -403,6 +403,25 @@ void main() {
       },
     );
 
+    test('parallel exports of one session share a single run', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(finished(id));
+      var signals = 0;
+      void count() => signals++;
+      exporter.changes.addListener(count);
+      addTearDown(() => exporter.changes.removeListener(count));
+
+      final automatic = exporter.export(id, requestAuthorization: false);
+      expect(exporter.isExporting(id), isTrue);
+      final manual = exporter.export(id);
+      await Future.wait([automatic, manual]);
+
+      expect(health.exports, hasLength(1));
+      expect(health.authorizations, 0);
+      expect(exporter.isExporting(id), isFalse);
+      expect(signals, 2);
+    });
+
     test('automatic export asks for nothing', () async {
       final id = repository.newSessionId();
       await repository.saveFinished(finished(id));

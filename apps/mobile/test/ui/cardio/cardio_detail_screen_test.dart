@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/strava_api_models.dart';
@@ -274,6 +276,87 @@ void main() {
 
     expect(find.textContaining('Datenzugriff'), findsOneWidget);
     expect(find.text('In Apple Health sichern'), findsOneWidget);
+  });
+
+  testWidgets('ein automatischer Export erscheint ohne Neuöffnen', (
+    tester,
+  ) async {
+    final session = await seedSmall(tester);
+    await openDetail(tester, session.sessionId);
+    expect(find.text('In Apple Health sichern'), findsOneWidget);
+
+    await tester.runAsync(
+      () => harness.feature.health.export(
+        session.sessionId,
+        requestAuthorization: false,
+      ),
+    );
+    await settle(tester);
+
+    expect(find.text('In Apple Health gesichert'), findsOneWidget);
+    expect(find.text('In Apple Health sichern'), findsNothing);
+  });
+
+  testWidgets('ein gescheiterter automatischer Export erscheint sofort', (
+    tester,
+  ) async {
+    final session = await seedSmall(tester);
+    await openDetail(tester, session.sessionId);
+    harness.health.exportFailure = StateError('Apple Health antwortet nicht');
+
+    await tester.runAsync(() async {
+      try {
+        await harness.feature.health.export(
+          session.sessionId,
+          requestAuthorization: false,
+        );
+      } on StateError {
+        // Erwartet; das Ledger hält den Fehler fest.
+      }
+    });
+    await settle(tester);
+
+    expect(
+      find.textContaining('Das letzte Sichern hat nicht geklappt'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('während des automatischen Exports ist Sichern gesperrt', (
+    tester,
+  ) async {
+    final session = await seedSmall(tester);
+    await openDetail(tester, session.sessionId);
+    final gate = Completer<void>();
+    harness.health.exportGate = gate.future;
+
+    late Future<void> automatic;
+    await tester.runAsync(() async {
+      automatic = harness.feature.health.export(
+        session.sessionId,
+        requestAuthorization: false,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
+    await tester.pump();
+
+    final row = tester.widget<GainerListRow>(
+      find.byKey(const ValueKey('cardio-export')),
+    );
+    expect(row.onTap, isNull);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('cardio-export')),
+        matching: find.byType(CupertinoActivityIndicator),
+      ),
+      findsOneWidget,
+    );
+
+    gate.complete();
+    await tester.runAsync(() => automatic);
+    await settle(tester);
+    expect(harness.health.exports, 1);
+    expect(find.text('In Apple Health gesichert'), findsOneWidget);
   });
 
   testWidgets('Löschen fragt nach und entfernt die Einheit', (tester) async {

@@ -152,6 +152,12 @@ class FakeCardioHealth implements CardioHealthPlatform {
   var exports = 0;
   Object? failure;
 
+  /// Wirft beim Schreiben selbst (auch ohne Berechtigungsanfrage), wenn gesetzt.
+  Object? exportFailure;
+
+  /// Hält den Export an, bis das Future abgeschlossen ist.
+  Future<void>? exportGate;
+
   @override
   Future<void> requestWriteAuthorization() async {
     if (failure != null) throw failure!;
@@ -161,6 +167,8 @@ class FakeCardioHealth implements CardioHealthPlatform {
   Future<WorkoutExportReceipt> exportCardioSession(
     CardioHealthExport export,
   ) async {
+    await exportGate;
+    if (exportFailure case final error?) throw error;
     exports++;
     return WorkoutExportReceipt(
       status: HealthExportStatus.saved,
@@ -247,14 +255,18 @@ class CardioHarness {
 
   set now(DateTime value) => _clock.value = value;
 
+  /// Eine Instanz je Konto wie in der App: Detailansicht und automatisches
+  /// Sichern teilen ihr Änderungssignal.
+  late final CardioHealthExporter healthExporter = CardioHealthExporter(
+    store: store,
+    repository: repository,
+    platform: health,
+  );
+
   CardioFeature get feature => CardioFeature(
     repository: repository,
     session: controller,
-    health: CardioHealthExporter(
-      store: store,
-      repository: repository,
-      platform: health,
-    ),
+    health: healthExporter,
     strava: strava,
   );
 

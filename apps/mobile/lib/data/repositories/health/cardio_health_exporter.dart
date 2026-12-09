@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../models/local/local_aggregate.dart';
@@ -51,6 +52,15 @@ class CardioHealthExporter {
   final CardioRepository repository;
   final CardioHealthPlatform platform;
   final DateTime Function() _clock;
+  final ValueNotifier<int> _revision = ValueNotifier(0);
+  final Map<String, Future<WorkoutExportReceipt>> _running = {};
+
+  /// Meldet Beginn und Ende jedes Exports (auch des automatischen), damit
+  /// eine offene Detailansicht ihren Stand neu liest.
+  ValueListenable<int> get changes => _revision;
+
+  /// Ob gerade ein Export dieser Einheit läuft.
+  bool isExporting(String sessionId) => _running.containsKey(sessionId);
 
   static String ledgerKey(String sessionId) => '$ledgerPrefix$sessionId';
 
@@ -126,10 +136,26 @@ class CardioHealthExporter {
   /// Version, solange die Einheit synchronisiert ist, sonst die lokale
   /// optimistische Version; nach einer Inhaltsänderung mindestens eine über
   /// der zuletzt exportierten. Mit [requestAuthorization] `false` (automatisches
-  /// Sichern) zeigt der Export keinen Dialog.
+  /// Sichern) zeigt der Export keinen Dialog. Läuft für die Einheit schon ein
+  /// Export, liefert dies dessen Ergebnis statt eines zweiten.
   Future<WorkoutExportReceipt> export(
     String sessionId, {
     bool requestAuthorization = true,
+  }) {
+    final running = _running[sessionId];
+    if (running != null) return running;
+    final next = _export(sessionId, requestAuthorization: requestAuthorization);
+    _running[sessionId] = next;
+    _revision.value++;
+    return next.whenComplete(() {
+      if (identical(_running[sessionId], next)) _running.remove(sessionId);
+      _revision.value++;
+    });
+  }
+
+  Future<WorkoutExportReceipt> _export(
+    String sessionId, {
+    required bool requestAuthorization,
   }) async {
     final row = await store.readAggregate(
       cardioSessionAggregateType,
