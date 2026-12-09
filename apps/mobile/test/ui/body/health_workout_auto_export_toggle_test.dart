@@ -29,13 +29,14 @@ class _CardioHealth implements CardioHealthPlatform {
 }
 
 class _SyncPlatform implements HealthWorkoutSyncPlatform {
+  var access = HealthWorkoutWriteAccess.notDetermined;
   var accessReads = 0;
   var requests = 0;
 
   @override
   Future<HealthWorkoutWriteAccess> workoutWriteAccess() async {
     accessReads++;
-    return HealthWorkoutWriteAccess.notDetermined;
+    return access;
   }
 
   @override
@@ -119,26 +120,78 @@ void main() {
     expect(switchOf(tester).value, isTrue);
     // Der Bildschirm fragt nie selbst nach Apple Health.
     expect(platform.requests, 0);
+    final readsBefore = platform.accessReads;
 
     await tester.tap(find.byType(CupertinoSwitch));
     await tester.pumpAndSettle();
 
     expect(switchOf(tester).value, isFalse);
     expect(await tester.runAsync(setting.isEnabled), isFalse);
-    expect(platform.accessReads, 0);
+    // Ausschalten startet keinen Lauf.
+    expect(platform.accessReads, readsBefore);
   });
 
   testWidgets('turning it back on catches up without asking', (tester) async {
     await tester.runAsync(() => setting.setEnabled(false));
     await pumpScreen(tester);
     expect(switchOf(tester).value, isFalse);
+    final readsBefore = platform.accessReads;
 
     await tester.tap(find.byType(CupertinoSwitch));
     await tester.pumpAndSettle();
 
     expect(switchOf(tester).value, isTrue);
     expect(await tester.runAsync(setting.isEnabled), isTrue);
-    expect(platform.accessReads, 1);
+    // Der Nachholauf liest den Zugriff, fragt aber nicht.
+    expect(platform.accessReads, readsBefore + 1);
+    expect(platform.requests, 0);
+  });
+
+  final asksOnce = find.textContaining('fragt einmal');
+  final howToAllow = find.textContaining(
+    'Health → Datenzugriff & Geräte → Gainer',
+  );
+
+  testWidgets('without a decision the footer says Gainer asks once', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+
+    expect(asksOnce, findsOneWidget);
+    expect(howToAllow, findsNothing);
+    expect(platform.requests, 0);
+  });
+
+  testWidgets('denied access explains how to allow it in iOS', (tester) async {
+    platform.access = HealthWorkoutWriteAccess.denied;
+    await pumpScreen(tester);
+
+    expect(howToAllow, findsOneWidget);
+    expect(asksOnce, findsNothing);
+    expect(platform.requests, 0);
+  });
+
+  testWidgets('allowed access shows neither hint', (tester) async {
+    platform.access = HealthWorkoutWriteAccess.authorized;
+    await pumpScreen(tester);
+
+    expect(howToAllow, findsNothing);
+    expect(asksOnce, findsNothing);
+  });
+
+  testWidgets('returning from the iOS settings reads the access again', (
+    tester,
+  ) async {
+    platform.access = HealthWorkoutWriteAccess.denied;
+    await pumpScreen(tester);
+    expect(howToAllow, findsOneWidget);
+
+    platform.access = HealthWorkoutWriteAccess.authorized;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(howToAllow, findsNothing);
     expect(platform.requests, 0);
   });
 
@@ -146,6 +199,18 @@ void main() {
     testWidgets('the section fits at text scale $scale', (tester) async {
       await pumpScreen(tester, textScale: scale);
       expect(row, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the denied hint fits at text scale $scale', (tester) async {
+      platform.access = HealthWorkoutWriteAccess.denied;
+      await pumpScreen(tester, textScale: scale);
+      await tester.scrollUntilVisible(
+        howToAllow,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(howToAllow, findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

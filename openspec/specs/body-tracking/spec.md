@@ -894,6 +894,11 @@ Mit dem Schalter „Trainings automatisch sichern“ (Mehr → Apple Health, je 
 - **THEN** fragt sie nicht nach Apple Health
 - **AND** erst nach dem Beenden eines Trainings oder einer Cardio-Einheit fragt sie genau einmal in einem Systemdialog
 
+#### Scenario: Schreibrecht verweigert
+- **GIVEN** der Schalter ist an und der Workout-Schreibzugriff ist verweigert
+- **WHEN** der Nutzer Mehr → Apple Health öffnet oder aus den iOS-Einstellungen zurückkehrt
+- **THEN** liest die App den Zugriff ohne Dialog und erklärt unter dem Schalter, wie er sich in iOS unter Health → Datenzugriff & Geräte → Gainer erlauben lässt, statt eine Nachfrage anzukündigen
+
 #### Scenario: Schalter aus
 - **GIVEN** der Schalter ist aus
 - **WHEN** ein Training beendet, geändert oder gelöscht wird

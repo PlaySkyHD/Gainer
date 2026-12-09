@@ -58,6 +58,13 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   /// Schalter „Trainings automatisch sichern“; null, solange er lädt.
   bool? _autoExport;
 
+  /// Schreibzugriff auf Trainings in Apple Health, ohne Dialog gelesen;
+  /// null, solange er lädt.
+  HealthWorkoutWriteAccess? _workoutWriteAccess;
+
+  /// Liest den Zugriff nach der Rückkehr aus den iOS-Einstellungen neu.
+  AppLifecycleListener? _lifecycle;
+
   /// Schalter „Gewicht automatisch übernehmen“; null, solange unbekannt.
   bool? _weightAutoImport;
 
@@ -81,7 +88,29 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     widget.workoutAutoExport?.setting.isEnabled().then((enabled) {
       if (mounted) setState(() => _autoExport = enabled);
     }, onError: (Object _) {});
+    if (widget.workoutAutoExport != null) {
+      _readWorkoutWriteAccess();
+      _lifecycle = AppLifecycleListener(onResume: _readWorkoutWriteAccess);
+    }
     _readWeightImportState();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  /// Fragt nie nach: der Dialog erscheint erst nach dem nächsten Training.
+  Future<void> _readWorkoutWriteAccess() async {
+    final exporter = widget.workoutAutoExport;
+    if (exporter == null) return;
+    try {
+      final access = await exporter.platform.workoutWriteAccess();
+      if (mounted) setState(() => _workoutWriteAccess = access);
+    } on Object {
+      // Unbekannt: der allgemeine Hinweis bleibt.
+    }
   }
 
   Future<void> _readWeightImportState() async {
@@ -148,10 +177,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   Widget _workoutAutoExportSection(HealthWorkoutAutoExporter exporter) =>
       GainerGroupedSection(
         header: 'Trainings sichern',
-        footer:
-            'Beendete Krafttrainings und Cardio-Einheiten gehen von selbst '
-            'nach Apple Health, auch Änderungen und Löschungen. Gainer fragt '
-            'einmal nach dem nächsten beendeten Training.',
+        footer: _workoutAutoExportFooter(),
         children: [
           GainerListRow(
             key: const ValueKey('health-workout-auto-export'),
@@ -166,6 +192,21 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
           ),
         ],
       );
+
+  String _workoutAutoExportFooter() {
+    const base =
+        'Beendete Krafttrainings und Cardio-Einheiten gehen von selbst '
+        'nach Apple Health, auch Änderungen und Löschungen.';
+    return switch (_workoutWriteAccess) {
+      HealthWorkoutWriteAccess.notDetermined =>
+        '$base Gainer fragt einmal nach dem nächsten beendeten Training.',
+      HealthWorkoutWriteAccess.denied =>
+        'Apple Health erlaubt Gainer gerade nicht, Trainings zu sichern. '
+            'Erlauben kannst du es in iOS unter '
+            'Health → Datenzugriff & Geräte → Gainer.',
+      HealthWorkoutWriteAccess.authorized || null => base,
+    };
+  }
 
   Future<void> _setAutoExport(
     HealthWorkoutAutoExporter exporter,
