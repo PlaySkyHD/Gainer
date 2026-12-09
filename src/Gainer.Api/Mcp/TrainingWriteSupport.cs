@@ -259,7 +259,6 @@ public sealed record WorkoutSetInput(
     [property: Description("Reps in reserve, 0 to 10.")] decimal? Rir = null,
     [property: Description("Notes for this set.")] string? Notes = null);
 
-/// <summary>An entry of a training plan, as save_training_plan takes it.</summary>
 /// <summary>A cardio block for save_training_plan; a kept block keeps every omitted field.</summary>
 public sealed record PlanCardioBlockInput(
     [property: Description("ID of a cardio block of this plan (CardioBlockId from get_training_plan) to keep; omitted " +
@@ -275,6 +274,7 @@ public sealed record PlanCardioBlockInput(
     [property: Description("Optional intensity note, e.g. \"locker, leichtes Anschwitzen\" (at most 200 characters); " +
         "an empty string clears it.")] string? Intensity = null);
 
+/// <summary>An entry of a training plan, as save_training_plan takes it.</summary>
 public sealed record PlanEntryInput(
     [property: Description("ID of an entry of this plan (EntryId from get_training_plan) to keep; omitted fields keep " +
         "their values. Omit for a new entry.")] Guid? EntryId = null,

@@ -94,6 +94,30 @@ public sealed partial class ConnectorFlowTests
             ["cardioBlocks"] = Json(new[] { new { activity = "Rowing", targetMinutes = 181 } }),
         });
 
+        // A token confirms exactly the asked blocks: an intensity that looks like a second block does not
+        // stand in for a call that really adds one.
+        string token = await ConfirmationTokenAsync(mcp, "save_training_plan", new()
+        {
+            ["planId"] = planId,
+            ["cardioBlocks"] = Json(new[]
+            {
+                new { cardioBlockId = warmupId, intensity = "locker;new0,after,cooldown,IndoorCycling,10," },
+            }),
+        });
+        using (JsonDocument collided = await JsonAsync(mcp, "save_training_plan", new()
+        {
+            ["planId"] = planId,
+            ["cardioBlocks"] = Json(new object[]
+            {
+                new { cardioBlockId = warmupId, intensity = "locker" },
+                new { placement = "after", kind = "cooldown", activity = "IndoorCycling", targetMinutes = 10 },
+            }),
+            ["confirmationToken"] = token,
+        }))
+        {
+            Assert.AreEqual("ConfirmationRequired", collided.RootElement.GetProperty("status").GetString());
+        }
+
         CallToolResult foreignPlan = await CallAsync(mcp, "get_training_plan", new() { ["planId"] = foreign.PlanId });
         Assert.IsTrue(foreignPlan.IsError);
         Assert.DoesNotContain("Fremd", Text(foreignPlan));

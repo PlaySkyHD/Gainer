@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gainer.Core.Training;
 using ModelContextProtocol;
 
@@ -50,10 +51,16 @@ internal static class PlanCardioBlocks
                     $"{CardioBlockPlacements.Label(block.Placement)} ({CardioBlockKinds.Label(block.Kind)}{intensity})";
             }));
 
-    /// <summary>Everything that is saved, with generated IDs as tokens.</summary>
+    /// <summary>
+    /// Everything that is saved, with generated IDs as tokens. JSON keeps the free-text intensity apart from the other
+    /// fields, so no text can make two different block lists look alike in a confirmation.
+    /// </summary>
     internal static string Describe(IReadOnlyList<TrainingPlanCardioBlockValues> blocks, StableIds ids) =>
-        string.Join(';', blocks.Select(block => string.Join(',', ids.Of(block.CardioBlockId), block.Placement,
-            block.Kind, block.ActivityType, block.TargetMinutes, block.Intensity?.Trim())));
+        JsonSerializer.Serialize(blocks.Select(block => new object?[]
+        {
+            ids.Of(block.CardioBlockId), block.Placement, block.Kind, block.ActivityType, block.TargetMinutes,
+            block.Intensity?.Trim(),
+        }));
 
     private static TrainingPlanCardioBlockValues Block(PlanCardioBlockInput input, TrainingPlanCardioBlockValues? previous, string at)
     {
