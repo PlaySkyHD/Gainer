@@ -1,0 +1,42 @@
+# Design
+
+## Kontext
+
+Der manuelle Export existiert für beide Arten: `HealthReviewCoordinator.exportWorkout` (Krafttraining, `HKWorkout` `.other`, Identifier `gainer.health.workout.v1.<sha256>`, Version = `serverVersion`) und `CardioHealthExporter.export` (Cardio mit Puls, Distanz, Energie, Identifier `gainer.cardio.v1.<sha256>`). Beide führen ein Ledger in den Sync-Metadaten des Kontos (`health-ledger:workout-export:<id>`, `health-ledger:cardio-export:<id>`). Nativ ersetzt dieselbe Kennung mit höherer Version, gleiche oder niedrigere ergibt `alreadyPresent`.
+
+## Entscheidungen
+
+### Ein Auto-Exporter für beide Arten
+
+`HealthWorkoutAutoExporter` (`lib/data/repositories/health/`) nutzt die bestehenden Export-Pfade und entscheidet anhand von Aggregaten und Ledger, was zu tun ist. Ein Lauf liest je Art alle Aggregate und alle Ledger-Einträge (neu: `LocalSyncStore.readSyncMetadataByPrefix`) und rechnet im Speicher, statt je Einheit einzeln abzufragen.
+
+- Export-Kandidaten: nicht gelöscht, abgeschlossen, Ende in den letzten 35 Tagen (wie der Aktivitätsimport). Krafttraining nur serverbestätigt und nicht lokal gelöscht; Cardio nicht aus Health importiert.
+- Löschkandidaten: Aggregat mit `deletedAtUtc` im Arbeitsstand (Tombstone) und Ledger mit Sync-Identifier und Status `saved`, `alreadyPresent` oder `deleteFailed`. Ein fehlendes Aggregat löst nie eine Löschung aus, damit ein unvollständiger lokaler Stand (frische Installation, Schema-Reset) nichts in Health entfernt.
+- Ein Lauf zur Zeit. Ein Auslöser während eines Laufs merkt einen Folgelauf vor, damit eine gerade eingetroffene Serverbestätigung nicht verloren geht. Der Lauf wirft nie.
+
+Auslöser: Start nach dem ersten Sync-Versuch, Rückkehr in die App (`AppLifecycleListener`), jeder Sync mit gepushten oder gezogenen Änderungen (`AccountScope._synchronizeAndRefresh`), jede lokale Cardio-Änderung (`CardioRepository.changes`) und das Beenden eines Trainings oder einer Cardio-Einheit.
+
+### Versionen bei Änderungen
+
+Krafttraining: neu exportieren, wenn die Server-Version höher ist als die im Ledger. Server-Versionen steigen monoton.
+
+Cardio: Die lokale optimistische Version kann der späteren Server-Version vorauslaufen (zusammengefasste Mutationen), eine reine Versionsprüfung verpasste dann Änderungen. Das Ledger speichert deshalb einen SHA-256 der exportierten Inhalte (Sportart, Zeiten, Intervall, Puls, Distanz, Energie). Weicht er ab, exportiert der Exporter mit `max(aktuelle Version, Ledger-Version + 1)`, sodass HealthKit ersetzt. Ledger-Einträge ohne Hash (vor diesem Change) vergleichen die Version wie bisher. Notizen oder Zone ändern nichts in Health und lösen keinen Export aus.
+
+Beim Ersetzen tauscht HealthKit nur das Workout aus; zugeordnete Puls-, Distanz- und Energieproben der alten Version blieben stehen und zählten doppelt. `exportCardioSession` liest deshalb vor dem Speichern die zugeordneten Proben der ersetzten Workouts und löscht sie nach erfolgreichem Speichern (bestmöglich).
+
+### Löschen in Apple Health
+
+Neue Pigeon-Methode `deleteExportedWorkout(syncIdentifier) -> bool`. Swift prüft das Format (`gainer.health.workout.v1.` bzw. `gainer.cardio.v1.` plus 64 Hex-Zeichen), sucht Workouts per `HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, …)`, sammelt deren zugeordnete Proben (`HKQuery.predicateForObjects(from: workout)`) der Typen mit Schreibrecht und löscht alles mit `HKHealthStore.delete(_:)`. HealthKit lässt eine App nur eigene Objekte löschen; mit Teilen-Recht sieht die App ihre eigenen Proben auch ohne Leserecht. Ohne Treffer liefert die Methode `false` (vom Nutzer schon in Health gelöscht) – das Ledger gilt dann ebenfalls als `deleted`.
+
+### Berechtigung
+
+Neue Pigeon-Methode `workoutWriteAccess()` liefert für den Workout-Typ `notDetermined`, `denied` oder `authorized` (`HKHealthStore.authorizationStatus(for:)`, fragt nie). Automatische Läufe exportieren nur bei `authorized` und fragen nie. Nach dem Beenden einer Einheit fragt Gainer bei `notDetermined` mit dem Cardio-Dialog (Workout, Puls, Distanz, Energie), damit ein einziger Systemdialog beide Arten abdeckt. Danach ist der Status entschieden; es gibt keine zweite Anfrage. Wurde der Workout-Typ früher über den manuellen Krafttraining-Export erlaubt, fragt die Automatik nicht nach Pulsrechten; der manuelle Cardio-Export bleibt dafür.
+
+### Schalter
+
+`InstallationHealthWorkoutAutoExportSetting` speichert `health-workout-auto-export` in den Installations-Metadaten (wie der Merker des Aktivitätsimports): HealthKit-Rechte gehören zur App, nicht zum Konto. Fehlt der Eintrag, ist der Schalter an. Der Bildschirm zeigt ihn in einem eigenen Abschnitt „Trainings sichern“; der Rest des Bildschirms bleibt unverändert, damit der parallele Gewichtsimport-Change (#786) konfliktarm dazukommt.
+
+## Risiken
+
+- Dauerhaft scheiternde Exporte (z. B. länger als 24 h) werden bei jedem Lauf erneut versucht. Der Lauf ist billig und läuft nur bei Änderungen, Start und Rückkehr.
+- Swift lässt sich unter Linux nicht bauen; Typen und Build belegt erst die CI.
