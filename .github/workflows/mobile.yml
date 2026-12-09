@@ -458,17 +458,6 @@ jobs:
         shell: pwsh
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot
 
-      # In run 48330407177 the XCTest xcodebuild needed three minutes before its first output line,
-      # for a 12-second test run; the build job's xcodebuild started within seconds. A first
-      # xcodebuild call here runs that cold start while ios-build is still building. Without the
-      # Flutter-generated files the workspace does not resolve fully; only the start matters here.
-      - name: Warm up xcodebuild
-        timeout-minutes: 4
-        continue-on-error: true
-        shell: bash
-        working-directory: apps/mobile
-        run: xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -showdestinations
-
       # Waits for ios-build of the latest attempt and fails as soon as it fails, so a broken build
       # never waits for the timeout. Inside release and testflight-refresh the job name carries the
       # caller's prefix.

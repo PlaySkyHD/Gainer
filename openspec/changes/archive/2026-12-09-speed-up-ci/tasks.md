@@ -27,8 +27,8 @@
 ## 6. Prüfungen
 
 - [x] 6.1 `python3 -m unittest discover -s tests/skills -p 'test_*.py'` und `python3 scripts/check_skill_layers.py` sind grün; actionlint meldet für die geänderten Workflows nichts Neues.
-- [ ] 6.2 Mobile CI, SonarQube App und CI sind am PR grün; Laufzeiten gegenüber den Läufen vom 2026-12-09 auf `main` im PR belegt.
-- [ ] 6.3 `tools/openspec/node_modules/.bin/openspec validate speed-up-ci --strict` ist grün.
+- [x] 6.2 Mobile CI, SonarQube App und CI sind am PR grün; Laufzeiten gegenüber den Läufen vom 2026-12-09 auf `main` im PR belegt: Mobile CI 26,3 → 12,5 min (48298551594 → 48330407177), SonarQube App 17,5 → 7,4 min (main 48335036015: 17,9 min; PR 48330407455).
+- [x] 6.3 `tools/openspec/node_modules/.bin/openspec validate speed-up-ci --strict` ist grün.
 
 ## Workflow follow-up
 
