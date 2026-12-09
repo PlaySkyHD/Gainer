@@ -2,7 +2,7 @@
 
 - [x] 1.1 `NativeHeartRateMonitor`: Watch-Werte bis 60 s annehmen, Verbindungszustand nach letzter Empfangszeit (15 s); Zonenalarm und Live Activity zur Empfangszeit
 - [x] 1.2 `NativeWatchConnectivity`: Mirroring-Handler, gespiegelte Sitzung halten, Daten wie WatchConnectivity-Nachrichten prüfen
-- [x] 1.3 `AppDelegate`: Mirroring-Handler beim Start setzen; `Info.plist`: `workout-processing`
+- [x] 1.3 `AppDelegate`: Mirroring-Handler beim Start setzen (kein iOS-Hintergrundmodus, `workout-processing` gibt es nur unter watchOS)
 
 ## 2. Uhr
 
