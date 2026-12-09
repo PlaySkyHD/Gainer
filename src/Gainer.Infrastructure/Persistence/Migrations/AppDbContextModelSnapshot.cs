@@ -274,6 +274,70 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.Feedback.FeedbackEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Area")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Client")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("StatusChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "CreatedAtUtc");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("feedback", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_feedback_area", "\"Area\" IS NULL OR length(\"Area\") <= 100");
+
+                            t.HasCheckConstraint("CK_feedback_category", "\"Category\" IN ('Bug', 'Wish', 'Question')");
+
+                            t.HasCheckConstraint("CK_feedback_client", "\"Client\" IS NULL OR length(\"Client\") <= 100");
+
+                            t.HasCheckConstraint("CK_feedback_source", "\"Source\" IN ('App', 'Mcp')");
+
+                            t.HasCheckConstraint("CK_feedback_status", "\"Status\" IN ('New', 'Seen', 'Adopted', 'Discarded')");
+
+                            t.HasCheckConstraint("CK_feedback_text", "length(trim(\"Text\")) > 0 AND length(\"Text\") <= 2000");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Integrations.StravaConnection", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -25301,6 +25365,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gainer.Core.BodyTracking.DailyCheckIn", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Feedback.FeedbackEntry", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()

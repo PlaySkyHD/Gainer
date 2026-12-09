@@ -31,9 +31,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Gainer nutzt die Kamera, wenn du einen Barcode scannen oder ein Lebensmittelfoto aufnehmen möchtest.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Gainer nutzt das Mikrofon, wenn du eine Mahlzeit diktierst. Die Sprache wird auf dem iPhone erkannt und nicht gespeichert.</string>
+	<string>Gainer nutzt das Mikrofon, wenn du eine Mahlzeit oder Feedback diktierst. Die Sprache wird auf dem iPhone erkannt und nicht gespeichert.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Gainer wandelt deine diktierte Mahlzeitbeschreibung auf dem iPhone in Text um. Die Aufnahme verlässt das Gerät nicht.</string>
+	<string>Gainer wandelt deine diktierte Mahlzeitbeschreibung oder dein diktiertes Feedback auf dem iPhone in Text um. Die Aufnahme verlässt das Gerät nicht.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Gainer liest Körpergewicht, Körperfett und fettfreie Masse, Schritte und Schlaf, um deinen Check-in vorauszufüllen und Körpergewichtsproben auf deine Anfrage zu prüfen. Außerdem liest Gainer Schritte, aktive Energie, Workouts, Puls und Distanz, um deine Tagesaktivität und Cardio-Einheiten aus Apple Health zu übernehmen. Für die Ruhemessung mit der Apple Watch liest Gainer deren jüngste Herzfrequenzvariabilität (HRV).</string>
 	<key>NSHealthUpdateUsageDescription</key>

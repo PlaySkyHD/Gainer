@@ -3,6 +3,7 @@ using Gainer.Core.Access;
 using Gainer.Core.Ai;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Integrations;
+using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
@@ -323,6 +324,7 @@ public sealed class AccountDeletionTests
         DateTime now = Start.UtcDateTime;
         var today = DateOnly.FromDateTime(now);
         await AddMemoryAsync(id);
+        await AddFeedbackAsync(id);
 
         // Sync: two clients, a handover between them, a processed mutation with its change batch and item.
         Guid sourceClient = Guid.NewGuid();
@@ -762,6 +764,17 @@ public sealed class AccountDeletionTests
         CreatedAtUtc = Start.UtcDateTime,
         UpdatedAtUtc = Start.UtcDateTime,
         Version = 1,
+    }));
+
+    private Task AddFeedbackAsync(Guid account) => SaveAsync(account, context => context.FeedbackEntries.Add(new FeedbackEntry
+    {
+        Id = Guid.NewGuid(),
+        Category = FeedbackCategory.Bug,
+        Text = "Absturz beim Speichern",
+        Source = FeedbackSource.App,
+        Status = FeedbackStatus.New,
+        CreatedAtUtc = Start.UtcDateTime,
+        StatusChangedAtUtc = Start.UtcDateTime,
     }));
 
     private async Task<string> ConnectStravaAsync(Guid account, long athleteId)

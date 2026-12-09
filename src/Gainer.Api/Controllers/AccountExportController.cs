@@ -1,6 +1,7 @@
 using System.Globalization;
 using Gainer.Api.Composition;
 using Gainer.Contracts.Sync;
+using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
 using Gainer.Core.Sync;
 using Microsoft.AspNetCore.Authorization;
@@ -42,6 +43,13 @@ public sealed class AccountExportController(IAccountDataExport export, TimeProvi
                 item.Text,
                 item.CreatedAtUtc,
                 item.UpdatedAtUtc,
-                item.Version)).ToList()));
+                item.Version)).ToList(),
+            data.Feedback.Select(item => new FeedbackExportResponse(
+                FeedbackRules.ToWire(item.Category),
+                item.Area,
+                FeedbackRules.ToWire(item.Source),
+                item.Text,
+                FeedbackRules.ToWire(item.Status),
+                item.CreatedAtUtc)).ToList()));
     }
 }

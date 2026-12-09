@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Gainer.Core.Access;
 using Gainer.Core.Ai;
 using Gainer.Core.BodyTracking;
+using Gainer.Core.Feedback;
 using Gainer.Core.Integrations;
 using Gainer.Core.Memory;
 using Gainer.Core.Nutrition;
@@ -80,6 +81,7 @@ public sealed partial class AccountDeletionService(
         Owned<BodyGoal>(),
         Owned<UserProfile>(),
         Owned<UserMemoryEntry>(),
+        Owned<FeedbackEntry>(),
         Owned<AiConsent>(),
         Owned<HealthConsent>(),
         Owned<AccountDeletionRequest>(),

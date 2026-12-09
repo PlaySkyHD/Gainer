@@ -24,6 +24,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Gainer.Core.Feedback;
+using Gainer.Infrastructure.Feedback;
 
 namespace Gainer.Infrastructure.Persistence;
 
@@ -94,6 +96,9 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<ITrainingScheduleQueries, TrainingScheduleQueries>();
         builder.Services.AddScoped<IWeekReviewQueries, WeekReviewQueries>();
         builder.Services.AddScoped<IUserMemory, UserMemoryStore>();
+        builder.Services.AddScoped<IFeedbackService, FeedbackStore>();
+        builder.Services.AddScoped<IFeedbackReviewService, FeedbackReviewService>();
+        builder.Services.AddScoped<IFeedbackRetention, FeedbackRetention>();
         builder.Services.AddScoped<IAiConsents, AiConsentStore>();
         builder.Services.AddScoped<IHealthConsents, HealthConsentStore>();
         builder.Services.AddScoped<IAccountDeletionRequests, AccountDeletionRequestStore>();

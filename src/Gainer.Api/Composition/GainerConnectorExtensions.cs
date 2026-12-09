@@ -86,21 +86,22 @@ public static class GainerConnectorExtensions
             .WithTools<GainerWorkoutWriteTools>(ToolJson)
             .WithTools<GainerExerciseWriteTools>(ToolJson)
             .WithTools<GainerMemoryTools>(ToolJson)
+            .WithTools<GainerFeedbackTools>(ToolJson)
             .WithRequestFilters(filters =>
             {
-                // Tokens without the owner's write permission neither see nor call tools that write.
+                // Tokens without the owner's write permission neither see nor call tools that write, except feedback.
                 filters.AddListToolsFilter(next => async (context, cancellationToken) =>
                 {
                     ListToolsResult result = await next(context, cancellationToken);
                     if (context.User is not { } user || !ConnectorAuthorization.CanWrite(user))
                     {
-                        result.Tools = result.Tools.Where(IsReadOnly).ToList();
+                        result.Tools = result.Tools.Where(AllowedWithoutWritePermission).ToList();
                     }
 
                     return result;
                 });
                 filters.AddCallToolFilter(next => async (context, cancellationToken) =>
-                    context.MatchedPrimitive is McpServerTool tool && !IsReadOnly(tool.ProtocolTool) &&
+                    context.MatchedPrimitive is McpServerTool tool && !AllowedWithoutWritePermission(tool.ProtocolTool) &&
                     (context.User is not { } user || !ConnectorAuthorization.CanWrite(user))
                         ? new CallToolResult
                         {
@@ -119,7 +120,17 @@ public static class GainerConnectorExtensions
         return services;
     }
 
-    private static bool IsReadOnly(Tool tool) => tool.Annotations?.ReadOnlyHint == true;
+    /// <summary>
+    /// Tools that write but that every connection may see and call: feedback is a message to the operators, not a
+    /// change of the user's data, and it is always confirmed.
+    /// </summary>
+    private static readonly HashSet<string> WithoutWritePermission = new(StringComparer.Ordinal)
+    {
+        GainerFeedbackTools.SubmitFeedbackTool,
+    };
+
+    private static bool AllowedWithoutWritePermission(Tool tool) =>
+        tool.Annotations?.ReadOnlyHint == true || WithoutWritePermission.Contains(tool.Name);
 
     /// <summary>Limits MCP calls per account and token exchanges per address.</summary>
     public static void AddMcpRateLimit(RateLimiterOptions options)

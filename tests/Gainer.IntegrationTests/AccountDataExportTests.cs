@@ -2,6 +2,7 @@ using System.Text.Json;
 using Gainer.Api.Composition;
 using Gainer.Api.Controllers;
 using Gainer.Contracts.Sync;
+using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
 using Gainer.Core.Sync;
 using Gainer.Infrastructure.Persistence;
@@ -104,7 +105,7 @@ public sealed class AccountDataExportTests
         };
         ActionResult<AccountExportResponse> action = await controller.Get(TestContext.CancellationToken);
         AccountExportResponse response = (AccountExportResponse)((OkObjectResult)action.Result!).Value!;
-        Assert.AreEqual(1, response.SchemaVersion);
+        Assert.AreEqual(2, response.SchemaVersion);
         Assert.AreSequenceEqual(
             ExpectedUserMemoryCategories, response.UserMemories!.Select(item => item.Category).ToArray());
         string json = JsonSerializer.Serialize(response, WebJson);
@@ -115,6 +116,50 @@ public sealed class AccountDataExportTests
         await using AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);
         AccountDataExport secondExport = await new AccountDataExportQuery(foreign).ExportAsync(TestContext.CancellationToken);
         Assert.AreEqual("second-private", secondExport.UserMemories.Single().Text);
+    }
+
+    [TestMethod]
+    public async Task ExportHoldsTheFeedbackOfTheCurrentUserOnlyWithoutAdminData()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        DateTime arrived = new(2026, 11, 4, 8, 0, 0, DateTimeKind.Utc);
+        await AddFeedbackAsync(connectionString, firstUser, new FeedbackEntry
+        {
+            Id = Guid.NewGuid(),
+            Category = FeedbackCategory.Wish,
+            Area = "Training",
+            Text = "Dunkelmodus bitte",
+            Source = FeedbackSource.Mcp,
+            Client = "Claude",
+            Status = FeedbackStatus.Seen,
+            CreatedAtUtc = arrived,
+            StatusChangedAtUtc = arrived.AddDays(1),
+        });
+        await AddFeedbackAsync(connectionString, secondUser, new FeedbackEntry
+        {
+            Id = Guid.NewGuid(),
+            Category = FeedbackCategory.Bug,
+            Text = "second-feedback",
+            Source = FeedbackSource.App,
+            Status = FeedbackStatus.New,
+            CreatedAtUtc = arrived,
+            StatusChangedAtUtc = arrived,
+        });
+
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        var controller = new AccountExportController(new AccountDataExportQuery(context), TimeProvider.System)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+        ActionResult<AccountExportResponse> action = await controller.Get(TestContext.CancellationToken);
+        AccountExportResponse response = (AccountExportResponse)((OkObjectResult)action.Result!).Value!;
+        FeedbackExportResponse feedback = response.Feedback!.Single();
+        Assert.AreEqual(new FeedbackExportResponse("wish", "Training", "mcp", "Dunkelmodus bitte", "seen", arrived), feedback);
+        string json = JsonSerializer.Serialize(response, WebJson);
+        Assert.Contains("\"feedback\":[", json);
+        Assert.DoesNotContain("second-feedback", json);
+        Assert.DoesNotContain("Claude", json);
+        Assert.DoesNotContain("@example", json);
     }
 
     [TestMethod]
@@ -182,6 +227,13 @@ public sealed class AccountDataExportTests
         UpdatedAtUtc = createdAtUtc,
         Version = 1,
     };
+
+    private async Task AddFeedbackAsync(string connectionString, Guid userId, FeedbackEntry entry)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        context.FeedbackEntries.Add(entry);
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+    }
 
     private async Task AddUserMemoriesAsync(string connectionString, Guid userId, params UserMemoryEntry[] memories)
     {

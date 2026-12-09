@@ -1836,6 +1836,9 @@ protocol MobilePlatformApi {
   /// App, z. B. die Datenschutzerklärung. Andere Schemata lehnt iOS mit
   /// `invalid_url` ab.
   func openExternalUrl(url: String) async throws
+  /// Version der App aus `CFBundleShortVersionString` und `CFBundleVersion`,
+  /// z. B. „1.4.0 (212)“; geht etwa mit Feedback an den Server.
+  func appVersion() async throws -> String
   func readPendingRoute() async throws -> PlatformRoute?
   func clearPendingRoute() async throws
   func retryPendingRoute() async throws
@@ -2613,6 +2616,23 @@ class MobilePlatformApiSetup {
       }
     } else {
       openExternalUrlChannel.setMessageHandler(nil)
+    }
+    /// Version der App aus `CFBundleShortVersionString` und `CFBundleVersion`,
+    /// z. B. „1.4.0 (212)“; geht etwa mit Feedback an den Server.
+    let appVersionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.appVersion\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      appVersionChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.appVersion()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      appVersionChannel.setMessageHandler(nil)
     }
     let readPendingRouteChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readPendingRoute\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

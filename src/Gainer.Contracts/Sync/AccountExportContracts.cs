@@ -5,7 +5,7 @@ namespace Gainer.Contracts.Sync;
 public static class AccountExportFormat
 {
     public const string Name = "gainer-account-export";
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 }
 
 public sealed record AccountExportResourceResponse(
@@ -23,9 +23,18 @@ public sealed record UserMemoryExportResponse(
     DateTime UpdatedAtUtc,
     long Version);
 
+/// <summary>One feedback the user sent, without admin data.</summary>
+public sealed record FeedbackExportResponse(
+    string Category,
+    string? Area,
+    string Source,
+    string Text,
+    string Status,
+    DateTime CreatedAtUtc);
+
 /// <summary>
-/// The account export file. <see cref="UserMemories" /> was added later without a new schema version: readers of
-/// schema version 1 that do not know the field can ignore it.
+/// The account export file. <see cref="UserMemories" /> was added later without a new schema version; schema version 2
+/// added <see cref="Feedback" />. Both fields are additive: older readers can ignore them.
 /// </summary>
 public sealed record AccountExportResponse(
     string Format,
@@ -34,4 +43,5 @@ public sealed record AccountExportResponse(
     DateTimeOffset ExportedAtUtc,
     long AsOfRevision,
     IReadOnlyList<AccountExportResourceResponse> Resources,
-    IReadOnlyList<UserMemoryExportResponse>? UserMemories = null);
+    IReadOnlyList<UserMemoryExportResponse>? UserMemories = null,
+    IReadOnlyList<FeedbackExportResponse>? Feedback = null);

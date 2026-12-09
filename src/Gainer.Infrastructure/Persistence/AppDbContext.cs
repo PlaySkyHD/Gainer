@@ -4,6 +4,7 @@ using Gainer.Core.Access;
 using Gainer.Core.Ai;
 using Gainer.Core.Security;
 using Gainer.Core.BodyTracking;
+using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
 using Gainer.Core.Integrations;
 using Gainer.Core.Nutrition;
@@ -100,6 +101,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     /// <summary>Facts about the user that connected assistants keep with the user's consent.</summary>
     public DbSet<UserMemoryEntry> UserMemoryEntries => Set<UserMemoryEntry>();
 
+    /// <summary>Feedback of the users to the operators; admins read it across accounts.</summary>
+    public DbSet<FeedbackEntry> FeedbackEntries => Set<FeedbackEntry>();
+
     /// <summary>Gets the consent of users to AI evaluation by OpenAI.</summary>
     public DbSet<AiConsent> AiConsents => Set<AiConsent>();
 
@@ -171,6 +175,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureSync(builder);
         ConfigureIntegrations(builder);
         ConfigureMemory(builder);
+        ConfigureFeedback(builder);
         ConfigureAiConsent(builder);
         ConfigureHealthConsent(builder);
         ApplyStorageConventions(builder.Model);
@@ -221,6 +226,44 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             request.HasOne<AppUser>()
                 .WithOne()
                 .HasForeignKey<AccountDeletionRequest>(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureFeedback(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<FeedbackEntry>(feedback =>
+        {
+            feedback.ToTable("feedback", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint("CK_feedback_category", "\"Category\" IN ('Bug', 'Wish', 'Question')");
+                table.HasCheckConstraint("CK_feedback_source", "\"Source\" IN ('App', 'Mcp')");
+                table.HasCheckConstraint(
+                    "CK_feedback_status",
+                    "\"Status\" IN ('New', 'Seen', 'Adopted', 'Discarded')");
+                table.HasCheckConstraint(
+                    "CK_feedback_text",
+                    $"length(trim(\"Text\")) > 0 AND length(\"Text\") <= {FeedbackRules.MaxTextLength}");
+                table.HasCheckConstraint(
+                    "CK_feedback_area",
+                    $"\"Area\" IS NULL OR length(\"Area\") <= {FeedbackRules.MaxAreaLength}");
+                table.HasCheckConstraint(
+                    "CK_feedback_client",
+                    $"\"Client\" IS NULL OR length(\"Client\") <= {FeedbackRules.MaxClientLength}");
+            });
+            feedback.HasKey(item => item.Id);
+            feedback.Property(item => item.Id).ValueGeneratedNever();
+            feedback.Property(item => item.Category).HasConversion<string>().HasMaxLength(16);
+            feedback.Property(item => item.Source).HasConversion<string>().HasMaxLength(8);
+            feedback.Property(item => item.Status).HasConversion<string>().HasMaxLength(16);
+            feedback.Property(item => item.Area).HasMaxLength(FeedbackRules.MaxAreaLength);
+            feedback.Property(item => item.Client).HasMaxLength(FeedbackRules.MaxClientLength);
+            feedback.Property(item => item.Text).HasMaxLength(FeedbackRules.MaxTextLength).IsRequired();
+            feedback.HasIndex(item => new { item.Status, item.CreatedAtUtc });
+            feedback.HasIndex(item => new { item.UserId, item.CreatedAtUtc });
+            feedback.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

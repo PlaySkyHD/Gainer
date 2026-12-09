@@ -73,7 +73,7 @@ Die App SHALL unter „Mehr → Info“ die Zeile „Feedback senden“ anbieten
 
 ### Requirement: Admin-Ansicht mit kg/kcal-Markierung und GitHub-Link
 
-Die Kontoverwaltung SHALL eine Zeile „Feedback“ mit der Zahl neuer Einträge, eine Liste mit den Segmenten Neu, Angeschaut und Erledigt und ein Detail zeigen. Zahlen mit Einheit (kg, g, kcal, kJ, lb, lbs, bpm, ml, l, %) MUST ein Badge „kg/kcal“ in der Liste und eine Markierung im Detail auslösen. „Als GitHub-Issue übernehmen“ SHALL eine GitHub-URL ohne E-Mail, Konto-Id, Feedback-Id und Eingangszeit mit Label nach Art öffnen und `adopted` setzen; „Verwerfen“ setzt nach Rückfrage `discarded`.
+Die Kontoverwaltung SHALL eine Zeile „Feedback“ mit der Zahl neuer Einträge, eine Liste mit Status-Segmenten und ein Detail zeigen. Zahlen mit Einheit (kg, g, kcal, kJ, lb, lbs, bpm, ml, l, %) MUST in der Vorschau ein Badge „kg/kcal“ in der Liste und im Text eine Markierung im Detail auslösen. „Als GitHub-Issue übernehmen“ SHALL eine GitHub-URL ohne E-Mail, Konto-Id, Feedback-Id und Eingangszeit mit Label nach Art öffnen und `adopted` setzen; „Verwerfen“ setzt nach Rückfrage `discarded`.
 
 #### Scenario: Gesundheitswerte im Text
 - **GIVEN** ein Feedback mit dem Text „Nach 82 kg und 2400 kcal stürzt die App ab“

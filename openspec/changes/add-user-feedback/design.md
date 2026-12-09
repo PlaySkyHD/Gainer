@@ -51,6 +51,7 @@ Neue Klasse `GainerFeedbackTools` mit `submit_feedback(category, text, area?, co
 - Diktat: `MealDictationController` wird zu einem allgemeinen `DictationController` (gleiche Logik, neutrale Benennung); `meal_dictation_controller.dart` nutzt ihn weiter, die bestehenden Tests bleiben unverändert grün.
 - Formular `FeedbackScreen` unter `ui/features/feedback/`, Repository `FeedbackRepository` mit `submit` (Fehler als Ergebnis: offline, rate-limited, invalid, server).
 - Admin: `FeedbackReviewRepository`, Liste und Detail unter `ui/features/access/` neben der Kontoverwaltung; reine Funktionen `findUnitValues(text)` und `buildGitHubIssueUrl(...)` mit Unit-Tests.
+- Das Badge „kg/kcal“ der Liste prüft die Vorschau (erste 200 Zeichen), weil die Liste nur sie erhält; das Detail markiert den vollen Text.
 - GitHub-URL: `https://github.com/PlaySkyHD/Gainer/issues/new?title=…&body=…&labels=…`; Titel „[Feedback] “ + erste 60 Zeichen; Body mit Kategorie, Bereich, Quelle/Client, Text und „Aus Gainer-Feedback übernommen“; Label `bug`/`enhancement`/`question`; über 8000 Zeichen kodiert wird der Text gekürzt und mit „…(gekürzt)“ markiert. Nach dem Öffnen setzt die App `adopted`.
 
 ## Verworfene Alternativen

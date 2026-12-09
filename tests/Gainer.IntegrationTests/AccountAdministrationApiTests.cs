@@ -19,7 +19,7 @@ namespace Gainer.IntegrationTests;
 
 /// <summary>Several admins, the last-admin rule and the immediate effect of role changes, with real accounts.</summary>
 [TestClass]
-public sealed class AccountAdministrationApiTests
+public sealed partial class AccountAdministrationApiTests
 {
     private const string TestOrigin = "https://admins.gainer.test";
     private const string OwnerEmail = "owner@example.test";

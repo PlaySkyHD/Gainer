@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/repositories/feedback/feedback_repository.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
@@ -20,6 +21,7 @@ import '../../features/calendar/calendar_screen.dart';
 import '../../features/cardio/cardio_feature.dart';
 import '../../features/cardio/cardio_live_screen.dart';
 import '../../features/cardio/cardio_settings_screen.dart';
+import '../../features/feedback/feedback_screen.dart';
 import '../../features/licenses/licenses_screen.dart';
 import '../../features/nutrition/nutrition_screen.dart';
 import '../../features/privacy/privacy_screen.dart';
@@ -507,6 +509,23 @@ class _MoreScreen extends StatelessWidget {
     GainerGroupedSection(
       header: 'Info',
       children: [
+        GainerListRow(
+          key: const ValueKey('account-feedback'),
+          title: 'Feedback senden',
+          leadingIcon: CupertinoIcons.bubble_left,
+          showChevron: true,
+          onTap: () => _push(
+            context,
+            (_) => FeedbackScreen(
+              repository: ApiFeedbackRepository(
+                api: account.api,
+                online: account.online,
+                appVersion: controller.appVersion,
+              ),
+              dictation: controller.dictation,
+            ),
+          ),
+        ),
         GainerListRow(
           key: const ValueKey('account-licenses'),
           title: 'Lizenzen',

@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
 using Gainer.Core.Sync;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +11,8 @@ namespace Gainer.Infrastructure.Persistence;
 /// <summary>
 /// Takes the newest change of every resource from the user-scoped change feed and drops
 /// tombstones. Ordering uses the batch revision, not the resource version, because a hard
-/// deleted resource recreated under the same id starts again at version 1. The user memory is not part of the
-/// change feed and is read from its own table.
+/// deleted resource recreated under the same id starts again at version 1. The user memory and the user's feedback are
+/// not part of the change feed and are read from their own tables.
 /// </summary>
 public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataExport
 {
@@ -42,6 +43,12 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
             .Select(item => new UserMemoryItem(
                 item.Id, item.Category, item.Text, item.CreatedAtUtc, item.UpdatedAtUtc, item.Version, false))
             .ToListAsync(cancellationToken);
+        List<FeedbackExportItem> feedback = await context.FeedbackEntries.AsNoTracking()
+            .OrderBy(item => item.CreatedAtUtc)
+            .ThenBy(item => item.Id)
+            .Select(item => new FeedbackExportItem(
+                item.Category, item.Area, item.Source, item.Text, item.Status, item.CreatedAtUtc))
+            .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new AccountDataExport(
             revision,
@@ -50,6 +57,7 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
                 item.ResourceId,
                 item.ResourceVersion,
                 JsonDocument.Parse(item.SnapshotJson!).RootElement.Clone())).ToList(),
-            userMemories);
+            userMemories,
+            feedback);
     }
 }
