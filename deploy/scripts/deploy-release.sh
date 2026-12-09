@@ -38,9 +38,18 @@ rollback() {
 }
 trap rollback ERR
 
-# Tags of the GAINER_*_IMAGE lines in an env file.
+# Tags of the GAINER_*_IMAGE lines in an env file. Strips quotes, a carriage return and a digest, as
+# Compose reads such values.
 image_tags_in() {
-    sed -n 's/^GAINER_[A-Z_]*_IMAGE=.*:\([^:/]*\)$/\1/p' "$1" 2>/dev/null || true
+    local value
+    while IFS= read -r value; do
+        value="${value%$'\r'}"
+        value="${value//\"/}"
+        value="${value//\'/}"
+        value="${value%%@*}"
+        [[ "${value##*/}" == *:* ]] && printf '%s\n' "${value##*:}"
+    done < <(sed -n 's/^GAINER_[A-Z_]*_IMAGE=//p' "$1" 2>/dev/null)
+    return 0
 }
 
 # Removes tags of the Gainer repositories that belong neither to this nor to the previous release,
@@ -54,7 +63,7 @@ remove_old_release_images() {
         return 0
     fi
     while IFS= read -r reference; do
-        [[ -n "${reference}" ]] || continue
+        [[ "${reference}" == "${registry_namespace}/gainer-"*:* ]] || continue
         tag="${reference##*:}"
         [[ "${tag}" == "<none>" ]] && continue
         for kept in "${keep_tags[@]}"; do

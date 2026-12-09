@@ -30,7 +30,9 @@ case " $* " in
                 printf 'ghcr.io/example/gainer-%s:%s\n' "${repository}" "${tag}"
             done
         done
+        printf 'ghcr.io/example/gainer-backup:local-old\n'
         printf 'ghcr.io/example/gainer-api:<none>\n'
+        printf 'ghcr.io/example/other:sha-older\n'
         exit 0
         ;;
     " image rm "*) exit "${STUB_RM_EXIT:-0}" ;;
@@ -128,9 +130,11 @@ new_up_called && fail "check-fails: the new release was started."
 grep -q 'Pending migration check failed with exit code 1.' <<<"${case_log}" || fail "check-fails: message missing."
 
 removed_images() { grep '^image rm ' <<<"${case_calls}" | sed 's/^image rm //' | sort || true; }
-expected_removed="$(printf 'ghcr.io/example/gainer-%s:sha-older\n' api backup edge migrator)"
+older_removed="$(printf 'ghcr.io/example/gainer-%s:sha-older\n' api backup edge migrator)"
+expected_removed="$(printf '%s\nghcr.io/example/gainer-backup:local-old\n' "${older_removed}" | sort)"
 
-# A successful rollout removes only the tags of older releases of the Gainer repositories.
+# A successful rollout removes only the tags of older releases of the Gainer repositories, never
+# the current or previous tags or other repositories.
 run_case cleanup 0 0 ""
 [[ "${case_exit}" == 0 ]] || fail "cleanup: exit ${case_exit}, expected 0."
 [[ "$(removed_images)" == "${expected_removed}" ]] || fail "cleanup: removed $(removed_images | tr '\n' ' ')"
@@ -138,6 +142,11 @@ grep -q -- 'image ls --filter reference=ghcr.io/example/gainer-\*' <<<"${case_ca
     || fail "cleanup: images were not listed for the Gainer repositories only."
 grep -q -- ' -f' <<<"$(grep '^image rm ' <<<"${case_calls}")" && fail "cleanup: image rm used -f."
 grep -q 'Removed old image ghcr.io/example/gainer-api:sha-older.' <<<"${case_log}" || fail "cleanup: message missing."
+
+# A tag the previous env file names (here quoted, as Compose allows) is kept for the rollback.
+run_case keep-env-tag 0 0 'GAINER_BACKUP_IMAGE="ghcr.io/example/gainer-backup:local-old"'
+[[ "${case_exit}" == 0 ]] || fail "keep-env-tag: exit ${case_exit}, expected 0."
+[[ "$(removed_images)" == "${older_removed}" ]] || fail "keep-env-tag: removed $(removed_images | tr '\n' ' ')"
 
 # A failing removal warns but keeps the deployment successful.
 rm_exit=1 run_case cleanup-fails 0 0 ""
