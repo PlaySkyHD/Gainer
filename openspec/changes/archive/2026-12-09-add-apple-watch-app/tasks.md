@@ -27,3 +27,10 @@
 - [x] 4.1 `Verify-Mobile.ps1` (Simulator-Build mit Geräte-ID, Prüfung der eingebetteten Watch-App), `mobile.yml` (drittes Profil, Prüfung, Export, IPA-Identität, Aufräumen), `sonar-app.yml`. Prüfung: Workflow-Tests unter `tests/skills`, CI.
 - [x] 4.2 Runner-`NSHealthShareUsageDescription` um HRV, Datenschutzerklärung (`deploy/Caddyfile`), MCP-Texte zur HRV-Methode, Apple-Developer-Doku und README. Prüfung: Backend-Tests der geänderten MCP-Texte.
 - [x] 4.3 Checks: `flutter analyze`, `dart format`, Komplexität, `check_ios_sources.py`, `swiftc -parse`, betroffene Tests; `openspec validate --specs --strict` nach dem Archivieren.
+
+## 5. Review-Nachbesserung
+
+- [x] 5.1 Beenden von der Uhr bei offenem Trainingsscreen: die Shell holt den Screen nach vorn und reicht das Beenden einen Frame später an den Screen weiter; ein ohne Wahl geschlossener Dialog merkt das Beenden erneut vor. Prüfung: Coordinator-Test, Widget-Tests unter der echten Shell (offener und geschlossener Screen, Rückkehr über die Live Activity, Puls im Kopf mit und ohne Quelle).
+- [x] 5.2 Ruhemessung mit der Uhr: Startzeit erst nach der Anmeldung an der Uhr, Abbrechen und Verlassen während der Anmeldung beenden die Uhr. Prüfung: Controller-Tests.
+- [x] 5.3 „Auf der Uhr beenden“, wenn das iPhone nicht erreichbar ist. Prüfung: XCTest, `swiftc -parse`, CI.
+- [x] 5.4 MCP-Texte: Methode je HRV-Wert ist nicht gekennzeichnet, Trends nach Quellwechsel nur grob lesen. Prüfung: `ConnectorFlowTests`.

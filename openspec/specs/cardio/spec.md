@@ -611,6 +611,20 @@ Startet auf dem iPhone eine Cardio-Einheit mit der Uhr als Quelle, MUST die Gain
 - **WHEN** das iPhone den Befehl empfängt
 - **THEN** bleibt die laufende Einheit unverändert
 
+### Requirement: Uhr ohne iPhone beenden
+
+Ist das iPhone nicht erreichbar und läuft auf der Uhr eine Workout-Sitzung, SHALL die Uhr „Auf der Uhr beenden“ anbieten. Es MUST nur die Sitzung der Uhr beenden und ihr Workout verwerfen; Einheit, Training oder Messung auf dem iPhone MUST unverändert bleiben. Ist das iPhone erreichbar, MUST die Uhr diese Aktion nicht zeigen.
+
+#### Scenario: iPhone nicht erreichbar
+- **GIVEN** eine laufende Einheit mit der Uhr als Quelle, und das iPhone ist nicht erreichbar
+- **WHEN** der Nutzer auf der Uhr „Auf der Uhr beenden“ tippt
+- **THEN** endet die Workout-Sitzung der Uhr ohne Workout in Apple Health, und die Einheit auf dem iPhone läuft weiter
+
+#### Scenario: iPhone erreichbar
+- **GIVEN** eine laufende Einheit mit der Uhr als Quelle, und das iPhone ist erreichbar
+- **WHEN** die Uhr die Einheit zeigt
+- **THEN** bietet sie nur „Beenden“ an, nicht „Auf der Uhr beenden“
+
 ### Requirement: Kein zweites Workout durch die Uhr
 
 Die Workout-Sitzung der Uhr MUST ihr eigenes Workout verwerfen, damit in Apple Health kein zweites Workout entsteht. Der Workout-Import MUST Workouts mit der Bundle-ID der Gainer-Watch-App (`<App-ID>.watchkitapp`) wie Workouts der Gainer-App selbst überspringen.

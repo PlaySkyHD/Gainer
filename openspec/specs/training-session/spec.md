@@ -994,7 +994,7 @@ Ist die Uhr als Pulsquelle gemerkt, MUST die Gainer-Watch-App beim Start eines K
 
 ### Requirement: Training von der Uhr beenden
 
-„Beenden“ auf der Uhr MUST das Training wie „Beenden“ in der App beenden: mit Fehlwerten zeigt das iPhone den Fehlwerte-Dialog, sonst endet das Training direkt.
+„Beenden“ auf der Uhr MUST das Training wie „Beenden“ in der App beenden: mit Fehlwerten zeigt das iPhone den Fehlwerte-Dialog, sonst endet das Training direkt. Ist der Trainingsscreen offen, MUST das iPhone ihn erst nach vorn holen und dann im Screen fragen bzw. beenden. Schließt sich der Dialog ohne Wahl (etwa weil eine Live Activity das Training nach vorn holt), MUST er beim nächsten Öffnen des Screens wieder erscheinen; „Weitertrainieren“ verwirft das Beenden.
 
 #### Scenario: Beenden mit Fehlwerten
 - **GIVEN** ein aktives Training mit zwei Sätzen ohne Werte
@@ -1005,3 +1005,13 @@ Ist die Uhr als Pulsquelle gemerkt, MUST die Gainer-Watch-App beim Start eines K
 - **GIVEN** ein aktives Training, alle Sätze erfasst, Trainingsscreen geschlossen
 - **WHEN** der Nutzer auf der Uhr „Beenden“ tippt
 - **THEN** ist das Training beendet und erscheint im Tagebuch
+
+#### Scenario: Beenden mit offenem Trainingsscreen
+- **GIVEN** ein aktives Training mit einem Satz ohne Werte, Trainingsscreen offen
+- **WHEN** der Nutzer auf der Uhr „Beenden“ tippt
+- **THEN** bleibt der Dialog „Training beenden?“ im Screen stehen, und „Ohne Werte beenden“ beendet das Training
+
+#### Scenario: Rückkehr aus dem Hintergrund
+- **GIVEN** die App ist im Hintergrund, der Trainingsscreen offen und ein Satz ohne Werte
+- **WHEN** der Nutzer auf der Uhr „Beenden“ tippt und die App danach über die Live Activity öffnet
+- **THEN** zeigt der Trainingsscreen den Dialog „Training beenden?“
