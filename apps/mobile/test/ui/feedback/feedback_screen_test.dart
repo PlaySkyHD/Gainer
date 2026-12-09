@@ -54,6 +54,12 @@ void main() {
 
     expect(find.text('2000 / 2000'), findsOneWidget);
     expect(_sendEnabled(tester), isTrue);
+
+    await tester.enterText(_text, '${'a' * 2000}\n\n');
+    await tester.pump();
+
+    expect(find.text('2000 / 2000'), findsOneWidget);
+    expect(_sendEnabled(tester), isTrue);
   });
 
   testWidgets('counts an emoji as two like the server', (tester) async {

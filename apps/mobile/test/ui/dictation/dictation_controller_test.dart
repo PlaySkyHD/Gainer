@@ -41,6 +41,27 @@ void main() {
     expect(limitUtf16Length('ab😀', 4), 'ab😀');
   });
 
+  test(
+    'typed text over the limit stays and the dictation is dropped',
+    () async {
+      final platform = _Dictation()..transcript = 'bbb';
+      final typed = 'a' * 12;
+      final text = TextEditingController(text: typed);
+      final controller = DictationController(
+        platform: platform,
+        text: text,
+        maxLength: 10,
+        pollInterval: const Duration(milliseconds: 5),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.start();
+      await controller.finish(timeout: const Duration(seconds: 10));
+
+      expect(text.text, typed);
+    },
+  );
+
   test('a failed recognition names what to type instead', () async {
     for (final (controller, expected) in [
       (

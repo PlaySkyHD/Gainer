@@ -145,9 +145,13 @@ class DictationController extends ChangeNotifier {
   }
 
   void _apply(String transcript) {
-    final spoken = transcript.trim();
-    var value = [_prefix, spoken].where((part) => part.isNotEmpty).join(' ');
-    if (maxLength case final limit?) value = limitUtf16Length(value, limit);
+    var spoken = transcript.trim();
+    if (maxLength case final limit?) {
+      // Gekürzt wird nur das Diktat; getippter Text bleibt immer stehen.
+      final room = limit - _prefix.length - (_prefix.isEmpty ? 0 : 1);
+      spoken = room > 0 ? limitUtf16Length(spoken, room) : '';
+    }
+    final value = [_prefix, spoken].where((part) => part.isNotEmpty).join(' ');
     if (value == text.text) return;
     text.value = TextEditingValue(
       text: value,

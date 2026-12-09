@@ -68,7 +68,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       widget.repository.online &&
       _category != null &&
       _text.text.trim().isNotEmpty &&
-      _text.text.length <= feedbackMaxLength;
+      _text.text.trim().length <= feedbackMaxLength;
 
   Future<void> _send() async {
     if (_sending) return;
@@ -306,9 +306,10 @@ class _CounterAndDictation extends StatelessWidget {
         ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
-            // Wie der Server in UTF-16-Einheiten; ein Emoji zählt meist
-            // doppelt. Zu langer Text bleibt stehen, nur Senden ist gesperrt.
-            final count = controller.text.length;
+            // Wie der Server nach Trim in UTF-16-Einheiten; ein Emoji zählt
+            // meist doppelt. Zu langer Text bleibt stehen, nur Senden ist
+            // gesperrt.
+            final count = controller.text.trim().length;
             final tooLong = count > feedbackMaxLength;
             return Text(
               tooLong
