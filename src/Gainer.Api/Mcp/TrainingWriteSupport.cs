@@ -259,6 +259,21 @@ public sealed record WorkoutSetInput(
     [property: Description("Reps in reserve, 0 to 10.")] decimal? Rir = null,
     [property: Description("Notes for this set.")] string? Notes = null);
 
+/// <summary>A cardio block for save_training_plan; a kept block keeps every omitted field.</summary>
+public sealed record PlanCardioBlockInput(
+    [property: Description("ID of a cardio block of this plan (CardioBlockId from get_training_plan) to keep; omitted " +
+        "fields keep their values. Omit for a new block.")] Guid? CardioBlockId = null,
+    [property: Description("before or after the strength part; a new block defaults to after for kind cooldown, " +
+        "else before.")] string? Placement = null,
+    [property: Description("warmup, cooldown or standalone; a new block defaults to cooldown when placed after, else " +
+        "warmup.")] string? Kind = null,
+    [property: Description("Activity or machine: IndoorCycling (Rad-Ergometer), Running (Laufen), Walking (Gehen), " +
+        "Rowing (Rudergerät), Elliptical (Crosstrainer), SkiErgometer (Ski-Ergometer) or StairStepper (Stepper); the " +
+        "German name works too. Required for a new block.")] string? Activity = null,
+    [property: Description("Target duration in minutes, 1 to 180. Required for a new block.")] int? TargetMinutes = null,
+    [property: Description("Optional intensity note, e.g. \"locker, leichtes Anschwitzen\" (at most 200 characters); " +
+        "an empty string clears it.")] string? Intensity = null);
+
 /// <summary>An entry of a training plan, as save_training_plan takes it.</summary>
 public sealed record PlanEntryInput(
     [property: Description("ID of an entry of this plan (EntryId from get_training_plan) to keep; omitted fields keep " +

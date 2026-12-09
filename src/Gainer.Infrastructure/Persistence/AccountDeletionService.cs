@@ -51,6 +51,7 @@ public sealed partial class AccountDeletionService(
         // Training: sets and entries point to workouts and exercises, the rhythm and workouts to plans.
         Owned<WorkoutSet>(),
         Owned<WorkoutMobilityEntry>(),
+        Owned<WorkoutCardioBlock>(),
         Owned<WorkoutExercise>(),
         Owned<Workout>(),
         Owned<TrainingScheduleSlot>(),
@@ -58,6 +59,7 @@ public sealed partial class AccountDeletionService(
         Owned<TrainingScheduleDeviation>(),
         Owned<TrainingSchedule>(),
         Owned<TrainingPlanEntry>(),
+        Owned<TrainingPlanCardioBlock>(),
         Owned<TrainingPlan>(),
         Owned<TrainingRestSettings>(),
         Step<Exercise>(item => item.OwnerUserId),

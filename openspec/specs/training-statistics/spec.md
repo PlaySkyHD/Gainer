@@ -418,3 +418,12 @@ Das Segment Statistik des Trainings-Tabs SHALL oben die Zeile „Wochenrückscha
 - **GIVEN** ein neues Konto ohne Einträge
 - **WHEN** der Nutzer das Statistik-Segment öffnet
 - **THEN** fehlt die Zeile „Wochenrückschau“
+
+### Requirement: Cardio-Blöcke ohne Wirkung auf Kennzahlen
+
+Cardio-Blöcke aus Plänen und Trainings sind keine Sätze und MUST NOT in Volumen, Satz- und Wiederholungszahlen, Muskelvolumen, Rekorde, Vorwerte oder Alternativen einfließen.
+
+#### Scenario: Training mit Cardio-Blöcken
+- **GIVEN** ein abgeschlossenes Training mit zwei Sätzen Bankdrücken 60 kg × 10 und zwei erledigten Cardio-Blöcken
+- **WHEN** Volumen, Satzanzahl und Muskelvolumen berechnet werden
+- **THEN** sind sie gleich wie beim selben Training ohne Cardio-Blöcke

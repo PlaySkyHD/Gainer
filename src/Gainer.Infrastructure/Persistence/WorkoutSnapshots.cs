@@ -7,7 +7,8 @@ internal static class WorkoutSnapshots
     internal static WorkoutSnapshot Create(
         Workout workout,
         IReadOnlyList<WorkoutExerciseValues> exercises,
-        IReadOnlyList<WorkoutMobilityEntryValues> mobilityEntries) => new(
+        IReadOnlyList<WorkoutMobilityEntryValues> mobilityEntries,
+        IReadOnlyList<WorkoutCardioBlockValues> cardioBlocks) => new(
         workout.Id,
         workout.Title,
         workout.Notes,
@@ -21,7 +22,8 @@ internal static class WorkoutSnapshots
         workout.CreatedAtUtc,
         workout.UpdatedAtUtc,
         workout.Version,
-        mobilityEntries);
+        mobilityEntries,
+        cardioBlocks);
 
     internal static IReadOnlyList<WorkoutMobilityEntryValues> ToMobilityValues(IEnumerable<WorkoutMobilityEntry> entries) =>
         entries.OrderBy(item => item.Position)

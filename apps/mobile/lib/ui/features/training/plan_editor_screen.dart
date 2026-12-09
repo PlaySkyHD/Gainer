@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/muscle_volume.dart';
 import '../../../domain/models/training/training_plan_model.dart';
@@ -12,6 +13,7 @@ import '../../../domain/models/training/workout_validation.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'active_workout_controller.dart';
+import 'cardio_block_sheet.dart';
 import 'exercise_picker_sheet.dart';
 import 'muscle_map_widgets.dart';
 import 'plan_entry_editor_sheet.dart';
@@ -50,6 +52,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   /// Zuletzt gespeicherter Stand; null, solange der Plan noch nicht angelegt ist.
   TrainingPlanModel? _persisted;
   List<PlanEntry> _entries = const [];
+  List<PlanCardioBlock> _cardioBlocks = const [];
   PreviousValueSource _source = PreviousValueSource.exercise;
   Map<String, String> _errors = const {};
   String? _saveError;
@@ -106,6 +109,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     _notesController.text = plan.notes ?? '';
     _source = plan.previousValueSource;
     _entries = List.of(plan.entries);
+    _cardioBlocks = List.of(plan.cardioBlocks);
   }
 
   TrainingPlanModel _draft() {
@@ -116,6 +120,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       notes: notes.isEmpty ? null : notes,
       previousValueSource: _source,
       entries: _entries,
+      cardioBlocks: _cardioBlocks,
       sortOrder: _persisted?.sortOrder ?? 0,
     );
   }
@@ -494,6 +499,8 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         onPressed: _addExercise,
       ),
       const SizedBox(height: GainerSpacing.l),
+      _buildCardioSection(),
+      const SizedBox(height: GainerSpacing.l),
       _buildDetailsCard(),
       const SizedBox(height: GainerSpacing.l),
       _buildSourceSection(),
@@ -573,6 +580,96 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       ],
     );
   }
+
+  /// Cardio-Blöcke vor oder nach dem Kraftteil; sie zählen nicht in Sätze,
+  /// Volumen oder Rekorde. Tippen bearbeitet, Wischen entfernt.
+  Widget _buildCardioSection() {
+    final canAdd = _cardioBlocks.length < CardioBlockLimits.maxBlocks;
+    final error = [
+      _errors['cardioBlocks'],
+      for (var index = 0; index < _cardioBlocks.length; index++) ...[
+        _errors['cardioBlocks[$index].targetMinutes'],
+        _errors['cardioBlocks[$index].intensity'],
+      ],
+    ].whereType<String>().firstOrNull;
+    return GainerGroupedSection(
+      header: 'Cardio',
+      footer:
+          error ??
+          (canAdd
+              ? 'Zählt nicht in Sätze, Volumen oder Rekorde.'
+              : 'Höchstens ${CardioBlockLimits.maxBlocks} Cardio-Blöcke.'),
+      children: [
+        for (final block in _cardioBlocks)
+          GainerSwipeToDelete(
+            key: ValueKey('plan-cardio-${block.cardioBlockId}'),
+            dismissKey: ValueKey('plan-cardio-dismiss-${block.cardioBlockId}'),
+            label: 'Entfernen',
+            confirm: () async => true,
+            onDeleted: () => _removeCardioBlock(block.cardioBlockId),
+            child: GainerListRow(
+              title: cardioBlockTitle(
+                activityType: block.activityType,
+                targetMinutes: block.targetMinutes,
+              ),
+              subtitle: cardioBlockSubtitle(
+                placement: block.placement,
+                kind: block.kind,
+                intensity: block.intensity,
+              ),
+              showChevron: true,
+              onTap: () => _editCardioBlock(block),
+            ),
+          ),
+        GainerListRow(
+          key: const ValueKey('plan-add-cardio'),
+          title: 'Cardio hinzufügen',
+          leadingIcon: CupertinoIcons.add,
+          isAction: true,
+          enabled: canAdd,
+          onTap: canAdd ? _addCardioBlock : null,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _addCardioBlock() async {
+    final edit = await showCardioBlockEditor(
+      context,
+      block: newPlanCardioBlock(widget.repository.newId()),
+      isNew: true,
+    );
+    final block = edit?.block;
+    if (!mounted || block == null) return;
+    _changed(() => _cardioBlocks = [..._cardioBlocks, block]);
+  }
+
+  Future<void> _editCardioBlock(PlanCardioBlock block) async {
+    final edit = await showCardioBlockEditor(
+      context,
+      block: block,
+      isNew: false,
+    );
+    if (!mounted || edit == null) return;
+    final edited = edit.block;
+    if (edited == null) {
+      _removeCardioBlock(block.cardioBlockId);
+      return;
+    }
+    _changed(
+      () => _cardioBlocks = [
+        for (final item in _cardioBlocks)
+          item.cardioBlockId == block.cardioBlockId ? edited : item,
+      ],
+    );
+  }
+
+  void _removeCardioBlock(String id) => _changed(
+    () => _cardioBlocks = [
+      for (final item in _cardioBlocks)
+        if (item.cardioBlockId != id) item,
+    ],
+  );
 
   /// Woher Gewicht und Wiederholungen beim Start kommen, als Auswahlzeilen
   /// mit Haken: Die Beschriftungen bleiben auch bei großer Schrift lesbar.

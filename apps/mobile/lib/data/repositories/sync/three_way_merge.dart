@@ -28,7 +28,8 @@ import '../../../domain/models/training/workout_validation.dart';
 ///   als Änderung, sondern wird danach je Gruppe neu nummeriert (ab 0).
 /// - Listen ohne ID-Regel gelten als ein Wert, auch innerhalb eines
 ///   Elements: Die Sätze einer Übung im Training sind ein Wert, ebenso die
-///   Mobilitätseinträge eines Trainings (`mobilityEntries`), Slots,
+///   Mobilitätseinträge eines Trainings (`mobilityEntries`), die Cardio-Blöcke
+///   eines Plans oder Trainings (`cardioBlocks`), Slots,
 ///   Verschiebungen und Ausnahmen des Rhythmus und die Muskeln einer Übung.
 ///   Ersetzt nur eine Seite den Rhythmus und ändert die andere Verschiebungen
 ///   oder Ausnahmen, ist es ein Konflikt.

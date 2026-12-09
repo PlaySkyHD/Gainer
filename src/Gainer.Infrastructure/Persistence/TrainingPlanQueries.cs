@@ -44,9 +44,15 @@ public sealed class TrainingPlanQueries(AppDbContext context, IUserContext userC
             .Where(item => item.OwnerUserId == null || item.OwnerUserId == userId)
             .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
         ILookup<Guid, TrainingPlanEntry> entriesByPlan = entries.ToLookup(item => item.PlanId);
+        ILookup<Guid, TrainingPlanCardioBlock> cardioByPlan = (await context.TrainingPlanCardioBlocks.AsNoTracking()
+            .Where(item => planIds.Contains(item.PlanId))
+            .ToListAsync(cancellationToken)).ToLookup(item => item.PlanId);
         return plans
             .Select(plan => new TrainingPlanDetail(
-                TrainingSnapshots.Plan(plan, entriesByPlan[plan.Id].Select(TrainingSnapshots.PlanEntry).ToList()),
+                TrainingSnapshots.Plan(
+                    plan,
+                    entriesByPlan[plan.Id].Select(TrainingSnapshots.PlanEntry).ToList(),
+                    CardioBlockRows.ToPlanValues(cardioByPlan[plan.Id])),
                 names))
             .ToList();
     }

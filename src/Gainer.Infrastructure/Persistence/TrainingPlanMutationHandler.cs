@@ -43,8 +43,10 @@ public sealed class TrainingPlanMutationHandler(
         Apply(plan, values);
         context.TrainingPlans.Add(plan);
         AddEntries(plan.Id, values.Entries);
+        IReadOnlyList<TrainingPlanCardioBlockValues> cardio = values.CardioBlocks ?? [];
+        context.TrainingPlanCardioBlocks.AddRange(CardioBlockRows.PlanRows(plan.Id, cardio));
         await SaveOrConflictAsync(cancellationToken);
-        return Capture(plan, values.Entries);
+        return Capture(plan, values.Entries, cardio);
     }
 
     public async Task<TrainingPlanSnapshot> UpdateAsync(
@@ -62,20 +64,30 @@ public sealed class TrainingPlanMutationHandler(
         List<TrainingPlanEntry> existing = await context.TrainingPlanEntries
             .Where(item => item.PlanId == plan.Id).ToListAsync(cancellationToken);
         await EnsureExercisesSelectableAsync(userId, values, existing.Select(item => item.ExerciseId).ToHashSet(), cancellationToken);
+        List<TrainingPlanCardioBlock> existingCardio = await context.TrainingPlanCardioBlocks
+            .Where(item => item.PlanId == plan.Id).ToListAsync(cancellationToken);
 
         await using IDbContextTransaction? transaction = context.Database.CurrentTransaction is null
             ? await context.Database.BeginTransactionAsync(cancellationToken)
             : null;
         // Removals are flushed before the stable entry IDs are reused by the replacement rows.
         context.TrainingPlanEntries.RemoveRange(existing);
+        // Without a list (older apps) the stored cardio blocks stay as they are.
+        IReadOnlyList<TrainingPlanCardioBlockValues> cardio = values.CardioBlocks
+            ?? CardioBlockRows.ToPlanValues(existingCardio);
+        if (values.CardioBlocks is not null) context.TrainingPlanCardioBlocks.RemoveRange(existingCardio);
         await SaveOrConflictAsync(cancellationToken);
         Apply(plan, values);
         plan.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         plan.Version++;
         AddEntries(plan.Id, values.Entries);
+        if (values.CardioBlocks is not null)
+        {
+            context.TrainingPlanCardioBlocks.AddRange(CardioBlockRows.PlanRows(plan.Id, values.CardioBlocks));
+        }
         await SaveOrConflictAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return Capture(plan, values.Entries);
+        return Capture(plan, values.Entries, cardio);
     }
 
     public async Task<TrainingPlanSnapshot> ArchiveAsync(
@@ -93,7 +105,7 @@ public sealed class TrainingPlanMutationHandler(
         plan.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         plan.Version++;
         await SaveOrConflictAsync(cancellationToken);
-        return Capture(plan, await LoadEntriesAsync(plan.Id, cancellationToken));
+        return Capture(plan, await LoadEntriesAsync(plan.Id, cancellationToken), await LoadCardioAsync(plan.Id, cancellationToken));
     }
 
     public async Task<IReadOnlyList<TrainingPlanSnapshot>> ReorderAsync(
@@ -128,7 +140,8 @@ public sealed class TrainingPlanMutationHandler(
         foreach (TrainingPlanVersion expected in mutation.Plans)
         {
             TrainingPlan plan = plans.Single(item => item.Id == expected.PlanId);
-            snapshots.Add(Capture(plan, await LoadEntriesAsync(plan.Id, cancellationToken)));
+            snapshots.Add(Capture(
+                plan, await LoadEntriesAsync(plan.Id, cancellationToken), await LoadCardioAsync(plan.Id, cancellationToken)));
         }
         return snapshots;
     }
@@ -190,6 +203,13 @@ public sealed class TrainingPlanMutationHandler(
             .Select(item => TrainingSnapshots.PlanEntry(item))
             .ToListAsync(cancellationToken);
 
+    private async Task<IReadOnlyList<TrainingPlanCardioBlockValues>> LoadCardioAsync(
+        Guid planId,
+        CancellationToken cancellationToken) =>
+        CardioBlockRows.ToPlanValues(await context.TrainingPlanCardioBlocks.AsNoTracking()
+            .Where(item => item.PlanId == planId)
+            .ToListAsync(cancellationToken));
+
     private static void Apply(TrainingPlan plan, TrainingPlanValues values)
     {
         plan.Name = values.Name;
@@ -197,9 +217,12 @@ public sealed class TrainingPlanMutationHandler(
         plan.PreviousValueSource = PreviousValueSources.Parse(values.PreviousValueSource);
     }
 
-    private TrainingPlanSnapshot Capture(TrainingPlan plan, IReadOnlyList<TrainingPlanEntryValues> entries)
+    private TrainingPlanSnapshot Capture(
+        TrainingPlan plan,
+        IReadOnlyList<TrainingPlanEntryValues> entries,
+        IReadOnlyList<TrainingPlanCardioBlockValues> cardioBlocks)
     {
-        TrainingPlanSnapshot snapshot = TrainingSnapshots.Plan(plan, entries);
+        TrainingPlanSnapshot snapshot = TrainingSnapshots.Plan(plan, entries, cardioBlocks);
         changeCollector?.CaptureUpsert(snapshot);
         return snapshot;
     }

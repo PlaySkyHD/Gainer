@@ -26,6 +26,7 @@ public static class TrainingPlanValidation
             ValidateEntry(entry, $"Entries[{index}]", errors);
             normalized.Add(entry with { Notes = NormalizeText(entry.Notes) });
         }
+        CardioBlockValidation.Validate(plan.CardioBlocks, block => block, nameof(TrainingPlanValues.CardioBlocks), errors);
         if (errors.Count > 0)
         {
             throw new TrainingPlanValidationException(errors);
@@ -35,7 +36,10 @@ public static class TrainingPlanValidation
             name,
             NormalizeText(plan.Notes),
             PreviousValueSources.ToStorageValue(PreviousValueSources.Parse(plan.PreviousValueSource)),
-            normalized);
+            normalized,
+            plan.CardioBlocks?
+                .Select(block => block with { Intensity = CardioBlockValidation.NormalizeIntensity(block.Intensity) })
+                .ToList());
     }
 
     private static void ValidatePlan(TrainingPlanValues plan, string name, Dictionary<string, string> errors)

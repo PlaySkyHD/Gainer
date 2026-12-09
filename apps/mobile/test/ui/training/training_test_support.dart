@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/privacy/ai_consent_repository.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -50,6 +51,7 @@ class TrainingHarness {
     AiConsentRepository? aiConsent,
     bool personalData = false,
     MobilityCatalogProvider? mobilityCatalog,
+    bool cardio = false,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(
@@ -70,6 +72,14 @@ class TrainingHarness {
       aiConsent: aiConsent,
       personalData: personal,
       mobilityCatalog: mobilityCatalog,
+      // Cardio-Einheiten im selben Store, wie in der App; für Cardio-Blöcke.
+      cardio: cardio
+          ? CardioRepository(
+              store: store,
+              ids: () => testId(id++),
+              clock: () => clock.value,
+            )
+          : null,
     );
     return TrainingHarness._(database, store, repository, clock);
   }

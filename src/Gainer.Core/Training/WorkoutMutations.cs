@@ -29,7 +29,7 @@ public sealed record WorkoutMobilityEntryValues(
 /// <summary>
 /// Complete editable state of a workout; the client builds it and the server validates it as one aggregate.
 /// <paramref name="MobilityEntries"/> null keeps the stored mobility entries (older apps, MCP writes), an empty list
-/// removes them and a list replaces them.
+/// removes them and a list replaces them. <paramref name="CardioBlocks"/> follows the same rule.
 /// </summary>
 public sealed record WorkoutValues(
     Guid WorkoutId,
@@ -41,7 +41,8 @@ public sealed record WorkoutValues(
     Guid? SourcePlanId,
     Guid? SourceWorkoutId,
     IReadOnlyList<WorkoutExerciseValues> Exercises,
-    IReadOnlyList<WorkoutMobilityEntryValues>? MobilityEntries = null);
+    IReadOnlyList<WorkoutMobilityEntryValues>? MobilityEntries = null,
+    IReadOnlyList<WorkoutCardioBlockValues>? CardioBlocks = null);
 
 public sealed record CreateWorkoutMutation : ITypedMutation
 {
@@ -144,7 +145,8 @@ public sealed record WorkoutSnapshot(
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
     long Version,
-    IReadOnlyList<WorkoutMobilityEntryValues> MobilityEntries) : IResourceSnapshot
+    IReadOnlyList<WorkoutMobilityEntryValues> MobilityEntries,
+    IReadOnlyList<WorkoutCardioBlockValues> CardioBlocks) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.Workout, WorkoutId);
 }

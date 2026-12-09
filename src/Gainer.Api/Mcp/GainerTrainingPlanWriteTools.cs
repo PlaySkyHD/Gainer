@@ -34,7 +34,10 @@ public sealed class GainerTrainingPlanWriteTools(
         "workout, the default; Plan: the values of the last workout from this plan) and entries in order: an exercise " +
         "by ID or name, warm-up and working sets, an optional superset label and notes. Passing entries replaces the " +
         "list in the given order; keep an existing entry by its EntryId (from get_training_plan), then omitted fields " +
-        "keep their values. Omitted plan fields keep their values. Archived exercises are only allowed in entries " +
+        "keep their values. Cardio such as 5 minutes easy on the cross trainer before and 10 minutes easy cardio after " +
+        "the workout belongs in cardioBlocks, not in the notes: passing cardioBlocks replaces them in the given order " +
+        "(keep one by its CardioBlockId, then omitted fields keep their values); omitting it keeps them. Cardio blocks " +
+        "are no sets. Omitted plan fields keep their values. Archived exercises are only allowed in entries " +
         "that already used them. A repeated identical call creating a plan within 2 minutes returns the first result " +
         "marked AlreadyDone; pass again=true only when the user wants a second plan with the same content. Propose " +
         "plans only when the user asks; prefer Gainer's recommendation from get_training_analysis when suggesting " +
@@ -46,6 +49,7 @@ public sealed class GainerTrainingPlanWriteTools(
         [Description("Notes; an empty string clears them.")] string? notes = null,
         [Description("Exercise (default) or Plan: where a workout from this plan takes its previous values from.")] string? previousValues = null,
         [Description("The entries in order (at most 50); replaces all entries of an existing plan.")] IReadOnlyList<PlanEntryInput>? entries = null,
+        [Description("The cardio blocks in order (at most 10); replaces all cardio blocks, an empty list removes them.")] IReadOnlyList<PlanCardioBlockInput>? cardioBlocks = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         [Description("New plan only: true to create it again although an identical call was saved less than 2 minutes ago.")] bool again = false,
         CancellationToken cancellationToken = default)
@@ -64,7 +68,7 @@ public sealed class GainerTrainingPlanWriteTools(
         }
 
         (TrainingPlanValues values, IReadOnlyDictionary<Guid, string> names) =
-            await ValuesAsync(existing, name, notes, previousValues, entries, cancellationToken);
+            await ValuesAsync(existing, (name, notes, previousValues), entries, cardioBlocks, cancellationToken);
         if (existing is null)
         {
             // A retried call must not create the plan twice; generated IDs are tokens in the key.
@@ -101,7 +105,8 @@ public sealed class GainerTrainingPlanWriteTools(
                 ? await session.CreateTrainingPlanAsync(values, token)
                 : await UpdateAsync(session, existing, values, token);
             TrainingPlanDetail detail = await plans.GetAsync(saved.PlanId, token) ?? new TrainingPlanDetail(saved, names);
-            string summary = $"Trainingsplan „{saved.Name}“ gespeichert ({Entries(saved.Entries, detail.ExerciseNames)}).";
+            string cardio = saved.CardioBlocks.Count == 0 ? string.Empty : $"; Cardio: {PlanCardioBlocks.Summary(saved.CardioBlocks)}";
+            string summary = $"Trainingsplan „{saved.Name}“ gespeichert ({Entries(saved.Entries, detail.ExerciseNames)}{cardio}).";
             return new WriteResult<TrainingPlanResult>(WriteStatus.Done, summary, Result: GainerTrainingTools.Plan(detail));
         }, cancellationToken);
 
@@ -198,12 +203,12 @@ public sealed class GainerTrainingPlanWriteTools(
     /// <summary>The plan after the call: omitted fields keep their values, entries replace the list in order.</summary>
     private async Task<(TrainingPlanValues Values, IReadOnlyDictionary<Guid, string> Names)> ValuesAsync(
         TrainingPlanDetail? existing,
-        string? name,
-        string? notes,
-        string? previousValues,
+        (string? Name, string? Notes, string? PreviousValues) fields,
         IReadOnlyList<PlanEntryInput>? entries,
+        IReadOnlyList<PlanCardioBlockInput>? cardioBlocks,
         CancellationToken cancellationToken)
     {
+        (string? name, string? notes, string? previousValues) = fields;
         TrainingPlanSnapshot? plan = existing?.Plan;
         var names = new Dictionary<Guid, string>(existing?.ExerciseNames ?? new Dictionary<Guid, string>());
         IReadOnlyList<TrainingPlanEntryValues> values = entries is null
@@ -214,7 +219,10 @@ public sealed class GainerTrainingPlanWriteTools(
             string.IsNullOrWhiteSpace(name) ? plan!.Name : name.Trim(),
             TrainingWrites.Text(notes, plan?.Notes),
             Source(previousValues, plan?.PreviousValueSource),
-            values), names);
+            values,
+            cardioBlocks is null
+                ? plan?.CardioBlocks ?? []
+                : PlanCardioBlocks.Resolve(cardioBlocks, plan?.CardioBlocks ?? [])), names);
     }
 
     private async Task<IReadOnlyList<TrainingPlanEntryValues>> EntriesAsync(
@@ -317,6 +325,12 @@ public sealed class GainerTrainingPlanWriteTools(
             changes.Add($"Übungen: {Entries(values.Entries, names)}");
         }
 
+        if (PlanCardioBlocks.Describe(values.CardioBlocks ?? [], new StableIds(stored)) !=
+            PlanCardioBlocks.Describe(plan.CardioBlocks, new StableIds(stored)))
+        {
+            changes.Add($"Cardio: {PlanCardioBlocks.Summary(values.CardioBlocks ?? [])}");
+        }
+
         if (changes.Count == 0) changes.Add("Einträge und Supersets neu zuordnen");
         return $"Trainingsplan „{plan.Name}“ ändern: {string.Join("; ", changes)}?";
     }
@@ -341,17 +355,22 @@ public sealed class GainerTrainingPlanWriteTools(
 
     /// <summary>Entry and superset IDs the stored plan has; others are tokens in a description.</summary>
     private static Guid[] StoredIds(TrainingPlanSnapshot plan) =>
-        plan.Entries.Select(entry => entry.EntryId).Concat(plan.Entries.Select(entry => entry.SupersetId).OfType<Guid>()).ToArray();
+        plan.Entries.Select(entry => entry.EntryId)
+            .Concat(plan.Entries.Select(entry => entry.SupersetId).OfType<Guid>())
+            .Concat(plan.CardioBlocks.Select(block => block.CardioBlockId))
+            .ToArray();
 
     /// <summary>
     /// Everything of a plan that is saved, with generated IDs as tokens: the binding of a confirmation, the unchanged
     /// check and the key against creating a plan twice.
     /// </summary>
     private static string Describe(TrainingPlanValues plan, IReadOnlyList<Guid> stored) =>
-        string.Join('|', plan.Name.Trim(), plan.Notes?.Trim(), plan.PreviousValueSource, DescribeEntries(plan.Entries, stored));
+        string.Join('|', plan.Name.Trim(), plan.Notes?.Trim(), plan.PreviousValueSource, DescribeEntries(plan.Entries, stored),
+            PlanCardioBlocks.Describe(plan.CardioBlocks ?? [], new StableIds(stored)));
 
     private static string Describe(TrainingPlanSnapshot plan, IReadOnlyList<Guid> stored) =>
-        string.Join('|', plan.Name.Trim(), plan.Notes?.Trim(), plan.PreviousValueSource, DescribeEntries(plan.Entries, stored));
+        string.Join('|', plan.Name.Trim(), plan.Notes?.Trim(), plan.PreviousValueSource, DescribeEntries(plan.Entries, stored),
+            PlanCardioBlocks.Describe(plan.CardioBlocks, new StableIds(stored)));
 
     private static string DescribeEntries(IReadOnlyList<TrainingPlanEntryValues> entries, IReadOnlyList<Guid> stored)
     {
