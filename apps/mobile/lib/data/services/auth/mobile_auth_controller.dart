@@ -22,6 +22,8 @@ import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/daily_activity_repository.dart';
 import '../../repositories/health/health_activity_importer.dart';
 import '../../repositories/health/health_review_coordinator.dart';
+import '../../repositories/health/health_weight_sync.dart';
+import '../../repositories/health/health_workout_auto_exporter.dart';
 import '../../repositories/insights/insights_repository.dart';
 import '../../repositories/insights/observed_expenditure_source.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
@@ -135,6 +137,7 @@ class MobileAuthController extends ChangeNotifier
     HapticsPlatform? haptics,
     DictationPlatform? dictation,
     HealthActivityPlatform? healthActivity,
+    HealthWorkoutSyncPlatform? healthWorkoutSync,
     ExternalUrlPlatform? externalUrls,
     WatchPlatform? watch,
     Future<LocalDatabase> Function(String accountId)? accountDatabaseFactory,
@@ -157,6 +160,12 @@ class MobileAuthController extends ChangeNotifier
            healthActivity ??
            (defaultTargetPlatform == TargetPlatform.iOS
                ? PigeonHealthActivityPlatform()
+               : null),
+       // Automatisches Sichern in Apple Health ebenso nur auf iOS.
+       healthWorkoutSync =
+           healthWorkoutSync ??
+           (defaultTargetPlatform == TargetPlatform.iOS
+               ? nativeFeatures ?? PigeonNativeFeaturesPlatform()
                : null),
        externalUrls = externalUrls ?? PigeonExternalUrlPlatform(),
        // Die Apple Watch gibt es nur mit iOS; Tests laufen ohne Uhr.
@@ -186,6 +195,9 @@ class MobileAuthController extends ChangeNotifier
 
   /// Automatischer Import aus Apple Health; null schaltet ihn ab.
   final HealthActivityPlatform? healthActivity;
+
+  /// Automatisches Sichern von Trainings in Apple Health; null schaltet es ab.
+  final HealthWorkoutSyncPlatform? healthWorkoutSync;
 
   /// Öffnet externe Seiten wie die Datenschutzerklärung.
   final ExternalUrlPlatform externalUrls;
@@ -824,6 +836,29 @@ class MobileAuthController extends ChangeNotifier
     );
   }
 
+  /// Automatisches Sichern von Trainings in Apple Health; null ohne Apple
+  /// Health. Die Auslöser nach dem Beenden hängen an Training und Cardio.
+  HealthWorkoutAutoExporter? _healthWorkoutExporter({
+    required LocalSyncStore store,
+    required HealthReviewCoordinator workouts,
+    required CardioHealthExporter cardioHealth,
+    required CardioRepository cardio,
+    required LocalDatabase installDb,
+    required bool Function() isActive,
+  }) {
+    final platform = healthWorkoutSync;
+    if (platform == null) return null;
+    return HealthWorkoutAutoExporter(
+      platform: platform,
+      store: store,
+      workouts: workouts,
+      cardio: cardioHealth,
+      setting: InstallationHealthWorkoutAutoExportSetting(installDb),
+      cardioChanges: cardio.changes,
+      isActive: isActive,
+    );
+  }
+
   /// Beobachteter Gesamtumsatz vom Server; offline keiner.
   static ObservedExpenditureSource? _observedExpenditure(
     ApiClient api, {
@@ -987,13 +1022,27 @@ class MobileAuthController extends ChangeNotifier
       personalData: personalData,
       observed: _observedExpenditure(api, online: online),
     );
+    final weightReadRequested = InstallationHealthImportAuthorizationFlag(
+      installDb,
+      key: InstallationHealthImportAuthorizationFlag.weightReadKey,
+    );
+    final healthWeight = HealthWeightSync(
+      platform: health,
+      body: body,
+      authorizationFlag: weightReadRequested,
+      setting: InstallationHealthWeightAutoImportSetting(installDb),
+      isActive: () =>
+          identical(account, nextScope) && _sessionGeneration == generation,
+    );
     final bodyViewModel = BodyViewModel(
       body,
       trainingPreferences: training.preferences,
       health: CheckInHealthCoordinator(
         platform: health,
         accountId: session.userId,
+        weightReadRequested: weightReadRequested,
       ),
+      weightSync: healthWeight,
       energyCalculator: energyCalculator,
     );
     final nutritionViewModel = NutritionViewModel(
@@ -1015,6 +1064,7 @@ class MobileAuthController extends ChangeNotifier
         bodyRepository: body,
         platform: health,
         accountId: session.userId,
+        weightReadRequested: weightReadRequested,
         currentSessionIdentity: () {
           if (!identical(account, nextScope) ||
               _sessionGeneration != generation) {
@@ -1038,6 +1088,17 @@ class MobileAuthController extends ChangeNotifier
       isActive: () =>
           identical(account, nextScope) && _sessionGeneration == generation,
     );
+    final healthWorkoutExport = _healthWorkoutExporter(
+      store: store,
+      workouts: healthViewModel.coordinator,
+      cardioHealth: cardioHealth,
+      cardio: cardio,
+      installDb: installDb,
+      isActive: () =>
+          identical(account, nextScope) && _sessionGeneration == generation,
+    );
+    activeWorkout.onWorkoutFinished = healthWorkoutExport?.afterUserFinished;
+    cardioSession.onSessionFinished = healthWorkoutExport?.afterUserFinished;
     nextScope = AccountScope(
       session: session,
       generation: generation,
@@ -1063,6 +1124,8 @@ class MobileAuthController extends ChangeNotifier
       healthViewModel: healthViewModel,
       progressViewModel: progressViewModel,
       healthImport: healthImport,
+      healthWorkoutExport: healthWorkoutExport,
+      healthWeight: healthWeight,
       trainingLiveActivity: TrainingLiveActivityCoordinator(
         activeWorkout: activeWorkout,
         platform: nativeFeatures,
@@ -1102,6 +1165,8 @@ class MobileAuthController extends ChangeNotifier
       nextScope.syncScheduler.start().whenComplete(() {
         if (identical(account, nextScope) && _sessionGeneration == generation) {
           nextScope.healthImport?.activate();
+          nextScope.healthWorkoutExport?.activate();
+          nextScope.healthWeight?.activate();
         }
       }),
     );
@@ -1377,6 +1442,8 @@ class AccountScope {
     required this.trainingLiveActivity,
     this.healthImport,
     this.watchSession,
+    this.healthWorkoutExport,
+    this.healthWeight,
   }) {
     _syncStatusTracker = SyncStatusTracker(store: store);
     syncStatusLoaded = _syncStatusTracker.load();
@@ -1442,6 +1509,13 @@ class AccountScope {
 
   /// Apple Watch der laufenden Einheit; null ohne Watch-Unterstützung.
   final WatchSessionCoordinator? watchSession;
+
+  /// Automatisches Sichern von Trainings in Apple Health; null ohne Apple
+  /// Health.
+  final HealthWorkoutAutoExporter? healthWorkoutExport;
+
+  /// Automatische Übernahme des Gewichts aus Apple Health.
+  final HealthWeightSync? healthWeight;
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
   late final StreamSubscription<LocalMutation> _localCommitSubscription;
   late final SyncStatusTracker _syncStatusTracker;
@@ -1510,12 +1584,20 @@ class AccountScope {
   Future<SyncRunReport> _synchronizeAndRefresh({
     bool takeOverWriting = false,
   }) async {
+    // Vordergrundphase beim Start: Ein Pull, der die App im Hintergrund
+    // überdauert, gilt nicht für die Gewichtsübernahme nach der Rückkehr.
+    final weightPhase = healthWeight?.foregroundPhase;
     final report = await sync.synchronize(takeOverWriting: takeOverWriting);
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
     // Ein vollständiger Pull bestätigt den Profilstand; die Übernahme der
     // alten Werte geht danach weiter.
     await personalData.onSyncFinished(pulled: report.pullCompleted);
+    // Gewicht aus Apple Health erst nach dem Pull: Sonst überschriebe ein
+    // lokal angelegter Check-in beim Pull eine Eingabe anderer Geräte.
+    if (report.pullCompleted && weightPhase != null) {
+      unawaited(healthWeight?.onPullCompleted(weightPhase));
+    }
     if ({
       SyncRunState.idle,
       SyncRunState.synced,
@@ -1524,6 +1606,10 @@ class AccountScope {
     }.contains(report.state)) {
       // Gezogene Einheiten anderer Geräte: Listen wie das Tagebuch laden neu.
       if (report.pulledBatches > 0) cardio.notifyExternalChange();
+      // Serverbestätigte, geänderte oder gelöschte Trainings nach Apple Health.
+      if (report.pushed > 0 || report.pulledBatches > 0) {
+        unawaited(healthWorkoutExport?.run());
+      }
       await Future.wait([
         bodyViewModel.load(),
         nutritionViewModel.load(),
@@ -1540,6 +1626,8 @@ class AccountScope {
     await trainingLiveActivity.dispose();
     await healthImport?.dispose();
     await watchSession?.dispose();
+    await healthWorkoutExport?.dispose();
+    await healthWeight?.dispose();
     await cardioSession.close();
     cardioSession.dispose();
     activeWorkout.dispose();

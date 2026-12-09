@@ -17,6 +17,7 @@ class PigeonNativeFeaturesPlatform
         LiveActivityPlatform,
         HeartRatePlatform,
         CardioHealthPlatform,
+        HealthWorkoutSyncPlatform,
         DictationPlatform {
   PigeonNativeFeaturesPlatform({MobilePlatformApi? api})
     : _api = api ?? MobilePlatformApi();
@@ -496,6 +497,29 @@ class PigeonNativeFeaturesPlatform
   @override
   Future<void> requestWriteAuthorization() =>
       _api.requestCardioWriteAuthorization();
+
+  @override
+  Future<HealthWorkoutWriteAccess> workoutWriteAccess() async =>
+      switch (await _api.workoutWriteAccess()) {
+        PlatformWorkoutWriteAccess.notDetermined =>
+          HealthWorkoutWriteAccess.notDetermined,
+        PlatformWorkoutWriteAccess.denied => HealthWorkoutWriteAccess.denied,
+        PlatformWorkoutWriteAccess.authorized =>
+          HealthWorkoutWriteAccess.authorized,
+      };
+
+  /// Derselbe Dialog wie beim Cardio-Export: Er deckt auch Krafttraining ab.
+  @override
+  Future<void> requestWorkoutSyncAuthorization() =>
+      _api.requestCardioWriteAuthorization();
+
+  @override
+  Future<bool> workoutSyncAuthorizationPending() =>
+      _api.workoutSyncAuthorizationPending();
+
+  @override
+  Future<bool> deleteExportedWorkout(String syncIdentifier) =>
+      _api.deleteExportedWorkout(syncIdentifier);
 
   @override
   Future<WorkoutExportReceipt> exportCardioSession(

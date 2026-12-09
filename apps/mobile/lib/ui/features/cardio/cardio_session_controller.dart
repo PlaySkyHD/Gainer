@@ -106,6 +106,10 @@ class CardioSessionController extends ChangeNotifier {
 
   /// Öffnet die App-Einstellungen (Bluetooth erlauben); setzt der Aufrufer.
   Future<void> Function()? openSettings;
+
+  /// Nach dem Speichern einer beendeten Einheit; setzt das Konto (automatisches
+  /// Sichern in Apple Health). Fehler darin brechen [finish] nie ab.
+  Future<void> Function()? onSessionFinished;
   final Duration pollInterval;
   final Duration persistInterval;
 
@@ -617,6 +621,7 @@ class CardioSessionController extends ChangeNotifier {
         if (!_disposed) notifyListeners();
         throw const CardioSessionDeletedException();
       }
+      _notifySessionFinished();
       final startBpm = _recoveryStartBpm(stored.endedAtUtc);
       final recovery = startBpm == null
           ? null
@@ -646,6 +651,13 @@ class CardioSessionController extends ChangeNotifier {
       // angelegt haben; er richtet sich nach dem Zustand danach.
       _syncTimer();
     }
+  }
+
+  /// Läuft im Hintergrund; ein Fehler (Apple Health) erreicht [finish] nicht.
+  void _notifySessionFinished() {
+    final callback = onSessionFinished;
+    if (callback == null) return;
+    unawaited(Future<void>.sync(callback).catchError((Object _) {}));
   }
 
   /// Speichert die Einheit. Gibt es sie schon (Abbruch zwischen Speichern und

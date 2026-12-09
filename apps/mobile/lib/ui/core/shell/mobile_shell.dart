@@ -192,6 +192,7 @@ class MobileShell extends StatelessWidget {
                   ),
                   null => null,
                 },
+                weightSync: account.healthWeight,
                 onOpenCheckInDay: (localDate) {
                   account.bodyViewModel.requestCheckIn(localDate);
                   model.selectTab(MobileArea.body.index);
@@ -423,6 +424,8 @@ class _MoreScreen extends StatelessWidget {
             (_) => HealthReviewScreen(
               viewModel: account.healthViewModel,
               activityImport: account.healthImport,
+              workoutAutoExport: account.healthWorkoutExport,
+              weightImport: account.healthWeight,
             ),
           ),
         ),

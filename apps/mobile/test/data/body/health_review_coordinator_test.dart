@@ -30,6 +30,7 @@ class _HealthFake extends FakeHealthPlatform {
   void Function()? onWriteRequest;
   CompletedWorkoutHealthExport? lastExport;
   Completer<void>? readBarrier;
+  Object? exportError;
 
   @override
   Future<bool> isAvailable() async => available;
@@ -65,6 +66,7 @@ class _HealthFake extends FakeHealthPlatform {
   Future<WorkoutExportReceipt> exportCompletedWorkout(
     CompletedWorkoutHealthExport workout,
   ) async {
+    if (exportError case final error?) throw error;
     exports++;
     lastExport = workout;
     return const WorkoutExportReceipt(
@@ -391,6 +393,84 @@ void main() {
     expect(
       await store.readSyncMetadata('health-ledger:workout-export:$id'),
       containsPair('syncIdentifier', 'opaque-health-id'),
+    );
+  });
+
+  Future<void> seedCompleted(String id, {int serverVersion = 2}) {
+    final completed = _workout(
+      status: 'completed',
+      completedAt: '2026-10-12T09:00:00Z',
+    );
+    return database
+        .into(database.localResources)
+        .insertOnConflictUpdate(
+          LocalResourcesCompanion.insert(
+            aggregateType: 'workout',
+            aggregateId: id,
+            envelopeJson: LocalAggregateEnvelope<Object?>(
+              aggregateId: id,
+              serverSnapshot: completed,
+              workingCopy: completed,
+              serverVersion: serverVersion,
+              optimisticVersion: serverVersion,
+              syncState: LocalSyncState.clean,
+            ).encode(),
+            updatedAtEpochMs: now.millisecondsSinceEpoch,
+          ),
+        );
+  }
+
+  test('automatic export needs no confirmation and asks for nothing', () async {
+    final id = testId(903);
+    await seedCompleted(id);
+
+    final receipt = await coordinator().exportWorkoutAutomatically(id);
+
+    expect(receipt.status, HealthExportStatus.saved);
+    expect(health.requestWrites, 0);
+    expect(health.lastExport?.serverVersion, 2);
+    expect(
+      await store.readSyncMetadata(HealthReviewCoordinator.ledgerKey(id)),
+      allOf(containsPair('status', 'saved'), containsPair('serverVersion', 2)),
+    );
+  });
+
+  test(
+    'a failed re-export keeps the earlier success so a deletion still finds it',
+    () async {
+      final id = testId(904);
+      await seedCompleted(id);
+      await coordinator().exportWorkoutAutomatically(id);
+      await seedCompleted(id, serverVersion: 3);
+      health.exportError = StateError('Apple Health antwortet nicht');
+
+      await expectLater(
+        coordinator().exportWorkoutAutomatically(id),
+        throwsStateError,
+      );
+
+      final entry = await store.readSyncMetadata(
+        HealthReviewCoordinator.ledgerKey(id),
+      );
+      expect(entry, containsPair('status', 'saved'));
+      expect(entry, containsPair('serverVersion', 2));
+      expect(entry, containsPair('syncIdentifier', 'opaque-health-id'));
+    },
+  );
+
+  test('a failed first export is recorded as retryable', () async {
+    final id = testId(905);
+    await seedCompleted(id);
+    health.exportError = StateError('Apple Health antwortet nicht');
+
+    await expectLater(
+      coordinator().exportWorkoutAutomatically(id),
+      throwsStateError,
+    );
+
+    expect(
+      await store.readSyncMetadata(HealthReviewCoordinator.ledgerKey(id)),
+      allOf(containsPair('status', 'failed'), containsPair('retryable', true)),
     );
   });
 

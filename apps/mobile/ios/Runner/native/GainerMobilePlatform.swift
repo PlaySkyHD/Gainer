@@ -401,6 +401,18 @@ final class GainerMobilePlatform: MobilePlatformApi {
     try await handleHealthKitErrors { try await health.requestCardioWriteAuthorization() }
   }
 
+  func workoutWriteAccess() async throws -> PlatformWorkoutWriteAccess {
+    health.workoutWriteAccess()
+  }
+
+  func workoutSyncAuthorizationPending() async throws -> Bool {
+    try await handleHealthKitErrors { try await health.workoutSyncAuthorizationPending() }
+  }
+
+  func deleteExportedWorkout(syncIdentifier: String) async throws -> Bool {
+    try await handleHealthKitErrors { try await health.deleteExportedWorkout(syncIdentifier: syncIdentifier) }
+  }
+
   func exportCardioSession(export: PlatformCardioExport) async throws -> PlatformWorkoutExportResult {
     let result = try await handleHealthKitErrors {
       try await health.exportCardioSession(

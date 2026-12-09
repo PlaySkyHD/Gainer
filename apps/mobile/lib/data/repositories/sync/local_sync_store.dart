@@ -825,6 +825,16 @@ class LocalSyncStore {
     return row == null ? null : jsonDecode(row.valueJson);
   }
 
+  /// Alle Metadaten, deren Schlüssel mit [prefix] beginnt, in einer Abfrage.
+  Future<Map<String, Object?>> readSyncMetadataByPrefix(String prefix) async {
+    if (prefix.isEmpty) throw ArgumentError.value(prefix, 'prefix');
+    await ensureAccountBound();
+    final rows = await (database.select(
+      database.localSyncMetadata,
+    )..where((t) => t.key.substr(1, prefix.length).equals(prefix))).get();
+    return {for (final row in rows) row.key: jsonDecode(row.valueJson)};
+  }
+
   Future<void> writeSyncMetadata(String key, Object? value) async {
     _validateWritableMetadataKey(key);
     await ensureAccountBound();

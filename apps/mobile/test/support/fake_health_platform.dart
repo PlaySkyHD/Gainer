@@ -1,3 +1,4 @@
+import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 
@@ -26,6 +27,10 @@ class FakeHealthPlatform implements HealthPlatform {
 
   HealthWriteStatus writeResult = HealthWriteStatus.saved;
   int checkInAuthorizations = 0;
+  int bodyMassReadAuthorizations = 0;
+
+  /// Hält die Gewichts-Antwort zurück, bis das Future abgeschlossen ist.
+  Future<void>? bodyMassGate;
   final List<({DateTime from, DateTime to})> bodyMassReads = [];
   final List<({DateTime from, DateTime to})> stepReads = [];
   final List<({DateTime from, DateTime to})> sleepReads = [];
@@ -40,8 +45,10 @@ class FakeHealthPlatform implements HealthPlatform {
 
   @override
   Future<PlatformAuthorizationRequestResult>
-  requestBodyMassReadAuthorization() async =>
-      PlatformAuthorizationRequestResult.requestCompleted;
+  requestBodyMassReadAuthorization() async {
+    bodyMassReadAuthorizations++;
+    return PlatformAuthorizationRequestResult.requestCompleted;
+  }
 
   @override
   Future<List<BodyMassSample>> readBodyMassSamples({
@@ -49,6 +56,7 @@ class FakeHealthPlatform implements HealthPlatform {
     required DateTime toUtc,
   }) async {
     bodyMassReads.add((from: fromUtc, to: toUtc));
+    await bodyMassGate;
     if (readError != null) throw readError!;
     return bodyMass;
   }
@@ -208,3 +216,29 @@ TaggedBodyCompositionSample scaleLeanBodyMass(DateTime at, double kg) => (
     sourceName: 'RENPHO Health',
   ),
 );
+
+/// Schalter „Gewicht automatisch übernehmen“ im Speicher; Standard an.
+class MemoryHealthWeightAutoImportSetting
+    implements HealthWeightAutoImportSetting {
+  bool enabled = true;
+
+  @override
+  Future<bool> isEnabled() async => enabled;
+
+  @override
+  Future<void> setEnabled(bool value) async => enabled = value;
+}
+
+/// Meldet [sync] einen vollständigen Pull wie `AccountScope`, ohne dabei
+/// Messungen aus [health] zu übernehmen; danach ist kein Lesen gezählt.
+Future<void> markWeightPulled(
+  HealthWeightSync sync,
+  FakeHealthPlatform health,
+) async {
+  final samples = health.bodyMass;
+  health.bodyMass = const [];
+  await sync.onPullCompleted(sync.foregroundPhase);
+  health
+    ..bodyMass = samples
+    ..bodyMassReads.clear();
+}

@@ -836,10 +836,19 @@ class WorkoutViewModel extends ChangeNotifier {
       }
       return WorkoutFinishOutcome.failed;
     }
+    _notifyFinished();
     await activeWorkout.endRestTimer(workoutId);
     await activeWorkout.load();
     await _reloadSilently();
     return WorkoutFinishOutcome.finished;
+  }
+
+  /// Automatisches Sichern in Apple Health im Hintergrund; ein Fehler darin
+  /// ändert nichts am beendeten Training.
+  void _notifyFinished() {
+    final callback = activeWorkout.onWorkoutFinished;
+    if (callback == null) return;
+    unawaited(Future<void>.sync(callback).catchError((Object _) {}));
   }
 
   /// Löscht das Training nach Bestätigung durch die Ansicht.

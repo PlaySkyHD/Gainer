@@ -59,6 +59,19 @@ const _pendingRestingKey = 'body-resting-pending';
 
 enum HealthCheckInCommitStatus { imported, duplicate, dayConflict }
 
+/// Jüngste fremde Gewichtsmessung eines Tages für
+/// [BodyRepository.autoImportHealthWeights], mit allen fremden Werten des
+/// Tages (auf zwei Stellen gerundet).
+typedef HealthWeightCandidate = ({
+  String probeId,
+  String localDate,
+  double weightKg,
+  Set<double> healthValuesOfDay,
+});
+
+/// Lokales Ledger der übernommenen Health-Gewichtsproben je Konto.
+const _healthLedgerKey = 'health-ledger:body-mass';
+
 class HealthCheckInCommitResult {
   const HealthCheckInCommitResult(this.status, {this.checkInId});
   final HealthCheckInCommitStatus status;
@@ -98,27 +111,37 @@ class BodyRepository {
   /// Hat sich die gelesene Zeile beim Commit geändert (Pull, Bestätigung),
   /// wirft der Store [LocalResourceChangedException]; dann liest [action]
   /// neu.
-  Future<T> _serializedCheckIn<T>(Future<T> Function() action) async {
+  Future<T> _serializedCheckIn<T>(Future<T> Function() action) =>
+      _lockedCheckIn(() => _retryingCheckIn(action));
+
+  /// Nur die Warteschlange von [_serializedCheckIn], ohne Wiederholung.
+  Future<T> _lockedCheckIn<T>(Future<T> Function() action) async {
     final previous = _checkInLock;
     final mine = Completer<void>();
     _checkInLock = mine.future;
     if (previous != null) await previous;
     try {
-      for (var attempt = 1; ; attempt++) {
-        try {
-          return await action();
-        } on LocalResourceChangedException {
-          if (attempt >= _maxCheckInAttempts) {
-            throw const NutritionSaveException(
-              'Der Check-in hat sich gerade beim Synchronisieren geändert. '
-              'Bitte versuche es noch einmal.',
-            );
-          }
-        }
-      }
+      return await action();
     } finally {
       if (identical(_checkInLock, mine.future)) _checkInLock = null;
       mine.complete();
+    }
+  }
+
+  /// Nur die Wiederholung von [_serializedCheckIn]; läuft in der
+  /// Warteschlange.
+  Future<T> _retryingCheckIn<T>(Future<T> Function() action) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await action();
+      } on LocalResourceChangedException {
+        if (attempt >= _maxCheckInAttempts) {
+          throw const NutritionSaveException(
+            'Der Check-in hat sich gerade beim Synchronisieren geändert. '
+            'Bitte versuche es noch einmal.',
+          );
+        }
+      }
     }
   }
 
@@ -590,17 +613,99 @@ class BodyRepository {
       probeId: probeId,
       localDate: localDate,
       weightKg: weightKg,
-      replaceExistingCheckIn: replaceExistingCheckIn,
+      replaces: (_, _) => replaceExistingCheckIn,
       sessionGuard: sessionGuard,
       attempt: 0,
     ),
   );
 
+  /// Automatische Übernahme von Gewichtsmessungen (`HealthWeightSync`), je
+  /// Tag die jüngste, mit demselben Ledger wie [importHealthWeight]. Ein Tag
+  /// ohne Check-in bekommt einen Check-in nur mit dem Gewicht. Ein vorhandener
+  /// Check-in behält eine Eingabe: Sein Gewicht wird nur ersetzt, wenn es
+  /// selbst ein Health-Wert des Tages ist, also eine fremde Messung des Tages
+  /// (`healthValuesOfDay`, auf zwei Stellen gerundet wie auf dem Server) oder
+  /// eine früher übernommene Probe desselben Tages laut Ledger. Bleibt der
+  /// Check-in, auch bei gleichem Gewicht, wird nichts geschrieben und nichts
+  /// im Ledger vermerkt: Ändert sich der Check-in später, kann dieselbe Probe
+  /// noch übernommen werden.
+  ///
+  /// Check-ins und Ledger werden einmal je Aufruf gelesen, in einem Durchgang
+  /// der Check-in-Warteschlange; nur Tage, die sich ändern, gehen einzeln
+  /// über den Commit (mit eigenem Neulesen und Wiederholen). Ein Fehler
+  /// betrifft nur seinen Tag. [sessionGuard] beendet den Durchgang vor jedem
+  /// Tag und schützt jeden Commit. Liefert die Zahl geänderter Check-ins.
+  Future<int> autoImportHealthWeights(
+    List<HealthWeightCandidate> days, {
+    required bool Function() sessionGuard,
+  }) => _lockedCheckIn(() async {
+    final rows = await store.readAggregates(_dailyCheckInType);
+    final probes = _healthProbes(
+      await store.readSyncMetadata(_healthLedgerKey),
+    );
+    var changed = 0;
+    for (final day in days) {
+      if (!sessionGuard()) break;
+      if (await _autoImportDay(day, rows, probes, sessionGuard)) changed++;
+    }
+    return changed;
+  });
+
+  /// Ein Tag von [autoImportHealthWeights]: entscheidet am einmal gelesenen
+  /// Stand ([rows], [probes]) und schreibt nur, wenn sich der Check-in
+  /// ändert. True, wenn er sich geändert hat; ein Fehler betrifft nur ihn.
+  Future<bool> _autoImportDay(
+    HealthWeightCandidate day,
+    List<LocalAggregateEnvelope<Object?>> rows,
+    Map<String, dynamic> probes,
+    bool Function() sessionGuard,
+  ) async {
+    if (probes.containsKey(day.probeId)) return false;
+    final replaces = _autoReplaces(day);
+    final existing = pickDayRow(rows, day.localDate);
+    if (existing != null &&
+        !replaces(_storedWeight(existing.workingCopy), probes)) {
+      return false;
+    }
+    try {
+      final result = await _retryingCheckIn(
+        () => _importHealthWeight(
+          probeId: day.probeId,
+          localDate: day.localDate,
+          weightKg: day.weightKg,
+          replaces: replaces,
+          sessionGuard: sessionGuard,
+          attempt: 0,
+        ),
+      );
+      return result.status == HealthCheckInCommitStatus.imported;
+    } on Object {
+      // Nur dieser Tag; der nächste Lauf versucht ihn erneut.
+      return false;
+    }
+  }
+
+  /// Regel „Eingabe behalten“ für [day]: ob ein gespeichertes Gewicht ersetzt
+  /// wird (siehe [autoImportHealthWeights]).
+  static bool Function(double stored, Map<String, dynamic> probes)
+  _autoReplaces(HealthWeightCandidate day) => (stored, probes) {
+    final kept = healthWeightKey(stored);
+    if (kept == healthWeightKey(day.weightKg)) return false;
+    return day.healthValuesOfDay.contains(kept) ||
+        _importedOnDay(probes, day.localDate, kept);
+  };
+
+  /// Gewicht auf zwei Nachkommastellen, wie der Server es speichert; damit
+  /// vergleicht die automatische Übernahme gespeicherte und gemessene Werte.
+  static double healthWeightKey(double kilograms) =>
+      (kilograms * 100).roundToDouble() / 100;
+
   Future<HealthCheckInCommitResult> _importHealthWeight({
     required String probeId,
     required String localDate,
     required double weightKg,
-    required bool replaceExistingCheckIn,
+    required bool Function(double storedWeightKg, Map<String, dynamic> probes)
+    replaces,
     required bool Function() sessionGuard,
     required int attempt,
   }) async {
@@ -619,7 +724,7 @@ class BodyRepository {
         sleepMinutes: null,
       ),
     );
-    const ledgerKey = 'health-ledger:body-mass';
+    const ledgerKey = _healthLedgerKey;
     final rawLedger = await store.readSyncMetadata(ledgerKey);
     final probes = _healthProbes(rawLedger);
     if (probes.containsKey(probeId)) {
@@ -634,7 +739,8 @@ class BodyRepository {
       await store.readAggregates(_dailyCheckInType),
       localDate,
     );
-    if (existing != null && !replaceExistingCheckIn) {
+    if (existing != null &&
+        !replaces(_storedWeight(existing.workingCopy), probes)) {
       return HealthCheckInCommitResult(
         HealthCheckInCommitStatus.dayConflict,
         checkInId: existing.aggregateId,
@@ -663,6 +769,7 @@ class BodyRepository {
     probes[probeId] = {
       'localDate': localDate,
       'checkInId': id,
+      'weightKg': healthWeightKey(weightKg),
       'importedAtUtc': now.toIso8601String(),
     };
     try {
@@ -695,7 +802,7 @@ class BodyRepository {
           probeId: probeId,
           localDate: localDate,
           weightKg: weightKg,
-          replaceExistingCheckIn: replaceExistingCheckIn,
+          replaces: replaces,
           sessionGuard: sessionGuard,
           attempt: attempt + 1,
         );
@@ -814,6 +921,27 @@ Map<String, dynamic> _healthProbes(Object? rawLedger) {
       ? Map<String, dynamic>.from(ledger['probes'] as Map<String, dynamic>)
       : <String, dynamic>{};
 }
+
+/// Gespeichertes Gewicht eines Check-ins; NaN, falls es fehlt (gilt dann
+/// nicht als Health-Wert).
+double _storedWeight(Object? workingCopy) {
+  final weight = workingCopy is Map ? workingCopy['weightKg'] : null;
+  return weight is num ? weight.toDouble() : double.nan;
+}
+
+/// Ob das Ledger für [localDate] eine übernommene Probe mit [weightKg]
+/// (gerundet) kennt. Einträge vor dieser Änderung tragen kein Gewicht.
+bool _importedOnDay(
+  Map<String, dynamic> probes,
+  String localDate,
+  double weightKg,
+) => probes.values.any(
+  (entry) =>
+      entry is Map &&
+      entry['localDate'] == localDate &&
+      entry['weightKg'] is num &&
+      (entry['weightKg'] as num).toDouble() == weightKg,
+);
 
 /// Nur der Ledger-Konflikt: Ein geänderter Check-in
 /// ([LocalResourceChangedException]) wird von [_serializedCheckIn] wiederholt,

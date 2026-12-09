@@ -37,7 +37,7 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>Gainer liest Körpergewicht, Körperfett und fettfreie Masse, Schritte und Schlaf, um deinen Check-in vorauszufüllen und Körpergewichtsproben auf deine Anfrage zu prüfen. Außerdem liest Gainer Schritte, aktive Energie, Workouts, Puls und Distanz, um deine Tagesaktivität und Cardio-Einheiten aus Apple Health zu übernehmen. Für die Ruhemessung mit der Apple Watch liest Gainer deren jüngste Herzfrequenzvariabilität (HRV).</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Gainer schreibt dein Gewicht, Körperfett, deine fettfreie Masse und deinen Schlaf aus dem Check-in sowie abgeschlossene Workouts sowie Cardio-Einheiten mit Puls nach deiner Bestätigung in Apple Health.</string>
+	<string>Gainer schreibt dein Gewicht, Körperfett, deine fettfreie Masse und deinen Schlaf aus dem Check-in in Apple Health. Abgeschlossene Krafttrainings und Cardio-Einheiten mit Puls sichert Gainer automatisch dort, auch spätere Änderungen und Löschungen. Das kannst du unter Mehr → Apple Health ausschalten.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>GainerAppGroupIdentifier</key>

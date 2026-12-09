@@ -51,6 +51,10 @@ class ActiveWorkoutController extends ChangeNotifier {
 
   /// Öffnet die App-Einstellungen; setzt der Live-Activity-Coordinator.
   Future<void> Function()? openLiveActivitySettings;
+
+  /// Nach dem Beenden eines Trainings durch den Nutzer; setzt das Konto
+  /// (automatisches Sichern in Apple Health). Fehler darin brechen nie ab.
+  Future<void> Function()? onWorkoutFinished;
   Workout? _active;
   RestTimerController? _restTimer;
 

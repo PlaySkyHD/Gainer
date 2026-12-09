@@ -21,6 +21,8 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
+import '../../support/fake_health_platform.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -28,6 +30,7 @@ void main() {
   group('invitation acceptance errors', _invitationErrorTests);
   group('locked and deleted accounts', _accountRejectionTests);
   group('health consent and deletion requests', _healthConsentTests);
+  group('Gewicht aus Apple Health', _healthWeightTests);
 
   test(
     'a sign-in without a stored session is not restored at startup',
@@ -1344,8 +1347,10 @@ MobileAuthController _controller({
   PasskeyPlatform? passkeys,
   Future<LocalDatabase> Function()? installation,
   Future<void> Function(String accountId)? deleter,
+  HealthPlatform? health,
 }) => MobileAuthController(
   passkeys: passkeys ?? _FakePasskeys(),
+  health: health,
   configuration: MobileAppConfiguration(
     api: Uri.parse('https://api.example.test'),
   ),
@@ -2205,6 +2210,127 @@ void _healthConsentTests() {
       expect(admin.account!.pendingDeletionRequests.value, 0);
     } finally {
       admin.dispose();
+    }
+  });
+}
+
+/// Die automatische Gewichtsübernahme hängt am Konto: erst nach einem
+/// vollständigen Pull, nie nach der Abmeldung (#786).
+void _healthWeightTests() {
+  late FakeHealthPlatform health;
+  late Map<String, LocalDatabase> databases;
+
+  Future<LocalDatabase> installationWithWeightAccess() async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    await database
+        .into(database.installationMetadata)
+        .insertOnConflictUpdate(
+          InstallationMetadataCompanion.insert(
+            key: 'health-weight-read-authorization-requested',
+            value: 'true',
+          ),
+        );
+    return database;
+  }
+
+  setUp(() {
+    databases = {};
+    health = FakeHealthPlatform()
+      ..bodyMass = [
+        BodyMassSample(
+          uuid: 'scale-1',
+          measuredAtUtc: DateTime.now().toUtc().subtract(
+            const Duration(minutes: 1),
+          ),
+          weightKilograms: 80.4,
+          sourceName: 'Waage',
+        ),
+      ];
+  });
+
+  MobileAuthController controllerWith(_FakeApiFactory apiFactory) {
+    final installation = installationWithWeightAccess();
+    return _controller(
+      secure: _MemorySecureSession(),
+      databases: databases,
+      apiFactory: apiFactory,
+      installation: () => installation,
+      health: health,
+    );
+  }
+
+  Future<List<double>> weights(AccountScope scope) async => [
+    for (final item in (await scope.bodyViewModel.repository.read()).checkIns)
+      item.value.weightKg,
+  ];
+
+  test(
+    'ohne vollständigen Pull liest und übernimmt die App kein Gewicht',
+    () async {
+      final apiFactory = _FakeApiFactory()
+        ..pullError = const ApiException(
+          statusCode: 503,
+          code: 'unavailable',
+          message: 'unavailable',
+        );
+      final controller = controllerWith(apiFactory);
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final scope = controller.account!;
+
+        await expectLater(scope.synchronize(), throwsA(isA<ApiException>()));
+        expect(await scope.healthWeight!.run(), 0);
+
+        expect(health.bodyMassReads, isEmpty);
+        expect(await weights(scope), isEmpty);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    },
+  );
+
+  test('nach dem Pull übernimmt die App das Gewicht', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+
+      final report = await scope.synchronize();
+      expect(report.pullCompleted, isTrue);
+      for (var i = 0; i < 50 && (await weights(scope)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(await weights(scope), [80.4]);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('nach der Abmeldung läuft keine Gewichtsübernahme mehr', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final weight = controller.account!.healthWeight!;
+      await controller.account!.synchronize();
+      await weight.run();
+      final reads = health.bodyMassReads.length;
+
+      await controller.logout();
+
+      expect(await weight.onPullCompleted(weight.foregroundPhase), 0);
+      expect(await weight.run(), 0);
+      expect(health.bodyMassReads, hasLength(reads));
+    } finally {
+      if (controller.state != MobileAuthState.signedOut) {
+        await controller.logout();
+      }
+      controller.dispose();
     }
   });
 }
