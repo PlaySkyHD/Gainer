@@ -52,6 +52,13 @@ class DictationController extends ChangeNotifier {
     }
   }
 
+  /// Ob das letzte Diktat wegen [maxLength] gekürzt oder verworfen wurde.
+  bool _cut = false;
+
+  /// Hinweis nach einem Diktat, das nicht mehr ganz ins Feld passte.
+  static const cutMessage =
+      'Die Höchstlänge ist erreicht. Das Diktat wurde gekürzt.';
+
   /// Läuft, solange [start] auf die Plattform wartet.
   Completer<void>? _starting;
 
@@ -59,6 +66,7 @@ class DictationController extends ChangeNotifier {
     isStarting = true;
     _cancelRequested = false;
     message = null;
+    _cut = false;
     _prefix = text.text.trim();
     _notify();
     DictationState state;
@@ -149,7 +157,9 @@ class DictationController extends ChangeNotifier {
     if (maxLength case final limit?) {
       // Gekürzt wird nur das Diktat; getippter Text bleibt immer stehen.
       final room = limit - _prefix.length - (_prefix.isEmpty ? 0 : 1);
-      spoken = room > 0 ? limitUtf16Length(spoken, room) : '';
+      final kept = room > 0 ? limitUtf16Length(spoken, room) : '';
+      _cut = kept.length < spoken.length;
+      spoken = kept;
     }
     final value = [_prefix, spoken].where((part) => part.isNotEmpty).join(' ');
     if (value == text.text) return;
@@ -163,7 +173,11 @@ class DictationController extends ChangeNotifier {
     _poll?.cancel();
     _poll = null;
     isListening = false;
-    message = status == DictationStatus.failed ? failedMessage : null;
+    message = switch (status) {
+      DictationStatus.failed => failedMessage,
+      _ when _cut => cutMessage,
+      _ => null,
+    };
     final done = _done;
     _done = null;
     if (done != null && !done.isCompleted) done.complete();

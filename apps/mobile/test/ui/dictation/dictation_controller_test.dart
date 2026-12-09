@@ -20,6 +20,7 @@ void main() {
     await controller.finish(timeout: const Duration(seconds: 10));
 
     expect(text.text, 'aaaa bbbbb');
+    expect(controller.message, DictationController.cutMessage);
   });
 
   test('the limit counts UTF-16 units and keeps emoji whole', () async {
@@ -59,6 +60,7 @@ void main() {
       await controller.finish(timeout: const Duration(seconds: 10));
 
       expect(text.text, typed);
+      expect(controller.message, DictationController.cutMessage);
     },
   );
 
