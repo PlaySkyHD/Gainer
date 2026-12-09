@@ -222,23 +222,28 @@ class MemoryHealthWeightAutoImportSetting
     implements HealthWeightAutoImportSetting {
   bool enabled = true;
 
+  /// Wirft beim Speichern, wenn gesetzt; der Wert bleibt dann unverändert.
+  Object? saveError;
+
   @override
   Future<bool> isEnabled() async => enabled;
 
   @override
-  Future<void> setEnabled(bool value) async => enabled = value;
+  Future<void> setEnabled(bool value) async {
+    if (saveError case final error?) throw error;
+    enabled = value;
+  }
 }
 
-/// Meldet [sync] einen vollständigen Pull wie `AccountScope`, ohne dabei
-/// Messungen aus [health] zu übernehmen; danach ist kein Lesen gezählt.
+/// Meldet [sync] einen vollständigen Pull wie `AccountScope`, während Apple
+/// Health nicht verfügbar ist: Der Lauf des Pulls liest nichts, und das
+/// nächste Laden von Kalender oder Körper-Tab (`runIfDue`) übernimmt.
 Future<void> markWeightPulled(
   HealthWeightSync sync,
   FakeHealthPlatform health,
 ) async {
-  final samples = health.bodyMass;
-  health.bodyMass = const [];
+  final available = health.available;
+  health.available = false;
   await sync.onPullCompleted(sync.foregroundPhase);
-  health
-    ..bodyMass = samples
-    ..bodyMassReads.clear();
+  health.available = available;
 }

@@ -242,7 +242,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (widget.overview case final overview?) overview.load(),
     _refreshSteps(),
     _refreshBodyComposition(),
-    ?widget.weightSync?.run(),
+    ?widget.weightSync?.runIfDue(),
     _refreshGoal(),
     ?_weekReview?.load(),
   ]);
