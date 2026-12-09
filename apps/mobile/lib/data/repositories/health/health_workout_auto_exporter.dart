@@ -292,9 +292,7 @@ class HealthWorkoutAutoExporter {
     for (final MapEntry(:key, :value) in ledger.entries) {
       if (!_canRun) return;
       final id = key.substring(prefix.length);
-      if (present.contains(id) ||
-          value is! Map ||
-          !isInHealthLedgerStatus(value['status'])) {
+      if (present.contains(id) || value is! Map || !mayBeInHealth(value)) {
         continue;
       }
       if (value['serverConfirmed'] == false ||
@@ -366,13 +364,11 @@ class HealthWorkoutAutoExporter {
     }
   }
 
-  /// Löscht nur, was Gainer nachweislich exportiert hat. Ohne Ledger-Eintrag
-  /// oder Sync-Identifier passiert nichts.
+  /// Löscht nur, was Gainer exportiert hat oder exportiert haben kann (siehe
+  /// [mayBeInHealth]). Ohne Ledger-Eintrag oder Sync-Identifier passiert
+  /// nichts.
   Future<void> _deleteFromHealth(String key, Object? entry) async {
-    if (entry is! Map<String, dynamic> ||
-        !isInHealthLedgerStatus(entry['status'])) {
-      return;
-    }
+    if (entry is! Map<String, dynamic> || !mayBeInHealth(entry)) return;
     final syncIdentifier = entry['syncIdentifier'];
     if (syncIdentifier is! String) return;
     final next = Map<String, Object?>.of(entry)

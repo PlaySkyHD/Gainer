@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
@@ -545,6 +546,104 @@ void main() {
       health.failWith = null;
       await exporter.export(id, requestAuthorization: false);
       expect(await needsExport(), isFalse);
+    });
+
+    test('the derived sync identifier matches the native one', () {
+      const native =
+          'gainer.cardio.v1.'
+          '6098a79ba0ef6bfc2bfbb31ecabfdeadf0e0bf06f8a5615ab7ed6bdf8d69c2ab';
+      expect(
+        CardioHealthExporter.stableSyncIdentifier(
+          accountId: 'a1111111-1111-4111-8111-111111111111',
+          sessionId: 'b2222222-2222-4222-8222-222222222222',
+        ),
+        native,
+      );
+      expect(
+        CardioHealthExporter.stableSyncIdentifier(
+          accountId: 'A1111111-1111-4111-8111-111111111111',
+          sessionId: 'B2222222-2222-4222-8222-222222222222',
+        ),
+        native,
+      );
+      expect(
+        CardioHealthExporter.stableSyncIdentifier(
+          accountId: 'kein-uuid',
+          sessionId: 'b2222222-2222-4222-8222-222222222222',
+        ),
+        isNull,
+      );
+    });
+
+    test('a failed first export keeps the identifier and the attempt, because '
+        'Apple Health may already hold the workout', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(finished(id));
+      health.failWith = StateError('cleanup');
+
+      await expectLater(exporter.export(id), throwsStateError);
+
+      expect(
+        await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id)),
+        allOf(
+          containsPair('status', 'failed'),
+          containsPair(
+            'syncIdentifier',
+            CardioHealthExporter.stableSyncIdentifier(
+              accountId: store.accountId,
+              sessionId: id,
+            ),
+          ),
+          containsPair('attemptedSyncVersion', 1),
+          containsPair('attemptedContentHash', isA<String>()),
+          containsPair('serverConfirmed', false),
+        ),
+      );
+    });
+
+    test('a change reverted after a failed attempt is exported above the '
+        'attempted version', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(finished(id));
+      await repository.updateDetails(id, energyKcal: 50);
+      // Synchronisiert: Die Version bleibt bei lokalen Änderungen stehen.
+      final row = (await store.readAggregate(cardioSessionAggregateType, id))!;
+      await database
+          .into(database.localResources)
+          .insertOnConflictUpdate(
+            LocalResourcesCompanion.insert(
+              aggregateType: cardioSessionAggregateType,
+              aggregateId: id,
+              envelopeJson: LocalAggregateEnvelope<Object?>(
+                aggregateId: id,
+                serverSnapshot: row.workingCopy,
+                workingCopy: row.workingCopy,
+                serverVersion: 1,
+                optimisticVersion: 1,
+                syncState: LocalSyncState.clean,
+              ).encode(),
+              updatedAtEpochMs: 0,
+            ),
+          );
+      await exporter.export(id);
+      expect(health.exports.last.syncVersion, 1);
+
+      // Apple Health hält danach Version 2 mit 80 kcal, das Aufräumen
+      // scheiterte aber.
+      await repository.updateDetails(id, energyKcal: 80);
+      health.failWith = StateError('cleanup');
+      await expectLater(exporter.export(id), throwsStateError);
+      final attempted = (await store.readSyncMetadata(
+        CardioHealthExporter.ledgerKey(id),
+      ) as Map)['attemptedSyncVersion'];
+      expect(attempted, 2);
+
+      health.failWith = null;
+      await repository.updateDetails(id, energyKcal: 50);
+      await exporter.export(id);
+
+      expect(health.exports.last.syncVersion, greaterThan(2));
+      expect(health.exports.last.energyKcal, 50);
     });
 
     test('ledger entries without a content hash compare versions', () async {

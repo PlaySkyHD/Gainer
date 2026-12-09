@@ -219,6 +219,11 @@ final class NativeHealthKit {
     return false
   }
 
+  /// Kennung einer exportierten Cardio-Einheit; nur deren Proben tragen Gainers eigenen Schlüssel.
+  static func isCardioSyncIdentifier(_ identifier: String) -> Bool {
+    identifier.hasPrefix("gainer.cardio.v1.") && validExportSyncIdentifier(identifier)
+  }
+
   /// Probentypen, die Gainer einem exportierten Cardio-Workout zuordnet.
   private static func associatedSampleTypes() -> [HKQuantityType] {
     let identifiers: [HKQuantityTypeIdentifier] = [
@@ -583,17 +588,23 @@ final class NativeHealthKit {
       throw NativeHealthKitError.writePermissionNotGranted
     }
     let workouts = try await queryWorkouts(syncIdentifier: syncIdentifier)
-    guard !workouts.isEmpty else { return false }
-    let samples = try await associatedSamples(of: workouts)
-    var objects: [HKObject] = samples
-    objects.append(contentsOf: workouts)
     do {
-      try await store.delete(objects)
+      if !workouts.isEmpty {
+        var objects: [HKObject] = try await associatedSamples(of: workouts)
+        objects.append(contentsOf: workouts)
+        try await store.delete(objects)
+      }
+      // Cardio: auch Gainer-Proben, die an keinem Workout (mehr) hängen, etwa nach einem beim
+      // Aufräumen gescheiterten Export. Läuft auch ohne gefundenes Workout.
+      var removedSamples = 0
+      if Self.isCardioSyncIdentifier(syncIdentifier) {
+        removedSamples = try await removeStaleCardioSamples(syncIdentifier: syncIdentifier, keepVersion: nil)
+      }
+      return !workouts.isEmpty || removedSamples > 0
     } catch {
       // Keine Kennungen oder Nutzdaten loggen; das Ledger merkt den Fehler zum Wiederholen.
       throw NativeHealthKitError.deleteFailed
     }
-    return true
   }
 
   /// Exports only the completed-workout projection supplied by the caller.
@@ -925,10 +936,11 @@ final class NativeHealthKit {
 
   /// Proben, die den Workouts zugeordnet sind, nur für Typen mit Teilen-Recht (andere lassen sich
   /// ohnehin nicht löschen).
-  /// Löscht Gainers eigene Proben dieser Einheit außer denen von `keepVersion`. Das Prädikat
-  /// verlangt Gainers Schlüssel mit dieser Kennung und Gainer als Quelle. Wirft bei Abfrage- oder
-  /// Löschfehler.
-  private func removeStaleCardioSamples(syncIdentifier: String, keepVersion: Int64?) async throws {
+  /// Löscht Gainers eigene Proben dieser Einheit außer denen von `keepVersion` und liefert ihre
+  /// Anzahl. Das Prädikat verlangt Gainers Schlüssel mit dieser Kennung und Gainer als Quelle. Wirft
+  /// bei Abfrage- oder Löschfehler.
+  @discardableResult
+  private func removeStaleCardioSamples(syncIdentifier: String, keepVersion: Int64?) async throws -> Int {
     let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
       HKQuery.predicateForObjects(
         withMetadataKey: Self.cardioSampleIdentifierKey,
@@ -946,6 +958,7 @@ final class NativeHealthKit {
       })
     }
     if !stale.isEmpty { try await store.delete(stale) }
+    return stale.count
   }
 
   private func associatedSamples(of workouts: [HKWorkout]) async throws -> [HKSample] {

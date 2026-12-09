@@ -415,6 +415,35 @@ void main() {
     );
 
     test(
+      'a cardio session whose export failed is still deleted in Apple '
+      'Health, because the workout may have been saved before the failure',
+      () async {
+        final id = cardio.newSessionId();
+        await cardio.saveFinished(session(id));
+        cardioHealth.exportError = StateError('cleanup');
+        await exporter.run();
+        expect(
+          await ledger(CardioHealthExporter.ledgerKey(id)),
+          containsPair('status', 'failed'),
+        );
+
+        await cardio.deleteSession(id);
+        await exporter.run();
+
+        expect(platform.deleted, [
+          CardioHealthExporter.stableSyncIdentifier(
+            accountId: _accountId,
+            sessionId: id,
+          ),
+        ]);
+        expect(
+          await ledger(CardioHealthExporter.ledgerKey(id)),
+          containsPair('status', 'deleted'),
+        );
+      },
+    );
+
+    test(
       'a workout removed by a server tombstone is deleted in Apple Health',
       () async {
         final id = _id(23);
@@ -482,11 +511,8 @@ void main() {
       final cardioId = cardio.newSessionId();
       await cardio.saveFinished(session(cardioId));
       await cardio.deleteSession(cardioId);
-      cardioHealth.exportError = StateError('nie exportiert');
-      final failed = cardio.newSessionId();
-      await cardio.saveFinished(session(failed));
-      await exporter.run();
-      await cardio.deleteSession(failed);
+      // Ein gescheiterter Cardio-Export zählt nicht als „nie exportiert“:
+      // siehe „a cardio session whose export failed is still deleted…“.
 
       await exporter.run();
 
