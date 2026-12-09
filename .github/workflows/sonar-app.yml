@@ -99,7 +99,7 @@ jobs:
           args: >
             -Dsonar.organization=playskyhd
             -Dsonar.projectKey=playskyhd_gainer_app
-            -Dsonar.sources=lib,ios/Runner,ios/Shared,ios/WidgetExtension
+            -Dsonar.sources=lib,ios/Runner,ios/Shared,ios/WidgetExtension,ios/GainerWatch
             -Dsonar.tests=test,integration_test,ios/RunnerTests
             -Dsonar.exclusions=**/generated/**,**/*.g.dart,**/*.g.swift
             -Dsonar.coverage.exclusions=**/generated/**,**/*.g.dart,ios/**

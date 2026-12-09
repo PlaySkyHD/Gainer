@@ -556,10 +556,12 @@ jobs:
           IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
           IOS_WIDGET_BUNDLE_ID: ${{ vars.IOS_WIDGET_BUNDLE_ID }}
           IOS_APP_GROUP_ID: ${{ vars.IOS_APP_GROUP_ID }}
+          IOS_WATCH_BUNDLE_ID: ${{ vars.IOS_WATCH_BUNDLE_ID }}
           IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 }}
           IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
           IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
           IOS_WIDGET_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE_BASE64 }}
+          IOS_WATCH_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE_BASE64 }}
           BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
           MARKETING_VERSION: ${{ steps.marketing-version.outputs.version }}
         run: |
@@ -570,7 +572,7 @@ jobs:
               exit 1
             fi
           done
-          for name in IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 IOS_DISTRIBUTION_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 IOS_WIDGET_PROVISIONING_PROFILE_BASE64; do
+          for name in IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 IOS_DISTRIBUTION_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 IOS_WIDGET_PROVISIONING_PROFILE_BASE64 IOS_WATCH_PROVISIONING_PROFILE_BASE64; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Required secret $name is not configured for the ios-beta environment."
               exit 1
@@ -588,6 +590,11 @@ jobs:
             exit 1
           fi
           [[ "$IOS_WIDGET_BUNDLE_ID" == "${IOS_BUNDLE_ID}.Widgets" ]] || { echo '::error::IOS_WIDGET_BUNDLE_ID must be the app bundle ID plus .Widgets.'; exit 1; }
+          # The Xcode project derives the watch app ID; an optional variable may only restate it.
+          if [[ -n "${IOS_WATCH_BUNDLE_ID:-}" && "$IOS_WATCH_BUNDLE_ID" != "${IOS_BUNDLE_ID}.watchkitapp" ]]; then
+            echo '::error::IOS_WATCH_BUNDLE_ID must be the app bundle ID plus .watchkitapp (or stay unset).'
+            exit 1
+          fi
           [[ "$IOS_BUNDLE_ID" =~ ^[A-Za-z0-9]+([.-][A-Za-z0-9]+)+$ ]] || { echo '::error::IOS_BUNDLE_ID must contain only valid bundle identifier components.'; exit 1; }
           [[ "$IOS_APP_GROUP_ID" =~ ^group\.[A-Za-z0-9]+([.-][A-Za-z0-9]+)*$ ]] || { echo '::error::IOS_APP_GROUP_ID must be a valid group.<identifier> value.'; exit 1; }
 
@@ -723,6 +730,7 @@ jobs:
           IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
           IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
           IOS_WIDGET_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE_BASE64 }}
+          IOS_WATCH_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE_BASE64 }}
         run: |
           set -euo pipefail
           umask 077
@@ -757,6 +765,10 @@ jobs:
           profile_plist="$RUNNER_TEMP/profile.plist"
           widget_profile="$RUNNER_TEMP/widget-profile.mobileprovision"
           widget_profile_plist="$RUNNER_TEMP/widget-profile.plist"
+          watch_profile="$RUNNER_TEMP/watch-profile.mobileprovision"
+          watch_profile_plist="$RUNNER_TEMP/watch-profile.plist"
+          # The watch app's bundle ID is fixed by the Xcode project: app bundle ID plus .watchkitapp.
+          watch_bundle_id="${IOS_BUNDLE_ID}.watchkitapp"
           export_options="$RUNNER_TEMP/ExportOptions.plist"
           printf '%s' "$IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64" | base64 --decode > "$p12"
           chmod 600 "$p12"
@@ -862,6 +874,7 @@ jobs:
 
           printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$profile"
           printf '%s' "$IOS_WIDGET_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$widget_profile"
+          printf '%s' "$IOS_WATCH_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$watch_profile"
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
@@ -870,28 +883,38 @@ jobs:
           security list-keychains -d user -s "$keychain"
           security cms -D -i "$profile" > "$profile_plist"
           security cms -D -i "$widget_profile" > "$widget_profile_plist"
+          security cms -D -i "$watch_profile" > "$watch_profile_plist"
           profile_name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$profile_plist")"
           widget_profile_name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$widget_profile_plist")"
-          python3 - "$profile_plist" "$widget_profile_plist" "$APPLE_TEAM_ID" "$IOS_BUNDLE_ID" "$IOS_WIDGET_BUNDLE_ID" "$IOS_APP_GROUP_ID" <<'PY'
+          watch_profile_name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$watch_profile_plist")"
+          python3 - "$profile_plist" "$widget_profile_plist" "$watch_profile_plist" "$APPLE_TEAM_ID" "$IOS_BUNDLE_ID" "$IOS_WIDGET_BUNDLE_ID" "$watch_bundle_id" "$IOS_APP_GROUP_ID" <<'PY'
           import plistlib, sys
-          app_path, widget_path, team, app_id, widget_id, group_id = sys.argv[1:]
+          app_path, widget_path, watch_path, team, app_id, widget_id, watch_id, group_id = sys.argv[1:]
           def read_profile(path):
               with open(path, "rb") as stream:
                   return plistlib.load(stream)
           app = read_profile(app_path)
           widget = read_profile(widget_path)
-          def check(profile, bundle_id, label):
+          watch = read_profile(watch_path)
+          def check_identity(profile, bundle_id, label):
               entitlements = profile.get("Entitlements", {})
               app_identifier = entitlements.get("application-identifier", "")
               if team not in profile.get("TeamIdentifier", []):
                   raise SystemExit(f"{label} provisioning profile Team ID mismatch.")
               if app_identifier != f"{team}.{bundle_id}":
                   raise SystemExit(f"{label} provisioning profile bundle ID mismatch.")
+          def check(profile, bundle_id, label):
+              check_identity(profile, bundle_id, label)
+              entitlements = profile.get("Entitlements", {})
               groups = entitlements.get("com.apple.security.application-groups", [])
               if not isinstance(groups, list) or group_id not in groups:
                   raise SystemExit(f"{label} provisioning profile does not include the configured App Group.")
           check(app, app_id, "App")
           check(widget, widget_id, "Widget")
+          # The watch app (heart rate and the watch workout session) needs only HealthKit, no App Group.
+          check_identity(watch, watch_id, "Watch")
+          if watch.get("Entitlements", {}).get("com.apple.developer.healthkit") is not True:
+              raise SystemExit("Watch provisioning profile does not enable HealthKit; enable it for the watch App ID and regenerate the profile.")
           if app.get("Entitlements", {}).get("com.apple.developer.healthkit") is not True:
               raise SystemExit("App provisioning profile does not enable HealthKit.")
           # Passkeys (webcredentials) and invitation links (applinks) need Associated Domains; profiles grant it as "*".
@@ -901,8 +924,10 @@ jobs:
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           profile_uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$profile_plist")"
           widget_profile_uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$widget_profile_plist")"
+          watch_profile_uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$watch_profile_plist")"
           cp "$profile" "$HOME/Library/MobileDevice/Provisioning Profiles/$profile_uuid.mobileprovision"
           cp "$widget_profile" "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_profile_uuid.mobileprovision"
+          cp "$watch_profile" "$HOME/Library/MobileDevice/Provisioning Profiles/$watch_profile_uuid.mobileprovision"
           cat > "$export_options" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -913,6 +938,7 @@ jobs:
             <key>provisioningProfiles</key><dict>
               <key>$IOS_BUNDLE_ID</key><string>$profile_name</string>
               <key>$IOS_WIDGET_BUNDLE_ID</key><string>$widget_profile_name</string>
+              <key>$watch_bundle_id</key><string>$watch_profile_name</string>
             </dict>
           </dict></plist>
           EOF
@@ -956,6 +982,7 @@ jobs:
           set -euo pipefail
           profile_name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
           widget_profile_name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/widget-profile.plist")"
+          watch_profile_name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/watch-profile.plist")"
           flutter build ios --config-only --release --no-codesign \
             --build-name="$APP_MARKETING_VERSION" \
             --build-number="$APP_BUILD_NUMBER" \
@@ -972,6 +999,7 @@ jobs:
             IOS_APP_GROUP_ID="$IOS_APP_GROUP_ID" \
             IOS_APP_PROFILE_NAME="$profile_name" \
             IOS_WIDGET_PROFILE_NAME="$widget_profile_name" \
+            IOS_WATCH_PROFILE_NAME="$watch_profile_name" \
             MARKETING_VERSION="$APP_MARKETING_VERSION" \
             CURRENT_PROJECT_VERSION="$APP_BUILD_NUMBER" \
             CODE_SIGN_STYLE=Manual \
@@ -1009,22 +1037,34 @@ jobs:
           ditto -x -k "$ipa" "$extracted"
           app_path="$extracted/Payload/Runner.app"
           widget_path="$app_path/PlugIns/WidgetExtension.appex"
+          watch_path="$app_path/Watch/GainerWatch.app"
+          watch_bundle_id="${IOS_BUNDLE_ID}.watchkitapp"
           [[ -d "$app_path" && -d "$widget_path" ]] || { echo '::error::Exported IPA is missing the expected app or widget extension.'; exit 1; }
+          [[ -d "$watch_path" ]] || { echo '::error::Exported IPA is missing the embedded watch app.'; exit 1; }
           app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_path/Info.plist")"
           widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget_path/Info.plist")"
           app_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app_path/Info.plist")"
           widget_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$widget_path/Info.plist")"
           app_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app_path/Info.plist")"
           widget_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$widget_path/Info.plist")"
+          watch_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$watch_path/Info.plist")"
+          watch_companion="$(/usr/libexec/PlistBuddy -c 'Print :WKCompanionAppBundleIdentifier' "$watch_path/Info.plist")"
+          watch_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$watch_path/Info.plist")"
+          watch_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$watch_path/Info.plist")"
           [[ "$app_id" == "$IOS_BUNDLE_ID" && "$widget_id" == "$IOS_WIDGET_BUNDLE_ID" ]] || { echo '::error::IPA bundle identifiers do not match the configured app and widget IDs.'; exit 1; }
           [[ "$app_version" == "$APP_MARKETING_VERSION" && "$widget_version" == "$APP_MARKETING_VERSION" ]] || { echo '::error::App and widget marketing versions do not match the configured release version.'; exit 1; }
           [[ "$app_build" == "$APP_BUILD_NUMBER" && "$widget_build" == "$APP_BUILD_NUMBER" ]] || { echo '::error::App and widget build numbers do not match the selected build number.'; exit 1; }
+          [[ "$watch_id" == "$watch_bundle_id" && "$watch_companion" == "$IOS_BUNDLE_ID" ]] || { echo '::error::IPA watch app bundle identifiers do not match the app bundle ID plus .watchkitapp.'; exit 1; }
+          [[ "$watch_version" == "$APP_MARKETING_VERSION" && "$watch_build" == "$APP_BUILD_NUMBER" ]] || { echo '::error::Watch app version or build number does not match the app.'; exit 1; }
           codesign --verify --deep --strict "$app_path"
           codesign --verify --strict "$widget_path"
           app_signature="$(codesign -dv --verbose=4 "$app_path" 2>&1)"
           widget_signature="$(codesign -dv --verbose=4 "$widget_path" 2>&1)"
           [[ "$app_signature" == *"Identifier=$IOS_BUNDLE_ID"* && "$app_signature" == *"TeamIdentifier=$APPLE_TEAM_ID"* ]] || { echo '::error::IPA app signature identity does not match the configured app and team.'; exit 1; }
           [[ "$widget_signature" == *"Identifier=$IOS_WIDGET_BUNDLE_ID"* && "$widget_signature" == *"TeamIdentifier=$APPLE_TEAM_ID"* ]] || { echo '::error::IPA widget signature identity does not match the configured widget and team.'; exit 1; }
+          codesign --verify --strict "$watch_path"
+          watch_signature="$(codesign -dv --verbose=4 "$watch_path" 2>&1)"
+          [[ "$watch_signature" == *"Identifier=$watch_bundle_id"* && "$watch_signature" == *"TeamIdentifier=$APPLE_TEAM_ID"* ]] || { echo '::error::IPA watch app signature identity does not match the watch bundle ID and team.'; exit 1; }
 
           key_dir="$HOME/.appstoreconnect/private_keys"
           key_file="$key_dir/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
@@ -1099,9 +1139,17 @@ jobs:
               rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_profile_uuid.mobileprovision"
             fi
           fi
+          watch_profile_plist="$RUNNER_TEMP/watch-profile.plist"
+          if [[ -f "$watch_profile_plist" ]]; then
+            watch_profile_uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$watch_profile_plist" 2>/dev/null)"
+            if [[ -n "$watch_profile_uuid" ]]; then
+              rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$watch_profile_uuid.mobileprovision"
+            fi
+          fi
           rm -f "$RUNNER_TEMP/distribution.p12" "$RUNNER_TEMP/profile.mobileprovision" \
             "$RUNNER_TEMP/profile.plist" "$RUNNER_TEMP/widget-profile.mobileprovision" \
-            "$RUNNER_TEMP/widget-profile.plist" "$RUNNER_TEMP/ExportOptions.plist"
+            "$RUNNER_TEMP/widget-profile.plist" "$RUNNER_TEMP/watch-profile.mobileprovision" \
+            "$RUNNER_TEMP/watch-profile.plist" "$RUNNER_TEMP/ExportOptions.plist"
           rm -rf "$RUNNER_TEMP/ipa-identity-check"
           if [[ "${APP_STORE_CONNECT_KEY_ID:-}" =~ ^[A-Z0-9]{10}$ ]]; then
             rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
