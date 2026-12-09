@@ -11,7 +11,7 @@
 
 ## 3. Verdrahtung und Oberfläche
 
-- [x] 3.1 `MobileAuthController`/`AccountScope` erzeugen die Übernahme neben dem Aktivitätsimport und aktivieren sie nach dem ersten Sync-Versuch; `BodyViewModel` und `CalendarScreen` lösen sie beim Laden aus und laden nach einer Übernahme neu. Prüfung: `test/ui/body/body_view_model_weight_sync_test.dart`, `test/ui/calendar/calendar_weight_sync_test.dart`.
+- [x] 3.1 `MobileAuthController`/`AccountScope` erzeugen die Übernahme neben dem Aktivitätsimport und aktivieren die Phasenzählung beim Öffnen des Kontos (siehe 5.10); `BodyViewModel` und `CalendarScreen` lösen sie beim Laden aus und laden nach einer Übernahme neu. Prüfung: `test/ui/body/body_view_model_weight_sync_test.dart`, `test/ui/calendar/calendar_weight_sync_test.dart`.
 - [x] 3.2 Schalter in „Mehr → Apple Health“ mit Fußzeile zum Server-Sync; Einschalten fragt den Gewicht-Lesezugriff an und übernimmt danach. Prüfung: `test/ui/body/health_review_weight_auto_import_test.dart`.
 
 ## 4. MCP-Hinweise
