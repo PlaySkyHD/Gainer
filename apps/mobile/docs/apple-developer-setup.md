@@ -16,10 +16,12 @@ aber noch nicht registriert oder verifiziert:
 | Apple Developer Team | `Q7GTYQ282F` (Nutzerangabe) |
 | App | `xyz.markfort.gainer` |
 | Widget-Erweiterung | `xyz.markfort.gainer.Widgets` |
+| Apple-Watch-App | `xyz.markfort.gainer.watchkitapp` |
 | App Group | `group.xyz.markfort.gainer` |
 
-Das Widget ist eine Erweiterung der App; dafür wird kein eigener App-Store-
-Connect-App-Eintrag angelegt. Aktuelle Xcode-Simulatorwerte sind Beispiele.
+Das Widget ist eine Erweiterung der App, die Apple-Watch-App ist in die App
+eingebettet; für beide wird kein eigener App-Store-Connect-App-Eintrag angelegt.
+Die Kennung der Watch-App ist fest die App-Kennung plus `.watchkitapp`. Aktuelle Xcode-Simulatorwerte sind Beispiele.
 
 ## Kennungen und Fähigkeiten im Apple-Portal
 
@@ -36,6 +38,11 @@ Connect-App-Eintrag angelegt. Aktuelle Xcode-Simulatorwerte sind Beispiele.
    dieselbe Gruppe markieren und mit **Continue → Assign** speichern.
 4. Bei der Haupt-App-ID `xyz.markfort.gainer` **HealthKit** aktivieren. **Clinical Records**
    und **Background Delivery** ausgeschaltet lassen.
+4a. Die explizite App-ID `xyz.markfort.gainer.watchkitapp` für die Apple-Watch-App
+   erstellen (Plattform iOS; die Watch-App ist in die iPhone-App eingebettet)
+   und dort **HealthKit** aktivieren, **Clinical Records** und **Background
+   Delivery** aus. Die Watch-App braucht keine App Group, keine Associated
+   Domains und keinen Push.
 5. Unter [App Store Connect → Apps](https://appstoreconnect.apple.com/apps)
    prüfen, dass bereits ein App-Eintrag mit Bundle ID `xyz.markfort.gainer`
    existiert. Nur falls er fehlt, **+ → New App** wählen: Plattform **iOS**,
@@ -181,12 +188,13 @@ verschlüsselt in einer kurzlebigen Datei mit restriktiven Rechten. Eine fehlend
 oder ungültige MAC führt zum Abbruch. Die GitHub-Secrets werden dabei nicht
 umgeschrieben; eine gültige Quelle muss nicht manuell neu exportiert werden.
 
-## Zwei App-Store-Profile und GitHub-Environment
+## Drei App-Store-Profile und GitHub-Environment
 
-Unter **Profiles → +** zwei neue **App Store Connect**-Profile mit dem Apple
+Unter **Profiles → +** drei neue **App Store Connect**-Profile mit dem Apple
 Distribution-Zertifikat erstellen: ein App-Profil für `xyz.markfort.gainer`
-mit HealthKit und App Group, sowie ein Erweiterungsprofil für
-`xyz.markfort.gainer.Widgets` mit App Group. Die App Group braucht keinen
+mit HealthKit und App Group, ein Erweiterungsprofil für
+`xyz.markfort.gainer.Widgets` mit App Group und ein Watch-Profil für
+`xyz.markfort.gainer.watchkitapp` mit HealthKit. Die App Group braucht keinen
 Team-ID-Präfix. Profile aus früheren Tests, insbesondere Profile für die
 MCP-App oder andere Bundle-IDs, passen nicht; beide Gainer-Profile mit den oben
 registrierten IDs und Capabilities neu erzeugen. Das Widget ist kein eigener
@@ -205,6 +213,12 @@ Für das Widget-Profil:
 base64 -w0 gainer-widget.mobileprovision | clip.exe
 ```
 
+Für das Watch-Profil:
+
+```bash
+base64 -w0 gainer-watch.mobileprovision | clip.exe
+```
+
 PowerShell-Alternative für jedes Profil:
 
 ```powershell
@@ -212,13 +226,17 @@ PowerShell-Alternative für jedes Profil:
 ```
 
 App-Profil: `IOS_PROVISIONING_PROFILE_BASE64`; Widget-Profil:
-`IOS_WIDGET_PROVISIONING_PROFILE_BASE64`. Nach jedem Speichern Zwischenablage
+`IOS_WIDGET_PROVISIONING_PROFILE_BASE64`; Watch-Profil:
+`IOS_WATCH_PROVISIONING_PROFILE_BASE64`. Nach jedem Speichern Zwischenablage
 leeren.
 
 In GitHub **Settings → Environments → ios-beta** die vorhandene Beschränkung
 auf `main` und manuelle Freigabe durch `PlaySkyHD` beibehalten. Die vier
-öffentlichen Kennungen sind Environment-Variablen; nur die vier
-Signiermaterialien werden als Environment-Secrets eingetragen. Nichts davon als
+öffentlichen Kennungen sind Environment-Variablen; nur die fünf
+Signiermaterialien werden als Environment-Secrets eingetragen. Die Kennung der
+Watch-App braucht keine Variable: CI leitet sie als `IOS_BUNDLE_ID` plus
+`.watchkitapp` ab, wie das Xcode-Projekt. Eine optional gesetzte Variable
+`IOS_WATCH_BUNDLE_ID` muss genau diesen Wert haben, sonst bricht der Lauf ab. Nichts davon als
 Workflow-Input übermitteln.
 
 | Typ | Name | Wert |
@@ -231,12 +249,14 @@ Workflow-Input übermitteln.
 | Secret | `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | Neue P12-Exportpassphrase |
 | Secret | `IOS_PROVISIONING_PROFILE_BASE64` | Base64 des App-Profils |
 | Secret | `IOS_WIDGET_PROVISIONING_PROFILE_BASE64` | Base64 des Widget-Profils |
+| Secret | `IOS_WATCH_PROVISIONING_PROFILE_BASE64` | Base64 des Watch-Profils |
 
 `ExportOptions.plist` erstellt CI aus den geprüften Profilnamen; dafür gibt es
 weder Secret noch Base64-Upload.
 
-Der Workflow prüft Team, Bundle-IDs, exakte App-Group-Mitgliedschaft in beiden
-Profilen und das aktivierte HealthKit-Entitlement der App vor dem Archivieren.
+Der Workflow prüft Team, Bundle-IDs, exakte App-Group-Mitgliedschaft in App-
+und Widget-Profil und das aktivierte HealthKit-Entitlement von App- und
+Watch-Profil vor dem Archivieren.
 `GAINER_API_ORIGIN` ist nicht geheim und verwendet standardmäßig
 `https://gainer.markfort.xyz`; bei Änderung muss es weiterhin ein reiner
 HTTPS-Ursprung ohne Pfad oder Zugangsdaten sein.

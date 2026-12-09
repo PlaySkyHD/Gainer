@@ -28,6 +28,7 @@ Die vier Bezeichner liegen als nicht geheime Variablen im GitHub Environment `io
 | `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | Secret | Eingerichtet; privater Wert wurde in diesem Review nicht gelesen. |
 | `IOS_PROVISIONING_PROFILE_BASE64` | Secret | Eingerichtet; Profilinhalt wird erst im signierten Workflow geprüft. |
 | `IOS_WIDGET_PROVISIONING_PROFILE_BASE64` | Secret | Eingerichtet; Profilinhalt wird erst im signierten Workflow geprüft. |
+| `IOS_WATCH_PROVISIONING_PROFILE_BASE64` | Secret | Neu für die Apple-Watch-App (#788), noch einzurichten: App-Store-Profil für `<IOS_BUNDLE_ID>.watchkitapp` mit HealthKit; Team, Kennung und HealthKit prüft der signierte Workflow. |
 | `APP_STORE_CONNECT_KEY_ID` | Environment secret | Team API-Key-ID; nur bei `upload_testflight=true` gebraucht. |
 | `APP_STORE_CONNECT_ISSUER_ID` | Environment secret | Issuer-ID der Team-API-Key-Seite; nur beim Upload gebraucht. |
 | `APP_STORE_CONNECT_PRIVATE_KEY` | Environment secret | Unveränderter mehrzeiliger PEM-Inhalt der `.p8`-Team-Key-Datei; nur beim Upload gebraucht. |
@@ -38,7 +39,7 @@ erneuten Download auf; siehe [Apple Developer Setup](apple-developer-setup.md)
 für die sichere Anlage und Speicherung. Eine Individual API Key hat keine
 Issuer-ID und ist nicht mit dem derzeitigen Team-Key-Uploadpfad kompatibel.
 
-Die IDs und vier Signier-Secrets sind eingerichtet. HealthKit-Entitlement, Widget-Profil und Export müssen durch einen signierten macOS-Lauf bestätigt werden. Keine persönlichen Fitnessdaten in Artefakten.
+Die IDs und vier Signier-Secrets sind eingerichtet; das Watch-Profil (fünftes Signier-Secret) fehlt noch, ohne es bricht der signierte Lauf mit einer Meldung ab. HealthKit-Entitlement, Widget-, Watch-Profil und Export müssen durch einen signierten macOS-Lauf bestätigt werden. Keine persönlichen Fitnessdaten in Artefakten.
 
 ## Build- und iPhone-Nachweismatrix
 

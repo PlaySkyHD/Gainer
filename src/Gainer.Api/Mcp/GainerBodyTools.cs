@@ -48,7 +48,8 @@ public sealed class GainerBodyTools(
     [McpServerTool(Name = "list_check_ins", Title = "Check-ins", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
     [Description("Daily check-ins in a range of local days, oldest first: body weight in kg, logged calories and macros, " +
-        "steps, sleep minutes, resting heart rate (bpm), resting HRV (RMSSD in ms), body fat (percent), lean body " +
+        "steps, sleep minutes, resting heart rate (bpm), resting HRV in ms (RMSSD from a chest strap, or SDNN when " +
+        "measured with the Apple Watch; the two are not directly comparable), body fat (percent), lean body " +
         "mass (kg, everything but fat, not muscle mass) and active energy in kcal. Steps and active energy come from " +
         "Apple Health per day, also on days without a weight; such days have weightKg null. When a check-in and " +
         "Apple Health both have steps, the higher value counts. Active energy is a wearable estimate and is not used " +
