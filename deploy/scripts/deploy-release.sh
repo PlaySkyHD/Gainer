@@ -38,6 +38,36 @@ rollback() {
 }
 trap rollback ERR
 
+# Tags of the GAINER_*_IMAGE lines in an env file.
+image_tags_in() {
+    sed -n 's/^GAINER_[A-Z_]*_IMAGE=.*:\([^:/]*\)$/\1/p' "$1" 2>/dev/null || true
+}
+
+# Removes tags of the Gainer repositories that belong neither to this nor to the previous release,
+# so old images do not fill the disk. Runs only after a successful rollout. Never uses -f, never
+# touches volumes or other repositories, and a failure only warns.
+remove_old_release_images() {
+    local keep_tags=("$@") references reference tag kept
+    if ! references="$(docker image ls --filter "reference=${registry_namespace}/gainer-*" \
+        --format '{{.Repository}}:{{.Tag}}')"; then
+        echo "WARNING: could not list Gainer images, skipping image cleanup." >&2
+        return 0
+    fi
+    while IFS= read -r reference; do
+        [[ -n "${reference}" ]] || continue
+        tag="${reference##*:}"
+        [[ "${tag}" == "<none>" ]] && continue
+        for kept in "${keep_tags[@]}"; do
+            [[ "${tag}" == "${kept}" ]] && continue 2
+        done
+        if docker image rm "${reference}" >/dev/null; then
+            echo "Removed old image ${reference}."
+        else
+            echo "WARNING: could not remove image ${reference}." >&2
+        fi
+    done <<<"${references}"
+}
+
 set_environment_value GAINER_API_IMAGE "${registry_namespace}/gainer-api:${image_tag}"
 set_environment_value GAINER_MIGRATOR_IMAGE "${registry_namespace}/gainer-migrator:${image_tag}"
 set_environment_value GAINER_EDGE_IMAGE "${registry_namespace}/gainer-edge:${image_tag}"
@@ -82,6 +112,13 @@ curl --fail --silent --show-error --retry 5 --retry-delay 2 \
     --header 'Host: gainer.markfort.xyz' http://127.0.0.1:8081/health/ready >/dev/null
 ln -sfn "${release_root}" "${current_link}"
 trap - ERR
+
+keep_tags=("${image_tag}")
+if [[ -n "${previous_release}" ]]; then
+    keep_tags+=("sha-$(basename "${previous_release}")")
+fi
+mapfile -t -O "${#keep_tags[@]}" keep_tags < <(image_tags_in "${environment_file}"; image_tags_in "${environment_backup}")
 rm -f "${environment_backup}"
+remove_old_release_images "${keep_tags[@]}" || echo "WARNING: image cleanup failed." >&2
 
 echo "Deployment ${release_id} completed successfully."
