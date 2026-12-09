@@ -254,6 +254,25 @@ docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f de
 docker compose --project-name gainer --env-file /etc/gainer/deployment.env -f deploy/compose.yaml --profile operations run --rm -e BACKUP_EXTRA_TAG=pre-migration backup
 ```
 
+### Release images and full disk
+
+After the health check passes and `/srv/gainer/current` points to the new release, `deploy-release.sh` removes old Gainer images. It keeps the tags of the current and the previous release: those in `/etc/gainer/deployment.env`, in its backup from before the deploy, and `sha-<previous release>`. Every other tag of `ghcr.io/playskyhd/gainer-*` is removed with `docker image rm` without `-f`; the log lists each one as `Removed old image …`. A failed removal only logs a `WARNING` and the deploy stays successful. Images of other repositories (PostgreSQL, other projects on the host) and volumes are never touched. A failed deploy rolls back and removes nothing.
+
+Consequence for rollbacks: going back one release needs no pull. Going back further pulls the images from GHCR again, which the `Deploy production` dispatch with the older commit does anyway.
+
+Full disk: the symptoms are `No space left on device` in the PostgreSQL log, a crash loop of the database, `57P03` in the API log and `503` from `/health/ready` while `/health/live` stays `200`. To free space:
+
+```sh
+df -h /
+docker system df
+docker image ls 'ghcr.io/playskyhd/gainer-*'
+grep '_IMAGE=' /etc/gainer/deployment.env   # tags in use, keep these
+docker image rm ghcr.io/playskyhd/gainer-api:sha-<old>   # repeat per old tag and repository
+journalctl --vacuum-size=500M
+```
+
+Never use `--volumes`, `docker volume prune`, `docker system prune --volumes` or `docker compose down -v`: the volumes hold the database and the data-protection keys. Avoid a global `docker image prune -a`: it also removes images of other projects on the host. PostgreSQL usually recovers by itself once space is free; check `/health/ready` afterwards.
+
 ### Correct exercise muscles
 
 The operator can correct the primary and secondary muscles of their own custom exercises without database access. Never use a raw SQL `UPDATE`: it bypasses the sync change feed, so devices never receive the change and can overwrite it. The API image's `--apply-exercise-muscles` command updates each exercise through the regular custom-exercise update, raises its version and writes one change-feed batch.
@@ -363,7 +382,7 @@ Record identity/tracking/training/sync counts and the latest migration printed b
 
 ## Local restore drill
 
-`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access. It starts a local S3 emulator in its own Docker network, creates a bucket, and backs up a migrated database with synthetic rows three times into `s3:http://<emulator>:8333/<bucket>/drill` with per-run test keys. It checks that a missing bucket fails within the time limit without creating it, that only the first run initialises the repository, that retention expires a snapshot, restores into a separate database, compares row counts, checks the restore guards and checks that `backup.sh` refuses `azure:` and `rclone:` repositories and invalid `BACKUP_EXTRA_TAG` values. It also runs `migrator --check-pending` against the empty and the migrated database and checks that a `pre-migration` backup carries both tags. `scripts/Test-DeployReleasePreMigration.sh` checks the control flow of the pre-migration backup in `deploy-release.sh` with a stubbed `docker`. The `backup-drill.yml` workflow runs both for changes under `deploy/`, to migrations or in the migrator and weekly, and also checks the systemd units with `systemd-analyze verify`.
+`scripts/Test-BackupRestoreDrill.sh` runs the whole cycle locally with Docker and no cloud access. It starts a local S3 emulator in its own Docker network, creates a bucket, and backs up a migrated database with synthetic rows three times into `s3:http://<emulator>:8333/<bucket>/drill` with per-run test keys. It checks that a missing bucket fails within the time limit without creating it, that only the first run initialises the repository, that retention expires a snapshot, restores into a separate database, compares row counts, checks the restore guards and checks that `backup.sh` refuses `azure:` and `rclone:` repositories and invalid `BACKUP_EXTRA_TAG` values. It also runs `migrator --check-pending` against the empty and the migrated database and checks that a `pre-migration` backup carries both tags. `scripts/Test-DeployReleasePreMigration.sh` checks the control flow of the pre-migration backup and the image cleanup in `deploy-release.sh` with a stubbed `docker`. The `backup-drill.yml` workflow runs both for changes under `deploy/`, to migrations or in the migrator and weekly, and also checks the systemd units with `systemd-analyze verify`.
 
 The emulator is SeaweedFS (`weed mini`), pinned by digest: MinIO no longer publishes container images. The development AppHost models the same emulator as `backup-storage` with the S3 endpoint `s3`, the admin console `console` (user `gainer-dev`, password from the generated secret parameter `backup-storage-secret-key`), the bucket `gainer-backups` and the persistent volume `gainer-seaweedfs-data`. Never use emulator keys or its HTTP endpoint in production.
 
