@@ -7,13 +7,22 @@ enum GainerWatchWire {
   static let schemaVersion = 1
 
   static func encode<T: Encodable>(_ value: T) -> [String: Any]? {
-    guard let data = try? JSONEncoder().encode(value) else { return nil }
+    guard let data = encodeData(value) else { return nil }
     return [payloadKey: data]
   }
 
   static func decode<T: Decodable>(_ type: T.Type, from dictionary: [String: Any]) -> T? {
     guard let data = dictionary[payloadKey] as? Data else { return nil }
-    return try? JSONDecoder().decode(type, from: data)
+    return decodeData(type, from: data)
+  }
+
+  /// JSON ohne Wörterbuch, für Daten über die gespiegelte Workout-Sitzung.
+  static func encodeData<T: Encodable>(_ value: T) -> Data? {
+    try? JSONEncoder().encode(value)
+  }
+
+  static func decodeData<T: Decodable>(_ type: T.Type, from data: Data) -> T? {
+    try? JSONDecoder().decode(type, from: data)
   }
 }
 

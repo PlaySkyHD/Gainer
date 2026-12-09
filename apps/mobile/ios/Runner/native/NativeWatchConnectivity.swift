@@ -55,6 +55,49 @@ private final class WatchSessionBridge: NSObject, WCSessionDelegate {
   }
 }
 
+/// Delegate der von der Uhr gespiegelten Workout-Sitzung. Rückrufe kommen auf einer
+/// Hintergrund-Queue; Daten werden dort dekodiert, damit nur Werttypen wechseln.
+/// `@unchecked Sendable`: Der einzige Zustand ist der schwache Owner, gesetzt einmal im `init`
+/// von `NativeWatchConnectivity`, bevor der Start-Handler die Bridge weitergibt.
+private final class MirroredWorkoutBridge: NSObject, HKWorkoutSessionDelegate, @unchecked Sendable {
+  weak var owner: NativeWatchConnectivity?
+
+  private func ended(_ session: HKWorkoutSession) {
+    let id = ObjectIdentifier(session)
+    Task { @MainActor [weak self] in self?.owner?.mirroredSessionEnded(id) }
+  }
+
+  func workoutSession(
+    _ workoutSession: HKWorkoutSession,
+    didChangeTo toState: HKWorkoutSessionState,
+    from _: HKWorkoutSessionState,
+    date _: Date
+  ) {
+    if toState == .ended { ended(workoutSession) }
+  }
+
+  func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError _: Error) {
+    ended(workoutSession)
+  }
+
+  func workoutSession(
+    _ workoutSession: HKWorkoutSession,
+    didDisconnectFromRemoteDeviceWithError _: Error?
+  ) {
+    // Die Sitzung ist danach ungültig; ein Reconnect kommt als neue Sitzung im Start-Handler.
+    ended(workoutSession)
+  }
+
+  func workoutSession(_: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
+    let messages = data.compactMap { GainerWatchWire.decodeData(GainerWatchMessage.self, from: $0) }
+    guard !messages.isEmpty else { return }
+    Task { @MainActor [weak self] in
+      guard let owner = self?.owner else { return }
+      messages.forEach { owner.receive($0) }
+    }
+  }
+}
+
 /// Verbindung zur Gainer-Watch-App: Verfügbarkeit, Start der Watch-App mit einer
 /// Workout-Sitzung, Zustand an die Uhr, Puls und Befehle von der Uhr.
 /// Puls geht direkt an den Pulsmonitor; Befehle wartet in einer kurzen Schlange, bis
@@ -73,6 +116,11 @@ final class NativeWatchConnectivity {
   }
 
   private let bridge = WatchSessionBridge()
+  private let mirroredBridge = MirroredWorkoutBridge()
+  /// Von der Uhr gespiegelte Workout-Sitzung; über sie kommen Puls und Befehle auch bei
+  /// ausgeschaltetem Display der Uhr. Die starke Referenz hält die Sitzung und ihren
+  /// Delegate am Leben, bis sie endet.
+  private var mirroredSession: HKWorkoutSession?
   private lazy var healthStore = HKHealthStore()
   private weak var monitor: NativeHeartRateMonitor?
   private var flutterApi: MobileWatchFlutterApiProtocol?
@@ -82,6 +130,29 @@ final class NativeWatchConnectivity {
 
   init() {
     bridge.owner = self
+    mirroredBridge.owner = self
+  }
+
+  /// Nimmt gespiegelte Workout-Sitzungen der Uhr an. Beim App-Start aufrufen: Das System
+  /// startet die App für eine gespiegelte Sitzung auch im Hintergrund.
+  func observeMirroredWorkouts() {
+    guard HKHealthStore.isHealthDataAvailable() else { return }
+    let delegate = mirroredBridge
+    healthStore.workoutSessionMirroringStartHandler = { session in
+      // Sofort setzen, damit keine Daten vor dem Wechsel auf den Main Actor verloren gehen.
+      session.delegate = delegate
+      Task { @MainActor in NativeWatchConnectivity.shared.adoptMirrored(session) }
+    }
+  }
+
+  /// Ein Reconnect liefert eine neue Sitzung; sie ersetzt die alte.
+  private func adoptMirrored(_ session: HKWorkoutSession) {
+    mirroredSession = session
+  }
+
+  fileprivate func mirroredSessionEnded(_ id: ObjectIdentifier) {
+    guard let mirroredSession, ObjectIdentifier(mirroredSession) == id else { return }
+    self.mirroredSession = nil
   }
 
   // MARK: - Anmeldung

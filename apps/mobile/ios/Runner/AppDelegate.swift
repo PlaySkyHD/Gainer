@@ -15,6 +15,7 @@ import UserNotifications
     let delegate = TimerNotificationDelegate(previousDelegate: center.delegate)
     timerNotificationDelegate = delegate
     center.delegate = delegate
+    NativeWatchConnectivity.shared.observeMirroredWorkouts()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
