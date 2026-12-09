@@ -35,56 +35,42 @@ void main() {
     expect(find.text('18 / 2000'), findsOneWidget);
   });
 
-  testWidgets('input stops at 2000 characters', (tester) async {
+  testWidgets('too long text stays and only blocks sending', (tester) async {
     await _pumpForm(tester, _FakeRepository());
+    await _chooseCategory(tester);
 
     await tester.enterText(_text, 'a' * 2001);
     await tester.pump();
 
     expect(
       tester.widget<CupertinoTextField>(_text).controller!.text,
-      hasLength(2000),
+      hasLength(2001),
     );
-    expect(find.text('2000 / 2000'), findsOneWidget);
-  });
+    expect(find.text('2001 / 2000, bitte kürzen'), findsOneWidget);
+    expect(_sendEnabled(tester), isFalse);
 
-  testWidgets('a full field drops new input instead of cutting the end', (
-    tester,
-  ) async {
-    await _pumpForm(tester, _FakeRepository());
-    final full = '${'a' * 1999}z';
-    await tester.enterText(_text, full);
+    await tester.enterText(_text, 'a' * 2000);
     await tester.pump();
 
-    final controller = tester.widget<CupertinoTextField>(_text).controller!;
-    tester.testTextInput.updateEditingValue(
-      TextEditingValue(
-        text: 'X$full',
-        selection: const TextSelection.collapsed(offset: 1),
-      ),
-    );
-    await tester.pump();
-
-    expect(controller.text, full);
     expect(find.text('2000 / 2000'), findsOneWidget);
+    expect(_sendEnabled(tester), isTrue);
   });
 
   testWidgets('counts an emoji as two like the server', (tester) async {
     await _pumpForm(tester, _FakeRepository());
+    await _chooseCategory(tester);
 
     await tester.enterText(_text, '${'a' * 1999}😀');
     await tester.pump();
 
-    expect(
-      tester.widget<CupertinoTextField>(_text).controller!.text,
-      'a' * 1999,
-    );
-    expect(find.text('1999 / 2000'), findsOneWidget);
+    expect(find.text('2001 / 2000, bitte kürzen'), findsOneWidget);
+    expect(_sendEnabled(tester), isFalse);
 
     await tester.enterText(_text, '${'a' * 1998}😀');
     await tester.pump();
 
     expect(find.text('2000 / 2000'), findsOneWidget);
+    expect(_sendEnabled(tester), isTrue);
   });
 
   testWidgets('sends category, area and text, thanks and returns', (
@@ -407,4 +393,9 @@ class _ScriptedDictation implements DictationPlatform {
 
   DictationState get _state =>
       DictationState(status: status, transcript: transcript);
+}
+
+Future<void> _chooseCategory(WidgetTester tester) async {
+  await tester.tap(find.text('Fehler'));
+  await tester.pump();
 }

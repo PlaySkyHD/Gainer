@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 
 import '../../../data/repositories/feedback/feedback_repository.dart';
 import '../../../data/services/platform/platform_ports.dart';
@@ -68,7 +67,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       !_sending &&
       widget.repository.online &&
       _category != null &&
-      _text.text.trim().isNotEmpty;
+      _text.text.trim().isNotEmpty &&
+      _text.text.length <= feedbackMaxLength;
 
   Future<void> _send() async {
     if (_sending) return;
@@ -248,7 +248,6 @@ class _FeedbackTextInput extends StatelessWidget {
             placeholder: feedbackPlaceholder,
             minLines: 4,
             maxLines: 12,
-            inputFormatters: const [_Utf16LengthLimit(feedbackMaxLength)],
             keyboardType: TextInputType.multiline,
             padding: const EdgeInsets.only(
               top: GainerSpacing.xs,
@@ -307,13 +306,20 @@ class _CounterAndDictation extends StatelessWidget {
         ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
+            // Wie der Server in UTF-16-Einheiten; ein Emoji zählt meist
+            // doppelt. Zu langer Text bleibt stehen, nur Senden ist gesperrt.
             final count = controller.text.length;
+            final tooLong = count > feedbackMaxLength;
             return Text(
-              '$count / $feedbackMaxLength',
+              tooLong
+                  ? '$count / $feedbackMaxLength, bitte kürzen'
+                  : '$count / $feedbackMaxLength',
               key: const ValueKey('feedback-counter'),
-              semanticsLabel: '$count von $feedbackMaxLength Zeichen',
+              semanticsLabel: tooLong
+                  ? '$count von $feedbackMaxLength Zeichen, bitte kürzen'
+                  : '$count von $feedbackMaxLength Zeichen',
               style: GainerTypography.footnote.copyWith(
-                color: colors.secondaryText,
+                color: tooLong ? colors.destructive : colors.secondaryText,
               ),
             );
           },
@@ -356,34 +362,6 @@ class _Hint extends StatelessWidget {
       child: Text(
         message,
         style: GainerTypography.footnote.copyWith(color: colors.secondaryText),
-      ),
-    );
-  }
-}
-
-/// Begrenzt die Eingabe wie der Server auf UTF-16-Einheiten; Flutters
-/// `maxLength` zählt Grapheme und ließe zu lange Texte mit Emoji durch.
-class _Utf16LengthLimit extends TextInputFormatter {
-  const _Utf16LengthLimit(this.limit);
-
-  final int limit;
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    if (newValue.text.length <= limit) return newValue;
-    // Wie Flutters `maxLength`: Ein volles Feld verwirft weitere Eingaben,
-    // statt das Textende abzuschneiden.
-    if (oldValue.text.length >= limit) return oldValue;
-    final text = limitUtf16Length(newValue.text, limit);
-    final selection = newValue.selection;
-    return TextEditingValue(
-      text: text,
-      selection: selection.copyWith(
-        baseOffset: selection.baseOffset.clamp(0, text.length),
-        extentOffset: selection.extentOffset.clamp(0, text.length),
       ),
     );
   }
