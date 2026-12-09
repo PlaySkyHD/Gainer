@@ -2323,7 +2323,7 @@ void _healthWeightTests() {
 
       await controller.logout();
 
-      expect(await weight.onPullCompleted(), 0);
+      expect(await weight.onPullCompleted(weight.foregroundPhase), 0);
       expect(await weight.run(), 0);
       expect(health.bodyMassReads, hasLength(reads));
     } finally {

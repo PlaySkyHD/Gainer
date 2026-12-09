@@ -199,8 +199,9 @@ void main() {
 
   /// Wie `AccountScope`: nach einem vollständigen Pull die Übernahme melden.
   Future<SyncRunReport> synchronize(DateTime now) async {
+    final phase = weight.foregroundPhase;
     final report = await sync.synchronize(now: now);
-    if (report.pullCompleted) await weight.onPullCompleted();
+    if (report.pullCompleted) await weight.onPullCompleted(phase);
     return report;
   }
 

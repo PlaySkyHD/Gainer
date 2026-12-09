@@ -237,7 +237,7 @@ Future<void> markWeightPulled(
 ) async {
   final samples = health.bodyMass;
   health.bodyMass = const [];
-  await sync.onPullCompleted();
+  await sync.onPullCompleted(sync.foregroundPhase);
   health
     ..bodyMass = samples
     ..bodyMassReads.clear();
