@@ -566,6 +566,17 @@ Mit „Trainings automatisch sichern“ (standardmäßig an) MUST die App eigene
 - **WHEN** der Nutzer sie in Gainer löscht
 - **THEN** löscht die App Gainers Workout mit dessen Sync-Identifier samt zugeordneten Proben aus Apple Health
 
+#### Scenario: Einheit nach gescheitertem Export löschen
+- **GIVEN** ein Export einer Einheit scheiterte, nachdem Apple Health Workout oder Proben schon gespeichert haben kann
+- **WHEN** der Nutzer die Einheit in Gainer löscht
+- **THEN** löscht die App über die im Ledger vermerkte Kennung Gainers Workout und alle Gainer-Proben dieser Einheit, auch solche ohne Workout
+- **AND** scheitert das, bleibt die Löschung wiederholbar
+
+#### Scenario: Zurückgenommene Änderung nach gescheitertem Export
+- **GIVEN** eine exportierte Einheit, deren geänderte Fassung Apple Health beim gescheiterten Export schon mit höherer Version erhalten haben kann
+- **WHEN** der Nutzer die Änderung zurücknimmt
+- **THEN** exportiert die App die Einheit mit einer Version über der versuchten, damit Apple Health die zurückgenommenen Inhalte erhält statt „schon vorhanden“ zu melden
+
 #### Scenario: Importierte Einheit
 - **GIVEN** eine aus Apple Health importierte Einheit (Quelle `healthKit`)
 - **WHEN** ein automatischer Lauf stattfindet
