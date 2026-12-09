@@ -47,11 +47,14 @@ import '../../services/local/local_database.dart';
 import '../../services/local/pending_handover_secret_store.dart';
 import '../../services/native/native_feature_lifecycle_coordinator.dart';
 import '../../services/native/training_live_activity_coordinator.dart';
+import '../../services/native/watch_session_coordinator.dart';
 import '../../services/platform/health_activity_platform.dart';
 import '../../services/platform/pigeon_external_url_platform.dart';
 import '../../services/platform/pigeon_health_activity_platform.dart';
 import '../../services/platform/pigeon_native_features_platform.dart';
+import '../../services/platform/pigeon_watch_platform.dart';
 import '../../services/platform/platform_ports.dart';
+import '../../services/platform/watch_platform.dart';
 import '../platform/pigeon_passkey_platform.dart';
 import '../platform/pigeon_pending_handover_secret_store.dart';
 import '../platform/pigeon_secure_session_platform.dart';
@@ -133,6 +136,7 @@ class MobileAuthController extends ChangeNotifier
     DictationPlatform? dictation,
     HealthActivityPlatform? healthActivity,
     ExternalUrlPlatform? externalUrls,
+    WatchPlatform? watch,
     Future<LocalDatabase> Function(String accountId)? accountDatabaseFactory,
     Future<LocalDatabase> Function()? installationDatabaseFactory,
     Future<void> Function(String accountId)? accountDatabaseDeleter,
@@ -155,6 +159,12 @@ class MobileAuthController extends ChangeNotifier
                ? PigeonHealthActivityPlatform()
                : null),
        externalUrls = externalUrls ?? PigeonExternalUrlPlatform(),
+       // Die Apple Watch gibt es nur mit iOS; Tests laufen ohne Uhr.
+       watch =
+           watch ??
+           (defaultTargetPlatform == TargetPlatform.iOS
+               ? PigeonWatchPlatform()
+               : null),
        accountDatabaseFactory =
            accountDatabaseFactory ?? LocalDatabase.openForAccount,
        installationDatabaseFactory =
@@ -179,6 +189,9 @@ class MobileAuthController extends ChangeNotifier
 
   /// Öffnet externe Seiten wie die Datenschutzerklärung.
   final ExternalUrlPlatform externalUrls;
+
+  /// Gainer-Watch-App und HRV der Apple Watch; null schaltet die Uhr ab.
+  final WatchPlatform? watch;
   final Future<LocalDatabase> Function(String accountId) accountDatabaseFactory;
   final Future<LocalDatabase> Function() installationDatabaseFactory;
 
@@ -746,6 +759,48 @@ class MobileAuthController extends ChangeNotifier
     }
   }
 
+  /// Die Uhr spiegelt erst, wenn Cardio-Entwurf und Training gelesen sind.
+  void _activateWatchWhenLoaded(
+    AccountScope scope,
+    int generation,
+    Future<void> workoutLoaded,
+  ) {
+    final watchSession = scope.watchSession;
+    if (watchSession == null) return;
+    unawaited(
+      Future.wait([scope.cardioSession.restored, workoutLoaded])
+          .whenComplete(() {
+            if (identical(account, scope) && _sessionGeneration == generation) {
+              watchSession.activate();
+            }
+          }),
+    );
+  }
+
+  /// Spiegelt Cardio, Training und Ruhemessung auf der Apple Watch; null ohne
+  /// Watch-Unterstützung.
+  WatchSessionCoordinator? _watchSession({
+    required CardioRepository cardio,
+    required CardioSessionController cardioSession,
+    required ActiveWorkoutController activeWorkout,
+    required TrainingLogRepository training,
+    required bool Function() isActive,
+  }) {
+    final platform = watch;
+    if (platform == null) return null;
+    return WatchSessionCoordinator(
+      platform: platform,
+      cardio: cardioSession,
+      activeWorkout: activeWorkout,
+      training: training,
+      heartRate: nativeFeatures,
+      readZones: () async => (await cardio.preferences.read()).zones,
+      isSessionActive: isActive,
+      openCardio: shell.requestOpenCardio,
+      openWorkout: shell.requestOpenWorkout,
+    );
+  }
+
   /// Automatischer Import aus Apple Health; null ohne Apple Health.
   HealthActivityImporter? _healthImporter({
     required LocalSyncStore store,
@@ -912,6 +967,7 @@ class MobileAuthController extends ChangeNotifier
       platform: nativeFeatures,
       notifications: nativeFeatures,
       trainingPreferences: training.preferences,
+      watchPlatform: watch,
     )..openSettings = nativeFeatures.openSettings;
     final cardioHealth = CardioHealthExporter(
       store: store,
@@ -1015,6 +1071,14 @@ class MobileAuthController extends ChangeNotifier
         isSessionActive: () =>
             identical(account, nextScope) && _sessionGeneration == generation,
       ),
+      watchSession: _watchSession(
+        cardio: cardio,
+        cardioSession: cardioSession,
+        activeWorkout: activeWorkout,
+        training: training,
+        isActive: () =>
+            identical(account, nextScope) && _sessionGeneration == generation,
+      ),
       nativeLifecycle: NativeFeatureLifecycleCoordinator(
         installationDatabase: installDb,
         body: bodyViewModel,
@@ -1042,11 +1106,11 @@ class MobileAuthController extends ChangeNotifier
       }),
     );
     unawaited(nextScope.cardioSession.load());
+    final workoutLoaded = nextScope.activeWorkout.load();
     unawaited(
-      nextScope.activeWorkout.load().whenComplete(
-        nextScope.trainingLiveActivity.activate,
-      ),
+      workoutLoaded.whenComplete(nextScope.trainingLiveActivity.activate),
     );
+    _activateWatchWhenLoaded(nextScope, generation, workoutLoaded);
     state = online
         ? MobileAuthState.signedIn
         : MobileAuthState.offlineKnownUser;
@@ -1312,6 +1376,7 @@ class AccountScope {
     required this.nativeLifecycle,
     required this.trainingLiveActivity,
     this.healthImport,
+    this.watchSession,
   }) {
     _syncStatusTracker = SyncStatusTracker(store: store);
     syncStatusLoaded = _syncStatusTracker.load();
@@ -1374,6 +1439,9 @@ class AccountScope {
 
   /// Automatischer Import aus Apple Health; null ohne Apple Health.
   final HealthActivityImporter? healthImport;
+
+  /// Apple Watch der laufenden Einheit; null ohne Watch-Unterstützung.
+  final WatchSessionCoordinator? watchSession;
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
   late final StreamSubscription<LocalMutation> _localCommitSubscription;
   late final SyncStatusTracker _syncStatusTracker;
@@ -1471,6 +1539,7 @@ class AccountScope {
     _syncStatusTracker.dispose();
     await trainingLiveActivity.dispose();
     await healthImport?.dispose();
+    await watchSession?.dispose();
     await cardioSession.close();
     cardioSession.dispose();
     activeWorkout.dispose();

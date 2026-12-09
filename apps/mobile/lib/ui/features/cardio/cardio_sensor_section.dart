@@ -1,12 +1,15 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../data/services/platform/watch_platform.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'cardio_format.dart';
 import 'cardio_session_controller.dart';
 
-/// Gruppe „Gurt“: gemerkter Gurt, Suche, Treffer und Bluetooth-Probleme. Der
+/// Gruppe „Gurt“: gemerkter Gurt, Suche, Treffer und Bluetooth-Probleme. Mit
+/// Watch-Unterstützung heißt sie „Pulsquelle“ und bietet die Apple Watch an,
+/// wenn eine gekoppelt und die Gainer-Watch-App installiert ist. Der
 /// Aufrufer sorgt dafür, dass der Controller den Status liest
 /// (`session.watch()`), und baut das Widget bei dessen Änderungen neu auf.
 class CardioSensorSection extends StatefulWidget {
@@ -52,25 +55,65 @@ class _CardioSensorSectionState extends State<CardioSensorSection> {
     });
   }
 
+  Future<void> _connectWatch() async {
+    final ok = await _session.connectWatch();
+    if (!mounted) return;
+    setState(() {
+      if (ok) {
+        _error = null;
+        widget.onConnected?.call(
+          const HeartRateSensor(
+            id: appleWatchSensorId,
+            name: appleWatchSensorName,
+            isConnected: false,
+          ),
+        );
+      } else {
+        _error = 'Die Apple Watch konnte nicht gewählt werden.';
+      }
+    });
+  }
+
+  /// Ohne Quelle: Hinweis des Aufrufers, mit Watch-Unterstützung ohne bereite
+  /// Uhr zusätzlich die Voraussetzung für die Apple Watch.
+  String? _footer(CardioSessionController session, String? name) {
+    if (name != null) return null;
+    if (session.watchPlatform == null || session.watchAvailability.isReady) {
+      return widget.footerWithoutSensor;
+    }
+    return '${widget.footerWithoutSensor} Die Apple Watch steht zur Wahl, '
+        'wenn sie gekoppelt und die Gainer-App darauf installiert ist.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final session = _session;
     final problem = session.bluetoothProblem;
     final name = session.sensorName;
+    final offerWatch = session.watchAvailability.isReady && !session.usesWatch;
     return GainerGroupedSection(
-      header: 'Gurt',
-      footer: name == null ? widget.footerWithoutSensor : null,
+      header: session.watchPlatform == null ? 'Gurt' : 'Pulsquelle',
+      footer: _footer(session, name),
       children: [
         if (problem != null) _problemBlock(session, problem),
         if (name != null)
           GainerListRow(
             title: name,
-            subtitle: cardioSensorStatus(
-              session.connectionState,
-              batteryPercent: session.batteryPercent,
-            ),
+            subtitle: session.usesWatch
+                ? cardioWatchStatus(session.connectionState)
+                : cardioSensorStatus(
+                    session.connectionState,
+                    batteryPercent: session.batteryPercent,
+                  ),
             leadingIcon: CupertinoIcons.heart_fill,
+          ),
+        if (offerWatch)
+          GainerListRow(
+            key: const ValueKey('cardio-sensor-apple-watch'),
+            title: appleWatchSensorName,
+            leadingIcon: CupertinoIcons.clock,
+            onTap: _connectWatch,
           ),
         if (problem == null) ..._scanRows(colors, session, name),
       ],
@@ -118,7 +161,9 @@ class _CardioSensorSectionState extends State<CardioSensorSection> {
     return [
       GainerListRow(
         key: const ValueKey('cardio-scan'),
-        title: name == null ? 'Gurt suchen' : 'Anderen Gurt suchen',
+        title: name == null || session.usesWatch
+            ? 'Gurt suchen'
+            : 'Anderen Gurt suchen',
         leadingIcon: CupertinoIcons.search,
         trailing: session.isScanning
             ? const CupertinoActivityIndicator()

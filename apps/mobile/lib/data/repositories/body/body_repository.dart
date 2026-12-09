@@ -210,10 +210,13 @@ class BodyRepository {
   /// Check-in ein Gewicht: Die Werte werden lokal als „wartender Wert“
   /// gemerkt und beim nächsten Speichern des Check-ins dieses Tages
   /// mitgeschrieben ([saveCheckIn], [flushPendingResting]).
+  ///
+  /// Ohne [restingHrvMs] (Ruhemessung mit der Apple Watch ohne SDNN-Wert)
+  /// bleibt eine vorhandene HRV des Tages unverändert.
   Future<RestingMeasurementStatus> recordRestingMeasurement({
     required String localDate,
     required int restingHeartRateBpm,
-    required int restingHrvMs,
+    int? restingHrvMs,
   }) async {
     validateDailyCheckIn(
       DailyCheckInInput(
@@ -238,7 +241,7 @@ class BodyRepository {
         final pending = await _readPending();
         pending[localDate] = (
           heartRate: restingHeartRateBpm,
-          hrv: restingHrvMs,
+          hrv: restingHrvMs ?? pending[localDate]?.hrv,
         );
         await _writePending(pending);
         return RestingMeasurementStatus.pending;

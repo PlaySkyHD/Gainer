@@ -5,10 +5,24 @@ import 'package:flutter/widgets.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../data/services/platform/watch_platform.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
+
+/// Ergebnis von „Beenden“ auf der Apple Watch.
+enum CardioWatchEndResult {
+  /// Die Einheit ist gespeichert; die Erholung läuft ggf.
+  saved,
+
+  /// Kürzer als [CardioSessionController.minimumSaveDuration]: Die
+  /// Live-Ansicht stellt die übliche Frage.
+  askOnPhone,
+
+  /// Keine laufende Einheit mit dieser Session-ID.
+  ignored,
+}
 
 /// Beim Beenden war die Einheit schon gespeichert und ist inzwischen gelöscht.
 /// Der Entwurf ist aufgeräumt; es wird nichts gespeichert und keine Erholung
@@ -67,6 +81,7 @@ class CardioSessionController extends ChangeNotifier {
     this.signalTimeout = const Duration(seconds: 10),
     this.scanDuration = const Duration(seconds: 5),
     this.autoPoll = true,
+    this.watchPlatform,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
     final state = WidgetsBinding.instance.lifecycleState;
@@ -77,6 +92,9 @@ class CardioSessionController extends ChangeNotifier {
   /// Alarmverzögerung und Wiederholung der nativen Zonenlogik.
   static const graceSeconds = 15;
   static const repeatSeconds = 60;
+
+  /// Unter dieser Dauer fragt die App, ob die Einheit verworfen werden soll.
+  static const minimumSaveDuration = Duration(seconds: 60);
 
   final CardioRepository repository;
   final HeartRatePlatform platform;
@@ -98,6 +116,16 @@ class CardioSessionController extends ChangeNotifier {
 
   /// Zyklische Abfrage; Tests schalten sie aus und rufen [poll] selbst auf.
   final bool autoPoll;
+
+  /// Apple Watch als Pulsquelle; null ohne Watch-Unterstützung (nur Gurt).
+  final WatchPlatform? watchPlatform;
+
+  /// Ruhemessung mit der Uhr; setzt der Watch-Coordinator des Kontos.
+  WatchMeasurementLink? watchMeasurement;
+  WatchAvailability _watchAvailability = WatchAvailability.none;
+
+  /// „Beenden“ der Uhr bei einer kurzen Einheit wartet auf die Live-Ansicht.
+  bool _finishRequested = false;
 
   AppLifecycleListener? _lifecycle;
   bool _foreground = true;
@@ -249,6 +277,60 @@ class CardioSessionController extends ChangeNotifier {
   String? get sensorId => _status.sensorId ?? _active?.sensorId;
   String? get sensorName => _status.sensorName ?? _active?.sensorName;
   int? get batteryPercent => _status.batteryPercent;
+
+  /// Ob die Apple Watch die gemerkte Pulsquelle ist.
+  bool get usesWatch => sensorId == appleWatchSensorId;
+
+  /// Zuletzt gelesene Verfügbarkeit der Apple Watch.
+  WatchAvailability get watchAvailability => _watchAvailability;
+
+  /// Liest, ob eine Uhr gekoppelt und die Watch-App installiert ist. Fehler
+  /// gelten als „keine Uhr“.
+  Future<void> refreshWatchAvailability() async {
+    final platform = watchPlatform;
+    if (platform == null) return;
+    WatchAvailability next;
+    try {
+      next = await platform.readAvailability();
+    } on Object {
+      next = WatchAvailability.none;
+    }
+    if (_disposed) return;
+    final changed =
+        next.isReady != _watchAvailability.isReady ||
+        next.supported != _watchAvailability.supported;
+    _watchAvailability = next;
+    if (changed) notifyListeners();
+  }
+
+  /// Wählt die Apple Watch als Pulsquelle.
+  Future<bool> connectWatch() => connect(appleWatchSensorId);
+
+  /// „Beenden“ von der Uhr für die Einheit [sessionId]: ab
+  /// [minimumSaveDuration] speichern ohne Nachfrage, darunter wartet die
+  /// Anfrage auf die Live-Ansicht ([takeFinishRequest]). Eine andere
+  /// Session-ID ändert nichts. Fehler beim Speichern reicht der Aufruf weiter.
+  Future<CardioWatchEndResult> endFromWatch(String sessionId) async {
+    final draft = _active;
+    if (draft == null || draft.sessionId != sessionId) {
+      return CardioWatchEndResult.ignored;
+    }
+    if (elapsed >= minimumSaveDuration) {
+      await finish();
+      return CardioWatchEndResult.saved;
+    }
+    _finishRequested = true;
+    notifyListeners();
+    return CardioWatchEndResult.askOnPhone;
+  }
+
+  /// True einmal nach „Beenden“ der Uhr bei einer kurzen Einheit; die
+  /// Live-Ansicht stellt dann die übliche Frage.
+  bool takeFinishRequest() {
+    final requested = _finishRequested && _active != null;
+    _finishRequested = false;
+    return requested;
+  }
 
   /// Zeit seit Start der laufenden Einheit.
   Duration get elapsed {
@@ -774,6 +856,7 @@ class CardioSessionController extends ChangeNotifier {
   /// (HRV-Messung über dem Start-Sheet) beim Schließen den ersten nicht stoppt.
   Future<void> watch() async {
     _watchers++;
+    unawaited(refreshWatchAvailability());
     await refreshStatus();
     _syncTimer();
   }

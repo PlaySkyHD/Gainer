@@ -28,6 +28,7 @@ import 'set_row.dart';
 import 'warmup_settings_sheet.dart';
 import 'workout_block_card.dart';
 import 'workout_elapsed_text.dart';
+import 'workout_heart_rate_text.dart';
 import 'workout_menu_sheet.dart';
 import 'workout_metadata_card.dart';
 import 'workout_summary_screen.dart';
@@ -135,7 +136,29 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_rememberOffset);
-    _viewModel.load().then((_) => _restorePosition());
+    _viewModel.load().then((_) {
+      _attachScreenLink();
+      return _restorePosition();
+    });
+  }
+
+  /// Befehle der Apple Watch für dieses Training.
+  late final WorkoutScreenLink _screenLink = WorkoutScreenLink(
+    workoutId: widget.workoutId,
+    applyPreviousValues: _viewModel.applyPreviousValues,
+    finish: _finish,
+  );
+
+  /// Nach dem Laden für Befehle der Uhr anmelden. Wartet „Beenden“ der Uhr,
+  /// fragt der Screen jetzt wie beim Tipp auf „Beenden“.
+  void _attachScreenLink() {
+    if (!mounted || !(_viewModel.workout?.isActive ?? false)) return;
+    widget.activeWorkout.attachScreen(_screenLink);
+    if (widget.activeWorkout.takeFinishRequest(widget.workoutId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_finish());
+      });
+    }
   }
 
   /// Merkt die Position laufend: Beim Verwerfen des Screens hängt die Liste
@@ -389,6 +412,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
             block.workoutExerciseId,
       });
     }
+    widget.activeWorkout.detachScreen(_screenLink);
     WidgetsBinding.instance.removeObserver(this);
     _observedTimer?.removeListener(_onTimerChanged);
     _scroll.dispose();
@@ -680,6 +704,24 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// die Trainingszeit in `timer` (Mono); rechts die Gruppe Timer und „…“
   /// und die tonale Kopftaste „Beenden“. Ein beendetes Training zeigt X,
   /// Titel und Datum.
+  /// Laufzeit und, mit verbundener Pulsquelle, der aktuelle Puls.
+  Widget _elapsedWithHeartRate(Workout workout) {
+    final elapsed = WorkoutElapsedText(
+      startedAtUtc: workout.startedAtUtc,
+      now: widget.repository.nowUtc,
+    );
+    final heartRate = widget.activeWorkout.cardio?.session.platform;
+    if (heartRate == null) return elapsed;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        elapsed,
+        const SizedBox(width: GainerSpacing.s),
+        WorkoutHeartRateText(platform: heartRate),
+      ],
+    );
+  }
+
   Widget _header(Workout? workout) {
     final active = workout?.isActive ?? false;
     final timer = workout == null ? null : _restTimerFor(workout);
@@ -703,10 +745,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       title: _titleInContent(workout) ? null : workout?.title ?? '',
       subtitle: switch (workout) {
         null => null,
-        final workout when workout.isActive => WorkoutElapsedText(
-          startedAtUtc: workout.startedAtUtc,
-          now: widget.repository.nowUtc,
-        ),
+        final workout when workout.isActive => _elapsedWithHeartRate(workout),
         // Datumsregel: mit Wochentag („Do., 15. Okt.“).
         final workout => Text(
           formatGermanWeekdayDate(

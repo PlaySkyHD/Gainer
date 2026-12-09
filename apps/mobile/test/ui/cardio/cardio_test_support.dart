@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -52,6 +53,10 @@ class FakeHeartRate implements HeartRatePlatform {
   var disconnects = 0;
   BluetoothProblem? problem;
   bool hasSensor = true;
+
+  /// Gemerkte Pulsquelle; `apple-watch` wie die Uhr.
+  String sensorId = 'sensor-1';
+  String sensorName = 'Polar H10';
   HeartRateConnectionState connection = HeartRateConnectionState.connected;
   int? latestBpm;
   DateTime? latestAt;
@@ -72,8 +77,8 @@ class FakeHeartRate implements HeartRatePlatform {
     return HeartRateStatus(
       bluetoothState: HeartRateBluetoothState.poweredOn,
       connectionState: connection,
-      sensorId: hasSensor ? 'sensor-1' : null,
-      sensorName: hasSensor ? 'Polar H10' : null,
+      sensorId: hasSensor ? sensorId : null,
+      sensorName: hasSensor ? sensorName : null,
       batteryPercent: 80,
       latestBpm: latestBpm,
       latestAtUtc: latestAt,
@@ -263,6 +268,7 @@ class CardioHarness {
   static Future<CardioHarness> create({
     DateTime? now,
     bool personalData = false,
+    WatchPlatform? watch,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(database: database, accountId: accountId);
@@ -285,6 +291,7 @@ class CardioHarness {
       trainingPreferences: TrainingPreferences(store: store),
       autoPoll: false,
       clock: () => clock.value,
+      watchPlatform: watch,
     );
     return CardioHarness._(
       database,

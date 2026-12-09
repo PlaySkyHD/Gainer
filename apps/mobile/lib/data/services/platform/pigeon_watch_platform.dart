@@ -1,0 +1,109 @@
+import 'dart:async';
+
+import 'generated/mobile_platform_api.dart';
+import 'watch_platform.dart';
+
+/// [WatchPlatform] über Pigeon. Die Rückmeldung neuer Befehle meldet sich
+/// erst beim ersten Zuhörer an.
+class PigeonWatchPlatform implements WatchPlatform, MobileWatchFlutterApi {
+  PigeonWatchPlatform({MobilePlatformApi? api})
+    : _api = api ?? MobilePlatformApi();
+
+  final MobilePlatformApi _api;
+  late final StreamController<void> _commands = StreamController.broadcast(
+    onListen: () => MobileWatchFlutterApi.setUp(this),
+  );
+
+  @override
+  Stream<void> get commandsAvailable => _commands.stream;
+
+  @override
+  Future<void> watchCommandsAvailable() async => _commands.add(null);
+
+  @override
+  Future<WatchAvailability> readAvailability() async {
+    final value = await _api.readWatchAvailability();
+    return WatchAvailability(
+      supported: value.supported,
+      paired: value.paired,
+      appInstalled: value.appInstalled,
+      reachable: value.reachable,
+    );
+  }
+
+  @override
+  Future<bool> startWorkout(WatchWorkoutKind kind, {String? activityType}) =>
+      _api.startWatchWorkout(kind.name, activityType);
+
+  @override
+  Future<void> updateState(WatchState state) =>
+      _api.updateWatchState(platformWatchState(state));
+
+  @override
+  Future<List<WatchCommand>> takeCommands() async => [
+    for (final command in await _api.takeWatchCommands())
+      ?watchCommandFrom(command),
+  ];
+
+  @override
+  Future<void> requestHeartRateVariabilityAuthorization() async {
+    await _api.requestHeartRateVariabilityAuthorization();
+  }
+
+  @override
+  Future<HeartRateVariabilityReading?> readLatestHeartRateVariability({
+    required DateTime since,
+  }) async {
+    final value = await _api.readLatestHeartRateVariability(
+      since.toUtc().millisecondsSinceEpoch,
+    );
+    if (value == null) return null;
+    return HeartRateVariabilityReading(
+      sdnnMs: value.sdnnMs,
+      endedAtUtc: DateTime.fromMillisecondsSinceEpoch(
+        value.endedAtUtcEpochMilliseconds,
+        isUtc: true,
+      ),
+    );
+  }
+}
+
+/// Zustand im Pigeon-Format.
+PlatformWatchState platformWatchState(WatchState state) => PlatformWatchState(
+  kind: state.kind.name,
+  sessionId: state.sessionId,
+  title: state.title,
+  startedAtUtcEpochMilliseconds: state.startedAtUtc
+      ?.toUtc()
+      .millisecondsSinceEpoch,
+  zones: [
+    for (final zone in state.zones)
+      PlatformWatchZone(
+        number: zone.number,
+        lowerBpm: zone.lowerBpm,
+        upperBpm: zone.upperBpm,
+      ),
+  ],
+  exerciseName: state.set?.exerciseName,
+  setLabel: state.set?.setLabel,
+  targetText: state.set?.targetText,
+  setId: state.set?.setId,
+  canCompleteSet: state.set?.canComplete ?? false,
+  restEndsAtUtcEpochMilliseconds: state.rest?.endsAtUtc
+      ?.toUtc()
+      .millisecondsSinceEpoch,
+  restRemainingSeconds: state.rest?.pausedRemainingSeconds,
+);
+
+/// Befehl aus dem Pigeon-Format; null bei unbekannter Art oder leerer ID.
+WatchCommand? watchCommandFrom(PlatformWatchCommand command) {
+  final type = WatchCommandType.values
+      .where((value) => value.name == command.type)
+      .firstOrNull;
+  if (type == null || command.sessionId.isEmpty) return null;
+  return WatchCommand(
+    type: type,
+    sessionId: command.sessionId,
+    setId: command.setId,
+  );
+}

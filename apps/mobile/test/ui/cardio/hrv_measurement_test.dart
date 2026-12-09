@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
+import 'package:gainer_mobile/domain/models/cardio/resting_measurement.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/hrv_measurement_controller.dart';
@@ -554,4 +556,138 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('Apple Watch', () {
+    late _FakeMeasurementLink link;
+
+    setUp(() async {
+      link = _FakeMeasurementLink();
+      harness.platform
+        ..sensorId = appleWatchSensorId
+        ..sensorName = appleWatchSensorName
+        ..connection = HeartRateConnectionState.idle;
+      harness.controller.watchMeasurement = link;
+      await harness.controller.refreshStatus();
+    });
+
+    /// Live-Puls der Uhr: ein Wert je Sekunde, ohne RR-Intervalle.
+    List<CardioSample> watchSamples(int seconds) => [
+      for (var i = 1; i <= seconds; i++)
+        CardioSample(
+          sequence: i,
+          atUtc: t0.toUtc().add(Duration(seconds: i)),
+          bpm: 57 + (i % 3),
+        ),
+    ];
+
+    Future<void> measure() async {
+      await controller.start();
+      harness.platform.samples.addAll(watchSamples(160));
+      await advance(const Duration(seconds: 160));
+    }
+
+    Future<void> todaysCheckIn({int? restingHrvMs}) => body.saveCheckIn(
+      DailyCheckInInput(
+        localDate: '2026-10-19',
+        weightKg: 71,
+        caloriesKcal: null,
+        proteinGrams: null,
+        carbohydrateGrams: null,
+        fatGrams: null,
+        steps: null,
+        sleepMinutes: null,
+        restingHrvMs: restingHrvMs,
+      ),
+    );
+
+    test('Ruhepuls und SDNN der Uhr landen im Check-in', () async {
+      expect(controller.usesWatch, isTrue);
+      // Die Uhr verbindet sich erst mit der Messung.
+      expect(controller.blockedReason, isNull);
+      await todaysCheckIn();
+      link.sdnnMs = 48;
+
+      await measure();
+
+      expect(link.begun, ['hrv-1']);
+      expect(link.ended, ['hrv-1']);
+      final result = controller.result!;
+      expect(result.method, RestingHrvMethod.sdnn);
+      expect(result.restingHeartRateBpm, 58);
+      expect(result.sdnnMs, 48);
+      expect(result.hrvMs, 48);
+      expect(result.isStorable, isTrue);
+      expect(await controller.save(), isTrue);
+      final value = (await body.read()).checkIns.single.value;
+      expect((value.restingHeartRateBpm, value.restingHrvMs), (58, 48));
+    });
+
+    test('ohne SDNN speichert nur den Ruhepuls', () async {
+      await todaysCheckIn(restingHrvMs: 35);
+
+      await measure();
+
+      final result = controller.result!;
+      expect(result.sdnnMs, isNull);
+      expect(result.hrvMs, isNull);
+      expect(result.isStorable, isTrue);
+      expect(await controller.save(), isTrue);
+      final value = (await body.read()).checkIns.single.value;
+      expect((value.restingHeartRateBpm, value.restingHrvMs), (58, 35));
+    });
+
+    test('ein Fehler beim Lesen von SDNN zählt als kein Wert', () async {
+      link.failure = StateError('Health nicht verfügbar');
+      await measure();
+      expect(controller.result!.sdnnMs, isNull);
+      expect(controller.result!.restingHeartRateBpm, 58);
+    });
+
+    testWidgets('Ergebnis nennt SDNN der Apple Watch mit Hinweis', (
+      tester,
+    ) async {
+      link.sdnnMs = 48;
+      phoneSize(tester, height: 1400);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: HrvMeasurementScreen(
+            feature: feature(),
+            controller: controller,
+          ),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('hrv-start')));
+      await pumpUi(tester);
+      harness.platform.samples.addAll(watchSamples(160));
+      harness.now = t0.toUtc().add(const Duration(seconds: 160));
+      await tester.runAsync(controller.poll);
+      await pumpUi(tester);
+
+      expect(find.text('HRV (SDNN, Apple Watch)'), findsOneWidget);
+      expect(find.text('48 ms'), findsOneWidget);
+      expect(find.text('HRV (RMSSD)'), findsNothing);
+      expect(find.textContaining('nicht direkt vergleichbar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+class _FakeMeasurementLink implements WatchMeasurementLink {
+  final begun = <String>[];
+  final ended = <String>[];
+  int? sdnnMs;
+  Object? failure;
+
+  @override
+  Future<void> beginMeasurement(String sessionId) async => begun.add(sessionId);
+
+  @override
+  void endMeasurement(String sessionId) => ended.add(sessionId);
+
+  @override
+  Future<int?> readRecentSdnnMs() async {
+    if (failure != null) throw failure!;
+    return sdnnMs;
+  }
 }

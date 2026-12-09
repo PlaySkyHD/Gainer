@@ -198,6 +198,15 @@ String cardioSensorStatus(
       : '$connection · Akku $batteryPercent\u00A0%';
 }
 
+/// Status der Apple Watch als Pulsquelle. Sie liefert erst, wenn eine
+/// Einheit die Watch-App gestartet hat.
+String cardioWatchStatus(HeartRateConnectionState state) => switch (state) {
+  HeartRateConnectionState.connected => 'Verbunden',
+  HeartRateConnectionState.connecting ||
+  HeartRateConnectionState.reconnecting => 'Verbinde …',
+  HeartRateConnectionState.idle => 'Startet mit der Einheit',
+};
+
 /// Dauer einer Phase nach [formatClockDuration]: „10:00“, ab einer Stunde
 /// „1:05:00“.
 String formatPhaseDuration(int seconds) =>
