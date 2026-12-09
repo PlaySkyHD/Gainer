@@ -332,7 +332,7 @@ Die App MUST auf ausdrückliche Anfrage Gewichtsproben des gewählten Zeitraums 
 
 ### Requirement: Expliziter idempotenter Workout-Export
 
-Die App MUST ausschließlich eigene abgeschlossene Workouts nach ausdrücklicher Bestätigung nach Apple Health exportieren. Sie MUST Beginn, Ende und Trainingsart korrekt abbilden, unbekannte Energie-/Pulswerte weglassen und wiederholte Exportversuche anhand einer stabilen Zuordnung ohne Duplikate behandeln. Health-Ausfall DARF Gainer-Speichern oder Sync nicht zurückrollen. Exportierte Health-Einträge DÜRFEN durch Kontoabmeldung nicht pauschal gelöscht werden.
+Die App MUST nur eigene abgeschlossene Workouts nach Apple Health exportieren, nach Bestätigung oder per automatischem Sichern. Sie MUST Beginn, Ende und Trainingsart korrekt abbilden, unbekannte Energie-/Pulswerte weglassen und Wiederholungen über eine stabile Zuordnung ohne Duplikate behandeln. Health-Ausfall DARF Speichern oder Sync nicht zurückrollen; Abmelden DARF exportierte Einträge nicht pauschal löschen.
 
 #### Scenario: Export verliert lokale Bestätigung
 - **GIVEN** ein Workout wurde nach Health geschrieben, aber die App endet vor lokaler Bestätigung
@@ -818,3 +818,39 @@ Die App SHALL im Sheet „Halbwertszeit“ eine Taste „Schätzen“ anbieten, 
 #### Scenario: Abbrechen
 - **WHEN** der Nutzer nach beiden Antworten „Abbrechen“ tippt oder das Sheet wegwischt
 - **THEN** bleiben Profil und −/+-Wert unverändert
+
+### Requirement: Krafttrainings automatisch in Apple Health sichern
+
+Mit dem Schalter „Trainings automatisch sichern“ (Mehr → Apple Health, je Installation, standardmäßig an) MUST die App eigene Krafttrainings nach Serverbestätigung ohne Nutzeraktion exportieren, beim Öffnen, bei Rückkehr und nach dem Sync noch nicht oder in älterer Version exportierte der letzten 35 Tage nachziehen und in Gainer gelöschte exportierte Trainings in Apple Health löschen. Ohne Schreibrecht oder bei ausgeschaltetem Schalter MUST nichts automatisch geschehen.
+
+#### Scenario: Training nach Serverbestätigung sichern
+- **GIVEN** der Schalter ist an und Gainer darf Workouts schreiben
+- **WHEN** ein beendetes Krafttraining vom Server bestätigt ist
+- **THEN** exportiert die App es ohne Nutzeraktion nach Apple Health und vermerkt die Server-Version im Ledger
+
+#### Scenario: Geändertes Training ersetzen
+- **GIVEN** ein exportiertes Krafttraining mit Server-Version 2 im Ledger
+- **WHEN** es nach einer Änderung mit Server-Version 3 vorliegt
+- **THEN** exportiert die App es mit Version 3 und HealthKit ersetzt den Eintrag; ein unverändertes Training mit Version 2 wird nicht erneut geschrieben
+
+#### Scenario: Gelöschtes Training entfernen
+- **GIVEN** ein exportiertes Krafttraining
+- **WHEN** der Nutzer es in Gainer löscht
+- **THEN** löscht die App nur Gainers eigenes Workout mit dessen Sync-Identifier aus Apple Health und setzt das Ledger auf `deleted`; ein Fehler bleibt als wiederholbar stehen
+- **AND** die Löschung eines nie exportierten Trainings ruft Apple Health nicht auf
+
+#### Scenario: Schreibrecht einmal nach dem Beenden anfragen
+- **GIVEN** der Schalter ist an und der Workout-Schreibzugriff ist noch nicht bestimmt
+- **WHEN** die App startet oder zurückkehrt
+- **THEN** fragt sie nicht nach Apple Health
+- **AND** erst nach dem Beenden eines Trainings oder einer Cardio-Einheit fragt sie genau einmal in einem Systemdialog
+
+#### Scenario: Schalter aus
+- **GIVEN** der Schalter ist aus
+- **WHEN** ein Training beendet, geändert oder gelöscht wird
+- **THEN** schreibt und löscht die App nichts in Apple Health und fragt nicht; der Export über „Mehr → Apple Health“ funktioniert weiter
+
+#### Scenario: Exportfehler beim Beenden
+- **GIVEN** Apple Health meldet beim automatischen Export einen Fehler
+- **WHEN** der Nutzer ein Training beendet
+- **THEN** ist das Training beendet und gespeichert, der Fehler steht wiederholbar im Ledger und der nächste Lauf versucht es erneut
