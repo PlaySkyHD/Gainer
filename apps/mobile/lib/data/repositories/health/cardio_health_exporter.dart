@@ -64,6 +64,25 @@ class CardioHealthExporter {
 
   static String ledgerKey(String sessionId) => '$ledgerPrefix$sessionId';
 
+  /// Dieselbe Kennung wie `NativeHealthKit.stableCardioSyncIdentifier`:
+  /// SHA-256 über Präfix, Konto und Einheit als kleingeschriebene UUIDs. Damit
+  /// kennt das Ledger sie auch nach einem gescheiterten Export. `null` ohne
+  /// gültige UUIDs.
+  static String? stableSyncIdentifier({
+    required String accountId,
+    required String sessionId,
+  }) {
+    if (!_uuid.hasMatch(accountId) || !_uuid.hasMatch(sessionId)) return null;
+    final input =
+        'gainer.cardio.v1|${accountId.toLowerCase()}|'
+        '${sessionId.toLowerCase()}';
+    return 'gainer.cardio.v1.${sha256.convert(utf8.encode(input))}';
+  }
+
+  static final _uuid = RegExp(
+    r'^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$',
+  );
+
   static const ledgerPrefix = 'health-ledger:cardio-export:';
 
   /// Stand der Einheit in Apple Health. Gesichert heißt: Apple Health hält
@@ -114,17 +133,44 @@ class CardioHealthExporter {
   }
 
   /// Version für den nächsten Export: die aktuelle, mindestens aber eine über
-  /// der zuletzt exportierten, wenn sich die Inhalte geändert haben.
+  /// der zuletzt exportierten, wenn sich die Inhalte geändert haben. Dasselbe
+  /// gilt für einen gescheiterten Versuch: Apple Health kann dessen Version
+  /// schon halten, und andere Inhalte mit derselben oder einer niedrigeren
+  /// Version endeten dort als „schon vorhanden“.
   static int _exportVersion(
     LocalAggregateEnvelope<Object?> row,
     String hash,
     Object? ledger,
   ) {
-    final current = _syncVersion(row.serverVersion, row.optimisticVersion);
-    if (ledger is! Map || !_isExported(ledger)) return current;
-    final exported = ledger['syncVersion'];
-    if (exported is! int || ledger['contentHash'] == hash) return current;
-    return current > exported ? current : exported + 1;
+    var version = _syncVersion(row.serverVersion, row.optimisticVersion);
+    if (ledger is! Map) return version;
+    if (_isExported(ledger)) {
+      version = _above(
+        version,
+        ledger['syncVersion'],
+        ledger['contentHash'],
+        hash,
+      );
+    }
+    return _above(
+      version,
+      ledger['attemptedSyncVersion'],
+      ledger['attemptedContentHash'],
+      hash,
+    );
+  }
+
+  /// [version], aber nie unter [earlier]: Apple Health kann diese Version
+  /// schon halten. Waren deren Inhalte ([earlierHash]) andere, mindestens eine
+  /// darüber, damit HealthKit ersetzt.
+  static int _above(
+    int version,
+    Object? earlier,
+    Object? earlierHash,
+    String hash,
+  ) {
+    if (earlier is! int || version > earlier) return version;
+    return earlierHash == hash ? earlier : earlier + 1;
   }
 
   static bool _isExported(Map<dynamic, dynamic> ledger) =>
@@ -132,9 +178,12 @@ class CardioHealthExporter {
 
   /// Ob ein automatischer Lauf die Einheit (erneut) exportieren muss: noch nie
   /// gesichert, zuletzt gescheitert oder mit geänderten Inhalten. Einträge vor
-  /// dem Inhalts-Hash vergleichen die Version.
+  /// dem Inhalts-Hash vergleichen die Version. Ein gescheiterter letzter
+  /// Versuch zählt auch bei gleichen Inhalten: Apple Health kann das Workout
+  /// schon halten, aber ersetzte Proben noch nicht entfernt haben.
   static bool needsExport(LocalAggregateEnvelope<Object?> row, Object? ledger) {
     if (ledger is! Map || !_isExported(ledger)) return true;
+    if (ledger['lastAttemptFailed'] == true) return true;
     final session = CardioSession.fromJson(
       (row.workingCopy as Map).cast<String, dynamic>(),
     );
@@ -229,18 +278,33 @@ class CardioHealthExporter {
       // Ein früherer erfolgreicher Export bleibt im Ledger stehen: Seine
       // Kennung und Version braucht eine spätere Löschung oder Ersetzung. Der
       // gescheiterte Versuch wird daneben vermerkt.
+      // Versuchte Version und Inhalte: Apple Health kann sie schon halten.
+      final attempt = {
+        'attemptedSyncVersion': syncVersion,
+        'attemptedContentHash': hash,
+      };
       final earlier = await store.readSyncMetadata(ledgerKey(sessionId));
       if (earlier is Map && _isExported(earlier)) {
         await store.writeSyncMetadata(ledgerKey(sessionId), {
           ...earlier.cast<String, Object?>(),
+          ...attempt,
           'lastAttemptFailed': true,
           'lastAttemptAtUtc': _clock().toUtc().toIso8601String(),
         });
       } else {
+        // Mit Kennung, damit eine spätere Löschung das womöglich schon
+        // gespeicherte Workout samt Proben findet.
+        final syncIdentifier = stableSyncIdentifier(
+          accountId: store.accountId,
+          sessionId: sessionId,
+        );
         await store.writeSyncMetadata(ledgerKey(sessionId), {
           'accountId': store.accountId,
           'sessionId': sessionId,
+          'syncIdentifier': ?syncIdentifier,
           'syncVersion': syncVersion,
+          ...attempt,
+          'serverConfirmed': (row.serverVersion ?? 0) > 0,
           'status': 'failed',
           'retryable': true,
           'recordedAtUtc': _clock().toUtc().toIso8601String(),

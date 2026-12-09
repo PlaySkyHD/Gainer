@@ -42,10 +42,28 @@ Mit „Trainings automatisch sichern“ (standardmäßig an) MUST die App eigene
 - **THEN** zeigt die Detailansicht die Einheit nicht als gesichert, sondern den fehlgeschlagenen Export mit Wiederholungsmöglichkeit
 - **AND** die App behält Sync-Identifier und Version des früheren Exports, damit ein späterer Export ihn ersetzt und eine Löschung ihn findet
 
+#### Scenario: Entfernen ersetzter Proben scheitert
+- **GIVEN** eine geänderte Einheit, deren neues Workout Apple Health schon hält
+- **WHEN** das Abfragen oder Löschen der Puls-, Distanz- oder Energieproben der alten Version scheitert
+- **THEN** meldet der Export einen Fehler statt „gesichert“, die Detailansicht zeigt den fehlgeschlagenen Export und der nächste automatische Lauf versucht es erneut, auch bei unveränderten Inhalten
+- **AND** jeder Exportaufruf, auch bei schon vorhandener Version, löscht nur Gainers eigene Proben dieser Einheit mit anderer Version, erkannt an Gainers eigenem Metadaten-Schlüssel, bis keine ersetzte Probe mehr übrig ist
+- **AND** scheitert schon das Abfragen der alten Proben, bricht der Export ab, bevor er etwas schreibt
+
 #### Scenario: Gelöschte Einheit entfernen
 - **GIVEN** eine exportierte Einheit
 - **WHEN** der Nutzer sie in Gainer löscht
 - **THEN** löscht die App Gainers Workout mit dessen Sync-Identifier samt zugeordneten Proben aus Apple Health
+
+#### Scenario: Einheit nach gescheitertem Export löschen
+- **GIVEN** ein Export einer Einheit scheiterte, nachdem Apple Health Workout oder Proben schon gespeichert haben kann
+- **WHEN** der Nutzer die Einheit in Gainer löscht
+- **THEN** löscht die App über die im Ledger vermerkte Kennung Gainers Workout und alle Gainer-Proben dieser Einheit, auch solche ohne Workout
+- **AND** scheitert das, bleibt die Löschung wiederholbar
+
+#### Scenario: Zurückgenommene Änderung nach gescheitertem Export
+- **GIVEN** eine exportierte Einheit, deren geänderte Fassung Apple Health beim gescheiterten Export schon mit höherer Version erhalten haben kann
+- **WHEN** der Nutzer die Änderung zurücknimmt
+- **THEN** exportiert die App die Einheit mit einer Version über der versuchten, damit Apple Health die zurückgenommenen Inhalte erhält statt „schon vorhanden“ zu melden
 
 #### Scenario: Importierte Einheit
 - **GIVEN** eine aus Apple Health importierte Einheit (Quelle `healthKit`)
