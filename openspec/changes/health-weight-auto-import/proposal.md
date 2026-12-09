@@ -6,7 +6,7 @@ Nach dem Wiegen mit einer Waage, die nach Apple Health schreibt, muss der Nutzer
 
 ## What Changes
 
-- Neue Klasse `HealthWeightSync` (`apps/mobile/lib/data/repositories/health/health_weight_sync.dart`): übernimmt beim Öffnen des Kontos, bei jeder Rückkehr in den Vordergrund und beim Laden von Kalender und Körper-Tab Gewichtsmessungen der letzten 90 Tage einschließlich heute. Ein Lauf zur Zeit; weitere Auslöser schließen sich an. Je lokalem Tag gilt die jüngste Messung fremder Quellen; eigene Gainer-Proben werden nie übernommen.
+- Neue Klasse `HealthWeightSync` (`apps/mobile/lib/data/repositories/health/health_weight_sync.dart`): übernimmt nach dem ersten vollständigen Pull beim Öffnen des Kontos und nach jeder Rückkehr in den Vordergrund sowie beim Laden von Kalender und Körper-Tab Gewichtsmessungen der letzten 90 Tage einschließlich heute. Ein Lauf zur Zeit; weitere Auslöser schließen sich an. Je lokalem Tag gilt die jüngste Messung fremder Quellen; eigene Gainer-Proben werden nie übernommen. Ohne vollständigen Pull in der aktuellen Vordergrundphase übernimmt sie nichts, damit ein noch nicht gezogener Server-Check-in nicht überschrieben wird; Ausschalten beendet auch einen laufenden Lauf.
 - `BodyRepository.autoImportHealthWeight`: schreibt über `LocalSyncStore.commitMutation` mit dem bestehenden Proben-Ledger `health-ledger:body-mass`. Tag ohne Check-in: neuer Check-in nur mit Gewicht. Tag mit Check-in: „Eingabe behalten“ – ein gespeichertes Gewicht wird nur ersetzt, wenn es selbst ein Health-Wert des Tages ist (fremde Messung des Tages oder früher übernommene Probe laut Ledger).
 - Berechtigung: Der automatische Lauf fragt nie selbst an. Er startet erst, wenn der Gewichts-Lesezugriff schon einmal nach einer Nutzeraktion angefragt wurde (Health-Dialog im Check-in, manueller Gewichtsimport, Einschalten des Schalters); ein Installationsmerker hält das fest.
 - Schalter „Gewicht automatisch übernehmen“ in „Mehr → Apple Health“, standardmäßig an, gespeichert je Installation; die Fußzeile erklärt, dass übernommene Werte wie jeder Check-in mit dem Gainer-Server synchronisiert werden.
@@ -25,7 +25,7 @@ Keine.
 
 ### Modified Capabilities
 
-- `body-tracking`: neue Anforderungen „Automatische Gewichtsübernahme aus Apple Health“ und „Schalter und Freigabe der Gewichtsübernahme“; geändert „Gewicht aus und nach Apple Health“ (Verweis auf die automatische Übernahme), „Freiwillige Health-Berechtigungen nach Nutzeraktion“ (Gewicht als automatisch übermittelter Wert) und „Gewichtsimport mit Prüfung und Duplikatschutz“ (Bestätigungspflicht gilt im Prüfbildschirm, gemeinsames Ledger).
+- `body-tracking`: neue Anforderungen „Automatische Gewichtsübernahme aus Apple Health“, „Schalter und Freigabe der Gewichtsübernahme“ und „Gewichtsübernahme erst nach vollständigem Pull“; geändert „Gewicht aus und nach Apple Health“ (Verweis auf die automatische Übernahme), „Freiwillige Health-Berechtigungen nach Nutzeraktion“ (Gewicht als automatisch übermittelter Wert) und „Gewichtsimport mit Prüfung und Duplikatschutz“ (Bestätigungspflicht gilt im Prüfbildschirm, gemeinsames Ledger).
 
 ## Impact
 

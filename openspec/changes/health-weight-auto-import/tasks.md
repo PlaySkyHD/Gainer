@@ -17,3 +17,8 @@
 ## 4. MCP-Hinweise
 
 - [x] 4.1 `GainerMcpGuidance.Instructions` und Skill `fitness-data-principles` nennen das Gewicht unter den Werten, die beim Öffnen der App aus Apple Health ankommen. Prüfung: `dotnet test tests/Gainer.IntegrationTests --filter FullyQualifiedName~ConnectorFlowTests`.
+
+## 5. Nacharbeit aus dem Review
+
+- [x] 5.1 Übernahme nur nach einem vollständigen Pull der aktuellen Vordergrundphase: `HealthWeightSync.onPullCompleted` aus `AccountScope` nach `pullCompleted`, Rücksetzen beim Verlassen der App, `run` ohne Pull wirkungslos. Prüfung: `test/data/health/health_weight_server_pull_test.dart` (Server-Eingabe bleibt), `health_weight_sync_test.dart` Gruppe „Erst nach vollständigem Pull“, `test/data/services/mobile_auth_controller_test.dart` Gruppe „Gewicht aus Apple Health“ (ohne Pull, nach Pull, nach Abmeldung).
+- [x] 5.2 Ausschalten beendet einen laufenden Lauf: Schalter vor jedem Tag und im Commit-Guard prüfen. Prüfung: `health_weight_sync_test.dart` „Ausschalten während eines Laufs schreibt keinen weiteren Tag“.

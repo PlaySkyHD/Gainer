@@ -1470,6 +1470,9 @@ class AccountScope {
     // Ein vollständiger Pull bestätigt den Profilstand; die Übernahme der
     // alten Werte geht danach weiter.
     await personalData.onSyncFinished(pulled: report.pullCompleted);
+    // Gewicht aus Apple Health erst nach dem Pull: Sonst überschriebe ein
+    // lokal angelegter Check-in beim Pull eine Eingabe anderer Geräte.
+    if (report.pullCompleted) unawaited(healthWeight?.onPullCompleted());
     if ({
       SyncRunState.idle,
       SyncRunState.synced,

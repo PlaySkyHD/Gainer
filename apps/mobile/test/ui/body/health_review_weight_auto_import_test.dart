@@ -29,7 +29,7 @@ void main() {
   late HealthWeightSync sync;
   late HealthReviewViewModel viewModel;
 
-  setUp(() {
+  setUp(() async {
     database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(database: database, accountId: _account);
     body = BodyRepository(store: store, clock: () => _now.toUtc());
@@ -51,6 +51,7 @@ void main() {
       setting: setting,
       clock: () => _now,
     );
+    await markWeightPulled(sync, health);
     viewModel = HealthReviewViewModel(
       HealthReviewCoordinator(
         store: store,

@@ -42,8 +42,16 @@ class InstallationHealthWeightAutoImportSetting
 }
 
 /// Übernimmt Gewichtsmessungen aus Apple Health (etwa von einer Waage)
-/// automatisch in die Check-ins: beim Öffnen des Kontos ([activate]), bei
-/// jeder Rückkehr in die App und wenn Kalender oder Körper-Tab laden ([run]).
+/// automatisch in die Check-ins: nach dem ersten vollständigen Pull beim
+/// Öffnen des Kontos und nach jeder Rückkehr in die App ([onPullCompleted])
+/// sowie wenn Kalender oder Körper-Tab laden ([run]).
+///
+/// Jeder Lauf setzt einen vollständigen Pull in der aktuellen
+/// Vordergrundphase voraus: Erst dann kennt die App die Check-ins anderer
+/// Geräte und des KI-Assistenten, und „Eingabe behalten“ gilt auch für sie.
+/// Ein lokal angelegter Check-in würde sonst beim Pull einen von Hand
+/// eingegebenen Server-Check-in desselben Tages überschreiben. Ohne Pull
+/// übernimmt der Lauf nichts; der nächste Auslöser versucht es erneut.
 ///
 /// Gelesen werden die letzten [recentDays] Tage einschließlich heute; je
 /// lokalem Tag gilt die jüngste Messung fremder Quellen, eigene Gainer-Proben
@@ -82,9 +90,18 @@ class HealthWeightSync {
   bool _activated = false;
   bool _disposed = false;
 
+  /// Ein vollständiger Pull lief in der aktuellen Vordergrundphase.
+  bool _pulled = false;
+
+  /// Der Nutzer hat den Schalter gerade ausgeschaltet; gilt sofort, auch
+  /// bevor der Schalter gespeichert ist.
+  bool _switchedOff = false;
+
   static bool _always() => true;
 
   bool get _canRun => !_disposed && _isActive();
+
+  bool get _canWrite => _canRun && !_switchedOff;
 
   /// Meldet jeden Lauf, der mindestens einen Check-in angelegt oder geändert
   /// hat; Kalender und Körper-Tab laden dann neu.
@@ -96,12 +113,21 @@ class HealthWeightSync {
   /// Ob der Gewicht-Lesezugriff schon einmal angefragt wurde.
   Future<bool> get accessRequested => authorizationFlag.wasRequested();
 
-  /// Startet den ersten Lauf und danach einen bei jeder Rückkehr in die App.
+  /// Beendet beim Verlassen der App die Vordergrundphase: Nach der Rückkehr
+  /// wartet die Übernahme wieder auf einen vollständigen Pull.
   void activate() {
     if (_disposed || _activated) return;
     _activated = true;
-    _lifecycle = AppLifecycleListener(onResume: () => unawaited(run()));
-    unawaited(run());
+    _lifecycle = AppLifecycleListener(onHide: () => _pulled = false);
+  }
+
+  /// Meldet einen vollständigen Pull. Der erste der Vordergrundphase startet
+  /// einen Lauf; weitere (etwa nach jeder lokalen Änderung) nicht, damit
+  /// Apple Health nicht bei jedem Sync gelesen wird.
+  Future<int> onPullCompleted() {
+    if (_disposed || _pulled) return Future.value(0);
+    _pulled = true;
+    return run();
   }
 
   /// Ein Lauf; liefert die Zahl geänderter Check-ins. Läuft schon einer,
@@ -120,6 +146,7 @@ class HealthWeightSync {
   /// fragt dann den Gewicht-Lesezugriff an (HealthKit zeigt den Dialog nur
   /// für noch nicht entschiedene Typen) und übernimmt sofort.
   Future<int> setEnabled(bool value) async {
+    _switchedOff = !value;
     await setting.setEnabled(value);
     if (!value || !_canRun) return 0;
     try {
@@ -143,7 +170,7 @@ class HealthWeightSync {
   }
 
   Future<int> _run() async {
-    if (!_canRun) return 0;
+    if (!_canWrite || !_pulled) return 0;
     try {
       // Automatische Läufe fragen nie selbst an.
       if (!await setting.isEnabled() ||
@@ -157,7 +184,8 @@ class HealthWeightSync {
     var changed = 0;
     try {
       for (final day in await _latestForeignByDay()) {
-        if (!_canRun) break;
+        // Ein ausgeschalteter Schalter beendet auch einen laufenden Lauf.
+        if (!_canWrite || !await setting.isEnabled()) break;
         if (await _importDay(day)) changed++;
       }
     } on Object {
@@ -210,7 +238,7 @@ class HealthWeightSync {
         localDate: day.localDate,
         weightKg: day.latest.weightKilograms,
         healthValuesOfDay: day.values,
-        sessionGuard: () => _canRun,
+        sessionGuard: () => _canWrite,
       );
       return result.status == HealthCheckInCommitStatus.imported;
     } on Object {

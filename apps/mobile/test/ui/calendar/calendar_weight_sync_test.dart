@@ -55,6 +55,7 @@ void main() {
       MemoryHealthImportAuthorizationFlag()..requested = true,
     );
     addTearDown(() => tester.runAsync(sync.dispose));
+    await tester.runAsync(() => markWeightPulled(sync, health));
 
     await pumpCalendar(tester, harness, weightSync: sync);
     await scrollIntoView(
@@ -80,6 +81,7 @@ void main() {
       MemoryHealthImportAuthorizationFlag()..requested = true,
     );
     addTearDown(() => tester.runAsync(sync.dispose));
+    await tester.runAsync(() => markWeightPulled(sync, health));
     await pumpCalendar(tester, harness, weightSync: sync);
     await scrollIntoView(
       tester,
