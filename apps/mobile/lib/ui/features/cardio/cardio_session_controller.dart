@@ -412,13 +412,22 @@ class CardioSessionController extends ChangeNotifier {
   }
 
   /// Übernimmt den neuen Pausenzustand, sichert den Entwurf sofort und meldet
-  /// ihn der nativen Überwachung (Alarm, Ansagen, Live Activity).
+  /// ihn der nativen Überwachung (Alarm, Ansagen, Live Activity). Scheitert
+  /// das Sichern, bleibt der vorige Zustand und der Fehler geht an den
+  /// Aufrufer.
   Future<bool> _applyPauseState(CardioDraft next) async {
+    final previous = _active;
     _active = next;
     _analysis = _analysisOf(next);
-    _dirty = true;
     notifyListeners();
-    await _persist(force: true);
+    try {
+      await _persist(force: true);
+    } on Object {
+      _active = previous;
+      if (previous != null) _analysis = _analysisOf(previous);
+      if (!_disposed) notifyListeners();
+      rethrow;
+    }
     try {
       await platform.updateMonitoring(await _config(next));
     } on BluetoothUnavailableException catch (error) {

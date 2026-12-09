@@ -160,8 +160,9 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       _error = null;
     });
     unawaited(GainerHaptics.confirm());
+    final resuming = session.isPaused;
     try {
-      if (session.isPaused) {
+      if (resuming) {
         await session.resume();
       } else {
         await session.pause();
@@ -169,7 +170,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     } on Object {
       if (mounted) {
         setState(
-          () => _error = session.isPaused
+          () => _error = resuming
               ? 'Die Einheit konnte nicht fortgesetzt werden.'
               : 'Die Einheit konnte nicht pausiert werden.',
         );

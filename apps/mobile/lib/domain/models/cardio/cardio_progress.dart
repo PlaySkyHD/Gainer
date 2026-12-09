@@ -114,11 +114,17 @@ class CardioProgress {
         '${formatHoursMinutes(week.totalDuration)}';
   }
 
+  /// Zeit in [zone]; Werte ohne Signal und aus Pausen zählen nicht.
   static Duration _timeInZone(CardioSession session, CardioZone zone) {
-    final inZone = session.heartRateBpm
-        .where((bpm) => bpm > 0 && bpm >= zone.lowBpm && bpm < zone.highBpm)
-        .length;
-    return Duration(seconds: inZone * session.sampleIntervalSeconds);
+    final interval = session.sampleIntervalSeconds;
+    var inZone = 0;
+    for (var i = 0; i < session.heartRateBpm.length; i++) {
+      final bpm = session.heartRateBpm[i];
+      if (bpm <= 0 || bpm < zone.lowBpm || bpm >= zone.highBpm) continue;
+      if (CardioPause.isPaused(session.pauses, i * interval)) continue;
+      inZone++;
+    }
+    return Duration(seconds: inZone * interval);
   }
 
   static List<CardioEfficiencyPoint> _efficiencyPoints(

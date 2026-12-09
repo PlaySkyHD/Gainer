@@ -253,4 +253,18 @@ void main() {
     await controller.pause();
     expect(controller.active!.pausedAtUtc, t0.add(const Duration(seconds: 1)));
   });
+
+  test('scheitert das Sichern, bleibt die Einheit unverändert', () async {
+    final controller = newController();
+    await controller.start();
+    at(30);
+    final updates = platform.updated.length;
+    repository.writeDraftFailures = 1;
+    await expectLater(controller.pause(), throwsStateError);
+    expect(controller.isPaused, isFalse);
+    expect(platform.updated, hasLength(updates));
+    // Der nächste Versuch gelingt.
+    expect(await controller.pause(), isTrue);
+    expect(controller.isPaused, isTrue);
+  });
 }

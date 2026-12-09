@@ -130,6 +130,24 @@ void main() {
     });
   });
 
+  test('Zone 2 und Zielbereich zählen keine Pulswerte aus Pausen', () {
+    final zones = CardioZones.compute(180);
+    final paused =
+        session(
+          DateTime(2026, 10, 20, 8),
+          lengthMinutes: 40,
+          bpm: 115,
+        ).copyWith(
+          // 10 der 40 Minuten pausiert: es bleiben 30 Minuten in Zone 2.
+          pauses: const [
+            CardioPause(startOffsetSeconds: 600, endOffsetSeconds: 1200),
+          ],
+        );
+    final progress = CardioProgress.compute([paused], now: now, zones: zones);
+    expect(progress.currentWeek.zone2Minutes, 30);
+    expect(progress.currentWeek.totalDuration, const Duration(minutes: 30));
+  });
+
   group('CardioProgress aerobe Form', () {
     test('Effizienzfaktor auf zwei Nachkommastellen', () {
       final progress = CardioProgress.compute([

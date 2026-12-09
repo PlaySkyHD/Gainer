@@ -204,6 +204,18 @@ class FlakyCardioRepository extends CardioRepository {
     return super.clearDraft();
   }
 
+  /// So oft scheitert `writeDraft` noch.
+  var writeDraftFailures = 0;
+
+  @override
+  Future<void> writeDraft(CardioDraft draft) async {
+    if (writeDraftFailures > 0) {
+      writeDraftFailures--;
+      throw StateError('Speicher nicht verfügbar.');
+    }
+    return super.writeDraft(draft);
+  }
+
   /// So oft scheitert `updateDetails` noch.
   var updateDetailsFailures = 0;
 
