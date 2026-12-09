@@ -14,6 +14,14 @@ struct WatchRootView: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
+        if link.state.offersLocalClose(
+          phoneReachable: link.isReachable, workoutRunning: workout.isRunning)
+        {
+          Button("Auf der Uhr beenden") { workout.finish() }
+          Text("Beendet nur die Pulsmessung der Uhr. Die Einheit auf dem iPhone läuft weiter.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }

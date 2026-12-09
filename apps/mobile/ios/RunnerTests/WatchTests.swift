@@ -99,6 +99,21 @@ final class WatchHeartRateSourceTests: XCTestCase {
     XCTAssertEqual(strength?.canCompleteSet, false)
   }
 
+  func testWatchOffersLocalCloseOnlyWithoutReachablePhone() {
+    let cardio = GainerWatchState(kind: .cardio, sessionId: "c1")
+    // Ohne iPhone gibt es sonst keinen Ausweg aus der laufenden Sitzung der Uhr.
+    XCTAssertTrue(cardio.offersLocalClose(phoneReachable: false, workoutRunning: true))
+    for kind in [GainerWatchKind.recovery, .measurement, .strength] {
+      let state = GainerWatchState(kind: kind, sessionId: "s1")
+      XCTAssertTrue(state.offersLocalClose(phoneReachable: false, workoutRunning: true))
+    }
+    // Mit iPhone beendet „Beenden“ die Einheit dort; ohne laufende Sitzung ist nichts zu schließen.
+    XCTAssertFalse(cardio.offersLocalClose(phoneReachable: true, workoutRunning: true))
+    XCTAssertFalse(cardio.offersLocalClose(phoneReachable: false, workoutRunning: false))
+    XCTAssertFalse(
+      GainerWatchState.idle.offersLocalClose(phoneReachable: false, workoutRunning: true))
+  }
+
   func testWatchMessagesRoundTripAndRejectImplausibleHeartRates() throws {
     let at = Date(timeIntervalSince1970: 1_800_000_000)
     let payload = try XCTUnwrap(GainerWatchWire.encode(GainerWatchMessage.heartRate(140, at: at)))

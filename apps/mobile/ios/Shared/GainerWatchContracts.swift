@@ -57,6 +57,13 @@ struct GainerWatchState: Codable, Equatable {
   func zone(for bpm: Int) -> Int? {
     zones.last { bpm >= $0.lowerBpm }?.number
   }
+
+  /// Ohne erreichbares iPhone kann die Uhr die Einheit nicht beenden. Läuft ihre Sitzung,
+  /// bietet sie dann „Auf der Uhr beenden“ an: Das beendet nur die Pulsmessung der Uhr
+  /// und verwirft ihr Workout; auf dem iPhone ändert sich nichts.
+  func offersLocalClose(phoneReachable: Bool, workoutRunning: Bool) -> Bool {
+    kind != .idle && !phoneReachable && workoutRunning
+  }
 }
 
 enum GainerWatchCommandType: String, Codable {
