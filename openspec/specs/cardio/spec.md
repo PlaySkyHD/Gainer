@@ -548,6 +548,12 @@ Mit „Trainings automatisch sichern“ (standardmäßig an) MUST die App eigene
 - **THEN** exportiert die App sie mit höherer Version neu, HealthKit ersetzt das Workout und die Proben der alten Version werden entfernt
 - **AND** eine Änderung nur der Notiz schreibt nichts nach Apple Health
 
+#### Scenario: Erneuter Export einer geänderten Einheit scheitert
+- **GIVEN** eine exportierte Einheit, deren Distanz der Nutzer geändert hat
+- **WHEN** der erneute Export nach Apple Health scheitert
+- **THEN** zeigt die Detailansicht die Einheit nicht als gesichert, sondern den fehlgeschlagenen Export mit Wiederholungsmöglichkeit
+- **AND** die App behält Sync-Identifier und Version des früheren Exports, damit ein späterer Export ihn ersetzt und eine Löschung ihn findet
+
 #### Scenario: Gelöschte Einheit entfernen
 - **GIVEN** eine exportierte Einheit
 - **WHEN** der Nutzer sie in Gainer löscht

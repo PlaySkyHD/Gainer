@@ -66,14 +66,27 @@ class CardioHealthExporter {
 
   static const ledgerPrefix = 'health-ledger:cardio-export:';
 
+  /// Stand der Einheit in Apple Health. Gesichert heißt: Apple Health hält
+  /// die aktuellen Inhalte. Nach einer Änderung, die noch nicht oder nur
+  /// erfolglos exportiert ist, gilt sie als nicht gesichert.
   Future<CardioExportState> exportState(String sessionId) async {
     final raw = await store.readSyncMetadata(ledgerKey(sessionId));
     if (raw is! Map<String, dynamic>) return CardioExportState.none;
     if (raw['status'] == 'failed') {
       return const CardioExportState(exported: false, failed: true);
     }
+    final row = await store.readAggregate(
+      cardioSessionAggregateType,
+      sessionId,
+    );
+    if (_isExported(raw) && row != null && needsExport(row, raw)) {
+      return CardioExportState(
+        exported: false,
+        failed: raw['lastAttemptFailed'] == true,
+      );
+    }
     return CardioExportState(
-      exported: raw['status'] == 'saved' || raw['status'] == 'alreadyPresent',
+      exported: _isExported(raw),
       syncVersion: raw['syncVersion'] as int?,
       exportedAtUtc: DateTime.tryParse(raw['recordedAtUtc'] as String? ?? '')
           ?.toUtc(),
@@ -213,8 +226,17 @@ class CardioHealthExporter {
       });
       return receipt;
     } catch (_) {
-      // Ein früherer erfolgreicher Export bleibt im Ledger stehen.
-      if (!(await exportState(sessionId)).exported) {
+      // Ein früherer erfolgreicher Export bleibt im Ledger stehen: Seine
+      // Kennung und Version braucht eine spätere Löschung oder Ersetzung. Der
+      // gescheiterte Versuch wird daneben vermerkt.
+      final earlier = await store.readSyncMetadata(ledgerKey(sessionId));
+      if (earlier is Map && _isExported(earlier)) {
+        await store.writeSyncMetadata(ledgerKey(sessionId), {
+          ...earlier.cast<String, Object?>(),
+          'lastAttemptFailed': true,
+          'lastAttemptAtUtc': _clock().toUtc().toIso8601String(),
+        });
+      } else {
         await store.writeSyncMetadata(ledgerKey(sessionId), {
           'accountId': store.accountId,
           'sessionId': sessionId,

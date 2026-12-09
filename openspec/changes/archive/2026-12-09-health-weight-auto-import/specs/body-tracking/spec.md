@@ -157,3 +157,8 @@ Jeder Lauf der automatischen Gewichtsübernahme MUST einen vollständigen Pull i
 - **GIVEN** ein Sync, etwa vom Sync-Bildschirm, beginnt, und der Nutzer verlässt die App, bevor sein Pull endet
 - **WHEN** nach der Rückkehr ein weiterer Sync diesen Lauf mitnutzt
 - **THEN** startet sein Pull keine Übernahme; erst ein Pull, der nach der Rückkehr beginnt
+
+#### Scenario: Verlassen während des ersten Pulls
+- **GIVEN** der erste Sync nach Anmeldung oder Kontowiederherstellung zieht noch
+- **WHEN** der Nutzer die App verlässt und zurückkehrt, bevor dieser Pull endet
+- **THEN** gibt dieser Pull keine Übernahme frei; erst ein Pull, der nach der Rückkehr beginnt

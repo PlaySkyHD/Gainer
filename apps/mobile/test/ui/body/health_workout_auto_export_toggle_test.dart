@@ -39,9 +39,11 @@ class _SyncPlatform implements HealthWorkoutSyncPlatform {
     return access;
   }
 
+  var samplesPending = false;
+
   @override
   Future<bool> workoutSyncAuthorizationPending() async =>
-      access == HealthWorkoutWriteAccess.notDetermined;
+      access == HealthWorkoutWriteAccess.notDetermined || samplesPending;
 
   @override
   Future<void> requestWorkoutSyncAuthorization() async => requests++;
@@ -181,6 +183,18 @@ void main() {
 
     expect(howToAllow, findsNothing);
     expect(asksOnce, findsNothing);
+  });
+
+  testWidgets('allowed workouts with open heart-rate rights say cardio waits '
+      'for the next question', (tester) async {
+    platform
+      ..access = HealthWorkoutWriteAccess.authorized
+      ..samplesPending = true;
+    await pumpScreen(tester);
+
+    expect(find.textContaining('bis dahin warten Cardio-Einheiten'), findsOne);
+    expect(howToAllow, findsNothing);
+    expect(platform.requests, 0);
   });
 
   testWidgets('returning from the iOS settings reads the access again', (
