@@ -203,11 +203,17 @@ class HealthWorkoutAutoExporter {
       // Der nächste Lauf versucht es erneut.
     }
     try {
-      await _syncCardio();
+      if (await _cardioRightsSettled()) await _syncCardio();
     } on Object {
       // Der nächste Lauf versucht es erneut.
     }
   }
+
+  /// Cardio wartet, solange Puls, Distanz oder Energie unbestimmt sind: ein
+  /// Export davor ließe den Puls fehlen, gälte aber als gesichert. Der Lauf
+  /// nach dem Dialog in [afterUserFinished] holt die Einheit nach.
+  Future<bool> _cardioRightsSettled() async =>
+      !await platform.workoutSyncAuthorizationPending();
 
   DateTime get _since =>
       _clock().toUtc().subtract(const Duration(days: lookbackDays));

@@ -55,6 +55,9 @@ class _CardioHealth implements CardioHealthPlatform {
   var writeRequests = 0;
   Object? exportError;
 
+  /// Läuft bei jedem Export, etwa um den Rechtestand festzuhalten.
+  void Function()? onExport;
+
   @override
   Future<void> requestWriteAuthorization() async => writeRequests++;
 
@@ -63,6 +66,7 @@ class _CardioHealth implements CardioHealthPlatform {
     CardioHealthExport export,
   ) async {
     if (exportError case final error?) throw error;
+    onExport?.call();
     exports.add(export);
     return WorkoutExportReceipt(
       status: HealthExportStatus.saved,
@@ -600,6 +604,48 @@ void main() {
 
       await exporter.afterUserFinished();
       expect(platform.requests, 1);
+    });
+
+    test('a session saved before the dialog waits for it and is exported '
+        'with pulse rights afterwards', () async {
+      // Wie im CardioSessionController: erst speichern (Änderungssignal),
+      // dann afterUserFinished. Das Workout ist schon erlaubt, Puls noch
+      // unbestimmt; der Dialog wartet auf den Nutzer.
+      platform
+        ..samplesUndetermined = true
+        ..requestGate = Completer<void>();
+      final undeterminedAtExport = <bool>[];
+      cardioHealth.onExport = () =>
+          undeterminedAtExport.add(platform.samplesUndetermined);
+      exporter = HealthWorkoutAutoExporter(
+        platform: platform,
+        store: store,
+        workouts: coordinator,
+        cardio: CardioHealthExporter(
+          store: store,
+          repository: cardio,
+          platform: cardioHealth,
+          clock: () => now,
+        ),
+        setting: setting,
+        cardioChanges: cardio.changes,
+        clock: () => now,
+      )..activate();
+      await exporter.run();
+      final id = cardio.newSessionId();
+
+      await cardio.saveFinished(session(id));
+      final finished = exporter.afterUserFinished();
+      await pumpEventQueue();
+      expect(platform.requests, 1);
+      expect(cardioHealth.exports, isEmpty);
+
+      platform.requestGate!.complete();
+      await finished;
+      await exporter.run();
+
+      expect(cardioHealth.exports.single.sessionId, id);
+      expect(undeterminedAtExport, [false]);
     });
 
     test('a denied workout is not asked again for its samples', () async {

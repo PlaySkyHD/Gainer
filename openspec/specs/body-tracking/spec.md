@@ -917,6 +917,7 @@ Mit dem Schalter „Trainings automatisch sichern“ (Mehr → Apple Health, je 
 - **GIVEN** das Workout-Schreibrecht ist schon über den Krafttraining-Export erlaubt, Puls, Distanz und Energie sind noch unbestimmt
 - **WHEN** der Nutzer ein Training oder eine Cardio-Einheit beendet
 - **THEN** fragt die App genau einmal im Systemdialog nach den fehlenden Typen, bevor sie sichert, damit Cardio nicht ohne Puls in Apple Health landet
+- **AND** automatische Läufe sichern Cardio-Einheiten erst nach dieser Antwort, auch eine schon vor dem Dialog gespeicherte; Krafttrainings sichern sie weiter
 - **AND** bei verweigertem Workout fragt sie nicht nach den Proben
 
 #### Scenario: Schreibrecht verweigert

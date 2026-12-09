@@ -36,3 +36,4 @@
 - [x] 5.3 Mehr → Apple Health erklärt verweigerten Workout-Schreibzugriff statt eine Nachfrage anzukündigen
 - [x] 5.4 Nach dem Beenden auch fragen, wenn nur Puls, Distanz oder Energie unbestimmt sind (`workoutSyncAuthorizationPending`)
 - [x] 5.5 App-Review-Hinweise in `deploy/RUNBOOK.md` nennen die Anfrage nach dem Beenden
+- [x] 5.6 Automatische Läufe sichern Cardio erst, wenn keine Proben-Rechte mehr offen sind (Wettlauf zwischen Änderungssignal und Dialog)
