@@ -165,6 +165,20 @@ void main() {
     expect(suggestion.avgSteps, 7764);
   });
 
+  test('zählt Cardio-Einheiten mit ihrer aktiven Dauer ohne Pausen', () async {
+    // 25:00 Uhrzeit mit einer Pause von 2:20 ergeben 22:40 aktive Minuten.
+    final paused = cardio(15, 25).copyWith(
+      pauses: const [
+        CardioPause(startOffsetSeconds: 600, endOffsetSeconds: 740),
+      ],
+    );
+    await commit(cardioSessionAggregateType, paused.sessionId, paused.toJson());
+
+    final suggestion = await repository.readActivitySuggestion();
+
+    expect(suggestion.sessions.single.minutes, 23);
+  });
+
   test(
     'überspringt unlesbare Zeilen statt den Vorschlag abzubrechen',
     () async {

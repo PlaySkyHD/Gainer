@@ -235,6 +235,8 @@ class PlatformCardioMonitoringConfig {
     this.phases,
     this.voiceEnabled,
     this.voiceIntervalMinutes,
+    this.pausedSeconds,
+    this.pausedAtUtcEpochMilliseconds,
   });
 
   final String sessionId;
@@ -264,6 +266,14 @@ class PlatformCardioMonitoringConfig {
 
   /// Regelmäßige Ansage von Dauer und Puls in Minuten; null oder 0 = aus.
   final int? voiceIntervalMinutes;
+
+  /// Summe der abgeschlossenen Pausen in Sekunden; null = 0. Aktive Zeit =
+  /// (jetzt bzw. [pausedAtUtcEpochMilliseconds]) − Start − Pausensumme.
+  final int? pausedSeconds;
+
+  /// Beginn der offenen Pause; null, solange die Einheit läuft. In der Pause
+  /// schweigen Alarm und Ansagen, Aufwärmen und Phasen stehen still.
+  final int? pausedAtUtcEpochMilliseconds;
 }
 
 /// Zustand von Bluetooth, Gurt und Überwachung samt neuen Messwerten.
@@ -325,6 +335,7 @@ class PlatformCardioExport {
     required this.heartRateBpm,
     this.distanceKm,
     this.energyKcal,
+    this.pauses,
   });
 
   final String accountId;
@@ -341,6 +352,11 @@ class PlatformCardioExport {
   final List<int> heartRateBpm;
   final double? distanceKm;
   final double? energyKcal;
+
+  /// Pausen als flache Liste `[Beginn, Ende, Beginn, Ende, …]` in Sekunden ab
+  /// Start; null oder leer ohne Pause. Der Export schreibt je Pause ein Pause-
+  /// und ein Fortsetzen-Ereignis.
+  final List<int>? pauses;
 }
 
 /// Rohdaten eines neu erstellten Passkeys; Dart setzt daraus die WebAuthn-Antwort zusammen.
@@ -766,6 +782,8 @@ class PlatformWatchState {
     this.setId,
     this.restEndsAtUtcEpochMilliseconds,
     this.restRemainingSeconds,
+    this.pausedAtUtcEpochMilliseconds,
+    this.pausedSeconds,
   });
 
   /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
@@ -793,9 +811,16 @@ class PlatformWatchState {
 
   /// Restzeit eines angehaltenen Pausentimers.
   final int? restRemainingSeconds;
+
+  /// Beginn der offenen Pause einer Cardio-Einheit; null, solange sie läuft.
+  final int? pausedAtUtcEpochMilliseconds;
+
+  /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; null = 0.
+  final int? pausedSeconds;
 }
 
-/// Befehl der Uhr: `completeSet` oder `end` für die Einheit [sessionId].
+/// Befehl der Uhr: `completeSet`, `end`, `pause` oder `resume` für die Einheit
+/// [sessionId].
 class PlatformWatchCommand {
   const PlatformWatchCommand({
     required this.type,

@@ -23,6 +23,7 @@ final _isValidTarget = predicate<CardioZone>(
 );
 
 void main() {
+  group('Pausen', _pauseTests);
   group('CardioSession', () {
     test('json round trip omits null optionals', () {
       final value = session([100, 0, 130]);
@@ -227,5 +228,100 @@ void main() {
       expect(back.rrIntervalsMs, [700, 710]);
       expect(back.targetZone?.highBpm, 120);
     });
+  });
+}
+
+/// Pausen im Entwurf und in der Einheit (#789).
+void _pauseTests() {
+  final start = DateTime.utc(2026, 10, 18, 10);
+
+  test('Entwurf mit Pausen und offener Pause übersteht JSON', () {
+    final draft = CardioDraft(
+      sessionId: 'a',
+      startedAtUtc: start,
+      warmupSeconds: 0,
+      pauses: const [CardioPause(startOffsetSeconds: 60, endOffsetSeconds: 90)],
+      pausedAtUtc: start.add(const Duration(seconds: 200)),
+    );
+    final copy = CardioDraft.fromJson(draft.toJson());
+    expect(copy.pauses, draft.pauses);
+    expect(copy.pausedAtUtc, draft.pausedAtUtc);
+    expect(copy.isPaused, isTrue);
+    expect(
+      copy.activeDurationAt(start.add(const Duration(seconds: 500))),
+      const Duration(seconds: 170),
+    );
+    final legacy = draft.toJson()
+      ..remove('pauses')
+      ..remove('pausedAtUtc');
+    expect(CardioDraft.fromJson(legacy).pauses, isEmpty);
+    expect(CardioDraft.fromJson(legacy).isPaused, isFalse);
+  });
+
+  test('Pulsreihe endet beim Beenden in der Pause am Pausenbeginn', () {
+    final draft = CardioDraft(
+      sessionId: 'a',
+      startedAtUtc: start,
+      warmupSeconds: 0,
+      buckets: const [100, 110, 120, 130],
+      pausedAtUtc: start.add(const Duration(seconds: 12)),
+    );
+    expect(
+      CardioBucketer.finish(draft, start.add(const Duration(seconds: 12))),
+      [100, 110, 120],
+    );
+  });
+
+  test('Dauer der Einheit ist die aktive Zeit', () {
+    final session = CardioSession(
+      sessionId: 'a',
+      startedAtUtc: start,
+      endedAtUtc: start.add(const Duration(minutes: 25)),
+      heartRateBpm: const [],
+      rrIntervalsMs: const [],
+      pauses: const [
+        CardioPause(startOffsetSeconds: 600, endOffsetSeconds: 740),
+      ],
+      createdAtUtc: start,
+      updatedAtUtc: start,
+    );
+    expect(session.duration, const Duration(minutes: 22, seconds: 40));
+    expect(session.pausedDuration, const Duration(minutes: 2, seconds: 20));
+    expect(session.wallDuration, const Duration(minutes: 25));
+    final copy = CardioSession.fromJson(session.toJson());
+    expect(copy.pauses, session.pauses);
+  });
+
+  test('Pausenliste wie der Server prüfen', () {
+    const ok = [
+      CardioPause(startOffsetSeconds: 10, endOffsetSeconds: 20),
+      CardioPause(startOffsetSeconds: 20, endOffsetSeconds: 30),
+    ];
+    expect(CardioPause.isValidList(ok, 40), isTrue);
+    expect(CardioPause.isValidList(ok, 29), isFalse);
+    expect(
+      CardioPause.isValidList(const [
+        CardioPause(startOffsetSeconds: 0, endOffsetSeconds: 5),
+      ], 40),
+      isFalse,
+    );
+    expect(
+      CardioPause.isValidList(const [
+        CardioPause(startOffsetSeconds: 10, endOffsetSeconds: 25),
+        CardioPause(startOffsetSeconds: 20, endOffsetSeconds: 30),
+      ], 40),
+      isFalse,
+    );
+    // Mehr als 200 Pausen.
+    expect(
+      CardioPause.isValidList([
+        for (var i = 0; i < 201; i++)
+          CardioPause(
+            startOffsetSeconds: 2 * i + 1,
+            endOffsetSeconds: 2 * i + 2,
+          ),
+      ], 1000),
+      isFalse,
+    );
   });
 }

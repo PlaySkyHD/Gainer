@@ -135,6 +135,37 @@ final class CardioTests: XCTestCase {
     XCTAssertEqual(alarm.record(bpm: 100, at: at(196)), [.tooLow(bpm: 100)])
   }
 
+  private func pausedConfig(
+    pausedSeconds: Int = 0, pausedAt: Date? = nil, warmup: Int = 0
+  ) -> CardioZoneAlarmConfig {
+    CardioZoneAlarmConfig(
+      zoneLowBpm: 125, zoneHighBpm: 140, graceSeconds: 15, repeatSeconds: 60, warmupSeconds: warmup,
+      startedAt: start, alertsEnabled: true, pausedSeconds: pausedSeconds, pausedAt: pausedAt)
+  }
+
+  func testNoAlarmWhilePausedAndGraceRestartsAfterResume() {
+    var alarm = makeAlarm()
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(0)), [])
+    XCTAssertEqual(alarm.update(config: pausedConfig(pausedAt: at(10)), now: at(10)), [])
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(40)), [])
+    XCTAssertEqual(alarm.tick(now: at(90)), [])
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(100)), [])
+    // Fortsetzen nach 90 s Pause: Die Karenz beginnt neu.
+    XCTAssertEqual(alarm.update(config: pausedConfig(pausedSeconds: 90), now: at(100)), [])
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(110)), [])
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(115)), [])
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(116)), [.tooLow(bpm: 100)])
+  }
+
+  func testWarmupCountsActiveTime() {
+    // Aufwärmen 180 s, Pause 60–360 s: Die Aufwärmzeit endet bei 480 s Uhrzeit.
+    var alarm = CardioZoneAlarm(config: pausedConfig(pausedSeconds: 300, warmup: 180), now: at(400))
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(400)), [])
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(470)), [])
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(495)), [])
+    XCTAssertEqual(alarm.record(bpm: 100, at: at(496)), [.tooLow(bpm: 100)])
+  }
+
   func testSignalLostFiresOnceAndIsRearmedByNextReading() {
     var alarm = makeAlarm()
     _ = alarm.record(bpm: 130, at: at(0))
@@ -232,6 +263,24 @@ final class CardioTests: XCTestCase {
     XCTAssertEqual(alarm.tick(now: at(960)), [])
   }
 
+  func testPhasesRunInActiveTimeAndStandStillInAPause() {
+    var alarm = makePhaseAlarm(alertsEnabled: false)
+    _ = alarm.tick(now: at(0))
+    var config = alarm.config
+    config.pausedAt = at(590)
+    XCTAssertEqual(alarm.update(config: config, now: at(590)), [])
+    // 110 s später steht die Phase noch bei 590 s aktiver Zeit.
+    XCTAssertEqual(alarm.tick(now: at(700)), [])
+    XCTAssertEqual(alarm.currentPhaseIndex, 0)
+    config.pausedAt = nil
+    config.pausedSeconds = 120
+    XCTAssertEqual(alarm.update(config: config, now: at(710)), [])
+    XCTAssertEqual(
+      alarm.tick(now: at(720)),
+      [.phaseStarted(index: 1, count: 3, name: "Belastung", durationSeconds: 240, zoneLowBpm: 152, zoneHighBpm: 171)]
+    )
+  }
+
   func testZoneStateFollowsThePhaseZone() {
     var alarm = makePhaseAlarm()
     _ = alarm.record(bpm: 120, at: at(100))
@@ -314,21 +363,46 @@ final class CardioTests: XCTestCase {
 
   func testVoiceScheduleAnnouncesEveryIntervalWithoutCatchUp() {
     var schedule = CardioVoiceSchedule(intervalMinutes: 5, startedAt: start, now: start)
-    XCTAssertNil(schedule.due(now: at(299)))
-    XCTAssertEqual(schedule.due(now: at(300)), 5)
-    XCTAssertNil(schedule.due(now: at(301)))
+    XCTAssertNil(schedule.due(activeSeconds: 299))
+    XCTAssertEqual(schedule.due(activeSeconds: 300), 5)
+    XCTAssertNil(schedule.due(activeSeconds: 301))
     // Nach einer Lücke wird nur die letzte fällige Ansage gesprochen.
-    XCTAssertEqual(schedule.due(now: at(905)), 15)
-    XCTAssertNil(schedule.due(now: at(906)))
+    XCTAssertEqual(schedule.due(activeSeconds: 905), 15)
+    XCTAssertNil(schedule.due(activeSeconds: 906))
 
     var resumed = CardioVoiceSchedule(intervalMinutes: 5, startedAt: start, now: at(700))
-    XCTAssertNil(resumed.due(now: at(701)))
-    XCTAssertEqual(resumed.due(now: at(900)), 15)
+    XCTAssertNil(resumed.due(activeSeconds: 701))
+    XCTAssertEqual(resumed.due(activeSeconds: 900), 15)
 
     var off = CardioVoiceSchedule(intervalMinutes: nil, startedAt: start, now: start)
-    XCTAssertNil(off.due(now: at(10_000)))
+    XCTAssertNil(off.due(activeSeconds: 10_000))
     var zero = CardioVoiceSchedule(intervalMinutes: 0, startedAt: start, now: start)
-    XCTAssertNil(zero.due(now: at(10_000)))
+    XCTAssertNil(zero.due(activeSeconds: 10_000))
+  }
+
+  func testVoiceIntervalCountsActiveMinutesAcrossAPause() {
+    // 10 aktive Minuten nach einer Pause von 2 Minuten: 12 Minuten Uhrzeit.
+    var config = CardioZoneAlarmConfig(
+      zoneLowBpm: nil, zoneHighBpm: nil, graceSeconds: 15, repeatSeconds: 60, warmupSeconds: 0,
+      startedAt: start, alertsEnabled: true, pausedSeconds: 120)
+    var schedule = CardioVoiceSchedule(intervalMinutes: 5, activeSeconds: 0)
+    XCTAssertEqual(schedule.due(activeSeconds: config.activeSeconds(now: at(420))), 5)
+    XCTAssertNil(schedule.due(activeSeconds: config.activeSeconds(now: at(719))))
+    XCTAssertEqual(schedule.due(activeSeconds: config.activeSeconds(now: at(720))), 10)
+    XCTAssertEqual(CardioVoiceText.intervalText(minutes: 10, bpm: 134), "10 Minuten, Puls 134.")
+
+    // In der Pause steht die aktive Zeit still.
+    config.pausedAt = at(800)
+    XCTAssertEqual(config.activeSeconds(now: at(1_000)), 680)
+  }
+
+  func testPauseAnnouncementsOnlyOnStateChange() {
+    let running = config(low: 125, high: 140)
+    let paused = config(low: 125, high: 140, pausedAt: 1_800_000_060_000)
+    XCTAssertEqual(NativeHeartRateMonitor.pauseAnnouncement(from: running, to: paused), "Pausiert.")
+    XCTAssertEqual(NativeHeartRateMonitor.pauseAnnouncement(from: paused, to: running), "Weiter.")
+    XCTAssertNil(NativeHeartRateMonitor.pauseAnnouncement(from: running, to: running))
+    XCTAssertNil(NativeHeartRateMonitor.pauseAnnouncement(from: paused, to: paused))
   }
 
   // MARK: - Benachrichtigungen
@@ -404,6 +478,15 @@ final class CardioTests: XCTestCase {
     XCTAssertTrue(throttle.shouldPush(zoneState: "inZone", bpm: 130, phaseIndex: 2, now: at(2)))
   }
 
+  func testLiveActivityThrottlePushesPauseAndResumeImmediately() {
+    var throttle = CardioLiveActivityThrottle()
+    XCTAssertTrue(throttle.shouldPush(zoneState: "inZone", bpm: 130, timerStart: start, now: at(0)))
+    XCTAssertTrue(throttle.shouldPush(zoneState: "inZone", bpm: 130, timerStart: start, paused: true, now: at(1)))
+    XCTAssertFalse(throttle.shouldPush(zoneState: "inZone", bpm: 130, timerStart: start, paused: true, now: at(2)))
+    // Fortsetzen verschiebt den Zeitbezug um die Pause.
+    XCTAssertTrue(throttle.shouldPush(zoneState: "inZone", bpm: 130, timerStart: at(60), now: at(61)))
+  }
+
   // MARK: - Apple Health
 
   func testCardioSyncIdentifierIsStableAndNeedsUuids() throws {
@@ -465,11 +548,40 @@ final class CardioTests: XCTestCase {
     )
   }
 
+  func testCardioPauseEventsAndValidation() {
+    let pauses = [
+      NativeCardioPause(startOffsetSeconds: 600, endOffsetSeconds: 740),
+      NativeCardioPause(startOffsetSeconds: 800, endOffsetSeconds: 810),
+    ]
+    XCTAssertEqual(
+      NativeHealthKit.cardioPauseEvents(startedAt: start, completedAt: at(1_500), pauses: pauses),
+      [
+        NativeCardioPauseEvent(isPause: true, at: at(600)),
+        NativeCardioPauseEvent(isPause: false, at: at(740)),
+        NativeCardioPauseEvent(isPause: true, at: at(800)),
+        NativeCardioPauseEvent(isPause: false, at: at(810)),
+      ]
+    )
+    XCTAssertEqual(NativeHealthKit.cardioPauseEvents(startedAt: start, completedAt: at(1_500), pauses: []), [])
+    func invalid(_ pauses: [NativeCardioPause]) -> Bool {
+      NativeHealthKit.cardioPauseEvents(startedAt: start, completedAt: at(1_500), pauses: pauses) == nil
+    }
+    // Überlappend, unsortiert, am Start, über das Ende hinaus und mehr als 200 Pausen.
+    XCTAssertTrue(invalid([.init(startOffsetSeconds: 60, endOffsetSeconds: 120), .init(startOffsetSeconds: 100, endOffsetSeconds: 180)]))
+    XCTAssertTrue(invalid([.init(startOffsetSeconds: 300, endOffsetSeconds: 400), .init(startOffsetSeconds: 100, endOffsetSeconds: 180)]))
+    XCTAssertTrue(invalid([.init(startOffsetSeconds: 0, endOffsetSeconds: 120)]))
+    XCTAssertTrue(invalid([.init(startOffsetSeconds: 60, endOffsetSeconds: 1_501)]))
+    XCTAssertFalse(invalid([.init(startOffsetSeconds: 1, endOffsetSeconds: 1_500)]))
+    XCTAssertTrue(invalid(Array(repeating: .init(startOffsetSeconds: 1, endOffsetSeconds: 2), count: 201)))
+    XCTAssertEqual(GainerMobilePlatform.cardioPauses([600, 740, 800]).last, NativeCardioPause(startOffsetSeconds: 800, endOffsetSeconds: 800))
+  }
+
   // MARK: - Eingabeprüfung
 
   private func config(
     low: Int64?, high: Int64?, grace: Int64 = 15, repeatEvery: Int64 = 60, warmup: Int64 = 180,
-    phases: [PlatformCardioPhase]? = nil, voiceIntervalMinutes: Int64? = nil
+    phases: [PlatformCardioPhase]? = nil, voiceIntervalMinutes: Int64? = nil,
+    pausedSeconds: Int64? = nil, pausedAt: Int64? = nil
   ) -> PlatformCardioMonitoringConfig {
     PlatformCardioMonitoringConfig(
       sessionId: "22222222-2222-4222-8222-222222222222",
@@ -485,7 +597,9 @@ final class CardioTests: XCTestCase {
       zoneHighBpm: high,
       phases: phases,
       voiceEnabled: voiceIntervalMinutes == nil ? nil : true,
-      voiceIntervalMinutes: voiceIntervalMinutes
+      voiceIntervalMinutes: voiceIntervalMinutes,
+      pausedSeconds: pausedSeconds,
+      pausedAtUtcEpochMilliseconds: pausedAt
     )
   }
 
@@ -505,6 +619,12 @@ final class CardioTests: XCTestCase {
     XCTAssertThrowsError(try GainerMobilePlatform.validate(cardioConfig: config(low: 120, high: nil)))
     XCTAssertThrowsError(try GainerMobilePlatform.validate(cardioConfig: config(low: 120, high: 140, warmup: 601)))
     XCTAssertThrowsError(try GainerMobilePlatform.validate(cardioConfig: config(low: 120, high: 140, repeatEvery: 0)))
+    XCTAssertNoThrow(
+      try GainerMobilePlatform.validate(
+        cardioConfig: config(low: 120, high: 140, pausedSeconds: 140, pausedAt: 1_800_000_600_000)))
+    XCTAssertThrowsError(try GainerMobilePlatform.validate(cardioConfig: config(low: 120, high: 140, pausedSeconds: -1)))
+    XCTAssertThrowsError(
+      try GainerMobilePlatform.validate(cardioConfig: config(low: 120, high: 140, pausedAt: 1_799_999_999_000)))
   }
 
   func testCardioPhaseValidation() {

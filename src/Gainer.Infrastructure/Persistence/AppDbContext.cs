@@ -546,6 +546,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     private static CardioPhaseValues[]? PhasesSnapshot(IReadOnlyList<CardioPhaseValues>? phases) =>
         phases?.ToArray();
 
+    private static string? SerializePauses(IReadOnlyList<CardioPauseValues>? pauses) =>
+        pauses == null ? null : JsonSerializer.Serialize(pauses, PhaseJsonOptions);
+
+    private static CardioPauseValues[]? DeserializePauses(string? json) =>
+        json == null ? null : JsonSerializer.Deserialize<CardioPauseValues[]>(json, PhaseJsonOptions);
+
+    private static bool PausesEqual(IReadOnlyList<CardioPauseValues>? left, IReadOnlyList<CardioPauseValues>? right) =>
+        left == null ? right == null : right != null && left.SequenceEqual(right);
+
+    private static int PausesHash(IReadOnlyList<CardioPauseValues>? pauses) =>
+        pauses == null ? 0 : pauses.Aggregate(0, (hash, pause) => HashCode.Combine(hash, pause));
+
+    private static CardioPauseValues[]? PausesSnapshot(IReadOnlyList<CardioPauseValues>? pauses) =>
+        pauses?.ToArray();
+
     private static void ConfigureTraining(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Exercise>(exercise =>
@@ -801,6 +816,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                         (left, right) => PhasesEqual(left, right),
                         phases => PhasesHash(phases),
                         phases => PhasesSnapshot(phases)));
+            session.Property(item => item.Pauses)
+                .HasColumnType(JsonbColumnType)
+                .HasConversion(
+                    pauses => SerializePauses(pauses),
+                    json => DeserializePauses(json),
+                    new ValueComparer<IReadOnlyList<CardioPauseValues>?>(
+                        (left, right) => PausesEqual(left, right),
+                        pauses => PausesHash(pauses),
+                        pauses => PausesSnapshot(pauses)));
             session.Property(item => item.Version).IsConcurrencyToken();
             session.HasIndex(item => new { item.UserId, item.StartedAtUtc })
                 .IsDescending(false, true);

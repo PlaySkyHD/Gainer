@@ -41,6 +41,7 @@ class CardioLiveScreen extends StatefulWidget {
 class _CardioLiveScreenState extends State<CardioLiveScreen> {
   Timer? _ticker;
   bool _finishing = false;
+  bool _pausing = false;
   bool _asking = false;
   bool _closing = false;
   String? _error;
@@ -146,6 +147,35 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
           _error = 'Die Einheit konnte nicht gespeichert werden.';
         });
       }
+    }
+  }
+
+  /// Pausiert bzw. setzt fort. Der Controller serialisiert die Aufrufe; die
+  /// Taste wartet sichtbar, bis der Zustand gesichert ist.
+  Future<void> _togglePause() async {
+    if (_pausing) return;
+    final session = widget.feature.session;
+    setState(() {
+      _pausing = true;
+      _error = null;
+    });
+    unawaited(GainerHaptics.confirm());
+    try {
+      if (session.isPaused) {
+        await session.resume();
+      } else {
+        await session.pause();
+      }
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _error = session.isPaused
+              ? 'Die Einheit konnte nicht fortgesetzt werden.'
+              : 'Die Einheit konnte nicht pausiert werden.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pausing = false);
     }
   }
 
@@ -363,7 +393,12 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     final average = analysis?.averageBpm;
     final max = analysis?.maxBpm;
     final problem = session.bluetoothProblem;
+    final paused = session.isPaused;
     return [
+      if (session.pausedFor case final pausedFor?) ...[
+        _PausedHint(pausedFor: pausedFor),
+        const SizedBox(height: GainerSpacing.m),
+      ],
       if (session.liveActivitiesOff) ...[
         _LiveActivitiesOffHint(onOpenSettings: session.openSettings),
         const SizedBox(height: GainerSpacing.m),
@@ -401,10 +436,11 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
           // Laufende Uhr mit Beschriftung: ohne Einheit. Als Live-Wert in
           // Akzenttext (R5 D.4), in Graphit hell und Iris gleich der
           // Textfarbe.
+          // In der Pause steht die Dauer still und verliert den Akzent.
           _LiveValue(
             'Dauer',
             formatClockDuration(session.elapsed),
-            running: true,
+            running: !paused,
           ),
           if (average == null)
             const _LiveValue('Ø-Puls', '–')
@@ -447,18 +483,34 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
         const SizedBox(height: GainerSpacing.s),
         GainerErrorText(error, key: const ValueKey('cardio-live-error')),
       ],
-      const SizedBox(height: GainerSpacing.l),
-      GainerPillButton(
-        key: const ValueKey('cardio-finish'),
-        label: 'Beenden',
-        icon: CupertinoIcons.stop_fill,
-        expand: true,
-        isLoading: _finishing,
-        variant: GainerPillVariant.destructive,
-        onPressed: _finish,
-      ),
+      ..._actions(paused),
     ];
   }
+
+  /// „Pause“ bzw. „Fortsetzen“ über „Beenden“. Pausiert ist „Fortsetzen“
+  /// die eine Aktion des Moments (Signal).
+  List<Widget> _actions(bool paused) => [
+    const SizedBox(height: GainerSpacing.l),
+    GainerPillButton(
+      key: const ValueKey('cardio-pause'),
+      label: paused ? 'Fortsetzen' : 'Pause',
+      icon: paused ? CupertinoIcons.play_fill : CupertinoIcons.pause_fill,
+      expand: true,
+      isLoading: _pausing,
+      variant: paused ? GainerPillVariant.filled : GainerPillVariant.tonal,
+      onPressed: _finishing ? null : _togglePause,
+    ),
+    const SizedBox(height: GainerSpacing.m),
+    GainerPillButton(
+      key: const ValueKey('cardio-finish'),
+      label: 'Beenden',
+      icon: CupertinoIcons.stop_fill,
+      expand: true,
+      isLoading: _finishing,
+      variant: GainerPillVariant.destructive,
+      onPressed: _finish,
+    ),
+  ];
 
   String _sensorSubtitle(CardioSessionController session) {
     final state = session.connectionState;
@@ -471,6 +523,43 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
 }
 
 enum _FinishAction { save, discard, cancel }
+
+/// Hinweis „Pausiert · seit m:ss“ unter dem Titel; mit Symbol und Wort, damit
+/// der Zustand nicht nur an der Farbe hängt.
+class _PausedHint extends StatelessWidget {
+  const _PausedHint({required this.pausedFor});
+
+  final Duration pausedFor;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final since = formatClockDuration(pausedFor);
+    return Semantics(
+      key: const ValueKey('cardio-paused-hint'),
+      label: 'Pausiert seit $since',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Icon(
+            CupertinoIcons.pause_circle_fill,
+            size: 20,
+            color: colors.secondaryText,
+          ),
+          const SizedBox(width: GainerSpacing.xs),
+          Flexible(
+            child: Text(
+              'Pausiert · seit $since',
+              style: GainerTypography.headline.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Hinweis, wenn Live Activities in den iOS-Einstellungen aus sind: Puls und
 /// Zielbereich fehlen dann auf dem Sperrbildschirm. Nach dem Einschalten

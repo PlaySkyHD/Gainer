@@ -462,6 +462,10 @@ class PigeonNativeFeaturesPlatform
     liveActivityEnabled: config.liveActivityEnabled,
     zoneLowBpm: config.zoneLowBpm,
     zoneHighBpm: config.zoneHighBpm,
+    pausedSeconds: config.pausedSeconds,
+    pausedAtUtcEpochMilliseconds: config.pausedAtUtc
+        ?.toUtc()
+        .millisecondsSinceEpoch,
     phases: config.phases.isEmpty
         ? null
         : [
@@ -541,6 +545,14 @@ class PigeonNativeFeaturesPlatform
         heartRateBpm: export.heartRateBpm,
         distanceKm: export.distanceKm,
         energyKcal: export.energyKcal,
+        pauses: export.pauses.isEmpty
+            ? null
+            : [
+                for (final pause in export.pauses) ...[
+                  pause.startOffsetSeconds,
+                  pause.endOffsetSeconds,
+                ],
+              ],
       ),
     );
     return WorkoutExportReceipt(

@@ -2,7 +2,7 @@
   "rules": [
     "Die Vorschläge sind eine reine Funktion; Server (ActivitySuggestions.cs) und App (activity_suggestions.dart) liefern für jede Eingabe dasselbe Ergebnis und dieselben Texte.",
     "Fenster: die 28 lokalen Kalendertage bis einschließlich gestern, also onDate−28 bis onDate−1. Es zählt das localDate der Eingabe.",
-    "Eine Einheit zählt nur beendet und mit Ende nach Start. Die Dauer ist Ende − Start in UTC, ungerundet.",
+    "Eine Einheit zählt nur beendet und mit Ende nach Start. Die Dauer ist Ende − Start in UTC abzüglich pausedSeconds (Summe der Pausen einer Cardio-Einheit, fehlt = 0), ungerundet.",
     "Schritte: nur Tage mit Schrittwert zählen, 0 ist ein Wert. Mehrere Zeilen eines Tages sind ein Tag mit dem höchsten Wert. Unter 14 solchen Tagen sind dailyActivityLevel und avgSteps null und die Notiz notEnoughStepDays steht in notes.",
     "Abzug je Tag: Minuten aller beendeten Walking-Einheiten × 110 und Running-Einheiten × 160 mit tatsächlicher Dauer (ohne 10- und 180-Minuten-Grenze), nicht unter 0.",
     "avgSteps ist der Mittelwert der bereinigten Tageswerte, halbe Werte weg von null. Die Stufe folgt aus dem gerundeten Wert: unter 5.000 sedentary, bis 7.499 light, bis 9.999 active, ab 10.000 veryActive.",
@@ -394,6 +394,25 @@
         "2 Stepper-Einheiten in 4 Wochen, Ø 15 min",
         "2 Geheinheiten in 4 Wochen, Ø 40 min"
       ]
+    },
+    {
+      "name": "cardio-mit-pause-zaehlt-aktive-dauer",
+      "onDate": "2026-11-29",
+      "stepDays": [],
+      "activities": [
+        { "kind": "Rowing", "localDate": "2026-11-10", "startedAtUtc": "2026-11-10T10:00:00Z", "endedAtUtc": "2026-11-10T10:25:00Z", "pausedSeconds": 140 }
+      ],
+      "expected": {
+        "dailyActivityLevel": null,
+        "avgSteps": null,
+        "stepDays": 0,
+        "sessions": [
+          { "kind": "Rowing", "perWeek": 0.25, "minutes": 23, "intensity": "moderate" }
+        ],
+        "notes": ["notEnoughStepDays"]
+      },
+      "stepText": null,
+      "sessionTexts": ["1 Rudereinheit in 4 Wochen, Ø 23 min"]
     },
     {
       "name": "einzelne-einheit-je-art",

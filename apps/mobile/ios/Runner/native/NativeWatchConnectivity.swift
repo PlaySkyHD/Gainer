@@ -329,7 +329,9 @@ final class NativeWatchConnectivity {
       setId: state.setId,
       canCompleteSet: state.canCompleteSet && state.setId != nil,
       restEndsAtMs: state.restEndsAtUtcEpochMilliseconds,
-      restRemainingSeconds: state.restRemainingSeconds.map { Int(clamping: $0) }
+      restRemainingSeconds: state.restRemainingSeconds.map { Int(clamping: $0) },
+      pausedAtMs: kind == .cardio ? state.pausedAtUtcEpochMilliseconds : nil,
+      pausedSeconds: kind == .cardio ? state.pausedSeconds.map { Int(clamping: max($0, 0)) } : nil
     )
     return result.isValid ? result : nil
   }

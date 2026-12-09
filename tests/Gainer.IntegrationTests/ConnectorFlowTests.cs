@@ -491,6 +491,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("IndoorCycling", session.GetProperty("activityType").GetString());
             Assert.AreEqual("Intervalle Eigen", session.GetProperty("templateName").GetString());
             Assert.AreEqual(30, session.GetProperty("durationMinutes").GetInt32());
+            Assert.AreEqual(0, session.GetProperty("pausedMinutes").GetInt32());
             Assert.AreEqual(130, session.GetProperty("averageHeartRateBpm").GetInt32());
             Assert.AreEqual(140, session.GetProperty("maxHeartRateBpm").GetInt32());
             Assert.AreEqual(12.5m, session.GetProperty("distanceKm").GetDecimal());
@@ -510,6 +511,20 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("Rad-Ergometer", sessions[0].GetProperty("activityLabel").GetString());
             Assert.AreEqual("Rowing", sessions[1].GetProperty("activityType").GetString());
             Assert.AreEqual("Rudergerät", sessions[1].GetProperty("activityLabel").GetString());
+            Assert.AreEqual(23, sessions[1].GetProperty("durationMinutes").GetInt32());
+            Assert.AreEqual(2, sessions[1].GetProperty("pausedMinutes").GetInt32());
+            Assert.AreEqual(130, sessions[1].GetProperty("maxHeartRateBpm").GetInt32());
+        }
+
+        using (JsonDocument paused = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = own.OldCardioSessionId }))
+        {
+            JsonElement root = paused.RootElement;
+            Assert.AreEqual(1360, root.GetProperty("metrics").GetProperty("activeDurationSeconds").GetInt32());
+            Assert.AreEqual(140, root.GetProperty("pausedSeconds").GetInt32());
+            JsonElement pause = root.GetProperty("pauses").EnumerateArray().Single();
+            Assert.AreEqual(600, pause.GetProperty("startOffsetSeconds").GetInt32());
+            Assert.AreEqual(740, pause.GetProperty("endOffsetSeconds").GetInt32());
+            Assert.AreEqual(130, root.GetProperty("maxHeartRateBpm").GetInt32());
         }
 
         using (JsonDocument detail = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = own.CardioSessionId }))
@@ -740,7 +755,7 @@ public sealed partial class ConnectorFlowTests
         DateTime cardioStart = Gainer.Core.Insights.LocalDays.StartOfDayUtc(Today.AddDays(-1), Gainer.Core.Insights.LocalDays.Default).AddHours(17);
         context.CardioSessions.AddRange(
             Cardio(seed.CardioSessionId, cardioStart, $"Intervalle {label}", now),
-            Cardio(seed.OldCardioSessionId, cardioStart.AddDays(-40), null, now, CardioActivityTypes.Rowing));
+            Paused(Cardio(seed.OldCardioSessionId, cardioStart.AddDays(-40), null, now, CardioActivityTypes.Rowing)));
         context.WaterIntakeDays.AddRange(
             Water(Today, waterTodayMl, now),
             Water(Today.AddDays(-3), 2000, now));
@@ -796,6 +811,15 @@ public sealed partial class ConnectorFlowTests
             Notes = notes,
             SupersetId = supersetId,
         };
+
+    /// <summary>25:00 clock time with a pause of 2:20 from 10:00 on; the pulse keeps recording in the pause.</summary>
+    private static CardioSession Paused(CardioSession session)
+    {
+        session.EndedAtUtc = session.StartedAtUtc.AddMinutes(25);
+        session.HeartRateBpm = [.. Enumerable.Repeat(120, 120), .. Enumerable.Repeat(170, 28), .. Enumerable.Repeat(130, 152)];
+        session.Pauses = [new CardioPauseValues(600, 740)];
+        return session;
+    }
 
     private static CardioSession Cardio(
         Guid id, DateTime startedAtUtc, string? templateName, DateTime now,

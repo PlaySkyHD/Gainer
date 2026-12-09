@@ -160,7 +160,10 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
             .ToListAsync(cancellationToken);
         List<TrainingInterval> cardio = await context.CardioSessions.AsNoTracking()
             .Where(item => item.StartedAtUtc >= fromUtc && item.StartedAtUtc < beforeUtc)
-            .Select(item => new TrainingInterval(item.StartedAtUtc, item.EndedAtUtc))
+            .Select(item => new { item.StartedAtUtc, item.EndedAtUtc, item.Pauses })
+            .AsAsyncEnumerable()
+            .Select(item => new TrainingInterval(
+                item.StartedAtUtc, item.EndedAtUtc, CardioPauses.TotalSeconds(item.Pauses)))
             .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TrainingHeatmap.Build(workouts.Concat(cardio), today, timeZone);

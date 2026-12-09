@@ -57,6 +57,25 @@ class CardioPause {
     return active;
   }
 
+  /// Uhrzeit-Sekunde zur aktiven Sekunde [activeSeconds] (Umkehrung von
+  /// [activeSecond]): Pausen, die bis dahin beginnen, verschieben sie nach
+  /// hinten. Mit [inclusive] verschiebt auch eine Pause, die genau dort
+  /// beginnt (Beginn einer Phase nach der Pause); sonst nicht (Ende).
+  static int wallSecond(
+    List<CardioPause> pauses,
+    int activeSeconds, {
+    bool inclusive = true,
+  }) {
+    var wall = activeSeconds;
+    for (final pause in pauses) {
+      final starts = inclusive
+          ? pause.startOffsetSeconds <= wall
+          : pause.startOffsetSeconds < wall;
+      if (starts) wall += pause.durationSeconds;
+    }
+    return wall;
+  }
+
   /// Vom Server akzeptierte Pausen bei [wallSeconds] Uhrzeit-Dauer: höchstens
   /// 200, aufsteigend ohne Überlappung, `0 < Beginn < Ende <= wallSeconds`
   /// und eine aktive Zeit > 0.

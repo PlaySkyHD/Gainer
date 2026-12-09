@@ -884,6 +884,12 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
   var voiceEnabled: Bool? = nil
   /// Regelmäßige Ansage von Dauer und Puls in Minuten; null oder 0 = aus.
   var voiceIntervalMinutes: Int64? = nil
+  /// Summe der abgeschlossenen Pausen in Sekunden; null = 0. Aktive Zeit =
+  /// (jetzt bzw. [pausedAtUtcEpochMilliseconds]) − Start − Pausensumme.
+  var pausedSeconds: Int64? = nil
+  /// Beginn der offenen Pause; null, solange die Einheit läuft. In der Pause
+  /// schweigen Alarm und Ansagen, Aufwärmen und Phasen stehen still.
+  var pausedAtUtcEpochMilliseconds: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -902,6 +908,8 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
     let phases: [PlatformCardioPhase]? = nilOrValue(pigeonVar_list[11])
     let voiceEnabled: Bool? = nilOrValue(pigeonVar_list[12])
     let voiceIntervalMinutes: Int64? = nilOrValue(pigeonVar_list[13])
+    let pausedSeconds: Int64? = nilOrValue(pigeonVar_list[14])
+    let pausedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[15])
 
     return PlatformCardioMonitoringConfig(
       sessionId: sessionId,
@@ -917,7 +925,9 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
       zoneHighBpm: zoneHighBpm,
       phases: phases,
       voiceEnabled: voiceEnabled,
-      voiceIntervalMinutes: voiceIntervalMinutes
+      voiceIntervalMinutes: voiceIntervalMinutes,
+      pausedSeconds: pausedSeconds,
+      pausedAtUtcEpochMilliseconds: pausedAtUtcEpochMilliseconds
     )
   }
   func toList() -> [Any?] {
@@ -936,13 +946,15 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
       phases,
       voiceEnabled,
       voiceIntervalMinutes,
+      pausedSeconds,
+      pausedAtUtcEpochMilliseconds,
     ]
   }
   static func == (lhs: PlatformCardioMonitoringConfig, rhs: PlatformCardioMonitoringConfig) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.graceSeconds, rhs.graceSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repeatSeconds, rhs.repeatSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.warmupSeconds, rhs.warmupSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.soundId, rhs.soundId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.alertsEnabled, rhs.alertsEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.liveActivityEnabled, rhs.liveActivityEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneLowBpm, rhs.zoneLowBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneHighBpm, rhs.zoneHighBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.phases, rhs.phases) && MobilePlatformApiPigeonInternal.deepEquals(lhs.voiceEnabled, rhs.voiceEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.voiceIntervalMinutes, rhs.voiceIntervalMinutes)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.graceSeconds, rhs.graceSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repeatSeconds, rhs.repeatSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.warmupSeconds, rhs.warmupSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.soundId, rhs.soundId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.alertsEnabled, rhs.alertsEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.liveActivityEnabled, rhs.liveActivityEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneLowBpm, rhs.zoneLowBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneHighBpm, rhs.zoneHighBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.phases, rhs.phases) && MobilePlatformApiPigeonInternal.deepEquals(lhs.voiceEnabled, rhs.voiceEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.voiceIntervalMinutes, rhs.voiceIntervalMinutes) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedSeconds, rhs.pausedSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedAtUtcEpochMilliseconds, rhs.pausedAtUtcEpochMilliseconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -961,10 +973,12 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: phases, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: voiceEnabled, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: voiceIntervalMinutes, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: pausedSeconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: pausedAtUtcEpochMilliseconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformCardioMonitoringConfig(sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), graceSeconds: \(String(describing: graceSeconds)), repeatSeconds: \(String(describing: repeatSeconds)), warmupSeconds: \(String(describing: warmupSeconds)), soundId: \(String(describing: soundId)), alertsEnabled: \(String(describing: alertsEnabled)), liveActivityEnabled: \(String(describing: liveActivityEnabled)), zoneLowBpm: \(String(describing: zoneLowBpm)), zoneHighBpm: \(String(describing: zoneHighBpm)), phases: \(String(describing: phases)), voiceEnabled: \(String(describing: voiceEnabled)), voiceIntervalMinutes: \(String(describing: voiceIntervalMinutes)))"
+    return "PlatformCardioMonitoringConfig(sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), graceSeconds: \(String(describing: graceSeconds)), repeatSeconds: \(String(describing: repeatSeconds)), warmupSeconds: \(String(describing: warmupSeconds)), soundId: \(String(describing: soundId)), alertsEnabled: \(String(describing: alertsEnabled)), liveActivityEnabled: \(String(describing: liveActivityEnabled)), zoneLowBpm: \(String(describing: zoneLowBpm)), zoneHighBpm: \(String(describing: zoneHighBpm)), phases: \(String(describing: phases)), voiceEnabled: \(String(describing: voiceEnabled)), voiceIntervalMinutes: \(String(describing: voiceIntervalMinutes)), pausedSeconds: \(String(describing: pausedSeconds)), pausedAtUtcEpochMilliseconds: \(String(describing: pausedAtUtcEpochMilliseconds)))"
   }
 }
 
@@ -1085,6 +1099,10 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
   var heartRateBpm: [Int64]
   var distanceKm: Double? = nil
   var energyKcal: Double? = nil
+  /// Pausen als flache Liste `[Beginn, Ende, Beginn, Ende, …]` in Sekunden ab
+  /// Start; null oder leer ohne Pause. Der Export schreibt je Pause ein Pause-
+  /// und ein Fortsetzen-Ereignis.
+  var pauses: [Int64]? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1099,6 +1117,7 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
     let heartRateBpm = pigeonVar_list[7] as! [Int64]
     let distanceKm: Double? = nilOrValue(pigeonVar_list[8])
     let energyKcal: Double? = nilOrValue(pigeonVar_list[9])
+    let pauses: [Int64]? = nilOrValue(pigeonVar_list[10])
 
     return PlatformCardioExport(
       accountId: accountId,
@@ -1110,7 +1129,8 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
       sampleIntervalSeconds: sampleIntervalSeconds,
       heartRateBpm: heartRateBpm,
       distanceKm: distanceKm,
-      energyKcal: energyKcal
+      energyKcal: energyKcal,
+      pauses: pauses
     )
   }
   func toList() -> [Any?] {
@@ -1125,13 +1145,14 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
       heartRateBpm,
       distanceKm,
       energyKcal,
+      pauses,
     ]
   }
   static func == (lhs: PlatformCardioExport, rhs: PlatformCardioExport) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.activityType, rhs.activityType) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.endedAtUtcEpochMilliseconds, rhs.endedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceKm, rhs.distanceKm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyKcal, rhs.energyKcal)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.activityType, rhs.activityType) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.endedAtUtcEpochMilliseconds, rhs.endedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceKm, rhs.distanceKm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyKcal, rhs.energyKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pauses, rhs.pauses)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1146,10 +1167,11 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: heartRateBpm, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: distanceKm, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: energyKcal, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: pauses, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformCardioExport(accountId: \(String(describing: accountId)), sessionId: \(String(describing: sessionId)), syncVersion: \(String(describing: syncVersion)), activityType: \(String(describing: activityType)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), endedAtUtcEpochMilliseconds: \(String(describing: endedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)), distanceKm: \(String(describing: distanceKm)), energyKcal: \(String(describing: energyKcal)))"
+    return "PlatformCardioExport(accountId: \(String(describing: accountId)), sessionId: \(String(describing: sessionId)), syncVersion: \(String(describing: syncVersion)), activityType: \(String(describing: activityType)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), endedAtUtcEpochMilliseconds: \(String(describing: endedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)), distanceKm: \(String(describing: distanceKm)), energyKcal: \(String(describing: energyKcal)), pauses: \(String(describing: pauses)))"
   }
 }
 
@@ -1422,6 +1444,10 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
   var restEndsAtUtcEpochMilliseconds: Int64? = nil
   /// Restzeit eines angehaltenen Pausentimers.
   var restRemainingSeconds: Int64? = nil
+  /// Beginn der offenen Pause einer Cardio-Einheit; null, solange sie läuft.
+  var pausedAtUtcEpochMilliseconds: Int64? = nil
+  /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; null = 0.
+  var pausedSeconds: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1438,6 +1464,8 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
     let canCompleteSet = pigeonVar_list[9] as! Bool
     let restEndsAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[10])
     let restRemainingSeconds: Int64? = nilOrValue(pigeonVar_list[11])
+    let pausedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[12])
+    let pausedSeconds: Int64? = nilOrValue(pigeonVar_list[13])
 
     return PlatformWatchState(
       kind: kind,
@@ -1451,7 +1479,9 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
       setId: setId,
       canCompleteSet: canCompleteSet,
       restEndsAtUtcEpochMilliseconds: restEndsAtUtcEpochMilliseconds,
-      restRemainingSeconds: restRemainingSeconds
+      restRemainingSeconds: restRemainingSeconds,
+      pausedAtUtcEpochMilliseconds: pausedAtUtcEpochMilliseconds,
+      pausedSeconds: pausedSeconds
     )
   }
   func toList() -> [Any?] {
@@ -1468,13 +1498,15 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
       canCompleteSet,
       restEndsAtUtcEpochMilliseconds,
       restRemainingSeconds,
+      pausedAtUtcEpochMilliseconds,
+      pausedSeconds,
     ]
   }
   static func == (lhs: PlatformWatchState, rhs: PlatformWatchState) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zones, rhs.zones) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseName, rhs.exerciseName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setLabel, rhs.setLabel) && MobilePlatformApiPigeonInternal.deepEquals(lhs.targetText, rhs.targetText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.canCompleteSet, rhs.canCompleteSet) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restEndsAtUtcEpochMilliseconds, rhs.restEndsAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restRemainingSeconds, rhs.restRemainingSeconds)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zones, rhs.zones) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseName, rhs.exerciseName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setLabel, rhs.setLabel) && MobilePlatformApiPigeonInternal.deepEquals(lhs.targetText, rhs.targetText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.canCompleteSet, rhs.canCompleteSet) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restEndsAtUtcEpochMilliseconds, rhs.restEndsAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restRemainingSeconds, rhs.restRemainingSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedAtUtcEpochMilliseconds, rhs.pausedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedSeconds, rhs.pausedSeconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1491,14 +1523,17 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: canCompleteSet, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: restEndsAtUtcEpochMilliseconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: restRemainingSeconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: pausedAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: pausedSeconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformWatchState(kind: \(String(describing: kind)), sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), zones: \(String(describing: zones)), exerciseName: \(String(describing: exerciseName)), setLabel: \(String(describing: setLabel)), targetText: \(String(describing: targetText)), setId: \(String(describing: setId)), canCompleteSet: \(String(describing: canCompleteSet)), restEndsAtUtcEpochMilliseconds: \(String(describing: restEndsAtUtcEpochMilliseconds)), restRemainingSeconds: \(String(describing: restRemainingSeconds)))"
+    return "PlatformWatchState(kind: \(String(describing: kind)), sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), zones: \(String(describing: zones)), exerciseName: \(String(describing: exerciseName)), setLabel: \(String(describing: setLabel)), targetText: \(String(describing: targetText)), setId: \(String(describing: setId)), canCompleteSet: \(String(describing: canCompleteSet)), restEndsAtUtcEpochMilliseconds: \(String(describing: restEndsAtUtcEpochMilliseconds)), restRemainingSeconds: \(String(describing: restRemainingSeconds)), pausedAtUtcEpochMilliseconds: \(String(describing: pausedAtUtcEpochMilliseconds)), pausedSeconds: \(String(describing: pausedSeconds)))"
   }
 }
 
-/// Befehl der Uhr: `completeSet` oder `end` für die Einheit [sessionId].
+/// Befehl der Uhr: `completeSet`, `end`, `pause` oder `resume` für die Einheit
+/// [sessionId].
 ///
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformWatchCommand: Hashable, CustomStringConvertible {

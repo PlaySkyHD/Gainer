@@ -120,6 +120,8 @@ class WatchState {
     this.zones = const [],
     this.set,
     this.rest,
+    this.pausedAtUtc,
+    this.pausedSeconds = 0,
   });
 
   static const idle = WatchState(kind: WatchSessionKind.idle);
@@ -132,6 +134,13 @@ class WatchState {
   final WatchSetState? set;
   final WatchRestState? rest;
 
+  /// Beginn der offenen Cardio-Pause; null, solange die Einheit läuft.
+  final DateTime? pausedAtUtc;
+
+  /// Summe der abgeschlossenen Cardio-Pausen in Sekunden. Die Uhr zeigt die
+  /// aktive Dauer: laufend ab Start + [pausedSeconds], pausiert stehend.
+  final int pausedSeconds;
+
   @override
   bool operator ==(Object other) =>
       other is WatchState &&
@@ -141,7 +150,9 @@ class WatchState {
       other.startedAtUtc == startedAtUtc &&
       _sameZones(other.zones, zones) &&
       other.set == set &&
-      other.rest == rest;
+      other.rest == rest &&
+      other.pausedAtUtc == pausedAtUtc &&
+      other.pausedSeconds == pausedSeconds;
 
   static bool _sameZones(List<WatchZone> a, List<WatchZone> b) {
     if (a.length != b.length) return false;
@@ -160,10 +171,12 @@ class WatchState {
     Object.hashAll(zones),
     set,
     rest,
+    pausedAtUtc,
+    pausedSeconds,
   );
 }
 
-enum WatchCommandType { completeSet, end }
+enum WatchCommandType { completeSet, end, pause, resume }
 
 /// Befehl der Uhr. Gilt nur für die Einheit [sessionId]; die Prüfung macht
 /// der Empfänger.

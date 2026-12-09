@@ -7,19 +7,24 @@ import Foundation
 struct CardioLiveActivityThrottle {
   static let minimumInterval: TimeInterval = 5
 
-  private var last: (zoneState: String, bpm: Int?, phaseIndex: Int?, at: Date)?
+  private var last: (zoneState: String, bpm: Int?, phaseIndex: Int?, timer: Date?, paused: Bool, at: Date)?
 
-  /// Ein Wechsel von Zonenstatus oder Phase wird sofort übernommen.
-  mutating func shouldPush(zoneState: String, bpm: Int?, phaseIndex: Int? = nil, now: Date) -> Bool {
+  /// Ein Wechsel von Zonenstatus, Phase oder Pause (Pausieren, Fortsetzen mit neuem
+  /// Zeitbezug [timerStart]) wird sofort übernommen.
+  mutating func shouldPush(
+    zoneState: String, bpm: Int?, phaseIndex: Int? = nil, timerStart: Date? = nil, paused: Bool = false,
+    now: Date
+  ) -> Bool {
     guard let last else {
-      self.last = (zoneState, bpm, phaseIndex, now)
+      self.last = (zoneState, bpm, phaseIndex, timerStart, paused, now)
       return true
     }
     let zoneChanged = last.zoneState != zoneState || last.phaseIndex != phaseIndex
+    let pauseChanged = last.paused != paused || last.timer != timerStart
     let bpmChanged = last.bpm != bpm
     let due = now.timeIntervalSince(last.at) >= Self.minimumInterval
-    guard zoneChanged || (bpmChanged && due) else { return false }
-    self.last = (zoneState, bpm, phaseIndex, now)
+    guard zoneChanged || pauseChanged || (bpmChanged && due) else { return false }
+    self.last = (zoneState, bpm, phaseIndex, timerStart, paused, now)
     return true
   }
 
@@ -91,7 +96,8 @@ final class NativeCardioLiveActivity {
   func update(state: GainerCardioActivityAttributes.ContentState) async {
     guard let sessionId,
       throttle.shouldPush(
-        zoneState: state.zoneState, bpm: state.bpm, phaseIndex: state.phaseIndex, now: state.updatedAt),
+        zoneState: state.zoneState, bpm: state.bpm, phaseIndex: state.phaseIndex,
+        timerStart: state.timerStart, paused: state.isPaused, now: state.updatedAt),
       let activity = Activity.activities.first(where: { $0.attributes.sessionId == sessionId && Self.isLive($0) })
     else { return }
     await activity.update(ActivityContent(state: state, staleDate: nil))

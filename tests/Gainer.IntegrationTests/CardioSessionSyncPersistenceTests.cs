@@ -154,6 +154,78 @@ public sealed class CardioSessionSyncPersistenceTests
     }
 
     [TestMethod]
+    public async Task PausesRoundTripSurviveSavesWithoutPausesAndStayWithTheirOwner()
+    {
+        (string connectionString, Guid owner, Guid other) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        Guid otherClient = Guid.NewGuid();
+        await RegisterAsync(connectionString, owner, client);
+        await RegisterAsync(connectionString, other, otherClient);
+        Guid sessionId = Guid.NewGuid();
+        CardioSessionValues paused = Session(sessionId) with { Pauses = [new CardioPauseValues(120, 260)] };
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            ProcessedSyncMutationResult created = await Processor(context, owner)
+                .ProcessAsync(Save(Guid.NewGuid(), client, 1, 0, paused), TestContext.CancellationToken);
+            var snapshot = (CardioSessionSnapshot)created.Changes.Single().Snapshot!;
+            Assert.AreEqual(new CardioPauseValues(120, 260), snapshot.Pauses!.Single());
+        }
+
+        // An older app changes the distance and sends no pauses: the stored pause stays.
+        var withoutPauses = new
+        {
+            sessionId,
+            activityType = CardioActivityTypes.IndoorCycling,
+            startedAtUtc = Start,
+            endedAtUtc = Start.AddMinutes(10),
+            sampleIntervalSeconds = 5,
+            heartRateBpm = new[] { 100, 110 },
+            rrIntervalsMs = Array.Empty<int>(),
+            distanceKm = 4.2m,
+        };
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            _ = await Processor(context, owner).ProcessAsync(Command(
+                Guid.NewGuid(), client, 2, "saveCardioSession", sessionId, 1, new { baseVersion = 1, session = withoutPauses }, null),
+                TestContext.CancellationToken);
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(4.2m, stored.DistanceKm);
+            Assert.AreEqual(new CardioPauseValues(120, 260), stored.Pauses!.Single());
+            SyncChangeFeedPage feed = await new SyncChangeFeed(context)
+                .GetAsync(0, 10, Gainer.Contracts.Sync.SyncProtocol.CurrentVersion, TestContext.CancellationToken);
+            JsonElement pause = feed.Batches[^1].Changes.Single().Snapshot!.Value.GetProperty("pauses")[0];
+            Assert.AreEqual(120, pause.GetProperty("startOffsetSeconds").GetInt32());
+            Assert.AreEqual(260, pause.GetProperty("endOffsetSeconds").GetInt32());
+        }
+
+        // Overlapping pauses are rejected and leave the stored state as it was.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            CardioSessionValidationException invalid = await Assert.ThrowsAsync<CardioSessionValidationException>(() =>
+                Processor(context, owner).ProcessAsync(
+                    Save(Guid.NewGuid(), client, 3, 2, paused with { Pauses = [new(60, 120), new(100, 180)] }),
+                    TestContext.CancellationToken));
+            Assert.IsTrue(invalid.Errors.ContainsKey(nameof(CardioSessionValues.Pauses)));
+        }
+
+        // An empty list removes the pauses.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            _ = await Processor(context, owner).ProcessAsync(
+                Save(Guid.NewGuid(), client, 4, 2, paused with { Pauses = [] }), TestContext.CancellationToken);
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.IsNull(stored.Pauses);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, other))
+        {
+            Assert.AreEqual(0, await context.CardioSessions.CountAsync(TestContext.CancellationToken));
+            Assert.IsNull(await new CardioSessionQueries(context).GetAsync(sessionId, TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
     public async Task ImportedSourceSurvivesResavesWithoutASource()
     {
         (string connectionString, Guid user, Guid _) = await CreateDatabaseAsync();

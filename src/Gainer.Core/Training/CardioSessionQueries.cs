@@ -1,6 +1,9 @@
 namespace Gainer.Core.Training;
 
-/// <summary>A cardio session without its time series, for lists.</summary>
+/// <summary>
+/// A cardio session without its time series, for lists. The heart rate figures skip paused samples; <see cref="Pauses"/>
+/// are the finished pauses in seconds from the start (empty without pause).
+/// </summary>
 public sealed record CardioSessionSummary(
     Guid SessionId,
     string ActivityType,
@@ -14,11 +17,22 @@ public sealed record CardioSessionSummary(
     decimal? EnergyKcal,
     string? Notes,
     string? Source = null,
-    string? SourceName = null);
+    string? SourceName = null,
+    IReadOnlyList<CardioPauseValues>? Pauses = null);
 
-/// <summary>Heart rate figures derived from a stored series; samples of 0 mean no signal and are skipped.</summary>
+/// <summary>
+/// Heart rate figures derived from a stored series; samples of 0 mean no signal and are skipped, as are samples whose
+/// start lies in a pause.
+/// </summary>
 public static class CardioHeartRate
 {
+    /// <summary>Samples outside the pauses; a sample is paused when its start lies in a pause.</summary>
+    public static IEnumerable<int> Active(
+        IReadOnlyList<int> series, int sampleIntervalSeconds, IReadOnlyList<CardioPauseValues>? pauses) =>
+        pauses is not { Count: > 0 }
+            ? series
+            : series.Where((_, index) => !CardioPauses.IsPaused(pauses, index * sampleIntervalSeconds));
+
     public static int? Average(IEnumerable<int> series)
     {
         int[] signal = series.Where(value => value > 0).ToArray();

@@ -188,6 +188,7 @@ extension WatchWorkoutManager: HKLiveWorkoutBuilderDelegate {
   }
 
   nonisolated func workoutBuilderDidCollectEvent(_: HKLiveWorkoutBuilder) {
-    // Ereignisse wie Pausen nutzt die Uhr nicht; sie zeigt nur den Puls.
+    // Die Sitzung der Uhr wird nie pausiert: Auch in einer Cardio-Pause liefert sie weiter
+    // Puls, und ihr Workout wird ohnehin verworfen. Pausen führt allein das iPhone.
   }
 }

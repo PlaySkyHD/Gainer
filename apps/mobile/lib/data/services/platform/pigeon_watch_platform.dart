@@ -93,6 +93,12 @@ PlatformWatchState platformWatchState(WatchState state) => PlatformWatchState(
       ?.toUtc()
       .millisecondsSinceEpoch,
   restRemainingSeconds: state.rest?.pausedRemainingSeconds,
+  pausedAtUtcEpochMilliseconds: state.pausedAtUtc
+      ?.toUtc()
+      .millisecondsSinceEpoch,
+  pausedSeconds: state.kind == WatchSessionKind.cardio
+      ? state.pausedSeconds
+      : null,
 );
 
 /// Befehl aus dem Pigeon-Format; null bei unbekannter Art oder leerer ID.

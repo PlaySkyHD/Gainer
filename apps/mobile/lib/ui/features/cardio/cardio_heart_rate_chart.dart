@@ -12,13 +12,16 @@ import 'cardio_progress_charts.dart';
 /// Pulskurve einer Einheit mit Zielbereich als Band, bei einer Vorlage als
 /// Stufen je Phase ([phases] ersetzt dann [zone]). Werte ohne Signal (0)
 /// unterbrechen die Linie. Die Linie steht in Textfarbe mit 2 pt, der
-/// letzte Wert als 6 × 6-Quadrat (Spec 3.4).
+/// letzte Wert als 6 × 6-Quadrat (Spec 3.4). Pausen liegen grau hinterlegt
+/// über ihrem Zeitraum, der Puls darin ist gestrichelt; die x-Achse zeigt
+/// die Uhrzeit, Phasen-Offsets (aktive Zeit) werden darauf verschoben.
 class CardioHeartRateChart extends StatelessWidget {
   const CardioHeartRateChart({
     required this.heartRateBpm,
     required this.sampleIntervalSeconds,
     required this.zone,
     this.phases = const [],
+    this.pauses = const [],
     this.height = 180,
     super.key,
   });
@@ -27,6 +30,7 @@ class CardioHeartRateChart extends StatelessWidget {
   final int sampleIntervalSeconds;
   final CardioTargetZone? zone;
   final List<CardioPhase> phases;
+  final List<CardioPause> pauses;
   final double height;
 
   @override
@@ -39,7 +43,13 @@ class CardioHeartRateChart extends StatelessWidget {
       color: colors.secondaryText,
     );
     return Semantics(
-      label: cardioHeartRateChartLabel(heartRateBpm, total, zone),
+      label: cardioHeartRateChartLabel(
+        heartRateBpm,
+        total,
+        zone,
+        pauses: pauses,
+        sampleIntervalSeconds: sampleIntervalSeconds,
+      ),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -51,6 +61,7 @@ class CardioHeartRateChart extends StatelessWidget {
                 heartRateBpm: heartRateBpm,
                 zone: zone,
                 phases: phases,
+                pauses: pauses,
                 sampleIntervalSeconds: sampleIntervalSeconds,
                 lineColor: colors.primaryText,
                 gridColor: colors.separator,
@@ -102,6 +113,7 @@ class CardioChartPainter extends CustomPainter {
     required this.heartRateBpm,
     required this.zone,
     this.phases = const [],
+    this.pauses = const [],
     this.sampleIntervalSeconds = 5,
     required this.lineColor,
     required this.gridColor,
@@ -115,6 +127,7 @@ class CardioChartPainter extends CustomPainter {
   final List<int> heartRateBpm;
   final CardioTargetZone? zone;
   final List<CardioPhase> phases;
+  final List<CardioPause> pauses;
   final int sampleIntervalSeconds;
   final Color lineColor;
   final Color gridColor;
@@ -131,10 +144,34 @@ class CardioChartPainter extends CustomPainter {
         plot.bottom -
         plot.height * (bpm - range.low) / (range.high - range.low);
 
+    _paintPauses(canvas, plot);
     _paintBands(canvas, plot, yOf);
     _paintGrid(canvas, plot, range, yOf);
     if (heartRateBpm.isEmpty) return;
     _paintLine(canvas, plot, yOf);
+  }
+
+  int get _totalSeconds =>
+      math.max(1, (heartRateBpm.length - 1) * sampleIntervalSeconds);
+
+  /// Graue Fläche über die volle Höhe je Pause.
+  void _paintPauses(Canvas canvas, Rect plot) {
+    if (pauses.isEmpty) return;
+    final paint = Paint()..color = gridColor.withValues(alpha: .35);
+    final total = _totalSeconds;
+    for (final pause in pauses) {
+      if (pause.startOffsetSeconds >= total) continue;
+      final end = math.min(pause.endOffsetSeconds, total);
+      canvas.drawRect(
+        Rect.fromLTRB(
+          plot.left + plot.width * pause.startOffsetSeconds / total,
+          plot.top,
+          plot.left + plot.width * end / total,
+          plot.bottom,
+        ),
+        paint,
+      );
+    }
   }
 
   void _paintBands(Canvas canvas, Rect plot, double Function(num) yOf) {
@@ -160,20 +197,23 @@ class CardioChartPainter extends CustomPainter {
 
     if (phases.isNotEmpty) {
       // Stufen: je Phase ein Band über deren Zeitraum, am Ende der Kurve
-      // abgeschnitten.
-      final totalSeconds = math.max(
-        1,
-        (heartRateBpm.length - 1) * sampleIntervalSeconds,
-      );
+      // abgeschnitten. Phasen gelten in aktiver Zeit; Pausen verschieben sie.
+      final totalSeconds = _totalSeconds;
       for (final phase in phases) {
         final phaseZone = phase.zone;
-        if (phaseZone == null || phase.startOffsetSeconds >= totalSeconds) {
-          continue;
-        }
-        final end = math.min(phase.endOffsetSeconds, totalSeconds);
+        final start = CardioPause.wallSecond(pauses, phase.startOffsetSeconds);
+        if (phaseZone == null || start >= totalSeconds) continue;
+        final end = math.min(
+          CardioPause.wallSecond(
+            pauses,
+            phase.endOffsetSeconds,
+            inclusive: false,
+          ),
+          totalSeconds,
+        );
         band(
           Rect.fromLTRB(
-            plot.left + plot.width * phase.startOffsetSeconds / totalSeconds,
+            plot.left + plot.width * start / totalSeconds,
             yOf(phaseZone.highBpm),
             plot.left + plot.width * end / totalSeconds,
             yOf(phaseZone.lowBpm),
@@ -223,6 +263,7 @@ class CardioChartPainter extends CustomPainter {
     double xOf(int index) => count == 1
         ? plot.center.dx
         : plot.left + plot.width * index / (count - 1);
+    Offset pointOf(int index) => Offset(xOf(index), yOf(heartRateBpm[index]));
     final line = Paint()
       ..color = lineColor
       ..strokeWidth = CardioLinePainter.strokeWidth
@@ -231,50 +272,72 @@ class CardioChartPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     final dot = Paint()..color = lineColor;
     void square(int index, double side) => canvas.drawRect(
-      Rect.fromCenter(
-        center: Offset(xOf(index), yOf(heartRateBpm[index])),
-        width: side,
-        height: side,
-      ),
+      Rect.fromCenter(center: pointOf(index), width: side, height: side),
       dot,
     );
     canvas.save();
     canvas.clipRect(plot.inflate(4));
-    Path? path;
-    var segmentLength = 0;
-    int? last;
-    void flush(int lastIndex) {
-      if (path != null && segmentLength == 1) {
+    for (final segment in _segments()) {
+      if (segment.indices.length == 1) {
         // Ein einzelner Wert zwischen Lücken: kleines Quadrat statt Linie.
-        square(lastIndex, CardioLinePainter.lonePointSide);
-      } else if (path != null) {
-        canvas.drawPath(path!, line);
-      }
-      path = null;
-      segmentLength = 0;
-    }
-
-    for (var i = 0; i < count; i++) {
-      final bpm = heartRateBpm[i];
-      if (bpm <= 0) {
-        flush(i - 1);
+        square(segment.indices.single, CardioLinePainter.lonePointSide);
         continue;
       }
-      final point = Offset(xOf(i), yOf(bpm));
-      if (path == null) {
-        path = Path()..moveTo(point.dx, point.dy);
-      } else {
-        path!.lineTo(point.dx, point.dy);
+      final first = pointOf(segment.indices.first);
+      final path = Path()..moveTo(first.dx, first.dy);
+      for (final index in segment.indices.skip(1)) {
+        final point = pointOf(index);
+        path.lineTo(point.dx, point.dy);
       }
-      segmentLength++;
-      last = i;
+      canvas.drawPath(segment.paused ? _dashed(path) : path, line);
     }
-    flush(count - 1);
     // Der letzte Wert als 6 × 6-Quadrat (Spec 3.4).
-    if (last case final index?) {
-      square(index, CardioLinePainter.lastPointSide);
-    }
+    final last = heartRateBpm.lastIndexWhere((bpm) => bpm > 0);
+    if (last >= 0) square(last, CardioLinePainter.lastPointSide);
     canvas.restore();
+  }
+
+  /// Zusammenhängende Stücke der Kurve: Werte ohne Signal (0) trennen sie,
+  /// ebenso ein Wechsel in eine Pause oder aus ihr. Beim Wechsel endet das
+  /// alte Stück am ersten Wert des neuen, damit die Linie durchgeht.
+  List<({bool paused, List<int> indices})> _segments() {
+    final segments = <({bool paused, List<int> indices})>[];
+    List<int>? current;
+    var currentPaused = false;
+    for (var i = 0; i < heartRateBpm.length; i++) {
+      if (heartRateBpm[i] <= 0) {
+        current = null;
+        continue;
+      }
+      final paused = CardioPause.isPaused(pauses, i * sampleIntervalSeconds);
+      if (current != null && paused != currentPaused) {
+        current.add(i);
+        current = null;
+      }
+      if (current == null) {
+        current = [];
+        currentPaused = paused;
+        segments.add((paused: paused, indices: current));
+      }
+      current.add(i);
+    }
+    return segments;
+  }
+
+  /// Gestrichelte Fassung von [source] für den Puls in Pausen.
+  static Path _dashed(Path source) {
+    const dash = 4.0;
+    const gap = 4.0;
+    final result = Path();
+    for (final metric in source.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += dash + gap) {
+        result.addPath(
+          metric.extractPath(d, math.min(d + dash, metric.length)),
+          Offset.zero,
+        );
+      }
+    }
+    return result;
   }
 
   @override
@@ -282,6 +345,7 @@ class CardioChartPainter extends CustomPainter {
       old.heartRateBpm != heartRateBpm ||
       old.zone != zone ||
       old.phases != phases ||
+      old.pauses != pauses ||
       old.lineColor != lineColor ||
       old.gridColor != gridColor ||
       old.labelColor != labelColor;
@@ -292,13 +356,21 @@ class CardioChartPainter extends CustomPainter {
 String cardioHeartRateChartLabel(
   List<int> heartRateBpm,
   Duration total,
-  CardioTargetZone? zone,
-) {
+  CardioTargetZone? zone, {
+  List<CardioPause> pauses = const [],
+  int sampleIntervalSeconds = 5,
+}) {
+  // Wie die Kennzahlen ohne Werte aus Pausen.
   final valid = [
-    for (final bpm in heartRateBpm)
-      if (bpm > 0) bpm,
+    for (var i = 0; i < heartRateBpm.length; i++)
+      if (heartRateBpm[i] > 0 &&
+          !CardioPause.isPaused(pauses, i * sampleIntervalSeconds))
+        heartRateBpm[i],
   ];
   final parts = ['Pulskurve über ${formatElapsed(total)}'];
+  if (pauses.isNotEmpty) {
+    parts.add(pauses.length == 1 ? '1 Pause' : '${pauses.length} Pausen');
+  }
   if (valid.isNotEmpty) {
     final low = valid.reduce(math.min);
     final high = valid.reduce(math.max);

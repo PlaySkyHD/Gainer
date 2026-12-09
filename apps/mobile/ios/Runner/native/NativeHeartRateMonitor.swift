@@ -293,6 +293,11 @@ final class NativeHeartRateMonitor {
     }
     if config.voiceEnabled != true { voice.stop() }
     let events = monitoring?.alarm.update(config: Self.alarmConfig(from: config), now: now) ?? []
+    if config.voiceEnabled == true,
+      let text = Self.pauseAnnouncement(from: current.config, to: config)
+    {
+      voice.speak(text)
+    }
     handle(events)
 
     if config.liveActivityEnabled {
@@ -614,10 +619,13 @@ final class NativeHeartRateMonitor {
     pushLiveActivity(now: now)
   }
 
-  /// Sagt im gewählten Intervall Dauer und Puls an.
+  /// Sagt im gewählten Intervall aktiver Zeit Dauer und Puls an; in einer Pause steht
+  /// die aktive Zeit still.
   private func announceInterval(now: Date) {
-    guard monitoring?.config.voiceEnabled == true,
-      let minutes = monitoring?.voiceSchedule.due(now: now)
+    guard let config = monitoring?.config, config.voiceEnabled == true,
+      config.pausedAtUtcEpochMilliseconds == nil,
+      let minutes = monitoring?.voiceSchedule.due(
+        activeSeconds: Self.alarmConfig(from: config).activeSeconds(now: now))
     else { return }
     // Ein veralteter Puls (Signalverlust) wird nicht vorgelesen. Bei der Uhr zählt wie im
     // Zonenalarm die Empfangszeit, weil ihre Werte verspätet ankommen dürfen.
@@ -674,8 +682,13 @@ final class NativeHeartRateMonitor {
     let zone = monitoring?.alarm.activeZone
     let phase = monitoring?.alarm.currentPhase
     let phaseIndex = monitoring?.alarm.currentPhaseIndex
-    let startedAt = monitoring.map {
-      Date(timeIntervalSince1970: Double($0.config.startedAtUtcEpochMilliseconds) / 1000)
+    let alarmConfig = monitoring.map { Self.alarmConfig(from: $0.config) }
+    let active = alarmConfig?.activeSeconds(now: now)
+    // Laufend zählt das System ab Start + Pausensumme; pausiert steht die aktive Zeit.
+    let timerStart = alarmConfig.map { $0.startedAt.addingTimeInterval(TimeInterval($0.pausedSeconds)) }
+    let isPaused = alarmConfig?.isPaused == true
+    let phaseRemaining = phase.flatMap { phase in
+      active.map { max(0, Int((TimeInterval(phase.endOffsetSeconds) - $0).rounded(.up))) }
     }
     return GainerCardioActivityAttributes.ContentState(
       bpm: bpm,
@@ -686,9 +699,14 @@ final class NativeHeartRateMonitor {
       phaseName: phase?.name,
       phaseIndex: phaseIndex.map { $0 + 1 },
       phaseCount: phase == nil ? nil : monitoring?.config.phases?.count,
-      phaseEndsAt: phase.flatMap { phase in
-        startedAt?.addingTimeInterval(TimeInterval(phase.endOffsetSeconds))
-      }
+      phaseEndsAt: isPaused
+        ? nil
+        : phase.flatMap { phase in
+          timerStart?.addingTimeInterval(TimeInterval(phase.endOffsetSeconds))
+        },
+      timerStart: timerStart,
+      pausedElapsedSeconds: isPaused ? active.map { Int($0) } : nil,
+      pausedPhaseRemainingSeconds: isPaused ? phaseRemaining : nil
     )
   }
 
@@ -717,15 +735,27 @@ final class NativeHeartRateMonitor {
           zoneLowBpm: $0.zoneLowBpm.map { Int(clamping: $0) },
           zoneHighBpm: $0.zoneHighBpm.map { Int(clamping: $0) }
         )
-      }
+      },
+      pausedSeconds: Int(clamping: max(config.pausedSeconds ?? 0, 0)),
+      pausedAt: config.pausedAtUtcEpochMilliseconds.map { Date(timeIntervalSince1970: Double($0) / 1000) }
     )
+  }
+
+  /// „Pausiert.“ beim Wechsel in die Pause, „Weiter.“ beim Fortsetzen; sonst nil.
+  nonisolated static func pauseAnnouncement(
+    from previous: PlatformCardioMonitoringConfig, to next: PlatformCardioMonitoringConfig
+  ) -> String? {
+    switch (previous.pausedAtUtcEpochMilliseconds == nil, next.pausedAtUtcEpochMilliseconds == nil) {
+    case (true, false): return CardioVoiceText.paused
+    case (false, true): return CardioVoiceText.resumed
+    default: return nil
+    }
   }
 
   nonisolated static func voiceSchedule(from config: PlatformCardioMonitoringConfig, now: Date) -> CardioVoiceSchedule {
     CardioVoiceSchedule(
       intervalMinutes: config.voiceIntervalMinutes.map { Int(clamping: $0) },
-      startedAt: Date(timeIntervalSince1970: Double(config.startedAtUtcEpochMilliseconds) / 1000),
-      now: now
+      activeSeconds: alarmConfig(from: config).activeSeconds(now: now)
     )
   }
 

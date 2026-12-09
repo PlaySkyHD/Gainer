@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_pause.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 
 class _FakeMobilePlatformApi extends MobilePlatformApi {
@@ -237,9 +238,93 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
 
   @override
   Future<void> openAppSettings() async => settingsOpened++;
+
+  final List<PlatformCardioMonitoringConfig> monitoringConfigs = [];
+  final List<PlatformCardioExport> cardioExports = [];
+
+  @override
+  Future<void> updateCardioMonitoring(
+    PlatformCardioMonitoringConfig config,
+  ) async => monitoringConfigs.add(config);
+
+  @override
+  Future<PlatformWorkoutExportResult> exportCardioSession(
+    PlatformCardioExport export,
+  ) async {
+    cardioExports.add(export);
+    return exportResult;
+  }
 }
 
 void main() {
+  test(
+    'Cardio-Überwachung reicht Pausensumme und offene Pause durch',
+    () async {
+      final api = _FakeMobilePlatformApi();
+      final platform = PigeonNativeFeaturesPlatform(api: api);
+      final pausedAt = DateTime.utc(2026, 12, 9, 18, 20);
+
+      await platform.updateMonitoring(
+        HeartRateMonitoringConfig(
+          sessionId: 'cardio-1',
+          title: 'Rad-Ergometer',
+          startedAtUtc: DateTime.utc(2026, 12, 9, 18),
+          soundId: 'bell',
+          pausedSeconds: 140,
+          pausedAtUtc: pausedAt,
+        ),
+      );
+      await platform.updateMonitoring(
+        HeartRateMonitoringConfig(
+          sessionId: 'cardio-1',
+          title: 'Rad-Ergometer',
+          startedAtUtc: DateTime.utc(2026, 12, 9, 18),
+          soundId: 'bell',
+        ),
+      );
+
+      final paused = api.monitoringConfigs.first;
+      expect(paused.pausedSeconds, 140);
+      expect(
+        paused.pausedAtUtcEpochMilliseconds,
+        pausedAt.millisecondsSinceEpoch,
+      );
+      final running = api.monitoringConfigs.last;
+      expect(running.pausedSeconds, 0);
+      expect(running.pausedAtUtcEpochMilliseconds, isNull);
+    },
+  );
+
+  test('Cardio-Export übergibt Pausen als Offset-Paare', () async {
+    final api = _FakeMobilePlatformApi();
+    final platform = PigeonNativeFeaturesPlatform(api: api);
+    CardioHealthExport export({List<CardioPause> pauses = const []}) =>
+        CardioHealthExport(
+          accountId: 'account',
+          sessionId: 'cardio-1',
+          syncVersion: 1,
+          activityType: 'IndoorCycling',
+          startedAtUtc: DateTime.utc(2026, 12, 9, 18),
+          endedAtUtc: DateTime.utc(2026, 12, 9, 18, 25),
+          sampleIntervalSeconds: 5,
+          heartRateBpm: const [120],
+          pauses: pauses,
+        );
+
+    await platform.exportCardioSession(export());
+    await platform.exportCardioSession(
+      export(
+        pauses: const [
+          CardioPause(startOffsetSeconds: 600, endOffsetSeconds: 740),
+          CardioPause(startOffsetSeconds: 800, endOffsetSeconds: 810),
+        ],
+      ),
+    );
+
+    expect(api.cardioExports.first.pauses, isNull);
+    expect(api.cardioExports.last.pauses, [600, 740, 800, 810]);
+  });
+
   test('capture methods preserve barcode, bytes, and MIME type', () async {
     final api = _FakeMobilePlatformApi()
       ..barcode = '0123456789012'

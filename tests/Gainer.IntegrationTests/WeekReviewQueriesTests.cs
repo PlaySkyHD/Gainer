@@ -36,7 +36,10 @@ public sealed class WeekReviewQueriesTests
             seed.DailyCheckIns.Add(CheckIn(WeekStart.AddDays(2), 79m, 8000));
             seed.DailyActivityDays.Add(Activity(WeekStart.AddDays(2), 10_000));
             seed.WaterIntakeDays.Add(Water(WeekStart.AddDays(3), 1800));
-            seed.CardioSessions.Add(Cardio(Local(WeekStart.AddDays(4), 7)));
+            // 30 minutes clock time with a pause of 2:00: 28 active minutes count.
+            CardioSession paused = Cardio(Local(WeekStart.AddDays(4), 7));
+            paused.Pauses = [new CardioPauseValues(600, 720)];
+            seed.CardioSessions.Add(paused);
             seed.NutritionDays.Add(NutritionDay(WeekStart.AddDays(1), 2050m, 140m));
             seed.BodyGoals.Add(Goal(WeekStart.AddDays(-30), endedAtUtc: null));
             // Ended on Monday 00:30 local time, still Sunday in UTC: the local day counts.
@@ -93,7 +96,7 @@ public sealed class WeekReviewQueriesTests
         Assert.AreEqual(WeekStart.AddDays(7), data.Input.BodyGoals.Single(item => item.Goal.StartDate == WeekStart.AddDays(-60)).EndedOn);
 
         Assert.AreEqual(1, review.Cardio!.Sessions);
-        Assert.AreEqual(30, review.Cardio.TotalMinutes);
+        Assert.AreEqual(28, review.Cardio.TotalMinutes);
         Assert.AreEqual(new WeekReviewAverage(10_000, 1), review.Steps);
         Assert.AreEqual(new WeekReviewAverage(1800, 1), review.Water);
         Assert.IsNull(training.WeeklyGoal);

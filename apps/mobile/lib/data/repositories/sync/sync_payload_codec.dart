@@ -537,6 +537,8 @@ class SyncPayloadCodec {
         'recoveryEndBpm': body['recoveryEndBpm'],
         'templateName': body['templateName'],
         'phases': body['phases'],
+        // Fehlt ohne Pause; der Server behält dann gespeicherte Pausen.
+        'pauses': body['pauses'],
         // Herkunft: fehlt bei in Gainer aufgezeichneten Einheiten.
         'source': body['source'],
         'sourceName': body['sourceName'],

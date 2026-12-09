@@ -167,6 +167,17 @@ class CardioSessionController extends ChangeNotifier {
   CardioDraft? get active => _active;
   bool get isRunning => _active != null;
 
+  /// Ist die laufende Einheit pausiert?
+  bool get isPaused => _active?.isPaused ?? false;
+
+  /// Seit wann die laufende Pause dauert; null ohne Pause.
+  Duration? get pausedFor {
+    final at = _active?.pausedAtUtc;
+    if (at == null) return null;
+    final value = _clock().difference(at);
+    return value.isNegative ? Duration.zero : value;
+  }
+
   /// Erholungsphase nach dem Beenden oder null.
   CardioRecovery? get recovery => _recovery;
   bool get isRecovering => _recovery != null;
@@ -336,12 +347,88 @@ class CardioSessionController extends ChangeNotifier {
     return requested;
   }
 
-  /// Zeit seit Start der laufenden Einheit.
+  /// Aktive Zeit der laufenden Einheit: seit Start ohne Pausen; steht in
+  /// einer Pause still.
   Duration get elapsed {
     final draft = _active;
     if (draft == null) return Duration.zero;
-    final value = _clock().difference(draft.startedAtUtc);
-    return value.isNegative ? Duration.zero : value;
+    return draft.activeDurationAt(_clock());
+  }
+
+  /// Pausiert die laufende Einheit. Ohne laufende Einheit, in einer Pause oder
+  /// während der Erholung ändert der Aufruf nichts und liefert false. Pause,
+  /// Fortsetzen und Beenden laufen nacheinander, ein Doppeltipp wirkt einmal.
+  Future<bool> pause() => _serialized(_pauseNow);
+
+  /// Setzt eine pausierte Einheit fort; sonst false ohne Änderung.
+  Future<bool> resume() => _serialized(_resumeNow);
+
+  /// „Pause“ von der Uhr für die Einheit [sessionId]; eine andere Session-ID
+  /// oder ein unpassender Zustand ändert nichts.
+  Future<bool> pauseFromWatch(String sessionId) =>
+      _active?.sessionId == sessionId ? pause() : Future.value(false);
+
+  /// „Fortsetzen“ von der Uhr für die Einheit [sessionId]; wie
+  /// [pauseFromWatch].
+  Future<bool> resumeFromWatch(String sessionId) =>
+      _active?.sessionId == sessionId ? resume() : Future.value(false);
+
+  Future<void> _pauseChain = Future<void>.value();
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final result = _pauseChain.then((_) => action());
+    _pauseChain = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<bool> _pauseNow() async {
+    final draft = _active;
+    if (draft == null || draft.isPaused || _recovery != null) return false;
+    var at = _roundToSecond(_clock());
+    // Eine Pause beginnt frühestens eine Sekunde nach dem Start (Server:
+    // 0 < Beginn).
+    final earliest = draft.startedAtUtc.add(const Duration(seconds: 1));
+    if (at.isBefore(earliest)) at = earliest;
+    return _applyPauseState(draft.copyWith(pausedAtUtc: () => at));
+  }
+
+  Future<bool> _resumeNow() async {
+    final draft = _active;
+    final pausedAt = draft?.pausedAtUtc;
+    if (draft == null || pausedAt == null) return false;
+    final start = pausedAt.difference(draft.startedAtUtc).inSeconds;
+    final end = _roundToSecond(_clock())
+        .difference(draft.startedAtUtc)
+        .inSeconds;
+    final pauses = end > start
+        ? [
+            ...draft.pauses,
+            CardioPause(startOffsetSeconds: start, endOffsetSeconds: end),
+          ]
+        : draft.pauses;
+    return _applyPauseState(
+      draft.copyWith(pauses: pauses, pausedAtUtc: () => null),
+    );
+  }
+
+  /// Übernimmt den neuen Pausenzustand, sichert den Entwurf sofort und meldet
+  /// ihn der nativen Überwachung (Alarm, Ansagen, Live Activity).
+  Future<bool> _applyPauseState(CardioDraft next) async {
+    _active = next;
+    _analysis = _analysisOf(next);
+    _dirty = true;
+    notifyListeners();
+    await _persist(force: true);
+    try {
+      await platform.updateMonitoring(await _config(next));
+    } on BluetoothUnavailableException catch (error) {
+      _bluetoothException = error.problem;
+    } on Object {
+      // Der Zustand ist gesichert; die native Seite übernimmt ihn mit der
+      // nächsten Konfiguration.
+    }
+    if (!_disposed) notifyListeners();
+    return true;
   }
 
   /// Ø, Max und Zeit im Zielbereich der laufenden Einheit (ohne HRV).
@@ -566,9 +653,15 @@ class CardioSessionController extends ChangeNotifier {
   /// Beendet die Einheit und speichert sie. Gibt die gespeicherte Einheit
   /// zurück. Die Rückfrage bei unter 60 s (verwerfen oder speichern) stellt der
   /// Aufrufer vor dem Aufruf, siehe [discard].
-  Future<CardioSession> finish() async {
+  Future<CardioSession> finish() => _serialized(() async {
     final draft = _active;
-    if (draft == null) throw StateError('Es läuft keine Cardio-Einheit.');
+    if (draft == null) {
+      throw StateError('Es läuft keine Cardio-Einheit.');
+    }
+    return _finishNow(draft);
+  });
+
+  Future<CardioSession> _finishNow(CardioDraft draft) async {
     _timer?.cancel();
     _timer = null;
     // Eine laufende Abfrage zuerst abwarten, dann frisch lesen. Scheitert das
@@ -583,7 +676,10 @@ class CardioSessionController extends ChangeNotifier {
     if (current == null || current.sessionId != draft.sessionId) {
       throw StateError('Die Cardio-Einheit wurde inzwischen beendet.');
     }
-    var endedAt = _roundToSecond(_clock());
+    // In einer Pause endet die Einheit zum Pausenbeginn; die offene Pause
+    // wird nicht gespeichert.
+    final endedInPause = current.pausedAtUtc != null;
+    var endedAt = current.pausedAtUtc ?? _roundToSecond(_clock());
     if (!endedAt.isAfter(current.startedAtUtc)) {
       endedAt = current.startedAtUtc.add(const Duration(seconds: 1));
     }
@@ -598,6 +694,7 @@ class CardioSessionController extends ChangeNotifier {
           : longestPhaseZone(current.phases),
       templateName: current.templateName,
       phases: current.phases,
+      pauses: current.pauses,
       sampleIntervalSeconds: current.sampleIntervalSeconds,
       heartRateBpm: CardioBucketer.finish(current, endedAt),
       rrIntervalsMs: current.rrIntervalsMs,
@@ -622,7 +719,10 @@ class CardioSessionController extends ChangeNotifier {
         throw const CardioSessionDeletedException();
       }
       _notifySessionFinished();
-      final startBpm = _recoveryStartBpm(stored.endedAtUtc);
+      // Nach einer Pause ist der Puls schon gesunken: keine Erholung.
+      final startBpm = endedInPause
+          ? null
+          : _recoveryStartBpm(stored.endedAtUtc);
       final recovery = startBpm == null
           ? null
           : CardioRecovery(
@@ -1018,11 +1118,24 @@ class CardioSessionController extends ChangeNotifier {
 
   CardioAnalysis _analysisOf(CardioDraft draft) {
     final open = CardioBucketer.openBucketMean(draft);
+    final series = [...draft.buckets, ?open];
+    final pausedAt = draft.pausedAtUtc;
     return CardioAnalysis.fromSeries(
-      heartRateBpm: [...draft.buckets, ?open],
+      heartRateBpm: series,
       sampleIntervalSeconds: draft.sampleIntervalSeconds,
       zone: draft.targetZone,
       phases: draft.phases,
+      // Die offene Pause reicht bis hinter das letzte Intervall.
+      pauses: [
+        ...draft.pauses,
+        if (pausedAt != null)
+          CardioPause(
+            startOffsetSeconds: pausedAt
+                .difference(draft.startedAtUtc)
+                .inSeconds,
+            endOffsetSeconds: (series.length + 1) * draft.sampleIntervalSeconds,
+          ),
+      ],
       activeDuration: elapsed,
     );
   }
@@ -1046,6 +1159,8 @@ class CardioSessionController extends ChangeNotifier {
       phases: draft.phases,
       voiceEnabled: prefs.voiceEnabled,
       voiceIntervalMinutes: prefs.voiceEnabled ? prefs.voiceIntervalMinutes : 0,
+      pausedSeconds: draft.pausedSeconds,
+      pausedAtUtc: draft.pausedAtUtc,
     );
   }
 

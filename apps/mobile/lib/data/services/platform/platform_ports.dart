@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../../domain/models/appearance/appearance_settings.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
+import '../../../domain/models/cardio/cardio_pause.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import 'generated/mobile_platform_api.dart';
@@ -453,11 +454,21 @@ class HeartRateMonitoringConfig {
     this.phases = const [],
     this.voiceEnabled = false,
     this.voiceIntervalMinutes = 0,
+    this.pausedSeconds = 0,
+    this.pausedAtUtc,
   });
 
   final String sessionId;
   final String title;
   final DateTime startedAtUtc;
+
+  /// Summe der abgeschlossenen Pausen in Sekunden. Aktive Zeit = (jetzt bzw.
+  /// [pausedAtUtc]) − Start − [pausedSeconds].
+  final int pausedSeconds;
+
+  /// Beginn der offenen Pause; null, solange die Einheit läuft. In der Pause
+  /// schweigen Alarm und Ansagen, Phasen und Aufwärmen stehen still.
+  final DateTime? pausedAtUtc;
   final String soundId;
   final int? zoneLowBpm;
   final int? zoneHighBpm;
@@ -490,7 +501,9 @@ class HeartRateMonitoringConfig {
       other.liveActivityEnabled == liveActivityEnabled &&
       listEquals(other.phases, phases) &&
       other.voiceEnabled == voiceEnabled &&
-      other.voiceIntervalMinutes == voiceIntervalMinutes;
+      other.voiceIntervalMinutes == voiceIntervalMinutes &&
+      other.pausedSeconds == pausedSeconds &&
+      other.pausedAtUtc == pausedAtUtc;
 
   @override
   int get hashCode => Object.hash(
@@ -508,6 +521,8 @@ class HeartRateMonitoringConfig {
     Object.hashAll(phases),
     voiceEnabled,
     voiceIntervalMinutes,
+    pausedSeconds,
+    pausedAtUtc,
   );
 }
 
@@ -592,6 +607,7 @@ class CardioHealthExport {
     required this.heartRateBpm,
     this.distanceKm,
     this.energyKcal,
+    this.pauses = const [],
   });
 
   final String accountId;
@@ -604,6 +620,10 @@ class CardioHealthExport {
   final List<int> heartRateBpm;
   final double? distanceKm;
   final double? energyKcal;
+
+  /// Abgeschlossene Pausen; der Export schreibt dafür Pause- und
+  /// Fortsetzen-Ereignisse, die Workout-Dauer ist die aktive Zeit.
+  final List<CardioPause> pauses;
 }
 
 abstract interface class CardioHealthPlatform {

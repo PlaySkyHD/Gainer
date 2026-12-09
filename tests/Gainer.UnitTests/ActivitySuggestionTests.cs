@@ -84,7 +84,8 @@ public sealed class ActivitySuggestionTests
                 entry.GetProperty("kind").GetString()!,
                 Utc(entry.GetProperty("startedAtUtc")),
                 OptionalUtc(entry, "endedAtUtc"),
-                Date(entry.GetProperty("localDate")));
+                Date(entry.GetProperty("localDate")),
+                OptionalInt(entry, "pausedSeconds") ?? 0);
             return Enumerable.Repeat(activity, OptionalInt(entry, "repeat") ?? 1);
         }).ToArray();
 }

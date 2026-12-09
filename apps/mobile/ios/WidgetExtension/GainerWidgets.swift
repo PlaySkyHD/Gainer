@@ -189,7 +189,7 @@ private struct GainerCardioLiveActivity: Widget {
           }
         }
         DynamicIslandExpandedRegion(.trailing) {
-          GainerCardioElapsed(startedAt: context.attributes.startedAt)
+          GainerCardioElapsed(startedAt: context.attributes.startedAt, state: context.state)
             .font(.subheadline)
             .frame(width: 64, alignment: .trailing)
         }
@@ -198,7 +198,7 @@ private struct GainerCardioLiveActivity: Widget {
             GainerCardioPhaseRow(state: context.state)
               .font(.subheadline)
             HStack(spacing: 8) {
-              GainerCardioZoneLabel(zoneState: context.state.zoneState)
+              GainerCardioZoneLabel(state: context.state)
                 .font(.subheadline.weight(.semibold))
               Spacer(minLength: 0)
               if let target = GainerCardioStyle.targetText(context.state) {
@@ -243,7 +243,7 @@ private struct GainerCardioActivityView: View {
           .foregroundStyle(Color("GainerWindowText"))
           .lineLimit(1)
         Spacer(minLength: 8)
-        GainerCardioElapsed(startedAt: attributes.startedAt)
+        GainerCardioElapsed(startedAt: attributes.startedAt, state: state)
           .font(.subheadline)
           .foregroundStyle(Color("GainerWindowSecondary"))
           .frame(width: 72, alignment: .trailing)
@@ -268,7 +268,7 @@ private struct GainerCardioActivityView: View {
         }
         Spacer(minLength: 0)
         VStack(alignment: .trailing, spacing: 2) {
-          GainerCardioZoneLabel(zoneState: state.zoneState)
+          GainerCardioZoneLabel(state: state)
             .font(.headline)
           if let target = GainerCardioStyle.targetText(state) {
             Text(target)
@@ -301,7 +301,14 @@ private struct GainerCardioPhaseRow: View {
           .fontWeight(.semibold)
           .lineLimit(1)
         Spacer(minLength: 0)
-        if let endsAt = state.phaseEndsAt {
+        if let remaining = state.pausedPhaseRemainingSeconds {
+          // In der Pause steht der Countdown.
+          Text(GainerCardioStyle.durationText(seconds: remaining))
+            .monospaced()
+            .multilineTextAlignment(.trailing)
+            .frame(width: 64, alignment: .trailing)
+            .accessibilityLabel("Verbleibende Phasenzeit")
+        } else if let endsAt = state.phaseEndsAt {
           // Das System zählt herunter; die Obergrenze verhindert eine ungültige Spanne.
           Text(timerInterval: Date.now...max(Date.now, endsAt), countsDown: true)
             .monospaced()
@@ -314,22 +321,34 @@ private struct GainerCardioPhaseRow: View {
   }
 }
 
-/// Vergangene Zeit; das System zählt selbst, die App läuft dafür nicht.
+/// Aktive Zeit ohne Pausen; das System zählt selbst ab Start plus Pausensumme, die App
+/// läuft dafür nicht. In einer Pause steht die Dauer als fester Text.
 private struct GainerCardioElapsed: View {
   let startedAt: Date
+  let state: GainerCardioActivityAttributes.ContentState
 
   var body: some View {
-    Text(timerInterval: startedAt...Date.distantFuture, countsDown: false)
-      .monospaced()
-      .multilineTextAlignment(.trailing)
-      .accessibilityLabel("Vergangene Cardio-Zeit")
+    if let paused = state.pausedElapsedSeconds {
+      Text(GainerCardioStyle.durationText(seconds: paused))
+        .monospaced()
+        .multilineTextAlignment(.trailing)
+        .accessibilityLabel("Cardio-Zeit, pausiert")
+    } else {
+      Text(timerInterval: (state.timerStart ?? startedAt)...Date.distantFuture, countsDown: false)
+        .monospaced()
+        .multilineTextAlignment(.trailing)
+        .accessibilityLabel("Vergangene Cardio-Zeit")
+    }
   }
 }
 
 /// Zonenstatus als Symbol und Wort in Zonenfarbe, damit er nicht an der Farbe allein
-/// hängt; leer ohne Status. VoiceOver liest nur das Wort.
+/// hängt; leer ohne Status. VoiceOver liest nur das Wort. In einer Pause steht dort
+/// „Pausiert“ mit Pausensymbol.
 private struct GainerCardioZoneLabel: View {
-  let zoneState: String
+  let state: GainerCardioActivityAttributes.ContentState
+
+  private var zoneState: String { state.isPaused ? "paused" : state.zoneState }
 
   var body: some View {
     if let label = GainerCardioStyle.label(for: zoneState) {
@@ -355,6 +374,7 @@ private enum GainerCardioStyle {
     case "above": "Zu hoch"
     case "below": "Zu niedrig"
     case "noSignal": "Kein Signal"
+    case "paused": "Pausiert"
     default: nil
     }
   }
@@ -364,8 +384,19 @@ private enum GainerCardioStyle {
     case "inZone": "checkmark"
     case "above": "arrow.up"
     case "below": "arrow.down"
+    case "paused": "pause.fill"
     default: nil
     }
+  }
+
+  /// „18:20“ bzw. ab einer Stunde „1:02:05“, wie `Text(timerInterval:)`.
+  static func durationText(seconds: Int) -> String {
+    let total = max(seconds, 0)
+    let hours = total / 3600
+    let minutes = (total % 3600) / 60
+    let rest = total % 60
+    if hours > 0 { return String(format: "%d:%02d:%02d", hours, minutes, rest) }
+    return String(format: "%d:%02d", minutes, rest)
   }
 
   /// `noSignal` und ohne Status in Sekundärtext.

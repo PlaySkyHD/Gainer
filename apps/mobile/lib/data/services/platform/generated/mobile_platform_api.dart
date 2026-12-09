@@ -946,6 +946,8 @@ class PlatformCardioMonitoringConfig {
     this.phases,
     this.voiceEnabled,
     this.voiceIntervalMinutes,
+    this.pausedSeconds,
+    this.pausedAtUtcEpochMilliseconds,
   });
 
   String sessionId;
@@ -983,6 +985,14 @@ class PlatformCardioMonitoringConfig {
   /// Regelmäßige Ansage von Dauer und Puls in Minuten; null oder 0 = aus.
   int? voiceIntervalMinutes;
 
+  /// Summe der abgeschlossenen Pausen in Sekunden; null = 0. Aktive Zeit =
+  /// (jetzt bzw. [pausedAtUtcEpochMilliseconds]) − Start − Pausensumme.
+  int? pausedSeconds;
+
+  /// Beginn der offenen Pause; null, solange die Einheit läuft. In der Pause
+  /// schweigen Alarm und Ansagen, Aufwärmen und Phasen stehen still.
+  int? pausedAtUtcEpochMilliseconds;
+
   List<Object?> _toList() {
     return <Object?>[
       sessionId,
@@ -999,6 +1009,8 @@ class PlatformCardioMonitoringConfig {
       phases,
       voiceEnabled,
       voiceIntervalMinutes,
+      pausedSeconds,
+      pausedAtUtcEpochMilliseconds,
     ];
   }
 
@@ -1023,6 +1035,8 @@ class PlatformCardioMonitoringConfig {
       phases: (result[11] as List<Object?>?)?.cast<PlatformCardioPhase>(),
       voiceEnabled: result[12] as bool?,
       voiceIntervalMinutes: result[13] as int?,
+      pausedSeconds: result[14] as int?,
+      pausedAtUtcEpochMilliseconds: result[15] as int?,
     );
   }
 
@@ -1052,7 +1066,12 @@ class PlatformCardioMonitoringConfig {
         _deepEquals(zoneHighBpm, other.zoneHighBpm) &&
         _deepEquals(phases, other.phases) &&
         _deepEquals(voiceEnabled, other.voiceEnabled) &&
-        _deepEquals(voiceIntervalMinutes, other.voiceIntervalMinutes);
+        _deepEquals(voiceIntervalMinutes, other.voiceIntervalMinutes) &&
+        _deepEquals(pausedSeconds, other.pausedSeconds) &&
+        _deepEquals(
+          pausedAtUtcEpochMilliseconds,
+          other.pausedAtUtcEpochMilliseconds,
+        );
   }
 
   @override
@@ -1061,7 +1080,7 @@ class PlatformCardioMonitoringConfig {
 
   @override
   String toString() {
-    return 'PlatformCardioMonitoringConfig(sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, graceSeconds: $graceSeconds, repeatSeconds: $repeatSeconds, warmupSeconds: $warmupSeconds, soundId: $soundId, alertsEnabled: $alertsEnabled, liveActivityEnabled: $liveActivityEnabled, zoneLowBpm: $zoneLowBpm, zoneHighBpm: $zoneHighBpm, phases: $phases, voiceEnabled: $voiceEnabled, voiceIntervalMinutes: $voiceIntervalMinutes)';
+    return 'PlatformCardioMonitoringConfig(sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, graceSeconds: $graceSeconds, repeatSeconds: $repeatSeconds, warmupSeconds: $warmupSeconds, soundId: $soundId, alertsEnabled: $alertsEnabled, liveActivityEnabled: $liveActivityEnabled, zoneLowBpm: $zoneLowBpm, zoneHighBpm: $zoneHighBpm, phases: $phases, voiceEnabled: $voiceEnabled, voiceIntervalMinutes: $voiceIntervalMinutes, pausedSeconds: $pausedSeconds, pausedAtUtcEpochMilliseconds: $pausedAtUtcEpochMilliseconds)';
   }
 }
 
@@ -1203,6 +1222,7 @@ class PlatformCardioExport {
     required this.heartRateBpm,
     this.distanceKm,
     this.energyKcal,
+    this.pauses,
   });
 
   String accountId;
@@ -1227,6 +1247,11 @@ class PlatformCardioExport {
 
   double? energyKcal;
 
+  /// Pausen als flache Liste `[Beginn, Ende, Beginn, Ende, …]` in Sekunden ab
+  /// Start; null oder leer ohne Pause. Der Export schreibt je Pause ein Pause-
+  /// und ein Fortsetzen-Ereignis.
+  List<int>? pauses;
+
   List<Object?> _toList() {
     return <Object?>[
       accountId,
@@ -1239,6 +1264,7 @@ class PlatformCardioExport {
       heartRateBpm,
       distanceKm,
       energyKcal,
+      pauses,
     ];
   }
 
@@ -1259,6 +1285,7 @@ class PlatformCardioExport {
       heartRateBpm: (result[7]! as List<Object?>).cast<int>(),
       distanceKm: result[8] as double?,
       energyKcal: result[9] as double?,
+      pauses: (result[10] as List<Object?>?)?.cast<int>(),
     );
   }
 
@@ -1286,7 +1313,8 @@ class PlatformCardioExport {
         _deepEquals(sampleIntervalSeconds, other.sampleIntervalSeconds) &&
         _deepEquals(heartRateBpm, other.heartRateBpm) &&
         _deepEquals(distanceKm, other.distanceKm) &&
-        _deepEquals(energyKcal, other.energyKcal);
+        _deepEquals(energyKcal, other.energyKcal) &&
+        _deepEquals(pauses, other.pauses);
   }
 
   @override
@@ -1295,7 +1323,7 @@ class PlatformCardioExport {
 
   @override
   String toString() {
-    return 'PlatformCardioExport(accountId: $accountId, sessionId: $sessionId, syncVersion: $syncVersion, activityType: $activityType, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, endedAtUtcEpochMilliseconds: $endedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm, distanceKm: $distanceKm, energyKcal: $energyKcal)';
+    return 'PlatformCardioExport(accountId: $accountId, sessionId: $sessionId, syncVersion: $syncVersion, activityType: $activityType, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, endedAtUtcEpochMilliseconds: $endedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm, distanceKm: $distanceKm, energyKcal: $energyKcal, pauses: $pauses)';
   }
 }
 
@@ -1606,6 +1634,8 @@ class PlatformWatchState {
     required this.canCompleteSet,
     this.restEndsAtUtcEpochMilliseconds,
     this.restRemainingSeconds,
+    this.pausedAtUtcEpochMilliseconds,
+    this.pausedSeconds,
   });
 
   /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
@@ -1639,6 +1669,12 @@ class PlatformWatchState {
   /// Restzeit eines angehaltenen Pausentimers.
   int? restRemainingSeconds;
 
+  /// Beginn der offenen Pause einer Cardio-Einheit; null, solange sie läuft.
+  int? pausedAtUtcEpochMilliseconds;
+
+  /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; null = 0.
+  int? pausedSeconds;
+
   List<Object?> _toList() {
     return <Object?>[
       kind,
@@ -1653,6 +1689,8 @@ class PlatformWatchState {
       canCompleteSet,
       restEndsAtUtcEpochMilliseconds,
       restRemainingSeconds,
+      pausedAtUtcEpochMilliseconds,
+      pausedSeconds,
     ];
   }
 
@@ -1675,6 +1713,8 @@ class PlatformWatchState {
       canCompleteSet: result[9]! as bool,
       restEndsAtUtcEpochMilliseconds: result[10] as int?,
       restRemainingSeconds: result[11] as int?,
+      pausedAtUtcEpochMilliseconds: result[12] as int?,
+      pausedSeconds: result[13] as int?,
     );
   }
 
@@ -1704,7 +1744,12 @@ class PlatformWatchState {
           restEndsAtUtcEpochMilliseconds,
           other.restEndsAtUtcEpochMilliseconds,
         ) &&
-        _deepEquals(restRemainingSeconds, other.restRemainingSeconds);
+        _deepEquals(restRemainingSeconds, other.restRemainingSeconds) &&
+        _deepEquals(
+          pausedAtUtcEpochMilliseconds,
+          other.pausedAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(pausedSeconds, other.pausedSeconds);
   }
 
   @override
@@ -1713,11 +1758,12 @@ class PlatformWatchState {
 
   @override
   String toString() {
-    return 'PlatformWatchState(kind: $kind, sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, zones: $zones, exerciseName: $exerciseName, setLabel: $setLabel, targetText: $targetText, setId: $setId, canCompleteSet: $canCompleteSet, restEndsAtUtcEpochMilliseconds: $restEndsAtUtcEpochMilliseconds, restRemainingSeconds: $restRemainingSeconds)';
+    return 'PlatformWatchState(kind: $kind, sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, zones: $zones, exerciseName: $exerciseName, setLabel: $setLabel, targetText: $targetText, setId: $setId, canCompleteSet: $canCompleteSet, restEndsAtUtcEpochMilliseconds: $restEndsAtUtcEpochMilliseconds, restRemainingSeconds: $restRemainingSeconds, pausedAtUtcEpochMilliseconds: $pausedAtUtcEpochMilliseconds, pausedSeconds: $pausedSeconds)';
   }
 }
 
-/// Befehl der Uhr: `completeSet` oder `end` für die Einheit [sessionId].
+/// Befehl der Uhr: `completeSet`, `end`, `pause` oder `resume` für die Einheit
+/// [sessionId].
 class PlatformWatchCommand {
   PlatformWatchCommand({
     required this.type,

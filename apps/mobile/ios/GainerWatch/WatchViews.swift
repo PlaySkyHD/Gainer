@@ -102,10 +102,32 @@ struct WatchCardioView: View {
     if let heartRate, let zone = state.zone(for: heartRate) {
       Text("Zone \(zone)").font(.title3)
     }
-    if let start = state.startedAtMs.map(WatchFormat.date) {
+    if let paused = state.pausedElapsedSeconds {
+      // Pausiert: Die Dauer steht, das Wort macht den Zustand ohne Farbe erkennbar.
+      HStack(spacing: 4) {
+        Image(systemName: "pause.fill").accessibilityHidden(true)
+        Text("Pausiert")
+      }
+      .font(.footnote)
+      .foregroundStyle(.secondary)
+      Text(WatchFormat.elapsed(paused))
+        .font(.title3)
+        .monospacedDigit()
+        .accessibilityLabel("Dauer \(WatchFormat.elapsed(paused)), pausiert")
+    } else if let start = state.timerStart {
       Text(timerInterval: start...Date.distantFuture, countsDown: false)
         .font(.title3)
         .monospacedDigit()
+    }
+    if state.offersPause {
+      Button {
+        link.togglePause()
+      } label: {
+        Label(
+          state.isPaused ? "Fortsetzen" : "Pause",
+          systemImage: state.isPaused ? "play.fill" : "pause.fill")
+      }
+      .disabled(link.pendingCommand != nil || !state.canTogglePause(phoneReachable: link.isReachable))
     }
     Button("Beenden", role: .destructive) { link.end() }
       .disabled(link.pendingCommand != nil || !link.isReachable)
@@ -161,5 +183,12 @@ enum WatchFormat {
   static func duration(_ seconds: Int) -> String {
     let clamped = max(seconds, 0)
     return String(format: "%d:%02d", clamped / 60, clamped % 60)
+  }
+
+  /// Wie `Text(timerInterval:)`: „18:20“, ab einer Stunde „1:02:05“.
+  static func elapsed(_ seconds: Int) -> String {
+    let clamped = max(seconds, 0)
+    guard clamped >= 3600 else { return duration(clamped) }
+    return String(format: "%d:%02d:%02d", clamped / 3600, (clamped % 3600) / 60, clamped % 60)
   }
 }

@@ -64,6 +64,7 @@ WeekReviewInput sheetInput() => WeekReviewInput(
 WeekReviewCardioSession _session(DateTime start, {required int inZone}) => (
   startedAtUtc: start,
   endedAtUtc: start.add(const Duration(minutes: 80)),
+  paused: Duration.zero,
   timeInZone: Duration(minutes: inZone),
   deleted: false,
 );

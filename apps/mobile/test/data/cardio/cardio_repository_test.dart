@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
@@ -456,6 +459,62 @@ void main() {
         expect(health.exports.last.energyKcal, 80);
       },
     );
+
+    test('the content hash keeps its value without pauses and changes with '
+        'them', () {
+      final plain = finished(testId(1));
+      // Formel vor den Pausen: Einheiten ohne Pause gelten weiter als
+      // gesichert und werden nicht erneut exportiert.
+      final legacy = sha256
+          .convert(
+            utf8.encode(
+              jsonEncode([
+                plain.activityType.wireName,
+                plain.startedAtUtc.toIso8601String(),
+                plain.endedAtUtc.toIso8601String(),
+                plain.sampleIntervalSeconds,
+                plain.heartRateBpm,
+                plain.distanceKm,
+                plain.energyKcal,
+              ]),
+            ),
+          )
+          .toString();
+      expect(CardioHealthExporter.contentHash(plain), legacy);
+
+      final paused = plain.copyWith(
+        pauses: const [
+          CardioPause(startOffsetSeconds: 20, endOffsetSeconds: 30),
+        ],
+      );
+      final longer = plain.copyWith(
+        pauses: const [
+          CardioPause(startOffsetSeconds: 20, endOffsetSeconds: 35),
+        ],
+      );
+      expect(CardioHealthExporter.contentHash(paused), isNot(legacy));
+      expect(
+        CardioHealthExporter.contentHash(paused),
+        isNot(CardioHealthExporter.contentHash(longer)),
+      );
+    });
+
+    test('a session with pauses exports them', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(
+        finished(id).copyWith(
+          pauses: const [
+            CardioPause(startOffsetSeconds: 20, endOffsetSeconds: 30),
+          ],
+        ),
+      );
+
+      await exporter.export(id);
+
+      expect(health.exports.single.pauses, const [
+        CardioPause(startOffsetSeconds: 20, endOffsetSeconds: 30),
+      ]);
+    });
 
     test('parallel exports of one session share a single run', () async {
       final id = repository.newSessionId();

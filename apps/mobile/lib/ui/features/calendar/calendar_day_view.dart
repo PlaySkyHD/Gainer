@@ -298,7 +298,7 @@ class CalendarDayView extends StatelessWidget {
     final analysis = CardioAnalysis.of(session);
     final average = analysis.averageBpm;
     return [
-      formatCardioDuration(session.endedAtUtc.difference(session.startedAtUtc)),
+      formatCardioDuration(session.duration),
       if (average != null) 'Ø ${formatBpm(average.round())}',
     ].join(' · ');
   }

@@ -118,7 +118,9 @@ class CardioHealthExporter {
   }
 
   /// Hash der Inhalte, die Apple Health erhält. Notiz, Zone oder Vorlage
-  /// zählen nicht: Sie ändern nichts in Apple Health.
+  /// zählen nicht: Sie ändern nichts in Apple Health. Pausen hängen nur an,
+  /// wenn es welche gibt, damit Einheiten ohne Pause ihren bisherigen Hash
+  /// behalten und nicht erneut exportiert werden.
   static String contentHash(CardioSession session) {
     final content = jsonEncode([
       session.activityType.wireName,
@@ -128,6 +130,11 @@ class CardioHealthExporter {
       session.heartRateBpm,
       session.distanceKm,
       session.energyKcal,
+      if (session.pauses.isNotEmpty)
+        [
+          for (final pause in session.pauses)
+            [pause.startOffsetSeconds, pause.endOffsetSeconds],
+        ],
     ]);
     return sha256.convert(utf8.encode(content)).toString();
   }
@@ -259,6 +266,7 @@ class CardioHealthExporter {
           heartRateBpm: session.heartRateBpm,
           distanceKm: session.distanceKm,
           energyKcal: session.energyKcal,
+          pauses: session.pauses,
         ),
       );
       await store.writeSyncMetadata(ledgerKey(sessionId), {

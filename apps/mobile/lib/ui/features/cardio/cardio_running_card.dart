@@ -8,7 +8,8 @@ import '../training/training_format.dart';
 import 'cardio_format.dart';
 import 'cardio_session_controller.dart';
 
-/// Kompakte Karte oben im Tagebuch: „Cardio läuft · 12:34 · 131 bpm“. Tippen
+/// Kompakte Karte oben im Tagebuch: „Cardio läuft · 12:34 · 131 bpm“, in der
+/// Pause „Cardio pausiert · 18:20 · 112 bpm“ mit Pausensymbol. Tippen
 /// öffnet die Live-Ansicht. Ohne laufende Einheit bleibt sie leer.
 class CardioRunningCard extends StatefulWidget {
   const CardioRunningCard({
@@ -50,8 +51,9 @@ class _CardioRunningCardState extends State<CardioRunningCard> {
         if (!session.isRunning) return const SizedBox.shrink();
         final colors = GainerDesign.colorsOf(context);
         final bpm = session.liveBpm;
+        final paused = session.isPaused;
         final text = [
-          'Cardio läuft',
+          paused ? 'Cardio pausiert' : 'Cardio läuft',
           formatElapsed(session.elapsed),
           if (bpm != null) formatBpm(bpm),
         ].join(' · ');
@@ -74,7 +76,9 @@ class _CardioRunningCardState extends State<CardioRunningCard> {
                   // Textfarbe: Rot steht nur für Löschen und Fehler
                   // (Spec 3.4), die laufende Einheit ist keins von beiden.
                   Icon(
-                    CupertinoIcons.heart_fill,
+                    paused
+                        ? CupertinoIcons.pause_circle_fill
+                        : CupertinoIcons.heart_fill,
                     size: GainerDesign.glyph(context, 20),
                     color: colors.primaryText,
                   ),

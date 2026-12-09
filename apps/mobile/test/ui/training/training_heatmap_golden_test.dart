@@ -28,6 +28,7 @@ TrainingHeatmap _yearOfTraining() => buildTrainingHeatmap(
             10,
             20 + (i * 37) % 70,
           ),
+          paused: Duration.zero,
         ),
   ],
   today: _today,
