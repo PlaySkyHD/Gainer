@@ -28,7 +28,8 @@ class CardioAnalysis {
     sampleIntervalSeconds: session.sampleIntervalSeconds,
     zone: session.targetZone,
     phases: session.phases,
-    activeDuration: session.endedAtUtc.difference(session.startedAtUtc),
+    pauses: session.pauses,
+    activeDuration: session.duration,
   );
 
   /// Analyse beliebiger Reihen, z. B. der laufenden Einheit.
@@ -38,16 +39,17 @@ class CardioAnalysis {
     required int sampleIntervalSeconds,
     required CardioTargetZone? zone,
     List<CardioPhase> phases = const [],
+    List<CardioPause> pauses = const [],
     required Duration activeDuration,
   }) {
+    final active = _activeSamples(heartRateBpm, sampleIntervalSeconds, pauses);
     final withSignal = [
-      for (final bpm in heartRateBpm)
-        if (bpm > 0) bpm,
+      for (final sample in active)
+        if (sample.bpm > 0) sample.bpm,
     ];
     final (:inZone, :targeted) = _zoneCounts(
-      heartRateBpm: heartRateBpm,
+      active: active,
       withSignal: withSignal,
-      sampleIntervalSeconds: sampleIntervalSeconds,
       zone: zone,
       phases: phases,
     );
@@ -65,12 +67,29 @@ class CardioAnalysis {
     );
   }
 
-  /// Mit Phasen zählt je Intervall die Phase zu dessen Startzeit; ohne
+  /// Nicht pausierte Intervalle mit ihrer aktiven Startsekunde. Ein Intervall
+  /// ist pausiert, wenn sein Beginn in einer Pause liegt.
+  static List<({int bpm, int activeSecond})> _activeSamples(
+    List<int> heartRateBpm,
+    int sampleIntervalSeconds,
+    List<CardioPause> pauses,
+  ) => [
+    for (var i = 0; i < heartRateBpm.length; i++)
+      if (!CardioPause.isPaused(pauses, i * sampleIntervalSeconds))
+        (
+          bpm: heartRateBpm[i],
+          activeSecond: CardioPause.activeSecond(
+            pauses,
+            i * sampleIntervalSeconds,
+          ),
+        ),
+  ];
+
+  /// Mit Phasen zählt je Intervall die Phase zu dessen aktiver Startzeit; ohne
   /// Phasen der feste Zielbereich. Intervalle ohne Ziel zählen nicht.
   static ({int inZone, int targeted}) _zoneCounts({
-    required List<int> heartRateBpm,
+    required List<({int bpm, int activeSecond})> active,
     required List<int> withSignal,
-    required int sampleIntervalSeconds,
     required CardioTargetZone? zone,
     required List<CardioPhase> phases,
   }) {
@@ -83,10 +102,9 @@ class CardioAnalysis {
     }
     var inZone = 0;
     var targeted = 0;
-    for (var i = 0; i < heartRateBpm.length; i++) {
-      final bpm = heartRateBpm[i];
+    for (final (:bpm, :activeSecond) in active) {
       if (bpm <= 0) continue;
-      final target = CardioPhase.at(phases, i * sampleIntervalSeconds)?.zone;
+      final target = CardioPhase.at(phases, activeSecond)?.zone;
       if (target == null) continue;
       targeted++;
       if (target.contains(bpm)) inZone++;
@@ -96,7 +114,7 @@ class CardioAnalysis {
 
   final Duration activeDuration;
 
-  /// Mittel über alle Werte > 0; null ohne Signal.
+  /// Mittel über alle nicht pausierten Werte > 0; null ohne Signal.
   final double? averageBpm;
   final int? maxBpm;
 

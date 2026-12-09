@@ -47,7 +47,14 @@ public sealed class CardioAnalysisFixtureTests
                     phase.GetProperty("name").GetString()!,
                     OptionalInt(phase, "lowBpm"),
                     OptionalInt(phase, "highBpm")))
-                .ToArray());
+                .ToArray(),
+            Pauses: item.TryGetProperty("pauses", out JsonElement pauses)
+                ? pauses.EnumerateArray()
+                    .Select(pause => new CardioPauseValues(
+                        pause.GetProperty("startOffsetSeconds").GetInt32(),
+                        pause.GetProperty("endOffsetSeconds").GetInt32()))
+                    .ToArray()
+                : null);
 
         CardioAnalysis analysis = CardioAnalysis.Of(session);
 

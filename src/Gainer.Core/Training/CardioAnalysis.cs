@@ -23,12 +23,12 @@ public sealed record CardioAnalysis(
         ArgumentNullException.ThrowIfNull(session);
         IReadOnlyList<int> heartRateBpm = session.HeartRateBpm;
         int sampleIntervalSeconds = session.SampleIntervalSeconds;
-        TimeSpan activeDuration = session.EndedAtUtc - session.StartedAtUtc;
-        int[] withSignal = heartRateBpm.Where(bpm => bpm > 0).ToArray();
-        (int inZone, int targeted) = ZoneCounts(
-            heartRateBpm, withSignal, sampleIntervalSeconds, session.TargetZone, session.Phases ?? []);
+        TimeSpan activeDuration = CardioPauses.ActiveDuration(session.StartedAtUtc, session.EndedAtUtc, session.Pauses);
+        (int Bpm, int ActiveSecond)[] active = ActiveSamples(heartRateBpm, sampleIntervalSeconds, session.Pauses);
+        int[] withSignal = active.Select(sample => sample.Bpm).Where(bpm => bpm > 0).ToArray();
+        (int inZone, int targeted) = ZoneCounts(active, withSignal, session.TargetZone, session.Phases ?? []);
         return new CardioAnalysis(
-            activeDuration < TimeSpan.Zero ? TimeSpan.Zero : TimeSpan.FromSeconds(activeDuration.Ticks / TimeSpan.TicksPerSecond),
+            TimeSpan.FromSeconds(activeDuration.Ticks / TimeSpan.TicksPerSecond),
             withSignal.Length == 0 ? null : (decimal)withSignal.Sum() / withSignal.Length,
             withSignal.Length == 0 ? null : withSignal.Max(),
             TimeSpan.FromSeconds((long)inZone * sampleIntervalSeconds),
@@ -59,11 +59,19 @@ public sealed record CardioAnalysis(
         return count < MinRmssdDifferences ? null : (int)Math.Round(Math.Sqrt(sum / count), MidpointRounding.AwayFromZero);
     }
 
-    /// <summary>With phases the phase at each sample's start counts, otherwise the fixed zone; samples without target do not count.</summary>
+    /// <summary>Samples outside pauses with their active start second; a sample is paused when its start lies in a pause.</summary>
+    private static (int Bpm, int ActiveSecond)[] ActiveSamples(
+        IReadOnlyList<int> heartRateBpm, int sampleIntervalSeconds, IReadOnlyList<CardioPauseValues>? pauses) =>
+        heartRateBpm
+            .Select((bpm, i) => (Bpm: bpm, Second: i * sampleIntervalSeconds))
+            .Where(sample => !CardioPauses.IsPaused(pauses, sample.Second))
+            .Select(sample => (sample.Bpm, CardioPauses.ActiveSecond(pauses, sample.Second)))
+            .ToArray();
+
+    /// <summary>With phases the phase at each sample's active start counts, otherwise the fixed zone; samples without target do not count.</summary>
     private static (int InZone, int Targeted) ZoneCounts(
-        IReadOnlyList<int> heartRateBpm,
+        (int Bpm, int ActiveSecond)[] active,
         int[] withSignal,
-        int sampleIntervalSeconds,
         CardioTargetZone? zone,
         IReadOnlyList<CardioPhaseValues> phases)
     {
@@ -74,11 +82,9 @@ public sealed record CardioAnalysis(
 
         int inZone = 0;
         int targeted = 0;
-        for (int i = 0; i < heartRateBpm.Count; i++)
+        foreach ((int bpm, int second) in active)
         {
-            int bpm = heartRateBpm[i];
             if (bpm <= 0) continue;
-            int second = i * sampleIntervalSeconds;
             CardioPhaseValues? phase = phases.FirstOrDefault(item =>
                 second >= item.StartOffsetSeconds && second < item.StartOffsetSeconds + item.DurationSeconds);
             if (phase is not { LowBpm: { } low, HighBpm: { } high }) continue;
