@@ -266,6 +266,24 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks
 
+      # A newly created simulator keeps CoreSimulator busy for about three minutes after its first
+      # boot, and booting next to the Xcode build slowed that build from about 3 to 12 minutes. The
+      # boot needs only Xcode, so it starts here and overlaps the SDK install, doctor and build.
+      # "Wait for the iOS Simulator boot" prints its log and fails the job if it failed.
+      - name: Start booting the iOS 17+ Simulator in the background
+        shell: bash
+        run: |
+          set -euo pipefail
+          boot_exit="$RUNNER_TEMP/simulator-boot.exit"
+          rm -f "$boot_exit"
+          (
+            status=0
+            pwsh -NoProfile -File ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot || status=$?
+            printf '%s\n' "$status" > "$boot_exit.tmp"
+            mv "$boot_exit.tmp" "$boot_exit"
+          ) > "$RUNNER_TEMP/simulator-boot.log" 2>&1 < /dev/null &
+          echo "Simulator boot runs in the background as PID $!."
+
       - name: Restore Flutter SDK archive cache
         id: flutter-sdk-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -350,21 +368,36 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
 
-      # Boot before the build: a newly created simulator keeps CoreSimulator busy for about three
-      # minutes after its first boot. That time now overlaps the build instead of the tests.
-      - name: Boot iOS 17+ Simulator
-        timeout-minutes: 5
-        shell: pwsh
-        env:
-          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
-        run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot
-
+      # Builds app, extensions and the XCTest bundle once for a generic simulator; the XCTest step
+      # runs them without building again.
       - name: iOS Simulator app build
         timeout-minutes: 20
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
         run: ./scripts/Verify-Mobile.ps1 -Phase IosBuild
+
+      # The boot phase ends itself within its 270-second budget, normally long before this step.
+      - name: Wait for the iOS Simulator boot
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          boot_exit="$RUNNER_TEMP/simulator-boot.exit"
+          for _ in $(seq 1 330); do
+            [[ -f "$boot_exit" ]] && break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/simulator-boot.log"
+          if [[ ! -f "$boot_exit" ]]; then
+            echo '::error::The simulator boot did not finish within its budget.'
+            exit 1
+          fi
+          status="$(cat "$boot_exit")"
+          if [[ "$status" != '0' ]]; then
+            echo "::error::The simulator boot failed with exit code $status."
+            exit 1
+          fi
 
       # Checks the booted simulator in the inventory once CoreSimulator has settled after the boot.
       - name: Verify the iOS Simulator is ready
@@ -712,11 +745,13 @@ jobs:
           path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
           key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-device-${{ hashFiles('apps/mobile/pubspec.lock') }}
 
-      - name: Verify pinned Flutter package and generated bindings
-        shell: pwsh
-        env:
-          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
-        run: ./scripts/Verify-Mobile.ps1
+      # Format, Pigeon bindings, analysis and tests of this commit passed in flutter-checks and
+      # flutter-tests (needs). Repeating them here on macOS took 23 minutes; the SDK above is
+      # already pinned by its SHA-256, so only the locked packages are resolved.
+      - name: Resolve Dart packages
+        timeout-minutes: 5
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
 
       - name: Install signing certificate and provisioning profile
         timeout-minutes: 5
@@ -1075,6 +1110,8 @@ jobs:
           chmod 600 "$key_file"
           unset APP_STORE_CONNECT_PRIVATE_KEY
           # altool exits 0 even when App Store Connect rejects the request (e.g. an expired agreement).
+          # The upload runs the same App Store Connect validation; a separate --validate-app
+          # before it took another 3 minutes.
           altool_checked() {
             local action="$1"
             local log="$RUNNER_TEMP/altool-$action.log"
@@ -1085,7 +1122,6 @@ jobs:
               exit 1
             fi
           }
-          altool_checked validate
           altool_checked upload
           {
             echo '### TestFlight upload submitted'
