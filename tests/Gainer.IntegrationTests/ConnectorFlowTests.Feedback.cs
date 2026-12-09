@@ -82,6 +82,9 @@ public sealed partial class ConnectorFlowTests
         using (JsonDocument repeated = await JsonAsync(mcp, FeedbackTool, new(arguments) { ["confirmationToken"] = token }))
         {
             Assert.AreEqual("AlreadyDone", repeated.RootElement.GetProperty("status").GetString());
+            string? summary = repeated.RootElement.GetProperty("summary").GetString();
+            Assert.IsNotNull(summary);
+            Assert.DoesNotContain("again", summary, StringComparison.Ordinal);
         }
 
         List<ConnectorSessionResponse>? connectors = await appClient.GetFromJsonAsync<List<ConnectorSessionResponse>>(

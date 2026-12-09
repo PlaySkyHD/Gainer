@@ -142,7 +142,8 @@ public sealed class FeedbackTests
                 Entry("discarded", FeedbackStatus.Discarded, now.AddDays(-40), now.AddDays(-31)),
                 Entry("adopted", FeedbackStatus.Adopted, now.AddDays(-40), now.AddDays(-29)),
                 Entry("new", FeedbackStatus.New, now.AddDays(-181), now.AddDays(-181)),
-                Entry("seen", FeedbackStatus.Seen, now.AddDays(-179), now.AddDays(-1)));
+                Entry("seen", FeedbackStatus.Seen, now.AddDays(-179), now.AddDays(-1)),
+                Entry("late adopted", FeedbackStatus.Adopted, now.AddDays(-181), now.AddDays(-1)));
             await seed.SaveChangesAsync(token);
         }
 
@@ -153,7 +154,7 @@ public sealed class FeedbackTests
         }
 
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString);
-        Assert.AreEqual(3, await new FeedbackRetention(context, time).RemoveExpiredAsync(token));
+        Assert.AreEqual(4, await new FeedbackRetention(context, time).RemoveExpiredAsync(token));
         string[] left = await context.FeedbackEntries.IgnoreQueryFilters().Select(item => item.Text).OrderBy(text => text)
             .ToArrayAsync(token);
         Assert.AreSequenceEqual(RemainingAfterCleanup, left);

@@ -48,6 +48,24 @@ void main() {
     expect(find.text('2000 / 2000'), findsOneWidget);
   });
 
+  testWidgets('counts an emoji as two like the server', (tester) async {
+    await _pumpForm(tester, _FakeRepository());
+
+    await tester.enterText(_text, '${'a' * 1999}😀');
+    await tester.pump();
+
+    expect(
+      tester.widget<CupertinoTextField>(_text).controller!.text,
+      'a' * 1999,
+    );
+    expect(find.text('1999 / 2000'), findsOneWidget);
+
+    await tester.enterText(_text, '${'a' * 1998}😀');
+    await tester.pump();
+
+    expect(find.text('2000 / 2000'), findsOneWidget);
+  });
+
   testWidgets('sends category, area and text, thanks and returns', (
     tester,
   ) async {

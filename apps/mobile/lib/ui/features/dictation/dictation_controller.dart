@@ -25,7 +25,8 @@ class DictationController extends ChangeNotifier {
   /// Hinweis, wenn die Erkennung scheitert; nennt, was der Nutzer eintippt.
   final String failedMessage;
 
-  /// Obergrenze des Feldes in Zeichen; längeres Diktat wird abgeschnitten.
+  /// Obergrenze des Feldes in UTF-16-Einheiten wie auf dem Server; längeres
+  /// Diktat wird an einer Zeichengrenze abgeschnitten.
   final int? maxLength;
 
   bool isListening = false;
@@ -146,9 +147,7 @@ class DictationController extends ChangeNotifier {
   void _apply(String transcript) {
     final spoken = transcript.trim();
     var value = [_prefix, spoken].where((part) => part.isNotEmpty).join(' ');
-    if (maxLength case final limit? when value.characters.length > limit) {
-      value = value.characters.take(limit).toString();
-    }
+    if (maxLength case final limit?) value = limitUtf16Length(value, limit);
     if (value == text.text) return;
     text.value = TextEditingValue(
       text: value,
@@ -186,4 +185,16 @@ class DictationController extends ChangeNotifier {
     if (isListening) unawaited(platform.cancelDictation());
     super.dispose();
   }
+}
+
+/// Kürzt [text] auf höchstens [limit] UTF-16-Einheiten, ohne ein Zeichen
+/// (Graphem, etwa ein Emoji) zu zerteilen.
+String limitUtf16Length(String text, int limit) {
+  if (text.length <= limit) return text;
+  final kept = StringBuffer();
+  for (final character in text.characters) {
+    if (kept.length + character.length > limit) break;
+    kept.write(character);
+  }
+  return kept.toString();
 }

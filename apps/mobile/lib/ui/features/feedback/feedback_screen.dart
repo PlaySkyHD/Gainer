@@ -13,7 +13,7 @@ import '../dictation/dictation_controller.dart';
 const feedbackPlaceholder =
     'Was ist passiert, wo tritt es auf, was hast du erwartet?';
 const feedbackFootnote =
-    'Bitte keine Gesundheitswerte wie Gewicht, Kalorien oder Mahlzeiten eintragen. Die App-Version wird mitgesendet. Admins sehen deinen Text und deine E-Mail. Gespeichert bis zur Bearbeitung, höchstens 180 Tage.';
+    'Bitte keine Gesundheitswerte wie Gewicht, Kalorien oder Mahlzeiten eintragen. Die App-Version wird mitgesendet. Admins sehen deinen Text und deine E-Mail. Gespeichert höchstens 180 Tage.';
 const feedbackSentMessage = 'Danke, Feedback gesendet';
 const feedbackOnlineRequired = 'Senden geht nur mit Verbindung.';
 
@@ -248,8 +248,7 @@ class _FeedbackTextInput extends StatelessWidget {
             placeholder: feedbackPlaceholder,
             minLines: 4,
             maxLines: 12,
-            maxLength: feedbackMaxLength,
-            maxLengthEnforcement: MaxLengthEnforcement.enforced,
+            inputFormatters: const [_Utf16LengthLimit(feedbackMaxLength)],
             keyboardType: TextInputType.multiline,
             padding: const EdgeInsets.only(
               top: GainerSpacing.xs,
@@ -308,7 +307,7 @@ class _CounterAndDictation extends StatelessWidget {
         ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
-            final count = controller.text.characters.length;
+            final count = controller.text.length;
             return Text(
               '$count / $feedbackMaxLength',
               key: const ValueKey('feedback-counter'),
@@ -358,6 +357,27 @@ class _Hint extends StatelessWidget {
         message,
         style: GainerTypography.footnote.copyWith(color: colors.secondaryText),
       ),
+    );
+  }
+}
+
+/// Begrenzt die Eingabe wie der Server auf UTF-16-Einheiten; Flutters
+/// `maxLength` zählt Grapheme und ließe zu lange Texte mit Emoji durch.
+class _Utf16LengthLimit extends TextInputFormatter {
+  const _Utf16LengthLimit(this.limit);
+
+  final int limit;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.length <= limit) return newValue;
+    final text = limitUtf16Length(newValue.text, limit);
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

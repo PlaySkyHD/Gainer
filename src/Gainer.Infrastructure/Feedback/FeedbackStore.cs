@@ -186,10 +186,9 @@ public sealed class FeedbackRetention(AppDbContext context, TimeProvider timePro
         return await context.FeedbackEntries
             .IgnoreQueryFilters()
             .Where(item =>
+                item.CreatedAtUtc < arrivedBefore ||
                 ((item.Status == FeedbackStatus.Adopted || item.Status == FeedbackStatus.Discarded) &&
-                    item.StatusChangedAtUtc < finishedBefore) ||
-                ((item.Status == FeedbackStatus.New || item.Status == FeedbackStatus.Seen) &&
-                    item.CreatedAtUtc < arrivedBefore))
+                    item.StatusChangedAtUtc < finishedBefore))
             .ExecuteDeleteAsync(cancellationToken);
     }
 }

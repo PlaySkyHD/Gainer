@@ -3,7 +3,8 @@
 /// vorausgefüllte GitHub-Link ohne persönliche Angaben.
 library;
 
-/// Höchstlänge der Beschreibung in Zeichen, wie auf dem Server.
+/// Höchstlänge der Beschreibung in UTF-16-Einheiten, wie auf dem Server
+/// (`String.length`); ein Emoji zählt dort meist als zwei.
 const feedbackMaxLength = 2000;
 
 /// Feste Bereiche für „Bereich (optional)“; gesendet wird die Beschriftung.

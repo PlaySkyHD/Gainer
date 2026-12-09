@@ -55,6 +55,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Evidenzbasierte Skills für Trainingsgestaltung, Progression, Energie und Makros, Proteinqualität, Supplements, Salz und Trinken sowie für Trainingsplan und persönliches Ziel
 - Beobachteter Gesamtumsatz aus vollständig erfassten Tagen und Gewichtstrend, gemischt mit dem Formelwert (`get_energy_expenditure`, auch als API)
 - Nutzergedächtnis für dauerhafte Angaben (Ausrüstung, Einschränkungen, Vorlieben, Ziele), Teil des Datenexports
+- Feedback an das Gainer-Team mit `submit_feedback`, nach Bestätigung des genauen Textes, auch bei nur lesender Verbindung
 
 ### Konto und Sync
 
@@ -62,6 +63,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Erscheinungsbild unter „Mehr › Darstellung“: Automatisch, Hell oder Dunkel und die Farbwelt Graphit, Mitternacht oder Iris, nur auf dem Gerät gespeichert; der Modus gilt auch für Tastatur und Systemdialoge
 - Einladungen statt öffentlicher Registrierung: Der Einladungslink öffnet die App, die Person legt nur ihr Passwort fest und ist angemeldet; Anmeldung mit Passwort oder Passkey
 - Kontoverwaltung für mehrere Admins: einladen, deaktivieren, Adminrechte vergeben und entziehen; mindestens ein aktiver Admin bleibt
+- Feedback senden unter „Mehr“ (Fehler, Wunsch, Frage, mit Diktat); Admins sichten es in der Kontoverwaltung und übernehmen es von Hand als GitHub-Issue ohne persönliche Angaben
 - Offline-first mit lokaler Datenbank (Drift) und Outbox; der Server ist führend
 - Ein Gerät pro Konto schreibt; der Gerätewechsel ist eine geführte Übergabe
 - Homescreen-Widget und App-Kurzbefehle

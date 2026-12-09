@@ -14,7 +14,7 @@ Entität `FeedbackEntry : UserOwnedEntity` (`Gainer.Core.Feedback`), Tabelle `tr
 | `UserId` | uuid | FK `AppUser`, `ON DELETE CASCADE` |
 | `Category` | text | `Bug`, `Wish`, `Question` (Check-Constraint) |
 | `Area` | text null | höchstens 100 Zeichen |
-| `Text` | text | 1–2000 Zeichen nach Trim |
+| `Text` | text | 1–2000 Zeichen nach Trim (UTF-16-Einheiten; App-Zähler, Eingabegrenze und Diktat zählen genauso) |
 | `Source` | text | `App`, `Mcp` |
 | `Client` | text null | höchstens 100 Zeichen |
 | `Status` | text | `New`, `Seen`, `Adopted`, `Discarded` |
@@ -43,7 +43,7 @@ Neue Klasse `GainerFeedbackTools` mit `submit_feedback(category, text, area?, co
 
 ## Löschung
 
-`FeedbackCleanupWorker` (Muster `AccountSignalCleanupWorker`) ruft `IFeedbackRetention.RemoveExpiredAsync`: `ExecuteDeleteAsync` mit `IgnoreQueryFilters()` für `Adopted`/`Discarded` mit `StatusChangedAtUtc < jetzt − 30 Tage` und `New`/`Seen` mit `CreatedAtUtc < jetzt − 180 Tage`. `AccountDeletionService` bekommt `Owned<FeedbackEntry>()`. Der Export bekommt `feedback` mit Kategorie, Bereich, Quelle, Text, Status und Eingang, älteste zuerst; `AccountExport.SchemaVersion` wird 2.
+`FeedbackCleanupWorker` (Muster `AccountSignalCleanupWorker`) ruft `IFeedbackRetention.RemoveExpiredAsync`: `ExecuteDeleteAsync` mit `IgnoreQueryFilters()` für `Adopted`/`Discarded` mit `StatusChangedAtUtc < jetzt − 30 Tage` sowie jeden Status mit `CreatedAtUtc < jetzt − 180 Tage`. `AccountDeletionService` bekommt `Owned<FeedbackEntry>()`. Der Export bekommt `feedback` mit Kategorie, Bereich, Quelle, Text, Status und Eingang, älteste zuerst; `AccountExport.SchemaVersion` wird 2.
 
 ## App
 

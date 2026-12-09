@@ -45,12 +45,17 @@ Admins (`AccountOperator`) SHALL Feedback aller Konten mit E-Mail des Absenders 
 
 ### Requirement: Löschfristen für Feedback
 
-Ein täglicher Dienst SHALL `adopted` und `discarded` 30 Tage nach der Statusänderung und `new` und `seen` 180 Tage nach dem Eingang löschen. Mit dem Konto MUST sein Feedback gelöscht werden.
+Ein täglicher Dienst SHALL `adopted` und `discarded` 30 Tage nach der Statusänderung und jedes Feedback spätestens 180 Tage nach dem Eingang löschen. Mit dem Konto MUST sein Feedback gelöscht werden.
 
 #### Scenario: Bereinigung
 - **GIVEN** Einträge `discarded` vor 31 Tagen, `adopted` vor 29 Tagen, `new` vor 181 Tagen und `seen` vor 179 Tagen
 - **WHEN** die Bereinigung läuft
 - **THEN** sind der `discarded`- und der `new`-Eintrag gelöscht und die anderen beiden bleiben
+
+#### Scenario: Höchstfrist auch nach Übernahme
+- **GIVEN** ein Eintrag ging vor 181 Tagen ein und wurde gestern übernommen
+- **WHEN** die Bereinigung läuft
+- **THEN** ist er gelöscht
 
 #### Scenario: Kontolöschung
 - **GIVEN** ein Konto hat Feedback gesendet

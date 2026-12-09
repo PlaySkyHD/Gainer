@@ -22,6 +22,25 @@ void main() {
     expect(text.text, 'aaaa bbbbb');
   });
 
+  test('the limit counts UTF-16 units and keeps emoji whole', () async {
+    final platform = _Dictation()..transcript = 'bbbb😀😀';
+    final text = TextEditingController(text: 'aaaa');
+    final controller = DictationController(
+      platform: platform,
+      text: text,
+      maxLength: 10,
+      pollInterval: const Duration(milliseconds: 5),
+    );
+    addTearDown(controller.dispose);
+
+    await controller.start();
+    await controller.finish(timeout: const Duration(seconds: 10));
+
+    expect(text.text, 'aaaa bbbb');
+    expect(limitUtf16Length('ab😀', 3), 'ab');
+    expect(limitUtf16Length('ab😀', 4), 'ab😀');
+  });
+
   test('a failed recognition names what to type instead', () async {
     for (final (controller, expected) in [
       (

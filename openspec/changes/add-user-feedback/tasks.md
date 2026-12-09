@@ -8,7 +8,7 @@
 
 ## 2. Backend: Admin
 
-- [x] 2.1 `IFeedbackReviewService` mit `IgnoreQueryFilters`, E-Mail, Vorschau, Anzahl `new`, Detail setzt `seen`, Statuswechsel über `ExecuteUpdateAsync`. Controller `AccountOperatorFeedbackController`. Prüfung: `AccountOperatorFeedbackTests` (Kriterien 7, 8 API-Teil; Rolle aus der DB nach Entzug; Connector-Token `401`).
+- [x] 2.1 `IFeedbackReviewService` mit `IgnoreQueryFilters`, E-Mail, Vorschau, Anzahl `new`, Detail setzt `seen`, Statuswechsel über `ExecuteUpdateAsync`. Controller `AccountOperatorFeedbackController`. Prüfung: `AccountAdministrationApiTests.Feedback` und `FeedbackTests` (Kriterien 7, 8 API-Teil; Rolle aus der DB nach Entzug; Connector-Token `401`).
 
 ## 3. Backend: Löschung und Export
 
