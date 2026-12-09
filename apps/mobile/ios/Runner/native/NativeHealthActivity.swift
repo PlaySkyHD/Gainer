@@ -186,9 +186,16 @@ final class NativeHealthActivity: HealthActivityApi {
     }
   }
 
+  /// Eigene Workouts: die der App und die der Gainer-Watch-App (`<App-ID>.watchkitapp`),
+  /// die ihr Workout zwar verwirft, aber nach einem Absturz eines hinterlassen kann.
+  static func isOwnSource(_ bundleIdentifier: String, ownBundle: String?) -> Bool {
+    guard let ownBundle, !ownBundle.isEmpty else { return false }
+    return bundleIdentifier == ownBundle || bundleIdentifier == ownBundle + ".watchkitapp"
+  }
+
   private func describe(_ workout: HKWorkout, ownBundle: String?) async -> HealthActivityWorkout {
     let source = workout.sourceRevision.source
-    let fromThisApp = ownBundle != nil && source.bundleIdentifier == ownBundle
+    let fromThisApp = NativeHealthActivity.isOwnSource(source.bundleIdentifier, ownBundle: ownBundle)
     let kind = NativeHealthActivity.activityKind(workout.workoutActivityType)
     let span = workout.endDate.timeIntervalSince(workout.startDate)
     // Puls nur für Sportarten, die Gainer importieren kann; ein Lesefehler kostet nur die Kurve.

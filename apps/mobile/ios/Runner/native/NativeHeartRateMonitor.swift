@@ -83,6 +83,11 @@ final class NativeHeartRateMonitor {
   nonisolated static let storedSensorKey = "com.gainer.mobile.cardio.sensorId"
   nonisolated static let tickIntervalSeconds: TimeInterval = 1
   nonisolated static let defaultSensorName = "Pulsgurt"
+  /// Pseudo-Quelle der Apple Watch: kein Bluetooth, Werte kommen über WatchConnectivity.
+  nonisolated static let watchSensorId = "apple-watch"
+  nonisolated static let watchSensorName = "Apple Watch"
+  /// Ein Watch-Wert gilt so lange als aktuell; danach ist die Quelle nicht verbunden.
+  nonisolated static let watchFreshSeconds: TimeInterval = 10
 
   private struct ScanEntry {
     var name: String
@@ -121,6 +126,9 @@ final class NativeHeartRateMonitor {
   private var monitoring: ActiveMonitoring?
   private var tickTimer: Timer?
 
+  /// True, wenn die Apple Watch die gemerkte Quelle ist.
+  var isWatchSource: Bool { targetSensorId == Self.watchSensorId }
+
   init(defaults: UserDefaults? = nil, alerts: NativeCardioAlerts? = nil) {
     // Im Initialisierer erzeugt, weil Standardargumente nicht auf dem Main Actor laufen.
     self.defaults = defaults ?? .standard
@@ -133,8 +141,9 @@ final class NativeHeartRateMonitor {
 
   /// Zustand und neue Messwerte. Legt den Central nur an, wenn ein Gurt gemerkt ist.
   func status(afterSequence: Int64) -> PlatformHeartRateStatus {
-    if central == nil, targetSensorId != nil { ensureCentral() }
-    evaluateAlarm(now: Date())
+    if central == nil, targetSensorId != nil, !isWatchSource { ensureCentral() }
+    let now = Date()
+    evaluateAlarm(now: now)
 
     var samples: [PlatformHeartRateSample] = []
     if let monitoring {
@@ -143,11 +152,11 @@ final class NativeHeartRateMonitor {
     }
     return PlatformHeartRateStatus(
       bluetoothState: bluetoothStateName,
-      connectionState: connectionState,
+      connectionState: isWatchSource ? watchConnectionState(now: now) : connectionState,
       lastSequence: monitoring?.sequence ?? 0,
       samples: samples,
       sensorId: targetSensorId,
-      sensorName: targetSensorId == nil ? nil : (peripheral?.name ?? Self.defaultSensorName),
+      sensorName: sensorName,
       batteryPercent: batteryPercent.map { Int64($0) },
       latestBpm: latestBpm.map { Int64($0) },
       latestAtUtcEpochMilliseconds: latestAtMilliseconds,
@@ -202,11 +211,21 @@ final class NativeHeartRateMonitor {
   /// Merkt den Gurt und beginnt zu verbinden; der Fortschritt steht in `status`.
   /// False, wenn das System den Gurt nicht kennt.
   func connect(sensorId: String) async throws -> Bool {
+    if sensorId == Self.watchSensorId {
+      selectWatch()
+      return true
+    }
     guard let uuid = UUID(uuidString: sensorId) else { return false }
     let manager = try await requirePoweredOn()
     guard let found = knownPeripherals[uuid] ?? manager.retrievePeripherals(withIdentifiers: [uuid]).first
     else { return false }
     knownPeripherals[uuid] = found
+    if isWatchSource {
+      // Wechsel von der Uhr zum Gurt: Watch-Werte gelten nicht für den Gurt.
+      hasConnected = false
+      latestBpm = nil
+      latestAtMilliseconds = nil
+    }
     targetSensorId = uuid.uuidString
     defaults.set(uuid.uuidString, forKey: Self.storedSensorKey)
     attach(found, manager: manager)
@@ -240,7 +259,7 @@ final class NativeHeartRateMonitor {
     if config.voiceEnabled != true { voice.stop() }
     startTimer()
     if central == nil {
-      if targetSensorId != nil { ensureCentral() }
+      if targetSensorId != nil, !isWatchSource { ensureCentral() }
     } else {
       reconnectStoredSensor()
     }
@@ -311,6 +330,53 @@ final class NativeHeartRateMonitor {
   private var liveActivityStateName: String? {
     guard let config = monitoring?.config, config.liveActivityEnabled else { return nil }
     return liveActivity.state(sessionId: config.sessionId)
+  }
+
+  // MARK: - Apple Watch
+
+  /// Pulswert der Uhr; läuft durch dieselbe Verarbeitung wie ein Gurtwert, ohne RR.
+  /// Verworfen, wenn die Uhr nicht die gemerkte Quelle ist oder der Wert veraltet ist.
+  func receiveWatchHeartRate(bpm: Int, at time: Date, now: Date = Date()) {
+    guard isWatchSource, (25...250).contains(bpm) else { return }
+    // Uhrzeiten von Uhr und iPhone weichen leicht ab: nie in der Zukunft, nie rückwärts.
+    let at = min(time, now)
+    guard now.timeIntervalSince(at) <= Self.watchFreshSeconds else { return }
+    if let latestAtMilliseconds, Self.milliseconds(at) <= latestAtMilliseconds { return }
+    hasConnected = true
+    handle(HeartRateMeasurement(bpm: bpm, rrIntervalsMs: []), at: at)
+  }
+
+  /// `connected`, solange der letzte Watch-Wert aktuell ist; mit Überwachung sonst
+  /// `connecting` (noch kein Wert) oder `reconnecting`, ohne Überwachung `idle`.
+  func watchConnectionState(now: Date) -> String {
+    if let latestAtMilliseconds,
+      now.timeIntervalSince1970 * 1000 - Double(latestAtMilliseconds) <= Self.watchFreshSeconds * 1000
+    {
+      return "connected"
+    }
+    guard monitoring != nil else { return "idle" }
+    return hasConnected ? "reconnecting" : "connecting"
+  }
+
+  private var sensorName: String? {
+    guard let targetSensorId else { return nil }
+    if targetSensorId == Self.watchSensorId { return Self.watchSensorName }
+    return peripheral?.name ?? Self.defaultSensorName
+  }
+
+  /// Merkt die Uhr als Quelle; ein verbundener Gurt wird getrennt.
+  private func selectWatch() {
+    if let peripheral {
+      central?.cancelPeripheralConnection(peripheral)
+    }
+    peripheral = nil
+    hasConnected = false
+    batteryPercent = nil
+    latestBpm = nil
+    latestAtMilliseconds = nil
+    connectionState = "idle"
+    targetSensorId = Self.watchSensorId
+    defaults.set(Self.watchSensorId, forKey: Self.storedSensorKey)
   }
 
   // MARK: - Central
@@ -395,7 +461,7 @@ final class NativeHeartRateMonitor {
 
   /// Verbindet den gemerkten Gurt nach dem Start oder nach einem Bluetooth-Neustart.
   private func reconnectStoredSensor() {
-    guard let central, central.state == .poweredOn, let id = targetSensorId,
+    guard !isWatchSource, let central, central.state == .poweredOn, let id = targetSensorId,
       let uuid = UUID(uuidString: id)
     else { return }
     if let current = peripheral, current.identifier == uuid,
@@ -412,7 +478,7 @@ final class NativeHeartRateMonitor {
   // MARK: - Rückrufe der Bridge
 
   fileprivate func centralStateChanged() {
-    guard let central else { return }
+    guard let central, !isWatchSource else { return }
     if central.state == .poweredOn {
       reconnectStoredSensor()
     } else {

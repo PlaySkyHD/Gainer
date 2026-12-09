@@ -1,0 +1,155 @@
+import HealthKit
+import XCTest
+@testable import Runner
+
+final class WatchHeartRateSourceTests: XCTestCase {
+  private static func makeDefaults() throws -> (UserDefaults, String) {
+    let suiteName = "WatchHeartRateSourceTests.\(UUID().uuidString)"
+    return (try XCTUnwrap(UserDefaults(suiteName: suiteName)), suiteName)
+  }
+
+  @MainActor
+  func testWatchSourceIsRememberedWithoutBluetooth() async throws {
+    let (defaults, suiteName) = try Self.makeDefaults()
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let monitor = NativeHeartRateMonitor(defaults: defaults)
+    let connected = try await monitor.connect(sensorId: NativeHeartRateMonitor.watchSensorId)
+    XCTAssertTrue(connected)
+    XCTAssertEqual(defaults.string(forKey: NativeHeartRateMonitor.storedSensorKey), "apple-watch")
+
+    let status = monitor.status(afterSequence: 0)
+    XCTAssertEqual(status.sensorId, "apple-watch")
+    XCTAssertEqual(status.sensorName, "Apple Watch")
+    XCTAssertEqual(status.connectionState, "idle")
+    // Kein Central: Bluetooth bleibt unberührt.
+    XCTAssertEqual(status.bluetoothState, "unknown")
+  }
+
+  @MainActor
+  func testWatchValuesRunThroughTheSamePipelineAsStrapValues() async throws {
+    let (defaults, suiteName) = try Self.makeDefaults()
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let monitor = NativeHeartRateMonitor(defaults: defaults)
+    _ = try await monitor.connect(sensorId: NativeHeartRateMonitor.watchSensorId)
+    let now = Date()
+    await monitor.startMonitoring(Self.config(startedAt: now))
+    XCTAssertEqual(monitor.status(afterSequence: 0).connectionState, "connecting")
+
+    monitor.receiveWatchHeartRate(bpm: 128, at: now.addingTimeInterval(-1), now: now)
+    monitor.receiveWatchHeartRate(bpm: 130, at: now, now: now)
+
+    let status = monitor.status(afterSequence: 0)
+    XCTAssertEqual(status.connectionState, "connected")
+    XCTAssertEqual(status.latestBpm, 130)
+    XCTAssertEqual(status.samples.map(\.bpm), [128, 130])
+    XCTAssertEqual(status.samples.map(\.sequence), [1, 2])
+    XCTAssertTrue(status.samples.allSatisfy { $0.rrIntervalsMs.isEmpty })
+    await monitor.stopMonitoring(sessionId: "session-1")
+  }
+
+  @MainActor
+  func testWatchValuesAreDroppedWhenStaleOutOfOrderOrNotTheSource() async throws {
+    let (defaults, suiteName) = try Self.makeDefaults()
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let monitor = NativeHeartRateMonitor(defaults: defaults)
+    let now = Date()
+    // Gurt bzw. keine Quelle gemerkt: Watch-Werte zählen nicht.
+    monitor.receiveWatchHeartRate(bpm: 120, at: now, now: now)
+    XCTAssertNil(monitor.status(afterSequence: 0).latestBpm)
+
+    _ = try await monitor.connect(sensorId: NativeHeartRateMonitor.watchSensorId)
+    monitor.receiveWatchHeartRate(bpm: 120, at: now.addingTimeInterval(-30), now: now)
+    XCTAssertNil(monitor.status(afterSequence: 0).latestBpm)
+
+    monitor.receiveWatchHeartRate(bpm: 121, at: now, now: now)
+    monitor.receiveWatchHeartRate(bpm: 122, at: now.addingTimeInterval(-2), now: now)
+    monitor.receiveWatchHeartRate(bpm: 400, at: now.addingTimeInterval(1), now: now)
+    XCTAssertEqual(monitor.status(afterSequence: 0).latestBpm, 121)
+  }
+
+  @MainActor
+  func testDisconnectForgetsTheWatch() async throws {
+    let (defaults, suiteName) = try Self.makeDefaults()
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let monitor = NativeHeartRateMonitor(defaults: defaults)
+    _ = try await monitor.connect(sensorId: NativeHeartRateMonitor.watchSensorId)
+    monitor.disconnect()
+    XCTAssertNil(defaults.string(forKey: NativeHeartRateMonitor.storedSensorKey))
+    XCTAssertNil(monitor.status(afterSequence: 0).sensorId)
+  }
+
+  @MainActor
+  func testWatchStateRequiresSessionIdOutsideIdle() {
+    XCTAssertNil(
+      NativeWatchConnectivity.watchState(
+        from: PlatformWatchState(kind: "cardio", canCompleteSet: false)))
+    XCTAssertNil(
+      NativeWatchConnectivity.watchState(
+        from: PlatformWatchState(kind: "paused", sessionId: "s", canCompleteSet: false)))
+    let idle = NativeWatchConnectivity.watchState(
+      from: PlatformWatchState(kind: "idle", sessionId: "s", canCompleteSet: true))
+    XCTAssertEqual(idle?.kind, .idle)
+    XCTAssertNil(idle?.sessionId)
+
+    let strength = NativeWatchConnectivity.watchState(
+      from: PlatformWatchState(
+        kind: "strength", sessionId: "w1", exerciseName: "Bankdrücken", setLabel: "Satz 2 von 4",
+        canCompleteSet: true))
+    // Ohne Satz-ID gibt es nichts abzuhaken.
+    XCTAssertEqual(strength?.canCompleteSet, false)
+  }
+
+  func testWatchMessagesRoundTripAndRejectImplausibleHeartRates() throws {
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let payload = try XCTUnwrap(GainerWatchWire.encode(GainerWatchMessage.heartRate(140, at: at)))
+    let decoded = try XCTUnwrap(GainerWatchWire.decode(GainerWatchMessage.self, from: payload))
+    XCTAssertEqual(decoded.validHeartRate?.bpm, 140)
+    XCTAssertEqual(decoded.validHeartRate?.at, at)
+    XCTAssertNil(GainerWatchMessage.heartRate(400, at: at).validHeartRate)
+    XCTAssertNil(GainerWatchWire.decode(GainerWatchMessage.self, from: ["other": Data()]))
+
+    let state = GainerWatchState(
+      kind: .cardio, sessionId: "c1",
+      zones: [
+        GainerWatchZone(number: 1, lowerBpm: 100, upperBpm: 119),
+        GainerWatchZone(number: 2, lowerBpm: 120, upperBpm: 139),
+      ])
+    XCTAssertNil(state.zone(for: 90))
+    XCTAssertEqual(state.zone(for: 125), 2)
+  }
+
+  func testWorkoutConfigurationIsIndoorAndMatchesTheKind() throws {
+    let running = try XCTUnwrap(
+      NativeWatchConnectivity.workoutConfiguration(kind: "cardio", activityType: "Running"))
+    XCTAssertEqual(running.activityType, .running)
+    XCTAssertEqual(running.locationType, .indoor)
+    XCTAssertEqual(
+      NativeWatchConnectivity.workoutConfiguration(kind: "strength", activityType: nil)?.activityType,
+      .traditionalStrengthTraining)
+    XCTAssertEqual(
+      NativeWatchConnectivity.workoutConfiguration(kind: "measurement", activityType: nil)?.activityType,
+      .mindAndBody)
+    XCTAssertNil(NativeWatchConnectivity.workoutConfiguration(kind: "other", activityType: nil))
+  }
+
+  func testWorkoutsOfTheWatchAppCountAsOwn() {
+    XCTAssertTrue(NativeHealthActivity.isOwnSource("xyz.gainer", ownBundle: "xyz.gainer"))
+    XCTAssertTrue(NativeHealthActivity.isOwnSource("xyz.gainer.watchkitapp", ownBundle: "xyz.gainer"))
+    XCTAssertFalse(NativeHealthActivity.isOwnSource("com.apple.health", ownBundle: "xyz.gainer"))
+    XCTAssertFalse(NativeHealthActivity.isOwnSource("xyz.gainer.watchkitapp", ownBundle: nil))
+  }
+
+  private static func config(startedAt: Date) -> PlatformCardioMonitoringConfig {
+    PlatformCardioMonitoringConfig(
+      sessionId: "session-1",
+      title: "Laufen",
+      startedAtUtcEpochMilliseconds: Int64(startedAt.timeIntervalSince1970 * 1000),
+      graceSeconds: 15,
+      repeatSeconds: 60,
+      warmupSeconds: 0,
+      soundId: "bell",
+      alertsEnabled: false,
+      liveActivityEnabled: false
+    )
+  }
+}

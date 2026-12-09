@@ -1,0 +1,93 @@
+import Foundation
+
+/// Vertrag zwischen iPhone-App und Watch-App. Beide Targets kompilieren diese Datei.
+/// Übertragen wird JSON als `Data` unter `GainerWatchWire.payloadKey`; Unbekanntes wird verworfen.
+enum GainerWatchWire {
+  static let payloadKey = "gainer.watch.v1"
+  static let schemaVersion = 1
+
+  static func encode<T: Encodable>(_ value: T) -> [String: Any]? {
+    guard let data = try? JSONEncoder().encode(value) else { return nil }
+    return [payloadKey: data]
+  }
+
+  static func decode<T: Decodable>(_ type: T.Type, from dictionary: [String: Any]) -> T? {
+    guard let data = dictionary[payloadKey] as? Data else { return nil }
+    return try? JSONDecoder().decode(type, from: data)
+  }
+}
+
+enum GainerWatchKind: String, Codable {
+  case idle
+  case cardio
+  case recovery
+  case strength
+  case measurement
+}
+
+struct GainerWatchZone: Codable, Equatable {
+  let number: Int
+  let lowerBpm: Int
+  let upperBpm: Int
+}
+
+/// Zustand der laufenden iPhone-Einheit, den die Uhr spiegelt.
+struct GainerWatchState: Codable, Equatable {
+  var schemaVersion: Int = GainerWatchWire.schemaVersion
+  var kind: GainerWatchKind
+  var sessionId: String?
+  var title: String?
+  var startedAtMs: Int64?
+  var zones: [GainerWatchZone] = []
+  var exerciseName: String?
+  var setLabel: String?
+  var targetText: String?
+  var setId: String?
+  var canCompleteSet: Bool = false
+  var restEndsAtMs: Int64?
+  var restRemainingSeconds: Int?
+
+  static let idle = GainerWatchState(kind: .idle)
+
+  var isValid: Bool {
+    schemaVersion == GainerWatchWire.schemaVersion && (kind == .idle || sessionId?.isEmpty == false)
+  }
+
+  /// Zone 1–5 zum Puls, nil ohne Zonen oder unterhalb der ersten Zone.
+  func zone(for bpm: Int) -> Int? {
+    zones.last { bpm >= $0.lowerBpm }?.number
+  }
+}
+
+enum GainerWatchCommandType: String, Codable {
+  case completeSet
+  case end
+}
+
+/// Nachricht der Uhr an das iPhone: ein Pulswert oder ein Befehl.
+struct GainerWatchMessage: Codable, Equatable {
+  var schemaVersion: Int = GainerWatchWire.schemaVersion
+  var bpm: Int?
+  var atMs: Int64?
+  var command: GainerWatchCommandType?
+  var sessionId: String?
+  var setId: String?
+
+  static func heartRate(_ bpm: Int, at date: Date) -> GainerWatchMessage {
+    GainerWatchMessage(bpm: bpm, atMs: Int64(date.timeIntervalSince1970 * 1000))
+  }
+
+  static func command(_ type: GainerWatchCommandType, sessionId: String, setId: String? = nil)
+    -> GainerWatchMessage
+  {
+    GainerWatchMessage(command: type, sessionId: sessionId, setId: setId)
+  }
+
+  /// Plausibler Pulswert (25–250 bpm) oder nil.
+  var validHeartRate: (bpm: Int, at: Date)? {
+    guard schemaVersion == GainerWatchWire.schemaVersion, let bpm, let atMs,
+      (25...250).contains(bpm), atMs > 0
+    else { return nil }
+    return (bpm, Date(timeIntervalSince1970: TimeInterval(atMs) / 1000))
+  }
+}
