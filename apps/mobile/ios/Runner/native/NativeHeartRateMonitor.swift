@@ -352,7 +352,7 @@ final class NativeHeartRateMonitor {
     if let latestAtMilliseconds, Self.milliseconds(at) <= latestAtMilliseconds { return }
     hasConnected = true
     lastWatchReceiveAt = now
-    handle(HeartRateMeasurement(bpm: bpm, rrIntervalsMs: []), at: at)
+    handle(HeartRateMeasurement(bpm: bpm, rrIntervalsMs: []), at: at, receivedAt: now)
   }
 
   /// `connected`, solange der letzte Watch-Wert vor höchstens `watchConnectedSeconds`
@@ -572,7 +572,10 @@ final class NativeHeartRateMonitor {
 
   // MARK: - Messwerte und Alarm
 
-  private func handle(_ measurement: HeartRateMeasurement, at time: Date) {
+  /// `receivedAt` ist die Empfangszeit eines verspäteten Watch-Werts: Alarm und Live Activity
+  /// laufen auf ihr, damit ein verspäteter Wert weder „Signal verloren“ noch eine frühere
+  /// Phase auslöst. Die Probe behält ihre Messzeit.
+  private func handle(_ measurement: HeartRateMeasurement, at time: Date, receivedAt: Date? = nil) {
     // 0 bpm meldet der Gurt ohne Hautkontakt; das zählt als „kein Signal“.
     guard measurement.bpm > 0 else { return }
     let milliseconds = Self.milliseconds(time)
@@ -590,9 +593,10 @@ final class NativeHeartRateMonitor {
           rrIntervalsMs: measurement.rrIntervalsMs.map { Int64($0) }
         ))
     }
-    let events = monitoring?.alarm.record(bpm: measurement.bpm, at: time) ?? []
+    let alarmTime = receivedAt ?? time
+    let events = monitoring?.alarm.record(bpm: measurement.bpm, at: alarmTime) ?? []
     handle(events)
-    pushLiveActivity(now: time)
+    pushLiveActivity(now: alarmTime)
   }
 
   /// Zeit für Signalverlust und Wiederholungen, unabhängig von neuen Messwerten.

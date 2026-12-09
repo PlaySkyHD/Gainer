@@ -692,7 +692,7 @@ Läuft auf dem iPhone eine Einheit mit der Apple Watch als Pulsquelle, SHALL die
 
 ### Requirement: Verspätete Pulswerte der Uhr
 
-Das iPhone SHALL Uhr-Werte bis 60 s nach ihrer Messzeit annehmen. Werte in der Zukunft oder nicht jünger als der letzte angenommene MUST es verwerfen. Die Uhr MUST als verbunden gelten, solange der letzte Empfang höchstens 15 s zurückliegt.
+Das iPhone SHALL Uhr-Werte bis 60 s nach ihrer Messzeit annehmen. Werte in der Zukunft oder nicht jünger als der letzte angenommene MUST es verwerfen. Die Uhr MUST als verbunden gelten, solange der letzte Empfang höchstens 15 s zurückliegt. Zonenalarm und Live Activity MUST einen verspäteten Wert zur Empfangszeit auswerten, damit er keinen Signalverlust und keine frühere Phase auslöst.
 
 #### Scenario: Verspäteter Wert
 

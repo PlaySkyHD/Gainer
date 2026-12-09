@@ -95,6 +95,26 @@ final class WatchHeartRateSourceTests: XCTestCase {
   }
 
   @MainActor
+  func testDelayedWatchValueDoesNotCountAsSignalLoss() async throws {
+    let (defaults, suiteName) = try Self.makeDefaults()
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let monitor = NativeHeartRateMonitor(defaults: defaults)
+    _ = try await monitor.connect(sensorId: NativeHeartRateMonitor.watchSensorId)
+    let now = Date()
+    await monitor.startMonitoring(Self.config(startedAt: now.addingTimeInterval(-120)))
+
+    // Messzeit 40 s zurück, also älter als die 30 s des Zonenalarms: Der Alarm wertet die
+    // Empfangszeit aus und meldet keinen Signalverlust; die Probe behält ihre Messzeit.
+    monitor.receiveWatchHeartRate(bpm: 62, at: now.addingTimeInterval(-40), now: now)
+    let status = monitor.status(afterSequence: 0)
+    XCTAssertEqual(status.zoneState, "none")
+    XCTAssertEqual(
+      status.samples.last?.atUtcEpochMilliseconds,
+      Int64((now.addingTimeInterval(-40).timeIntervalSince1970 * 1000).rounded()))
+    await monitor.stopMonitoring(sessionId: "session-1")
+  }
+
+  @MainActor
   func testDisconnectForgetsTheWatch() async throws {
     let (defaults, suiteName) = try Self.makeDefaults()
     defer { defaults.removePersistentDomain(forName: suiteName) }
