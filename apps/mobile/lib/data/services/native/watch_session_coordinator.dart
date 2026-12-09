@@ -430,14 +430,11 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
         cardio.isBusy) {
       return;
     }
-    final screen = activeWorkout.screenFor(sessionId);
-    if (screen != null) {
-      // Der offene Screen fragt wie beim Tipp auf „Beenden“.
-      openWorkout?.call(sessionId);
-      unawaited(screen.finish());
-      return;
-    }
-    if (missingValueSets(workout).isNotEmpty) {
+    // Ein offener Screen oder fehlende Werte: Der Screen fragt wie beim Tipp
+    // auf „Beenden“. Er übernimmt die Anfrage erst, wenn die Shell ihn nach
+    // vorn geholt hat; sonst schlösse das Nach-vorn-Holen den Dialog wieder.
+    if (activeWorkout.screenFor(sessionId) != null ||
+        missingValueSets(workout).isNotEmpty) {
       activeWorkout.requestFinish(sessionId);
       openWorkout?.call(sessionId);
       return;

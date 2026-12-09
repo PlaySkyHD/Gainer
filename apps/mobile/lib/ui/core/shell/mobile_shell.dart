@@ -300,20 +300,33 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
     }
     final workoutId = widget.model.takeRequestedWorkout();
     if (workoutId == null) return;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _openWorkout(workoutId),
+    );
+  }
+
+  void _openWorkout(String workoutId) {
+    if (!mounted) return;
+    final account = widget.account;
+    if (!account.isSessionActive() ||
+        account.activeWorkout.active?.workoutId != workoutId) {
+      return;
+    }
+    openWorkoutScreen(
+      context,
+      repository: account.training,
+      activeWorkout: account.activeWorkout,
+      workoutId: workoutId,
+    );
+    // „Beenden“ der Uhr fragt erst im nächsten Frame: Das Nach-vorn-Holen
+    // hat dann Dialoge über dem Screen geschlossen, und ein so ohne Wahl
+    // geschlossener Fehlwerte-Dialog hat seine Anfrage neu vorgemerkt.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final account = widget.account;
-      if (!account.isSessionActive() ||
-          account.activeWorkout.active?.workoutId != workoutId) {
-        return;
+      if (mounted && account.isSessionActive()) {
+        account.activeWorkout.deliverFinishRequest(workoutId);
       }
-      openWorkoutScreen(
-        context,
-        repository: account.training,
-        activeWorkout: account.activeWorkout,
-        workoutId: workoutId,
-      );
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override

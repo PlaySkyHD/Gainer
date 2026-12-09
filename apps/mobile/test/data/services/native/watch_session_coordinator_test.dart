@@ -367,8 +367,11 @@ void main() {
       },
     );
 
-    test('Beenden mit offenem Trainingsscreen fragt dort', () async {
-      final workout = await seedStrength(emptySets);
+    test('Beenden mit offenem Trainingsscreen fragt dort erst, wenn die '
+        'Shell ihn nach vorn geholt hat', () async {
+      final workout = await seedStrength(const [
+        LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
+      ]);
       var finishes = 0;
       active.attachScreen(
         WorkoutScreenLink(
@@ -385,9 +388,15 @@ void main() {
       );
       await flush();
 
-      expect(finishes, 1);
+      // Nicht direkt: Das Nach-vorn-Holen schlösse den Dialog wieder.
+      expect(finishes, 0);
       expect(openedWorkouts, [workout.workoutId]);
       expect(await training.repository.readActiveWorkout(), isNotNull);
+
+      active.deliverFinishRequest(workout.workoutId);
+      expect(finishes, 1);
+      active.deliverFinishRequest(workout.workoutId);
+      expect(finishes, 1);
     });
 
     test('Cardio hat Vorrang vor dem Training', () async {

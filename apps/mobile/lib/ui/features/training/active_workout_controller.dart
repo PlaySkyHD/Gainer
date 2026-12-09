@@ -22,7 +22,9 @@ class WorkoutScreenLink {
   /// Wie ein Tipp auf den Satzstatus: Vorwerte in die leeren Felder.
   final Future<bool> Function(String blockId, String setId) applyPreviousValues;
 
-  /// Wie „Beenden“ im Screen: Fehlwerte-Dialog, dann Zusammenfassung.
+  /// Wie „Beenden“ im Screen: Fehlwerte-Dialog, dann Zusammenfassung. Schließt
+  /// etwas den Dialog ohne Wahl, merkt der Screen „Beenden“ erneut vor
+  /// ([ActiveWorkoutController.requestFinish]).
   final Future<void> Function() finish;
 }
 
@@ -96,6 +98,15 @@ class ActiveWorkoutController extends ChangeNotifier {
     if (_finishRequestedFor != workoutId) return false;
     _finishRequestedFor = null;
     return _active?.workoutId == workoutId;
+  }
+
+  /// Gibt wartendes „Beenden“ an den offenen Screen von [workoutId] weiter.
+  /// Die Shell ruft das, nachdem sie den Screen nach vorn geholt hat; ein
+  /// neu geöffneter Screen übernimmt die Anfrage selbst nach dem Laden.
+  void deliverFinishRequest(String workoutId) {
+    final screen = screenFor(workoutId);
+    if (screen == null || !takeFinishRequest(workoutId)) return;
+    unawaited(screen.finish());
   }
 
   /// Abmelden oder Kontowechsel kann den Controller während eines `await`

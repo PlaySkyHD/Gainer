@@ -146,8 +146,13 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   late final WorkoutScreenLink _screenLink = WorkoutScreenLink(
     workoutId: widget.workoutId,
     applyPreviousValues: _viewModel.applyPreviousValues,
-    finish: _finish,
+    finish: _finishFromWatch,
   );
+
+  /// „Beenden“ der Uhr. Schließt die App den Fehlwerte-Dialog ohne Wahl, etwa
+  /// beim Nach-vorn-Holen nach der Rückkehr aus dem Hintergrund, bleibt die
+  /// Anfrage vorgemerkt und der Dialog erscheint erneut.
+  Future<void> _finishFromWatch() => _finish(repeatIfDismissed: true);
 
   /// Nach dem Laden für Befehle der Uhr anmelden. Wartet „Beenden“ der Uhr,
   /// fragt der Screen jetzt wie beim Tipp auf „Beenden“.
@@ -156,7 +161,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     widget.activeWorkout.attachScreen(_screenLink);
     if (widget.activeWorkout.takeFinishRequest(widget.workoutId)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_finish());
+        if (mounted) unawaited(_finishFromWatch());
       });
     }
   }
@@ -436,13 +441,13 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   /// Fragt bei fehlenden Pflichtwerten nach, beendet dann und zeigt die
   /// Zusammenfassung. „Training fortsetzen“ öffnet das Training wieder.
-  Future<void> _finish() async {
+  Future<void> _finish({bool repeatIfDismissed = false}) async {
     // Ein zweiter Tipp während Rückfrage, Speichern oder Zusammenfassung
     // würde das Training doppelt beenden.
     if (_finishing) return;
     _finishing = true;
     try {
-      await _finishOnce();
+      await _finishOnce(repeatIfDismissed: repeatIfDismissed);
     } finally {
       _finishing = false;
     }
@@ -450,7 +455,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   bool _finishing = false;
 
-  Future<void> _finishOnce() async {
+  Future<void> _finishOnce({required bool repeatIfDismissed}) async {
     var applyPreviousValues = false;
     final missing = _viewModel.missingValues;
     if (missing.count > 0) {
@@ -479,7 +484,15 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           ),
         ],
       );
-      if (!mounted || choice == null) return;
+      if (!mounted) return;
+      if (choice == null) {
+        // Ohne Wahl schließt den Dialog nur die App (er hat keinen
+        // Hintergrund-Abbruch); „Beenden“ der Uhr gilt dann weiter.
+        if (repeatIfDismissed) {
+          widget.activeWorkout.requestFinish(widget.workoutId);
+        }
+        return;
+      }
       if (choice == _FinishChoice.continueTraining) return;
       applyPreviousValues = choice == _FinishChoice.previousValues;
     }
