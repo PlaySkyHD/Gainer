@@ -376,7 +376,7 @@ jobs:
           name: ios-test-products
           path: ${{ runner.temp }}/ios-test-products.tar
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
           compression-level: 1
           overwrite: true
 
@@ -517,7 +517,10 @@ jobs:
           set -euo pipefail
           download="$RUNNER_TEMP/ios-test-products"
           rm -rf "$download" artifacts/mobile/ios-derived-data
-          gh run download "$GITHUB_RUN_ID" --name ios-test-products --dir "$download"
+          if ! gh run download "$GITHUB_RUN_ID" --name ios-test-products --dir "$download"; then
+            echo "::error::The artifact ios-test-products is missing or expired (kept 3 days); use 'Re-run all jobs' so the iOS Simulator build runs again."
+            exit 1
+          fi
           mkdir -p artifacts/mobile/ios-derived-data/Build
           tar -xf "$download/ios-test-products.tar" -C artifacts/mobile/ios-derived-data/Build
 

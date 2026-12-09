@@ -33,6 +33,9 @@ def step_run(job, step_name):
     return "\n".join(line[10:] for line in block.splitlines())
 
 
+READ_CONTENTS_AND_ACTIONS = {"contents": "read", "actions": "read"}
+
+
 def permissions(job):
     match = re.search(r"(?m)^    permissions:\n((?:      .*\n)+)", job)
     return dict(re.findall(r"(?m)^      ([a-z-]+): ([a-z]+)$", match.group(1))) if match else None
@@ -65,7 +68,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         writers = [name for name, job in self.jobs.items() if (permissions(job) or {}).get("contents") == "write"]
         self.assertEqual(["validate", "publish"], writers)
         self.assertEqual({"contents": "read", "packages": "write"}, permissions(self.jobs["backend"]))
-        self.assertEqual({"contents": "read", "actions": "read"}, permissions(self.jobs["ios"]))
+        self.assertEqual(READ_CONTENTS_AND_ACTIONS, permissions(self.jobs["ios"]))
         self.assertEqual({"contents": "read"}, permissions(self.jobs["testflight-notes"]))
         self.assertEqual({"contents": "read"}, permissions(self.jobs["testflight-external"]))
 
@@ -185,6 +188,11 @@ class ReusableWorkflowTests(unittest.TestCase):
                          re.search(r"needs: \[([^\]]+)\]", mobile["signed-ipa"]).group(1).split(", "))
         self.assertIn('--is-ancestor "$(git rev-parse HEAD)" FETCH_HEAD', mobile["signed-ipa"])
 
+
+    def test_xctest_job_reads_the_build_job_and_its_artifact(self):
+        mobile = jobs(text("mobile.yml"))
+        self.assertEqual(READ_CONTENTS_AND_ACTIONS, permissions(mobile["ios-simulator"]))
+        self.assertIn("          retention-days: 3\n", mobile["ios-build"])
 
     def test_mobile_returns_build_number_of_signed_ipa(self):
         source = text("mobile.yml")
