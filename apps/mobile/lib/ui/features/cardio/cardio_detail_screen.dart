@@ -249,10 +249,14 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         energyKcal: energy == null ? current.energyKcal : energy(current),
         notes: notes == null ? current.notes : notes(current),
       );
+      // Geänderte Inhalte sind in Apple Health erst nach einem neuen Export
+      // gesichert; ohne automatischen Lauf kommt kein Signal des Exporters.
+      final export = await _readExportState();
       if (mounted) {
         setState(() {
           _session = updated;
           _error = null;
+          _export = export ?? _export;
         });
       }
       return null;
@@ -298,6 +302,14 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       _notesError = error;
       if (error != null) _notesErrorCount++;
     });
+  }
+
+  Future<CardioExportState?> _readExportState() async {
+    try {
+      return await widget.feature.health.exportState(widget.sessionId);
+    } on Object {
+      return null;
+    }
   }
 
   Future<void> _exportToHealth() async {

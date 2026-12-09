@@ -264,6 +264,27 @@ void main() {
     expect(find.text('In Apple Health sichern'), findsNothing);
   });
 
+  testWidgets('nach einer Änderung ist die Einheit erst nach neuem Sichern '
+      'wieder gesichert', (tester) async {
+    final session = await seedSmall(tester);
+    await openDetail(tester, session.sessionId);
+    await tester.tap(find.text('In Apple Health sichern'));
+    await settle(tester);
+    expect(find.text('In Apple Health gesichert'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('cardio-edit-ergometer')));
+    await settle(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('cardio-field-distance')),
+      '14,2',
+    );
+    await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+    await settle(tester);
+
+    expect(find.text('In Apple Health gesichert'), findsNothing);
+    expect(find.text('In Apple Health sichern'), findsOneWidget);
+  });
+
   testWidgets('fehlende Health-Berechtigung zeigt einen Hinweis', (
     tester,
   ) async {

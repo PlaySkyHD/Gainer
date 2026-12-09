@@ -39,3 +39,4 @@
 - [x] 5.6 Automatische Läufe sichern Cardio erst, wenn keine Proben-Rechte mehr offen sind (Wettlauf zwischen Änderungssignal und Dialog)
 - [x] 5.7 Cardio-Detail zeigt eine geänderte, noch nicht oder erfolglos neu exportierte Einheit nicht als gesichert; ein Fehler behält Kennung und Version des früheren Exports (`lastAttemptFailed`). Prüfung: `cardio_repository_test.dart` „a changed session is not saved until its new export succeeds…“
 - [x] 5.8 Mehr → Apple Health nennt offene Puls-, Distanz- und Energie-Rechte bei erlaubtem Workout. Prüfung: `health_workout_auto_export_toggle_test.dart` „allowed workouts with open heart-rate rights say cardio waits…“
+- [x] 5.9 Cardio-Detail liest den Exportstand nach eigener Bearbeitung neu, auch ohne automatischen Lauf (Schalter aus, Einheit älter als 35 Tage). Prüfung: `cardio_detail_screen_test.dart` „nach einer Änderung ist die Einheit erst nach neuem Sichern wieder gesichert“.
