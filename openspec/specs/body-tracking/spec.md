@@ -188,7 +188,7 @@ Der Check-in SHALL nur Datum, Gewicht, Körperfett, fettfreie Masse, Schlaf und 
 
 ### Requirement: Gewicht aus und nach Apple Health
 
-Das Gewicht SHALL mit dem jüngsten Apple-Health-Wert des Check-in-Tags vorausgefüllt werden und editierbar bleiben. Liegt für den Tag kein Health-Wert einer anderen Quelle vor, MUST das gespeicherte Gewicht nach Apple Health geschrieben werden, ohne bei erneutem Speichern Duplikate zu erzeugen. Messungen anderer Quellen SHALL die App ohne Bestätigung übernehmen, wie unter „Automatische Gewichtsübernahme aus Apple Health“ beschrieben.
+Das Gewicht SHALL mit dem jüngsten Apple-Health-Wert des Check-in-Tags vorausgefüllt werden und editierbar bleiben. Liegt für den Tag kein Health-Wert einer anderen Quelle vor, MUST das gespeicherte Gewicht nach Apple Health geschrieben werden, ohne bei erneutem Speichern Duplikate zu erzeugen.
 
 #### Scenario: Vorausgefülltes Gewicht
 - **GIVEN** Apple Health enthält für heute 81,4 kg
@@ -278,7 +278,7 @@ Fehlende Berechtigungen oder Fehler beim Lesen oder Schreiben von Apple Health M
 
 ### Requirement: Freiwillige Health-Berechtigungen nach Nutzeraktion
 
-Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport, Workout-Export und Aktivitätsimport fragen getrennt. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen, außer Schritten, Körperzusammensetzung und Gewicht in Check-ins sowie nach Freigabe Tagesaktivität und Workouts.
+Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewichtsimport, Workout-Export und Aktivitätsimport fragen getrennt. Ablehnung, Entzug oder fehlende Health-Daten MUST die Kernreise nutzbar lassen und DÜRFEN nicht als Verweigerung oder Nullgewicht gelten. HealthKit DARF keine automatische Serverübermittlung oder Ernährungsentscheidung auslösen, außer Schritten, Körperzusammensetzung im Check-in und nach Freigabe Tagesaktivität und Workouts.
 
 #### Scenario: Health-Zugriff nicht erteilt
 - **GIVEN** der Nutzer erlaubt keinen Health-Zugriff oder es werden keine Werte geliefert
@@ -313,7 +313,7 @@ Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern; Gewich
 
 ### Requirement: Gewichtsimport mit Prüfung und Duplikatschutz
 
-Die App MUST auf ausdrückliche Anfrage Gewichtsproben des gewählten Zeitraums mit Einheit, Messzeit und Quelle zur Auswahl anzeigen. Im Prüfbildschirm DARF erst ausdrückliche Bestätigung daraus Check-ins mit atomarer Outbox machen und bestehende Check-ins nicht still überschreiben. Dieselbe Health-Probe MUST pro Konto ohne Duplikat bleiben, auch mit der automatischen Übernahme. Vor Bestätigung MUST die App erklären, dass bestätigte Check-ins in den eigenen Gainer-Server-Sync gelangen.
+Die App MUST auf ausdrückliche Anfrage Gewichtsproben des gewählten Zeitraums mit Einheit, Messzeit und Quelle zur Auswahl anzeigen. Erst ausdrückliche Bestätigung DARF daraus eigene Check-ins mit atomarer Outbox machen. Dieselbe Health-Probe MUST pro Gainer-Konto wiederholbar ohne Duplikat behandelt werden; bestehende Check-ins DÜRFEN nicht still überschrieben werden. Vor Bestätigung MUST die App erklären, dass bestätigte Check-ins in den eigenen Gainer-Server-Sync gelangen.
 
 #### Scenario: Messung prüfen und übernehmen
 - **GIVEN** eine gültige Health-Gewichtsprobe und Konto A als aktives Schreibgerät
@@ -322,8 +322,8 @@ Die App MUST auf ausdrückliche Anfrage Gewichtsproben des gewählten Zeitraums 
 
 #### Scenario: Probe erneut importieren oder Konto wechseln
 - **GIVEN** eine bereits importierte Probe von A oder ein bestehender Check-in am gleichen Tag
-- **WHEN** im Prüfbildschirm ein erneuter Import oder ein Import unter Konto B angefragt wird
-- **THEN** wird bei A kein Duplikat angelegt, ein fachlicher Tageskonflikt verlangt eine Entscheidung und eine Bestätigung unter A erzeugt keinen Check-in für B
+- **WHEN** ein erneuter Import oder ein Import unter Konto B angefragt wird
+- **THEN** wird bei A kein Duplikat angelegt, ein fachlicher Tageskonflikt verlangt eine Entscheidung und B erhält keine Übernahme ohne eigene ausdrückliche Prüfung
 
 #### Scenario: Review abbrechen
 - **GIVEN** Health-Werte werden im Review angezeigt
@@ -818,52 +818,3 @@ Die App SHALL im Sheet „Halbwertszeit“ eine Taste „Schätzen“ anbieten, 
 #### Scenario: Abbrechen
 - **WHEN** der Nutzer nach beiden Antworten „Abbrechen“ tippt oder das Sheet wegwischt
 - **THEN** bleiben Profil und −/+-Wert unverändert
-
-### Requirement: Automatische Gewichtsübernahme aus Apple Health
-
-Die App MUST beim Öffnen, bei jeder Rückkehr und beim Laden von Kalender und Körper-Tab Gewichtsmessungen der letzten 90 Tage einschließlich heute übernehmen, ein Lauf zur Zeit. Je Tag gilt die jüngste Messung fremder Quellen; eigene Gainer-Proben MUST NOT übernommen werden. Ein Tag ohne Check-in erhält einen Check-in nur mit Gewicht. Ein gespeichertes Gewicht SHALL nur ersetzt werden, wenn es selbst ein Health-Wert des Tages ist. Jede Probe zählt je Konto einmal.
-
-#### Scenario: Waagenwert ohne Check-in
-- **GIVEN** die Waage schreibt heute 80,4 kg nach Apple Health, es gibt noch keinen Check-in von heute, und der Gewichts-Lesezugriff wurde schon einmal angefragt
-- **WHEN** der Nutzer Gainer öffnet
-- **THEN** gibt es einen Check-in von heute mit 80,4 kg, der synchronisiert wird
-
-#### Scenario: Eigene Gainer-Probe
-- **GIVEN** Apple Health enthält für einen Tag ohne Check-in nur eine von Gainer geschriebene Gewichtsprobe
-- **WHEN** die automatische Übernahme läuft
-- **THEN** entsteht kein Check-in
-
-#### Scenario: Eingabe bleibt
-- **GIVEN** ein Check-in von heute mit eingegebenen 82,0 kg und eine fremde Messung von heute mit 80,4 kg
-- **WHEN** die automatische Übernahme läuft
-- **THEN** bleibt das Gewicht 82,0 kg
-
-#### Scenario: Neuere Messung ersetzt übernommenes Gewicht
-- **GIVEN** ein Check-in von heute mit 80,4 kg, übernommen aus einer Messung um 7:00 Uhr
-- **WHEN** die Waage um 9:00 Uhr 80,1 kg schreibt und die Übernahme läuft
-- **THEN** zeigt der Check-in 80,1 kg
-
-#### Scenario: Jüngste Messung und Zeitraum
-- **GIVEN** heute eine Messung um 7:00 Uhr mit 80,6 kg und um 8:00 Uhr mit 80,2 kg sowie eine Messung vor 90 Tagen
-- **WHEN** die automatische Übernahme läuft
-- **THEN** hat der Check-in von heute 80,2 kg und für den Tag vor 90 Tagen entsteht kein Check-in
-
-#### Scenario: Wiederholte und gleichzeitige Läufe
-- **GIVEN** eine fremde Messung wurde bereits übernommen
-- **WHEN** die Übernahme erneut läuft oder zwei Auslöser gleichzeitig kommen
-- **THEN** entsteht keine zweite Übernahme derselben Probe und Apple Health wird je Lauf nur einmal gelesen
-
-### Requirement: Schalter und Freigabe der Gewichtsübernahme
-
-Der Schalter „Gewicht automatisch übernehmen“ unter „Mehr → Apple Health“ SHALL je Installation gespeichert und standardmäßig an sein; aus, übernimmt die App nichts automatisch. Die Übernahme MUST NOT selbst nach Berechtigungen fragen und startet erst, wenn der Gewicht-Lesezugriff auf dieser Installation schon einmal nach einer Nutzeraktion angefragt wurde. Fehler und fehlender Zugriff werden still übersprungen; danach laden Kalender und Körper-Tab neu.
-
-#### Scenario: Schalter aus
-- **GIVEN** der Schalter „Gewicht automatisch übernehmen“ ist aus
-- **WHEN** die App öffnet und Apple Health eine neue Messung enthält
-- **THEN** übernimmt die App nichts; nach einer Neuinstallation ist der Schalter an
-
-#### Scenario: Gewichtsübernahme ohne frühere Anfrage
-- **GIVEN** der Gewicht-Lesezugriff wurde auf dieser Installation noch nie angefragt und Apple Health enthält eine fremde Messung
-- **WHEN** die App öffnet oder zurückkehrt
-- **THEN** fragt sie nicht nach Apple Health und übernimmt nichts
-- **AND** nach dem Health-Dialog im Check-in, dem manuellen Gewichtsimport oder dem Einschalten des Schalters übernimmt sie bei jedem Öffnen selbst
