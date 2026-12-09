@@ -203,4 +203,27 @@ void main() {
     await settle(tester);
     expect(find.byKey(const ValueKey('cardio-detail-pauses')), findsNothing);
   });
+
+  testWidgets('scheitert das Pausieren, zeigt die Taste den Fehler und bleibt '
+      'bedienbar', (tester) async {
+    await startRunning(tester, const Duration(minutes: 3));
+    await openLive(tester);
+    harness.repository.writeDraftFailures = 1;
+
+    await tapPause(tester);
+    expect(harness.controller.isPaused, isFalse);
+    expect(
+      find.text('Die Einheit konnte nicht pausiert werden.'),
+      findsOneWidget,
+    );
+    expect(pill(tester).label, 'Pause');
+    expect(pill(tester).onPressed, isNotNull);
+
+    await tapPause(tester);
+    expect(harness.controller.isPaused, isTrue);
+    expect(
+      find.text('Die Einheit konnte nicht pausiert werden.'),
+      findsNothing,
+    );
+  });
 }
