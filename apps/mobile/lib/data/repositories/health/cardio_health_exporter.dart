@@ -160,18 +160,17 @@ class CardioHealthExporter {
     );
   }
 
-  /// [version], mindestens aber eine über [earlier], wenn dessen Inhalte
-  /// ([earlierHash]) andere waren.
+  /// [version], aber nie unter [earlier]: Apple Health kann diese Version
+  /// schon halten. Waren deren Inhalte ([earlierHash]) andere, mindestens eine
+  /// darüber, damit HealthKit ersetzt.
   static int _above(
     int version,
     Object? earlier,
     Object? earlierHash,
     String hash,
   ) {
-    if (earlier is! int || earlierHash == hash || version > earlier) {
-      return version;
-    }
-    return earlier + 1;
+    if (earlier is! int || version > earlier) return version;
+    return earlierHash == hash ? earlier : earlier + 1;
   }
 
   static bool _isExported(Map<dynamic, dynamic> ledger) =>

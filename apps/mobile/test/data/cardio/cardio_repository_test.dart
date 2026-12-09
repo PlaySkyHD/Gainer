@@ -646,6 +646,44 @@ void main() {
       expect(health.exports.last.energyKcal, 50);
     });
 
+    test('a retry with unchanged contents never falls below an earlier '
+        'attempted version', () async {
+      final id = repository.newSessionId();
+      await repository.saveFinished(finished(id));
+      await repository.updateDetails(id, energyKcal: 50);
+      // Synchronisiert: Die Version bleibt bei lokalen Änderungen stehen.
+      final row = (await store.readAggregate(cardioSessionAggregateType, id))!;
+      await database
+          .into(database.localResources)
+          .insertOnConflictUpdate(
+            LocalResourcesCompanion.insert(
+              aggregateType: cardioSessionAggregateType,
+              aggregateId: id,
+              envelopeJson: LocalAggregateEnvelope<Object?>(
+                aggregateId: id,
+                serverSnapshot: row.workingCopy,
+                workingCopy: row.workingCopy,
+                serverVersion: 1,
+                optimisticVersion: 1,
+                syncState: LocalSyncState.clean,
+              ).encode(),
+              updatedAtEpochMs: 0,
+            ),
+          );
+      // Version 1 liegt in Apple Health, das Aufräumen danach scheiterte.
+      health.failWith = StateError('cleanup');
+      await expectLater(exporter.export(id), throwsStateError);
+      // Die geänderte Einheit scheitert als Version 2 schon vor dem Schreiben.
+      await repository.updateDetails(id, energyKcal: 80);
+      await expectLater(exporter.export(id), throwsStateError);
+
+      health.failWith = null;
+      await exporter.export(id);
+
+      expect(health.exports.last.syncVersion, greaterThanOrEqualTo(2));
+      expect(health.exports.last.energyKcal, 80);
+    });
+
     test('ledger entries without a content hash compare versions', () async {
       final id = repository.newSessionId();
       await repository.saveFinished(finished(id));
