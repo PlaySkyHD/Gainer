@@ -15,6 +15,7 @@ TrainingInterval _session(LocalDay day, int minutes, {int hour = 10}) {
   return (
     startedAtUtc: start,
     endedAtUtc: start.add(Duration(minutes: minutes)),
+    paused: Duration.zero,
   );
 }
 
@@ -147,6 +148,7 @@ void main() {
         (
           startedAtUtc: DateTime.utc(2026, 10, 20, 22, 30),
           endedAtUtc: DateTime.utc(2026, 10, 20, 23, 30),
+          paused: Duration.zero,
         ),
       ]);
 
@@ -160,6 +162,7 @@ void main() {
         (
           startedAtUtc: DateTime.utc(2026, 10, 10, 21, 30),
           endedAtUtc: DateTime.utc(2026, 10, 10, 22, 30),
+          paused: Duration.zero,
         ),
       ]);
 
@@ -187,6 +190,7 @@ void main() {
         (
           startedAtUtc: start,
           endedAtUtc: start.subtract(const Duration(minutes: 5)),
+          paused: Duration.zero,
         ),
       ]);
 
@@ -264,6 +268,7 @@ void main() {
         (
           startedAtUtc: local.toUtc(),
           endedAtUtc: local.add(const Duration(minutes: 50)).toUtc(),
+          paused: Duration.zero,
         ),
       ], today: _today);
 

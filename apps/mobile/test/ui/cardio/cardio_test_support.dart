@@ -204,6 +204,18 @@ class FlakyCardioRepository extends CardioRepository {
     return super.clearDraft();
   }
 
+  /// So oft scheitert `writeDraft` noch.
+  var writeDraftFailures = 0;
+
+  @override
+  Future<void> writeDraft(CardioDraft draft) async {
+    if (writeDraftFailures > 0) {
+      writeDraftFailures--;
+      throw StateError('Speicher nicht verfügbar.');
+    }
+    return super.writeDraft(draft);
+  }
+
   /// So oft scheitert `updateDetails` noch.
   var updateDetailsFailures = 0;
 
@@ -325,6 +337,7 @@ class CardioHarness {
     CardioTargetZone? zone = const CardioTargetZone(lowBpm: 120, highBpm: 140),
     List<int> rr = const [],
     CardioActivityType activityType = CardioActivityType.indoorCycling,
+    List<CardioPause> pauses = const [],
   }) {
     final samples =
         heartRate ??
@@ -339,6 +352,7 @@ class CardioHarness {
         targetZone: zone,
         heartRateBpm: samples,
         rrIntervalsMs: rr,
+        pauses: pauses,
         sensorName: 'Polar H10',
         createdAtUtc: start.add(length),
         updatedAtUtc: start.add(length),

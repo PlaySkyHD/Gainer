@@ -14,10 +14,12 @@ import '../training/workout_model.dart';
 /// solange es aktiv ist.
 typedef WeekReviewGoal = ({BodyGoalTarget goal, String? endedOn});
 
-/// Cardio-Einheit mit der Zeit im Zielbereich (`CardioAnalysis.timeInZone`).
+/// Cardio-Einheit mit der Zeit im Zielbereich (`CardioAnalysis.timeInZone`)
+/// und der Summe ihrer Pausen.
 typedef WeekReviewCardioSession = ({
   DateTime startedAtUtc,
   DateTime endedAtUtc,
+  Duration paused,
   Duration timeInZone,
   bool deleted,
 });
@@ -690,8 +692,10 @@ List<WeekReviewCardioSession> _weekSessions(WeekReviewInput input) => [
       session,
 ];
 
+/// Aktive Dauer in ganzen Sekunden: Ende minus Start abzüglich der Pausen.
 int _seconds(WeekReviewCardioSession session) =>
-    session.endedAtUtc.difference(session.startedAtUtc).inSeconds;
+    (session.endedAtUtc.difference(session.startedAtUtc) - session.paused)
+        .inSeconds;
 
 WeekReviewCardio? _cardio(WeekReviewInput input) {
   final sessions = _weekSessions(input);

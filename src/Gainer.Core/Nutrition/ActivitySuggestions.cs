@@ -7,7 +7,8 @@ public sealed record ActivityStepDay(DateOnly LocalDate, int? Steps);
 /// One recorded training: strength workouts have the kind <see cref="EnergyActivityKinds.Strength"/>, cardio sessions
 /// their activity type. <paramref name="EndedAtUtc"/> is null while it is not finished.
 /// </summary>
-public sealed record RecordedActivity(string Kind, DateTime StartedAtUtc, DateTime? EndedAtUtc, DateOnly LocalDate);
+public sealed record RecordedActivity(
+    string Kind, DateTime StartedAtUtc, DateTime? EndedAtUtc, DateOnly LocalDate, long PausedSeconds = 0);
 
 /// <summary>Suggested inputs of the energy calculator. The declaration order is the JSON field order of the app.</summary>
 public sealed record ActivitySuggestion
@@ -184,7 +185,8 @@ public static class ActivitySuggestions
         return new EnergySession(kind, perWeek, minutes, EnergyIntensity.Moderate);
     }
 
-    private static TimeSpan Duration(RecordedActivity item) => item.EndedAtUtc!.Value - item.StartedAtUtc;
+    private static TimeSpan Duration(RecordedActivity item) =>
+        item.EndedAtUtc!.Value - item.StartedAtUtc - TimeSpan.FromSeconds(item.PausedSeconds);
 
     private static EnergyDailyActivityLevel Level(int averageSteps) => averageSteps switch
     {

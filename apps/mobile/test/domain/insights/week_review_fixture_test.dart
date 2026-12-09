@@ -346,6 +346,7 @@ WeekReviewGoal _goal(Map<String, Object?> json) => (
 WeekReviewCardioSession _cardio(Map<String, Object?> json) => (
   startedAtUtc: DateTime.parse(json['startedAtUtc']! as String),
   endedAtUtc: DateTime.parse(json['endedAtUtc']! as String),
+  paused: Duration(seconds: json['pausedSeconds'] as int? ?? 0),
   timeInZone: Duration(seconds: json['timeInZoneSeconds']! as int),
   deleted: json['deleted'] as bool? ?? false,
 );

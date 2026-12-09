@@ -14,7 +14,7 @@ public sealed class ActivitySuggestionQueriesTests
     private static readonly EnergySession[] OwnSessions =
     [
         new(EnergyActivityKinds.Strength, 0.5, 60, EnergyIntensity.Moderate),
-        new(EnergyActivityKinds.IndoorCycling, 0.25, 45, EnergyIntensity.Moderate),
+        new(EnergyActivityKinds.IndoorCycling, 0.25, 40, EnergyIntensity.Moderate),
     ];
 
     private static readonly EnergySession[] OtherSessions =
@@ -39,7 +39,10 @@ public sealed class ActivitySuggestionQueriesTests
                 Workout(Utc("2026-11-12T17:00"), 60),
                 Workout(Utc("2026-11-13T17:00"), minutes: null),
                 Workout(Utc("2026-11-14T17:00"), 90, deleted: true));
-            context.CardioSessions.Add(Cardio(Utc("2026-11-15T17:00"), 45));
+            // 45 minutes clock time with a pause of 5:00: the active 40 minutes count.
+            CardioSession paused = Cardio(Utc("2026-11-15T17:00"), 45);
+            paused.Pauses = [new CardioPauseValues(600, 900)];
+            context.CardioSessions.Add(paused);
             await context.SaveChangesAsync(TestContext.CancellationToken);
         }
 

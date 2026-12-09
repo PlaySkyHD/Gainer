@@ -16,8 +16,9 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Cardio sessions that started on a range of local days, newest first: activity type (IndoorCycling, " +
         "Running, Walking, Rowing, Elliptical, SkiErgometer or StairStepper) with its German label, name of the " +
-        "guided template (null for free sessions), start, end, duration in minutes, average and maximum heart rate " +
-        "in bpm (from the recorded series, null without signal), distance in km, average power in watts, energy in " +
+        "guided template (null for free sessions), start and end as clock times, duration in minutes as active time " +
+        "without pauses, pausedMinutes (sum of pauses, 0 without pause), average and maximum heart rate in bpm " +
+        "(from the recorded series without paused samples, null without signal), distance in km, average power in watts, energy in " +
         "kcal, note and source: null when recorded in Gainer, healthKit when imported from Apple Health, with " +
         "sourceName naming the recording app or device (e.g. Apple Watch, Garmin Connect). Defaults to the last 30 " +
         "days; at most 366 days. Use get_cardio_session for the series.")]
@@ -36,7 +37,8 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
                 item.TemplateName,
                 item.StartedAtUtc,
                 item.EndedAtUtc,
-                Minutes(item.StartedAtUtc, item.EndedAtUtc),
+                Minutes(CardioPauses.ActiveDuration(item.StartedAtUtc, item.EndedAtUtc, item.Pauses)),
+                Minutes(TimeSpan.FromSeconds(CardioPauses.TotalSeconds(item.Pauses))),
                 item.AverageHeartRateBpm,
                 item.MaxHeartRateBpm,
                 item.DistanceKm,
@@ -54,9 +56,11 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         "plus the target heart rate zone, " +
         "the heart rate series in bpm (one value per sampleIntervalSeconds from the start; 0 means no signal), the " +
         "RR intervals in ms as recorded, the sensor name, the planned phases of a guided session (offset and " +
-        "duration in seconds, name, zone) and the recovery heart rate at the end and one minute later. Metrics as on " +
-        "the app's detail screen: active duration in seconds, average heart rate with decimals, time and share (percent " +
-        "of samples with signal) in the target zone, where with phases the zone of the phase at each sample counts and " +
+        "duration in seconds in active time, name, zone), the pauses (start and end offset in seconds from the start; " +
+        "the heart rate keeps recording during a pause) with pausedSeconds, and the recovery heart rate at the end " +
+        "and one minute later. Metrics as on the app's detail screen: active duration in seconds (active time without " +
+        "pauses), average heart rate with decimals, time and share (percent of samples with signal) in the target " +
+        "zone, all without samples that start in a pause, where with phases the zone of the phase at each sample counts and " +
         "otherwise the session's target zone (omitted without any zone or signal), HRV as RMSSD in ms from the RR " +
         "intervals (values outside 300-2000 ms and jumps above 20 % are artifacts; omitted below 30 valid differences) " +
         "and the recovery change in bpm (end minus start, negative is a drop). Heart rate zones and the weekly cardio " +
@@ -69,6 +73,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         CardioSessionSnapshot session = await cardio.GetAsync(sessionId, cancellationToken)
             ?? throw new McpException("The cardio session was not found.");
         CardioAnalysis analysis = CardioAnalysis.Of(session);
+        int[] active = CardioHeartRate.Active(session.HeartRateBpm, session.SampleIntervalSeconds, session.Pauses).ToArray();
         return new CardioSessionResult(
             session.SessionId,
             session.ActivityType,
@@ -76,9 +81,10 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
             session.TemplateName,
             session.StartedAtUtc,
             session.EndedAtUtc,
-            Minutes(session.StartedAtUtc, session.EndedAtUtc),
-            CardioHeartRate.Average(session.HeartRateBpm),
-            CardioHeartRate.Maximum(session.HeartRateBpm),
+            Minutes(analysis.ActiveDuration),
+            Minutes(TimeSpan.FromSeconds(CardioPauses.TotalSeconds(session.Pauses))),
+            CardioHeartRate.Average(active),
+            CardioHeartRate.Maximum(active),
             session.DistanceKm,
             session.AveragePowerWatts,
             session.EnergyKcal,
@@ -92,6 +98,10 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
                 .Select(phase => new CardioPhaseResult(
                     phase.StartOffsetSeconds, phase.DurationSeconds, phase.Name, phase.LowBpm, phase.HighBpm))
                 .ToList(),
+            (session.Pauses ?? [])
+                .Select(pause => new CardioPauseResult(pause.StartOffsetSeconds, pause.EndOffsetSeconds))
+                .ToList(),
+            CardioPauses.TotalSeconds(session.Pauses),
             session.RecoveryStartBpm,
             session.RecoveryEndBpm,
             session.Source,
@@ -105,8 +115,8 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
                 analysis.RecoveryDropBpm));
     }
 
-    private static int Minutes(DateTime startedAtUtc, DateTime endedAtUtc) =>
-        (int)Math.Round((endedAtUtc - startedAtUtc).TotalMinutes, MidpointRounding.AwayFromZero);
+    private static int Minutes(TimeSpan duration) =>
+        (int)Math.Round(duration.TotalMinutes, MidpointRounding.AwayFromZero);
 }
 
 public sealed record CardioSessionListResult(
@@ -122,6 +132,7 @@ public sealed record CardioSessionListItemResult(
     DateTime StartedAtUtc,
     DateTime EndedAtUtc,
     int DurationMinutes,
+    int PausedMinutes,
     int? AverageHeartRateBpm,
     int? MaxHeartRateBpm,
     decimal? DistanceKm,
@@ -139,6 +150,7 @@ public sealed record CardioSessionResult(
     DateTime StartedAtUtc,
     DateTime EndedAtUtc,
     int DurationMinutes,
+    int PausedMinutes,
     int? AverageHeartRateBpm,
     int? MaxHeartRateBpm,
     decimal? DistanceKm,
@@ -151,6 +163,8 @@ public sealed record CardioSessionResult(
     IReadOnlyList<int> RrIntervalsMs,
     string? SensorName,
     IReadOnlyList<CardioPhaseResult> Phases,
+    IReadOnlyList<CardioPauseResult> Pauses,
+    int PausedSeconds,
     int? RecoveryStartBpm,
     int? RecoveryEndBpm,
     string? Source,
@@ -168,3 +182,5 @@ public sealed record CardioMetricsResult(
 public sealed record CardioZoneResult(int LowBpm, int HighBpm);
 
 public sealed record CardioPhaseResult(int StartOffsetSeconds, int DurationSeconds, string Name, int? LowBpm, int? HighBpm);
+
+public sealed record CardioPauseResult(int StartOffsetSeconds, int EndOffsetSeconds);

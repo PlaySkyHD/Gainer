@@ -107,6 +107,12 @@ final class WatchPhoneLink: ObservableObject {
     sendCommand(.end, setId: nil)
   }
 
+  /// Pause bzw. Fortsetzen der Cardio-Einheit; das iPhone entscheidet und schickt den
+  /// neuen Zustand zurück.
+  func togglePause() {
+    sendCommand(state.isPaused ? .resume : .pause, setId: nil)
+  }
+
   private func sendCommand(_ type: GainerWatchCommandType, setId: String?) {
     // Ohne erreichbaren Weg nicht senden, sonst bliebe der Knopf 5 s gesperrt. Pulswerte
     // versucht `send` dagegen immer, damit die Spiegelung nach einem Abbruch wieder greift.

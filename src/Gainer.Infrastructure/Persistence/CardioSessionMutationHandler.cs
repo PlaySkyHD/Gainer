@@ -114,6 +114,11 @@ public sealed class CardioSessionMutationHandler(
         session.RecoveryEndBpm = values.RecoveryEndBpm;
         session.TemplateName = values.TemplateName;
         session.Phases = values.Phases is { Count: > 0 } ? values.Phases.ToArray() : null;
+        // Older apps save without pauses; null keeps the stored pauses, an empty list removes them.
+        if (values.Pauses is not null)
+        {
+            session.Pauses = values.Pauses.Count > 0 ? values.Pauses.ToArray() : null;
+        }
         // Older apps re-save imported sessions without the source; that must not turn them into Gainer recordings.
         if (values.Source is not null || session.Source is null)
         {

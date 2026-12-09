@@ -57,6 +57,24 @@ void main() {
     expect((zone.number, zone.lowerBpm, zone.upperBpm), (2, 114, 133));
     expect(cardio.canCompleteSet, isFalse);
 
+    expect(cardio.pausedAtUtcEpochMilliseconds, isNull);
+    expect(cardio.pausedSeconds, 0);
+
+    final pausedAt = DateTime.utc(2026, 12, 9, 18, 10);
+    final paused = platformWatchState(
+      WatchState(
+        kind: WatchSessionKind.cardio,
+        sessionId: 'cardio-1',
+        pausedAtUtc: pausedAt,
+        pausedSeconds: 140,
+      ),
+    );
+    expect(
+      paused.pausedAtUtcEpochMilliseconds,
+      pausedAt.millisecondsSinceEpoch,
+    );
+    expect(paused.pausedSeconds, 140);
+
     final idle = platformWatchState(WatchState.idle);
     expect(idle.kind, 'idle');
     expect(idle.sessionId, isNull);
@@ -81,8 +99,17 @@ void main() {
     expect(end.type, WatchCommandType.end);
     expect(end.setId, isNull);
 
+    final pause = watchCommandFrom(
+      PlatformWatchCommand(type: 'pause', sessionId: 'cardio-1'),
+    )!;
+    expect(pause.type, WatchCommandType.pause);
+    final resume = watchCommandFrom(
+      PlatformWatchCommand(type: 'resume', sessionId: 'cardio-1'),
+    )!;
+    expect(resume.type, WatchCommandType.resume);
+
     expect(
-      watchCommandFrom(PlatformWatchCommand(type: 'pause', sessionId: 'x')),
+      watchCommandFrom(PlatformWatchCommand(type: 'skip', sessionId: 'x')),
       isNull,
     );
     expect(

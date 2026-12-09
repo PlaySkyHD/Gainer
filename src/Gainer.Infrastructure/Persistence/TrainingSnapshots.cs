@@ -48,5 +48,6 @@ internal static class TrainingSnapshots
         session.TemplateName,
         session.Phases?.ToArray(),
         session.Source,
-        session.SourceName);
+        session.SourceName,
+        session.Pauses?.ToArray());
 }

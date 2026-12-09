@@ -165,7 +165,8 @@ public sealed class WeekReviewFixtureTests
                     Utc(item.GetProperty("startedAtUtc")),
                     Utc(item.GetProperty("endedAtUtc")),
                     TimeSpan.FromSeconds(item.GetProperty("timeInZoneSeconds").GetInt32()),
-                    item.TryGetProperty("deleted", out JsonElement deleted) && deleted.GetBoolean()))
+                    item.TryGetProperty("deleted", out JsonElement deleted) && deleted.GetBoolean(),
+                    OptionalInt(item, "pausedSeconds") ?? 0))
                 .ToArray(),
             DailySteps = DayValues(fixtureCase.GetProperty("dailyActivity"), "steps"),
             Water = DayValues(fixtureCase.GetProperty("water"), "milliliters"),

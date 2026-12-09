@@ -426,7 +426,9 @@ final class GainerMobilePlatform: MobilePlatformApi {
           sampleIntervalSeconds: Int(clamping: export.sampleIntervalSeconds),
           heartRateBpm: export.heartRateBpm.map { Int(clamping: $0) },
           distanceKm: export.distanceKm,
-          energyKcal: export.energyKcal
+          energyKcal: export.energyKcal,
+          // Eine ungerade Liste ergibt eine ungültige Pause; der Export lehnt sie ab.
+          pauses: Self.cardioPauses(export.pauses ?? [])
         ))
     }
     return PlatformWorkoutExportResult(
@@ -524,13 +526,25 @@ final class GainerMobilePlatform: MobilePlatformApi {
       config.startedAtUtcEpochMilliseconds > 0,
       (0...300).contains(config.graceSeconds),
       (10...3600).contains(config.repeatSeconds),
-      (0...600).contains(config.warmupSeconds)
+      (0...600).contains(config.warmupSeconds),
+      (0...(24 * 60 * 60)).contains(config.pausedSeconds ?? 0),
+      config.pausedAtUtcEpochMilliseconds.map({ $0 >= config.startedAtUtcEpochMilliseconds }) ?? true
     else {
       throw PigeonError(
         code: "invalid_cardio_config",
         message: "The cardio monitoring configuration is invalid.",
         details: nil
       )
+    }
+  }
+
+  /// Pausen aus der flachen Liste `[Beginn, Ende, …]`. Ein Rest ohne Ende ergibt eine leere,
+  /// ungültige Pause, damit der Export die Einheit ablehnt statt Pausen zu verlieren.
+  nonisolated static func cardioPauses(_ flat: [Int64]) -> [NativeCardioPause] {
+    stride(from: 0, to: flat.count, by: 2).map { index in
+      let start = Int(clamping: flat[index])
+      let end = index + 1 < flat.count ? Int(clamping: flat[index + 1]) : start
+      return NativeCardioPause(startOffsetSeconds: start, endOffsetSeconds: end)
     }
   }
 

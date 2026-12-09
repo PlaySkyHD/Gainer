@@ -13,9 +13,19 @@ public sealed record CardioPhaseValues(
     int? HighBpm);
 
 /// <summary>
+/// One finished pause of a session in whole seconds from the session start, half-open
+/// <c>[StartOffsetSeconds, EndOffsetSeconds)</c>.
+/// </summary>
+public sealed record CardioPauseValues(int StartOffsetSeconds, int EndOffsetSeconds)
+{
+    public int DurationSeconds => EndOffsetSeconds - StartOffsetSeconds;
+}
+
+/// <summary>
 /// Complete editable state of a cardio session; the client builds it and the server validates it. <see cref="Source"/>
 /// is null for a session recorded in Gainer and <see cref="CardioSessionSources.HealthKit"/> for one imported from Apple
-/// Health; a save without a source keeps the stored source and source name.
+/// Health; a save without a source keeps the stored source and source name. Likewise a save without
+/// <see cref="Pauses"/> (null) keeps the stored pauses; an empty list means no pauses.
 /// </summary>
 public sealed record CardioSessionValues(
     Guid SessionId,
@@ -36,7 +46,8 @@ public sealed record CardioSessionValues(
     string? TemplateName = null,
     IReadOnlyList<CardioPhaseValues>? Phases = null,
     string? Source = null,
-    string? SourceName = null);
+    string? SourceName = null,
+    IReadOnlyList<CardioPauseValues>? Pauses = null);
 
 public sealed record SaveCardioSessionMutation : ITypedMutation
 {
@@ -120,7 +131,8 @@ public sealed record CardioSessionSnapshot(
     string? TemplateName = null,
     IReadOnlyList<CardioPhaseValues>? Phases = null,
     string? Source = null,
-    string? SourceName = null) : IResourceSnapshot
+    string? SourceName = null,
+    IReadOnlyList<CardioPauseValues>? Pauses = null) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.CardioSession, SessionId);
 }

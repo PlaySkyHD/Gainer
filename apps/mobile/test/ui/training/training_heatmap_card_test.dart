@@ -212,6 +212,7 @@ void main() {
           (
             startedAtUtc: DateTime.utc(2026, 10, day, 10),
             endedAtUtc: DateTime.utc(2026, 10, day, 10, minutes),
+            paused: Duration.zero,
           ),
       ],
       today: today ?? calendarToday,
@@ -364,6 +365,7 @@ void main() {
       (
         startedAtUtc: DateTime.utc(2026, 10, 20, 10),
         endedAtUtc: DateTime.utc(2026, 10, 20, 11),
+        paused: Duration.zero,
       ),
     ], today: calendarToday);
 
@@ -566,6 +568,7 @@ void main() {
         (
           startedAtUtc: DateTime.utc(2026, 10, 12, 10),
           endedAtUtc: DateTime.utc(2026, 10, 12, 10, 45),
+          paused: Duration.zero,
         ),
       ],
       today: calendarToday,

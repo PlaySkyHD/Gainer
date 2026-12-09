@@ -180,6 +180,51 @@ void main() {
       expect(cardio.controller.takeFinishRequest(), isFalse);
     });
 
+    test('Pause und Fortsetzen von der Uhr wirken wie auf dem iPhone und '
+        'spiegeln den Pausenzustand', () async {
+      await useWatchAsSource();
+      final draft = await cardio.controller.start();
+      coordinator.activate();
+      await flush();
+      cardio.now = cardio.now.add(const Duration(minutes: 10));
+
+      watch.send(
+        WatchCommand(type: WatchCommandType.pause, sessionId: draft.sessionId),
+      );
+      await flush();
+
+      expect(cardio.controller.isPaused, isTrue);
+      final pausedAt = draft.startedAtUtc.add(const Duration(minutes: 10));
+      expect(watch.last?.pausedAtUtc, pausedAt);
+      expect(watch.last?.pausedSeconds, 0);
+
+      cardio.now = cardio.now.add(const Duration(minutes: 2));
+      watch.send(
+        WatchCommand(type: WatchCommandType.resume, sessionId: draft.sessionId),
+      );
+      await flush();
+
+      expect(cardio.controller.isPaused, isFalse);
+      expect(cardio.controller.elapsed, const Duration(minutes: 10));
+      expect(watch.last?.pausedAtUtc, isNull);
+      expect(watch.last?.pausedSeconds, 120);
+    });
+
+    test('Pause mit fremder Session-ID ändert nichts', () async {
+      await cardio.controller.start();
+      coordinator.activate();
+      await flush();
+      cardio.now = cardio.now.add(const Duration(minutes: 5));
+
+      watch.send(
+        const WatchCommand(type: WatchCommandType.pause, sessionId: 'other'),
+      );
+      await flush();
+
+      expect(cardio.controller.isPaused, isFalse);
+      expect(watch.last?.pausedAtUtc, isNull);
+    });
+
     test('Abmelden setzt die Uhr auf leer', () async {
       await cardio.controller.start();
       coordinator.activate();

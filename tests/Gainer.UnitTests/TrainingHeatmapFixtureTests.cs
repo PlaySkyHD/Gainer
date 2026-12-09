@@ -20,7 +20,10 @@ public sealed class TrainingHeatmapFixtureTests
         TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(fixtureCase.GetProperty("timeZone").GetString()!);
         TrainingHeatmapSnapshot heatmap = TrainingHeatmap.Build(
             fixtureCase.GetProperty("sessions").EnumerateArray()
-                .Select(item => new TrainingInterval(Utc(item.GetProperty("startedAtUtc")), Utc(item.GetProperty("endedAtUtc")))),
+                .Select(item => new TrainingInterval(
+                    Utc(item.GetProperty("startedAtUtc")),
+                    Utc(item.GetProperty("endedAtUtc")),
+                    OptionalInt(item, "pausedSeconds") ?? 0)),
             Date(fixtureCase.GetProperty("today")),
             timeZone);
 

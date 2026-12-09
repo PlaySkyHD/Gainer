@@ -169,7 +169,8 @@ public sealed class WeekReviewQueries(AppDbContext context, IUserContext userCon
             .Select(item => new WeekReviewCardioSession(
                 item.StartedAtUtc,
                 item.EndedAtUtc,
-                CardioAnalysis.Of(TrainingSnapshots.Cardio(item)).TimeInZone))
+                CardioAnalysis.Of(TrainingSnapshots.Cardio(item)).TimeInZone,
+                PausedSeconds: CardioPauses.TotalSeconds(item.Pauses)))
             .ToList();
     }
 

@@ -150,13 +150,13 @@ public sealed class GainerStatisticsTools(
         "and days with at least 90 % of the protein target, each out of the logged days with that target (rest-day " +
         "target when the day counts as rest day, as in get_nutrition_averages). weight: average of the daily highest " +
         "weight in kg, change against the previous week's average (null without weights there), weigh-in days and the " +
-        "progress of the body goal active on Sunday. cardio: sessions, total minutes and minutes in the target zone " +
+        "progress of the body goal active on Sunday. cardio: sessions, total active minutes without pauses and minutes in the target zone " +
         "(no weekly cardio goal, it is stored only on the phone). steps: average per day with steps (the higher of " +
         "daily activity and check-in). water: average ml per day with a stored amount. summary: the sentences of the " +
         "app's card in German, weights in the account's unit. days: seven entries Monday to Sunday with date, " +
         "workouts (counted as in training; 0 means no workout), kilocalories and proteinGrams (whole numbers), calories " +
-        "and protein (hit, missed or noTarget by the same rules as the weekly counts), steps and cardioMinutes (minutes " +
-        "of the sessions started that day; their sum may differ from cardio's total by rounding). Missing values are " +
+        "and protein (hit, missed or noTarget by the same rules as the weekly counts), steps and cardioMinutes (active " +
+        "minutes of the sessions started that day; their sum may differ from cardio's total by rounding). Missing values are " +
         "null, not zero.")]
     public async Task<WeekReviewResult> GetWeekReview(
         [Description("Monday of a completed week (YYYY-MM-DD); default the Monday of the last completed week.")]

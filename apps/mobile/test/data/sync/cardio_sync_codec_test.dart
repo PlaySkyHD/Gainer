@@ -65,6 +65,43 @@ void main() {
     expect(session.containsKey('updatedAtUtc'), isFalse);
   });
 
+  test(
+    'pauses survive the snapshot round trip; without pauses none are sent',
+    () {
+      Map<String, Object?> sessionPayload(Map<String, Object?> extra) {
+        final snapshot =
+            SyncPayloadCodec.normalizeSnapshot('CardioSession', {
+                  'sessionId': _id,
+                  'version': 2,
+                  'activityType': 'IndoorCycling',
+                  'startedAtUtc': '2026-10-18T10:00:00Z',
+                  'endedAtUtc': '2026-10-18T10:25:00Z',
+                  'sampleIntervalSeconds': 5,
+                  'heartRateBpm': [130],
+                  'rrIntervalsMs': <int>[],
+                  'createdAtUtc': '2026-10-18T10:31:00Z',
+                  'updatedAtUtc': '2026-10-18T10:31:00Z',
+                  ...extra,
+                })!
+                as Map<String, dynamic>;
+        final update = _mutation(LocalMutationOperation.update, snapshot);
+        final payload = SyncPayloadCodec.serverPayload(
+          update,
+          snapshot,
+          2,
+        ) as Map<String, Object?>;
+        return payload['session']! as Map<String, Object?>;
+      }
+
+      final pauses = [
+        {'startOffsetSeconds': 600, 'endOffsetSeconds': 740},
+      ];
+      expect(sessionPayload({'pauses': pauses})['pauses'], pauses);
+      // Ohne Feld behält der Server gespeicherte Pausen (alte Clients).
+      expect(sessionPayload({}).containsKey('pauses'), isFalse);
+    },
+  );
+
   test('delete sends id and base version', () {
     final delete = _mutation(LocalMutationOperation.delete, {'sessionId': _id});
     expect(SyncPayloadCodec.serverOperation(delete, {}), 'deleteCardioSession');

@@ -334,6 +334,74 @@ void main() {
       matchesGoldenFile('goldens/cardio_settings_light.png'),
     );
   }, tags: ['golden']);
+
+  // Pausierte Einheit (#789): Hinweis unter dem Titel, stehende Dauer ohne
+  // Akzent und „Fortsetzen“ als Signaltaste über „Beenden“.
+  testWidgets('Live-Ansicht pausiert light', (tester) async {
+    phoneSize(tester, height: 1100);
+    final harness = await tester.runAsync(
+      () => CardioHarness.create(now: DateTime.utc(2026, 10, 18, 10)),
+    );
+    addTearDown(() => tester.runAsync(harness!.dispose));
+    await tester.runAsync(() async {
+      await harness!.controller.start(
+        zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
+      );
+      harness
+        ..now = DateTime.utc(2026, 10, 18, 10, 18, 20)
+        ..platform.latestBpm = 112
+        ..platform.latestAt = DateTime.utc(2026, 10, 18, 10, 18, 20);
+      await harness.controller.poll();
+      await harness.controller.pause();
+      harness
+        ..now = DateTime.utc(2026, 10, 18, 10, 19, 5)
+        ..platform.latestAt = DateTime.utc(2026, 10, 18, 10, 19, 5);
+      await harness.controller.poll();
+    });
+    await tester.pumpWidget(
+      trainingTestApp(home: CardioLiveScreen(feature: harness!.feature)),
+    );
+    await pumpUi(tester);
+
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CardioLiveScreen),
+      matchesGoldenFile('goldens/cardio_live_paused_light.png'),
+    );
+  }, tags: ['golden']);
+
+  // Pausenband mit gestricheltem Puls und die Zeile „Pausen“ (#789).
+  testWidgets('Detailansicht mit Pause light', (tester) async {
+    phoneSize(tester, height: 1500);
+    final harness = await tester.runAsync(CardioHarness.create);
+    addTearDown(() => tester.runAsync(harness!.dispose));
+    final session = await tester.runAsync(
+      () => harness!.seedSession(
+        start: DateTime(2026, 10, 18, 9, 30).toUtc(),
+        length: const Duration(minutes: 30),
+        heartRate: _curve(),
+        zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
+        pauses: const [
+          CardioPause(startOffsetSeconds: 1300, endOffsetSeconds: 1440),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: CardioDetailScreen(
+          feature: harness!.feature,
+          sessionId: session!.sessionId,
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CardioDetailScreen),
+      matchesGoldenFile('goldens/cardio_detail_paused_light.png'),
+    );
+  }, tags: ['golden']);
 }
 
 void _ignore(CardioTargetZone? _) {}

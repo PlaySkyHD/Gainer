@@ -6,9 +6,9 @@
     "Rekorde: je Übung mit Training in der Woche der Rekordverlauf (training-statistics.json) aller gezählten Trainings; je Art (maxWeight, estimatedOneRepMax, volume, maxRepetitions) zählen Ereignisse aus Trainings der Woche, die nicht das erste Ereignis des Verlaufs sind; davon der höchste Wert. Sortierung nach Übungsname (ordinal), dann Art in obiger Reihenfolge.",
     "Ernährung: erfasster Tag = Tag mit totals. Ziel eines Tages wie nutrition-averages.json (Version, Tagesart; die Fixture legt die Tagesart an jedem erfassten Tag unter einer Version mit Ruhetag-Ziel fest); Proteinziel = proteinGrams bzw. am Ruhetag restDayProteinGrams derselben Version. Kalorien getroffen: |kcal − Ziel| ≤ 10 % des Ziels; Protein getroffen: Protein ≥ 90 % des Ziels; beide inklusive, fehlendes Protein ist nicht getroffen. caloriesTargetDays/proteinTargetDays = erfasste Tage mit Ziel. Durchschnitte über erfasste Tage mit Wert.",
     "Gewicht: Check-ins mit weightKg > 0, je Tag der höchste. averageWeightKg = Mittel der Woche, changeKg = averageWeightKg − Mittel der Vorwoche (null, wenn eines fehlt), weighInDays = Tage mit Gewicht. goal: das Körperziel mit startDate ≤ weekEnd und (endedDate null oder endedDate > weekEnd), bei mehreren das mit dem spätesten startDate; Ergebnis von body-goal-progress-v1 für weekEnd aus allen Check-in-Gewichten; null ohne solches Ziel. maintain = Art maintain oder Start gleich Ziel.",
-    "Cardio: nicht gelöschte Einheiten der Woche; totalMinutes = (Summe von endedAtUtc − startedAtUtc in Sekunden + 30) ganzzahlig / 60, targetMinutes ebenso aus der Summe von timeInZoneSeconds (cardio-analysis.json).",
+    "Cardio: nicht gelöschte Einheiten der Woche; totalMinutes = (Summe der aktiven Dauer in Sekunden + 30) ganzzahlig / 60, targetMinutes ebenso aus der Summe von timeInZoneSeconds (cardio-analysis.json). Aktive Dauer einer Einheit = endedAtUtc − startedAtUtc − pausedSeconds (Summe ihrer Pausen, fehlt = 0).",
     "Schritte: je Tag der höhere Wert aus dailyActivity und Check-in-steps, 0 ist ein Wert. Wasser: je Tag die Menge, 0 ist ein Wert.",
-    "Tage (days): genau 7 Einträge weekStart bis weekEnd, auch ohne Daten. date = lokaler Tag. workouts = Trainingseinträge des Tages wie training.workouts (0 = kein Training). kilocalories und proteinGrams = Summen des erfassten Tages, ganzzahlig (Hälfte weg von null); null ohne Eintrag bzw. ohne Proteinangabe. calories und protein = hit, missed oder noTarget nach denselben Regeln wie caloriesHitDays/proteinHitDays (Tag ohne Ziel bzw. Proteinziel ≤ 0: noTarget; fehlendes Protein bei Ziel: missed); null ohne Eintrag. steps = höherer Wert aus dailyActivity und Check-in, 0 ist ein Wert, null ohne Wert. cardioMinutes = (Summe der Sekunden der nicht gelöschten Einheiten mit diesem lokalen Starttag + 30) ganzzahlig / 60, null ohne Einheit; die Summe über die Tage darf wegen Rundung je Tag von cardio.totalMinutes abweichen. Konsistenz: Tage mit workouts > 0 = trainingDays, calories hit = caloriesHitDays, calories hit oder missed = caloriesTargetDays (Protein ebenso), steps nicht null = steps.days, kilocalories nicht null = loggedDays.",
+    "Tage (days): genau 7 Einträge weekStart bis weekEnd, auch ohne Daten. date = lokaler Tag. workouts = Trainingseinträge des Tages wie training.workouts (0 = kein Training). kilocalories und proteinGrams = Summen des erfassten Tages, ganzzahlig (Hälfte weg von null); null ohne Eintrag bzw. ohne Proteinangabe. calories und protein = hit, missed oder noTarget nach denselben Regeln wie caloriesHitDays/proteinHitDays (Tag ohne Ziel bzw. Proteinziel ≤ 0: noTarget; fehlendes Protein bei Ziel: missed); null ohne Eintrag. steps = höherer Wert aus dailyActivity und Check-in, 0 ist ein Wert, null ohne Wert. cardioMinutes = (Summe der aktiven Sekunden der nicht gelöschten Einheiten mit diesem lokalen Starttag + 30) ganzzahlig / 60, null ohne Einheit; die Summe über die Tage darf wegen Rundung je Tag von cardio.totalMinutes abweichen. Konsistenz: Tage mit workouts > 0 = trainingDays, calories hit = caloriesHitDays, calories hit oder missed = caloriesTargetDays (Protein ebenso), steps nicht null = steps.days, kilocalories nicht null = loggedDays.",
     "Rundung: averageKilocalories, averageProteinGrams, averageSteps, averageMilliliters ganzzahlig, Hälfte weg von null. Übrige Zahlen werden auf 2 Nachkommastellen verglichen.",
     "Sätze (summary; Minus U+2212; Zahlen ohne Tausenderpunkt, Dezimalkomma, Gewicht ohne Nachkommanull, z. B. −1 kg): 1. Training: '{n} von {Ziel} Trainingstagen' (Ziel 1: 'Trainingstag'), ohne Ziel '{n} Trainingstage' (1: '1 Trainingstag'); dann ', Volumen +x %' / ', Volumen −x %' / ', Volumen wie Vorwoche' (nur mit Änderung); dann ', 1 neuer Rekord' / ', k neue Rekorde' (k ≥ 1); Punkt.",
     "2. Ernährung: 'Kalorienziel an x von y Tagen' (y ≥ 1), sonst '{n} von 7 Tagen erfasst'; dann ', Protein an x von y' (y ≥ 1); Punkt.",
@@ -1499,6 +1499,130 @@
             "protein": null,
             "steps": null,
             "cardioMinutes": 20
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "cardio-mit-pause",
+      "description": "Eine Einheit von 25:00 Uhrzeit mit einer Pause von 2:20 zählt mit 22:40 aktiver Dauer.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "kg",
+      "weeklyGoal": null,
+      "exercises": [
+        {
+          "id": "bench",
+          "name": "Bankdrücken"
+        },
+        {
+          "id": "squat",
+          "name": "Kniebeuge"
+        },
+        {
+          "id": "row",
+          "name": "Rudern"
+        }
+      ],
+      "workouts": [],
+      "nutritionTargets": [],
+      "nutritionDays": [],
+      "checkIns": [],
+      "bodyGoals": [],
+      "cardioSessions": [
+        {
+          "startedAtUtc": "2026-11-26T17:00:00Z",
+          "endedAtUtc": "2026-11-26T17:25:00Z",
+          "pausedSeconds": 140,
+          "timeInZoneSeconds": 629
+        }
+      ],
+      "dailyActivity": [],
+      "water": [],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": true,
+        "training": null,
+        "nutrition": null,
+        "weight": null,
+        "cardio": {
+          "sessions": 1,
+          "totalMinutes": 23,
+          "targetMinutes": 10
+        },
+        "steps": null,
+        "water": null,
+        "summary": [],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": 23
           },
           {
             "date": "2026-11-27",

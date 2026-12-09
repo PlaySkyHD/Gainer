@@ -22,6 +22,10 @@ enum CardioVoiceText {
     }
   }
 
+  /// Ansage beim Pausieren bzw. Fortsetzen einer Einheit.
+  static let paused = "Pausiert."
+  static let resumed = "Weiter."
+
   /// „12 Minuten, Puls 134.“; ohne aktuellen Puls nur „12 Minuten.“
   static func intervalText(minutes: Int, bpm: Int?) -> String {
     let duration = minutes == 1 ? "1 Minute" : "\(minutes) Minuten"
@@ -41,30 +45,33 @@ enum CardioVoiceText {
   }
 }
 
-/// Wann die nächste Intervallansage fällig ist. Rein; die Zeit kommt von außen.
+/// Wann die nächste Intervallansage fällig ist. Rein; die Zeit kommt von außen und
+/// zählt als aktive Zeit der Einheit (ohne Pausen).
 struct CardioVoiceSchedule: Equatable {
   private var intervalSeconds: TimeInterval?
   private var nextAtSeconds: TimeInterval = 0
-  private var startedAt: Date
 
   /// Ohne Intervall (nil oder 0) gibt es keine Ansagen. Vergangene Zeitpunkte werden
   /// nicht nachgeholt, die nächste Ansage ist das nächste volle Vielfache.
-  init(intervalMinutes: Int?, startedAt: Date, now: Date) {
-    self.startedAt = startedAt
+  init(intervalMinutes: Int?, activeSeconds: TimeInterval) {
     guard let minutes = intervalMinutes, minutes > 0 else {
       intervalSeconds = nil
       return
     }
     let step = TimeInterval(minutes * 60)
-    let elapsed = max(now.timeIntervalSince(startedAt), 0)
+    let elapsed = max(activeSeconds, 0)
     intervalSeconds = step
     nextAtSeconds = (elapsed / step).rounded(.down) * step + step
   }
 
-  /// Gibt die verstrichenen Minuten zurück, wenn eine Ansage fällig ist.
-  mutating func due(now: Date) -> Int? {
+  /// Ohne Pausen: aktive Zeit = Zeit seit Start.
+  init(intervalMinutes: Int?, startedAt: Date, now: Date) {
+    self.init(intervalMinutes: intervalMinutes, activeSeconds: now.timeIntervalSince(startedAt))
+  }
+
+  /// Gibt die aktiven Minuten zurück, wenn eine Ansage fällig ist.
+  mutating func due(activeSeconds elapsed: TimeInterval) -> Int? {
     guard let step = intervalSeconds else { return nil }
-    let elapsed = now.timeIntervalSince(startedAt)
     guard elapsed >= nextAtSeconds else { return nil }
     let multiple = (elapsed / step).rounded(.down)
     nextAtSeconds = (multiple + 1) * step

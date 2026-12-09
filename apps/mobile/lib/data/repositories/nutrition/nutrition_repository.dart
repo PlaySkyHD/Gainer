@@ -369,6 +369,22 @@ class NutritionRepository {
     );
   }
 
+  /// Summe der Pausen einer Cardio-Einheit; ohne lesbare Pausen keine.
+  static Duration _pausedOf(Map<String, dynamic> json) {
+    final pauses = json['pauses'];
+    if (pauses is! List) return Duration.zero;
+    var seconds = 0;
+    for (final pause in pauses) {
+      if (pause is! Map<String, dynamic>) continue;
+      final start = pause['startOffsetSeconds'];
+      final end = pause['endOffsetSeconds'];
+      if (start is num && end is num && end > start) {
+        seconds += (end - start).toInt();
+      }
+    }
+    return Duration(seconds: seconds);
+  }
+
   /// Nicht gelöschte Einheiten eines Typs; sie gehören zum lokalen Tag, an dem
   /// sie begonnen haben. Zeilen ohne lesbaren Beginn oder Art zählen nicht.
   Future<List<RecordedActivity>> _recordedActivities(
@@ -391,6 +407,7 @@ class NutritionRepository {
           startedAtUtc: started.toUtc(),
           endedAtUtc: ended?.toUtc(),
           localDate: localDayOfUtc(started.toUtc()),
+          paused: _pausedOf(json),
         ),
       );
     }

@@ -103,6 +103,20 @@ struct NativeCardioExport: Equatable {
   let heartRateBpm: [Int]
   let distanceKm: Double?
   let energyKcal: Double?
+  /// Abgeschlossene Pausen in Sekunden ab Start; leer ohne Pause.
+  var pauses: [NativeCardioPause] = []
+}
+
+/// Pause einer Cardio-Einheit in Sekunden ab Start, halboffen `[start, end)`.
+struct NativeCardioPause: Equatable {
+  let startOffsetSeconds: Int
+  let endOffsetSeconds: Int
+}
+
+/// Pause- bzw. Fortsetzen-Zeitpunkt für ein `HKWorkoutEvent`.
+struct NativeCardioPauseEvent: Equatable {
+  let isPause: Bool
+  let at: Date
 }
 
 /// Ein Pulswert mit Zeitfenster für Apple Health.
@@ -195,6 +209,34 @@ final class NativeHealthKit {
       windows.append(NativeHeartRateWindow(start: start, end: end, bpm: bpm))
     }
     return windows
+  }
+
+  /// Je Pause ein Pause- und ein Fortsetzen-Zeitpunkt; nil bei ungültigen Pausen (unsortiert,
+  /// überlappend, außerhalb von `0 < Beginn < Ende <= Dauer`, mehr als 200 oder ohne aktive
+  /// Zeit), wie der Server sie ablehnt.
+  static func cardioPauseEvents(
+    startedAt: Date, completedAt: Date, pauses: [NativeCardioPause]
+  ) -> [NativeCardioPauseEvent]? {
+    let wallSeconds = Int(completedAt.timeIntervalSince(startedAt).rounded(.down))
+    guard pauses.count <= 200 else { return nil }
+    var cursor = 0
+    var paused = 0
+    var events: [NativeCardioPauseEvent] = []
+    for pause in pauses {
+      guard pause.startOffsetSeconds > 0, pause.startOffsetSeconds >= cursor,
+        pause.endOffsetSeconds > pause.startOffsetSeconds, pause.endOffsetSeconds <= wallSeconds
+      else { return nil }
+      cursor = pause.endOffsetSeconds
+      paused += pause.endOffsetSeconds - pause.startOffsetSeconds
+      events.append(
+        NativeCardioPauseEvent(
+          isPause: true, at: startedAt.addingTimeInterval(TimeInterval(pause.startOffsetSeconds))))
+      events.append(
+        NativeCardioPauseEvent(
+          isPause: false, at: startedAt.addingTimeInterval(TimeInterval(pause.endOffsetSeconds))))
+    }
+    guard wallSeconds - paused > 0 else { return nil }
+    return events
   }
 
   static func validWorkoutInterval(startedAt: Date, completedAt: Date, now: Date) -> Bool {
@@ -731,7 +773,9 @@ final class NativeHealthKit {
       export.distanceKm.map({ $0.isFinite && $0 >= 0 && $0 <= 5_000 }) ?? true,
       export.energyKcal.map({ $0.isFinite && $0 >= 0 && $0 <= 50_000 }) ?? true,
       let syncIdentifier = Self.stableCardioSyncIdentifier(
-        accountId: export.accountId, sessionId: export.sessionId)
+        accountId: export.accountId, sessionId: export.sessionId),
+      let pauseEvents = Self.cardioPauseEvents(
+        startedAt: export.startedAt, completedAt: export.completedAt, pauses: export.pauses)
     else { throw NativeHealthKitError.invalidWorkout }
 
     let workoutType = HKObjectType.workoutType()
@@ -819,15 +863,35 @@ final class NativeHealthKit {
     }
     let distance = export.distanceKm.flatMap { $0 > 0 ? HKQuantity(unit: .meterUnit(with: .kilo), doubleValue: $0) : nil }
     let energy = export.energyKcal.flatMap { $0 > 0 ? HKQuantity(unit: .kilocalorie(), doubleValue: $0) : nil }
-    let workout = HKWorkout(
-      activityType: kind.activityType,
-      start: export.startedAt,
-      end: export.completedAt,
-      duration: export.completedAt.timeIntervalSince(export.startedAt),
-      totalEnergyBurned: energy,
-      totalDistance: distance,
-      metadata: metadata
-    )
+    let workout: HKWorkout
+    if pauseEvents.isEmpty {
+      workout = HKWorkout(
+        activityType: kind.activityType,
+        start: export.startedAt,
+        end: export.completedAt,
+        duration: export.completedAt.timeIntervalSince(export.startedAt),
+        totalEnergyBurned: energy,
+        totalDistance: distance,
+        metadata: metadata
+      )
+    } else {
+      // Mit Ereignissen rechnet HealthKit die Dauer aus der aktiven Zeit: Eine Pause schaltet
+      // auf inaktiv, ein Fortsetzen zurück. Die Pulsproben bleiben vollständig.
+      workout = HKWorkout(
+        activityType: kind.activityType,
+        start: export.startedAt,
+        end: export.completedAt,
+        workoutEvents: pauseEvents.map {
+          HKWorkoutEvent(
+            type: $0.isPause ? .pause : .resume,
+            dateInterval: DateInterval(start: $0.at, duration: 0),
+            metadata: nil)
+        },
+        totalEnergyBurned: energy,
+        totalDistance: distance,
+        metadata: metadata
+      )
+    }
     do {
       // Proben zuerst, damit das Workout nie ohne seine Pulskurve „fertig“ ist.
       if !samples.isEmpty { try await store.save(samples) }

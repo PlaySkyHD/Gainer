@@ -1,5 +1,6 @@
 using Gainer.Core.Insights;
 using Gainer.Core.Nutrition;
+using Gainer.Core.Training;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gainer.Infrastructure.Persistence;
@@ -34,14 +35,15 @@ public sealed class ActivitySuggestionQueries(AppDbContext context) : IActivityS
             .ToListAsync(cancellationToken);
         var cardio = await context.CardioSessions.AsNoTracking()
             .Where(item => item.StartedAtUtc >= fromUtc && item.StartedAtUtc < beforeUtc)
-            .Select(item => new { item.ActivityType, item.StartedAtUtc, item.EndedAtUtc })
+            .Select(item => new { item.ActivityType, item.StartedAtUtc, item.EndedAtUtc, item.Pauses })
             .ToListAsync(cancellationToken);
 
-        RecordedActivity Recorded(string kind, DateTime startedAtUtc, DateTime? endedAtUtc) =>
-            new(kind, startedAtUtc, endedAtUtc, LocalDays.DateOf(startedAtUtc, timeZone));
+        RecordedActivity Recorded(string kind, DateTime startedAtUtc, DateTime? endedAtUtc, long pausedSeconds = 0) =>
+            new(kind, startedAtUtc, endedAtUtc, LocalDays.DateOf(startedAtUtc, timeZone), pausedSeconds);
         IEnumerable<RecordedActivity> activities = workouts
             .Select(item => Recorded(EnergyActivityKinds.Strength, item.StartedAtUtc, item.EndedAtUtc))
-            .Concat(cardio.Select(item => Recorded(item.ActivityType, item.StartedAtUtc, item.EndedAtUtc)));
+            .Concat(cardio.Select(item => Recorded(
+                item.ActivityType, item.StartedAtUtc, item.EndedAtUtc, CardioPauses.TotalSeconds(item.Pauses))));
         return ActivitySuggestions.Suggest(stepDays, activities, onDate);
     }
 }

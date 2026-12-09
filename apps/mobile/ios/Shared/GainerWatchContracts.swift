@@ -55,8 +55,35 @@ struct GainerWatchState: Codable, Equatable {
   var canCompleteSet: Bool = false
   var restEndsAtMs: Int64?
   var restRemainingSeconds: Int?
+  /// Beginn der offenen Cardio-Pause; nil, solange die Einheit läuft.
+  var pausedAtMs: Int64?
+  /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; nil = 0.
+  var pausedSeconds: Int?
 
   static let idle = GainerWatchState(kind: .idle)
+
+  var isPaused: Bool { pausedAtMs != nil }
+
+  /// Bezug der laufenden Dauer: Start plus Summe der abgeschlossenen Pausen.
+  var timerStart: Date? {
+    startedAtMs.map {
+      Date(timeIntervalSince1970: TimeInterval($0) / 1000 + TimeInterval(pausedSeconds ?? 0))
+    }
+  }
+
+  /// Aktive Dauer in einer Pause (steht still); nil, solange die Einheit läuft.
+  var pausedElapsedSeconds: Int? {
+    guard let pausedAtMs, let startedAtMs else { return nil }
+    return max(0, Int((pausedAtMs - startedAtMs) / 1000) - (pausedSeconds ?? 0))
+  }
+
+  /// Pause und Fortsetzen gibt es nur für eine laufende Cardio-Einheit; das iPhone ist
+  /// Quelle des Zustands, ohne erreichbares iPhone sind beide deaktiviert.
+  var offersPause: Bool { kind == .cardio && sessionId != nil }
+
+  func canTogglePause(phoneReachable: Bool) -> Bool {
+    offersPause && phoneReachable
+  }
 
   var isValid: Bool {
     schemaVersion == GainerWatchWire.schemaVersion && (kind == .idle || sessionId?.isEmpty == false)
@@ -78,6 +105,8 @@ struct GainerWatchState: Codable, Equatable {
 enum GainerWatchCommandType: String, Codable {
   case completeSet
   case end
+  case pause
+  case resume
 }
 
 /// Nachricht der Uhr an das iPhone: ein Pulswert oder ein Befehl.

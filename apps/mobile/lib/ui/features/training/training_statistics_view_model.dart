@@ -138,10 +138,18 @@ TrainingHeatmap trainingHeatmapOf(
   return buildTrainingHeatmap([
     for (final workout in countedWorkouts)
       if (workout.endedAtUtc case final ended?)
-        (startedAtUtc: workout.startedAtUtc, endedAtUtc: ended),
+        (
+          startedAtUtc: workout.startedAtUtc,
+          endedAtUtc: ended,
+          paused: Duration.zero,
+        ),
     for (final session in cardioSessions)
       if (session.deletedAtUtc == null)
-        (startedAtUtc: session.startedAtUtc, endedAtUtc: session.endedAtUtc),
+        (
+          startedAtUtc: session.startedAtUtc,
+          endedAtUtc: session.endedAtUtc,
+          paused: session.pausedDuration,
+        ),
   ], today: today);
 }
 

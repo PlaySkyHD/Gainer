@@ -41,4 +41,5 @@ void _verify(Map<String, Object?> testCase) {
 TrainingInterval _interval(Map<String, Object?> json) => (
   startedAtUtc: DateTime.parse(json['startedAtUtc']! as String),
   endedAtUtc: DateTime.parse(json['endedAtUtc']! as String),
+  paused: Duration(seconds: json['pausedSeconds'] as int? ?? 0),
 );

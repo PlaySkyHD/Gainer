@@ -48,6 +48,17 @@ struct CardioZoneAlarmConfig: Equatable {
   var alertsEnabled: Bool
   /// Leer ohne Vorlage; dann gilt immer die Zone der obersten Ebene.
   var phases: [CardioPhase] = []
+  /// Summe der abgeschlossenen Pausen in Sekunden.
+  var pausedSeconds: Int = 0
+  /// Beginn der offenen Pause; nil, solange die Einheit läuft.
+  var pausedAt: Date?
+
+  var isPaused: Bool { pausedAt != nil }
+
+  /// Aktive Zeit seit Start: ohne Pausen, steht in einer Pause still; nie negativ.
+  func activeSeconds(now: Date) -> TimeInterval {
+    max(0, (pausedAt ?? now).timeIntervalSince(startedAt) - TimeInterval(pausedSeconds))
+  }
 
   /// Beide Grenzen müssen gesetzt sein, sonst gibt es keine Zone.
   var zone: ClosedRange<Int>? {
@@ -65,6 +76,8 @@ struct CardioZoneAlarmConfig: Equatable {
 /// - Nach einem Alarm meldet die Rückkehr in die Zone einmal `.backInZone`.
 /// - Ohne Messwert seit `signalTimeoutSeconds` folgt einmal `.signalLost`; der nächste
 ///   Messwert schaltet das wieder scharf.
+/// - Aufwärmzeit und Phasen laufen in aktiver Zeit. In einer Pause meldet der Alarm nichts;
+///   nach dem Fortsetzen beginnt die Karenz neu.
 struct CardioZoneAlarm {
   static let signalTimeoutSeconds: TimeInterval = 30
 
@@ -83,6 +96,7 @@ struct CardioZoneAlarm {
   private var signalLostEmitted = false
   private var phaseTracked = false
   private var templateFinishedEmitted = false
+  private var wasPaused = false
 
   init(config: CardioZoneAlarmConfig, now: Date) {
     self.config = config
@@ -121,6 +135,14 @@ struct CardioZoneAlarm {
 
   private mutating func evaluate(now: Date) -> [CardioZoneEvent] {
     let phaseEvents = evaluatePhase(now: now)
+    if config.isPaused || wasPaused {
+      // In der Pause und beim Fortsetzen: Abweichung vergessen, damit die Karenz danach
+      // neu beginnt; in der Pause schweigt der Alarm ganz.
+      resetOutside()
+      wasPaused = config.isPaused
+      let zoneEvents = evaluateZone(now: now)
+      return config.isPaused ? phaseEvents : phaseEvents + zoneEvents
+    }
     return phaseEvents + evaluateZone(now: now)
   }
 
@@ -132,7 +154,7 @@ struct CardioZoneAlarm {
       currentPhaseIndex = nil
       return []
     }
-    let elapsed = now.timeIntervalSince(config.startedAt)
+    let elapsed = config.activeSeconds(now: now)
     let index = phases.firstIndex {
       elapsed >= TimeInterval($0.startOffsetSeconds) && elapsed < TimeInterval($0.endOffsetSeconds)
     }
@@ -199,8 +221,11 @@ struct CardioZoneAlarm {
       lastAlertAt = nil
     }
     guard config.alertsEnabled, let since = outsideSince else { return [] }
-    let warmupEnd = config.startedAt.addingTimeInterval(TimeInterval(config.warmupSeconds))
-    guard now >= warmupEnd else { return [] }
+    let active = config.activeSeconds(now: now)
+    let warmup = TimeInterval(config.warmupSeconds)
+    guard active >= warmup else { return [] }
+    // Ende der Aufwärmzeit als Uhrzeit, um die Pausen davor verschoben.
+    let warmupEnd = now.addingTimeInterval(warmup - active)
     // Die Karenzzeit zählt frühestens ab Ende der Aufwärmzeit.
     let countedSince = max(since, warmupEnd)
     guard now.timeIntervalSince(countedSince) > TimeInterval(config.graceSeconds) else { return [] }

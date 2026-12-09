@@ -77,6 +77,7 @@ public static class CardioSessionValidation
             $"The template name cannot exceed {MaximumTemplateNameLength} characters.", errors);
 
         List<CardioPhaseValues>? phases = NormalizePhases(session.Phases, errors);
+        ValidatePauses(session.Pauses, duration, errors);
 
         if (session.Source is not null && !CardioSessionSources.IsKnown(session.Source))
         {
@@ -110,7 +111,40 @@ public static class CardioSessionValidation
             templateName,
             phases,
             session.Source,
-            sourceName);
+            sourceName,
+            session.Pauses?.ToArray());
+    }
+
+    /// <summary>
+    /// Pauses must be ascending without overlap, satisfy 0 &lt; start &lt; end &lt;= end − start of the session, number at
+    /// most <see cref="CardioPauses.MaxPauses"/>. Since no pause starts at 0, active time always remains. Null keeps the
+    /// stored pauses and is not checked.
+    /// </summary>
+    private static void ValidatePauses(
+        IReadOnlyList<CardioPauseValues>? pauses, TimeSpan duration, Dictionary<string, string> errors)
+    {
+        if (pauses is null || pauses.Count == 0 || duration <= TimeSpan.Zero)
+        {
+            return;
+        }
+        const string key = nameof(CardioSessionValues.Pauses);
+        if (pauses.Count > CardioPauses.MaxPauses)
+        {
+            errors[key] = $"At most {CardioPauses.MaxPauses} pauses are allowed.";
+            return;
+        }
+        long wallSeconds = (long)Math.Floor(duration.TotalSeconds);
+        long previousEnd = 0;
+        foreach (CardioPauseValues? pause in pauses)
+        {
+            if (pause is null || pause.StartOffsetSeconds <= 0 || pause.StartOffsetSeconds < previousEnd ||
+                pause.EndOffsetSeconds <= pause.StartOffsetSeconds || pause.EndOffsetSeconds > wallSeconds)
+            {
+                errors[key] = "Pauses must be in order, must not overlap and must lie within the session.";
+                return;
+            }
+            previousEnd = pause.EndOffsetSeconds;
+        }
     }
 
     private static void ValidateDuration(TimeSpan duration, Dictionary<string, string> errors)

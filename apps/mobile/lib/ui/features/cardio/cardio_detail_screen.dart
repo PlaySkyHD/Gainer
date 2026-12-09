@@ -412,6 +412,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
                 sampleIntervalSeconds: session.sampleIntervalSeconds,
                 zone: zone,
                 phases: session.phases,
+                pauses: session.pauses,
               )
             else
               Padding(
@@ -575,10 +576,19 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           : 'HRV: Während Belastung niedriger als in Ruhe; vergleiche nur '
                 'ähnliche Einheiten.',
       children: [
+        // Aktive Zeit; Pausen stehen getrennt und fehlen ohne Pause.
         GainerListRow(
           title: 'Dauer',
           value: formatClockDuration(session.duration),
         ),
+        if (session.pauses.isNotEmpty)
+          GainerListRow(
+            key: const ValueKey('cardio-detail-pauses'),
+            title: 'Pausen',
+            value:
+                '${session.pauses.length} · '
+                '${formatClockDuration(session.pausedDuration)}',
+          ),
         GainerListRow(
           title: 'Ø-Puls',
           value: average == null ? '–' : formatAverageBpm(average),

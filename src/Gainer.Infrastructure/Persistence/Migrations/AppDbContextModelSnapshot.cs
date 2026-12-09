@@ -1656,6 +1656,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("Pauses")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Phases")
                         .HasColumnType("jsonb");
 

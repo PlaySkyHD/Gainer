@@ -127,8 +127,17 @@ struct GainerCardioActivityAttributes: ActivityAttributes {
     /// Nummer der Phase ab 1 („Phase 3/9“).
     var phaseIndex: Int? = nil
     var phaseCount: Int? = nil
-    /// Ende der Phase; das System zählt den Countdown selbst.
+    /// Ende der Phase; das System zählt den Countdown selbst. Nil in einer Pause.
     var phaseEndsAt: Date? = nil
+    /// Bezug der laufenden Dauer: Start plus Summe der abgeschlossenen Pausen. Optional,
+    /// damit ältere Zustände decodierbar bleiben; ohne Wert gilt `startedAt`.
+    var timerStart: Date? = nil
+    /// Aktive Dauer in Sekunden, solange die Einheit pausiert ist; nil, solange sie läuft.
+    var pausedElapsedSeconds: Int? = nil
+    /// Restzeit der Phase in einer Pause; der Countdown steht still.
+    var pausedPhaseRemainingSeconds: Int? = nil
+
+    var isPaused: Bool { pausedElapsedSeconds != nil }
   }
 
   /// Cardio-Session (UUID), eine Activity je Einheit.

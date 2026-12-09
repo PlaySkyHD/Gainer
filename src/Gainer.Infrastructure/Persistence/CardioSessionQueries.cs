@@ -29,6 +29,8 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                 item.StartedAtUtc,
                 item.EndedAtUtc,
                 item.HeartRateBpm,
+                item.SampleIntervalSeconds,
+                item.Pauses,
                 item.DistanceKm,
                 item.AveragePowerWatts,
                 item.EnergyKcal,
@@ -38,20 +40,25 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
             })
             .ToListAsync(cancellationToken);
         return sessions
-            .Select(item => new CardioSessionSummary(
-                item.Id,
-                item.ActivityType,
-                item.TemplateName,
-                item.StartedAtUtc,
-                item.EndedAtUtc,
-                CardioHeartRate.Average(item.HeartRateBpm),
-                CardioHeartRate.Maximum(item.HeartRateBpm),
-                item.DistanceKm,
-                item.AveragePowerWatts,
-                item.EnergyKcal,
-                item.Notes,
-                item.Source,
-                item.SourceName))
+            .Select(item =>
+            {
+                int[] active = CardioHeartRate.Active(item.HeartRateBpm, item.SampleIntervalSeconds, item.Pauses).ToArray();
+                return new CardioSessionSummary(
+                    item.Id,
+                    item.ActivityType,
+                    item.TemplateName,
+                    item.StartedAtUtc,
+                    item.EndedAtUtc,
+                    CardioHeartRate.Average(active),
+                    CardioHeartRate.Maximum(active),
+                    item.DistanceKm,
+                    item.AveragePowerWatts,
+                    item.EnergyKcal,
+                    item.Notes,
+                    item.Source,
+                    item.SourceName,
+                    item.Pauses?.ToArray() ?? []);
+            })
             .ToList();
     }
 

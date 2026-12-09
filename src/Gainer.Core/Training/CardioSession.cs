@@ -84,6 +84,9 @@ public sealed class CardioSession : UserOwnedEntity
     /// <summary>Planned phases of a guided session; stored as jsonb. Null when the session was free.</summary>
     public IReadOnlyList<CardioPhaseValues>? Phases { get; set; }
 
+    /// <summary>Finished pauses in seconds from the start; stored as jsonb. Null when the session had no pause.</summary>
+    public IReadOnlyList<CardioPauseValues>? Pauses { get; set; }
+
     /// <summary>Null when recorded in Gainer; <see cref="CardioSessionSources.HealthKit"/> when imported from Apple Health.</summary>
     public string? Source { get; set; }
 

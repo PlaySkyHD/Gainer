@@ -152,6 +152,7 @@ class LocalWeekReviewSource implements WeekReviewSource {
       (
         startedAtUtc: session.startedAtUtc,
         endedAtUtc: session.endedAtUtc,
+        paused: session.pausedDuration,
         timeInZone: CardioAnalysis.of(session).timeInZone,
         deleted: session.deletedAtUtc != null,
       ),

@@ -102,5 +102,6 @@ List<RecordedActivity> _activities(Map<String, Object?> testCase) => [
             ? null
             : DateTime.parse(entry['endedAtUtc']! as String),
         localDate: LocalDay.parse(entry['localDate']! as String),
+        paused: Duration(seconds: entry['pausedSeconds'] as int? ?? 0),
       ),
 ];

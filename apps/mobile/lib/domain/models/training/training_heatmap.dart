@@ -1,7 +1,12 @@
 import 'training_schedule.dart';
 
-/// Eine Einheit (Krafttraining oder Cardio) mit Start und Ende in UTC.
-typedef TrainingInterval = ({DateTime startedAtUtc, DateTime endedAtUtc});
+/// Eine Einheit (Krafttraining oder Cardio) mit Start und Ende in UTC und der
+/// Summe ihrer Pausen (Cardio; sonst [Duration.zero]).
+typedef TrainingInterval = ({
+  DateTime startedAtUtc,
+  DateTime endedAtUtc,
+  Duration paused,
+});
 
 /// Ein Tag der Heatmap mit Trainingsminuten und Stufe 0–4.
 final class TrainingHeatmapDay {
@@ -134,7 +139,8 @@ TrainingHeatmap buildTrainingHeatmap(
   for (final session in sessions) {
     final day = dayOf(session.startedAtUtc);
     if (!span.contains(day)) continue;
-    final duration = session.endedAtUtc.difference(session.startedAtUtc);
+    final duration =
+        session.endedAtUtc.difference(session.startedAtUtc) - session.paused;
     seconds[day] =
         (seconds[day] ?? 0) + (duration.isNegative ? 0 : duration.inSeconds);
   }

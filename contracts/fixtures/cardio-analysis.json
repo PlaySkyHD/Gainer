@@ -1,8 +1,9 @@
 {
   "rules": [
-    "activeDurationSeconds = endedAtUtc − startedAtUtc in ganzen Sekunden, negativ als 0.",
+    "activeDurationSeconds = endedAtUtc − startedAtUtc − Summe der Pausen (endOffsetSeconds − startOffsetSeconds) in ganzen Sekunden, negativ als 0.",
+    "pauses: Liste {startOffsetSeconds, endOffsetSeconds} in Sekunden ab Start, fehlt = keine Pause. Pulswert i ist pausiert, wenn i × sampleIntervalSeconds in einer Pause [start, end) liegt; pausierte Werte zählen bei Mittel, Maximum und Zielbereich nicht. Sein aktiver Offset ist i × sampleIntervalSeconds minus die Dauer aller Pausen mit end <= i × sampleIntervalSeconds.",
     "Pulswerte 0 bedeuten kein Signal und zählen bei Mittel, Maximum und Zielbereich nicht. averageBpm = Mittel der Werte > 0, null ohne Signal.",
-    "Zielbereich: Mit Phasen zählt je Pulswert i die Phase, die die Sekunde i × sampleIntervalSeconds abdeckt (start <= s < start + Dauer); Werte ohne Phase oder Phase ohne Zone zählen nicht. Ohne Phasen gilt targetZone für alle Werte mit Signal; ohne targetZone zählt nichts. Grenzen inklusive.",
+    "Zielbereich: Mit Phasen zählt je Pulswert i die Phase, die den aktiven Offset des Werts abdeckt (start <= s < start + Dauer); Werte ohne Phase oder Phase ohne Zone zählen nicht. Ohne Phasen gilt targetZone für alle Werte mit Signal; ohne targetZone zählt nichts. Grenzen inklusive.",
     "timeInZoneSeconds = Werte im Bereich × sampleIntervalSeconds. zoneShare = Werte im Bereich / gezählte Werte, null ohne gezählte Werte.",
     "rmssdMs: RR-Werte außerhalb 300–2000 ms sind ungültig; eine Differenz zählt nur, wenn beide Nachbarn gültig sind und |Differenz| <= 20 % des Vorgängers. Wurzel aus dem Mittel der quadrierten Differenzen, auf ganze ms gerundet (Hälfte aufrunden); null bei weniger als 30 Differenzen.",
     "recoveryDropBpm = recoveryEndBpm − recoveryStartBpm (negativ = Abfall), null wenn einer fehlt.",
@@ -308,6 +309,110 @@
         "timeInZoneSeconds": 0,
         "zoneShare": null,
         "rmssdMs": 52,
+        "recoveryDropBpm": null
+      }
+    },
+    {
+      "name": "puls-in-der-pause",
+      "description": "Ein Pulswert in der Pause zählt nicht bei Mittel, Maximum und Zielbereich; die Dauer ist aktiv.",
+      "startedAtUtc": "2026-11-20T17:00:00Z",
+      "endedAtUtc": "2026-11-20T17:00:15Z",
+      "sampleIntervalSeconds": 5,
+      "heartRateBpm": [
+        130,
+        170,
+        125
+      ],
+      "rrIntervalsMs": [],
+      "targetZone": {
+        "lowBpm": 120,
+        "highBpm": 140
+      },
+      "phases": [],
+      "pauses": [
+        {
+          "startOffsetSeconds": 5,
+          "endOffsetSeconds": 10
+        }
+      ],
+      "expected": {
+        "activeDurationSeconds": 10,
+        "averageBpm": 127.5,
+        "maxBpm": 130,
+        "timeInZoneSeconds": 10,
+        "zoneShare": 1,
+        "rmssdMs": null,
+        "recoveryDropBpm": null
+      }
+    },
+    {
+      "name": "phasen-nach-pause",
+      "description": "Phasen gelten in aktiver Zeit: nach einer Pause von 5 s gehört der Wert bei Sekunde 10 zu Phase 2.",
+      "startedAtUtc": "2026-11-20T17:00:00Z",
+      "endedAtUtc": "2026-11-20T17:00:15Z",
+      "sampleIntervalSeconds": 5,
+      "heartRateBpm": [
+        120,
+        100,
+        160
+      ],
+      "rrIntervalsMs": [],
+      "targetZone": null,
+      "phases": [
+        {
+          "startOffsetSeconds": 0,
+          "durationSeconds": 5,
+          "name": "Locker",
+          "lowBpm": 110,
+          "highBpm": 130
+        },
+        {
+          "startOffsetSeconds": 5,
+          "durationSeconds": 5,
+          "name": "Belastung",
+          "lowBpm": 150,
+          "highBpm": 170
+        }
+      ],
+      "pauses": [
+        {
+          "startOffsetSeconds": 5,
+          "endOffsetSeconds": 10
+        }
+      ],
+      "expected": {
+        "activeDurationSeconds": 10,
+        "averageBpm": 140,
+        "maxBpm": 160,
+        "timeInZoneSeconds": 10,
+        "zoneShare": 1,
+        "rmssdMs": null,
+        "recoveryDropBpm": null
+      }
+    },
+    {
+      "name": "pause-von-2-20-in-25-minuten",
+      "description": "25:00 Uhrzeit mit einer Pause von 2:20 ergeben 22:40 aktive Dauer.",
+      "startedAtUtc": "2026-11-20T17:00:00Z",
+      "endedAtUtc": "2026-11-20T17:25:00Z",
+      "sampleIntervalSeconds": 5,
+      "heartRateBpm": [],
+      "rrIntervalsMs": [],
+      "targetZone": null,
+      "phases": [],
+      "pauses": [
+        {
+          "startOffsetSeconds": 600,
+          "endOffsetSeconds": 740
+        }
+      ],
+      "expected": {
+        "activeDurationSeconds": 1360,
+        "averageBpm": null,
+        "maxBpm": null,
+        "timeInZoneSeconds": 0,
+        "zoneShare": null,
+        "rmssdMs": null,
         "recoveryDropBpm": null
       }
     }

@@ -28,6 +28,7 @@ class RecordedActivity {
     required this.startedAtUtc,
     required this.endedAtUtc,
     required this.localDate,
+    this.paused = Duration.zero,
   });
 
   final String kind;
@@ -36,6 +37,9 @@ class RecordedActivity {
   /// Null, solange die Einheit nicht beendet ist.
   final DateTime? endedAtUtc;
   final LocalDay localDate;
+
+  /// Summe der Pausen einer Cardio-Einheit; die Dauer ist die aktive Zeit.
+  final Duration paused;
 }
 
 /// Vorgeschlagene Eingaben des Bedarfsrechners.
@@ -181,7 +185,7 @@ abstract final class ActivitySuggestions {
       item.endedAtUtc?.isAfter(item.startedAtUtc) ?? false;
 
   static Duration _duration(RecordedActivity item) =>
-      item.endedAtUtc!.difference(item.startedAtUtc);
+      item.endedAtUtc!.difference(item.startedAtUtc) - item.paused;
 
   /// Je Schritt-Tag ein Wert: Schritte · Mikrosekunden je Minute, abzüglich der
   /// Schritte der Geh- und Lauf-Einheiten des Tages, nicht unter 0. Mehrere

@@ -1,4 +1,7 @@
+import 'cardio_pause.dart';
 import 'cardio_template.dart';
+
+export 'cardio_pause.dart';
 
 /// Sportart einer Cardio-Einheit. [wireName] ist der Wert im Sync-Vertrag.
 ///
@@ -115,6 +118,7 @@ class CardioSession {
     this.recoveryEndBpm,
     this.templateName,
     List<CardioPhase> phases = const [],
+    List<CardioPause> pauses = const [],
     this.source,
     this.sourceName,
     required this.createdAtUtc,
@@ -122,7 +126,8 @@ class CardioSession {
     this.deletedAtUtc,
   }) : heartRateBpm = List.unmodifiable(heartRateBpm),
        rrIntervalsMs = List.unmodifiable(rrIntervalsMs),
-       phases = List.unmodifiable(phases);
+       phases = List.unmodifiable(phases),
+       pauses = List.unmodifiable(pauses);
 
   static const defaultSampleIntervalSeconds = 5;
 
@@ -153,6 +158,10 @@ class CardioSession {
     phases: [
       for (final phase in (json['phases'] as List?) ?? const [])
         CardioPhase.fromJson(phase as Map<String, dynamic>),
+    ],
+    pauses: [
+      for (final pause in (json['pauses'] as List?) ?? const [])
+        CardioPause.fromJson(pause as Map<String, dynamic>),
     ],
     source: json['source'] as String?,
     sourceName: json['sourceName'] as String?,
@@ -188,6 +197,10 @@ class CardioSession {
   final String? templateName;
   final List<CardioPhase> phases;
 
+  /// Abgeschlossene Pausen in Sekunden ab Start; Phasen-Offsets gelten in
+  /// aktiver Zeit. Leer ohne Pause.
+  final List<CardioPause> pauses;
+
   /// Herkunft: null = in Gainer aufgezeichnet, [CardioSessionSource.healthKit]
   /// = aus Apple Health importiert. Unbekannte Werte bleiben erhalten.
   final String? source;
@@ -201,7 +214,15 @@ class CardioSession {
   /// Nur lokal: gelöscht, bis der Server die Löschung bestätigt.
   final DateTime? deletedAtUtc;
 
-  Duration get duration => endedAtUtc.difference(startedAtUtc);
+  /// Uhrzeit von Start bis Ende, einschließlich Pausen.
+  Duration get wallDuration => endedAtUtc.difference(startedAtUtc);
+
+  /// Summe der Pausen.
+  Duration get pausedDuration =>
+      Duration(seconds: CardioPause.totalSeconds(pauses));
+
+  /// Aktive Dauer: Ende minus Start abzüglich der Pausen.
+  Duration get duration => wallDuration - pausedDuration;
 
   /// Aus Apple Health importiert; geht nie zurück nach Apple Health oder an
   /// Strava.
@@ -230,6 +251,7 @@ class CardioSession {
     int? Function()? recoveryEndBpm,
     String? Function()? templateName,
     List<CardioPhase>? phases,
+    List<CardioPause>? pauses,
     DateTime? updatedAtUtc,
     DateTime? Function()? deletedAtUtc,
   }) => CardioSession(
@@ -256,6 +278,7 @@ class CardioSession {
         : recoveryEndBpm(),
     templateName: templateName == null ? this.templateName : templateName(),
     phases: phases ?? this.phases,
+    pauses: pauses ?? this.pauses,
     source: source,
     sourceName: sourceName,
     createdAtUtc: createdAtUtc,
@@ -282,6 +305,7 @@ class CardioSession {
     'recoveryEndBpm': ?recoveryEndBpm,
     'templateName': ?templateName,
     if (phases.isNotEmpty) 'phases': [for (final p in phases) p.toJson()],
+    if (pauses.isNotEmpty) 'pauses': [for (final p in pauses) p.toJson()],
     'source': ?source,
     'sourceName': ?sourceName,
     'createdAtUtc': createdAtUtc.toUtc().toIso8601String(),

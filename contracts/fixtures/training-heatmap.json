@@ -1,7 +1,7 @@
 {
   "rules": [
     "Zeitraum: vom Tag nach today ein Jahr zuvor (Tag-Überlauf wie im Kalender, z. B. 2027-02-30 = 2027-03-02) bis einschließlich today.",
-    "Jede Einheit (Krafttraining oder Cardio) zählt ganz für den lokalen Tag ihres Starts in timeZone, auch über Mitternacht. Dauer in ganzen Sekunden, negativ als 0; Sekunden je Tag summiert, dann auf ganze Minuten gerundet (Hälfte aufrunden).",
+    "Jede Einheit (Krafttraining oder Cardio) zählt ganz für den lokalen Tag ihres Starts in timeZone, auch über Mitternacht. Dauer = endedAtUtc − startedAtUtc − pausedSeconds (Summe der Pausen einer Cardio-Einheit, fehlt = 0) in ganzen Sekunden, negativ als 0; Sekunden je Tag summiert, dann auf ganze Minuten gerundet (Hälfte aufrunden).",
     "Trainingstag = Tag mit mindestens einer Einheit, auch mit 0 Minuten.",
     "bounds: erstes bis drittes Quartil der Minuten aller Trainingstage mit linearer Interpolation (Position p × (n − 1) in der sortierten Liste); leer, wenn alle Trainingstage gleich viele Minuten haben.",
     "level: ohne bounds 4; sonst 1 plus Zahl der bounds, die die Minuten strikt übertreffen. Tage ohne Training haben level 0 und stehen nicht in days.",
@@ -131,6 +131,32 @@
           {
             "date": "2028-02-29",
             "minutes": 30,
+            "level": 4
+          }
+        ]
+      }
+    },
+    {
+      "name": "cardio-mit-pause",
+      "description": "Eine Cardio-Einheit von 25:00 Uhrzeit mit einer Pause von 2:20 zählt 1360 s, also 23 Minuten.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-26",
+      "sessions": [
+        {
+          "startedAtUtc": "2026-11-20T17:00:00Z",
+          "endedAtUtc": "2026-11-20T17:25:00Z",
+          "pausedSeconds": 140
+        }
+      ],
+      "expected": {
+        "start": "2025-11-27",
+        "weekCount": 53,
+        "trainingDays": 1,
+        "bounds": [],
+        "days": [
+          {
+            "date": "2026-11-20",
+            "minutes": 23,
             "level": 4
           }
         ]

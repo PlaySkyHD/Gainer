@@ -9,6 +9,7 @@ public sealed class CardioSessionTests
     private static readonly DateTime Start = new(2026, 10, 18, 8, 0, 0, DateTimeKind.Utc);
     private static readonly int[] ExpectedHeartRates = new[] { 0, 25, 120, 250 };
     private static readonly int[] ExpectedRrIntervals = new[] { 200, 800, 3000 };
+    private static readonly int[] ExpectedActiveHeartRates = new[] { 130, 125 };
 
     [TestMethod]
     public void ValidSessionIsNormalizedAndKeepsSeries()
@@ -267,6 +268,48 @@ public sealed class CardioSessionTests
             nameof(CardioSessionValues.SourceName));
         Assert.AreEqual(100, CardioSessionValidation.Normalize(
             Valid() with { Source = CardioSessionSources.HealthKit, SourceName = new string('x', 100) }).SourceName!.Length);
+    }
+
+    [TestMethod]
+    public void PausesAreValidatedAgainstTheWallTimeAndNullIsKept()
+    {
+        const string field = nameof(CardioSessionValues.Pauses);
+        CardioSessionValues valid = Valid() with { Pauses = [new(60, 120), new(120, 180), new(300, 600)] };
+        Assert.HasCount(3, CardioSessionValidation.Normalize(valid).Pauses!);
+        Assert.IsNull(CardioSessionValidation.Normalize(Valid()).Pauses);
+        Assert.IsEmpty(CardioSessionValidation.Normalize(Valid() with { Pauses = [] }).Pauses!);
+
+        AssertInvalid(Valid() with { Pauses = [new(60, 120), new(100, 180)] }, field);
+        AssertInvalid(Valid() with { Pauses = [new(300, 360), new(60, 120)] }, field);
+        AssertInvalid(Valid() with { Pauses = [new(0, 60)] }, field);
+        AssertInvalid(Valid() with { Pauses = [new(60, 60)] }, field);
+        AssertInvalid(Valid() with { Pauses = [new(60, 601)] }, field);
+        Assert.HasCount(1, CardioSessionValidation.Normalize(Valid() with { Pauses = [new(1, 600)] }).Pauses!);
+        CardioSessionValues manyPauses = Valid() with
+        {
+            EndedAtUtc = Start.AddHours(1),
+            Pauses = Enumerable.Range(0, 201).Select(i => new CardioPauseValues(1 + i * 2, 2 + i * 2)).ToArray(),
+        };
+        AssertInvalid(manyPauses, field);
+        CardioSessionValidation.Normalize(manyPauses with { Pauses = manyPauses.Pauses!.Take(200).ToArray() });
+    }
+
+    [TestMethod]
+    public void ActiveTimeAndHeartRateFiguresSkipPauses()
+    {
+        CardioPauseValues[] pauses = [new(600, 740)];
+        Assert.AreEqual(TimeSpan.FromSeconds(1360), CardioPauses.ActiveDuration(Start, Start.AddMinutes(25), pauses));
+        Assert.AreEqual(TimeSpan.FromMinutes(25), CardioPauses.ActiveDuration(Start, Start.AddMinutes(25), null));
+        Assert.AreEqual(TimeSpan.Zero, CardioPauses.ActiveDuration(Start, Start.AddSeconds(100), pauses));
+        Assert.AreEqual(140, CardioPauses.TotalSeconds(pauses));
+        Assert.IsTrue(CardioPauses.IsPaused(pauses, 600));
+        Assert.IsFalse(CardioPauses.IsPaused(pauses, 740));
+        Assert.AreEqual(600, CardioPauses.ActiveSecond(pauses, 740));
+
+        int[] active = CardioHeartRate.Active([130, 170, 125], 5, [new(5, 10)]).ToArray();
+        Assert.AreSequenceEqual(ExpectedActiveHeartRates, active);
+        Assert.AreEqual(128, CardioHeartRate.Average(active));
+        Assert.AreEqual(130, CardioHeartRate.Maximum(active));
     }
 
     private static CardioSessionValues Valid() => new(

@@ -38,9 +38,12 @@ class CardioDraft {
     this.lastSequence = 0,
     this.openSum = 0,
     this.openCount = 0,
+    List<CardioPause> pauses = const [],
+    this.pausedAtUtc,
   }) : buckets = List.unmodifiable(buckets),
        rrIntervalsMs = List.unmodifiable(rrIntervalsMs),
-       phases = List.unmodifiable(phases);
+       phases = List.unmodifiable(phases),
+       pauses = List.unmodifiable(pauses);
 
   factory CardioDraft.fromJson(Map<String, dynamic> json) => CardioDraft(
     sessionId: json['sessionId'] as String,
@@ -65,6 +68,13 @@ class CardioDraft {
     lastSequence: (json['lastSequence'] as num).toInt(),
     openSum: (json['openSum'] as num).toInt(),
     openCount: (json['openCount'] as num).toInt(),
+    pauses: [
+      for (final pause in (json['pauses'] as List?) ?? const [])
+        CardioPause.fromJson(pause as Map<String, dynamic>),
+    ],
+    pausedAtUtc: json['pausedAtUtc'] == null
+        ? null
+        : DateTime.parse(json['pausedAtUtc'] as String).toUtc(),
   );
 
   final String sessionId;
@@ -91,6 +101,40 @@ class CardioDraft {
   final int openSum;
   final int openCount;
 
+  /// Abgeschlossene Pausen in Sekunden ab Start.
+  final List<CardioPause> pauses;
+
+  /// Beginn der offenen Pause; null, solange die Einheit läuft.
+  final DateTime? pausedAtUtc;
+
+  bool get isPaused => pausedAtUtc != null;
+
+  /// Summe der abgeschlossenen Pausen.
+  int get pausedSeconds => CardioPause.totalSeconds(pauses);
+
+  /// Liegt [atUtc] in einer abgeschlossenen oder der offenen Pause?
+  bool isPausedAt(DateTime atUtc) {
+    final open = pausedAtUtc;
+    if (open != null && !atUtc.isBefore(open)) return true;
+    final offset = atUtc.difference(startedAtUtc);
+    if (offset.isNegative) return false;
+    final ms = offset.inMilliseconds;
+    return pauses.any(
+      (pause) =>
+          ms >= pause.startOffsetSeconds * 1000 &&
+          ms < pause.endOffsetSeconds * 1000,
+    );
+  }
+
+  /// Aktive Zeit bis [nowUtc]: in der Pause bis zu ihrem Beginn, abzüglich
+  /// der abgeschlossenen Pausen; nie negativ.
+  Duration activeDurationAt(DateTime nowUtc) {
+    final until = pausedAtUtc ?? nowUtc;
+    final value =
+        until.difference(startedAtUtc) - Duration(seconds: pausedSeconds);
+    return value.isNegative ? Duration.zero : value;
+  }
+
   CardioDraft copyWith({
     CardioTargetZone? Function()? targetZone,
     String? Function()? sensorId,
@@ -100,6 +144,8 @@ class CardioDraft {
     int? lastSequence,
     int? openSum,
     int? openCount,
+    List<CardioPause>? pauses,
+    DateTime? Function()? pausedAtUtc,
   }) => CardioDraft(
     sessionId: sessionId,
     activityType: activityType,
@@ -116,6 +162,8 @@ class CardioDraft {
     lastSequence: lastSequence ?? this.lastSequence,
     openSum: openSum ?? this.openSum,
     openCount: openCount ?? this.openCount,
+    pauses: pauses ?? this.pauses,
+    pausedAtUtc: pausedAtUtc == null ? this.pausedAtUtc : pausedAtUtc(),
   );
 
   Map<String, Object?> toJson() => {
@@ -134,6 +182,9 @@ class CardioDraft {
     'lastSequence': lastSequence,
     'openSum': openSum,
     'openCount': openCount,
+    if (pauses.isNotEmpty) 'pauses': [for (final p in pauses) p.toJson()],
+    if (pausedAtUtc != null)
+      'pausedAtUtc': pausedAtUtc!.toUtc().toIso8601String(),
   };
 }
 
@@ -144,7 +195,8 @@ abstract final class CardioBucketer {
   /// Nimmt [samples] (aufsteigend nach Sequenz) und den Zeitpunkt [nowUtc] in
   /// den Entwurf auf. Bereits verarbeitete Sequenzen und Messwerte vor dem
   /// Start werden ignoriert, Messwerte für schon abgeschlossene Intervalle
-  /// ebenso (RR-Werte bleiben erhalten).
+  /// ebenso (RR-Werte bleiben erhalten). RR-Werte aus einer Pause entfallen,
+  /// weil die RR-Liste keine Zeitstempel hat; der Puls läuft weiter.
   static CardioDraft fold(
     CardioDraft draft,
     List<CardioSample> samples, {
@@ -171,7 +223,7 @@ abstract final class CardioBucketer {
       lastSequence = sample.sequence;
       final offset = sample.atUtc.difference(draft.startedAtUtc);
       if (offset.isNegative) continue;
-      rr.addAll(sample.rrIntervalsMs);
+      if (!draft.isPausedAt(sample.atUtc)) rr.addAll(sample.rrIntervalsMs);
       final index = offset.inMilliseconds ~/ intervalMs;
       closeThrough(index);
       if (index == buckets.length && sample.bpm > 0) {
@@ -193,13 +245,19 @@ abstract final class CardioBucketer {
   }
 
   /// Pulsreihe für die fertige Einheit: alle Intervalle vor [endedAtUtc] und das
-  /// angebrochene Intervall, falls es Messwerte enthält.
+  /// angebrochene Intervall, falls es Messwerte enthält. Endet die Einheit in
+  /// einer Pause früher als die schon geschlossenen Intervalle, wird die Reihe
+  /// auf die Intervalle bis [endedAtUtc] gekürzt.
   static List<int> finish(CardioDraft draft, DateTime endedAtUtc) {
     final closed = fold(draft, const [], nowUtc: endedAtUtc);
-    return [
+    final series = [
       ...closed.buckets,
       if (closed.openCount > 0) _mean(closed.openSum, closed.openCount),
     ];
+    final intervalMs = draft.sampleIntervalSeconds * 1000;
+    final wallMs = endedAtUtc.difference(draft.startedAtUtc).inMilliseconds;
+    final limit = wallMs <= 0 ? 0 : (wallMs + intervalMs - 1) ~/ intervalMs;
+    return series.length > limit ? series.sublist(0, limit) : series;
   }
 
   /// Mittel des offenen Intervalls für die Live-Auswertung; null ohne Werte.

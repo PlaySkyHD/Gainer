@@ -172,6 +172,8 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
         title: draft.activityType.label,
         startedAtUtc: draft.startedAtUtc.toUtc(),
         zones: await _zonesForSession(draft.sessionId),
+        pausedAtUtc: draft.pausedAtUtc?.toUtc(),
+        pausedSeconds: draft.pausedSeconds,
       );
     }
     final recovery = cardio.recovery;
@@ -410,6 +412,12 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
           await _end(command.sessionId);
         case WatchCommandType.completeSet:
           await _completeSet(command);
+        case WatchCommandType.pause:
+          // Fremde Session-ID oder unpassender Zustand: der Controller ändert
+          // nichts.
+          await cardio.pauseFromWatch(command.sessionId);
+        case WatchCommandType.resume:
+          await cardio.resumeFromWatch(command.sessionId);
       }
     } on Object {
       // Ein gescheiterter Befehl ändert nichts; die Uhr zeigt weiter den

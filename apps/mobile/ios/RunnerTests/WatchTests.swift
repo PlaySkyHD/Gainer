@@ -161,6 +161,53 @@ final class WatchHeartRateSourceTests: XCTestCase {
       GainerWatchState.idle.offersLocalClose(phoneReachable: false, workoutRunning: true))
   }
 
+  @MainActor
+  func testWatchStateCarriesThePauseOnlyForCardio() throws {
+    let paused = try XCTUnwrap(
+      NativeWatchConnectivity.watchState(
+        from: PlatformWatchState(
+          kind: "cardio", sessionId: "c1", startedAtUtcEpochMilliseconds: 1_800_000_000_000,
+          canCompleteSet: false, pausedAtUtcEpochMilliseconds: 1_800_001_500_000, pausedSeconds: 140)))
+    XCTAssertTrue(paused.isPaused)
+    // 25:00 Uhrzeit bis zur offenen Pause, davor 2:20 Pause: 22:40 stehen still.
+    XCTAssertEqual(paused.pausedElapsedSeconds, 1_360)
+    XCTAssertEqual(paused.timerStart, Date(timeIntervalSince1970: 1_800_000_140))
+
+    let strength = try XCTUnwrap(
+      NativeWatchConnectivity.watchState(
+        from: PlatformWatchState(
+          kind: "strength", sessionId: "w1", canCompleteSet: false,
+          pausedAtUtcEpochMilliseconds: 1_800_001_500_000, pausedSeconds: 140)))
+    XCTAssertFalse(strength.isPaused)
+    XCTAssertNil(strength.pausedSeconds)
+  }
+
+  func testWatchPauseNeedsAReachablePhoneAndACardioSession() throws {
+    let running = GainerWatchState(kind: .cardio, sessionId: "c1", startedAtMs: 1_800_000_000_000)
+    XCTAssertFalse(running.isPaused)
+    XCTAssertNil(running.pausedElapsedSeconds)
+    XCTAssertEqual(running.timerStart, Date(timeIntervalSince1970: 1_800_000_000))
+    XCTAssertTrue(running.canTogglePause(phoneReachable: true))
+    XCTAssertFalse(running.canTogglePause(phoneReachable: false))
+    XCTAssertFalse(
+      GainerWatchState(kind: .recovery, sessionId: "c1").canTogglePause(phoneReachable: true))
+    XCTAssertFalse(
+      GainerWatchState(kind: .strength, sessionId: "w1").canTogglePause(phoneReachable: true))
+
+    // Befehle reisen mit Session-ID über denselben Vertrag.
+    let payload = try XCTUnwrap(GainerWatchWire.encode(GainerWatchMessage.command(.pause, sessionId: "c1")))
+    let decoded = try XCTUnwrap(GainerWatchWire.decode(GainerWatchMessage.self, from: payload))
+    XCTAssertEqual(decoded.command, .pause)
+    XCTAssertEqual(decoded.sessionId, "c1")
+
+    // Ein Zustand ohne Pausenfelder (ältere iPhone-App) bleibt lesbar.
+    let legacy = try XCTUnwrap(
+      GainerWatchWire.decodeData(
+        GainerWatchState.self,
+        from: Data(#"{"schemaVersion":1,"kind":"cardio","sessionId":"c1","zones":[],"canCompleteSet":false}"#.utf8)))
+    XCTAssertFalse(legacy.isPaused)
+  }
+
   func testWatchMessagesRoundTripAndRejectImplausibleHeartRates() throws {
     let at = Date(timeIntervalSince1970: 1_800_000_000)
     let payload = try XCTUnwrap(GainerWatchWire.encode(GainerWatchMessage.heartRate(140, at: at)))

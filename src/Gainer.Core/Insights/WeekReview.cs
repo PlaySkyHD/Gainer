@@ -9,8 +9,12 @@ public sealed record WeekReviewCheckIn(DateOnly Date, decimal? WeightKg, int? St
 /// <summary>A body goal with the local day it ended on (null while active).</summary>
 public sealed record WeekReviewGoal(BodyGoalSnapshot Goal, DateOnly? EndedOn);
 
-/// <summary>A cardio session with its time in the target zone (<see cref="Training.CardioAnalysis.TimeInZone"/>).</summary>
-public sealed record WeekReviewCardioSession(DateTime StartedAtUtc, DateTime EndedAtUtc, TimeSpan TimeInZone, bool Deleted = false);
+/// <summary>
+/// A cardio session with its time in the target zone (<see cref="Training.CardioAnalysis.TimeInZone"/>) and the sum of
+/// its pauses; its duration is the active time.
+/// </summary>
+public sealed record WeekReviewCardioSession(
+    DateTime StartedAtUtc, DateTime EndedAtUtc, TimeSpan TimeInZone, bool Deleted = false, long PausedSeconds = 0);
 
 /// <summary>A value of a local day: steps of the daily activity or millilitres of water.</summary>
 public sealed record WeekReviewDayValue(DateOnly Date, int Value);
@@ -404,7 +408,7 @@ public static class WeekReviewCalculator
         .ToArray();
 
     private static long Seconds(WeekReviewCardioSession session) =>
-        (session.EndedAtUtc - session.StartedAtUtc).Ticks / TimeSpan.TicksPerSecond;
+        (session.EndedAtUtc - session.StartedAtUtc - TimeSpan.FromSeconds(session.PausedSeconds)).Ticks / TimeSpan.TicksPerSecond;
 
     private static WeekReviewCardio? Cardio(WeekReviewInput input)
     {

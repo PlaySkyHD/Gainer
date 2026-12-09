@@ -1,7 +1,8 @@
 namespace Gainer.Core.Insights;
 
 /// <summary>One strength workout or cardio session with start and end in UTC.</summary>
-public sealed record TrainingInterval(DateTime StartedAtUtc, DateTime EndedAtUtc);
+/// <summary>A strength or cardio session; <paramref name="PausedSeconds"/> is the sum of a cardio session's pauses.</summary>
+public sealed record TrainingInterval(DateTime StartedAtUtc, DateTime EndedAtUtc, long PausedSeconds = 0);
 
 /// <summary>A day with at least one session: minutes trained and intensity level 1 to 4.</summary>
 public sealed record TrainingHeatmapDay(DateOnly Date, int Minutes, int Level);
@@ -34,7 +35,7 @@ public static class TrainingHeatmap
         {
             DateOnly day = LocalDays.DateOf(session.StartedAtUtc, timeZone);
             if (day < start || day > today) continue;
-            TimeSpan duration = session.EndedAtUtc - session.StartedAtUtc;
+            TimeSpan duration = session.EndedAtUtc - session.StartedAtUtc - TimeSpan.FromSeconds(session.PausedSeconds);
             long whole = duration < TimeSpan.Zero ? 0 : duration.Ticks / TimeSpan.TicksPerSecond;
             seconds[day] = seconds.GetValueOrDefault(day) + whole;
         }
