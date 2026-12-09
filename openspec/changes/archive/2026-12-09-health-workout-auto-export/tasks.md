@@ -28,3 +28,11 @@
 - [x] 4.4 `flutter analyze`, `dart format`, Komplexitätscheck, betroffene Tests, Pigeon-Abgleich
 - [x] 4.5 MCP-Hinweise (`GainerMcpGuidance.cs`) und Datenschutztexte prüfen, nur bei falscher Aussage ändern
 - [x] 4.6 `graphify update .`
+
+## 5. Review-Nachträge
+
+- [x] 5.1 Health-Schreibtext in `Info.plist` nennt das automatische Sichern samt Änderungen und Löschungen
+- [x] 5.2 Cardio-Detail liest den Exportstand bei jeder Meldung des Exporters neu und sperrt Sichern während eines laufenden Exports
+- [x] 5.3 Mehr → Apple Health erklärt verweigerten Workout-Schreibzugriff statt eine Nachfrage anzukündigen
+- [x] 5.4 Nach dem Beenden auch fragen, wenn nur Puls, Distanz oder Energie unbestimmt sind (`workoutSyncAuthorizationPending`)
+- [x] 5.5 App-Review-Hinweise in `deploy/RUNBOOK.md` nennen die Anfrage nach dem Beenden
