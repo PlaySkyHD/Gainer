@@ -40,6 +40,8 @@ void main() {
   late HealthWeightSync weight;
   late bool activeWriter;
   var counter = 0x400;
+  // Der Server schreibt Dezimalwerte ohne Nachkommastellen als ganze Zahl.
+  num serverCalories = 1800.0;
 
   Map<String, dynamic> serverBatch() => {
     'batchId': _id(0x901),
@@ -56,7 +58,7 @@ void main() {
           'localDate': _day,
           'values': {
             'weightKg': 82.0,
-            'caloriesKcal': 1800.0,
+            'caloriesKcal': serverCalories,
             'proteinGrams': null,
             'carbohydrateGrams': null,
             'fatGrams': null,
@@ -108,6 +110,7 @@ void main() {
   }
 
   setUp(() async {
+    serverCalories = 1800.0;
     counter = 0x400;
     mutations = [];
     activeWriter = true;
@@ -245,4 +248,28 @@ void main() {
         .single;
     expect(waiting.aggregateId, _serverId);
   });
+
+  test(
+    'ganzzahlige Server-Werte des Tages bleiben beim Ersetzen erhalten',
+    () async {
+      serverCalories = 1800;
+      await synchronize(DateTime.utc(2026, 10, 12, 10));
+      health.bodyMass = [
+        BodyMassSample(
+          uuid: 'scale-0',
+          measuredAtUtc: DateTime(2026, 10, 12, 6).toUtc(),
+          weightKilograms: 82,
+          sourceName: 'Waage',
+        ),
+        ...health.bodyMass,
+      ];
+
+      expect(await weight.run(), 1);
+
+      final value = (await body.read()).checkIns.single.value;
+      expect(value.weightKg, 80.4);
+      expect(value.caloriesKcal, 1800);
+      expect(value.steps, 4000);
+    },
+  );
 }

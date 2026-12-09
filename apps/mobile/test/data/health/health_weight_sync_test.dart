@@ -184,8 +184,77 @@ void main() {
 
       expect(await weights(), {'2026-12-09': 80.4});
       expect(platform.bodyMassReads, hasLength(1));
-      // Laden von Kalender oder Körper-Tab in derselben Phase läuft.
-      await fresh.run();
+      // Laden von Kalender oder Körper-Tab nach jedem Sync liest nicht erneut.
+      expect(await fresh.runIfDue(), 0);
+      expect(platform.bodyMassReads, hasLength(1));
+    });
+
+    test('ein Lauf ohne Freigabe zählt nicht: das nächste Laden holt ihn '
+        'nach', () async {
+      flag.requested = false;
+      expect(await fresh.onPullCompleted(fresh.foregroundPhase), 0);
+      expect(platform.bodyMassReads, isEmpty);
+
+      // Der Check-in fragt nach dem Gewicht; danach lädt der Körper-Tab.
+      flag.requested = true;
+      expect(await fresh.runIfDue(), 1);
+      expect(await fresh.runIfDue(), 0);
+
+      expect(await weights(), {'2026-12-09': 80.4});
+      expect(platform.bodyMassReads, hasLength(1));
+    });
+
+    void leaveAndReturn() {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+          state,
+        );
+      }
+    }
+
+    test('ein Lauf, der vor dem Verlassen der App begann, schreibt nach der '
+        'Rückkehr nichts', () async {
+      TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
+      fresh.activate();
+      final gate = Completer<void>();
+      platform.bodyMassGate = gate.future;
+      final early = fresh.onPullCompleted(fresh.foregroundPhase);
+      await pumpEventQueue();
+      expect(platform.bodyMassReads, hasLength(1));
+
+      leaveAndReturn();
+      gate.complete();
+
+      expect(await early, 0);
+      expect((await body.read()).checkIns, isEmpty);
+      expect(await outboxCount(), 0);
+    });
+
+    test('der Pull der neuen Phase bekommt nach einem alten Lauf einen '
+        'eigenen', () async {
+      TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
+      fresh.activate();
+      final gate = Completer<void>();
+      platform.bodyMassGate = gate.future;
+      final early = fresh.onPullCompleted(fresh.foregroundPhase);
+      await pumpEventQueue();
+
+      leaveAndReturn();
+      final own = fresh.onPullCompleted(fresh.foregroundPhase);
+      gate.complete();
+
+      expect(await early, 0);
+      expect(await own, 1);
+      expect(await weights(), {'2026-12-09': 80.4});
       expect(platform.bodyMassReads, hasLength(2));
     });
 
@@ -472,6 +541,33 @@ void main() {
 
       expect(platform.bodyMassReadAuthorizations, 0);
       expect(flag.requested, isFalse);
+    });
+
+    test('scheitert das Speichern beim Ausschalten, bleibt die Übernahme '
+        'an', () async {
+      final failing = MemoryHealthWeightAutoImportSetting()
+        ..saveError = StateError('Speichern gescheitert');
+      final withFailingSetting = HealthWeightSync(
+        platform: platform,
+        body: body,
+        authorizationFlag: flag,
+        setting: failing,
+        clock: () => now,
+      );
+      addTearDown(withFailingSetting.dispose);
+      await withFailingSetting.onPullCompleted(
+        withFailingSetting.foregroundPhase,
+      );
+
+      await expectLater(
+        withFailingSetting.setEnabled(false),
+        throwsA(isA<StateError>()),
+      );
+      expect(await withFailingSetting.enabled, isTrue);
+
+      platform.bodyMass = [scale('scale-1', today(7), 80.4)];
+      expect(await withFailingSetting.run(), 1);
+      expect(await weights(), {'2026-12-09': 80.4});
     });
   });
 

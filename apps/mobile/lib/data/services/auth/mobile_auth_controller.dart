@@ -1586,7 +1586,12 @@ class AccountScope {
   }) async {
     // Vordergrundphase beim Start: Ein Pull, der die App im Hintergrund
     // überdauert, gilt nicht für die Gewichtsübernahme nach der Rückkehr.
-    final weightPhase = healthWeight?.foregroundPhase;
+    // Ein Lauf, den etwa der Sync-Bildschirm direkt im Repository begann,
+    // hat eine unbekannte Startphase; sein Pull zählt nicht, die Übernahme
+    // folgt dem nächsten eigenen Sync.
+    final weightPhase = sync.joinsRunningSync(takeOverWriting: takeOverWriting)
+        ? null
+        : healthWeight?.foregroundPhase;
     final report = await sync.synchronize(takeOverWriting: takeOverWriting);
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());

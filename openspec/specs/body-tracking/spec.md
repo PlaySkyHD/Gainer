@@ -821,7 +821,7 @@ Die App SHALL im Sheet „Halbwertszeit“ eine Taste „Schätzen“ anbieten, 
 
 ### Requirement: Automatische Gewichtsübernahme aus Apple Health
 
-Die App MUST beim Öffnen, bei jeder Rückkehr und beim Laden von Kalender und Körper-Tab Gewichtsmessungen der letzten 90 Tage einschließlich heute übernehmen, ein Lauf zur Zeit. Je Tag gilt die jüngste Messung fremder Quellen; eigene Gainer-Proben MUST NOT übernommen werden. Ein Tag ohne Check-in erhält einen Check-in nur mit Gewicht. Ein gespeichertes Gewicht SHALL nur ersetzt werden, wenn es selbst ein Health-Wert des Tages ist. Jede Probe zählt je Konto einmal.
+Die App MUST beim Öffnen und bei jeder Rückkehr Gewichtsmessungen der letzten 90 Tage einschließlich heute übernehmen, ein Lauf zur Zeit; Kalender und Körper-Tab starten nur einen, wenn in dieser Phase noch keiner las. Je Tag gilt die jüngste Messung fremder Quellen; eigene Gainer-Proben MUST NOT übernommen werden. Ein Tag ohne Check-in erhält einen nur mit Gewicht. Ein gespeichertes Gewicht SHALL nur ersetzt werden, wenn es selbst ein Health-Wert des Tages ist. Jede Probe zählt je Konto einmal.
 
 #### Scenario: Waagenwert ohne Check-in
 - **GIVEN** die Waage schreibt heute 80,4 kg nach Apple Health, es gibt noch keinen Check-in von heute, und der Gewichts-Lesezugriff wurde schon einmal angefragt
@@ -853,6 +853,11 @@ Die App MUST beim Öffnen, bei jeder Rückkehr und beim Laden von Kalender und K
 - **WHEN** die Übernahme erneut läuft oder zwei Auslöser gleichzeitig kommen
 - **THEN** entsteht keine zweite Übernahme derselben Probe und Apple Health wird je Lauf nur einmal gelesen
 
+#### Scenario: Kein erneutes Lesen nach jedem Sync
+- **GIVEN** die Übernahme hat in dieser Vordergrundphase Apple Health gelesen
+- **WHEN** weitere Syncs folgen und Kalender oder Körper-Tab danach neu laden
+- **THEN** liest die App Apple Health bis zur nächsten Rückkehr nicht erneut
+
 ### Requirement: Schalter und Freigabe der Gewichtsübernahme
 
 Der Schalter „Gewicht automatisch übernehmen“ unter „Mehr → Apple Health“ SHALL je Installation gespeichert und standardmäßig an sein; aus, übernimmt die App nichts automatisch, auch kein laufender Lauf. Die Übernahme MUST NOT selbst nach Berechtigungen fragen und startet erst, wenn der Gewicht-Lesezugriff auf dieser Installation schon einmal nach einer Nutzeraktion angefragt wurde. Fehler und fehlender Zugriff werden still übersprungen; danach laden Kalender und Körper-Tab neu.
@@ -861,6 +866,11 @@ Der Schalter „Gewicht automatisch übernehmen“ unter „Mehr → Apple Healt
 - **GIVEN** die Übernahme schreibt gerade Messungen mehrerer Tage
 - **WHEN** der Nutzer den Schalter ausschaltet, während der zweite Tag gespeichert wird
 - **THEN** bleibt nur der erste Tag übernommen und kein weiterer Tag wird geschrieben
+
+#### Scenario: Speichern beim Ausschalten scheitert
+- **GIVEN** der Schalter ist an
+- **WHEN** der Nutzer ihn ausschaltet und das Speichern scheitert
+- **THEN** bleibt der Schalter an, und die Übernahme läuft weiter
 
 #### Scenario: Schalter aus
 - **GIVEN** der Schalter „Gewicht automatisch übernehmen“ ist aus
@@ -875,7 +885,7 @@ Der Schalter „Gewicht automatisch übernehmen“ unter „Mehr → Apple Healt
 
 ### Requirement: Gewichtsübernahme erst nach vollständigem Pull
 
-Jeder Lauf der automatischen Gewichtsübernahme MUST einen vollständigen Pull in der aktuellen Vordergrundphase voraussetzen, damit „Eingabe behalten“ auch für Check-ins anderer Geräte und des KI-Assistenten gilt. Der erste vollständige Pull nach dem Öffnen oder nach einer Rückkehr startet die Übernahme; ohne ihn übernimmt die App nichts, und der nächste Auslöser versucht es erneut.
+Jeder Lauf der automatischen Gewichtsübernahme MUST einen vollständigen Pull in der aktuellen Vordergrundphase voraussetzen, damit „Eingabe behalten“ auch für Check-ins anderer Geräte und des KI-Assistenten gilt. Der erste vollständige Pull, der nach dem Öffnen oder einer Rückkehr beginnt, startet die Übernahme; ohne ihn übernimmt die App nichts. Ein Lauf schreibt nur in der Vordergrundphase, in der er begann.
 
 #### Scenario: Server-Eingabe bleibt
 - **GIVEN** auf dem Server liegt für heute ein von Hand eingegebener Check-in mit 82,0 kg, den das Gerät noch nicht gezogen hat, und Apple Health enthält für heute 80,4 kg einer Waage
@@ -886,6 +896,16 @@ Jeder Lauf der automatischen Gewichtsübernahme MUST einen vollständigen Pull i
 - **GIVEN** der Gewicht-Lesezugriff wurde schon angefragt und der Pull scheitert
 - **WHEN** die App öffnet oder Kalender und Körper-Tab laden
 - **THEN** liest die App kein Gewicht aus Apple Health und legt keinen Check-in an
+
+#### Scenario: Verlassen während eines Laufs
+- **GIVEN** die Übernahme liest nach dem Pull gerade Apple Health
+- **WHEN** der Nutzer die App verlässt und zurückkehrt
+- **THEN** schreibt der alte Lauf keinen Check-in, und erst der Pull der neuen Phase startet einen eigenen Lauf
+
+#### Scenario: Pull vor dem Verlassen
+- **GIVEN** ein Sync, etwa vom Sync-Bildschirm, beginnt, und der Nutzer verlässt die App, bevor sein Pull endet
+- **WHEN** nach der Rückkehr ein weiterer Sync diesen Lauf mitnutzt
+- **THEN** startet sein Pull keine Übernahme; erst ein Pull, der nach der Rückkehr beginnt
 
 ### Requirement: Krafttrainings automatisch in Apple Health sichern
 

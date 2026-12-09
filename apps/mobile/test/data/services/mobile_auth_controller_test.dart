@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/models/api/health_consent_api_models.dart';
@@ -1426,6 +1427,9 @@ class _FakeApiFactory {
   /// Thrown by `pullChanges` when set: the pull never completes.
   Object? pullError;
 
+  /// Hält `pullChanges` an, bis der Test die Antwort freigibt.
+  Future<void>? pullGate;
+
   /// Thrown by `pushMutation` when set; without it no test pushes.
   Object? pushError;
   final Map<String, ApiSession> sessions = {
@@ -1636,10 +1640,13 @@ class _FakeApiClient extends ApiClient {
     required String expectedAccountId,
     int limit = 200,
     int? protocolVersion,
-  }) async => switch (factory.pullError) {
-    final error? => throw error,
-    null => _emptyPull(after, protocolVersion),
-  };
+  }) async {
+    await factory.pullGate;
+    return switch (factory.pullError) {
+      final error? => throw error,
+      null => _emptyPull(after, protocolVersion),
+    };
+  }
 
   @override
   Future<SyncMutationResponse> pushMutation({
@@ -2304,6 +2311,89 @@ void _healthWeightTests() {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
 
+      expect(await weights(scope), [80.4]);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('weitere Syncs derselben Vordergrundphase lesen Apple Health nicht '
+      'erneut', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      await scope.synchronize();
+      for (var i = 0; i < 50 && (await weights(scope)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await scope.bodyViewModel.weightImport;
+      final reads = health.bodyMassReads.length;
+      expect(reads, greaterThan(0));
+
+      // Jeder Sync lädt danach den Körper-Tab neu.
+      await scope.synchronize();
+      await scope.synchronize();
+      await scope.bodyViewModel.weightImport;
+
+      expect(health.bodyMassReads, hasLength(reads));
+      expect(await weights(scope), [80.4]);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('ein Sync, der vor dem Verlassen der App begann, zählt auch '
+      'mitgenutzt nicht', () async {
+    final binding = TestWidgetsFlutterBinding.instance
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final scale = health.bodyMass;
+    health.bodyMass = [];
+    final apiFactory = _FakeApiFactory();
+    final controller = controllerWith(apiFactory);
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      await scope.synchronize();
+      await pumpEventQueue();
+      health.bodyMass = scale;
+      final reads = health.bodyMassReads.length;
+
+      // Der Sync-Bildschirm startet einen Lauf direkt im Repository; sein
+      // Pull hängt, während der Nutzer die App verlässt.
+      final gate = Completer<void>();
+      apiFactory.pullGate = gate.future;
+      final early = scope.sync.synchronize();
+      await pumpEventQueue();
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+      // Nach der Rückkehr schließt sich der Konto-Sync dem alten Lauf an.
+      final joined = scope.synchronize();
+      await pumpEventQueue();
+      apiFactory.pullGate = null;
+      gate.complete();
+      expect((await joined).pullCompleted, isTrue);
+      await early;
+      await pumpEventQueue();
+
+      expect(health.bodyMassReads, hasLength(reads));
+      expect(await weights(scope), isEmpty);
+
+      // Erst ein Pull, der in der neuen Phase beginnt, übernimmt.
+      await scope.synchronize();
+      for (var i = 0; i < 50 && (await weights(scope)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       expect(await weights(scope), [80.4]);
     } finally {
       await controller.logout();
