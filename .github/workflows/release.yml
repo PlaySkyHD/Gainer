@@ -92,8 +92,10 @@ jobs:
   ios:
     name: Upload app to TestFlight
     needs: [validate, backend]
+    # Mobile CI's XCTest job reads this run's jobs and the build artifact.
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/mobile.yml
     with:
       build_signed_ipa: false

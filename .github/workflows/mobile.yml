@@ -217,10 +217,13 @@ jobs:
   # The fixture-backed screenshot capture (Verify-Mobile.ps1 -Phase UiCapture) is switched off for
   # now: `flutter drive` missed the Dart VM service and `simctl terminate` hung on fresh simulators.
   # The phase stays in the script so it can come back as its own job.
-  ios-simulator:
-    name: iOS Simulator build and XCTest
+  # Build and XCTest run on two runners. A newly created simulator keeps a 3-core runner busy for
+  # several minutes after its first boot: next to it the app build took 13 instead of 6 minutes,
+  # and the Flutter SDK unzip 6 instead of 1. ios-simulator boots while ios-build builds.
+  ios-build:
+    name: iOS Simulator build
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - name: Require the requested commit on main
         if: ${{ inputs.ref != '' }}
@@ -265,24 +268,6 @@ jobs:
           fi
           xcodebuild -version
           xcodebuild -showsdks
-
-      # A newly created simulator keeps CoreSimulator busy for about three minutes after its first
-      # boot, and booting next to the Xcode build slowed that build from about 3 to 12 minutes. The
-      # boot needs only Xcode, so it starts here and overlaps the SDK install, doctor and build.
-      # "Wait for the iOS Simulator boot" prints its log and fails the job if it failed.
-      - name: Start booting the iOS 17+ Simulator in the background
-        shell: bash
-        run: |
-          set -euo pipefail
-          boot_exit="$RUNNER_TEMP/simulator-boot.exit"
-          rm -f "$boot_exit"
-          (
-            status=0
-            pwsh -NoProfile -File ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot || status=$?
-            printf '%s\n' "$status" > "$boot_exit.tmp"
-            mv "$boot_exit.tmp" "$boot_exit"
-          ) > "$RUNNER_TEMP/simulator-boot.log" 2>&1 < /dev/null &
-          echo "Simulator boot runs in the background as PID $!."
 
       - name: Restore Flutter SDK archive cache
         id: flutter-sdk-cache
@@ -368,7 +353,7 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
 
-      # Builds app, extensions and the XCTest bundle once for a generic simulator; the XCTest step
+      # Builds app, extensions and the XCTest bundle once for a generic simulator; ios-simulator
       # runs them without building again.
       - name: iOS Simulator app build
         timeout-minutes: 20
@@ -377,41 +362,171 @@ jobs:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
         run: ./scripts/Verify-Mobile.ps1 -Phase IosBuild
 
-      # The boot phase ends itself within its 270-second budget, normally long before this step.
-      - name: Wait for the iOS Simulator boot
-        timeout-minutes: 6
+      # Executable bits do not survive an artifact upload, so the products travel as a tar file.
+      - name: Pack the built app and tests
         shell: bash
         run: |
           set -euo pipefail
-          boot_exit="$RUNNER_TEMP/simulator-boot.exit"
-          for _ in $(seq 1 330); do
-            [[ -f "$boot_exit" ]] && break
-            sleep 1
+          tar -cf "$RUNNER_TEMP/ios-test-products.tar" -C artifacts/mobile/ios-derived-data/Build Products
+          ls -lh "$RUNNER_TEMP/ios-test-products.tar"
+
+      - name: Upload the built app and tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-products
+          path: ${{ runner.temp }}/ios-test-products.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+          overwrite: true
+
+      - name: Save Dart package cache
+        if: ${{ success() && steps.dart-pub-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          path: |
+            ~/.pub-cache/hosted/pub.dev
+            ~/.pub-cache/hosted-hashes/pub.dev
+          key: ${{ runner.os }}-${{ runner.arch }}-dart-pub-${{ hashFiles('apps/mobile/tool/toolchain.json', 'apps/mobile/pubspec.yaml', 'apps/mobile/pubspec.lock') }}
+      - name: Save SQLite binaries
+        if: ${{ success() && steps.sqlite-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
+          key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-simulator-${{ hashFiles('apps/mobile/pubspec.lock') }}
+
+  ios-simulator:
+    name: iOS Simulator XCTest
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require the requested commit on main
+        if: ${{ inputs.ref != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REQUESTED_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::ref must be a full 40-character lowercase commit SHA.'
+            exit 1
+          fi
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$REQUESTED_REF" --jq .status)"
+          if [[ "$status" != 'behind' && "$status" != 'identical' ]]; then
+            echo '::error::The requested commit is not reachable from main.'
+            exit 1
+          fi
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Empty outside a release call, which keeps the event's default checkout.
+          ref: ${{ inputs.ref }}
+
+      - name: Select and verify pinned Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(python3 -c 'import json; print(json.load(open("apps/mobile/tool/toolchain.json"))["xcode"]["version"])')"
+          developer_dir="/Applications/Xcode_${expected}.app/Contents/Developer"
+          if [[ ! -d "$developer_dir" ]]; then
+            echo "::error::Pinned Xcode $expected was not found at $developer_dir"
+            ls -d /Applications/Xcode*.app 2>/dev/null || true
+            exit 1
+          fi
+          sudo xcode-select --switch "$developer_dir"
+          actual="$(xcodebuild -version | awk '/^Xcode / && !version { version = $2 } END { print version }')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Expected Xcode $expected, found $actual"
+            exit 1
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      # The boot needs only Xcode. A newly created simulator keeps this 3-core runner busy for
+      # several minutes after its first boot; that time passes while ios-build builds elsewhere.
+      - name: Boot iOS 17+ Simulator
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot
+
+      # Waits for ios-build of the latest attempt and fails as soon as it fails, so a broken build
+      # never waits for the timeout. Inside release and testflight-refresh the job name carries the
+      # caller's prefix.
+      - name: Wait for the iOS Simulator build
+        timeout-minutes: 45
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_JOB: iOS Simulator build
+        run: |
+          set -euo pipefail
+          query='[.jobs[] | select(.name == env.BUILD_JOB or (.name | endswith(" / " + env.BUILD_JOB)))]
+            | if length == 1 then "\(.[0].status) \(.[0].conclusion)" else "missing \(length)" end'
+          misses=0
+          errors=0
+          while true; do
+            if ! state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" --jq "$query")"; then
+              errors=$((errors + 1))
+              if (( errors >= 5 )); then
+                echo '::error::Could not read the jobs of this run five times in a row.'
+                exit 1
+              fi
+              sleep 10
+              continue
+            fi
+            errors=0
+            case "$state" in
+              'completed success')
+                echo 'The iOS Simulator build succeeded.'
+                break
+                ;;
+              completed\ *)
+                echo "::error::The iOS Simulator build ended with '${state#completed }'; the XCTests do not run."
+                exit 1
+                ;;
+              missing\ *)
+                misses=$((misses + 1))
+                if (( misses >= 30 )); then
+                  echo "::error::Found no unique job '$BUILD_JOB' in this run ($state)."
+                  exit 1
+                fi
+                ;;
+            esac
+            sleep 10
           done
-          cat "$RUNNER_TEMP/simulator-boot.log"
-          if [[ ! -f "$boot_exit" ]]; then
-            echo '::error::The simulator boot did not finish within its budget.'
-            exit 1
-          fi
-          status="$(cat "$boot_exit")"
-          if [[ "$status" != '0' ]]; then
-            echo "::error::The simulator boot failed with exit code $status."
-            exit 1
-          fi
+
+      - name: Download the built app and tests
+        timeout-minutes: 10
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          download="$RUNNER_TEMP/ios-test-products"
+          rm -rf "$download" artifacts/mobile/ios-derived-data
+          gh run download "$GITHUB_RUN_ID" --name ios-test-products --dir "$download"
+          mkdir -p artifacts/mobile/ios-derived-data/Build
+          tar -xf "$download/ios-test-products.tar" -C artifacts/mobile/ios-derived-data/Build
 
       # Checks the booted simulator in the inventory once CoreSimulator has settled after the boot.
       - name: Verify the iOS Simulator is ready
         timeout-minutes: 3
         shell: pwsh
-        env:
-          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorReady
 
       - name: Run complete native XCTest suite
         timeout-minutes: 20
         shell: pwsh
-        env:
-          GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
         run: ./scripts/Verify-Mobile.ps1 -Phase NativeTests
 
       - name: Remove this run's CI-owned simulator
@@ -461,25 +576,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not delete the run-owned simulator before runner teardown.' }
           exit 0
 
-      - name: Save Dart package cache
-        if: ${{ success() && steps.dart-pub-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          path: |
-            ~/.pub-cache/hosted/pub.dev
-            ~/.pub-cache/hosted-hashes/pub.dev
-          key: ${{ runner.os }}-${{ runner.arch }}-dart-pub-${{ hashFiles('apps/mobile/tool/toolchain.json', 'apps/mobile/pubspec.yaml', 'apps/mobile/pubspec.lock') }}
-      - name: Save SQLite binaries
-        if: ${{ success() && steps.sqlite-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          path: apps/mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-*
-          key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-simulator-${{ hashFiles('apps/mobile/pubspec.lock') }}
-
       - name: Upload native XCTest diagnostics
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -506,7 +602,7 @@ jobs:
   signed-ipa:
     name: Manually requested signed IPA / TestFlight upload
     if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && (inputs.build_signed_ipa || inputs.upload_testflight) && github.ref == 'refs/heads/main' }}
-    needs: [ios-simulator, flutter-checks, flutter-tests]
+    needs: [ios-build, ios-simulator, flutter-checks, flutter-tests]
     runs-on: xcode-27
     timeout-minutes: 60
     environment: ios-beta

@@ -924,8 +924,7 @@ function Invoke-SimulatorBootPhase {
 }
 
 function Invoke-SimulatorReadyPhase {
-    Assert-PinnedFlutter
-    Assert-IosBuildPrerequisites
+    Assert-PinnedXcode
     if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
         throw "Missing simulator boot record '$simulatorStatePath'; run SimulatorBoot first."
     }
@@ -952,9 +951,10 @@ function Invoke-SimulatorReadyPhase {
     Write-Information "SIMULATOR READY utc=$([DateTime]::UtcNow.ToString('o')) name=$($simulatorState.simulatorName) runtime=$($simulatorState.runtimeIdentifier) udid=$($simulatorState.simulatorId) state=Booted" -InformationAction Continue
 }
 
+# Needs only Xcode and the products of IosBuild, so CI runs it on a second runner that booted the
+# simulator while the first one built.
 function Invoke-NativeTestsPhase {
-    Assert-PinnedFlutter
-    Assert-IosBuildPrerequisites
+    Assert-PinnedXcode
     if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
         throw "Missing simulator boot record '$simulatorStatePath'; run SimulatorBoot first."
     }
@@ -971,25 +971,19 @@ function Invoke-NativeTestsPhase {
         Remove-Item -LiteralPath $resultBundlePath -Recurse -Force
     }
     New-Item -ItemType Directory -Force -Path $nativeTestRoot | Out-Null
-    $testRuns = @(Get-ChildItem -LiteralPath (Join-Path $iosDerivedDataPath 'Build/Products') -Filter '*.xctestrun' -File -ErrorAction SilentlyContinue)
-    if ($testRuns.Count -eq 0) {
+    # A local derived data folder can keep a test run of an older SDK; the newest belongs to this build.
+    $testRun = Get-ChildItem -LiteralPath (Join-Path $iosDerivedDataPath 'Build/Products') -Filter '*.xctestrun' -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if (-not $testRun) {
         throw "No built test bundle under '$iosDerivedDataPath'; run the IosBuild phase first."
     }
-    Push-Location $mobileRoot
-    try {
-        Invoke-Checked '/usr/bin/xcodebuild' @(
-            '-workspace', 'ios/Runner.xcworkspace',
-            '-scheme', 'Runner',
-            '-destination', "platform=iOS Simulator,id=$($simulatorState.simulatorId)",
-            '-derivedDataPath', $iosDerivedDataPath,
-            '-parallel-testing-enabled', 'NO',
-            '-resultBundlePath', $resultBundlePath,
-            'test-without-building'
-        )
-    }
-    finally {
-        Pop-Location
-    }
+    Invoke-Checked '/usr/bin/xcodebuild' @(
+        '-xctestrun', $testRun.FullName,
+        '-destination', "platform=iOS Simulator,id=$($simulatorState.simulatorId)",
+        '-parallel-testing-enabled', 'NO',
+        '-resultBundlePath', $resultBundlePath,
+        'test-without-building'
+    )
 }
 
 function Stop-SimulatorRunnerApp {
@@ -1231,7 +1225,7 @@ if ($Phase -eq 'All') {
         Invoke-Phase $phaseName $phaseMap[$phaseName]
     }
     if ($BuildIosSimulator) {
-        # The build does not need a simulator; CI starts SimulatorBoot in the background earlier.
+        # The build does not need a simulator; CI boots it on a second runner during the build.
         foreach ($phaseName in @('IosBuild', 'SimulatorBoot', 'SimulatorReady', 'NativeTests', 'UiCapture')) {
             Invoke-Phase $phaseName $phaseMap[$phaseName]
         }

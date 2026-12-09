@@ -65,7 +65,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         writers = [name for name, job in self.jobs.items() if (permissions(job) or {}).get("contents") == "write"]
         self.assertEqual(["validate", "publish"], writers)
         self.assertEqual({"contents": "read", "packages": "write"}, permissions(self.jobs["backend"]))
-        self.assertEqual({"contents": "read"}, permissions(self.jobs["ios"]))
+        self.assertEqual({"contents": "read", "actions": "read"}, permissions(self.jobs["ios"]))
         self.assertEqual({"contents": "read"}, permissions(self.jobs["testflight-notes"]))
         self.assertEqual({"contents": "read"}, permissions(self.jobs["testflight-external"]))
 
@@ -176,12 +176,12 @@ class ReusableWorkflowTests(unittest.TestCase):
 
     def test_gate_jobs_and_signed_ipa_check_out_requested_ref_after_main_guard(self):
         mobile = jobs(text("mobile.yml"))
-        for name in ("flutter-checks", "flutter-tests", "ios-simulator", "signed-ipa"):
+        for name in ("flutter-checks", "flutter-tests", "ios-build", "ios-simulator", "signed-ipa"):
             checkout = mobile[name].split("uses: actions/checkout@", 1)[1].split("\n      - name:", 1)[0]
             self.assertIn("ref: ${{ inputs.ref }}", checkout, name)
             steps = re.findall(r"(?m)^      - name: (.+)$", mobile[name])
             self.assertEqual(["Require the requested commit on main", "Check out repository"], steps[:2], name)
-        self.assertEqual(["ios-simulator", "flutter-checks", "flutter-tests"],
+        self.assertEqual(["ios-build", "ios-simulator", "flutter-checks", "flutter-tests"],
                          re.search(r"needs: \[([^\]]+)\]", mobile["signed-ipa"]).group(1).split(", "))
         self.assertIn('--is-ancestor "$(git rev-parse HEAD)" FETCH_HEAD', mobile["signed-ipa"])
 

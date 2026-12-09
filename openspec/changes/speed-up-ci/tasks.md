@@ -2,8 +2,9 @@
 
 ## 1. iOS-Simulator-Job
 
-- [x] 1.1 `scripts/Verify-Mobile.ps1`: `IosBuild` schreibt mit `flutter build ios --simulator --debug --config-only` die Konfiguration und baut mit `xcodebuild build-for-testing` (generischer Simulator, `ARCHS=arm64`) nach `artifacts/mobile/ios-derived-data`; Watch- und Widget-Prüfung lesen dort. `NativeTests` nutzt `test-without-building` und scheitert ohne gebautes Testbundle. `SimulatorBoot` prüft nur Xcode (`Assert-PinnedXcode`). Reihenfolge in `All`: Build vor Boot.
-- [x] 1.2 `.github/workflows/mobile.yml`: Schritt „Start booting the iOS 17+ Simulator in the background“ nach der Xcode-Prüfung, Schritt „Wait for the iOS Simulator boot“ nach dem Build mit Log und Exit-Code.
+- [x] 1.1 `scripts/Verify-Mobile.ps1`: `IosBuild` schreibt mit `flutter build ios --simulator --debug --config-only` die Konfiguration und baut mit `xcodebuild build-for-testing` (generischer Simulator, `ARCHS=arm64`) nach `artifacts/mobile/ios-derived-data`; Watch- und Widget-Prüfung lesen dort. `NativeTests` führt die neueste `.xctestrun` mit `test-without-building` aus und scheitert ohne gebautes Testbundle. `SimulatorBoot`, `SimulatorReady` und `NativeTests` prüfen nur Xcode (`Assert-PinnedXcode`). Reihenfolge in `All`: Build vor Boot.
+- [x] 1.2 `.github/workflows/mobile.yml`: Job `ios-build` baut und lädt `Build/Products` als tar-Artefakt `ios-test-products` hoch. Job `ios-simulator` bootet im Vordergrund, wartet über die Jobs-API (`filter=latest`) auf `ios-build`, scheitert sofort bei dessen Fehlschlag, lädt das Artefakt und führt XCTest aus. `signed-ipa` braucht beide Jobs.
+- [x] 1.3 `release.yml` und `testflight-refresh.yml` geben Mobile CI `actions: read`; `tests/skills/test_release_workflow.py` prüft Rechte und `needs`.
 
 ## 2. Signierter Build und Upload
 
@@ -21,7 +22,7 @@
 
 ## 5. Texte
 
-- [x] 5.1 `.agents/skills/pr-delivery/SKILL.md` nennt „Wait for the iOS Simulator boot“; `apps/mobile/README.md` beschreibt Hintergrund-Boot, einen Build und die Coverage-Shards.
+- [x] 5.1 `apps/mobile/README.md` beschreibt die zwei Runner, einen Build und die Coverage-Shards. Der Schritt „Boot iOS 17+ Simulator“ behält seinen Namen, `pr-delivery` bleibt unverändert.
 
 ## 6. Prüfungen
 
