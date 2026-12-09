@@ -374,10 +374,17 @@ class _Utf16LengthLimit extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     if (newValue.text.length <= limit) return newValue;
+    // Wie Flutters `maxLength`: Ein volles Feld verwirft weitere Eingaben,
+    // statt das Textende abzuschneiden.
+    if (oldValue.text.length >= limit) return oldValue;
     final text = limitUtf16Length(newValue.text, limit);
+    final selection = newValue.selection;
     return TextEditingValue(
       text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+      selection: selection.copyWith(
+        baseOffset: selection.baseOffset.clamp(0, text.length),
+        extentOffset: selection.extentOffset.clamp(0, text.length),
+      ),
     );
   }
 }

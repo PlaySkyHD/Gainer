@@ -24,10 +24,10 @@ public sealed class GainerFeedbackTools(
     IUserContext userContext)
 {
     /// <summary>Name of the tool that connections without write permission may also see and call.</summary>
+    public const string SubmitFeedbackTool = "submit_feedback";
+
     private const string RepeatSummary = "Schon gesendet: Dasselbe Feedback kam vor weniger als 2 Minuten an und wurde " +
         "nicht erneut gespeichert.";
-
-    public const string SubmitFeedbackTool = "submit_feedback";
 
     [McpServerTool(Name = SubmitFeedbackTool, Title = "Feedback senden", ReadOnly = false, Destructive = false,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]

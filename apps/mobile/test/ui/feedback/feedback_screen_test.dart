@@ -48,6 +48,27 @@ void main() {
     expect(find.text('2000 / 2000'), findsOneWidget);
   });
 
+  testWidgets('a full field drops new input instead of cutting the end', (
+    tester,
+  ) async {
+    await _pumpForm(tester, _FakeRepository());
+    final full = '${'a' * 1999}z';
+    await tester.enterText(_text, full);
+    await tester.pump();
+
+    final controller = tester.widget<CupertinoTextField>(_text).controller!;
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: 'X$full',
+        selection: const TextSelection.collapsed(offset: 1),
+      ),
+    );
+    await tester.pump();
+
+    expect(controller.text, full);
+    expect(find.text('2000 / 2000'), findsOneWidget);
+  });
+
   testWidgets('counts an emoji as two like the server', (tester) async {
     await _pumpForm(tester, _FakeRepository());
 
