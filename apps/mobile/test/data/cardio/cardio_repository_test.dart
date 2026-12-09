@@ -403,6 +403,48 @@ void main() {
       },
     );
 
+    test(
+      'a changed session is not saved until its new export succeeds; a '
+      'failure keeps the earlier Health entry for replace and delete',
+      () async {
+        final id = repository.newSessionId();
+        await repository.saveFinished(finished(id));
+        await exporter.export(id);
+        final first = Map<String, Object?>.from(
+          await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id))
+              as Map,
+        );
+
+        await repository.updateDetails(id, energyKcal: 80);
+        var state = await exporter.exportState(id);
+        expect(state.exported, isFalse);
+        expect(state.failed, isFalse);
+
+        health.failWith = StateError('boom');
+        await expectLater(exporter.export(id), throwsStateError);
+        state = await exporter.exportState(id);
+        expect(state.exported, isFalse);
+        expect(state.failed, isTrue);
+        expect(
+          await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id)),
+          allOf(
+            containsPair('status', 'saved'),
+            containsPair('syncIdentifier', first['syncIdentifier']),
+            containsPair('contentHash', first['contentHash']),
+            containsPair('lastAttemptFailed', true),
+          ),
+        );
+
+        health.failWith = null;
+        await exporter.export(id);
+        state = await exporter.exportState(id);
+        expect(state.exported, isTrue);
+        expect(state.failed, isFalse);
+        expect(health.exports.last.syncVersion, greaterThan(1));
+        expect(health.exports.last.energyKcal, 80);
+      },
+    );
+
     test('parallel exports of one session share a single run', () async {
       final id = repository.newSessionId();
       await repository.saveFinished(finished(id));

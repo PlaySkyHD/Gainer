@@ -61,6 +61,9 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   /// Schreibzugriff auf Trainings in Apple Health, ohne Dialog gelesen;
   /// null, solange er lädt.
   HealthWorkoutWriteAccess? _workoutWriteAccess;
+  // Workout erlaubt, Puls, Distanz oder Energie noch offen: Cardio wartet bis
+  // zur Nachfrage nach dem nächsten Training.
+  bool _samplesPending = false;
 
   /// Liest den Zugriff nach der Rückkehr aus den iOS-Einstellungen neu.
   AppLifecycleListener? _lifecycle;
@@ -107,7 +110,14 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     if (exporter == null) return;
     try {
       final access = await exporter.platform.workoutWriteAccess();
-      if (mounted) setState(() => _workoutWriteAccess = access);
+      final pending =
+          access == HealthWorkoutWriteAccess.authorized &&
+          await exporter.platform.workoutSyncAuthorizationPending();
+      if (!mounted) return;
+      setState(() {
+        _workoutWriteAccess = access;
+        _samplesPending = pending;
+      });
     } on Object {
       // Unbekannt: der allgemeine Hinweis bleibt.
     }
@@ -200,6 +210,9 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     return switch (_workoutWriteAccess) {
       HealthWorkoutWriteAccess.notDetermined =>
         '$base Gainer fragt einmal nach dem nächsten beendeten Training.',
+      HealthWorkoutWriteAccess.authorized when _samplesPending =>
+        '$base Für Puls, Distanz und Energie fragt Gainer einmal nach dem '
+            'nächsten beendeten Training; bis dahin warten Cardio-Einheiten.',
       HealthWorkoutWriteAccess.denied =>
         'Apple Health erlaubt Gainer gerade nicht, Trainings zu sichern. '
             'Erlauben kannst du es in iOS unter '

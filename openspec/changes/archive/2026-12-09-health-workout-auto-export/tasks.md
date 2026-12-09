@@ -37,3 +37,5 @@
 - [x] 5.4 Nach dem Beenden auch fragen, wenn nur Puls, Distanz oder Energie unbestimmt sind (`workoutSyncAuthorizationPending`)
 - [x] 5.5 App-Review-Hinweise in `deploy/RUNBOOK.md` nennen die Anfrage nach dem Beenden
 - [x] 5.6 Automatische Läufe sichern Cardio erst, wenn keine Proben-Rechte mehr offen sind (Wettlauf zwischen Änderungssignal und Dialog)
+- [x] 5.7 Cardio-Detail zeigt eine geänderte, noch nicht oder erfolglos neu exportierte Einheit nicht als gesichert; ein Fehler behält Kennung und Version des früheren Exports (`lastAttemptFailed`). Prüfung: `cardio_repository_test.dart` „a changed session is not saved until its new export succeeds…“
+- [x] 5.8 Mehr → Apple Health nennt offene Puls-, Distanz- und Energie-Rechte bei erlaubtem Workout. Prüfung: `health_workout_auto_export_toggle_test.dart` „allowed workouts with open heart-rate rights say cardio waits…“
