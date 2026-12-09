@@ -22,7 +22,9 @@ private final class WatchSessionBridge: NSObject, WCSessionDelegate {
     onMain { $0.sessionStateChanged() }
   }
 
-  func sessionDidBecomeInactive(_: WCSession) {}
+  func sessionDidBecomeInactive(_: WCSession) {
+    // Nichts zu tun: Erst `sessionDidDeactivate` aktiviert die Sitzung neu.
+  }
 
   func sessionDidDeactivate(_ session: WCSession) {
     // Nach einem Uhrenwechsel neu aktivieren, damit die neue Uhr erreichbar wird.
@@ -191,7 +193,11 @@ final class NativeWatchConnectivity {
     else { return }
     try? session.updateApplicationContext(payload)
     if session.isReachable {
-      session.sendMessage(payload, replyHandler: nil, errorHandler: { _ in })
+      session.sendMessage(
+        payload, replyHandler: nil,
+        errorHandler: { _ in
+          // Der Application Context oben stellt den Zustand trotzdem zu.
+        })
     }
   }
 

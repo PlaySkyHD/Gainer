@@ -107,11 +107,13 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
 
 extension WatchWorkoutManager: HKWorkoutSessionDelegate {
   nonisolated func workoutSession(
-    _ workoutSession: HKWorkoutSession,
-    didChangeTo toState: HKWorkoutSessionState,
+    _: HKWorkoutSession,
+    didChangeTo _: HKWorkoutSessionState,
     from _: HKWorkoutSessionState,
     date _: Date
-  ) {}
+  ) {
+    // Start und Ende steuert der Manager selbst; Zustandswechsel brauchen keine Reaktion.
+  }
 
   nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError _: Error) {
     Task { @MainActor in self.sessionFailed(workoutSession) }
@@ -129,5 +131,7 @@ extension WatchWorkoutManager: HKLiveWorkoutBuilderDelegate {
     Task { @MainActor in self.receive(bpm: latest.bpm, at: latest.at) }
   }
 
-  nonisolated func workoutBuilderDidCollectEvent(_: HKLiveWorkoutBuilder) {}
+  nonisolated func workoutBuilderDidCollectEvent(_: HKLiveWorkoutBuilder) {
+    // Ereignisse wie Pausen nutzt die Uhr nicht; sie zeigt nur den Puls.
+  }
 }

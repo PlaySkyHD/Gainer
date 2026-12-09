@@ -74,7 +74,12 @@ final class WatchPhoneLink: ObservableObject {
     guard session.activationState == .activated, session.isReachable,
       let payload = GainerWatchWire.encode(message)
     else { return false }
-    session.sendMessage(payload, replyHandler: nil, errorHandler: { _ in })
+    session.sendMessage(
+      payload, replyHandler: nil,
+      errorHandler: { _ in
+        // Verloren gegangene Befehle schickt die Uhr nicht erneut: Der Nutzer sieht den
+        // Zustand des iPhones und tippt bei Bedarf noch einmal.
+      })
     return true
   }
 
