@@ -77,8 +77,6 @@ final class WatchPhoneLink: ObservableObject {
     guard let data = GainerWatchWire.encodeData(message) else { return false }
     let workout = WatchWorkoutManager.shared
     if workout.isRunning {
-      // Ohne erreichbaren Weg nicht als gesendet melden, sonst bliebe ein Befehlsknopf 5 s gesperrt.
-      guard isReachable else { return false }
       Task {
         if await workout.sendToPhone(data) { return }
         self.sendViaConnectivity(data)
@@ -110,7 +108,9 @@ final class WatchPhoneLink: ObservableObject {
   }
 
   private func sendCommand(_ type: GainerWatchCommandType, setId: String?) {
-    guard pendingCommand == nil, let sessionId = state.sessionId else { return }
+    // Ohne erreichbaren Weg nicht senden, sonst bliebe der Knopf 5 s gesperrt. Pulswerte
+    // versucht `send` dagegen immer, damit die Spiegelung nach einem Abbruch wieder greift.
+    guard pendingCommand == nil, isReachable, let sessionId = state.sessionId else { return }
     guard send(.command(type, sessionId: sessionId, setId: setId)) else { return }
     pendingCommand = type
     // Antwortet das iPhone nicht mit einem neuen Zustand, wird der Knopf wieder frei.
