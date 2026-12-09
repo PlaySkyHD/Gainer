@@ -934,11 +934,10 @@ final class NativeHealthKit {
     }
   }
 
-  /// Proben, die den Workouts zugeordnet sind, nur für Typen mit Teilen-Recht (andere lassen sich
-  /// ohnehin nicht löschen).
   /// Löscht Gainers eigene Proben dieser Einheit außer denen von `keepVersion` und liefert ihre
   /// Anzahl. Das Prädikat verlangt Gainers Schlüssel mit dieser Kennung und Gainer als Quelle. Wirft
-  /// bei Abfrage- oder Löschfehler.
+  /// bei Abfrage- oder Löschfehler. Nur Typen mit Teilen-Recht: andere lassen sich ohnehin nicht
+  /// löschen.
   @discardableResult
   private func removeStaleCardioSamples(syncIdentifier: String, keepVersion: Int64?) async throws -> Int {
     let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
@@ -961,6 +960,8 @@ final class NativeHealthKit {
     return stale.count
   }
 
+  /// Proben, die den Workouts zugeordnet sind, nur für Typen mit Teilen-Recht (andere lassen sich
+  /// ohnehin nicht löschen).
   private func associatedSamples(of workouts: [HKWorkout]) async throws -> [HKSample] {
     var samples: [HKSample] = []
     for workout in workouts {
