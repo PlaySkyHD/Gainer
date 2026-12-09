@@ -200,6 +200,13 @@ enum PlatformHealthWriteStatus: Int, CaseIterable {
   case notAuthorized = 2
 }
 
+/// Schreibrecht für Workouts in Apple Health, ohne nachzufragen gelesen.
+enum PlatformWorkoutWriteAccess: Int, CaseIterable {
+  case notDetermined = 0
+  case denied = 1
+  case authorized = 2
+}
+
 /// Erscheinungsbild der nativen Oberflächen: `unspecified` folgt iOS, `light`
 /// und `dark` erzwingen den Modus (Mehr › Darstellung).
 enum PlatformInterfaceStyle: Int, CaseIterable {
@@ -1311,44 +1318,50 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
     case 131:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return PlatformInterfaceStyle(rawValue: enumResultAsInt)
+        return PlatformWorkoutWriteAccess(rawValue: enumResultAsInt)
       }
       return nil
     case 132:
-      return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return PlatformInterfaceStyle(rawValue: enumResultAsInt)
+      }
+      return nil
     case 133:
-      return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
+      return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
     case 134:
-      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
+      return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
     case 135:
-      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
+      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
     case 136:
-      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
+      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
     case 137:
-      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
+      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
     case 138:
-      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
+      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
     case 139:
-      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
     case 140:
-      return PlatformRoute.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
     case 141:
-      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
+      return PlatformRoute.fromList(self.readValue() as! [Any?])
     case 142:
-      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
     case 143:
-      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
     case 144:
-      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
+      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
     case 145:
-      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
     case 146:
-      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
     case 147:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 148:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 149:
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+    case 150:
       return PlatformDictationState.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1364,62 +1377,65 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformHealthWriteStatus {
       super.writeByte(130)
       super.writeValue(value.rawValue)
-    } else if let value = value as? PlatformInterfaceStyle {
+    } else if let value = value as? PlatformWorkoutWriteAccess {
       super.writeByte(131)
       super.writeValue(value.rawValue)
-    } else if let value = value as? PlatformHealthCheck {
+    } else if let value = value as? PlatformInterfaceStyle {
       super.writeByte(132)
-      super.writeValue(value.toList())
-    } else if let value = value as? PlatformCapturedImage {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? PlatformHealthCheck {
       super.writeByte(133)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyMassSample {
+    } else if let value = value as? PlatformCapturedImage {
       super.writeByte(134)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyCompositionSample {
+    } else if let value = value as? PlatformBodyMassSample {
       super.writeByte(135)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformSleepWindow {
+    } else if let value = value as? PlatformBodyCompositionSample {
       super.writeByte(136)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWorkoutExportResult {
+    } else if let value = value as? PlatformSleepWindow {
       super.writeByte(137)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityDetail {
+    } else if let value = value as? PlatformWorkoutExportResult {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityState {
+    } else if let value = value as? PlatformLiveActivityDetail {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformRoute {
+    } else if let value = value as? PlatformLiveActivityState {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSensor {
+    } else if let value = value as? PlatformRoute {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSample {
+    } else if let value = value as? PlatformHeartRateSensor {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioPhase {
+    } else if let value = value as? PlatformHeartRateSample {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioMonitoringConfig {
+    } else if let value = value as? PlatformCardioPhase {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateStatus {
+    } else if let value = value as? PlatformCardioMonitoringConfig {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioExport {
+    } else if let value = value as? PlatformHeartRateStatus {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformCardioExport {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(149)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformDictationState {
+      super.writeByte(150)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1528,6 +1544,11 @@ protocol MobilePlatformApi {
   func stopCardioMonitoring(sessionId: String) async throws
   func requestCardioWriteAuthorization() async throws -> PlatformAuthorizationRequestResult
   func exportCardioSession(export: PlatformCardioExport) async throws -> PlatformWorkoutExportResult
+  /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
+  func workoutWriteAccess() async throws -> PlatformWorkoutWriteAccess
+  /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
+  /// Proben. `false`, wenn Apple Health keines (mehr) hat.
+  func deleteExportedWorkout(syncIdentifier: String) async throws -> Bool
   /// Erstellt mit Face ID einen Passkey für die Domain [relyingPartyId].
   /// Null, wenn der Nutzer abbricht.
   func createPasskey(relyingPartyId: String, challenge: FlutterStandardTypedData, userId: FlutterStandardTypedData, userName: String) async throws -> PlatformPasskeyRegistration?
@@ -2464,6 +2485,41 @@ class MobilePlatformApiSetup {
       }
     } else {
       exportCardioSessionChannel.setMessageHandler(nil)
+    }
+    /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
+    let workoutWriteAccessChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutWriteAccess\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      workoutWriteAccessChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.workoutWriteAccess()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      workoutWriteAccessChannel.setMessageHandler(nil)
+    }
+    /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
+    /// Proben. `false`, wenn Apple Health keines (mehr) hat.
+    let deleteExportedWorkoutChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.deleteExportedWorkout\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      deleteExportedWorkoutChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let syncIdentifierArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.deleteExportedWorkout(syncIdentifier: syncIdentifierArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      deleteExportedWorkoutChannel.setMessageHandler(nil)
     }
     /// Erstellt mit Face ID einen Passkey für die Domain [relyingPartyId].
     /// Null, wenn der Nutzer abbricht.

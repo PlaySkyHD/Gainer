@@ -20,6 +20,10 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
       PlatformAuthorizationRequestResult.requestCompleted;
   PlatformAuthorizationRequestResult workoutRequestCompleted =
       PlatformAuthorizationRequestResult.requestCompleted;
+  PlatformWorkoutWriteAccess workoutAccess =
+      PlatformWorkoutWriteAccess.notDetermined;
+  int cardioWriteRequests = 0;
+  final List<String> deletedWorkouts = [];
   List<PlatformBodyMassSample> bodyMassSamples = [];
   int checkInRequests = 0;
   int? stepCount = 8432;
@@ -156,6 +160,23 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
   @override
   Future<PlatformAuthorizationRequestResult>
   requestWorkoutWriteAuthorization() async => workoutRequestCompleted;
+
+  @override
+  Future<PlatformWorkoutWriteAccess> workoutWriteAccess() async =>
+      workoutAccess;
+
+  @override
+  Future<PlatformAuthorizationRequestResult>
+  requestCardioWriteAuthorization() async {
+    cardioWriteRequests++;
+    return PlatformAuthorizationRequestResult.requestCompleted;
+  }
+
+  @override
+  Future<bool> deleteExportedWorkout(String syncIdentifier) async {
+    deletedWorkouts.add(syncIdentifier);
+    return syncIdentifier.isNotEmpty;
+  }
 
   @override
   Future<PlatformWorkoutExportResult> exportCompletedWorkout(
@@ -511,6 +532,32 @@ void main() {
       expect(api.clearedSnapshots, 1);
     },
   );
+
+  test('Workout-Sicherung bildet Recht, Anfrage und Löschen ab', () async {
+    final api = _FakeMobilePlatformApi();
+    final platform = PigeonNativeFeaturesPlatform(api: api);
+    for (final (native, port) in [
+      (
+        PlatformWorkoutWriteAccess.notDetermined,
+        HealthWorkoutWriteAccess.notDetermined,
+      ),
+      (PlatformWorkoutWriteAccess.denied, HealthWorkoutWriteAccess.denied),
+      (
+        PlatformWorkoutWriteAccess.authorized,
+        HealthWorkoutWriteAccess.authorized,
+      ),
+    ]) {
+      api.workoutAccess = native;
+      expect(await platform.workoutWriteAccess(), port);
+    }
+    await platform.requestWorkoutSyncAuthorization();
+    expect(api.cardioWriteRequests, 1);
+    expect(
+      await platform.deleteExportedWorkout('gainer.cardio.v1.abc'),
+      isTrue,
+    );
+    expect(api.deletedWorkouts, ['gainer.cardio.v1.abc']);
+  });
 
   test('uncompleted workouts cannot be wrapped in a Health export request', () {
     expect(

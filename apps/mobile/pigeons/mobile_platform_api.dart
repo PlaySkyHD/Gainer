@@ -19,6 +19,9 @@ enum PlatformAuthorizationRequestResult { requestCompleted }
 /// Ergebnis eines Schreibversuchs nach Apple Health.
 enum PlatformHealthWriteStatus { saved, alreadyPresent, notAuthorized }
 
+/// Schreibrecht für Workouts in Apple Health, ohne nachzufragen gelesen.
+enum PlatformWorkoutWriteAccess { notDetermined, denied, authorized }
+
 /// Erscheinungsbild der nativen Oberflächen: `unspecified` folgt iOS, `light`
 /// und `dark` erzwingen den Modus (Mehr › Darstellung).
 enum PlatformInterfaceStyle { unspecified, light, dark }
@@ -616,6 +619,15 @@ abstract class MobilePlatformApi {
 
   @async
   PlatformWorkoutExportResult exportCardioSession(PlatformCardioExport export);
+
+  /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
+  @async
+  PlatformWorkoutWriteAccess workoutWriteAccess();
+
+  /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
+  /// Proben. `false`, wenn Apple Health keines (mehr) hat.
+  @async
+  bool deleteExportedWorkout(String syncIdentifier);
 
   /// Erstellt mit Face ID einen Passkey für die Domain [relyingPartyId].
   /// Null, wenn der Nutzer abbricht.

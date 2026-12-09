@@ -182,6 +182,24 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(NativeHealthKit.stableWorkoutSyncIdentifier(accountId: "account", workoutId: workoutId))
   }
 
+  func testOnlyGainerExportIdentifiersCanBeDeleted() throws {
+    let accountId = "a1111111-1111-4111-8111-111111111111"
+    let unitId = "b2222222-2222-4222-8222-222222222222"
+    let workout = try XCTUnwrap(
+      NativeHealthKit.stableWorkoutSyncIdentifier(accountId: accountId, workoutId: unitId)
+    )
+    let cardio = try XCTUnwrap(
+      NativeHealthKit.stableCardioSyncIdentifier(accountId: accountId, sessionId: unitId)
+    )
+    XCTAssertTrue(NativeHealthKit.validExportSyncIdentifier(workout))
+    XCTAssertTrue(NativeHealthKit.validExportSyncIdentifier(cardio))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier(workout.uppercased()))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier(String(workout.dropLast())))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier(workout + "0"))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier("gainer-checkin-a1-2026-10-18-weight"))
+    XCTAssertFalse(NativeHealthKit.validExportSyncIdentifier("gainer.cardio.v1."))
+  }
+
   func testHealthExportRequiresACompletedBoundedInterval() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     XCTAssertTrue(
