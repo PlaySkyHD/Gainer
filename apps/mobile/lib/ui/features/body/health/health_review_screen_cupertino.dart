@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../../data/repositories/health/health_activity_importer.dart';
 import '../../../../data/repositories/health/health_review_coordinator.dart';
+import '../../../../data/repositories/health/health_workout_auto_exporter.dart';
 import '../../../../data/services/platform/platform_ports.dart';
 import '../../../../domain/models/body/body_weight_format.dart';
 import '../../../../domain/models/training/training_schedule.dart';
@@ -16,8 +19,13 @@ class HealthReviewScreen extends StatefulWidget {
     required this.viewModel,
     this.clock,
     this.activityImport,
+    this.workoutAutoExport,
   });
   final HealthReviewViewModel viewModel;
+
+  /// Automatisches Sichern von Trainings; null ohne Apple Health (andere
+  /// Plattformen, Tests).
+  final HealthWorkoutAutoExporter? workoutAutoExport;
 
   /// Automatischer Import von Tagesaktivität und Workouts; null ohne Apple
   /// Health (andere Plattformen, Tests).
@@ -42,6 +50,9 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   bool _importing = false;
   HealthActivityImportResult? _importResult;
 
+  /// Schalter „Trainings automatisch sichern“; null, solange er lädt.
+  bool? _autoExport;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -56,6 +67,49 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     widget.activityImport?.accessRequested.then((allowed) {
       if (mounted) setState(() => _importAllowed = allowed);
     }, onError: (Object _) {});
+    widget.workoutAutoExport?.setting.isEnabled().then((enabled) {
+      if (mounted) setState(() => _autoExport = enabled);
+    }, onError: (Object _) {});
+  }
+
+  /// Ein Schalter für Krafttraining und Cardio. Die Berechtigung fragt Gainer
+  /// erst nach dem nächsten beendeten Training, nicht hier.
+  Widget _workoutAutoExportSection(HealthWorkoutAutoExporter exporter) =>
+      GainerGroupedSection(
+        header: 'Trainings sichern',
+        footer:
+            'Beendete Krafttrainings und Cardio-Einheiten gehen von selbst '
+            'nach Apple Health, auch Änderungen und Löschungen. Gainer fragt '
+            'einmal nach dem nächsten beendeten Training.',
+        children: [
+          GainerListRow(
+            key: const ValueKey('health-workout-auto-export'),
+            title: 'Trainings automatisch sichern',
+            leadingIcon: CupertinoIcons.arrow_up_circle,
+            trailing: GainerSwitch(
+              value: _autoExport ?? true,
+              onChanged: _autoExport == null
+                  ? null
+                  : (value) => _setAutoExport(exporter, value),
+            ),
+          ),
+        ],
+      );
+
+  Future<void> _setAutoExport(
+    HealthWorkoutAutoExporter exporter,
+    bool enabled,
+  ) async {
+    final previous = _autoExport;
+    setState(() => _autoExport = enabled);
+    try {
+      await exporter.setting.setEnabled(enabled);
+    } on Object {
+      if (mounted) setState(() => _autoExport = previous);
+      return;
+    }
+    // Eingeschaltet: vorhandene Einheiten gleich nachziehen.
+    if (enabled) unawaited(exporter.run());
   }
 
   void _prepare(HealthReviewViewModel vm) =>
@@ -139,6 +193,10 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         children: [
           if (widget.activityImport case final importer?)
             ..._activityImportChildren(context, importer),
+          if (widget.workoutAutoExport case final exporter?) ...[
+            _workoutAutoExportSection(exporter),
+            const SizedBox(height: GainerSpacing.m),
+          ],
           _rangeSection(vm),
           ..._weightReviewChildren(context, vm, review),
           ..._statusChildren(context, vm),

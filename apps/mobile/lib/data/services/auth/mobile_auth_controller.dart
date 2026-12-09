@@ -22,6 +22,7 @@ import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/daily_activity_repository.dart';
 import '../../repositories/health/health_activity_importer.dart';
 import '../../repositories/health/health_review_coordinator.dart';
+import '../../repositories/health/health_workout_auto_exporter.dart';
 import '../../repositories/insights/insights_repository.dart';
 import '../../repositories/insights/observed_expenditure_source.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
@@ -132,6 +133,7 @@ class MobileAuthController extends ChangeNotifier
     HapticsPlatform? haptics,
     DictationPlatform? dictation,
     HealthActivityPlatform? healthActivity,
+    HealthWorkoutSyncPlatform? healthWorkoutSync,
     ExternalUrlPlatform? externalUrls,
     Future<LocalDatabase> Function(String accountId)? accountDatabaseFactory,
     Future<LocalDatabase> Function()? installationDatabaseFactory,
@@ -153,6 +155,12 @@ class MobileAuthController extends ChangeNotifier
            healthActivity ??
            (defaultTargetPlatform == TargetPlatform.iOS
                ? PigeonHealthActivityPlatform()
+               : null),
+       // Automatisches Sichern in Apple Health ebenso nur auf iOS.
+       healthWorkoutSync =
+           healthWorkoutSync ??
+           (defaultTargetPlatform == TargetPlatform.iOS
+               ? nativeFeatures ?? PigeonNativeFeaturesPlatform()
                : null),
        externalUrls = externalUrls ?? PigeonExternalUrlPlatform(),
        accountDatabaseFactory =
@@ -176,6 +184,9 @@ class MobileAuthController extends ChangeNotifier
 
   /// Automatischer Import aus Apple Health; null schaltet ihn ab.
   final HealthActivityPlatform? healthActivity;
+
+  /// Automatisches Sichern von Trainings in Apple Health; null schaltet es ab.
+  final HealthWorkoutSyncPlatform? healthWorkoutSync;
 
   /// Öffnet externe Seiten wie die Datenschutzerklärung.
   final ExternalUrlPlatform externalUrls;
@@ -769,6 +780,29 @@ class MobileAuthController extends ChangeNotifier
     );
   }
 
+  /// Automatisches Sichern von Trainings in Apple Health; null ohne Apple
+  /// Health. Die Auslöser nach dem Beenden hängen an Training und Cardio.
+  HealthWorkoutAutoExporter? _healthWorkoutExporter({
+    required LocalSyncStore store,
+    required HealthReviewCoordinator workouts,
+    required CardioHealthExporter cardioHealth,
+    required CardioRepository cardio,
+    required LocalDatabase installDb,
+    required bool Function() isActive,
+  }) {
+    final platform = healthWorkoutSync;
+    if (platform == null) return null;
+    return HealthWorkoutAutoExporter(
+      platform: platform,
+      store: store,
+      workouts: workouts,
+      cardio: cardioHealth,
+      setting: InstallationHealthWorkoutAutoExportSetting(installDb),
+      cardioChanges: cardio.changes,
+      isActive: isActive,
+    );
+  }
+
   /// Beobachteter Gesamtumsatz vom Server; offline keiner.
   static ObservedExpenditureSource? _observedExpenditure(
     ApiClient api, {
@@ -982,6 +1016,17 @@ class MobileAuthController extends ChangeNotifier
       isActive: () =>
           identical(account, nextScope) && _sessionGeneration == generation,
     );
+    final healthWorkoutExport = _healthWorkoutExporter(
+      store: store,
+      workouts: healthViewModel.coordinator,
+      cardioHealth: cardioHealth,
+      cardio: cardio,
+      installDb: installDb,
+      isActive: () =>
+          identical(account, nextScope) && _sessionGeneration == generation,
+    );
+    activeWorkout.onWorkoutFinished = healthWorkoutExport?.afterUserFinished;
+    cardioSession.onSessionFinished = healthWorkoutExport?.afterUserFinished;
     nextScope = AccountScope(
       session: session,
       generation: generation,
@@ -1007,6 +1052,7 @@ class MobileAuthController extends ChangeNotifier
       healthViewModel: healthViewModel,
       progressViewModel: progressViewModel,
       healthImport: healthImport,
+      healthWorkoutExport: healthWorkoutExport,
       trainingLiveActivity: TrainingLiveActivityCoordinator(
         activeWorkout: activeWorkout,
         platform: nativeFeatures,
@@ -1038,6 +1084,7 @@ class MobileAuthController extends ChangeNotifier
       nextScope.syncScheduler.start().whenComplete(() {
         if (identical(account, nextScope) && _sessionGeneration == generation) {
           nextScope.healthImport?.activate();
+          nextScope.healthWorkoutExport?.activate();
         }
       }),
     );
@@ -1312,6 +1359,7 @@ class AccountScope {
     required this.nativeLifecycle,
     required this.trainingLiveActivity,
     this.healthImport,
+    this.healthWorkoutExport,
   }) {
     _syncStatusTracker = SyncStatusTracker(store: store);
     syncStatusLoaded = _syncStatusTracker.load();
@@ -1374,6 +1422,10 @@ class AccountScope {
 
   /// Automatischer Import aus Apple Health; null ohne Apple Health.
   final HealthActivityImporter? healthImport;
+
+  /// Automatisches Sichern von Trainings in Apple Health; null ohne Apple
+  /// Health.
+  final HealthWorkoutAutoExporter? healthWorkoutExport;
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
   late final StreamSubscription<LocalMutation> _localCommitSubscription;
   late final SyncStatusTracker _syncStatusTracker;
@@ -1456,6 +1508,10 @@ class AccountScope {
     }.contains(report.state)) {
       // Gezogene Einheiten anderer Geräte: Listen wie das Tagebuch laden neu.
       if (report.pulledBatches > 0) cardio.notifyExternalChange();
+      // Serverbestätigte, geänderte oder gelöschte Trainings nach Apple Health.
+      if (report.pushed > 0 || report.pulledBatches > 0) {
+        unawaited(healthWorkoutExport?.run());
+      }
       await Future.wait([
         bodyViewModel.load(),
         nutritionViewModel.load(),
@@ -1471,6 +1527,7 @@ class AccountScope {
     _syncStatusTracker.dispose();
     await trainingLiveActivity.dispose();
     await healthImport?.dispose();
+    await healthWorkoutExport?.dispose();
     await cardioSession.close();
     cardioSession.dispose();
     activeWorkout.dispose();

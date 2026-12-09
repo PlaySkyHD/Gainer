@@ -423,6 +423,7 @@ class _MoreScreen extends StatelessWidget {
             (_) => HealthReviewScreen(
               viewModel: account.healthViewModel,
               activityImport: account.healthImport,
+              workoutAutoExport: account.healthWorkoutExport,
             ),
           ),
         ),
