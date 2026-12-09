@@ -587,17 +587,54 @@ class BodyRepository {
       probeId: probeId,
       localDate: localDate,
       weightKg: weightKg,
-      replaceExistingCheckIn: replaceExistingCheckIn,
+      replaces: (_, _) => replaceExistingCheckIn,
       sessionGuard: sessionGuard,
       attempt: 0,
     ),
   );
 
+  /// Automatische Übernahme einer Gewichtsmessung (`HealthWeightSync`) mit
+  /// demselben Ledger wie [importHealthWeight]. Ein Tag ohne Check-in bekommt
+  /// einen Check-in nur mit dem Gewicht. Ein vorhandener Check-in behält eine
+  /// Eingabe: Sein Gewicht wird nur ersetzt, wenn es selbst ein Health-Wert
+  /// des Tages ist, also eine fremde Messung des Tages
+  /// ([healthValuesOfDay], auf zwei Stellen gerundet wie auf dem Server) oder
+  /// eine früher übernommene Probe desselben Tages laut Ledger. Bleibt der
+  /// Check-in, auch bei gleichem Gewicht, meldet das Ergebnis
+  /// [HealthCheckInCommitStatus.dayConflict] und es wird nichts geschrieben.
+  Future<HealthCheckInCommitResult> autoImportHealthWeight({
+    required String probeId,
+    required String localDate,
+    required double weightKg,
+    required Set<double> healthValuesOfDay,
+    required bool Function() sessionGuard,
+  }) => _serializedCheckIn(
+    () => _importHealthWeight(
+      probeId: probeId,
+      localDate: localDate,
+      weightKg: weightKg,
+      replaces: (stored, probes) {
+        final kept = healthWeightKey(stored);
+        if (kept == healthWeightKey(weightKg)) return false;
+        return healthValuesOfDay.contains(kept) ||
+            _importedOnDay(probes, localDate, kept);
+      },
+      sessionGuard: sessionGuard,
+      attempt: 0,
+    ),
+  );
+
+  /// Gewicht auf zwei Nachkommastellen, wie der Server es speichert; damit
+  /// vergleicht die automatische Übernahme gespeicherte und gemessene Werte.
+  static double healthWeightKey(double kilograms) =>
+      (kilograms * 100).roundToDouble() / 100;
+
   Future<HealthCheckInCommitResult> _importHealthWeight({
     required String probeId,
     required String localDate,
     required double weightKg,
-    required bool replaceExistingCheckIn,
+    required bool Function(double storedWeightKg, Map<String, dynamic> probes)
+    replaces,
     required bool Function() sessionGuard,
     required int attempt,
   }) async {
@@ -631,7 +668,8 @@ class BodyRepository {
       await store.readAggregates(_dailyCheckInType),
       localDate,
     );
-    if (existing != null && !replaceExistingCheckIn) {
+    if (existing != null &&
+        !replaces(_storedWeight(existing.workingCopy), probes)) {
       return HealthCheckInCommitResult(
         HealthCheckInCommitStatus.dayConflict,
         checkInId: existing.aggregateId,
@@ -660,6 +698,7 @@ class BodyRepository {
     probes[probeId] = {
       'localDate': localDate,
       'checkInId': id,
+      'weightKg': healthWeightKey(weightKg),
       'importedAtUtc': now.toIso8601String(),
     };
     try {
@@ -692,7 +731,7 @@ class BodyRepository {
           probeId: probeId,
           localDate: localDate,
           weightKg: weightKg,
-          replaceExistingCheckIn: replaceExistingCheckIn,
+          replaces: replaces,
           sessionGuard: sessionGuard,
           attempt: attempt + 1,
         );
@@ -811,6 +850,27 @@ Map<String, dynamic> _healthProbes(Object? rawLedger) {
       ? Map<String, dynamic>.from(ledger['probes'] as Map<String, dynamic>)
       : <String, dynamic>{};
 }
+
+/// Gespeichertes Gewicht eines Check-ins; NaN, falls es fehlt (gilt dann
+/// nicht als Health-Wert).
+double _storedWeight(Object? workingCopy) {
+  final weight = workingCopy is Map ? workingCopy['weightKg'] : null;
+  return weight is num ? weight.toDouble() : double.nan;
+}
+
+/// Ob das Ledger für [localDate] eine übernommene Probe mit [weightKg]
+/// (gerundet) kennt. Einträge vor dieser Änderung tragen kein Gewicht.
+bool _importedOnDay(
+  Map<String, dynamic> probes,
+  String localDate,
+  double weightKg,
+) => probes.values.any(
+  (entry) =>
+      entry is Map &&
+      entry['localDate'] == localDate &&
+      entry['weightKg'] is num &&
+      (entry['weightKg'] as num).toDouble() == weightKg,
+);
 
 /// Nur der Ledger-Konflikt: Ein geänderter Check-in
 /// ([LocalResourceChangedException]) wird von [_serializedCheckIn] wiederholt,

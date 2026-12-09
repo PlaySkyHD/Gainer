@@ -22,6 +22,7 @@ import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/daily_activity_repository.dart';
 import '../../repositories/health/health_activity_importer.dart';
 import '../../repositories/health/health_review_coordinator.dart';
+import '../../repositories/health/health_weight_sync.dart';
 import '../../repositories/health/health_workout_auto_exporter.dart';
 import '../../repositories/insights/insights_repository.dart';
 import '../../repositories/insights/observed_expenditure_source.dart';
@@ -965,13 +966,27 @@ class MobileAuthController extends ChangeNotifier
       personalData: personalData,
       observed: _observedExpenditure(api, online: online),
     );
+    final weightReadRequested = InstallationHealthImportAuthorizationFlag(
+      installDb,
+      key: InstallationHealthImportAuthorizationFlag.weightReadKey,
+    );
+    final healthWeight = HealthWeightSync(
+      platform: health,
+      body: body,
+      authorizationFlag: weightReadRequested,
+      setting: InstallationHealthWeightAutoImportSetting(installDb),
+      isActive: () =>
+          identical(account, nextScope) && _sessionGeneration == generation,
+    );
     final bodyViewModel = BodyViewModel(
       body,
       trainingPreferences: training.preferences,
       health: CheckInHealthCoordinator(
         platform: health,
         accountId: session.userId,
+        weightReadRequested: weightReadRequested,
       ),
+      weightSync: healthWeight,
       energyCalculator: energyCalculator,
     );
     final nutritionViewModel = NutritionViewModel(
@@ -993,6 +1008,7 @@ class MobileAuthController extends ChangeNotifier
         bodyRepository: body,
         platform: health,
         accountId: session.userId,
+        weightReadRequested: weightReadRequested,
         currentSessionIdentity: () {
           if (!identical(account, nextScope) ||
               _sessionGeneration != generation) {
@@ -1053,6 +1069,7 @@ class MobileAuthController extends ChangeNotifier
       progressViewModel: progressViewModel,
       healthImport: healthImport,
       healthWorkoutExport: healthWorkoutExport,
+      healthWeight: healthWeight,
       trainingLiveActivity: TrainingLiveActivityCoordinator(
         activeWorkout: activeWorkout,
         platform: nativeFeatures,
@@ -1085,6 +1102,7 @@ class MobileAuthController extends ChangeNotifier
         if (identical(account, nextScope) && _sessionGeneration == generation) {
           nextScope.healthImport?.activate();
           nextScope.healthWorkoutExport?.activate();
+          nextScope.healthWeight?.activate();
         }
       }),
     );
@@ -1360,6 +1378,7 @@ class AccountScope {
     required this.trainingLiveActivity,
     this.healthImport,
     this.healthWorkoutExport,
+    this.healthWeight,
   }) {
     _syncStatusTracker = SyncStatusTracker(store: store);
     syncStatusLoaded = _syncStatusTracker.load();
@@ -1426,6 +1445,9 @@ class AccountScope {
   /// Automatisches Sichern von Trainings in Apple Health; null ohne Apple
   /// Health.
   final HealthWorkoutAutoExporter? healthWorkoutExport;
+
+  /// Automatische Übernahme des Gewichts aus Apple Health.
+  final HealthWeightSync? healthWeight;
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
   late final StreamSubscription<LocalMutation> _localCommitSubscription;
   late final SyncStatusTracker _syncStatusTracker;
@@ -1528,6 +1550,7 @@ class AccountScope {
     await trainingLiveActivity.dispose();
     await healthImport?.dispose();
     await healthWorkoutExport?.dispose();
+    await healthWeight?.dispose();
     await cardioSession.close();
     cardioSession.dispose();
     activeWorkout.dispose();

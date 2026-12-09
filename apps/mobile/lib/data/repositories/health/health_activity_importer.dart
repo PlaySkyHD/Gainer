@@ -22,14 +22,23 @@ abstract interface class HealthImportAuthorizationFlag {
 }
 
 /// Merker in den Installations-Metadaten: einmal je Installation, nicht je
-/// Konto, weil HealthKit-Rechte zur App gehören.
+/// Konto, weil HealthKit-Rechte zur App gehören. Standard ist der Merker des
+/// Aktivitätsimports; die Gewichtsübernahme nutzt [weightReadKey].
 class InstallationHealthImportAuthorizationFlag
     implements HealthImportAuthorizationFlag {
-  InstallationHealthImportAuthorizationFlag(this.database);
+  InstallationHealthImportAuthorizationFlag(
+    this.database, {
+    this.key = activityKey,
+  });
 
-  static const key = 'health-activity-import-authorization-requested';
+  static const activityKey = 'health-activity-import-authorization-requested';
+
+  /// Der Gewicht-Lesezugriff wurde nach einer Nutzeraktion angefragt
+  /// (Check-in, manueller Gewichtsimport, Schalter der Gewichtsübernahme).
+  static const weightReadKey = 'health-weight-read-authorization-requested';
 
   final LocalDatabase database;
+  final String key;
 
   @override
   Future<bool> wasRequested() async {
