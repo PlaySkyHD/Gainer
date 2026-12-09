@@ -540,6 +540,13 @@ final class NativeHealthKit {
     }
   }
 
+  /// Ob der Cardio-Dialog noch etwas fragen würde, etwa Puls, wenn das Workout schon über den
+  /// Krafttraining-Export erlaubt ist. Zeigt nie einen Dialog.
+  func workoutSyncAuthorizationPending() async throws -> Bool {
+    guard isAvailable(), let share = Self.cardioShareTypes() else { return false }
+    return try await store.statusForAuthorizationRequest(toShare: share, read: []) == .shouldRequest
+  }
+
   /// Löscht Gainers eigene Workouts mit dieser Kennung samt zugeordneten Proben (Puls, Distanz,
   /// Energie). HealthKit lässt eine App nur selbst gespeicherte Objekte löschen; mit Teilen-Recht
   /// findet die Abfrage sie auch ohne Leserecht. `false`, wenn kein Workout (mehr) existiert.
@@ -626,15 +633,19 @@ final class NativeHealthKit {
   /// Eigener Dialog für Cardio: Workout (alle Sportarten), Puls, Distanz (Rad, Gehen/Laufen) und
   /// aktive Energie schreiben.
   func requestCardioWriteAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    guard isAvailable(),
-      let heartRate = HKObjectType.quantityType(forIdentifier: .heartRate),
+    guard isAvailable(), let share = Self.cardioShareTypes() else { throw NativeHealthKitError.unavailable }
+    try await store.requestAuthorization(toShare: share, read: [])
+    return .requestCompleted
+  }
+
+  /// Dieselben Typen für Dialog und Status, damit beide nie auseinanderlaufen.
+  private static func cardioShareTypes() -> Set<HKSampleType>? {
+    guard let heartRate = HKObjectType.quantityType(forIdentifier: .heartRate),
       let cycling = HKObjectType.quantityType(forIdentifier: .distanceCycling),
       let walkingRunning = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning),
       let energy = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)
-    else { throw NativeHealthKitError.unavailable }
-    let share: Set<HKSampleType> = [HKObjectType.workoutType(), heartRate, cycling, walkingRunning, energy]
-    try await store.requestAuthorization(toShare: share, read: [])
-    return .requestCompleted
+    else { return nil }
+    return [HKObjectType.workoutType(), heartRate, cycling, walkingRunning, energy]
   }
 
   /// Workout-Art je Sportart der Cardio-Einheit (Wire-Name aus dem Sync-Vertrag). `distance` ist der

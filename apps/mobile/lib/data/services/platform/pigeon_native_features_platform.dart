@@ -514,6 +514,10 @@ class PigeonNativeFeaturesPlatform
       _api.requestCardioWriteAuthorization();
 
   @override
+  Future<bool> workoutSyncAuthorizationPending() =>
+      _api.workoutSyncAuthorizationPending();
+
+  @override
   Future<bool> deleteExportedWorkout(String syncIdentifier) =>
       _api.deleteExportedWorkout(syncIdentifier);
 

@@ -619,6 +619,11 @@ abstract interface class HealthWorkoutSyncPlatform {
   /// Liest das Schreibrecht für Workouts; zeigt nie einen Dialog.
   Future<HealthWorkoutWriteAccess> workoutWriteAccess();
 
+  /// Ob [requestWorkoutSyncAuthorization] noch etwas zu fragen hätte, etwa
+  /// Puls, wenn das Workout schon über den Krafttraining-Export erlaubt ist.
+  /// Zeigt nie einen Dialog.
+  Future<bool> workoutSyncAuthorizationPending();
+
   /// Ein Systemdialog für Workout, Puls, Distanz und Energie. Nur nach einer
   /// Nutzeraktion aufrufen.
   Future<void> requestWorkoutSyncAuthorization();

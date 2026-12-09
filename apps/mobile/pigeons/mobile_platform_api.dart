@@ -624,6 +624,12 @@ abstract class MobilePlatformApi {
   @async
   PlatformWorkoutWriteAccess workoutWriteAccess();
 
+  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
+  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
+  /// Dialog.
+  @async
+  bool workoutSyncAuthorizationPending();
+
   /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
   /// Proben. `false`, wenn Apple Health keines (mehr) hat.
   @async

@@ -2752,6 +2752,27 @@ class MobilePlatformApi {
     return pigeonVar_replyValue! as PlatformWorkoutWriteAccess;
   }
 
+  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
+  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
+  /// Dialog.
+  Future<bool> workoutSyncAuthorizationPending() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutSyncAuthorizationPending$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
   /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
   /// Proben. `false`, wenn Apple Health keines (mehr) hat.
   Future<bool> deleteExportedWorkout(String syncIdentifier) async {

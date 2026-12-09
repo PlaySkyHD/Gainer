@@ -40,6 +40,10 @@ class _SyncPlatform implements HealthWorkoutSyncPlatform {
   }
 
   @override
+  Future<bool> workoutSyncAuthorizationPending() async =>
+      access == HealthWorkoutWriteAccess.notDetermined;
+
+  @override
   Future<void> requestWorkoutSyncAuthorization() async => requests++;
 
   @override

@@ -1546,6 +1546,10 @@ protocol MobilePlatformApi {
   func exportCardioSession(export: PlatformCardioExport) async throws -> PlatformWorkoutExportResult
   /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
   func workoutWriteAccess() async throws -> PlatformWorkoutWriteAccess
+  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
+  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
+  /// Dialog.
+  func workoutSyncAuthorizationPending() async throws -> Bool
   /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
   /// Proben. `false`, wenn Apple Health keines (mehr) hat.
   func deleteExportedWorkout(syncIdentifier: String) async throws -> Bool
@@ -2501,6 +2505,24 @@ class MobilePlatformApiSetup {
       }
     } else {
       workoutWriteAccessChannel.setMessageHandler(nil)
+    }
+    /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
+    /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
+    /// Dialog.
+    let workoutSyncAuthorizationPendingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutSyncAuthorizationPending\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      workoutSyncAuthorizationPendingChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.workoutSyncAuthorizationPending()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      workoutSyncAuthorizationPendingChannel.setMessageHandler(nil)
     }
     /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
     /// Proben. `false`, wenn Apple Health keines (mehr) hat.

@@ -136,8 +136,10 @@ class HealthWorkoutAutoExporter {
   }
 
   /// Nach dem Beenden eines Trainings oder einer Cardio-Einheit (Nutzeraktion):
-  /// Ist das Workout-Schreibrecht unbestimmt, fragt Gainer einmal mit einem
-  /// Systemdialog, danach gleicht es ab. Wirft nie.
+  /// Ist das Workout-Schreibrecht oder eines für Puls, Distanz und Energie noch
+  /// unbestimmt, fragt Gainer einmal mit einem Systemdialog, danach gleicht es
+  /// ab. Ein schon über den Krafttraining-Export erlaubtes Workout reicht nicht,
+  /// sonst landete Cardio dauerhaft ohne Puls in Apple Health. Wirft nie.
   Future<void> afterUserFinished() async {
     if (!_canRun) return;
     try {
@@ -161,13 +163,15 @@ class HealthWorkoutAutoExporter {
     }
   }
 
-  /// Zwei schnell beendete Einheiten teilen sich einen Dialog.
+  /// Zwei schnell beendete Einheiten teilen sich einen Dialog. Ein verweigertes
+  /// Workout fragt nicht nach seinen Proben.
   Future<void> _requestIfUndetermined() {
     final pending = _requesting;
     if (pending != null) return pending;
     final next = () async {
       final access = await platform.workoutWriteAccess();
-      if (access != HealthWorkoutWriteAccess.notDetermined || !_canRun) return;
+      if (access == HealthWorkoutWriteAccess.denied || !_canRun) return;
+      if (!await platform.workoutSyncAuthorizationPending() || !_canRun) return;
       await platform.requestWorkoutSyncAuthorization();
     }();
     _requesting = next;

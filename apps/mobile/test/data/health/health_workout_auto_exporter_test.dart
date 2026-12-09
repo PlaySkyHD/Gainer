@@ -75,6 +75,10 @@ class _CardioHealth implements CardioHealthPlatform {
 /// Schreibrecht, Anfrage und Löschen. Eine Anfrage entscheidet das Recht.
 class _SyncPlatform implements HealthWorkoutSyncPlatform {
   var access = HealthWorkoutWriteAccess.authorized;
+
+  /// Puls, Distanz oder Energie noch unbestimmt, obwohl das Workout schon
+  /// entschieden ist.
+  var samplesUndetermined = false;
   var accessReads = 0;
   var requests = 0;
   final deleted = <String>[];
@@ -88,10 +92,17 @@ class _SyncPlatform implements HealthWorkoutSyncPlatform {
   }
 
   @override
+  Future<bool> workoutSyncAuthorizationPending() async =>
+      access == HealthWorkoutWriteAccess.notDetermined || samplesUndetermined;
+
+  @override
   Future<void> requestWorkoutSyncAuthorization() async {
     requests++;
     await requestGate?.future;
-    access = HealthWorkoutWriteAccess.authorized;
+    if (access == HealthWorkoutWriteAccess.notDetermined) {
+      access = HealthWorkoutWriteAccess.authorized;
+    }
+    samplesUndetermined = false;
   }
 
   @override
@@ -573,6 +584,34 @@ void main() {
       expect(platform.requests, 1);
     });
 
+    test('an allowed workout with undetermined heart rate asks once after '
+        'finishing, so cardio keeps its pulse', () async {
+      // Das Workout ist schon über den Krafttraining-Export erlaubt, Puls,
+      // Distanz und Energie aber noch nie gefragt.
+      platform.samplesUndetermined = true;
+
+      exporter.activate();
+      await exporter.run();
+      expect(platform.requests, 0);
+
+      await exporter.afterUserFinished();
+      expect(platform.requests, 1);
+      expect(platform.samplesUndetermined, isFalse);
+
+      await exporter.afterUserFinished();
+      expect(platform.requests, 1);
+    });
+
+    test('a denied workout is not asked again for its samples', () async {
+      platform
+        ..access = HealthWorkoutWriteAccess.denied
+        ..samplesUndetermined = true;
+
+      await exporter.afterUserFinished();
+
+      expect(platform.requests, 0);
+    });
+
     test(
       'a denied permission is never asked again and exports nothing',
       () async {
@@ -677,6 +716,10 @@ void main() {
 class _ThrowingSyncPlatform implements HealthWorkoutSyncPlatform {
   @override
   Future<HealthWorkoutWriteAccess> workoutWriteAccess() =>
+      Future.error(StateError('kanal'));
+
+  @override
+  Future<bool> workoutSyncAuthorizationPending() =>
       Future.error(StateError('kanal'));
 
   @override

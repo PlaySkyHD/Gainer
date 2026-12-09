@@ -23,6 +23,7 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
   PlatformWorkoutWriteAccess workoutAccess =
       PlatformWorkoutWriteAccess.notDetermined;
   int cardioWriteRequests = 0;
+  bool syncAuthorizationPending = false;
   final List<String> deletedWorkouts = [];
   List<PlatformBodyMassSample> bodyMassSamples = [];
   int checkInRequests = 0;
@@ -164,6 +165,10 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
   @override
   Future<PlatformWorkoutWriteAccess> workoutWriteAccess() async =>
       workoutAccess;
+
+  @override
+  Future<bool> workoutSyncAuthorizationPending() async =>
+      syncAuthorizationPending;
 
   @override
   Future<PlatformAuthorizationRequestResult>
@@ -549,6 +554,10 @@ void main() {
     ]) {
       api.workoutAccess = native;
       expect(await platform.workoutWriteAccess(), port);
+    }
+    for (final pending in [true, false]) {
+      api.syncAuthorizationPending = pending;
+      expect(await platform.workoutSyncAuthorizationPending(), pending);
     }
     await platform.requestWorkoutSyncAuthorization();
     expect(api.cardioWriteRequests, 1);
