@@ -3,6 +3,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../services/platform/platform_ports.dart';
 import '../body/body_repository.dart';
 import '../sync/local_sync_store.dart';
+import 'health_activity_importer.dart' show HealthImportAuthorizationFlag;
 
 enum HealthImportReviewStatus { imported, duplicate, dayConflict, skipped }
 
@@ -60,8 +61,13 @@ class HealthReviewCoordinator {
     required this.platform,
     required this.accountId,
     required this.currentSessionIdentity,
+    this.weightReadRequested,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
+
+  /// Merkt die Anfrage des Gewicht-Lesezugriffs; danach darf
+  /// `HealthWeightSync` automatisch übernehmen.
+  final HealthImportAuthorizationFlag? weightReadRequested;
 
   final LocalSyncStore store;
   final BodyRepository bodyRepository;
@@ -93,6 +99,11 @@ class HealthReviewCoordinator {
       throw StateError('Apple Health ist auf diesem Gerät nicht verfügbar.');
     }
     await platform.requestBodyMassReadAuthorization();
+    try {
+      await weightReadRequested?.markRequested();
+    } on Object {
+      // Ohne Merker bleibt nur die automatische Übernahme aus.
+    }
     _requireActiveSession(session);
     final from = _localMidnight(fromLocalDate).toUtc();
     final dayEnd = _localMidnight(_addDays(toLocalDate, 1)).toUtc();
