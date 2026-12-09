@@ -6,6 +6,7 @@ import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
+import '../../../data/repositories/health/health_weight_sync.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/profile/personal_data.dart';
@@ -55,6 +56,7 @@ class CalendarScreen extends StatefulWidget {
     this.onOpenCheckInDay,
     this.steps,
     this.bodyComposition,
+    this.weightSync,
     this.body,
     this.visibility,
     this.isVisible,
@@ -94,6 +96,11 @@ class CalendarScreen extends StatefulWidget {
 
   /// Körperfett und fettfreie Masse aus Apple Health, in die Check-ins übernommen.
   final HealthBodyCompositionSync? bodyComposition;
+
+  /// Gewicht aus Apple Health, automatisch in die Check-ins übernommen. Läuft
+  /// beim Laden mit; jede Übernahme (auch beim Öffnen der App) lädt die Tage
+  /// neu.
+  final HealthWeightSync? weightSync;
 
   /// Lokale Körperdaten für das aktive Ziel im Gewichtsverlauf von heute.
   /// Ohne Wert gilt das Repository der Apple-Health-Abgleiche, das in der
@@ -182,6 +189,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     super.initState();
     widget.visibility?.addListener(_onVisibility);
     widget.refresh?.addListener(_onRefresh);
+    widget.weightSync?.changes.addListener(_onWeightImported);
     _lifecycle = AppLifecycleListener(onHide: _onHide, onResume: _onResume);
     _wasVisible = _visible;
     _scheduleMidnight();
@@ -208,12 +216,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
       oldWidget.refresh?.removeListener(_onRefresh);
       widget.refresh?.addListener(_onRefresh);
     }
+    if (!identical(oldWidget.weightSync, widget.weightSync)) {
+      oldWidget.weightSync?.changes.removeListener(_onWeightImported);
+      widget.weightSync?.changes.addListener(_onWeightImported);
+    }
   }
 
   @override
   void dispose() {
     widget.visibility?.removeListener(_onVisibility);
     widget.refresh?.removeListener(_onRefresh);
+    widget.weightSync?.changes.removeListener(_onWeightImported);
     _lifecycle.dispose();
     _midnight?.cancel();
     _viewModel.dispose();
@@ -229,6 +242,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (widget.overview case final overview?) overview.load(),
     _refreshSteps(),
     _refreshBodyComposition(),
+    ?widget.weightSync?.run(),
     _refreshGoal(),
     ?_weekReview?.load(),
   ]);
@@ -263,6 +277,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final sync = widget.bodyComposition;
     if (sync == null) return;
     if (await sync.syncRecent() > 0 && mounted) await _viewModel.load();
+  }
+
+  /// Neue Gewichte aus Apple Health: nur die Tage neu laden, ohne erneuten
+  /// Abgleich.
+  void _onWeightImported() {
+    if (mounted) unawaited(_viewModel.load());
   }
 
   /// Zeigt einen angefragten Tag erst nach dem nächsten Bild. Ein Tab-Wechsel
