@@ -199,9 +199,11 @@ final class WatchHeartRateSourceTests: XCTestCase {
     let message = GainerWatchMessage.heartRate(64, at: at)
     let data = try XCTUnwrap(GainerWatchWire.encodeData(message))
     XCTAssertEqual(GainerWatchWire.decodeData(GainerWatchMessage.self, from: data), message)
-    // WatchConnectivity transportiert dieselben Bytes unter dem Payload-Schlüssel.
+    // WatchConnectivity transportiert dasselbe JSON unter dem Payload-Schlüssel. Die
+    // Schlüsselreihenfolge von JSONEncoder ist nicht fest, daher dekodiert vergleichen.
     let payload = try XCTUnwrap(GainerWatchWire.encode(message))
-    XCTAssertEqual(payload[GainerWatchWire.payloadKey] as? Data, data)
+    let wrapped = try XCTUnwrap(payload[GainerWatchWire.payloadKey] as? Data)
+    XCTAssertEqual(GainerWatchWire.decodeData(GainerWatchMessage.self, from: wrapped), message)
     XCTAssertNil(GainerWatchWire.decodeData(GainerWatchMessage.self, from: Data("{".utf8)))
   }
 
