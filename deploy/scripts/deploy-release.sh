@@ -38,14 +38,21 @@ rollback() {
 }
 trap rollback ERR
 
-# Tags of the GAINER_*_IMAGE lines in an env file. Strips quotes, a carriage return and a digest, as
-# Compose reads such values.
+# Tags of the GAINER_*_IMAGE lines in an env file. Reads the value as Compose does: a quoted value
+# up to its closing quote, an unquoted one up to the first blank (so an inline comment is ignored).
+# A digest is dropped.
 image_tags_in() {
-    local value
+    local value quote
     while IFS= read -r value; do
         value="${value%$'\r'}"
-        value="${value//\"/}"
-        value="${value//\'/}"
+        value="${value#"${value%%[![:space:]]*}"}"
+        quote="${value:0:1}"
+        if [[ "${quote}" == '"' || "${quote}" == "'" ]]; then
+            value="${value:1}"
+            value="${value%%"${quote}"*}"
+        else
+            value="${value%%[[:space:]]*}"
+        fi
         value="${value%%@*}"
         [[ "${value##*/}" == *:* ]] && printf '%s\n' "${value##*:}"
     done < <(sed -n 's/^GAINER_[A-Z_]*_IMAGE=//p' "$1" 2>/dev/null)

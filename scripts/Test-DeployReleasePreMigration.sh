@@ -148,6 +148,12 @@ run_case keep-env-tag 0 0 'GAINER_BACKUP_IMAGE="ghcr.io/example/gainer-backup:lo
 [[ "${case_exit}" == 0 ]] || fail "keep-env-tag: exit ${case_exit}, expected 0."
 [[ "$(removed_images)" == "${older_removed}" ]] || fail "keep-env-tag: removed $(removed_images | tr '\n' ' ')"
 
+# An inline comment after the value does not hide the tag either.
+run_case keep-env-tag-comment 0 0 'GAINER_BACKUP_IMAGE=ghcr.io/example/gainer-backup:local-old # previous release'
+[[ "${case_exit}" == 0 ]] || fail "keep-env-tag-comment: exit ${case_exit}, expected 0."
+[[ "$(removed_images)" == "${older_removed}" ]] \
+    || fail "keep-env-tag-comment: removed $(removed_images | tr '\n' ' ')"
+
 # A failing removal warns but keeps the deployment successful.
 rm_exit=1 run_case cleanup-fails 0 0 ""
 [[ "${case_exit}" == 0 ]] || fail "cleanup-fails: exit ${case_exit}, expected 0."
