@@ -3,6 +3,8 @@ import HealthKit
 
 /// Workout-Sitzung der Uhr nur für den Live-Puls. Das Workout wird am Ende verworfen
 /// (`discardWorkout`), damit Apple Health kein zweites Workout neben dem der iPhone-App bekommt.
+/// Die Sitzung wird aufs iPhone gespiegelt: Darüber kommen Puls und Befehle auch bei
+/// ausgeschaltetem Display an. Ohne Spiegelung bleibt WatchConnectivity der Weg.
 @MainActor
 final class WatchWorkoutManager: NSObject, ObservableObject {
   static let shared = WatchWorkoutManager()
@@ -11,10 +13,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
   @Published private(set) var heartRateAt: Date?
   @Published private(set) var isRunning = false
   @Published private(set) var startedAt: Date?
+  /// True, solange die gespiegelte Sitzung zuletzt Daten zustellen konnte.
+  @Published private(set) var isMirrored = false
 
   private let healthStore = HKHealthStore()
   private var session: HKWorkoutSession?
   private var builder: HKLiveWorkoutBuilder?
+  /// Die Spiegelung wurde für die laufende Sitzung gestartet.
+  private var mirroringStarted = false
 
   private static let heartRateType = HKQuantityType(.heartRate)
   nonisolated private static let bpmUnit = HKUnit.count().unitDivided(by: .minute())
@@ -34,7 +40,10 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
   func recover() {
     healthStore.recoverActiveWorkoutSession { [weak self] session, _ in
       guard let session else { return }
-      Task { @MainActor in self?.attach(session, startDate: session.startDate ?? Date()) }
+      Task { @MainActor in
+        self?.attach(session, startDate: session.startDate ?? Date())
+        self?.startMirroring(session)
+      }
     }
   }
 
@@ -54,6 +63,7 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
       session.startActivity(with: start)
       let builder = self.builder
       Task { try? await builder?.beginCollection(at: start) }
+      startMirroring(session)
     } catch {
       reset()
     }
@@ -71,9 +81,42 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     isRunning = true
   }
 
+  /// Spiegelt die Sitzung aufs iPhone; scheitert das, bleibt WatchConnectivity.
+  private func startMirroring(_ session: HKWorkoutSession) {
+    let id = ObjectIdentifier(session)
+    session.startMirroringToCompanionDevice { [weak self] success, _ in
+      guard success else { return }
+      Task { @MainActor in
+        guard let self, let current = self.session, ObjectIdentifier(current) == id else { return }
+        self.mirroringStarted = true
+        self.setMirrored(true)
+      }
+    }
+  }
+
+  /// Sendet über die gespiegelte Sitzung; false ohne Spiegelung oder wenn das Senden scheitert.
+  func sendToPhone(_ data: Data) async -> Bool {
+    guard let session, mirroringStarted else { return false }
+    let delivered = await withCheckedContinuation { continuation in
+      session.sendToRemoteWorkoutSession(data: data) { success, _ in
+        continuation.resume(returning: success)
+      }
+    }
+    if session === self.session { setMirrored(delivered) }
+    return delivered
+  }
+
+  private func setMirrored(_ mirrored: Bool) {
+    guard isMirrored != mirrored else { return }
+    isMirrored = mirrored
+    WatchPhoneLink.shared.mirroringChanged(mirrored)
+  }
+
   private func reset() {
     session = nil
     builder = nil
+    mirroringStarted = false
+    setMirrored(false)
     isRunning = false
     startedAt = nil
     heartRate = nil
@@ -85,6 +128,12 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     heartRate = bpm
     heartRateAt = date
     WatchPhoneLink.shared.send(.heartRate(bpm, at: date))
+  }
+
+  fileprivate func mirroringDisconnected(_ disconnected: HKWorkoutSession) {
+    guard disconnected === session else { return }
+    // HealthKit verbindet selbst neu; der nächste erfolgreiche Versand meldet es zurück.
+    setMirrored(false)
   }
 
   fileprivate func sessionFailed(_ failed: HKWorkoutSession) {
@@ -117,6 +166,13 @@ extension WatchWorkoutManager: HKWorkoutSessionDelegate {
 
   nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError _: Error) {
     Task { @MainActor in self.sessionFailed(workoutSession) }
+  }
+
+  nonisolated func workoutSession(
+    _ workoutSession: HKWorkoutSession,
+    didDisconnectFromRemoteDeviceWithError _: Error?
+  ) {
+    Task { @MainActor in self.mirroringDisconnected(workoutSession) }
   }
 }
 

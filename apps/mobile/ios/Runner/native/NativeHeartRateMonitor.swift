@@ -86,8 +86,11 @@ final class NativeHeartRateMonitor {
   /// Pseudo-Quelle der Apple Watch: kein Bluetooth, Werte kommen über WatchConnectivity.
   nonisolated static let watchSensorId = "apple-watch"
   nonisolated static let watchSensorName = "Apple Watch"
-  /// Ein Watch-Wert gilt so lange als aktuell; danach ist die Quelle nicht verbunden.
-  nonisolated static let watchFreshSeconds: TimeInterval = 10
+  /// So alt darf ein Watch-Wert beim Empfang höchstens sein. Mit ausgeschaltetem Display
+  /// liefert die Uhr Werte verzögert oder gebündelt.
+  nonisolated static let watchMaxDelaySeconds: TimeInterval = 60
+  /// So lange nach dem letzten Empfang gilt die Uhr als verbunden.
+  nonisolated static let watchConnectedSeconds: TimeInterval = 15
 
   private struct ScanEntry {
     var name: String
@@ -122,6 +125,8 @@ final class NativeHeartRateMonitor {
   private var batteryPercent: Int?
   private var latestBpm: Int?
   private var latestAtMilliseconds: Int64?
+  /// Empfangszeit des letzten angenommenen Watch-Werts; bestimmt den Verbindungszustand.
+  private var lastWatchReceiveAt: Date?
 
   private var monitoring: ActiveMonitoring?
   private var tickTimer: Timer?
@@ -225,6 +230,7 @@ final class NativeHeartRateMonitor {
       hasConnected = false
       latestBpm = nil
       latestAtMilliseconds = nil
+      lastWatchReceiveAt = nil
     }
     targetSensorId = uuid.uuidString
     defaults.set(uuid.uuidString, forKey: Self.storedSensorKey)
@@ -245,6 +251,7 @@ final class NativeHeartRateMonitor {
     batteryPercent = nil
     latestBpm = nil
     latestAtMilliseconds = nil
+    lastWatchReceiveAt = nil
   }
 
   /// Startet Puffer und Alarm und ersetzt eine laufende Überwachung.
@@ -335,23 +342,24 @@ final class NativeHeartRateMonitor {
   // MARK: - Apple Watch
 
   /// Pulswert der Uhr; läuft durch dieselbe Verarbeitung wie ein Gurtwert, ohne RR.
-  /// Verworfen, wenn die Uhr nicht die gemerkte Quelle ist oder der Wert veraltet ist.
+  /// Verworfen, wenn die Uhr nicht die gemerkte Quelle ist oder der Wert älter als
+  /// `watchMaxDelaySeconds` ist.
   func receiveWatchHeartRate(bpm: Int, at time: Date, now: Date = Date()) {
     guard isWatchSource, (25...250).contains(bpm) else { return }
     // Uhrzeiten von Uhr und iPhone weichen leicht ab: nie in der Zukunft, nie rückwärts.
     let at = min(time, now)
-    guard now.timeIntervalSince(at) <= Self.watchFreshSeconds else { return }
+    guard now.timeIntervalSince(at) <= Self.watchMaxDelaySeconds else { return }
     if let latestAtMilliseconds, Self.milliseconds(at) <= latestAtMilliseconds { return }
     hasConnected = true
+    lastWatchReceiveAt = now
     handle(HeartRateMeasurement(bpm: bpm, rrIntervalsMs: []), at: at)
   }
 
-  /// `connected`, solange der letzte Watch-Wert aktuell ist; mit Überwachung sonst
-  /// `connecting` (noch kein Wert) oder `reconnecting`, ohne Überwachung `idle`.
+  /// `connected`, solange der letzte Watch-Wert vor höchstens `watchConnectedSeconds`
+  /// empfangen wurde; mit Überwachung sonst `connecting` (noch kein Wert) oder
+  /// `reconnecting`, ohne Überwachung `idle`.
   func watchConnectionState(now: Date) -> String {
-    if let latestAtMilliseconds,
-      now.timeIntervalSince1970 * 1000 - Double(latestAtMilliseconds) <= Self.watchFreshSeconds * 1000
-    {
+    if let lastWatchReceiveAt, now.timeIntervalSince(lastWatchReceiveAt) <= Self.watchConnectedSeconds {
       return "connected"
     }
     guard monitoring != nil else { return "idle" }
@@ -374,6 +382,7 @@ final class NativeHeartRateMonitor {
     batteryPercent = nil
     latestBpm = nil
     latestAtMilliseconds = nil
+    lastWatchReceiveAt = nil
     connectionState = "idle"
     targetSensorId = Self.watchSensorId
     defaults.set(Self.watchSensorId, forKey: Self.storedSensorKey)

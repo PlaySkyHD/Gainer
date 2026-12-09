@@ -47,12 +47,15 @@ final class WatchPhoneLink: ObservableObject {
   static let shared = WatchPhoneLink()
 
   @Published private(set) var state = GainerWatchState.idle
+  /// iPhone erreichbar über WatchConnectivity oder die gespiegelte Workout-Sitzung.
   @Published private(set) var isReachable = false
   /// Befehl, der gesendet und vom iPhone noch nicht durch einen neuen Zustand beantwortet ist.
   @Published private(set) var pendingCommand: GainerWatchCommandType?
 
   private let bridge = WatchPhoneBridge()
   private var activated = false
+  private var connectivityReachable = false
+  private var mirrored = false
 
   init() {
     bridge.owner = self
@@ -66,16 +69,29 @@ final class WatchPhoneLink: ObservableObject {
     session.activate()
   }
 
-  /// Sendet Puls oder Befehl, wenn das iPhone erreichbar ist; das weckt die iPhone-App.
+  /// Sendet Puls oder Befehl bevorzugt über die gespiegelte Workout-Sitzung, sonst über
+  /// WatchConnectivity, wenn das iPhone erreichbar ist; beides weckt die iPhone-App.
   /// Ein verlorener Pulswert ist eine Lücke wie beim Gurt.
   @discardableResult
   func send(_ message: GainerWatchMessage) -> Bool {
+    guard let data = GainerWatchWire.encodeData(message) else { return false }
+    let workout = WatchWorkoutManager.shared
+    if workout.isRunning {
+      Task {
+        if await workout.sendToPhone(data) { return }
+        self.sendViaConnectivity(data)
+      }
+      return true
+    }
+    return sendViaConnectivity(data)
+  }
+
+  @discardableResult
+  private func sendViaConnectivity(_ data: Data) -> Bool {
     let session = WCSession.default
-    guard session.activationState == .activated, session.isReachable,
-      let payload = GainerWatchWire.encode(message)
-    else { return false }
+    guard session.activationState == .activated, session.isReachable else { return false }
     session.sendMessage(
-      payload, replyHandler: nil,
+      [GainerWatchWire.payloadKey: data], replyHandler: nil,
       errorHandler: { _ in
         // Verloren gegangene Befehle schickt die Uhr nicht erneut: Der Nutzer sieht den
         // Zustand des iPhones und tippt bei Bedarf noch einmal.
@@ -103,7 +119,13 @@ final class WatchPhoneLink: ObservableObject {
   }
 
   fileprivate func reachabilityChanged(_ reachable: Bool) {
-    isReachable = reachable
+    connectivityReachable = reachable
+    isReachable = connectivityReachable || mirrored
+  }
+
+  func mirroringChanged(_ mirrored: Bool) {
+    self.mirrored = mirrored
+    isReachable = connectivityReachable || mirrored
   }
 
   fileprivate func apply(_ next: GainerWatchState) {

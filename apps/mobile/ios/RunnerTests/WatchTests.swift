@@ -58,13 +58,40 @@ final class WatchHeartRateSourceTests: XCTestCase {
     XCTAssertNil(monitor.status(afterSequence: 0).latestBpm)
 
     _ = try await monitor.connect(sensorId: NativeHeartRateMonitor.watchSensorId)
-    monitor.receiveWatchHeartRate(bpm: 120, at: now.addingTimeInterval(-30), now: now)
+    monitor.receiveWatchHeartRate(bpm: 120, at: now.addingTimeInterval(-61), now: now)
     XCTAssertNil(monitor.status(afterSequence: 0).latestBpm)
 
     monitor.receiveWatchHeartRate(bpm: 121, at: now, now: now)
     monitor.receiveWatchHeartRate(bpm: 122, at: now.addingTimeInterval(-2), now: now)
     monitor.receiveWatchHeartRate(bpm: 400, at: now.addingTimeInterval(1), now: now)
     XCTAssertEqual(monitor.status(afterSequence: 0).latestBpm, 121)
+  }
+
+  @MainActor
+  func testDelayedWatchValuesCountAndConnectionFollowsReceiveTime() async throws {
+    let (defaults, suiteName) = try Self.makeDefaults()
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let monitor = NativeHeartRateMonitor(defaults: defaults)
+    _ = try await monitor.connect(sensorId: NativeHeartRateMonitor.watchSensorId)
+    let now = Date()
+    await monitor.startMonitoring(Self.config(startedAt: now.addingTimeInterval(-120)))
+
+    // Mit ausgeschaltetem Display kommt ein Wert verspätet an: Er zählt, die Uhr gilt als verbunden.
+    monitor.receiveWatchHeartRate(bpm: 62, at: now.addingTimeInterval(-40), now: now)
+    XCTAssertEqual(monitor.status(afterSequence: 0).latestBpm, 62)
+    XCTAssertEqual(monitor.watchConnectionState(now: now), "connected")
+    XCTAssertEqual(
+      monitor.watchConnectionState(now: now.addingTimeInterval(NativeHeartRateMonitor.watchConnectedSeconds)),
+      "connected")
+    XCTAssertEqual(
+      monitor.watchConnectionState(
+        now: now.addingTimeInterval(NativeHeartRateMonitor.watchConnectedSeconds + 1)),
+      "reconnecting")
+    await monitor.stopMonitoring(sessionId: "session-1")
+    XCTAssertEqual(
+      monitor.watchConnectionState(
+        now: now.addingTimeInterval(NativeHeartRateMonitor.watchConnectedSeconds + 1)),
+      "idle")
   }
 
   @MainActor
@@ -145,6 +172,17 @@ final class WatchHeartRateSourceTests: XCTestCase {
       NativeWatchConnectivity.workoutConfiguration(kind: "measurement", activityType: nil)?.activityType,
       .mindAndBody)
     XCTAssertNil(NativeWatchConnectivity.workoutConfiguration(kind: "other", activityType: nil))
+  }
+
+  func testMirroredWorkoutDataUsesTheSameMessageFormat() throws {
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let message = GainerWatchMessage.heartRate(64, at: at)
+    let data = try XCTUnwrap(GainerWatchWire.encodeData(message))
+    XCTAssertEqual(GainerWatchWire.decodeData(GainerWatchMessage.self, from: data), message)
+    // WatchConnectivity transportiert dieselben Bytes unter dem Payload-Schlüssel.
+    let payload = try XCTUnwrap(GainerWatchWire.encode(message))
+    XCTAssertEqual(payload[GainerWatchWire.payloadKey] as? Data, data)
+    XCTAssertNil(GainerWatchWire.decodeData(GainerWatchMessage.self, from: Data("{".utf8)))
   }
 
   func testWorkoutsOfTheWatchAppCountAsOwn() {
