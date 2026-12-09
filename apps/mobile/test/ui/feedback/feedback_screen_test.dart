@@ -215,6 +215,19 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 1));
   });
 
+  testWidgets('the field is locked while the dictation starts', (tester) async {
+    final dictation = _ScriptedDictation()..startGate = Completer<void>();
+    await _pumpForm(tester, _FakeRepository(), dictation: dictation);
+
+    await tester.tap(_dictate);
+    await tester.pump();
+
+    expect(tester.widget<CupertinoTextField>(_text).readOnly, isTrue);
+    dictation.startGate!.complete();
+    await tester.pump();
+    expect(tester.widget<CupertinoTextField>(_text).readOnly, isTrue);
+  });
+
   testWidgets('Fertig ends the dictation', (tester) async {
     final dictation = _ScriptedDictation();
     await _pumpForm(tester, _FakeRepository(), dictation: dictation);
@@ -381,9 +394,11 @@ class _ScriptedDictation implements DictationPlatform {
   String transcript = '';
   bool stopped = false;
   void Function()? onStop;
+  Completer<void>? startGate;
 
   @override
   Future<DictationState> startDictation({required String localeId}) async {
+    await startGate?.future;
     status = startStatus;
     return _state;
   }
