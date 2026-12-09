@@ -14,7 +14,10 @@ public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSumm
         OpenWorld = false, UseStructuredContent = true)]
     [Description("The user's training plans in their order: name, notes, archived flag and the entries in order " +
         "(exercise ID and name, warm-up sets, working sets, superset ID shared by entries trained together, notes, " +
-        "and the entry ID that save_training_plan keeps).")]
+        "and the entry ID that save_training_plan keeps) and the cardio blocks in order, separate from the entries " +
+        "(placement before or after the strength part, kind warmup, cooldown or standalone, activity type with its " +
+        "German name, target minutes, optional intensity note, and the cardio block ID that save_training_plan keeps). " +
+        "Cardio blocks are no sets and never count in sets, volume or records.")]
     public async Task<TrainingPlansResult> ListTrainingPlans(
         [Description("Include archived plans.")] bool includeArchived = false,
         CancellationToken cancellationToken = default) =>
@@ -90,6 +93,16 @@ public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSumm
                 entry.SupersetId,
                 entry.Notes,
                 entry.EntryId))
+            .ToList(),
+        detail.Plan.CardioBlocks
+            .Select(block => new TrainingPlanCardioBlockResult(
+                block.CardioBlockId,
+                block.Placement,
+                block.Kind,
+                block.ActivityType,
+                CardioActivityTypes.Label(block.ActivityType),
+                block.TargetMinutes,
+                block.Intensity))
             .ToList());
 }
 
@@ -100,7 +113,18 @@ public sealed record TrainingPlanResult(
     string Name,
     string? Notes,
     bool Archived,
-    IReadOnlyList<TrainingPlanEntryResult> Entries);
+    IReadOnlyList<TrainingPlanEntryResult> Entries,
+    IReadOnlyList<TrainingPlanCardioBlockResult> CardioBlocks);
+
+/// <summary>A cardio block of a plan, e.g. 5 minutes easy on the Elliptical (Crosstrainer) before the strength part.</summary>
+public sealed record TrainingPlanCardioBlockResult(
+    Guid CardioBlockId,
+    string Placement,
+    string Kind,
+    string ActivityType,
+    string ActivityName,
+    int TargetMinutes,
+    string? Intensity);
 
 public sealed record TrainingPlanEntryResult(
     Guid ExerciseId,

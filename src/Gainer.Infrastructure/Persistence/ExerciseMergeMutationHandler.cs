@@ -80,6 +80,9 @@ public sealed class ExerciseMergeMutationHandler(
         List<WorkoutMobilityEntry> mobility = await context.WorkoutMobilityEntries.AsNoTracking()
             .Where(item => workoutIds.Contains(item.WorkoutId))
             .ToListAsync(cancellationToken);
+        List<WorkoutCardioBlock> cardio = await context.WorkoutCardioBlocks.AsNoTracking()
+            .Where(item => workoutIds.Contains(item.WorkoutId))
+            .ToListAsync(cancellationToken);
 
         foreach (WorkoutExercise block in blocks)
         {
@@ -93,7 +96,10 @@ public sealed class ExerciseMergeMutationHandler(
                 exercises.Where(item => item.WorkoutId == workout.Id).ToList(),
                 sets.Where(item => item.WorkoutId == workout.Id).ToList());
             changeCollector?.CaptureUpsert(WorkoutSnapshots.Create(
-                workout, values, WorkoutSnapshots.ToMobilityValues(mobility.Where(item => item.WorkoutId == workout.Id))));
+                workout,
+                values,
+                WorkoutSnapshots.ToMobilityValues(mobility.Where(item => item.WorkoutId == workout.Id)),
+                CardioBlockRows.ToWorkoutValues(cardio.Where(item => item.WorkoutId == workout.Id))));
         }
         return workouts.Count;
     }
@@ -117,6 +123,9 @@ public sealed class ExerciseMergeMutationHandler(
             .Where(item => planIds.Contains(item.PlanId))
             .OrderBy(item => item.Position)
             .ToListAsync(cancellationToken);
+        List<TrainingPlanCardioBlock> cardio = await context.TrainingPlanCardioBlocks.AsNoTracking()
+            .Where(item => planIds.Contains(item.PlanId))
+            .ToListAsync(cancellationToken);
 
         foreach (TrainingPlanEntry entry in sourceEntries)
         {
@@ -130,7 +139,8 @@ public sealed class ExerciseMergeMutationHandler(
                 .Where(item => item.PlanId == plan.Id)
                 .Select(TrainingSnapshots.PlanEntry)
                 .ToList();
-            changeCollector?.CaptureUpsert(TrainingSnapshots.Plan(plan, values));
+            changeCollector?.CaptureUpsert(TrainingSnapshots.Plan(
+                plan, values, CardioBlockRows.ToPlanValues(cardio.Where(item => item.PlanId == plan.Id))));
         }
         return plans.Count;
     }

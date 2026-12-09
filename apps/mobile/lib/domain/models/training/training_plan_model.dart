@@ -1,3 +1,4 @@
+import 'cardio_block.dart';
 import 'workout_model.dart';
 
 class PlanEntry {
@@ -81,23 +82,31 @@ class TrainingPlanModel {
     List<PlanEntry> entries = const [],
     this.sortOrder = 0,
     this.isArchived = false,
-  }) : entries = List.unmodifiable(entries);
+    List<PlanCardioBlock> cardioBlocks = const [],
+  }) : entries = List.unmodifiable(entries),
+       cardioBlocks = List.unmodifiable(cardioBlocks);
 
-  factory TrainingPlanModel.fromJson(Map<String, Object?> json) =>
-      TrainingPlanModel(
-        planId: json['planId'] as String,
-        name: json['name'] as String,
-        notes: json['notes'] as String?,
-        previousValueSource: PreviousValueSource.fromWireValue(
-          json['previousValueSource'] as String,
-        ),
-        entries: [
-          for (final entry in (json['entries'] as List<Object?>? ?? const []))
-            PlanEntry.fromJson(entry! as Map<String, Object?>),
-        ],
-        sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
-        isArchived: json['isArchived'] as bool? ?? false,
-      );
+  factory TrainingPlanModel.fromJson(
+    Map<String, Object?> json,
+  ) => TrainingPlanModel(
+    planId: json['planId'] as String,
+    name: json['name'] as String,
+    notes: json['notes'] as String?,
+    previousValueSource: PreviousValueSource.fromWireValue(
+      json['previousValueSource'] as String,
+    ),
+    entries: [
+      for (final entry in (json['entries'] as List<Object?>? ?? const []))
+        PlanEntry.fromJson(entry! as Map<String, Object?>),
+    ],
+    sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
+    isArchived: json['isArchived'] as bool? ?? false,
+    // Ältere gespeicherte Stände und Server ohne Cardio kennen das Feld nicht.
+    cardioBlocks: [
+      for (final block in (json['cardioBlocks'] as List<Object?>? ?? const []))
+        PlanCardioBlock.fromJson(block! as Map<String, Object?>),
+    ],
+  );
 
   final String planId;
   final String name;
@@ -107,6 +116,9 @@ class TrainingPlanModel {
   final int sortOrder;
   final bool isArchived;
 
+  /// Cardio vor oder nach dem Kraftteil, getrennt von den Einträgen.
+  final List<PlanCardioBlock> cardioBlocks;
+
   TrainingPlanModel copyWith({
     String? planId,
     String? name,
@@ -115,6 +127,7 @@ class TrainingPlanModel {
     List<PlanEntry>? entries,
     int? sortOrder,
     bool? isArchived,
+    List<PlanCardioBlock>? cardioBlocks,
   }) => TrainingPlanModel(
     planId: planId ?? this.planId,
     name: name ?? this.name,
@@ -123,6 +136,7 @@ class TrainingPlanModel {
     entries: entries ?? this.entries,
     sortOrder: sortOrder ?? this.sortOrder,
     isArchived: isArchived ?? this.isArchived,
+    cardioBlocks: cardioBlocks ?? this.cardioBlocks,
   );
 
   Map<String, Object?> toJson() => {
@@ -133,6 +147,7 @@ class TrainingPlanModel {
     'entries': [for (final entry in entries) entry.toJson()],
     'sortOrder': sortOrder,
     'isArchived': isArchived,
+    'cardioBlocks': [for (final block in cardioBlocks) block.toJson()],
   };
 
   @override
@@ -144,7 +159,8 @@ class TrainingPlanModel {
       other.previousValueSource == previousValueSource &&
       other.sortOrder == sortOrder &&
       other.isArchived == isArchived &&
-      listsEqual(other.entries, entries);
+      listsEqual(other.entries, entries) &&
+      listsEqual(other.cardioBlocks, cardioBlocks);
 
   @override
   int get hashCode => Object.hash(
@@ -155,5 +171,6 @@ class TrainingPlanModel {
     sortOrder,
     isArchived,
     Object.hashAll(entries),
+    Object.hashAll(cardioBlocks),
   );
 }

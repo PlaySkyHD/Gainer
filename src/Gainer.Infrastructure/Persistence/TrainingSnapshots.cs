@@ -5,7 +5,10 @@ namespace Gainer.Infrastructure.Persistence;
 /// <summary>Maps stored plans and cardio sessions to their snapshots; shared by mutation handlers and queries.</summary>
 internal static class TrainingSnapshots
 {
-    internal static TrainingPlanSnapshot Plan(TrainingPlan plan, IReadOnlyList<TrainingPlanEntryValues> entries) => new(
+    internal static TrainingPlanSnapshot Plan(
+        TrainingPlan plan,
+        IReadOnlyList<TrainingPlanEntryValues> entries,
+        IReadOnlyList<TrainingPlanCardioBlockValues> cardioBlocks) => new(
         plan.Id,
         plan.Name,
         plan.Notes,
@@ -15,7 +18,8 @@ internal static class TrainingSnapshots
         plan.IsArchived,
         plan.CreatedAtUtc,
         plan.UpdatedAtUtc,
-        plan.Version);
+        plan.Version,
+        cardioBlocks);
 
     internal static TrainingPlanEntryValues PlanEntry(TrainingPlanEntry entry) => new(
         entry.Id, entry.ExerciseId, entry.WarmupSets, entry.WorkingSets, entry.Notes, entry.SupersetId);

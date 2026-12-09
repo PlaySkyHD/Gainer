@@ -1,0 +1,73 @@
+{
+  "rules": [
+    "Ein Cardio-Block eines Trainings ist erledigt, wenn eine Cardio-Einheit derselben Sportart (exakter Wire-Name, z. B. Elliptical) an dem lokalen Tag beginnt, an dem das Training begann. Grund: cardioSession.",
+    "Sonst ist er erledigt, wenn er von Hand abgehakt ist (completed). Grund: manual. Sonst ist er offen (null).",
+    "Herkunft der Einheit (in Gainer aufgezeichnet oder aus Apple Health) spielt keine Rolle. Eine Einheit erledigt jeden passenden Block.",
+    "Lokale Tage: Server Europe/Berlin, App Gerätezeitzone. Jede Einheit nennt Start in UTC und den lokalen Tag in Europe/Berlin; das Training ebenso."
+  ],
+  "cases": [
+    {
+      "name": "gleiche-sportart-gleicher-tag",
+      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
+      "block": { "activityType": "Elliptical", "completed": false },
+      "sessions": [{ "activityType": "Elliptical", "startedAtUtc": "2026-12-09T16:50:00Z", "localDay": "2026-12-09" }],
+      "expected": "cardioSession"
+    },
+    {
+      "name": "andere-sportart",
+      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
+      "block": { "activityType": "Elliptical", "completed": false },
+      "sessions": [{ "activityType": "IndoorCycling", "startedAtUtc": "2026-12-09T18:10:00Z", "localDay": "2026-12-09" }],
+      "expected": null
+    },
+    {
+      "name": "gleiche-sportart-vortag",
+      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
+      "block": { "activityType": "Elliptical", "completed": false },
+      "sessions": [{ "activityType": "Elliptical", "startedAtUtc": "2026-12-08T17:00:00Z", "localDay": "2026-12-08" }],
+      "expected": null
+    },
+    {
+      "name": "von-hand-ohne-einheit",
+      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
+      "block": { "activityType": "Rowing", "completed": true },
+      "sessions": [],
+      "expected": "manual"
+    },
+    {
+      "name": "von-hand-und-einheit",
+      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
+      "block": { "activityType": "Rowing", "completed": true },
+      "sessions": [{ "activityType": "Rowing", "startedAtUtc": "2026-12-09T18:20:00Z", "localDay": "2026-12-09" }],
+      "expected": "cardioSession"
+    },
+    {
+      "name": "offen-ohne-einheit",
+      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
+      "block": { "activityType": "IndoorCycling", "completed": false },
+      "sessions": [],
+      "expected": null
+    },
+    {
+      "name": "einheit-kurz-nach-mitternacht-lokal-folgetag",
+      "workout": { "startedAtUtc": "2026-12-09T22:30:00Z", "localDay": "2026-12-09" },
+      "block": { "activityType": "Elliptical", "completed": false },
+      "sessions": [{ "activityType": "Elliptical", "startedAtUtc": "2026-12-09T23:10:00Z", "localDay": "2026-12-10" }],
+      "expected": null
+    },
+    {
+      "name": "einheit-kurz-vor-mitternacht-lokal-gleicher-tag",
+      "workout": { "startedAtUtc": "2026-12-09T05:30:00Z", "localDay": "2026-12-09" },
+      "block": { "activityType": "Elliptical", "completed": false },
+      "sessions": [{ "activityType": "Elliptical", "startedAtUtc": "2026-12-09T22:50:00Z", "localDay": "2026-12-09" }],
+      "expected": "cardioSession"
+    },
+    {
+      "name": "utc-vortag-lokal-gleicher-tag",
+      "workout": { "startedAtUtc": "2026-12-10T07:00:00Z", "localDay": "2026-12-10" },
+      "block": { "activityType": "Walking", "completed": false },
+      "sessions": [{ "activityType": "Walking", "startedAtUtc": "2026-12-09T23:30:00Z", "localDay": "2026-12-10" }],
+      "expected": "cardioSession"
+    }
+  ]
+}

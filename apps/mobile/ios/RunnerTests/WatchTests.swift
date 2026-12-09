@@ -207,6 +207,13 @@ final class WatchHeartRateSourceTests: XCTestCase {
     XCTAssertNil(GainerWatchWire.decodeData(GainerWatchMessage.self, from: Data("{".utf8)))
   }
 
+  func testRunnerDeclaresNoWatchOnlyBackgroundMode() {
+    // `workout-processing` gibt es nur unter watchOS; im iOS-Bundle lehnt die
+    // App-Store-Validierung den Upload ab (Fehler 90112).
+    let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []
+    XCTAssertFalse(modes.contains("workout-processing"))
+  }
+
   func testWorkoutsOfTheWatchAppCountAsOwn() {
     XCTAssertTrue(NativeHealthActivity.isOwnSource("xyz.gainer", ownBundle: "xyz.gainer"))
     XCTAssertTrue(NativeHealthActivity.isOwnSource("xyz.gainer.watchkitapp", ownBundle: "xyz.gainer"))

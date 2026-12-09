@@ -445,6 +445,16 @@ public sealed class AccountDeletionTests
                 WarmupSets = 1,
                 WorkingSets = 3,
             });
+            context.TrainingPlanCardioBlocks.Add(new TrainingPlanCardioBlock
+            {
+                Id = Guid.NewGuid(),
+                PlanId = plan,
+                Position = 0,
+                Placement = CardioBlockPlacements.Before,
+                Kind = CardioBlockKinds.Warmup,
+                ActivityType = CardioActivityTypes.Elliptical,
+                TargetMinutes = 5,
+            });
             context.TrainingScheduleSlots.Add(new TrainingScheduleSlot { Id = Guid.NewGuid(), ScheduleId = schedule, Position = 0, PlanId = plan });
             context.TrainingScheduleShifts.Add(new TrainingScheduleShift
             {
@@ -483,6 +493,17 @@ public sealed class AccountDeletionTests
                 MobilityExerciseId = mobility,
                 Position = 1,
                 DurationSeconds = 60,
+            });
+            context.WorkoutCardioBlocks.Add(new WorkoutCardioBlock
+            {
+                Id = Guid.NewGuid(),
+                WorkoutId = repeatedWorkout,
+                Position = 0,
+                Placement = CardioBlockPlacements.After,
+                Kind = CardioBlockKinds.Cooldown,
+                ActivityType = CardioActivityTypes.IndoorCycling,
+                TargetMinutes = 10,
+                Completed = true,
             });
         });
         await SaveAsync(id, context => context.WorkoutSets.Add(new WorkoutSet

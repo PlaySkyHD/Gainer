@@ -339,7 +339,20 @@ class SyncPayloadCodec {
             'supersetId': entry['supersetId'],
           }),
         ),
+        // Wie `mobilityEntries`: Bodies einer älteren App-Version kennen die
+        // Blöcke nicht; ohne Feld lässt der Server sie unverändert.
+        if (body['cardioBlocks'] != null)
+          'cardioBlocks': _mappedList(body['cardioBlocks'], _cardioBlock),
       });
+
+  static Map<String, Object?> _cardioBlock(Map<String, dynamic> block) => {
+    'cardioBlockId': block['cardioBlockId'],
+    'placement': block['placement'],
+    'kind': block['kind'],
+    'activityType': block['activityType'],
+    'targetMinutes': block['targetMinutes'],
+    'intensity': block['intensity'],
+  };
 
   /// Vollständiger Stand des Rhythmus (D3a). Kinder werden bei jeder
   /// Mutation ersetzt; Datumsfelder sind lokale Tage als „YYYY-MM-DD“.
@@ -437,6 +450,14 @@ class SyncPayloadCodec {
               'mobilityExerciseId': entry['mobilityExerciseId'],
               'durationSeconds': entry['durationSeconds'],
               'perSide': entry['perSide'],
+            },
+          ),
+        if (body['cardioBlocks'] != null)
+          'cardioBlocks': _mappedList(
+            body['cardioBlocks'],
+            (block) => {
+              ..._cardioBlock(block),
+              'completed': block['completed'],
             },
           ),
       });

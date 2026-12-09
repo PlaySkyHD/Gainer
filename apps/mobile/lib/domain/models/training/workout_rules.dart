@@ -1,3 +1,4 @@
+import 'cardio_block.dart';
 import 'exercise_catalog_model.dart';
 import 'training_plan_model.dart';
 import 'workout_model.dart';
@@ -160,6 +161,10 @@ Workout workoutFromPlan(
     previousValueSource: plan.previousValueSource,
     sourcePlanId: plan.planId,
     exercises: blocks,
+    cardioBlocks: [
+      for (final block in plan.cardioBlocks)
+        WorkoutCardioBlock.fromPlan(block, ids()),
+    ],
   );
   validateWorkout(workout);
   return workout;
@@ -261,6 +266,9 @@ PlanFromWorkout planFromWorkout(
       previousValueSource: workout.previousValueSource,
       entries: entries,
       sortOrder: nextSortOrder,
+      cardioBlocks: [
+        for (final block in workout.cardioBlocks) block.toPlan(ids()),
+      ],
     ),
     existingPlan: existing,
   );

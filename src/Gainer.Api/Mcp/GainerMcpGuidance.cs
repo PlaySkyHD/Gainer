@@ -15,9 +15,9 @@ public static class GainerMcpGuidance
         nutrition, body, personal and recovery data. If the user allowed writing when connecting, further tools log and
         change nutrition, water, check-ins, the body goal, personal data, Strava settings, training plans, the training
         rhythm, the rest timer presets, finished workouts and own exercises. Without them, point the user to the Gainer
-        app. Rest presets are the durations the timer starts with, not measured rests. Cardio has no
-        write tool: it is recorded in the app or imported from Apple Health (watch workouts, source healthKit), and
-        Apple Health also supplies daily steps, active energy and body weight (a check-in with only the weight on days
+        app. Rest presets are the durations the timer starts with, not measured rests. Cardio sessions have no
+        write tool (cardio blocks of a training plan do, through save_training_plan): they are recorded in the app or
+        imported from Apple Health (watch workouts, source healthKit), and Apple Health also supplies daily steps, active energy and body weight (a check-in with only the weight on days
         without one), which reach Gainer when the app opens.
         - Write only when the user asks for it, and say first what you will log (food, amount, meal, day; workout,
           exercises, sets). Never claim a change that no tool result with status Done confirms.

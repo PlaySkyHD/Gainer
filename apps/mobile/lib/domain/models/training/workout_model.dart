@@ -1,3 +1,4 @@
+import 'cardio_block.dart';
 import 'unknown_wire_value_exception.dart';
 
 typedef IdFactory = String Function();
@@ -284,9 +285,11 @@ class Workout {
     this.sourceWorkoutId,
     List<WorkoutBlock> exercises = const [],
     List<MobilityEntry> mobilityEntries = const [],
+    List<WorkoutCardioBlock> cardioBlocks = const [],
     this.deletedAtUtc,
   }) : exercises = List.unmodifiable(exercises),
-       mobilityEntries = List.unmodifiable(mobilityEntries);
+       mobilityEntries = List.unmodifiable(mobilityEntries),
+       cardioBlocks = List.unmodifiable(cardioBlocks);
 
   factory Workout.fromJson(Map<String, Object?> json) => Workout(
     workoutId: json['workoutId'] as String,
@@ -309,6 +312,10 @@ class Workout {
           in (json['mobilityEntries'] as List<Object?>? ?? const []))
         MobilityEntry.fromJson(entry! as Map<String, Object?>),
     ],
+    cardioBlocks: [
+      for (final block in (json['cardioBlocks'] as List<Object?>? ?? const []))
+        WorkoutCardioBlock.fromJson(block! as Map<String, Object?>),
+    ],
     deletedAtUtc: _nullableDateTimeFromJson(json['deletedAtUtc']),
   );
 
@@ -324,6 +331,9 @@ class Workout {
 
   /// Block „Dehnen & Mobilität“ in seiner Reihenfolge; leer ohne Block.
   final List<MobilityEntry> mobilityEntries;
+
+  /// Cardio-Blöcke aus dem Plan; leer ohne Plan oder ohne Cardio.
+  final List<WorkoutCardioBlock> cardioBlocks;
   final DateTime? deletedAtUtc;
 
   /// Ein Training ist aktiv, solange es weder beendet noch gelöscht ist.
@@ -340,6 +350,7 @@ class Workout {
     String? Function()? sourceWorkoutId,
     List<WorkoutBlock>? exercises,
     List<MobilityEntry>? mobilityEntries,
+    List<WorkoutCardioBlock>? cardioBlocks,
     DateTime? Function()? deletedAtUtc,
   }) => Workout(
     workoutId: workoutId ?? this.workoutId,
@@ -354,6 +365,7 @@ class Workout {
         : this.sourceWorkoutId,
     exercises: exercises ?? this.exercises,
     mobilityEntries: mobilityEntries ?? this.mobilityEntries,
+    cardioBlocks: cardioBlocks ?? this.cardioBlocks,
     deletedAtUtc: deletedAtUtc != null ? deletedAtUtc() : this.deletedAtUtc,
   );
 
@@ -371,6 +383,7 @@ class Workout {
     'sourceWorkoutId': sourceWorkoutId,
     'exercises': [for (final block in exercises) block.toJson()],
     'mobilityEntries': [for (final entry in mobilityEntries) entry.toJson()],
+    'cardioBlocks': [for (final block in cardioBlocks) block.toJson()],
     'deletedAtUtc': deletedAtUtc == null
         ? null
         : _dateTimeToJson(deletedAtUtc!),
@@ -389,7 +402,8 @@ class Workout {
       other.sourceWorkoutId == sourceWorkoutId &&
       other.deletedAtUtc == deletedAtUtc &&
       listsEqual(other.exercises, exercises) &&
-      listsEqual(other.mobilityEntries, mobilityEntries);
+      listsEqual(other.mobilityEntries, mobilityEntries) &&
+      listsEqual(other.cardioBlocks, cardioBlocks);
 
   @override
   int get hashCode => Object.hash(
@@ -404,6 +418,7 @@ class Workout {
     deletedAtUtc,
     Object.hashAll(exercises),
     Object.hashAll(mobilityEntries),
+    Object.hashAll(cardioBlocks),
   );
 }
 

@@ -58,6 +58,17 @@ const Map<String, Object?> contractWorkoutJson = {
       'perSide': true,
     },
   ],
+  'cardioBlocks': [
+    {
+      'cardioBlockId': 'cb-1',
+      'placement': 'before',
+      'kind': 'warmup',
+      'activityType': 'Elliptical',
+      'targetMinutes': 5,
+      'intensity': 'locker',
+      'completed': true,
+    },
+  ],
   'deletedAtUtc': null,
 };
 

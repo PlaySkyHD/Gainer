@@ -1,3 +1,4 @@
+import 'cardio_block.dart';
 import 'exercise_catalog_model.dart';
 import 'muscles.dart';
 import 'training_plan_model.dart';
@@ -44,8 +45,47 @@ void validateWorkout(Workout workout) {
   }
 
   _checkMobilityEntries(workout.mobilityEntries, fields);
+  _checkCardioBlocks([
+    for (final block in workout.cardioBlocks)
+      (
+        id: block.cardioBlockId,
+        minutes: block.targetMinutes,
+        intensity: block.intensity,
+      ),
+  ], fields);
 
   _throwIfAny(fields);
+}
+
+/// Grenzen der Cardio-Blöcke in Plan und Training (wie der Server).
+void _checkCardioBlocks(
+  List<({String id, int minutes, String? intensity})> blocks,
+  Map<String, String> fields,
+) {
+  if (blocks.length > CardioBlockLimits.maxBlocks) {
+    fields['cardioBlocks'] =
+        'Höchstens ${CardioBlockLimits.maxBlocks} Cardio-Blöcke.';
+  }
+  final ids = <String>{};
+  for (var i = 0; i < blocks.length; i++) {
+    final block = blocks[i];
+    final prefix = 'cardioBlocks[$i]';
+    if (!ids.add(block.id)) {
+      fields['$prefix.cardioBlockId'] = 'Ein Block darf nur einmal vorkommen.';
+    }
+    if (block.minutes < CardioBlockLimits.minTargetMinutes ||
+        block.minutes > CardioBlockLimits.maxTargetMinutes) {
+      fields['$prefix.targetMinutes'] =
+          'Die Zieldauer muss zwischen ${CardioBlockLimits.minTargetMinutes} '
+          'und ${CardioBlockLimits.maxTargetMinutes} Minuten liegen.';
+    }
+    if ((block.intensity?.trim().length ?? 0) >
+        CardioBlockLimits.maxIntensityLength) {
+      fields['$prefix.intensity'] =
+          'Der Hinweis darf höchstens '
+          '${CardioBlockLimits.maxIntensityLength} Zeichen haben.';
+    }
+  }
 }
 
 void _checkMobilityEntries(
@@ -142,6 +182,14 @@ void validateTrainingPlan(TrainingPlanModel plan) {
     }
     _checkNotes(entry.notes, '$prefix.notes', fields);
   }
+  _checkCardioBlocks([
+    for (final block in plan.cardioBlocks)
+      (
+        id: block.cardioBlockId,
+        minutes: block.targetMinutes,
+        intensity: block.intensity,
+      ),
+  ], fields);
 
   _throwIfAny(fields);
 }

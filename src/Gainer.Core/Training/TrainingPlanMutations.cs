@@ -10,13 +10,17 @@ public sealed record TrainingPlanEntryValues(
     string? Notes,
     Guid? SupersetId);
 
-/// <summary>Complete editable state of a training plan.</summary>
+/// <summary>
+/// Complete editable state of a training plan. <paramref name="CardioBlocks"/> null keeps the stored cardio blocks
+/// (older apps), an empty list removes them and a list replaces them.
+/// </summary>
 public sealed record TrainingPlanValues(
     Guid PlanId,
     string Name,
     string? Notes,
     string PreviousValueSource,
-    IReadOnlyList<TrainingPlanEntryValues> Entries);
+    IReadOnlyList<TrainingPlanEntryValues> Entries,
+    IReadOnlyList<TrainingPlanCardioBlockValues>? CardioBlocks = null);
 
 public sealed record TrainingPlanVersion(Guid PlanId, long BaseVersion);
 
@@ -147,7 +151,8 @@ public sealed record TrainingPlanSnapshot(
     bool IsArchived,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
-    long Version) : IResourceSnapshot
+    long Version,
+    IReadOnlyList<TrainingPlanCardioBlockValues> CardioBlocks) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.TrainingPlan, PlanId);
 }

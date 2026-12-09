@@ -992,6 +992,7 @@ class MobileAuthController extends ChangeNotifier
       openPrivacyPolicy: () =>
           externalUrls.openExternalUrl(configuration.privacyPolicyUri),
     );
+    final cardio = CardioRepository(store: store, personalData: personalData);
     final training = TrainingLogRepository(
       store: store,
       catalog: ApiExerciseCatalogProvider(api, store: store),
@@ -999,6 +1000,7 @@ class MobileAuthController extends ChangeNotifier
       muscleSuggestions: ApiMuscleSuggestionService(api),
       aiConsent: aiConsent,
       personalData: personalData,
+      cardio: cardio,
     );
     final restTimerStore = RestTimerStore(store: store);
     // Pausenvorgaben des Kontos; Timer und Timer-Sheet lesen sie hierüber.
@@ -1019,7 +1021,6 @@ class MobileAuthController extends ChangeNotifier
         restSettings: restSettings,
       ),
     );
-    final cardio = CardioRepository(store: store, personalData: personalData);
     final cardioSession = CardioSessionController(
       repository: cardio,
       platform: nativeFeatures,
