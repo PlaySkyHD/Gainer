@@ -907,6 +907,11 @@ Jeder Lauf der automatischen Gewichtsübernahme MUST einen vollständigen Pull i
 - **WHEN** nach der Rückkehr ein weiterer Sync diesen Lauf mitnutzt
 - **THEN** startet sein Pull keine Übernahme; erst ein Pull, der nach der Rückkehr beginnt
 
+#### Scenario: Verlassen während des ersten Pulls
+- **GIVEN** der erste Sync nach Anmeldung oder Kontowiederherstellung zieht noch
+- **WHEN** der Nutzer die App verlässt und zurückkehrt, bevor dieser Pull endet
+- **THEN** gibt dieser Pull keine Übernahme frei; erst ein Pull, der nach der Rückkehr beginnt
+
 ### Requirement: Krafttrainings automatisch in Apple Health sichern
 
 Mit dem Schalter „Trainings automatisch sichern“ (Mehr → Apple Health, je Installation, standardmäßig an) MUST die App eigene Krafttrainings nach Serverbestätigung ohne Nutzeraktion exportieren, beim Öffnen, bei Rückkehr und nach dem Sync noch nicht oder in älterer Version exportierte der letzten 35 Tage nachziehen und in Gainer gelöschte exportierte Trainings in Apple Health löschen. Ohne Schreibrecht oder bei ausgeschaltetem Schalter MUST nichts automatisch geschehen.
