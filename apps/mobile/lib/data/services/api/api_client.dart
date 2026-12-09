@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../models/api/ai_consent_api_models.dart';
 import '../../models/api/api_models.dart';
+import '../../models/api/feedback_api_models.dart';
 import '../../models/api/health_consent_api_models.dart';
 import '../../models/api/strava_api_models.dart';
 import '../../models/api/sync_api_models.dart';
@@ -720,6 +721,44 @@ class ApiClient {
   Future<void> deleteAccount(String accountId) async {
     _validateIdentifier(accountId, 'accountId');
     await _mutate('DELETE', '/api/v1/account-operator/accounts/$accountId');
+  }
+
+  /// Sendet Feedback des eigenen Kontos (201 mit Id). 400 `feedback_invalid`,
+  /// 429 `feedback_rate_limited`.
+  Future<void> submitFeedback(ApiFeedbackSubmission submission) async {
+    await _mutate('POST', '/api/v1/feedback', body: submission.toJson());
+  }
+
+  /// Feedback aller Konten im [status] (`new`, `seen`, `done`), neueste
+  /// zuerst, mit der Zahl neuer Einträge. Nur für Admins; sonst 403.
+  Future<ApiFeedbackList> listFeedback(String status) async {
+    final response = await _request(
+      'GET',
+      '/api/v1/account-operator/feedback',
+      queryParameters: {'status': status},
+    );
+    return ApiFeedbackList.fromJson(_asObject(response.data));
+  }
+
+  /// Detail mit vollem Text; der Server setzt `new` dabei auf `seen`.
+  Future<ApiFeedbackDetail> getFeedback(String id) async {
+    _validateIdentifier(id, 'id');
+    final response = await _request(
+      'GET',
+      '/api/v1/account-operator/feedback/$id',
+    );
+    return ApiFeedbackDetail.fromJson(_asObject(response.data));
+  }
+
+  /// Setzt `adopted` oder `discarded` (204); aus einem Endstatus 409
+  /// `feedback_status_final`.
+  Future<void> setFeedbackStatus(String id, String status) async {
+    _validateIdentifier(id, 'id');
+    await _mutate(
+      'POST',
+      '/api/v1/account-operator/feedback/$id/status',
+      body: {'status': status},
+    );
   }
 
   Future<void> setAccountStatus(String accountId, bool isActive) async {

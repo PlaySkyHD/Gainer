@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
+import 'package:gainer_mobile/data/models/api/feedback_api_models.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -13,6 +14,7 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/account_operator_screen.dart';
+import 'package:gainer_mobile/ui/features/access/feedback_review_screen.dart';
 
 const _operatorId = '10000000-0000-4000-8000-000000000001';
 const _memberId = '20000000-0000-4000-8000-000000000002';
@@ -56,6 +58,30 @@ void main() {
     expect(find.byType(CupertinoSwitch), findsNothing);
     expect(find.text('Liste aktualisieren'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('feedback row shows new entries and opens the list', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final directory = _OperatorDirectory()..newFeedback = 3;
+    final controller = await _signedInOperator(tester, directory);
+
+    await _pumpScreen(tester, controller);
+
+    final row = find.byKey(const ValueKey('account-operator-feedback'));
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.text('3 neu')),
+      findsOneWidget,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FeedbackReviewScreen), findsOneWidget);
+    expect(find.text('Neu 3'), findsOneWidget);
+    expect(find.text(feedbackEmptyMessage), findsOneWidget);
+    expect(directory.feedbackLists, ['new', 'new']);
   });
 
   testWidgets('account list shows status and never toggles the own account', (
@@ -935,6 +961,8 @@ class _OperatorDirectory {
   final deletions = <String>[];
   Completer<void>? deleteGate;
   Object? deleteError;
+  int newFeedback = 0;
+  final feedbackLists = <String>[];
 }
 
 extension on _OperatorDirectory {
@@ -1043,6 +1071,12 @@ class _OperatorApi extends ApiClient {
       isActive: isActive,
       isAccountOperator: current.isAccountOperator,
     );
+  }
+
+  @override
+  Future<ApiFeedbackList> listFeedback(String status) async {
+    directory.feedbackLists.add(status);
+    return ApiFeedbackList(newCount: directory.newFeedback, items: const []);
   }
 
   @override

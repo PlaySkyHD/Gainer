@@ -2867,6 +2867,26 @@ class MobilePlatformApi {
     );
   }
 
+  /// Version der App aus `CFBundleShortVersionString` und `CFBundleVersion`,
+  /// z. B. „1.4.0 (212)“; geht etwa mit Feedback an den Server.
+  Future<String> appVersion() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.appVersion$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as String;
+  }
+
   Future<PlatformRoute?> readPendingRoute() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readPendingRoute$pigeonVar_messageChannelSuffix';

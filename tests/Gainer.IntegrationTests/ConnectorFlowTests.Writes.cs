@@ -67,7 +67,7 @@ public sealed partial class ConnectorFlowTests
 
         await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
         IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-        Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true));
+        Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true || tool.Name == FeedbackTool));
         CallToolResult call = await CallAsync(mcp, "log_water", new() { ["addMl"] = 250 });
         Assert.IsTrue(call.IsError);
         Assert.Contains("only read", Text(call));

@@ -34,6 +34,7 @@ void main() {
         'NSPrivacyCollectedDataTypeFitness',
         'NSPrivacyCollectedDataTypePhotosorVideos',
         'NSPrivacyCollectedDataTypeOtherUserContent',
+        'NSPrivacyCollectedDataTypeCustomerSupport',
         'NSPrivacyCollectedDataTypeOtherDataTypes',
       ]),
     );

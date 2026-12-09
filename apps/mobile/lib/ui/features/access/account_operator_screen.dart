@@ -4,11 +4,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/models/api/api_models.dart';
+import '../../../data/repositories/feedback/feedback_review_repository.dart';
 import '../../../data/services/api/api_client.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
+import '../../../domain/models/feedback/feedback.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import 'feedback_review_screen.dart';
 
 /// Merkmal eines Kontos, das auf die Löschung durch den Betreiber wartet.
 const deletionRequestedLabel = 'Löschung angefordert';
@@ -16,9 +19,16 @@ const deletionReasonConsentWithdrawn = 'Einwilligung widerrufen';
 const deletionReasonOwnRequest = 'Auf eigenen Wunsch';
 
 class AccountOperatorScreen extends StatefulWidget {
-  const AccountOperatorScreen({required this.controller, super.key});
+  const AccountOperatorScreen({
+    required this.controller,
+    this.feedback,
+    super.key,
+  });
 
   final MobileAuthController controller;
+
+  /// Feedback-Sichtung; Standard sind die Admin-Aufrufe des Kontos.
+  final FeedbackReviewRepository? feedback;
 
   @override
   State<AccountOperatorScreen> createState() => _AccountOperatorScreenState();
@@ -69,12 +79,41 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
   Uri? _issuedInvitation;
   DateTime? _invitationExpiresAt;
 
+  late final FeedbackReviewRepository _feedback =
+      widget.feedback ?? OperatorFeedbackReviewRepository(widget.controller);
+
+  /// Neue Feedback-Einträge; null, solange die Zahl nicht geladen ist.
+  int? _newFeedback;
+
   @override
   void initState() {
     super.initState();
     _ownRole = widget.controller.account?.accountOperator
       ?..addListener(_onOwnRoleChanged);
     _load();
+    _loadFeedbackCount();
+  }
+
+  /// Zahl neuer Einträge an der Zeile „Feedback“; ein Fehler lässt sie leer.
+  Future<void> _loadFeedbackCount() async {
+    try {
+      final list = await _feedback.list(FeedbackListFilter.newEntries);
+      if (mounted) setState(() => _newFeedback = list.newCount);
+    } catch (_) {
+      // Die Zeile bleibt ohne Zahl; die Liste zeigt den Fehler.
+    }
+  }
+
+  Future<void> _openFeedback() async {
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => FeedbackReviewScreen(
+          repository: _feedback,
+          externalUrls: widget.controller.externalUrls,
+        ),
+      ),
+    );
+    if (mounted) await _loadFeedbackCount();
   }
 
   @override
@@ -577,6 +616,22 @@ class _AccountOperatorScreenState extends State<AccountOperatorScreen> {
             children: _invitationChildren(link, colors),
           ),
         ],
+        const SizedBox(height: GainerSpacing.l),
+        GainerGroupedSection(
+          children: [
+            GainerListRow(
+              key: const ValueKey('account-operator-feedback'),
+              title: 'Feedback',
+              leadingIcon: CupertinoIcons.bubble_left,
+              value: switch (_newFeedback) {
+                final count? when count > 0 => '$count neu',
+                _ => null,
+              },
+              showChevron: true,
+              onTap: _openFeedback,
+            ),
+          ],
+        ),
         const SizedBox(height: GainerSpacing.l),
         GainerGroupedSection(
           header: 'Konten',

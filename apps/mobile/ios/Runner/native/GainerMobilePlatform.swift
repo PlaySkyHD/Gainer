@@ -634,6 +634,14 @@ final class GainerMobilePlatform: MobilePlatformApi {
     presenter.present(SFSafariViewController(url: target), animated: true)
   }
 
+  /// „1.4.0 (212)“ aus `CFBundleShortVersionString` und `CFBundleVersion`.
+  func appVersion() async throws -> String {
+    let info = Bundle.main.infoDictionary
+    let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+    let build = info?["CFBundleVersion"] as? String ?? "?"
+    return "\(version) (\(build))"
+  }
+
   /// Nur `https` mit Host; alles andere (z. B. `http`, `file`, `javascript`) ergibt nil.
   /// Das Schema wird kleingeschrieben, weil SFSafariViewController nur `http`/`https` annimmt.
   nonisolated static func allowedExternalUrl(_ value: String) -> URL? {

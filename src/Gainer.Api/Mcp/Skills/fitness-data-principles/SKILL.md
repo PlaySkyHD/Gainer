@@ -66,7 +66,7 @@ Before you give advice, call `get_user_memory`. It holds what the user told assi
 
 ## Log and change data
 
-The write tools exist only if the user allowed writing when connecting Gainer. Without them, the connection only reads.
+The write tools exist only if the user allowed writing when connecting Gainer. Without them, the connection only reads; the one exception is `submit_feedback`, which every connection may use.
 
 | The user wants to | Tool | Confirmation |
 |---|---|---|
@@ -97,7 +97,9 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | merge a duplicate own exercise | `merge_exercises` | yes |
 | keep a durable fact about themselves | `save_user_memory` | when replacing an entry |
 | forget a fact | `delete_user_memory` | yes |
+| report a bug, a wish or a question about Gainer (offer it when a tool fails) | `submit_feedback` (also without write permission; a short factual report without health values or names) | yes, always: show the exact text first |
 
+- Feedback goes to the Gainer team, not to the user's data. Describe what happened, what was expected and which tool or screen; never add weight, calories, meals, training figures or names.
 - Write only what the user asked for. Before a write, say in one sentence what you will log, for example "Ich trage 200 g Skyr zum Frühstück heute ein."
 - Prefer real products and the user's own saved meals or recent foods over estimated values. Use stated values (name with kcal per 100 g) only when the user gives them or no product fits, and say that the values are estimates.
 - A tool that changes or deletes existing data first returns `ConfirmationRequired` with a summary and a `confirmationToken`. Show the summary in your own words, wait for the user's clear yes, then call the same tool with the same arguments and the token. Never pass a token the user has not agreed to. If the result says the data changed, read it again and ask again.

@@ -576,6 +576,11 @@ abstract class MobilePlatformApi {
   @async
   void openExternalUrl(String url);
 
+  /// Version der App aus `CFBundleShortVersionString` und `CFBundleVersion`,
+  /// z. B. „1.4.0 (212)“; geht etwa mit Feedback an den Server.
+  @async
+  String appVersion();
+
   @async
   PlatformRoute? readPendingRoute();
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
 
 namespace Gainer.Core.Sync;
@@ -11,13 +12,14 @@ public sealed record AccountExportResource(
     JsonElement Snapshot);
 
 /// <summary>
-/// All existing resources of the current user as of one server revision, plus the user memory, which lives outside
-/// the sync change feed.
+/// All existing resources of the current user as of one server revision, plus the user memory and the user's own
+/// feedback, which live outside the sync change feed.
 /// </summary>
 public sealed record AccountDataExport(
     long AsOfRevision,
     IReadOnlyList<AccountExportResource> Resources,
-    IReadOnlyList<UserMemoryItem> UserMemories);
+    IReadOnlyList<UserMemoryItem> UserMemories,
+    IReadOnlyList<FeedbackExportItem> Feedback);
 
 /// <summary>Builds the data export of the authenticated user from the sync change feed.</summary>
 public interface IAccountDataExport

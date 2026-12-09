@@ -54,7 +54,7 @@ public sealed partial class ConnectorFlowTests
         "search_mobility_exercises",
         "search_foods", "get_food_by_barcode", "list_recent_foods", "get_profile", "preview_nutrition_targets",
         "get_user_memory", "get_energy_expenditure", "get_training_rest_settings", "get_caffeine", "get_week_review",
-        "get_caffeine_timeline",
+        "get_caffeine_timeline", FeedbackTool,
     ];
     private static readonly string[] ExpectedSkills =
     [
@@ -102,7 +102,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreSequenceEqual(
                 ExpectedTools.Order(StringComparer.Ordinal).ToArray(),
                 tools.Select(tool => tool.Name).Order(StringComparer.Ordinal).ToArray());
-            Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true));
+            Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true || tool.Name == FeedbackTool));
 
             CallToolResult listed = await CallAsync(mcp, "list_workouts", new() { ["limit"] = 10 });
             string listedText = Text(listed);
@@ -336,7 +336,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreSequenceEqual(
                 ExpectedTools.Order(StringComparer.Ordinal).ToArray(),
                 tools.Select(tool => tool.Name).Order(StringComparer.Ordinal).ToArray());
-            Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true));
+            Assert.IsTrue(tools.All(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true || tool.Name == FeedbackTool));
         }
     }
 #pragma warning restore MCPEXP005

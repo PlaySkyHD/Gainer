@@ -652,6 +652,12 @@ abstract interface class ExternalUrlPlatform {
   Future<void> openExternalUrl(Uri url);
 }
 
+/// Version der installierten App, z. B. „1.4.0 (212)“.
+abstract interface class AppVersionPlatform {
+  /// Wirft, wenn die Plattform keine Version liefern kann.
+  Future<String> appVersion();
+}
+
 abstract interface class WebAuthenticationPlatform {
   /// Rückleitung auf [callbackScheme]; null, wenn der Nutzer abbricht.
   Future<Uri?> authenticate(Uri url, {required String callbackScheme});

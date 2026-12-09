@@ -65,10 +65,13 @@ public sealed class HealthConsentApiTests
         "DELETE /api/v1/auth/passkeys/{id}",
         "GET /api/v1/account-operator/accounts",
         "GET /api/v1/account-operator/accounts/deletion-requests/count",
+        "GET /api/v1/account-operator/feedback",
+        "GET /api/v1/account-operator/feedback/{id:guid}",
         "GET /api/v1/account/health-consent",
         "GET /api/v1/auth/connectors",
         "GET /api/v1/auth/passkeys",
         "GET /api/v1/auth/session",
+        "POST /api/v1/account-operator/feedback/{id:guid}/status",
         "POST /api/v1/account-operator/invitations",
         "POST /api/v1/account/deletion-request",
         "POST /api/v1/auth/login",
@@ -157,11 +160,14 @@ public sealed class HealthConsentApiTests
 
         await AssertConsentRequiredAsync(await client.GetAsync("/api/v1/sync/changes", TestContext.CancellationToken));
         await AssertConsentRequiredAsync(await client.GetAsync("/api/v1/account/ai-consent", TestContext.CancellationToken));
+        await AssertConsentRequiredAsync(await client.PostAsJsonAsync(
+            "/api/v1/feedback", new { category = "bug", text = "Absturz" }, TestContext.CancellationToken));
         using (var push = new StringContent("{}", Encoding.UTF8, "application/json"))
             await AssertConsentRequiredAsync(await client.PutAsync($"/api/v1/sync/mutations/{Guid.NewGuid()}", push, TestContext.CancellationToken));
         await using (AppDbContext view = PostgreSqlTestFixture.CreateContext(connectionString, userId))
         {
             Assert.AreEqual(0, await view.ProcessedMutations.CountAsync(TestContext.CancellationToken), "A refused push must not apply anything.");
+            Assert.AreEqual(0, await view.FeedbackEntries.CountAsync(TestContext.CancellationToken), "Refused feedback must not be stored.");
         }
 
         using (HttpResponseMessage mcpRefused = await SendMcpAsync(app, connectorToken))

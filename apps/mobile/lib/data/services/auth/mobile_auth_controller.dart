@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/models/access/invitation_password_policy.dart';
+import '../../../domain/models/feedback/feedback.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
@@ -14,6 +15,7 @@ import '../../../ui/features/progress/progress_view_model.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
 import '../../../ui/features/training/rest_timer_controller.dart';
 import '../../models/api/api_models.dart';
+import '../../models/api/feedback_api_models.dart';
 import '../../models/local/local_mutation.dart';
 import '../../repositories/body/body_repository.dart';
 import '../../repositories/cardio/cardio_repository.dart';
@@ -51,6 +53,7 @@ import '../../services/native/native_feature_lifecycle_coordinator.dart';
 import '../../services/native/training_live_activity_coordinator.dart';
 import '../../services/native/watch_session_coordinator.dart';
 import '../../services/platform/health_activity_platform.dart';
+import '../../services/platform/pigeon_app_version_platform.dart';
 import '../../services/platform/pigeon_external_url_platform.dart';
 import '../../services/platform/pigeon_health_activity_platform.dart';
 import '../../services/platform/pigeon_native_features_platform.dart';
@@ -139,6 +142,7 @@ class MobileAuthController extends ChangeNotifier
     HealthActivityPlatform? healthActivity,
     HealthWorkoutSyncPlatform? healthWorkoutSync,
     ExternalUrlPlatform? externalUrls,
+    AppVersionPlatform? appVersion,
     WatchPlatform? watch,
     Future<LocalDatabase> Function(String accountId)? accountDatabaseFactory,
     Future<LocalDatabase> Function()? installationDatabaseFactory,
@@ -168,6 +172,7 @@ class MobileAuthController extends ChangeNotifier
                ? nativeFeatures ?? PigeonNativeFeaturesPlatform()
                : null),
        externalUrls = externalUrls ?? PigeonExternalUrlPlatform(),
+       appVersion = appVersion ?? PigeonAppVersionPlatform(),
        // Die Apple Watch gibt es nur mit iOS; Tests laufen ohne Uhr.
        watch =
            watch ??
@@ -201,6 +206,9 @@ class MobileAuthController extends ChangeNotifier
 
   /// Öffnet externe Seiten wie die Datenschutzerklärung.
   final ExternalUrlPlatform externalUrls;
+
+  /// Version der App, die etwa Feedback mitsendet.
+  final AppVersionPlatform appVersion;
 
   /// Gainer-Watch-App und HRV der Apple Watch; null schaltet die Uhr ab.
   final WatchPlatform? watch;
@@ -609,6 +617,18 @@ class MobileAuthController extends ChangeNotifier
   /// Löscht ein deaktiviertes fremdes Konto endgültig.
   Future<void> deleteOperatorAccount(String accountId) =>
       _asOperator((api) => api.deleteAccount(accountId));
+
+  /// Feedback aller Konten im Filter samt Zahl neuer Einträge.
+  Future<ApiFeedbackList> listOperatorFeedback(FeedbackListFilter filter) =>
+      _asOperator((api) => api.listFeedback(filter.wire));
+
+  /// Öffnet ein Feedback; der Server setzt `new` dabei auf `seen`.
+  Future<ApiFeedbackDetail> getOperatorFeedback(String id) =>
+      _asOperator((api) => api.getFeedback(id));
+
+  /// Übernimmt oder verwirft ein neues oder angeschautes Feedback.
+  Future<void> setOperatorFeedbackStatus(String id, FeedbackStatus status) =>
+      _asOperator((api) => api.setFeedbackStatus(id, status.wire));
 
   /// Vergibt oder entzieht die Admin-Rolle. Betrifft es das eigene Konto,
   /// lädt die App die Rolle danach neu.

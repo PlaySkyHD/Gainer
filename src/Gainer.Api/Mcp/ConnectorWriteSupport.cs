@@ -200,7 +200,8 @@ public sealed class ConnectorConfirmations(
 /// <summary>
 /// Remembers the result of an appending write for two minutes per connector session, tool and normalized arguments, so
 /// a call the assistant repeats after a timeout does not log twice. A repeat gets the first result marked
-/// <see cref="WriteStatus.AlreadyDone" />; a deliberate second entry passes <c>again</c> and skips the check. It lives in
+/// <see cref="WriteStatus.AlreadyDone" />; a deliberate second entry passes <c>again</c> and skips the check; a tool without <c>again</c> passes its own
+/// <c>repeatSummary</c>. It lives in
 /// memory like the authorization codes: the API runs as one instance, and a restart only loses this protection.
 /// </summary>
 public sealed class ConnectorWriteDeduplicator(IMemoryCache cache)
@@ -220,7 +221,8 @@ public sealed class ConnectorWriteDeduplicator(IMemoryCache cache)
         string arguments,
         bool again,
         Func<Task<WriteResult<T>>> write,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? repeatSummary = null)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(write);
@@ -235,7 +237,7 @@ public sealed class ConnectorWriteDeduplicator(IMemoryCache cache)
             {
                 if (!again && cache.TryGetValue(key, out WriteResult<T>? earlier) && earlier is not null)
                 {
-                    return earlier with { Status = WriteStatus.AlreadyDone, Summary = RepeatSummary };
+                    return earlier with { Status = WriteStatus.AlreadyDone, Summary = repeatSummary ?? RepeatSummary };
                 }
 
                 WriteResult<T> result = await write();
