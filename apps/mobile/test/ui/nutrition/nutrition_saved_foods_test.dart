@@ -1403,7 +1403,28 @@ void main() {
         '55',
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(source).data, contains('von dir geändert'));
+      expect(
+        tester.widget<Text>(source).data,
+        'Quelle: Bundeslebensmittelschlüssel (BLS 4.0) (von dir geändert)',
+      );
+    });
+
+    testWidgets('a changed BLS food names its source with „von dir geändert“ '
+        'after the name in the amount step', (tester) async {
+      await _pump(
+        tester,
+        seed: (repository) =>
+            repository.savedFoods.save(_apple.withValuesEditedByUser(true)),
+      );
+      await _openSaved(tester);
+      await _tapRow(tester, 'saved-food-Apfel');
+
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('nutrition-amount-source')))
+            .data,
+        'Gespeichert · Bundeslebensmittelschlüssel (BLS 4.0) (von dir geändert)',
+      );
     });
 
     testWidgets('offline the label scan is off and says why', (tester) async {

@@ -268,16 +268,20 @@ String _joinGerman(List<String> items) => items.length < 2
     : '${items.sublist(0, items.length - 1).join(', ')} und ${items.last}';
 
 /// Verständlicher Name der Datenquelle, z. B. für „BLS 4.0“ den
-/// Bundeslebensmittelschlüssel.
+/// Bundeslebensmittelschlüssel. Der Zusatz „von dir geändert“ eines
+/// geänderten gespeicherten Lebensmittels steht hinter dem Namen.
 String? _sourceName(NutritionSource source) {
   final provider = source.provider;
   if (provider == null) {
     return source.barcode == null ? null : 'Barcode ${source.barcode}';
   }
-  if (provider.startsWith('BLS')) {
-    return 'Bundeslebensmittelschlüssel ($provider)';
-  }
-  return provider;
+  if (!provider.startsWith('BLS')) return provider;
+  final edited = provider.endsWith(savedFoodEditedSuffix);
+  final version = edited
+      ? provider.substring(0, provider.length - savedFoodEditedSuffix.length)
+      : provider;
+  return 'Bundeslebensmittelschlüssel ($version)'
+      '${edited ? savedFoodEditedSuffix : ''}';
 }
 
 /// Suchfeld mit Hintergrund. Als Startfläche ([onTap]) öffnet es nur die
