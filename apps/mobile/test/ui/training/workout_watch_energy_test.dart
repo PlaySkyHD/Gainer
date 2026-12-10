@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
+import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/workout_heart_rate_drafts.dart';
 import 'package:gainer_mobile/data/repositories/training/workout_watch_metrics_drafts.dart';
 import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
@@ -218,6 +219,31 @@ void main() {
       watchReports(4100, 30);
 
       expect(await recorder.energyForFinish(), 230);
+    });
+
+    test('ein abgelehntes Fortsetzen lässt den Zwischenstand des aktiven '
+        'Trainings stehen', () async {
+      harness.now = at(3600);
+      await harness.repository.finishWorkout(
+        workout.workoutId,
+        watchEnergyKcal: 200,
+      );
+      final other = await harness.seedWorkout(title: 'Pull', start: at(4000));
+      final otherDraft = (
+        workoutId: other.workoutId,
+        metrics: WatchMetrics.start(at(4000), energyKcal: 30),
+        keepEnergy: false,
+      );
+      await drafts.write(otherDraft);
+
+      await expectLater(
+        harness.repository.resumeWorkout(workout.workoutId),
+        throwsA(isA<ActiveWorkoutExistsException>()),
+      );
+
+      final stored = await drafts.read();
+      expect(stored?.workoutId, other.workoutId);
+      expect(stored?.metrics.energyKcal, 30);
     });
 
     test('nach einem App-Neustart zählt ein fortgesetztes Training den ersten '

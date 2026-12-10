@@ -375,12 +375,15 @@ class TrainingLogRepository {
 
   /// Setzt ein beendetes Training wieder auf aktiv. Vorher sichert es den
   /// Beginn für die Uhrenergie (#831): Nur hier ist die Energie vor dem
-  /// Fortsetzen bekannt, ein aktives Training verliert seine Schätzung.
+  /// Fortsetzen bekannt, ein aktives Training verliert seine Schätzung. Die
+  /// Prüfung auf ein anderes aktives Training läuft davor, damit dessen
+  /// Zwischenstand nicht verloren geht.
   Future<Workout> resumeWorkout(String workoutId) async {
     final workout = await readWorkout(workoutId);
     if (workout == null || workout.endedAtUtc == null) {
       throw StateError('Das Training ist nicht beendet.');
     }
+    await _requireNoActiveWorkout(exceptId: workoutId);
     await WorkoutWatchMetricsDrafts(store).startResumed(workout, _clock());
     return saveWorkout(workout.copyWith(endedAtUtc: () => null));
   }
