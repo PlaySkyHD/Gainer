@@ -936,7 +936,7 @@ public sealed class PostgreSqlMigrationTests
     [TestMethod]
     public async Task AddManualCardioKeepsStoredSessionsAndAcceptsLoggedOnesWithinTheHeartRateRange()
     {
-        const string previousMigration = "20261210125312_AddShareLinks";
+        const string previousMigration = "20261210144644_AddTrainingSuggestionSettings";
         Guid userId = Guid.NewGuid();
         Guid imported = Guid.NewGuid();
         Guid recorded = Guid.NewGuid();
