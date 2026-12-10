@@ -119,17 +119,18 @@ public sealed class SyncMutationsController(ISyncMutationProcessor processor, IU
     private ObjectResult SyncProblem(int status, string code, string title) =>
         SyncProblemResults.Create(HttpContext, status, code, title);
 
-    /// <summary>A 409 that names the server version of a stale resource when it is known.</summary>
+    /// <summary>A 409 that names the server version of a stale resource when it is known, and further conflict details.</summary>
     private ObjectResult ConflictProblem(SyncMutationConflictException exception)
     {
         ObjectResult result = SyncProblem(StatusCodes.Status409Conflict, exception.Code, exception.Message);
+        var problem = (ProblemDetails)result.Value!;
         if (exception.ServerVersion is long serverVersion)
         {
-            var problem = (ProblemDetails)result.Value!;
             problem.Extensions["serverVersion"] = serverVersion;
             problem.Extensions["serverDeleted"] = exception.ServerDeleted;
         }
 
+        foreach ((string key, object? value) in exception.Details) problem.Extensions[key] = value;
         return result;
     }
 

@@ -118,6 +118,12 @@ public class SyncMutationConflictException(string code, string message)
 
     /// <summary>The current server version is a deletion.</summary>
     public bool ServerDeleted { get; }
+
+    /// <summary>
+    /// Further facts of the conflict for the client, such as the other saved food that holds a barcode. Values are the
+    /// user's own data; they go into the problem response, never into logs.
+    /// </summary>
+    public IReadOnlyDictionary<string, object?> Details { get; init; } = new Dictionary<string, object?>();
 }
 
 /// <summary>A permanent rejection; <paramref name="innerException"/> keeps the server-side cause for logs only.</summary>

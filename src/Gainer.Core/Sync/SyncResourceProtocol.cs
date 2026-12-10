@@ -12,7 +12,7 @@ namespace Gainer.Core.Sync;
 /// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>,
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
-/// <c>TrainingRestSettingsVersion</c> and <c>CurrentVersion</c>.
+/// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -80,8 +80,15 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolTwelve = 12;
 
+    /// <summary>
+    /// Saved foods (own foods and bookmarked catalog foods). Protocol-12 apps do not know the resource and would stop
+    /// pulling at it; connector writes of saved foods, and entries or meal components created from them, need an
+    /// active writer on this version.
+    /// </summary>
+    public const int ProtocolThirteen = 13;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolTwelve;
+    public const int CurrentVersion = ProtocolThirteen;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -100,6 +107,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.UserProfile)] = ProtocolEight,
         [nameof(ResourceKind.DailyActivityDay)] = ProtocolTen,
         [nameof(ResourceKind.TrainingRestSettings)] = ProtocolTwelve,
+        [nameof(ResourceKind.SavedFood)] = ProtocolThirteen,
     };
 
     /// <summary>Resource types with an entry in the table.</summary>

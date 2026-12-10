@@ -67,6 +67,18 @@ public interface IConnectorWriteSession
         long baseVersion,
         CancellationToken cancellationToken);
 
+    /// <summary>Creates, replaces or restores a saved food; needs an active writer on protocol 13.</summary>
+    Task<SavedFoodSnapshot> SaveSavedFoodAsync(
+        Guid savedFoodId,
+        long baseVersion,
+        SavedFoodDraft food,
+        CancellationToken cancellationToken);
+
+    Task<SavedFoodSnapshot> ArchiveSavedFoodAsync(
+        Guid savedFoodId,
+        long baseVersion,
+        CancellationToken cancellationToken);
+
     Task<NutritionTargetScheduleSnapshot> SaveNutritionTargetScheduleAsync(
         Guid scheduleId,
         long baseVersion,

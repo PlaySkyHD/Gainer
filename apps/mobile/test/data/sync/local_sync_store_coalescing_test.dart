@@ -412,6 +412,7 @@ void main() {
         'custom-exercise',
         'daily-check-in',
         'nutrition-day',
+        'saved-food',
       ]) {
         final id = nextId();
         final first = await commit(
@@ -601,6 +602,54 @@ void main() {
         LocalMutationOperation.create,
         LocalMutationOperation.update,
       ]);
+    });
+
+    test('saved foods: archiving is folded neither into a waiting create nor '
+        'into waiting edits, restoring is', () async {
+      final created = nextId();
+      await commit('saved-food', created, LocalMutationOperation.create, 'A');
+      await commit(
+        'saved-food',
+        created,
+        LocalMutationOperation.update,
+        'A',
+        extra: {'status': 'Archived'},
+      );
+      expect(
+        (await store.readOutbox(aggregateType: 'saved-food'))
+            .map((m) => m.operation),
+        [LocalMutationOperation.create, LocalMutationOperation.update],
+      );
+
+      // Eine wartende Änderung bliebe im Archivieren (nur ID und Basis)
+      // ungesendet.
+      final edited = nextId();
+      for (final (name, status) in [
+        ('B', 'Active'),
+        ('C', 'Active'),
+        ('C', 'Archived'),
+        ('C', 'Active'),
+      ]) {
+        await commit(
+          'saved-food',
+          edited,
+          LocalMutationOperation.update,
+          name,
+          baseVersion: 3,
+          serverVersion: 3,
+          extra: {'status': status},
+        );
+      }
+      final waiting = (await store.readOutbox(aggregateType: 'saved-food'))
+          .where((m) => m.aggregateId == edited)
+          .toList();
+      expect(
+        [
+          for (final m in waiting)
+            (nameOf(m), (m.body as Map<String, dynamic>)['status']),
+        ],
+        [('C', 'Active'), ('C', 'Active')],
+      );
     });
 
     test('types whose body is not the full state are not combined', () async {

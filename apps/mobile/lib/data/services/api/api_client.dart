@@ -45,6 +45,7 @@ class ApiException implements Exception {
     this.errors,
     this.serverVersion,
     this.serverDeleted = false,
+    this.conflictDetail,
   });
 
   final int? statusCode;
@@ -59,6 +60,10 @@ class ApiException implements Exception {
 
   /// Die aktuelle Serverversion ist eine Löschung.
   final bool serverDeleted;
+
+  /// Weitere Angaben eines Konflikts, z. B. bei `saved_food_barcode_taken`
+  /// `savedFoodId` und `name` des anderen Lebensmittels.
+  final Map<String, String>? conflictDetail;
 
   @override
   String toString() => message;
@@ -1132,6 +1137,7 @@ class ApiClient {
         errors: problem.errors,
         serverVersion: problem.serverVersion,
         serverDeleted: problem.serverDeleted,
+        conflictDetail: problem.conflictDetail,
       );
     }
   }

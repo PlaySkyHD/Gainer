@@ -136,7 +136,7 @@ public sealed class GainerNutritionLibraryWriteTools(
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Creates a saved meal or changes one (savedMealId from list_saved_meals). Components come either from " +
         "a logged meal (fromDate with fromMeal) or as a list; each listed component has exactly one source like " +
-        "log_food (barcode, recentEntryId, or name with kcalPer100g) and grams or pieces. Name, description and " +
+        "log_food (barcode, recentEntryId, savedFoodId, or name with kcalPer100g) and grams or pieces. Name, description and " +
         "standard portion (0.01 to 100, default 1) and preparationNotes (multi-line, at most 4000 characters, empty " +
         "clears it) are optional when changing; omitted values stay as they are." + ConfirmHint)]
     public async Task<WriteResult<SavedMealResult>> SaveSavedMeal(
@@ -175,7 +175,11 @@ public sealed class GainerNutritionLibraryWriteTools(
             }
         }
 
-        return await McpWrites.RunAsync(() => writer.WriteAsync(async (session, token) =>
+        // Components from saved foods need a writer that knows saved foods, as every write of them.
+        int protocol = components?.Any(component => component.SavedFoodId is not null) == true
+            ? SyncResourceProtocol.ProtocolThirteen
+            : SyncResourceProtocol.ProtocolSix;
+        return await McpWrites.RunAsync(() => writer.WriteAsync(protocol, async (session, token) =>
         {
             IEnumerable<ReusableMealComponentDraft> drafts = items is null
                 ? existing!.Components
@@ -504,9 +508,13 @@ public sealed record SavedMealComponentInput(
     [Description("Caffeine in mg per 100 g, with name.")]
     public decimal? CaffeineMilligramsPer100Grams { get; init; }
 
+    [Description("ID of an active saved food from list_saved_foods; the component is a snapshot of it.")]
+    public Guid? SavedFoodId { get; init; }
+
     public FoodInput Food() => new(
         Barcode, RecentEntryId, Name, Brand, KcalPer100g, ProteinPer100g, CarbsPer100g, FatPer100g, FiberPer100g, SaltPer100g)
     {
         CaffeineMilligramsPer100Grams = CaffeineMilligramsPer100Grams,
+        SavedFoodId = SavedFoodId,
     };
 }

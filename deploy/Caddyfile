@@ -74,7 +74,7 @@
             <h2>Welche Daten Gainer speichert</h2>
             <ul>
             <li>Konto: E-Mail-Adresse, Passwort-Hash, Passkeys und Gerätesitzungen mit Gerätename und Zeitstempeln. Anmeldetokens zum Verlängern der Sitzung speichert der Server nur als Hash.</li>
-            <li>Training, Cardio, Ernährung mit Wasser sowie deine Vorlagen und Ziele.</li>
+            <li>Training, Cardio, Ernährung mit Wasser sowie deine Vorlagen, eigenen und gespeicherten Lebensmittel und Ziele.</li>
             <li>Check-ins: Gewicht, Körperfett, fettfreie Masse, Schlaf, Schritte, Ruhepuls, HRV, Kalorien und Makros.</li>
             <li>Aktivität aus Apple Health: Schritte und aktive Energie.</li>
             <li>Persönliche Daten: Geburtsdatum, Größe, Geschlecht, Maximal- und Ruhepuls.</li>

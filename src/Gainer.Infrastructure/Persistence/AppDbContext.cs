@@ -56,6 +56,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<ReusableMealComponent> ReusableMealComponents => Set<ReusableMealComponent>();
 
+    /// <summary>Own and bookmarked catalog foods of the users.</summary>
+    public DbSet<SavedFood> SavedFoods => Set<SavedFood>();
+
+    public DbSet<SavedFoodPortion> SavedFoodPortions => Set<SavedFoodPortion>();
+
+    public DbSet<SavedFoodBarcode> SavedFoodBarcodes => Set<SavedFoodBarcode>();
+
     public DbSet<NutritionDayTemplate> NutritionDayTemplates => Set<NutritionDayTemplate>();
 
     public DbSet<NutritionDayTemplateEntry> NutritionDayTemplateEntries => Set<NutritionDayTemplateEntry>();
@@ -146,7 +153,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         entry.Property(item => item.Meal).HasConversion<string>().HasMaxLength(16);
         entry.Property(item => item.ProductName).HasMaxLength(200).IsRequired();
         entry.Property(item => item.Brand).HasMaxLength(160);
-        entry.Property(item => item.Provider).HasMaxLength(64);
+        entry.Property(item => item.Provider).HasMaxLength(NutritionLimits.MaxSourceProviderLength);
         entry.Property(item => item.Barcode).HasMaxLength(64);
         foreach (Expression<Func<TEntry, decimal?>> column in new Expression<Func<TEntry, decimal?>>[]
                  {
@@ -174,6 +181,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureBodyTracking(builder);
         ConfigureUserProfile(builder);
         ConfigureNutrition(builder);
+        ConfigureSavedFoods(builder);
         ConfigureTraining(builder);
         ConfigureTrainingRestSettings(builder);
         ConfigureSync(builder);
@@ -317,6 +325,84 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             settings.Property(item => item.Version).IsConcurrencyToken();
             settings.HasIndex(item => item.UserId).IsUnique();
             settings.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>
+    /// Saved foods with their portions and barcodes. Children carry the user and reference the food by user and id, as
+    /// meal components do. The barcode index serves the lookup; uniqueness among active foods is checked by the handler
+    /// under the user's sync lock, because archived foods keep their barcodes.
+    /// </summary>
+    private static void ConfigureSavedFoods(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<SavedFood>(food =>
+        {
+            food.ToTable("saved_foods", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint("CK_saved_foods_name", NameNotBlankCheck);
+                table.HasCheckConstraint("CK_saved_foods_status", "\"Status\" IN ('Active', 'Archived')");
+                table.HasCheckConstraint("CK_saved_foods_origin", "\"Origin\" IN ('Own', 'Bls', 'OpenFoodFacts')");
+                table.HasCheckConstraint(
+                    "CK_saved_foods_kcal",
+                    $"\"KilocaloriesPer100Grams\" >= 0 AND \"KilocaloriesPer100Grams\" <= {NutritionLimits.MaxSavedFoodKilocaloriesPer100Grams}");
+                table.HasCheckConstraint("CK_saved_foods_macros", "(\"ProteinGramsPer100Grams\" IS NULL OR \"ProteinGramsPer100Grams\" >= 0) AND (\"CarbohydrateGramsPer100Grams\" IS NULL OR \"CarbohydrateGramsPer100Grams\" >= 0) AND (\"FatGramsPer100Grams\" IS NULL OR \"FatGramsPer100Grams\" >= 0)");
+            });
+            food.HasKey(item => item.Id);
+            food.HasAlternateKey(item => new { item.UserId, item.Id });
+            food.Property(item => item.Origin).HasConversion<string>().HasMaxLength(16);
+            food.Property(item => item.SourceProvider).HasMaxLength(NutritionLimits.MaxSavedFoodSourceProviderLength);
+            food.Property(item => item.SourceCode).HasMaxLength(NutritionLimits.SavedFoodBlsCodeLength);
+            food.Property(item => item.Name).HasMaxLength(NutritionLimits.MaxSavedFoodNameLength).IsRequired();
+            food.Property(item => item.Brand).HasMaxLength(NutritionLimits.MaxSavedFoodBrandLength);
+            food.Property(item => item.Category).HasConversion<string>().HasMaxLength(32);
+            food.Property(item => item.Status).HasConversion<string>().HasMaxLength(16);
+            food.Property(item => item.KilocaloriesPer100Grams).HasPrecision(10, 2);
+            food.Property(item => item.ProteinGramsPer100Grams).HasPrecision(10, 2);
+            food.Property(item => item.CarbohydrateGramsPer100Grams).HasPrecision(10, 2);
+            food.Property(item => item.FatGramsPer100Grams).HasPrecision(10, 2);
+            food.Property(item => item.SaltGramsPer100Grams).HasPrecision(10, 2);
+            food.Property(item => item.FiberGramsPer100Grams).HasPrecision(10, 2);
+            food.Property(item => item.CaffeineMilligramsPer100Grams).HasPrecision(12, 2);
+            food.Property(item => item.Version).IsConcurrencyToken();
+            food.HasIndex(item => new { item.UserId, item.Status });
+            food.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SavedFoodPortion>(portion =>
+        {
+            portion.ToTable("saved_food_portions", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint("CK_saved_food_portions_position", PositionNonNegativeCheck);
+                table.HasCheckConstraint("CK_saved_food_portions_label", "length(trim(\"Label\")) > 0");
+                table.HasCheckConstraint("CK_saved_food_portions_grams", "\"Grams\" > 0");
+            });
+            portion.HasKey(item => new { item.UserId, item.SavedFoodId, item.Position });
+            portion.Property(item => item.Label).HasMaxLength(NutritionLimits.MaxSavedFoodPortionLabelLength).IsRequired();
+            portion.Property(item => item.Grams).HasPrecision(9, 2);
+            portion.HasOne(item => item.SavedFood)
+                .WithMany(food => food.Portions)
+                .HasForeignKey(item => new { item.UserId, item.SavedFoodId })
+                .HasPrincipalKey(food => new { food.UserId, food.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            portion.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SavedFoodBarcode>(barcode =>
+        {
+            barcode.ToTable("saved_food_barcodes", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint("CK_saved_food_barcodes_position", PositionNonNegativeCheck);
+                table.HasCheckConstraint("CK_saved_food_barcodes_digits", "\"Barcode\" ~ '^[0-9]{4,32}$'");
+            });
+            barcode.HasKey(item => new { item.UserId, item.SavedFoodId, item.Position });
+            barcode.Property(item => item.Barcode).HasMaxLength(32).IsRequired();
+            barcode.HasIndex(item => new { item.UserId, item.Barcode });
+            barcode.HasOne(item => item.SavedFood)
+                .WithMany(food => food.Barcodes)
+                .HasForeignKey(item => new { item.UserId, item.SavedFoodId })
+                .HasPrincipalKey(food => new { food.UserId, food.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            barcode.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -1167,7 +1253,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             component.HasKey(item => item.Id);
             component.Property(item => item.Name).HasMaxLength(NutritionLimits.MaxComponentNameLength).IsRequired();
             component.Property(item => item.Brand).HasMaxLength(160);
-            component.Property(item => item.Provider).HasMaxLength(64);
+            component.Property(item => item.Provider).HasMaxLength(NutritionLimits.MaxSourceProviderLength);
             component.Property(item => item.Barcode).HasMaxLength(64);
             component.Property(item => item.AmountGrams).HasPrecision(10, 2);
             component.Property(item => item.Kilocalories).HasPrecision(10, 2);

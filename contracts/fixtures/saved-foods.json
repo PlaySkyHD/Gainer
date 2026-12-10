@@ -1,0 +1,1274 @@
+{
+  "rules": [
+    "Validierung (kind validate): Lebensmittel = baseFood mit den Feldern aus changes (flach ersetzt). Ein String-Wert {\"repeat\": z, \"count\": n} steht für n-mal das Zeichen z. errors sind die Fehlerschlüssel (camelCase, sortiert); leer heißt gültig.",
+    "Rundung (kind rounded): Werte je 100 g und Portionsgramm werden vor jeder Prüfung und jedem Vergleich auf 2 Nachkommastellen gerundet, Mitte von null weg (wie decimal.Round(x, 2, MidpointRounding.AwayFromZero) und numeric(…, 2) in Postgres); die Grenzen gelten für den gerundeten Wert. expected enthält die gerundeten Werte.",
+    "Grenzen: name 1–200 und brand höchstens 160 Zeichen nach Trim; kcal je 100 g Pflicht, 0–950; Eiweiß, Kohlenhydrate und Fett je höchstens 100 g, ihre Summe höchstens 105 g; Salz, Ballaststoffe und Koffein wie bei Einträgen; 0–10 Portionen mit Bezeichnung 1–40 Zeichen (eindeutig ohne Groß-/Kleinschreibung) und 0,01–5.000 g; 0–5 Barcodes aus 4–32 Ziffern ohne Dubletten.",
+    "Quelle: Own ohne sourceProvider, sourceCode und sourceRetrievedAtUtc; Bls und OpenFoodFacts mit sourceProvider 1–45 Zeichen (mit dem Zusatz „ (von dir geändert)“ höchstens 64 wie die Quelle eines Eintrags); sourceCode nur bei Bls (7 Buchstaben oder Ziffern, darf fehlen); sourceRetrievedAtUtc nur bei OpenFoodFacts.",
+    "Standardmenge (kind defaultAmount): neuester Eintrag in der Reihenfolge von „Zuletzt verwendet“ (localDate absteigend, Mahlzeit absteigend Snacks, Dinner, Lunch, Breakfast, position absteigend), dessen Barcode einer der barcodes ist; bei einem Lebensmittel ohne Barcode der neueste Eintrag mit gleichem Namen und gleicher Marke (getrimmt, klein geschrieben, ohne Marke leer). Ohne Treffer die erste Portion mit pieces 1, sonst 100 g. Ergebnis grams, pieces und pieceGrams des Eintrags (null, wenn nicht in Stück erfasst).",
+    "Snapshot (kind entryFood): Name, Marke und Werte je 100 g übernommen, basisGrams 100; provider „Eigenes Lebensmittel“ bei Own, sonst sourceProvider und bei valuesEditedByUser mit Zusatz „ (von dir geändert)“; barcode = gescannter Barcode, sonst der erste, sonst null; retrievedAtUtc = sourceRetrievedAtUtc.",
+    "valuesEditedByUser (kind valuesEdited): bei Own false; sonst true, wenn next true sendet, previous true war oder next Name, Marke (exakt nach Trim) oder einen Wert je 100 g gegenüber previous ändert. Kategorie, Portionen, Barcodes und Status zählen nicht. previous null = neues Lebensmittel.",
+    "Liste (kind list): Treffer, wenn query nach Trim leer ist oder Teil von Name oder Marke; verglichen klein geschrieben mit ä, ö, ü, ß als ae, oe, ue, ss. Reihenfolge: Kategorie (FruitVegetables, BreadGrainsSides, DairyEggs, MeatFish, LegumesNutsTofu, SnacksSweets, Drinks, Supplements, Other), dann Name klein geschrieben (Ordinal), dann savedFoodId als Text."
+  ],
+  "baseFood": {
+    "origin": "Own",
+    "sourceProvider": null,
+    "sourceCode": null,
+    "sourceRetrievedAtUtc": null,
+    "valuesEditedByUser": false,
+    "name": "Skyr",
+    "brand": null,
+    "category": "DairyEggs",
+    "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+    "portions": [],
+    "barcodes": []
+  },
+  "cases": [
+    {
+      "name": "gueltig-minimal",
+      "kind": "validate",
+      "description": "Nur Name und kcal; fehlende Makros bleiben fehlend.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": null, "carbohydrateGrams": null, "fatGrams": null, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "gueltig-vollstaendig",
+      "kind": "validate",
+      "description": "Katalog-Lebensmittel mit allen Feldern auf erlaubten Werten.",
+      "changes": {
+        "origin": "OpenFoodFacts",
+        "sourceProvider": "Open Food Facts",
+        "sourceRetrievedAtUtc": "2026-12-01T08:30:00Z",
+        "brand": "Arla",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": 0, "caffeineMilligrams": 0},
+        "portions": [{"label": "Becher", "grams": 150}],
+        "barcodes": ["4006040000001"]
+      },
+      "errors": []
+    },
+    {"name": "name-leer", "kind": "validate", "description": "Nur Leerzeichen zählen nach Trim als leer.", "changes": {"name": "   "}, "errors": ["name"]},
+    {"name": "name-200", "kind": "validate", "description": "Genau 200 Zeichen nach Trim.", "changes": {"name": {"repeat": "a", "count": 200}}, "errors": []},
+    {"name": "name-201", "kind": "validate", "description": "201 Zeichen.", "changes": {"name": {"repeat": "a", "count": 201}}, "errors": ["name"]},
+    {"name": "marke-160", "kind": "validate", "description": "Genau 160 Zeichen.", "changes": {"brand": {"repeat": "b", "count": 160}}, "errors": []},
+    {"name": "marke-161", "kind": "validate", "description": "161 Zeichen.", "changes": {"brand": {"repeat": "b", "count": 161}}, "errors": ["brand"]},
+    {
+      "name": "kcal-fehlt",
+      "kind": "validate",
+      "description": "kcal je 100 g ist Pflicht.",
+      "changes": {
+        "per100Grams": {"kilocalories": null, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["kilocaloriesPer100Grams"]
+    },
+    {
+      "name": "kcal-negativ",
+      "kind": "validate",
+      "description": "Negative kcal.",
+      "changes": {
+        "per100Grams": {"kilocalories": -1, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["kilocaloriesPer100Grams"]
+    },
+    {
+      "name": "kcal-949-99",
+      "kind": "validate",
+      "description": "Knapp unter 950.",
+      "changes": {
+        "per100Grams": {"kilocalories": 949.99, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "kcal-950",
+      "kind": "validate",
+      "description": "Genau 950.",
+      "changes": {
+        "per100Grams": {"kilocalories": 950, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "kcal-950-01",
+      "kind": "validate",
+      "description": "Knapp über 950.",
+      "changes": {
+        "per100Grams": {"kilocalories": 950.01, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["kilocaloriesPer100Grams"]
+    },
+    {
+      "name": "kcal-950-004-gerundet",
+      "kind": "validate",
+      "description": "Gerundet 950, also gültig.",
+      "changes": {
+        "per100Grams": {"kilocalories": 950.004, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "kcal-950-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet 950,01, also zu hoch.",
+      "changes": {
+        "per100Grams": {"kilocalories": 950.005, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["kilocaloriesPer100Grams"]
+    },
+    {
+      "name": "eiweiss-99-99",
+      "kind": "validate",
+      "description": "Knapp unter 100 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 99.99, "carbohydrateGrams": 0, "fatGrams": 0, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "eiweiss-100",
+      "kind": "validate",
+      "description": "Genau 100 g.",
+      "changes": {"per100Grams": {"kilocalories": 63, "proteinGrams": 100, "carbohydrateGrams": 0, "fatGrams": 0, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}},
+      "errors": []
+    },
+    {
+      "name": "eiweiss-100-01",
+      "kind": "validate",
+      "description": "Knapp über 100 g; die Summe bleibt unter 105 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 100.01, "carbohydrateGrams": 0, "fatGrams": 0, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["proteinGramsPer100Grams"]
+    },
+    {
+      "name": "eiweiss-100-004-gerundet",
+      "kind": "validate",
+      "description": "Gerundet 100 g, also gültig.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 100.004, "carbohydrateGrams": 0, "fatGrams": 0, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "eiweiss-100-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet 100,01 g, also zu viel.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 100.005, "carbohydrateGrams": 0, "fatGrams": 0, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["proteinGramsPer100Grams"]
+    },
+    {
+      "name": "kohlenhydrate-100-01",
+      "kind": "validate",
+      "description": "Knapp über 100 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 0, "carbohydrateGrams": 100.01, "fatGrams": 0, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["carbohydrateGramsPer100Grams"]
+    },
+    {
+      "name": "fett-100-01",
+      "kind": "validate",
+      "description": "Knapp über 100 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 0, "carbohydrateGrams": 0, "fatGrams": 100.01, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["fatGramsPer100Grams"]
+    },
+    {
+      "name": "makrosumme-104-99",
+      "kind": "validate",
+      "description": "Eiweiß + Kohlenhydrate + Fett knapp unter 105 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 50, "carbohydrateGrams": 50, "fatGrams": 4.99, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "makrosumme-105",
+      "kind": "validate",
+      "description": "Genau 105 g.",
+      "changes": {"per100Grams": {"kilocalories": 63, "proteinGrams": 50, "carbohydrateGrams": 50, "fatGrams": 5, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}},
+      "errors": []
+    },
+    {
+      "name": "makrosumme-105-01",
+      "kind": "validate",
+      "description": "Knapp über 105 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 50, "carbohydrateGrams": 50, "fatGrams": 5.01, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["macroSum"]
+    },
+    {
+      "name": "makrosumme-105-004-gerundet",
+      "kind": "validate",
+      "description": "Fett gerundet 5 g, Summe also genau 105 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 50, "carbohydrateGrams": 50, "fatGrams": 5.004, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "makrosumme-105-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: Fett gerundet 5,01 g, Summe also über 105 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 50, "carbohydrateGrams": 50, "fatGrams": 5.005, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["macroSum"]
+    },
+    {
+      "name": "salz-100-01",
+      "kind": "validate",
+      "description": "Salz über der allgemeinen Grenze von 100 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 100.01, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["saltGramsPer100Grams"]
+    },
+    {
+      "name": "salz-100-004-gerundet",
+      "kind": "validate",
+      "description": "Gerundet 100 g, also gültig.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 100.004, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "salz-100-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet 100,01 g, also zu viel.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 100.005, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["saltGramsPer100Grams"]
+    },
+    {
+      "name": "salz-minus-0-004-gerundet",
+      "kind": "validate",
+      "description": "Gerundet 0 g, also gültig.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": -0.004, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "salz-minus-0-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet −0,01 g, also negativ.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": -0.005, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["saltGramsPer100Grams"]
+    },
+    {
+      "name": "portionen-10",
+      "kind": "validate",
+      "description": "Genau 10 Portionen.",
+      "changes": {
+        "portions": [
+          {"label": "Portion 1", "grams": 10},
+          {"label": "Portion 2", "grams": 20},
+          {"label": "Portion 3", "grams": 30},
+          {"label": "Portion 4", "grams": 40},
+          {"label": "Portion 5", "grams": 50},
+          {"label": "Portion 6", "grams": 60},
+          {"label": "Portion 7", "grams": 70},
+          {"label": "Portion 8", "grams": 80},
+          {"label": "Portion 9", "grams": 90},
+          {"label": "Portion 10", "grams": 100}
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "portionen-11",
+      "kind": "validate",
+      "description": "11 Portionen.",
+      "changes": {
+        "portions": [
+          {"label": "Portion 1", "grams": 10},
+          {"label": "Portion 2", "grams": 20},
+          {"label": "Portion 3", "grams": 30},
+          {"label": "Portion 4", "grams": 40},
+          {"label": "Portion 5", "grams": 50},
+          {"label": "Portion 6", "grams": 60},
+          {"label": "Portion 7", "grams": 70},
+          {"label": "Portion 8", "grams": 80},
+          {"label": "Portion 9", "grams": 90},
+          {"label": "Portion 10", "grams": 100},
+          {"label": "Portion 11", "grams": 110}
+        ]
+      },
+      "errors": ["portions"]
+    },
+    {
+      "name": "portion-label-40",
+      "kind": "validate",
+      "description": "Bezeichnung mit genau 40 Zeichen.",
+      "changes": {"portions": [{"label": {"repeat": "p", "count": 40}, "grams": 30}]},
+      "errors": []
+    },
+    {
+      "name": "portion-label-41",
+      "kind": "validate",
+      "description": "Bezeichnung mit 41 Zeichen.",
+      "changes": {"portions": [{"label": {"repeat": "p", "count": 41}, "grams": 30}]},
+      "errors": ["portions"]
+    },
+    {
+      "name": "portion-label-leer",
+      "kind": "validate",
+      "description": "Bezeichnung nur aus Leerzeichen.",
+      "changes": {"portions": [{"label": "  ", "grams": 30}]},
+      "errors": ["portions"]
+    },
+    {
+      "name": "portion-label-doppelt",
+      "kind": "validate",
+      "description": "Bezeichnungen ohne Groß-/Kleinschreibung eindeutig.",
+      "changes": {"portions": [{"label": "Becher", "grams": 150}, {"label": "becher", "grams": 500}]},
+      "errors": ["portions"]
+    },
+    {"name": "portion-0-01-g", "kind": "validate", "description": "Kleinstes Gewicht.", "changes": {"portions": [{"label": "Prise", "grams": 0.01}]}, "errors": []},
+    {"name": "portion-0-g", "kind": "validate", "description": "Gewicht 0.", "changes": {"portions": [{"label": "Prise", "grams": 0}]}, "errors": ["portions"]},
+    {
+      "name": "portion-5000-g",
+      "kind": "validate",
+      "description": "Größtes Gewicht wie das Stückgewicht eines Eintrags.",
+      "changes": {"portions": [{"label": "Kiste", "grams": 5000}]},
+      "errors": []
+    },
+    {
+      "name": "portion-5000-01-g",
+      "kind": "validate",
+      "description": "Knapp darüber.",
+      "changes": {"portions": [{"label": "Kiste", "grams": 5000.01}]},
+      "errors": ["portions"]
+    },
+    {
+      "name": "portion-5000-004-g",
+      "kind": "validate",
+      "description": "Gerundet 5.000 g, also gültig.",
+      "changes": {
+        "portions": [{"label": "Kiste", "grams": 5000.004}]
+      },
+      "errors": []
+    },
+    {
+      "name": "portion-5000-005-g",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet 5.000,01 g, also zu schwer.",
+      "changes": {
+        "portions": [{"label": "Kiste", "grams": 5000.005}]
+      },
+      "errors": ["portions"]
+    },
+    {
+      "name": "portion-0-004-g",
+      "kind": "validate",
+      "description": "Gerundet 0 g, also zu leicht.",
+      "changes": {"portions": [{"label": "Prise", "grams": 0.004}]},
+      "errors": ["portions"]
+    },
+    {
+      "name": "portion-0-005-g",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet 0,01 g, also gültig.",
+      "changes": {"portions": [{"label": "Prise", "grams": 0.005}]},
+      "errors": []
+    },
+    {"name": "barcodes-5", "kind": "validate", "description": "Genau 5 Barcodes.", "changes": {"barcodes": ["10001", "10002", "10003", "10004", "10005"]}, "errors": []},
+    {
+      "name": "barcodes-6",
+      "kind": "validate",
+      "description": "6 Barcodes.",
+      "changes": {"barcodes": ["10001", "10002", "10003", "10004", "10005", "10006"]},
+      "errors": ["barcodes"]
+    },
+    {"name": "barcode-4-ziffern", "kind": "validate", "description": "Kürzester Barcode.", "changes": {"barcodes": ["1234"]}, "errors": []},
+    {"name": "barcode-3-ziffern", "kind": "validate", "description": "Zu kurz.", "changes": {"barcodes": ["123"]}, "errors": ["barcodes"]},
+    {"name": "barcode-32-ziffern", "kind": "validate", "description": "Längster Barcode.", "changes": {"barcodes": [{"repeat": "7", "count": 32}]}, "errors": []},
+    {"name": "barcode-33-ziffern", "kind": "validate", "description": "Zu lang.", "changes": {"barcodes": [{"repeat": "7", "count": 33}]}, "errors": ["barcodes"]},
+    {"name": "barcode-mit-buchstabe", "kind": "validate", "description": "Nur Ziffern.", "changes": {"barcodes": ["12a4"]}, "errors": ["barcodes"]},
+    {
+      "name": "barcode-doppelt",
+      "kind": "validate",
+      "description": "Innerhalb eines Lebensmittels ohne Dubletten.",
+      "changes": {"barcodes": ["4006040000001", "4006040000001"]},
+      "errors": ["barcodes"]
+    },
+    {"name": "kategorie-unbekannt", "kind": "validate", "description": "Nur die neun festen Kategorien.", "changes": {"category": "Fruits"}, "errors": ["category"]},
+    {"name": "herkunft-unbekannt", "kind": "validate", "description": "Nur Own, Bls und OpenFoodFacts.", "changes": {"origin": "Manual"}, "errors": ["origin"]},
+    {
+      "name": "eigen-mit-quelle",
+      "kind": "validate",
+      "description": "Ein eigenes Lebensmittel hat keine Quelle.",
+      "changes": {"sourceProvider": "BLS 4.0"},
+      "errors": ["source"]
+    },
+    {
+      "name": "bls-mit-code",
+      "kind": "validate",
+      "description": "BLS-Code mit 7 Zeichen.",
+      "changes": {"origin": "Bls", "sourceProvider": "BLS 4.0", "sourceCode": "M111100"},
+      "errors": []
+    },
+    {
+      "name": "bls-ohne-code",
+      "kind": "validate",
+      "description": "Aus einem älteren Eintrag ohne Code gemerkt.",
+      "changes": {"origin": "Bls", "sourceProvider": "BLS 4.0"},
+      "errors": []
+    },
+    {
+      "name": "bls-code-6-zeichen",
+      "kind": "validate",
+      "description": "Code nicht 7 Zeichen.",
+      "changes": {"origin": "Bls", "sourceProvider": "BLS 4.0", "sourceCode": "M11110"},
+      "errors": ["source"]
+    },
+    {
+      "name": "bls-mit-abrufzeit",
+      "kind": "validate",
+      "description": "Nur Open Food Facts hat eine Abrufzeit.",
+      "changes": {"origin": "Bls", "sourceProvider": "BLS 4.0", "sourceRetrievedAtUtc": "2026-12-01T08:30:00Z"},
+      "errors": ["source"]
+    },
+    {
+      "name": "katalog-ohne-quelle",
+      "kind": "validate",
+      "description": "Katalog-Herkunft braucht die Quelle.",
+      "changes": {"origin": "OpenFoodFacts"},
+      "errors": ["source"]
+    },
+    {
+      "name": "quelle-45-zeichen",
+      "kind": "validate",
+      "description": "Quelle mit genau 45 Zeichen; mit „ (von dir geändert)“ (19 Zeichen) genau 64.",
+      "changes": {"origin": "OpenFoodFacts", "sourceProvider": {"repeat": "q", "count": 45}},
+      "errors": []
+    },
+    {
+      "name": "quelle-46-zeichen",
+      "kind": "validate",
+      "description": "Quelle mit 46 Zeichen; mit „ (von dir geändert)“ passt sie sonst nicht in die Quelle eines Eintrags.",
+      "changes": {"origin": "OpenFoodFacts", "sourceProvider": {"repeat": "q", "count": 46}},
+      "errors": ["source"]
+    },
+    {
+      "name": "off-mit-code",
+      "kind": "validate",
+      "description": "Nur BLS hat einen Code.",
+      "changes": {"origin": "OpenFoodFacts", "sourceProvider": "Open Food Facts", "sourceCode": "M111100"},
+      "errors": ["source"]
+    },
+    {
+      "name": "mehrere-fehler",
+      "kind": "validate",
+      "description": "Alle Fehler auf einmal.",
+      "changes": {
+        "name": "",
+        "per100Grams": {"kilocalories": null, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "barcodes": ["1"]
+      },
+      "errors": ["barcodes", "kilocaloriesPer100Grams", "name"]
+    },
+    {
+      "name": "werte-gerundet",
+      "kind": "rounded",
+      "description": "Werte je 100 g knapp unter, genau auf und knapp über der Rundungsgrenze; fehlende Werte bleiben fehlend.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63.005, "proteinGrams": 3.574, "carbohydrateGrams": 3.575, "fatGrams": 3.576, "saltGrams": 0.1249, "fiberGrams": null, "caffeineMilligrams": 12.345}
+      },
+      "expected": {
+        "per100Grams": {"kilocalories": 63.01, "proteinGrams": 3.57, "carbohydrateGrams": 3.58, "fatGrams": 3.58, "saltGrams": 0.12, "fiberGrams": null, "caffeineMilligrams": 12.35},
+        "portions": []
+      }
+    },
+    {
+      "name": "portionen-gerundet",
+      "kind": "rounded",
+      "description": "Portionsgramm knapp unter und genau auf der Rundungsgrenze.",
+      "changes": {"portions": [{"label": "Becher", "grams": 150.004}, {"label": "Löffel", "grams": 1.005}]},
+      "expected": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [{"label": "Becher", "grams": 150}, {"label": "Löffel", "grams": 1.01}]
+      }
+    },
+    {
+      "name": "ballaststoffe-salz-koffein-gerundet",
+      "kind": "rounded",
+      "description": "Ballaststoffe und Salz genau auf der Rundungsgrenze, Koffein knapp darunter.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.125, "fiberGrams": 2.005, "caffeineMilligrams": 0.004}
+      },
+      "expected": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.13, "fiberGrams": 2.01, "caffeineMilligrams": 0},
+        "portions": []
+      }
+    },
+    {
+      "name": "barcode-letzter-eintrag",
+      "kind": "defaultAmount",
+      "description": "Der neueste Eintrag mit dem Barcode zählt; ein neuerer Eintrag mit gleichem Namen ohne Barcode zählt bei einem Lebensmittel mit Barcode nicht.",
+      "food": {"name": "Skyr", "brand": null, "barcodes": ["4006040000001"], "portions": []},
+      "days": [
+        {
+          "localDate": "2026-12-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000001",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "4006040000001",
+              "grams": 200,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-02",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000002",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "4006040000001",
+              "grams": 150,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-03",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000003",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 500,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": true
+            }
+          ]
+        }
+      ],
+      "expected": {"grams": 150, "pieces": null, "pieceGrams": null}
+    },
+    {
+      "name": "zweiter-barcode",
+      "kind": "defaultAmount",
+      "description": "Jeder Barcode des Lebensmittels zählt; der neueste Treffer gewinnt.",
+      "food": {"name": "Skyr", "brand": null, "barcodes": ["4006040000001", "4006040000002"], "portions": []},
+      "days": [
+        {
+          "localDate": "2026-12-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000001",
+              "meal": "Lunch",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "4006040000001",
+              "grams": 200,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-02",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000002",
+              "meal": "Lunch",
+              "position": 0,
+              "name": "Skyr Natur",
+              "brand": null,
+              "barcode": "4006040000002",
+              "grams": 250,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": {"grams": 250, "pieces": null, "pieceGrams": null}
+    },
+    {
+      "name": "reihenfolge-im-tag",
+      "kind": "defaultAmount",
+      "description": "Am selben Tag: Snacks vor Abendessen vor Mittagessen vor Frühstück, höhere Position zuerst (wie „Zuletzt verwendet“).",
+      "food": {"name": "Skyr", "brand": null, "barcodes": ["4006040000001"], "portions": []},
+      "days": [
+        {
+          "localDate": "2026-12-02",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000001",
+              "meal": "Dinner",
+              "position": 1,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "4006040000001",
+              "grams": 120,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000002",
+              "meal": "Snacks",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "4006040000001",
+              "grams": 90,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000003",
+              "meal": "Snacks",
+              "position": 1,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "4006040000001",
+              "grams": 80,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000004",
+              "meal": "Breakfast",
+              "position": 3,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "4006040000001",
+              "grams": 300,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": {"grams": 80, "pieces": null, "pieceGrams": null}
+    },
+    {
+      "name": "name-und-marke",
+      "kind": "defaultAmount",
+      "description": "Ohne Barcode: gleicher Name und gleiche Marke, getrimmt und ohne Groß-/Kleinschreibung; eine andere Marke zählt nicht.",
+      "food": {"name": "Skyr", "brand": "Arla", "barcodes": [], "portions": []},
+      "days": [
+        {
+          "localDate": "2026-12-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000001",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "  skyr ",
+              "brand": "ARLA ",
+              "barcode": null,
+              "grams": 175,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            }
+          ]
+        },
+        {
+          "localDate": "2026-12-02",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000002",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Skyr",
+              "brand": "Ehrmann",
+              "barcode": null,
+              "grams": 400,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            },
+            {
+              "entryId": "00000000-0000-4000-8000-000000000003",
+              "meal": "Breakfast",
+              "position": 1,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": null,
+              "grams": 450,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": true
+            }
+          ]
+        }
+      ],
+      "expected": {"grams": 175, "pieces": null, "pieceGrams": null}
+    },
+    {
+      "name": "ohne-marke",
+      "kind": "defaultAmount",
+      "description": "Ohne Barcode und ohne Marke passt ein Eintrag ohne Marke, auch ein manueller.",
+      "food": {"name": "Haferflocken", "brand": null, "barcodes": [], "portions": []},
+      "days": [
+        {
+          "localDate": "2026-12-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000001",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Haferflocken",
+              "brand": null,
+              "barcode": null,
+              "grams": 60,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": true
+            }
+          ]
+        }
+      ],
+      "expected": {"grams": 60, "pieces": null, "pieceGrams": null}
+    },
+    {
+      "name": "stueck-eintrag",
+      "kind": "defaultAmount",
+      "description": "Ein in Stück erfasster Eintrag liefert Menge, Stückzahl und Stückgewicht.",
+      "food": {"name": "Ei", "brand": null, "barcodes": ["4000000000017"], "portions": [{"label": "Stück", "grams": 60}]},
+      "days": [
+        {
+          "localDate": "2026-12-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000001",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Ei",
+              "brand": null,
+              "barcode": "4000000000017",
+              "grams": 110,
+              "pieces": 2,
+              "pieceGrams": 55,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": {"grams": 110, "pieces": 2, "pieceGrams": 55}
+    },
+    {
+      "name": "erste-portion",
+      "kind": "defaultAmount",
+      "description": "Ohne passenden Eintrag gilt die erste Portion mit Stückzahl 1.",
+      "food": {"name": "Skyr", "brand": null, "barcodes": ["4006040000001"], "portions": [{"label": "Becher", "grams": 150}, {"label": "Löffel", "grams": 15}]},
+      "days": [
+        {
+          "localDate": "2026-12-01",
+          "entries": [
+            {
+              "entryId": "00000000-0000-4000-8000-000000000001",
+              "meal": "Breakfast",
+              "position": 0,
+              "name": "Skyr",
+              "brand": null,
+              "barcode": "4006040000009",
+              "grams": 500,
+              "pieces": null,
+              "pieceGrams": null,
+              "manual": false
+            }
+          ]
+        }
+      ],
+      "expected": {"grams": 150, "pieces": 1, "pieceGrams": 150}
+    },
+    {
+      "name": "hundert-gramm",
+      "kind": "defaultAmount",
+      "description": "Ohne passenden Eintrag und ohne Portion gelten 100 g.",
+      "food": {"name": "Linsen", "brand": null, "barcodes": [], "portions": []},
+      "days": [],
+      "expected": {"grams": 100, "pieces": null, "pieceGrams": null}
+    },
+    {
+      "name": "eigenes-lebensmittel",
+      "kind": "entryFood",
+      "description": "Eigene Lebensmittel heißen „Eigenes Lebensmittel“; der erste Barcode wird übernommen.",
+      "food": {
+        "origin": "Own",
+        "sourceProvider": null,
+        "sourceCode": null,
+        "sourceRetrievedAtUtc": null,
+        "valuesEditedByUser": false,
+        "name": "Skyr Natur",
+        "brand": null,
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": null, "caffeineMilligrams": null},
+        "barcodes": ["4006040000001", "4006040000002"]
+      },
+      "scannedBarcode": null,
+      "expected": {
+        "name": "Skyr Natur",
+        "brand": null,
+        "provider": "Eigenes Lebensmittel",
+        "barcode": "4006040000001",
+        "retrievedAtUtc": null,
+        "basisGrams": 100,
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": null, "caffeineMilligrams": null}
+      }
+    },
+    {
+      "name": "bls-unveraendert",
+      "kind": "entryFood",
+      "description": "Katalog-Quelle bleibt; ohne Barcode bleibt er leer.",
+      "food": {
+        "origin": "Bls",
+        "sourceProvider": "BLS 4.0",
+        "sourceCode": null,
+        "sourceRetrievedAtUtc": null,
+        "valuesEditedByUser": false,
+        "name": "Skyr Natur",
+        "brand": null,
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": null, "caffeineMilligrams": null},
+        "barcodes": []
+      },
+      "scannedBarcode": null,
+      "expected": {
+        "name": "Skyr Natur",
+        "brand": null,
+        "provider": "BLS 4.0",
+        "barcode": null,
+        "retrievedAtUtc": null,
+        "basisGrams": 100,
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": null, "caffeineMilligrams": null}
+      }
+    },
+    {
+      "name": "off-geaendert",
+      "kind": "entryFood",
+      "description": "Geänderte Werte markieren die Quelle; Abrufzeit und erster Barcode bleiben.",
+      "food": {
+        "origin": "OpenFoodFacts",
+        "sourceProvider": "Open Food Facts",
+        "sourceCode": null,
+        "sourceRetrievedAtUtc": "2026-12-01T08:30:00Z",
+        "valuesEditedByUser": true,
+        "name": "Skyr Natur",
+        "brand": "Arla",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": null, "caffeineMilligrams": null},
+        "barcodes": ["4006040000001"]
+      },
+      "scannedBarcode": null,
+      "expected": {
+        "name": "Skyr Natur",
+        "brand": "Arla",
+        "provider": "Open Food Facts (von dir geändert)",
+        "barcode": "4006040000001",
+        "retrievedAtUtc": "2026-12-01T08:30:00Z",
+        "basisGrams": 100,
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": null, "caffeineMilligrams": null}
+      }
+    },
+    {
+      "name": "gescannter-barcode",
+      "kind": "entryFood",
+      "description": "Der gescannte Barcode geht vor dem ersten.",
+      "food": {
+        "origin": "OpenFoodFacts",
+        "sourceProvider": "Open Food Facts",
+        "sourceCode": null,
+        "sourceRetrievedAtUtc": null,
+        "valuesEditedByUser": false,
+        "name": "Skyr Natur",
+        "brand": null,
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": null, "caffeineMilligrams": null},
+        "barcodes": ["4006040000001", "4006040000002"]
+      },
+      "scannedBarcode": "4006040000002",
+      "expected": {
+        "name": "Skyr Natur",
+        "brand": null,
+        "provider": "Open Food Facts",
+        "barcode": "4006040000002",
+        "retrievedAtUtc": null,
+        "basisGrams": 100,
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.1, "fiberGrams": null, "caffeineMilligrams": null}
+      }
+    },
+    {
+      "name": "laengste-quelle-geaendert",
+      "kind": "entryFood",
+      "description": "Die längste Quelle mit Zusatz hat genau 64 Zeichen, so viele wie die Quelle eines Eintrags.",
+      "food": {"origin": "OpenFoodFacts", "sourceProvider": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", "sourceCode": null, "sourceRetrievedAtUtc": null, "valuesEditedByUser": true, "name": "Skyr", "brand": null, "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}, "barcodes": []},
+      "scannedBarcode": null,
+      "expected": {"name": "Skyr", "brand": null, "provider": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq (von dir geändert)", "barcode": null, "retrievedAtUtc": null, "basisGrams": 100, "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}}
+    },
+    {
+      "name": "eigen-immer-false",
+      "kind": "valuesEdited",
+      "description": "Bei Own bleibt das Flag false, auch wenn true gesendet wird.",
+      "origin": "Own",
+      "previous": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": true,
+        "name": "Skyr Vanille",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": false
+    },
+    {
+      "name": "neu-unveraendert",
+      "kind": "valuesEdited",
+      "description": "Neues Katalog-Lebensmittel mit den Katalogwerten.",
+      "origin": "OpenFoodFacts",
+      "previous": null,
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": false
+    },
+    {
+      "name": "neu-vorher-bearbeitet",
+      "kind": "valuesEdited",
+      "description": "Vor dem ersten Speichern geänderte Katalogwerte sendet der Client als true.",
+      "origin": "OpenFoodFacts",
+      "previous": null,
+      "next": {
+        "valuesEditedByUser": true,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": true
+    },
+    {
+      "name": "name-geaendert",
+      "kind": "valuesEdited",
+      "description": "Name geändert.",
+      "origin": "Bls",
+      "previous": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr (Magerstufe)",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": true
+    },
+    {
+      "name": "marke-geaendert",
+      "kind": "valuesEdited",
+      "description": "Marke gesetzt.",
+      "origin": "OpenFoodFacts",
+      "previous": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": "Arla",
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": true
+    },
+    {
+      "name": "naehrwert-geaendert",
+      "kind": "valuesEdited",
+      "description": "Ein Wert je 100 g geändert.",
+      "origin": "OpenFoodFacts",
+      "previous": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 65, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": true
+    },
+    {
+      "name": "naehrwert-ergaenzt",
+      "kind": "valuesEdited",
+      "description": "Ein fehlender Wert ergänzt.",
+      "origin": "Bls",
+      "previous": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": 0.5, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": true
+    },
+    {
+      "name": "nur-kategorie-portionen-barcodes",
+      "kind": "valuesEdited",
+      "description": "Kategorie, Portionen und Barcodes zählen nicht.",
+      "origin": "OpenFoodFacts",
+      "previous": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "Other",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [{"label": "Becher", "grams": 150}],
+        "barcodes": ["4006040000001"]
+      },
+      "expected": false
+    },
+    {
+      "name": "bleibt-true",
+      "kind": "valuesEdited",
+      "description": "Einmal true, bleibt es true, auch ohne neue Änderung und wenn false gesendet wird.",
+      "origin": "OpenFoodFacts",
+      "previous": {
+        "valuesEditedByUser": true,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": true
+    },
+    {
+      "name": "gerundet-gleich",
+      "kind": "valuesEdited",
+      "description": "Gespeichert sind 3,57 g; gesendete 3,574 g ergeben gerundet denselben Wert, nur die Kategorie ist neu.",
+      "origin": "OpenFoodFacts",
+      "previous": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 3.57, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "Other",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 3.574, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": false
+    },
+    {
+      "name": "gerundet-anders",
+      "kind": "valuesEdited",
+      "description": "Gesendete 3,575 g ergeben gerundet 3,58 g und ändern den Wert.",
+      "origin": "OpenFoodFacts",
+      "previous": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "DairyEggs",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 3.57, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "next": {
+        "valuesEditedByUser": false,
+        "name": "Skyr",
+        "brand": null,
+        "category": "Other",
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 3.575, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
+        "portions": [],
+        "barcodes": []
+      },
+      "expected": true
+    },
+    {
+      "name": "reihenfolge",
+      "kind": "list",
+      "description": "Kategorie in fester Folge, dann Name ohne Groß-/Kleinschreibung, dann ID.",
+      "query": "",
+      "foods": [
+        {"savedFoodId": "00000000-0000-4000-8000-000000000001", "name": "Skyr", "brand": "Arla", "category": "DairyEggs"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000002", "name": "Müsli", "brand": null, "category": "BreadGrainsSides"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000003", "name": "banane", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000004", "name": "Apfel", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000005", "name": "Joghurt", "brand": "Müller", "category": "DairyEggs"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000006", "name": "Bircher-Muesli", "brand": "Seitenbacher", "category": "BreadGrainsSides"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000007", "name": "Proteinpulver", "brand": null, "category": "Supplements"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000008", "name": "Apfel", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000009", "name": "Fußball-Snack", "brand": null, "category": "Other"}
+      ],
+      "expected": [
+        "00000000-0000-4000-8000-000000000004",
+        "00000000-0000-4000-8000-000000000008",
+        "00000000-0000-4000-8000-000000000003",
+        "00000000-0000-4000-8000-000000000006",
+        "00000000-0000-4000-8000-000000000002",
+        "00000000-0000-4000-8000-000000000005",
+        "00000000-0000-4000-8000-000000000001",
+        "00000000-0000-4000-8000-000000000007",
+        "00000000-0000-4000-8000-000000000009"
+      ]
+    },
+    {
+      "name": "umlaute",
+      "kind": "list",
+      "description": "„muesli“ findet „Müsli“ und „Bircher-Muesli“.",
+      "query": "muesli",
+      "foods": [
+        {"savedFoodId": "00000000-0000-4000-8000-000000000001", "name": "Skyr", "brand": "Arla", "category": "DairyEggs"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000002", "name": "Müsli", "brand": null, "category": "BreadGrainsSides"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000003", "name": "banane", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000004", "name": "Apfel", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000005", "name": "Joghurt", "brand": "Müller", "category": "DairyEggs"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000006", "name": "Bircher-Muesli", "brand": "Seitenbacher", "category": "BreadGrainsSides"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000007", "name": "Proteinpulver", "brand": null, "category": "Supplements"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000008", "name": "Apfel", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000009", "name": "Fußball-Snack", "brand": null, "category": "Other"}
+      ],
+      "expected": ["00000000-0000-4000-8000-000000000006", "00000000-0000-4000-8000-000000000002"]
+    },
+    {
+      "name": "marke",
+      "kind": "list",
+      "description": "Die Suche prüft auch die Marke; Groß-/Kleinschreibung zählt nicht.",
+      "query": "MUELLER",
+      "foods": [
+        {"savedFoodId": "00000000-0000-4000-8000-000000000001", "name": "Skyr", "brand": "Arla", "category": "DairyEggs"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000002", "name": "Müsli", "brand": null, "category": "BreadGrainsSides"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000003", "name": "banane", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000004", "name": "Apfel", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000005", "name": "Joghurt", "brand": "Müller", "category": "DairyEggs"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000006", "name": "Bircher-Muesli", "brand": "Seitenbacher", "category": "BreadGrainsSides"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000007", "name": "Proteinpulver", "brand": null, "category": "Supplements"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000008", "name": "Apfel", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000009", "name": "Fußball-Snack", "brand": null, "category": "Other"}
+      ],
+      "expected": ["00000000-0000-4000-8000-000000000005"]
+    },
+    {
+      "name": "eszett",
+      "kind": "list",
+      "description": "ß wird als ss verglichen; Leerzeichen um die Suche zählen nicht.",
+      "query": " fussball ",
+      "foods": [
+        {"savedFoodId": "00000000-0000-4000-8000-000000000001", "name": "Skyr", "brand": "Arla", "category": "DairyEggs"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000002", "name": "Müsli", "brand": null, "category": "BreadGrainsSides"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000003", "name": "banane", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000004", "name": "Apfel", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000005", "name": "Joghurt", "brand": "Müller", "category": "DairyEggs"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000006", "name": "Bircher-Muesli", "brand": "Seitenbacher", "category": "BreadGrainsSides"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000007", "name": "Proteinpulver", "brand": null, "category": "Supplements"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000008", "name": "Apfel", "brand": null, "category": "FruitVegetables"},
+        {"savedFoodId": "00000000-0000-4000-8000-000000000009", "name": "Fußball-Snack", "brand": null, "category": "Other"}
+      ],
+      "expected": ["00000000-0000-4000-8000-000000000009"]
+    }
+  ]
+}
