@@ -1,0 +1,174 @@
+<!doctype html>
+<!--
+  Vorlage für Uhr-Entwürfe (Apple Watch) im Refinement.
+  Für neue Uhr-Entwürfe diese Datei kopieren, Ansichten ergänzen, Klassen nicht neu erfinden.
+  Jede Ansicht ist ein figure in .row mit einer .watch und einer figcaption, die mit Nummer und Zustand
+  in strong beginnt. Die Beispielansichten zeigen nur den Stil; maßgeblich ist die Beschreibung im Issue.
+  Bausteine ohne Beispielansicht: Wertfelder (.fields, .field, .focus), Knöpfe nebeneinander (.pair),
+  Steuerseite (.ctrl, .btn.plain, .btn.end, .cap), gedämpfter Knopf (.btn.idle), Statuszeile (.banner)
+  und abgedunkelt (.aod zusätzlich auf .watch).
+  PNG: Chrome/Chromium headless mit
+    google-chrome --headless=new --screenshot=ENTWURF.png --window-size=1400,HÖHE file:///ABSOLUTER/PFAD/ENTWURF.html
+  Chrome nimmt nur das Fenster auf, die Höhe muss die ganze Seite fassen. Lieber zu hoch wählen:
+  zusätzliche Höhe hängt nur Seitenhintergrund an.
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uhr-Entwurf</title>
+<style>
+  :root {
+    --page: #f2f2f7; --ink: #1c1c1e; --muted: #6c6c70; --frame: #c7c7cc;
+    /* Uhr ist immer dunkel (watchOS) */
+    --w-bg: #000; --w-text: #fff; --w-sec: #9a9aa0; --w-ter: #5c5c62; --w-fill: #1f1f22;
+    --w-tint: #3ddc97; --w-tint-ink: #00160d; --w-end: #ff453a; --w-end-fill: #3a1412;
+    --w-heart: #ff375f; --w-warn: #ffd60a;
+    /* Pulszonen 1 bis 5 */
+    --z1: #7d8a99; --z2: #4aa3ff; --z3: #3ddc97; --z4: #ff9f0a; --z5: #ff453a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --page: #111113; --ink: #f2f2f7; --muted: #98989f; --frame: #3a3a3c; }
+  }
+  :root[data-theme="dark"] { --page: #111113; --ink: #f2f2f7; --muted: #98989f; --frame: #3a3a3c; }
+
+  /* Seite */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: var(--page); color: var(--ink);
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro", "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 26px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .lead { margin: 0 0 8px; color: var(--muted); max-width: 76ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  figure { margin: 0; width: 200px; }
+  figcaption { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.35; }
+  figcaption strong { color: var(--ink); font-weight: 600; display: block; margin-bottom: 2px; }
+  .note { max-width: 76ch; font-size: 14px; color: var(--muted); margin-top: 24px; }
+  .note strong { color: var(--ink); }
+
+  /* Uhrrahmen */
+  .watch { width: 200px; height: 244px; border-radius: 44px; background: var(--w-bg); color: var(--w-text);
+    border: 6px solid #2c2c2e; box-shadow: 0 0 0 1px var(--frame); padding: 14px 14px 10px; position: relative;
+    display: flex; flex-direction: column; overflow: hidden;
+    font-family: -apple-system, "SF Pro Rounded", "SF Pro", system-ui, sans-serif; }
+
+  /* Kopfzeile: Name links, Uhrzeit rechts */
+  .top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--w-sec); min-height: 16px; }
+  .top .name { color: var(--w-text); font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+  .clock { font-size: 12px; color: var(--w-sec); }
+
+  /* Satzpunkte: erledigt gefüllt, aktueller umrandet */
+  .dots { display: flex; gap: 4px; margin-top: 6px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--w-sec); }
+  .dot.done { background: var(--w-tint); border-color: var(--w-tint); }
+  .dot.now { border-color: var(--w-text); border-width: 2px; width: 10px; height: 10px; }
+  .dots small { font-size: 11px; color: var(--w-sec); margin-left: 4px; }
+
+  /* Hauptbereich: Überschrift, Hauptwert mit Einheit, Zusatzzeile */
+  .main { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .kicker { font-size: 11px; color: var(--w-sec); text-transform: uppercase; letter-spacing: .06em; }
+  .hero { font-size: 38px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.05; }
+  .hero.xl { font-size: 46px; }
+  .hero .u { font-size: 16px; color: var(--w-sec); font-weight: 500; letter-spacing: 0; margin-left: 2px; }
+  .sub { font-size: 13px; color: var(--w-sec); margin-top: 2px; }
+  .sub strong { color: var(--w-text); font-weight: 600; white-space: nowrap; }
+
+  /* Wertfelder; .focus markiert das Feld, auf dem die Krone liegt */
+  .fields { display: flex; gap: 6px; }
+  .field { flex: 1; min-width: 0; background: var(--w-fill); border-radius: 12px; padding: 4px 8px 5px; border: 2px solid transparent; }
+  .field.focus { border-color: var(--w-tint); }
+  .field .lab { font-size: 11px; color: var(--w-sec); line-height: 1.2; }
+  .field .val { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.05; }
+  .val.none { color: var(--w-ter); }
+
+  /* Knöpfe: primary Hauptaktion, plain neutral, end Beenden, idle gedämpft (nicht verfügbar) */
+  .btn { display: block; text-align: center; border-radius: 22px; padding: 9px 8px; font-size: 15px; font-weight: 600; margin-top: 8px; }
+  .btn.primary { background: var(--w-tint); color: var(--w-tint-ink); }
+  .btn.plain { background: var(--w-fill); color: var(--w-text); }
+  .btn.end { background: var(--w-end-fill); color: var(--w-end); }
+  .btn.idle { background: var(--w-fill); color: var(--w-ter); }
+  .pair { display: flex; gap: 6px; }
+  .pair .btn { flex: 1; font-size: 14px; padding: 7px 4px; margin-top: 6px; }
+
+  /* Steuerseite (nach rechts wischen): Knöpfe untereinander, Hinweis darunter */
+  .ctrl { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .ctrl .cap { font-size: 11px; color: var(--w-sec); text-align: center; margin-top: 2px; }
+
+  /* Fußzeile: Puls und kcal */
+  .foot { display: flex; gap: 10px; font-size: 13px; color: var(--w-sec); font-variant-numeric: tabular-nums; padding-top: 6px; border-top: 1px solid #1c1c1e; margin-top: 6px; }
+  .foot .h { color: var(--w-heart); }
+  .foot strong { color: var(--w-text); font-weight: 600; }
+
+  /* Statuszeile statt Kopfzeile, etwa „iPhone nicht erreichbar“ */
+  .banner { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--w-warn); min-height: 16px; }
+
+  /* Seitenpunkte am unteren Rand */
+  .pager { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); display: flex; gap: 4px; }
+  .pager span { width: 5px; height: 5px; border-radius: 50%; background: var(--w-ter); }
+  .pager span.on { background: var(--w-text); }
+
+  /* Zonenband 1 bis 5, aktuelle Zone hoch und umrandet; darunter Zone als Wort und Puls */
+  .band { display: flex; gap: 3px; margin: 8px 0 4px; align-items: flex-end; }
+  .band span { flex: 1; height: 8px; border-radius: 3px; opacity: .35; }
+  .band span.cur { opacity: 1; height: 14px; outline: 2px solid var(--w-text); outline-offset: 1px; }
+  .band span:nth-child(1) { background: var(--z1); }
+  .band span:nth-child(2) { background: var(--z2); }
+  .band span:nth-child(3) { background: var(--z3); }
+  .band span:nth-child(4) { background: var(--z4); }
+  .band span:nth-child(5) { background: var(--z5); }
+  .zrow { display: flex; justify-content: space-between; align-items: baseline; }
+  .zrow .z { font-size: 15px; font-weight: 600; }
+  .zrow .bpm { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bpm .h { color: var(--w-heart); font-size: 16px; }
+
+  /* Abgedunkelt (Hand gesenkt): Werte gedimmt, keine Knöpfe, keine Seitenpunkte, keine Farbflächen */
+  .aod .hero, .aod .zrow .bpm, .aod .zrow .z, .aod .field .val { color: #c9c9cf; font-weight: 500; }
+  .aod .top .name { color: #9a9aa0; }
+  .aod .field { background: transparent; border-color: transparent; padding-left: 0; }
+  .aod .foot .h, .aod .bpm .h { color: #8a5a66; }
+  .aod .foot strong { color: #c9c9cf; font-weight: 500; }
+  .aod .band span { background: transparent; border: 1px solid #6c6c72; opacity: 1; }
+  .aod .band span.cur { border-color: #c9c9cf; outline: none; }
+</style>
+</head>
+<body>
+<h1>#NR – Titel des Issues</h1>
+<p class="lead">Entwurf im Uhrformat (watchOS 10+). Hier steht, welche Ansichten der Entwurf zeigt und was daran neu ist. Neue Elemente sind als neu erkennbar; Beschriftungen bestehender Ansichten stammen aus dem Code.</p>
+
+<h2>Beispielansichten</h2>
+<div class="row">
+
+  <figure>
+    <div class="watch">
+      <div class="top"><span class="name">Bankdrücken</span><span class="clock">18:42</span></div>
+      <div class="dots"><span class="dot done"></span><span class="dot done"></span><span class="dot now"></span><span class="dot"></span><small>Satz 3/4</small></div>
+      <div class="main">
+        <div class="kicker">Ziel</div>
+        <div class="hero">80<span class="u">kg</span> × 8</div>
+        <span class="btn primary">Satz erledigt</span>
+      </div>
+      <div class="foot"><span><span class="h">♥</span> <strong>128</strong></span><span><strong>164</strong> kcal</span></div>
+      <div class="pager"><span></span><span class="on"></span></div>
+    </div>
+    <figcaption><strong>1 · Satz bereit</strong>Übung oben, Satzpunkte (erledigt gefüllt, aktueller umrandet), groß der Vorwert, eine Aktion. VoiceOver: „Satz 3 von 4, 2 erledigt“.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="watch">
+      <div class="top"><span class="name">Laufen</span><span class="clock">07:12</span></div>
+      <div class="main">
+        <div class="hero xl">24:12</div>
+        <div class="band" aria-hidden="true"><span></span><span></span><span class="cur"></span><span></span><span></span></div>
+        <div class="zrow"><span class="z">Zone 3</span><span class="bpm"><span class="h">♥</span> 142</span></div>
+      </div>
+      <div class="foot"><span><strong>212</strong> kcal</span><span><strong>3,42</strong> km</span></div>
+      <div class="pager"><span></span><span class="on"></span></div>
+    </div>
+    <figcaption><strong>2 · Cardio läuft</strong>Groß die aktive Dauer, darunter das Zonenband 1–5: aktuelle Zone hoch, umrandet und als Wort „Zone 3“ (nicht nur Farbe). Fußzeile kcal und Distanz.</figcaption>
+  </figure>
+
+</div>
+
+<p class="note"><strong>Große Schrift:</strong> je Ansicht, was sich ändert, etwa ob die Seite scrollt und was nie abgeschnitten wird. <strong>VoiceOver:</strong> je Ansicht, was vorgelesen wird, etwa „Zone 3, Puls 142“.</p>
+</body>
+</html>
