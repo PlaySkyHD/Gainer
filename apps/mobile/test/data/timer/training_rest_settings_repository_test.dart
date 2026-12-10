@@ -49,7 +49,7 @@ void main() {
   late List<Map<String, dynamic>> mutations;
   late List<Map<String, dynamic>> pullBatches;
   late bool activeWriter;
-  late Map<String, int> serverValues;
+  late Map<String, Object> serverValues;
   late int serverVersion;
   var counter = 0x400;
   final settingsId = trainingRestSettingsId(_accountId);
@@ -63,7 +63,7 @@ void main() {
     }
     for (final field in TrainingRestSettingsField.values) {
       if (payload.containsKey(field.name)) {
-        serverValues[field.name] = payload[field.name] as int;
+        serverValues[field.name] = payload[field.name] as Object;
       }
     }
     serverVersion++;
@@ -266,6 +266,30 @@ void main() {
     expect(serverValues, {'warmupRestSeconds': 90, 'normalRestSeconds': 180});
     expect(await store.readOutbox(), isEmpty);
     expect(await settings.read(), _stored(90, 180, pending: false));
+  });
+
+  test('ein Schalter allein: der Body nennt nur ihn, Pausen bleiben, nach '
+      'dem Sync ist er aus', () async {
+    final saved = await settings.save(showSuggestionHint: false);
+
+    expect(saved.settings.showSuggestionHint, isFalse);
+    expect(saved.settings.suggestionsAsPreviousValues, isTrue);
+    expect((await store.readOutbox()).single.body, {
+      'showSuggestionHint': false,
+    });
+
+    await sync.synchronize(now: now);
+
+    expect(mutations.single['payload'], {
+      'trainingRestSettingsId': settingsId,
+      'baseVersion': 0,
+      'showSuggestionHint': false,
+    });
+    expect(serverValues['showSuggestionHint'], isFalse);
+    final read = await settings.read();
+    expect(read.settings.showSuggestionHint, isFalse);
+    expect(read.settings.normalRestSeconds, 180);
+    expect(read.pending, isFalse);
   });
 
   test('offline erst Aufwärmen, dann Normal: zwei Einträge mit je einem Feld, '

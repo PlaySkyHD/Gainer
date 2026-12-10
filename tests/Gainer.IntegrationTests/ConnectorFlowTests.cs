@@ -1456,12 +1456,28 @@ public sealed partial class ConnectorFlowTests
         Assert.IsTrue(foreign.IsError);
         CallToolResult unbounded = await CallAsync(mcp, "get_training_analysis", new() { ["period"] = "all" });
         Assert.IsTrue(unbounded.IsError);
+
+        // Sleep brake: only the owner's check-in of today counts; the other account's short night changes nothing.
+        await SeedCheckInAsync(other, Today, 90m, sleepMinutes: 300);
+        await SeedCheckInAsync(owner, Today.AddDays(-1), 80m, sleepMinutes: 240);
+        await AssertOwnTrainingAnalysisAsync(mcp, ownExercise);
+        await SeedCheckInAsync(owner, Today, 80m, sleepMinutes: 340);
+        using JsonDocument braked = await JsonAsync(mcp, "get_training_analysis", []);
+        Assert.AreEqual("training-analysis-v2", braked.RootElement.GetProperty("algorithmVersion").GetString());
+        JsonElement keep = braked.RootElement.GetProperty("exercises").EnumerateArray().Single().GetProperty("recommendation");
+        Assert.AreEqual("KeepWeight", keep.GetProperty("kind").GetString());
+        Assert.AreEqual(65m, keep.GetProperty("suggestedWeightKg").GetDecimal());
+        Assert.AreEqual(12, keep.GetProperty("suggestedRepetitions").GetInt32());
+        Assert.AreEqual(340, keep.GetProperty("sleepMinutes").GetInt32());
+        Assert.AreEqual(
+            "Gewicht halten: letzte Nacht 5 h 40 min Schlaf (6 h oder weniger).", keep.GetProperty("text").GetString());
     }
 
     private async Task AssertOwnTrainingAnalysisAsync(McpClient mcp, Guid ownExercise)
     {
         using JsonDocument analysis = await JsonAsync(mcp, "get_training_analysis", []);
         JsonElement root = analysis.RootElement;
+        Assert.AreEqual("training-analysis-v2", root.GetProperty("algorithmVersion").GetString());
         Assert.AreEqual("ThreeMonths", root.GetProperty("period").GetString());
         Assert.AreEqual(Iso(Today), root.GetProperty("through").GetString());
         JsonElement exercise = root.GetProperty("exercises").EnumerateArray().Single();
@@ -1477,6 +1493,7 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(0, recommendation.GetProperty("alternatives").GetArrayLength());
         Assert.AreEqual("IncreaseWeight", recommendation.GetProperty("kind").GetString());
         Assert.AreEqual(67.5m, recommendation.GetProperty("suggestedWeightKg").GetDecimal());
+        Assert.AreEqual(JsonValueKind.Null, recommendation.GetProperty("sleepMinutes").ValueKind);
         Assert.AreEqual(
             "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 67,5 kg mit 6 Wdh.",
             recommendation.GetProperty("text").GetString());
@@ -1856,7 +1873,7 @@ public sealed partial class ConnectorFlowTests
         await context.SaveChangesAsync(TestContext.CancellationToken);
     }
 
-    private async Task SeedCheckInAsync(Guid userId, DateOnly date, decimal weightKg)
+    private async Task SeedCheckInAsync(Guid userId, DateOnly date, decimal weightKg, int? sleepMinutes = null)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         context.DailyCheckIns.Add(new DailyCheckIn
@@ -1865,6 +1882,7 @@ public sealed partial class ConnectorFlowTests
             LocalDate = date,
             WeightKg = weightKg,
             Steps = 9000,
+            SleepMinutes = sleepMinutes,
             RestingHrvMs = 52,
             BodyFatPercent = 15.2m,
             LeanBodyMassKg = 69.1m,

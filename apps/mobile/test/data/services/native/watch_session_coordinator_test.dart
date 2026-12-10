@@ -396,6 +396,44 @@ void main() {
       expect(watch.last?.set?.setLabel, 'Satz 2 von 3');
     });
 
+    test('mit Vorschlag auf dem iPhone übernimmt die Uhr die Werte vom '
+        'letzten Mal, die sie zeigt (#897)', () async {
+      // Zwei weitere frühere Einheiten: genug Daten für den Vorschlag
+      // „Wiederholungen steigern“ (80 kg × 9) auf dem iPhone.
+      for (final day in [26, 3]) {
+        final start = day == 26
+            ? DateTime.utc(2026, 9, day, 8)
+            : DateTime.utc(2026, 10, day, 8);
+        await training.seedWorkout(
+          title: 'Push A',
+          start: start,
+          end: start.add(const Duration(hours: 1)),
+          blocks: [
+            _bench([
+              for (var i = 0; i < 3; i++)
+                LoggedSet(setId: 'p$day-$i', weightKg: 80, repetitions: 8),
+            ]),
+          ],
+        );
+      }
+      final workout = await seedStrength(emptySets);
+      coordinator.activate();
+      await flush();
+      expect(watch.last?.set?.targetText, '80 kg × 8');
+
+      watch.send(
+        WatchCommand(
+          type: WatchCommandType.completeSet,
+          sessionId: workout.workoutId,
+          setId: 's1',
+        ),
+      );
+      await flush();
+
+      final first = (await readActive()).exercises.single.sets.first;
+      expect((first.weightKg, first.repetitions), (80, 8));
+    });
+
     test('Satz mit laufender Eingabe auf dem iPhone bleibt auf der Uhr, bis '
         'sie abgeschlossen ist (#816)', () async {
       final workout = await seedStrength(const [

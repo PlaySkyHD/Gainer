@@ -5,24 +5,25 @@ using Gainer.Core.Training;
 namespace Gainer.Infrastructure.Persistence;
 
 /// <summary>
-/// Payload of <c>saveTrainingRestSettings</c>: <c>trainingRestSettingsId</c>, <c>baseVersion</c> and the presets that
-/// change. Read from the raw JSON so that a missing preset (unchanged) differs from <c>null</c> (rejected); unknown
-/// properties, wrong types and fractional seconds are rejected as well.
+/// Payload of <c>saveTrainingRestSettings</c>: <c>trainingRestSettingsId</c>, <c>baseVersion</c> and the presets and
+/// switches that change. Read from the raw JSON so that a missing value (unchanged) differs from <c>null</c>
+/// (rejected); unknown properties, wrong types and fractional seconds are rejected as well.
 /// </summary>
-internal sealed record TrainingRestSettingsSyncPayload(
-    Guid TrainingRestSettingsId,
-    long BaseVersion,
-    int? WarmupRestSeconds,
-    int? NormalRestSeconds)
+internal sealed record TrainingRestSettingsSyncPayload(TrainingRestSettingsChange Change)
 {
     private const string InvalidPayloadCode = "invalid_payload";
     private const string IdProperty = "trainingRestSettingsId";
     private const string BaseVersionProperty = "baseVersion";
     private const string WarmupProperty = "warmupRestSeconds";
     private const string NormalProperty = "normalRestSeconds";
+    private const string SuggestionsProperty = "suggestionsAsPreviousValues";
+    private const string HintProperty = "showSuggestionHint";
 
-    public TrainingRestSettingsChange ToChange() =>
-        new(TrainingRestSettingsId, BaseVersion, WarmupRestSeconds, NormalRestSeconds);
+    public Guid TrainingRestSettingsId => Change.TrainingRestSettingsId;
+
+    public long BaseVersion => Change.BaseVersion;
+
+    public TrainingRestSettingsChange ToChange() => Change;
 
     public static TrainingRestSettingsSyncPayload Parse(JsonElement payload)
     {
@@ -31,6 +32,8 @@ internal sealed record TrainingRestSettingsSyncPayload(
         long? baseVersion = null;
         int? warmup = null;
         int? normal = null;
+        bool? suggestions = null;
+        bool? hint = null;
         foreach (JsonProperty property in payload.EnumerateObject())
         {
             switch (property.Name)
@@ -47,6 +50,12 @@ internal sealed record TrainingRestSettingsSyncPayload(
                 case NormalProperty:
                     normal = Seconds(property.Value);
                     break;
+                case SuggestionsProperty:
+                    suggestions = Switch(property.Value);
+                    break;
+                case HintProperty:
+                    hint = Switch(property.Value);
+                    break;
                 default:
                     throw Invalid("The rest settings payload has an unknown property.");
             }
@@ -54,11 +63,12 @@ internal sealed record TrainingRestSettingsSyncPayload(
 
         if (id is null || id == Guid.Empty) throw Invalid("The rest settings id is missing.");
         if (baseVersion is null) throw Invalid("The base version is missing.");
-        if (TrainingRestSettingsValidation.Validate(warmup, normal).Count != 0)
+        var change = new TrainingRestSettingsChange(id.Value, baseVersion.Value, warmup, normal, suggestions, hint);
+        if (TrainingRestSettingsValidation.Validate(change).Count != 0)
         {
-            throw Invalid("Name at least one rest preset between 5 and 1800 seconds.");
+            throw Invalid("Name at least one value, rest presets between 5 and 1800 seconds.");
         }
-        return new TrainingRestSettingsSyncPayload(id.Value, baseVersion.Value, warmup, normal);
+        return new TrainingRestSettingsSyncPayload(change);
     }
 
     private static Guid Id(JsonElement value) =>
@@ -76,6 +86,14 @@ internal sealed record TrainingRestSettingsSyncPayload(
         value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int seconds)
             ? seconds
             : throw Invalid("A rest preset must be a whole number of seconds.");
+
+    /// <summary>A JSON boolean; null and other types are rejected.</summary>
+    private static bool Switch(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        _ => throw Invalid("A training preset switch must be true or false."),
+    };
 
     private static SyncMutationValidationException Invalid(string message) => new(InvalidPayloadCode, message);
 }

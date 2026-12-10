@@ -41,9 +41,10 @@ How to read Gainer's analysis:
 
 - Gainer's thresholds (±2.5 % e1RM for Progressing or Regressing, 3 sessions minimum, ChangeStimulus after 4 sessions without a new best, rep ranges 3–5, 6–12 and 13–20, load steps of at most 2.5 kg) are the app's rules, not research findings. Do not present them as evidence. They fit the evidence, because the evidence sets no exact stall rule.
 - Gainer's `IncreaseWeight`, `IncreaseReps` and `KeepWeight` are double progression. Back them with `references/progression-and-periodization.md` when the user asks why.
-- Gainer's `Deload` lowers the next session's weight to about 90 %. A deload week in the research mainly cuts volume and keeps frequency. Both fit together: Gainer's step adjusts one exercise for the next session, a deload week is an optional answer to fatigue across many lifts.
+- Gainer's `Deload` lowers the next session's weight to 90 %, rounded down to the load step (135 kg → 120 kg with 2.5 kg steps). A deload week in the research mainly cuts volume and keeps frequency. Both fit together: Gainer's step adjusts one exercise for the next session, a deload week is an optional answer to fatigue across many lifts.
 - The `Causes` field is the first plateau checklist: `MuscleVolumeDecreased` points to fewer weekly sets, `SharedMuscleFatigue` and `OverallFatigue` to accumulated fatigue. Then check sleep, intake and technique.
-- Gainer's recommendation comes first. If you suggest something else, say that it is your own view and why, for example "Gainer schlägt mehr Gewicht vor; nach deinen drei kurzen Nächten würde ich das Gewicht noch eine Einheit halten, weil Schlafmangel die Leistung im Schnitt senkt."
+- Gainer already brakes for one short night: with 6 h of sleep or less in today's check-in it turns `IncreaseWeight` into `KeepWeight` with last session's weight and reps, and `SleepMinutes` names the sleep. This is a conservative Gainer heuristic, not a validated threshold (`references/recovery-and-deload.md`).
+- Gainer's recommendation comes first. If you suggest something else, say that it is your own view and why, for example "Gainer schlägt mehr Gewicht vor, weil du letzte Nacht über 6 Stunden geschlafen hast; nach deinen drei kurzen Nächten davor würde ich das Gewicht trotzdem noch eine Einheit halten, weil mehrere kurze Nächte die Kraft eher senken als eine."
 
 ## Advise carefully
 

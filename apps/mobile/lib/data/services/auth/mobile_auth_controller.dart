@@ -1044,6 +1044,7 @@ class MobileAuthController extends ChangeNotifier
     cardioSession.gpsPlatform = nativeFeatures.gpsTrack;
     final activeWorkout = ActiveWorkoutController(
       training,
+      restSettings: restSettings,
       restTimerFactory: (workoutId) => RestTimerController(
         workoutId: workoutId,
         store: restTimerStore,
