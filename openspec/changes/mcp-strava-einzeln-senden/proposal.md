@@ -6,7 +6,7 @@ In der Cardio-Detailansicht der App kann der Nutzer eine Einheit einzeln an Stra
 
 ## What Changes
 
-- Neues Schreib-Tool `send_cardio_session_to_strava` (nur mit Schreibrecht): prüft Verbindung, Einheit und Herkunft, liefert für eine schon gesendete Einheit `Unchanged` mit Aktivitäts-ID, sonst eine Vorschau mit Bestätigungstoken; erst mit Token stößt es über `IStravaIntegrationService.RequestExportAsync` den Versand an. Fehler des Strava-Dienstes werden auf eigene Meldungen abgebildet.
+- Neues Schreib-Tool `send_cardio_session_to_strava` (nur mit Schreibrecht): prüft Server-Einrichtung, Verbindung, Einheit und Herkunft; ist der Export der Einheit wie in der App schon unterwegs oder abgeschlossen, liefert es `Unchanged` mit dem Stand (abgeschlossen mit Aktivitäts-ID), sonst (ohne Export oder nach `Failed`) eine Vorschau mit Bestätigungstoken; erst mit Token stößt es über `IStravaIntegrationService.RequestExportAsync` den Versand an. Fehler des Strava-Dienstes werden auf eigene Meldungen abgebildet.
 - `get_cardio_session` liefert das neue Feld `strava` (`status`, `activityId`) aus `GetExportAsync`; `null` ohne Verbindung oder ohne angestoßenen Versand. `list_cardio_sessions` bleibt unverändert.
 - `GainerMcpGuidance.Instructions` und der Skill `fitness-data-principles` nennen das Tool und grenzen es von „Cardio hat kein Schreib-Tool“ ab.
 - Keine Breaking Changes: das Antwortfeld ist neu und optional, Sync, App und HTTP-API bleiben unverändert.

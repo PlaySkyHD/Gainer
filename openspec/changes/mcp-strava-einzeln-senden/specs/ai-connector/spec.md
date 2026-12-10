@@ -32,7 +32,7 @@ Mit Schreibrecht SHALL `send_cardio_session_to_strava` eine eigene, in Gainer au
 - **THEN** meldet das Tool, dass der Nutzer Strava in der Gainer-App verbindet, und legt keinen Export an
 
 #### Scenario: Strava auf dem Server nicht verfügbar
-- **GIVEN** Nutzer A hat Strava verbunden, aber der Server ist für Strava nicht eingerichtet
+- **GIVEN** der Server ist für Strava nicht eingerichtet, und Nutzer A hat Strava verbunden oder nicht
 - **WHEN** die verbundene App `send_cardio_session_to_strava` aufruft
 - **THEN** meldet das Tool, dass Strava gerade nicht verfügbar ist und der Nutzer es in der Gainer-App prüfen kann, und legt keinen Export an
 

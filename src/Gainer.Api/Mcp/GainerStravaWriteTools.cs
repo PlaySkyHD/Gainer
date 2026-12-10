@@ -48,15 +48,16 @@ public sealed class GainerStravaWriteTools(
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
+        // Without Strava on the server the user cannot connect it either, so that comes first.
         StravaStatus status = await strava.GetStatusAsync(cancellationToken);
-        if (!status.Connected)
-        {
-            throw new McpException(NotConnected);
-        }
-
         if (!status.Configured)
         {
             throw new McpException(NotAvailable);
+        }
+
+        if (!status.Connected)
+        {
+            throw new McpException(NotConnected);
         }
 
         if (status.NeedsReconnect)

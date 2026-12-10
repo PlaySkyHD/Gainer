@@ -130,12 +130,15 @@ public sealed partial class ConnectorFlowTests
         await using WebApplication app = await CreateApplicationAsync(
             services => UseStravaFake(services, strava, configured: false));
         Guid owner = await CreateUserAsync(app, "owner@example.test");
-        await ConnectStravaAsync(app, owner);
         Guid session = await SeedStravaCardioAsync(owner, source: null);
+        const string notAvailable =
+            "Strava is not available on this server right now; the user can check it in the Gainer app.";
 
+        // Without Strava on the server the user cannot connect it, so the tool does not ask for that.
         await using McpClient mcp = await ConnectStravaWriterAsync(app, "owner@example.test", allowWrite: true);
-        await AssertStravaRefusedAsync(
-            mcp, session, "Strava is not available on this server right now; the user can check it in the Gainer app.");
+        await AssertStravaRefusedAsync(mcp, session, notAvailable);
+        await ConnectStravaAsync(app, owner);
+        await AssertStravaRefusedAsync(mcp, session, notAvailable);
         Assert.IsNull(await StravaStateAsync(mcp, session));
         Assert.AreEqual(0, await CountStravaExportsAsync(owner));
     }
