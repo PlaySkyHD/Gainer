@@ -70,8 +70,9 @@ public sealed class StravaExport : UserOwnedEntity
 public static class StravaExportNames
 {
     /// <summary>
-    /// Error code of a logged session whose activity Strava did not confirm (no answer). It may exist on Strava already,
-    /// so the worker does not try again; the user checks Strava and sends it again if it is missing.
+    /// Error code of a logged session whose activity Strava did not confirm (no answer, a server error or an unreadable
+    /// success answer). It may exist on Strava already, so the worker does not try again; the user checks Strava and
+    /// sends it again if it is missing.
     /// </summary>
     public const string UnconfirmedCode = "strava_unconfirmed";
 

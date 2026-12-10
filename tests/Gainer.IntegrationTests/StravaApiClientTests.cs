@@ -141,14 +141,21 @@ public sealed class StravaApiClientTests
         StravaApiException error = await Assert.ThrowsExactlyAsync<StravaApiException>(() =>
             Client(handler).CreateActivityAsync("token", activity, TestContext.CancellationToken));
 
-        // Strava created the activity; a retry would create a second one.
-        Assert.AreEqual(StravaFailure.Rejected, error.Failure);
+        // Strava created the activity; a retry would create a second one. Without a status code the worker treats it
+        // as unconfirmed, never as a refusal.
+        Assert.AreEqual((StravaFailure.Rejected, (int?)null), (error.Failure, error.StatusCode));
         Assert.AreEqual("name=Gehen&sport_type=Walk&start_date_local=2026-12-09T18%3A00%3A00&elapsed_time=600", handler.Requests.Single().Body);
 
         StravaApiException rejected = await Assert.ThrowsExactlyAsync<StravaApiException>(() =>
             Client(new RecordingHandler(_ => Json(HttpStatusCode.BadRequest, "{}")))
                 .CreateActivityAsync("token", activity, TestContext.CancellationToken));
-        Assert.AreEqual(StravaFailure.Rejected, rejected.Failure);
+        Assert.AreEqual((StravaFailure.Rejected, (int?)400), (rejected.Failure, rejected.StatusCode));
+
+        // A gateway error keeps its status but stays transient, so the worker ends it unconfirmed too.
+        StravaApiException gateway = await Assert.ThrowsExactlyAsync<StravaApiException>(() =>
+            Client(new RecordingHandler(_ => Json(HttpStatusCode.BadGateway, "{}")))
+                .CreateActivityAsync("token", activity, TestContext.CancellationToken));
+        Assert.AreEqual((StravaFailure.Transient, (int?)502), (gateway.Failure, gateway.StatusCode));
     }
 
     [TestMethod]
