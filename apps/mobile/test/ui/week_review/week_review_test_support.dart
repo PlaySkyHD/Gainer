@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/repositories/insights/week_review_source.dart
 import 'package:gainer_mobile/domain/models/insights/week_review.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
+import 'package:gainer_mobile/ui/features/sharing/share_link_feature.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_sheet.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_view_model.dart';
 
@@ -79,6 +80,7 @@ Future<void> pumpWeekReviewSheet(
   double textScale = 1,
   bool settle = true,
   double width = weekReviewSheetWidth,
+  ShareLinkFeature? shareLinks,
 }) async {
   tester.view.physicalSize = Size(width, 844);
   tester.view.devicePixelRatio = 1;
@@ -95,7 +97,10 @@ Future<void> pumpWeekReviewSheet(
       disableAnimations: disableAnimations,
       textScale: textScale,
       padding: EdgeInsets.zero,
-      child: SizedBox(height: 800, child: WeekReviewSheet(model: model)),
+      child: SizedBox(
+        height: 800,
+        child: WeekReviewSheet(model: model, shareLinks: shareLinks),
+      ),
     ),
   );
   if (settle) await tester.pumpAndSettle();

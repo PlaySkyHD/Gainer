@@ -41,12 +41,12 @@
 
 ## 5. App
 
-- [ ] 5.1 `ShareLinkKind.week`/`month`, Ziele, Inhalte, Fehler `emptyPeriod`, Sheet-Varianten ohne Notizen mit „Eiweißquellen“.
+- [x] 5.1 `ShareLinkKind.week`/`month`, Ziele, Inhalte, Fehler `emptyPeriod`, Sheet-Varianten ohne Notizen mit „Eiweißquellen“.
 
-  Prüfung: `share_link_sheet_test.dart` und `share_link_repository_test.dart`.
-- [ ] 5.2 „Woche als Link teilen“ in der Wochenrückschau, Teilen-Symbol im Monatskopf (nur vergangene Monate), Verdrahtung in `mobile_shell.dart`.
+  Prüfung: `share_link_period_sheet_test.dart`, `share_link_repository_test.dart` und die Goldens `share_link_sheet_week`/`share_link_sheet_month`.
+- [x] 5.2 „Woche als Link teilen“ in der Wochenrückschau, Teilen-Symbol im Monatskopf (nur vergangene Monate), Verdrahtung in `mobile_shell.dart`.
 
-  Prüfung: `week_review_sheet_test.dart`, `calendar_month_grid_test.dart` bzw. Kalender-Screen-Test und Goldens.
+  Prüfung: `share_link_period_entry_test.dart` (Wochenrückschau und Monatskopf, jeweils mit und ohne Teilen-Funktion) sowie die unveränderten Goldens von Kalender und Wochenrückschau.
 
 ## 6. Datenschutz und Abschluss
 

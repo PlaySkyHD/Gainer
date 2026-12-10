@@ -23,6 +23,8 @@ import '../cardio/cardio_feature.dart';
 import '../nutrition/nutrition_day_kind.dart';
 import '../profile/personal_data_hint_card.dart';
 import '../progress/progress_view_model.dart';
+import '../sharing/share_link_feature.dart';
+import '../sharing/share_link_sheet.dart' show showMonthShareLinkSheet;
 import '../training/active_workout_controller.dart';
 import '../training/plan_start.dart';
 import '../training/schedule_day_actions.dart';
@@ -65,6 +67,7 @@ class CalendarScreen extends StatefulWidget {
     this.personalData,
     this.onOpenPersonalData,
     this.weekReview,
+    this.shareLinks,
     this.clock,
     super.key,
   });
@@ -127,6 +130,10 @@ class CalendarScreen extends StatefulWidget {
 
   /// Daten der Wochenrückschau; ohne Wert fehlt die Karte „Deine Woche“.
   final WeekReviewSource? weekReview;
+
+  /// Teilen-Links des Kontos; ohne Wert fehlen „Woche als Link teilen“ in der
+  /// Wochenrückschau und das Teilen-Symbol vergangener Monate.
+  final ShareLinkFeature? shareLinks;
 
   /// Uhr für die Dauer im Hintergrund; Tests setzen sie. Standard:
   /// [DateTime.now].
@@ -617,8 +624,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
         onToday: model.selected == model.today && model.isCurrentMonth
             ? null
             : _goToToday,
+        onShare: _monthShare(model),
       ),
     ];
+  }
+
+  /// Teilt den angezeigten Monat, wenn er vor dem laufenden liegt; den
+  /// laufenden gibt es erst nach seinem Ende.
+  VoidCallback? _monthShare(CalendarViewModel model) {
+    final feature = widget.shareLinks;
+    final current = LocalDay(model.today.year, model.today.month, 1);
+    if (feature == null || !model.month.isBefore(current)) return null;
+    return () => unawaited(
+      showMonthShareLinkSheet(context, feature: feature, month: model.month),
+    );
   }
 
   /// Karte „Deine Woche“ über den Tagespanels von heute, solange die
@@ -632,7 +651,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
             padding: const EdgeInsets.only(bottom: GainerSpacing.m),
             child: WeekReviewCard(
               model: review,
-              onOpen: () => showWeekReviewSheet(context, review),
+              onOpen: () => showWeekReviewSheet(
+                context,
+                review,
+                shareLinks: widget.shareLinks,
+              ),
               onDismiss: () {
                 GainerHaptics.selection();
                 review.markSeen();

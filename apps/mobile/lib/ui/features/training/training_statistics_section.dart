@@ -8,6 +8,7 @@ import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import '../cardio/cardio_statistics_area.dart';
+import '../sharing/share_link_feature.dart';
 import '../week_review/week_review_row.dart';
 import 'exercise_statistics_screen.dart';
 import 'muscle_map_screen.dart';
@@ -26,6 +27,7 @@ class TrainingStatisticsSection extends StatefulWidget {
     this.cardio,
     this.onOpenCalendarDay,
     this.weekReview,
+    this.shareLinks,
     super.key,
   });
 
@@ -40,6 +42,9 @@ class TrainingStatisticsSection extends StatefulWidget {
 
   /// Daten der Wochenrückschau; ohne Wert fehlt die Zeile oben.
   final WeekReviewSource? weekReview;
+
+  /// Teilen-Links des Kontos für „Woche als Link teilen“.
+  final ShareLinkFeature? shareLinks;
 
   @override
   State<TrainingStatisticsSection> createState() =>
@@ -172,6 +177,7 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
     final source? => WeekReviewStatisticsRow(
       source: source,
       clock: () => widget.repository.nowUtc().toLocal(),
+      shareLinks: widget.shareLinks,
     ),
     null => null,
   };

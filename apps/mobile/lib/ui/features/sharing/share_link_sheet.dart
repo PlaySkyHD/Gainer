@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../../../data/repositories/sync/sync_status.dart';
 import '../../../domain/models/sharing/share_link.dart';
+import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import '../week_review/week_review_view_model.dart' show formatWeekRange;
 import 'share_link_feature.dart';
 
 /// Texte des Teilen-Sheets, die Tests und andere Screens wiederfinden.
@@ -31,12 +33,18 @@ abstract final class ShareLinkTexts {
   static const dayEmpty =
       'An diesem Tag gibt es nichts zu teilen: kein Training, keine '
       'Einträge, kein Wasser und keine Aktivität.';
+  static const periodMissing =
+      'Die Daten sind noch nicht beim Server. Bitte gleich noch einmal '
+      'versuchen.';
+  static const periodEmpty = 'In diesem Zeitraum gibt es nichts zu teilen.';
   static const limitReached =
       'Du hast 50 aktive Links. Beende einen unter Mehr › Geteilte Links.';
   static const rateLimited =
       'Gerade zu viele Links erstellt. Bitte später noch einmal.';
   static const tooLarge =
       'Zu viele Inhalte für einen Link. Blende Notizen oder Mahlzeiten aus.';
+  static const periodTooLarge =
+      'Zu viele Inhalte für einen Link. Blende die Eiweißquellen aus.';
   static const failed = 'Der Link konnte nicht erstellt werden.';
   static const untilRevoked = 'Gültig bis du ihn beendest';
 }
@@ -77,6 +85,40 @@ Future<void> showDayShareLinkSheet(
     feature: feature,
     target: ShareLinkTarget.day(localDate),
     heading: '${ShareLinkKind.day.label} · $day',
+  );
+}
+
+/// Teilen-Sheet einer abgeschlossenen Woche ab [monday], Kopf etwa
+/// „Woche · 30. Nov.–6. Dez.“.
+Future<void> showWeekShareLinkSheet(
+  BuildContext context, {
+  required ShareLinkFeature feature,
+  required LocalDay monday,
+}) {
+  final period = formatWeekRange(monday, today: LocalDay.of(feature.clock()));
+  return showShareLinkSheet(
+    context,
+    feature: feature,
+    target: ShareLinkTarget.week(monday.toIso()),
+    heading: '${ShareLinkKind.week.label} · $period',
+  );
+}
+
+/// Teilen-Sheet eines abgeschlossenen Monats, Kopf etwa
+/// „Monat · November 2026“; [month] ist ein beliebiger Tag des Monats.
+Future<void> showMonthShareLinkSheet(
+  BuildContext context, {
+  required ShareLinkFeature feature,
+  required LocalDay month,
+}) {
+  final first = LocalDay(month.year, month.month, 1);
+  return showShareLinkSheet(
+    context,
+    feature: feature,
+    target: ShareLinkTarget.month(first.toIso()),
+    heading:
+        '${ShareLinkKind.month.label} · '
+        '${formatGermanMonthYear(first.toDateTime())}',
   );
 }
 
@@ -139,7 +181,15 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   String? _actionError;
 
   bool get _online => widget.feature.repository.online;
-  bool get _isDay => widget.target.kind == ShareLinkKind.day;
+  ShareLinkKind get _kind => widget.target.kind;
+
+  /// Der Server hat zum Tag bzw. Zeitraum nichts; ein neuer Versuch hilft
+  /// erst, wenn sich der Sync-Stand ändert.
+  bool get _empty => _isEmpty(_failure);
+
+  static bool _isEmpty(ShareLinkFailure? failure) =>
+      failure == ShareLinkFailure.emptyDay ||
+      failure == ShareLinkFailure.emptyPeriod;
 
   /// Lokale Änderungen, die der Server noch nicht hat. Solange es sie gibt,
   /// kann ein Tag dort leer erscheinen, auf dem Gerät aber nicht. Konflikte
@@ -172,9 +222,7 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   /// Ändert sich der Sync-Stand, kann der Server den Tag inzwischen kennen:
   /// „Nichts zu teilen“ gilt dann nicht mehr, ein neuer Versuch ist möglich.
   void _onSyncStatus() {
-    if (mounted && _failure == ShareLinkFailure.emptyDay) {
-      setState(() => _failure = null);
-    }
+    if (mounted && _empty) setState(() => _failure = null);
   }
 
   Future<void> _synchronize() async {
@@ -208,8 +256,7 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
     } on ShareLinkException catch (error) {
       // Mit ungesendeten Änderungen ist der Tag nur beim Server leer: wie
       // „noch nicht beim Server“ behandeln, ein neuer Versuch bleibt möglich.
-      final failure =
-          error.failure == ShareLinkFailure.emptyDay && _pendingChanges
+      final failure = _isEmpty(error.failure) && _pendingChanges
           ? ShareLinkFailure.notFound
           : error.failure;
       if (mounted) setState(() => _failure = failure);
@@ -314,9 +361,7 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
       expand: true,
       // Ein leerer Tag ohne ungesendete Änderungen bleibt leer: kein Versuch,
       // der nicht klappen kann, bis sich der Sync-Stand ändert.
-      onPressed: _online && _failure != ShareLinkFailure.emptyDay
-          ? _create
-          : null,
+      onPressed: _online && !_empty ? _create : null,
     ),
     ..._createStatus(),
   ];
@@ -326,29 +371,36 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
     children: [
       GainerListRow(
         key: const ValueKey('share-link-fixed'),
-        title: widget.target.kind.fixedContents,
+        title: _kind.fixedContents,
         leadingIcon: CupertinoIcons.checkmark_alt,
       ),
-      _toggle(
-        'share-link-notes',
-        'Notizen',
-        _contents.notes,
-        (value) => _contents.copyWith(notes: value),
-      ),
+      // Woche und Monat zeigen keine Notizen; ihr Mahlzeitenschalter heißt
+      // „Eiweißquellen“ und steht vorn, weil er an ist.
+      if (_kind.hasNotes)
+        _toggle(
+          'share-link-notes',
+          'Notizen',
+          _contents.notes,
+          (value) => _contents.copyWith(notes: value),
+        )
+      else
+        _mealsToggle(),
       _toggle(
         'share-link-body-weight',
         'Körpergewicht',
         _contents.bodyWeight,
         (value) => _contents.copyWith(bodyWeight: value),
       ),
-      if (_isDay)
-        _toggle(
-          'share-link-meals',
-          'Mahlzeiten',
-          _contents.meals,
-          (value) => _contents.copyWith(meals: value),
-        ),
+      if (_kind == ShareLinkKind.day) _mealsToggle(),
     ],
+  );
+
+  /// „Mahlzeiten“ beim Tag, „Eiweißquellen“ bei Woche und Monat.
+  Widget _mealsToggle() => _toggle(
+    'share-link-meals',
+    _kind.mealsLabel ?? 'Mahlzeiten',
+    _contents.meals,
+    (value) => _contents.copyWith(meals: value),
   );
 
   /// Zeile mit Schalter; VoiceOver liest Titel und Zustand als ein Element.
@@ -425,12 +477,17 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
 
   String _failureText(ShareLinkFailure failure) => switch (failure) {
     ShareLinkFailure.offline => ShareLinkTexts.offline,
-    ShareLinkFailure.notFound =>
-      _isDay ? ShareLinkTexts.dayMissing : ShareLinkTexts.workoutMissing,
+    ShareLinkFailure.notFound => switch (_kind) {
+      ShareLinkKind.workout => ShareLinkTexts.workoutMissing,
+      ShareLinkKind.day => ShareLinkTexts.dayMissing,
+      ShareLinkKind.week || ShareLinkKind.month => ShareLinkTexts.periodMissing,
+    },
     ShareLinkFailure.emptyDay => ShareLinkTexts.dayEmpty,
+    ShareLinkFailure.emptyPeriod => ShareLinkTexts.periodEmpty,
     ShareLinkFailure.limitReached => ShareLinkTexts.limitReached,
     ShareLinkFailure.rateLimited => ShareLinkTexts.rateLimited,
-    ShareLinkFailure.tooLarge => ShareLinkTexts.tooLarge,
+    ShareLinkFailure.tooLarge =>
+      _kind.hasNotes ? ShareLinkTexts.tooLarge : ShareLinkTexts.periodTooLarge,
     ShareLinkFailure.invalid ||
     ShareLinkFailure.failed => ShareLinkTexts.failed,
   };

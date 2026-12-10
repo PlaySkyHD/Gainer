@@ -20,6 +20,7 @@ class CalendarMonthGrid extends StatelessWidget {
     required this.onSelect,
     required this.onChangeMonth,
     this.onToday,
+    this.onShare,
     super.key,
   });
 
@@ -35,6 +36,10 @@ class CalendarMonthGrid extends StatelessWidget {
 
   /// Springt zu heute; null, solange heute gewählt und sein Monat sichtbar ist.
   final VoidCallback? onToday;
+
+  /// Teilt den angezeigten Monat als Link; null für den laufenden Monat oder
+  /// ohne Teilen-Links.
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -167,6 +172,16 @@ class CalendarMonthGrid extends StatelessWidget {
           if (today != null && !large) ...[
             today,
             const SizedBox(width: GainerSpacing.xs),
+          ],
+          if (onShare case final share?) ...[
+            GainerToolbarButton(
+              key: const ValueKey('calendar-month-share'),
+              icon: CupertinoIcons.square_arrow_up,
+              semanticLabel: 'Monat als Link teilen',
+              compact: true,
+              onPressed: share,
+            ),
+            const SizedBox(width: GainerSpacing.xxs),
           ],
           GainerToolbarButton(
             icon: CupertinoIcons.chevron_left,

@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../sharing/share_link_feature.dart';
 import 'week_review_sheet.dart';
 import 'week_review_view_model.dart';
 
@@ -10,9 +11,17 @@ import 'week_review_view_model.dart';
 /// Vorwoche; öffnet dasselbe Sheet wie die Karte der Übersicht. Ohne
 /// abgeschlossene Woche mit Daten fehlt sie.
 class WeekReviewStatisticsRow extends StatefulWidget {
-  const WeekReviewStatisticsRow({required this.source, this.clock, super.key});
+  const WeekReviewStatisticsRow({
+    required this.source,
+    this.clock,
+    this.shareLinks,
+    super.key,
+  });
 
   final WeekReviewSource source;
+
+  /// Teilen-Links des Kontos für „Woche als Link teilen“ im Sheet.
+  final ShareLinkFeature? shareLinks;
 
   /// Uhr für „heute“; Tests setzen sie.
   final DateTime Function()? clock;
@@ -53,7 +62,11 @@ class _WeekReviewStatisticsRowState extends State<WeekReviewStatisticsRow> {
                 ),
                 leadingIcon: CupertinoIcons.calendar,
                 showChevron: true,
-                onTap: () => showWeekReviewSheet(context, _model),
+                onTap: () => showWeekReviewSheet(
+                  context,
+                  _model,
+                  shareLinks: widget.shareLinks,
+                ),
               ),
             ],
           ),
