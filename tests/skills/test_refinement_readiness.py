@@ -35,6 +35,16 @@ class RefinementReadinessDocSourceTests(unittest.TestCase):
             with self.subTest(needle=needle):
                 self.assertIn(needle, item)
 
+    def test_apple_hint_names_parent_references_for_overloaded_symbols(self):
+        item = external_tool_item()
+        apple = item.find("https://developer.apple.com/tutorials/data/documentation/<pfad>.json")
+        subschema = item.find("<pfad>/<name>-data.dictionary.json")
+        for needle in ("references[].url", "healthkit/hkhealthstore/delete(_:withcompletion:)-17hzm"):
+            with self.subTest(needle=needle):
+                position = item.find(needle)
+                self.assertGreater(position, apple)
+                self.assertLess(position, subschema)
+
 
 def refinement_step(number):
     prefix = f"{number}. "
