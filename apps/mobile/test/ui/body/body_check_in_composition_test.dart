@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
@@ -48,6 +49,7 @@ _Harness _harness(WidgetTester tester, FakeHealthPlatform health) {
     repository,
     health: CheckInHealthCoordinator(
       platform: health,
+      authorization: HealthAuthorization(platform: health),
       accountId: _account,
       clock: () => DateTime(_day.year, _day.month, _day.day, 20),
       onError: (_) {},

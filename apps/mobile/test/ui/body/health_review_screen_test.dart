@@ -2,11 +2,11 @@ import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
-import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
@@ -22,19 +22,11 @@ import '../../support/legacy_preferences.dart';
 const accountId = '00000000-0000-4000-8000-000000000006';
 
 class _HealthFake extends FakeHealthPlatform {
-  int authorizationRequests = 0;
   DateTime? lastFromUtc;
   List<BodyMassSample> samples = const [];
 
   @override
   Future<bool> isAvailable() async => true;
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestBodyMassReadAuthorization() async {
-    authorizationRequests++;
-    return PlatformAuthorizationRequestResult.requestCompleted;
-  }
 
   @override
   Future<List<BodyMassSample>> readBodyMassSamples({
@@ -44,11 +36,6 @@ class _HealthFake extends FakeHealthPlatform {
     lastFromUtc = fromUtc;
     return samples;
   }
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestWorkoutWriteAuthorization() async =>
-      PlatformAuthorizationRequestResult.requestCompleted;
 
   @override
   Future<WorkoutExportReceipt> exportCompletedWorkout(
@@ -72,10 +59,13 @@ void main() {
       final database = LocalDatabase(NativeDatabase.memory());
       addTearDown(database.close);
       final store = LocalSyncStore(database: database, accountId: accountId);
+      final health = _HealthFake();
+      final authorization = HealthAuthorization(platform: health);
       final coordinator = HealthReviewCoordinator(
         store: store,
         bodyRepository: BodyRepository(store: store, clock: () => _goldenNow),
-        platform: _HealthFake(),
+        platform: health,
+        authorization: authorization,
         accountId: accountId,
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: accountId, generation: 1),
@@ -92,6 +82,7 @@ void main() {
           home: HealthReviewScreen(
             viewModel: viewModel,
             clock: () => _goldenNow,
+            authorization: authorization,
           ),
         ),
       );
@@ -120,6 +111,7 @@ void main() {
       store: store,
       bodyRepository: BodyRepository(store: store),
       platform: health,
+      authorization: HealthAuthorization(platform: health),
       accountId: accountId,
       currentSessionIdentity: () =>
           const HealthSessionIdentity(accountId: accountId, generation: 1),
@@ -144,7 +136,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('health-load')));
     await tester.pumpAndSettle();
 
-    expect(health.authorizationRequests, 1);
+    expect(health.healthAuthorizationRequests, 1);
     expect(viewModel.review, isNotNull);
     await tester.scrollUntilVisible(
       find.text('Keine Werte im Zeitraum gefunden.'),
@@ -187,6 +179,7 @@ void main() {
         store: store,
         bodyRepository: BodyRepository(store: store, clock: () => _fixedNow),
         platform: health,
+        authorization: HealthAuthorization(platform: health),
         accountId: accountId,
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: accountId, generation: 1),
@@ -247,6 +240,7 @@ void main() {
         store: store,
         bodyRepository: body,
         platform: health,
+        authorization: HealthAuthorization(platform: health),
         accountId: accountId,
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: accountId, generation: 3),
@@ -309,6 +303,7 @@ void main() {
         store: store,
         bodyRepository: BodyRepository(store: store, clock: () => _fixedNow),
         platform: health,
+        authorization: HealthAuthorization(platform: health),
         accountId: accountId,
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: accountId, generation: 1),
@@ -365,6 +360,7 @@ void main() {
         store: store,
         bodyRepository: BodyRepository(store: store),
         platform: health,
+        authorization: HealthAuthorization(platform: health),
         accountId: accountId,
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: accountId, generation: 1),

@@ -1825,19 +1825,19 @@ protocol MobilePlatformApi {
   func playTimerSound(soundId: String) async throws
   func cancelPauseNotifications(workoutId: String) async throws
   func isHealthDataAvailable() async throws -> Bool
-  /// Completes when the system authorization sheet has been handled.
-  /// The result does not indicate read permission; HealthKit intentionally
-  /// hides read authorization, so an empty query remains an empty result.
-  func requestBodyMassReadAuthorization() async throws -> PlatformAuthorizationRequestResult
+  /// Die einzige Health-Anfrage der App: ein Systemdialog für alle Typen,
+  /// die die iPhone-App liest und schreibt (`GainerHealthTypes.swift`). Nur
+  /// nach einer Nutzeraktion. Das Ergebnis meldet das Ende des Dialogs, nicht
+  /// ob Lesen erlaubt wurde; HealthKit verrät das nicht.
+  func requestHealthAuthorization() async throws -> PlatformAuthorizationRequestResult
+  /// Ob [requestHealthAuthorization] noch etwas fragen würde; zeigt nie einen
+  /// Dialog. Ohne Apple Health `false`.
+  func healthAuthorizationPending() async throws -> Bool
   func readBodyMassSamples(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> [PlatformBodyMassSample]
   /// Körperfett-Proben im Zeitraum, Wert in Prozent (0–100).
   func readBodyFatPercentSamples(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> [PlatformBodyCompositionSample]
   /// Proben der fettfreien Masse im Zeitraum, Wert in kg.
   func readLeanBodyMassSamples(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> [PlatformBodyCompositionSample]
-  /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
-  /// Schreiben (Gewicht, Körperfett, fettfreie Masse, Schlaf)
-  /// für den Check-in in einem Systemdialog an.
-  func requestCheckInAuthorization() async throws -> PlatformAuthorizationRequestResult
   /// Tagessumme der Schritte; null ohne Daten.
   func readStepCount(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> Int64?
   func readSleep(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> PlatformSleepWindow?
@@ -1848,7 +1848,6 @@ protocol MobilePlatformApi {
   /// Schreibt fettfreie Masse in kg; dieselbe `syncIdentifier` ersetzt sie.
   func writeLeanBodyMass(kilograms: Double, measuredAtUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
   func writeSleep(bedtimeUtcEpochMilliseconds: Int64, wakeUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
-  func requestWorkoutWriteAuthorization() async throws -> PlatformAuthorizationRequestResult
   func exportCompletedWorkout(accountId: String, workoutId: String, syncVersion: Int64, startedAtUtcEpochMilliseconds: Int64, completedAtUtcEpochMilliseconds: Int64) async throws -> PlatformWorkoutExportResult
   func publishNeutralExtensionSnapshot(schemaVersion: Int64, generation: Int64, updatedAtUtcEpochMilliseconds: Int64, availableRoutes: [String]) async throws
   func clearExtensionSnapshot(minimumGeneration: Int64) async throws
@@ -1892,13 +1891,12 @@ protocol MobilePlatformApi {
   func updateCardioMonitoring(config: PlatformCardioMonitoringConfig) async throws
   /// Beendet Puffer, Alarm und Live Activity der Session.
   func stopCardioMonitoring(sessionId: String) async throws
-  func requestCardioWriteAuthorization() async throws -> PlatformAuthorizationRequestResult
   func exportCardioSession(export: PlatformCardioExport) async throws -> PlatformWorkoutExportResult
   /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
   func workoutWriteAccess() async throws -> PlatformWorkoutWriteAccess
-  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
-  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
-  /// Dialog.
+  /// Ob für den Cardio-Export (Workout, Puls, Distanz, Energie) noch ein
+  /// Schreibrecht unbestimmt ist, etwa Puls bei schon erlaubtem Workout; zeigt
+  /// nie einen Dialog.
   func workoutSyncAuthorizationPending() async throws -> Bool
   /// Löscht Gainers eigenes Workout mit dieser Sync-Kennung samt zugeordneten
   /// Proben. `false`, wenn Apple Health keines (mehr) hat.
@@ -1933,7 +1931,6 @@ protocol MobilePlatformApi {
   func updateWatchState(state: PlatformWatchState) async throws
   /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
   func takeWatchCommands() async throws -> [PlatformWatchCommand]
-  func requestHeartRateVariabilityAuthorization() async throws -> PlatformAuthorizationRequestResult
   /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
   func readLatestHeartRateVariability(sinceUtcEpochMilliseconds: Int64) async throws -> PlatformHeartRateVariability?
 }
@@ -2214,15 +2211,16 @@ class MobilePlatformApiSetup {
     } else {
       isHealthDataAvailableChannel.setMessageHandler(nil)
     }
-    /// Completes when the system authorization sheet has been handled.
-    /// The result does not indicate read permission; HealthKit intentionally
-    /// hides read authorization, so an empty query remains an empty result.
-    let requestBodyMassReadAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestBodyMassReadAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    /// Die einzige Health-Anfrage der App: ein Systemdialog für alle Typen,
+    /// die die iPhone-App liest und schreibt (`GainerHealthTypes.swift`). Nur
+    /// nach einer Nutzeraktion. Das Ergebnis meldet das Ende des Dialogs, nicht
+    /// ob Lesen erlaubt wurde; HealthKit verrät das nicht.
+    let requestHealthAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestHealthAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
-      requestBodyMassReadAuthorizationChannel.setMessageHandler { _, reply in
+      requestHealthAuthorizationChannel.setMessageHandler { _, reply in
         Task { @MainActor in
           do {
-            let result = try await api.requestBodyMassReadAuthorization()
+            let result = try await api.requestHealthAuthorization()
             reply(wrapResult(result))
           } catch {
             reply(wrapError(error))
@@ -2230,7 +2228,24 @@ class MobilePlatformApiSetup {
         }
       }
     } else {
-      requestBodyMassReadAuthorizationChannel.setMessageHandler(nil)
+      requestHealthAuthorizationChannel.setMessageHandler(nil)
+    }
+    /// Ob [requestHealthAuthorization] noch etwas fragen würde; zeigt nie einen
+    /// Dialog. Ohne Apple Health `false`.
+    let healthAuthorizationPendingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.healthAuthorizationPending\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      healthAuthorizationPendingChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.healthAuthorizationPending()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      healthAuthorizationPendingChannel.setMessageHandler(nil)
     }
     let readBodyMassSamplesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readBodyMassSamples\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
@@ -2287,24 +2302,6 @@ class MobilePlatformApiSetup {
       }
     } else {
       readLeanBodyMassSamplesChannel.setMessageHandler(nil)
-    }
-    /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
-    /// Schreiben (Gewicht, Körperfett, fettfreie Masse, Schlaf)
-    /// für den Check-in in einem Systemdialog an.
-    let requestCheckInAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestCheckInAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      requestCheckInAuthorizationChannel.setMessageHandler { _, reply in
-        Task { @MainActor in
-          do {
-            let result = try await api.requestCheckInAuthorization()
-            reply(wrapResult(result))
-          } catch {
-            reply(wrapError(error))
-          }
-        }
-      }
-    } else {
-      requestCheckInAuthorizationChannel.setMessageHandler(nil)
     }
     /// Tagessumme der Schritte; null ohne Daten.
     let readStepCountChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readStepCount\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
@@ -2421,21 +2418,6 @@ class MobilePlatformApiSetup {
       }
     } else {
       writeSleepChannel.setMessageHandler(nil)
-    }
-    let requestWorkoutWriteAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestWorkoutWriteAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      requestWorkoutWriteAuthorizationChannel.setMessageHandler { _, reply in
-        Task { @MainActor in
-          do {
-            let result = try await api.requestWorkoutWriteAuthorization()
-            reply(wrapResult(result))
-          } catch {
-            reply(wrapError(error))
-          }
-        }
-      }
-    } else {
-      requestWorkoutWriteAuthorizationChannel.setMessageHandler(nil)
     }
     let exportCompletedWorkoutChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.exportCompletedWorkout\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
@@ -2839,21 +2821,6 @@ class MobilePlatformApiSetup {
     } else {
       stopCardioMonitoringChannel.setMessageHandler(nil)
     }
-    let requestCardioWriteAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestCardioWriteAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      requestCardioWriteAuthorizationChannel.setMessageHandler { _, reply in
-        Task { @MainActor in
-          do {
-            let result = try await api.requestCardioWriteAuthorization()
-            reply(wrapResult(result))
-          } catch {
-            reply(wrapError(error))
-          }
-        }
-      }
-    } else {
-      requestCardioWriteAuthorizationChannel.setMessageHandler(nil)
-    }
     let exportCardioSessionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.exportCardioSession\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       exportCardioSessionChannel.setMessageHandler { message, reply in
@@ -2887,9 +2854,9 @@ class MobilePlatformApiSetup {
     } else {
       workoutWriteAccessChannel.setMessageHandler(nil)
     }
-    /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
-    /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
-    /// Dialog.
+    /// Ob für den Cardio-Export (Workout, Puls, Distanz, Energie) noch ein
+    /// Schreibrecht unbestimmt ist, etwa Puls bei schon erlaubtem Workout; zeigt
+    /// nie einen Dialog.
     let workoutSyncAuthorizationPendingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutSyncAuthorizationPending\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       workoutSyncAuthorizationPendingChannel.setMessageHandler { _, reply in
@@ -3125,21 +3092,6 @@ class MobilePlatformApiSetup {
       }
     } else {
       takeWatchCommandsChannel.setMessageHandler(nil)
-    }
-    let requestHeartRateVariabilityAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestHeartRateVariabilityAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      requestHeartRateVariabilityAuthorizationChannel.setMessageHandler { _, reply in
-        Task { @MainActor in
-          do {
-            let result = try await api.requestHeartRateVariabilityAuthorization()
-            reply(wrapResult(result))
-          } catch {
-            reply(wrapError(error))
-          }
-        }
-      }
-    } else {
-      requestHeartRateVariabilityAuthorizationChannel.setMessageHandler(nil)
     }
     /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
     let readLatestHeartRateVariabilityChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readLatestHeartRateVariability\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)

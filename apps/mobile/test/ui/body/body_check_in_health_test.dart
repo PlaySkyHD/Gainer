@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
@@ -60,6 +61,7 @@ _Harness _harness(
     repository,
     health: CheckInHealthCoordinator(
       platform: health,
+      authorization: HealthAuthorization(platform: health),
       accountId: _account,
       clock: () => clock,
       onError: (_) {},
@@ -551,7 +553,7 @@ void main() {
 
   testWidgets('Health errors never block saving the check-in', (tester) async {
     final health = FakeHealthPlatform()
-      ..checkInAuthorizationError = StateError('denied')
+      ..healthAuthorizationError = StateError('denied')
       ..writeError = StateError('write denied');
     final h = _harness(tester, health);
     await _open(tester, h);

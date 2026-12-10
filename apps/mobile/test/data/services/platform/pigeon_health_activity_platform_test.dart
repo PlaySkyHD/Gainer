@@ -6,18 +6,10 @@ import 'package:gainer_mobile/data/services/platform/health_activity_platform.da
 import 'package:gainer_mobile/data/services/platform/pigeon_health_activity_platform.dart';
 
 class _FakeHealthActivityApi extends HealthActivityApi {
-  bool available = true;
-  int authorizationRequests = 0;
   final dailyCalls = <(int, int, String?)>[];
   final workoutCalls = <(Uint8List?, int)>[];
   List<HealthActivityDayData> days = [];
   HealthActivityWorkoutBatch batch = HealthActivityWorkoutBatch(workouts: []);
-
-  @override
-  Future<bool> requestActivityImportAuthorization() async {
-    authorizationRequests++;
-    return available;
-  }
 
   @override
   Future<List<HealthActivityDayData>> readDailyActivity(
@@ -50,13 +42,6 @@ void main() {
   setUp(() {
     api = _FakeHealthActivityApi();
     platform = PigeonHealthActivityPlatform(api: api);
-  });
-
-  test('fragt die Berechtigung an und meldet fehlendes Apple Health', () async {
-    expect(await platform.requestAuthorization(), isTrue);
-    api.available = false;
-    expect(await platform.requestAuthorization(), isFalse);
-    expect(api.authorizationRequests, 2);
   });
 
   test('liest Tage in UTC-Millisekunden mit Gerätezeitzone', () async {

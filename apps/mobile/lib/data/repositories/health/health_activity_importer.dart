@@ -13,9 +13,11 @@ import '../../services/platform/health_activity_platform.dart';
 import '../cardio/cardio_repository.dart';
 import '../sync/local_sync_store.dart';
 import 'daily_activity_repository.dart';
+import 'health_authorization.dart';
 import 'health_workout_import.dart';
 
-/// Merkt, ob die Import-Berechtigung auf diesem Gerät schon angefragt wurde.
+/// Merkt, ob auf diesem Gerät schon nach Apple Health gefragt wurde; setzt
+/// `HealthAuthorization` nach der gemeinsamen Anfrage.
 abstract interface class HealthImportAuthorizationFlag {
   Future<bool> wasRequested();
   Future<void> markRequested();
@@ -33,8 +35,8 @@ class InstallationHealthImportAuthorizationFlag
 
   static const activityKey = 'health-activity-import-authorization-requested';
 
-  /// Der Gewicht-Lesezugriff wurde nach einer Nutzeraktion angefragt
-  /// (Check-in, manueller Gewichtsimport, Schalter der Gewichtsübernahme).
+  /// Der Gewicht-Lesezugriff wurde nach einer Nutzeraktion angefragt; seit der
+  /// gemeinsamen Anfrage setzt jede Health-Funktion beide Merker.
   static const weightReadKey = 'health-weight-read-authorization-requested';
 
   final LocalDatabase database;
@@ -100,8 +102,9 @@ class HealthActivityImportResult {
 ///
 /// Ein Lauf auf einmal; ein weiterer Auslöser schließt sich dem laufenden an.
 /// Gelesen wird nach Zeitraum und Anker, deshalb kommen auch Proben an, die
-/// geschrieben wurden, während die App zu war. Die Berechtigung wird höchstens
-/// einmal je Installation angefragt. Aktive Energie wird nur gespeichert und
+/// geschrieben wurden, während die App zu war. Automatische Läufe starten erst
+/// nach der gemeinsamen Health-Anfrage
+/// ([HealthAuthorization.activityImportRequested]) und fragen nie selbst. Aktive Energie wird nur gespeichert und
 /// synchronisiert, nie in einem Rechner oder Ziel verwendet.
 class HealthActivityImporter {
   HealthActivityImporter({
@@ -109,7 +112,7 @@ class HealthActivityImporter {
     required this.store,
     required this.dailyActivity,
     required this.cardio,
-    required this.authorizationFlag,
+    required this.authorization,
     DateTime Function()? clock,
     bool Function()? isActive,
   }) : _clock = clock ?? DateTime.now,
@@ -131,7 +134,10 @@ class HealthActivityImporter {
   final LocalSyncStore store;
   final DailyActivityRepository dailyActivity;
   final CardioRepository cardio;
-  final HealthImportAuthorizationFlag authorizationFlag;
+
+  /// Die gemeinsame Health-Anfrage, die „Zugriff erlauben und übernehmen“
+  /// stellt; ihr Merker schaltet die automatischen Läufe frei.
+  final HealthAuthorization authorization;
   final DateTime Function() _clock;
   final bool Function() _isActive;
 
@@ -172,15 +178,15 @@ class HealthActivityImporter {
     await _running;
   }
 
-  /// Fragt den Lesezugriff an und übernimmt danach sofort. Nur nach einer
-  /// Nutzeraktion aufrufen (Health-Berechtigungen nur auf Wunsch); HealthKit
-  /// zeigt den Dialog nur für noch nicht entschiedene Typen.
+  /// Stellt die gemeinsame Health-Anfrage, falls sie noch etwas fragen würde,
+  /// und übernimmt danach sofort. Nur nach einer Nutzeraktion aufrufen
+  /// (Health-Berechtigungen nur auf Wunsch).
   Future<HealthActivityImportResult> requestAccessAndRun() async {
     if (!_canRun) return const HealthActivityImportResult();
     try {
-      final available = await platform.requestAuthorization();
-      await authorizationFlag.markRequested();
-      if (!available) return const HealthActivityImportResult();
+      if (!await authorization.request()) {
+        return const HealthActivityImportResult();
+      }
     } on Object {
       // Ohne beantworteten Dialog nichts lesen; der Nutzer kann es erneut tun.
       return const HealthActivityImportResult();
@@ -188,8 +194,9 @@ class HealthActivityImporter {
     return run();
   }
 
-  /// Ob der Nutzer den Import schon einmal erlaubt hat (Dialog beantwortet).
-  Future<bool> get accessRequested => authorizationFlag.wasRequested();
+  /// Ob auf diesem Gerät schon die gemeinsame Health-Anfrage gestellt wurde.
+  Future<bool> get accessRequested =>
+      authorization.activityImportRequested.wasRequested();
 
   Future<HealthActivityImportResult> _run() async {
     final counts = _Counts();
@@ -197,7 +204,7 @@ class HealthActivityImporter {
     try {
       // Automatische Läufe fragen nie selbst an: Erst nach der Freigabe durch
       // den Nutzer gibt es etwas zu lesen.
-      if (!await authorizationFlag.wasRequested()) return counts.result();
+      if (!await accessRequested) return counts.result();
     } on Object {
       return counts.result();
     }

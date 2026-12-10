@@ -2368,13 +2368,14 @@ class MobilePlatformApi {
     return pigeonVar_replyValue! as bool;
   }
 
-  /// Completes when the system authorization sheet has been handled.
-  /// The result does not indicate read permission; HealthKit intentionally
-  /// hides read authorization, so an empty query remains an empty result.
+  /// Die einzige Health-Anfrage der App: ein Systemdialog für alle Typen,
+  /// die die iPhone-App liest und schreibt (`GainerHealthTypes.swift`). Nur
+  /// nach einer Nutzeraktion. Das Ergebnis meldet das Ende des Dialogs, nicht
+  /// ob Lesen erlaubt wurde; HealthKit verrät das nicht.
   Future<PlatformAuthorizationRequestResult>
-  requestBodyMassReadAuthorization() async {
+  requestHealthAuthorization() async {
     final pigeonVar_channelName =
-        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestBodyMassReadAuthorization$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestHealthAuthorization$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -2388,6 +2389,26 @@ class MobilePlatformApi {
       isNullValid: false,
     );
     return pigeonVar_replyValue! as PlatformAuthorizationRequestResult;
+  }
+
+  /// Ob [requestHealthAuthorization] noch etwas fragen würde; zeigt nie einen
+  /// Dialog. Ohne Apple Health `false`.
+  Future<bool> healthAuthorizationPending() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.healthAuthorizationPending$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
   }
 
   Future<List<PlatformBodyMassSample>> readBodyMassSamples(
@@ -2462,28 +2483,6 @@ class MobilePlatformApi {
     );
     return (pigeonVar_replyValue! as List<Object?>)
         .cast<PlatformBodyCompositionSample>();
-  }
-
-  /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
-  /// Schreiben (Gewicht, Körperfett, fettfreie Masse, Schlaf)
-  /// für den Check-in in einem Systemdialog an.
-  Future<PlatformAuthorizationRequestResult>
-  requestCheckInAuthorization() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestCheckInAuthorization$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
-    return pigeonVar_replyValue! as PlatformAuthorizationRequestResult;
   }
 
   /// Tagessumme der Schritte; null ohne Daten.
@@ -2634,25 +2633,6 @@ class MobilePlatformApi {
       isNullValid: false,
     );
     return pigeonVar_replyValue! as PlatformHealthWriteStatus;
-  }
-
-  Future<PlatformAuthorizationRequestResult>
-  requestWorkoutWriteAuthorization() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestWorkoutWriteAuthorization$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
-    return pigeonVar_replyValue! as PlatformAuthorizationRequestResult;
   }
 
   Future<PlatformWorkoutExportResult> exportCompletedWorkout(
@@ -3134,25 +3114,6 @@ class MobilePlatformApi {
     );
   }
 
-  Future<PlatformAuthorizationRequestResult>
-  requestCardioWriteAuthorization() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestCardioWriteAuthorization$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
-    return pigeonVar_replyValue! as PlatformAuthorizationRequestResult;
-  }
-
   Future<PlatformWorkoutExportResult> exportCardioSession(
     PlatformCardioExport export,
   ) async {
@@ -3194,9 +3155,9 @@ class MobilePlatformApi {
     return pigeonVar_replyValue! as PlatformWorkoutWriteAccess;
   }
 
-  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
-  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
-  /// Dialog.
+  /// Ob für den Cardio-Export (Workout, Puls, Distanz, Energie) noch ein
+  /// Schreibrecht unbestimmt ist, etwa Puls bei schon erlaubtem Workout; zeigt
+  /// nie einen Dialog.
   Future<bool> workoutSyncAuthorizationPending() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.workoutSyncAuthorizationPending$pigeonVar_messageChannelSuffix';
@@ -3473,25 +3434,6 @@ class MobilePlatformApi {
     );
     return (pigeonVar_replyValue! as List<Object?>)
         .cast<PlatformWatchCommand>();
-  }
-
-  Future<PlatformAuthorizationRequestResult>
-  requestHeartRateVariabilityAuthorization() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestHeartRateVariabilityAuthorization$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
-    return pigeonVar_replyValue! as PlatformAuthorizationRequestResult;
   }
 
   /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.

@@ -8,6 +8,7 @@ import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -15,6 +16,7 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 
+import '../../support/fake_health_platform.dart';
 import '../../support/legacy_preferences.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000001';
@@ -23,11 +25,7 @@ String testId(int value) =>
 
 class _FakeHealth implements CardioHealthPlatform {
   final exports = <CardioHealthExport>[];
-  var authorizations = 0;
   Object? failWith;
-
-  @override
-  Future<void> requestWriteAuthorization() async => authorizations++;
 
   @override
   Future<WorkoutExportReceipt> exportCardioSession(
@@ -357,14 +355,17 @@ void main() {
 
   group('CardioHealthExporter', () {
     late _FakeHealth health;
+    late FakeHealthPlatform access;
     late CardioHealthExporter exporter;
 
     setUp(() {
       health = _FakeHealth();
+      access = FakeHealthPlatform();
       exporter = CardioHealthExporter(
         store: store,
         repository: repository,
         platform: health,
+        authorization: HealthAuthorization(platform: access),
         clock: () => now,
       );
     });
@@ -375,7 +376,7 @@ void main() {
       expect((await exporter.exportState(id)).exported, isFalse);
       final receipt = await exporter.export(id);
       expect(receipt.status, HealthExportStatus.saved);
-      expect(health.authorizations, 1);
+      expect(access.healthAuthorizationRequests, 1);
       expect(health.exports.single.syncVersion, 1);
       expect(health.exports.single.accountId, accountId);
       expect(health.exports.single.heartRateBpm, hasLength(12));
@@ -530,7 +531,7 @@ void main() {
       await Future.wait([automatic, manual]);
 
       expect(health.exports, hasLength(1));
-      expect(health.authorizations, 0);
+      expect(access.healthAuthorizationRequests, 0);
       expect(exporter.isExporting(id), isFalse);
       expect(signals, 2);
     });
@@ -539,7 +540,7 @@ void main() {
       final id = repository.newSessionId();
       await repository.saveFinished(finished(id));
       await exporter.export(id, requestAuthorization: false);
-      expect(health.authorizations, 0);
+      expect(access.healthAuthorizationRequests, 0);
       expect(health.exports, hasLength(1));
       expect(
         await store.readSyncMetadata(CardioHealthExporter.ledgerKey(id)),
@@ -786,7 +787,7 @@ void main() {
         ),
       );
       await expectLater(exporter.export(id), throwsStateError);
-      expect(health.authorizations, 0);
+      expect(access.healthAuthorizationRequests, 0);
       expect(health.exports, isEmpty);
       expect((await exporter.exportState(id)).exported, isFalse);
     });

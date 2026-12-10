@@ -4,11 +4,11 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
-import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_view_model.dart';
@@ -21,13 +21,12 @@ String testId(int value) =>
 
 class _HealthFake extends FakeHealthPlatform {
   List<BodyMassSample> samples = const [];
-  int requestReads = 0;
   int readQueries = 0;
   DateTime? lastToUtc;
-  int requestWrites = 0;
   int exports = 0;
-  void Function()? onReadRequest;
-  void Function()? onWriteRequest;
+
+  /// Läuft, während der gemeinsame Health-Dialog offen wäre.
+  void Function()? onAuthorizationRequest;
   CompletedWorkoutHealthExport? lastExport;
   Completer<void>? readBarrier;
   Object? exportError;
@@ -36,11 +35,9 @@ class _HealthFake extends FakeHealthPlatform {
   Future<bool> isAvailable() async => available;
 
   @override
-  Future<PlatformAuthorizationRequestResult>
-  requestBodyMassReadAuthorization() async {
-    requestReads++;
-    onReadRequest?.call();
-    return PlatformAuthorizationRequestResult.requestCompleted;
+  Future<void> requestHealthAuthorization() async {
+    onAuthorizationRequest?.call();
+    await super.requestHealthAuthorization();
   }
 
   @override
@@ -52,14 +49,6 @@ class _HealthFake extends FakeHealthPlatform {
     lastToUtc = toUtc;
     await readBarrier?.future;
     return samples;
-  }
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestWorkoutWriteAuthorization() async {
-    requestWrites++;
-    onWriteRequest?.call();
-    return PlatformAuthorizationRequestResult.requestCompleted;
   }
 
   @override
@@ -90,6 +79,7 @@ void main() {
     store: store,
     bodyRepository: body,
     platform: health,
+    authorization: HealthAuthorization(platform: health),
     accountId: accountId,
     currentSessionIdentity: () => identity,
   );
@@ -124,6 +114,7 @@ void main() {
             store: store,
             bodyRepository: body,
             platform: health,
+            authorization: HealthAuthorization(platform: health),
             accountId: accountId,
             currentSessionIdentity: () => identity,
             clock: () => now,
@@ -160,6 +151,7 @@ void main() {
         store: store,
         bodyRepository: body,
         platform: health,
+        authorization: HealthAuthorization(platform: health),
         accountId: accountId,
         currentSessionIdentity: () => identity,
         clock: () => DateTime(2027, 6),
@@ -184,6 +176,7 @@ void main() {
           store: store,
           bodyRepository: body,
           platform: health,
+          authorization: HealthAuthorization(platform: health),
           accountId: accountId,
           currentSessionIdentity: () => identity,
           clock: () => DateTime(2027, 6),
@@ -201,7 +194,7 @@ void main() {
         toLocalDate: '2026-10-12',
       );
       expect(review!.samples, isEmpty);
-      expect(health.requestReads, 1);
+      expect(health.healthAuthorizationRequests, 1);
       expect(health.readQueries, 1);
     },
   );
@@ -307,10 +300,8 @@ void main() {
   test(
     'a changed session generation during the Health prompt prevents the query',
     () async {
-      health.onReadRequest = () => identity = const HealthSessionIdentity(
-        accountId: accountId,
-        generation: 8,
-      );
+      health.onAuthorizationRequest = () => identity =
+          const HealthSessionIdentity(accountId: accountId, generation: 8);
       await expectLater(
         coordinator().prepareWeightReview(
           fromLocalDate: '2026-10-12',
@@ -383,6 +374,8 @@ void main() {
       throwsStateError,
     );
     expect(health.exports, 0);
+    // Ohne Bestätigung fragt der Export auch nicht nach Apple Health.
+    expect(health.healthAuthorizationRequests, 0);
     final receipt = await coordinator().exportWorkout(
       workoutId: id,
       userConfirmed: true,
@@ -427,7 +420,7 @@ void main() {
     final receipt = await coordinator().exportWorkoutAutomatically(id);
 
     expect(receipt.status, HealthExportStatus.saved);
-    expect(health.requestWrites, 0);
+    expect(health.healthAuthorizationRequests, 0);
     expect(health.lastExport?.serverVersion, 2);
     expect(
       await store.readSyncMetadata(HealthReviewCoordinator.ledgerKey(id)),
@@ -499,10 +492,8 @@ void main() {
               updatedAtEpochMs: now.millisecondsSinceEpoch,
             ),
           );
-      health.onWriteRequest = () => identity = const HealthSessionIdentity(
-        accountId: accountId,
-        generation: 8,
-      );
+      health.onAuthorizationRequest = () => identity =
+          const HealthSessionIdentity(accountId: accountId, generation: 8);
       await expectLater(
         coordinator().exportWorkout(workoutId: id, userConfirmed: true),
         throwsStateError,

@@ -23,6 +23,7 @@ import '../../repositories/health/cardio_health_exporter.dart';
 import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/daily_activity_repository.dart';
 import '../../repositories/health/health_activity_importer.dart';
+import '../../repositories/health/health_authorization.dart';
 import '../../repositories/health/health_review_coordinator.dart';
 import '../../repositories/health/health_weight_sync.dart';
 import '../../repositories/health/health_workout_auto_exporter.dart';
@@ -816,6 +817,7 @@ class MobileAuthController extends ChangeNotifier
     required CardioSessionController cardioSession,
     required ActiveWorkoutController activeWorkout,
     required TrainingLogRepository training,
+    required HealthAuthorization authorization,
     required bool Function() isActive,
   }) {
     final platform = watch;
@@ -826,10 +828,13 @@ class MobileAuthController extends ChangeNotifier
       activeWorkout: activeWorkout,
       training: training,
       heartRate: nativeFeatures,
+      authorization: authorization,
       readZones: () async => (await cardio.preferences.read()).zones,
       isSessionActive: isActive,
-      openCardio: shell.requestOpenCardio,
-      openWorkout: shell.requestOpenWorkout,
+      open: (
+        cardio: shell.requestOpenCardio,
+        workout: shell.requestOpenWorkout,
+      ),
     );
   }
 
@@ -837,7 +842,7 @@ class MobileAuthController extends ChangeNotifier
   HealthActivityImporter? _healthImporter({
     required LocalSyncStore store,
     required CardioRepository cardio,
-    required LocalDatabase installDb,
+    required HealthAuthorization authorization,
     required bool Function() isActive,
   }) {
     final platform = healthActivity;
@@ -851,7 +856,7 @@ class MobileAuthController extends ChangeNotifier
         clock: DateTime.now,
       ),
       cardio: cardio,
-      authorizationFlag: InstallationHealthImportAuthorizationFlag(installDb),
+      authorization: authorization,
       isActive: isActive,
     );
   }
@@ -1028,10 +1033,23 @@ class MobileAuthController extends ChangeNotifier
       trainingPreferences: training.preferences,
       watchPlatform: watch,
     )..openSettings = nativeFeatures.openSettings;
+    // Eine gemeinsame Health-Anfrage je Konto für alle Auslöser; sie setzt
+    // beide bisherigen Merker der Installation.
+    final healthAuthorization = HealthAuthorization(
+      platform: health,
+      activityImportRequested: InstallationHealthImportAuthorizationFlag(
+        installDb,
+      ),
+      weightReadRequested: InstallationHealthImportAuthorizationFlag(
+        installDb,
+        key: InstallationHealthImportAuthorizationFlag.weightReadKey,
+      ),
+    );
     final cardioHealth = CardioHealthExporter(
       store: store,
       repository: cardio,
       platform: nativeFeatures,
+      authorization: healthAuthorization,
     );
     final nutrition = NutritionRepository(
       store: store,
@@ -1046,14 +1064,10 @@ class MobileAuthController extends ChangeNotifier
       personalData: personalData,
       observed: _observedExpenditure(api, online: online),
     );
-    final weightReadRequested = InstallationHealthImportAuthorizationFlag(
-      installDb,
-      key: InstallationHealthImportAuthorizationFlag.weightReadKey,
-    );
     final healthWeight = HealthWeightSync(
       platform: health,
       body: body,
-      authorizationFlag: weightReadRequested,
+      authorization: healthAuthorization,
       setting: InstallationHealthWeightAutoImportSetting(installDb),
       isActive: scopeActive,
     );
@@ -1063,7 +1077,7 @@ class MobileAuthController extends ChangeNotifier
       health: CheckInHealthCoordinator(
         platform: health,
         accountId: session.userId,
-        weightReadRequested: weightReadRequested,
+        authorization: healthAuthorization,
       ),
       weightSync: healthWeight,
       energyCalculator: energyCalculator,
@@ -1086,7 +1100,7 @@ class MobileAuthController extends ChangeNotifier
         bodyRepository: body,
         platform: health,
         accountId: session.userId,
-        weightReadRequested: weightReadRequested,
+        authorization: healthAuthorization,
         currentSessionIdentity: () {
           if (!scopeActive()) {
             return null;
@@ -1105,7 +1119,7 @@ class MobileAuthController extends ChangeNotifier
     final healthImport = _healthImporter(
       store: store,
       cardio: cardio,
-      installDb: installDb,
+      authorization: healthAuthorization,
       isActive: scopeActive,
     );
     final healthWorkoutExport = _healthWorkoutExporter(
@@ -1130,6 +1144,7 @@ class MobileAuthController extends ChangeNotifier
       online: online,
       aiConsent: aiConsent,
       healthConsent: healthConsent,
+      healthAuthorization: healthAuthorization,
       personalData: personalData,
       bodyViewModel: bodyViewModel,
       training: training,
@@ -1156,6 +1171,7 @@ class MobileAuthController extends ChangeNotifier
         cardioSession: cardioSession,
         activeWorkout: activeWorkout,
         training: training,
+        authorization: healthAuthorization,
         isActive: scopeActive,
       ),
       nativeLifecycle: NativeFeatureLifecycleCoordinator(
@@ -1444,6 +1460,7 @@ class AccountScope {
     required this.online,
     required this.aiConsent,
     required this.healthConsent,
+    required this.healthAuthorization,
     required this.personalData,
     required this.bodyViewModel,
     required this.training,
@@ -1497,6 +1514,10 @@ class AccountScope {
   /// Einwilligung in die Verarbeitung von Gesundheitsdaten; nur für dieses
   /// Konto. `false` zeigt den Einwilligungsbildschirm vor der Shell.
   final HealthConsentRepository healthConsent;
+
+  /// Die gemeinsame Apple-Health-Anfrage dieses Kontos; der Abschnitt
+  /// „Verbindung“ und alle Health-Funktionen teilen sie.
+  final HealthAuthorization healthAuthorization;
 
   /// „Persönliche Daten“: Profil, Übernahme der alten Werte, Hinweis.
   final PersonalData personalData;

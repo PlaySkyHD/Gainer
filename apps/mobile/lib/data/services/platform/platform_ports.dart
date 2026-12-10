@@ -60,9 +60,25 @@ abstract interface class HapticsPlatform {
   Future<void> perform(HapticIntent intent);
 }
 
-abstract interface class HealthPlatform {
+/// Die gemeinsame Apple-Health-Anfrage für alle Typen, die die iPhone-App liest
+/// und schreibt (`ios/Shared/GainerHealthTypes.swift`). Nur
+/// `HealthAuthorization` ruft sie auf.
+abstract interface class HealthAuthorizationPlatform {
+  /// Ob Apple Health auf dem Gerät verfügbar ist.
   Future<bool> isAvailable();
-  Future<PlatformAuthorizationRequestResult> requestBodyMassReadAuthorization();
+
+  /// Ob [requestHealthAuthorization] noch etwas fragen würde; zeigt nie einen
+  /// Dialog. Ohne Apple Health `false`.
+  Future<bool> healthAuthorizationPending();
+
+  /// Ein Systemdialog für alle Typen. Endet, wenn der Dialog beantwortet ist
+  /// oder nichts zu fragen war; verrät nicht, ob Lesen erlaubt wurde.
+  Future<void> requestHealthAuthorization();
+}
+
+abstract interface class HealthPlatform implements HealthAuthorizationPlatform {
+  @override
+  Future<bool> isAvailable();
   Future<List<BodyMassSample>> readBodyMassSamples({
     required DateTime fromUtc,
     required DateTime toUtc,
@@ -75,7 +91,6 @@ abstract interface class HealthPlatform {
     required DateTime fromUtc,
     required DateTime toUtc,
   });
-  Future<PlatformAuthorizationRequestResult> requestCheckInAuthorization();
   Future<int?> readStepCount({
     required DateTime fromUtc,
     required DateTime toUtc,
@@ -104,7 +119,6 @@ abstract interface class HealthPlatform {
     required DateTime wakeUtc,
     required String syncIdentifier,
   });
-  Future<PlatformAuthorizationRequestResult> requestWorkoutWriteAuthorization();
   Future<WorkoutExportReceipt> exportCompletedWorkout(
     CompletedWorkoutHealthExport workout,
   );
@@ -627,7 +641,6 @@ class CardioHealthExport {
 }
 
 abstract interface class CardioHealthPlatform {
-  Future<void> requestWriteAuthorization();
   Future<WorkoutExportReceipt> exportCardioSession(CardioHealthExport export);
 }
 
@@ -639,14 +652,10 @@ abstract interface class HealthWorkoutSyncPlatform {
   /// Liest das Schreibrecht für Workouts; zeigt nie einen Dialog.
   Future<HealthWorkoutWriteAccess> workoutWriteAccess();
 
-  /// Ob [requestWorkoutSyncAuthorization] noch etwas zu fragen hätte, etwa
-  /// Puls, wenn das Workout schon über den Krafttraining-Export erlaubt ist.
-  /// Zeigt nie einen Dialog.
+  /// Ob für den Cardio-Export (Workout, Puls, Distanz, Energie) noch ein
+  /// Schreibrecht unbestimmt ist, etwa Puls, wenn das Workout schon erlaubt
+  /// ist. Die gemeinsame Anfrage enthält diese Typen. Zeigt nie einen Dialog.
   Future<bool> workoutSyncAuthorizationPending();
-
-  /// Ein Systemdialog für Workout, Puls, Distanz und Energie. Nur nach einer
-  /// Nutzeraktion aufrufen.
-  Future<void> requestWorkoutSyncAuthorization();
 
   /// Löscht Gainers eigenes Workout mit [syncIdentifier] samt zugeordneten
   /// Proben. `false`, wenn Apple Health keines (mehr) hat.

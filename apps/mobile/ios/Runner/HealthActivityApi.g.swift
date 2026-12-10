@@ -483,11 +483,6 @@ class HealthActivityApiPigeonCodec: FlutterStandardMessageCodec, @unchecked Send
 
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
 protocol HealthActivityApi {
-  /// Fragt nur Lesen an (Schritte, aktive Energie, Puls, Workouts, Distanz
-  /// Gehen/Laufen und Rad). HealthKit zeigt den Dialog nur für noch nicht
-  /// entschiedene Typen. Das Ergebnis verrät keine Lese-Berechtigung; false,
-  /// wenn Apple Health auf dem Gerät fehlt.
-  func requestActivityImportAuthorization() async throws -> Bool
   /// Tagessummen (Schritte, aktive Energie) je lokalem Tag von
   /// [fromUtcEpochMilliseconds] bis höchstens jetzt. [timeZoneId] ist eine
   /// IANA-Kennung; null oder unbekannt nutzt die Gerätezeitzone.
@@ -503,25 +498,6 @@ class HealthActivityApiSetup {
   /// Sets up an instance of `HealthActivityApi` to handle messages through the `binaryMessenger`.
   static func setUp(binaryMessenger: FlutterBinaryMessenger, api: HealthActivityApi?, messageChannelSuffix: String = "") {
     let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
-    /// Fragt nur Lesen an (Schritte, aktive Energie, Puls, Workouts, Distanz
-    /// Gehen/Laufen und Rad). HealthKit zeigt den Dialog nur für noch nicht
-    /// entschiedene Typen. Das Ergebnis verrät keine Lese-Berechtigung; false,
-    /// wenn Apple Health auf dem Gerät fehlt.
-    let requestActivityImportAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.HealthActivityApi.requestActivityImportAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      requestActivityImportAuthorizationChannel.setMessageHandler { _, reply in
-        Task { @MainActor in
-          do {
-            let result = try await api.requestActivityImportAuthorization()
-            reply(wrapResult(result))
-          } catch {
-            reply(wrapError(error))
-          }
-        }
-      }
-    } else {
-      requestActivityImportAuthorizationChannel.setMessageHandler(nil)
-    }
     /// Tagessummen (Schritte, aktive Energie) je lokalem Tag von
     /// [fromUtcEpochMilliseconds] bis höchstens jetzt. [timeZoneId] ist eine
     /// IANA-Kennung; null oder unbekannt nutzt die Gerätezeitzone.

@@ -7,6 +7,7 @@ import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/daily_activity_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_activity_importer.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/water_intake_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
@@ -17,6 +18,7 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 
 import '../../support/fake_health_activity_platform.dart';
+import '../../support/fake_health_platform.dart';
 
 const _accountId = '00000000-0000-4000-8000-0000000000a1';
 
@@ -34,6 +36,8 @@ void main() {
   late DailyActivityRepository days;
   late FakeHealthActivityPlatform health;
   late MemoryHealthImportAuthorizationFlag flag;
+  late FakeHealthPlatform access;
+  late HealthAuthorization authorization;
   late HealthActivityImporter importer;
   var nextId = 100;
   // Mittags, damit die Zeitzone des Testrechners keinen Tag verschiebt.
@@ -46,7 +50,7 @@ void main() {
     store: store,
     dailyActivity: days,
     cardio: cardio,
-    authorizationFlag: flag,
+    authorization: authorization,
     clock: () => now,
   );
 
@@ -69,6 +73,11 @@ void main() {
     // Die meisten Fälle gehen von einem Nutzer aus, der den Import schon
     // freigegeben hat; die Gruppe „Berechtigung“ prüft den Weg dorthin.
     flag = MemoryHealthImportAuthorizationFlag()..requested = true;
+    access = FakeHealthPlatform();
+    authorization = HealthAuthorization(
+      platform: access,
+      activityImportRequested: flag,
+    );
     importer = newImporter();
   });
 
@@ -128,7 +137,7 @@ void main() {
       () async {
         flag.requested = false;
         final result = await importer.run();
-        expect(health.authorizationRequests, 0);
+        expect(access.healthAuthorizationRequests, 0);
         expect(result.workoutsRead, isFalse);
         expect(health.dailyRequests, isEmpty);
         expect(health.workoutRequests, isEmpty);
@@ -139,7 +148,7 @@ void main() {
       flag.requested = false;
       health.days[today] = (steps: 8400, activeEnergyKcal: 512.5);
       await importer.requestAccessAndRun();
-      expect(health.authorizationRequests, 1);
+      expect(access.healthAuthorizationRequests, 1);
       expect(flag.requested, isTrue);
       expect(health.dailyRequests, hasLength(1));
       expect(await activityOutbox(), hasLength(1));
@@ -147,13 +156,13 @@ void main() {
       // Danach laufen Start und Rückkehr ohne weitere Anfrage.
       await importer.run();
       await newImporter().run();
-      expect(health.authorizationRequests, 1);
+      expect(access.healthAuthorizationRequests, 1);
       expect(health.dailyRequests, hasLength(3));
     });
 
     test('ohne Apple Health wird nichts gelesen', () async {
       flag.requested = false;
-      health.available = false;
+      access.available = false;
       final result = await importer.requestAccessAndRun();
       expect(result.workoutsRead, isFalse);
       expect(health.dailyRequests, isEmpty);
@@ -162,16 +171,40 @@ void main() {
 
     test('ein Fehler beim Anfragen gibt nichts frei', () async {
       flag.requested = false;
-      health.authorizationError = StateError('sheet');
+      access.healthAuthorizationError = StateError('sheet');
       await importer.requestAccessAndRun();
       expect(flag.requested, isFalse);
       await importer.run();
       expect(health.dailyRequests, isEmpty);
-      health.authorizationError = null;
+      access.healthAuthorizationError = null;
       await importer.requestAccessAndRun();
-      expect(health.authorizationRequests, 2);
+      expect(access.healthAuthorizationRequests, 2);
       expect(health.dailyRequests, hasLength(1));
     });
+
+    test('eine Freigabe durch eine andere Health-Funktion schaltet den '
+        'Import frei', () async {
+      flag.requested = false;
+      health.days[today] = (steps: 8400, activeEnergyKcal: null);
+      // Etwa der Check-in stellt die gemeinsame Anfrage.
+      expect(await authorization.request(), isTrue);
+      await importer.run();
+      expect(access.healthAuthorizationRequests, 1);
+      expect(health.dailyRequests, hasLength(1));
+      expect(await activityOutbox(), hasLength(1));
+    });
+
+    test(
+      'ist nichts mehr offen, übernimmt die Nutzeraktion ohne Dialog',
+      () async {
+        flag.requested = false;
+        access.authorizationPending = false;
+        await importer.requestAccessAndRun();
+        expect(access.healthAuthorizationRequests, 0);
+        expect(flag.requested, isTrue);
+        expect(health.dailyRequests, hasLength(1));
+      },
+    );
   });
 
   group('Tagesaktivität', () {
@@ -706,13 +739,13 @@ void main() {
         store: store,
         dailyActivity: days,
         cardio: cardio,
-        authorizationFlag: flag,
+        authorization: authorization,
         clock: () => now,
         isActive: () => false,
       );
       health.days[today] = (steps: 100, activeEnergyKcal: null);
       await importer.run();
-      expect(health.authorizationRequests, 0);
+      expect(access.healthAuthorizationRequests, 0);
       expect(await activityOutbox(), isEmpty);
     });
 

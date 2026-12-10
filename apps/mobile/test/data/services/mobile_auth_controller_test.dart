@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/models/api/health_consent_api_models.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
@@ -2270,6 +2271,71 @@ void _healthWeightTests() {
     for (final item in (await scope.bodyViewModel.repository.read()).checkIns)
       item.value.weightKg,
   ];
+
+  test('alle Health-Funktionen des Kontos teilen eine Anfrage', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      final shared = scope.healthAuthorization;
+
+      expect(scope.bodyViewModel.health!.authorization, same(shared));
+      expect(scope.healthViewModel.coordinator.authorization, same(shared));
+      expect(scope.healthWeight!.authorization, same(shared));
+      expect(scope.cardioHealth.authorization, same(shared));
+      if (scope.healthImport case final importer?) {
+        expect(importer.authorization, same(shared));
+      }
+      if (scope.watchSession case final watch?) {
+        expect(watch.authorization, same(shared));
+      }
+      // Der Merker einer früheren Gewichtsanfrage zählt als frühere Anfrage.
+      expect(await shared.status(), HealthConnectionStatus.newTypes);
+      expect(health.healthAuthorizationRequests, 0);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('die Auslöser eines Kontos stellen zusammen genau eine Anfrage', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      final gate = Completer<void>();
+      health.healthAuthorizationGate = gate.future;
+      const day = '2026-12-09';
+
+      // Gleichzeitig: Check-in, Gewichtsschalter und manueller Gewichtsimport.
+      final concurrent = Future.wait<Object?>([
+        scope.bodyViewModel.health!.load(day),
+        scope.healthWeight!.setEnabled(true),
+        scope.healthViewModel.coordinator.prepareWeightReview(
+          fromLocalDate: day,
+          toLocalDate: day,
+        ),
+      ]);
+      await pumpEventQueue();
+      expect(health.healthAuthorizationRequests, 1);
+      gate.complete();
+      await concurrent;
+
+      // Nach dem Dialog fragt kein weiterer Auslöser erneut.
+      await scope.bodyViewModel.health!.load(day);
+      await scope.healthWeight!.setEnabled(true);
+      expect(health.healthAuthorizationRequests, 1);
+      expect(
+        await scope.healthAuthorization.status(),
+        HealthConnectionStatus.connected,
+      );
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
 
   test(
     'ohne vollständigen Pull liest und übernimmt die App kein Gewicht',

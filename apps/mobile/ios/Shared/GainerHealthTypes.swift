@@ -1,0 +1,86 @@
+import HealthKit
+
+/// Alle Apple-Health-Typen, nach denen Gainer fragt: eine Quelle für den Dialog und jede
+/// Statusprüfung, damit beide nie auseinanderlaufen. Runner und Watch-App kompilieren diese Datei.
+///
+/// Die iPhone-App fragt `phoneShare`/`phoneRead` in einer einzigen Anfrage an, die Watch-App
+/// `watchShare`/`watchRead` auf der Uhr (watchOS fragt dort selbst). Ein neuer Typ kommt nur hier
+/// hinzu; iOS fragt danach in der nächsten Anfrage nur nach dem Neuen.
+enum GainerHealthTypes {
+  // MARK: Teilmengen der iPhone-Funktionen
+
+  /// Check-in: Gewicht, Körperfett, fettfreie Masse, Schritte und Schlaf lesen.
+  static var checkInRead: Set<HKObjectType> {
+    [
+      HKQuantityType(.bodyMass),
+      HKQuantityType(.bodyFatPercentage),
+      HKQuantityType(.leanBodyMass),
+      HKQuantityType(.stepCount),
+      HKCategoryType(.sleepAnalysis),
+    ]
+  }
+
+  /// Check-in: Gewicht, Körperfett, fettfreie Masse und Schlaf schreiben.
+  static var checkInShare: Set<HKSampleType> {
+    [
+      HKQuantityType(.bodyMass),
+      HKQuantityType(.bodyFatPercentage),
+      HKQuantityType(.leanBodyMass),
+      HKCategoryType(.sleepAnalysis),
+    ]
+  }
+
+  /// Aktivitätsimport: Workouts, Schritte, aktive Energie, Puls und Distanz (Gehen/Laufen, Rad).
+  /// Distanztypen für Rudern und Skilanglauf gibt es erst ab iOS 18; das Deployment-Ziel ist
+  /// iOS 17, die Distanz kommt dann aus dem Workout.
+  static var activityImportRead: Set<HKObjectType> {
+    [
+      HKObjectType.workoutType(),
+      HKQuantityType(.stepCount),
+      HKQuantityType(.activeEnergyBurned),
+      HKQuantityType(.heartRate),
+      HKQuantityType(.distanceWalkingRunning),
+      HKQuantityType(.distanceCycling),
+    ]
+  }
+
+  /// HRV (SDNN) der Apple Watch für die Ruhemessung; Gainer schreibt keine HRV.
+  static var heartRateVariability: HKQuantityType { HKQuantityType(.heartRateVariabilitySDNN) }
+
+  /// Krafttraining und Cardio sichern: Workout (alle Sportarten), Puls, Distanz (Rad,
+  /// Gehen/Laufen) und aktive Energie schreiben. Auch der Status-Check des Cardio-Exports liest
+  /// diese Menge, damit er genau das prüft, was der Export braucht.
+  static var cardioShare: Set<HKSampleType> {
+    [
+      HKObjectType.workoutType(),
+      HKQuantityType(.heartRate),
+      HKQuantityType(.distanceCycling),
+      HKQuantityType(.distanceWalkingRunning),
+      HKQuantityType(.activeEnergyBurned),
+    ]
+  }
+
+  // MARK: Gesamtmengen
+
+  /// Alles, was die iPhone-App liest.
+  static var phoneRead: Set<HKObjectType> {
+    var types = checkInRead.union(activityImportRead)
+    types.insert(heartRateVariability)
+    return types
+  }
+
+  /// Alles, was die iPhone-App schreibt.
+  static var phoneShare: Set<HKSampleType> {
+    checkInShare.union(cardioShare)
+  }
+
+  /// Was die Watch-App liest: den Live-Puls ihrer Workout-Sitzung.
+  static var watchRead: Set<HKObjectType> {
+    [HKQuantityType(.heartRate)]
+  }
+
+  /// Was die Watch-App schreibt: das Workout ihrer Sitzung, das sie am Ende verwirft.
+  static var watchShare: Set<HKSampleType> {
+    [HKObjectType.workoutType()]
+  }
+}

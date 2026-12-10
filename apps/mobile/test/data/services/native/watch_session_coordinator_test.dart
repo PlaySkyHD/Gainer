@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/services/native/watch_session_coordinator.dart';
 import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_zones.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 
+import '../../../support/fake_health_platform.dart';
 import '../../../support/fake_watch_platform.dart';
 import '../../../ui/cardio/cardio_test_support.dart';
 import '../../../ui/training/training_test_support.dart';
@@ -35,12 +37,14 @@ void main() {
   late TrainingHarness training;
   late ActiveWorkoutController active;
   late FakeWatchPlatform watch;
+  late FakeHealthPlatform access;
   late WatchSessionCoordinator coordinator;
   var openedCardio = 0;
   final openedWorkouts = <String>[];
 
   setUp(() async {
     watch = FakeWatchPlatform();
+    access = FakeHealthPlatform();
     cardio = await CardioHarness.create(watch: watch);
     training = await TrainingHarness.create(now: cardio.now);
     active = ActiveWorkoutController(training.repository);
@@ -52,10 +56,10 @@ void main() {
       activeWorkout: active,
       training: training.repository,
       heartRate: cardio.platform,
+      authorization: HealthAuthorization(platform: access),
       readZones: () async => _zones,
       isSessionActive: () => true,
-      openCardio: () => openedCardio++,
-      openWorkout: openedWorkouts.add,
+      open: (cardio: () => openedCardio++, workout: openedWorkouts.add),
       clock: () => cardio.now,
     );
   });
@@ -484,7 +488,7 @@ void main() {
       await coordinator.beginMeasurement('hrv-1');
       await flush();
 
-      expect(watch.authorizations, 1);
+      expect(access.healthAuthorizationRequests, 1);
       expect(watch.last?.kind, WatchSessionKind.measurement);
       expect(watch.last?.sessionId, 'hrv-1');
       expect(watch.starts, [(WatchWorkoutKind.measurement, null)]);
@@ -492,6 +496,33 @@ void main() {
       coordinator.endMeasurement('hrv-1');
       await flush();
       expect(watch.last, WatchState.idle);
+    });
+
+    test('fragt beim nächsten Start nicht erneut', () async {
+      coordinator.activate();
+      await flush();
+      await coordinator.beginMeasurement('hrv-1');
+      await flush();
+      coordinator.endMeasurement('hrv-1');
+      await flush();
+
+      await coordinator.beginMeasurement('hrv-2');
+      await flush();
+
+      expect(access.healthAuthorizationRequests, 1);
+      expect(watch.last?.sessionId, 'hrv-2');
+    });
+
+    test('eine gescheiterte Anfrage hält die Messung nicht auf', () async {
+      access.healthAuthorizationError = StateError('sheet');
+      coordinator.activate();
+      await flush();
+
+      await coordinator.beginMeasurement('hrv-1');
+      await flush();
+
+      expect(watch.last?.kind, WatchSessionKind.measurement);
+      expect(watch.last?.sessionId, 'hrv-1');
     });
 
     test('liest SDNN der letzten 24 Stunden gerundet und begrenzt', () async {

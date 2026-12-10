@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -46,8 +47,11 @@ void main() {
     flag = MemoryHealthImportAuthorizationFlag()..requested = true;
     sync = HealthWeightSync(
       platform: platform,
+      authorization: HealthAuthorization(
+        platform: platform,
+        weightReadRequested: flag,
+      ),
       body: repository,
-      authorizationFlag: flag,
       setting: MemoryHealthWeightAutoImportSetting(),
       clock: () => now,
     );
@@ -69,7 +73,7 @@ void main() {
     final value = model.snapshot!.checkIns.single.value;
     expect(value.localDate, '2026-12-09');
     expect(value.weightKg, 80.4);
-    expect(platform.bodyMassReadAuthorizations, 0);
+    expect(platform.healthAuthorizationRequests, 0);
   });
 
   test('eine Übernahme beim Öffnen der App lädt die Check-ins neu', () async {
