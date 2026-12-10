@@ -10,7 +10,10 @@ using ModelContextProtocol.Protocol;
 
 namespace Gainer.IntegrationTests;
 
-/// <summary>Cardio blocks of plans in get_training_plan and save_training_plan, and their done state in get_workout.</summary>
+/// <summary>
+/// Cardio blocks of plans in get_training_plan and save_training_plan, their done state in get_workout and ticking them
+/// off with log_workout and update_workout.
+/// </summary>
 public sealed partial class ConnectorFlowTests
 {
     [TestMethod]
@@ -166,6 +169,142 @@ public sealed partial class ConnectorFlowTests
         Assert.DoesNotContain("Fremd", Text(foreign));
     }
 
+    [TestMethod]
+    public async Task AssistantTicksCardioBlocksOfOwnWorkoutsOnly()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        (Guid exerciseId, _) = await BaseStrengthExerciseAsync(owner);
+        Guid foreignWorkout = await SeedCardioWorkoutAsync(other, "Fremd",
+            [new(Guid.NewGuid(), "before", "warmup", CardioActivityTypes.Elliptical, 5, null, false)]);
+        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
+
+        Guid crossTrainer;
+        using (JsonDocument plan = await WriteAsync(mcp, "save_training_plan", new()
+        {
+            ["name"] = "Push",
+            ["entries"] = Json(new[] { new { exerciseId } }),
+            ["cardioBlocks"] = Json(new object[]
+            {
+                new { activity = "Crosstrainer", targetMinutes = 5 },
+                new { kind = "cooldown", activity = "Rowing", targetMinutes = 10 },
+            }),
+        }))
+        {
+            crossTrainer = plan.RootElement.GetProperty("result").GetProperty("cardioBlocks")[0].GetProperty("cardioBlockId").GetGuid();
+        }
+
+        // The workout takes the plan's blocks with new IDs; the named plan block is ticked off by hand.
+        var log = new Dictionary<string, object?>
+        {
+            ["date"] = Iso(Today.AddDays(-1)),
+            ["startTime"] = "18:00",
+            ["planName"] = "Push",
+            ["exercises"] = Json(new[] { new { exerciseId, sets = new[] { new { weightKg = 60m, repetitions = 10 } } } }),
+        };
+        using (JsonDocument saved = await WriteAsync(mcp, "log_workout", new Dictionary<string, object?>(log)
+        {
+            ["completedCardioBlockIds"] = Json(new[] { crossTrainer }),
+        }))
+        {
+            JsonElement[] blocks = [.. saved.RootElement.GetProperty("result").GetProperty("cardioBlocks").EnumerateArray()];
+            Assert.HasCount(2, blocks);
+            Assert.AreNotEqual(crossTrainer, blocks[0].GetProperty("cardioBlockId").GetGuid());
+            Assert.AreEqual("Crosstrainer", blocks[0].GetProperty("activityName").GetString());
+            Assert.AreEqual("manual", blocks[0].GetProperty("doneBy").GetString());
+            Assert.AreEqual("Rudergerät", blocks[1].GetProperty("activityName").GetString());
+            Assert.IsFalse(blocks[1].GetProperty("done").GetBoolean());
+            Assert.Contains("Cardio: Crosstrainer 5 min vorher (erledigt), Rudergerät 10 min danach",
+                saved.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        await AssertRefusedAsync(mcp, "log_workout", "needs a plan", new Dictionary<string, object?>(log)
+        {
+            ["planName"] = null,
+            ["completedCardioBlockIds"] = Json(new[] { crossTrainer }),
+        });
+        await AssertRefusedAsync(mcp, "log_workout", "no cardio block with ID", new Dictionary<string, object?>(log)
+        {
+            ["completedCardioBlockIds"] = Json(new[] { Guid.NewGuid() }),
+        });
+
+        // Without the argument the blocks are open, unless a session of the same activity exists that day. The
+        // ticked IDs are part of the key against double logging, so this is a second workout.
+        await SeedCardioOnWorkoutDayAsync(owner, CardioActivityTypes.Elliptical, null,
+            Gainer.Core.Insights.LocalDays.StartOfDayUtc(Today.AddDays(-1), Gainer.Core.Insights.LocalDays.Default).AddHours(10));
+        Guid logged;
+        Guid crossTrainerBlock;
+        Guid rowingBlock;
+        using (JsonDocument saved = await WriteAsync(mcp, "log_workout", log))
+        {
+            JsonElement result = saved.RootElement.GetProperty("result");
+            logged = result.GetProperty("workoutId").GetGuid();
+            JsonElement[] blocks = [.. result.GetProperty("cardioBlocks").EnumerateArray()];
+            Assert.AreEqual("cardioSession", blocks[0].GetProperty("doneBy").GetString());
+            Assert.IsFalse(blocks[1].GetProperty("done").GetBoolean());
+            crossTrainerBlock = blocks[0].GetProperty("cardioBlockId").GetGuid();
+            rowingBlock = blocks[1].GetProperty("cardioBlockId").GetGuid();
+        }
+
+        // Ticking off and taking it back again, each after the user agreed.
+        Dictionary<string, object?> tick = new() { ["workoutId"] = logged, ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = true } }) };
+        Assert.Contains("Cardio Rudergerät 10 min abhaken", await ConfirmationQuestionAsync(mcp, "update_workout", tick));
+        await ConfirmAndWriteAsync(mcp, "update_workout", tick);
+        Assert.AreEqual("manual", await CardioDoneByAsync(mcp, logged, 1));
+        Dictionary<string, object?> untick = new() { ["workoutId"] = logged, ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = false } }) };
+        Assert.Contains("Cardio Rudergerät 10 min Haken zurücknehmen", await ConfirmationQuestionAsync(mcp, "update_workout", untick));
+        await ConfirmAndWriteAsync(mcp, "update_workout", untick);
+        Assert.IsNull(await CardioDoneByAsync(mcp, logged, 1));
+
+        // A block done by the cardio session stays done, as in the app: nothing of the call changes.
+        await AssertRefusedAsync(mcp, "update_workout", $"erledigt durch die Cardio-Einheit vom {Today.AddDays(-1):dd.MM.yyyy}", new()
+        {
+            ["workoutId"] = logged,
+            ["title"] = "Push neu",
+            ["cardioBlocks"] = Json(new[] { new { cardioBlockId = crossTrainerBlock, completed = false } }),
+        });
+        using (JsonDocument done = await JsonAsync(mcp, "update_workout", new()
+        {
+            ["workoutId"] = logged,
+            ["cardioBlocks"] = Json(new[] { new { cardioBlockId = crossTrainerBlock, completed = true } }),
+        }))
+        {
+            Assert.AreEqual("Unchanged", done.RootElement.GetProperty("status").GetString());
+        }
+        using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = logged }))
+        {
+            Assert.AreEqual("Push", workout.RootElement.GetProperty("title").GetString());
+        }
+
+        await AssertRefusedAsync(mcp, "update_workout", "no cardio block with this ID", new()
+        {
+            ["workoutId"] = logged,
+            ["cardioBlocks"] = Json(new[] { new { cardioBlockId = Guid.NewGuid(), completed = true } }),
+        });
+        await AssertRefusedAsync(mcp, "update_workout", "appears twice", new()
+        {
+            ["workoutId"] = logged,
+            ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = true }, new { cardioBlockId = rowingBlock, completed = false } }),
+        });
+        await AssertRefusedAsync(mcp, "update_workout", "No workout", new()
+        {
+            ["workoutId"] = foreignWorkout,
+            ["cardioBlocks"] = Json(new[] { new { cardioBlockId = crossTrainerBlock, completed = true } }),
+        });
+        await using AppDbContext others = PostgreSqlTestFixture.CreateContext(connectionString, other);
+        Assert.AreEqual(1, (await others.Workouts.SingleAsync(item => item.Id == foreignWorkout, TestContext.CancellationToken)).Version);
+        Assert.IsFalse((await others.WorkoutCardioBlocks.SingleAsync(TestContext.CancellationToken)).Completed);
+    }
+
+    /// <summary>DoneBy of the block at <paramref name="index"/> in get_workout; null when open.</summary>
+    private async Task<string?> CardioDoneByAsync(McpClient mcp, Guid workoutId, int index)
+    {
+        using JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = workoutId });
+        JsonElement doneBy = workout.RootElement.GetProperty("cardioBlocks")[index].GetProperty("doneBy");
+        return doneBy.ValueKind == JsonValueKind.Null ? null : doneBy.GetString();
+    }
+
     private async Task<Guid> SeedCardioWorkoutAsync(Guid userId, string title, IReadOnlyList<WorkoutCardioBlockValues> blocks)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
@@ -178,10 +317,11 @@ public sealed partial class ConnectorFlowTests
         return workoutId;
     }
 
-    private async Task SeedCardioOnWorkoutDayAsync(Guid userId, string activityType, string? source)
+    /// <summary>A cardio session two hours after <see cref="Started"/>, or at <paramref name="start"/>.</summary>
+    private async Task SeedCardioOnWorkoutDayAsync(Guid userId, string activityType, string? source, DateTime? start = null)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        CardioSession session = Cardio(Guid.NewGuid(), Started.AddHours(2), null, DateTime.UtcNow, activityType);
+        CardioSession session = Cardio(Guid.NewGuid(), start ?? Started.AddHours(2), null, DateTime.UtcNow, activityType);
         session.AveragePowerWatts = null;
         session.Source = source;
         context.CardioSessions.Add(session);

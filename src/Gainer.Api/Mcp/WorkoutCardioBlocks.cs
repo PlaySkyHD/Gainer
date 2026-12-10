@@ -1,0 +1,107 @@
+using System.Text.Json;
+using Gainer.Core.Insights;
+using Gainer.Core.Training;
+using ModelContextProtocol;
+
+namespace Gainer.Api.Mcp;
+
+/// <summary>
+/// The cardio blocks of a workout in log_workout and update_workout. They come from the plan; the tools only tick them
+/// off by hand or take the tick back, as the app does.
+/// </summary>
+internal static class WorkoutCardioBlocks
+{
+    private const string CompletedField = "completedCardioBlockIds";
+
+    /// <summary>
+    /// The plan's blocks as a workout started from the plan takes them, with new IDs; the plan blocks named in
+    /// <paramref name="completed"/> are ticked off. Without a plan there are no blocks and nothing to tick off.
+    /// </summary>
+    internal static IReadOnlyList<WorkoutCardioBlockValues> FromPlan(TrainingPlanSnapshot? plan, IReadOnlyList<Guid>? completed)
+    {
+        if (plan is null)
+        {
+            return completed is null
+                ? []
+                : throw new McpException(
+                    $"{CompletedField} needs a plan (planId or planName); get_training_plan shows its cardio block IDs.");
+        }
+
+        HashSet<Guid> ticked = [.. completed ?? []];
+        List<Guid> unknown = [.. ticked.Except(plan.CardioBlocks.Select(block => block.CardioBlockId))];
+        if (unknown.Count > 0)
+        {
+            throw new McpException(
+                $"{CompletedField}: The plan has no cardio block with ID {unknown[0]:D}; get_training_plan shows them.");
+        }
+
+        return [.. plan.CardioBlocks.Select(block => new WorkoutCardioBlockValues(
+            Guid.NewGuid(), block.Placement, block.Kind, block.ActivityType, block.TargetMinutes, block.Intensity,
+            ticked.Contains(block.CardioBlockId)))];
+    }
+
+    /// <summary>
+    /// The stored blocks with the manual ticks of the call; blocks not named stay. A block done by a cardio session of
+    /// the workout's day stays done as in the app: taking its tick back is a tool error, ticking it off changes nothing.
+    /// </summary>
+    internal static IReadOnlyList<WorkoutCardioBlockValues> Tick(
+        IReadOnlyList<CardioBlockCheckInput> inputs,
+        WorkoutSnapshot workout,
+        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays)
+    {
+        DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
+        Dictionary<Guid, WorkoutCardioBlockValues> stored = workout.CardioBlocks.ToDictionary(block => block.CardioBlockId);
+        var ticks = new Dictionary<Guid, bool>();
+        for (int index = 0; index < inputs.Count; index++)
+        {
+            string at = $"cardioBlocks[{index}]";
+            CardioBlockCheckInput input = inputs[index] ?? throw new McpException($"{at} is missing.");
+            if (!stored.TryGetValue(input.CardioBlockId, out WorkoutCardioBlockValues? block) || ticks.ContainsKey(input.CardioBlockId))
+            {
+                throw new McpException(
+                    $"{at}: The workout has no cardio block with this ID, or it appears twice; get_workout shows them.");
+            }
+
+            bool bySession = CardioBlockCompletion.DoneBy(block, day, cardioDays) == CardioBlockCompletion.CardioSession;
+            if (bySession && !input.Completed)
+            {
+                throw new McpException($"{Label(block)} ist erledigt durch die Cardio-Einheit vom {McpWrites.Date(day)}; " +
+                    "der Haken lässt sich wie in der App nicht zurücknehmen. Nichts geändert.");
+            }
+
+            ticks[block.CardioBlockId] = bySession ? block.Completed : input.Completed;
+        }
+
+        return [.. workout.CardioBlocks.Select(block =>
+            ticks.TryGetValue(block.CardioBlockId, out bool completed) ? block with { Completed = completed } : block)];
+    }
+
+    /// <summary>The manual ticks by block, for the binding of a confirmation and the unchanged check.</summary>
+    internal static string Describe(IReadOnlyList<WorkoutCardioBlockValues> blocks) =>
+        JsonSerializer.Serialize(blocks.Select(block => new object[] { block.CardioBlockId, block.Completed }));
+
+    /// <summary>Blocks in German for a result, e.g. „; Cardio: Crosstrainer 5 min vorher (erledigt)“; empty without blocks.</summary>
+    internal static string Summary(WorkoutSnapshot workout, IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays)
+    {
+        if (workout.CardioBlocks.Count == 0) return string.Empty;
+        DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
+        return "; Cardio: " + string.Join(", ", workout.CardioBlocks.Select(block =>
+            CardioBlockCompletion.DoneBy(block, day, cardioDays) is null ? Label(block) : $"{Label(block)} (erledigt)"));
+    }
+
+    /// <summary>Changed ticks in German, e.g. „Cardio Rudergerät 10 min abhaken“.</summary>
+    internal static IEnumerable<string> Changes(
+        IReadOnlyList<WorkoutCardioBlockValues> stored,
+        IReadOnlyList<WorkoutCardioBlockValues> after)
+    {
+        Dictionary<Guid, bool> before = stored.ToDictionary(block => block.CardioBlockId, block => block.Completed);
+        return after
+            .Where(block => before.TryGetValue(block.CardioBlockId, out bool completed) && completed != block.Completed)
+            .Select(block => $"Cardio {CardioActivityTypes.Label(block.ActivityType)} {block.TargetMinutes} min " +
+                (block.Completed ? "abhaken" : "Haken zurücknehmen"));
+    }
+
+    /// <summary>A block as the app names it, e.g. „Crosstrainer 5 min vorher“.</summary>
+    private static string Label(WorkoutCardioBlockValues block) =>
+        $"{CardioActivityTypes.Label(block.ActivityType)} {block.TargetMinutes} min {CardioBlockPlacements.Label(block.Placement)}";
+}

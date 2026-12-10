@@ -307,7 +307,7 @@ public sealed partial class ConnectorFlowTests
         Assert.AreSequenceEqual(setsBefore, await SetIdsAsync(owner, kept));
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
         {
-            // The write tools cannot change the block "Dehnen & Mobilität" and keep it as it is.
+            // Without mobilityEntries a correction keeps the block "Dehnen & Mobilität" as it is.
             Assert.AreEqual(mobilityEntry, (await context.WorkoutMobilityEntries
                 .SingleAsync(item => item.WorkoutId == logged, TestContext.CancellationToken)).Id);
             Assert.AreEqual(1, await context.WorkoutExercises.CountAsync(item => item.WorkoutId == logged, TestContext.CancellationToken));
