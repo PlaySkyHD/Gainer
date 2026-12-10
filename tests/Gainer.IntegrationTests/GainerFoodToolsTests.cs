@@ -16,7 +16,7 @@ public sealed class GainerFoodToolsTests
     public async Task SearchFailuresNameTheirCauseWithoutProviderDetails(string code, bool temporary, string expected)
     {
         // Every search failure used to read "not reachable", even when only our own budget was exhausted.
-        var tools = new GainerFoodTools(new FailingCatalog(new FoodCatalogException(code, "provider detail", temporary, 503)), null!);
+        var tools = new GainerFoodTools(new FailingCatalog(new FoodCatalogException(code, "provider detail", temporary, 503)), null!, new NoSavedFoods());
 
         McpException exception = await Assert.ThrowsAsync<McpException>(() =>
             tools.SearchFoods("Erbsen Karotten", cancellationToken: TestContext.CancellationToken));
@@ -29,8 +29,8 @@ public sealed class GainerFoodToolsTests
     [TestMethod]
     public async Task BarcodeFailuresKeepTheirMessages()
     {
-        var missing = new GainerFoodTools(new FailingCatalog(new FoodCatalogException("product_not_found", "x", false, 404)), null!);
-        var down = new GainerFoodTools(new FailingCatalog(new FoodCatalogException("provider_unavailable", "x", true, 503)), null!);
+        var missing = new GainerFoodTools(new FailingCatalog(new FoodCatalogException("product_not_found", "x", false, 404)), null!, new NoSavedFoods());
+        var down = new GainerFoodTools(new FailingCatalog(new FoodCatalogException("provider_unavailable", "x", true, 503)), null!, new NoSavedFoods());
 
         McpException notFound = await Assert.ThrowsAsync<McpException>(() =>
             missing.GetFoodByBarcode("4311501720585", TestContext.CancellationToken));
@@ -48,6 +48,23 @@ public sealed class GainerFoodToolsTests
 
         public Task<FoodCatalogSearchResult> SearchAsync(string query, int page, int pageSize, CancellationToken cancellationToken = default) =>
             Task.FromException<FoodCatalogSearchResult>(exception);
+    }
+
+    private sealed class NoSavedFoods : ISavedFoodQueries
+    {
+        public Task<IReadOnlyList<SavedFoodSnapshot>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SavedFoodSnapshot>>([]);
+
+        public Task<SavedFoodSnapshot?> GetAsync(Guid savedFoodId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<SavedFoodSnapshot?>(null);
+
+        public Task<SavedFoodSnapshot?> FindActiveByBarcodeAsync(string barcode, CancellationToken cancellationToken = default) =>
+            Task.FromResult<SavedFoodSnapshot?>(null);
+
+        public Task<IReadOnlyDictionary<Guid, SavedFoodAmount>> DefaultAmountsAsync(
+            IReadOnlyCollection<SavedFoodSnapshot> foods,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, SavedFoodAmount>>(new Dictionary<Guid, SavedFoodAmount>());
     }
 
     public TestContext TestContext { get; set; } = null!;

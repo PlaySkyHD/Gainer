@@ -257,7 +257,7 @@ void main() {
 
     final sent = mutations.single;
     expect(sent['operation'], 'saveTrainingRestSettings');
-    expect(sent['protocolVersion'], 12);
+    expect(sent['protocolVersion'], nativeSyncProtocolVersion);
     expect(sent['payload'], {
       'trainingRestSettingsId': settingsId,
       'baseVersion': 0,

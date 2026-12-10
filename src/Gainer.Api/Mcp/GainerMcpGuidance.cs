@@ -13,7 +13,7 @@ public static class GainerMcpGuidance
     public const string Instructions = $"""
         Gainer is the user's fitness tracker. These tools read only the connected user's own training, cardio,
         nutrition, body, personal and recovery data. If the user allowed writing when connecting, further tools log and
-        change nutrition, water, check-ins, the body goal, personal data, Strava settings, training plans, the training
+        change nutrition (including saved foods), water, check-ins, the body goal, personal data, Strava settings, training plans, the training
         rhythm, the rest timer presets, finished workouts and own exercises. Without them, point the user to the Gainer
         app. Rest presets are the durations the timer starts with, not measured rests. Cardio sessions have no
         write tool (cardio blocks of a training plan do, through save_training_plan): they are recorded in the app or

@@ -13,7 +13,7 @@ Im Krafttraining zeigt Gainer den Puls nur live im Kopf des Trainingsscreens und
 - Die Live-Anzeige im Kopf richtet sich nach dem Verbindungsstatus statt nach einer festen 10-s-Grenze.
 - `get_workout` und `get_workout_summary` liefern Reihe, Quelle, Kennzahlen und Satzwerte; MCP-Skills nennen sie.
 - Der Apple-Health-Export eines Krafttrainings hängt Pulsproben an, außer die Gainer-Watch-App hat im Zeitraum schon Pulsproben geschrieben; neu ist dafür `watchSamplesExist(type:start:end:scope:)` im nativen HealthKit-Teil.
-- **BREAKING (Sync):** Workout- und Satz-Payload erhalten neue Felder; `Workout` verlangt Sync-Protokoll 13. Ältere Apps erhalten `upgrade_required`.
+- **BREAKING (Sync):** Workout- und Satz-Payload erhalten neue Felder; `Workout` verlangt Sync-Protokoll 14 (13 hat #828 belegt). Ältere Apps erhalten `upgrade_required`.
 - Datenschutzerklärung nennt die Herzfrequenz im Krafttraining.
 
 ## Capabilities
@@ -27,7 +27,7 @@ Keine.
 - `training-session`: Puls im Trainingsscreen speichert künftig (mit Schalter), Satzzeit beim Abhaken auch von der Uhr, neue Anforderungen zur Auswertung je Satz und zum Schalter.
 - `ai-connector`: Puls im Krafttraining in `get_workout` und `get_workout_summary`.
 - `body-tracking`: Krafttrainings in Apple Health mit Pulsproben ohne Dopplung der Gainer-Watch-App-Proben.
-- `offline-sync`: Trainings mit Puls verlangen Protokoll 13.
+- `offline-sync`: Trainings mit Puls verlangen Protokoll 14.
 
 ## Impact
 

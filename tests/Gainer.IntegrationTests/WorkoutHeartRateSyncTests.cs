@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Gainer.IntegrationTests;
 
 /// <summary>
-/// The heart rate series of a workout and the time each set was ticked off: saved and synced under protocol 13,
+/// The heart rate series of a workout and the time each set was ticked off: saved and synced under protocol 14,
 /// kept when a write leaves the series out, rejected when out of bounds, and invisible to other users.
 /// </summary>
 [TestClass]
@@ -143,7 +143,7 @@ public sealed class WorkoutHeartRateSyncTests
     }
 
     [TestMethod]
-    public async Task SyncCarriesSeriesAndSetTimesUnderProtocolThirteenAndAskesOlderAppsToUpgrade()
+    public async Task SyncCarriesSeriesAndSetTimesUnderProtocolFourteenAndAsksOlderAppsToUpgrade()
     {
         (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
         Guid writer = Guid.NewGuid();

@@ -470,28 +470,24 @@ extension LocalConflictRecovery on LocalSyncStore {
     } else {
       operation = LocalMutationOperation.update;
     }
-    final baseVersion = serverVersion ?? 0;
-    await database
-        .into(database.localOutbox)
-        .insert(
-          LocalOutboxCompanion.insert(
-            mutationId: replacementMutationId,
-            accountId: accountId,
-            aggregateType: aggregateType,
-            aggregateId: aggregateId,
-            sequence: rows.isEmpty ? 1 : rows.first.sequence,
-            status: LocalMutationStatus.pending.name,
-            createdAtUtc: rows.isEmpty
-                ? createdAtUtc.toUtc().toIso8601String()
-                : rows.first.createdAtUtc,
-            payloadJson: jsonEncode({
-              'operation': operation.name,
-              'baseVersion': baseVersion,
-              'body': workingCopy,
-            }),
-            baseVersion: Value(baseVersion),
-          ),
-        );
+    await _queueReplacements(
+      aggregateType: aggregateType,
+      aggregateId: aggregateId,
+      firstMutationId: replacementMutationId,
+      position: (
+        sequence: rows.isEmpty ? 1 : rows.first.sequence,
+        createdAtUtc: rows.isEmpty
+            ? createdAtUtc.toUtc().toIso8601String()
+            : rows.first.createdAtUtc,
+        baseVersion: serverVersion ?? 0,
+      ),
+      mutations: replacementMutations(
+        aggregateType,
+        operation,
+        workingCopy,
+        rows,
+      ),
+    );
     final pending = LocalAggregateEnvelope(
       aggregateId: envelope.aggregateId,
       serverSnapshot: envelope.serverSnapshot,
@@ -506,6 +502,39 @@ extension LocalConflictRecovery on LocalSyncStore {
               t.aggregateId.equals(aggregateId),
         ))
         .write(LocalResourcesCompanion(envelopeJson: Value(pending.encode())));
+  }
+
+  /// Reiht [mutations] ab [position] ein; der erste Eintrag trägt
+  /// [firstMutationId]. Alle starten mit derselben Basis: Der Push zieht die
+  /// Basis des nächsten nach, sobald der Server den vorherigen bestätigt.
+  Future<void> _queueReplacements({
+    required String aggregateType,
+    required String aggregateId,
+    required String firstMutationId,
+    required ({int sequence, String createdAtUtc, int baseVersion}) position,
+    required List<(LocalMutationOperation, Object?)> mutations,
+  }) async {
+    for (final (index, (operation, body)) in mutations.indexed) {
+      await database
+          .into(database.localOutbox)
+          .insert(
+            LocalOutboxCompanion.insert(
+              mutationId: index == 0 ? firstMutationId : newUuidV4(),
+              accountId: accountId,
+              aggregateType: aggregateType,
+              aggregateId: aggregateId,
+              sequence: position.sequence + index,
+              status: LocalMutationStatus.pending.name,
+              createdAtUtc: position.createdAtUtc,
+              payloadJson: jsonEncode({
+                'operation': operation.name,
+                'baseVersion': position.baseVersion,
+                'body': body,
+              }),
+              baseVersion: Value(position.baseVersion),
+            ),
+          );
+    }
   }
 
   /// Anzeige- und Aktionsdaten je Konflikt, ohne den Zustand zu verändern.
@@ -655,6 +684,12 @@ const userProfileAggregateType = 'user-profile';
 /// schriebe ungenannte Werte (z. B. Standardwerte) über fremde Änderungen.
 const trainingRestSettingsAggregateType = 'training-rest-settings';
 
+/// Lokaler Typ gespeicherter Lebensmittel (Server: `SavedFood`). Erzwingbar:
+/// Der Mutationsbody ist die Arbeitskopie; der Status darin wählt Speichern
+/// oder Archivieren. Ein archiviertes mit wartenden Änderungen geht beim
+/// Erzwingen als zwei Einträge hinaus (siehe [replacementMutations]).
+const savedFoodAggregateType = 'saved-food';
+
 /// Aggregattypen, deren Mutationsnutzlast der Arbeitskopie entspricht. Bei
 /// Körperzielen (erwartetes aktives Ziel) und wiederverwendbaren Mahlzeiten
 /// (Archivstatus im Body) fehlt diese Gleichheit. Zielpläne
@@ -675,6 +710,7 @@ const forceableAggregateTypes = {
   _cardioSessionType,
   waterIntakeAggregateType,
   dailyActivityAggregateType,
+  savedFoodAggregateType,
 };
 
 class ConflictResourceInfo {
@@ -722,6 +758,40 @@ class ConflictResourceInfo {
 Object? _operationOf(LocalOutboxData row) =>
     (jsonDecode(row.payloadJson) as Map<String, dynamic>)['operation'];
 
+/// Ersatzeinträge für einen erzwungenen, selbst geheilten oder mit einer
+/// fremden Änderung zusammengeführten Stand: in der Regel einer mit der
+/// Arbeitskopie. Archivieren sendet bei gespeicherten
+/// Lebensmitteln nur ID und Basis. Ist eines archiviert und wartete davor
+/// ein Anlegen oder Speichern, gehen deshalb zwei Einträge hinaus: erst der
+/// Stand als aktiv, dann das Archivieren. Sonst gingen die Änderungen
+/// verloren, und ein nie gesendetes käme nie beim Server an.
+List<(LocalMutationOperation, Object?)> replacementMutations(
+  String aggregateType,
+  LocalMutationOperation operation,
+  Object? workingCopy,
+  List<LocalOutboxData> rows,
+) {
+  final keepsEdits =
+      operation == LocalMutationOperation.create || rows.any(_savesSavedFood);
+  if (aggregateType != savedFoodAggregateType ||
+      workingCopy is! Map<String, dynamic> ||
+      workingCopy['status'] != 'Archived' ||
+      !keepsEdits) {
+    return [(operation, workingCopy)];
+  }
+  return [
+    (operation, {...workingCopy, 'status': 'Active'}),
+    (LocalMutationOperation.update, workingCopy),
+  ];
+}
+
+/// Wartender Eintrag, der ein gespeichertes Lebensmittel aktiv speichert.
+bool _savesSavedFood(LocalOutboxData row) =>
+    switch ((jsonDecode(row.payloadJson) as Map<String, dynamic>)['body']) {
+      final Map<String, dynamic> body => body['status'] != 'Archived',
+      _ => false,
+    };
+
 /// Zusammenführen und Umsortieren betreffen mehrere Ressourcen und lassen sich
 /// nicht aus der Arbeitskopie einer einzelnen Ressource ableiten.
 bool _spansResources(Object? operation) =>
@@ -737,6 +807,7 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   'workout' ||
   _nutritionDayType ||
   'reusable-meal' ||
+  savedFoodAggregateType ||
   'nutrition-target-schedule' ||
   nutritionDayTemplateType ||
   _cardioSessionType ||
@@ -801,6 +872,7 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   'workout' => 'Workout',
   _nutritionDayType => 'NutritionDay',
   'reusable-meal' => 'ReusableMeal',
+  savedFoodAggregateType => 'SavedFood',
   'nutrition-target-schedule' => 'NutritionTargetSchedule',
   nutritionDayTemplateType => 'NutritionDayTemplate',
   _cardioSessionType => 'CardioSession',

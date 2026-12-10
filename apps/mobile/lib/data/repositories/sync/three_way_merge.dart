@@ -2,6 +2,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/user_profile.dart';
 import '../../../domain/models/health/daily_activity.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/nutrition/saved_food.dart';
 import '../../../domain/models/nutrition/water_intake.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
@@ -224,6 +225,13 @@ final Map<String, _MergeSpec> _specs = {
     guard: (base, ours, theirs) =>
         base['status'] == 'Archived' || theirs['status'] != 'Archived',
   ),
+  // Felder je Feld, `per100Grams` rekursiv, Portionen und Barcodes je als
+  // ein Wert. Wie bei Gerichten ist Archivieren gegen wartende Änderungen ein
+  // Konflikt.
+  'saved-food': _MergeSpec(
+    normalize: (json) => SavedFood.fromJson(json).toJson(),
+    guard: _keepsLocalChangesOnStatusArchive,
+  ),
   'nutrition-target-schedule': _MergeSpec(
     normalize: (json) => NutritionTargetSchedule(
       versions: [
@@ -384,6 +392,16 @@ bool _keepsLocalChangesOnArchive(
     base['isArchived'] == true ||
     theirs['isArchived'] != true ||
     ours['isArchived'] == true;
+
+/// Wie [_keepsLocalChangesOnArchive] für Typen mit `status`.
+bool _keepsLocalChangesOnStatusArchive(
+  Map<String, dynamic> base,
+  Map<String, dynamic> ours,
+  Map<String, dynamic> theirs,
+) =>
+    base['status'] == 'Archived' ||
+    theirs['status'] != 'Archived' ||
+    ours['status'] == 'Archived';
 
 Map<String, Object?> _normalizedWaterDay(Map<String, dynamic> json) {
   final localDate = json['localDate'];

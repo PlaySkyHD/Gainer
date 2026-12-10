@@ -2,7 +2,7 @@
 
 ### Requirement: Schreiben nur mit aktueller App
 
-Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registriert, MUST jedes Schreib-Tool für synchronisierte Daten mit dem Hinweis ablehnen, die Gainer-App auf dem Schreibgerät zu aktualisieren. Dasselbe MUST unter Protokoll 7 für Pläne und eigene Übungen gelten, unter 8 für persönliche Daten und berechnete Ziele, unter 11 für den Rhythmus und unter 13 für beendete Trainings. Ohne Schreibgerät SHALL Schreiben möglich sein, ohne Sync-Zustand MUST es abgelehnt werden.
+Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registriert, MUST jedes Schreib-Tool für synchronisierte Daten mit dem Hinweis ablehnen, die Gainer-App auf dem Schreibgerät zu aktualisieren. Dasselbe MUST unter Protokoll 7 für Pläne und eigene Übungen gelten, unter 8 für persönliche Daten und berechnete Ziele, unter 11 für den Rhythmus und unter 14 für beendete Trainings. Ohne Schreibgerät SHALL Schreiben möglich sein, ohne Sync-Zustand MUST es abgelehnt werden.
 
 #### Scenario: Alte App ist Schreibgerät
 - **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 5 registriert
@@ -30,8 +30,8 @@ Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registrier
 - **WHEN** die verbundene App `save_training_schedule` aufruft
 - **THEN** meldet das Tool, dass die App aktualisiert werden muss, und `save_training_plan` speichert weiterhin
 
-#### Scenario: App mit Protokoll 12 und Training
-- **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 12 registriert
+#### Scenario: App mit Protokoll 13 und Training
+- **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 13 registriert
 - **WHEN** die verbundene App `log_workout` aufruft
 - **THEN** meldet das Tool, dass die App aktualisiert werden muss, und legt kein Training an; `save_training_plan` speichert weiterhin
 

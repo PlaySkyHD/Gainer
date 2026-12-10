@@ -1200,12 +1200,17 @@ class ApiProblem {
     this.errors,
     this.serverVersion,
     this.serverDeleted = false,
+    this.conflictDetail,
   });
 
   final String? title;
   final String? detail;
   final String? code;
   final Map<String, Object?>? errors;
+
+  /// Bei `saved_food_barcode_taken`: `savedFoodId` und `name` des anderen
+  /// aktiven gespeicherten Lebensmittels mit dem Barcode.
+  final Map<String, String>? conflictDetail;
 
   /// Bei `stale_base_version`: aktuelle Serverversion der einzigen Ressource
   /// der Mutation, `null`, wenn der Server sie nicht nennt.
@@ -1237,6 +1242,13 @@ class ApiProblem {
         _ => null,
       },
       serverDeleted: field('serverDeleted') == true,
+      conflictDetail: switch ((field('savedFoodId'), field('name'))) {
+        (final String id, final String name) => {
+          'savedFoodId': id,
+          'name': name,
+        },
+        _ => null,
+      },
     );
   }
 }

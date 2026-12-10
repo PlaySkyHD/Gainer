@@ -382,6 +382,7 @@ public sealed class SyncPersistenceTests
         [nameof(ResourceKind.UserProfile)] = "saveUserProfile",
         [nameof(ResourceKind.DailyActivityDay)] = "setDailyActivity",
         [nameof(ResourceKind.TrainingRestSettings)] = "saveTrainingRestSettings",
+        [nameof(ResourceKind.SavedFood)] = "saveSavedFood",
         [nameof(ResourceKind.Workout)] = "saveWorkout",
     };
 

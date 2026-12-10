@@ -1243,6 +1243,169 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.Nutrition.SavedFood", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<decimal?>("CaffeineMilligramsPer100Grams")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("CarbohydrateGramsPer100Grams")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("FatGramsPer100Grams")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal?>("FiberGramsPer100Grams")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal>("KilocaloriesPer100Grams")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<decimal?>("ProteinGramsPer100Grams")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal?>("SaltGramsPer100Grams")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("SourceCode")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
+                    b.Property<string>("SourceProvider")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<DateTime?>("SourceRetrievedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ValuesEditedByUser")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Status");
+
+                    b.ToTable("saved_foods", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_saved_foods_kcal", "\"KilocaloriesPer100Grams\" >= 0 AND \"KilocaloriesPer100Grams\" <= 950");
+
+                            t.HasCheckConstraint("CK_saved_foods_macros", "(\"ProteinGramsPer100Grams\" IS NULL OR \"ProteinGramsPer100Grams\" >= 0) AND (\"CarbohydrateGramsPer100Grams\" IS NULL OR \"CarbohydrateGramsPer100Grams\" >= 0) AND (\"FatGramsPer100Grams\" IS NULL OR \"FatGramsPer100Grams\" >= 0)");
+
+                            t.HasCheckConstraint("CK_saved_foods_name", "length(trim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("CK_saved_foods_origin", "\"Origin\" IN ('Own', 'Bls', 'OpenFoodFacts')");
+
+                            t.HasCheckConstraint("CK_saved_foods_status", "\"Status\" IN ('Active', 'Archived')");
+                        });
+                });
+
+            modelBuilder.Entity("Gainer.Core.Nutrition.SavedFoodBarcode", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SavedFoodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Barcode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("UserId", "SavedFoodId", "Position");
+
+                    b.HasIndex("UserId", "Barcode");
+
+                    b.ToTable("saved_food_barcodes", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_saved_food_barcodes_digits", "\"Barcode\" ~ '^[0-9]{4,32}$'");
+
+                            t.HasCheckConstraint("CK_saved_food_barcodes_position", "\"Position\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Gainer.Core.Nutrition.SavedFoodPortion", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SavedFoodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Grams")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("numeric(9,2)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("UserId", "SavedFoodId", "Position");
+
+                    b.ToTable("saved_food_portions", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_saved_food_portions_grams", "\"Grams\" > 0");
+
+                            t.HasCheckConstraint("CK_saved_food_portions_label", "length(trim(\"Label\")) > 0");
+
+                            t.HasCheckConstraint("CK_saved_food_portions_position", "\"Position\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Nutrition.WaterIntakeDay", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25653,6 +25816,51 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Navigation("ReusableMeal");
                 });
 
+            modelBuilder.Entity("Gainer.Core.Nutrition.SavedFood", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Nutrition.SavedFoodBarcode", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Core.Nutrition.SavedFood", "SavedFood")
+                        .WithMany("Barcodes")
+                        .HasForeignKey("UserId", "SavedFoodId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SavedFood");
+                });
+
+            modelBuilder.Entity("Gainer.Core.Nutrition.SavedFoodPortion", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Core.Nutrition.SavedFood", "SavedFood")
+                        .WithMany("Portions")
+                        .HasForeignKey("UserId", "SavedFoodId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SavedFood");
+                });
+
             modelBuilder.Entity("Gainer.Core.Nutrition.WaterIntakeDay", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
@@ -26155,6 +26363,13 @@ namespace Gainer.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Gainer.Core.Nutrition.ReusableMeal", b =>
                 {
                     b.Navigation("Components");
+                });
+
+            modelBuilder.Entity("Gainer.Core.Nutrition.SavedFood", b =>
+                {
+                    b.Navigation("Barcodes");
+
+                    b.Navigation("Portions");
                 });
 
             modelBuilder.Entity("Gainer.Infrastructure.Persistence.DeviceSession", b =>

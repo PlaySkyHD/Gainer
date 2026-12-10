@@ -120,8 +120,8 @@ void main() {
     expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(11));
   });
 
-  test('Protokoll 13 kennt Pulsreihe und Satzzeit im Training', () {
-    expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(13));
+  test('Protokoll 14 kennt Pulsreihe und Satzzeit im Training', () {
+    expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(14));
   });
 
   group('operations', () {

@@ -537,7 +537,7 @@ class ReusableMealComponent {
     if (componentId.isEmpty ||
         position < 0 ||
         this.name.isEmpty ||
-        this.name.length > 160 ||
+        this.name.length > maxFoodNameLength ||
         !amountGrams.isFinite ||
         amountGrams <= 0) {
       throw const NutritionValidationException({
@@ -1122,11 +1122,19 @@ void validatePortion(
   }
 }
 
+/// Längster Name eines Eintrags oder Gericht-Bestandteils (Zeichen), wie auf
+/// dem Server; ein gespeichertes Lebensmittel ergibt damit immer einen
+/// gültigen Snapshot.
+const maxFoodNameLength = 200;
+
+/// Längste Marke eines Eintrags (Zeichen), wie auf dem Server.
+const maxFoodBrandLength = 160;
+
 void validateNutritionEntry(NutritionEntry entry) {
   if (entry.entryId.isEmpty ||
       entry.position < 0 ||
       entry.productName.isEmpty ||
-      entry.productName.length > 160) {
+      entry.productName.length > maxFoodNameLength) {
     throw const NutritionValidationException({
       'entry': 'Eintrag ist ungültig.',
     });
@@ -1138,7 +1146,7 @@ void validateNutritionEntry(NutritionEntry entry) {
       'amountGrams': 'Menge muss positiv und plausibel sein.',
     });
   }
-  if (entry.brand != null && entry.brand!.length > 120) {
+  if (entry.brand != null && entry.brand!.length > maxFoodBrandLength) {
     throw const NutritionValidationException({'brand': 'Marke ist zu lang.'});
   }
   _validateTotals(entry.per100Grams);

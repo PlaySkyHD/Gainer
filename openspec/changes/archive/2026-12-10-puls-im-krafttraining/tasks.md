@@ -4,14 +4,14 @@
 
 - [x] 1.1 `Workout` um `SampleIntervalSeconds`, `HeartRateBpm`, `HeartRateSensorName` und `WorkoutSet` um `CompletedAtUtc` erweitern, EF-Konfiguration mit CHECK und `integer[]`, Migration erzeugen und formatieren; belegt durch `dotnet build` und den Migrations-Snapshot.
 - [x] 1.2 `WorkoutValues`/`WorkoutSnapshot` um `HeartRate` (null = behalten) und `WorkoutSetValues.CompletedAtUtc` erweitern, Validierung wie Cardio, Handler und Snapshot-Mapping; Integrationstests für Speichern, Behalten bei `heartRate: null`, Ablehnen ungültiger Reihen und Nutzerisolation.
-- [x] 1.3 Protokoll 13 (`SyncProtocol`, `SyncResourceProtocol`, `Workout` Minimum 13) mit `SyncContractTests` und einem Test für `upgrade_required` einer App mit Protokoll 12; OpenAPI neu erzeugen.
+- [x] 1.3 Protokoll 14 (`SyncProtocol`, `SyncResourceProtocol`, `Workout` Minimum 14; 13 hat #828 belegt) mit `SyncContractTests` und einem Test für `upgrade_required` einer App mit Protokoll 13; OpenAPI neu erzeugen.
 - [x] 1.4 `WorkoutHeartRate` in Core (Ø/Max, Satzwerte, Notiz, Übungsmittel, Ø-Erholung) und die Fixture `contracts/fixtures/workout-heart-rate.json` mit den Fällen aus dem Issue; Unit-Test gegen die Fixture.
 
 ## 2. MCP
 
 - [x] 2.1 `get_workout` liefert Pulsfelder des Trainings und je Satz, Beschreibung nennt Fenster; Tests mit zwei Nutzern.
 - [x] 2.2 `get_workout_summary` liefert Ø/Max und Mittelwerte je Übung; Test.
-- [x] 2.3 `log_workout`, `update_workout`, `delete_workout` auf Protokoll 13; `update_workout` behält Reihe und Satzzeiten behaltener Sätze; Tests inkl. Schreibgerät mit Protokoll 12.
+- [x] 2.3 `log_workout`, `update_workout`, `delete_workout` auf Protokoll 14; `update_workout` behält Reihe und Satzzeiten behaltener Sätze; Tests inkl. Schreibgerät mit Protokoll 13.
 - [x] 2.4 Skills `fitness-data-principles` und `training-progression-recovery` ergänzen; Skill-Tests grün.
 
 ## 3. App: Domain und Sync

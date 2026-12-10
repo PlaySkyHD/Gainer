@@ -32,9 +32,9 @@ Motivation und Umfang: siehe proposal.md und Issue #804. Für den Ansatz relevan
 - `CompletedAtUtc` wird nicht „behalten“, sondern mit dem Satz gesendet: Der Satz ist die Einheit, die App sendet immer alle Sätze. MCP `update_workout` übernimmt die Satzzeit behaltener Sätze (gleiche `SetId`) aus dem Snapshot; neue Sätze bleiben null.
 - Validierung wie Cardio: Intervall 1–60, Werte 0 oder 25–250, höchstens `24 h / Intervall + 1` Werte, Sensorname ≤ 100. Keine Bindung der Länge an die Trainingsdauer, weil Start und Ende eines beendeten Trainings nachträglich änderbar sind; die Analyse ignoriert Werte außerhalb.
 
-### Protokoll 13
+### Protokoll 14
 
-`SyncProtocol.CurrentVersion` und `nativeSyncProtocolVersion` werden 13, `Workout` verlangt Protokoll 13 (`SyncResourceProtocol.MinimumVersions`). Damit erhalten alte Apps für Konten mit Trainings `upgrade_required`, bevor sie Satzzeiten durch Speichern ohne das Feld verlieren könnten. MCP-Schreib-Tools für beendete Trainings (`log_workout`, `update_workout`, `delete_workout`) laufen auf Protokoll 13 (eigene Konstante neben `TrainingWrites.Protocol`), Pläne und Übungen bleiben auf 7. Bewegt sich main vor dem Merge (#828, #819, #820), nimmt der Branch die nächste freie Nummer.
+`SyncProtocol.CurrentVersion` und `nativeSyncProtocolVersion` werden 14, `Workout` verlangt Protokoll 14 (`SyncResourceProtocol.ProtocolFourteen` in `MinimumVersions`). Damit erhalten alte Apps für Konten mit Trainings `upgrade_required`, bevor sie Satzzeiten durch Speichern ohne das Feld verlieren könnten. MCP-Schreib-Tools für beendete Trainings (`log_workout`, `update_workout`, `delete_workout`) laufen auf Protokoll 14 (eigene Konstante neben `TrainingWrites.Protocol`), Pläne und Übungen bleiben auf 7. Geplant war 13; #828 (gespeicherte Lebensmittel) kam mit Protokoll 13 zuerst auf main, daher nimmt dieser Change die nächste freie Nummer 14. Bewegt sich main vor dem Merge erneut (#819, #820), gilt dasselbe.
 
 ### Satzzeit
 
@@ -88,10 +88,10 @@ Eine reine Domänenfunktion (`stampSetCompletionTimes`) stempelt beim Übergang 
 - [Uhrproben erreichen das iPhone erst nach dem Export] → Puls steht doppelt in Health; Pulsproben summiert Health nicht. Der Nachweis nach Merge hält das Ausmaß fest.
 - [App beendet während des Trainings] → Native Überwachung weg; der Recorder startet sie beim nächsten Öffnen neu, Proben der Zwischenzeit fehlen (0). Gleiches Verhalten wie Cardio.
 - [Cardio startet während des Krafttrainings] → Cardio ersetzt die Überwachung; ungelesene Proben der letzten Sekunde gehen verloren.
-- [Protokoll 13 sperrt alte Apps für alle Konten mit Trainings] → beabsichtigt; Backend vor TestFlight ausrollen.
+- [Protokoll 14 sperrt alte Apps für alle Konten mit Trainings] → beabsichtigt; Backend vor TestFlight ausrollen.
 - [Satzwerte hängen von Pausenlänge und Quelle ab] → Skill-Text nennt den Vorbehalt.
 
 ## Migration Plan
 
 1. Migration fügt Spalten mit Standardwerten hinzu (leere Reihe, Intervall 5, keine Satzzeit); bestehende Trainings bleiben gültig.
-2. Backend vor TestFlight deployen. Rollback des Backends nach dem App-Release ist nicht vorgesehen, weil Apps mit Protokoll 13 dann `upgrade_required` vom alten Server bekämen.
+2. Backend vor TestFlight deployen. Rollback des Backends nach dem App-Release ist nicht vorgesehen, weil Apps mit Protokoll 14 dann `upgrade_required` vom alten Server bekämen.

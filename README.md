@@ -54,6 +54,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Verbindung mit Claude, ChatGPT und anderen MCP-Clients über OAuth mit Passkey, nur lesend oder mit Schreibrecht und Bestätigung vor jeder Änderung
 - Evidenzbasierte Skills für Trainingsgestaltung, Progression, Energie und Makros, Proteinqualität, Supplements, Salz und Trinken sowie für Trainingsplan und persönliches Ziel
 - Beobachteter Gesamtumsatz aus vollständig erfassten Tagen und Gewichtstrend, gemischt mit dem Formelwert (`get_energy_expenditure`, auch als API)
+- Gespeicherte Lebensmittel lesen, merken, anlegen und archivieren (`list_saved_foods`, `save_saved_food`, `archive_saved_food`); `get_food_by_barcode` und `search_foods` nennen eigene Treffer zuerst, `log_food` trägt sie mit ihrer Standardmenge ein
 - Nutzergedächtnis für dauerhafte Angaben (Ausrüstung, Einschränkungen, Vorlieben, Ziele), Teil des Datenexports
 - Feedback an das Gainer-Team mit `submit_feedback`, nach Bestätigung des genauen Textes, auch bei nur lesender Verbindung
 

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/nutrition/saved_food.dart';
 
 /// Wie ein serialisierter Modellschlüssel im Server-Payload erscheint.
 enum _Kind {
@@ -274,6 +275,27 @@ ReusableMealComponent _fullComponent() => ReusableMealComponent(
   pieceCount: 2,
 );
 
+SavedFood _fullSavedFood() => SavedFood(
+  name: 'Skyr Natur',
+  brand: 'Arla',
+  category: SavedFoodCategory.dairyEggs,
+  per100Grams: const NutritionTotals(
+    kilocalories: 63,
+    proteinGrams: 11,
+    carbohydrateGrams: 4,
+    fatGrams: 0.2,
+    saltGrams: 0.5,
+    fiberGrams: 0,
+  ),
+  source: SavedFoodSource(
+    origin: SavedFoodOrigin.openFoodFacts,
+    provider: 'Open Food Facts',
+    retrievedAtUtc: DateTime.utc(2026, 12, 1, 8, 30),
+  ),
+  portions: const [SavedFoodPortion(label: 'Becher', grams: 150)],
+  barcodes: const ['4006040000001'],
+);
+
 ReusableMealComponent _minimalComponent() => ReusableMealComponent(
   componentId: 'component-min',
   position: 0,
@@ -495,6 +517,86 @@ void main() {
         isEmpty,
       );
       expect(sentRaw, sent);
+    });
+  });
+
+  group('Gespeichertes Lebensmittel', () {
+    // Schlüssel der Arbeitskopie, die der Server selbst führt.
+    const serverOwned = {'status', 'createdAtUtc', 'updatedAtUtc'};
+
+    test('sendet jedes Feld der Arbeitskopie außer Status und Zeit', () {
+      final model = _json(_fullSavedFood().toJson());
+      final mutation = _mutation('saved-food', model);
+
+      expect(
+        SyncPayloadCodec.serverOperation(mutation, model),
+        'saveSavedFood',
+      );
+      final sent =
+          SyncPayloadCodec.serverPayload(mutation, model, 4)!
+              as Map<String, dynamic>;
+
+      expect(sent['savedFoodId'], mutation.aggregateId);
+      expect(sent['baseVersion'], 4);
+      for (final key in model.keys) {
+        if (serverOwned.contains(key)) {
+          expect(sent.containsKey(key), isFalse, reason: key);
+        } else {
+          // Auch ein null-Wert muss als Schlüssel ankommen.
+          expect(sent.containsKey(key), isTrue, reason: key);
+          expect(sent[key], model[key], reason: key);
+        }
+      }
+      expect(
+        sent.keys.toSet().difference({
+          ...model.keys,
+          'savedFoodId',
+          'baseVersion',
+        }),
+        isEmpty,
+      );
+      // Werte je 100 g bleiben verschachtelt; fehlende bleiben null.
+      expect(sent['per100Grams'], containsPair('caffeineMilligrams', null));
+      expect(sent['per100Grams'], containsPair('saltGrams', 0.5));
+    });
+
+    test('Archivieren sendet nur ID und Basis', () {
+      final model = _json(
+        _fullSavedFood().withStatus(SavedFoodStatus.archived).toJson(),
+      );
+      final mutation = _mutation('saved-food', model);
+
+      expect(
+        SyncPayloadCodec.serverOperation(mutation, model),
+        'archiveSavedFood',
+      );
+      expect(SyncPayloadCodec.serverPayload(mutation, model, 4), {
+        'savedFoodId': mutation.aggregateId,
+        'baseVersion': 4,
+      });
+    });
+
+    test('der Snapshot wird ohne ID und Version zur Arbeitskopie', () {
+      final snapshot = {
+        ..._fullSavedFood().toJson(),
+        'savedFoodId': '22222222-2222-4222-8222-222222222222',
+        'version': 3,
+      };
+
+      final normalized =
+          SyncPayloadCodec.normalizeSnapshot('SavedFood', snapshot)!
+              as Map<String, dynamic>;
+
+      expect(
+        SyncPayloadCodec.aggregateTypeForResource('SavedFood'),
+        'saved-food',
+      );
+      expect(normalized.containsKey('savedFoodId'), isFalse);
+      expect(normalized.containsKey('version'), isFalse);
+      expect(
+        SavedFood.fromJson(normalized).toJson(),
+        _fullSavedFood().toJson(),
+      );
     });
   });
 

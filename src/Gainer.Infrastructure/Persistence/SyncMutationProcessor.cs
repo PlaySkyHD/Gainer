@@ -105,7 +105,7 @@ public sealed class SyncMutationProcessor(
             BodyGoalConflictException or TrainingPlanConflictException or TrainingScheduleConflictException or WorkoutConflictException or
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
             CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException or DailyActivityConflictException or
-            TrainingRestSettingsConflictException)
+            TrainingRestSettingsConflictException or SavedFoodConflictException)
         {
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
@@ -113,7 +113,7 @@ public sealed class SyncMutationProcessor(
             TrainingPlanNotFoundException or TrainingScheduleNotFoundException or WorkoutNotFoundException or NutritionDayNotFoundException or
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
             WaterIntakeNotFoundException or UserProfileNotFoundException or DailyActivityNotFoundException or
-            TrainingRestSettingsNotFoundException)
+            TrainingRestSettingsNotFoundException or SavedFoodNotFoundException)
         {
             throw new SyncMutationConflictException("resource_not_found", "The resource is no longer available.");
         }
@@ -168,6 +168,26 @@ public sealed class SyncMutationProcessor(
         try
         {
             return await executor.ExecuteAsync(command.MutationId, command.Content, cancellationToken);
+        }
+        catch (SavedFoodBarcodeTakenException exception)
+        {
+            // The app keeps its state and shows the conflict with the name of the other food.
+            throw new SyncMutationConflictException(
+                "saved_food_barcode_taken",
+                "Another active saved food already has this barcode.")
+            {
+                Details = new Dictionary<string, object?>
+                {
+                    ["savedFoodId"] = exception.SavedFoodId,
+                    ["name"] = exception.SavedFoodName,
+                },
+            };
+        }
+        catch (SavedFoodLimitReachedException)
+        {
+            throw new SyncMutationConflictException(
+                "saved_food_limit_reached",
+                $"At most {NutritionLimits.MaxSavedFoods} saved foods can be active.");
         }
         catch (DbUpdateException exception) when (
             PersistenceErrors.FindPostgres(exception) is { SqlState: { } state } &&

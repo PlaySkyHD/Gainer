@@ -94,7 +94,7 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
-    public async Task WorkoutWritesWaitForProtocolThirteenAndCorrectionsKeepSeriesAndSetTimes()
+    public async Task WorkoutWritesWaitForProtocolFourteenAndCorrectionsKeepSeriesAndSetTimes()
     {
         await using WebApplication app = await CreateApplicationAsync();
         Guid owner = await CreateUserAsync(app, "owner@example.test");

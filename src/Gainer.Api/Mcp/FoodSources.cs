@@ -19,6 +19,9 @@ public sealed record FoodInput(
 {
     /// <summary>Caffeine in mg per 100 g of a food with stated values; null when unknown.</summary>
     public decimal? CaffeineMilligramsPer100Grams { get; init; }
+
+    /// <summary>An active saved food of the user as the source; the entry is a snapshot of it.</summary>
+    public Guid? SavedFoodId { get; init; }
 }
 
 /// <summary>A resolved food with its values per 100 g and the amount to log.</summary>
@@ -32,9 +35,13 @@ public sealed record FoodAmount(
 
 /// <summary>
 /// Resolves foods for the write tools the way the app does: the catalog supplies values of a barcode, a recent entry
-/// is copied, and values the assistant states are marked with the provider „Assistent“.
+/// is copied, a saved food becomes a snapshot, and values the assistant states are marked with the provider „Assistent“.
 /// </summary>
-public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries nutrition, TimeProvider timeProvider)
+public sealed class FoodSources(
+    IExternalFoodCatalog catalog,
+    INutritionQueries nutrition,
+    ISavedFoodQueries savedFoods,
+    TimeProvider timeProvider)
 {
     /// <summary>Provider of values an assistant stated itself.</summary>
     public const string AssistantProvider = "Assistent";
@@ -61,15 +68,22 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(food);
-        int sources = (food.Barcode is null ? 0 : 1) + (food.RecentEntryId is null ? 0 : 1) + (food.Name is null ? 0 : 1);
+        int sources = (food.Barcode is null ? 0 : 1) + (food.RecentEntryId is null ? 0 : 1) + (food.Name is null ? 0 : 1) +
+            (food.SavedFoodId is null ? 0 : 1);
         if (sources != 1)
         {
-            throw new McpException("Give exactly one food source: barcode, recentEntryId, or name with kcalPer100g.");
+            throw new McpException(
+                "Give exactly one food source: barcode, recentEntryId, savedFoodId, or name with kcalPer100g.");
         }
 
         if (food.RecentEntryId is { } entryId)
         {
             return await FromRecentAsync(entryId, grams, pieces, meal, cancellationToken);
+        }
+
+        if (food.SavedFoodId is { } savedFoodId)
+        {
+            return await FromSavedAsync(savedFoodId, grams, pieces, cancellationToken);
         }
 
         (string name, string? brand, NutritionPer100Grams per100, NutritionSourceSnapshot? source, decimal? pieceGrams, decimal? defaultGrams) =
@@ -154,6 +168,39 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
         return Amount(newest.ProductName, newest.Brand, newest.Per100Grams, newest.Source, pieceGrams, grams, pieces);
     }
 
+    /// <summary>
+    /// An active saved food as a snapshot (name, brand, values and source as the app creates it). Without an amount its
+    /// default amount counts; pieces count the first portion of the food.
+    /// </summary>
+    private async Task<FoodAmount> FromSavedAsync(
+        Guid savedFoodId,
+        decimal? grams,
+        decimal? pieces,
+        CancellationToken cancellationToken)
+    {
+        SavedFoodSnapshot food = await ActiveSavedFoodAsync(savedFoods, savedFoodId, cancellationToken);
+        SavedFoodEntryFood entry = SavedFoodRules.EntryFood(food);
+        decimal? pieceGrams = food.Portions.Count > 0 ? food.Portions[0].Grams : null;
+        if (grams is null && pieces is null)
+        {
+            SavedFoodAmount amount = (await savedFoods.DefaultAmountsAsync([food], cancellationToken))[food.SavedFoodId];
+            pieceGrams = amount.Portion?.PieceGrams;
+            pieces = amount.Portion?.PieceCount;
+            grams = pieces is null ? amount.Grams : null;
+        }
+
+        return Amount(entry.Name, entry.Brand, entry.Per100Grams, entry.Source, pieceGrams, grams, pieces);
+    }
+
+    /// <summary>The user's active saved food; another user's id is not found like an unknown one.</summary>
+    internal static async Task<SavedFoodSnapshot> ActiveSavedFoodAsync(
+        ISavedFoodQueries savedFoods,
+        Guid savedFoodId,
+        CancellationToken cancellationToken) =>
+        await savedFoods.GetAsync(savedFoodId, cancellationToken) is { Status: SavedFoodStatus.Active } food
+            ? food
+            : throw new McpException("No active saved food with this ID; call list_saved_foods for current IDs.");
+
     private (string, string?, NutritionPer100Grams, NutritionSourceSnapshot?, decimal?, decimal?) FromStatedValues(FoodInput food)
     {
         if (food.KilocaloriesPer100Grams is not { } kilocalories)
@@ -182,6 +229,7 @@ public sealed class FoodSources(IExternalFoodCatalog catalog, INutritionQueries 
         '|',
         food.Barcode,
         food.RecentEntryId,
+        food.SavedFoodId,
         food.Name?.Trim().ToUpperInvariant(),
         food.Brand?.Trim().ToUpperInvariant(),
         Invariant(food.KilocaloriesPer100Grams),

@@ -6,7 +6,10 @@ import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
 import 'local_conflict_recovery.dart'
-    show trainingRestSettingsAggregateType, userProfileAggregateType;
+    show
+        replacementMutations,
+        trainingRestSettingsAggregateType,
+        userProfileAggregateType;
 import 'local_sync_store.dart' show newUuidV4;
 import 'three_way_merge.dart';
 import 'training_rest_settings_sync.dart';
@@ -23,7 +26,8 @@ const _staleBaseVersion = 'stale_base_version';
 /// zusammengeführten Stand und der gezogenen [version] als Basis alle
 /// Outbox-Zeilen und `stale_base_version`-Konflikte der Ressource („ein
 /// wartender Stand je Ressource“), und die zurückgegebene Hülle trägt den
-/// neuen Serverstand. Entspricht der zusammengeführte Stand schon dem fremden
+/// neuen Serverstand. Ein archiviertes gespeichertes Lebensmittel mit
+/// wartenden Änderungen bekommt zwei Einträge ([replacementMutations]). Entspricht der zusammengeführte Stand schon dem fremden
 /// (beide Seiten haben dasselbe geändert), entfallen die wartenden Einträge
 /// und die Ressource ist synchron. Läuft in der Transaktion des Pulls. Das
 /// Profil und die Pausenvorgaben haben eigene Regeln
@@ -341,8 +345,9 @@ Future<bool> _hasOtherConflicts(
   return conflicts.any((conflict) => conflict.code != _staleBaseVersion);
 }
 
-/// Ersetzt die wartenden Einträge [rows] durch genau einen Eintrag mit [body]
-/// auf der Basis [version] und räumt die Konflikte der Ressource ab.
+/// Ersetzt die wartenden Einträge [rows] durch einen Eintrag mit [body] auf
+/// der Basis [version] (zwei nach [replacementMutations]) und räumt die
+/// Konflikte der Ressource ab.
 Future<void> _replaceWaiting(
   LocalDatabase database, {
   required String accountId,
@@ -371,28 +376,36 @@ Future<void> _replaceWaiting(
             t.dependsOnMutationId.isIn(replaced),
       ))
       .write(LocalOutboxCompanion(dependsOnMutationId: Value(replacementId)));
-  await database
-      .into(database.localOutbox)
-      .insert(
-        LocalOutboxCompanion.insert(
-          // Neue ID: Eine schon gesendete Mutation-ID behält ihren Body.
-          mutationId: replacementId,
-          accountId: accountId,
-          aggregateType: aggregateType,
-          aggregateId: aggregateId,
-          // Sequenz und Zeit der ältesten ersetzten Zeile halten die
-          // Sendereihenfolge zwischen Ressourcen.
-          sequence: rows.first.sequence,
-          status: LocalMutationStatus.pending.name,
-          createdAtUtc: rows.first.createdAtUtc,
-          payloadJson: jsonEncode({
-            'operation': LocalMutationOperation.update.name,
-            'baseVersion': version,
-            'body': body,
-          }),
-          baseVersion: Value(version),
-        ),
-      );
+  final mutations = replacementMutations(
+    aggregateType,
+    LocalMutationOperation.update,
+    body,
+    rows,
+  );
+  for (final (index, (operation, payload)) in mutations.indexed) {
+    await database
+        .into(database.localOutbox)
+        .insert(
+          LocalOutboxCompanion.insert(
+            // Neue ID: Eine schon gesendete Mutation-ID behält ihren Body.
+            mutationId: index == 0 ? replacementId : newUuidV4(),
+            accountId: accountId,
+            aggregateType: aggregateType,
+            aggregateId: aggregateId,
+            // Sequenz und Zeit der ältesten ersetzten Zeile halten die
+            // Sendereihenfolge zwischen Ressourcen.
+            sequence: rows.first.sequence + index,
+            status: LocalMutationStatus.pending.name,
+            createdAtUtc: rows.first.createdAtUtc,
+            payloadJson: jsonEncode({
+              'operation': operation.name,
+              'baseVersion': version,
+              'body': payload,
+            }),
+            baseVersion: Value(version),
+          ),
+        );
+  }
 }
 
 /// Verwirft die wartenden Einträge [rows] und die Konflikte einer Ressource,
