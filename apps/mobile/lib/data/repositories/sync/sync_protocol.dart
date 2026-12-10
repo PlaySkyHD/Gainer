@@ -13,8 +13,10 @@
 /// den Rhythmus-Modus Reihenfolge (`sequence`) mit Plan „als Nächstes“
 /// (`nextPlanId`, `nextSetAtUtc`) und Wochenziel; der Rhythmus verlangt
 /// sie. Version 12 kennt die Pausenvorgaben (`TrainingRestSettings`,
-/// Aufwärm- und normale Pause). Ältere Versionen beantwortet der Server mit
+/// Aufwärm- und normale Pause). Version 13 kennt die Pulsreihe eines
+/// Krafttrainings (`heartRate`) und die Satzzeit (`completedAtUtc`);
+/// Trainings verlangen sie. Ältere Versionen beantwortet der Server mit
 /// `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 12;
+const nativeSyncProtocolVersion = 13;

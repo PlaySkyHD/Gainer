@@ -488,7 +488,13 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<bool> edit(Workout Function(Workout current) change) {
     final current = _workout;
     if (current == null) return Future.value(false);
-    _workout = change(current);
+    // Satzzeiten zentral, damit jeder Weg (Statusfeld, Tippen, Uhr, Vorwerte)
+    // sie gleich setzt und beim Zurücknehmen leert (#804).
+    _workout = stampSetCompletionTimes(
+      current,
+      change(current),
+      repository.nowUtc(),
+    );
     _hasUnsavedChanges = true;
     _dropVanishedPending();
     _notify();
@@ -1009,6 +1015,7 @@ class WorkoutViewModel extends ChangeNotifier {
       await repository.finishWorkout(
         workoutId,
         applyPreviousValues: applyPreviousValues,
+        heartRate: await activeWorkout.heartRateForFinish(workoutId),
       );
     } catch (_) {
       if (!_disposed) {

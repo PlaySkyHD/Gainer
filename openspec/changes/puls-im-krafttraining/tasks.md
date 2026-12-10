@@ -16,17 +16,17 @@
 
 ## 3. App: Domain und Sync
 
-- [ ] 3.1 `Workout.heartRate` (`WorkoutHeartRate`-Wert) und `LoggedSet.completedAtUtc` mit JSON, `copyWith`, Gleichheit; Codec und Klemmung; Modell- und Codec-Tests.
-- [ ] 3.2 `nativeSyncProtocolVersion` 13 mit Protokolltests.
-- [ ] 3.3 Analysefunktionen in der Domain gegen dieselbe Fixture; Test.
-- [ ] 3.4 Satzzeit als Domänenfunktion, zentral in `WorkoutViewModel.edit()` angewandt; Tests für iPhone, Uhr, Zurücknehmen und beendetes Training.
+- [x] 3.1 `Workout.heartRate` (`WorkoutHeartRate`-Wert) und `LoggedSet.completedAtUtc` mit JSON, `copyWith`, Gleichheit; Codec und Klemmung; Modell- und Codec-Tests.
+- [x] 3.2 `nativeSyncProtocolVersion` 13 mit Protokolltests.
+- [x] 3.3 Analysefunktionen in der Domain gegen dieselbe Fixture; Test.
+- [x] 3.4 Satzzeit als Domänenfunktion, zentral in `WorkoutViewModel.edit()` angewandt; Tests für iPhone, Uhr, Zurücknehmen und beendetes Training.
 
 ## 4. App: Aufzeichnung
 
-- [ ] 4.1 Gemeinsamer `HeartRateBuckets`-Kern, `CardioBucketer` darauf umgestellt; bestehende Cardio-Tests grün, neue Tests für den Kern.
-- [ ] 4.2 Schalter in `CardioPreferenceValues` (Standard an) und Cardio-Einstellungen mit Fußtext; Tests für Standard, Speichern und Anzeige.
-- [ ] 4.3 `WorkoutHeartRateRecorder` mit Entwurf in den Sync-Metadaten, Fabrik im `ActiveWorkoutController`, Beenden mit Reihe in `finishWorkout`, Verwerfen, Fortsetzen, Schalterwechsel und gleichzeitige Cardio-Einheit; Tests mit Fake-Plattform.
-- [ ] 4.4 Live-Anzeige über `connectionState`; Widget-Test.
+- [x] 4.1 Gemeinsamer `HeartRateBuckets`-Kern, `CardioBucketer` darauf umgestellt; bestehende Cardio-Tests grün, neue Tests für den Kern.
+- [x] 4.2 Schalter in `CardioPreferences` unter eigenem Metadaten-Schlüssel (Standard an; `CardioPreferenceValues` wächst nicht) und Cardio-Einstellungen mit Fußtext; Tests für Standard, Speichern und Anzeige.
+- [x] 4.3 `WorkoutHeartRateRecorder` mit Entwurf in den Sync-Metadaten, Fabrik im `ActiveWorkoutController`, Beenden mit Reihe in `finishWorkout`, Verwerfen, Fortsetzen, Schalterwechsel und gleichzeitige Cardio-Einheit; Tests mit Fake-Plattform.
+- [x] 4.4 Live-Anzeige über `connectionState`; Widget-Test.
 
 ## 5. App: Auswertung
 

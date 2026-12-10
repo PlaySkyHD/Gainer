@@ -6,27 +6,23 @@ import '../../../data/services/platform/platform_ports.dart';
 
 /// Aktueller Puls im Kopf des laufenden Trainings, etwa „♥ 128 bpm“. Liest
 /// im Vordergrund jede Sekunde den Status der Pulsquelle (Apple Watch oder
-/// Gurt) ohne Messwerte und zeigt den Puls nur, solange die Quelle verbunden
-/// und der Wert höchstens [maxAge] alt ist. Gespeichert wird nichts. Der Stil
-/// kommt vom umgebenden `DefaultTextStyle`.
+/// Gurt) ohne Messwerte und zeigt den Puls, solange die Quelle als verbunden
+/// gilt. Eine Altersgrenze gegen die Messzeit gibt es nicht: Uhrwerte kommen
+/// bis zu 60 s spät an (#803, #804). Gespeichert wird hier nichts; die
+/// Aufzeichnung übernimmt `WorkoutHeartRateRecorder`. Der Stil kommt vom
+/// umgebenden `DefaultTextStyle`.
 class WorkoutHeartRateText extends StatefulWidget {
   const WorkoutHeartRateText({
     required this.platform,
     this.pollInterval = const Duration(seconds: 1),
-    this.maxAge = const Duration(seconds: 10),
-    this.now = _systemNow,
     super.key,
   });
 
   final HeartRatePlatform platform;
   final Duration pollInterval;
-  final Duration maxAge;
-  final DateTime Function() now;
 
   /// Eine Sequenz jenseits aller Werte: Der Status kommt ohne Messwerte.
   static const statusOnly = 1 << 30;
-
-  static DateTime _systemNow() => DateTime.now();
 
   @override
   State<WorkoutHeartRateText> createState() => _WorkoutHeartRateTextState();
@@ -70,15 +66,10 @@ class _WorkoutHeartRateTextState extends State<WorkoutHeartRateText> {
     if (mounted && bpm != _bpm) setState(() => _bpm = bpm);
   }
 
-  int? _currentBpm(HeartRateStatus status) {
-    final at = status.latestAtUtc;
-    if (status.connectionState != HeartRateConnectionState.connected ||
-        at == null ||
-        widget.now().toUtc().difference(at.toUtc()) > widget.maxAge) {
-      return null;
-    }
-    return status.latestBpm;
-  }
+  int? _currentBpm(HeartRateStatus status) =>
+      status.connectionState == HeartRateConnectionState.connected
+      ? status.latestBpm
+      : null;
 
   @override
   Widget build(BuildContext context) {

@@ -57,7 +57,7 @@ Ein aktives Training SHALL im Kopf neben der Laufzeit den aktuellen Puls zeigen,
 
 ### Requirement: Satzzeit beim Abhaken
 
-Wird ein Satz in einem aktiven Training vollständig, ob auf dem iPhone oder von der Uhr, MUST die App den Zeitpunkt als Satzzeit am Satz speichern, unabhängig von der Puls-Aufzeichnung. Wird der Satz wieder unvollständig, MUST die Satzzeit leer werden. Sätze früherer Trainings, in beendeten Trainings erfasste und vom KI-Assistenten angelegte Sätze MUST ohne Satzzeit bleiben; Änderungen durch den Assistenten MUST vorhandene Satzzeiten behalten.
+Wird ein Satz in einem aktiven Training vollständig, ob auf dem iPhone oder von der Uhr, MUST die App den Zeitpunkt als Satzzeit am Satz speichern, unabhängig von der Puls-Aufzeichnung. Wird der Satz wieder unvollständig, MUST die Satzzeit leer werden. Sätze früherer Trainings, in beendeten Trainings erfasste, beim Beenden mit Vorwerten gefüllte und vom KI-Assistenten angelegte Sätze MUST ohne Satzzeit bleiben; Änderungen durch den Assistenten MUST vorhandene Satzzeiten behalten.
 
 #### Scenario: Satz im aktiven Training erfassen
 - **GIVEN** ein aktives Training mit offenem Satz 1 von Bankdrücken

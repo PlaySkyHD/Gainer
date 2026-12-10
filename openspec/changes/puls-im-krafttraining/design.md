@@ -38,7 +38,10 @@ Motivation und Umfang: siehe proposal.md und Issue #804. Für den Ansatz relevan
 
 ### Satzzeit
 
-Eine reine Domänenfunktion stempelt beim Übergang offen → erfasst die aktuelle Zeit (sekundengenau) und leert sie bei erfasst → offen, nur solange das Training aktiv ist. Sie läuft zentral in `WorkoutViewModel.edit()`, über das alle Satzänderungen gehen, auch das Abhaken von der Uhr (`applyPreviousValues`) und „Vorwerte übernehmen“ beim Beenden. Alternative je Aufrufstelle stempeln: zu viele Pfade (Feld, Statusfeld, Uhr, Duplizieren, Satzart).
+Eine reine Domänenfunktion (`stampSetCompletionTimes`) stempelt beim Übergang eines vorhandenen Satzes offen → vollständig die aktuelle Zeit (sekundengenau), solange das Training aktiv ist, und leert sie bei vollständig → offen in jedem Training. Sie läuft zentral in `WorkoutViewModel.edit()`, über das alle Satzänderungen gehen, auch das Abhaken von der Uhr (`applyPreviousValues`). Alternative je Aufrufstelle stempeln: zu viele Pfade (Feld, Statusfeld, Uhr, Duplizieren, Satzart).
+
+- Getippte Werte: Es zählt der Zeitpunkt, zu dem die Werte den Satz vollständig machen, nicht erst der Abschluss der Eingabe aus #816. Die Tastatur kann in der Pause offen bleiben; die Satzzeit läge dann bis zu Minuten hinter dem Satz und Spitze und Start fielen in falsche Fenster. Die Felder markieren beim Fokus ihren Inhalt, eine Korrektur ersetzt ihn also ohne leeren Zwischenstand und behält die Satzzeit.
+- Neu angelegte, schon vollständige Sätze (Aufwärmsätze aus dem Hinweis) und beim Beenden mit Vorwerten gefüllte Sätze bekommen keine Satzzeit: Sie entstehen gleichzeitig und nicht beim Satz, gleiche Zeiten ergäben für alle dieselben Werte.
 
 ### Aufzeichnung
 
@@ -49,6 +52,9 @@ Eine reine Domänenfunktion stempelt beim Übergang offen → erfasst die aktuel
 - Wird ein beendetes Training fortgesetzt, setzt der Recorder seine Buckets aus der gespeicherten Reihe fort; die Lücke bis zur Wiederaufnahme bleibt 0.
 - Verschwindet das aktive Training (Verwerfen, Sync), endet der Recorder und löscht den Entwurf; ein Entwurf ohne aktives Training wird beim Laden verworfen.
 - Schalter aus während des Trainings: Recorder endet, Entwurf weg. Schalter an: neuer Entwurf, Intervalle vor dem Einschalten bleiben 0.
+- Der Schalter liegt in `CardioPreferences` unter eigenem Metadaten-Schlüssel statt in `CardioPreferenceValues`, damit dessen Konstruktor nicht weiter wächst (Sonar S107); ein fehlender oder unlesbarer Wert gilt als an.
+- Ändert der Nutzer den Start eines laufenden Trainings, verschiebt der Entwurf die Reihe beim Beenden um ganze Intervalle (vorn kürzen oder mit 0 auffüllen), damit Index 0 wieder am gespeicherten Start liegt.
+- Monitor-Belegung: Der Recorder startet keine eigene Überwachung, solange die Cardio-Einheit läuft, startet oder ihre Erholung misst (`CardioSessionController.isBusy`).
 - Live-Anzeige: `WorkoutHeartRateText` zeigt den Wert, solange `connectionState == connected`; die 10-s-Grenze gegen die Messzeit entfällt, weil das iPhone Uhrwerte bis 60 s alt annimmt (#803).
 
 ### Auswertung

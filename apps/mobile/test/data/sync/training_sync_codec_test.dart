@@ -120,6 +120,10 @@ void main() {
     expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(11));
   });
 
+  test('Protokoll 13 kennt Pulsreihe und Satzzeit im Training', () {
+    expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(13));
+  });
+
   group('operations', () {
     test('maps workout operations to the sync operation names', () {
       expect(
@@ -258,6 +262,51 @@ void main() {
         '2026-10-17T09:00:00.000Z',
       );
       expect(payload.containsKey('deletedAtUtc'), isFalse);
+    });
+
+    test('save workout sends set times and the clamped heart rate', () {
+      final body = _workoutBody(endedAt: '2026-10-17T09:00:00.000Z');
+      final exercises = body['exercises']! as List<Object?>;
+      final sets =
+          (exercises.single! as Map<String, Object?>)['sets']! as List<Object?>;
+      (sets.last! as Map<String, Object?>)['completedAtUtc'] =
+          '2026-10-17T08:05:30.000Z';
+      body['heartRate'] = {
+        'sampleIntervalSeconds': 90,
+        'heartRateBpm': [0, 98, 300, 24, 148],
+        'sensorName': '  Polar H10  ',
+      };
+      final payload = SyncPayloadCodec.serverPayload(
+        _mutation('workout', LocalMutationOperation.update, _workoutId, body),
+        body,
+        3,
+      ) as Map<String, dynamic>;
+      final workout = payload['workout'] as Map<String, dynamic>;
+      final sent = (workout['exercises'] as List).single['sets'] as List;
+      expect(sent.first, isNot(contains('completedAtUtc')));
+      expect(sent.last['completedAtUtc'], '2026-10-17T08:05:30.000Z');
+      expect(workout['heartRate'], {
+        'sampleIntervalSeconds': 60,
+        'heartRateBpm': [0, 98, 0, 0, 148],
+        'sensorName': 'Polar H10',
+      });
+    });
+
+    test('a workout without series sends no heart rate so the server keeps '
+        'a stored one', () {
+      final body = {
+        ..._workoutBody(endedAt: '2026-10-17T09:00:00.000Z'),
+        'heartRate': null,
+      };
+      final payload = SyncPayloadCodec.serverPayload(
+        _mutation('workout', LocalMutationOperation.update, _workoutId, body),
+        body,
+        3,
+      ) as Map<String, dynamic>;
+      expect(
+        (payload['workout'] as Map<String, dynamic>).containsKey('heartRate'),
+        isFalse,
+      );
     });
 
     test('delete workout sends its id and base version', () {
@@ -712,6 +761,29 @@ void main() {
       expect(workout.exercises.single.sets.last.setId, isNot(_setId));
       expect(workout.exercises.single.sets.first.setId, _setId);
       expect(workout.endedAtUtc, DateTime.utc(2026, 10, 17, 9));
+    });
+
+    test('workout snapshot carries heart rate and set times', () {
+      final body = _workoutBody(endedAt: '2026-10-17T09:00:00.000Z');
+      final exercises = body['exercises']! as List<Object?>;
+      final sets =
+          (exercises.single! as Map<String, Object?>)['sets']! as List<Object?>;
+      (sets.first! as Map<String, Object?>)['completedAtUtc'] =
+          '2026-10-17T08:02:10Z';
+      body['heartRate'] = {
+        'sampleIntervalSeconds': 5,
+        'heartRateBpm': [0, 98, 148],
+        'sensorName': null,
+      };
+      final snapshot = SyncPayloadCodec.normalizeSnapshot('Workout', body);
+      final workout = Workout.fromJson(snapshot! as Map<String, Object?>);
+      expect(workout.heartRate!.heartRateBpm, [0, 98, 148]);
+      expect(workout.heartRate!.sampleIntervalSeconds, 5);
+      expect(workout.heartRate!.sensorName, isNull);
+      final logged = workout.exercises.single.sets;
+      expect(logged.first.completedAtUtc, DateTime.utc(2026, 10, 17, 8, 2, 10));
+      expect(logged.last.completedAtUtc, isNull);
+      expect(Workout.fromJson(workout.toJson()), workout);
     });
 
     test('unknown set type reads as a normal set', () {

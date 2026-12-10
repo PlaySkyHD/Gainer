@@ -1,6 +1,7 @@
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../models/local/local_mutation.dart';
 import 'local_conflict_recovery.dart'
@@ -435,10 +436,17 @@ class SyncPayloadCodec {
                 'repetitions': set['repetitions'],
                 'rir': set['rir'],
                 'notes': set['notes'],
+                'completedAtUtc': set['completedAtUtc'],
               }),
             ),
           }),
         ),
+        // Ohne Reihe fehlt das Feld, und der Server behält eine gespeicherte
+        // Reihe (#804). Geklemmt wie Cardio, damit der Server nie ablehnt.
+        if (body['heartRate'] != null)
+          'heartRate': WorkoutHeartRate.fromJson(_mapValue(body['heartRate']))
+              .sanitized()
+              .toJson(),
         // Bodies einer älteren App-Version kennen den Block nicht. Ohne Feld
         // lässt der Server gespeicherte Einträge unverändert; eine leere Liste
         // würde sie löschen.

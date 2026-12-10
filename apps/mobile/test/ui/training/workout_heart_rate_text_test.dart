@@ -18,9 +18,7 @@ void main() {
   Future<void> pump(WidgetTester tester) async {
     await tester.pumpWidget(
       CupertinoApp(
-        home: Center(
-          child: WorkoutHeartRateText(platform: platform, now: () => now),
-        ),
+        home: Center(child: WorkoutHeartRateText(platform: platform)),
       ),
     );
     await tester.pump();
@@ -59,8 +57,19 @@ void main() {
     expect(find.byKey(row), findsNothing);
   });
 
-  testWidgets('ein älterer Wert als 10 s wird nicht gezeigt', (tester) async {
-    platform.latestAt = now.subtract(const Duration(seconds: 11));
+  testWidgets('solange die Quelle verbunden ist, zählt das Alter des Werts '
+      'nicht', (tester) async {
+    // Uhrwerte kommen bis zu 60 s spät an (#803); die Anzeige bleibt.
+    platform.latestAt = now.subtract(const Duration(seconds: 45));
+    await pump(tester);
+
+    expect(find.text('128 bpm'), findsOneWidget);
+  });
+
+  testWidgets('verbunden, aber noch ohne Wert zeigt sie nichts', (
+    tester,
+  ) async {
+    platform.latestBpm = null;
     await pump(tester);
 
     expect(find.byKey(row), findsNothing);

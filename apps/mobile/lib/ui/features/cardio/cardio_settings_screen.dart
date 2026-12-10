@@ -75,6 +75,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     _preferences.read().then((values) {
       if (mounted) setState(() => _fill(values));
     });
+    _preferences.readStrengthHeartRate().ignore();
   }
 
   void _fill(CardioPreferenceValues values) {
@@ -91,9 +92,11 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
   /// Fehlerbestätigung es, statt den Schalter still zurückspringen zu lassen.
   Future<void> _update(
     CardioPreferenceValues Function(CardioPreferenceValues current) change,
-  ) async {
+  ) => _save(() => _preferences.update(change));
+
+  Future<void> _save(Future<void> Function() write) async {
     try {
-      await _preferences.update(change);
+      await write();
     } on Object {
       if (!mounted) return;
       await showGainerConfirmation(
@@ -126,6 +129,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _heartSection(values),
+        const SizedBox(height: GainerSpacing.l),
+        _strengthHeartRateSection(),
         if (widget.feature case final feature? when feature.body != null) ...[
           const SizedBox(height: GainerSpacing.l),
           GainerGroupedSection(
@@ -263,6 +268,29 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           onTap: personalData == null
               ? null
               : () => openPersonalData(context, personalData),
+        ),
+      ],
+    );
+  }
+
+  /// „Puls im Krafttraining aufzeichnen“ (#804), je Konto auf dem Gerät.
+  Widget _strengthHeartRateSection() {
+    return GainerGroupedSection(
+      footer:
+          'Aus: Der Puls erscheint weiter live im Trainingskopf, gespeichert '
+          'wird nichts, und Satzzeiten bleiben erhalten.',
+      children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: _preferences.recordsStrengthHeartRate,
+          builder: (context, enabled, _) => GainerListRow(
+            title: 'Puls im Krafttraining aufzeichnen',
+            trailing: GainerSwitch(
+              key: const ValueKey('cardio-settings-strength-heart-rate'),
+              value: enabled,
+              onChanged: (value) =>
+                  _save(() => _preferences.writeStrengthHeartRate(value)),
+            ),
+          ),
         ),
       ],
     );
