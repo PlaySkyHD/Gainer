@@ -1,14 +1,10 @@
 import 'dart:typed_data';
 
 /// Lesender Zugriff auf Tagesaktivität und Workouts in Apple Health für den
-/// automatischen Import. Getrennt von `HealthPlatform` (Check-in), mit eigener
-/// Berechtigungsanfrage. Schreibt nichts nach Apple Health.
+/// automatischen Import. Getrennt von `HealthPlatform` (Check-in); das
+/// Leserecht kommt aus der gemeinsamen Anfrage (`HealthAuthorization`).
+/// Schreibt nichts nach Apple Health.
 abstract interface class HealthActivityPlatform {
-  /// Zeigt den Systemdialog für die Lesetypen des Imports; HealthKit fragt nur
-  /// noch nicht entschiedene Typen. false, wenn Apple Health fehlt. Das
-  /// Ergebnis verrät nicht, ob Lesen erlaubt wurde.
-  Future<bool> requestAuthorization();
-
   /// Ein Eintrag je lokalem Tag von [fromUtc] bis höchstens jetzt.
   Future<List<HealthActivityDaySample>> readDailyActivity({
     required DateTime fromUtc,

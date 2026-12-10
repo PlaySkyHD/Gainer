@@ -7,9 +7,6 @@ import 'package:gainer_mobile/data/services/platform/health_activity_platform.da
 /// Apple Health für den Import ohne Gerät: feste Tage und Workouts, ein
 /// einfacher Anker (Anzahl gelieferter Workouts) und Aufrufprotokoll.
 class FakeHealthActivityPlatform implements HealthActivityPlatform {
-  bool available = true;
-  int authorizationRequests = 0;
-  Object? authorizationError;
   Object? dailyError;
   Object? workoutsError;
 
@@ -24,13 +21,6 @@ class FakeHealthActivityPlatform implements HealthActivityPlatform {
 
   /// Hält `readWorkouts` an, bis der Test sie freigibt.
   Completer<void>? workoutGate;
-
-  @override
-  Future<bool> requestAuthorization() async {
-    authorizationRequests++;
-    if (authorizationError case final error?) throw error;
-    return available;
-  }
 
   @override
   Future<List<HealthActivityDaySample>> readDailyActivity({

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_body_composition_sync.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 
@@ -16,6 +17,7 @@ void main() {
   ) => HealthBodyCompositionSync(
     health: CheckInHealthCoordinator(
       platform: health,
+      authorization: HealthAuthorization(platform: health),
       accountId: 'acc',
       clock: () => harness.training.now.toLocal(),
     ),
@@ -59,7 +61,7 @@ void main() {
       expect(checkInValue('23 %'), findsOneWidget);
       expect(checkInValue('Fettfreie Masse'), findsOneWidget);
       expect(checkInValue('62,8 kg'), findsOneWidget);
-      expect(health.checkInAuthorizations, 0);
+      expect(health.healthAuthorizationRequests, 0);
       expect(tester.takeException(), isNull);
     });
   }

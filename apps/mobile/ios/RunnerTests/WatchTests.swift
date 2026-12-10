@@ -282,3 +282,16 @@ final class WatchHeartRateSourceTests: XCTestCase {
     )
   }
 }
+
+/// Die Watch-App fragt auf der Uhr dieselben Typen wie bisher, aus derselben Vertragsdatei.
+final class WatchHealthTypesTests: XCTestCase {
+  func testWatchRequestsWorkoutWriteAndHeartRateRead() {
+    XCTAssertEqual(GainerHealthTypes.watchShare, [HKObjectType.workoutType()])
+    XCTAssertEqual(GainerHealthTypes.watchRead, [HKQuantityType(.heartRate)])
+  }
+
+  func testWatchTypesAreAlsoPartOfThePhoneRequest() {
+    XCTAssertTrue(GainerHealthTypes.watchShare.isSubset(of: GainerHealthTypes.phoneShare))
+    XCTAssertTrue(GainerHealthTypes.watchRead.isSubset(of: GainerHealthTypes.phoneRead))
+  }
+}

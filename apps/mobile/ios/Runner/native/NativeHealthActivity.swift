@@ -3,7 +3,7 @@ import HealthKit
 
 /// Liest Tagesaktivität (Schritte, aktive Energie) und Workouts aus Apple Health für den
 /// automatischen Import. Nur Lesen: Diese Klasse schreibt nichts nach Apple Health und fragt
-/// keine Schreibrechte an. Eigene Berechtigungsanfrage, getrennt vom Check-in.
+/// nichts an; das Leserecht kommt aus der gemeinsamen Anfrage (`GainerHealthTypes.phoneRead`).
 final class NativeHealthActivity: HealthActivityApi {
   /// Höchstens so viele Pulswerte je Workout (eine Probe je Sekunde über 24 h).
   static let maxHeartRateSamples = 86_400
@@ -20,35 +20,6 @@ final class NativeHealthActivity: HealthActivityApi {
   init(store: HKHealthStore = HKHealthStore(), now: @escaping () -> Date = Date.init) {
     self.store = store
     self.now = now
-  }
-
-  /// Lesetypen des Imports. Distanztypen für Rudern und Skilanglauf gibt es erst ab iOS 18; das
-  /// Deployment-Ziel ist iOS 17, deshalb fehlen sie (die Distanz kommt dann aus dem Workout).
-  static func readTypes() -> Set<HKObjectType> {
-    var types: Set<HKObjectType> = [HKObjectType.workoutType()]
-    let identifiers: [HKQuantityTypeIdentifier] = [
-      .stepCount,
-      .activeEnergyBurned,
-      .heartRate,
-      .distanceWalkingRunning,
-      .distanceCycling,
-    ]
-    for identifier in identifiers {
-      if let type = HKObjectType.quantityType(forIdentifier: identifier) {
-        types.insert(type)
-      }
-    }
-    return types
-  }
-
-  func requestActivityImportAuthorization() async throws -> Bool {
-    guard HKHealthStore.isHealthDataAvailable() else { return false }
-    do {
-      try await store.requestAuthorization(toShare: [], read: Self.readTypes())
-    } catch {
-      throw NativeHealthActivity.failure("health_authorization_failed", "Apple Health could not show the request.")
-    }
-    return true
   }
 
   func readDailyActivity(

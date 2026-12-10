@@ -3,7 +3,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../services/platform/platform_ports.dart';
 import '../body/body_repository.dart';
 import '../sync/local_sync_store.dart';
-import 'health_activity_importer.dart' show HealthImportAuthorizationFlag;
+import 'health_authorization.dart';
 import 'health_export_ledger.dart';
 
 enum HealthImportReviewStatus { imported, duplicate, dayConflict, skipped }
@@ -62,13 +62,13 @@ class HealthReviewCoordinator {
     required this.platform,
     required this.accountId,
     required this.currentSessionIdentity,
-    this.weightReadRequested,
+    required this.authorization,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
-  /// Merkt die Anfrage des Gewicht-Lesezugriffs; danach darf
-  /// `HealthWeightSync` automatisch übernehmen.
-  final HealthImportAuthorizationFlag? weightReadRequested;
+  /// Die gemeinsame Health-Anfrage für Gewichtsimport und Workout-Export; sie
+  /// schaltet auch die automatische Gewichtsübernahme frei.
+  final HealthAuthorization authorization;
 
   final LocalSyncStore store;
   final BodyRepository bodyRepository;
@@ -86,8 +86,8 @@ class HealthReviewCoordinator {
     return result;
   }
 
-  /// Requests permission only as a result of the caller's explicit import action.
-  /// The result means that the system request sheet finished, not that access was granted.
+  /// Stellt die gemeinsame Health-Anfrage nur nach der ausdrücklichen
+  /// Importaktion des Aufrufers. Ihr Ende heißt nicht, dass Lesen erlaubt ist.
   Future<HealthWeightReview?> prepareWeightReview({
     required String fromLocalDate,
     required String toLocalDate,
@@ -99,12 +99,7 @@ class HealthReviewCoordinator {
     if (!available) {
       throw StateError('Apple Health ist auf diesem Gerät nicht verfügbar.');
     }
-    await platform.requestBodyMassReadAuthorization();
-    try {
-      await weightReadRequested?.markRequested();
-    } on Object {
-      // Ohne Merker bleibt nur die automatische Übernahme aus.
-    }
+    await authorization.request();
     _requireActiveSession(session);
     final from = _localMidnight(fromLocalDate).toUtc();
     final dayEnd = _localMidnight(_addDays(toLocalDate, 1)).toUtc();
@@ -293,7 +288,7 @@ class HealthReviewCoordinator {
       throw StateError('Apple Health ist auf diesem Gerät nicht verfügbar.');
     }
     if (requestAuthorization) {
-      await platform.requestWorkoutWriteAuthorization();
+      await authorization.request();
       _requireActiveSession(session);
     }
     final request = CompletedWorkoutHealthExport(

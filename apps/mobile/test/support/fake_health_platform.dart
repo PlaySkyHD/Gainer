@@ -1,5 +1,4 @@
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
-import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 
 /// Konfigurierbarer Health-Fake; Tests überschreiben nur, was sie brauchen.
@@ -20,14 +19,22 @@ class FakeHealthPlatform implements HealthPlatform {
   int? Function(DateTime fromUtc)? stepsFor;
   HealthSleepWindow? sleep;
 
+  /// Ob die gemeinsame Health-Anfrage noch etwas fragen würde; die Anfrage
+  /// setzt es zurück.
+  bool authorizationPending = true;
+
+  /// Hält die gemeinsame Anfrage zurück, bis das Future abgeschlossen ist.
+  Future<void>? healthAuthorizationGate;
+
   /// Wirft beim jeweiligen Aufruf, wenn gesetzt.
-  Object? checkInAuthorizationError;
+  Object? healthAuthorizationError;
   Object? readError;
   Object? writeError;
 
   HealthWriteStatus writeResult = HealthWriteStatus.saved;
-  int checkInAuthorizations = 0;
-  int bodyMassReadAuthorizations = 0;
+
+  /// Wie oft die gemeinsame Anfrage einen Dialog gezeigt hätte.
+  int healthAuthorizationRequests = 0;
 
   /// Hält die Gewichts-Antwort zurück, bis das Future abgeschlossen ist.
   Future<void>? bodyMassGate;
@@ -44,10 +51,15 @@ class FakeHealthPlatform implements HealthPlatform {
   Future<bool> isAvailable() async => available;
 
   @override
-  Future<PlatformAuthorizationRequestResult>
-  requestBodyMassReadAuthorization() async {
-    bodyMassReadAuthorizations++;
-    return PlatformAuthorizationRequestResult.requestCompleted;
+  Future<bool> healthAuthorizationPending() async =>
+      available && authorizationPending;
+
+  @override
+  Future<void> requestHealthAuthorization() async {
+    healthAuthorizationRequests++;
+    await healthAuthorizationGate;
+    if (healthAuthorizationError != null) throw healthAuthorizationError!;
+    authorizationPending = false;
   }
 
   @override
@@ -80,14 +92,6 @@ class FakeHealthPlatform implements HealthPlatform {
     await bodyCompositionGate;
     if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
     return leanBodyMass;
-  }
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestCheckInAuthorization() async {
-    checkInAuthorizations++;
-    if (checkInAuthorizationError != null) throw checkInAuthorizationError!;
-    return PlatformAuthorizationRequestResult.requestCompleted;
   }
 
   @override
@@ -161,11 +165,6 @@ class FakeHealthPlatform implements HealthPlatform {
     sleepWrites.add((bed: bedtimeUtc, wake: wakeUtc, id: syncIdentifier));
     return writeResult;
   }
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestWorkoutWriteAuthorization() async =>
-      PlatformAuthorizationRequestResult.requestCompleted;
 
   @override
   Future<WorkoutExportReceipt> exportCompletedWorkout(

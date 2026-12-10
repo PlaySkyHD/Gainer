@@ -61,7 +61,8 @@ class InstallationHealthWorkoutAutoExportSetting
 ///
 /// Automatische Läufe fragen nie nach Berechtigungen und tun ohne
 /// Schreibrecht oder mit ausgeschaltetem Schalter nichts. Nur
-/// [afterUserFinished] fragt, einmal, solange das Recht unbestimmt ist.
+/// [afterUserFinished] stellt die gemeinsame Health-Anfrage, solange sie noch
+/// etwas fragen würde.
 class HealthWorkoutAutoExporter {
   HealthWorkoutAutoExporter({
     required this.platform,
@@ -98,7 +99,6 @@ class HealthWorkoutAutoExporter {
 
   Future<void>? _running;
   bool _again = false;
-  Future<void>? _requesting;
   AppLifecycleListener? _lifecycle;
   bool _activated = false;
   bool _disposed = false;
@@ -136,9 +136,9 @@ class HealthWorkoutAutoExporter {
   }
 
   /// Nach dem Beenden eines Trainings oder einer Cardio-Einheit (Nutzeraktion):
-  /// Ist das Workout-Schreibrecht oder eines für Puls, Distanz und Energie noch
-  /// unbestimmt, fragt Gainer einmal mit einem Systemdialog, danach gleicht es
-  /// ab. Ein schon über den Krafttraining-Export erlaubtes Workout reicht nicht,
+  /// Würde die gemeinsame Health-Anfrage noch etwas fragen, etwa das
+  /// Workout-Schreibrecht oder Puls, Distanz und Energie, stellt Gainer sie
+  /// einmal, danach gleicht es ab. Ein schon erlaubtes Workout reicht nicht,
   /// sonst landete Cardio dauerhaft ohne Puls in Apple Health. Wirft nie.
   Future<void> afterUserFinished() async {
     if (!_canRun) return;
@@ -163,21 +163,13 @@ class HealthWorkoutAutoExporter {
     }
   }
 
-  /// Zwei schnell beendete Einheiten teilen sich einen Dialog. Ein verweigertes
-  /// Workout fragt nicht nach seinen Proben.
-  Future<void> _requestIfUndetermined() {
-    final pending = _requesting;
-    if (pending != null) return pending;
-    final next = () async {
-      final access = await platform.workoutWriteAccess();
-      if (access == HealthWorkoutWriteAccess.denied || !_canRun) return;
-      if (!await platform.workoutSyncAuthorizationPending() || !_canRun) return;
-      await platform.requestWorkoutSyncAuthorization();
-    }();
-    _requesting = next;
-    return next.whenComplete(() {
-      if (identical(_requesting, next)) _requesting = null;
-    });
+  /// Die gemeinsame Health-Anfrage des Kontos, über den Krafttraining-Export.
+  /// Zwei schnell beendete Einheiten teilen sich eine Anfrage; das laufende
+  /// Future hält sie. Ein verweigertes Workout fragt nicht.
+  Future<void> _requestIfUndetermined() async {
+    final access = await platform.workoutWriteAccess();
+    if (access == HealthWorkoutWriteAccess.denied || !_canRun) return;
+    await workouts.authorization.request();
   }
 
   Future<void> _loop() async {
@@ -211,7 +203,7 @@ class HealthWorkoutAutoExporter {
 
   /// Cardio wartet, solange Puls, Distanz oder Energie unbestimmt sind: ein
   /// Export davor ließe den Puls fehlen, gälte aber als gesichert. Der Lauf
-  /// nach dem Dialog in [afterUserFinished] holt die Einheit nach.
+  /// nach der Anfrage in [afterUserFinished] holt die Einheit nach.
   Future<bool> _cardioRightsSettled() async =>
       !await platform.workoutSyncAuthorizationPending();
 

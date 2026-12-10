@@ -13,25 +13,13 @@ final class NativeHeartRateVariability {
     self.store = store ?? HKHealthStore()
   }
 
-  private static var sdnnType: HKQuantityType? {
-    HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN)
-  }
-
-  func requestAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    guard HKHealthStore.isHealthDataAvailable(), let type = Self.sdnnType else {
-      throw Self.unavailable
-    }
-    try await store.requestAuthorization(toShare: [], read: [type])
-    return .requestCompleted
-  }
-
   /// Jüngster SDNN-Wert aller Quellen, der zwischen [since] und [now] endete.
   /// Nil ohne Wert, ohne Leseerlaubnis (HealthKit verrät das nicht) oder außerhalb
   /// des plausiblen Bereichs.
   func latest(since: Date, now: Date = Date()) async throws -> PlatformHeartRateVariability? {
-    guard HKHealthStore.isHealthDataAvailable(), let type = Self.sdnnType else {
-      throw Self.unavailable
-    }
+    guard HKHealthStore.isHealthDataAvailable() else { throw Self.unavailable }
+    // Leserecht kommt aus der gemeinsamen Anfrage (`GainerHealthTypes.phoneRead`).
+    let type = GainerHealthTypes.heartRateVariability
     // HealthKit lehnt Zeiträume ab, die in der Zukunft enden.
     guard since < now else { return nil }
     let predicate = HKQuery.predicateForSamples(withStart: since, end: now, options: [])

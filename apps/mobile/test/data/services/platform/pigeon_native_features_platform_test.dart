@@ -17,17 +17,13 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
   final List<String> cancelled = [];
   bool permissionGranted = false;
   bool healthAvailable = true;
-  PlatformAuthorizationRequestResult healthRequestCompleted =
-      PlatformAuthorizationRequestResult.requestCompleted;
-  PlatformAuthorizationRequestResult workoutRequestCompleted =
-      PlatformAuthorizationRequestResult.requestCompleted;
+  bool authorizationPending = true;
+  int healthAuthorizationRequests = 0;
   PlatformWorkoutWriteAccess workoutAccess =
       PlatformWorkoutWriteAccess.notDetermined;
-  int cardioWriteRequests = 0;
   bool syncAuthorizationPending = false;
   final List<String> deletedWorkouts = [];
   List<PlatformBodyMassSample> bodyMassSamples = [];
-  int checkInRequests = 0;
   int? stepCount = 8432;
   PlatformSleepWindow? sleepWindow;
   PlatformHealthWriteStatus writeStatus = PlatformHealthWriteStatus.saved;
@@ -86,7 +82,13 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
 
   @override
   Future<PlatformAuthorizationRequestResult>
-  requestBodyMassReadAuthorization() async => healthRequestCompleted;
+  requestHealthAuthorization() async {
+    healthAuthorizationRequests++;
+    return PlatformAuthorizationRequestResult.requestCompleted;
+  }
+
+  @override
+  Future<bool> healthAuthorizationPending() async => authorizationPending;
 
   @override
   Future<List<PlatformBodyMassSample>> readBodyMassSamples(
@@ -108,13 +110,6 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
     int fromUtcEpochMilliseconds,
     int toUtcEpochMilliseconds,
   ) async => leanBodyMassSamples;
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestCheckInAuthorization() async {
-    checkInRequests++;
-    return PlatformAuthorizationRequestResult.requestCompleted;
-  }
 
   @override
   Future<int?> readStepCount(
@@ -160,23 +155,12 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
   }
 
   @override
-  Future<PlatformAuthorizationRequestResult>
-  requestWorkoutWriteAuthorization() async => workoutRequestCompleted;
-
-  @override
   Future<PlatformWorkoutWriteAccess> workoutWriteAccess() async =>
       workoutAccess;
 
   @override
   Future<bool> workoutSyncAuthorizationPending() async =>
       syncAuthorizationPending;
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestCardioWriteAuthorization() async {
-    cardioWriteRequests++;
-    return PlatformAuthorizationRequestResult.requestCompleted;
-  }
 
   @override
   Future<bool> deleteExportedWorkout(String syncIdentifier) async {
@@ -392,14 +376,11 @@ void main() {
       );
 
       expect(await platform.isAvailable(), isTrue);
-      expect(
-        await platform.requestBodyMassReadAuthorization(),
-        PlatformAuthorizationRequestResult.requestCompleted,
-      );
-      expect(
-        await platform.requestWorkoutWriteAuthorization(),
-        PlatformAuthorizationRequestResult.requestCompleted,
-      );
+      expect(await platform.healthAuthorizationPending(), isTrue);
+      await platform.requestHealthAuthorization();
+      expect(api.healthAuthorizationRequests, 1);
+      api.authorizationPending = false;
+      expect(await platform.healthAuthorizationPending(), isFalse);
       final samples = await platform.readBodyMassSamples(
         fromUtc: DateTime.utc(2026, 10, 1),
         toUtc: DateTime.utc(2026, 10, 12),
@@ -476,11 +457,6 @@ void main() {
       );
     final platform = PigeonNativeFeaturesPlatform(api: api);
 
-    expect(
-      await platform.requestCheckInAuthorization(),
-      PlatformAuthorizationRequestResult.requestCompleted,
-    );
-    expect(api.checkInRequests, 1);
     expect(
       await platform.readStepCount(
         fromUtc: DateTime.utc(2026, 10, 12),
@@ -644,8 +620,6 @@ void main() {
       api.syncAuthorizationPending = pending;
       expect(await platform.workoutSyncAuthorizationPending(), pending);
     }
-    await platform.requestWorkoutSyncAuthorization();
-    expect(api.cardioWriteRequests, 1);
     expect(
       await platform.deleteExportedWorkout('gainer.cardio.v1.abc'),
       isTrue,

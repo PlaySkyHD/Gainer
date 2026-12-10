@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../../data/repositories/health/health_authorization.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
@@ -15,6 +16,14 @@ import '../../../ui/features/training/rest_timer_controller.dart';
 import '../../../ui/features/training/workout_view_model.dart';
 import '../platform/platform_ports.dart';
 import '../platform/watch_platform.dart';
+
+/// Wege in die App, die ein Befehl der Uhr öffnet: die Live-Ansicht der
+/// Cardio-Einheit (Rückfrage bei kurzer Einheit) und das Training
+/// (Fehlwerte-Dialog beim Beenden).
+typedef WatchAppNavigation = ({
+  void Function()? cardio,
+  void Function(String workoutId)? workout,
+});
 
 /// Spiegelt die laufende Einheit des Kontos auf der Apple Watch und führt die
 /// Befehle der Uhr aus.
@@ -35,10 +44,10 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     required this.activeWorkout,
     required this.training,
     required this.heartRate,
+    required this.authorization,
     required this.readZones,
     required this.isSessionActive,
-    this.openCardio,
-    this.openWorkout,
+    this.open = (cardio: null, workout: null),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -54,15 +63,15 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
   final TrainingLogRepository training;
   final HeartRatePlatform heartRate;
 
+  /// Die gemeinsame Health-Anfrage beim Start der Ruhemessung (HRV lesen).
+  final HealthAuthorization authorization;
+
   /// Pulszonen 1–5 aus den Cardio-Einstellungen.
   final Future<List<CardioZone>> Function() readZones;
   final bool Function() isSessionActive;
 
-  /// Öffnet die Live-Ansicht der Cardio-Einheit (Rückfrage bei kurzer Einheit).
-  final void Function()? openCardio;
-
-  /// Öffnet das Training (Fehlwerte-Dialog beim Beenden).
-  final void Function(String workoutId)? openWorkout;
+  /// Öffnet Cardio-Einheit oder Training in der App.
+  final WatchAppNavigation open;
   final DateTime Function() _clock;
 
   bool _activated = false;
@@ -428,7 +437,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
   Future<void> _end(String sessionId) async {
     if (cardio.active?.sessionId == sessionId) {
       final result = await cardio.endFromWatch(sessionId);
-      if (result == CardioWatchEndResult.askOnPhone) openCardio?.call();
+      if (result == CardioWatchEndResult.askOnPhone) open.cardio?.call();
       return;
     }
     final workout = activeWorkout.active;
@@ -444,7 +453,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     if (activeWorkout.screenFor(sessionId) != null ||
         missingValueSets(workout).isNotEmpty) {
       activeWorkout.requestFinish(sessionId);
-      openWorkout?.call(sessionId);
+      open.workout?.call(sessionId);
       return;
     }
     await _withViewModel(sessionId, (model) => model.requestFinish());
@@ -499,7 +508,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
   @override
   Future<void> beginMeasurement(String sessionId) async {
     try {
-      await platform.requestHeartRateVariabilityAuthorization();
+      await authorization.request();
     } on Object {
       // Ohne Berechtigung fehlt nur die HRV; der Ruhepuls zählt weiter.
     }

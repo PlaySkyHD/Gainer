@@ -48,6 +48,7 @@
 		F10000000000000000000099 /* NativeWebAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000009A /* NativeWebAuthentication.swift */; };
 		F10000000000000000000085 /* CardioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000075 /* CardioTests.swift */; };
 		F40000000000000000000101 /* GainerWatchContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000001 /* GainerWatchContracts.swift */; };
+		F40000000000000000000111 /* GainerHealthTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000011 /* GainerHealthTypes.swift */; };
 		F40000000000000000000102 /* NativeWatchConnectivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000002 /* NativeWatchConnectivity.swift */; };
 		F40000000000000000000103 /* NativeHeartRateVariability.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000003 /* NativeHeartRateVariability.swift */; };
 		F40000000000000000000104 /* GainerMobilePlatform+Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000004 /* GainerMobilePlatform+Watch.swift */; };
@@ -57,6 +58,7 @@
 		F40000000000000000000108 /* WatchPhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000008 /* WatchPhoneLink.swift */; };
 		F40000000000000000000109 /* WatchViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000009 /* WatchViews.swift */; };
 		F4000000000000000000010A /* GainerWatchContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000001 /* GainerWatchContracts.swift */; };
+		F40000000000000000000112 /* GainerHealthTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000011 /* GainerHealthTypes.swift */; };
 		F4000000000000000000010B /* Assets.xcassets in GainerWatch Resources */ = {isa = PBXBuildFile; fileRef = F4000000000000000000000A /* GainerWatch Assets.xcassets */; };
 		F4000000000000000000010C /* PrivacyInfo.xcprivacy in GainerWatch Resources */ = {isa = PBXBuildFile; fileRef = F4000000000000000000000D /* GainerWatch PrivacyInfo.xcprivacy */; };
 		F4000000000000000000010D /* GainerWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = F4000000000000000000000E /* GainerWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -173,6 +175,7 @@
 		F1000000000000000000009A /* NativeWebAuthentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeWebAuthentication.swift; sourceTree = "<group>"; };
 		F10000000000000000000075 /* CardioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioTests.swift; sourceTree = "<group>"; };
 		F40000000000000000000001 /* GainerWatchContracts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerWatchContracts.swift; sourceTree = "<group>"; };
+		F40000000000000000000011 /* GainerHealthTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerHealthTypes.swift; sourceTree = "<group>"; };
 		F40000000000000000000002 /* NativeWatchConnectivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeWatchConnectivity.swift; sourceTree = "<group>"; };
 		F40000000000000000000003 /* NativeHeartRateVariability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeHeartRateVariability.swift; sourceTree = "<group>"; };
 		F40000000000000000000004 /* GainerMobilePlatform+Watch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GainerMobilePlatform+Watch.swift"; sourceTree = "<group>"; };
@@ -310,6 +313,7 @@
 			children = (
 				F10000000000000000000025 /* GainerWidgetContracts.swift */,
 				F40000000000000000000001 /* GainerWatchContracts.swift */,
+				F40000000000000000000011 /* GainerHealthTypes.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -576,6 +580,7 @@
 				F10000000000000000000014 /* GainerAppShortcuts.swift in Sources */,
 				F10000000000000000000015 /* GainerWidgetContracts.swift in Sources */,
 				F40000000000000000000101 /* GainerWatchContracts.swift in Sources */,
+				F40000000000000000000111 /* GainerHealthTypes.swift in Sources */,
 				F40000000000000000000102 /* NativeWatchConnectivity.swift in Sources */,
 				F40000000000000000000103 /* NativeHeartRateVariability.swift in Sources */,
 				F40000000000000000000104 /* GainerMobilePlatform+Watch.swift in Sources */,
@@ -617,6 +622,7 @@
 				F40000000000000000000108 /* WatchPhoneLink.swift in Sources */,
 				F40000000000000000000109 /* WatchViews.swift in Sources */,
 				F4000000000000000000010A /* GainerWatchContracts.swift in Sources */,
+				F40000000000000000000112 /* GainerHealthTypes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
