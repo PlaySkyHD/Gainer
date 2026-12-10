@@ -79,6 +79,7 @@ public static class GainerConnectorExtensions
             .WithTools<GainerFoodTools>(ToolJson)
             .WithTools<GainerNutritionWriteTools>(ToolJson)
             .WithTools<GainerNutritionLibraryWriteTools>(ToolJson)
+            .WithTools<GainerSavedFoodWriteTools>(ToolJson)
             .WithTools<GainerBodyWriteTools>(ToolJson)
             .WithTools<GainerTrainingPlanWriteTools>(ToolJson)
             .WithTools<GainerScheduleWriteTools>(ToolJson)

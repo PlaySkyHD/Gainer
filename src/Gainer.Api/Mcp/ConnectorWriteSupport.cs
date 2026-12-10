@@ -35,6 +35,9 @@ public enum WriteStatus
 
     /// <summary>The same call was saved less than two minutes ago and was not saved again.</summary>
     AlreadyDone,
+
+    /// <summary>The barcode is already saved as an active saved food; its id is in the result, nothing was added.</summary>
+    AlreadySaved,
 }
 
 /// <summary>Result of a write tool: status, a German summary for the user, the token to confirm and the saved data.</summary>
@@ -352,15 +355,28 @@ internal static class McpWrites
         catch (Exception exception) when (exception is NutritionDayConflictException or NutritionDayTemplateConflictException
             or ReusableMealConflictException or NutritionTargetScheduleConflictException or WaterIntakeConflictException
             or WaterIntakeDayExistsException or DailyCheckInConflictException or BodyGoalConflictException
-            or UserProfileConflictException or TrainingRestSettingsConflictException)
+            or UserProfileConflictException or TrainingRestSettingsConflictException or SavedFoodConflictException)
         {
             throw new McpException("The data changed at the same moment, for example on the phone. Read it again and retry.");
         }
         catch (Exception exception) when (exception is NutritionDayNotFoundException or NutritionDayTemplateNotFoundException
             or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or WaterIntakeNotFoundException
-            or DailyCheckInNotFoundException or UserProfileNotFoundException or TrainingRestSettingsNotFoundException)
+            or DailyCheckInNotFoundException or UserProfileNotFoundException or TrainingRestSettingsNotFoundException
+            or SavedFoodNotFoundException)
         {
             throw new McpException("Not found.");
+        }
+        catch (SavedFoodBarcodeTakenException exception)
+        {
+            // The other food is the user's own; naming it lets the assistant offer to archive it or drop the barcode.
+            throw new McpException(
+                $"Barcode {exception.Barcode} already belongs to the active saved food „{exception.SavedFoodName}“ " +
+                $"(savedFoodId {exception.SavedFoodId}). Archive that food or remove the barcode first.");
+        }
+        catch (SavedFoodLimitReachedException)
+        {
+            throw new McpException(
+                $"The user already has {NutritionLimits.MaxSavedFoods} active saved foods. Archive one first.");
         }
         catch (StravaIntegrationException)
         {

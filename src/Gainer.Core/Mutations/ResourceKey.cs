@@ -54,4 +54,5 @@ public enum ResourceKind
 
     /// <summary>The rest timer presets for warm-up and normal sets, one per user (sync protocol 12).</summary>
     TrainingRestSettings = 17,
+    SavedFood = 18,
 }

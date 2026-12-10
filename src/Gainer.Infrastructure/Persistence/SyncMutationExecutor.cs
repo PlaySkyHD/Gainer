@@ -345,6 +345,41 @@ public sealed class SyncMutationExecutor(
                     return Result(collector, snapshot);
                 }
             default:
+                return await ExecuteFurtherAsync(mutationId, content, collector, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Operations beyond the main switch, which stays within 30 case clauses including <c>default</c> (Sonar S1479).
+    /// Unknown operations are rejected here.
+    /// </summary>
+    private async Task<SyncMutationExecutionResult> ExecuteFurtherAsync(
+        Guid mutationId,
+        CanonicalMutationContent content,
+        ChangeCollector collector,
+        CancellationToken cancellationToken)
+    {
+        switch (content.Operation)
+        {
+            case "saveSavedFood":
+                {
+                    (Guid savedFoodId, long baseVersion, SavedFoodDraft values) = SavedFoodSyncPayload.ParseSave(content.Payload);
+                    ValidateExpectation(content, ResourceKind.SavedFood, savedFoodId, baseVersion);
+                    SavedFoodSnapshot snapshot = await new SavedFoodMutationHandler(context, userContext, timeProvider, collector)
+                        .SaveAsync(SaveSavedFoodMutation.Create(
+                            Metadata(mutationId, content), savedFoodId, baseVersion, values), cancellationToken);
+                    return Result(collector, snapshot);
+                }
+            case "archiveSavedFood":
+                {
+                    (Guid savedFoodId, long baseVersion) = SavedFoodSyncPayload.ParseArchive(content.Payload);
+                    ValidateExpectation(content, ResourceKind.SavedFood, savedFoodId, baseVersion);
+                    SavedFoodSnapshot snapshot = await new SavedFoodMutationHandler(context, userContext, timeProvider, collector)
+                        .ArchiveAsync(ArchiveSavedFoodMutation.Create(
+                            Metadata(mutationId, content), savedFoodId, baseVersion), cancellationToken);
+                    return Result(collector, snapshot);
+                }
+            default:
                 throw new SyncMutationValidationException("unsupported_operation", "The mutation operation is not supported.");
         }
     }
