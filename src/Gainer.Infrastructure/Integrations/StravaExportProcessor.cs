@@ -164,6 +164,12 @@ public sealed class StravaExportProcessor(
             }
             if (export.UploadId is not { } uploadId)
             {
+                // A logged session whose creation got no confirmation may be on Strava already; only the user retries.
+                if (await ManualCardioAsync(export, cancellationToken) is not null)
+                {
+                    Fail(export, StravaExportNames.UnconfirmedCode);
+                    return;
+                }
                 export.Status = StravaExportStatus.Pending;
                 return;
             }
@@ -174,8 +180,7 @@ public sealed class StravaExportProcessor(
 
         if (await ManualCardioAsync(export, cancellationToken) is { } manual)
         {
-            // Without a series there is no file; Strava creates the activity at once, without processing.
-            Complete(export, await strava.CreateActivityAsync(accessToken, manual, cancellationToken));
+            await CreateAsync(export, manual, accessToken, cancellationToken);
             return;
         }
 
@@ -189,6 +194,38 @@ public sealed class StravaExportProcessor(
         StravaUploadState uploaded = await strava.UploadAsync(accessToken, upload, cancellationToken);
         export.Attempts = 0;
         await ApplyAsync(export, uploaded, accessToken, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates the activity of a logged session. Without a series there is no file; Strava creates it at once, but
+    /// unlike an upload it has no duplicate check. The attempt is stored as Processing first, so neither a lost answer
+    /// nor a crash before saving the ID creates a second activity: such an entry fails with
+    /// <see cref="StravaExportNames.UnconfirmedCode"/> and waits for the user. An error answer from Strava means
+    /// nothing was created and is handled as usual.
+    /// </summary>
+    private async Task CreateAsync(
+        StravaExport export, StravaManualActivity activity, string accessToken, CancellationToken cancellationToken)
+    {
+        export.Status = StravaExportStatus.Processing;
+        export.UpdatedAtUtc = Now();
+        await context.SaveChangesAsync(cancellationToken);
+        long activityId;
+        try
+        {
+            activityId = await strava.CreateActivityAsync(accessToken, activity, cancellationToken);
+        }
+        catch (StravaApiException exception) when (exception.StatusCode is not null)
+        {
+            export.Status = StravaExportStatus.Pending;
+            throw;
+        }
+        catch (StravaApiException exception) when (exception.Failure == StravaFailure.Transient)
+        {
+            logger.LogWarning(exception, "Strava did not confirm the activity of export {ExportId}.", export.Id);
+            Fail(export, StravaExportNames.UnconfirmedCode);
+            return;
+        }
+        Complete(export, activityId);
     }
 
     private async Task ApplyAsync(StravaExport export, StravaUploadState state, string accessToken, CancellationToken cancellationToken)

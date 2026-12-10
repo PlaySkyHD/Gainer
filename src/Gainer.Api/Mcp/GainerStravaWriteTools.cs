@@ -119,7 +119,11 @@ public sealed class GainerStravaWriteTools(
 }
 
 /// <summary>The Strava state of a cardio session as the app's detail screen shows it.</summary>
-public sealed record CardioStravaResult(StravaExportStatus Status, long? ActivityId)
+public sealed record CardioStravaResult(StravaExportStatus Status, long? ActivityId, string? ErrorCode = null)
 {
-    public static CardioStravaResult From(StravaExportState state) => new(state.Status, state.ActivityId);
+    /// <summary>The error code only for a failed export, as the app shows only that one.</summary>
+    public static CardioStravaResult From(StravaExportState state) => new(
+        state.Status,
+        state.ActivityId,
+        state.Status == StravaExportStatus.Failed ? state.LastErrorCode : null);
 }

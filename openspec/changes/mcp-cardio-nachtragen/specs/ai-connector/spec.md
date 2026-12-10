@@ -91,7 +91,32 @@ Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit
 - **WHEN** sie denselben Aufruf mit demselben Token innerhalb von 2 Minuten wiederholt
 - **THEN** gibt es das Feedback nur einmal und das Ergebnis trägt `AlreadyDone`
 
+#### Scenario: Cardio mit again wiederholt
+- **GIVEN** die verbundene App hat gerade eine Einheit von gestern 18:18 nachgetragen
+- **WHEN** sie denselben Aufruf mit `again` wiederholt
+- **THEN** lehnt das Tool ihn als Überschneidung mit der eben nachgetragenen Einheit ab, weil `again` nur die Wiederholungsprüfung überspringt, und es bleibt bei einer Einheit
+
 #### Scenario: Lebensmittel doppelt gespeichert
 - **GIVEN** die verbundene App hat gerade das eigene Lebensmittel „Müsli“ mit `save_saved_food` angelegt
 - **WHEN** sie denselben Aufruf wiederholt
 - **THEN** gibt es „Müsli“ nur einmal und das Ergebnis trägt `AlreadyDone`
+
+### Requirement: Strava-Stand einer Cardio-Einheit über MCP
+
+`get_cardio_session` SHALL wie die Detailansicht der App den Strava-Stand der Einheit als `strava` mit `status` (`Pending`, `Processing`, `Completed`, `Failed`) und `activityId` liefern, bei `Failed` zusätzlich den Grund als `errorCode`. Ohne Strava-Verbindung oder ohne angestoßenen Export MUST `strava` null sein. `list_cardio_sessions` liefert das Feld nicht. Exporte anderer Nutzer MUST NOT erscheinen.
+
+#### Scenario: Stand nach dem Senden
+- **GIVEN** Nutzer A hat eine Einheit mit `send_cardio_session_to_strava` gesendet
+- **WHEN** die verbundene App `get_cardio_session` vor dem Upload, während Strava ihn verarbeitet, und danach aufruft
+- **THEN** ist `strava.status` zuerst `Pending`, dann `Processing` und danach `Completed` mit `activityId`
+
+#### Scenario: Fehlgeschlagener Export
+- **GIVEN** der Export einer Einheit von Nutzer A ist nach drei Versuchen mit `upload_failed` gescheitert
+- **WHEN** die verbundene App `get_cardio_session` dafür aufruft
+- **THEN** ist `strava.status` `Failed` mit `errorCode` `upload_failed`
+- **AND** hat Strava das Anlegen einer nachgetragenen Einheit nicht bestätigt, lautet der `errorCode` `strava_unconfirmed`
+
+#### Scenario: Ohne Verbindung
+- **GIVEN** Nutzer B hat Strava nicht verbunden
+- **WHEN** die verbundene App von Nutzer B `get_cardio_session` für eine eigene Einheit aufruft
+- **THEN** ist `strava` null

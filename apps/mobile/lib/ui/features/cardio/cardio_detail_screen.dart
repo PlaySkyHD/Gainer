@@ -553,6 +553,14 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     ];
   }
 
+  /// Ohne Antwort von Strava kann die Aktivität schon dort sein; ein zweites
+  /// Senden legte sie doppelt an.
+  static String _stravaFailure(ApiStravaExport? export) =>
+      export?.errorCode == stravaUnconfirmedCode
+      ? 'Strava hat nicht geantwortet. Prüfe in Strava, ob die Aktivität '
+            'schon da ist, bevor du erneut sendest.'
+      : 'Strava hat die Einheit nicht angenommen. Versuche es erneut.';
+
   Widget _stravaSection() {
     final colors = GainerDesign.colorsOf(context);
     final export = _strava;
@@ -560,11 +568,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     final sending = _stravaRequesting || (export?.isSending ?? false);
     return GainerGroupedSection(
       header: 'Strava',
-      footer:
-          _stravaError ??
-          (failed
-              ? 'Strava hat die Einheit nicht angenommen. Versuche es erneut.'
-              : null),
+      footer: _stravaError ?? (failed ? _stravaFailure(export) : null),
       children: [
         if (export?.status == StravaExportStatus.completed)
           const GainerListRow(

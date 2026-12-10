@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/models/api/strava_api_models.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
@@ -103,9 +104,8 @@ void main() {
     expect(metric('Ø-Puls', '140 bpm'), findsOneWidget);
   });
 
-  testWidgets('bietet bei verbundenem Strava das Senden an', (tester) async {
-    final session = await seed(tester);
-    // Wie nach dem Sync: der Server kennt die Einheit in Version 1.
+  /// Wie nach dem Sync: der Server kennt die Einheit in Version 1.
+  Future<void> markSynced(WidgetTester tester, CardioSession session) async {
     await tester.runAsync(
       () => harness.store.commitMutation(
         MutationDraft(
@@ -127,12 +127,38 @@ void main() {
         ),
       ),
     );
+  }
+
+  testWidgets('bietet bei verbundenem Strava das Senden an', (tester) async {
+    final session = await seed(tester);
+    await markSynced(tester, session);
     harness.strava = FakeStravaService(stravaStatus());
     await openDetail(tester, session.sessionId);
 
     final row = find.byKey(const ValueKey('cardio-strava-export'));
     await scrollIntoView(tester, row);
     expect(find.text('An Strava senden'), findsOneWidget);
+  });
+
+  testWidgets('ohne Antwort von Strava rät sie, erst dort nachzusehen', (
+    tester,
+  ) async {
+    final session = await seed(tester);
+    await markSynced(tester, session);
+    harness.strava = FakeStravaService(stravaStatus())
+      ..exports[session.sessionId] = const ApiStravaExport(
+        status: StravaExportStatus.failed,
+        activityId: null,
+        errorCode: stravaUnconfirmedCode,
+      );
+    await openDetail(tester, session.sessionId, textScale: 2);
+
+    final row = find.byKey(const ValueKey('cardio-strava-export'));
+    await scrollIntoView(tester, row);
+    expect(find.text('Erneut an Strava senden'), findsOneWidget);
+    expect(find.textContaining('Strava hat nicht geantwortet'), findsOneWidget);
+    expect(find.textContaining('nicht angenommen'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('ohne Ø-Puls steht keine Angabe', (tester) async {

@@ -49,7 +49,8 @@ public sealed class GainerCardioLogTools(
         "The app does not send it automatically to Apple Health or Strava; the user can do that on its detail screen. " +
         "A session that shares at least half of the shorter duration with a stored one is refused: correct that one " +
         "with update_cardio_session instead. A repeated identical call within 2 minutes returns the first result " +
-        "marked AlreadyDone; pass again=true only when the user really did the same session twice. The result is the " +
+        "marked AlreadyDone; again=true skips only that check, for logging it anew after the first one was deleted, " +
+        "never the overlap check (a second identical session always overlaps). The result is the " +
         "session as get_cardio_session returns it." + TrainingWrites.WriteHint)]
     public async Task<WriteResult<CardioSessionResult>> LogCardioSession(
         RequestContext<CallToolRequestParams> request,
@@ -61,7 +62,7 @@ public sealed class GainerCardioLogTools(
         [Description("Active energy in kcal, 0 to 20000; counts as entered by hand. Omit it to let Gainer estimate.")] decimal? energyKcal = null,
         [Description("Average heart rate in bpm, 25 to 250.")] int? averageHeartRateBpm = null,
         [Description("Note, at most 2000 characters.")] string? notes = null,
-        [Description("True to log the same again although an identical call was saved less than 2 minutes ago.")] bool again = false,
+        [Description("True to log it anew although an identical call was saved less than 2 minutes ago, for example after deleting that session; the overlap check still applies.")] bool again = false,
         CancellationToken cancellationToken = default)
     {
         string activity = Activity(activityType);

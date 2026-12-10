@@ -340,6 +340,50 @@ public sealed class StravaExportTests
         Assert.AreEqual(7002, (await ExportOfAsync(db, user, bike)).ActivityId);
     }
 
+    [TestMethod]
+    public async Task LoggedSessionWithoutConfirmationFromStravaIsNeverCreatedTwice()
+    {
+        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
+        await ConnectAsync(db, user);
+        Guid run = await AddCardioAsync(db, user, Connected.AddDays(1), CardioActivityTypes.Running,
+            CardioSessionSources.Manual, session => session.HeartRateBpm = []);
+        Guid walk = await AddCardioAsync(db, user, Connected.AddDays(2), CardioActivityTypes.Walking,
+            CardioSessionSources.Manual, session => session.HeartRateBpm = []);
+
+        // Strava may have created the activity before the answer got lost: the worker does not try again.
+        await RequestCardioExportAsync(db, user, run);
+        strava.CreateActivity = _ => throw new StravaApiException(StravaFailure.Transient, "Strava timed out.");
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        StravaExport unconfirmed = await ExportOfAsync(db, user, run);
+        Assert.AreEqual((StravaExportStatus.Failed, StravaExportNames.UnconfirmedCode), (unconfirmed.Status, unconfirmed.LastErrorCode));
+        strava.CreateActivity = _ => 7101;
+        time.Advance(TimeSpan.FromHours(3));
+        await RunAsync(db, user);
+        Assert.HasCount(1, strava.Created);
+
+        // A crash after the attempt was stored, before the ID was saved, ends the same way.
+        await RequestCardioExportAsync(db, user, walk);
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user))
+        {
+            StravaExport pending = await context.StravaExports.SingleAsync(item => item.ResourceId == walk, TestContext.CancellationToken);
+            pending.Status = StravaExportStatus.Processing;
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        Assert.AreEqual(StravaExportNames.UnconfirmedCode, (await ExportOfAsync(db, user, walk)).LastErrorCode);
+        Assert.HasCount(1, strava.Created);
+
+        // Once the user found it missing on Strava, sending it again creates it.
+        await RequestCardioExportAsync(db, user, run);
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        StravaExport sent = await ExportOfAsync(db, user, run);
+        Assert.AreEqual((StravaExportStatus.Completed, 7101L, (string?)null), (sent.Status, sent.ActivityId, sent.LastErrorCode));
+        Assert.HasCount(2, strava.Created);
+    }
+
     private async Task RequestCardioExportAsync(string db, Guid user, Guid sessionId)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user);

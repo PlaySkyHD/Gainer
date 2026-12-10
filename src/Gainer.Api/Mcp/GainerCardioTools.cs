@@ -74,7 +74,9 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, IStravaInteg
         "target are stored only on the phone, so zone progress is not available; maximum and resting heart rate " +
         "come from get_profile. strava is the session's Strava state as on the detail screen: status Pending or " +
         "Processing while it is being sent, Completed with the Strava activityId, Failed when sending failed (the user " +
-        "can send it again); null when Strava is not connected or nothing was sent for this session. " +
+        "can send it again; errorCode strava_unconfirmed means Strava did not answer when a logged session was " +
+        "created, so it may be there already: let the user check Strava first); null when Strava is not connected or " +
+        "nothing was sent for this session. " +
         GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<CardioSessionResult> GetCardioSession(
         [Description("ID of the session from list_cardio_sessions.")] Guid sessionId,

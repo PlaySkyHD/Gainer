@@ -163,7 +163,9 @@ public sealed partial class ConnectorFlowTests
         await SeedFailedStravaExportAsync(owner, session);
 
         await using McpClient mcp = await ConnectStravaWriterAsync(app, "owner@example.test", allowWrite: true);
-        Assert.AreEqual("Failed", (await StravaStateAsync(mcp, session))?.GetProperty("status").GetString());
+        JsonElement failed = (await StravaStateAsync(mcp, session))!.Value;
+        Assert.AreEqual("Failed", failed.GetProperty("status").GetString());
+        Assert.AreEqual("upload_failed", failed.GetProperty("errorCode").GetString(), "The reason, as the app shows it.");
         Dictionary<string, object?> send = new() { ["sessionId"] = session };
         string token = await ConfirmationTokenAsync(mcp, SendToStravaTool, send);
         Assert.AreEqual((StravaExportStatus.Failed, 3), await StravaExportStateAsync(owner), "The preview changes nothing.");
