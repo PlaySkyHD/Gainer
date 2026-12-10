@@ -3,26 +3,37 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../data/services/platform/watch_platform.dart';
 
 /// Aktueller Puls im Kopf des laufenden Trainings, etwa „♥ 128 bpm“. Liest
 /// im Vordergrund jede Sekunde den Status der Pulsquelle (Apple Watch oder
 /// Gurt) ohne Messwerte und zeigt den Puls, solange die Quelle als verbunden
-/// gilt. Eine Altersgrenze gegen die Messzeit gibt es nicht: Uhrwerte kommen
-/// bis zu 60 s spät an (#803, #804). Gespeichert wird hier nichts; die
-/// Aufzeichnung übernimmt `WorkoutHeartRateRecorder`. Der Stil kommt vom
-/// umgebenden `DefaultTextStyle`.
+/// gilt. Die Uhr gilt mit ihrem Verbindungsstatus, weil ihre Werte bis zu
+/// 60 s spät ankommen (#803, #804). Ein Gurt bleibt per Bluetooth verbunden,
+/// auch wenn er ohne Hautkontakt nichts misst; sein Wert zählt deshalb nur
+/// [maxAge] lang. Gespeichert wird hier nichts; die Aufzeichnung übernimmt
+/// `WorkoutHeartRateRecorder`. Der Stil kommt vom umgebenden
+/// `DefaultTextStyle`.
 class WorkoutHeartRateText extends StatefulWidget {
   const WorkoutHeartRateText({
     required this.platform,
     this.pollInterval = const Duration(seconds: 1),
+    this.maxAge = const Duration(seconds: 10),
+    this.now = _systemNow,
     super.key,
   });
 
   final HeartRatePlatform platform;
   final Duration pollInterval;
 
+  /// Höchstes Alter eines Gurtwerts.
+  final Duration maxAge;
+  final DateTime Function() now;
+
   /// Eine Sequenz jenseits aller Werte: Der Status kommt ohne Messwerte.
   static const statusOnly = 1 << 30;
+
+  static DateTime _systemNow() => DateTime.now();
 
   @override
   State<WorkoutHeartRateText> createState() => _WorkoutHeartRateTextState();
@@ -66,10 +77,18 @@ class _WorkoutHeartRateTextState extends State<WorkoutHeartRateText> {
     if (mounted && bpm != _bpm) setState(() => _bpm = bpm);
   }
 
-  int? _currentBpm(HeartRateStatus status) =>
-      status.connectionState == HeartRateConnectionState.connected
-      ? status.latestBpm
-      : null;
+  int? _currentBpm(HeartRateStatus status) {
+    if (status.connectionState != HeartRateConnectionState.connected) {
+      return null;
+    }
+    if (status.sensorId == appleWatchSensorId) return status.latestBpm;
+    final at = status.latestAtUtc;
+    if (at == null ||
+        widget.now().toUtc().difference(at.toUtc()) > widget.maxAge) {
+      return null;
+    }
+    return status.latestBpm;
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -85,6 +85,23 @@ void main() {
     expect(kept.heartRateBpm, [25, 250, 0]);
     expect(kept.sensorName, 'x' * 100);
   });
+
+  test('ein verschobener Start lässt die Werte an ihrer Uhrzeit', () {
+    final series = WorkoutHeartRate(
+      heartRateBpm: const [100, 110, 120],
+      sensorName: 'Polar H10',
+    );
+    List<int>? moved(int seconds) =>
+        series.withStartMovedBy(Duration(seconds: seconds))?.heartRateBpm;
+
+    expect(moved(0), [100, 110, 120]);
+    expect(moved(4), [100, 110, 120]);
+    expect(moved(5), [110, 120]);
+    expect(moved(-7), [0, 100, 110, 120]);
+    expect(moved(-10), [0, 0, 100, 110, 120]);
+    expect(moved(15), isNull);
+    expect(series.withStartMovedBy(Duration.zero)!.sensorName, 'Polar H10');
+  });
 }
 
 Workout _workout(Map<String, Object?> testCase) => Workout(

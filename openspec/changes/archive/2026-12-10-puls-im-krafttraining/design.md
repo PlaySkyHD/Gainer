@@ -54,6 +54,9 @@ Eine reine Domänenfunktion (`stampSetCompletionTimes`) stempelt beim Übergang 
 - Schalter aus während des Trainings: Recorder endet, Entwurf weg. Schalter an: neuer Entwurf, Intervalle vor dem Einschalten bleiben 0.
 - Der Schalter liegt in `CardioPreferences` unter eigenem Metadaten-Schlüssel statt in `CardioPreferenceValues`, damit dessen Konstruktor nicht weiter wächst (Sonar S107); ein fehlender oder unlesbarer Wert gilt als an.
 - Ändert der Nutzer den Start eines laufenden Trainings, verschiebt der Entwurf die Reihe beim Beenden um ganze Intervalle (vorn kürzen oder mit 0 auffüllen), damit Index 0 wieder am gespeicherten Start liegt.
+- Bei einem beendeten Training verschiebt `setStartedAt` die gespeicherte Reihe auf dieselbe Weise (`WorkoutHeartRate.withStartMovedBy`); bleibt kein Wert mit Signal, entfällt die Reihe.
+- Live-Puls im Kopf: Die Uhr gilt mit ihrem Verbindungsstatus, weil ihre Werte bis zu 60 s spät ankommen. Ein Gurt bleibt ohne Hautkontakt per Bluetooth verbunden; sein Wert zählt deshalb nur 10 s.
+- Einschalten während einer fremden Überwachung (Cardio) setzt den Cursor ans Ende ihres Puffers, damit Werte von vor dem Einschalten nicht zählen.
 - Monitor-Belegung: Der Recorder startet keine eigene Überwachung, solange die Cardio-Einheit läuft, startet oder ihre Erholung misst (`CardioSessionController.isBusy`).
 - Live-Anzeige: `WorkoutHeartRateText` zeigt den Wert, solange `connectionState == connected`; die 10-s-Grenze gegen die Messzeit entfällt, weil das iPhone Uhrwerte bis 60 s alt annimmt (#803).
 
@@ -61,7 +64,7 @@ Eine reine Domänenfunktion (`stampSetCompletionTimes`) stempelt beim Übergang 
 
 - Fachfunktion `WorkoutHeartRate` in Core (C#) und `workout_heart_rate_analysis.dart` in der Domain der App, beide gegen `contracts/fixtures/workout-heart-rate.json`.
 - Intervallindex eines Zeitpunkts = ⌊(t − Start) / Intervall⌋ (Abrundung auch bei negativem Abstand). Ein Fenster [a, b] umfasst die Intervalle ⌊a⌋…⌊b⌋ innerhalb der Reihe; Werte 0 zählen nicht. Spitze = Maximum über [t−30 s, t+15 s], Start = Minimum über [max(t−120 s, vorige Satzzeit+15 s), t−10 s] (leer, wenn a > b), Erholung = Spitze − Wert im Intervall von t+60 s.
-- „Vorige“ und „nächste“ Satzzeit: zeitlich, über alle Übungen, gleiche Zeitpunkte zählen nicht. `heartRateNote`: `noData`, wenn Reihe und Satzzeit vorliegen, aber keine Spitze; sonst `shortRest`, wenn die nächste Satzzeit vor t+60 s liegt; sonst null.
+- „Vorige“ und „nächste“ Satzzeit: zeitlich, über alle Übungen, gleiche Zeitpunkte zählen nicht. `heartRateNote`: `noData`, wenn Reihe und Satzzeit vorliegen, aber weder Start noch Spitze; sonst `shortRest`, wenn die nächste Satzzeit vor t+60 s liegt; sonst null.
 - Rundung der Mittelwerte wie `CardioHeartRate.Average` (ab ,5 vom Nullpunkt weg).
 - MCP: `get_workout` rechnet aus dem Snapshot; `get_workout_summary` lädt dafür zusätzlich den Snapshot über `IWorkoutHistoryQueries`.
 

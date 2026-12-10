@@ -564,7 +564,14 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<void> setStartedAt(DateTime startedAt) {
     final utc = startedAt.toUtc();
     if (validateStartedAt(utc) != null) return Future.value();
-    return edit((w) => w.copyWith(startedAtUtc: utc));
+    // Die Pulsreihe zählt ab dem Start; ihre Werte behalten die Uhrzeit.
+    return edit(
+      (w) => w.copyWith(
+        startedAtUtc: utc,
+        heartRate: () =>
+            w.heartRate?.withStartMovedBy(utc.difference(w.startedAtUtc)),
+      ),
+    );
   }
 
   Future<void> setEndedAt(DateTime endedAt) {

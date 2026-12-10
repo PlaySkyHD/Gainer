@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'workout_heart_rate.dart';
 import 'workout_model.dart';
 
@@ -217,10 +219,10 @@ class WorkoutHeartRateAnalysis {
   }
 
   static int? _max(Iterable<int> values) =>
-      values.isEmpty ? null : values.reduce((a, b) => a > b ? a : b);
+      values.isEmpty ? null : values.reduce(math.max);
 
   static int? _min(Iterable<int> values) =>
-      values.isEmpty ? null : values.reduce((a, b) => a < b ? a : b);
+      values.isEmpty ? null : values.reduce(math.min);
 }
 
 /// Mittel der vorhandenen Werte auf ganze bpm, ab ,5 vom Nullpunkt weg

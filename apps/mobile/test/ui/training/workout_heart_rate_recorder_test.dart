@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/repositories/training/workout_heart_rate_drafts.dart';
@@ -40,9 +42,13 @@ class _Monitor implements HeartRatePlatform {
         ],
       );
 
+  /// Hält den Start auf, bis der Test ihn freigibt.
+  Completer<void>? startGate;
+
   @override
   Future<void> startMonitoring(HeartRateMonitoringConfig config) async {
     started.add(config);
+    await startGate?.future;
     sessionId = config.sessionId;
     _buffer.clear();
     _sequence = 0;
@@ -242,6 +248,54 @@ void main() {
     harness.now = at(30);
     final finished = await finish(recorder);
     expect(finished.heartRate!.heartRateBpm, [0, 0, 0, 0, 120, 0]);
+  });
+
+  test(
+    'Einschalten während einer Cardio-Überwachung zählt erst ab jetzt',
+    () async {
+      await preferences.writeStrengthHeartRate(false);
+      await monitor.startMonitoring(
+        HeartRateMonitoringConfig(
+          sessionId: 'cardio-1',
+          title: 'Rad',
+          startedAtUtc: at(0),
+          soundId: 'tick',
+        ),
+      );
+      final recorder = recorderFor(workout);
+      await recorder.load();
+      monitor.emit(at(2), 130);
+      monitor.emit(at(7), 135);
+      harness.now = at(10);
+
+      await preferences.writeStrengthHeartRate(true);
+      await pumpEventQueue();
+      expect(recorder.draft!.monitorSessionId, 'cardio-1');
+      monitor.emit(at(12), 140);
+      harness.now = at(20);
+      final finished = await finish(recorder);
+
+      expect(finished.heartRate!.heartRateBpm, [0, 0, 140, 0]);
+      expect(monitor.started.map((config) => config.sessionId), ['cardio-1']);
+    },
+  );
+
+  test('Ausschalten während des Starts beendet die eben gestartete '
+      'Überwachung', () async {
+    final gate = Completer<void>();
+    monitor.startGate = gate;
+    final recorder = recorderFor(workout);
+    final loading = recorder.load();
+    await pumpEventQueue();
+    expect(monitor.started, hasLength(1));
+
+    await preferences.writeStrengthHeartRate(false);
+    await pumpEventQueue();
+    gate.complete();
+    await loading;
+
+    expect(monitor.stopped, [workout.workoutId]);
+    expect(monitor.sessionId, isNull);
   });
 
   test(

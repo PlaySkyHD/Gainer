@@ -28,12 +28,19 @@ class WorkoutHeartRateRecorder {
     required this.drafts,
     required this.preferences,
     this.monitorBusy,
-    this.pollInterval = const Duration(seconds: 1),
-    this.persistInterval = const Duration(seconds: 15),
-    this.lateSampleWindow = const Duration(seconds: 60),
     this.autoPoll = true,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
+
+  static const pollInterval = Duration(seconds: 1);
+  static const persistInterval = Duration(seconds: 15);
+
+  /// Uhrwerte erreichen das iPhone bis zu 60 s spät (#803). So lange bleibt
+  /// ein Intervall ohne Messwert offen, damit späte Werte noch zählen.
+  static const lateSampleWindow = Duration(seconds: 60);
+
+  /// Sequenz jenseits aller Werte: Der Status kommt ohne Messwerte.
+  static const _statusOnly = 1 << 30;
 
   /// Das aktive Training beim Anlegen; Start und gespeicherte Reihe zählen.
   final Workout workout;
@@ -44,12 +51,6 @@ class WorkoutHeartRateRecorder {
   /// True, solange eine andere Funktion den Monitor gleich übernimmt (etwa
   /// eine startende Cardio-Einheit). Dann startet der Recorder nichts.
   final bool Function()? monitorBusy;
-  final Duration pollInterval;
-  final Duration persistInterval;
-
-  /// Uhrwerte erreichen das iPhone bis zu 60 s spät (#803). So lange bleibt
-  /// ein Intervall ohne Messwert offen, damit späte Werte noch zählen.
-  final Duration lateSampleWindow;
 
   /// Zyklische Abfrage; Tests schalten sie aus und rufen [poll] selbst auf.
   final bool autoPoll;
@@ -132,15 +133,42 @@ class WorkoutHeartRateRecorder {
     preferences.recordsStrengthHeartRate.removeListener(_onSwitch);
   }
 
-  Future<void> _begin() async {
-    final draft = WorkoutHeartRateDraft.start(
+  /// Neuer Entwurf ab dem Trainingsstart. Mit [running] steht der Cursor am
+  /// Ende des Puffers einer schon laufenden Überwachung, damit deren Werte
+  /// von vor dem Einschalten nicht zählen.
+  Future<void> _begin({HeartRateStatus? running}) async {
+    var draft = WorkoutHeartRateDraft.start(
       workoutId: workoutId,
       startedAtUtc: workout.startedAtUtc,
       stored: workout.heartRate,
     );
+    final session = running?.monitoringSessionId;
+    if (running != null && session != null) {
+      draft = draft.copyWith(
+        buckets: draft.buckets.withCursor(running.lastSequence),
+        monitorSessionId: () => session,
+      );
+    }
     _draft = draft;
     _dirty = true;
     await _persist(force: true);
+  }
+
+  /// Einschalten im laufenden Training: Aufgezeichnet wird ab jetzt.
+  Future<void> _beginNow() async {
+    HeartRateStatus? running;
+    try {
+      running = await platform.readStatus(_statusOnly);
+    } on Object {
+      running = null;
+    }
+    if (_ended ||
+        _draft != null ||
+        !preferences.recordsStrengthHeartRate.value) {
+      return;
+    }
+    await _begin(running: running);
+    await poll();
   }
 
   Future<void> _discard() async {
@@ -213,7 +241,12 @@ class WorkoutHeartRateRecorder {
         warmupSeconds: 0,
       ),
     );
-    if (!identical(_draft, draft)) return;
+    if (!identical(_draft, draft)) {
+      // Schalter aus oder Training vorbei, während der Start lief: Die eben
+      // gestartete Überwachung gehört niemandem mehr.
+      if (_draft == null) await _stopOwn();
+      return;
+    }
     _draft = draft.copyWith(
       buckets: draft.buckets.withCursor(0),
       monitorSessionId: () => workoutId,
@@ -249,7 +282,7 @@ class WorkoutHeartRateRecorder {
     final enabled = preferences.recordsStrengthHeartRate.value;
     if (enabled == (_draft != null)) return;
     if (enabled) {
-      unawaited(_begin().then((_) => poll()));
+      unawaited(_beginNow());
     } else {
       unawaited(_discard());
     }

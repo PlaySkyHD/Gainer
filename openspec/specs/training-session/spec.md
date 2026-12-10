@@ -972,7 +972,7 @@ Unter jedem Gewichts- oder Wiederholungsfeld, dessen angezeigter Text leer ist u
 
 ### Requirement: Puls im Trainingsscreen
 
-Ein aktives Training SHALL im Kopf neben der Laufzeit den aktuellen Puls zeigen, solange die gewählte Pulsquelle (Apple Watch oder Gurt) als verbunden gilt, auch bei ausgeschalteter Aufzeichnung. Ohne verbundene Quelle MUST die Anzeige fehlen. Ist „Puls im Krafttraining aufzeichnen“ an, MUST die App den Puls über das ganze Training als 5-s-Reihe mit dem Namen der Quelle aufzeichnen und beim Beenden am Training speichern; ein verworfenes Training speichert nichts.
+Ein aktives Training SHALL im Kopf neben der Laufzeit den aktuellen Puls zeigen, solange die gewählte Pulsquelle (Apple Watch oder Gurt) als verbunden gilt, ein Gurt nur mit höchstens 10 s altem Wert, auch bei ausgeschalteter Aufzeichnung. Ohne Quelle MUST die Anzeige fehlen. Ist „Puls im Krafttraining aufzeichnen“ an, MUST die App den Puls über das ganze Training als 5-s-Reihe mit dem Namen der Quelle aufzeichnen und beim Beenden am Training speichern; ein verworfenes Training speichert nichts.
 
 #### Scenario: Gurt verbunden
 - **GIVEN** ein aktives Training und ein verbundener Gurt mit 128 bpm
@@ -988,6 +988,11 @@ Ein aktives Training SHALL im Kopf neben der Laufzeit den aktuellen Puls zeigen,
 - **GIVEN** ein aktives Training mit verbundener Apple Watch, deren letzter Wert 30 s alt am iPhone ankam
 - **WHEN** der Trainingsscreen offen ist
 - **THEN** zeigt der Kopf weiter diesen Puls, bis die Quelle nicht mehr als verbunden gilt
+
+#### Scenario: Gurt ohne Messwert
+- **GIVEN** ein aktives Training, der Gurt bleibt verbunden, sein letzter Wert ist 11 s alt
+- **WHEN** der Trainingsscreen offen ist
+- **THEN** zeigt der Kopf keinen Puls
 
 #### Scenario: Aufzeichnung über Pausen und Hintergrund
 - **GIVEN** die Aufzeichnung ist an, der Gurt „Polar H10“ ist verbunden und ein Training läuft 40 min
@@ -1210,6 +1215,15 @@ Für ein Training mit Pulsreihe MUST die App Ø-, Max-Puls und Ø-Erholung und j
 - **GIVEN** VoiceOver ist an
 - **WHEN** der Fokus auf einen Satz mit Pulswerten fällt
 - **THEN** liest VoiceOver „Startpuls 98, Spitze 148, Anstieg 50, Erholung 33“ und die Kurve nicht
+
+### Requirement: Pulsreihe folgt dem geänderten Start
+
+Ändert der Nutzer den Start eines Trainings mit Pulsreihe, MUST jeder Wert der Reihe seine Uhrzeit behalten, auf ganze 5-s-Intervalle genau: Ein früherer Start stellt leere Werte voran, ein späterer lässt die ersten Werte fallen.
+
+#### Scenario: Start nachträglich ändern
+- **GIVEN** ein beendetes Training von 18:00 mit Pulsreihe, Satz 1 um 18:30 mit Spitze 148
+- **WHEN** der Nutzer den Start auf 17:50 setzt
+- **THEN** zeigt Satz 1 weiter die Spitze 148, und die Reihe beginnt mit 10 min ohne Werte
 
 ### Requirement: Puls im Krafttraining abschaltbar
 

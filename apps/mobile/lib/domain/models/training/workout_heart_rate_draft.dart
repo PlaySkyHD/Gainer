@@ -81,21 +81,11 @@ class WorkoutHeartRateDraft {
   WorkoutHeartRate? seriesFor(Workout finished) {
     final ended = finished.endedAtUtc;
     if (ended == null) return null;
-    final intervalMs = buckets.sampleIntervalSeconds * 1000;
-    final shift =
-        finished.startedAtUtc.difference(buckets.startedAtUtc).inMilliseconds ~/
-        intervalMs;
-    final values = buckets.finish(ended.toUtc());
-    final series = WorkoutHeartRate(
+    return WorkoutHeartRate(
       sampleIntervalSeconds: buckets.sampleIntervalSeconds,
-      heartRateBpm: switch (shift) {
-        0 => values,
-        > 0 => values.length > shift ? values.sublist(shift) : const [],
-        _ => [...List.filled(-shift, 0), ...values],
-      },
+      heartRateBpm: buckets.finish(ended.toUtc()),
       sensorName: sensorName,
-    ).sanitized();
-    return series.hasSignal ? series : null;
+    ).withStartMovedBy(finished.startedAtUtc.difference(buckets.startedAtUtc));
   }
 
   Map<String, Object?> toJson() => {

@@ -3,6 +3,7 @@ import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_pr
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/workout_heart_rate.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_rules.dart';
@@ -333,6 +334,34 @@ void main() {
       expect(stored.notes, 'Gut gelaufen');
       expect(stored.startedAtUtc, DateTime.utc(2026, 10, 15, 17, 45));
       expect(stored.endedAtUtc, DateTime.utc(2026, 10, 15, 19, 30));
+    },
+  );
+
+  test(
+    'eine geänderte Startzeit lässt die Pulswerte an ihrer Uhrzeit',
+    () async {
+      final workout = await harness.seedWorkout(
+        title: 'Push',
+        start: DateTime.utc(2026, 10, 15, 18),
+        end: DateTime.utc(2026, 10, 15, 18, 1),
+      );
+      await repository.saveWorkout(
+        workout.copyWith(
+          heartRate: () =>
+              WorkoutHeartRate(heartRateBpm: const [100, 110, 120]),
+        ),
+      );
+      final model = await openModel(workout.workoutId);
+      Future<List<int>?> stored() async =>
+          (await repository.readWorkout(workout.workoutId))!
+              .heartRate
+              ?.heartRateBpm;
+
+      await model.setStartedAt(DateTime.utc(2026, 10, 15, 17, 59, 50));
+      expect(await stored(), [0, 0, 100, 110, 120]);
+
+      await model.setStartedAt(DateTime.utc(2026, 10, 15, 18, 0, 5));
+      expect(await stored(), [110, 120]);
     },
   );
 
