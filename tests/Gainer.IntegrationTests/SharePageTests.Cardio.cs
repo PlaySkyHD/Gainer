@@ -113,6 +113,42 @@ public sealed partial class SharePageTests
     }
 
     [TestMethod]
+    public void CardioPageDrawsEachPhaseWithBothLimitsAsItsOwnBand()
+    {
+        SharedCardioSession run = Run() with
+        {
+            HeartRate = new SharedCardioHeartRate
+            {
+                AverageBpm = 150,
+                MaximumBpm = 176,
+                Curve = new SharedHeartRateCurve(10, Enumerable.Range(0, 300).Select(index => 130 + index % 40).ToArray()),
+                Phases =
+                [
+                    new SharedPhase(0, 600, "Einlaufen", 110, 130),
+                    new SharedPhase(600, 600, "Intervall", 160, 175),
+                    new SharedPhase(1200, 1800, "Locker", null, 140),
+                ],
+                TimeInZoneSeconds = 1500,
+                ZoneShare = 0.5m,
+            },
+        };
+        ShareSnapshot snapshot = CardioSnapshot(run, CardioOn);
+
+        string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
+
+        // 3000 s over 598 px from x = 34: the interval runs from 600 to 1200 s.
+        Assert.HasCount(2, BandPattern().Matches(html), "a phase without both limits has no band");
+        Assert.Contains("<rect class=\"band\" x=\"34\"", html);
+        Assert.Contains("<rect class=\"band\" x=\"153.6\"", html);
+        Assert.Contains("width=\"119.6\"", html);
+        Assert.Contains("<title>Einlaufen</title>", html);
+        Assert.Contains("<title>Intervall</title>", html);
+        Assert.DoesNotContain("<title>Locker</title>", html);
+        Assert.Contains("Im Zielbereich: 25:00 · 50 %", html);
+        AssertSelfContained(html);
+    }
+
+    [TestMethod]
     public void CardioPageWithTheWholeRouteHiddenSaysSoInsteadOfALine()
     {
         SharedCardioSession run = Run() with { Route = new SharedRoute { WidthM = 0, HeightM = 0, Pieces = [], Markers = [] } };
@@ -202,4 +238,7 @@ public sealed partial class SharePageTests
 
     [GeneratedRegex("<polyline class=\"rt t[0-4]\"")]
     private static partial Regex RoutePolylines();
+
+    [GeneratedRegex("<rect class=\"band\"")]
+    private static partial Regex BandPattern();
 }

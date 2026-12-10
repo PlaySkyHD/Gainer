@@ -25,7 +25,7 @@
   - `create_share_link` nimmt `kind: cardio` und `cardioSessionId`. `includeHeartRate` ist jetzt optional: Standard an für Training und Tag, aus für Cardio.
   - Die Zusammenfassung vor der Bestätigung nennt bei einer Einheit mit Strecke „Start und Ziel sind auf 200 m verdeckt“.
   - `list_share_links` liefert `cardioSessionId`.
-- Datenschutzerklärung: „Geteilte Seiten“ beschreibt die geteilte Cardio-Einheit.
+- Datenschutzerklärung: „Geteilte Seiten“ beschreibt die geteilte Cardio-Einheit; „Standort“ nennt die verdeckte Strecke der geteilten Seite, die auch nach dem Löschen der Einheit bis zum Beenden oder Ablauf des Links bleibt.
 
 Non-Goals:
 - Kartenbild oder Kartenkacheln jeder Art (Apple Maps Web Snapshots, MapKit JS, andere Anbieter) und eine interaktive Karte.
@@ -65,7 +65,8 @@ Keine.
   - Neu: `ShareCardioSnapshots.cs` (Kopf, Splits, Höhe, Bestzeiten, Puls) und `ShareCardioRoute.cs` (Verdecken, Vereinfachen, Tempo, Marken).
   - `GpsTrackThinning`: Überladung mit eigenen Segmentanfängen.
 - Infrastructure: `AppDbContext`, Migration `ShareLinksCardio`, `ShareLinkStore`, `AccountDataExportQuery`.
-- Api: `ShareSnapshotBuilder`, `ShareLinkService`, `SharePage` und neu `SharePageCardio.cs`, `ShareLinksController`, `GainerShareTools`, Skill `fitness-data-principles`.
+- Api: `ShareSnapshotBuilder`, neu `ShareCardioSource.cs`, `SharePage` und neu `SharePageCardio.cs`, `ShareLinksController`, `AccountExportController`, `GainerShareTools`, Skill `fitness-data-principles`.
 - Contracts: `ShareLinkContracts.cs`, `contracts/openapi/Gainer.Api.json`.
-- App: `share_link.dart`, `share_link_api_models.dart`, `share_link_heart_rate.dart`, `share_link_sheet.dart`, `share_links_screen.dart`, `cardio_detail_screen.dart`, `CardioFeature`, `mobile_shell.dart`.
-- Edge: `deploy/Caddyfile` (Datenschutz).
+- App: `share_link.dart`, `share_link_api_models.dart`, `share_link_heart_rate.dart`, `share_link_sheet.dart`, `cardio_detail_screen.dart`, `CardioFeature`, `mobile_shell.dart`. „Geteilte Links“ (`share_links_screen.dart`) zeigt die Art über `ShareLinkKind.label` ohne eigene Änderung.
+- Edge: `deploy/Caddyfile` (Datenschutz) und die Prüfung der Sätze in `.github/workflows/ci.yml`.
+- Community-Dateien: `SECURITY.md` (neuer öffentlicher Datenfluss der verdeckten Strecke), `ACCESSIBILITY.md` (Streckenlinie, Höhenprofil, Puls), `README.md` (Funktionsliste).

@@ -43,8 +43,8 @@ Eingabe ist die ganze Strecke mit den Pausen der Einheit. Start ist der erste, Z
    - Sonst beginnt ein neues Stück.
    - Stücke mit nur einem Punkt fallen weg.
 2. Vereinfachen:
-   - Ramer-Douglas-Peucker je Stück über eine neue Überladung `GpsTrackThinning.KeptIndices(track, segmentStarts, maxPoints)`, die die bestehende Toleranzsuche wiederverwendet.
-   - Danach wird jede vereinfachte Verbindung erneut gegen beide Kreise geprüft. Schneidet sie einen, bleibt der am weitesten abweichende Zwischenpunkt erhalten, bis alle Verbindungen frei sind.
+   - Ramer-Douglas-Peucker je Stück über die neue Methode `GpsTrackThinning.KeptIndicesOfSegments(track, segmentStarts, maxPoints)`, die die bestehende Toleranzsuche wiederverwendet.
+   - Danach wird jede vereinfachte Verbindung erneut gegen beide Kreise geprüft. Schneidet sie einen, bleibt der ausgelassene Zwischenpunkt erhalten, der Start oder Ziel am nächsten liegt, und beide Hälften werden erneut geprüft, bis alle Verbindungen frei sind. Benachbarte Messpunkte schneiden nie, weil die Stücke dort schon getrennt sind.
    - Übersteigt die Zahl dadurch 500, läuft die Vereinfachung mit entsprechend kleinerem Budget erneut.
    - Reichen 500 Punkte nicht für zwei Punkte je Stück, bleiben die längsten Stücke.
 3. Speichern:
@@ -103,7 +103,7 @@ Standardwerte:
 ### 6. Seite (`SharePageCardio`, Api)
 
 - Kopf:
-  - Kicker „Cardio · Datum, Uhrzeit“, Überschrift wie die Momentaufnahme (`Headline`).
+  - Kicker „Cardio · {Sportart}“, Überschrift wie die Momentaufnahme (`Headline`), darunter Datum und Uhrzeit von Start bis Ende.
   - Befunde: neue Bestzeit, schnellster Kilometer, Anstieg.
 - Kennzahlen:
   - Distanz (mit „· GPS“), Aktive Zeit, Tempo Ø (bei `IndoorCycling` und `OutdoorCycling` km/h), Anstieg.
@@ -138,6 +138,7 @@ Die Zeile zu `create_share_link` in `fitness-data-principles` nennt `kind: cardi
 ## Risks / Trade-offs
 
 - [Die Form einer Strecke kann auch ohne Koordinaten erkennbar sein.] → Das ist gewollt (Teilen der Strecke). Start und Ziel bleiben auf 200 m verdeckt; die Datenschutzseite sagt es.
+- [Löscht der Nutzer die Einheit, bleibt die Momentaufnahme mit der verdeckten Streckenform bis zum Beenden oder Ablauf des Links öffentlich, wie bei Training und Tag.] → Die Datenschutzseite sagt das im Abschnitt „Standort“; der Link lässt sich jederzeit beenden. Links beim Löschen der Einheit automatisch zu beenden wäre eine eigene fachliche Entscheidung.
 - [Ein Rundkurs nahe dem Start verschwindet ganz.] → Die Seite sagt es ausdrücklich, Splits und Distanz bleiben.
 - [Schwellen beim Tempo weichen von der App ab.] → Port mit gleicher Reihenfolge der Rechenschritte; Unit-Tests mit festen Werten. Die Stufen sind Anzeige und keine Kennzahl, deshalb gibt es keine gemeinsame Fixture.
 - [Momentaufnahme zu groß.] → 500 Punkte, 300 Höhen- und 300 Pulswerte liegen bei etwa 20 KB, weit unter 256 KB; ein Test prüft eine Strecke mit 15.000 Punkten.

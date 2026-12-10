@@ -28,6 +28,7 @@
 ## 5. Datenschutz und Abschluss
 
 - [x] 5.1 `deploy/Caddyfile`: Abschnitte „Standort“ und „Geteilte Seiten“ um Cardio ergänzt; geprüft durch neue `grep`-Zeilen im CI-Schritt der Datenschutzseite (`ci.yml`).
+- [x] 5.3 Community-Dateien `SECURITY.md`, `ACCESSIBILITY.md` und `README.md` um geteilte Cardio-Einheiten ergänzt; geprüft per `git grep -n Cardio-Einheit -- SECURITY.md ACCESSIBILITY.md README.md`.
 - [x] 5.2 Prüfungen: `dotnet format --verify-no-changes`, betroffene Testklassen, `flutter analyze`, `dart format`, betroffene Flutter-Tests, Komplexitätsprüfung, `graphify update .`, `openspec validate teilen-cardio --strict`.
 
 ## Workflow follow-up

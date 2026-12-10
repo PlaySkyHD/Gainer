@@ -219,21 +219,27 @@ internal static class SharePageCardio
         html.Append("</tr></thead><tbody>");
         foreach (SharedSplit split in session.Splits)
         {
-            string kilometer = split.DistanceM == 1000
-                ? split.Index.ToString(CultureInfo.InvariantCulture)
-                : ShareFormat.Number(split.DistanceM / 1000m, 2);
-            string tempo = split.ActiveSeconds > 0 && split.DistanceM > 0
-                ? TempoValue(split.DistanceM, split.ActiveSeconds, cycling)
-                : Dash;
-            html.Append(ReferenceEquals(split, fastest) ? "<tr class=\"best\">" : "<tr>")
-                .Append($"<td>{SharePage.E(kilometer)}</td><td>{SharePage.E(tempo)}</td><td>{SharePage.E(Climb(split))}</td>");
-            if (heartRate) html.Append($"<td>{(split.AverageBpm is { } bpm ? bpm + Bpm : Dash)}</td>");
-            html.Append("</tr>");
+            SplitRow(html, split, (cycling, heartRate), ReferenceEquals(split, fastest));
         }
 
         html.Append("</tbody></table></div>");
         if (fastest is not null) html.Append("<p class=\"note\">Hervorgehoben: der schnellste volle Kilometer.</p>");
         html.Append(SectionEnd);
+    }
+
+    /// <summary>One split: kilometre (or the distance of the rest), tempo, ascent and descent, heart rate if shown.</summary>
+    private static void SplitRow(StringBuilder html, SharedSplit split, (bool Cycling, bool HeartRate) columns, bool fastest)
+    {
+        string kilometer = split.DistanceM == 1000
+            ? split.Index.ToString(CultureInfo.InvariantCulture)
+            : ShareFormat.Number(split.DistanceM / 1000m, 2);
+        string tempo = split.ActiveSeconds > 0 && split.DistanceM > 0
+            ? TempoValue(split.DistanceM, split.ActiveSeconds, columns.Cycling)
+            : Dash;
+        html.Append(fastest ? "<tr class=\"best\">" : "<tr>")
+            .Append($"<td>{SharePage.E(kilometer)}</td><td>{SharePage.E(tempo)}</td><td>{SharePage.E(Climb(split))}</td>");
+        if (columns.HeartRate) html.Append($"<td>{(split.AverageBpm is { } bpm ? bpm + Bpm : Dash)}</td>");
+        html.Append("</tr>");
     }
 
     private static string Climb(SharedSplit split) => split.ElevationGainM is null && split.ElevationLossM is null
@@ -314,15 +320,7 @@ internal static class SharePageCardio
         const int bottom = 24;
         SharedHeartRateCurve curve = heartRate.Curve!;
         int total = Math.Max(curve.Bpm.Count * curve.IntervalSeconds, 1);
-        List<int> bounds = [.. curve.Bpm];
-        if (heartRate.TargetZone is { } zone) bounds.AddRange([zone.LowBpm, zone.HighBpm]);
-        foreach (SharedPhase phase in heartRate.Phases ?? [])
-        {
-            if (phase.LowBpm is { } phaseLow) bounds.Add(phaseLow);
-            if (phase.HighBpm is { } phaseHigh) bounds.Add(phaseHigh);
-        }
-
-        (int Low, int High) range = SharePageHeartRate.Range([bounds]);
+        (int Low, int High) range = SharePageHeartRate.Range([Bounds(heartRate, curve)]);
         decimal X(int seconds) => left + (width - left - right) * (decimal)Math.Clamp(seconds, 0, total) / total;
         decimal Y(int bpm) => SharePageHeartRate.Scale(Math.Clamp(bpm, range.Low, range.High), range, height - bottom, top);
 
@@ -330,13 +328,7 @@ internal static class SharePageCardio
             (heartRate.MaximumBpm is { } maximum ? $", max. {maximum}{Bpm}" : string.Empty);
         var svg = new StringBuilder();
         svg.Append($"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
-        if (heartRate.TargetZone is { } target) svg.Append(Band(X(0), X(total), Y(target.HighBpm), Y(target.LowBpm), null));
-        foreach (SharedPhase phase in heartRate.Phases ?? [])
-        {
-            if (phase.LowBpm is not { } low || phase.HighBpm is not { } high) continue;
-            svg.Append(Band(X(phase.StartSeconds), X(phase.StartSeconds + phase.DurationSeconds), Y(high), Y(low), phase.Name));
-        }
-
+        Bands(svg, heartRate, total, X, Y);
         foreach (int bpm in new[] { range.Low, range.High })
         {
             svg.Append($"<line class=\"gl\" x1=\"{left}\" y1=\"{N(Y(bpm))}\" x2=\"{width - right}\" y2=\"{N(Y(bpm))}\"/>");
@@ -357,6 +349,31 @@ internal static class SharePageCardio
         string path = SharePageHeartRate.Line(curve.Bpm, 0, curve.IntervalSeconds, 0, total, X, Y);
         if (path.Length > 0) svg.Append($"<path class=\"hl\" d=\"{path}\"/>");
         return svg.Append(SvgEnd).ToString();
+    }
+
+    /// <summary>The curve's values and the limits of the target zone and of every phase, for the value range.</summary>
+    private static List<int> Bounds(SharedCardioHeartRate heartRate, SharedHeartRateCurve curve)
+    {
+        List<int> bounds = [.. curve.Bpm];
+        if (heartRate.TargetZone is { } zone) bounds.AddRange([zone.LowBpm, zone.HighBpm]);
+        foreach (SharedPhase phase in heartRate.Phases ?? [])
+        {
+            if (phase.LowBpm is { } low) bounds.Add(low);
+            if (phase.HighBpm is { } high) bounds.Add(high);
+        }
+
+        return bounds;
+    }
+
+    /// <summary>The target zone over the whole time, or each phase with both limits over its own time.</summary>
+    private static void Bands(StringBuilder svg, SharedCardioHeartRate heartRate, int total, Func<int, decimal> x, Func<int, decimal> y)
+    {
+        if (heartRate.TargetZone is { } target) svg.Append(Band(x(0), x(total), y(target.HighBpm), y(target.LowBpm), null));
+        foreach (SharedPhase phase in heartRate.Phases ?? [])
+        {
+            if (phase.LowBpm is not { } low || phase.HighBpm is not { } high) continue;
+            svg.Append(Band(x(phase.StartSeconds), x(phase.StartSeconds + phase.DurationSeconds), y(high), y(low), phase.Name));
+        }
     }
 
     private static string Band(decimal from, decimal to, decimal top, decimal bottom, string? name)
