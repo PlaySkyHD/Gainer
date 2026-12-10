@@ -32,7 +32,7 @@ Keine.
 
 ## Impact
 
-- App (Flutter): `nutrition_screen_cupertino.dart` und Part-Dateien, neue Dateien für Liste, Formular und BLS-Zuordnung, `nutrition_view_model.dart`, `NutritionSnapshot`/`NutritionRepository.read` (gespeicherte Lebensmittel und Standardmengen im Snapshot), `NutritionFood.catalogCode` für den BLS-Code lokaler Treffer, Fabrik `SavedFood` mit `valuesEditedByUser`.
+- App (Flutter): `nutrition_screen_cupertino.dart` und Part-Dateien, neue Dateien für Liste, Formular und BLS-Zuordnung, `nutrition_view_model.dart`, `NutritionSnapshot`/`NutritionRepository.read` (gespeicherte Lebensmittel und Standardmengen im Snapshot), `NutritionFood.catalogCode` für den BLS-Code lokaler Treffer, `SavedFood.withValuesEditedByUser`.
 - Keine API-, Server-, Sync- oder MCP-Änderung; keine neue Dependency; keine Protokollerhöhung.
 - Security: Daten bleiben lokal im Konto des Nutzers und laufen über die bestehende Outbox (#828); kein externer Schreibweg. Das Etikett nutzt den bestehenden KI-Weg mit Einwilligung.
 - Phase: private Kernjourney (Ernährung erfassen).

@@ -789,6 +789,20 @@ class NutritionViewModel extends ChangeNotifier {
     return succeeded && scanned;
   }
 
+  /// Scannt einen Barcode ohne Nachschlagen, etwa für „Barcode scannen“ im
+  /// Formular; geht auch offline. Null bei Abbruch, Fehler (dann in
+  /// [errorMessage] mit [NutritionErrorOperation.barcode]) oder abgewiesenem
+  /// zweiten Tipp.
+  Future<String?> scanBarcodeOnly() async {
+    String? scanned;
+    await _run(
+      () async => scanned = (await repository.scanBarcode())?.trim(),
+      saving: false,
+      operation: NutritionErrorOperation.barcode,
+    );
+    return scanned == null || scanned!.isEmpty ? null : scanned;
+  }
+
   Future<void> _findBarcode(String barcode) async {
     final saved = await repository.findSavedFoodByBarcode(barcode);
     if (saved != null) {

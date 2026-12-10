@@ -1286,7 +1286,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       onPressed: () => unawaited(_createSavedFood(onCreated: onPick)),
     ),
     _NutritionEntryMode.amount => switch (_pickedFood) {
-      final food? => _bookmarkButton(food),
+      final food? => _bookmarkButton(food, onPick),
       null => null,
     },
     _ => null,
@@ -5885,8 +5885,7 @@ class _ReorderSheetState extends State<_ReorderSheet> {
 enum _ReusableMealAction { add, edit, archive }
 
 /// Kontext-Sheet eines gespeicherten Gerichts: Übernehmen (mit Portion),
-/// Bearbeiten und Archivieren; im Hinzufügen-Sheet wie unter „Gerichte und
-/// Vorlagen“.
+/// Bearbeiten und Archivieren; im Hinzufügen-Sheet wie in der Bibliothek.
 Future<_ReusableMealAction?> _chooseReusableMealAction(
   BuildContext context,
   ReusableMeal meal,

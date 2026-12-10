@@ -43,16 +43,44 @@ extension _SavedFoodFlows on _NutritionScreenState {
   );
 
   /// Lesezeichen im Kopf des Mengenschritts: leer „Merken“, gefüllt „Nicht
-  /// mehr merken“.
-  Widget _bookmarkButton(_FoodChoice food) {
+  /// mehr merken“. Bei einem gespeicherten bietet VoiceOver zusätzlich
+  /// „Bearbeiten“; danach zeigt der Mengenschritt über [onPick] die neuen
+  /// Werte.
+  Widget _bookmarkButton(_FoodChoice food, ValueChanged<_FoodChoice> onPick) {
     final vm = widget.viewModel;
-    final saved = _savedMatchFor(food) != null;
-    return GainerToolbarButton(
+    final match = _savedMatchFor(food);
+    final button = GainerToolbarButton(
       key: const ValueKey('nutrition-amount-bookmark'),
-      icon: saved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
-      semanticLabel: saved ? 'Nicht mehr merken' : 'Merken',
+      icon: match != null
+          ? CupertinoIcons.bookmark_fill
+          : CupertinoIcons.bookmark,
+      semanticLabel: match != null ? 'Nicht mehr merken' : 'Merken',
       onPressed: vm.canSave ? () => unawaited(_toggleBookmark(food)) : null,
     );
+    if (match == null) return button;
+    return MergeSemantics(
+      child: Semantics(
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: 'Bearbeiten'): () =>
+              unawaited(_editFromAmount(match, onPick)),
+        },
+        child: button,
+      ),
+    );
+  }
+
+  /// „Bearbeiten“ im Mengenschritt; nach „Sichern“ gilt die neue Fassung.
+  Future<void> _editFromAmount(
+    StoredSavedFood food,
+    ValueChanged<_FoodChoice> onPick,
+  ) async {
+    final id = await _openSavedFoodForm(
+      title: _editSavedFoodTitle,
+      initial: savedFoodFormInputOf(food.value),
+      id: food.id,
+    );
+    if (id == null || !mounted) return;
+    if (_savedById(id) case final updated?) onPick(_savedChoice(updated));
   }
 
   Future<void> _toggleBookmark(_FoodChoice food) async {
@@ -137,10 +165,19 @@ extension _SavedFoodFlows on _NutritionScreenState {
         kind: GainerConfirmationKind.deleted,
         action: GainerConfirmationAction(
           label: _undoLabel,
-          onPressed: () => vm.restoreSavedFood(food.id),
+          onPressed: () => _undoUnbookmark(food.id),
         ),
       ),
     );
+  }
+
+  /// „Rückgängig“ nach dem Entfernen des Lesezeichens; eine Abweisung nennt
+  /// ihren Grund, die Taste bleibt für einen weiteren Versuch.
+  Future<bool> _undoUnbookmark(String id) async {
+    final vm = widget.viewModel;
+    final restored = await vm.restoreSavedFood(id);
+    if (!restored) vm.reportRejected(NutritionErrorOperation.savedFood);
+    return restored;
   }
 
   /// Wählt eine neue Kategorie; liefert true, wenn sie gilt.

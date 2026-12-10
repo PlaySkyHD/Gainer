@@ -183,6 +183,28 @@ void main() {
       expect(matchingSavedFood(foods, name: 'Apfel roh'), isNull);
     });
 
+    test('Katalog-Treffer mit Code oder Barcode nie über den Namen', () {
+      expect(
+        matchingSavedFood(
+          foods,
+          name: 'Porridge',
+          brand: 'Eigen',
+          blsCode: 'C130000',
+          fromBls: true,
+        ),
+        isNull,
+      );
+      expect(
+        matchingSavedFood(
+          foods,
+          name: 'Porridge',
+          brand: 'Eigen',
+          barcode: '4000000000017',
+        ),
+        isNull,
+      );
+    });
+
     test('BLS-Auswahl ohne Code (Zuletzt verwendet) über Name und Marke', () {
       expect(
         matchingSavedFood(foods, name: 'apfel roh ', fromBls: true)?.id,
@@ -226,8 +248,7 @@ void main() {
             origin: SavedFoodOrigin.openFoodFacts,
             provider: 'Open Food Facts',
           ),
-          valuesEditedByUser: true,
-        );
+        ).withValuesEditedByUser(true);
         expect(food.valuesEditedByUser, isTrue);
         expect(
           food.entryFood().source.provider,
@@ -245,8 +266,7 @@ void main() {
       final food = SavedFood(
         name: 'Porridge',
         per100Grams: _per100,
-        valuesEditedByUser: true,
-      );
+      ).withValuesEditedByUser(true);
       expect(food.valuesEditedByUser, isFalse);
     });
   });

@@ -417,6 +417,39 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('VoiceOver opens the context sheet of a row through '
+        '„Optionen“', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, seed: _seedThree);
+      await _openSaved(tester);
+
+      final node = tester.getSemantics(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('saved-food-Skyr natur')),
+              matching: find.byType(GainerPressable),
+            )
+            .first,
+      );
+      expect(
+        node,
+        isSemantics(
+          customActions: const [CustomSemanticsAction(label: 'Optionen')],
+        ),
+      );
+      node.owner!.performAction(
+        node.id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(
+          const CustomSemanticsAction(label: 'Optionen'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Bearbeiten'), findsOneWidget);
+      expect(find.text('Kategorie ändern'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('„Mehrere hinzufügen“ shows „+“ and „Fertig“ in the header', (
       tester,
     ) async {
@@ -448,8 +481,7 @@ void main() {
               retrievedAtUtc: DateTime.utc(2026, 10, 1),
             ),
             barcodes: const [_skyrBarcode],
-            valuesEditedByUser: true,
-          ),
+          ).withValuesEditedByUser(true),
         ),
       );
       await _openSaved(tester);
@@ -726,6 +758,90 @@ void main() {
     });
   });
 
+  group('Lesezeichen: Bearbeiten und Rückgängig', () {
+    testWidgets('VoiceOver „Bearbeiten“ on the bookmark of a saved food edits '
+        'it and the amount step shows the new values', (tester) async {
+      final handle = tester.ensureSemantics();
+      final vm = await _pump(tester, seed: _seedThree);
+      await _openSaved(tester);
+      await _tapRow(tester, 'saved-food-Ayran');
+
+      final node = tester.getSemantics(
+        find.byKey(const ValueKey('nutrition-amount-bookmark')),
+      );
+      expect(
+        node,
+        isSemantics(
+          label: 'Nicht mehr merken',
+          isButton: true,
+          customActions: const [CustomSemanticsAction(label: 'Bearbeiten')],
+        ),
+      );
+      node.owner!.performAction(
+        node.id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(
+          const CustomSemanticsAction(label: 'Bearbeiten'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Lebensmittel bearbeiten'), findsWidgets);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('saved-food-kcal')),
+        '40',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sichern'));
+      await tester.pumpAndSettle();
+
+      expect(
+        vm.savedFoods
+            .singleWhere((food) => food.value.name == 'Ayran')
+            .value
+            .per100Grams
+            .kilocalories,
+        40,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('nutrition-amount-food')))
+            .data,
+        'Ayran',
+      );
+      await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
+      await tester.pumpAndSettle();
+      expect(vm.snapshot!.day.entries.single.per100Grams.kilocalories, 40);
+      handle.dispose();
+    });
+
+    testWidgets('„Rückgängig“ after removing the bookmark names a rejection '
+        'and stays available', (tester) async {
+      final vm = await _pump(tester, localFoods: _Catalog());
+      await _searchFor(tester, 'Apfel');
+      await tester.tap(find.text('Apfel, roh'));
+      await tester.pumpAndSettle();
+      final bookmark = find.byKey(const ValueKey('nutrition-amount-bookmark'));
+      await tester.tap(bookmark);
+      await tester.pumpAndSettle();
+      await tester.tap(bookmark);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final undo = find.text('Rückgängig');
+      expect(undo, findsOneWidget);
+
+      // Ein anderer Vorgang speichert noch.
+      vm.isSaving = true;
+      await tester.tap(undo);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(vm.savedFoods, isEmpty);
+      expect(undo.hitTestable(), findsOneWidget);
+      expect(find.text(NutritionViewModel.rejectedMessage), findsOneWidget);
+    });
+  });
+
   group('Barcode', () {
     for (final online in [false, true]) {
       testWidgets('a saved barcode opens the amount step without the network '
@@ -868,6 +984,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(vm.savedFoods.single.value.name, 'Müsli');
       expect(vm.savedFoods.single.value.origin, SavedFoodOrigin.own);
+    });
+
+    testWidgets('„Barcode scannen“ fills the barcode, also offline, and '
+        'does not add it twice', (tester) async {
+      final capture = _Capture()..barcode = _newBarcode;
+      await _pump(tester, capture: capture);
+      await _openLibraryForm(tester);
+
+      await _tapRow(tester, 'saved-food-barcode-scan');
+      expect(_fieldText(tester, 'saved-food-barcode-0'), _newBarcode);
+
+      await _tapRow(tester, 'saved-food-barcode-scan');
+      expect(find.byKey(const ValueKey('saved-food-barcode-1')), findsNothing);
+
+      capture.barcode = _skyrBarcode;
+      await _tapRow(tester, 'saved-food-barcode-scan');
+      expect(_fieldText(tester, 'saved-food-barcode-1'), _skyrBarcode);
     });
 
     testWidgets('a taken barcode names the other food and shows it', (

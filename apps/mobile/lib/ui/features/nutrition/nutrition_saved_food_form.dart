@@ -68,6 +68,9 @@ class _SavedFoodFormState extends State<_SavedFoodForm> {
   /// Vergebener Barcode: das andere Lebensmittel und die Zeile.
   ({int index, String id, String name})? _barcodeTaken;
 
+  /// Grund, wenn „Barcode scannen“ scheiterte (etwa keine Kamera).
+  String? _scanError;
+
   static _PortionControllers _portionRow(SavedFoodPortionInput portion) => (
     label: TextEditingController(text: portion.label),
     grams: TextEditingController(text: portion.grams),
@@ -253,6 +256,31 @@ class _SavedFoodFormState extends State<_SavedFoodForm> {
   });
 
   void _addBarcode() => setState(() => _barcodes.add(TextEditingController()));
+
+  /// „Barcode scannen“: füllt das erste leere Barcode-Feld oder hängt eines
+  /// an; ein schon eingetragener Barcode kommt nicht doppelt dazu.
+  Future<void> _scanBarcode() async {
+    final vm = widget.viewModel;
+    final scanned = await vm.scanBarcodeOnly();
+    if (!mounted) return;
+    if (scanned == null) {
+      if (vm.errorOperation == NutritionErrorOperation.barcode) {
+        setState(() => _scanError = vm.errorMessage);
+      }
+      return;
+    }
+    setState(() {
+      _scanError = null;
+      if (_barcodes.any((barcode) => barcode.text.trim() == scanned)) return;
+      final empty = _barcodes.where((barcode) => barcode.text.trim().isEmpty);
+      if (empty.firstOrNull case final field?) {
+        field.text = scanned;
+      } else if (_barcodes.length < SavedFoodLimits.maxBarcodes) {
+        _barcodes.add(TextEditingController(text: scanned));
+      }
+    });
+    _changed();
+  }
 
   void _removeBarcode(int index) => setState(() {
     _barcodes.removeAt(index).dispose();
@@ -471,7 +499,14 @@ class _SavedFoodFormState extends State<_SavedFoodForm> {
             onRemove: () => _removeBarcode(index),
             child: _barcodeField(check, index, barcode),
           ),
-        if (_barcodes.length < SavedFoodLimits.maxBarcodes)
+        if (_barcodes.length < SavedFoodLimits.maxBarcodes) ...[
+          GainerListRow(
+            key: const ValueKey('saved-food-barcode-scan'),
+            title: 'Barcode scannen',
+            leadingIcon: CupertinoIcons.barcode_viewfinder,
+            isAction: true,
+            onTap: () => unawaited(_scanBarcode()),
+          ),
           GainerListRow(
             key: const ValueKey('saved-food-barcode-add'),
             title: 'Barcode hinzufügen',
@@ -479,8 +514,10 @@ class _SavedFoodFormState extends State<_SavedFoodForm> {
             isAction: true,
             onTap: _addBarcode,
           ),
+        ],
       ],
     ),
+    if (_scanError case final message?) GainerErrorText(message),
     if (check.errors['barcodes'] case final message? when _showAll)
       GainerErrorText(message),
   ];

@@ -98,8 +98,10 @@ SavedFoodCategory savedFoodCategoryFor(SavedFoodSource source) =>
 
 /// Das aktive gespeicherte Lebensmittel zu einer Auswahl: gleiche
 /// [savedFoodId], sonst gleicher [blsCode], sonst ein gemeinsamer [barcode],
-/// sonst – nur bei gespeicherten ohne Code und Barcode – gleicher Name und
-/// gleiche Marke (getrimmt, ohne Groß-/Kleinschreibung).
+/// sonst – nur bei einer Auswahl ohne Code und Barcode und gespeicherten
+/// ohne Code und Barcode – gleicher Name und gleiche Marke (getrimmt, ohne
+/// Groß-/Kleinschreibung). Ein Katalog-Treffer mit Code oder Barcode passt
+/// also nie über den Namen zu einem eigenen Lebensmittel.
 ///
 /// Eine BLS-Auswahl ohne Code ([fromBls], etwa aus „Zuletzt verwendet“:
 /// Einträge speichern den BLS-Code nicht) passt über Name und Marke auch zu
@@ -126,18 +128,21 @@ SavedFoodWithId? matchingSavedFood(
     blsCode: blsCode,
     barcode: barcode,
   );
-  if (duplicate != null) return duplicate;
+  if (duplicate != null || _filled(blsCode) || _filled(barcode)) {
+    return duplicate;
+  }
   final key = _nameKey(name, brand);
-  final blsWithoutCode = fromBls && (blsCode?.trim().isEmpty ?? true);
   return active
       .where(
         (food) =>
             _nameKey(food.value.name, food.value.brand) == key &&
             ((food.value.sourceCode == null && food.value.barcodes.isEmpty) ||
-                (blsWithoutCode && food.value.origin == SavedFoodOrigin.bls)),
+                (fromBls && food.value.origin == SavedFoodOrigin.bls)),
       )
       .firstOrNull;
 }
+
+bool _filled(String? value) => value?.trim().isNotEmpty ?? false;
 
 /// Das aktive gespeicherte Lebensmittel mit gleichem [blsCode] oder einem
 /// gemeinsamen [barcode]; so erscheint ein Katalog-Treffer in der Suche nur
@@ -256,5 +261,4 @@ SavedFood savedFoodWithCategory(SavedFood food, SavedFoodCategory category) =>
       source: food.source,
       portions: food.portions,
       barcodes: food.barcodes,
-      valuesEditedByUser: food.valuesEditedByUser,
-    );
+    ).withValuesEditedByUser(food.valuesEditedByUser);

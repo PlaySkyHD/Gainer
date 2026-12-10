@@ -197,8 +197,7 @@ SavedFood _food(
       ),
   ],
   barcodes: _filledBarcodes(input.barcodes),
-  valuesEditedByUser: input.valuesEditedByUser,
-);
+).withValuesEditedByUser(input.valuesEditedByUser);
 
 Map<String, String> _textErrors(SavedFoodFormInput input) {
   final name = input.name.trim();

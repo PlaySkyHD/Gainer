@@ -76,6 +76,11 @@ Die Kachel „Barcode“ und der Barcode-Knopf im Suchfeld der Startseite SHALL 
 - **WHEN** der Scan endet
 - **THEN** zeigt die Seite „Offline nicht gefunden“ mit denselben Aktionen, ohne einen Aufruf an Open Food Facts
 
+#### Scenario: Verbindung während der Sitzung verloren
+- **GIVEN** die App wurde online gestartet, die Verbindung ist inzwischen weg, und kein gespeichertes Lebensmittel trägt den gescannten Barcode
+- **WHEN** der Scan endet
+- **THEN** zeigt die Seite „Offline nicht gefunden“ mit „Als eigenes Lebensmittel anlegen“ statt eines Fehlers
+
 ### Requirement: Fertig nur ohne eigene Hauptaktion
 
 Im Modus „Mehrere hinzufügen“ SHALL „Fertig“ als Signal-Kopftaste im Kopf der Seiten ohne eigene Hauptaktion stehen (Startseite, Zuletzt verwendet, Suche, Gespeicherte Lebensmittel, Gespeicherte Gerichte). Seiten mit eigener gefüllter Hauptaktion (Menge, Manuell, Salz, Etikett, Schätzen, Barcode) MUST kein „Fertig“ zeigen.
@@ -207,6 +212,21 @@ Der Mengenschritt SHALL für Treffer aus BLS, Open Food Facts, „Zuletzt verwen
 - **WHEN** VoiceOver das Lesezeichen erreicht
 - **THEN** liest es „Merken“, nach dem Setzen „Nicht mehr merken“
 
+#### Scenario: Gemerkt aus Zuletzt verwendet
+- **GIVEN** der BLS-Treffer „Apfel, roh“ ist gemerkt und wurde gestern eingetragen
+- **WHEN** der Nutzer „Apfel, roh“ unter „Zuletzt verwendet“ antippt
+- **THEN** ist das Lesezeichen gefüllt, und erneutes Tippen archiviert das gemerkte Lebensmittel, statt es ein zweites Mal zu speichern
+
+#### Scenario: Kein Treffer nur über den Namen
+- **GIVEN** ein eigenes Lebensmittel „Haferflocken“ ohne Barcode ist gespeichert
+- **WHEN** der Nutzer den BLS-Treffer „Haferflocken“ mit Code öffnet
+- **THEN** ist das Lesezeichen leer
+
+#### Scenario: Bearbeiten für VoiceOver
+- **GIVEN** der Mengenschritt zeigt ein gespeichertes Lebensmittel
+- **WHEN** der Nutzer am Lesezeichen die VoiceOver-Aktion „Bearbeiten“ wählt
+- **THEN** öffnet „Lebensmittel bearbeiten“, und nach „Sichern“ zeigt der Mengenschritt die neuen Werte
+
 ### Requirement: Quelle eines gespeicherten Lebensmittels
 
 Ein Eintrag aus einem gespeicherten Lebensmittel SHALL im Mengenschritt die Quellenzeile „Gespeichert · <Quelle>“ zeigen, bei eigenen „Eigenes Lebensmittel“, bei geänderten Katalogwerten mit „von dir geändert“. Der Eintrag entsteht als Snapshot; späteres Bearbeiten oder Entfernen MUST nur künftige Einträge betreffen.
@@ -237,7 +257,7 @@ Beim Merken eines BLS-Lebensmittels SHALL die App die Kategorie über das Präfi
 
 ### Requirement: Eigenes Lebensmittel anlegen
 
-Das Formular „Eigenes Lebensmittel“ bzw. „Lebensmittel bearbeiten“ SHALL „Abbrechen“ (Rückfrage nur bei Änderungen) und „Sichern“ zeigen sowie Name, Marke, Kategorie, „Nährwerte je 100 g“ mit „Etikett scannen“, „Portionen“ und „Barcodes“. „Sichern“ MUST erst bei gültigen Werten aktiv sein; Fehler stehen am Feld und nennen die Grenze. Fehlende Makros bleiben fehlend. Nach „Sichern“ folgt im Hinzufügen-Ablauf der Mengenschritt, in der Bibliothek die Liste.
+Das Formular „Eigenes Lebensmittel“ bzw. „Lebensmittel bearbeiten“ SHALL „Abbrechen“ (Rückfrage nur bei Änderungen) und „Sichern“ zeigen sowie Name, Marke, Kategorie, „Nährwerte je 100 g“ mit „Etikett scannen“, „Portionen“ und „Barcodes“ mit „Barcode scannen“. „Sichern“ MUST erst bei gültigen Werten aktiv sein; Fehler stehen am Feld und nennen die Grenze. Fehlende Makros bleiben fehlend. Nach „Sichern“ folgt im Hinzufügen-Ablauf der Mengenschritt, in der Bibliothek die Liste.
 
 #### Scenario: Pflichtfelder
 - **GIVEN** das Formular ohne Name oder ohne kcal
@@ -264,6 +284,11 @@ Das Formular „Eigenes Lebensmittel“ bzw. „Lebensmittel bearbeiten“ SHALL
 - **WHEN** er das Formular öffnet
 - **THEN** ist nur „Etikett scannen“ deaktiviert mit „Etikett scannen braucht eine Verbindung.“, und „Sichern“ speichert lokal
 
+#### Scenario: Barcode scannen
+- **GIVEN** das Formular ist offen, auch offline
+- **WHEN** der Nutzer „Barcode scannen“ tippt und einen Barcode scannt
+- **THEN** steht er im ersten leeren Barcode-Feld, sonst in einem neuen, und ein schon eingetragener Barcode kommt nicht doppelt dazu
+
 #### Scenario: Unbekannter Barcode bis zum Eintrag
 - **GIVEN** der Scan von 4012345678901 hat nichts gefunden
 - **WHEN** der Nutzer „Als eigenes Lebensmittel anlegen“ wählt, Name und kcal eingibt und „Sichern“ tippt
@@ -271,7 +296,7 @@ Das Formular „Eigenes Lebensmittel“ bzw. „Lebensmittel bearbeiten“ SHALL
 
 ### Requirement: Gespeicherte Treffer in der Suche
 
-Der Filter „Alle“ SHALL zuerst die Gruppe „Gespeichert“ mit bis zu 5 lokalen Treffern zeigen, auch offline, danach Katalog- und Online-Treffer. Katalog-Treffer mit gleichem BLS-Code bzw. Barcode wie ein aktives gespeichertes Lebensmittel MUST nur in „Gespeichert“ erscheinen. In „Lebensmittel“ und „Marken“ SHALL ein gespeicherter Treffer ein gefülltes Lesezeichen tragen.
+Der Filter „Alle“ SHALL zuerst die Gruppe „Gespeichert“ mit bis zu 5 lokalen Treffern zeigen, auch offline, danach Katalog- und Online-Treffer. Katalog-Treffer mit gleichem BLS-Code bzw. Barcode wie ein dort angezeigter gespeicherter Treffer MUST nur in „Gespeichert“ erscheinen. In „Lebensmittel“ und „Marken“ SHALL ein gespeicherter Treffer ein gefülltes Lesezeichen tragen.
 
 #### Scenario: Gespeichert zuerst
 - **GIVEN** „Skyr natur“ ist gespeichert, und der BLS-Katalog kennt „Skyr“
@@ -283,6 +308,11 @@ Der Filter „Alle“ SHALL zuerst die Gruppe „Gespeichert“ mit bis zu 5 lok
 - **WHEN** der Nutzer „apfel“ unter „Alle“ sucht
 - **THEN** steht „Apfel, roh“ nur in „Gespeichert“
 
+#### Scenario: Umbenanntes Lesezeichen
+- **GIVEN** der BLS-Treffer „Apfel, roh“ ist mit seinem Code als „Pink Lady“ gespeichert
+- **WHEN** der Nutzer „apfel“ unter „Alle“ sucht
+- **THEN** steht „Apfel, roh“ bei den Katalog-Treffern und trägt ein gefülltes Lesezeichen
+
 #### Scenario: Markierung unter Lebensmittel
 - **GIVEN** der BLS-Treffer „Apfel, roh“ ist gespeichert
 - **WHEN** der Nutzer „apfel“ unter „Lebensmittel“ sucht
@@ -290,7 +320,7 @@ Der Filter „Alle“ SHALL zuerst die Gruppe „Gespeichert“ mit bis zu 5 lok
 
 ### Requirement: Bedienhilfen gespeicherter Lebensmittel
 
-Liste, Mengenschritt und Formular gespeicherter Lebensmittel MUST bei Textgröße 1,3, 1,5 und 2,0 ohne abgeschnittene Kerninformation bleiben; „+“ und Lesezeichen bleiben erreichbar, Ziele sind mindestens 44 × 44 pt, und Zahlenfelder nutzen die Dezimaltastatur mit Komma, ohne dass die Tastatur das aktive Feld verdeckt.
+Liste, Mengenschritt und Formular gespeicherter Lebensmittel MUST bei Textgröße 1,3, 1,5 und 2,0 ohne abgeschnittene Kerninformation bleiben; „+“ und Lesezeichen bleiben erreichbar, Ziele sind mindestens 44 × 44 pt, und Zahlenfelder nutzen die Dezimaltastatur mit Komma, ohne dass die Tastatur das aktive Feld verdeckt. Das Lesezeichen eines gespeicherten bietet VoiceOver zusätzlich „Bearbeiten“.
 
 #### Scenario: Große Schrift
 - **GIVEN** die Textgröße ist 2,0

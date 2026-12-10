@@ -162,9 +162,8 @@ const savedFoodEditedSuffix = ' (von dir geändert)';
 /// Ressource.
 class SavedFood {
   /// Prüft alle Felder mit denselben Regeln wie der Server und wirft
-  /// [NutritionValidationException] mit allen Feldfehlern.
-  /// [valuesEditedByUser] gilt nur bei Katalog-Herkunft: Der Nutzer hat Name,
-  /// Marke oder Werte schon vor dem ersten Speichern geändert.
+  /// [NutritionValidationException] mit allen Feldfehlern. Vor dem ersten
+  /// Speichern geänderte Katalogwerte markiert [withValuesEditedByUser].
   factory SavedFood({
     required String name,
     String? brand,
@@ -173,13 +172,12 @@ class SavedFood {
     SavedFoodSource source = SavedFoodSource.own,
     List<SavedFoodPortion> portions = const [],
     List<String> barcodes = const [],
-    bool valuesEditedByUser = false,
   }) => _validated((
     origin: source.origin,
     provider: source.provider,
     code: source.code,
     retrievedAtUtc: source.retrievedAtUtc,
-    valuesEditedByUser: valuesEditedByUser,
+    valuesEditedByUser: false,
     name: name,
     brand: brand,
     category: category,
@@ -334,6 +332,17 @@ class SavedFood {
     status: status,
     createdAtUtc: createdAtUtc,
     updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+  );
+
+  /// Derselbe Stand mit [edited] als `valuesEditedByUser`: Der Nutzer hat
+  /// Name, Marke oder Werte eines Katalog-Lebensmittels schon vor dem ersten
+  /// Speichern geändert. Wirkt nur bei Katalog-Herkunft.
+  SavedFood withValuesEditedByUser(bool edited) => _copy(
+    source: source,
+    valuesEditedByUser: edited,
+    status: status,
+    createdAtUtc: createdAtUtc,
+    updatedAtUtc: updatedAtUtc,
   );
 
   SavedFood _copy({

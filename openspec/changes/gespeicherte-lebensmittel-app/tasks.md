@@ -3,7 +3,7 @@
 ## 1. Fachregeln und Lesemodell
 
 - [x] 1.1 BLS-Kategoriezuordnung, Herkunft aus einer Quelle und Abgleich Auswahl ↔ gespeichert in `saved_food_catalog.dart`; Unit-Tests je Tabellenzeile und Grenzfälle E1/E4, H6, K7/K8, Kleinschreibung, ohne Code, Zusatz „von dir geändert“ (`test/domain/nutrition/saved_food_catalog_test.dart`)
-- [x] 1.2 Fabrik `SavedFood(...)` mit `valuesEditedByUser`; Test, dass der Wert bei Katalog-Herkunft erhalten bleibt und bei `Own` falsch ist
+- [x] 1.2 `SavedFood.withValuesEditedByUser` (Fabrik bleibt bei sieben Parametern); Test, dass der Wert bei Katalog-Herkunft erhalten bleibt und bei `Own` falsch ist
 - [x] 1.3 `NutritionFood.catalogCode` aus der lokalen Suche; `NutritionSnapshot.savedFoods` und `savedFoodAmounts` in `NutritionRepository.read`; Repository-Test mit aktivem, archiviertem und Standardmenge aus einem Eintrag
 - [x] 1.4 Formularmodell `saved_food_form_model.dart` (Feldtexte → `SavedFood` oder Feldfehler mit Grenzen, fehlende Makros bleiben fehlend); Unit-Tests
 
@@ -18,11 +18,13 @@
 - [x] 3.3 Lesezeichen im Mengenschritt: setzen mit Kategorie nach Zuordnung, „Ändern“ mit Aktionsblatt, entfernen mit „Rückgängig“, ungültige Werte → Formular, VoiceOver, Quellenzeile „Gespeichert · …“; Widget-Tests
 - [x] 3.4 Suche: Gruppe „Gespeichert“ (bis 5) unter „Alle“, Dublettenregel, Lesezeichen in „Lebensmittel“ und „Marken“; Widget-Tests
 - [x] 3.5 Barcode: gespeicherter Treffer → Mengenschritt ohne externen Aufruf (online und offline), „Produkt nicht gefunden“ und „Offline nicht gefunden“ mit „Als eigenes Lebensmittel anlegen“; Widget-Tests
+- [x] 3.6 Nach Review: Lesezeichen erkennt gemerkte BLS-Lebensmittel aus „Zuletzt verwendet“, kein Namenstreffer bei Code oder Barcode, gespeicherte Treffer mit ID als Key, Dublettenregel nur gegen angezeigte gespeicherte Treffer, Verbindungsverlust gilt als offline, „Rückgängig“ meldet eine Abweisung, VoiceOver „Bearbeiten“ am Lesezeichen; Domain- und Widget-Tests
 
 ## 4. Formular
 
 - [x] 4.1 Formular „Eigenes Lebensmittel“/„Lebensmittel bearbeiten“: Felder, Kategorie-Aktionsblatt, Portionen, Barcodes, Fehler am Feld beim Verlassen, „Sichern“ erst gültig, Rückfrage beim Abbrechen nur mit Änderungen, Quelle über den Feldern, Dezimaltastatur; Widget-Tests
 - [x] 4.2 Fehlercodes `saved_food_barcode_taken` mit „Anzeigen“ und `saved_food_limit_reached`; „Etikett scannen“ füllt die Felder, offline deaktiviert mit Grund; nach „Sichern“ Mengenschritt bzw. Liste; Widget-Tests einschließlich unbekannter Barcode → Formular → Eintrag mit Barcode → erneuter Scan findet ihn
+- [x] 4.3 „Barcode scannen“ im Formular, auch offline und ohne Dublette; Widget-Test
 
 ## 5. Bibliothek und Gericht-Editor
 
