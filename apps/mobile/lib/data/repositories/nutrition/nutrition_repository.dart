@@ -8,6 +8,7 @@ import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/nutrition_averages.dart';
+import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/nutrition/recent_foods.dart';
 import '../../../domain/models/nutrition/saved_food.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -1556,6 +1557,17 @@ class NutritionRepository {
   /// Ziele, die heute gelten; null ohne Ziele.
   Future<NutritionTargetVersion?> currentTargets() async =>
       (await _readTargetSchedule())?.targetOn(_dateString(clock()));
+
+  /// Erster Tag der berechneten Zielphase von heute
+  /// ([RecalculationHints.calculatedSince]); null ohne berechnetes Ziel.
+  Future<String?> calculatedTargetSince() async {
+    final schedule = await _readTargetSchedule();
+    if (schedule == null) return null;
+    return RecalculationHints.calculatedSince(
+      schedule,
+      LocalDay.parse(_dateString(clock())),
+    );
+  }
 
   Future<NutritionTargetSchedule?> _readTargetSchedule() async {
     final rows = await store.readAggregates(_nutritionTargetScheduleType);

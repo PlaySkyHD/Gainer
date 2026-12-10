@@ -64,6 +64,7 @@ class EnergyCalculatorFeature {
       // Die Vorschläge lesen alle Trainings, also erst, wenn es einen Anlass
       // geben kann.
       if (target == null || !target.isCalculated || goal == null) return null;
+      final calculatedSince = await nutrition.calculatedTargetSince();
       final weights = [
         for (final item in snapshot.checkIns)
           RecalculationWeight(
@@ -82,6 +83,7 @@ class EnergyCalculatorFeature {
             suggestion: suggestion,
             person: person,
             observed: observed,
+            calculatedSince: calculatedSince,
           );
       // Erst lokal prüfen; nur wenn „Rate verfehlt“ noch an die Reihe kommt,
       // auf den Server warten. So halten Netzprobleme die übrigen Gründe

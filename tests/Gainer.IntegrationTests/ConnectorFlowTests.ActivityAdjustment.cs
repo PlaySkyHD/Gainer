@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.BodyTracking;
@@ -193,6 +194,51 @@ public sealed partial class ConnectorFlowTests
             .Single(item => item.EffectiveUntil is null);
         Assert.AreEqual(NutritionTargetOrigin.Manual, manual.Origin);
         Assert.IsNull(await TargetScheduleAsync(other));
+    }
+
+    [TestMethod]
+    public async Task SwitchingTheActivityAdjustmentKeepsTheAgeOfACalculatedTarget()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        foreach (Guid user in new[] { owner, other })
+        {
+            await SeedProfileAsync(user, AdultProfile(Today.AddYears(-30)));
+            await SeedBodyGoalAsync(user, BodyGoalKind.Bulk);
+            await SeedCalculatedTargetAsync(user, Today.AddDays(-20));
+        }
+
+        // 76 kg against 80.47 kg of the calculation: the weight hint of a 20 days old target.
+        await SeedCheckInAsync(owner, Today.AddDays(-1), 76m);
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+        NutritionTargetVersionDraft calculated = (await TargetScheduleAsync(owner))!.Versions.Single();
+        Dictionary<string, object?> switchedOn = new(SameValues(calculated)) { ["activityAdjustment"] = true };
+
+        // Only the switch changes: the new version from today continues the calculated phase, so its age stays.
+        await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", switchedOn);
+        Assert.HasCount(2, (await TargetScheduleAsync(owner))!.Versions);
+        using (JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []))
+        {
+            JsonElement hint = targets.RootElement.GetProperty("recalculationHint");
+            Assert.AreEqual("Weight", hint.GetProperty("reason").GetString());
+            Assert.AreEqual(20, hint.GetProperty("ageDays").GetInt32());
+            Assert.AreEqual(
+                Today.AddDays(-20).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                hint.GetProperty("targetEffectiveFrom").GetString());
+        }
+
+        // The same values and switch again change nothing, as in the app's editor: nothing is written.
+        using JsonDocument unchanged = await JsonAsync(mcp, "set_nutrition_targets", switchedOn);
+        Assert.AreEqual("Unchanged", unchanged.RootElement.GetProperty("status").GetString());
+        Assert.HasCount(2, (await TargetScheduleAsync(owner))!.Versions);
+        Assert.HasCount(1, (await TargetScheduleAsync(other))!.Versions);
     }
 
     /// <summary>The arguments of <c>set_nutrition_targets</c> that repeat the values of <paramref name="version"/>.</summary>

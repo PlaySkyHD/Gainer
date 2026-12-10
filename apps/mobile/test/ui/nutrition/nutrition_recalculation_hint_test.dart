@@ -13,6 +13,7 @@ import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/energy_derivation_record.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/nutrition/observed_expenditure.dart';
+import 'package:gainer_mobile/domain/models/nutrition/recalculation_hint.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_sheet.dart';
 import 'package:gainer_mobile/ui/features/nutrition/energy_calculator_view_model.dart';
@@ -118,28 +119,29 @@ Future<_Harness> _pump(
   return _Harness(viewModel, repository, feature);
 }
 
+const _training = NutritionDayTarget(
+  inputMode: NutritionTargetInputMode.grams,
+  kilocalories: 3138,
+  proteinGrams: 161,
+  carbohydrateGrams: 452,
+  fatGrams: 76,
+);
+const _rest = NutritionDayTarget(
+  inputMode: NutritionTargetInputMode.grams,
+  kilocalories: 2730,
+  proteinGrams: 161,
+  carbohydrateGrams: 350,
+  fatGrams: 76,
+);
+
 Future<void> _saveTarget(
   NutritionRepository repository, {
   required bool calculated,
 }) {
-  const training = NutritionDayTarget(
-    inputMode: NutritionTargetInputMode.grams,
-    kilocalories: 3138,
-    proteinGrams: 161,
-    carbohydrateGrams: 452,
-    fatGrams: 76,
-  );
-  const rest = NutritionDayTarget(
-    inputMode: NutritionTargetInputMode.grams,
-    kilocalories: 2730,
-    proteinGrams: 161,
-    carbohydrateGrams: 350,
-    fatGrams: 76,
-  );
   if (!calculated) {
     return repository.saveTargets(
-      training: training,
-      restDay: rest,
+      training: _training,
+      restDay: _rest,
       saltGrams: null,
       fiberGrams: null,
     );
@@ -147,8 +149,8 @@ Future<void> _saveTarget(
   final testCase = loadFixtureCases('energy-derivation-record.json')
       .singleWhere((item) => item['name'] == 'genau-aufbau-unveraendert');
   return repository.saveCalculatedTargets(
-    training: training,
-    restDay: rest,
+    training: _training,
+    restDay: _rest,
     saltGrams: null,
     fiberGrams: null,
     calculation: NutritionTargetCalculation(
@@ -218,6 +220,42 @@ void main() {
     expect(
       tester.getTopLeft(_hint).dy,
       greaterThan(tester.getBottomLeft(card).dy),
+    );
+  });
+
+  testWidgets('Umschalten des Aktivitätsausgleichs zählt das Alter weiter', (
+    tester,
+  ) async {
+    final harness = await _pump(tester);
+
+    // Nur der Schalter ändert sich: ab heute gilt eine neue Version mit
+    // derselben Herleitung, die Berechnung bleibt vom 01.12.
+    await harness.repository.saveTargets(
+      training: _training,
+      restDay: _rest,
+      saltGrams: null,
+      fiberGrams: null,
+      activityAdjustment: true,
+    );
+    final versions = (await harness.repository.readDays(
+      '2026-12-29',
+      '2026-12-29',
+    )).targets!.versions;
+    expect(versions, hasLength(2));
+    expect(versions.last.effectiveFrom, '2026-12-29');
+    expect(versions.last.isCalculated, isTrue);
+
+    final hint = await harness.feature.readRecalculationHint();
+    expect(hint?.reason, RecalculationReason.age);
+    expect(hint?.ageDays, 28);
+    await harness.viewModel.load();
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: _hint,
+        matching: find.text('Letzte Berechnung vor 4 Wochen.'),
+      ),
+      findsOneWidget,
     );
   });
 

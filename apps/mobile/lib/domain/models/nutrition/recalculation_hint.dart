@@ -57,12 +57,18 @@ class RecalculationState {
     this.suggestion,
     this.person = const RecalculationPerson(),
     this.observed,
+    this.calculatedSince,
   });
 
   final LocalDay today;
 
   /// Die heute gültige Zielphase.
   final NutritionTargetVersion? target;
+
+  /// Erster Tag der berechneten Zielphase von [target]
+  /// ([RecalculationHints.calculatedSince]); ab ihm zählt das Alter. Ohne
+  /// gilt der Beginn von [target].
+  final String? calculatedSince;
 
   /// Das aktive Körperziel; ohne gibt es keinen Hinweis.
   final EnergyBodyGoalSnapshot? activeGoal;
@@ -212,6 +218,56 @@ abstract final class RecalculationHints {
   static const minExpenditureChangeKcal = 75;
   static const minExpenditureChangePercent = 3;
 
+  /// Erster Tag der berechneten Zielphase, die an [today] gilt; null ohne
+  /// berechnetes Ziel. Eine berechnete Version, die gegenüber der berechneten
+  /// Version am Vortag mit derselben Herleitung nur den Aktivitätsausgleich
+  /// umschaltet, setzt deren Zielphase fort: Umschalten beginnt das Alter
+  /// nicht neu. Eine Neuberechnung behält den Schalter und beginnt eine neue
+  /// Zielphase. Der Server rechnet gleich
+  /// (`contracts/fixtures/calculated-since.json`).
+  static String? calculatedSince(
+    NutritionTargetSchedule schedule,
+    LocalDay today,
+  ) {
+    final target = schedule.targetOn(today.toIso());
+    if (target == null || !target.isCalculated) return null;
+    var start = target;
+    for (var step = 0; step < schedule.versions.length; step++) {
+      final from = _tryParseDay(start.effectiveFrom);
+      final previous = from == null
+          ? null
+          : schedule.targetOn(from.addDays(-1).toIso());
+      if (previous == null || !_continuesPhase(previous, start)) break;
+      start = previous;
+    }
+    return start.effectiveFrom;
+  }
+
+  static bool _continuesPhase(
+    NutritionTargetVersion previous,
+    NutritionTargetVersion next,
+  ) =>
+      previous.isCalculated &&
+      previous.activityAdjustment != next.activityAdjustment &&
+      previous.derivation != null &&
+      _sameDerivationValue(previous.derivation, next.derivation);
+
+  /// JSON-Gleichheit ohne Schlüsselreihenfolge; Zahlen nach Wert (80 == 80.0).
+  static bool _sameDerivationValue(Object? a, Object? b) => switch ((a, b)) {
+    (final Map<Object?, Object?> x, final Map<Object?, Object?> y) =>
+      x.length == y.length &&
+          x.entries.every(
+            (entry) =>
+                y.containsKey(entry.key) &&
+                _sameDerivationValue(entry.value, y[entry.key]),
+          ),
+    (final List<Object?> x, final List<Object?> y) =>
+      x.length == y.length &&
+          Iterable<int>.generate(x.length)
+              .every((i) => _sameDerivationValue(x[i], y[i])),
+    _ => a == b,
+  };
+
   /// Der Hinweis ohne Aufschieben, wie der Server ihn prüft. Null bei einem
   /// manuellen Ziel, ohne aktives Körperziel oder ohne lesbare Herleitung.
   static RecalculationHint? evaluate(RecalculationState state) {
@@ -219,7 +275,7 @@ abstract final class RecalculationHints {
     final goal = state.activeGoal;
     if (target == null || !target.isCalculated || goal == null) return null;
     final record = EnergyDerivationRecord.tryParse(target.derivation);
-    final start = _tryParseDay(target.effectiveFrom);
+    final start = _tryParseDay(state.calculatedSince ?? target.effectiveFrom);
     if (record == null || start == null) return null;
     final context = _Context(
       state: state,
