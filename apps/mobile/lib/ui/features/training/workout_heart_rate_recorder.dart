@@ -73,6 +73,10 @@ class WorkoutHeartRateRecorder {
   /// Laufender Entwurf; null bei ausgeschaltetem Schalter oder nach dem Ende.
   WorkoutHeartRateDraft? get draft => _draft;
 
+  /// Ob die zyklische Abfrage läuft.
+  @visibleForTesting
+  bool get polling => _timer != null;
+
   /// Liest Schalter und Entwurf und beginnt die Abfrage. Ein Entwurf eines
   /// anderen Trainings ist verwaist und wird verworfen.
   Future<void> load() async {
@@ -154,7 +158,12 @@ class WorkoutHeartRateRecorder {
     }
     _draft = draft;
     _dirty = true;
-    await _persist(force: true);
+    try {
+      await _persist(force: true);
+    } on Object {
+      // Der Entwurf läuft im Speicher weiter; ein späteres Speichern holt ihn nach.
+      _dirty = true;
+    }
   }
 
   /// Einschalten im laufenden Training: Aufgezeichnet wird ab jetzt. Ohne
@@ -174,12 +183,7 @@ class WorkoutHeartRateRecorder {
         !preferences.recordsStrengthHeartRate.value) {
       return;
     }
-    try {
-      await _begin(running: running);
-    } on Object {
-      // Der Entwurf läuft im Speicher weiter; ein späteres Speichern holt ihn nach.
-      _dirty = true;
-    }
+    await _begin(running: running);
   }
 
   Future<void> _discard() async {

@@ -132,14 +132,17 @@ void main() {
     await harness.database.close();
   });
 
-  WorkoutHeartRateRecorder recorderFor(Workout workout) {
+  WorkoutHeartRateRecorder recorderFor(
+    Workout workout, {
+    bool autoPoll = false,
+  }) {
     final recorder = WorkoutHeartRateRecorder(
       workout: workout,
       platform: monitor,
       drafts: drafts,
       preferences: preferences,
       monitorBusy: () => busy,
-      autoPoll: false,
+      autoPoll: autoPoll,
       clock: () => harness.now,
     );
     recorders.add(recorder);
@@ -184,6 +187,42 @@ void main() {
     await recorder.end();
     expect(await drafts.read(), isNull);
     expect(monitor.stopped, [workout.workoutId]);
+  });
+
+  test('scheitert das Speichern beim ersten Beginn, läuft die Aufzeichnung '
+      'weiter', () async {
+    final failing = _FailingDrafts(harness.store);
+    drafts = failing;
+    failing.failingWrites = 1;
+    final recorder = recorderFor(workout);
+    await recorder.load();
+
+    expect(monitor.started.single.sessionId, workout.workoutId);
+    monitor
+      ..emit(at(1), 100)
+      ..emit(at(12), 120);
+    harness.now = at(20);
+    final finished = await finish(recorder);
+
+    expect(finished.heartRate!.heartRateBpm, [100, 0, 120, 0]);
+    expect((await drafts.read())?.workoutId, workout.workoutId);
+  });
+
+  test('Ausschalten bei offenem Beginn stoppt die Abfrage', () async {
+    await preferences.writeStrengthHeartRate(false);
+    final recorder = recorderFor(workout, autoPoll: true);
+    await recorder.load();
+    expect(recorder.polling, isFalse);
+    monitor.failingReads = 2;
+    await preferences.writeStrengthHeartRate(true);
+    await pumpEventQueue();
+    expect(recorder.draft, isNull);
+    expect(recorder.polling, isTrue);
+
+    await preferences.writeStrengthHeartRate(false);
+    await pumpEventQueue();
+
+    expect(recorder.polling, isFalse);
   });
 
   test('Uhrwerte, die bis zu 60 s spät ankommen, zählen noch', () async {
