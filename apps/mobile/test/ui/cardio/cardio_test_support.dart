@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/strava/strava_service.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
+import 'package:gainer_mobile/data/repositories/training/unit_energy_people.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
@@ -21,6 +22,8 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
 
 import '../../support/personal_data_support.dart';
+
+export '../../support/unit_energy_support.dart';
 
 const accountId = '00000000-0000-4000-8000-000000000001';
 
@@ -199,6 +202,7 @@ class FlakyCardioRepository extends CardioRepository {
     super.ids,
     super.clock,
     super.personalData,
+    super.energyPeople,
   });
 
   /// So oft scheitert `clearDraft` noch.
@@ -303,6 +307,7 @@ class CardioHarness {
     DateTime? now,
     bool personalData = false,
     WatchPlatform? watch,
+    UnitEnergyPersonSource? energyPeople,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(database: database, accountId: accountId);
@@ -316,6 +321,7 @@ class CardioHarness {
       ids: () => testId(id++),
       clock: () => clock.value,
       personalData: personal,
+      energyPeople: energyPeople,
     );
     final platform = FakeHeartRate();
     final controller = CardioSessionController(

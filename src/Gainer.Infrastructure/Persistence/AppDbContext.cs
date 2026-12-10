@@ -173,6 +173,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         entry.Property(item => item.CaffeineMilligramsPerBasis).HasPrecision(12, 2);
     }
 
+    /// <summary>Energy of a training unit (#820): a known method exactly when energy is stored, energy 0 to 20,000.</summary>
+    private static void AddEnergyChecks<TEntity>(TableBuilder<TEntity> table, string tableName)
+        where TEntity : class
+    {
+        table.HasCheckConstraint(
+            $"CK_{tableName}_energy_method",
+            $"\"EnergyMethod\" IS NULL OR \"EnergyMethod\" IN ({string.Join(", ", UnitEnergyMethods.Known.Select(method => $"'{method}'"))})");
+        table.HasCheckConstraint(
+            $"CK_{tableName}_energy_method_with_energy",
+            "(\"EnergyKcal\" IS NULL) = (\"EnergyMethod\" IS NULL)");
+        table.HasCheckConstraint(
+            $"CK_{tableName}_energy_range",
+            $"\"EnergyKcal\" IS NULL OR \"EnergyKcal\" BETWEEN 0 AND {UnitEnergy.MaximumKcal}");
+    }
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -827,6 +842,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_workouts_sample_interval",
                     "\"SampleIntervalSeconds\" BETWEEN 1 AND 60");
+                AddEnergyChecks(table, "workouts");
             });
             workout.HasKey(item => item.Id);
             workout.HasAlternateKey(item => new { item.UserId, item.Id });
@@ -842,6 +858,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             workout.Property(item => item.SampleIntervalSeconds).HasDefaultValue(WorkoutHeartRateSeries.DefaultSampleIntervalSeconds);
             workout.Property(item => item.HeartRateBpm).HasColumnType("integer[]").HasDefaultValueSql("'{}'::integer[]").IsRequired();
             workout.Property(item => item.HeartRateSensorName).HasMaxLength(WorkoutHeartRateSeries.MaximumSensorNameLength);
+            workout.Property(item => item.EnergyKcal).HasPrecision(8, 2);
+            workout.Property(item => item.EnergyMethod).HasMaxLength(UnitEnergyMethods.MaximumLength);
+            workout.Property(item => item.EnergyAlgorithm).HasMaxLength(UnitEnergy.MaximumAlgorithmLength);
             workout.Property(item => item.Version).IsConcurrencyToken();
             workout.HasIndex(item => item.UserId)
                 .IsUnique()
@@ -884,6 +903,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_cardio_sessions_recovery",
                     "(\"RecoveryStartBpm\" IS NULL AND \"RecoveryEndBpm\" IS NULL) OR (\"RecoveryStartBpm\" BETWEEN 25 AND 250 AND \"RecoveryEndBpm\" BETWEEN 25 AND 250)");
+                AddEnergyChecks(table, "cardio_sessions");
             });
             session.HasKey(item => item.Id);
             session.HasAlternateKey(item => new { item.UserId, item.Id });
@@ -895,6 +915,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             session.Property(item => item.DistanceKm).HasPrecision(8, 3);
             session.Property(item => item.AveragePowerWatts).HasPrecision(7, 2);
             session.Property(item => item.EnergyKcal).HasPrecision(8, 2);
+            session.Property(item => item.EnergyMethod).HasMaxLength(UnitEnergyMethods.MaximumLength);
+            session.Property(item => item.EnergyAlgorithm).HasMaxLength(UnitEnergy.MaximumAlgorithmLength);
             session.Property(item => item.Notes).HasMaxLength(2_000);
             session.Property(item => item.TemplateName).HasMaxLength(100);
             session.Property(item => item.Source).HasMaxLength(CardioSessionSources.MaximumSourceLength);

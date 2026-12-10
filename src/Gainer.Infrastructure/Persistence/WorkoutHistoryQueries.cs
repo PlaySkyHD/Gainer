@@ -52,7 +52,9 @@ public sealed class WorkoutHistoryQueries(AppDbContext context) : IWorkoutHistor
                             && block.ExerciseTypeSnapshot != ExerciseType.Assisted))
                  select set.Id).Count(),
                 item.Version,
-                item.SourcePlanId))
+                item.SourcePlanId,
+                item.EnergyKcal,
+                item.EnergyMethod))
             .ToListAsync(cancellationToken);
     }
 

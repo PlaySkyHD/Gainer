@@ -25,7 +25,8 @@ public sealed class GainerWorkoutWriteTools(
     ConnectorConfirmations confirmations,
     ConnectorWriteDeduplicator deduplicator,
     IUserContext userContext,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    WorkoutEnergy energy)
 {
     private const string DefaultTitle = "Training";
     private const string ExerciseSource = "exercise";
@@ -97,6 +98,7 @@ public sealed class GainerWorkoutWriteTools(
             plan?.Plan.PlanId,
             null,
             blocks);
+        values = values.WithEnergy(await energy.ResolveAsync(started, ended, null, cancellationToken));
         string arguments = string.Join('|', values.Title, values.Notes, values.StartedAtUtc.ToString("O", CultureInfo.InvariantCulture),
             durationMinutes, values.SourcePlanId, Describe(values.Exercises, null));
         return await deduplicator.RunOnceAsync(request.User, "log_workout", arguments, again, () =>
@@ -158,6 +160,9 @@ public sealed class GainerWorkoutWriteTools(
             return pending;
         }
 
+        // A newer check-in or profile changes an estimate; energy by hand, from the watch or imported stays.
+        values = values.WithEnergy(
+            await energy.ResolveAsync(current.StartedAtUtc, current.EndedAtUtc!.Value, current.Energy, cancellationToken));
         return await TrainingWrites.RunWorkoutAsync(writer, async (session, token) =>
         {
             await CurrentAsync(workoutId, current.Version, token);

@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/repositories/training/training_preferences.da
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
@@ -386,6 +387,44 @@ void main() {
     expect(
       await store.readSyncMetadata('health-ledger:workout-export:$id'),
       containsPair('syncIdentifier', 'opaque-health-id'),
+    );
+  });
+
+  test('the export carries the energy of the server snapshot (#820)', () async {
+    final id = testId(902);
+    final completed = {
+      ..._workout(status: 'completed', completedAt: '2026-10-12T09:00:00Z'),
+      'energyKcal': 207,
+      'energyMethod': 'met',
+      'energyAlgorithm': UnitEnergy.algorithmVersion,
+    };
+    await database
+        .into(database.localResources)
+        .insert(
+          LocalResourcesCompanion.insert(
+            aggregateType: 'workout',
+            aggregateId: id,
+            envelopeJson: LocalAggregateEnvelope<Object?>(
+              aggregateId: id,
+              serverSnapshot: completed,
+              workingCopy: completed,
+              serverVersion: 2,
+              optimisticVersion: 2,
+              syncState: LocalSyncState.clean,
+            ).encode(),
+            updatedAtEpochMs: now.millisecondsSinceEpoch,
+          ),
+        );
+
+    await coordinator().exportWorkout(workoutId: id, userConfirmed: true);
+
+    expect(
+      health.lastExport?.energy,
+      const UnitEnergyValue(
+        energyKcal: 207,
+        method: UnitEnergyMethod.met,
+        algorithm: UnitEnergy.algorithmVersion,
+      ),
     );
   });
 

@@ -1,6 +1,9 @@
+import '../training/unit_energy.dart';
 import 'cardio_pause.dart';
 import 'cardio_template.dart';
 
+export '../training/unit_energy.dart'
+    show UnitEnergyMethod, UnitEnergyPerson, UnitEnergyValue;
 export 'cardio_pause.dart';
 
 /// Sportart einer Cardio-Einheit. [wireName] ist der Wert im Sync-Vertrag.
@@ -113,6 +116,8 @@ class CardioSession {
     this.distanceKm,
     this.averagePowerWatts,
     this.energyKcal,
+    this.energyMethod,
+    this.energyAlgorithm,
     this.notes,
     this.recoveryStartBpm,
     this.recoveryEndBpm,
@@ -131,46 +136,61 @@ class CardioSession {
 
   static const defaultSampleIntervalSeconds = 5;
 
-  factory CardioSession.fromJson(Map<String, dynamic> json) => CardioSession(
-    sessionId: json['sessionId'] as String,
-    activityType: CardioActivityType.fromWireName(json['activityType']),
-    startedAtUtc: DateTime.parse(json['startedAtUtc'] as String).toUtc(),
-    endedAtUtc: DateTime.parse(json['endedAtUtc'] as String).toUtc(),
-    targetZone: json['targetZone'] is Map<String, dynamic>
-        ? CardioTargetZone.fromJson(json['targetZone'] as Map<String, dynamic>)
-        : null,
-    sampleIntervalSeconds: (json['sampleIntervalSeconds'] as num).toInt(),
-    heartRateBpm: [
-      for (final value in json['heartRateBpm'] as List) (value as num).toInt(),
-    ],
-    rrIntervalsMs: [
-      for (final value in (json['rrIntervalsMs'] as List?) ?? const [])
-        (value as num).toInt(),
-    ],
-    sensorName: json['sensorName'] as String?,
-    distanceKm: (json['distanceKm'] as num?)?.toDouble(),
-    averagePowerWatts: (json['averagePowerWatts'] as num?)?.toDouble(),
-    energyKcal: (json['energyKcal'] as num?)?.toDouble(),
-    notes: json['notes'] as String?,
-    recoveryStartBpm: (json['recoveryStartBpm'] as num?)?.toInt(),
-    recoveryEndBpm: (json['recoveryEndBpm'] as num?)?.toInt(),
-    templateName: json['templateName'] as String?,
-    phases: [
-      for (final phase in (json['phases'] as List?) ?? const [])
-        CardioPhase.fromJson(phase as Map<String, dynamic>),
-    ],
-    pauses: [
-      for (final pause in (json['pauses'] as List?) ?? const [])
-        CardioPause.fromJson(pause as Map<String, dynamic>),
-    ],
-    source: json['source'] as String?,
-    sourceName: json['sourceName'] as String?,
-    createdAtUtc: DateTime.parse(json['createdAtUtc'] as String).toUtc(),
-    updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String).toUtc(),
-    deletedAtUtc: json['deletedAtUtc'] == null
-        ? null
-        : DateTime.parse(json['deletedAtUtc'] as String).toUtc(),
-  );
+  factory CardioSession.fromJson(Map<String, dynamic> json) {
+    // Energie aus einem Stand vor #820 hat keine Methode: wie die Migration
+    // importiert bei Apple Health, sonst von Hand.
+    final energy = unitEnergyFromJson(
+      json,
+      json['source'] == CardioSessionSource.healthKit
+          ? UnitEnergyMethod.imported
+          : UnitEnergyMethod.manual,
+    );
+    return CardioSession(
+      sessionId: json['sessionId'] as String,
+      activityType: CardioActivityType.fromWireName(json['activityType']),
+      startedAtUtc: DateTime.parse(json['startedAtUtc'] as String).toUtc(),
+      endedAtUtc: DateTime.parse(json['endedAtUtc'] as String).toUtc(),
+      targetZone: json['targetZone'] is Map<String, dynamic>
+          ? CardioTargetZone.fromJson(
+              json['targetZone'] as Map<String, dynamic>,
+            )
+          : null,
+      sampleIntervalSeconds: (json['sampleIntervalSeconds'] as num).toInt(),
+      heartRateBpm: [
+        for (final value in json['heartRateBpm'] as List)
+          (value as num).toInt(),
+      ],
+      rrIntervalsMs: [
+        for (final value in (json['rrIntervalsMs'] as List?) ?? const [])
+          (value as num).toInt(),
+      ],
+      sensorName: json['sensorName'] as String?,
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+      averagePowerWatts: (json['averagePowerWatts'] as num?)?.toDouble(),
+      energyKcal: energy.energyKcal,
+      energyMethod: energy.method,
+      energyAlgorithm: energy.algorithm,
+      notes: json['notes'] as String?,
+      recoveryStartBpm: (json['recoveryStartBpm'] as num?)?.toInt(),
+      recoveryEndBpm: (json['recoveryEndBpm'] as num?)?.toInt(),
+      templateName: json['templateName'] as String?,
+      phases: [
+        for (final phase in (json['phases'] as List?) ?? const [])
+          CardioPhase.fromJson(phase as Map<String, dynamic>),
+      ],
+      pauses: [
+        for (final pause in (json['pauses'] as List?) ?? const [])
+          CardioPause.fromJson(pause as Map<String, dynamic>),
+      ],
+      source: json['source'] as String?,
+      sourceName: json['sourceName'] as String?,
+      createdAtUtc: DateTime.parse(json['createdAtUtc'] as String).toUtc(),
+      updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String).toUtc(),
+      deletedAtUtc: json['deletedAtUtc'] == null
+          ? null
+          : DateTime.parse(json['deletedAtUtc'] as String).toUtc(),
+    );
+  }
 
   final String sessionId;
   final CardioActivityType activityType;
@@ -185,7 +205,14 @@ class CardioSession {
   final String? sensorName;
   final double? distanceKm;
   final double? averagePowerWatts;
+
+  /// Aktive Energie über dem Grundumsatz mit Herkunft (#820): von Hand, von
+  /// der Uhr, importiert oder geschätzt; beide null ohne Energie.
   final double? energyKcal;
+  final UnitEnergyMethod? energyMethod;
+
+  /// Version der Schätzregel, nur bei geschätzter Energie.
+  final String? energyAlgorithm;
   final String? notes;
 
   /// Puls beim Beenden und 60 s später (Erholung); beide oder keiner.
@@ -228,6 +255,29 @@ class CardioSession {
   /// Strava.
   bool get isImportedFromHealth => source == CardioSessionSource.healthKit;
 
+  UnitEnergyValue get energy => UnitEnergyValue(
+    energyKcal: energyKcal,
+    method: energyMethod,
+    algorithm: energyAlgorithm,
+  );
+
+  /// Energie nach [UnitEnergy.resolve] mit aktiver Zeit, Leistung, Distanz,
+  /// Pulsreihe und Pausen: gemessene, eingegebene oder importierte bleibt,
+  /// eine Schätzung oder fehlende Energie wird neu gerechnet.
+  UnitEnergyValue resolvedEnergy(UnitEnergyPerson person) => UnitEnergy.resolve(
+    kind: activityType.wireName,
+    activeSeconds: duration.inMilliseconds / 1000,
+    person: person,
+    cardio: UnitEnergyCardio(
+      averagePowerWatts: averagePowerWatts,
+      distanceKm: distanceKm,
+      sampleIntervalSeconds: sampleIntervalSeconds,
+      heartRateBpm: heartRateBpm,
+      pauses: pauses,
+    ),
+    current: energy,
+  );
+
   /// Pulsabfall in der Erholung (negativ bei Abfall); null ohne Erholungswerte.
   int? get recoveryDropBpm => recoveryStartBpm == null || recoveryEndBpm == null
       ? null
@@ -245,7 +295,7 @@ class CardioSession {
     String? Function()? sensorName,
     double? Function()? distanceKm,
     double? Function()? averagePowerWatts,
-    double? Function()? energyKcal,
+    UnitEnergyValue? energy,
     String? Function()? notes,
     int? Function()? recoveryStartBpm,
     int? Function()? recoveryEndBpm,
@@ -268,7 +318,9 @@ class CardioSession {
     averagePowerWatts: averagePowerWatts == null
         ? this.averagePowerWatts
         : averagePowerWatts(),
-    energyKcal: energyKcal == null ? this.energyKcal : energyKcal(),
+    energyKcal: energy == null ? energyKcal : energy.energyKcal,
+    energyMethod: energy == null ? energyMethod : energy.method,
+    energyAlgorithm: energy == null ? energyAlgorithm : energy.algorithm,
     notes: notes == null ? this.notes : notes(),
     recoveryStartBpm: recoveryStartBpm == null
         ? this.recoveryStartBpm
@@ -300,6 +352,8 @@ class CardioSession {
     'distanceKm': ?distanceKm,
     'averagePowerWatts': ?averagePowerWatts,
     'energyKcal': ?energyKcal,
+    'energyMethod': ?energyMethod?.wireName,
+    'energyAlgorithm': ?energyAlgorithm,
     'notes': ?notes,
     'recoveryStartBpm': ?recoveryStartBpm,
     'recoveryEndBpm': ?recoveryEndBpm,

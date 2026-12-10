@@ -18,6 +18,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Muskelkarte mit Haupt- und Hilfsmuskeln; KI-Vorschlag der Muskeln für eigene Übungen
 - Statistiken je Übung, zum Beispiel geschätztes 1RM und Verlauf
 - Puls im Krafttraining von Gurt oder Apple Watch aufzeichnen (abschaltbar), mit Kurve, Satzmarken und Anstieg und Erholung je Satz; Export nach Apple Health
+- Aktive Energie je Einheit (Krafttraining und Cardio): gemessen, eingetragen oder aus Leistung, Puls, Tempo bzw. Dauer und Körpergewicht geschätzt, mit Herkunft in App und MCP und ohne Doppelzählung neben der Apple Watch nach Apple Health gesichert
 
 ### Cardio
 

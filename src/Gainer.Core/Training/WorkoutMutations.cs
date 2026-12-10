@@ -44,7 +44,8 @@ public sealed record WorkoutMobilityEntryValues(
 /// Complete editable state of a workout; the client builds it and the server validates it as one aggregate.
 /// <paramref name="MobilityEntries"/> null keeps the stored mobility entries (older apps, MCP writes), an empty list
 /// removes them and a list replaces them. <paramref name="CardioBlocks"/> follows the same rule.
-/// <paramref name="HeartRate"/> null keeps the stored heart rate series; a value replaces it.
+/// <paramref name="HeartRate"/> null keeps the stored heart rate series; a value replaces it. The energy fields
+/// (#820) are always written: null means the workout has no energy.
 /// </summary>
 public sealed record WorkoutValues(
     Guid WorkoutId,
@@ -58,7 +59,21 @@ public sealed record WorkoutValues(
     IReadOnlyList<WorkoutExerciseValues> Exercises,
     IReadOnlyList<WorkoutMobilityEntryValues>? MobilityEntries = null,
     IReadOnlyList<WorkoutCardioBlockValues>? CardioBlocks = null,
-    WorkoutHeartRateValues? HeartRate = null);
+    WorkoutHeartRateValues? HeartRate = null,
+    decimal? EnergyKcal = null,
+    string? EnergyMethod = null,
+    string? EnergyAlgorithm = null)
+{
+    /// <summary>The energy fields as one value.</summary>
+    public UnitEnergyValue Energy => new(EnergyKcal, EnergyMethod, EnergyAlgorithm);
+
+    /// <summary>The same workout with <paramref name="energy"/>.</summary>
+    public WorkoutValues WithEnergy(UnitEnergyValue energy)
+    {
+        ArgumentNullException.ThrowIfNull(energy);
+        return this with { EnergyKcal = energy.EnergyKcal, EnergyMethod = energy.Method, EnergyAlgorithm = energy.Algorithm };
+    }
+}
 
 public sealed record CreateWorkoutMutation : ITypedMutation
 {
@@ -166,8 +181,14 @@ public sealed record WorkoutSnapshot(
     long Version,
     IReadOnlyList<WorkoutMobilityEntryValues> MobilityEntries,
     IReadOnlyList<WorkoutCardioBlockValues> CardioBlocks,
-    WorkoutHeartRateValues? HeartRate = null) : IResourceSnapshot
+    WorkoutHeartRateValues? HeartRate = null,
+    decimal? EnergyKcal = null,
+    string? EnergyMethod = null,
+    string? EnergyAlgorithm = null) : IResourceSnapshot
 {
+    /// <summary>The energy fields as one value.</summary>
+    public UnitEnergyValue Energy => new(EnergyKcal, EnergyMethod, EnergyAlgorithm);
+
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.Workout, WorkoutId);
 }
 

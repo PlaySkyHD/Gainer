@@ -3,6 +3,7 @@ import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/previous_values.dart' as previous;
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart' as rules;
@@ -19,6 +20,7 @@ import 'mobility_catalog_provider.dart';
 import 'muscle_suggestion_service.dart';
 import 'training_preferences.dart';
 import 'training_schedule_repository.dart';
+import 'unit_energy_people.dart';
 
 const _workoutType = 'workout';
 const _planType = 'training-plan';
@@ -50,6 +52,7 @@ class TrainingLogRepository {
     this.personalData,
     this.mobilityCatalog,
     this.cardio,
+    this.energyPeople,
   }) : _ids = ids ?? newUuidV4,
        _clock = clock ?? DateTime.now;
 
@@ -73,6 +76,10 @@ class TrainingLogRepository {
   /// Cardio-Einheiten desselben Kontos; eine passende Einheit am Tag des
   /// Trainings erledigt einen Cardio-Block. Ohne Wert zählt nur der Haken.
   final CardioRepository? cardio;
+
+  /// Körperwerte der Energieschätzung (#820); ohne Wert bleibt die
+  /// gespeicherte Energie unverändert.
+  final UnitEnergyPersonSource? energyPeople;
 
   /// Trainingseinstellungen des Kontos; ein gemeinsamer Stand für alle Beobachter.
   late final TrainingPreferences preferences = TrainingPreferences(
@@ -299,16 +306,32 @@ class TrainingLogRepository {
       await _requireNoActiveWorkout(exceptId: workout.workoutId);
     }
     validateWorkout(workout);
-    final body = workout.toJson();
+    final saved = await _withEnergy(workout);
+    final body = saved.toJson();
     await _commit(
       aggregateType: _workoutType,
-      aggregateId: workout.workoutId,
+      aggregateId: saved.workoutId,
       operation: LocalMutationOperation.update,
       baseVersion: old.serverVersion,
       body: body,
-      envelope: _pending(workout.workoutId, old, body),
+      envelope: _pending(saved.workoutId, old, body),
     );
-    return workout;
+    return saved;
+  }
+
+  /// Energie des Trainings (#820): ein laufendes hat keine Schätzung, ein
+  /// beendetes rechnet sie mit Dauer und Körperwerten neu; gemessene Energie
+  /// bleibt. Laufende Trainings fragen die Körperwerte nicht ab.
+  Future<Workout> _withEnergy(Workout workout) async {
+    final people = energyPeople;
+    if (people == null) return workout;
+    final person = workout.endedAtUtc == null
+        ? const UnitEnergyPerson()
+        : await people.personAt(workout.startedAtUtc);
+    final energy = workout.resolvedEnergy(person);
+    return energy == workout.energy
+        ? workout
+        : workout.copyWith(energy: energy);
   }
 
   /// Beendet das Training mit der aktuellen Zeit. Mit [applyPreviousValues]

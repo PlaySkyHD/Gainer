@@ -301,6 +301,8 @@ class HealthReviewCoordinator {
       // Pulsproben zum Workout (#804); die Version der Reihe ist die des
       // Servers.
       heartRate: data.heartRate,
+      // Aktive Energie mit Herkunft (#820), ebenfalls im Serverstand.
+      energy: data.energy,
     );
     try {
       final receipt = await platform.exportCompletedWorkout(request);

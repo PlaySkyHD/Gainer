@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_pr
 import 'package:gainer_mobile/data/repositories/training/mobility_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/muscle_suggestion_service.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
+import 'package:gainer_mobile/data/repositories/training/unit_energy_people.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
@@ -52,6 +53,7 @@ class TrainingHarness {
     bool personalData = false,
     MobilityCatalogProvider? mobilityCatalog,
     bool cardio = false,
+    UnitEnergyPersonSource? energyPeople,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(
@@ -72,6 +74,7 @@ class TrainingHarness {
       aiConsent: aiConsent,
       personalData: personal,
       mobilityCatalog: mobilityCatalog,
+      energyPeople: energyPeople,
       // Cardio-Einheiten im selben Store, wie in der App; für Cardio-Blöcke.
       cardio: cardio
           ? CardioRepository(

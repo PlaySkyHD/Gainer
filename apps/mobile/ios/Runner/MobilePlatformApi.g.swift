@@ -1099,6 +1099,9 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
   var heartRateBpm: [Int64]
   var distanceKm: Double? = nil
   var energyKcal: Double? = nil
+  /// Herkunft der Energie (#820), z. B. `watch` oder `heartRate`. Bei `watch`
+  /// schreibt der Export keine eigene Energie- oder Distanzprobe.
+  var energyMethod: String? = nil
   /// Pausen als flache Liste `[Beginn, Ende, Beginn, Ende, …]` in Sekunden ab
   /// Start; null oder leer ohne Pause. Der Export schreibt je Pause ein Pause-
   /// und ein Fortsetzen-Ereignis.
@@ -1117,7 +1120,8 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
     let heartRateBpm = pigeonVar_list[7] as! [Int64]
     let distanceKm: Double? = nilOrValue(pigeonVar_list[8])
     let energyKcal: Double? = nilOrValue(pigeonVar_list[9])
-    let pauses: [Int64]? = nilOrValue(pigeonVar_list[10])
+    let energyMethod: String? = nilOrValue(pigeonVar_list[10])
+    let pauses: [Int64]? = nilOrValue(pigeonVar_list[11])
 
     return PlatformCardioExport(
       accountId: accountId,
@@ -1130,6 +1134,7 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
       heartRateBpm: heartRateBpm,
       distanceKm: distanceKm,
       energyKcal: energyKcal,
+      energyMethod: energyMethod,
       pauses: pauses
     )
   }
@@ -1145,6 +1150,7 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
       heartRateBpm,
       distanceKm,
       energyKcal,
+      energyMethod,
       pauses,
     ]
   }
@@ -1152,7 +1158,7 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.activityType, rhs.activityType) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.endedAtUtcEpochMilliseconds, rhs.endedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceKm, rhs.distanceKm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyKcal, rhs.energyKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pauses, rhs.pauses)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.activityType, rhs.activityType) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.endedAtUtcEpochMilliseconds, rhs.endedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceKm, rhs.distanceKm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyKcal, rhs.energyKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyMethod, rhs.energyMethod) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pauses, rhs.pauses)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1167,11 +1173,12 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: heartRateBpm, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: distanceKm, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: energyKcal, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: energyMethod, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: pauses, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformCardioExport(accountId: \(String(describing: accountId)), sessionId: \(String(describing: sessionId)), syncVersion: \(String(describing: syncVersion)), activityType: \(String(describing: activityType)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), endedAtUtcEpochMilliseconds: \(String(describing: endedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)), distanceKm: \(String(describing: distanceKm)), energyKcal: \(String(describing: energyKcal)), pauses: \(String(describing: pauses)))"
+    return "PlatformCardioExport(accountId: \(String(describing: accountId)), sessionId: \(String(describing: sessionId)), syncVersion: \(String(describing: syncVersion)), activityType: \(String(describing: activityType)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), endedAtUtcEpochMilliseconds: \(String(describing: endedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)), distanceKm: \(String(describing: distanceKm)), energyKcal: \(String(describing: energyKcal)), energyMethod: \(String(describing: energyMethod)), pauses: \(String(describing: pauses)))"
   }
 }
 
@@ -1190,6 +1197,11 @@ struct PlatformCompletedWorkoutExport: Hashable, CustomStringConvertible {
   /// Export schreibt daraus Pulsproben, außer die Gainer-Watch-App hat im
   /// Zeitraum schon welche geschrieben.
   var heartRateBpm: [Int64]? = nil
+  /// Aktive Energie des Trainings (#820); null ohne Energie.
+  var energyKcal: Double? = nil
+  /// Herkunft der Energie, z. B. `met` oder `watch`. Eine eigene Energieprobe
+  /// schreibt der Export nur ohne `watch` und ohne Proben einer Apple Watch.
+  var energyMethod: String? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1201,6 +1213,8 @@ struct PlatformCompletedWorkoutExport: Hashable, CustomStringConvertible {
     let completedAtUtcEpochMilliseconds = pigeonVar_list[4] as! Int64
     let sampleIntervalSeconds: Int64? = nilOrValue(pigeonVar_list[5])
     let heartRateBpm: [Int64]? = nilOrValue(pigeonVar_list[6])
+    let energyKcal: Double? = nilOrValue(pigeonVar_list[7])
+    let energyMethod: String? = nilOrValue(pigeonVar_list[8])
 
     return PlatformCompletedWorkoutExport(
       accountId: accountId,
@@ -1209,7 +1223,9 @@ struct PlatformCompletedWorkoutExport: Hashable, CustomStringConvertible {
       startedAtUtcEpochMilliseconds: startedAtUtcEpochMilliseconds,
       completedAtUtcEpochMilliseconds: completedAtUtcEpochMilliseconds,
       sampleIntervalSeconds: sampleIntervalSeconds,
-      heartRateBpm: heartRateBpm
+      heartRateBpm: heartRateBpm,
+      energyKcal: energyKcal,
+      energyMethod: energyMethod
     )
   }
   func toList() -> [Any?] {
@@ -1221,13 +1237,15 @@ struct PlatformCompletedWorkoutExport: Hashable, CustomStringConvertible {
       completedAtUtcEpochMilliseconds,
       sampleIntervalSeconds,
       heartRateBpm,
+      energyKcal,
+      energyMethod,
     ]
   }
   static func == (lhs: PlatformCompletedWorkoutExport, rhs: PlatformCompletedWorkoutExport) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.workoutId, rhs.workoutId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.completedAtUtcEpochMilliseconds, rhs.completedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.workoutId, rhs.workoutId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.completedAtUtcEpochMilliseconds, rhs.completedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyKcal, rhs.energyKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyMethod, rhs.energyMethod)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1239,10 +1257,12 @@ struct PlatformCompletedWorkoutExport: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: completedAtUtcEpochMilliseconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: sampleIntervalSeconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: heartRateBpm, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: energyKcal, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: energyMethod, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformCompletedWorkoutExport(accountId: \(String(describing: accountId)), workoutId: \(String(describing: workoutId)), syncVersion: \(String(describing: syncVersion)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), completedAtUtcEpochMilliseconds: \(String(describing: completedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)))"
+    return "PlatformCompletedWorkoutExport(accountId: \(String(describing: accountId)), workoutId: \(String(describing: workoutId)), syncVersion: \(String(describing: syncVersion)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), completedAtUtcEpochMilliseconds: \(String(describing: completedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)), energyKcal: \(String(describing: energyKcal)), energyMethod: \(String(describing: energyMethod)))"
   }
 }
 

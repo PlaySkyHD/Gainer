@@ -302,7 +302,9 @@ final class GainerMobilePlatform: MobilePlatformApi {
           completedAt: Date(timeIntervalSince1970: Double(export.completedAtUtcEpochMilliseconds) / 1000),
           // Ohne Reihe 0; der Export prüft das Intervall nur bei vorhandenen Werten.
           sampleIntervalSeconds: Int(clamping: export.sampleIntervalSeconds ?? 0),
-          heartRateBpm: (export.heartRateBpm ?? []).map { Int(clamping: $0) }
+          heartRateBpm: (export.heartRateBpm ?? []).map { Int(clamping: $0) },
+          energyKcal: export.energyKcal,
+          energyMethod: export.energyMethod
         ))
     }
     return PlatformWorkoutExportResult(
@@ -418,7 +420,8 @@ final class GainerMobilePlatform: MobilePlatformApi {
           distanceKm: export.distanceKm,
           energyKcal: export.energyKcal,
           // Eine ungerade Liste ergibt eine ungültige Pause; der Export lehnt sie ab.
-          pauses: Self.cardioPauses(export.pauses ?? [])
+          pauses: Self.cardioPauses(export.pauses ?? []),
+          energyMethod: export.energyMethod
         ))
     }
     return PlatformWorkoutExportResult(

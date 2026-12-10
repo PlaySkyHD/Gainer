@@ -260,6 +260,9 @@ public sealed class WorkoutMutationHandler(
         workout.PreviousValueSource = PreviousValueSources.Parse(values.PreviousValueSource);
         workout.SourcePlanId = values.SourcePlanId;
         workout.SourceWorkoutId = values.SourceWorkoutId;
+        workout.EnergyKcal = values.EnergyKcal;
+        workout.EnergyMethod = values.EnergyMethod;
+        workout.EnergyAlgorithm = values.EnergyAlgorithm;
         // Without a series (older payloads, assistant writes) the stored one stays.
         if (values.HeartRate is { } heartRate)
         {

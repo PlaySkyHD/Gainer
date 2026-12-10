@@ -341,6 +341,7 @@ void main() {
       expect(session.rrIntervalsMs, isEmpty);
       expect(session.distanceKm, 5.23);
       expect(session.energyKcal, 311);
+      expect(session.energyMethod, UnitEnergyMethod.imported);
       expect(session.sampleIntervalSeconds, 5);
       expect(session.heartRateBpm, hasLength(30 * 60 ~/ 5 + 1));
       final mutation = (await store.readOutbox(

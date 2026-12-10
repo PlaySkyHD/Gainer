@@ -21,7 +21,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         "(from the recorded series without paused samples, null without signal), distance in km, average power in watts, energy in " +
         "kcal, note and source: null when recorded in Gainer, healthKit when imported from Apple Health, with " +
         "sourceName naming the recording app or device (e.g. Apple Watch, Garmin Connect). Defaults to the last 30 " +
-        "days; at most 366 days. Use get_cardio_session for the series.")]
+        "days; at most 366 days. Use get_cardio_session for the series. " + GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<CardioSessionListResult> ListCardioSessions(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,
         [Description("Last local day (YYYY-MM-DD); default today.")] DateOnly? through = null,
@@ -46,7 +46,8 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
                 item.EnergyKcal,
                 item.Notes,
                 item.Source,
-                item.SourceName))
+                item.SourceName,
+                item.EnergyMethod))
             .ToList());
     }
 
@@ -65,7 +66,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         "intervals (values outside 300-2000 ms and jumps above 20 % are artifacts; omitted below 30 valid differences) " +
         "and the recovery change in bpm (end minus start, negative is a drop). Heart rate zones and the weekly cardio " +
         "target are stored only on the phone, so zone progress is not available; maximum and resting heart rate " +
-        "come from get_profile.")]
+        "come from get_profile. " + GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<CardioSessionResult> GetCardioSession(
         [Description("ID of the session from list_cardio_sessions.")] Guid sessionId,
         CancellationToken cancellationToken = default)
@@ -112,7 +113,8 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
                 analysis.ZoneShare is null ? null : (int)analysis.TimeInZone.TotalSeconds,
                 analysis.ZoneShare is { } share ? TrainingStatistics.RoundForOutput(share * 100) : null,
                 analysis.RmssdMs,
-                analysis.RecoveryDropBpm));
+                analysis.RecoveryDropBpm),
+            session.EnergyMethod);
     }
 
     private static int Minutes(TimeSpan duration) =>
@@ -140,7 +142,8 @@ public sealed record CardioSessionListItemResult(
     decimal? EnergyKcal,
     string? Notes,
     string? Source,
-    string? SourceName);
+    string? SourceName,
+    string? EnergyMethod = null);
 
 public sealed record CardioSessionResult(
     Guid SessionId,
@@ -169,7 +172,8 @@ public sealed record CardioSessionResult(
     int? RecoveryEndBpm,
     string? Source,
     string? SourceName,
-    CardioMetricsResult Metrics);
+    CardioMetricsResult Metrics,
+    string? EnergyMethod = null);
 
 public sealed record CardioMetricsResult(
     int ActiveDurationSeconds,
