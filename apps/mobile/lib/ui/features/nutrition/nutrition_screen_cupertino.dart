@@ -1043,15 +1043,17 @@ class _NutritionScreenState extends State<NutritionScreen> {
     });
     void pickFood(_FoodChoice food) => setSheetState(() {
       vm.dismissActionError();
+      // Eine neue Fassung im Mengenschritt (etwa nach „Bearbeiten“) behält
+      // Eingaben und die Seite, zu der „Zurück“ führt.
+      if (navigation.mode == _NutritionEntryMode.amount) {
+        _replacePickedFood(food);
+        return;
+      }
       _prepareAmount(food);
       // Die angezeigte Uhrzeit gilt beim Speichern, auch wenn der Schritt
       // länger offen bleibt.
       if (target is DayMealTarget) _entryTime = vm.newEntryTime;
-      // Eine neue Fassung im Mengenschritt (etwa nach „Bearbeiten“) behält
-      // die Seite, zu der „Zurück“ führt.
-      if (navigation.mode != _NutritionEntryMode.amount) {
-        navigation.pickedFrom = navigation.mode;
-      }
+      navigation.pickedFrom = navigation.mode;
       navigation.mode = _NutritionEntryMode.amount;
     });
     final mode = navigation.mode;
@@ -1123,6 +1125,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
     } else {
       _addPieces.clear();
     }
+  }
+
+  /// Ersetzt im Mengenschritt das gewählte Lebensmittel durch seine neue
+  /// Fassung. Menge, Einheit und Uhrzeit bleiben; entfällt das Stückgewicht,
+  /// steht die bisherige Stückmenge in Gramm.
+  void _replacePickedFood(_FoodChoice food) {
+    if (food.pieceGrams == null) _setAmountUnit(false);
+    _pickedFood = food;
   }
 
   /// Wechselt zwischen Gramm und Stück und rechnet die Menge mit, damit die

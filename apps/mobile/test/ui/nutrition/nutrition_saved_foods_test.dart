@@ -815,6 +815,55 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('after „Bearbeiten“ the amount and time entered in the amount '
+        'step stay', (tester) async {
+      final handle = tester.ensureSemantics();
+      final vm = await _pump(tester, seed: _seedThree);
+      await _openSaved(tester);
+      await _tapRow(tester, 'saved-food-Ayran');
+      await tester.enterText(
+        find.byKey(const ValueKey('nutrition-entry-amount')),
+        '250',
+      );
+      tester
+          .widget<GainerDateRow>(
+            find.descendant(
+              of: find.byKey(const ValueKey('nutrition-amount-time')),
+              matching: find.byType(GainerDateRow),
+            ),
+          )
+          .onChanged!(DateTime(2000, 1, 1, 9, 15));
+      await tester.pumpAndSettle();
+
+      final node = tester.getSemantics(
+        find.byKey(const ValueKey('nutrition-amount-bookmark')),
+      );
+      node.owner!.performAction(
+        node.id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(
+          const CustomSemanticsAction(label: 'Bearbeiten'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('saved-food-kcal')),
+        '40',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sichern'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('250'), findsOne);
+      await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
+      await tester.pumpAndSettle();
+      final entry = vm.snapshot!.day.entries.single;
+      expect(entry.per100Grams.kilocalories, 40);
+      expect(entry.amountGrams, 250);
+      expect(entry.localTime, const NutritionTime(9, 15));
+      handle.dispose();
+    });
+
     testWidgets('after „Bearbeiten“ „Zurück“ still leads to the list, and a '
         'scanned barcode stays on the entry', (tester) async {
       final handle = tester.ensureSemantics();
