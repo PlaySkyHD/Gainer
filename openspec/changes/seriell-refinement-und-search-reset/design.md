@@ -1,0 +1,21 @@
+## Context
+
+Siehe proposal.md, Abschnitt Why. Eine Seriell-Regel gibt es bisher nur für Delivery (`batch-delivery.md`, `deliver-issues`), für Animationsaudits (`improve-animations`) und für die Graph-Extraktion (`graphify`). Alle verlangen für Parallelität einen ausdrücklichen Auftrag. `search_issue.py` reicht einen 403 über `scripts/github_api.py` als `GitHub API GET search/issues failed: …` weiter, ohne Reset-Zeit.
+
+## Goals / Non-Goals
+
+Goals: Ideen- und Refinement-Aufträge folgen derselben Seriell-Regel wie Delivery, und ein Rate-Limit-Fehler der Suche hat einen ermittelbaren Wiederaufnahmepunkt.
+
+Non-Goals: kein Ausgeben der Reset-Zeit im Skript. Das Kontingent ist pro Konto global, und der Befehl liefert den Wert auch für Fehler aus anderen Werkzeugen.
+
+## Decisions
+
+- **Regel im Einstieg, Kurzfassung in `refinement`.** Die vollständige Regel steht in `run-with-retro` Schritt 2, weil dort der Top-Level-Agent über Unteragenten entscheidet. `refinement` (L3) nennt nur die serielle Queue und verweist auf `batch-delivery.md`. Ein Link auf die SKILL.md des L5-Einstiegs wäre ein Aufruf nach oben und verstieße gegen die Schichtregel.
+- **Ein Refinement je Unteragent, ohne Einschränkung auf Features mit Entwurf.** Kommentar 3 zu #822 schlug die Grenze für „ein Refinement eines Features mit Entwurf“ vor. Die Kontextkosten eines Forks hängen nicht vom Entwurf ab, deshalb gilt die Grenze für jedes Refinement.
+- **Paketprüfung beim Auftraggeber.** Verteilt der Auftraggeber ein Paket auf Unteragenten, sieht nur er alle Issues. Er führt die Paketprüfung aus `refinement-readiness.md` aus, bevor `ready` und Todo bestätigt werden. Der Auftrag des Unteragenten nennt deshalb das Paket, und der Unteragent setzt kein Todo, obwohl `refinement` nach Veröffentlichung sonst Todo setzt; der engere Auftrag hat Vorrang. Verworfen: die Prüfung dem letzten Unteragenten überlassen; dessen Auftrag umfasst nur ein Issue.
+- **Einmal wiederholen statt Schleife.** Das Search-Kontingent wird jede Minute zurückgesetzt. Eine Wiederholung nach dem Reset genügt; scheitert sie erneut, meldet der Aufrufer den Fehler als Blocker.
+
+## Risks / Trade-offs
+
+- [Serielle Abarbeitung dauert länger] → Der Nutzer kann Parallelität ausdrücklich beauftragen; dann gelten die Grenzen je Unteragent weiter.
+- [Ein sekundäres Rate-Limit von GitHub hat keinen Reset in `rate_limit`] → Die einmalige Wiederholung bleibt begrenzt; ein erneuter Fehler wird gemeldet, nicht wiederholt.
