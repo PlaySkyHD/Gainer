@@ -21,7 +21,7 @@
 #### Scenario: Bekannte Lücke mit Folge-Issue
 - **GIVEN** `CardioSession` steht als bekannte Lücke mit der URL von #833 in der Tabelle
 - **WHEN** `ConnectorFlowTests.Parity` läuft
-- **THEN** besteht der Test, und #833 ersetzt den Eintrag durch seine Schreib-Tools
+- **THEN** besteht der Test für diese Datenart, ohne ein Schreib-Tool zu verlangen
 
 #### Scenario: Eingabe der App ohne Schreib-Tool im Review
 - **GIVEN** ein Diff fügt der App eine Eingabe hinzu, die kein Schreib-Tool erhält und unter keine Ausnahme in `backend.instructions.md` fällt

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gainer.Core.Mutations;
 using Microsoft.AspNetCore.Builder;
 using ModelContextProtocol.Client;
@@ -78,7 +79,7 @@ public sealed partial class ConnectorFlowTests
         table[ResourceKind.WaterIntakeDay] = Parity.WriteTools("log_waterr");
         table[ResourceKind.BodyGoal] = Parity.WriteTools("get_body_goals");
         table[ResourceKind.DailyActivityDay] = Parity.ListedException(ParityExceptionCount + 1, "Unbekannt");
-        table[ResourceKind.CardioSession] = Parity.KnownGap("https://example.test/833");
+        table[ResourceKind.CardioSession] = Parity.KnownGap(GainerIssues + "+833");
         Dictionary<string, bool?> listed = TableToolsAsWriteTools();
         listed["get_body_goals"] = true;
 
@@ -155,7 +156,9 @@ public sealed partial class ConnectorFlowTests
         {
             if (GapIssue is { } issue)
             {
-                return issue.StartsWith(GainerIssues, StringComparison.Ordinal) && int.TryParse(issue[GainerIssues.Length..], out _)
+                return issue.StartsWith(GainerIssues, StringComparison.Ordinal)
+                    && int.TryParse(issue[GainerIssues.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out int issueNumber)
+                    && issueNumber > 0
                     ? []
                     : [$"{kind}: a known gap needs the URL of its issue ({GainerIssues}<n>)."];
             }
