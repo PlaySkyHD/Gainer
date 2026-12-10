@@ -126,6 +126,7 @@ void main() {
       await drafts.write((
         workoutId: 'other',
         metrics: WatchMetrics.start(at(-600), energyKcal: 50),
+        keepEnergy: false,
       ));
       final recorder = recorderFor(workout);
       await recorder.load();
@@ -198,6 +199,25 @@ void main() {
 
       expect(await recorder.energyForFinish(), 240);
       expect(recorder.energyKcal.value, 240);
+    });
+
+    test('fehlt der gesicherte Beginn, zählt ein fortgesetztes Training ab '
+        'seiner Uhrenergie weiter', () async {
+      harness.now = at(3600);
+      await harness.repository.finishWorkout(
+        workout.workoutId,
+        watchEnergyKcal: 200,
+      );
+      harness.now = at(4000);
+      final resumed = await harness.repository.resumeWorkout(workout.workoutId);
+      await drafts.clear();
+      final recorder = recorderFor(resumed);
+      await recorder.load();
+
+      // Erster Stand einer neuen Uhrsitzung nach dem Fortsetzen.
+      watchReports(4100, 30);
+
+      expect(await recorder.energyForFinish(), 230);
     });
 
     test('nach einem App-Neustart zählt ein fortgesetztes Training den ersten '
@@ -306,6 +326,82 @@ void main() {
 
       expect(finished.energy.method, UnitEnergyMethod.met);
     });
+
+    test(
+      'ein fortgesetztes Training mit Schätzung behält sie, auch wenn die Uhr '
+      'danach Energie liefert',
+      () async {
+        harness.now = at(58 * 60);
+        final estimated = await harness.repository.finishWorkout(
+          workout.workoutId,
+        );
+        expect(estimated.energy.method, UnitEnergyMethod.met);
+        harness.now = at(60 * 60);
+        final resumed = await harness.repository.resumeWorkout(
+          workout.workoutId,
+        );
+        final recorder = recorderFor(resumed);
+        await recorder.load();
+
+        // Die Uhr misst nur den zweiten Abschnitt.
+        watchReports(63 * 60, 40);
+        await recorder.poll();
+        expect(recorder.energyKcal.value, 40);
+        expect((await drafts.read())?.keepEnergy, isTrue);
+
+        final finished = await harness.repository.finishWorkout(
+          workout.workoutId,
+          watchEnergyKcal: await recorder.energyForFinish(),
+        );
+
+        // Die Schätzung gilt neu gerechnet für die ganze Dauer.
+        expect(finished.energy.method, UnitEnergyMethod.met);
+        expect(
+          finished.energy.energyKcal,
+          greaterThan(estimated.energy.energyKcal!),
+        );
+      },
+    );
+
+    test(
+      'ein fortgesetztes Training ohne Energie übernimmt die Uhrenergie',
+      () async {
+        // Ohne Körperwerte gibt es keine Schätzung.
+        final plain = await TrainingHarness.create(now: start);
+        addTearDown(plain.database.close);
+        final seeded = await plain.seedWorkout(title: 'Pull', start: start);
+        plain.now = at(58 * 60);
+        final ended = await plain.repository.finishWorkout(seeded.workoutId);
+        expect(ended.energy.energyKcal, isNull);
+        plain.now = at(60 * 60);
+        final resumed = await plain.repository.resumeWorkout(seeded.workoutId);
+        final recorder = WorkoutWatchEnergyRecorder(
+          workout: resumed,
+          platform: platform,
+          drafts: WorkoutWatchMetricsDrafts(plain.store),
+          autoPoll: false,
+          clock: () => plain.now,
+        );
+        recorders.add(recorder);
+        await recorder.load();
+        plain.now = at(63 * 60);
+        platform.watchMetrics = WatchMetricsReading(
+          sessionId: seeded.workoutId,
+          atUtc: at(63 * 60),
+          activeEnergyKcal: 40,
+        );
+
+        final finished = await plain.repository.finishWorkout(
+          seeded.workoutId,
+          watchEnergyKcal: await recorder.energyForFinish(),
+        );
+
+        expect(
+          finished.energy,
+          const UnitEnergyValue(energyKcal: 40, method: UnitEnergyMethod.watch),
+        );
+      },
+    );
   });
 
   group('ActiveWorkoutController', () {
@@ -383,6 +479,7 @@ void main() {
       await drafts.write((
         workoutId: workout.workoutId,
         metrics: WatchMetrics.start(start, energyKcal: 10),
+        keepEnergy: false,
       ));
 
       await controller.load();

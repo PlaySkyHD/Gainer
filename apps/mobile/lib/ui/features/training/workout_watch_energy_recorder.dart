@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../../data/repositories/training/workout_watch_metrics_drafts.dart';
 import '../../../data/services/platform/platform_ports.dart';
-import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/watch_metrics.dart';
 import '../../../domain/models/training/workout_model.dart';
 
@@ -16,11 +15,12 @@ import '../../../domain/models/training/workout_model.dart';
 /// zählt Stände der Uhr mit der Workout-ID nach der Zählregel aus `cardio`
 /// (ohne Pausen). Der Zwischenstand liegt höchstens alle [persistInterval]
 /// und beim Wechsel in den Hintergrund in den Metadaten; die Uhr summiert im
-/// Hintergrund weiter, der nächste Stand holt die Lücke nach. Ein
-/// fortgesetztes Training mit Uhrenergie zählt ab dieser weiter; ein Stand von
-/// vor dem Fortsetzen gilt dabei nur als Ausgangsstand, weil das iPhone den
-/// letzten Stand vor dem Ende weiter meldet und die Uhr ihre Sitzung
-/// weiterführen kann.
+/// Hintergrund weiter, der nächste Stand holt die Lücke nach. Den Beginn
+/// eines fortgesetzten Trainings sichert `TrainingLogRepository.resumeWorkout`:
+/// Uhrenergie zählt ab ihrem Wert weiter, eine Schätzung oder eingetragene
+/// Energie bleibt beim Beenden. Ein Stand von vor dem Fortsetzen gilt nur als
+/// Ausgangsstand, weil das iPhone den letzten Stand vor dem Ende weiter meldet
+/// und die Uhr ihre Sitzung weiterführen kann.
 class WorkoutWatchEnergyRecorder {
   WorkoutWatchEnergyRecorder({
     required this.workout,
@@ -47,16 +47,11 @@ class WorkoutWatchEnergyRecorder {
 
   String get workoutId => workout.workoutId;
 
-  /// Gespeicherte Uhrenergie eines fortgesetzten Trainings; null sonst.
-  double? get _resumedEnergyKcal =>
-      workout.energy.method == UnitEnergyMethod.watch
-      ? workout.energy.energyKcal
-      : null;
+  late WatchMetrics _metrics = WatchMetrics.start(workout.startedAtUtc);
 
-  late WatchMetrics _metrics = WatchMetrics.start(
-    workout.startedAtUtc,
-    energyKcal: _resumedEnergyKcal,
-  );
+  /// Die Uhr misst nur den Teil nach dem Fortsetzen; die Energie davor stammt
+  /// nicht von ihr und bleibt beim Beenden.
+  bool _keepEnergy = false;
 
   /// Fortgesetztes Training ohne gezählten Stand: Stände bis zum Fortsetzen
   /// gehören zum Abschnitt davor und gelten nur als Ausgangsstand.
@@ -84,9 +79,7 @@ class WorkoutWatchEnergyRecorder {
     final stored = await drafts.read();
     if (_ended) return;
     if (stored?.workoutId == workoutId) {
-      _metrics = stored!.metrics;
-      // Gesicherter Beginn eines fortgesetzten Trainings ohne Stand.
-      _countFrom = _metrics.hasReading ? null : _metrics.sinceUtc;
+      _adopt(stored!);
       _publish();
     } else {
       if (stored != null) await _clearQuietly();
@@ -96,14 +89,20 @@ class WorkoutWatchEnergyRecorder {
     await poll();
   }
 
-  /// Ein beendetes Training trägt schon Energie: Es zählt ab [resumedAt]
-  /// weiter, Uhrenergie ab ihrem Wert. Der Beginn wird sofort gesichert,
-  /// damit nach einem App-Neustart ein Stand der neuen Uhrsitzung vor dem
-  /// nächsten Laden nicht als Ausgangsstand verloren geht.
+  void _adopt(WorkoutWatchMetricsDraft draft) {
+    _metrics = draft.metrics;
+    _keepEnergy = draft.keepEnergy;
+    // Gesicherter Beginn eines fortgesetzten Trainings ohne Stand.
+    _countFrom = _metrics.hasReading ? null : _metrics.sinceUtc;
+  }
+
+  /// Rückfall, falls der Beginn beim Fortsetzen fehlt: Das Training trägt
+  /// schon Energie und zählt ab [resumedAt] weiter. Der Beginn wird sofort
+  /// gesichert, damit nach einem App-Neustart ein Stand der neuen Uhrsitzung
+  /// vor dem nächsten Laden nicht als Ausgangsstand verloren geht.
   Future<void> _startResumed(DateTime resumedAt) async {
     if (_ended) return;
-    _metrics = WatchMetrics.start(resumedAt, energyKcal: _resumedEnergyKcal);
-    _countFrom = resumedAt;
+    _adopt(resumedWatchMetricsDraft(workout, resumedAt));
     _dirty = true;
     await _persist(force: true);
   }
@@ -118,11 +117,12 @@ class WorkoutWatchEnergyRecorder {
   }
 
   /// Energie für das Beenden nach einer letzten Abfrage, auf ganze kcal; null,
-  /// wenn die Uhr in diesem Training keine Energie geliefert hat. Dann bleibt
-  /// die Energie des Trainings, wie sie ist.
+  /// wenn die Uhr in diesem Training keine Energie geliefert hat oder nur den
+  /// Teil nach dem Fortsetzen kennt und die Energie davor nicht von ihr
+  /// stammt. Dann bleibt die Energie des Trainings, wie sie ist.
   Future<double?> energyForFinish() async {
     await poll();
-    return _delivered ? _metrics.roundedEnergyKcal : null;
+    return _delivered && !_keepEnergy ? _metrics.roundedEnergyKcal : null;
   }
 
   /// Beendet die Zählung (Training beendet, verworfen oder nicht mehr aktiv):
@@ -208,7 +208,11 @@ class WorkoutWatchEnergyRecorder {
     _lastPersistAt = now;
     _dirty = false;
     try {
-      await drafts.write((workoutId: workoutId, metrics: _metrics));
+      await drafts.write((
+        workoutId: workoutId,
+        metrics: _metrics,
+        keepEnergy: _keepEnergy,
+      ));
     } on Object {
       _dirty = true;
     }

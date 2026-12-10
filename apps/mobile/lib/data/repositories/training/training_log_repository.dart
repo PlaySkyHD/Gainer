@@ -21,6 +21,7 @@ import 'muscle_suggestion_service.dart';
 import 'training_preferences.dart';
 import 'training_schedule_repository.dart';
 import 'unit_energy_people.dart';
+import 'workout_watch_metrics_drafts.dart';
 
 const _workoutType = 'workout';
 const _planType = 'training-plan';
@@ -372,12 +373,15 @@ class TrainingLogRepository {
     return saveWorkout(workout);
   }
 
-  /// Setzt ein beendetes Training wieder auf aktiv.
+  /// Setzt ein beendetes Training wieder auf aktiv. Vorher sichert es den
+  /// Beginn für die Uhrenergie (#831): Nur hier ist die Energie vor dem
+  /// Fortsetzen bekannt, ein aktives Training verliert seine Schätzung.
   Future<Workout> resumeWorkout(String workoutId) async {
     final workout = await readWorkout(workoutId);
     if (workout == null || workout.endedAtUtc == null) {
       throw StateError('Das Training ist nicht beendet.');
     }
+    await WorkoutWatchMetricsDrafts(store).startResumed(workout, _clock());
     return saveWorkout(workout.copyWith(endedAtUtc: () => null));
   }
 
