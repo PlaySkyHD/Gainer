@@ -241,6 +241,18 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
     cardioExports.add(export);
     return exportResult;
   }
+
+  PlatformHeartRateStatus heartRateStatus = PlatformHeartRateStatus(
+    bluetoothState: 'unknown',
+    connectionState: 'idle',
+    lastSequence: 0,
+    samples: const [],
+  );
+
+  @override
+  Future<PlatformHeartRateStatus> readHeartRateStatus(
+    int afterSequence,
+  ) async => heartRateStatus;
 }
 
 void main() {
@@ -355,6 +367,50 @@ void main() {
     expect(api.cardioExports.last.energyMethod, isNull);
     expect(api.workoutExports.single.energyKcal, 200);
     expect(api.workoutExports.single.energyMethod, 'met');
+  });
+
+  test('Puls-Status bildet den Stand der Uhr ab (#831)', () async {
+    final api = _FakeMobilePlatformApi();
+    final platform = PigeonNativeFeaturesPlatform(api: api);
+    PlatformHeartRateStatus status({
+      double? kcal,
+      double? meters,
+      String? sessionId = 'c1',
+      int? atMs = 1765368000000,
+    }) => PlatformHeartRateStatus(
+      bluetoothState: 'unknown',
+      connectionState: 'connected',
+      lastSequence: 0,
+      samples: const [],
+      watchActiveEnergyKcal: kcal,
+      watchDistanceMeters: meters,
+      watchMetricsSessionId: sessionId,
+      watchMetricsAtUtcEpochMilliseconds: atMs,
+    );
+
+    api.heartRateStatus = status(kcal: 212.4, meters: 3420);
+    final full = (await platform.readStatus(0)).watchMetrics;
+    api.heartRateStatus = status(kcal: 150);
+    final energyOnly = (await platform.readStatus(0)).watchMetrics;
+    api.heartRateStatus = status();
+    final empty = (await platform.readStatus(0)).watchMetrics;
+    api.heartRateStatus = status(kcal: 10, sessionId: null);
+    final withoutSession = (await platform.readStatus(0)).watchMetrics;
+    api.heartRateStatus = status(kcal: 10, atMs: null);
+    final withoutTime = (await platform.readStatus(0)).watchMetrics;
+
+    expect(full?.sessionId, 'c1');
+    expect(
+      full?.atUtc,
+      DateTime.fromMillisecondsSinceEpoch(1765368000000, isUtc: true),
+    );
+    expect(full?.activeEnergyKcal, 212.4);
+    expect(full?.distanceMeters, 3420);
+    expect(energyOnly?.activeEnergyKcal, 150);
+    expect(energyOnly?.distanceMeters, isNull);
+    expect(empty, isNull);
+    expect(withoutSession, isNull);
+    expect(withoutTime, isNull);
   });
 
   test('capture methods preserve barcode, bytes, and MIME type', () async {

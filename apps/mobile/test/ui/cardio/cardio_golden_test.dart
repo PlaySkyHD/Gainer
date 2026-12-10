@@ -5,6 +5,7 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_zones.dart';
+import 'package:gainer_mobile/domain/models/training/watch_metrics.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
@@ -230,6 +231,46 @@ void main() {
       );
     }, tags: ['golden']);
   }
+
+  // Energie und Distanz der Apple Watch unter den laufenden Werten (#831).
+  testWidgets('Live-Ansicht mit Uhrwerten light', (tester) async {
+    phoneSize(tester);
+    final t0 = DateTime.utc(2026, 10, 18, 12);
+    final harness = await tester.runAsync(() => CardioHarness.create(now: t0));
+    addTearDown(() => tester.runAsync(harness!.dispose));
+    await tester.runAsync(() async {
+      final draft = await harness!.controller.start(
+        activityType: CardioActivityType.running,
+        zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
+      );
+      final at = t0.add(const Duration(minutes: 21, seconds: 34));
+      harness
+        ..now = at
+        ..platform.latestBpm = 131
+        ..platform.latestAt = at
+        ..platform.watchMetrics = WatchMetricsReading(
+          sessionId: draft.sessionId,
+          atUtc: at,
+          activeEnergyKcal: 212.3,
+          distanceMeters: 3420,
+        );
+      await harness.controller.poll();
+    });
+    await tester.pumpWidget(
+      trainingTestApp(home: CardioLiveScreen(feature: harness!.feature)),
+    );
+    await pumpUi(tester);
+    await scrollIntoView(
+      tester,
+      find.byKey(const ValueKey('cardio-live-watch')),
+    );
+
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CardioLiveScreen),
+      matchesGoldenFile('goldens/cardio_live_watch_light.png'),
+    );
+  }, tags: ['golden']);
 
   testWidgets('Live-Ansicht zu hoch, Textgröße 2', (tester) async {
     phoneSize(tester);

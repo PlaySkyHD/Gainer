@@ -283,11 +283,126 @@ final class WatchHeartRateSourceTests: XCTestCase {
   }
 }
 
+/// Energie und Distanz der Uhr (#831): Vertrag, Prüfung auf dem iPhone und Status.
+final class WatchMetricsTests: XCTestCase {
+  private static let at = Date(timeIntervalSince1970: 1_800_000_000)
+
+  private static func metrics(
+    _ sessionId: String = "c1", kcal: Double? = 212.4, meters: Double? = 3420, at: Date = at
+  ) -> GainerWatchMetrics {
+    GainerWatchMetrics(sessionId: sessionId, activeEnergyKcal: kcal, distanceMeters: meters, at: at)
+  }
+
+  private static func decode(_ json: String) throws -> GainerWatchMessage {
+    try XCTUnwrap(GainerWatchWire.decodeData(GainerWatchMessage.self, from: Data(json.utf8)))
+  }
+
+  func testMetricsRoundTripForTheRunningSession() throws {
+    let message = GainerWatchMessage.metrics(Self.metrics())
+    let data = try XCTUnwrap(GainerWatchWire.encodeData(message))
+    let decoded = try XCTUnwrap(GainerWatchWire.decodeData(GainerWatchMessage.self, from: data))
+
+    XCTAssertEqual(decoded.validMetrics(for: "c1"), Self.metrics())
+    XCTAssertNil(decoded.validHeartRate)
+    XCTAssertNil(decoded.command)
+  }
+
+  func testCommandsCarryTheMetricsOfTheirSessionOnly() {
+    let end = GainerWatchMessage.command(.end, sessionId: "c1", metrics: Self.metrics())
+    XCTAssertEqual(end.command, .end)
+    XCTAssertEqual(end.validMetrics(for: "c1"), Self.metrics())
+
+    let foreign = GainerWatchMessage.command(.end, sessionId: "c1", metrics: Self.metrics("c0"))
+    XCTAssertNil(foreign.validMetrics(for: "c1"))
+    XCTAssertNil(foreign.activeEnergyKcal)
+  }
+
+  func testOldMessagesAndUnknownFieldsStillDecode() throws {
+    let old = try Self.decode(#"{"schemaVersion":1,"command":"end","sessionId":"c1"}"#)
+    XCTAssertEqual(old.command, .end)
+    XCTAssertNil(old.validMetrics(for: "c1"))
+
+    let future = try Self.decode(
+      #"{"schemaVersion":1,"sessionId":"c1","activeEnergyKcal":80,"metricsAtMs":1800000000000,"elevationMeters":12}"#)
+    XCTAssertEqual(future.validMetrics(for: "c1")?.activeEnergyKcal, 80)
+    XCTAssertNil(future.validMetrics(for: "c1")?.distanceMeters)
+  }
+
+  func testImplausibleOrForeignValuesAreDroppedOneByOne() {
+    XCTAssertNil(GainerWatchMessage.metrics(Self.metrics("c0")).validMetrics(for: "c1"))
+
+    let negative = GainerWatchMessage.metrics(Self.metrics(kcal: -5)).validMetrics(for: "c1")
+    XCTAssertNil(negative?.activeEnergyKcal)
+    XCTAssertEqual(negative?.distanceMeters, 3420)
+
+    let tooMuch = GainerWatchMessage.metrics(Self.metrics(kcal: 25_000, meters: 1_200_000))
+    XCTAssertNil(tooMuch.validMetrics(for: "c1"))
+
+    let notFinite = GainerWatchMessage.metrics(Self.metrics(kcal: Double.nan, meters: Double.infinity))
+    XCTAssertNil(notFinite.validMetrics(for: "c1"))
+
+    var withoutTime = GainerWatchMessage.metrics(Self.metrics())
+    withoutTime.metricsAtMs = nil
+    XCTAssertNil(withoutTime.validMetrics(for: "c1"))
+  }
+
+  func testPhoneTakesMetricsOnlyForARunningCardioOrStrengthSession() {
+    let message = GainerWatchMessage.metrics(Self.metrics())
+    let cardio = GainerWatchState(kind: .cardio, sessionId: "c1")
+    let strength = GainerWatchState(kind: .strength, sessionId: "c1")
+    let measurement = GainerWatchState(kind: .measurement, sessionId: "c1")
+    let other = GainerWatchState(kind: .cardio, sessionId: "c2")
+
+    XCTAssertEqual(NativeWatchConnectivity.metrics(in: message, for: cardio), Self.metrics())
+    XCTAssertEqual(NativeWatchConnectivity.metrics(in: message, for: strength), Self.metrics())
+    XCTAssertNil(NativeWatchConnectivity.metrics(in: message, for: measurement))
+    XCTAssertNil(NativeWatchConnectivity.metrics(in: message, for: other))
+    XCTAssertNil(NativeWatchConnectivity.metrics(in: message, for: .idle))
+  }
+
+  @MainActor
+  func testMonitorKeepsTheLatestReadingPerSessionInTheStatus() throws {
+    let suiteName = "WatchMetricsTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let monitor = NativeHeartRateMonitor(defaults: defaults)
+    let now = Self.at.addingTimeInterval(10)
+    XCTAssertNil(monitor.status(afterSequence: 0).watchMetricsSessionId)
+
+    monitor.receiveWatchMetrics(Self.metrics(kcal: 100, meters: 1600), now: now)
+    monitor.receiveWatchMetrics(
+      Self.metrics(kcal: 90, meters: 1500, at: Self.at.addingTimeInterval(-5)), now: now)
+    var status = monitor.status(afterSequence: 0)
+    XCTAssertEqual(status.watchActiveEnergyKcal, 100)
+    XCTAssertEqual(status.watchDistanceMeters, 1600)
+    XCTAssertEqual(status.watchMetricsSessionId, "c1")
+    XCTAssertEqual(status.watchMetricsAtUtcEpochMilliseconds, 1_800_000_000_000)
+
+    // Ein Stand aus der Zukunft gilt zur Empfangszeit; eine andere Einheit ersetzt den Stand.
+    monitor.receiveWatchMetrics(
+      Self.metrics(kcal: 110, meters: nil, at: now.addingTimeInterval(30)), now: now)
+    XCTAssertEqual(
+      monitor.status(afterSequence: 0).watchMetricsAtUtcEpochMilliseconds, 1_800_000_010_000)
+    monitor.receiveWatchMetrics(Self.metrics("w1", kcal: 5, meters: nil, at: Self.at), now: now)
+    status = monitor.status(afterSequence: 0)
+    XCTAssertEqual(status.watchMetricsSessionId, "w1")
+    XCTAssertEqual(status.watchActiveEnergyKcal, 5)
+    XCTAssertNil(status.watchDistanceMeters)
+  }
+}
+
 /// Die Watch-App fragt auf der Uhr dieselben Typen wie bisher, aus derselben Vertragsdatei.
 final class WatchHealthTypesTests: XCTestCase {
-  func testWatchRequestsWorkoutWriteAndHeartRateRead() {
+  func testWatchRequestsWorkoutWriteAndReadsHeartRateEnergyAndDistance() {
     XCTAssertEqual(GainerHealthTypes.watchShare, [HKObjectType.workoutType()])
-    XCTAssertEqual(GainerHealthTypes.watchRead, [HKQuantityType(.heartRate)])
+    XCTAssertEqual(
+      GainerHealthTypes.watchRead,
+      [
+        HKQuantityType(.heartRate),
+        HKQuantityType(.activeEnergyBurned),
+        HKQuantityType(.distanceWalkingRunning),
+        HKQuantityType(.distanceCycling),
+      ])
   }
 
   func testWatchTypesAreAlsoPartOfThePhoneRequest() {

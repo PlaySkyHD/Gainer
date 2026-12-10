@@ -127,6 +127,8 @@ final class NativeHeartRateMonitor {
   private var latestAtMilliseconds: Int64?
   /// Empfangszeit des letzten angenommenen Watch-Werts; bestimmt den Verbindungszustand.
   private var lastWatchReceiveAt: Date?
+  /// Jüngster Stand von Energie und Distanz der Uhr für die laufende iPhone-Einheit (#831).
+  private var latestWatchMetrics: GainerWatchMetrics?
 
   private var monitoring: ActiveMonitoring?
   private var tickTimer: Timer?
@@ -167,7 +169,11 @@ final class NativeHeartRateMonitor {
       latestAtUtcEpochMilliseconds: latestAtMilliseconds,
       monitoringSessionId: monitoring?.config.sessionId,
       zoneState: monitoring?.alarm.zoneState.rawValue,
-      liveActivityState: liveActivityStateName
+      liveActivityState: liveActivityStateName,
+      watchActiveEnergyKcal: latestWatchMetrics?.activeEnergyKcal,
+      watchDistanceMeters: latestWatchMetrics?.distanceMeters,
+      watchMetricsSessionId: latestWatchMetrics?.sessionId,
+      watchMetricsAtUtcEpochMilliseconds: latestWatchMetrics.map { Self.milliseconds($0.at) }
     )
   }
 
@@ -358,6 +364,22 @@ final class NativeHeartRateMonitor {
     hasConnected = true
     lastWatchReceiveAt = now
     handle(HeartRateMeasurement(bpm: bpm, rrIntervalsMs: []), at: at, receivedAt: now)
+  }
+
+  /// Stand von Energie und Distanz der Uhr (#831), unabhängig von der Pulsquelle. Hält je
+  /// Einheit den jüngsten Stand; ein älterer Stand derselben Einheit wird verworfen, eine andere
+  /// Einheit ersetzt ihn. Summen sind kumulativ, deshalb gibt es keine Altersgrenze wie beim Puls.
+  func receiveWatchMetrics(_ metrics: GainerWatchMetrics, now: Date = Date()) {
+    // Uhrzeiten von Uhr und iPhone weichen leicht ab: nie in der Zukunft.
+    let at = min(metrics.at, now)
+    if let latest = latestWatchMetrics, latest.sessionId == metrics.sessionId, at <= latest.at {
+      return
+    }
+    latestWatchMetrics = GainerWatchMetrics(
+      sessionId: metrics.sessionId,
+      activeEnergyKcal: metrics.activeEnergyKcal,
+      distanceMeters: metrics.distanceMeters,
+      at: at)
   }
 
   /// `connected`, solange der letzte Watch-Wert vor höchstens `watchConnectedSeconds`

@@ -1049,6 +1049,7 @@ class WorkoutViewModel extends ChangeNotifier {
         workoutId,
         applyPreviousValues: applyPreviousValues,
         heartRate: await activeWorkout.heartRateForFinish(workoutId),
+        watchEnergyKcal: await activeWorkout.watchEnergyForFinish(workoutId),
       );
     } catch (_) {
       if (!_disposed) {
