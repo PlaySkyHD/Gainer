@@ -70,7 +70,7 @@ Die Anwendung MUST im Ernährungsbereich eine eigenständige Gerichtebibliothek 
 
 ### Requirement: Gerichtskomponenten über das gemeinsame Hinzufügen-Sheet
 
-Der Gerichtseditor MUST zum Hinzufügen einer Komponente dasselbe Hinzufügen-Sheet mit denselben Wegen wie die Mahlzeiten verwenden, soweit Netz und Gerät sie unterstützen. Ein bestätigtes Ergebnis MUST als unabhängiger Komponenten-Snapshot in den lokalen Gerichtsentwurf übernommen werden und DARF keinen Ernährungstag verändern. Der Nutzer MUST die Komponenten vor dem Speichern einzeln bearbeiten, entfernen und umordnen können.
+Der Gerichtseditor MUST zum Hinzufügen einer Komponente dasselbe Hinzufügen-Sheet mit denselben Wegen wie die Mahlzeiten verwenden, einschließlich gespeicherter Lebensmittel, soweit Netz und Gerät sie unterstützen. Ein bestätigtes Ergebnis MUST als unabhängiger Komponenten-Snapshot in den lokalen Gerichtsentwurf übernommen werden und DARF keinen Ernährungstag verändern. Der Nutzer MUST die Komponenten vor dem Speichern einzeln bearbeiten, entfernen und umordnen können.
 
 #### Scenario: Lebensmittel über Suche zum Gericht hinzufügen
 
@@ -94,7 +94,13 @@ Der Gerichtseditor MUST zum Hinzufügen einer Komponente dasselbe Hinzufügen-Sh
 
 - **GIVEN** der Nutzer bearbeitet ein Gericht ohne Netzwerkverbindung
 - **WHEN** er den gemeinsamen Hinzufügen-Dialog öffnet
-- **THEN** kennzeichnet die Anwendung Suche, Barcode-Auflösung und AI-Schätzung als online erforderlich und lässt `Zuletzt`, lokal verfügbare Snapshots sowie manuelle Erfassung weiterhin verwenden
+- **THEN** kennzeichnet die Anwendung Markensuche und AI-Schätzung als online erforderlich und lässt `Zuletzt`, lokale Suche, gespeicherte Lebensmittel, den Barcode-Scan nach gespeicherten Lebensmitteln sowie manuelle Erfassung weiterhin verwenden
+
+#### Scenario: Gespeichertes Lebensmittel als Bestandteil
+
+- **GIVEN** ein Nutzer bearbeitet ein Gericht, und „Skyr natur“ ist gespeichert
+- **WHEN** er im Hinzufügen-Sheet „Gespeicherte Lebensmittel“ öffnet, „Skyr natur“ antippt und die Menge übernimmt
+- **THEN** steht „Skyr natur“ als Komponenten-Snapshot im Entwurf, und eine spätere Änderung des gespeicherten Lebensmittels ändert ihn nicht
 
 ### Requirement: Erfassung und Speicherziel getrennt
 
@@ -181,7 +187,7 @@ Listen, Details, Mutationen, lokale Caches, Sync-Changes und Gerichtübernahmen 
 
 ### Requirement: Gericht archivieren mit Rückfrage
 
-„Archivieren“ im Kontext-Sheet eines Gerichts SHALL rot sein und vorher „„Name“ archivieren?“ fragen. Archivierte Gerichte MUST NOT mehr in „Gerichte und Vorlagen“ stehen, weil sie sich weder übernehmen noch bearbeiten lassen. Bereits eingetragene Mahlzeiten SHALL unverändert bleiben.
+„Archivieren“ im Kontext-Sheet eines Gerichts SHALL rot sein und vorher „„Name“ archivieren?“ fragen. Archivierte Gerichte MUST NOT mehr in der „Bibliothek“ stehen, weil sie sich weder übernehmen noch bearbeiten lassen. Bereits eingetragene Mahlzeiten SHALL unverändert bleiben.
 
 #### Scenario: Archivieren bestätigen
 - **GIVEN** das Gericht „Porridge“ ist aktiv

@@ -70,7 +70,7 @@ Future<({NutritionRepository repository, NutritionViewModel viewModel})> _pump(
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+  await tester.tap(find.text('Bibliothek'));
   await tester.pumpAndSettle();
   return (repository: repository, viewModel: viewModel);
 }
@@ -186,7 +186,21 @@ void main() {
     ) async {
       await _pump(tester, textScale: scale);
 
-      await tester.tap(find.byKey(const ValueKey('reusable-meal-Airfryer')));
+      // Der Abschnitt „Lebensmittel“ steht vor den Gerichten.
+      final airfryer = find.byKey(const ValueKey('reusable-meal-Airfryer'));
+      await tester.scrollUntilVisible(
+        airfryer,
+        200,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(airfryer);
       await tester.pumpAndSettle();
       final field = find.byKey(const ValueKey('nutrition-recipe-preparation'));
       await tester.ensureVisible(field);
@@ -210,7 +224,7 @@ void main() {
     tester,
   ) async {
     final harness = await _pump(tester);
-    // Zurück vom Bereich „Gerichte und Vorlagen“ ins Tagebuch.
+    // Zurück vom Bereich „Bibliothek“ ins Tagebuch.
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
 

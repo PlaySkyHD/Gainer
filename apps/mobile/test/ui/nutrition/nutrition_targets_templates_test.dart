@@ -309,7 +309,7 @@ void main() {
 
     testWidgets('planning lists training and rest day targets', (tester) async {
       await _pump(tester, withTargets: true, rest: _rest);
-      await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+      await _openMenu(tester, 'Bibliothek');
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('nutrition-targets-rest')),
         240,
@@ -377,7 +377,7 @@ void main() {
           ))!.last.body,
         );
         final before = await waitingBody();
-        await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+        await _openMenu(tester, 'Bibliothek');
         final row = find.byKey(const ValueKey('nutrition-targets-calculated'));
         await tester.scrollUntilVisible(
           row,
@@ -534,7 +534,7 @@ void main() {
           fatGrams: 76,
         ),
       );
-      await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+      await _openMenu(tester, 'Bibliothek');
       final row = find.byKey(const ValueKey('nutrition-targets-calculated'));
       await tester.scrollUntilVisible(
         row,
@@ -718,7 +718,7 @@ void main() {
       tester,
     ) async {
       final harness = await _pump(tester);
-      await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+      await _openMenu(tester, 'Bibliothek');
       final row = find.byKey(const ValueKey('day-template-save'));
       expect(
         find.descendant(
@@ -913,7 +913,7 @@ void main() {
       );
       await harness.viewModel.load();
       await tester.pumpAndSettle();
-      await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+      await _openMenu(tester, 'Bibliothek');
       final row = find.byKey(const ValueKey('day-template-Trainingstag'));
       await tester.scrollUntilVisible(
         row,
@@ -1010,7 +1010,7 @@ void main() {
       );
       await harness.viewModel.load();
       await tester.pumpAndSettle();
-      await _openMenu(tester, 'Gerichte und Vorlagen verwalten');
+      await _openMenu(tester, 'Bibliothek');
       final row = find.byKey(const ValueKey('day-template-Weg'));
       await tester.scrollUntilVisible(
         row,

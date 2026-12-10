@@ -77,6 +77,7 @@ class NutritionFood {
     required this.per100Grams,
     required this.source,
     this.pieceGrams,
+    this.catalogCode,
   });
   final String name;
   final String? brand;
@@ -86,6 +87,10 @@ class NutritionFood {
   /// Gewicht eines Stücks, z. B. aus der Portionsgröße oder einem früheren
   /// Eintrag; null, wenn nur Gramm sinnvoll sind.
   final double? pieceGrams;
+
+  /// Code des lokalen Katalogs (BLS), z. B. „F110100“; nur zur Laufzeit für
+  /// Lesezeichen und Dubletten, nicht im Eintrag gespeichert.
+  final String? catalogCode;
 }
 
 /// Einträge einer Mahlzeit an einem früheren Tag, Quelle für „Wie gestern“.
@@ -245,6 +250,8 @@ class NutritionSnapshot {
     this.suggestedTemplate,
     this.previousMeals = const {},
     this.waterMl = 0,
+    this.savedFoods = const [],
+    this.savedFoodAmounts = const {},
   });
   final NutritionDay day;
 
@@ -263,6 +270,8 @@ class NutritionSnapshot {
     suggestedTemplate: suggestedTemplate,
     previousMeals: previousMeals,
     waterMl: amountMl,
+    savedFoods: savedFoods,
+    savedFoodAmounts: savedFoodAmounts,
   );
   final List<({String id, ReusableMeal value})> meals;
   final NutritionTargetSchedule? targetSchedule;
@@ -286,6 +295,24 @@ class NutritionSnapshot {
   /// Nur heute: je Mahlzeit der jüngste der sechs Vortage, an dem sie
   /// Einträge hatte, für „Wie gestern“.
   final Map<NutritionMeal, PreviousMeal> previousMeals;
+
+  /// Gespeicherte Lebensmittel in Anzeige-Reihenfolge, auch archivierte.
+  final List<StoredSavedFood> savedFoods;
+
+  /// Standardmenge je aktivem gespeicherten Lebensmittel (ID → Menge).
+  final Map<String, SavedFoodAmount> savedFoodAmounts;
+
+  /// Aktive gespeicherte Lebensmittel in Anzeige-Reihenfolge.
+  List<StoredSavedFood> get activeSavedFoods => [
+    for (final food in savedFoods)
+      if (!food.value.isArchived) food,
+  ];
+
+  /// Archivierte gespeicherte Lebensmittel in Anzeige-Reihenfolge.
+  List<StoredSavedFood> get archivedSavedFoods => [
+    for (final food in savedFoods)
+      if (food.value.isArchived) food,
+  ];
 }
 
 /// Local-first diary, reusable meals and target phases over the account-bound SQLite outbox.
@@ -497,8 +524,10 @@ class NutritionRepository {
     final templates = await readTemplates();
     final automatic = automaticDayKind(LocalDay.parse(localDate), projection);
     final kind = day.dayKind ?? automatic;
-    // Ein Durchlauf über alle Tage für „Zuletzt verwendet“ und „Wie gestern“.
+    // Ein Durchlauf über alle Tage für „Zuletzt verwendet“, „Wie gestern“
+    // und die Standardmengen gespeicherter Lebensmittel.
     final history = await _allDays();
+    final savedFoodList = await savedFoods.list(includeArchived: true);
     return NutritionSnapshot(
       day: day,
       meals: List.unmodifiable(meals),
@@ -521,6 +550,13 @@ class NutritionRepository {
           ? null
           : templates.where((item) => item.dayKind == kind).firstOrNull,
       waterMl: await water.read(localDate),
+      savedFoods: List.unmodifiable(savedFoodList),
+      savedFoodAmounts: Map.unmodifiable(
+        savedFoodDefaultAmounts([
+          for (final food in savedFoodList)
+            if (!food.value.isArchived) food,
+        ], history),
+      ),
     );
   }
 
@@ -1493,6 +1529,7 @@ class NutritionRepository {
               provider: catalog.provider,
               basisGrams: 100,
             ),
+            catalogCode: food.code,
           ),
       ]),
       partial: result.partial,
