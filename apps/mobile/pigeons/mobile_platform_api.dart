@@ -830,6 +830,16 @@ class PlatformWatchState {
     this.restRemainingSeconds,
     this.pausedAtUtcEpochMilliseconds,
     this.pausedSeconds,
+    this.setPosition,
+    this.setCount,
+    this.setsDone,
+    this.isWarmup,
+    this.nextIsNewExercise,
+    this.allSetsDone,
+    this.hasSets,
+    this.activeEnergyKcal,
+    this.distanceMeters,
+    this.setInput,
   });
 
   /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
@@ -863,20 +873,92 @@ class PlatformWatchState {
 
   /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; null = 0.
   final int? pausedSeconds;
+
+  /// Position des offenen Satzes in seiner Übung (1-basiert) und Zahl ihrer
+  /// Sätze.
+  final int? setPosition;
+  final int? setCount;
+
+  /// Erfasst-Status jedes Satzes der aktuellen Übung in Satzreihenfolge.
+  final List<bool>? setsDone;
+
+  /// Der offene Satz ist ein Aufwärmsatz.
+  final bool? isWarmup;
+
+  /// Der offene Satz gehört zu einer anderen Übung als der zuletzt erledigte.
+  final bool? nextIsNewExercise;
+
+  /// Kein offener Satz mehr, mindestens einer erledigt.
+  final bool? allSetsDone;
+
+  /// Das Training hat mindestens einen Satz.
+  final bool? hasSets;
+
+  /// Gezählte Energie der Uhr in kcal, gerundet und gedrosselt.
+  final double? activeEnergyKcal;
+
+  /// Gemessene Distanz der Einheit in Metern, gerundet und gedrosselt.
+  final double? distanceMeters;
+
+  /// Werte-Eingabe mit der Krone für den nächsten offenen Satz (#832).
+  final PlatformWatchSetInput? setInput;
 }
 
-/// Befehl der Uhr: `completeSet`, `end`, `pause` oder `resume` für die Einheit
-/// [sessionId].
+/// Startwerte und Rahmen der Kronen-Eingabe für den nächsten offenen Satz.
+class PlatformWatchSetInput {
+  const PlatformWatchSetInput({
+    required this.exerciseKind,
+    required this.weightUnit,
+    this.weightKg,
+    this.repetitions,
+    this.previousText,
+    this.valuesChangedAtUtcEpochMilliseconds,
+  });
+
+  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted`.
+  final String exerciseKind;
+
+  /// `kg` oder `lbs`.
+  final String weightUnit;
+
+  /// Startwerte: Wert am iPhone, Vorwert oder letzter erfasster Satz.
+  final double? weightKg;
+  final int? repetitions;
+
+  /// Werte vom letzten Mal, etwa „80 × 8“; null ohne Vorwert.
+  final String? previousText;
+
+  /// Letzte Änderung von Gewicht oder Wiederholungen am iPhone; null ohne.
+  final int? valuesChangedAtUtcEpochMilliseconds;
+}
+
+/// Befehl der Uhr: `completeSet`, `end`, `pause`, `resume`, `adjustRest` oder
+/// `endRest` für die Einheit [sessionId].
 class PlatformWatchCommand {
   const PlatformWatchCommand({
     required this.type,
     required this.sessionId,
     this.setId,
+    this.deltaSeconds,
+    this.weightKg,
+    this.repetitions,
+    this.editedAtUtcEpochMilliseconds,
   });
 
   final String type;
   final String sessionId;
   final String? setId;
+
+  /// Verschiebung des Pausentimers in Sekunden für `adjustRest`.
+  final int? deltaSeconds;
+
+  /// Auf der Uhr gezeigte Werte für `completeSet` (#832); null bei einer Uhr
+  /// ohne Krone.
+  final double? weightKg;
+  final int? repetitions;
+
+  /// Zeitpunkt der letzten Drehung; null ohne Drehung.
+  final int? editedAtUtcEpochMilliseconds;
 }
 
 /// Jüngster HRV-Wert (SDNN) aus Apple Health.

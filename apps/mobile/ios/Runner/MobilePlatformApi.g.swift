@@ -1565,6 +1565,26 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
   var pausedAtUtcEpochMilliseconds: Int64? = nil
   /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; null = 0.
   var pausedSeconds: Int64? = nil
+  /// Position des offenen Satzes in seiner Übung (1-basiert) und Zahl ihrer
+  /// Sätze.
+  var setPosition: Int64? = nil
+  var setCount: Int64? = nil
+  /// Erfasst-Status jedes Satzes der aktuellen Übung in Satzreihenfolge.
+  var setsDone: [Bool]? = nil
+  /// Der offene Satz ist ein Aufwärmsatz.
+  var isWarmup: Bool? = nil
+  /// Der offene Satz gehört zu einer anderen Übung als der zuletzt erledigte.
+  var nextIsNewExercise: Bool? = nil
+  /// Kein offener Satz mehr, mindestens einer erledigt.
+  var allSetsDone: Bool? = nil
+  /// Das Training hat mindestens einen Satz.
+  var hasSets: Bool? = nil
+  /// Gezählte Energie der Uhr in kcal, gerundet und gedrosselt.
+  var activeEnergyKcal: Double? = nil
+  /// Gemessene Distanz der Einheit in Metern, gerundet und gedrosselt.
+  var distanceMeters: Double? = nil
+  /// Werte-Eingabe mit der Krone für den nächsten offenen Satz (#832).
+  var setInput: PlatformWatchSetInput? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1583,6 +1603,16 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
     let restRemainingSeconds: Int64? = nilOrValue(pigeonVar_list[11])
     let pausedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[12])
     let pausedSeconds: Int64? = nilOrValue(pigeonVar_list[13])
+    let setPosition: Int64? = nilOrValue(pigeonVar_list[14])
+    let setCount: Int64? = nilOrValue(pigeonVar_list[15])
+    let setsDone: [Bool]? = nilOrValue(pigeonVar_list[16])
+    let isWarmup: Bool? = nilOrValue(pigeonVar_list[17])
+    let nextIsNewExercise: Bool? = nilOrValue(pigeonVar_list[18])
+    let allSetsDone: Bool? = nilOrValue(pigeonVar_list[19])
+    let hasSets: Bool? = nilOrValue(pigeonVar_list[20])
+    let activeEnergyKcal: Double? = nilOrValue(pigeonVar_list[21])
+    let distanceMeters: Double? = nilOrValue(pigeonVar_list[22])
+    let setInput: PlatformWatchSetInput? = nilOrValue(pigeonVar_list[23])
 
     return PlatformWatchState(
       kind: kind,
@@ -1598,7 +1628,17 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
       restEndsAtUtcEpochMilliseconds: restEndsAtUtcEpochMilliseconds,
       restRemainingSeconds: restRemainingSeconds,
       pausedAtUtcEpochMilliseconds: pausedAtUtcEpochMilliseconds,
-      pausedSeconds: pausedSeconds
+      pausedSeconds: pausedSeconds,
+      setPosition: setPosition,
+      setCount: setCount,
+      setsDone: setsDone,
+      isWarmup: isWarmup,
+      nextIsNewExercise: nextIsNewExercise,
+      allSetsDone: allSetsDone,
+      hasSets: hasSets,
+      activeEnergyKcal: activeEnergyKcal,
+      distanceMeters: distanceMeters,
+      setInput: setInput
     )
   }
   func toList() -> [Any?] {
@@ -1617,13 +1657,23 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
       restRemainingSeconds,
       pausedAtUtcEpochMilliseconds,
       pausedSeconds,
+      setPosition,
+      setCount,
+      setsDone,
+      isWarmup,
+      nextIsNewExercise,
+      allSetsDone,
+      hasSets,
+      activeEnergyKcal,
+      distanceMeters,
+      setInput,
     ]
   }
   static func == (lhs: PlatformWatchState, rhs: PlatformWatchState) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zones, rhs.zones) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseName, rhs.exerciseName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setLabel, rhs.setLabel) && MobilePlatformApiPigeonInternal.deepEquals(lhs.targetText, rhs.targetText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.canCompleteSet, rhs.canCompleteSet) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restEndsAtUtcEpochMilliseconds, rhs.restEndsAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restRemainingSeconds, rhs.restRemainingSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedAtUtcEpochMilliseconds, rhs.pausedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedSeconds, rhs.pausedSeconds)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zones, rhs.zones) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseName, rhs.exerciseName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setLabel, rhs.setLabel) && MobilePlatformApiPigeonInternal.deepEquals(lhs.targetText, rhs.targetText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.canCompleteSet, rhs.canCompleteSet) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restEndsAtUtcEpochMilliseconds, rhs.restEndsAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.restRemainingSeconds, rhs.restRemainingSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedAtUtcEpochMilliseconds, rhs.pausedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedSeconds, rhs.pausedSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setPosition, rhs.setPosition) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setCount, rhs.setCount) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setsDone, rhs.setsDone) && MobilePlatformApiPigeonInternal.deepEquals(lhs.isWarmup, rhs.isWarmup) && MobilePlatformApiPigeonInternal.deepEquals(lhs.nextIsNewExercise, rhs.nextIsNewExercise) && MobilePlatformApiPigeonInternal.deepEquals(lhs.allSetsDone, rhs.allSetsDone) && MobilePlatformApiPigeonInternal.deepEquals(lhs.hasSets, rhs.hasSets) && MobilePlatformApiPigeonInternal.deepEquals(lhs.activeEnergyKcal, rhs.activeEnergyKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceMeters, rhs.distanceMeters) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setInput, rhs.setInput)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1642,21 +1692,106 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: restRemainingSeconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: pausedAtUtcEpochMilliseconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: pausedSeconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setPosition, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setCount, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setsDone, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: isWarmup, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: nextIsNewExercise, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: allSetsDone, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: hasSets, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: activeEnergyKcal, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: distanceMeters, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setInput, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformWatchState(kind: \(String(describing: kind)), sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), zones: \(String(describing: zones)), exerciseName: \(String(describing: exerciseName)), setLabel: \(String(describing: setLabel)), targetText: \(String(describing: targetText)), setId: \(String(describing: setId)), canCompleteSet: \(String(describing: canCompleteSet)), restEndsAtUtcEpochMilliseconds: \(String(describing: restEndsAtUtcEpochMilliseconds)), restRemainingSeconds: \(String(describing: restRemainingSeconds)), pausedAtUtcEpochMilliseconds: \(String(describing: pausedAtUtcEpochMilliseconds)), pausedSeconds: \(String(describing: pausedSeconds)))"
+    return "PlatformWatchState(kind: \(String(describing: kind)), sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), zones: \(String(describing: zones)), exerciseName: \(String(describing: exerciseName)), setLabel: \(String(describing: setLabel)), targetText: \(String(describing: targetText)), setId: \(String(describing: setId)), canCompleteSet: \(String(describing: canCompleteSet)), restEndsAtUtcEpochMilliseconds: \(String(describing: restEndsAtUtcEpochMilliseconds)), restRemainingSeconds: \(String(describing: restRemainingSeconds)), pausedAtUtcEpochMilliseconds: \(String(describing: pausedAtUtcEpochMilliseconds)), pausedSeconds: \(String(describing: pausedSeconds)), setPosition: \(String(describing: setPosition)), setCount: \(String(describing: setCount)), setsDone: \(String(describing: setsDone)), isWarmup: \(String(describing: isWarmup)), nextIsNewExercise: \(String(describing: nextIsNewExercise)), allSetsDone: \(String(describing: allSetsDone)), hasSets: \(String(describing: hasSets)), activeEnergyKcal: \(String(describing: activeEnergyKcal)), distanceMeters: \(String(describing: distanceMeters)), setInput: \(String(describing: setInput)))"
   }
 }
 
-/// Befehl der Uhr: `completeSet`, `end`, `pause` oder `resume` für die Einheit
-/// [sessionId].
+/// Startwerte und Rahmen der Kronen-Eingabe für den nächsten offenen Satz.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformWatchSetInput: Hashable, CustomStringConvertible {
+  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted`.
+  var exerciseKind: String
+  /// `kg` oder `lbs`.
+  var weightUnit: String
+  /// Startwerte: Wert am iPhone, Vorwert oder letzter erfasster Satz.
+  var weightKg: Double? = nil
+  var repetitions: Int64? = nil
+  /// Werte vom letzten Mal, etwa „80 × 8“; null ohne Vorwert.
+  var previousText: String? = nil
+  /// Letzte Änderung von Gewicht oder Wiederholungen am iPhone; null ohne.
+  var valuesChangedAtUtcEpochMilliseconds: Int64? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformWatchSetInput? {
+    let exerciseKind = pigeonVar_list[0] as! String
+    let weightUnit = pigeonVar_list[1] as! String
+    let weightKg: Double? = nilOrValue(pigeonVar_list[2])
+    let repetitions: Int64? = nilOrValue(pigeonVar_list[3])
+    let previousText: String? = nilOrValue(pigeonVar_list[4])
+    let valuesChangedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[5])
+
+    return PlatformWatchSetInput(
+      exerciseKind: exerciseKind,
+      weightUnit: weightUnit,
+      weightKg: weightKg,
+      repetitions: repetitions,
+      previousText: previousText,
+      valuesChangedAtUtcEpochMilliseconds: valuesChangedAtUtcEpochMilliseconds
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      exerciseKind,
+      weightUnit,
+      weightKg,
+      repetitions,
+      previousText,
+      valuesChangedAtUtcEpochMilliseconds,
+    ]
+  }
+  static func == (lhs: PlatformWatchSetInput, rhs: PlatformWatchSetInput) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseKind, rhs.exerciseKind) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightUnit, rhs.weightUnit) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.previousText, rhs.previousText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.valuesChangedAtUtcEpochMilliseconds, rhs.valuesChangedAtUtcEpochMilliseconds)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformWatchSetInput")
+    MobilePlatformApiPigeonInternal.deepHash(value: exerciseKind, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: weightUnit, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: weightKg, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: repetitions, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: previousText, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: valuesChangedAtUtcEpochMilliseconds, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformWatchSetInput(exerciseKind: \(String(describing: exerciseKind)), weightUnit: \(String(describing: weightUnit)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), previousText: \(String(describing: previousText)), valuesChangedAtUtcEpochMilliseconds: \(String(describing: valuesChangedAtUtcEpochMilliseconds)))"
+  }
+}
+
+/// Befehl der Uhr: `completeSet`, `end`, `pause`, `resume`, `adjustRest` oder
+/// `endRest` für die Einheit [sessionId].
 ///
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformWatchCommand: Hashable, CustomStringConvertible {
   var type: String
   var sessionId: String
   var setId: String? = nil
+  /// Verschiebung des Pausentimers in Sekunden für `adjustRest`.
+  var deltaSeconds: Int64? = nil
+  /// Auf der Uhr gezeigte Werte für `completeSet` (#832); null bei einer Uhr
+  /// ohne Krone.
+  var weightKg: Double? = nil
+  var repetitions: Int64? = nil
+  /// Zeitpunkt der letzten Drehung; null ohne Drehung.
+  var editedAtUtcEpochMilliseconds: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1664,11 +1799,19 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
     let type = pigeonVar_list[0] as! String
     let sessionId = pigeonVar_list[1] as! String
     let setId: String? = nilOrValue(pigeonVar_list[2])
+    let deltaSeconds: Int64? = nilOrValue(pigeonVar_list[3])
+    let weightKg: Double? = nilOrValue(pigeonVar_list[4])
+    let repetitions: Int64? = nilOrValue(pigeonVar_list[5])
+    let editedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[6])
 
     return PlatformWatchCommand(
       type: type,
       sessionId: sessionId,
-      setId: setId
+      setId: setId,
+      deltaSeconds: deltaSeconds,
+      weightKg: weightKg,
+      repetitions: repetitions,
+      editedAtUtcEpochMilliseconds: editedAtUtcEpochMilliseconds
     )
   }
   func toList() -> [Any?] {
@@ -1676,13 +1819,17 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
       type,
       sessionId,
       setId,
+      deltaSeconds,
+      weightKg,
+      repetitions,
+      editedAtUtcEpochMilliseconds,
     ]
   }
   static func == (lhs: PlatformWatchCommand, rhs: PlatformWatchCommand) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.type, rhs.type) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.type, rhs.type) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.deltaSeconds, rhs.deltaSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.editedAtUtcEpochMilliseconds, rhs.editedAtUtcEpochMilliseconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1690,10 +1837,14 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: type, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: sessionId, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: setId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: deltaSeconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: weightKg, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: repetitions, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: editedAtUtcEpochMilliseconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformWatchCommand(type: \(String(describing: type)), sessionId: \(String(describing: sessionId)), setId: \(String(describing: setId)))"
+    return "PlatformWatchCommand(type: \(String(describing: type)), sessionId: \(String(describing: sessionId)), setId: \(String(describing: setId)), deltaSeconds: \(String(describing: deltaSeconds)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), editedAtUtcEpochMilliseconds: \(String(describing: editedAtUtcEpochMilliseconds)))"
   }
 }
 
@@ -1811,8 +1962,10 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
     case 154:
       return PlatformWatchState.fromList(self.readValue() as! [Any?])
     case 155:
-      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
     case 156:
+      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+    case 157:
       return PlatformHeartRateVariability.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1900,11 +2053,14 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformWatchState {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchCommand {
+    } else if let value = value as? PlatformWatchSetInput {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateVariability {
+    } else if let value = value as? PlatformWatchCommand {
       super.writeByte(156)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformHeartRateVariability {
+      super.writeByte(157)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)

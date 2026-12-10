@@ -150,6 +150,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     workoutId: widget.workoutId,
     applyPreviousValues: (blockId, setId) =>
         _viewModel.applyPreviousValues(blockId, setId, lastTime: true),
+    applySetValues: _viewModel.applySetValues,
     finish: _finishFromWatch,
   );
 

@@ -59,6 +59,25 @@ struct GainerWatchState: Codable, Equatable {
   var pausedAtMs: Int64?
   /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; nil = 0.
   var pausedSeconds: Int?
+  // Ab #821, alle optional: Ältere Gegenstellen lassen sie weg bzw. ignorieren sie.
+  /// Position des offenen Satzes in seiner Übung (1-basiert) und Zahl ihrer Sätze.
+  var setPosition: Int?
+  var setCount: Int?
+  /// Erfasst-Status jedes Satzes der aktuellen Übung in Satzreihenfolge.
+  var setsDone: [Bool]?
+  var isWarmup: Bool?
+  /// Der offene Satz gehört zu einer anderen Übung als der zuletzt erledigte.
+  var nextIsNewExercise: Bool?
+  /// Kein offener Satz mehr, mindestens einer erledigt.
+  var allSetsDone: Bool?
+  /// Das Training hat mindestens einen Satz. Nur ein iPhone ab #821 sendet das Feld.
+  var hasSets: Bool?
+  /// Vom iPhone nach der Zählregel gezählte Uhrwerte der Einheit (#831).
+  var activeEnergyKcal: Double?
+  var distanceMeters: Double?
+  /// Werte-Eingabe mit der Krone für den nächsten offenen Satz (#832). Nur ein iPhone, das
+  /// Werte in „Satz erledigt“ versteht, sendet das Feld; ohne es sendet die Uhr keine Werte.
+  var setInput: GainerWatchSetInput?
 
   static let idle = GainerWatchState(kind: .idle)
 
@@ -100,6 +119,35 @@ struct GainerWatchState: Codable, Equatable {
   func offersLocalClose(phoneReachable: Bool, workoutRunning: Bool) -> Bool {
     kind != .idle && !phoneReachable && workoutRunning
   }
+
+  /// Das iPhone versteht „±15 s“ und „Pause beenden“ (ab #821); ein älteres verwirft sie.
+  var acceptsRestCommands: Bool { kind == .strength && hasSets != nil }
+
+  /// Gleicher Stand bis auf die gedrosselten Uhrwerte (#821). Ein neuer Energie- oder
+  /// Distanzwert ist keine Antwort auf einen Befehl und gibt dessen Knopf nicht frei.
+  func matchesIgnoringWatchValues(_ other: GainerWatchState) -> Bool {
+    var aligned = other
+    aligned.activeEnergyKcal = activeEnergyKcal
+    aligned.distanceMeters = distanceMeters
+    return aligned == self
+  }
+}
+
+/// Startwerte und Rahmen der Kronen-Eingabe für den nächsten offenen Satz (#832). Übungsart und
+/// Einheit stehen als Text, damit eine künftige Art nicht die Dekodierung des ganzen Zustands
+/// bricht; eine unbekannte zeigt „Satz bereit“ ohne Krone.
+struct GainerWatchSetInput: Codable, Equatable {
+  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted` wie am iPhone.
+  var exerciseKind: String
+  /// `kg` oder `lbs`.
+  var weightUnit: String
+  /// Startwerte: Wert am iPhone, sonst Vorwert, sonst letzter erfasster Satz der Übung.
+  var weightKg: Double?
+  var repetitions: Int?
+  /// Werte vom letzten Mal wie in der iPhone-Satzzeile, etwa „80 × 8“; nil ohne Vorwert.
+  var previousText: String?
+  /// Letzte Änderung von Gewicht oder Wiederholungen dieses Satzes am iPhone; nil ohne.
+  var valuesChangedAtMs: Int64?
 }
 
 enum GainerWatchCommandType: String, Codable {
@@ -107,6 +155,10 @@ enum GainerWatchCommandType: String, Codable {
   case end
   case pause
   case resume
+  /// Pausentimer um `deltaSeconds` (±15) verschieben.
+  case adjustRest
+  /// Pausentimer beenden wie ✕ am iPhone.
+  case endRest
 }
 
 /// Laufende Summen der Workout-Sitzung der Uhr für eine iPhone-Einheit (#831): aktive Energie
@@ -147,6 +199,14 @@ struct GainerWatchMessage: Codable, Equatable {
   var distanceMeters: Double?
   /// Zeitpunkt des Stands von Energie und Distanz.
   var metricsAtMs: Int64?
+  /// Verschiebung des Pausentimers in Sekunden für `adjustRest` (#821).
+  var deltaSeconds: Int?
+  /// Auf der Uhr gezeigte Werte für `completeSet` (#832); nil bei einer Uhr ohne Krone oder
+  /// einem iPhone ohne Werte-Eingabe. Ein älteres iPhone ignoriert die Felder.
+  var weightKg: Double?
+  var repetitions: Int?
+  /// Zeitpunkt der letzten Drehung; nil ohne Drehung.
+  var editedAtMs: Int64?
 
   static func heartRate(_ bpm: Int, at date: Date) -> GainerWatchMessage {
     GainerWatchMessage(bpm: bpm, atMs: Int64(date.timeIntervalSince1970 * 1000))
@@ -154,9 +214,16 @@ struct GainerWatchMessage: Codable, Equatable {
 
   static func command(
     _ type: GainerWatchCommandType, sessionId: String, setId: String? = nil,
+    deltaSeconds: Int? = nil, values: GainerWatchSetValues? = nil,
     metrics: GainerWatchMetrics? = nil
   ) -> GainerWatchMessage {
     var message = GainerWatchMessage(command: type, sessionId: sessionId, setId: setId)
+    message.deltaSeconds = deltaSeconds
+    if type == .completeSet, let values {
+      message.weightKg = values.weightKg
+      message.repetitions = values.repetitions
+      message.editedAtMs = values.editedAtMs
+    }
     if let metrics, metrics.sessionId == sessionId { message.attach(metrics) }
     return message
   }

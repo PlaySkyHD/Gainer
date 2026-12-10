@@ -94,17 +94,62 @@ PlatformWatchState platformWatchState(WatchState state) => PlatformWatchState(
   pausedSeconds: state.kind == WatchSessionKind.cardio
       ? state.pausedSeconds
       : null,
+  setPosition: state.set?.position,
+  setCount: state.set?.count,
+  setsDone: state.set?.done,
+  isWarmup: state.set?.isWarmup,
+  nextIsNewExercise: state.set?.nextIsNewExercise,
+  allSetsDone: state.hasSets == null ? null : state.allSetsDone,
+  hasSets: state.hasSets,
+  activeEnergyKcal: state.activeEnergyKcal,
+  distanceMeters: state.distanceMeters,
+  setInput: _platformSetInput(state.set?.input),
 );
 
-/// Befehl aus dem Pigeon-Format; null bei unbekannter Art oder leerer ID.
+PlatformWatchSetInput? _platformSetInput(WatchSetInput? input) {
+  if (input == null) return null;
+  return PlatformWatchSetInput(
+    exerciseKind: input.exerciseKind.wireValue,
+    weightUnit: input.weightUnit.name,
+    weightKg: input.weightKg,
+    repetitions: input.repetitions,
+    previousText: input.previousText,
+    valuesChangedAtUtcEpochMilliseconds: input.valuesChangedAtUtc
+        ?.toUtc()
+        .millisecondsSinceEpoch,
+  );
+}
+
+/// Befehl aus dem Pigeon-Format; null bei unbekannter Art, leerer ID oder
+/// einer Verschiebung des Pausentimers um etwas anderes als ±15 s.
 WatchCommand? watchCommandFrom(PlatformWatchCommand command) {
   final type = WatchCommandType.values
       .where((value) => value.name == command.type)
       .firstOrNull;
   if (type == null || command.sessionId.isEmpty) return null;
+  final delta = command.deltaSeconds;
+  if (type == WatchCommandType.adjustRest &&
+      delta?.abs() != watchRestStepSeconds) {
+    return null;
+  }
   return WatchCommand(
     type: type,
     sessionId: command.sessionId,
     setId: command.setId,
+    deltaSeconds: type == WatchCommandType.adjustRest ? delta : null,
+    values: type == WatchCommandType.completeSet ? _setValues(command) : null,
+  );
+}
+
+/// Werte von „Satz erledigt“; null, wenn die Uhr keine sendet.
+WatchSetValues? _setValues(PlatformWatchCommand command) {
+  final edited = command.editedAtUtcEpochMilliseconds;
+  if (command.weightKg == null && command.repetitions == null) return null;
+  return WatchSetValues(
+    weightKg: command.weightKg,
+    repetitions: command.repetitions,
+    editedAtUtc: edited == null || edited <= 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(edited, isUtc: true),
   );
 }

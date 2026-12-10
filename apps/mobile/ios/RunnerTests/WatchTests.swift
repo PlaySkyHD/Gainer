@@ -410,3 +410,170 @@ final class WatchHealthTypesTests: XCTestCase {
     XCTAssertTrue(GainerHealthTypes.watchRead.isSubset(of: GainerHealthTypes.phoneRead))
   }
 }
+
+/// Satzpunkte, Trainingsstand, Uhrwerte und Pausenbefehle (#821) auf dem Weg zwischen iPhone und Uhr.
+final class WatchStateProgressTests: XCTestCase {
+  func testSetProgressAndWatchValuesReachTheWatch() throws {
+    let state = try XCTUnwrap(
+      NativeWatchConnectivity.watchState(
+        from: PlatformWatchState(
+          kind: "strength", sessionId: "w1", exerciseName: "Kniebeuge", setLabel: "Satz 3 von 4",
+          setId: "s3", canCompleteSet: true, setPosition: 3, setCount: 4,
+          setsDone: [true, true, false, false], isWarmup: false, nextIsNewExercise: true,
+          allSetsDone: false, hasSets: true, activeEnergyKcal: 164, distanceMeters: nil)))
+    XCTAssertEqual(state.setPosition, 3)
+    XCTAssertEqual(state.setCount, 4)
+    XCTAssertEqual(state.setsDone, [true, true, false, false])
+    XCTAssertEqual(state.isWarmup, false)
+    XCTAssertEqual(state.nextIsNewExercise, true)
+    XCTAssertEqual(state.allSetsDone, false)
+    XCTAssertEqual(state.hasSets, true)
+    XCTAssertEqual(state.activeEnergyKcal, 164)
+    XCTAssertNil(state.distanceMeters)
+    XCTAssertTrue(state.acceptsRestCommands)
+  }
+
+  func testInconsistentSetProgressIsDropped() throws {
+    for (position, count, done) in [
+      (Int64(5), Int64(4), [true, true, false, false]),
+      (Int64(0), Int64(4), [false, false, false, false]),
+      (Int64(1), Int64(3), [false, false]),
+      (Int64(1), Int64(101), Array(repeating: false, count: 101)),
+    ] {
+      let state = try XCTUnwrap(
+        NativeWatchConnectivity.watchState(
+          from: PlatformWatchState(
+            kind: "strength", sessionId: "w1", setId: "s1", canCompleteSet: false,
+            setPosition: position, setCount: count, setsDone: done, hasSets: true)))
+      XCTAssertNil(state.setPosition)
+      XCTAssertNil(state.setCount)
+      XCTAssertNil(state.setsDone)
+      // Der Trainingsstand bleibt, nur die Satzpunkte fallen weg.
+      XCTAssertEqual(state.hasSets, true)
+    }
+  }
+
+  func testWatchValuesMustBePlausibleAndBelongToCardioOrStrength() throws {
+    let cardio = try XCTUnwrap(
+      NativeWatchConnectivity.watchState(
+        from: PlatformWatchState(
+          kind: "cardio", sessionId: "c1", canCompleteSet: false, activeEnergyKcal: 212,
+          distanceMeters: 3_420)))
+    XCTAssertEqual(cardio.activeEnergyKcal, 212)
+    XCTAssertEqual(cardio.distanceMeters, 3_420)
+    // Satzfelder gehören nur zum Krafttraining.
+    XCTAssertNil(cardio.hasSets)
+
+    let implausible = try XCTUnwrap(
+      NativeWatchConnectivity.watchState(
+        from: PlatformWatchState(
+          kind: "cardio", sessionId: "c1", canCompleteSet: false, activeEnergyKcal: -5,
+          distanceMeters: 1_200_000)))
+    XCTAssertNil(implausible.activeEnergyKcal)
+    XCTAssertNil(implausible.distanceMeters)
+
+    let recovery = try XCTUnwrap(
+      NativeWatchConnectivity.watchState(
+        from: PlatformWatchState(
+          kind: "recovery", sessionId: "c1", canCompleteSet: false, hasSets: true,
+          activeEnergyKcal: 212)))
+    XCTAssertNil(recovery.activeEnergyKcal)
+    XCTAssertNil(recovery.hasSets)
+  }
+
+  @MainActor
+  func testRestCommandsPassTheirDeltaToDart() throws {
+    let connectivity = NativeWatchConnectivity()
+    connectivity.receive(GainerWatchMessage.command(.adjustRest, sessionId: "w1", deltaSeconds: 15))
+    connectivity.receive(GainerWatchMessage.command(.endRest, sessionId: "w1"))
+    let commands = connectivity.takeCommands()
+    XCTAssertEqual(commands.map(\.type), ["adjustRest", "endRest"])
+    XCTAssertEqual(commands.map(\.deltaSeconds), [15, nil])
+    XCTAssertEqual(commands.map(\.sessionId), ["w1", "w1"])
+  }
+
+  // MARK: - Kronen-Eingabe (#832)
+
+  private static func strengthState(_ input: PlatformWatchSetInput?) -> PlatformWatchState {
+    PlatformWatchState(
+      kind: "strength", sessionId: "w1", setId: "s3", canCompleteSet: true, setInput: input)
+  }
+
+  func testSetInputReachesTheWatchOnlyForAnOpenStrengthSet() throws {
+    let input = PlatformWatchSetInput(
+      exerciseKind: "assisted", weightUnit: "lbs", weightKg: 20, repetitions: 8,
+      previousText: "20 kg × 8", valuesChangedAtUtcEpochMilliseconds: 1_800_000_000_000)
+    let state = try XCTUnwrap(NativeWatchConnectivity.watchState(from: Self.strengthState(input)))
+    XCTAssertEqual(
+      state.setInput,
+      GainerWatchSetInput(
+        exerciseKind: "assisted", weightUnit: "lbs", weightKg: 20, repetitions: 8,
+        previousText: "20 kg × 8", valuesChangedAtMs: 1_800_000_000_000))
+
+    var withoutSet = Self.strengthState(input)
+    withoutSet.setId = nil
+    withoutSet.canCompleteSet = false
+    XCTAssertNil(NativeWatchConnectivity.watchState(from: withoutSet)?.setInput)
+    let cardio = PlatformWatchState(
+      kind: "cardio", sessionId: "c1", canCompleteSet: false, setInput: input)
+    XCTAssertNil(NativeWatchConnectivity.watchState(from: cardio)?.setInput)
+  }
+
+  func testImplausibleSetInputValuesAreEmpty() throws {
+    for (weight, reps) in [(Double.nan, Int64(-1)), (-0.5, 10_001), (.infinity, 0), (10_000.5, 8)] {
+      let state = try XCTUnwrap(
+        NativeWatchConnectivity.watchState(
+          from: Self.strengthState(
+            PlatformWatchSetInput(
+              exerciseKind: "strength", weightUnit: "kg", weightKg: weight, repetitions: reps,
+              previousText: "", valuesChangedAtUtcEpochMilliseconds: 0))))
+      let input = try XCTUnwrap(state.setInput)
+      XCTAssertNil(input.weightKg, "\(weight)")
+      XCTAssertEqual(input.repetitions, reps == 0 || reps == 8 ? Int(reps) : nil)
+      XCTAssertNil(input.previousText)
+      XCTAssertNil(input.valuesChangedAtMs)
+    }
+    // Eine unbekannte Übungsart reicht das iPhone durch; die Uhr zeigt dann keine Krone.
+    let unknown = try XCTUnwrap(
+      NativeWatchConnectivity.watchState(
+        from: Self.strengthState(PlatformWatchSetInput(exerciseKind: "timed", weightUnit: "kg"))))
+    XCTAssertEqual(unknown.setInput?.exerciseKind, "timed")
+    XCTAssertNil(GainerWatchSetDraft.adopting(nil, state: unknown))
+  }
+
+  @MainActor
+  func testCompleteSetPassesTheWatchValuesToDart() throws {
+    let connectivity = NativeWatchConnectivity()
+    connectivity.receive(
+      GainerWatchMessage.command(
+        .completeSet, sessionId: "w1", setId: "s3",
+        values: GainerWatchSetValues(weightKg: 82.5, repetitions: 7, editedAtMs: 1_800_000_000_000)))
+    connectivity.receive(
+      GainerWatchMessage.command(
+        .completeSet, sessionId: "w1", setId: "s3",
+        values: GainerWatchSetValues(weightKg: nil, repetitions: 10, editedAtMs: 0)))
+    connectivity.receive(GainerWatchMessage.command(.completeSet, sessionId: "w1", setId: "s3"))
+    let commands = connectivity.takeCommands()
+    XCTAssertEqual(commands.map(\.weightKg), [82.5, nil, nil])
+    XCTAssertEqual(commands.map(\.repetitions), [7, 10, nil])
+    XCTAssertEqual(commands.map(\.editedAtUtcEpochMilliseconds), [1_800_000_000_000, nil, nil])
+  }
+
+  @MainActor
+  func testCompleteSetWithANonFiniteWeightIsDropped() {
+    let connectivity = NativeWatchConnectivity()
+    var message = GainerWatchMessage.command(.completeSet, sessionId: "w1", setId: "s3")
+    message.weightKg = .infinity
+    message.repetitions = 8
+    connectivity.receive(message)
+    XCTAssertTrue(connectivity.takeCommands().isEmpty)
+
+    // Werte gehören nur zu „Satz erledigt“.
+    var end = GainerWatchMessage.command(.end, sessionId: "w1")
+    end.weightKg = .nan
+    connectivity.receive(end)
+    let commands = connectivity.takeCommands()
+    XCTAssertEqual(commands.map(\.type), ["end"])
+    XCTAssertNil(commands.first?.weightKg)
+  }
+}

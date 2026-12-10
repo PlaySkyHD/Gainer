@@ -942,6 +942,42 @@ class WorkoutViewModel extends ChangeNotifier {
     );
   }
 
+  /// Übernimmt Gewicht und Wiederholungen von der Uhr (#832). Mit [onlyEmpty]
+  /// füllen sie nur leere Felder, sonst ersetzen sie beide; bei Übungen ohne
+  /// Gewicht zählen nur die Wiederholungen. Eine laufende Eingabe des Satzes
+  /// endet zuerst. Ist der Satz danach nicht vollständig, ändert sich nichts.
+  /// RIR und Notiz bleiben. Liefert true, wenn eine Änderung gespeichert ist.
+  Future<bool> applySetValues(
+    String blockId,
+    String setId,
+    ({double? weightKg, int? repetitions}) values, {
+    bool onlyEmpty = false,
+  }) {
+    final index = _setIndex(blockId, setId);
+    if (index < 0) return Future.value(false);
+    settleSet(setId);
+    final block = _blockById(blockId)!;
+    final kind = block.exerciseTypeSnapshot;
+    LoggedSet merge(LoggedSet set) {
+      var weightKg = onlyEmpty
+          ? set.weightKg ?? values.weightKg
+          : values.weightKg;
+      if (kind == ExerciseKind.bodyweightOnly) weightKg = set.weightKg;
+      final repetitions = onlyEmpty
+          ? set.repetitions ?? values.repetitions
+          : values.repetitions;
+      return set.copyWith(
+        weightKg: () => weightKg,
+        repetitions: () => repetitions,
+      );
+    }
+
+    if (!isSetRecorded(merge(block.sets[index]), kind)) {
+      return Future.value(false);
+    }
+    return _editSet(blockId, setId, merge);
+  }
+
   /// Leert Gewicht und Wiederholungen des Satzes, etwa um einen versehentlich
   /// erfassten Satz wieder zu öffnen. Alles andere bleibt. Liefert true, wenn
   /// das Leeren gespeichert ist.

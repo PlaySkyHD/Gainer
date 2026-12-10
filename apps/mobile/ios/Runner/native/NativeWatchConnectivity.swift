@@ -233,8 +233,9 @@ final class NativeWatchConnectivity {
   }
 
   /// Verarbeitet erst Energie und Distanz, dann Puls oder Befehl: Ein Befehl wie „Beenden“
-  /// trägt den Endstand, den Dart beim Beenden schon kennen muss.
-  fileprivate func receive(_ message: GainerWatchMessage) {
+  /// trägt den Endstand, den Dart beim Beenden schon kennen muss. Intern statt fileprivate,
+  /// damit `WatchTests` Befehle einspielen kann.
+  func receive(_ message: GainerWatchMessage) {
     if let metrics = Self.metrics(in: message, for: state) {
       monitor?.receiveWatchMetrics(metrics)
     }
@@ -245,13 +246,10 @@ final class NativeWatchConnectivity {
     guard message.schemaVersion == GainerWatchWire.schemaVersion,
       let command = message.command,
       let sessionId = message.sessionId, Self.isPlausibleId(sessionId),
-      message.setId.map(Self.isPlausibleId) ?? true
+      message.setId.map(Self.isPlausibleId) ?? true,
+      let platformCommand = Self.platformCommand(command, sessionId: sessionId, from: message)
     else { return }
-    pending.append(
-      PendingCommand(
-        command: PlatformWatchCommand(type: command.rawValue, sessionId: sessionId, setId: message.setId),
-        receivedAt: Date()
-      ))
+    pending.append(PendingCommand(command: platformCommand, receivedAt: Date()))
     if pending.count > Self.maxPendingCommands {
       pending.removeFirst(pending.count - Self.maxPendingCommands)
     }
@@ -286,6 +284,23 @@ final class NativeWatchConnectivity {
     guard state.kind == .cardio || state.kind == .strength, let sessionId = state.sessionId
     else { return nil }
     return message.validMetrics(for: sessionId)
+  }
+
+  /// Befehl für Dart. Werte gibt es nur bei „Satz erledigt“ (#832): Ein nicht endliches
+  /// Gewicht verwirft den ganzen Befehl (nil), eine nicht positive Drehzeit gilt als keine
+  /// Drehung. Grenzen und Übernahme prüft Dart wie eine Eingabe am iPhone.
+  nonisolated static func platformCommand(
+    _ command: GainerWatchCommandType, sessionId: String, from message: GainerWatchMessage
+  ) -> PlatformWatchCommand? {
+    var result = PlatformWatchCommand(
+      type: command.rawValue, sessionId: sessionId, setId: message.setId,
+      deltaSeconds: message.deltaSeconds.map { Int64($0) })
+    guard command == .completeSet else { return result }
+    if let weightKg = message.weightKg, !weightKg.isFinite { return nil }
+    result.weightKg = message.weightKg
+    result.repetitions = message.repetitions.map { Int64($0) }
+    result.editedAtUtcEpochMilliseconds = message.editedAtMs.flatMap { $0 > 0 ? $0 : nil }
+    return result
   }
 
   nonisolated static func isPlausibleId(_ id: String) -> Bool {
@@ -347,6 +362,75 @@ final class NativeWatchConnectivity {
       pausedAtMs: kind == .cardio ? state.pausedAtUtcEpochMilliseconds : nil,
       pausedSeconds: kind == .cardio ? state.pausedSeconds.map { Int(clamping: max($0, 0)) } : nil
     )
-    return result.isValid ? result : nil
+    guard result.isValid else { return nil }
+    let progress = withSetProgress(withWatchValues(result, from: state), from: state)
+    return withSetInput(progress, from: state)
+  }
+
+  /// Längster Text „zuletzt …“, den die Uhr übernimmt.
+  nonisolated static let maxPreviousTextLength = 64
+
+  /// Werte-Eingabe (#832) nur für Krafttraining mit offenem Satz; unplausible Startwerte
+  /// (nicht endlich, negativ, über den Grenzen) werden leer, eine nicht positive Änderungszeit
+  /// gilt als keine Änderung.
+  nonisolated static func withSetInput(_ result: GainerWatchState, from state: PlatformWatchState)
+    -> GainerWatchState
+  {
+    guard result.kind == .strength, result.setId != nil, let input = state.setInput,
+      isPlausibleId(input.exerciseKind), isPlausibleId(input.weightUnit)
+    else { return result }
+    var next = result
+    next.setInput = GainerWatchSetInput(
+      exerciseKind: input.exerciseKind,
+      weightUnit: input.weightUnit,
+      weightKg: input.weightKg.flatMap {
+        $0.isFinite && (0...GainerWatchSetDraft.maxWeightKg).contains($0) ? $0 : nil
+      },
+      repetitions: input.repetitions.flatMap {
+        (0...Int64(GainerWatchSetDraft.maxRepetitions)).contains($0) ? Int($0) : nil
+      },
+      previousText: input.previousText.flatMap {
+        !$0.isEmpty && $0.count <= maxPreviousTextLength ? $0 : nil
+      },
+      valuesChangedAtMs: input.valuesChangedAtUtcEpochMilliseconds.flatMap { $0 > 0 ? $0 : nil })
+    return next
+  }
+
+  /// Höchstzahl der Sätze einer Übung, die die Uhr als Punkte zeigt.
+  nonisolated static let maxSetCount = 100
+
+  /// Satzpunkte und Trainingsstand (#821) nur für Krafttraining und nur stimmig:
+  /// 1 ≤ Position ≤ Anzahl ≤ `maxSetCount` und ein Status je Satz; sonst ohne Satzpunkte.
+  nonisolated static func withSetProgress(_ result: GainerWatchState, from state: PlatformWatchState)
+    -> GainerWatchState
+  {
+    guard result.kind == .strength else { return result }
+    var next = result
+    next.isWarmup = state.isWarmup
+    next.nextIsNewExercise = state.nextIsNewExercise
+    next.allSetsDone = state.allSetsDone
+    next.hasSets = state.hasSets
+    if let position = state.setPosition, let count = state.setCount, let done = state.setsDone,
+      (1...Int64(maxSetCount)).contains(count), (1...count).contains(position),
+      done.count == Int(count)
+    {
+      next.setPosition = Int(position)
+      next.setCount = Int(count)
+      next.setsDone = done
+    }
+    return next
+  }
+
+  /// Gezählte Uhrwerte (#831) nur für Cardio und Krafttraining und nur plausibel.
+  nonisolated static func withWatchValues(_ result: GainerWatchState, from state: PlatformWatchState)
+    -> GainerWatchState
+  {
+    guard result.kind == .cardio || result.kind == .strength else { return result }
+    var next = result
+    next.activeEnergyKcal = GainerWatchMetrics.plausible(
+      state.activeEnergyKcal, limit: GainerWatchMetrics.maxEnergyKcal)
+    next.distanceMeters = GainerWatchMetrics.plausible(
+      state.distanceMeters, limit: GainerWatchMetrics.maxDistanceMeters)
+    return next
   }
 }
