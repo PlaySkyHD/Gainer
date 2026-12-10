@@ -214,7 +214,7 @@ void main() {
     final report = await sync.synchronize(now: DateTime.utc(2026, 12, 10, 9));
 
     expect(report.pushed, 1);
-    expect(pullProtocols, everyElement('18'));
+    expect(pullProtocols, everyElement('19'));
     expect(mutations.single['operation'], 'saveCardioTemplate');
     expect(mutations.single['resources'], [
       {'resourceType': 'CardioTemplate', 'resourceId': id, 'baseVersion': 0},

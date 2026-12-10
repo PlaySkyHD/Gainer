@@ -17,6 +17,7 @@ final class GainerMobilePlatform: MobilePlatformApi {
   private let dictation = NativeDictation()
   private let extensionSnapshots = NativeExtensionSnapshotStore()
   private let routeStore = NativeExtensionSnapshotStore()
+  private let gpsRecorder = GpsTrackRecorder()
   @available(iOS 17.0, *)
   private let liveActivities = NativeLiveActivities()
   private var pendingShare: CheckedContinuation<Void, Never>?
@@ -421,14 +422,81 @@ final class GainerMobilePlatform: MobilePlatformApi {
           energyKcal: export.energyKcal,
           // Eine ungerade Liste ergibt eine ungültige Pause; der Export lehnt sie ab.
           pauses: Self.cardioPauses(export.pauses ?? []),
-          energyMethod: export.energyMethod
+          energyMethod: export.energyMethod,
+          track: Self.cardioTrack(export)
         ))
     }
     return PlatformWorkoutExportResult(
       status: result.status,
       syncIdentifier: result.syncIdentifier,
-      syncVersion: result.syncVersion
+      syncVersion: result.syncVersion,
+      routeSaved: result.routeSaved
     )
+  }
+
+  /// Strecke des Exports (#823); nil ohne Punkte. Fehlen Breiten oder Längen, passen die Längen
+  /// nicht, und der Export lehnt die Einheit ab.
+  nonisolated static func cardioTrack(_ export: PlatformCardioExport) -> NativeCardioTrack? {
+    guard let offsets = export.trackOffsetsMs, !offsets.isEmpty else { return nil }
+    return NativeCardioTrack(
+      offsetsMs: offsets,
+      latitudesE6: export.trackLatitudesE6 ?? [],
+      longitudesE6: export.trackLongitudesE6 ?? [],
+      altitudesDm: export.trackAltitudesDm
+    )
+  }
+
+  // MARK: - GPS (#823)
+
+  func requestLocationPermission() async throws -> String {
+    await gpsRecorder.requestPermission()
+  }
+
+  func locationAuthorization() async throws -> String {
+    gpsRecorder.authorization()
+  }
+
+  func startGpsTrack(
+    sessionId: String,
+    activityType: String,
+    startedAtUtcEpochMilliseconds: Int64,
+    paused: Bool
+  ) async throws {
+    try gpsRecorder.start(
+      sessionId: sessionId,
+      activityType: activityType,
+      startedAtMs: startedAtUtcEpochMilliseconds,
+      paused: paused
+    )
+  }
+
+  func pauseGpsTrack(sessionId: String) async throws {
+    gpsRecorder.pause(sessionId: sessionId)
+  }
+
+  func resumeGpsTrack(sessionId: String) async throws {
+    gpsRecorder.resume(sessionId: sessionId)
+  }
+
+  func stopGpsTrack(sessionId: String) async throws {
+    gpsRecorder.stop(sessionId: sessionId)
+  }
+
+  func discardGpsTrack(sessionId: String) async throws {
+    gpsRecorder.discard(sessionId: sessionId)
+  }
+
+  func readGpsTrack(sessionId: String, fromIndex: Int64) async throws -> PlatformGpsTrackStatus {
+    gpsRecorder.read(sessionId: sessionId, fromIndex: fromIndex)
+  }
+
+  /// Kilometeransage und andere Sätze aus Dart über dieselbe Stimme wie die Zonenansagen.
+  func speakCardioAnnouncement(text: String) async throws {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmed.count <= 500 else {
+      throw PigeonError(code: "invalid_announcement", message: "The announcement is too long.", details: nil)
+    }
+    heartRateMonitor.speakAnnouncement(trimmed)
   }
 
   func createPasskey(

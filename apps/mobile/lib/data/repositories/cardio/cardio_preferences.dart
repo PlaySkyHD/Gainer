@@ -17,6 +17,79 @@ const cardioPreferencesKey = 'cardioPreferences';
 /// lange Werteklasse nicht weiter wächst; ohne Eintrag gilt „an“.
 const strengthHeartRateKey = 'strengthHeartRateRecording';
 
+/// Metadaten-Schlüssel der Einstellungen für draußen (#823): Auto-Pause und
+/// der gemerkte Schalter „Strecke aufzeichnen“ je Sportart. Eigener Schlüssel
+/// wie [strengthHeartRateKey], damit [CardioPreferenceValues] nicht wächst.
+const cardioOutdoorKey = 'cardioOutdoorPreferences';
+
+/// Einstellungen für Einheiten draußen (#823). Gerätezustand des Kontos.
+final class CardioOutdoorPreferences {
+  const CardioOutdoorPreferences({
+    this.autoPauseEnabled = false,
+    this.trackRecordingOff = const {},
+  });
+
+  factory CardioOutdoorPreferences.fromJson(Object? raw) {
+    if (raw is! Map) return const CardioOutdoorPreferences();
+    final off = raw['trackRecordingOff'];
+    return CardioOutdoorPreferences(
+      autoPauseEnabled: raw['autoPauseEnabled'] == true,
+      // Unbekannte Sportarten (neuere App) entfallen.
+      trackRecordingOff: {
+        if (off is List)
+          for (final value in off) ?CardioActivityType.tryFromWireName(value),
+      },
+    );
+  }
+
+  /// Auto-Pause bei Einheiten mit Strecke; Standard aus.
+  final bool autoPauseEnabled;
+
+  /// Sportarten, bei denen der Nutzer „Strecke aufzeichnen“ ausgeschaltet
+  /// hat; alle anderen GPS-fähigen starten mit Strecke.
+  final Set<CardioActivityType> trackRecordingOff;
+
+  /// Gemerkter Schalter „Strecke aufzeichnen“ für [type]: an, solange der
+  /// Nutzer ihn nicht ausgeschaltet hat; ohne GPS immer aus.
+  bool recordsTrack(CardioActivityType type) =>
+      type.supportsGps && !trackRecordingOff.contains(type);
+
+  CardioOutdoorPreferences copyWith({bool? autoPauseEnabled}) =>
+      CardioOutdoorPreferences(
+        autoPauseEnabled: autoPauseEnabled ?? this.autoPauseEnabled,
+        trackRecordingOff: trackRecordingOff,
+      );
+
+  /// Mit gemerktem Schalter [enabled] für [type].
+  CardioOutdoorPreferences withTrackRecording(
+    CardioActivityType type,
+    bool enabled,
+  ) => CardioOutdoorPreferences(
+    autoPauseEnabled: autoPauseEnabled,
+    trackRecordingOff: enabled
+        ? (Set.of(trackRecordingOff)..remove(type))
+        : {...trackRecordingOff, type},
+  );
+
+  Map<String, Object?> toJson() => {
+    'autoPauseEnabled': autoPauseEnabled,
+    'trackRecordingOff': [
+      for (final type in CardioActivityType.values)
+        if (trackRecordingOff.contains(type)) type.wireName,
+    ],
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is CardioOutdoorPreferences &&
+      other.autoPauseEnabled == autoPauseEnabled &&
+      setEquals(other.trackRecordingOff, trackRecordingOff);
+
+  @override
+  int get hashCode =>
+      Object.hash(autoPauseEnabled, Object.hashAllUnordered(trackRecordingOff));
+}
+
 /// Angaben über die Person, die seit #424 aus „Persönliche Daten“ kommen. Sie
 /// bleiben gespeichert, wie sie waren, damit die Übernahme sie lesen kann,
 /// und werden nie mehr geschrieben.
@@ -251,6 +324,41 @@ class CardioPreferences {
     await store.writeSyncMetadata(strengthHeartRateKey, value);
     recordsStrengthHeartRate.value = value;
   }
+
+  /// Auto-Pause und gemerkte Schalter „Strecke aufzeichnen“ (#823). Folgt
+  /// [readOutdoor] und [updateOutdoor]; eine laufende Einheit liest die
+  /// Auto-Pause hieraus.
+  final ValueNotifier<CardioOutdoorPreferences> outdoor = ValueNotifier(
+    const CardioOutdoorPreferences(),
+  );
+
+  Future<CardioOutdoorPreferences> readOutdoor() async {
+    final value = CardioOutdoorPreferences.fromJson(
+      await store.readSyncMetadata(cardioOutdoorKey),
+    );
+    outdoor.value = value;
+    return value;
+  }
+
+  /// Liest, wendet [change] an und schreibt nur bei Änderung; nacheinander
+  /// wie [update].
+  Future<CardioOutdoorPreferences> updateOutdoor(
+    CardioOutdoorPreferences Function(CardioOutdoorPreferences current) change,
+  ) => _serialized(() async {
+    final current = await readOutdoor();
+    final next = change(current);
+    if (next != current) {
+      await store.writeSyncMetadata(cardioOutdoorKey, next.toJson());
+      outdoor.value = next;
+    }
+    return next;
+  });
+
+  /// Merkt den Schalter „Strecke aufzeichnen“ für [type].
+  Future<CardioOutdoorPreferences> writeTrackRecording(
+    CardioActivityType type,
+    bool enabled,
+  ) => updateOutdoor((current) => current.withTrackRecording(type, enabled));
 
   Future<CardioPreferenceValues> read() async {
     await personalData?.ensureLoaded();

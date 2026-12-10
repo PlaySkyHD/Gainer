@@ -1838,6 +1838,95 @@ void main() {
       }
     });
   });
+
+  group('cardio track (#823)', () {
+    const account = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const session = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    // Synthetische Punkte am Nullpunkt, keine echten Orte.
+    const track = <String, Object?>{
+      'offsetsMs': [0, 1000],
+      'latitudesE6': [0, 90],
+      'longitudesE6': [0, 0],
+      'altitudesDm': [null, 12],
+    };
+
+    ApiClient client(_TestApiServer server) => ApiClient(
+      configuration: ApiConfiguration(
+        apiOrigin: server.origin,
+        allowInsecureLoopbackForDevelopment: true,
+      ),
+    );
+
+    test('PUT sends the columns with the account header', () async {
+      Object? received;
+      final server = await _TestApiServer.start((request) async {
+        expect(request.method, 'PUT');
+        expect(request.uri.path, '/api/v1/cardio-sessions/$session/track');
+        expect(request.headers.value('x-gainer-account-id'), account);
+        received = jsonDecode(await utf8.decoder.bind(request).join());
+        request.response.statusCode = HttpStatus.noContent;
+        await request.response.close();
+      });
+      final api = client(server);
+      try {
+        await api.putCardioTrack(session, track, expectedAccountId: account);
+        expect(received, track);
+      } finally {
+        api.close();
+        await server.close();
+      }
+    });
+
+    test('PUT reports a conflict as ApiException 409', () async {
+      final server = await _TestApiServer.start((request) async {
+        await utf8.decoder.bind(request).join();
+        request.response.statusCode = HttpStatus.conflict;
+        return _json(request, {'title': 'Track exists.', 'code': 'conflict'});
+      });
+      final api = client(server);
+      try {
+        await expectLater(
+          api.putCardioTrack(session, track, expectedAccountId: account),
+          throwsA(
+            isA<ApiException>().having(
+              (error) => error.statusCode,
+              'statusCode',
+              409,
+            ),
+          ),
+        );
+      } finally {
+        api.close();
+        await server.close();
+      }
+    });
+
+    test('GET returns the columns and null for 404', () async {
+      var calls = 0;
+      final server = await _TestApiServer.start((request) async {
+        expect(request.method, 'GET');
+        expect(request.headers.value('x-gainer-account-id'), account);
+        calls++;
+        if (calls == 1) return _json(request, track);
+        request.response.statusCode = HttpStatus.notFound;
+        return _json(request, {'title': 'Not found.', 'code': 'not_found'});
+      });
+      final api = client(server);
+      try {
+        expect(
+          await api.getCardioTrack(session, expectedAccountId: account),
+          track,
+        );
+        expect(
+          await api.getCardioTrack(session, expectedAccountId: account),
+          isNull,
+        );
+      } finally {
+        api.close();
+        await server.close();
+      }
+    });
+  });
 }
 
 Map<String, Object?> _tokens(int generation) => {

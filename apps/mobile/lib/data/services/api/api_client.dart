@@ -454,6 +454,45 @@ class ApiClient {
     return ApiStravaExport.fromJson(_asObject(response.data));
   }
 
+  /// Lädt die Strecke einer eigenen Cardio-Einheit hoch (#823), Body in
+  /// Spaltenform (`GpsTrack.toJson()`). `204` auch für dieselbe Strecke; eine
+  /// andere wirft `409 track_immutable`, eine fremde oder unbekannte Einheit
+  /// `404`.
+  Future<void> putCardioTrack(
+    String sessionId,
+    Map<String, Object?> track, {
+    required String expectedAccountId,
+  }) async {
+    _validateIdentifier(sessionId, 'sessionId');
+    await _mutate(
+      'PUT',
+      '/api/v1/cardio-sessions/$sessionId/track',
+      body: track,
+      expectedAccountId: expectedAccountId,
+    );
+  }
+
+  /// Strecke einer eigenen Cardio-Einheit in Spaltenform; null, wenn der
+  /// Server keine hat (`404`).
+  Future<Map<String, dynamic>?> getCardioTrack(
+    String sessionId, {
+    required String expectedAccountId,
+  }) async {
+    _validateIdentifier(sessionId, 'sessionId');
+    _validateIdentifier(expectedAccountId, 'expectedAccountId');
+    try {
+      final response = await _request(
+        'GET',
+        '/api/v1/cardio-sessions/$sessionId/track',
+        headers: {accountIdentityHeaderName: expectedAccountId},
+      );
+      return _asObject(response.data);
+    } on ApiException catch (error) {
+      if (error.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   /// Returns an estimate draft only. The caller must obtain explicit consent
   /// before sending an image and must require user review before creating a
   /// nutrition mutation.

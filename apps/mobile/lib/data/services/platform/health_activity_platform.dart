@@ -44,6 +44,7 @@ class HealthHeartRatePoint {
 enum HealthWorkoutKind {
   running,
   walking,
+  hiking,
   cycling,
   rowing,
   elliptical,

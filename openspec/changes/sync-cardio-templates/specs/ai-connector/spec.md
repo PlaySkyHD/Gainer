@@ -17,7 +17,7 @@ Der MCP-Server SHALL `list_cardio_templates` anbieten: lesend, nur eigene Vorlag
 
 ### Requirement: Intervall-Vorlagen ändern über MCP
 
-Mit Schreibrecht SHALL `save_cardio_template` ohne `templateId` ohne Rückfrage anlegen und mit `templateId` Name und/oder Phasen ändern; `delete_cardio_template` löscht. Ändern und Löschen MUST die Bestätigung nach „Bestätigung vor Ändern und Löschen“ verlangen. Validierung und Grenze MUST vor jeder Rückfrage gelten; gleicher Inhalt endet als `Unchanged`. Mitgelieferte, unbekannte und fremde IDs MUST abgelehnt werden. Unter Protokoll 18 des Schreibgeräts MUST jedes Schreiben ablehnen.
+Mit Schreibrecht SHALL `save_cardio_template` ohne `templateId` ohne Rückfrage anlegen und mit `templateId` Name und/oder Phasen ändern; `delete_cardio_template` löscht. Ändern und Löschen MUST die Bestätigung nach „Bestätigung vor Ändern und Löschen“ verlangen. Validierung und Grenze MUST vor jeder Rückfrage gelten; gleicher Inhalt endet als `Unchanged`. Mitgelieferte, unbekannte und fremde IDs MUST abgelehnt werden. Unter Protokoll 19 des Schreibgeräts MUST jedes Schreiben ablehnen.
 
 #### Scenario: Werkzeugliste Intervall-Vorlagen
 - **GIVEN** eine verbundene App mit Schreibrecht
@@ -64,8 +64,8 @@ Mit Schreibrecht SHALL `save_cardio_template` ohne `templateId` ohne Rückfrage 
 - **WHEN** die verbundene App `delete_cardio_template` aufruft und danach mit dem Token
 - **THEN** löscht erst der zweite Aufruf die Vorlage, die Einheit bleibt unverändert, und das Telefon zeigt die Vorlage nach dem nächsten Sync nicht mehr
 
-#### Scenario: App mit Protokoll 17
-- **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 17 registriert
+#### Scenario: App mit Protokoll 18
+- **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 18 registriert
 - **WHEN** die verbundene App `save_cardio_template` aufruft
 - **THEN** meldet das Tool, dass die App aktualisiert werden muss, und der Änderungsfeed bleibt unverändert
 

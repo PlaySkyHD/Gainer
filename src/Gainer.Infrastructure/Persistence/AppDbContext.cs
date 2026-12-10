@@ -28,6 +28,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
 {
     private const string PositionNonNegativeCheck = "\"Position\" >= 0";
+    private const string IntegerArray = "integer[]";
     private const string NameNotBlankCheck = "length(trim(\"Name\")) > 0";
     private const string ByteaColumnType = "bytea";
     private const string JsonbColumnType = "jsonb";
@@ -103,6 +104,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     public DbSet<Workout> Workouts => Set<Workout>();
 
     public DbSet<CardioSession> CardioSessions => Set<CardioSession>();
+
+    public DbSet<CardioTrack> CardioTracks => Set<CardioTrack>();
 
     /// <summary>Own cardio interval templates; built-in templates are not stored.</summary>
     public DbSet<CardioTemplate> CardioTemplates => Set<CardioTemplate>();
@@ -747,6 +750,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     private static CardioPauseValues[]? PausesSnapshot(IReadOnlyList<CardioPauseValues>? pauses) =>
         pauses?.ToArray();
 
+    /// <summary>Maps a list of records to a jsonb column compared by its items.</summary>
+    private static void MapJsonbList<T>(PropertyBuilder<IReadOnlyList<T>?> property) =>
+        property
+            .HasColumnType(JsonbColumnType)
+            .HasConversion(
+                items => SerializeList(items),
+                json => DeserializeList<T>(json),
+                new ValueComparer<IReadOnlyList<T>?>(
+                    (left, right) => ListsEqual(left, right),
+                    items => ListHash(items),
+                    items => ListSnapshot(items)));
+
+    private static string? SerializeList<T>(IReadOnlyList<T>? items) =>
+        items == null ? null : JsonSerializer.Serialize(items, PhaseJsonOptions);
+
+    private static T[]? DeserializeList<T>(string? json) =>
+        json == null ? null : JsonSerializer.Deserialize<T[]>(json, PhaseJsonOptions);
+
+    private static bool ListsEqual<T>(IReadOnlyList<T>? left, IReadOnlyList<T>? right) =>
+        left == null ? right == null : right != null && left.SequenceEqual(right);
+
+    private static int ListHash<T>(IReadOnlyList<T>? items) =>
+        items == null ? 0 : items.Aggregate(0, (hash, item) => HashCode.Combine(hash, item));
+
+    private static T[]? ListSnapshot<T>(IReadOnlyList<T>? items) => items?.ToArray();
+
     private static void ConfigureTraining(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Exercise>(exercise =>
@@ -941,7 +970,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 .HasMaxLength(16)
                 .IsRequired();
             workout.Property(item => item.SampleIntervalSeconds).HasDefaultValue(WorkoutHeartRateSeries.DefaultSampleIntervalSeconds);
-            workout.Property(item => item.HeartRateBpm).HasColumnType("integer[]").HasDefaultValueSql("'{}'::integer[]").IsRequired();
+            workout.Property(item => item.HeartRateBpm).HasColumnType(IntegerArray).HasDefaultValueSql("'{}'::integer[]").IsRequired();
             workout.Property(item => item.HeartRateSensorName).HasMaxLength(WorkoutHeartRateSeries.MaximumSensorNameLength);
             workout.Property(item => item.EnergyKcal).HasPrecision(8, 2);
             workout.Property(item => item.EnergyMethod).HasMaxLength(UnitEnergyMethods.MaximumLength);
@@ -989,6 +1018,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                     "CK_cardio_sessions_recovery",
                     "(\"RecoveryStartBpm\" IS NULL AND \"RecoveryEndBpm\" IS NULL) OR (\"RecoveryStartBpm\" BETWEEN 25 AND 250 AND \"RecoveryEndBpm\" BETWEEN 25 AND 250)");
                 table.HasCheckConstraint(
+                    "CK_cardio_sessions_elevation",
+                    $"(\"ElevationGainM\" IS NULL OR \"ElevationGainM\" BETWEEN 0 AND {CardioSessionTrackValidation.MaximumElevationM}) AND " +
+                    $"(\"ElevationLossM\" IS NULL OR \"ElevationLossM\" BETWEEN 0 AND {CardioSessionTrackValidation.MaximumElevationM})");
+                table.HasCheckConstraint(
                     "CK_cardio_sessions_average_heart_rate",
                     "\"AverageHeartRateBpm\" IS NULL OR \"AverageHeartRateBpm\" BETWEEN 25 AND 250");
                 AddEnergyChecks(table, "cardio_sessions");
@@ -997,8 +1030,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             session.HasAlternateKey(item => new { item.UserId, item.Id });
             session.Property(item => item.UserId).ValueGeneratedNever();
             session.Property(item => item.ActivityType).HasMaxLength(32).IsRequired();
-            session.Property(item => item.HeartRateBpm).HasColumnType("integer[]").IsRequired();
-            session.Property(item => item.RrIntervalsMs).HasColumnType("integer[]").IsRequired();
+            session.Property(item => item.HeartRateBpm).HasColumnType(IntegerArray).IsRequired();
+            session.Property(item => item.RrIntervalsMs).HasColumnType(IntegerArray).IsRequired();
             session.Property(item => item.SensorName).HasMaxLength(100);
             session.Property(item => item.DistanceKm).HasPrecision(8, 3);
             session.Property(item => item.AveragePowerWatts).HasPrecision(7, 2);
@@ -1027,10 +1060,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                         (left, right) => PausesEqual(left, right),
                         pauses => PausesHash(pauses),
                         pauses => PausesSnapshot(pauses)));
+            MapJsonbList(session.Property(item => item.Splits));
+            MapJsonbList(session.Property(item => item.BestEfforts));
             session.Property(item => item.Version).IsConcurrencyToken();
             session.HasIndex(item => new { item.UserId, item.StartedAtUtc })
                 .IsDescending(false, true);
             session.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CardioTrack>(track =>
+        {
+            track.ToTable("cardio_tracks", DatabaseSchemas.Training, table =>
+                table.HasCheckConstraint(
+                    "CK_cardio_tracks_points",
+                    $"cardinality(\"OffsetsMs\") BETWEEN 1 AND {CardioTrackValidation.MaximumPoints} AND " +
+                    "cardinality(\"LatitudesE6\") = cardinality(\"OffsetsMs\") AND " +
+                    "cardinality(\"LongitudesE6\") = cardinality(\"OffsetsMs\") AND " +
+                    "(\"AltitudesDm\" IS NULL OR cardinality(\"AltitudesDm\") = cardinality(\"OffsetsMs\"))"));
+            track.HasKey(item => item.SessionId);
+            track.Property(item => item.SessionId).ValueGeneratedNever();
+            track.Property(item => item.UserId).ValueGeneratedNever();
+            track.Property(item => item.OffsetsMs).HasColumnType(IntegerArray).IsRequired();
+            track.Property(item => item.LatitudesE6).HasColumnType(IntegerArray).IsRequired();
+            track.Property(item => item.LongitudesE6).HasColumnType(IntegerArray).IsRequired();
+            track.Property(item => item.AltitudesDm).HasColumnType(IntegerArray);
+            // The track goes with its session, which must belong to the same user.
+            track.HasOne<CardioSession>()
+                .WithMany()
+                .HasForeignKey(item => new { item.UserId, item.SessionId })
+                .HasPrincipalKey(item => new { item.UserId, item.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            track.HasOne<AppUser>()
                 .WithMany()
                 .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);

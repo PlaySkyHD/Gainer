@@ -13,7 +13,8 @@ namespace Gainer.Core.Sync;
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
 /// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c>,
-/// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c>, <c>ManualCardioVersion</c>, <c>CardioTemplatesVersion</c>
+/// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c>, <c>ManualCardioVersion</c>, <c>OutdoorCardioVersion</c>,
+/// <c>CardioTemplatesVersion</c>
 /// and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
@@ -118,13 +119,20 @@ public static class SyncResourceProtocol
     public const int ProtocolSeventeen = 17;
 
     /// <summary>
-    /// Own cardio interval templates (#837). Protocol-17 apps do not know the resource and would stop pulling at it;
-    /// connector writes of templates need an active writer on this version.
+    /// Outdoor cardio with GPS (#823): the activity types hiking and outdoor cycling, the track flag, elevation, splits
+    /// and best efforts. Protocol-17 apps fail on the new types and would drop the new fields when saving a session, so
+    /// cardio sessions need this version.
     /// </summary>
     public const int ProtocolEighteen = 18;
 
+    /// <summary>
+    /// Own cardio interval templates (#837). Protocol-18 apps do not know the resource and would stop pulling at it;
+    /// connector writes of templates need an active writer on this version.
+    /// </summary>
+    public const int ProtocolNineteen = 19;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolEighteen;
+    public const int CurrentVersion = ProtocolNineteen;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -136,7 +144,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.CustomExercise)] = ProtocolFive,
         [nameof(ResourceKind.TrainingPlan)] = ProtocolThree,
         [nameof(ResourceKind.Workout)] = ProtocolFifteen,
-        [nameof(ResourceKind.CardioSession)] = ProtocolSeventeen,
+        [nameof(ResourceKind.CardioSession)] = ProtocolEighteen,
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolEleven,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,
@@ -144,7 +152,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.DailyActivityDay)] = ProtocolTen,
         [nameof(ResourceKind.TrainingRestSettings)] = ProtocolTwelve,
         [nameof(ResourceKind.SavedFood)] = ProtocolThirteen,
-        [nameof(ResourceKind.CardioTemplate)] = ProtocolEighteen,
+        [nameof(ResourceKind.CardioTemplate)] = ProtocolNineteen,
     };
 
     /// <summary>Resource types with an entry in the table.</summary>

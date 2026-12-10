@@ -283,8 +283,9 @@ struct HealthActivityWorkout: Hashable, CustomStringConvertible {
   var uuid: String
   /// `HKWorkoutActivityType.rawValue`, nur zur Information.
   var activityTypeRawValue: Int64
-  /// Fester Name der Sportart aus Swift (`running`, `walking`, `cycling`,
-  /// `rowing`, `elliptical`, `stairClimbing`, `crossCountrySkiing`), sonst
+  /// Fester Name der Sportart aus Swift (`running`, `walking`, `hiking`,
+  /// `cycling`, `rowing`, `elliptical`, `stairClimbing`,
+  /// `crossCountrySkiing`), sonst
   /// `other`. Die Zuordnung zu Gainer-Sportarten macht Dart.
   var activityKind: String
   var isIndoor: Bool

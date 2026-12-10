@@ -76,6 +76,30 @@ class LocalTombstones extends Table {
   Set<Column<Object>> get primaryKey => {resourceType, resourceId};
 }
 
+/// Strecke einer Cardio-Einheit (#823), außerhalb des Sync-Payloads. Die
+/// Zeile entsteht in derselben Transaktion wie die Einheit und verschwindet
+/// mit ihr. [uploadState] `pending` wartet auf den Upload nach der
+/// Serverbestätigung der Einheit, `uploaded` liegt auf dem Server (auch nach
+/// einem Abruf), `rejected` hat der Server dauerhaft abgelehnt (400).
+class LocalCardioTracks extends Table {
+  @override
+  String get tableName => 'cardio_tracks';
+
+  TextColumn get sessionId => text()();
+
+  /// Spaltenform wie `GpsTrack.toJson()` (Body von `PUT …/track`).
+  TextColumn get trackJson => text()();
+  TextColumn get uploadState => text()();
+  IntColumn get uploadAttempts => integer().withDefault(const Constant(0))();
+
+  /// Frühester nächster Upload-Versuch; null sofort.
+  IntColumn get nextUploadAtEpochMs => integer().nullable()();
+  IntColumn get createdAtEpochMs => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {sessionId};
+}
+
 class InstallationMetadata extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -111,6 +135,7 @@ String sentBeforeProtocol5Key(String mutationId) =>
     LocalConflicts,
     LocalTombstones,
     InstallationMetadata,
+    LocalCardioTracks,
   ],
 )
 class LocalDatabase extends _$LocalDatabase {
@@ -163,7 +188,7 @@ class LocalDatabase extends _$LocalDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -212,6 +237,9 @@ class LocalDatabase extends _$LocalDatabase {
         await discardExerciseCategories();
         await markSentBeforeProtocol5();
       }
+      // Version 6 adds the local GPS tracks of cardio sessions (#823); no
+      // existing row changes.
+      if (from < 6) await m.createTable(localCardioTracks);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

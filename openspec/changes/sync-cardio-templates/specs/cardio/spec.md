@@ -78,11 +78,11 @@ Jede eigene Vorlage MUST eine kontogebundene Ressource `CardioTemplate` mit GUID
 
 ### Requirement: Übernahme der Gerätevorlagen
 
-Die App MUST die bisher nur auf dem Gerät gespeicherten eigenen Vorlagen einmal je Konto und Gerät nach dem ersten vollständigen Pull mit Protokoll 18 in ihrer Reihenfolge als `CardioTemplate` übernehmen und `lastTemplateId` umschreiben. Eine inhaltsgleiche Vorlage (Name nach Trim ohne Groß-/Kleinschreibung gleich, Phasen identisch) MUST NOT verdoppelt werden. Bis zur Übernahme MUST der alte Gerätespeicher unverändert gelten. Die Übernahme MUST nichts verwerfen.
+Die App MUST die bisher nur auf dem Gerät gespeicherten eigenen Vorlagen einmal je Konto und Gerät nach dem ersten vollständigen Pull mit Protokoll 19 in ihrer Reihenfolge als `CardioTemplate` übernehmen und `lastTemplateId` umschreiben. Eine inhaltsgleiche Vorlage (Name nach Trim ohne Groß-/Kleinschreibung gleich, Phasen identisch) MUST NOT verdoppelt werden. Bis zur Übernahme MUST der alte Gerätespeicher unverändert gelten. Die Übernahme MUST nichts verwerfen.
 
 #### Scenario: Online übernommen
 - **GIVEN** ein Gerät hat drei alte Vorlagen „A“, „B“, „C“ und zuletzt „B“ genutzt
-- **WHEN** der erste Pull mit Protokoll 18 abgeschlossen ist
+- **WHEN** der erste Pull mit Protokoll 19 abgeschlossen ist
 - **THEN** stehen „A“, „B“, „C“ in dieser Reihenfolge als synchronisierte Vorlagen in „Eigene“, `cardioPreferences` enthält keinen Schlüssel `templates` mehr, und das Start-Sheet wählt „B“ vor
 
 #### Scenario: Erster Start offline

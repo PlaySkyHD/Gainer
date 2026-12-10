@@ -107,6 +107,8 @@ abstract final class ActivitySuggestions {
     ),
     EnergyActivityKinds.running: ('Laufeinheit', 'Laufeinheiten'),
     EnergyActivityKinds.walking: ('Geheinheit', 'Geheinheiten'),
+    EnergyActivityKinds.hiking: ('Wanderung', 'Wanderungen'),
+    EnergyActivityKinds.outdoorCycling: ('Radtour', 'Radtouren'),
     EnergyActivityKinds.rowing: ('Rudereinheit', 'Rudereinheiten'),
     EnergyActivityKinds.elliptical: (
       'Crosstrainer-Einheit',

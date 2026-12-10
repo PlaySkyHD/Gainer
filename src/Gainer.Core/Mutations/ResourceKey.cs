@@ -56,6 +56,6 @@ public enum ResourceKind
     TrainingRestSettings = 17,
     SavedFood = 18,
 
-    /// <summary>An own cardio interval template (sync protocol 18).</summary>
+    /// <summary>An own cardio interval template (sync protocol 19).</summary>
     CardioTemplate = 19,
 }

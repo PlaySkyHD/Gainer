@@ -12,7 +12,7 @@ namespace Gainer.Api.Mcp;
 
 /// <summary>
 /// Creates, changes and deletes the user's own cardio interval templates for connected assistants with write
-/// permission. Every write needs an active writer on sync protocol 18, which knows the templates.
+/// permission. Every write needs an active writer on sync protocol 19, which knows the templates.
 /// </summary>
 [McpServerToolType]
 public sealed class GainerCardioTemplateWriteTools(
@@ -23,7 +23,7 @@ public sealed class GainerCardioTemplateWriteTools(
     IUserContext userContext)
 {
     /// <summary>Sync protocol the app needs to merge templates written by an assistant.</summary>
-    internal const int Protocol = SyncResourceProtocol.ProtocolEighteen;
+    internal const int Protocol = SyncResourceProtocol.ProtocolNineteen;
 
     internal const string BuiltInChange =
         "Built-in templates cannot be changed. Save a copy under a new name: call save_cardio_template without templateId.";

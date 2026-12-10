@@ -330,9 +330,9 @@ void main() {
       'Alt geändert',
       'Offline neu',
     ]);
-    final stored =
-        await store.readSyncMetadata(cardioPreferencesKey)!
-            as Map<String, dynamic>;
+    final stored = await store.readSyncMetadata(
+      cardioPreferencesKey,
+    ) as Map<String, dynamic>;
     expect(stored['weeklyTargetMinutes'], 200);
     expect((stored['templates'] as List).map((t) => (t as Map)['name']), [
       'Alt geändert',

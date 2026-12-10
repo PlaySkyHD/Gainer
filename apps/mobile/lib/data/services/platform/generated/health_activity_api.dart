@@ -230,8 +230,9 @@ class HealthActivityWorkout {
   /// `HKWorkoutActivityType.rawValue`, nur zur Information.
   int activityTypeRawValue;
 
-  /// Fester Name der Sportart aus Swift (`running`, `walking`, `cycling`,
-  /// `rowing`, `elliptical`, `stairClimbing`, `crossCountrySkiing`), sonst
+  /// Fester Name der Sportart aus Swift (`running`, `walking`, `hiking`,
+  /// `cycling`, `rowing`, `elliptical`, `stairClimbing`,
+  /// `crossCountrySkiing`), sonst
   /// `other`. Die Zuordnung zu Gainer-Sportarten macht Dart.
   String activityKind;
 

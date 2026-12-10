@@ -15,6 +15,7 @@ import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 
 import '../../support/fake_health_platform.dart';
@@ -26,18 +27,25 @@ String testId(int value) =>
 
 class _FakeHealth implements CardioHealthPlatform {
   final exports = <CardioHealthExport>[];
+  final routes = <GpsTrack?>[];
   Object? failWith;
+
+  /// Antwort von Apple Health für eine Route (false: ohne Route-Freigabe).
+  bool routeSaved = true;
 
   @override
   Future<WorkoutExportReceipt> exportCardioSession(
-    CardioHealthExport export,
-  ) async {
+    CardioHealthExport export, {
+    GpsTrack? route,
+  }) async {
     if (failWith != null) throw failWith!;
     exports.add(export);
+    routes.add(route);
     return WorkoutExportReceipt(
       status: HealthExportStatus.saved,
       syncIdentifier: 'gainer.cardio.${export.accountId}.${export.sessionId}',
       syncVersion: export.syncVersion,
+      routeSaved: route == null ? null : routeSaved,
     );
   }
 }

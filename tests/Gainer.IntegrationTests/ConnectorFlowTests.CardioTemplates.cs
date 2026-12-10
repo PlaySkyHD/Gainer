@@ -36,7 +36,7 @@ public sealed partial class ConnectorFlowTests
         using HttpClient appClient = CreateClient(app);
         await appClient.AuthenticateAsync("owner@example.test", Password);
         await RegisterPasskeyAsync(appClient, authenticator);
-        Guid phone = await RegisterWriterAsync(appClient, SyncProtocol.ManualCardioVersion);
+        Guid phone = await RegisterWriterAsync(appClient, SyncProtocol.OutdoorCardioVersion);
         OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
         await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
 
@@ -65,7 +65,7 @@ public sealed partial class ConnectorFlowTests
 
         Dictionary<string, object?> create = new() { ["name"] = "4×4 Rad", ["phases"] = RadPhases };
 
-        // A protocol-17 writer does not know templates: the feed stays unchanged.
+        // A protocol-18 writer does not know templates: the feed stays unchanged.
         CallToolResult oldApp = await CallAsync(mcp, "save_cardio_template", create);
         Assert.IsTrue(oldApp.IsError);
         Assert.Contains("update the app", Text(oldApp));

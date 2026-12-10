@@ -22,7 +22,9 @@
     "Rowing": [5.0, 7.3, 11.0],
     "Elliptical": [5.0, 7.0, 9.0],
     "SkiErgometer": [5.0, 7.3, 11.0],
-    "StairStepper": [5.0, 7.0, 9.0]
+    "StairStepper": [5.0, 7.0, 9.0],
+    "Hiking": [3.8, 5.3, 6.0],
+    "OutdoorCycling": [4.3, 7.0, 9.0]
   },
   "cases": [
     {
@@ -232,6 +234,32 @@
         "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024", "Helms 2014", "Garthe 2011"]
       },
       "reasonText": "Mifflin-St Jeor 1.320 · Alltag ×1,55 + Sport 177 · −10 % (Diät, langsam)"
+    },
+    {
+      "name": "genau-wandern-rad-draussen",
+      "description": "Draußen-Sportarten: Netto je Einheit 2 x (5,3 x 80 - 1750/24) = 702,17 (Wandern) und 1,5 x (4,3 x 80 - 1750/24) = 406,63 (Rad draußen, leicht); je Woche 702,17 + 2 x 406,63 = 1515,42, je Tag 216,49, typische Einheit 505,14.",
+      "input": {
+        "sex": "male",
+        "birthDate": "1990-05-20",
+        "onDate": "2026-12-10",
+        "heightCm": 180,
+        "weightKg": 80,
+        "mode": "detailed",
+        "dailyActivityLevel": "light",
+        "sessions": [
+          {"kind": "Hiking", "perWeek": 1, "minutes": 120, "intensity": "moderate"},
+          {"kind": "OutdoorCycling", "perWeek": 2, "minutes": 90, "intensity": "light"}
+        ],
+        "goal": "maintain"
+      },
+      "expected": {
+        "algorithmVersion": "kcal-calc-v1",
+        "inputs": {"sex": "male", "ageYears": 36, "heightCm": 180, "weightKg": 80, "bodyFatPercent": null, "mode": "detailed", "dailyActivityLevel": "light", "palLevel": null, "sessions": [{"kind": "Hiking", "perWeek": 1, "minutes": 120, "intensity": "moderate"}, {"kind": "OutdoorCycling", "perWeek": 2, "minutes": 90, "intensity": "light"}], "goal": "maintain", "rate": null, "proteinGPerKg": 2.0},
+        "results": {"bmrKcal": 1750, "comparisons": {"harrisBenedictKcal": 1818, "katchMcArdleKcal": null}, "factor": 1.45, "restTdeeKcal": 2538, "sportKcalPerDay": 216, "sessionNetKcal": 505, "tdeeKcal": 2754, "formulaTdeeKcal": 2754, "tdeeSource": "formula", "ratePercent": 0, "adjustmentKcal": 0, "restDayKcal": 2538, "trainingDayKcal": 3043, "proteinG": 160, "fatG": 71, "restDayCarbsG": 314, "trainingDayCarbsG": 441},
+        "warnings": [],
+        "sources": ["Mifflin 1990", "NASEM 2023", "Herrmann 2024"]
+      },
+      "reasonText": "Mifflin-St Jeor 1.750 · Alltag ×1,45 + Sport 216 · ±0 % (Halten)"
     },
     {
       "name": "genau-ohne-einheiten",

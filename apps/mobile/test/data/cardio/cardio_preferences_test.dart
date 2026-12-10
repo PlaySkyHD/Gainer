@@ -76,9 +76,9 @@ void main() {
       preferences.update((values) => values.copyWith(alertsEnabled: false)),
     ]);
 
-    final stored =
-        await store.readSyncMetadata(cardioPreferencesKey)!
-            as Map<String, dynamic>;
+    final stored = await store.readSyncMetadata(
+      cardioPreferencesKey,
+    ) as Map<String, dynamic>;
     expect(stored['warmupSeconds'], 240);
     expect(stored['alertsEnabled'], isFalse);
     expect(
@@ -86,5 +86,64 @@ void main() {
       containsPair('name', 'Alt geändert'),
     );
     expect(preferences.values.value.toJson().containsKey('templates'), isFalse);
+  });
+
+  group('draußen (#823)', () {
+    test('Auto-Pause ist aus, Strecke für GPS-Sportarten an', () async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final preferences = CardioPreferences(
+        store: LocalSyncStore(database: database, accountId: _account),
+      );
+
+      final outdoor = await preferences.readOutdoor();
+      expect(outdoor.autoPauseEnabled, isFalse);
+      for (final type in CardioActivityType.values) {
+        expect(outdoor.recordsTrack(type), type.supportsGps, reason: '$type');
+      }
+      expect(preferences.outdoor.value, outdoor);
+    });
+
+    test('Schalter je Sportart und Auto-Pause bleiben gespeichert', () async {
+      final database = LocalDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final store = LocalSyncStore(database: database, accountId: _account);
+      final preferences = CardioPreferences(store: store);
+
+      await Future.wait([
+        preferences.writeTrackRecording(CardioActivityType.running, false),
+        preferences.updateOutdoor(
+          (current) => current.copyWith(autoPauseEnabled: true),
+        ),
+      ]);
+      expect(preferences.outdoor.value.autoPauseEnabled, isTrue);
+
+      final reloaded = await CardioPreferences(store: store).readOutdoor();
+      expect(reloaded.autoPauseEnabled, isTrue);
+      expect(reloaded.recordsTrack(CardioActivityType.running), isFalse);
+      expect(reloaded.recordsTrack(CardioActivityType.hiking), isTrue);
+
+      await preferences.writeTrackRecording(CardioActivityType.running, true);
+      expect(
+        (await preferences.readOutdoor()).recordsTrack(
+          CardioActivityType.running,
+        ),
+        isTrue,
+      );
+    });
+
+    test('unbekannte Sportarten und kaputte Werte fallen weg', () {
+      final parsed = CardioOutdoorPreferences.fromJson({
+        'autoPauseEnabled': 'ja',
+        'trackRecordingOff': ['Swimming', 'Walking', 7],
+      });
+      expect(parsed.autoPauseEnabled, isFalse);
+      expect(parsed.trackRecordingOff, {CardioActivityType.walking});
+      expect(
+        CardioOutdoorPreferences.fromJson('kaputt'),
+        const CardioOutdoorPreferences(),
+      );
+      expect(CardioOutdoorPreferences.fromJson(parsed.toJson()), parsed);
+    });
   });
 }

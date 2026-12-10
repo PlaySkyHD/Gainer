@@ -35,20 +35,33 @@ Future<void> startOrOpenCardio(
 }
 
 /// Zeigt das Start-Sheet; liefert true, wenn die Einheit gestartet wurde.
+/// [locationAuthorization] ist eine schon bekannte Standortfreigabe, etwa
+/// nach einem abgelehnten Start mit Strecke.
 Future<bool?> showCardioStartSheet(
   BuildContext context,
-  CardioFeature feature,
-) {
+  CardioFeature feature, {
+  LocationAuthorization? locationAuthorization,
+}) {
   return showGainerSheet<bool>(
     context: context,
-    builder: (_) => CardioStartSheet(feature: feature),
+    builder: (_) => CardioStartSheet(
+      feature: feature,
+      locationAuthorization: locationAuthorization,
+    ),
   );
 }
 
 class CardioStartSheet extends StatefulWidget {
-  const CardioStartSheet({required this.feature, super.key});
+  const CardioStartSheet({
+    required this.feature,
+    this.locationAuthorization,
+    super.key,
+  });
 
   final CardioFeature feature;
+
+  /// Schon bekannte Standortfreigabe; sonst liest das Sheet sie selbst.
+  final LocationAuthorization? locationAuthorization;
 
   @override
   State<CardioStartSheet> createState() => _CardioStartSheetState();
@@ -73,11 +86,21 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
   HeartRateSensor? _selected;
   String? _error;
 
+  /// „Strecke aufzeichnen“ je Sportart, solange das Sheet offen ist (#823);
+  /// ohne Eintrag gilt die gemerkte Wahl. Gemerkt wird sie beim Start.
+  final _trackChoice = <CardioActivityType, bool>{};
+
+  /// Zuletzt gelesene Standortfreigabe; null ohne GPS oder ungelesen.
+  LocationAuthorization? _authorization;
+  AppLifecycleListener? _lifecycle;
+
   CardioSessionController get _session => widget.feature.session;
 
   @override
   void initState() {
     super.initState();
+    _authorization = widget.locationAuthorization;
+    _initTrack();
     final preferences = widget.feature.repository.preferences;
     final values = preferences.values.value;
     _initialZone = values.lastZone;
@@ -99,10 +122,59 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     });
   }
 
+  /// Liest gemerkte Wahl und Standortfreigabe; nach der Rückkehr aus den
+  /// iOS-Einstellungen liest es die Freigabe neu.
+  void _initTrack() {
+    if (_session.gpsPlatform == null) return;
+    unawaited(_readOutdoor());
+    unawaited(_readAuthorization());
+    _lifecycle = AppLifecycleListener(onResume: _readAuthorization);
+  }
+
+  Future<void> _readOutdoor() async {
+    try {
+      await widget.feature.repository.preferences.readOutdoor();
+    } on Object {
+      // Ohne gelesene Wahl gilt der Standard (an).
+    }
+  }
+
+  Future<void> _readAuthorization() async {
+    try {
+      final authorization = await _session.readLocationAuthorization();
+      if (mounted) setState(() => _authorization = authorization);
+    } on Object {
+      // Unbekannt: Der Start fragt die Freigabe selbst an.
+    }
+  }
+
   @override
   void dispose() {
+    _lifecycle?.dispose();
     _session.stopWatching();
     super.dispose();
+  }
+
+  /// Bietet die gewählte Sportart „Strecke aufzeichnen“ an?
+  bool get _offersTrack => _session.canRecordTrack(_activityType);
+
+  /// Standortfreigabe abgelehnt, eingeschränkt oder ohne „Genauer
+  /// Standort“: Der Schalter ist aus, das Sheet erklärt warum.
+  bool get _locationBlocked {
+    final authorization = _authorization;
+    return _offersTrack &&
+        authorization != null &&
+        authorization != LocationAuthorization.notDetermined &&
+        !authorization.allowsTrack;
+  }
+
+  /// Stellung des Schalters „Strecke aufzeichnen“.
+  bool get _recordTrack {
+    if (!_offersTrack || _locationBlocked) return false;
+    return _trackChoice[_activityType] ??
+        widget.feature.repository.preferences.outdoor.value.recordsTrack(
+          _activityType,
+        );
   }
 
   CardioPreferenceValues get _values =>
@@ -185,11 +257,23 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
         zone: template == null ? zone : null,
         warmupSeconds: _warmupSeconds,
         sensor: _selected,
+        recordTrack: _recordTrack,
+        // Ohne Freigabe ist „aus“ keine Wahl; der Schalter bleibt gemerkt.
+        rememberTrackChoice: !_locationBlocked,
       );
       if (!mounted) return;
       // Die Aufzeichnung läuft: spürbar bestätigen.
       unawaited(GainerHaptics.confirm());
       Navigator.of(context).pop(true);
+    } on CardioLocationPermissionException catch (error) {
+      // Freigabe abgelehnt: Der Schalter geht aus, der Hinweis erklärt es,
+      // „Ohne Strecke starten“ startet ohne Strecke.
+      if (mounted) {
+        setState(() {
+          _starting = false;
+          _authorization = error.authorization;
+        });
+      }
     } on CardioTemplateResolutionException catch (error) {
       if (mounted) {
         setState(() {
@@ -244,6 +328,42 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     );
   }
 
+  /// „Strecke aufzeichnen“ nur für Sportarten mit GPS (#823); ohne
+  /// Standortfreigabe mit Hinweis und Weg in die Einstellungen.
+  List<Widget> _trackSection() {
+    if (!_offersTrack) return const [];
+    final blocked = _locationBlocked;
+    return [
+      const SizedBox(height: GainerSpacing.l),
+      GainerGroupedSection(
+        footer:
+            'Für das Laufband ausschalten. Gainer merkt sich die Wahl je '
+            'Sportart.',
+        children: [
+          GainerListRow(
+            key: const ValueKey('cardio-start-track'),
+            title: 'Strecke aufzeichnen',
+            subtitle: 'GPS · nur während der Einheit',
+            trailing: GainerSwitch(
+              key: const ValueKey('cardio-start-track-switch'),
+              value: _recordTrack,
+              onChanged: blocked
+                  ? null
+                  : (value) => setState(() {
+                      _touched = true;
+                      _trackChoice[_activityType] = value;
+                    }),
+            ),
+          ),
+        ],
+      ),
+      if (blocked) ...[
+        const SizedBox(height: GainerSpacing.m),
+        CardioLocationBlockedHint(onOpenSettings: _session.openSettings),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
@@ -267,6 +387,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                 listenable: Listenable.merge([
                   _session,
                   widget.feature.repository.preferences.values,
+                  widget.feature.repository.preferences.outdoor,
                 ]),
                 builder: (context, _) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -303,6 +424,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                         ),
                       ],
                     ),
+                    ..._trackSection(),
                     const SizedBox(height: GainerSpacing.l),
                     if (template != null)
                       _phaseList(template)
@@ -346,7 +468,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                 ],
                 GainerPillButton(
                   key: const ValueKey('cardio-start'),
-                  label: 'Starten',
+                  label: _locationBlocked ? 'Ohne Strecke starten' : 'Starten',
                   icon: CupertinoIcons.play_fill,
                   expand: true,
                   isLoading: _starting,
@@ -412,6 +534,72 @@ class _WarmupRow extends StatelessWidget {
                 picker,
               ],
             ),
+    );
+  }
+}
+
+/// Hinweis ohne Standortfreigabe (#823): Warnung mit Dreieck, Grund, der
+/// Hinweis auf „Genauer Standort“ und der Weg in die Einstellungen.
+class CardioLocationBlockedHint extends StatelessWidget {
+  const CardioLocationBlockedHint({required this.onOpenSettings, super.key});
+
+  final Future<void> Function()? onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final open = onOpenSettings;
+    final note = GainerTypography.footnote.copyWith(
+      color: colors.secondaryText,
+    );
+    return GainerCard(
+      key: const ValueKey('cardio-start-location-blocked'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Warnung mit Dreieck (Spec 3.4): Form und Wort, nicht nur
+              // Orange.
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: GainerGlyphIcon(
+                  GainerGlyph.warning,
+                  size: GainerDesign.glyph(context, 20),
+                  color: colors.warning,
+                ),
+              ),
+              const SizedBox(width: GainerSpacing.xs),
+              Flexible(
+                child: Text(
+                  'Standort nicht freigegeben',
+                  style: GainerTypography.headline.copyWith(
+                    color: colors.primaryText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          Text(
+            'Ohne Standortfreigabe zeichnet Gainer keine Strecke auf.',
+            style: note,
+          ),
+          const SizedBox(height: GainerSpacing.xxs),
+          Text('Für Strecken braucht Gainer „Genauer Standort“.', style: note),
+          if (open != null) ...[
+            const SizedBox(height: GainerSpacing.s),
+            GainerPillButton(
+              key: const ValueKey('cardio-start-location-settings'),
+              label: 'Einstellungen öffnen',
+              variant: GainerPillVariant.tonal,
+              expand: true,
+              onPressed: open,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

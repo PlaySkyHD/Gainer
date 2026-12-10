@@ -55,7 +55,7 @@ void main() {
       );
 
   Future<Map<String, dynamic>> storedPreferences(CardioPreferences p) async =>
-      await p.store.readSyncMetadata(cardioPreferencesKey)!
+      await p.store.readSyncMetadata(cardioPreferencesKey)
           as Map<String, dynamic>;
 
   test(

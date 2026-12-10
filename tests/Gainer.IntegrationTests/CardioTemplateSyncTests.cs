@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gainer.IntegrationTests;
 
-/// <summary>Cardio interval templates as a sync resource from protocol 18 (#837).</summary>
+/// <summary>Cardio interval templates as a sync resource from protocol 19 (#837).</summary>
 [TestClass]
 public sealed class CardioTemplateSyncTests
 {
@@ -196,7 +196,7 @@ public sealed class CardioTemplateSyncTests
     }
 
     [TestMethod]
-    public async Task AppsBeforeProtocolEighteenMustUpdateForAnAccountWithTemplates()
+    public async Task AppsBeforeProtocolNineteenMustUpdateForAnAccountWithTemplates()
     {
         (string connectionString, Guid user, _) = await CreateDatabaseAsync();
         Guid phone = Guid.NewGuid();
@@ -205,7 +205,7 @@ public sealed class CardioTemplateSyncTests
 
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user);
         var feed = new SyncChangeFeed(context);
-        SyncChangeFeedPage old = await feed.GetAsync(0, 50, SyncProtocol.ManualCardioVersion, TestContext.CancellationToken);
+        SyncChangeFeedPage old = await feed.GetAsync(0, 50, SyncProtocol.OutdoorCardioVersion, TestContext.CancellationToken);
         Assert.IsTrue(old.UpgradeRequired);
         Assert.IsEmpty(old.Batches);
         SyncChangeFeedPage current = await feed.GetAsync(0, 50, SyncProtocol.CardioTemplatesVersion, TestContext.CancellationToken);

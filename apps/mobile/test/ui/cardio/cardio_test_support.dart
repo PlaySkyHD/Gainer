@@ -12,10 +12,12 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/repositories/training/unit_energy_people.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/data/services/platform/gps_track_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 import 'package:gainer_mobile/domain/models/training/watch_metrics.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
@@ -185,19 +187,140 @@ class FakeCardioHealth
     if (failure != null) throw failure!;
   }
 
+  /// Strecke des letzten Exports (#823).
+  GpsTrack? lastRoute;
+
+  /// Ob Apple Health die Route annimmt (Freigabe für Routen); ohne Strecke
+  /// gibt es kein Ergebnis.
+  bool routeAuthorized = true;
+
   @override
   Future<WorkoutExportReceipt> exportCardioSession(
-    CardioHealthExport export,
-  ) async {
+    CardioHealthExport export, {
+    GpsTrack? route,
+  }) async {
     await exportGate;
     if (exportFailure case final error?) throw error;
     exports++;
+    lastRoute = route;
     return WorkoutExportReceipt(
       status: HealthExportStatus.saved,
       syncIdentifier: 'gainer.cardio.${export.accountId}.${export.sessionId}',
       syncVersion: export.syncVersion,
+      routeSaved: route == null ? null : routeAuthorized,
     );
   }
+}
+
+/// GPS-Recorder für Tests (#823): Freigabe, Punkte und letzter Ort sind
+/// steuerbar. Punkte nur synthetisch (am Nullpunkt), nie echte Orte.
+class FakeGps implements GpsTrackPlatform {
+  /// Stand der Freigabe ohne Dialog.
+  LocationAuthorization authorization = LocationAuthorization.whenInUse;
+
+  /// Ergebnis des Dialogs, wenn [authorization] noch `notDetermined` ist.
+  LocationAuthorization requestResult = LocationAuthorization.whenInUse;
+  var permissionRequests = 0;
+
+  /// Einheit, die gerade aufzeichnet (wie `PlatformGpsTrackStatus`).
+  String? recordingSessionId;
+  bool paused = false;
+
+  /// Nativer Puffer.
+  final points = <GpsTrackPoint>[];
+  GpsLocationFix? location;
+
+  /// Aufrufe in Reihenfolge, z. B. `start(paused: false)`, `pause`, `stop`.
+  final calls = <String>[];
+  final announcements = <String>[];
+  var reads = 0;
+
+  /// Wirft beim nächsten Lesen, wenn gesetzt.
+  Object? readFailure;
+
+  /// Hängt einen Punkt [meters] Meter nördlich des Nullpunkts an
+  /// ([offset] ab Start der Einheit).
+  void addPoint(Duration offset, double meters, {int? altitudeDm}) =>
+      points.add(
+        GpsTrackPoint(
+          offsetMs: offset.inMilliseconds,
+          // 1° Breite ≈ 111.195 m (Haversine mit Erdradius 6.371 km).
+          latitudeE6: (meters / 111195 * 1e6).round(),
+          longitudeE6: 0,
+          altitudeDm: altitudeDm,
+        ),
+      );
+
+  @override
+  Future<LocationAuthorization> requestLocationPermission() async {
+    permissionRequests++;
+    if (authorization == LocationAuthorization.notDetermined) {
+      authorization = requestResult;
+    }
+    return authorization;
+  }
+
+  @override
+  Future<LocationAuthorization> locationAuthorization() async => authorization;
+
+  @override
+  Future<void> startGpsTrack({
+    required String sessionId,
+    required CardioActivityType activityType,
+    required DateTime startedAtUtc,
+    required bool paused,
+  }) async {
+    calls.add('start(paused: $paused)');
+    recordingSessionId = sessionId;
+    this.paused = paused;
+  }
+
+  @override
+  Future<void> pauseGpsTrack(String sessionId) async {
+    calls.add('pause');
+    paused = true;
+  }
+
+  @override
+  Future<void> resumeGpsTrack(String sessionId) async {
+    calls.add('resume');
+    paused = false;
+  }
+
+  @override
+  Future<void> stopGpsTrack(String sessionId) async {
+    calls.add('stop');
+    if (recordingSessionId == sessionId) recordingSessionId = null;
+  }
+
+  @override
+  Future<void> discardGpsTrack(String sessionId) async {
+    calls.add('discard');
+    points.clear();
+  }
+
+  @override
+  Future<GpsTrackStatus> readGpsTrack(String sessionId, int fromIndex) async {
+    reads++;
+    if (readFailure case final error?) {
+      readFailure = null;
+      throw error;
+    }
+    final from = fromIndex.clamp(0, points.length);
+    return GpsTrackStatus(
+      sessionId: recordingSessionId,
+      authorization: authorization,
+      paused: paused,
+      pointCount: points.length,
+      fromIndex: from,
+      points: points.sublist(from),
+      location: location,
+    );
+  }
+
+  @override
+  Future<void> speakCardioAnnouncement(String text) async =>
+      announcements.add(text);
 }
 
 /// Cardio-Repository, dessen Entwurf-Löschen der Test scheitern lassen kann.
@@ -208,6 +331,7 @@ class FlakyCardioRepository extends CardioRepository {
     super.clock,
     super.personalData,
     super.energyPeople,
+    super.trackRemote,
   });
 
   /// So oft scheitert `clearDraft` noch.

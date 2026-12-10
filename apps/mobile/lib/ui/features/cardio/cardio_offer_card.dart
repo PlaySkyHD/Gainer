@@ -52,13 +52,17 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
     });
     try {
       await widget.feature.session.startWithLastValues();
+    } on CardioLocationPermissionException catch (error) {
+      // Strecke wie zuletzt gewählt, aber ohne Standortfreigabe (#823): Das
+      // Start-Sheet erklärt das und bietet „Ohne Strecke starten“ an.
+      if (mounted) setState(() => _starting = false);
+      if (mounted) await _adjust(locationAuthorization: error.authorization);
+      return;
     } on Object catch (error) {
       if (mounted) {
         setState(() {
           _starting = false;
-          _error = error is CardioTemplateResolutionException
-              ? error.message
-              : 'Die Einheit konnte nicht gestartet werden.';
+          _error = _startError(error);
         });
       }
       return;
@@ -73,8 +77,17 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
     await openCardioLive(context, widget.feature);
   }
 
-  Future<void> _adjust() async {
-    final started = await showCardioStartSheet(context, widget.feature);
+  static String _startError(Object error) => switch (error) {
+    CardioTemplateResolutionException(:final message) => message,
+    _ => 'Die Einheit konnte nicht gestartet werden.',
+  };
+
+  Future<void> _adjust({LocationAuthorization? locationAuthorization}) async {
+    final started = await showCardioStartSheet(
+      context,
+      widget.feature,
+      locationAuthorization: locationAuthorization,
+    );
     if (started != true || !mounted) return;
     setState(() => _started = true);
     await openCardioLive(context, widget.feature);

@@ -5,6 +5,7 @@ import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_a
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_pause.dart';
+import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 import 'package:gainer_mobile/domain/models/training/workout_heart_rate.dart';
@@ -322,6 +323,61 @@ void main() {
 
     expect(api.cardioExports.first.pauses, isNull);
     expect(api.cardioExports.last.pauses, [600, 740, 800, 810]);
+  });
+
+  test('Cardio-Export übergibt die Strecke in Spalten (#823)', () async {
+    final api = _FakeMobilePlatformApi();
+    final platform = PigeonNativeFeaturesPlatform(api: api);
+    final export = CardioHealthExport(
+      accountId: 'account',
+      sessionId: 'cardio-1',
+      syncVersion: 1,
+      activityType: 'Running',
+      startedAtUtc: DateTime.utc(2026, 12, 9, 18),
+      endedAtUtc: DateTime.utc(2026, 12, 9, 18, 25),
+      sampleIntervalSeconds: 5,
+      heartRateBpm: const [120],
+    );
+    api.exportResult = PlatformWorkoutExportResult(
+      status: 'saved',
+      syncIdentifier: 'gainer.cardio.v1.x',
+      syncVersion: 1,
+      routeSaved: false,
+    );
+
+    // Synthetische Punkte am Nullpunkt.
+    final withRoute = await platform.exportCardioSession(
+      export,
+      route: GpsTrack(const [
+        GpsTrackPoint(offsetMs: 0, latitudeE6: 0, longitudeE6: 0),
+        GpsTrackPoint(
+          offsetMs: 1000,
+          latitudeE6: 90,
+          longitudeE6: 10,
+          altitudeDm: 15,
+        ),
+      ]),
+    );
+    final sent = api.cardioExports.single;
+    expect(sent.trackOffsetsMs, [0, 1000]);
+    expect(sent.trackLatitudesE6, [0, 90]);
+    expect(sent.trackLongitudesE6, [0, 10]);
+    expect(sent.trackAltitudesDm, [null, 15]);
+    expect(withRoute.routeSaved, isFalse);
+
+    final flat = await platform.exportCardioSession(
+      export,
+      route: GpsTrack(const [
+        GpsTrackPoint(offsetMs: 0, latitudeE6: 0, longitudeE6: 0),
+      ]),
+    );
+    expect(api.cardioExports.last.trackAltitudesDm, isNull);
+    expect(flat.routeSaved, isFalse);
+
+    final without = await platform.exportCardioSession(export);
+    expect(api.cardioExports.last.trackOffsetsMs, isNull);
+    expect(api.cardioExports.last.trackLatitudesE6, isNull);
+    expect(without.routeSaved, isNull);
   });
 
   test('Exporte übergeben Energie und Herkunft (#820)', () async {
