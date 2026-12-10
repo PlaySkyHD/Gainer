@@ -9,6 +9,7 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
+    /// Protocol 13 adds saved foods (own foods and bookmarked catalog foods with portions and barcodes).
     /// Protocol 12 adds the training rest settings (rest timer presets for warm-up and normal sets).
     /// Protocol 11 adds the training schedule mode <c>sequence</c> (next plan, weekly goal); training schedules need it.
     /// Protocol 10 adds daily activity totals from Apple Health (steps and active energy per day). Protocol 9 adds cardio activity types beyond indoor cycling; cardio sessions need it. Protocol 8 adds the user
@@ -18,7 +19,7 @@ public static class SyncProtocol
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 12;
+    public const int CurrentVersion = 13;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -59,6 +60,12 @@ public static class SyncProtocol
     /// register for an account with them, and connected assistants write them only while the active writer speaks it.
     /// </summary>
     public const int TrainingRestSettingsVersion = 12;
+
+    /// <summary>
+    /// Lowest protocol that knows saved foods; older apps must update before they pull or write them or register for an
+    /// account with them, and connected assistants write them only while the active writer speaks it.
+    /// </summary>
+    public const int SavedFoodsVersion = 13;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

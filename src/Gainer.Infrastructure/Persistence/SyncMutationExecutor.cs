@@ -330,6 +330,24 @@ public sealed class SyncMutationExecutor(
                             Metadata(mutationId, content), payload.ReusableMealId, payload.BaseVersion), cancellationToken);
                     return Result(collector, snapshot);
                 }
+            case "saveSavedFood":
+                {
+                    (Guid savedFoodId, long baseVersion, SavedFoodDraft values) = SavedFoodSyncPayload.ParseSave(content.Payload);
+                    ValidateExpectation(content, ResourceKind.SavedFood, savedFoodId, baseVersion);
+                    SavedFoodSnapshot snapshot = await new SavedFoodMutationHandler(context, userContext, timeProvider, collector)
+                        .SaveAsync(SaveSavedFoodMutation.Create(
+                            Metadata(mutationId, content), savedFoodId, baseVersion, values), cancellationToken);
+                    return Result(collector, snapshot);
+                }
+            case "archiveSavedFood":
+                {
+                    (Guid savedFoodId, long baseVersion) = SavedFoodSyncPayload.ParseArchive(content.Payload);
+                    ValidateExpectation(content, ResourceKind.SavedFood, savedFoodId, baseVersion);
+                    SavedFoodSnapshot snapshot = await new SavedFoodMutationHandler(context, userContext, timeProvider, collector)
+                        .ArchiveAsync(ArchiveSavedFoodMutation.Create(
+                            Metadata(mutationId, content), savedFoodId, baseVersion), cancellationToken);
+                    return Result(collector, snapshot);
+                }
             case "saveNutritionTargetSchedule":
                 {
                     SaveNutritionTargetSchedulePayload payload = Deserialize<SaveNutritionTargetSchedulePayload>(content.Payload);

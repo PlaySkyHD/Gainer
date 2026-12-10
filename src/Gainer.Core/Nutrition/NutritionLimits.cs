@@ -15,6 +15,19 @@ public static class NutritionLimits
     public const int MaxTargetReasonLength = 500;
     /// <summary>Size limit of a calculated target's derivation, as compact UTF-8 JSON.</summary>
     public const int MaxTargetDerivationBytes = 8192;
+    /// <summary>Active saved foods per user; archived ones do not count.</summary>
+    public const int MaxSavedFoods = 1000;
+    public const int MaxSavedFoodNameLength = 200;
+    /// <summary>As diary entries and meal components, so a saved food always yields a valid entry.</summary>
+    public const int MaxSavedFoodBrandLength = 160;
+    public const int MaxSavedFoodPortions = 10;
+    public const int MaxSavedFoodBarcodes = 5;
+    public const int MaxSavedFoodPortionLabelLength = 40;
+    /// <summary>Plausibility limit of a saved food, as for a scanned nutrition label.</summary>
+    public const int MaxSavedFoodKilocaloriesPer100Grams = 950;
+    /// <summary>The entry source column holds 64 characters, including the suffix „ (von dir geändert)“.</summary>
+    public const int MaxSavedFoodSourceProviderLength = 46;
+    public const int SavedFoodBlsCodeLength = 7;
     public const int MaxEstimateComponents = 20;
     public const int MaxDataGapsPerEstimateComponent = 10;
     public const int MaxDataGapLength = 240;

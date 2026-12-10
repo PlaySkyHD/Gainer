@@ -522,6 +522,7 @@ public sealed class AccountDeletionTests
         Guid dayTemplate = Guid.NewGuid();
         Guid meal = Guid.NewGuid();
         Guid targetSchedule = Guid.NewGuid();
+        Guid savedFood = Guid.NewGuid();
         await SaveAsync(id, context =>
         {
             context.NutritionDays.Add(new NutritionDay { Id = nutritionDay, LocalDate = today, CreatedAtUtc = now, UpdatedAtUtc = now, Version = 1 });
@@ -539,6 +540,18 @@ public sealed class AccountDeletionTests
                 Name = $"Meal {label}",
                 StandardPortion = 1,
                 Status = ReusableMealStatus.Active,
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now,
+                Version = 1,
+            });
+            context.SavedFoods.Add(new SavedFood
+            {
+                Id = savedFood,
+                Origin = SavedFoodOrigin.Own,
+                Name = $"Food {label}",
+                Category = SavedFoodCategory.Other,
+                KilocaloriesPer100Grams = 100,
+                Status = SavedFoodStatus.Active,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 Version = 1,
@@ -585,6 +598,8 @@ public sealed class AccountDeletionTests
                 Kilocalories = 130,
                 KilocaloriesPer100Grams = 130,
             });
+            context.SavedFoodPortions.Add(new SavedFoodPortion { SavedFoodId = savedFood, Position = 0, Label = "Becher", Grams = 150 });
+            context.SavedFoodBarcodes.Add(new SavedFoodBarcode { SavedFoodId = savedFood, Position = 0, Barcode = "4006040000001" });
             context.NutritionTargetVersions.Add(new NutritionTargetVersion
             {
                 Id = Guid.NewGuid(),
