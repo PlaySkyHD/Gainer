@@ -1043,18 +1043,21 @@ class _NutritionScreenState extends State<NutritionScreen> {
     });
     void pickFood(_FoodChoice food) => setSheetState(() {
       vm.dismissActionError();
-      // Eine neue Fassung im Mengenschritt (etwa nach „Bearbeiten“) behält
-      // Eingaben und die Seite, zu der „Zurück“ führt.
-      if (navigation.mode == _NutritionEntryMode.amount) {
-        _replacePickedFood(food);
-        return;
-      }
       _prepareAmount(food);
       // Die angezeigte Uhrzeit gilt beim Speichern, auch wenn der Schritt
       // länger offen bleibt.
       if (target is DayMealTarget) _entryTime = vm.newEntryTime;
-      navigation.pickedFrom = navigation.mode;
+      // Eine Auswahl im Mengenschritt (etwa ein später Barcode-Treffer)
+      // behält die Seite, zu der „Zurück“ führt.
+      if (navigation.mode != _NutritionEntryMode.amount) {
+        navigation.pickedFrom = navigation.mode;
+      }
       navigation.mode = _NutritionEntryMode.amount;
+    });
+    // Die neue Fassung nach „Bearbeiten“ behält die Eingaben im Mengenschritt.
+    void replaceFood(_FoodChoice food) => setSheetState(() {
+      vm.dismissActionError();
+      _replacePickedFood(food);
     });
     final mode = navigation.mode;
     final amount = mode == _NutritionEntryMode.amount;
@@ -1086,7 +1089,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             onBack: () => selectMode(
               amount ? navigation.pickedFrom : _NutritionEntryMode.choices,
             ),
-            action: _entryHeaderAction(mode, pickFood),
+            action: _entryHeaderAction(mode, pickFood, replaceFood),
           ),
           // Die Mahlzeit wird auf der Startseite gewählt; Unterseiten zeigen
           // nur ihr Werkzeug.
@@ -1292,6 +1295,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   Widget? _entryHeaderAction(
     _NutritionEntryMode mode,
     ValueChanged<_FoodChoice> onPick,
+    ValueChanged<_FoodChoice> onReplace,
   ) => switch (mode) {
     _NutritionEntryMode.saved => GainerToolbarButton(
       key: const ValueKey('nutrition-saved-new'),
@@ -1300,7 +1304,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       onPressed: () => unawaited(_createSavedFood(onCreated: onPick)),
     ),
     _NutritionEntryMode.amount => switch (_pickedFood) {
-      final food? => _bookmarkButton(food, onPick),
+      final food? => _bookmarkButton(food, onReplace),
       null => null,
     },
     _ => null,

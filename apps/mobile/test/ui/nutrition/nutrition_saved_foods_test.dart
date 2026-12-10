@@ -864,6 +864,55 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('after „Bearbeiten“ removes the portion, the pieces entered '
+        'stay as grams', (tester) async {
+      final handle = tester.ensureSemantics();
+      final vm = await _pump(
+        tester,
+        seed: (repository) => repository.savedFoods.save(
+          SavedFood(
+            name: 'Ei',
+            category: SavedFoodCategory.dairyEggs,
+            per100Grams: const NutritionTotals(kilocalories: 150),
+            portions: const [SavedFoodPortion(label: 'Stück', grams: 60)],
+          ),
+        ),
+      );
+      await _openSaved(tester);
+      await _tapRow(tester, 'saved-food-Ei');
+      await tester.enterText(
+        find.byKey(const ValueKey('piece-count-field')),
+        '2',
+      );
+      await tester.pumpAndSettle();
+
+      final node = tester.getSemantics(
+        find.byKey(const ValueKey('nutrition-amount-bookmark')),
+      );
+      node.owner!.performAction(
+        node.id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(
+          const CustomSemanticsAction(label: 'Bearbeiten'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.text('Bezeichnung'));
+      await tester.drag(find.text('Bezeichnung'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Bezeichnung'), findsNothing);
+      await tester.tap(find.text('Sichern'));
+      await tester.pumpAndSettle();
+
+      expect(vm.savedFoods.single.value.portions, isEmpty);
+      expect(find.byKey(const ValueKey('piece-count-field')), findsNothing);
+      expect(find.text('120'), findsOne);
+      await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
+      await tester.pumpAndSettle();
+      expect(vm.snapshot!.day.entries.single.amountGrams, 120);
+      handle.dispose();
+    });
+
     testWidgets('after „Bearbeiten“ „Zurück“ still leads to the list, and a '
         'scanned barcode stays on the entry', (tester) async {
       final handle = tester.ensureSemantics();

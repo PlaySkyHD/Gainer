@@ -44,9 +44,12 @@ extension _SavedFoodFlows on _NutritionScreenState {
 
   /// Lesezeichen im Kopf des Mengenschritts: leer „Merken“, gefüllt „Nicht
   /// mehr merken“. Bei einem gespeicherten bietet VoiceOver zusätzlich
-  /// „Bearbeiten“; danach zeigt der Mengenschritt über [onPick] die neuen
+  /// „Bearbeiten“; danach zeigt der Mengenschritt über [onReplace] die neuen
   /// Werte.
-  Widget _bookmarkButton(_FoodChoice food, ValueChanged<_FoodChoice> onPick) {
+  Widget _bookmarkButton(
+    _FoodChoice food,
+    ValueChanged<_FoodChoice> onReplace,
+  ) {
     final vm = widget.viewModel;
     final match = _savedMatchFor(food);
     final button = GainerToolbarButton(
@@ -62,20 +65,21 @@ extension _SavedFoodFlows on _NutritionScreenState {
       child: Semantics(
         customSemanticsActions: {
           const CustomSemanticsAction(label: 'Bearbeiten'): () =>
-              unawaited(_editFromAmount(match, food, onPick)),
+              unawaited(_editFromAmount(match, food, onReplace)),
         },
         child: button,
       ),
     );
   }
 
-  /// „Bearbeiten“ im Mengenschritt; nach „Sichern“ gilt die neue Fassung.
-  /// Ein gescannter Barcode der bisherigen [choice] bleibt, solange das
-  /// Lebensmittel ihn noch trägt.
+  /// „Bearbeiten“ im Mengenschritt; nach „Sichern“ ersetzt die neue Fassung
+  /// über [onReplace] die Auswahl, Menge und Uhrzeit bleiben. Ein gescannter
+  /// Barcode der bisherigen [choice] bleibt, solange das Lebensmittel ihn
+  /// noch trägt.
   Future<void> _editFromAmount(
     StoredSavedFood food,
     _FoodChoice choice,
-    ValueChanged<_FoodChoice> onPick,
+    ValueChanged<_FoodChoice> onReplace,
   ) async {
     final id = await _openSavedFoodForm(
       title: _editSavedFoodTitle,
@@ -86,7 +90,7 @@ extension _SavedFoodFlows on _NutritionScreenState {
     final updated = _savedById(id);
     if (updated == null) return;
     final barcode = choice.source?.barcode;
-    onPick(
+    onReplace(
       _savedChoice(
         updated,
         scannedBarcode: updated.value.barcodes.contains(barcode)
