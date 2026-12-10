@@ -38,7 +38,7 @@ class RefinementSyncCounterTests(unittest.TestCase):
         rule = self.counter_rule()
         for needle in (
             "schreibt das Refinement keine feste Nummer fest",
-            "„die beim Merge nächste freie Nummer (heute N)“",
+            "„die beim Merge nächste freie Nummer (heute N)“ mit dem Stand N auf `origin/main`,",
             "nennt die offenen Issues, die ihn ebenfalls erhöhen.",
         ):
             with self.subTest(needle=needle):
