@@ -10,6 +10,7 @@ READINESS = ROOT / ".agents/skills/refinement-readiness.md"
 TEMPLATE_REF = "apple-design/references/watch-draft.html"
 TEMPLATE = READINESS.parent / TEMPLATE_REF
 ENCODING = "utf-8"
+STYLE = "style"
 
 BULLET_START = "- Bei UI-Entscheidungen"
 DRAFT_CLAUSE = (
@@ -78,7 +79,7 @@ class TemplateParser(HTMLParser):
         attrs = dict(attrs)
         self.tags.append((tag, attrs))
         classes = (attrs.get("class") or "").split()
-        if tag == "style":
+        if tag == STYLE:
             self._in_style = True
         elif tag == "figure":
             self._figure = Figure()
@@ -92,7 +93,7 @@ class TemplateParser(HTMLParser):
                 self._caption_strong = []
 
     def handle_endtag(self, tag):
-        if tag == "style":
+        if tag == STYLE:
             self._in_style = False
         elif tag == "figure":
             self._figure = None
@@ -143,7 +144,7 @@ class WatchDraftTemplateTests(unittest.TestCase):
         for tag, attrs in self.parser.tags:
             with self.subTest(tag=tag):
                 self.assertNotIn(tag, ("script", "link", "img", "iframe"))
-                self.assertFalse({"src", "href", "style"} & attrs.keys())
+                self.assertFalse({"src", "href", STYLE} & attrs.keys())
         self.assertNotIn("url(", self.css)
         self.assertNotIn("@import", self.css)
 
