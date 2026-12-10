@@ -10,6 +10,7 @@ import '../../../data/repositories/strava/strava_service.dart';
 import '../../../data/repositories/sync/data_export_service.dart';
 import '../../../data/repositories/sync/sync_status.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
+import '../../../data/services/platform/pigeon_url_share_platform.dart';
 import '../../features/access/account_operator_screen.dart';
 import '../../features/access/connected_apps_screen.dart';
 import '../../features/access/logout_everywhere.dart';
@@ -27,6 +28,8 @@ import '../../features/nutrition/nutrition_screen.dart';
 import '../../features/privacy/privacy_screen.dart';
 import '../../features/profile/personal_data_prompt.dart';
 import '../../features/profile/personal_data_screen.dart';
+import '../../features/sharing/share_link_feature.dart';
+import '../../features/sharing/share_links_screen.dart';
 import '../../features/strava/strava_screen.dart';
 import '../../features/sync/data_export_screen.dart';
 import '../../features/sync/sync_screen.dart';
@@ -92,6 +95,7 @@ class MobileShell extends StatelessWidget {
     return _ActiveWorkoutOpener(
       model: controller.shell,
       account: account,
+      shareLinks: _shareLinksOf(controller, account),
       child: PersonalDataPrompt(
         personalData: account.personalData,
         canOpen: _canPromptPersonalData,
@@ -159,6 +163,7 @@ class MobileShell extends StatelessWidget {
                 visibility: model,
                 isVisible: () => model.selectedIndex == area.index,
                 refresh: account.syncStatus,
+                shareLinks: _shareLinksOf(controller, account),
               ),
               MobileArea.body => BodyScreen(
                 viewModel: account.bodyViewModel,
@@ -231,6 +236,20 @@ WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
   cardio: account.cardio,
 );
 
+/// Teilen-Links des Kontos für Training, Ernährungstag und „Mehr“.
+ShareLinkFeature _shareLinksOf(
+  MobileAuthController controller,
+  AccountScope account,
+) => ShareLinkFeature(
+  repository: account.shareLinks,
+  synchronize: () async {
+    await account.synchronize();
+  },
+  syncStatus: account.syncStatus,
+  share: PigeonUrlSharePlatform(),
+  externalUrls: controller.externalUrls,
+);
+
 CardioFeature _cardioOf(AccountScope account) => CardioFeature(
   repository: account.cardio,
   session: account.cardioSession,
@@ -245,11 +264,15 @@ class _ActiveWorkoutOpener extends StatefulWidget {
   const _ActiveWorkoutOpener({
     required this.model,
     required this.account,
+    required this.shareLinks,
     required this.child,
   });
 
   final MobileShellViewModel model;
   final AccountScope account;
+
+  /// Für „Als Link teilen“ in beendeten Trainings.
+  final ShareLinkFeature shareLinks;
   final Widget child;
 
   @override
@@ -261,6 +284,7 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
   void initState() {
     super.initState();
     widget.account.activeWorkout.cardio = _cardioOf(widget.account);
+    widget.account.activeWorkout.shareLinks = widget.shareLinks;
     widget.model.addListener(_handleRequest);
   }
 
@@ -270,7 +294,9 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
     if (!identical(oldWidget.account, widget.account)) {
       oldWidget.account.activeWorkout.cardio = null;
       widget.account.activeWorkout.cardio = _cardioOf(widget.account);
+      oldWidget.account.activeWorkout.shareLinks = null;
     }
+    widget.account.activeWorkout.shareLinks = widget.shareLinks;
     if (!identical(oldWidget.model, widget.model)) {
       oldWidget.model.removeListener(_handleRequest);
       widget.model.addListener(_handleRequest);
@@ -410,6 +436,21 @@ class _MoreScreen extends StatelessWidget {
               service: ApiDataExportService(api: account.api),
               online: account.online,
               status: account.syncStatus,
+            ),
+          ),
+        ),
+        ValueListenableBuilder<int?>(
+          valueListenable: account.shareLinks.activeCount,
+          builder: (context, count, _) => GainerListRow(
+            key: const ValueKey('account-share-links'),
+            title: ShareLinksTexts.title,
+            leadingIcon: CupertinoIcons.link,
+            value: count?.toString(),
+            showChevron: true,
+            onTap: () => _push(
+              context,
+              (_) =>
+                  ShareLinksScreen(feature: _shareLinksOf(controller, account)),
             ),
           ),
         ),

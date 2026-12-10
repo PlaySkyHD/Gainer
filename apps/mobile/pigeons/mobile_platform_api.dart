@@ -638,6 +638,12 @@ abstract class MobilePlatformApi {
   @async
   void shareFile(String path);
 
+  /// Öffnet das Teilen-Sheet für die `https`-Adresse [url], z. B. einen
+  /// Teilen-Link. Kehrt zurück, sobald das Sheet geschlossen ist; andere
+  /// Schemata lehnt iOS mit `invalid_url` ab.
+  @async
+  void shareUrl(String url);
+
   /// Zeigt die `https`-Seite [url] in einem Safari-View-Controller über der
   /// App, z. B. die Datenschutzerklärung. Andere Schemata lehnt iOS mit
   /// `invalid_url` ab.

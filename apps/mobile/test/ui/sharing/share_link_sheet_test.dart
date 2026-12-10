@@ -1,0 +1,365 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/sync/sync_status.dart';
+import 'package:gainer_mobile/domain/models/sharing/share_link.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/sharing/share_link_sheet.dart';
+
+import 'share_link_test_support.dart';
+
+Finder _create() => find.byKey(const ValueKey('share-link-create'));
+
+bool _switchValue(WidgetTester tester, String key) => tester
+    .widget<GainerSwitch>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(GainerSwitch),
+      ),
+    )
+    .value;
+
+GainerPillButton _createButton(WidgetTester tester) =>
+    tester.widget<GainerPillButton>(_create());
+
+void main() {
+  group('Standard', () {
+    testWidgets('Training: Kopf, feste Inhalte, Schalter aus, 30 Tage', (
+      tester,
+    ) async {
+      final bed = ShareLinkTestBed();
+      await openShareSheet(tester, bed);
+
+      expect(
+        find.text('Krafttraining · Push A · Di., 8. Dez.'),
+        findsOneWidget,
+      );
+      expect(find.text('Inhalte'), findsOneWidget);
+      expect(
+        find.text('Sätze, Gewichte, Muskelübersicht, Vergleich'),
+        findsOneWidget,
+      );
+      expect(_switchValue(tester, 'share-link-notes'), isFalse);
+      expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
+      expect(find.byKey(const ValueKey('share-link-meals')), findsNothing);
+      expect(find.text('Gültig'), findsOneWidget);
+      expect(
+        tester
+            .widget<GainerSegmentedControl<ShareLinkExpiry>>(
+              find.byKey(const ValueKey('share-link-expiry')),
+            )
+            .value,
+        ShareLinkExpiry.thirtyDays,
+      );
+      for (final label in ['7 Tage', '30 Tage', 'Bis beendet']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text('Anzeigename (optional)'), findsOneWidget);
+      expect(find.text(ShareLinkTexts.publicNote), findsOneWidget);
+      expect(_createButton(tester).onPressed, isNotNull);
+      expect(find.text(ShareLinkTexts.offline), findsNothing);
+      // Das Sheet stößt beim Öffnen den Sync an.
+      expect(bed.syncCalls, 1);
+    });
+
+    testWidgets('Tag: Mahlzeiten an, Notizen und Körpergewicht aus', (
+      tester,
+    ) async {
+      final bed = ShareLinkTestBed();
+      await openShareSheet(tester, bed, day: true);
+
+      expect(find.text('Tag · Di., 8. Dez.'), findsOneWidget);
+      expect(
+        find.text(
+          'Sätze, Gewichte, Muskelübersicht, Vergleich, Kalorien, Makros, '
+          'Wasser, Koffein, Schritte',
+        ),
+        findsOneWidget,
+      );
+      expect(_switchValue(tester, 'share-link-notes'), isFalse);
+      expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
+      expect(_switchValue(tester, 'share-link-meals'), isTrue);
+    });
+
+    testWidgets('VoiceOver liest jeden Schalter mit Beschriftung', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final bed = ShareLinkTestBed();
+      await openShareSheet(tester, bed, day: true);
+
+      for (final (key, label, on) in [
+        ('share-link-notes', 'Notizen', false),
+        ('share-link-body-weight', 'Körpergewicht', false),
+        ('share-link-meals', 'Mahlzeiten', true),
+      ]) {
+        expect(
+          tester.getSemantics(
+            find.descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(CupertinoSwitch),
+            ),
+          ),
+          isSemantics(label: label, hasToggledState: true, isToggled: on),
+          reason: label,
+        );
+      }
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('sendet die Wahl und zeigt den Link mit drei Tasten', (
+    tester,
+  ) async {
+    final bed = ShareLinkTestBed();
+    final copied = captureClipboard(tester);
+    await openShareSheet(tester, bed);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('share-link-notes')),
+        matching: find.byType(GainerSwitch),
+      ),
+    );
+    await tester.tap(find.text('7 Tage'));
+    await tester.enterText(
+      find.byKey(const ValueKey('share-link-display-name')),
+      'Testname',
+    );
+    await tester.pumpAndSettle();
+    await tapCreate(tester);
+
+    final draft = bed.repository.drafts.single;
+    expect(draft.target.kind, ShareLinkKind.workout);
+    expect(draft.target.workoutId, shareWorkoutId);
+    expect(draft.expiry, ShareLinkExpiry.sevenDays);
+    expect(draft.contents.notes, isTrue);
+    expect(draft.contents.bodyWeight, isFalse);
+    expect(draft.normalizedDisplayName, 'Testname');
+
+    expect(find.text('$shareOrigin$sharePath'), findsOneWidget);
+    expect(find.text('Gültig bis 9. Jan. 2027'), findsOneWidget);
+    expect(find.text('Teilen …'), findsOneWidget);
+    expect(find.text('Kopieren'), findsOneWidget);
+    expect(find.text('Seite ansehen'), findsOneWidget);
+    expect(find.text(ShareLinkTexts.onlyNow), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('share-link-share')));
+    await tester.pumpAndSettle();
+    expect(bed.share.urls, [Uri.parse('$shareOrigin$sharePath')]);
+
+    await tester.tap(find.byKey(const ValueKey('share-link-open')));
+    await tester.pumpAndSettle();
+    expect(bed.externalUrls.urls, [Uri.parse('$shareOrigin$sharePath')]);
+
+    await tester.tap(find.byKey(const ValueKey('share-link-copy')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(copied, ['$shareOrigin$sharePath']);
+    expect(find.text('Kopiert'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ohne Ablauf: „Gültig bis du ihn beendest“', (tester) async {
+    final bed = ShareLinkTestBed();
+    bed.repository.created = CreatedShareLink(
+      id: '20000000-0000-4000-8000-000000000002',
+      url: Uri.parse('$shareOrigin$sharePath'),
+      title: 'Tag',
+    );
+    await openShareSheet(tester, bed, day: true);
+    await tester.tap(find.text('Bis beendet'));
+    await tester.pumpAndSettle();
+    await tapCreate(tester);
+
+    final draft = bed.repository.drafts.single;
+    expect(draft.target.localDate, '2026-12-08');
+    expect(draft.expiry, ShareLinkExpiry.untilRevoked);
+    expect(draft.contents.meals, isTrue);
+    expect(find.text('Gültig bis du ihn beendest'), findsOneWidget);
+  });
+
+  testWidgets(
+    'ohne Verbindung ist „Link erstellen“ aus und der Grund steht da',
+    (tester) async {
+      final bed = ShareLinkTestBed(online: false);
+      await openShareSheet(tester, bed);
+
+      expect(_createButton(tester).onPressed, isNull);
+      expect(find.text(ShareLinkTexts.offline), findsOneWidget);
+      await tapCreate(tester);
+      expect(bed.repository.drafts, isEmpty);
+      expect(bed.syncCalls, 0);
+    },
+  );
+
+  testWidgets('nach dem Sync offene Änderungen fehlen im Link', (tester) async {
+    final bed = ShareLinkTestBed(pending: 2);
+    await openShareSheet(tester, bed);
+    expect(bed.syncCalls, 1);
+    expect(find.text(ShareLinkTexts.pending), findsOneWidget);
+
+    // Ist danach alles gesendet, verschwindet der Hinweis.
+    bed.status.value = const SyncStatus();
+    await tester.pumpAndSettle();
+    expect(find.text(ShareLinkTexts.pending), findsNothing);
+  });
+
+  testWidgets('ohne offene Änderungen kein Hinweis', (tester) async {
+    final bed = ShareLinkTestBed();
+    await openShareSheet(tester, bed);
+    expect(find.text(ShareLinkTexts.pending), findsNothing);
+  });
+
+  group('Fehler', () {
+    Future<void> expectFailure(
+      WidgetTester tester,
+      ShareLinkFailure failure,
+      String message, {
+      bool day = false,
+    }) async {
+      final bed = ShareLinkTestBed();
+      bed.repository.createFailure = failure;
+      await openShareSheet(tester, bed, day: day);
+      await tapCreate(tester);
+
+      expect(find.byKey(const ValueKey('share-link-error')), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      // Das Sheet bleibt im Formular; ein neuer Versuch ist möglich.
+      expect(_createButton(tester).onPressed, isNotNull);
+      expect(find.text('Teilen …'), findsNothing);
+    }
+
+    testWidgets('Training noch nicht beim Server (404)', (tester) async {
+      await expectFailure(
+        tester,
+        ShareLinkFailure.notFound,
+        'Das Training ist noch nicht beim Server. Bitte gleich noch einmal '
+        'versuchen.',
+      );
+    });
+
+    testWidgets('Tag noch nicht beim Server (404)', (tester) async {
+      await expectFailure(
+        tester,
+        ShareLinkFailure.notFound,
+        'Der Tag ist noch nicht beim Server. Bitte gleich noch einmal '
+        'versuchen.',
+        day: true,
+      );
+    });
+
+    testWidgets('Obergrenze erreicht (409)', (tester) async {
+      await expectFailure(
+        tester,
+        ShareLinkFailure.limitReached,
+        'Du hast 50 aktive Links. Beende einen unter Mehr › Geteilte Links.',
+      );
+    });
+
+    testWidgets('zu viele Anfragen (429)', (tester) async {
+      await expectFailure(
+        tester,
+        ShareLinkFailure.rateLimited,
+        'Gerade zu viele Links erstellt. Bitte später noch einmal.',
+      );
+    });
+
+    testWidgets('Netzfehler gilt als offline', (tester) async {
+      await expectFailure(
+        tester,
+        ShareLinkFailure.offline,
+        ShareLinkTexts.offline,
+      );
+    });
+
+    testWidgets('sonstige Fehler', (tester) async {
+      await expectFailure(
+        tester,
+        ShareLinkFailure.failed,
+        ShareLinkTexts.failed,
+      );
+    });
+  });
+
+  testWidgets('Laden: Aktivitätsanzeige, kein zweiter Link, nicht schließbar', (
+    tester,
+  ) async {
+    final bed = ShareLinkTestBed();
+    final gate = Completer<void>();
+    bed.repository.createGate = gate;
+    await openShareSheet(tester, bed);
+    await tester.ensureVisible(_create());
+    await tester.pumpAndSettle();
+
+    await tester.tap(_create());
+    await tester.tap(_create(), warnIfMissed: false);
+    await tester.pump();
+    expect(bed.repository.drafts, hasLength(1));
+    expect(_createButton(tester).isLoading, isTrue);
+    expect(
+      find.descendant(
+        of: _create(),
+        matching: find.byType(CupertinoActivityIndicator),
+      ),
+      findsOneWidget,
+    );
+
+    // Wischen nach unten und Tippen auf den Hintergrund schließen nicht.
+    await tester.fling(
+      find.byType(GainerSheetHeader),
+      const Offset(0, 500),
+      2000,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tapAt(const Offset(195, 20));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    expect(find.byType(ShareLinkSheet), findsOneWidget);
+    final close = tester.widget<GainerToolbarButton>(
+      find.byKey(const ValueKey('share-link-close')),
+    );
+    expect(close.onPressed, isNull);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(bed.repository.drafts, hasLength(1));
+    expect(find.text('Teilen …'), findsOneWidget);
+
+    // Danach schließt Wischen das Sheet wieder.
+    await tester.fling(
+      find.byType(GainerSheetHeader),
+      const Offset(0, 500),
+      2000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ShareLinkSheet), findsNothing);
+  });
+
+  group('große Schrift', () {
+    for (final scale in [1.3, 1.5, 2.0]) {
+      testWidgets('$scale: Formular und Ergebnis ohne Überlauf', (
+        tester,
+      ) async {
+        final bed = ShareLinkTestBed(pending: 1);
+        bed.repository.createFailure = ShareLinkFailure.limitReached;
+        await openShareSheet(tester, bed, day: true, textScale: scale);
+        await tapCreate(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.text(ShareLinkTexts.limitReached), findsOneWidget);
+        // Lange Texte brechen um statt zu kürzen.
+        final note = tester.widget<Text>(find.text(ShareLinkTexts.publicNote));
+        expect(note.maxLines, isNull);
+        expect(note.overflow, isNot(TextOverflow.ellipsis));
+
+        bed.repository.createFailure = null;
+        await tapCreate(tester);
+        expect(find.text('Seite ansehen'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}

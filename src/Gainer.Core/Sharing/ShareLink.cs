@@ -1,0 +1,230 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+using Gainer.Core.Security;
+
+namespace Gainer.Core.Sharing;
+
+/// <summary>What a share link shows.</summary>
+public enum ShareLinkKind
+{
+    /// <summary>One completed strength workout.</summary>
+    Workout,
+
+    /// <summary>One local day with workouts, nutrition, water, caffeine and activity.</summary>
+    Day,
+}
+
+/// <summary>
+/// A read-only snapshot the owner published on purpose under <c>/s/&lt;token&gt;</c>. Only the SHA-256 of the token is
+/// stored; the snapshot holds exactly what the page shows. Revoking deletes the row.
+/// </summary>
+public sealed class ShareLink : UserOwnedEntity
+{
+    public Guid Id { get; init; }
+    public byte[] TokenHash { get; init; } = [];
+    public ShareLinkKind Kind { get; init; }
+    public Guid? WorkoutId { get; init; }
+    public DateOnly? LocalDate { get; init; }
+    public string Title { get; init; } = string.Empty;
+    public bool IncludeNotes { get; init; }
+    public bool IncludeBodyWeight { get; init; }
+    public bool IncludeMeals { get; init; }
+    public string? DisplayName { get; init; }
+    public string Snapshot { get; init; } = "{}";
+    public DateTime CreatedAtUtc { get; init; }
+    public DateTime? ExpiresAtUtc { get; init; }
+}
+
+/// <summary>The workout or the day a link shows; exactly one of the references fits the kind.</summary>
+public sealed record ShareLinkTarget(ShareLinkKind Kind, Guid? WorkoutId, DateOnly? LocalDate);
+
+/// <summary>The content switches of a link. A day without meals shows no foods and no meal names.</summary>
+public sealed record ShareLinkInclude(bool Notes, bool BodyWeight, bool Meals);
+
+/// <summary>A request to share, as the app or the assistant sends it; <see cref="ShareLinkRules.Validate" /> checks it.</summary>
+public sealed record ShareLinkRequest(
+    ShareLinkKind Kind,
+    Guid? WorkoutId,
+    DateOnly? LocalDate,
+    int? ExpiresInDays,
+    ShareLinkInclude Include,
+    string? DisplayName);
+
+/// <summary>A validated request: the meals switch is off for workouts and the display name is normalized.</summary>
+public sealed record ValidShareLinkRequest(
+    ShareLinkTarget Target,
+    ShareLinkInclude Include,
+    int? ExpiresInDays,
+    string? DisplayName);
+
+/// <summary>A link ready to store with its rendered title and serialized snapshot.</summary>
+public sealed record ShareLinkDraft(ValidShareLinkRequest Request, string Title, string Snapshot);
+
+/// <summary>A stored link; <see cref="Token" /> leaves the server only in this answer.</summary>
+public sealed record CreatedShareLink(Guid Id, string Token, string Title, DateTime? ExpiresAtUtc);
+
+/// <summary>One active link of the user, without token, hash and snapshot.</summary>
+public sealed record ShareLinkSummary(
+    Guid Id,
+    ShareLinkTarget Target,
+    string Title,
+    ShareLinkInclude Include,
+    string? DisplayName,
+    DateTime CreatedAtUtc,
+    DateTime? ExpiresAtUtc);
+
+/// <summary>What the public page renders: the stored snapshot and the link's own footer values.</summary>
+public sealed record SharedPage(string Snapshot, string? DisplayName, DateTime CreatedAtUtc, DateTime? ExpiresAtUtc);
+
+/// <summary>Links of the session's user; the user always comes from the session.</summary>
+public interface IShareLinkStore
+{
+    /// <summary>
+    /// Stores the link with a new token. Throws <see cref="ShareLinkException" /> with
+    /// <see cref="ShareLinkException.LimitReached" /> when the account already has <see cref="ShareLinkRules.MaxActiveLinks" />.
+    /// </summary>
+    Task<CreatedShareLink> CreateAsync(ShareLinkDraft draft, CancellationToken cancellationToken = default);
+
+    /// <summary>Active links, newest first.</summary>
+    Task<IReadOnlyList<ShareLinkSummary>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>One active link of the user; null for unknown, foreign or expired ids.</summary>
+    Task<ShareLinkSummary?> FindAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes the link with its snapshot; false for unknown or foreign ids.</summary>
+    Task<bool> RevokeAsync(Guid id, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// The anonymous lookup of the public page. It ignores the user filter on purpose and returns only links that are
+/// well-formed, known, not expired and of an active account.
+/// </summary>
+public interface ISharedPageLookup
+{
+    Task<SharedPage?> FindAsync(string? token, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Deletes expired links of all accounts.</summary>
+public interface IShareLinkRetention
+{
+    /// <summary>Returns the number of deleted links.</summary>
+    Task<int> RemoveExpiredAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>Business failure of share links with a stable code.</summary>
+public sealed class ShareLinkException(string code, string message) : Exception(message)
+{
+    public const string Invalid = "share_link_invalid";
+    public const string TooLarge = "share_link_too_large";
+    public const string NotFound = "share_link_not_found";
+    public const string LimitReached = "share_link_limit_reached";
+
+    public string Code { get; } = code;
+}
+
+/// <summary>Limits, token format, expiry and wire names of share links.</summary>
+public static class ShareLinkRules
+{
+    public const int MaxActiveLinks = 50;
+    public const int MaxTitleLength = 120;
+    public const int MaxDisplayNameLength = 40;
+    public const int MaxSnapshotBytes = 256 * 1024;
+    public const int TokenLength = 22;
+    public const int SchemaVersion = 1;
+
+    /// <summary>Link creations per account and hour, for app and assistant together.</summary>
+    public const int CreatePermitsPerHour = 30;
+
+    /// <summary>Page calls per IP and minute under <c>/s/</c>.</summary>
+    public const int PagePermitsPerMinute = 60;
+
+    private const int TokenBytes = 16;
+
+    /// <summary>A new token: 128 random bits as 22 Base64Url characters.</summary>
+    public static string NewToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenBytes));
+
+    /// <summary>The stored form of a token.</summary>
+    public static byte[] HashToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
+
+    /// <summary>True for exactly 22 characters of <c>A-Z</c>, <c>a-z</c>, <c>0-9</c>, <c>_</c> and <c>-</c>.</summary>
+    public static bool IsWellFormedToken(string? token) =>
+        token is { Length: TokenLength } && token.All(character =>
+            char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
+
+    /// <summary>The path of the public page for a token.</summary>
+    public static string PathOf(string token) => "/s/" + token;
+
+    public static string ToWire(ShareLinkKind kind) => kind == ShareLinkKind.Workout ? "workout" : "day";
+
+    public static bool TryParseKind(string? value, out ShareLinkKind kind)
+    {
+        switch (value?.Trim().ToLowerInvariant())
+        {
+            case "workout":
+                kind = ShareLinkKind.Workout;
+                return true;
+            case "day":
+                kind = ShareLinkKind.Day;
+                return true;
+            default:
+                kind = default;
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Checks reference, expiry and display name. A workout needs only its id, a day only its date; the meals switch
+    /// is stored as false for workouts.
+    /// </summary>
+    public static ValidShareLinkRequest Validate(ShareLinkRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ShareLinkTarget target = request.Kind switch
+        {
+            ShareLinkKind.Workout when request.WorkoutId is { } id && id != Guid.Empty && request.LocalDate is null =>
+                new ShareLinkTarget(ShareLinkKind.Workout, id, null),
+            ShareLinkKind.Day when request.LocalDate is { } date && request.WorkoutId is null =>
+                new ShareLinkTarget(ShareLinkKind.Day, null, date),
+            _ => throw new ShareLinkException(
+                ShareLinkException.Invalid, "A workout link needs only workoutId, a day link needs only localDate."),
+        };
+        if (request.ExpiresInDays is not (null or 7 or 30))
+        {
+            throw new ShareLinkException(ShareLinkException.Invalid, "expiresInDays must be 7, 30 or null.");
+        }
+
+        ShareLinkInclude include = target.Kind == ShareLinkKind.Workout
+            ? request.Include with { Meals = false }
+            : request.Include;
+        return new ValidShareLinkRequest(target, include, request.ExpiresInDays, DisplayName(request.DisplayName));
+    }
+
+    /// <summary>Trimmed, control characters as spaces, empty as null; longer than 40 characters is invalid.</summary>
+    public static string? DisplayName(string? value)
+    {
+        string normalized = new string((value ?? string.Empty)
+            .Select(character => char.IsControl(character) ? ' ' : character)
+            .ToArray()).Trim();
+        if (normalized.Length == 0)
+        {
+            return null;
+        }
+
+        return normalized.Length <= MaxDisplayNameLength
+            ? normalized
+            : throw new ShareLinkException(
+                ShareLinkException.Invalid, $"The display name may have at most {MaxDisplayNameLength} characters.");
+    }
+
+    /// <summary>The expiry of a link created at <paramref name="nowUtc" />; null keeps it until revoked.</summary>
+    public static DateTime? ExpiresAt(DateTime nowUtc, int? expiresInDays) =>
+        expiresInDays is { } days ? nowUtc.AddDays(days) : null;
+
+    /// <summary>The title cut to <see cref="MaxTitleLength" /> characters with an ellipsis.</summary>
+    public static string ClipTitle(string title)
+    {
+        string trimmed = title.Trim();
+        return trimmed.Length <= MaxTitleLength ? trimmed : trimmed[..(MaxTitleLength - 1)].TrimEnd() + "…";
+    }
+}
