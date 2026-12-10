@@ -27,7 +27,7 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         "lower top weight), FailureOnMostSets (in each of the last 2 sessions at least 2 working sets have an RIR " +
         "and more than half of them RIR 0), VolumeAndStrengthDrop (last session at least 20 % less volume and 5 % " +
         "less e1RM than the mean of up to 3 sessions before). Recommendation for the next session from the last " +
-        "session: Deload (90 % of the logged weight rounded to the nearest step, WeightChangePercent gives the real " +
+        "session: Deload (90 % of the logged weight rounded down to a multiple of the step, WeightChangePercent gives the real " +
         "change) on any fatigue signal or Regressing; " +
         "ChangeStimulus when Stagnating with at least 4 sessions since the best e1RM; otherwise double progression " +
         "in a repetition range chosen by the best top set (up to 5 reps: 3-5, up to 12: 6-12, above: 13-20): all " +
@@ -35,7 +35,11 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         "logged working weights in the period, at most 2.5 kg, default 2.5 kg) for strength and weighted bodyweight " +
         "exercises, " +
         "ChangeStimulus for bodyweight-only and assisted ones; a top set below the range -> KeepWeight; otherwise " +
-        "IncreaseReps by one. Weights in recommendations are the logged weights (added or assistance weight); " +
+        "IncreaseReps by one. Sleep brake, a conservative Gainer heuristic and not a research threshold: when the " +
+        "check-in of today (Europe/Berlin; it holds the night before) has 360 minutes of sleep or less, IncreaseWeight " +
+        "becomes KeepWeight with the last top set's logged weight and repetitions and SleepMinutes gives the sleep; " +
+        "without a check-in or sleep value today there is no brake. AlgorithmVersion names the rules " +
+        "(training-analysis-v2). Weights in recommendations are the logged weights (added or assistance weight); " +
         "Text is the German reason the app shows. ChangeStimulus recommendations list up to 3 Alternatives ranked " +
         "as in get_exercise_alternatives. Causes (only for Stagnating and Regressing): the period is split at day " +
         "count / 2 (rounded down); MuscleVolumeDecreased / MuscleVolumeIncreased when the weekly working sets of a " +
@@ -63,6 +67,7 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         TrainingAnalysisSnapshot snapshot = await analysis.AnalysisAsync(
             parsed, McpDates.Today(timeProvider), McpDates.TimeZone, cancellationToken);
         return new TrainingAnalysisResult(
+            snapshot.AlgorithmVersion,
             parsed,
             snapshot.Start,
             snapshot.Today,
@@ -128,7 +133,10 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
             Round(item.Recommendation.WeightStepKg),
             item.Recommendation.WeightChangePercent,
             item.Recommendation.Text,
-            item.Recommendation.Alternatives.Select(GainerExerciseTools.ToResult).ToList()),
+            item.Recommendation.Alternatives.Select(GainerExerciseTools.ToResult).ToList())
+        {
+            SleepMinutes = item.Recommendation.SleepMinutes,
+        },
         !includeSessions ? null : item.Sessions
             .Select(session => new AnalysisSessionResult(
                 session.WorkoutId,
@@ -164,6 +172,7 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
 }
 
 public sealed record TrainingAnalysisResult(
+    string AlgorithmVersion,
     TrendPeriod Period,
     DateOnly From,
     DateOnly Through,
@@ -230,7 +239,11 @@ public sealed record RecommendationResult(
     decimal? WeightStepKg,
     decimal? WeightChangePercent,
     string Text,
-    IReadOnlyList<ExerciseAlternativeResult> Alternatives);
+    IReadOnlyList<ExerciseAlternativeResult> Alternatives)
+{
+    /// <summary>Minutes of sleep last night when the sleep brake turned IncreaseWeight into KeepWeight; else null.</summary>
+    public int? SleepMinutes { get; init; }
+}
 
 public sealed record AnalysisSessionResult(
     Guid WorkoutId,

@@ -31,6 +31,8 @@ The 72 h figure is a derivation; the studies measured small groups of young trai
 | One night without sleep cut muscle protein synthesis after a meal by 18 %, raised cortisol 21 %, lowered testosterone 24 % (13 adults) | Limited | Lamon et al. 2021, Physiol Rep, https://doi.org/10.14814/phy2.14660 |
 | Five nights of 4 h in bed lowered myofibrillar protein synthesis to 1.24 %/day vs 1.53 %/day with 8 h; three HIIT sessions kept it at 1.61 %/day | Limited | Saner et al. 2020, J Physiol, https://doi.org/10.1113/JP278828 |
 
+Gainer's sleep brake uses the ≤6 h definition of Craven et al. 2022 as a conservative heuristic: one night of 6 h or less in today's check-in holds an increase of the weight (`KeepWeight`, `SleepMinutes`). It is an app rule, not a validated threshold; Knowles et al. 2018 found little strength loss after a single night.
+
 Rules (Derivation):
 
 - After one short night: train, but expect no records. Keep the session, ideally in the morning, and cut top sets or volume rather than skipping.

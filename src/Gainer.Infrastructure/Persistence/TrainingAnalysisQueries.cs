@@ -96,7 +96,12 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         List<TrainingWorkoutInput> workouts = await context.FinishedWorkoutsAsync(
             LocalDays.StartOfDayUtc(start, timeZone), null, null, cancellationToken);
         Dictionary<Guid, ExerciseFactorInput> factors = await context.ExerciseFactorsAsync(workouts, userId, cancellationToken);
-        return new AnalysisInputs(workouts, checkIns, factors, timeZone, period, today);
+        // The check-in of a day holds the night before it; the sleep brake reads the analysis day.
+        int? sleepMinutes = await context.DailyCheckIns.AsNoTracking()
+            .Where(item => item.LocalDate == today)
+            .Select(item => item.SleepMinutes)
+            .FirstOrDefaultAsync(cancellationToken);
+        return new AnalysisInputs(workouts, checkIns, factors, new AnalysisDay(timeZone, period, today, sleepMinutes));
     }
 
     /// <summary>Base catalog and the user's own exercises, archived ones included as in the app.</summary>
@@ -132,16 +137,17 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
             .ToList();
     }
 
+    private sealed record AnalysisDay(TimeZoneInfo TimeZone, TrendPeriod Period, DateOnly Today, int? SleepMinutes);
+
     private sealed record AnalysisInputs(
         List<TrainingWorkoutInput> Workouts,
         CheckInWeight[] CheckIns,
         Dictionary<Guid, ExerciseFactorInput> Factors,
-        TimeZoneInfo TimeZone,
-        TrendPeriod Period,
-        DateOnly Today)
+        AnalysisDay Day)
     {
-        public TrainingAnalysisSnapshot Compute(ExerciseCatalogIndex catalog) =>
-            TrainingAnalysis.Compute(Workouts, CheckIns, Factors, TimeZone, Period, Today, catalog);
+        public TrainingAnalysisSnapshot Compute(ExerciseCatalogIndex catalog) => TrainingAnalysis.WithSleepBrake(
+            TrainingAnalysis.Compute(Workouts, CheckIns, Factors, Day.TimeZone, Day.Period, Day.Today, catalog),
+            Day.SleepMinutes);
     }
 
     public async Task<TrainingHeatmapSnapshot> HeatmapAsync(

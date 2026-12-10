@@ -64,7 +64,10 @@ public sealed record FatigueSignal(
     decimal? VolumeChangePercent = null,
     decimal? EstimatedOneRepMaxChangePercent = null);
 
-/// <summary>Rule-based suggestion for the next session; weights are the logged weights (added or assistance weight).</summary>
+/// <summary>
+/// Rule-based suggestion for the next session; weights are the logged weights (added or assistance weight).
+/// <paramref name="SleepMinutes"/>: set when the sleep brake turned an increase into <see cref="RecommendationKind.KeepWeight"/>.
+/// </summary>
 public sealed record TrainingRecommendation(
     RecommendationKind Kind,
     decimal? SuggestedWeightKg = null,
@@ -73,7 +76,8 @@ public sealed record TrainingRecommendation(
     int? RepetitionRangeHigh = null,
     decimal? WeightStepKg = null,
     int SessionsSinceBest = 0,
-    decimal? WeightChangePercent = null)
+    decimal? WeightChangePercent = null,
+    int? SleepMinutes = null)
 {
     /// <summary>Short German reason with the numbers, worded as in the app.</summary>
     public string Text => TrainingAnalysis.RecommendationText(this);
@@ -129,7 +133,11 @@ public sealed record TrainingAnalysisSnapshot(
     DateOnly Start,
     DateOnly Today,
     IReadOnlyList<ExerciseAnalysis> Exercises,
-    TrainingAnalysisOverall Overall);
+    TrainingAnalysisOverall Overall)
+{
+    /// <summary>Version of the rules; the app reports the same.</summary>
+    public string AlgorithmVersion { get; init; } = InsightAlgorithmVersions.TrainingAnalysis;
+}
 
 /// <summary>
 /// Port of the app's training analysis (<c>TrainingAnalysis.compute</c> in training_analysis.dart); the rules are
@@ -188,6 +196,35 @@ public static class TrainingAnalysis
         TrainingAnalysisOverall overall = Overall.Of(analyses, start, today);
         if (catalog is not null) analyses = Link(analyses, overall, catalog, start, today);
         return new TrainingAnalysisSnapshot(period, start, today, analyses, overall);
+    }
+
+    /// <summary>
+    /// Sleep brake, a conservative Gainer heuristic: with at most 360 minutes of sleep in the check-in of the
+    /// analysis day, an increase of the weight becomes <see cref="RecommendationKind.KeepWeight"/> with the last top
+    /// set's logged weight and repetitions. Without a sleep value nothing changes; missing is not zero.
+    /// </summary>
+    public static TrainingAnalysisSnapshot WithSleepBrake(TrainingAnalysisSnapshot analysis, int? sleepMinutes)
+    {
+        ArgumentNullException.ThrowIfNull(analysis);
+        const int shortNightMinutes = 360;
+        if (sleepMinutes is not { } minutes || minutes > shortNightMinutes) return analysis;
+        return analysis with
+        {
+            Exercises = analysis.Exercises
+                .Select(item => item.Recommendation.Kind == RecommendationKind.IncreaseWeight
+                    ? item with
+                    {
+                        Recommendation = item.Recommendation with
+                        {
+                            Kind = RecommendationKind.KeepWeight,
+                            SuggestedWeightKg = item.Sessions[^1].TopLoggedWeightKg,
+                            SuggestedRepetitions = item.Sessions[^1].TopSetMinRepetitions,
+                            SleepMinutes = minutes,
+                        },
+                    }
+                    : item)
+                .ToArray(),
+        };
     }
 
     /// <summary>Adds causes and, for ChangeStimulus, alternatives from the catalog.</summary>
@@ -250,6 +287,8 @@ public static class TrainingAnalysis
             RecommendationKind.IncreaseReps => weight is null
                 ? $"Im Bereich {range}: auf {recommendation.SuggestedRepetitions} Wdh. je Satz steigern."
                 : $"Im Bereich {range}: {weight} halten und auf {recommendation.SuggestedRepetitions} Wdh. je Satz steigern.",
+            RecommendationKind.KeepWeight when recommendation.SleepMinutes is { } sleep =>
+                $"Gewicht halten: letzte Nacht {SleepDuration(sleep)} Schlaf (6 h oder weniger).",
             RecommendationKind.KeepWeight =>
                 $"Unter {recommendation.RepetitionRangeLow} Wdh. im Bereich {range}: {weight ?? "Belastung"} halten, " +
                 $"bis alle Sätze {recommendation.SuggestedRepetitions} Wdh. schaffen.",
@@ -261,6 +300,15 @@ public static class TrainingAnalysis
                 ? $"Seit {recommendation.SessionsSinceBest} Trainings kein neuer Bestwert: Wiederholungsbereich oder Übungsvariante wechseln."
                 : $"Oberes Ende von {range} erreicht: schwerere Variante wählen oder Unterstützung verringern.",
         };
+    }
+
+    /// <summary>"5 h 40 min", full hours "6 h", under an hour "45 min".</summary>
+    public static string SleepDuration(int minutes)
+    {
+        int hours = minutes / 60;
+        int rest = minutes % 60;
+        if (hours == 0) return $"{rest} min";
+        return rest == 0 ? $"{hours} h" : $"{hours} h {rest} min";
     }
 
     /// <summary>Up to two decimals with German comma and thousands dot, e.g. "1.002,5".</summary>
@@ -550,11 +598,11 @@ public static class TrainingAnalysis
             return new TrainingRecommendation(kind, weight, target, low, high, step, sinceBest);
         }
 
-        /// <summary>90 % of the logged weight rounded to the nearest step (half up); null without a positive result.</summary>
+        /// <summary>90 % of the logged weight rounded down to a multiple of the step; null without a positive result.</summary>
         private static decimal? DeloadWeight(decimal? logged, long stepCents)
         {
             if (logged is not { } weight) return null;
-            long target = (Cents(weight) * 9 * 2 + 10 * stepCents) / (20 * stepCents) * stepCents;
+            long target = Cents(weight) * 9 / (10 * stepCents) * stepCents;
             return target > 0 ? target / 100m : null;
         }
     }

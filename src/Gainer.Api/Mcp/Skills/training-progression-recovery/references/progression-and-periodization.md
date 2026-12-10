@@ -27,7 +27,7 @@ Derivation from ACSM 2009 and Plotkin 2022; no trial tests double progression as
 | Smallest jump too big (e.g. 2 kg → 10 % on a light dumbbell) | Add reps, a set, or slower increases in range |
 | RIR much lower than planned on every set (grinding, form breaks) | Keep or reduce load; check sleep and fatigue first |
 
-Gainer's own recommendation follows the same pattern: `IncreaseWeight` when all top sets reach the top of the range, `IncreaseReps` inside the range, `KeepWeight` below it. Gainer picks the range from the best top set (3–5, 6–12 or 13–20) and the step from the weights the user logs (at most 2.5 kg). These are app rules, not research thresholds. Present Gainer's recommendation first.
+Gainer's own recommendation follows the same pattern: `IncreaseWeight` when all top sets reach the top of the range, `IncreaseReps` inside the range, `KeepWeight` below it. Gainer picks the range from the best top set (3–5, 6–12 or 13–20) and the step from the weights the user logs (at most 2.5 kg). With 6 h of sleep or less in today's check-in Gainer turns `IncreaseWeight` into `KeepWeight` (field `SleepMinutes`), and a deload is rounded down to the step; the rules carry the version `training-analysis-v2`. These are app rules, not research thresholds. Present Gainer's recommendation first.
 
 ## 3. Effort: how close to failure
 
