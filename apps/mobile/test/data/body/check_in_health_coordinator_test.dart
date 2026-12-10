@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 
 import '../../support/fake_health_platform.dart';
@@ -37,6 +38,7 @@ CheckInHealthCoordinator _coordinator(
   List<Object>? errors,
 }) => CheckInHealthCoordinator(
   platform: platform,
+  authorization: HealthAuthorization(platform: platform),
   accountId: _account,
   clock: () => now,
   onError: (error) => errors?.add(error),
@@ -121,7 +123,7 @@ void main() {
         );
       final snapshot = await _coordinator(platform, now).load('2026-10-18');
 
-      expect(platform.checkInAuthorizations, 1);
+      expect(platform.healthAuthorizationRequests, 1);
       expect(snapshot.weightKg, 81.4);
       expect(snapshot.weightChecked, isTrue);
       expect(snapshot.hasForeignWeight, isTrue);
@@ -133,6 +135,18 @@ void main() {
         platform.sleepReads.single.from,
         DateTime(2026, 10, 17, 18).toUtc(),
       );
+    });
+
+    test('ein Datumswechsel im Formular fragt nicht erneut', () async {
+      final platform = FakeHealthPlatform()..steps = 100;
+      final coordinator = _coordinator(platform, now);
+
+      await coordinator.load('2026-10-18');
+      await coordinator.load('2026-10-17');
+      await coordinator.readSteps('2026-10-18');
+
+      expect(platform.healthAuthorizationRequests, 1);
+      expect(platform.stepReads, hasLength(3));
     });
 
     test('liefert jüngstes Körperfett und fettfreie Masse des Tages', () async {
@@ -232,7 +246,7 @@ void main() {
     test('verweigerte oder fehlerhafte Berechtigung wirft nicht', () async {
       final errors = <Object>[];
       final platform = FakeHealthPlatform()
-        ..checkInAuthorizationError = StateError('denied')
+        ..healthAuthorizationError = StateError('denied')
         ..steps = 100;
       final snapshot = await _coordinator(
         platform,
@@ -249,7 +263,7 @@ void main() {
       final platform = FakeHealthPlatform()..available = false;
       final snapshot = await _coordinator(platform, now).load('2026-10-18');
       expect(snapshot.weightKg, isNull);
-      expect(platform.checkInAuthorizations, 0);
+      expect(platform.healthAuthorizationRequests, 0);
     });
 
     test('Lesefehler lassen den Snapshot ungeprüft', () async {

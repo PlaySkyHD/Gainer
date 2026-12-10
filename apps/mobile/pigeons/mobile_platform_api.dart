@@ -459,11 +459,17 @@ abstract class MobilePlatformApi {
   @async
   bool isHealthDataAvailable();
 
-  /// Completes when the system authorization sheet has been handled.
-  /// The result does not indicate read permission; HealthKit intentionally
-  /// hides read authorization, so an empty query remains an empty result.
+  /// Die einzige Health-Anfrage der App: ein Systemdialog für alle Typen,
+  /// die die iPhone-App liest und schreibt (`GainerHealthTypes.swift`). Nur
+  /// nach einer Nutzeraktion. Das Ergebnis meldet das Ende des Dialogs, nicht
+  /// ob Lesen erlaubt wurde; HealthKit verrät das nicht.
   @async
-  PlatformAuthorizationRequestResult requestBodyMassReadAuthorization();
+  PlatformAuthorizationRequestResult requestHealthAuthorization();
+
+  /// Ob [requestHealthAuthorization] noch etwas fragen würde; zeigt nie einen
+  /// Dialog. Ohne Apple Health `false`.
+  @async
+  bool healthAuthorizationPending();
 
   @async
   List<PlatformBodyMassSample> readBodyMassSamples(
@@ -484,12 +490,6 @@ abstract class MobilePlatformApi {
     int fromUtcEpochMilliseconds,
     int toUtcEpochMilliseconds,
   );
-
-  /// Fragt Lesen (Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf) und
-  /// Schreiben (Gewicht, Körperfett, fettfreie Masse, Schlaf)
-  /// für den Check-in in einem Systemdialog an.
-  @async
-  PlatformAuthorizationRequestResult requestCheckInAuthorization();
 
   /// Tagessumme der Schritte; null ohne Daten.
   @async
@@ -531,9 +531,6 @@ abstract class MobilePlatformApi {
     int wakeUtcEpochMilliseconds,
     String syncIdentifier,
   );
-
-  @async
-  PlatformAuthorizationRequestResult requestWorkoutWriteAuthorization();
 
   @async
   PlatformWorkoutExportResult exportCompletedWorkout(
@@ -636,18 +633,15 @@ abstract class MobilePlatformApi {
   void stopCardioMonitoring(String sessionId);
 
   @async
-  PlatformAuthorizationRequestResult requestCardioWriteAuthorization();
-
-  @async
   PlatformWorkoutExportResult exportCardioSession(PlatformCardioExport export);
 
   /// Status des Workout-Schreibrechts; zeigt nie einen Dialog.
   @async
   PlatformWorkoutWriteAccess workoutWriteAccess();
 
-  /// Ob der Dialog für Workout, Puls, Distanz und Energie noch etwas zu
-  /// fragen hätte, etwa Puls bei schon erlaubtem Workout; zeigt nie einen
-  /// Dialog.
+  /// Ob für den Cardio-Export (Workout, Puls, Distanz, Energie) noch ein
+  /// Schreibrecht unbestimmt ist, etwa Puls bei schon erlaubtem Workout; zeigt
+  /// nie einen Dialog.
   @async
   bool workoutSyncAuthorizationPending();
 
@@ -715,9 +709,6 @@ abstract class MobilePlatformApi {
   /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
   @async
   List<PlatformWatchCommand> takeWatchCommands();
-
-  @async
-  PlatformAuthorizationRequestResult requestHeartRateVariabilityAuthorization();
 
   /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
   @async

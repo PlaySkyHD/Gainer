@@ -16,7 +16,6 @@ class FakeWatchPlatform implements WatchPlatform {
   final queued = <WatchCommand>[];
   final _available = StreamController<void>.broadcast();
   bool startResult = true;
-  var authorizations = 0;
   HeartRateVariabilityReading? hrv;
   DateTime? hrvSince;
 
@@ -52,10 +51,6 @@ class FakeWatchPlatform implements WatchPlatform {
 
   @override
   Stream<void> get commandsAvailable => _available.stream;
-
-  @override
-  Future<void> requestHeartRateVariabilityAuthorization() async =>
-      authorizations++;
 
   @override
   Future<HeartRateVariabilityReading?> readLatestHeartRateVariability({

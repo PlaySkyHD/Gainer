@@ -450,28 +450,6 @@ class HealthActivityApi {
 
   final String pigeonVar_messageChannelSuffix;
 
-  /// Fragt nur Lesen an (Schritte, aktive Energie, Puls, Workouts, Distanz
-  /// Gehen/Laufen und Rad). HealthKit zeigt den Dialog nur für noch nicht
-  /// entschiedene Typen. Das Ergebnis verrät keine Lese-Berechtigung; false,
-  /// wenn Apple Health auf dem Gerät fehlt.
-  Future<bool> requestActivityImportAuthorization() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.gainer_mobile.HealthActivityApi.requestActivityImportAuthorization$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
-    return pigeonVar_replyValue! as bool;
-  }
-
   /// Tagessummen (Schritte, aktive Energie) je lokalem Tag von
   /// [fromUtcEpochMilliseconds] bis höchstens jetzt. [timeZoneId] ist eine
   /// IANA-Kennung; null oder unbekannt nutzt die Gerätezeitzone.

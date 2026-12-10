@@ -8,11 +8,11 @@ import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/health/health_workout_auto_exporter.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
-import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 
@@ -22,18 +22,10 @@ const _accountId = '00000000-0000-4000-8000-000000000001';
 String _id(int value) =>
     '00000000-0000-4000-8000-${value.toString().padLeft(12, '0')}';
 
-/// Krafttraining-Export: zählt Exporte und Anfragen, kann scheitern.
+/// Krafttraining-Export: zählt Exporte, kann scheitern.
 class _WorkoutHealth extends FakeHealthPlatform {
   final exports = <CompletedWorkoutHealthExport>[];
-  var writeRequests = 0;
   Object? exportError;
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestWorkoutWriteAuthorization() async {
-    writeRequests++;
-    return PlatformAuthorizationRequestResult.requestCompleted;
-  }
 
   @override
   Future<WorkoutExportReceipt> exportCompletedWorkout(
@@ -49,17 +41,13 @@ class _WorkoutHealth extends FakeHealthPlatform {
   }
 }
 
-/// Cardio-Export: zählt Exporte und Anfragen, kann scheitern.
+/// Cardio-Export: zählt Exporte, kann scheitern.
 class _CardioHealth implements CardioHealthPlatform {
   final exports = <CardioHealthExport>[];
-  var writeRequests = 0;
   Object? exportError;
 
   /// Läuft bei jedem Export, etwa um den Rechtestand festzuhalten.
   void Function()? onExport;
-
-  @override
-  Future<void> requestWriteAuthorization() async => writeRequests++;
 
   @override
   Future<WorkoutExportReceipt> exportCardioSession(
@@ -76,8 +64,11 @@ class _CardioHealth implements CardioHealthPlatform {
   }
 }
 
-/// Schreibrecht, Anfrage und Löschen. Eine Anfrage entscheidet das Recht.
-class _SyncPlatform implements HealthWorkoutSyncPlatform {
+/// Schreibrecht, gemeinsame Health-Anfrage und Löschen. Eine Anfrage
+/// entscheidet das Recht; offen ist sie hier genau dann, wenn ein
+/// Cardio-Recht offen ist.
+class _SyncPlatform
+    implements HealthWorkoutSyncPlatform, HealthAuthorizationPlatform {
   var access = HealthWorkoutWriteAccess.authorized;
 
   /// Puls, Distanz oder Energie noch unbestimmt, obwohl das Workout schon
@@ -100,7 +91,14 @@ class _SyncPlatform implements HealthWorkoutSyncPlatform {
       access == HealthWorkoutWriteAccess.notDetermined || samplesUndetermined;
 
   @override
-  Future<void> requestWorkoutSyncAuthorization() async {
+  Future<bool> isAvailable() async => true;
+
+  @override
+  Future<bool> healthAuthorizationPending() =>
+      workoutSyncAuthorizationPending();
+
+  @override
+  Future<void> requestHealthAuthorization() async {
     requests++;
     await requestGate?.future;
     if (access == HealthWorkoutWriteAccess.notDetermined) {
@@ -151,6 +149,7 @@ void main() {
   late _Setting setting;
   late HealthReviewCoordinator coordinator;
   late HealthWorkoutAutoExporter exporter;
+  late HealthAuthorization authorization;
   var nextId = 100;
   final now = DateTime.utc(2026, 10, 12, 10);
 
@@ -166,6 +165,7 @@ void main() {
     workoutHealth = _WorkoutHealth();
     cardioHealth = _CardioHealth();
     platform = _SyncPlatform();
+    authorization = HealthAuthorization(platform: platform);
     setting = _Setting();
     coordinator = HealthReviewCoordinator(
       store: store,
@@ -175,6 +175,7 @@ void main() {
         clock: () => now,
       ),
       platform: workoutHealth,
+      authorization: authorization,
       accountId: _accountId,
       currentSessionIdentity: () =>
           const HealthSessionIdentity(accountId: _accountId, generation: 1),
@@ -187,6 +188,7 @@ void main() {
         store: store,
         repository: cardio,
         platform: cardioHealth,
+        authorization: authorization,
         clock: () => now,
       ),
       setting: setting,
@@ -268,8 +270,6 @@ void main() {
       expect(workoutHealth.exports.single.serverVersion, 2);
       expect(cardioHealth.exports.single.sessionId, cardioId);
       expect(platform.requests, 0);
-      expect(workoutHealth.writeRequests, 0);
-      expect(cardioHealth.writeRequests, 0);
       expect(
         await ledger(HealthReviewCoordinator.ledgerKey(confirmed)),
         containsPair('status', 'saved'),
@@ -310,6 +310,7 @@ void main() {
             store: store,
             repository: cardio,
             platform: cardioHealth,
+            authorization: authorization,
             clock: () => now,
           ),
           setting: setting,
@@ -576,7 +577,7 @@ void main() {
 
     await coordinator.exportWorkout(workoutId: exported, userConfirmed: true);
     expect(workoutHealth.exports.single.workoutId, exported);
-    expect(workoutHealth.writeRequests, 1);
+    expect(platform.requests, 1);
 
     await seedWorkout(exported, deletedLocally: true);
     await exporter.run();
@@ -651,6 +652,7 @@ void main() {
           store: store,
           repository: cardio,
           platform: cardioHealth,
+          authorization: authorization,
           clock: () => now,
         ),
         setting: setting,
@@ -735,6 +737,7 @@ void main() {
           store: store,
           repository: cardio,
           platform: cardioHealth,
+          authorization: authorization,
         ),
         setting: setting,
       );
@@ -763,6 +766,7 @@ void main() {
         store: store,
         repository: cardio,
         platform: cardioHealth,
+        authorization: authorization,
       ),
       setting: setting,
       isActive: () => false,
@@ -792,10 +796,6 @@ class _ThrowingSyncPlatform implements HealthWorkoutSyncPlatform {
 
   @override
   Future<bool> workoutSyncAuthorizationPending() =>
-      Future.error(StateError('kanal'));
-
-  @override
-  Future<void> requestWorkoutSyncAuthorization() =>
       Future.error(StateError('kanal'));
 
   @override

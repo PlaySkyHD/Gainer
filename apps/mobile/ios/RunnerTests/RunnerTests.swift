@@ -157,6 +157,46 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(try store.readPendingRoute())
   }
 
+  /// Die eine Anfrage der iPhone-App enthält genau die Vereinigung der bisherigen Einzelmengen.
+  func testPhoneHealthTypesAreExactlyTheBundledRequest() {
+    let read: Set<HKObjectType> = [
+      HKObjectType.workoutType(),
+      HKQuantityType(.bodyMass),
+      HKQuantityType(.bodyFatPercentage),
+      HKQuantityType(.leanBodyMass),
+      HKQuantityType(.stepCount),
+      HKCategoryType(.sleepAnalysis),
+      HKQuantityType(.activeEnergyBurned),
+      HKQuantityType(.heartRate),
+      HKQuantityType(.distanceWalkingRunning),
+      HKQuantityType(.distanceCycling),
+      HKQuantityType(.heartRateVariabilitySDNN),
+    ]
+    let share: Set<HKSampleType> = [
+      HKObjectType.workoutType(),
+      HKQuantityType(.bodyMass),
+      HKQuantityType(.bodyFatPercentage),
+      HKQuantityType(.leanBodyMass),
+      HKCategoryType(.sleepAnalysis),
+      HKQuantityType(.heartRate),
+      HKQuantityType(.distanceWalkingRunning),
+      HKQuantityType(.distanceCycling),
+      HKQuantityType(.activeEnergyBurned),
+    ]
+    XCTAssertEqual(GainerHealthTypes.phoneRead, read)
+    XCTAssertEqual(GainerHealthTypes.phoneShare, share)
+  }
+
+  /// Jede Funktion liest ihre Teilmenge aus dem Vertrag; sie liegt immer in der einen Anfrage.
+  func testEveryFeatureSubsetIsPartOfThePhoneRequest() {
+    XCTAssertTrue(GainerHealthTypes.checkInRead.isSubset(of: GainerHealthTypes.phoneRead))
+    XCTAssertTrue(GainerHealthTypes.activityImportRead.isSubset(of: GainerHealthTypes.phoneRead))
+    XCTAssertTrue(GainerHealthTypes.phoneRead.contains(GainerHealthTypes.heartRateVariability))
+    XCTAssertTrue(GainerHealthTypes.checkInShare.isSubset(of: GainerHealthTypes.phoneShare))
+    XCTAssertTrue(GainerHealthTypes.cardioShare.isSubset(of: GainerHealthTypes.phoneShare))
+    XCTAssertEqual(GainerHealthTypes.cardioShare.count, 5)
+  }
+
   func testHealthExportIdentifierIsStableOpaqueAndAccountScoped() throws {
     let accountId = "a1111111-1111-4111-8111-111111111111"
     let workoutId = "b2222222-2222-4222-8222-222222222222"

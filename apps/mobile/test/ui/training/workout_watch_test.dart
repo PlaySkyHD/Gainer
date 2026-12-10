@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/services/native/watch_session_coordinator.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
@@ -13,6 +14,7 @@ import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
 import '../../../integration_test/ui_design_fixture.dart'
     show UiDesignFixture, createUiDesignFixture;
+import '../../support/fake_health_platform.dart';
 import '../../support/fake_watch_platform.dart';
 import '../cardio/cardio_test_support.dart'
     show CardioHarness, FakeHeartRate, phoneSize;
@@ -68,10 +70,13 @@ void main() {
         activeWorkout: account.activeWorkout,
         training: account.training,
         heartRate: FakeHeartRate(),
+        authorization: HealthAuthorization(platform: FakeHealthPlatform()),
         readZones: () async => const [],
         isSessionActive: () => true,
-        openCardio: fixture.controller.shell.requestOpenCardio,
-        openWorkout: fixture.controller.shell.requestOpenWorkout,
+        open: (
+          cardio: fixture.controller.shell.requestOpenCardio,
+          workout: fixture.controller.shell.requestOpenWorkout,
+        ),
       );
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox.shrink());

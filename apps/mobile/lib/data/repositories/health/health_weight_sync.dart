@@ -6,7 +6,7 @@ import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../services/local/local_database.dart';
 import '../../services/platform/platform_ports.dart';
 import '../body/body_repository.dart';
-import 'health_activity_importer.dart' show HealthImportAuthorizationFlag;
+import 'health_authorization.dart';
 
 /// Schalter „Gewicht automatisch übernehmen“; je Installation gespeichert.
 abstract interface class HealthWeightAutoImportSetting {
@@ -65,15 +65,16 @@ class InstallationHealthWeightAutoImportSetting
 /// Nutzer die App währenddessen, endet er ohne weitere Check-ins, und der
 /// Pull der neuen Phase startet danach einen eigenen.
 ///
-/// Fragt nie selbst nach Berechtigungen: Ein Lauf startet erst, wenn der
-/// Gewicht-Lesezugriff auf diesem Gerät schon einmal nach einer Nutzeraktion
-/// angefragt wurde ([authorizationFlag]) und der Schalter an ist. Fehler
-/// werden still übersprungen; der nächste Auslöser versucht es erneut.
+/// Fragt nie selbst nach Berechtigungen: Ein Lauf startet erst, wenn auf
+/// diesem Gerät schon einmal die gemeinsame Health-Anfrage nach einer
+/// Nutzeraktion gestellt wurde ([HealthAuthorization.weightReadRequested])
+/// und der Schalter an ist. Fehler werden still
+/// übersprungen; der nächste Auslöser versucht es erneut.
 class HealthWeightSync {
   HealthWeightSync({
     required this.platform,
     required this.body,
-    required this.authorizationFlag,
+    required this.authorization,
     required this.setting,
     DateTime Function()? clock,
     bool Function()? isActive,
@@ -85,7 +86,9 @@ class HealthWeightSync {
 
   final HealthPlatform platform;
   final BodyRepository body;
-  final HealthImportAuthorizationFlag authorizationFlag;
+
+  /// Die gemeinsame Health-Anfrage, die das Einschalten des Schalters stellt.
+  final HealthAuthorization authorization;
   final HealthWeightAutoImportSetting setting;
   final DateTime Function() _clock;
   final bool Function() _isActive;
@@ -130,7 +133,8 @@ class HealthWeightSync {
   Future<bool> get enabled => setting.isEnabled();
 
   /// Ob der Gewicht-Lesezugriff schon einmal angefragt wurde.
-  Future<bool> get accessRequested => authorizationFlag.wasRequested();
+  Future<bool> get accessRequested =>
+      authorization.weightReadRequested.wasRequested();
 
   /// Beendet beim Verlassen der App die Vordergrundphase: Nach der Rückkehr
   /// wartet die Übernahme wieder auf einen vollständigen Pull.
@@ -196,8 +200,8 @@ class HealthWeightSync {
   }
 
   /// Schaltet die Übernahme um. Einschalten ist eine Nutzeraktion: Gainer
-  /// fragt dann den Gewicht-Lesezugriff an (HealthKit zeigt den Dialog nur
-  /// für noch nicht entschiedene Typen) und übernimmt sofort.
+  /// stellt dann die gemeinsame Health-Anfrage, falls sie noch etwas fragen
+  /// würde, und übernimmt sofort.
   Future<int> setEnabled(bool value) async {
     final switchedOff = _switchedOff;
     _switchedOff = !value;
@@ -210,9 +214,7 @@ class HealthWeightSync {
     }
     if (!value || !_canRun) return 0;
     try {
-      if (!await platform.isAvailable()) return 0;
-      await platform.requestBodyMassReadAuthorization();
-      await authorizationFlag.markRequested();
+      if (!await authorization.request()) return 0;
     } on Object {
       // Ohne beantworteten Dialog nichts lesen; der Schalter bleibt an.
       return 0;
@@ -237,7 +239,7 @@ class HealthWeightSync {
     try {
       // Automatische Läufe fragen nie selbst an.
       if (!await setting.isEnabled() ||
-          !await authorizationFlag.wasRequested() ||
+          !await accessRequested ||
           !await platform.isAvailable()) {
         return 0;
       }

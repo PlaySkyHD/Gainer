@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/strava/strava_service.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -153,7 +154,8 @@ class FakeNotifications implements TimerNotificationPlatform {
   Future<void> cancel(String workoutId) async {}
 }
 
-class FakeCardioHealth implements CardioHealthPlatform {
+class FakeCardioHealth
+    implements CardioHealthPlatform, HealthAuthorizationPlatform {
   var exports = 0;
   Object? failure;
 
@@ -164,7 +166,14 @@ class FakeCardioHealth implements CardioHealthPlatform {
   Future<void>? exportGate;
 
   @override
-  Future<void> requestWriteAuthorization() async {
+  Future<bool> isAvailable() async => true;
+
+  /// Wie vor der gemeinsamen Anfrage fragt jeder Export von Hand.
+  @override
+  Future<bool> healthAuthorizationPending() async => true;
+
+  @override
+  Future<void> requestHealthAuthorization() async {
     if (failure != null) throw failure!;
   }
 
@@ -278,6 +287,7 @@ class CardioHarness {
     store: store,
     repository: repository,
     platform: health,
+    authorization: HealthAuthorization(platform: health),
   );
 
   CardioFeature get feature => CardioFeature(

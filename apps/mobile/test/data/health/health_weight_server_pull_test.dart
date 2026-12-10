@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
@@ -185,9 +186,12 @@ void main() {
       ];
     weight = HealthWeightSync(
       platform: health,
+      authorization: HealthAuthorization(
+        platform: health,
+        weightReadRequested: MemoryHealthImportAuthorizationFlag()
+          ..requested = true,
+      ),
       body: body,
-      authorizationFlag: MemoryHealthImportAuthorizationFlag()
-        ..requested = true,
       setting: MemoryHealthWeightAutoImportSetting(),
       clock: () => DateTime(2026, 10, 12, 12),
     );

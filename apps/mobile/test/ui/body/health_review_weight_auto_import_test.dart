@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -46,8 +47,11 @@ void main() {
     setting = MemoryHealthWeightAutoImportSetting();
     sync = HealthWeightSync(
       platform: health,
+      authorization: HealthAuthorization(
+        platform: health,
+        weightReadRequested: flag,
+      ),
       body: body,
-      authorizationFlag: flag,
       setting: setting,
       clock: () => _now,
     );
@@ -57,6 +61,7 @@ void main() {
         store: store,
         bodyRepository: body,
         platform: health,
+        authorization: HealthAuthorization(platform: health),
         accountId: _account,
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: _account, generation: 1),
@@ -112,7 +117,7 @@ void main() {
       );
       // Noch nie gefragt: die Fußzeile nennt, wann die Übernahme startet.
       expect(find.textContaining('Startet, sobald Gainer'), findsOneWidget);
-      expect(health.bodyMassReadAuthorizations, 0);
+      expect(health.healthAuthorizationRequests, 0);
       expect(tester.takeException(), isNull);
     });
   }
@@ -126,7 +131,7 @@ void main() {
 
     expect(setting.enabled, isFalse);
     expect(switchValue(tester), isFalse);
-    expect(health.bodyMassReadAuthorizations, 0);
+    expect(health.healthAuthorizationRequests, 0);
   });
 
   testWidgets('Einschalten fragt den Gewicht-Lesezugriff an und übernimmt', (
@@ -142,7 +147,7 @@ void main() {
 
     expect(setting.enabled, isTrue);
     expect(switchValue(tester), isTrue);
-    expect(health.bodyMassReadAuthorizations, 1);
+    expect(health.healthAuthorizationRequests, 1);
     expect(flag.requested, isTrue);
     expect(find.textContaining('Startet, sobald Gainer'), findsNothing);
     final checkIns = await tester.runAsync(body.read);

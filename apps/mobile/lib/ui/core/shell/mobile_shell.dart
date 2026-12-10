@@ -441,6 +441,7 @@ class _MoreScreen extends StatelessWidget {
               activityImport: account.healthImport,
               workoutAutoExport: account.healthWorkoutExport,
               weightImport: account.healthWeight,
+              authorization: account.healthAuthorization,
             ),
           ),
         ),

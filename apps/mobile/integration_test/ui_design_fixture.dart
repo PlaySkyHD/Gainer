@@ -8,6 +8,7 @@ import 'package:gainer_mobile/data/models/api/strava_api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/insights/week_review_source.dart';
@@ -32,7 +33,6 @@ import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/native/native_feature_lifecycle_coordinator.dart';
 import 'package:gainer_mobile/data/services/native/rest_timer_alert_port.dart';
 import 'package:gainer_mobile/data/services/native/training_live_activity_coordinator.dart';
-import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
@@ -261,11 +261,14 @@ Future<UiDesignFixture> createUiDesignFixture({
     isActive: isActive,
     observeLifecycle: false,
   );
+  // Ohne Apple Health: der Abschnitt „Verbindung“ fehlt, nichts fragt.
+  final healthAuthorization = HealthAuthorization(platform: native);
   final health = HealthReviewViewModel(
     HealthReviewCoordinator(
       store: store,
       bodyRepository: bodyRepository,
       platform: native,
+      authorization: healthAuthorization,
       accountId: _accountId,
       currentSessionIdentity: () =>
           const HealthSessionIdentity(accountId: _accountId, generation: 1),
@@ -320,6 +323,7 @@ Future<UiDesignFixture> createUiDesignFixture({
       online: richData,
       openPrivacyPolicy: () async {},
     ),
+    healthAuthorization: healthAuthorization,
     personalData: personalData,
     bodyViewModel: body,
     training: trainingLog,
@@ -339,6 +343,7 @@ Future<UiDesignFixture> createUiDesignFixture({
       store: store,
       repository: cardioRepository,
       platform: cardioNative,
+      authorization: healthAuthorization,
     ),
     nutritionViewModel: nutrition,
     healthViewModel: health,
@@ -752,9 +757,10 @@ class _FixtureNativeFeatures
   Future<bool> isAvailable() async => false;
 
   @override
-  Future<PlatformAuthorizationRequestResult>
-  requestBodyMassReadAuthorization() async =>
-      PlatformAuthorizationRequestResult.requestCompleted;
+  Future<bool> healthAuthorizationPending() async => false;
+
+  @override
+  Future<void> requestHealthAuthorization() async {}
 
   @override
   Future<List<BodyCompositionSample>> readBodyFatPercentSamples({
@@ -773,11 +779,6 @@ class _FixtureNativeFeatures
     required DateTime fromUtc,
     required DateTime toUtc,
   }) async => const [];
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestCheckInAuthorization() async =>
-      PlatformAuthorizationRequestResult.requestCompleted;
 
   @override
   Future<int?> readStepCount({
@@ -818,11 +819,6 @@ class _FixtureNativeFeatures
     required DateTime wakeUtc,
     required String syncIdentifier,
   }) async => HealthWriteStatus.notAuthorized;
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestWorkoutWriteAuthorization() async =>
-      PlatformAuthorizationRequestResult.requestCompleted;
 
   @override
   Future<WorkoutExportReceipt> exportCompletedWorkout(

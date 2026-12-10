@@ -134,8 +134,12 @@ final class GainerMobilePlatform: MobilePlatformApi {
     health.isAvailable()
   }
 
-  func requestBodyMassReadAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    try await handleHealthKitErrors { try await health.requestBodyMassReadAuthorization() }
+  func requestHealthAuthorization() async throws -> PlatformAuthorizationRequestResult {
+    try await handleHealthKitErrors { try await health.requestHealthAuthorization() }
+  }
+
+  func healthAuthorizationPending() async throws -> Bool {
+    try await handleHealthKitErrors { try await health.healthAuthorizationPending() }
   }
 
   func readBodyMassSamples(
@@ -197,10 +201,6 @@ final class GainerMobilePlatform: MobilePlatformApi {
         syncIdentifier: $0.syncIdentifier
       )
     }
-  }
-
-  func requestCheckInAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    try await handleHealthKitErrors { try await health.requestCheckInAuthorization() }
   }
 
   func readStepCount(
@@ -289,10 +289,6 @@ final class GainerMobilePlatform: MobilePlatformApi {
         syncIdentifier: syncIdentifier
       )
     }
-  }
-
-  func requestWorkoutWriteAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    try await handleHealthKitErrors { try await health.requestWorkoutWriteAuthorization() }
   }
 
   func exportCompletedWorkout(
@@ -395,10 +391,6 @@ final class GainerMobilePlatform: MobilePlatformApi {
 
   func stopCardioMonitoring(sessionId: String) async throws {
     await heartRateMonitor.stopMonitoring(sessionId: sessionId)
-  }
-
-  func requestCardioWriteAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    try await handleHealthKitErrors { try await health.requestCardioWriteAuthorization() }
   }
 
   func workoutWriteAccess() async throws -> PlatformWorkoutWriteAccess {
