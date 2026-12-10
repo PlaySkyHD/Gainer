@@ -383,6 +383,7 @@ public sealed class SyncPersistenceTests
         [nameof(ResourceKind.DailyActivityDay)] = "setDailyActivity",
         [nameof(ResourceKind.TrainingRestSettings)] = "saveTrainingRestSettings",
         [nameof(ResourceKind.SavedFood)] = "saveSavedFood",
+        [nameof(ResourceKind.Workout)] = "saveWorkout",
     };
 
     public static IEnumerable<object[]> TypesNewerThanProtocolThree =>
@@ -723,7 +724,8 @@ public sealed class SyncPersistenceTests
         new(
             mutationId,
             new CanonicalMutationContent(
-                3,
+                // Protocol 3 brought training; a type that needs a later protocol is sent with its minimum.
+                Math.Max(3, SyncResourceProtocol.MinimumVersionFor(resourceType)),
                 clientId,
                 sequence,
                 operation,

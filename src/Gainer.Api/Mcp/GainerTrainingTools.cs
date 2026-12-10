@@ -8,7 +8,10 @@ namespace Gainer.Api.Mcp;
 
 /// <summary>Training plans and the summary of one completed workout.</summary>
 [McpServerToolType]
-public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSummaryQueries summaries)
+public sealed class GainerTrainingTools(
+    ITrainingPlanQueries plans,
+    IWorkoutSummaryQueries summaries,
+    IWorkoutHistoryQueries workoutHistory)
 {
     [McpServerTool(Name = "list_training_plans", Title = "Trainingspläne", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
@@ -40,7 +43,11 @@ public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSumm
         "personal records first set in this workout, and the counters the app shows: all completed workouts and those " +
         "in this workout's Monday-to-Sunday week (local days, Europe/Berlin). Weights are effective weights in kg " +
         "including the body weight share. " +
-        "Record values: MaxWeight and EstimatedOneRepMax in kg, Volume in kg × repetitions, MaxRepetitions as count.")]
+        "Record values: MaxWeight and EstimatedOneRepMax in kg, Volume in kg × repetitions, MaxRepetitions as count. " +
+        "Heart rate (only with a series recorded by the phone, else null and an empty list): averageHeartRateBpm, " +
+        "maxHeartRateBpm, heartRateRecovery60AverageBpm and per exercise the means of the set values start, peak, rise " +
+        "and recovery 60 s after the set, each over the sets that have it; get_workout explains the windows and lists " +
+        "them per set.")]
     public async Task<WorkoutSummaryToolResult> GetWorkoutSummary(
         [Description("ID of the workout from list_workouts.")] Guid workoutId,
         CancellationToken cancellationToken = default)
@@ -48,6 +55,10 @@ public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSumm
         WorkoutSummarySnapshot data = await summaries.WorkoutSummaryAsync(workoutId, McpDates.TimeZone, cancellationToken)
             ?? throw new McpException("The completed workout was not found.");
         TrainingSummary summary = data.Summary;
+        WorkoutSnapshot? workout = await workoutHistory.GetAsync(workoutId, cancellationToken);
+        WorkoutHeartRateAnalysis? heartRate = workout is null
+            ? null
+            : WorkoutHeartRate.Analyze(workout.StartedAtUtc, workout.HeartRate, workout.Exercises);
         return new WorkoutSummaryToolResult(
             data.WorkoutId,
             data.Title,
@@ -76,7 +87,32 @@ public sealed class GainerTrainingTools(ITrainingPlanQueries plans, IWorkoutSumm
                 .ToList(),
             data.Counts.Total,
             data.Counts.ThisWeek,
-            data.BodyweightMissing);
+            data.BodyweightMissing,
+            heartRate?.AverageBpm,
+            heartRate?.MaximumBpm,
+            heartRate?.AverageRecovery60Bpm,
+            ExerciseHeartRates(workout, heartRate));
+    }
+
+    /// <summary>Means per exercise that has at least one set value; empty without a series.</summary>
+    private static List<WorkoutExerciseHeartRateResult> ExerciseHeartRates(
+        WorkoutSnapshot? workout,
+        WorkoutHeartRateAnalysis? heartRate)
+    {
+        if (workout is null || heartRate is null) return [];
+        return workout.Exercises
+            .Select(exercise => (exercise, values: heartRate.ForExercise(exercise.WorkoutExerciseId)))
+            .Where(item => item.values is { } values && (values.AverageStartBpm ?? values.AveragePeakBpm
+                ?? values.AverageRiseBpm ?? values.AverageRecovery60Bpm) is not null)
+            .Select(item => new WorkoutExerciseHeartRateResult(
+                item.exercise.WorkoutExerciseId,
+                item.exercise.SourceExerciseId,
+                item.exercise.ExerciseNameSnapshot,
+                item.values!.AverageStartBpm,
+                item.values.AveragePeakBpm,
+                item.values.AverageRiseBpm,
+                item.values.AverageRecovery60Bpm))
+            .ToList();
     }
 
     internal static TrainingPlanResult Plan(TrainingPlanDetail detail) => new(
@@ -148,7 +184,21 @@ public sealed record WorkoutSummaryToolResult(
     IReadOnlyList<WorkoutRecordResult> NewRecords,
     int WorkoutNumberOverall,
     int WorkoutNumberThisWeek,
-    bool BodyweightMissingForSomeSets);
+    bool BodyweightMissingForSomeSets,
+    int? AverageHeartRateBpm = null,
+    int? MaxHeartRateBpm = null,
+    int? HeartRateRecovery60AverageBpm = null,
+    IReadOnlyList<WorkoutExerciseHeartRateResult>? ExerciseHeartRates = null);
+
+/// <summary>Heart rate means of one exercise in a workout, each over the sets that have the value.</summary>
+public sealed record WorkoutExerciseHeartRateResult(
+    Guid WorkoutExerciseId,
+    Guid ExerciseId,
+    string ExerciseName,
+    int? AverageStartHeartRateBpm,
+    int? AveragePeakHeartRateBpm,
+    int? AverageHeartRateRiseBpm,
+    int? AverageHeartRateRecovery60Bpm);
 
 public sealed record WorkoutBestSetResult(
     Guid ExerciseId,

@@ -23,7 +23,14 @@ internal static class WorkoutSnapshots
         workout.UpdatedAtUtc,
         workout.Version,
         mobilityEntries,
-        cardioBlocks);
+        cardioBlocks,
+        HeartRate(workout));
+
+    /// <summary>The stored series; null when the workout has none.</summary>
+    internal static WorkoutHeartRateValues? HeartRate(Workout workout) =>
+        workout.HeartRateBpm.Length == 0 && workout.HeartRateSensorName is null
+            ? null
+            : new WorkoutHeartRateValues(workout.SampleIntervalSeconds, workout.HeartRateBpm, workout.HeartRateSensorName);
 
     internal static IReadOnlyList<WorkoutMobilityEntryValues> ToMobilityValues(IEnumerable<WorkoutMobilityEntry> entries) =>
         entries.OrderBy(item => item.Position)
@@ -49,7 +56,8 @@ internal static class WorkoutSnapshots
                         set.WeightKg,
                         set.Repetitions,
                         set.Rir,
-                        set.Notes))
+                        set.Notes,
+                        set.CompletedAtUtc))
                     .ToList()))
             .ToList();
 }

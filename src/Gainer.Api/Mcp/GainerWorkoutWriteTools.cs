@@ -100,7 +100,7 @@ public sealed class GainerWorkoutWriteTools(
         string arguments = string.Join('|', values.Title, values.Notes, values.StartedAtUtc.ToString("O", CultureInfo.InvariantCulture),
             durationMinutes, values.SourcePlanId, Describe(values.Exercises, null));
         return await deduplicator.RunOnceAsync(request.User, "log_workout", arguments, again, () =>
-            TrainingWrites.RunAsync(writer, async (session, token) =>
+            TrainingWrites.RunWorkoutAsync(writer, async (session, token) =>
             {
                 WorkoutSnapshot saved = await session.CreateWorkoutAsync(values, token);
                 return new WriteResult<WorkoutResult>(WriteStatus.Done,
@@ -113,7 +113,8 @@ public sealed class GainerWorkoutWriteTools(
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Corrects a finished workout (workoutId from list_workouts): title, notes or its exercises and sets. " +
         "Passing exercises replaces the list in the given order; keep an exercise by its WorkoutExerciseId from " +
-        "get_workout, then omitted fields keep their values, and passed sets replace its sets. A workout the phone is " +
+        "get_workout, then omitted fields keep their values, and passed sets replace its sets. The recorded heart rate " +
+        "stays, and a set keeps its completion time by position; added sets have none. A workout the phone is " +
         "recording cannot be changed." + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<WorkoutResult>> UpdateWorkout(
         RequestContext<CallToolRequestParams> request,
@@ -157,7 +158,7 @@ public sealed class GainerWorkoutWriteTools(
             return pending;
         }
 
-        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunWorkoutAsync(writer, async (session, token) =>
         {
             await CurrentAsync(workoutId, current.Version, token);
             WorkoutSnapshot saved = await session.SaveWorkoutAsync(current.Version, values, token);
@@ -187,7 +188,7 @@ public sealed class GainerWorkoutWriteTools(
             return pending;
         }
 
-        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunWorkoutAsync(writer, async (session, token) =>
         {
             await CurrentAsync(workoutId, current.Version, token);
             await session.DeleteWorkoutAsync(workoutId, current.Version, token);
@@ -306,7 +307,9 @@ public sealed class GainerWorkoutWriteTools(
                 set.WeightKg,
                 set.Repetitions,
                 set.Rir,
-                string.IsNullOrWhiteSpace(set.Notes) ? null : set.Notes.Trim()));
+                string.IsNullOrWhiteSpace(set.Notes) ? null : set.Notes.Trim(),
+                // A kept set keeps when it was ticked off; new sets have no completion time.
+                index < previous.Count ? previous[index].CompletedAtUtc : null));
         }
 
         return result;

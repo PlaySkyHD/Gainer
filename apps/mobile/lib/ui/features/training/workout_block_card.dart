@@ -15,6 +15,7 @@ import 'exercise_statistics_screen.dart';
 import 'reorder_blocks_sheet.dart';
 import 'set_row.dart';
 import 'training_window_keys.dart';
+import 'workout_heart_rate_section.dart';
 import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
@@ -115,7 +116,11 @@ class WorkoutBlockCard extends StatelessWidget {
     final stammnotiz = viewModel.exerciseNoteFor(block);
     final notes = block.notes;
     final warmupHint = viewModel.warmupHintFor(block, previous);
+    final heartRate = viewModel.heartRateAnalysis?.forExercise(
+      block.workoutExerciseId,
+    );
     return [
+      if (heartRate != null) ExerciseHeartRateLine(value: heartRate),
       if (stammnotiz != null && stammnotiz.trim().isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: GainerSpacing.xxs),
@@ -230,46 +235,56 @@ class WorkoutBlockCard extends StatelessWidget {
       block.exerciseTypeSnapshot,
       pendingSetId: viewModel.pendingSetId,
     );
+    final heartRate = viewModel.heartRateAnalysis?.forSet(set.setId);
+    final row = SetRow(
+      key: ValueKey(set.setId),
+      loggedSet: set,
+      label: labels[index],
+      kind: block.exerciseTypeSnapshot,
+      unit: viewModel.weightUnit,
+      showRir: viewModel.showRir,
+      weightFocus: fieldFocus.node(set.setId, SetField.weight),
+      repetitionsFocus: fieldFocus.node(set.setId, SetField.repetitions),
+      rirFocus: fieldFocus.node(set.setId, SetField.rir),
+      previous: before,
+      // Getippt: Ein dadurch vollständiger Satz gilt erst mit dem
+      // Verlassen des Feldes als erfasst.
+      onWeightChanged: (kg) =>
+          viewModel.setWeight(blockId, set.setId, kg, typing: true),
+      onRepetitionsChanged: (repetitions) => viewModel.setRepetitions(
+        blockId,
+        set.setId,
+        repetitions,
+        typing: true,
+      ),
+      onRirChanged: (rir) =>
+          viewModel.setRir(blockId, set.setId, rir, typing: true),
+      onInputSettled: () => viewModel.settleSet(set.setId),
+      recorded: recorded,
+      onLabelTap: _canApplyPrevious(set, before)
+          ? () => _applyPrevious(context, set.setId)
+          : null,
+      onReopen: recorded && _canReopen(set, before, block.exerciseTypeSnapshot)
+          ? () => _reopen(context, set.setId)
+          : null,
+      onNotesTap: () => _editSetNotes(context, set),
+      menuSections: _setMenu(context, index, labels[index]),
+      current: set.setId == _currentSetId,
+      checkGroup: 'sets-$blockId',
+      onEditingChanged: onEditingChanged,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
-      child: SetRow(
-        key: ValueKey(set.setId),
-        loggedSet: set,
-        label: labels[index],
-        kind: block.exerciseTypeSnapshot,
-        unit: viewModel.weightUnit,
-        showRir: viewModel.showRir,
-        weightFocus: fieldFocus.node(set.setId, SetField.weight),
-        repetitionsFocus: fieldFocus.node(set.setId, SetField.repetitions),
-        rirFocus: fieldFocus.node(set.setId, SetField.rir),
-        previous: before,
-        // Getippt: Ein dadurch vollständiger Satz gilt erst mit dem
-        // Verlassen des Feldes als erfasst.
-        onWeightChanged: (kg) =>
-            viewModel.setWeight(blockId, set.setId, kg, typing: true),
-        onRepetitionsChanged: (repetitions) => viewModel.setRepetitions(
-          blockId,
-          set.setId,
-          repetitions,
-          typing: true,
-        ),
-        onRirChanged: (rir) =>
-            viewModel.setRir(blockId, set.setId, rir, typing: true),
-        onInputSettled: () => viewModel.settleSet(set.setId),
-        recorded: recorded,
-        onLabelTap: _canApplyPrevious(set, before)
-            ? () => _applyPrevious(context, set.setId)
-            : null,
-        onReopen:
-            recorded && _canReopen(set, before, block.exerciseTypeSnapshot)
-            ? () => _reopen(context, set.setId)
-            : null,
-        onNotesTap: () => _editSetNotes(context, set),
-        menuSections: _setMenu(context, index, labels[index]),
-        current: set.setId == _currentSetId,
-        checkGroup: 'sets-$blockId',
-        onEditingChanged: onEditingChanged,
-      ),
+      // Beendet mit Pulsreihe: Pulsangabe in eigener Zeile (#804).
+      child: heartRate == null
+          ? row
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                SetHeartRateLine(value: heartRate),
+              ],
+            ),
     );
   }
 

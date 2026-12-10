@@ -14,8 +14,10 @@
 /// (`nextPlanId`, `nextSetAtUtc`) und Wochenziel; der Rhythmus verlangt
 /// sie. Version 12 kennt die Pausenvorgaben (`TrainingRestSettings`,
 /// Aufwärm- und normale Pause). Version 13 kennt gespeicherte Lebensmittel
-/// (`SavedFood`, eigene und gemerkte). Ältere Versionen beantwortet der Server mit
+/// (`SavedFood`, eigene und gemerkte). Version 14 kennt die Pulsreihe eines
+/// Krafttrainings (`heartRate`) und die Satzzeit (`completedAtUtc`);
+/// Trainings verlangen sie. Ältere Versionen beantwortet der Server mit
 /// `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 13;
+const nativeSyncProtocolVersion = 14;

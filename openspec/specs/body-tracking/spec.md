@@ -913,7 +913,7 @@ Mit dem Schalter „Trainings automatisch sichern“ (Mehr → Apple Health, je 
 - **GIVEN** das Workout-Schreibrecht ist schon erlaubt, Puls, Distanz und Energie sind noch unbestimmt
 - **WHEN** der Nutzer ein Training oder eine Cardio-Einheit beendet
 - **THEN** stellt die App genau einmal die gemeinsame Anfrage, die auch die fehlenden Typen enthält, bevor sie sichert, damit Cardio nicht ohne Puls in Apple Health landet
-- **AND** automatische Läufe sichern Cardio-Einheiten erst nach dieser Antwort, auch eine schon vor dem Dialog gespeicherte; Krafttrainings sichern sie weiter
+- **AND** automatische Läufe sichern Cardio-Einheiten und Krafttrainings mit Pulsreihe erst nach dieser Antwort, auch eine schon vor dem Dialog gespeicherte; Krafttrainings ohne Pulsreihe sichern sie weiter
 - **AND** bei verweigertem Workout fragt das Beenden nicht
 
 #### Scenario: Schreibrecht verweigert
@@ -1021,3 +1021,37 @@ Die App MUST Health-Berechtigungen nur nach einer Nutzeraktion anfordern, in ein
 - **GIVEN** die Textgröße ist 2,0 oder 1,3
 - **WHEN** der Abschnitt „Verbindung“ in einem seiner drei Zustände erscheint
 - **THEN** läuft nichts über und alle Texte bleiben lesbar
+
+### Requirement: Puls im Krafttraining nach Apple Health
+
+Beim Sichern eines Krafttrainings mit Pulsreihe MUST die App die Werte als Pulsproben zum Workout schreiben, sofern Gainer Puls schreiben darf, außer im Zeitraum liegen schon Pulsproben der Gainer-Watch-App. Ein erneutes Sichern nach einer Änderung MUST die Proben der alten Version ersetzen, das Löschen des Trainings MUST Gainers Pulsproben dazu entfernen. Proben anderer Apps und Geräte MUST unberührt bleiben.
+
+#### Scenario: Training mit Gurt sichern
+- **GIVEN** ein beendetes Krafttraining mit Pulsreihe vom Gurt, Gainer darf Workouts und Puls schreiben
+- **WHEN** die App es nach Apple Health sichert
+- **THEN** stehen das Workout und je 5-s-Wert eine Pulsprobe in Apple Health, dem Workout zugeordnet
+
+#### Scenario: Uhr hat schon Proben geschrieben
+- **GIVEN** ein Krafttraining mit Pulsreihe der Apple Watch, und die Gainer-Watch-App hat im Zeitraum Pulsproben geschrieben
+- **WHEN** die App es nach Apple Health sichert
+- **THEN** schreibt sie nur das Workout ohne eigene Pulsproben
+
+#### Scenario: Ganztägige Uhrmessung
+- **GIVEN** ein Krafttraining mit Pulsreihe vom Gurt, im Zeitraum liegen nur Pulsproben der Uhr ohne Gainer-Sitzung
+- **WHEN** die App es nach Apple Health sichert
+- **THEN** schreibt sie die Pulsproben des Gurts
+
+#### Scenario: Geänderte Pulsreihe ersetzen
+- **GIVEN** ein exportiertes Krafttraining mit Pulsproben in Server-Version 2
+- **WHEN** es mit Server-Version 3 erneut gesichert wird
+- **THEN** stehen nur die Pulsproben von Version 3 in Apple Health
+
+#### Scenario: Training mit Pulsproben löschen
+- **GIVEN** ein exportiertes Krafttraining mit Gainers Pulsproben
+- **WHEN** der Nutzer es in Gainer löscht
+- **THEN** entfernt die App Workout und Gainers Pulsproben dazu aus Apple Health, Proben anderer Apps bleiben
+
+#### Scenario: Puls-Schreibrecht verweigert
+- **GIVEN** Gainer darf Workouts, aber keinen Puls schreiben
+- **WHEN** die App ein Krafttraining mit Pulsreihe sichert
+- **THEN** schreibt sie das Workout ohne Pulsproben

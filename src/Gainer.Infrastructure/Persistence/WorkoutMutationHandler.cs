@@ -228,6 +228,7 @@ public sealed class WorkoutMutationHandler(
                     Repetitions = set.Repetitions,
                     Rir = set.Rir,
                     Notes = set.Notes,
+                    CompletedAtUtc = set.CompletedAtUtc,
                 });
             }
         }
@@ -259,6 +260,13 @@ public sealed class WorkoutMutationHandler(
         workout.PreviousValueSource = PreviousValueSources.Parse(values.PreviousValueSource);
         workout.SourcePlanId = values.SourcePlanId;
         workout.SourceWorkoutId = values.SourceWorkoutId;
+        // Without a series (older payloads, assistant writes) the stored one stays.
+        if (values.HeartRate is { } heartRate)
+        {
+            workout.SampleIntervalSeconds = heartRate.SampleIntervalSeconds;
+            workout.HeartRateBpm = [.. heartRate.HeartRateBpm];
+            workout.HeartRateSensorName = heartRate.SensorName;
+        }
     }
 
     private WorkoutSnapshot Capture(

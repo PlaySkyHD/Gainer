@@ -1,5 +1,6 @@
 import 'cardio_session.dart';
 import 'cardio_template.dart';
+import 'heart_rate_buckets.dart';
 
 /// Ein Messwert des Pulsgurts (Domänentyp, unabhängig von der Plattform).
 class CardioSample {
@@ -202,45 +203,20 @@ abstract final class CardioBucketer {
     List<CardioSample> samples, {
     required DateTime nowUtc,
   }) {
-    final intervalMs = draft.sampleIntervalSeconds * 1000;
-    final buckets = [...draft.buckets];
     final rr = [...draft.rrIntervalsMs];
-    var sum = draft.openSum;
-    var count = draft.openCount;
-    var lastSequence = draft.lastSequence;
-
-    void closeThrough(int index) {
-      // Schließt alle Intervalle mit Index < [index].
-      while (buckets.length < index) {
-        buckets.add(_mean(sum, count));
-        sum = 0;
-        count = 0;
-      }
-    }
-
-    for (final sample in samples) {
-      if (sample.sequence <= lastSequence) continue;
-      lastSequence = sample.sequence;
-      final offset = sample.atUtc.difference(draft.startedAtUtc);
-      if (offset.isNegative) continue;
-      if (!draft.isPausedAt(sample.atUtc)) rr.addAll(sample.rrIntervalsMs);
-      final index = offset.inMilliseconds ~/ intervalMs;
-      closeThrough(index);
-      if (index == buckets.length && sample.bpm > 0) {
-        sum += sample.bpm;
-        count++;
-      }
-    }
-    final nowOffset = nowUtc.difference(draft.startedAtUtc);
-    if (!nowOffset.isNegative) {
-      closeThrough(nowOffset.inMilliseconds ~/ intervalMs);
-    }
+    final next = _buckets(draft).fold(
+      samples,
+      nowUtc: nowUtc,
+      onSample: (sample) {
+        if (!draft.isPausedAt(sample.atUtc)) rr.addAll(sample.rrIntervalsMs);
+      },
+    );
     return draft.copyWith(
-      buckets: buckets,
+      buckets: next.buckets,
       rrIntervalsMs: rr,
-      lastSequence: lastSequence,
-      openSum: sum,
-      openCount: count,
+      lastSequence: next.lastSequence,
+      openSum: next.openSum,
+      openCount: next.openCount,
     );
   }
 
@@ -248,27 +224,18 @@ abstract final class CardioBucketer {
   /// angebrochene Intervall, falls es Messwerte enthält. Endet die Einheit in
   /// einer Pause früher als die schon geschlossenen Intervalle, wird die Reihe
   /// auf die Intervalle bis [endedAtUtc] gekürzt.
-  static List<int> finish(CardioDraft draft, DateTime endedAtUtc) {
-    final closed = fold(draft, const [], nowUtc: endedAtUtc);
-    final series = [
-      ...closed.buckets,
-      if (closed.openCount > 0) _mean(closed.openSum, closed.openCount),
-    ];
-    final intervalMs = draft.sampleIntervalSeconds * 1000;
-    final wallMs = endedAtUtc.difference(draft.startedAtUtc).inMilliseconds;
-    final limit = wallMs <= 0 ? 0 : (wallMs + intervalMs - 1) ~/ intervalMs;
-    return series.length > limit ? series.sublist(0, limit) : series;
-  }
+  static List<int> finish(CardioDraft draft, DateTime endedAtUtc) =>
+      _buckets(draft).finish(endedAtUtc);
 
   /// Mittel des offenen Intervalls für die Live-Auswertung; null ohne Werte.
-  static int? openBucketMean(CardioDraft draft) =>
-      draft.openCount == 0 ? null : (draft.openSum / draft.openCount).round();
-}
+  static int? openBucketMean(CardioDraft draft) => _buckets(draft).openMean;
 
-/// Mittel eines Intervalls; Werte außerhalb 25–250 gelten als kein Signal (0),
-/// weil der Server sie ablehnt.
-int _mean(int sum, int count) {
-  if (count == 0) return 0;
-  final mean = (sum / count).round();
-  return mean >= 25 && mean <= 250 ? mean : 0;
+  static HeartRateBuckets _buckets(CardioDraft draft) => HeartRateBuckets(
+    startedAtUtc: draft.startedAtUtc,
+    sampleIntervalSeconds: draft.sampleIntervalSeconds,
+    buckets: draft.buckets,
+    lastSequence: draft.lastSequence,
+    openSum: draft.openSum,
+    openCount: draft.openCount,
+  );
 }
