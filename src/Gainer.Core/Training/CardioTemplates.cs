@@ -94,8 +94,8 @@ public sealed record CardioTemplateDraft
         Dictionary<string, string> errors = CardioTemplateRules.Validate(name, phases);
         if (errors.Count > 0) throw new CardioTemplateValidationException(errors);
         return new CardioTemplateDraft(
-            name!.Trim(),
-            [.. phases!.Select(phase => phase! with { Name = phase.Name.Trim() })]);
+            CardioTemplateRules.Trim(name!),
+            [.. phases!.Select(phase => phase! with { Name = CardioTemplateRules.Trim(phase.Name) })]);
     }
 
     /// <summary>Same trimmed name (case-sensitive) and the same phases in the same order.</summary>
@@ -110,7 +110,7 @@ public static class CardioTemplateRules
     public static Dictionary<string, string> Validate(string? name, IReadOnlyList<CardioTemplatePhase?>? phases)
     {
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
-        string trimmed = name?.Trim() ?? string.Empty;
+        string trimmed = name is null ? string.Empty : Trim(name);
         if (trimmed.Length is 0 or > CardioTemplateLimits.MaxNameLength)
             errors["name"] = $"Name must contain 1 to {CardioTemplateLimits.MaxNameLength} characters.";
         if (phases is null || phases.Count is 0 or > CardioTemplateLimits.MaxPhases)
@@ -131,6 +131,23 @@ public static class CardioTemplateRules
         return errors;
     }
 
+    /// <summary>
+    /// Trims like the app (Dart <c>String.trim</c>): Unicode white space and the byte order mark U+FEFF, which
+    /// <see cref="string.Trim()"/> keeps. A name the server accepts must stay valid when the app reads it.
+    /// </summary>
+    public static string Trim(string value)
+    {
+        int start = 0;
+        int end = value.Length;
+        while (start < end && IsTrimmed(value[start]))
+            start++;
+        while (end > start && IsTrimmed(value[end - 1]))
+            end--;
+        return value[start..end];
+    }
+
+    private static bool IsTrimmed(char character) => char.IsWhiteSpace(character) || character == '\uFEFF';
+
     private static void ValidatePhase(CardioTemplatePhase? phase, string key, Dictionary<string, string> errors)
     {
         if (phase is null)
@@ -139,7 +156,7 @@ public static class CardioTemplateRules
             return;
         }
 
-        string phaseName = phase.Name?.Trim() ?? string.Empty;
+        string phaseName = phase.Name is null ? string.Empty : Trim(phase.Name);
         if (phaseName.Length is 0 or > CardioTemplateLimits.MaxPhaseNameLength)
             errors[$"{key}.name"] = $"A phase name must contain 1 to {CardioTemplateLimits.MaxPhaseNameLength} characters.";
         if (phase.DurationSeconds is < CardioTemplateLimits.MinPhaseSeconds or > CardioTemplateLimits.MaxPhaseSeconds)

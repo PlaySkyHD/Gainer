@@ -79,6 +79,12 @@ class CardioTemplateRepository {
   Future<void> _queue = Future.value();
   bool _loaded = false;
 
+  /// Alte Geräte-ID → übernommene ID aus der Übernahme dieses App-Laufs. Ein
+  /// vorher geöffneter Editor oder eine laufende Einheit hält noch die alte
+  /// ID; Speichern, Löschen und Nachschlagen treffen so die übernommene
+  /// Vorlage statt einer Kopie oder nichts.
+  final Map<String, String> _renamed = {};
+
   /// Eigene Vorlagen in Anzeige-Reihenfolge: bestätigte nach Anlage, Name und
   /// ID, danach noch nicht bestätigte nach ihrer lokalen Anlage. Folgt
   /// [load], jedem Schreiben und [onSyncFinished].
@@ -98,8 +104,9 @@ class CardioTemplateRepository {
 
   CardioTemplate? templateById(String? id) {
     if (id == null) return null;
+    final current = _resolve(id);
     for (final template in allTemplates) {
-      if (template.id == id) return template;
+      if (template.id == current) return template;
     }
     return null;
   }
@@ -136,7 +143,7 @@ class CardioTemplateRepository {
     if (_isBuiltIn(template.id)) {
       throw ArgumentError.value(template.id, 'id', 'Built-in template.');
     }
-    final value = template.normalized();
+    final value = template.normalized().copyWith(id: _resolve(template.id));
     final error = value.validate();
     if (error != null) throw CardioTemplateSaveException.invalid(error);
     final saved = await _usesLegacy()
@@ -151,15 +158,16 @@ class CardioTemplateRepository {
     if (_isBuiltIn(id)) {
       throw ArgumentError.value(id, 'id', 'Built-in template.');
     }
+    final target = _resolve(id);
     if (await _usesLegacy()) {
       await legacy.change(
         (current) => [
           for (final entry in current)
-            if (entry.id != id) entry,
+            if (entry.id != target) entry,
         ],
       );
     } else {
-      await _deleteSynced(id);
+      await _deleteSynced(target);
     }
     await _reload();
   });
@@ -192,8 +200,11 @@ class CardioTemplateRepository {
       renamed[template.id] = adopted.id;
     }
     await legacy.retire(renamed: renamed, marker: cardioTemplatesMigratedKey);
+    _renamed.addAll(renamed);
     await _reload();
   });
+
+  String _resolve(String id) => _renamed[id] ?? id;
 
   Future<List<CardioTemplate>> _reload() async {
     final next = await _usesLegacy()
@@ -246,8 +257,8 @@ class CardioTemplateRepository {
     if (stored.length >= maxTemplates) {
       throw const CardioTemplateSaveException.limitReached();
     }
-    // Eine alte Geräte-ID (`tpl-…`), etwa aus einem vor der Übernahme
-    // geöffneten Editor, kennt der Server nicht: neu anlegen.
+    // Eine alte Geräte-ID (`tpl-…`) ohne Zuordnung aus [_renamed] kennt der
+    // Server nicht: neu anlegen.
     final created = _isUuid(value.id) ? value : value.copyWith(id: ids());
     await _create(created, _nextCreatedAt(stored));
     return created;

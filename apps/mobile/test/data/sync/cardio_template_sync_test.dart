@@ -324,6 +324,81 @@ void main() {
     expect(mutations.last['payload'], containsPair('baseVersion', 2));
   });
 
+  test('beide ändern den Namen: ein sichtbarer Konflikt', () async {
+    final id = templateUuid(6);
+    pullBatches = [batch(1, id, 1, snapshot: snapshot(id, 'Schwelle', 1))];
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 9));
+    await templates.save(interval(id, 'Schwelle B'));
+    // Der Assistent benennt um, bevor die eigene Änderung gesendet ist.
+    pullBatches = [
+      ...pullBatches,
+      batch(2, id, 2, snapshot: snapshot(id, 'Schwelle A', 2)),
+    ];
+    rejection = {'title': 'Stale', 'status': 409, 'code': 'stale_base_version'};
+
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 10));
+
+    final conflict = (await sync.readConflicts()).single;
+    expect(conflict.code, 'stale_base_version');
+    final info = (await sync.readConflictResourceInfos())[conflict.conflictId]!;
+    expect(info.title, 'Schwelle B');
+    // Lokaler und Serverstand bleiben beide erhalten.
+    final local = await store.readAggregate(cardioTemplateAggregateType, id);
+    expect((local!.workingCopy! as Map)['name'], 'Schwelle B');
+    expect((local.serverSnapshot! as Map)['name'], 'Schwelle A');
+    expect(local.serverVersion, 2);
+    expect((await templates.load()).single.name, 'Schwelle B');
+  });
+
+  test(
+    'fremdes Löschen gegen eigene Änderung: Konflikt, Phasen bleiben',
+    () async {
+      final id = templateUuid(7);
+      pullBatches = [batch(1, id, 1, snapshot: snapshot(id, 'Schwelle', 1))];
+      await sync.synchronize(now: DateTime.utc(2026, 12, 10, 9));
+      await templates.save(
+        interval(id, 'Schwelle').copyWith(
+          phases: const [
+            CardioTemplatePhase(
+              name: 'Belastung',
+              durationSeconds: 600,
+              target: CardioZoneTarget(4),
+            ),
+          ],
+        ),
+      );
+      // Der Assistent löscht, bevor die eigene Änderung gesendet ist.
+      pullBatches = [...pullBatches, batch(2, id, 2)];
+      rejection = {
+        'title': 'Gone',
+        'status': 409,
+        'code': 'resource_not_found',
+      };
+
+      await sync.synchronize(now: DateTime.utc(2026, 12, 10, 10));
+
+      // Die abgelehnte Änderung und das gezogene Löschen stehen beide als
+      // Konflikt dieser Vorlage in der Liste.
+      final conflicts = await sync.readConflicts();
+      expect(
+        conflicts.map((c) => c.code),
+        unorderedEquals(['server_deleted_local_pending', 'resource_not_found']),
+      );
+      expect(conflicts.map((c) => c.aggregateId), everyElement(id));
+      final infos = await sync.readConflictResourceInfos();
+      expect(
+        conflicts.map((c) => infos[c.conflictId]?.title),
+        everyElement('Schwelle'),
+      );
+      final waiting = (await store.readOutbox()).single;
+      expect(waiting.status, LocalMutationStatus.conflict);
+      expect(
+        ((waiting.body! as Map)['phases'] as List).single,
+        containsPair('durationSeconds', 600),
+      );
+    },
+  );
+
   test(
     'eine Ablehnung des Servers bleibt mit dem Vorlagennamen sichtbar',
     () async {

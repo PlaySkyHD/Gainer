@@ -204,11 +204,11 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
-    public async Task CreatingTheFiftyFirstCardioTemplateFailsBeforeAnyWrite()
+    public async Task TheFiftiethTemplateCanBeRepeatedAndTheFiftyFirstFailsBeforeAnyWrite()
     {
         await using WebApplication app = await CreateApplicationAsync();
         Guid owner = await CreateUserAsync(app, "owner@example.test");
-        for (int index = 0; index < CardioTemplateLimits.MaxTemplates; index++)
+        for (int index = 0; index < CardioTemplateLimits.MaxTemplates - 1; index++)
         {
             _ = await SeedCardioTemplateAsync(owner, $"Vorlage {index + 1}");
         }
@@ -221,10 +221,22 @@ public sealed partial class ConnectorFlowTests
         OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
         await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
 
+        // A retried 50th template is AlreadyDone, not „already has 50“.
+        Dictionary<string, object?> fiftieth = new() { ["name"] = "Nummer 50", ["phases"] = RadPhases };
+        using (JsonDocument done = await JsonAsync(mcp, "save_cardio_template", fiftieth))
+        {
+            Assert.AreEqual("Done", done.RootElement.GetProperty("status").GetString());
+        }
+
+        using (JsonDocument repeated = await JsonAsync(mcp, "save_cardio_template", fiftieth))
+        {
+            Assert.AreEqual("AlreadyDone", repeated.RootElement.GetProperty("status").GetString());
+        }
+
         CallToolResult full = await CallAsync(mcp, "save_cardio_template", new() { ["name"] = "Nummer 51", ["phases"] = RadPhases });
         Assert.IsTrue(full.IsError);
         Assert.Contains("50 own cardio templates", Text(full));
-        Assert.AreEqual(0, await ServerBatchesAsync(owner));
+        Assert.AreEqual(1, await ServerBatchesAsync(owner));
         Assert.AreEqual(CardioTemplateLimits.MaxTemplates, await CountAsync<CardioTemplate>(owner));
     }
 

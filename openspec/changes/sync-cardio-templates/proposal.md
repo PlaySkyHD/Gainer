@@ -29,11 +29,11 @@ Einordnung: private Kernjourney (Cardio auf mehreren Geräten und mit dem Assist
 
 - `cardio`: Intervall-Vorlagen sind synchronisiert und über MCP verfügbar; Datenvertrag, Grenzen, Reihenfolge, Löschen; einmalige Übernahme der Gerätevorlagen.
 - `offline-sync`: Ressource `CardioTemplate` ab Protokoll 19; Zusammenführen von Vorlagen.
-- `ai-connector`: Intervall-Vorlagen lesen und ändern; Protokollschutz unter 18.
+- `ai-connector`: Intervall-Vorlagen lesen und ändern; Protokollschutz unter 19.
 
 ## Impact
 
 - Backend: Core `Training/CardioTemplates.cs` (Entität, Phasen, mitgelieferte Vorlagen, Validierung, Mutationen), `ResourceKind.CardioTemplate = 19`, Protokoll 19 in `SyncContracts.cs` und `SyncResourceProtocol.cs`, Migration `AddCardioTemplates` (Tabelle mit Phasen als `jsonb`), Handler, Queries, Sync-Payload und -Ausführung, Connector-Writer, Kontolöschung, MCP-Tools, Guidance, Skill.
-- App: `cardio_template.dart` (Sync-JSON), `cardio_template_repository.dart`, `cardio_template_migration.dart`, `cardio_preferences.dart`, Codec, Merge, Konfliktwiederherstellung, Sync-Repository, Protokoll 19, Aufrufer in `ui/features/cardio`, Auslöser in `mobile_auth_controller.dart`.
+- App: `cardio_template.dart` (Sync-JSON), `cardio_template_repository.dart` (mit der Übernahme der Gerätevorlagen), `cardio_preferences.dart`, Codec, Merge, Konfliktwiederherstellung, Sync-Repository, Protokoll 19, Aufrufer in `ui/features/cardio`, Auslöser in `mobile_auth_controller.dart`.
 - Datenschutz: `deploy/Caddyfile` (`/datenschutz`) nennt „deine Vorlagen“ bereits; keine neue Datenkategorie, kein neuer Empfänger. Privacy Manifeste von Runner und Widget bleiben unverändert (keine neue Required-Reason-API; das Widget liest keine Vorlagen).
 - Export über den Änderungsfeed enthält die Ressource; die Kontolöschung entfernt sie.

@@ -266,4 +266,32 @@ void main() {
       CardioTemplate.norwegianId,
     );
   });
+
+  test(
+    'eine vor der Übernahme geöffnete Vorlage trifft die übernommene',
+    () async {
+      final preferences = open(_accountA);
+      final templates = preferences.templates;
+      await seedLegacyCardioTemplates(preferences, [
+        legacy('tpl-1', 'A'),
+        legacy('tpl-2', 'B'),
+      ]);
+      // Ein Editor hält „A“ mit der alten ID, während die Übernahme läuft.
+      final open1 = templates.templateById('tpl-1')!;
+
+      await templates.migrateDeviceTemplates();
+      final adopted = templateUuid(0x100);
+      expect(templates.templateById('tpl-1')?.id, adopted);
+
+      await templates.save(open1.copyWith(name: 'A geändert'));
+      expect(templates.own.value.map((t) => t.name), ['A geändert', 'B']);
+      expect(templates.own.value.first.id, adopted);
+      // Anlegen und Ändern ungesendet fassen sich zusammen.
+      final outbox = await preferences.store.readOutbox();
+      expect(outbox.map((m) => m.aggregateId), [adopted, templateUuid(0x102)]);
+
+      await templates.delete('tpl-2');
+      expect(templates.own.value.map((t) => t.name), ['A geändert']);
+    },
+  );
 }

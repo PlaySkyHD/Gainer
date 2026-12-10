@@ -3,7 +3,7 @@
     "Intervall-Vorlagen (#837), gelesen von CardioTemplatesFixtureTests (Server) und cardio_templates_fixture_test.dart (App).",
     "Validierung (kind validate): template hat name und phases in der App-Form {name, durationSeconds, target}; target ist {type: none}, {type: zone, zone} oder {type: bpm, lowBpm, highBpm}. errors sind die Fehlerschlüssel des Servers (camelCase); leer heißt gültig. Die App lehnt dieselben Fälle ab (Parsen oder validate()).",
     "Grenzen: Name 1–100 Zeichen nach Trim, 1–30 Phasen, Phasenname 1–60 Zeichen nach Trim, Dauer 30–3600 s je Phase, Summe höchstens 14400 s, Zone 1–5, bpm 40 <= lowBpm < highBpm <= 230. Unbekannter type, fehlende Werte oder Werte eines anderen Typs sind ungültig. Längen zählen UTF-16-Einheiten (string.Length, String.length).",
-    "Normalisierung (kind normalize): Name und Phasennamen werden getrimmt gespeichert.",
+    "Normalisierung (kind normalize): Name und Phasennamen werden getrimmt gespeichert. Trim entfernt wie Darts String.trim Unicode-Leerzeichen und das BOM U+FEFF an beiden Enden; der Server trimmt dieselben Zeichen.",
     "Inhaltsgleichheit (kind sameContent, nur App-Übernahme): Name nach Trim ohne Groß-/Kleinschreibung gleich und Phasen in gleicher Reihenfolge identisch (Phasennamen nach Trim).",
     "Mitgelieferte Vorlagen (kind builtIn): feste ID, Name und Phasen wie in der App; list_cardio_templates liefert sie unverändert."
   ],
@@ -117,6 +117,64 @@
       "errors": [
         "name"
       ]
+    },
+    {
+      "name": "Name nur aus Sonderleerzeichen (BOM, geschütztes Leerzeichen, Zeilentrenner)",
+      "kind": "validate",
+      "template": {
+        "name": "\ufeff\u00a0\u2028",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "name"
+      ]
+    },
+    {
+      "name": "Phasenname nur aus BOM",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "\ufeff",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].name"
+      ]
+    },
+    {
+      "name": "Name 100 Zeichen nach Trim von BOM und Sonderleerzeichen",
+      "kind": "validate",
+      "template": {
+        "name": "\ufeffNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\u00a0\u2028",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": []
     },
     {
       "name": "Phasenname 60 Zeichen",
@@ -1159,6 +1217,36 @@
         "phases": [
           {
             "name": "  Belastung ",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "expected": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Trim von BOM und Sonderleerzeichen",
+      "kind": "normalize",
+      "template": {
+        "name": "\ufeff 4×4 Rad\u00a0",
+        "phases": [
+          {
+            "name": " \u2028Belastung\ufeff",
             "durationSeconds": 240,
             "target": {
               "type": "zone",

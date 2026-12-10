@@ -122,19 +122,23 @@ public sealed class GainerCardioTemplateWriteTools(
         CancellationToken cancellationToken)
     {
         CardioTemplateDraft draft = Draft(name, phases);
-        if ((await templates.ListAsync(cancellationToken)).Count >= CardioTemplateLimits.MaxTemplates)
+        // The limit is checked inside the deduplicated call: a repeated call after a successful 50th template is
+        // AlreadyDone, not „already has 50“.
+        return await deduplicator.RunOnceAsync(request.User, "save_cardio_template", Describe(draft), again: false, async () =>
         {
-            throw new McpException(
-                $"The user already has {CardioTemplateLimits.MaxTemplates} own cardio templates. Delete one first.");
-        }
+            if ((await templates.ListAsync(cancellationToken)).Count >= CardioTemplateLimits.MaxTemplates)
+            {
+                throw new McpException(
+                    $"The user already has {CardioTemplateLimits.MaxTemplates} own cardio templates. Delete one first.");
+            }
 
-        return await deduplicator.RunOnceAsync(request.User, "save_cardio_template", Describe(draft), again: false, () =>
-            McpWrites.RunAsync(() => writer.WriteAsync(Protocol, async (session, token) =>
+            return await McpWrites.RunAsync(() => writer.WriteAsync(Protocol, async (session, token) =>
             {
                 CardioTemplateSnapshot saved = await session.SaveCardioTemplateAsync(Guid.NewGuid(), 0, draft, token);
                 return new WriteResult<CardioTemplateResult>(
                     WriteStatus.Done, $"Intervall-Vorlage „{saved.Name}“ angelegt.", Result: CardioTemplateResult.Own(saved));
-            }, cancellationToken)), cancellationToken);
+            }, cancellationToken));
+        }, cancellationToken);
     }
 
     /// <summary>An own template; ids that are no GUID, unknown or another user's are all „not found“.</summary>
