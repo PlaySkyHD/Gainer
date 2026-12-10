@@ -36,12 +36,6 @@ public sealed class GainerWorkoutWriteTools(
 
     private static readonly string[] TimeFormats = ["H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss"];
 
-    /// <summary>A logged workout has no mobility entries; the tools cannot add any.</summary>
-    private static readonly IReadOnlyDictionary<Guid, string> NoMobilityNames = new Dictionary<Guid, string>();
-
-    /// <summary>A logged workout has no cardio blocks, so no cardio session can complete one.</summary>
-    private static readonly IReadOnlyList<(string ActivityType, DateOnly Day)> NoCardioDays = [];
-
     [McpServerTool(Name = "log_workout", Title = "Training eintragen", ReadOnly = false, Destructive = false,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Adds a finished strength workout of a past local day (today back to 30 days ago) with its " +
@@ -49,7 +43,9 @@ public sealed class GainerWorkoutWriteTools(
         "Each exercise by ID or name (resolved like get_exercise_context) with its sets in order: type Normal, Warmup or " +
         "Dropset, weight in kg, repetitions, optional reps in reserve. The workout must be over: startTime plus " +
         "durationMinutes may not lie in the future. With a plan (planId or planName) the workout counts for that plan " +
-        "in the training rhythm and takes the plan's name and previous-value setting. A repeated identical call within " +
+        "in the training rhythm, takes the plan's name and previous-value setting and, as in the app, the plan's cardio " +
+        "blocks; completedCardioBlockIds ticks them off. mobilityEntries adds the block \"Dehnen & Mobilität\" " +
+        "(exercises from search_mobility_exercises; no sets, volume or records). A repeated identical call within " +
         "2 minutes returns the first result marked AlreadyDone; pass again=true only when the user really did the same " +
         "workout twice." + TrainingWrites.WriteHint)]
     public async Task<WriteResult<WorkoutResult>> LogWorkout(
@@ -62,10 +58,14 @@ public sealed class GainerWorkoutWriteTools(
         [Description("Notes for the workout.")] string? notes = null,
         [Description("ID of the plan the workout followed.")] Guid? planId = null,
         [Description("Name of an active plan instead of planId.")] string? planName = null,
+        [Description("The block \"Dehnen & Mobilität\" in order, at most 50 entries.")] IReadOnlyList<MobilityEntryInput>? mobilityEntries = null,
+        [Description("With a plan: IDs of the plan's cardio blocks (CardioBlockId from get_training_plan) the user did; " +
+            "they are ticked off by hand.")] IReadOnlyList<Guid>? completedCardioBlockIds = null,
         [Description("True to log the same again although an identical call was saved less than 2 minutes ago.")] bool again = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(exercises);
+        WorkoutMobilityEntries.EnsureNew(mobilityEntries);
         DateOnly day = McpWrites.Day(timeProvider, date);
         if (durationMinutes is < 1 or > MaximumMinutes)
         {
@@ -88,6 +88,10 @@ public sealed class GainerWorkoutWriteTools(
         }
 
         IReadOnlyList<WorkoutExerciseValues> blocks = await ExercisesAsync(exercises, null, cancellationToken);
+        MobilityWrite mobilityWrite = await WorkoutMobilityEntries.ResolveAsync(mobility, mobilityEntries, [], cancellationToken);
+        IReadOnlyList<WorkoutCardioBlockValues> cardioBlocks = WorkoutCardioBlocks.FromPlan(plan?.Plan, completedCardioBlockIds);
+        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays =
+            await GainerMcpTools.CardioDaysAsync(cardio, started, cardioBlocks.Count, cancellationToken);
         var values = new WorkoutValues(
             Guid.NewGuid(),
             string.IsNullOrWhiteSpace(title) ? plan?.Plan.Name ?? DefaultTitle : title.Trim(),
@@ -97,40 +101,55 @@ public sealed class GainerWorkoutWriteTools(
             plan?.Plan.PreviousValueSource ?? ExerciseSource,
             plan?.Plan.PlanId,
             null,
-            blocks);
+            blocks,
+            mobilityWrite.Entries ?? [],
+            cardioBlocks);
         values = values.WithEnergy(await energy.ResolveAsync(started, ended, null, cancellationToken));
+        // Generated IDs become tokens and the ticked plan blocks a set, so a repeated call has the same key.
         string arguments = string.Join('|', values.Title, values.Notes, values.StartedAtUtc.ToString("O", CultureInfo.InvariantCulture),
-            durationMinutes, values.SourcePlanId, Describe(values.Exercises, null));
+            durationMinutes, values.SourcePlanId, Describe(values.Exercises, null),
+            WorkoutMobilityEntries.Describe(values.MobilityEntries!, new StableIds([])),
+            string.Join(',', (completedCardioBlockIds ?? []).Distinct().Order()));
         return await deduplicator.RunOnceAsync(request.User, "log_workout", arguments, again, () =>
             TrainingWrites.RunWorkoutAsync(writer, async (session, token) =>
             {
                 WorkoutSnapshot saved = await session.CreateWorkoutAsync(values, token);
                 return new WriteResult<WorkoutResult>(WriteStatus.Done,
-                    $"Training „{saved.Title}“ am {McpWrites.Date(day)} um {startTime.Trim()} eingetragen: {Blocks(saved.Exercises)}.",
-                    Result: GainerMcpTools.Workout(saved, NoMobilityNames, NoCardioDays));
+                    $"Training „{saved.Title}“ am {McpWrites.Date(day)} um {startTime.Trim()} eingetragen: {Blocks(saved.Exercises)}" +
+                    $"{WorkoutMobilityEntries.Summary(saved.MobilityEntries, mobilityWrite.Names)}" +
+                    $"{WorkoutCardioBlocks.Summary(saved, cardioDays)}.",
+                    Result: GainerMcpTools.Workout(saved, mobilityWrite.Names, cardioDays));
             }, cancellationToken), cancellationToken);
     }
 
     [McpServerTool(Name = "update_workout", Title = "Training korrigieren", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Corrects a finished workout (workoutId from list_workouts): title, notes or its exercises and sets. " +
-        "Passing exercises replaces the list in the given order; keep an exercise by its WorkoutExerciseId from " +
-        "get_workout, then omitted fields keep their values, and passed sets replace its sets. The recorded heart rate " +
-        "stays, and a set keeps its completion time by position; added sets have none. A workout the phone is " +
-        "recording cannot be changed." + TrainingWrites.ConfirmHint)]
+    [Description("Corrects a finished workout (workoutId from list_workouts): title, notes, its exercises and sets, " +
+        "the block \"Dehnen & Mobilität\" or the ticks of its cardio blocks. Passing exercises replaces the list in the " +
+        "given order; keep an exercise by its WorkoutExerciseId from get_workout, then omitted fields keep their " +
+        "values, and passed sets replace its sets. mobilityEntries works the same way (keep an entry by its " +
+        "MobilityEntryId; an empty list removes the block). cardioBlocks ticks blocks off by hand or takes the tick " +
+        "back; the blocks come from the plan and are added or removed only there (save_training_plan), and a block " +
+        "done by a cardio session of that day stays done. The recorded heart rate stays, and a set keeps its " +
+        "completion time by position; added sets have none. A workout the phone is recording cannot be changed." +
+        TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<WorkoutResult>> UpdateWorkout(
         RequestContext<CallToolRequestParams> request,
         [Description("ID of the workout.")] Guid workoutId,
         [Description("New title.")] string? title = null,
         [Description("New notes; an empty string clears them.")] string? notes = null,
         [Description("The exercises in order (1 to 50); replaces all exercises.")] IReadOnlyList<WorkoutExerciseInput>? exercises = null,
+        [Description("The block \"Dehnen & Mobilität\" in order, at most 50 entries; replaces all entries, an empty " +
+            "list removes them, omitted keeps them.")] IReadOnlyList<MobilityEntryInput>? mobilityEntries = null,
+        [Description("Ticks of the workout's cardio blocks (CardioBlockId from get_workout); blocks not named stay as " +
+            "they are.")] IReadOnlyList<CardioBlockCheckInput>? cardioBlocks = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
         WorkoutSnapshot current = await FinishedAsync(workoutId, cancellationToken);
-        // The values carry no mobility entries, so saving keeps the stored ones and the names stay valid.
-        IReadOnlyDictionary<Guid, string> mobilityNames = await GainerMcpTools.MobilityNamesAsync(mobility, current, cancellationToken);
-        // Cardio blocks stay as well; the day of the workout never changes here.
+        MobilityWrite mobilityWrite = await WorkoutMobilityEntries.ResolveAsync(
+            mobility, mobilityEntries, current.MobilityEntries, cancellationToken);
+        // The day of the workout never changes here, so the cardio sessions of that day stay valid.
         IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays =
             await GainerMcpTools.CardioDaysAsync(cardio, current, cancellationToken);
         IReadOnlyList<WorkoutExerciseValues> blocks = exercises is null
@@ -145,15 +164,19 @@ public sealed class GainerWorkoutWriteTools(
             current.PreviousValueSource,
             current.SourcePlanId,
             current.SourceWorkoutId,
-            blocks);
-        string after = string.Join('|', values.Title, values.Notes, Describe(values.Exercises, current));
-        if (after == string.Join('|', current.Title, current.Notes, Describe(current.Exercises, current)))
+            blocks,
+            mobilityWrite.Entries,
+            cardioBlocks is null ? null : WorkoutCardioBlocks.Tick(cardioBlocks, current, cardioDays));
+        string after = State(values.Title, values.Notes, values.Exercises, values.MobilityEntries ?? current.MobilityEntries,
+            values.CardioBlocks ?? current.CardioBlocks, current);
+        if (after == State(current.Title, current.Notes, current.Exercises, current.MobilityEntries, current.CardioBlocks, current))
         {
             return new WriteResult<WorkoutResult>(WriteStatus.Unchanged, "Das Training hatte schon diese Werte.",
-                Result: GainerMcpTools.Workout(current, mobilityNames, cardioDays));
+                Result: GainerMcpTools.Workout(current, mobilityWrite.Names, cardioDays));
         }
 
-        string question = $"Training „{current.Title}“ vom {McpWrites.Date(LocalDay(current))} ändern: {Changes(current, values)}?";
+        string question = $"Training „{current.Title}“ vom {McpWrites.Date(LocalDay(current))} ändern: " +
+            $"{Changes(current, values, mobilityWrite.Names)}?";
         if (confirmations.Check<WorkoutResult>(request, UserId(), $"{workoutId}|{current.Version}|{after}", question,
             confirmationToken) is { } pending)
         {
@@ -169,7 +192,7 @@ public sealed class GainerWorkoutWriteTools(
             WorkoutSnapshot saved = await session.SaveWorkoutAsync(current.Version, values, token);
             return new WriteResult<WorkoutResult>(WriteStatus.Done,
                 $"Training „{saved.Title}“ vom {McpWrites.Date(LocalDay(saved))} korrigiert.",
-                Result: GainerMcpTools.Workout(saved, mobilityNames, cardioDays));
+                Result: GainerMcpTools.Workout(saved, mobilityWrite.Names, cardioDays));
         }, cancellationToken);
     }
 
@@ -357,27 +380,55 @@ public sealed class GainerWorkoutWriteTools(
                 set.Repetitions, TrainingWrites.Invariant(set.Rir), set.Notes?.Trim()))))));
     }
 
+    /// <summary>
+    /// Everything a correction saves: the binding of a confirmation and the unchanged check. Mobility entries and cardio
+    /// ticks are JSON, so no title or note can make two different states look alike.
+    /// </summary>
+    private static string State(
+        string title,
+        string? notes,
+        IReadOnlyList<WorkoutExerciseValues> exercises,
+        IReadOnlyList<WorkoutMobilityEntryValues> mobilityEntries,
+        IReadOnlyList<WorkoutCardioBlockValues> cardioBlocks,
+        WorkoutSnapshot stored) =>
+        string.Join('|', title, notes, Describe(exercises, stored),
+            WorkoutMobilityEntries.Describe(mobilityEntries, new StableIds(stored.MobilityEntries.Select(entry => entry.MobilityEntryId))),
+            WorkoutCardioBlocks.Describe(cardioBlocks));
+
     /// <summary>What a correction changes, in German, for the confirmation question.</summary>
-    private static string Changes(WorkoutSnapshot current, WorkoutValues values)
+    private static string Changes(WorkoutSnapshot current, WorkoutValues values, IReadOnlyDictionary<Guid, string> mobilityNames)
     {
         var changes = new List<string>();
         if (values.Title != current.Title) changes.Add($"Titel „{values.Title}“");
         if (values.Notes != current.Notes) changes.Add(values.Notes is null ? "Notizen entfernen" : "Notizen ändern");
-        Dictionary<Guid, WorkoutExerciseValues> before = current.Exercises.ToDictionary(item => item.WorkoutExerciseId);
-        foreach (WorkoutExerciseValues exercise in values.Exercises)
+        changes.AddRange(ExerciseChanges(current, values.Exercises));
+        if (values.MobilityEntries is { } entries &&
+            WorkoutMobilityEntries.Changes(current.MobilityEntries, entries, mobilityNames) is { } mobilityChanges)
         {
-            if (!before.TryGetValue(exercise.WorkoutExerciseId, out WorkoutExerciseValues? old) ||
-                Describe([exercise], current) != Describe([old], current))
-            {
-                changes.Add($"{exercise.ExerciseNameSnapshot}: {SetsText(exercise.Sets)}");
-            }
+            changes.Add(mobilityChanges);
         }
 
-        HashSet<Guid> remaining = values.Exercises.Select(item => item.WorkoutExerciseId).ToHashSet();
+        changes.AddRange(WorkoutCardioBlocks.Changes(current.CardioBlocks, values.CardioBlocks ?? current.CardioBlocks));
+        return string.Join("; ", changes);
+    }
+
+    /// <summary>Changed and added exercises with their sets, removed ones, or else a new order.</summary>
+    private static List<string> ExerciseChanges(WorkoutSnapshot current, IReadOnlyList<WorkoutExerciseValues> exercises)
+    {
+        Dictionary<Guid, WorkoutExerciseValues> before = current.Exercises.ToDictionary(item => item.WorkoutExerciseId);
+        List<string> changes = [.. exercises
+            .Where(exercise => !before.TryGetValue(exercise.WorkoutExerciseId, out WorkoutExerciseValues? old) ||
+                Describe([exercise], current) != Describe([old], current))
+            .Select(exercise => $"{exercise.ExerciseNameSnapshot}: {SetsText(exercise.Sets)}")];
+        HashSet<Guid> remaining = exercises.Select(item => item.WorkoutExerciseId).ToHashSet();
         changes.AddRange(current.Exercises.Where(item => !remaining.Contains(item.WorkoutExerciseId))
             .Select(item => $"{item.ExerciseNameSnapshot} entfernen"));
-        if (changes.Count == 0) changes.Add("Reihenfolge der Übungen");
-        return string.Join("; ", changes);
+        if (changes.Count == 0 && Describe(exercises, current) != Describe(current.Exercises, current))
+        {
+            changes.Add("Reihenfolge der Übungen");
+        }
+
+        return changes;
     }
 
     private static string Blocks(IReadOnlyList<WorkoutExerciseValues> exercises) =>
