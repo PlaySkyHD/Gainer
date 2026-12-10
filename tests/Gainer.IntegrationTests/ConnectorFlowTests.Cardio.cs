@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Insights;
+using Gainer.Core.Profile;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
@@ -214,6 +215,97 @@ public sealed partial class ConnectorFlowTests
         using JsonDocument missing = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = early });
         Assert.IsTrue(IsEmpty(missing.RootElement, "energyKcal"));
         Assert.IsTrue(IsEmpty(missing.RootElement, "energyMethod"));
+    }
+
+    [TestMethod]
+    public async Task AssistantRecalculatesCardioEnergyFromPowerHeartRateAndWeight()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        DateOnly day = LocalDays.DateOf(Started, LocalDays.Default);
+        await SeedCheckInAsync(owner, day.AddDays(-1), 80m);
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            // Sex and age without height: the heart rate equation applies, the basal rate stays 1 kcal per kg and hour.
+            context.UserProfiles.Add(new UserProfile
+            {
+                Id = Guid.NewGuid(),
+                Sex = ProfileSex.Male,
+                BirthDate = day.AddYears(-40),
+                CreatedAtUtc = DateTime.UtcNow,
+                UpdatedAtUtc = DateTime.UtcNow,
+                Version = 1,
+            });
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        // 30 minutes on the bike at 180 W with one minute of pause: 29 active minutes.
+        Guid bike = await SeedCardioAsync(owner, Started, CardioActivityTypes.IndoorCycling,
+            session => session.Pauses = [new CardioPauseValues(600, 660)]);
+        Guid row = await SeedCardioAsync(owner, Started.AddHours(-3), CardioActivityTypes.Rowing, session =>
+        {
+            session.AveragePowerWatts = null;
+            session.HeartRateBpm = [.. Enumerable.Repeat(140, 360)];
+        });
+        Guid imported = await SeedCardioAsync(owner, Started.AddHours(-6), CardioActivityTypes.Running, session =>
+        {
+            session.Source = CardioSessionSources.HealthKit;
+            session.EnergyKcal = 250m;
+            session.EnergyMethod = UnitEnergyMethods.Imported;
+        });
+        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
+
+        // ACSM leg ergometry over the active time: 29/60 h · (1.8 · 180 · 6.12 + 7 · 80) · 0.3 − 80 kcal per hour ≈ 330.
+        await ConfirmAndWriteAsync(mcp, UpdateCardioTool, new() { ["sessionId"] = bike, ["clear"] = Json(ClearEnergy) });
+        await AssertCardioEnergyAsync(mcp, bike, 330m, UnitEnergyMethods.Power);
+        Assert.StartsWith(
+            $"Cardio-Einheit Rad-Ergometer {CardioStart(Started)} (29 min) löschen?",
+            await ConfirmationQuestionAsync(mcp, DeleteCardioTool, new() { ["sessionId"] = bike }));
+        await AssertRefusedAsync(mcp, UpdateCardioTool, "3000", new() { ["sessionId"] = bike, ["averagePowerWatts"] = 3001m });
+
+        // Keytel for a 40-year-old man at 140 bpm: 0.5 h · ((−55.0969 + 0.6309 · 140 + 0.1988 · 80 + 0.2017 · 40)
+        // kJ per minute / 4.184 · 60 − 80) ≈ 370.
+        await ConfirmAndWriteAsync(mcp, UpdateCardioTool, new() { ["sessionId"] = row, ["clear"] = Json(ClearEnergy) });
+        await AssertCardioEnergyAsync(mcp, row, 370m, UnitEnergyMethods.HeartRate);
+
+        // Energy imported from Apple Health stays like the watch's; the question names its origin.
+        await ConfirmAndWriteAsync(mcp, UpdateCardioTool, new() { ["sessionId"] = imported, ["distanceKm"] = 8m });
+        await AssertCardioEnergyAsync(mcp, imported, 250m, UnitEnergyMethods.Imported);
+        Assert.AreEqual(
+            $"Cardio-Einheit Laufen {CardioStart(Started.AddHours(-6))} ändern: Energie 250 kcal (aus Apple Health) → 200 kcal (von Hand)?",
+            await ConfirmationQuestionAsync(mcp, UpdateCardioTool, new() { ["sessionId"] = imported, ["energyKcal"] = 200m }));
+
+        // The token covers the estimate the question showed: a new weight on that day makes it outdated.
+        Dictionary<string, object?> distance = new() { ["sessionId"] = bike, ["distanceKm"] = 20m };
+        string token = await ConfirmationTokenAsync(mcp, UpdateCardioTool, distance);
+        await SeedCheckInAsync(owner, day, 70m);
+        using (JsonDocument outdated = await JsonAsync(mcp, UpdateCardioTool, new(distance) { ["confirmationToken"] = token }))
+        {
+            Assert.AreEqual("ConfirmationRequired", outdated.RootElement.GetProperty("status").GetString());
+            Assert.Contains("Energie 330 kcal (geschätzt) → 325 kcal (geschätzt)", outdated.RootElement.GetProperty("summary").GetString()!);
+            Assert.Contains("passt nicht mehr", outdated.RootElement.GetProperty("summary").GetString()!);
+        }
+
+        Assert.AreEqual(12.5m, (await StoredCardioAsync(owner, bike)).DistanceKm);
+
+        // A change on the phone in between outdates the token too; nothing is saved with it.
+        token = await ConfirmationTokenAsync(mcp, UpdateCardioTool, distance);
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            CardioSession session = await context.CardioSessions.SingleAsync(item => item.Id == bike, TestContext.CancellationToken);
+            session.Notes = "Vom Telefon";
+            session.Version++;
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        using (JsonDocument outdated = await JsonAsync(mcp, UpdateCardioTool, new(distance) { ["confirmationToken"] = token }))
+        {
+            Assert.AreEqual("ConfirmationRequired", outdated.RootElement.GetProperty("status").GetString());
+        }
+
+        CardioSession stored = await StoredCardioAsync(owner, bike);
+        Assert.AreEqual(12.5m, stored.DistanceKm);
+        Assert.AreEqual("Vom Telefon", stored.Notes);
     }
 
     [TestMethod]

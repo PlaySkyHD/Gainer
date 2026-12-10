@@ -42,7 +42,8 @@ public sealed class GainerCardioWriteTools(
         "3000; only IndoorCycling, Rowing and SkiErgometer have power), energy in kcal (0 to 20000) and the note (at " +
         "most 2000 characters). Omitted values stay; clear lists the values to empty (distanceKm, averagePowerWatts, " +
         "energyKcal, notes), and an empty note clears it too. Energy given here counts as entered by hand (energyMethod " +
-        "manual); clearing energyKcal restores Gainer's estimate, which stays empty without a body weight. After every " +
+        "manual), except a value equal to the stored one, which keeps its method; clearing energyKcal restores " +
+        "Gainer's estimate, which stays empty without a body weight. After every " +
         "change an estimated energy is calculated anew from the new values, as in the app; energy entered by hand, from " +
         "the watch or imported stays. Activity, times, heart rate, phases and pauses cannot be changed. The result is " +
         "the session as get_cardio_session returns it." + TrainingWrites.ConfirmHint)]
@@ -51,7 +52,7 @@ public sealed class GainerCardioWriteTools(
         [Description("ID of the session from list_cardio_sessions or get_cardio_session.")] Guid sessionId,
         [Description("Distance in km, 0 to 1000.")] decimal? distanceKm = null,
         [Description("Average power in watts, 0 to 3000; only for activities with power.")] decimal? averagePowerWatts = null,
-        [Description("Active energy in kcal, 0 to 20000; counts as entered by hand.")] decimal? energyKcal = null,
+        [Description("Active energy in kcal, 0 to 20000; counts as entered by hand unless equal to the stored value.")] decimal? energyKcal = null,
         [Description("The note, at most 2000 characters; an empty string clears it.")] string? notes = null,
         [Description("Values to empty: distanceKm, averagePowerWatts, energyKcal, notes.")] IReadOnlyList<string>? clear = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
@@ -69,15 +70,20 @@ public sealed class GainerCardioWriteTools(
         CardioSessionValues values = Values(current, requested);
         UnitEnergyValue resolved = await energy.ResolveCardioAsync(values, cancellationToken);
         CardioEdit after = requested with { EnergyValue = resolved };
-        if (after == stored)
+        string changes = Changes(stored, after);
+        if (changes.Length == 0)
         {
+            // Nothing the user would see changes, not even when only the estimate's algorithm version differs.
             return await UnchangedAsync(current, cancellationToken);
         }
 
         values = Values(current, after);
         Validate(values);
-        string question = $"Cardio-Einheit {Describe(current)} ändern: {Changes(stored, after)}?";
-        string operation = $"{sessionId}|{current.Version}|{JsonSerializer.Serialize(requested)}";
+        string question = $"Cardio-Einheit {Describe(current)} ändern: {changes}?";
+
+        // Bound to the values after resolving the energy: a new check-in weight before the confirmation changes the
+        // estimate the question showed, so the old token no longer fits and the user sees the new figure.
+        string operation = $"{sessionId}|{current.Version}|{JsonSerializer.Serialize(after)}";
         if (confirmations.Check<CardioSessionResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
         {
             return pending;

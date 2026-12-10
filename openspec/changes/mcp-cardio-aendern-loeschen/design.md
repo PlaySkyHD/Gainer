@@ -42,14 +42,15 @@ Danach löst `WorkoutEnergy.ResolveCardioAsync` die Energie mit `UnitEnergy.Reso
 
 ### Unverändert
 
-`Unchanged` kommt zurück, wenn die angeforderten Werte (vor der Energieauflösung) den gespeicherten gleichen oder die aufgelösten Werte den gespeicherten gleichen. So löst ein Aufruf mit den gespeicherten Werten keine Rückfrage zu einer zwischenzeitlich anderen Schätzung aus, und `clear` auf eine Schätzung, die gleich bleibt, ändert nichts.
+`Unchanged` kommt zurück, wenn die angeforderten Werte (vor der Energieauflösung) den gespeicherten gleichen oder sich nach der Energieauflösung keine Distanz, Ø-Leistung, Notiz, kcal oder Methode unterscheidet. So löst ein Aufruf mit den gespeicherten Werten keine Rückfrage zu einer zwischenzeitlich anderen Schätzung aus, und `clear` auf eine Schätzung, die gleich bleibt, ändert nichts.
 
 ### Bestätigungsfragen
 
 - Ändern: „Cardio-Einheit Laufen vom 08.12.2026 um 07:00 ändern: Distanz leer → 6 km; Energie 332 kcal (geschätzt) → 482 kcal (geschätzt)?“ Werte deutsch formatiert (`McpWrites.Number`), leere Werte als „leer“, Notizen in Anführungszeichen und auf 80 Zeichen gekürzt. Die Energie erscheint, sobald sich Wert oder Methode ändern, auch als Folge einer anderen Änderung.
 - Löschen einer in Gainer aufgezeichneten Einheit: „Cardio-Einheit Laufen vom 08.12.2026 um 07:00 (30 min) löschen? Sie verschwindet aus Gainer; die App löscht sie auch aus Apple Health, falls sie dorthin exportiert wurde. Eine schon an Strava gesendete Aktivität bleibt dort bestehen.“
 - Löschen einer importierten Einheit: „… löschen? Sie verschwindet aus Gainer und wird nicht erneut aus Apple Health importiert; das Workout in Apple Health bleibt bestehen. Eine schon an Strava gesendete Aktivität bleibt dort bestehen.“ Gainer exportiert importierte Einheiten nie nach Apple Health (Spec `cardio`), darum ersetzt der Satz zum Workout in Apple Health hier den Export-Hinweis; so verspricht die Frage keine Löschung, die nicht stattfindet.
-- Die Dauer ist die aktive Dauer in Minuten wie in `list_cardio_sessions`. Die Bindung des Tokens enthält Einheit, Version und die angeforderten Werte.
+- Die Dauer ist die aktive Dauer in Minuten wie in `list_cardio_sessions`. Die Bindung des Tokens enthält Einheit, Version und die Werte nach der Energieauflösung, also auch die gezeigte Energie: Ändert sich die Schätzung bis zur Bestätigung, etwa durch ein neues Check-in-Gewicht, passt das Token nicht mehr und der Nutzer sieht die neue Zahl.
+- Bleibt nach der Energieauflösung nichts Sichtbares übrig (nur eine andere Algorithmus-Version der Schätzung), endet der Aufruf als `Unchanged`.
 
 ### Ergebnis
 
@@ -65,4 +66,4 @@ Beide Tools liefern `WriteResult<CardioSessionResult>`. `update_cardio_session` 
 ## Risks / Trade-offs
 
 - Ändern Assistent und Telefon dieselbe Einheit gleichzeitig, sieht der Nutzer einen Konflikt statt einer Zusammenführung. Bewusst wie beim Körperziel; der Fall ist selten.
-- Eine App unter Protokoll 15 kennt `energyMethod` nicht und sendet bei einer späteren eigenen Änderung die Energie ohne Methode; der Server leitet sie dann wie die Migration ab. Das gilt für jede Änderung auf alten Geräten und ist kein neues Risiko dieses Changes.
+- Apps unter Protokoll 15 kennen `energyMethod` nicht. Sie synchronisieren `CardioSession` aber gar nicht (`SyncResourceProtocol`), ein Schreibgerät unter 15 wird bei Cardio abgewiesen; alte Apps überschreiben die Methode also nicht.

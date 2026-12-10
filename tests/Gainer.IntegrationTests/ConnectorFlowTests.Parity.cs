@@ -89,6 +89,18 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
+    public void KnownGapWithIssueUrlIsNoProblem()
+    {
+        // Since #833 no data type is a known gap; the rule for one with its follow-up issue stays checked here.
+        Dictionary<ResourceKind, Parity> table = new(ParityByKind)
+        {
+            [ResourceKind.CardioSession] = Parity.KnownGap(GainerIssues + "833"),
+        };
+
+        Assert.IsEmpty(ParityProblems(table, TableToolsAsWriteTools()));
+    }
+
+    [TestMethod]
     public void ParityExceptionWithoutReasonIsAProblem()
     {
         Dictionary<ResourceKind, Parity> table = new(ParityByKind)
