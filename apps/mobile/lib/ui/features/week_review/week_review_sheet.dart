@@ -240,7 +240,8 @@ class _WeekContent extends StatelessWidget {
   final ValueChanged<int> onSelectDay;
   final bool fillFromZero;
 
-  /// „Woche als Link teilen“ als letzte Gruppe; ohne Wert fehlt sie.
+  /// „Woche als Link teilen“ als letzte Gruppe; ohne Wert oder in einer
+  /// Woche nur mit Wasser fehlt sie.
   final VoidCallback? onShare;
 
   static const _margin = EdgeInsets.symmetric(horizontal: GainerSpacing.m);
@@ -286,7 +287,7 @@ class _WeekContent extends StatelessWidget {
   }
 
   List<Widget> _share() => switch (onShare) {
-    final share? => [
+    final share? when review.hasShareableData => [
       const SizedBox(height: GainerSpacing.l),
       Padding(
         padding: _margin,
@@ -302,7 +303,7 @@ class _WeekContent extends StatelessWidget {
         ),
       ),
     ],
-    null => const [],
+    _ => const [],
   };
 
   /// Streifen und Detailzeile; ohne Tageswerte nichts.

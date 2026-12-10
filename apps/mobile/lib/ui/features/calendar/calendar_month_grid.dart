@@ -137,20 +137,12 @@ class CalendarMonthGrid extends StatelessWidget {
 
   /// Monatstitel mit Pfeilen als Werkzeugtasten; „Heute“ steht als tonale
   /// Kopftaste daneben, bei großer Schrift in eigener Zeile darunter, damit
-  /// der Monatsname ganz bleibt.
+  /// der Monatsname ganz bleibt. Mit der Teilen-Taste steht „Heute“ immer
+  /// darunter und bei großer Schrift auch sie, damit der Titel nie weniger
+  /// Platz hat als ohne sie.
   List<Widget> _header(BuildContext context, GainerColors colors) {
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final today = switch (onToday) {
-      final toToday? => GainerHeaderActionScope(
-        child: GainerPillButton(
-          key: const ValueKey('calendar-today'),
-          label: 'Heute',
-          variant: GainerPillVariant.tonal,
-          onPressed: toToday,
-        ),
-      ),
-      null => null,
-    };
+    final actions = _headerActions(large: large);
     return [
       Row(
         children: [
@@ -169,20 +161,7 @@ class CalendarMonthGrid extends StatelessWidget {
               ),
             ),
           ),
-          if (today != null && !large) ...[
-            today,
-            const SizedBox(width: GainerSpacing.xs),
-          ],
-          if (onShare case final share?) ...[
-            GainerToolbarButton(
-              key: const ValueKey('calendar-month-share'),
-              icon: CupertinoIcons.square_arrow_up,
-              semanticLabel: 'Monat als Link teilen',
-              compact: true,
-              onPressed: share,
-            ),
-            const SizedBox(width: GainerSpacing.xxs),
-          ],
+          ...actions.inline,
           GainerToolbarButton(
             icon: CupertinoIcons.chevron_left,
             semanticLabel: 'Vorheriger Monat',
@@ -198,12 +177,73 @@ class CalendarMonthGrid extends StatelessWidget {
           ),
         ],
       ),
-      if (today != null && large) ...[
-        const SizedBox(height: GainerSpacing.xxs),
-        Align(alignment: Alignment.centerLeft, child: today),
-      ],
+      ..._belowHeader(actions.below),
     ];
   }
+
+  /// „Heute“ und Teilen neben dem Titel ([inline], mit Abstand) oder in der
+  /// Zeile darunter ([below]).
+  ({List<Widget> inline, List<Widget> below}) _headerActions({
+    required bool large,
+  }) {
+    final today = _todayButton();
+    final share = _shareButton();
+    final stacked = large || share != null;
+    return (
+      inline: [
+        if (today != null && !stacked) ...[
+          today,
+          const SizedBox(width: GainerSpacing.xs),
+        ],
+        if (share != null && !large) ...[
+          share,
+          const SizedBox(width: GainerSpacing.xxs),
+        ],
+      ],
+      below: [
+        if (today != null && stacked) today,
+        if (share != null && large) share,
+      ],
+    );
+  }
+
+  Widget? _todayButton() => switch (onToday) {
+    final toToday? => GainerHeaderActionScope(
+      child: GainerPillButton(
+        key: const ValueKey('calendar-today'),
+        label: 'Heute',
+        variant: GainerPillVariant.tonal,
+        onPressed: toToday,
+      ),
+    ),
+    null => null,
+  };
+
+  Widget? _shareButton() => switch (onShare) {
+    final toShare? => GainerToolbarButton(
+      key: const ValueKey('calendar-month-share'),
+      icon: CupertinoIcons.square_arrow_up,
+      semanticLabel: 'Monat als Link teilen',
+      compact: true,
+      onPressed: toShare,
+    ),
+    null => null,
+  };
+
+  /// Zeile unter dem Titel, linksbündig; ohne Tasten nichts.
+  static List<Widget> _belowHeader(List<Widget> actions) => [
+    if (actions.isNotEmpty) ...[
+      const SizedBox(height: GainerSpacing.xxs),
+      Row(
+        children: [
+          for (final (index, action) in actions.indexed) ...[
+            if (index > 0) const SizedBox(width: GainerSpacing.xs),
+            action,
+          ],
+        ],
+      ),
+    ],
+  ];
 
   /// Markierungen, die im sichtbaren Raster vorkommen, in fester Reihenfolge.
   List<CalendarMarker> _legendMarkers(List<LocalDay> days) {

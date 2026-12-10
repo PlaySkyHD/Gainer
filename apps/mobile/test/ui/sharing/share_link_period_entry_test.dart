@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/insights/week_review.dart';
 import 'package:gainer_mobile/domain/models/sharing/share_link.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/ui/features/training/training_statistics_section.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_sheet.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_view_model.dart';
 
@@ -28,16 +29,18 @@ Future<void> _scrollToWeekRow(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Rückschau einer Woche ganz ohne Einträge.
-Future<void> _pumpEmptyWeek(WidgetTester tester, ShareLinkTestBed bed) async {
+/// Rückschau der Woche ab 23. November mit [input].
+Future<void> _pumpWeek(
+  WidgetTester tester,
+  ShareLinkTestBed bed,
+  WeekReviewInput input,
+) async {
   tester.view.physicalSize = const Size(weekReviewSheetWidth, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final model = WeekReviewViewModel(
-    source: FakeWeekReviewSource(
-      WeekReviewInput(weekStart: LocalDay(2026, 11, 23)),
-    ),
+    source: FakeWeekReviewSource(input),
     clock: mondayMorning,
   );
   addTearDown(model.dispose);
@@ -94,10 +97,88 @@ void main() {
     });
 
     testWidgets('eine leere Woche bietet kein Teilen an', (tester) async {
-      await _pumpEmptyWeek(tester, ShareLinkTestBed());
+      await _pumpWeek(
+        tester,
+        ShareLinkTestBed(),
+        WeekReviewInput(weekStart: LocalDay(2026, 11, 23)),
+      );
 
       expect(_weekRow, findsNothing);
       expect(find.text('Woche als Link teilen'), findsNothing);
+    });
+
+    testWidgets('eine Woche nur mit Wasser bietet kein Teilen an', (
+      tester,
+    ) async {
+      // Der Server meldet sie als leer (share_link_period_empty).
+      await _pumpWeek(tester, ShareLinkTestBed(), waterOn(['2026-11-24']));
+
+      await tester.scrollUntilVisible(
+        find.text(weekReviewFootnote),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('week-review-scroll')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.text(weekReviewFootnote), findsOneWidget);
+      expect(_weekRow, findsNothing);
+    });
+
+    testWidgets('Kalender: die Karte der Wochenrückschau führt zum Teilen', (
+      tester,
+    ) async {
+      usePhoneSize(tester);
+      final bed = ShareLinkTestBed();
+      final harness = await createCalendarHarness(tester);
+      await tester.runAsync(
+        () => harness.food(LocalDay(2026, 10, 14), kcal: 2100),
+      );
+      await pumpCalendar(
+        tester,
+        harness,
+        weekReview: harness.weekReview(),
+        shareLinks: bed.feature,
+      );
+      await tester.tap(find.byKey(const ValueKey('week-review-card')));
+      await settle(tester);
+
+      await _scrollToWeekRow(tester);
+      await tester.tap(_weekRow);
+      await tester.pumpAndSettle();
+      await tapCreate(tester);
+
+      expect(bed.repository.drafts.single.target.localDate, '2026-10-12');
+    });
+
+    testWidgets('Statistik: die Zeile der Wochenrückschau führt zum Teilen', (
+      tester,
+    ) async {
+      usePhoneSize(tester);
+      final bed = ShareLinkTestBed();
+      final harness = await createCalendarHarness(tester);
+      await tester.runAsync(
+        () => harness.food(LocalDay(2026, 10, 14), kcal: 2100),
+      );
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: CupertinoPageScaffold(
+            child: SingleChildScrollView(
+              child: TrainingStatisticsSection(
+                repository: harness.repository,
+                weekReview: harness.weekReview(),
+                shareLinks: bed.feature,
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('statistics-week-review')));
+      await settle(tester);
+
+      await _scrollToWeekRow(tester);
+      expect(_weekRow, findsOneWidget);
     });
   });
 
