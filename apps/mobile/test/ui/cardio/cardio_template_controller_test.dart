@@ -60,6 +60,36 @@ void main() {
   });
 
   test(
+    'eine vor der Übernahme gewählte Vorlage wird mit neuer ID gemerkt',
+    () async {
+      final preferences = harness.repository.preferences;
+      await prefs(const CardioPreferenceValues(maxHeartRate: 190));
+      const legacy = CardioTemplate(
+        id: 'tpl-1',
+        name: 'Schwelle',
+        phases: [
+          CardioTemplatePhase(
+            name: 'Block',
+            durationSeconds: 600,
+            target: CardioZoneTarget(4),
+          ),
+        ],
+      );
+      await seedLegacyCardioTemplates(preferences, [legacy]);
+      // Das Start-Sheet hält „Schwelle“ mit der alten ID, dann läuft die
+      // Übernahme.
+      await preferences.templates.migrateDeviceTemplates();
+      final adopted = preferences.templates.own.value.single.id;
+      expect(adopted, isNot('tpl-1'));
+
+      await controller.start(template: legacy);
+      await pumpEventQueue();
+
+      expect((await preferences.read()).lastTemplateId, adopted);
+    },
+  );
+
+  test(
     'voice interval is off without voice and default has no phases',
     () async {
       await prefs(const CardioPreferenceValues(voiceIntervalMinutes: 10));

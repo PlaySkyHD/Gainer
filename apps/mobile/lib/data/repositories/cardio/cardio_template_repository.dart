@@ -253,6 +253,11 @@ class CardioTemplateRepository {
       );
       return value;
     }
+    // Anderswo gelöscht und gezogen: Die Zeile fehlt, die Löschmarke bleibt.
+    // Neu anlegen hieße, die Löschung still rückgängig zu machen.
+    if (await store.hasTombstone(_serverType, value.id)) {
+      throw const CardioTemplateSaveException.deleted();
+    }
     final stored = await _readSynced();
     if (stored.length >= maxTemplates) {
       throw const CardioTemplateSaveException.limitReached();
@@ -283,6 +288,9 @@ class CardioTemplateRepository {
     final existing = await store.readAggregate(cardioTemplateAggregateType, id);
     return existing == null ? id : null;
   }
+
+  /// Ressourcentyp des Servers, unter dem gezogene Löschmarken stehen.
+  static const _serverType = 'CardioTemplate';
 
   static final _uuidPattern = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',

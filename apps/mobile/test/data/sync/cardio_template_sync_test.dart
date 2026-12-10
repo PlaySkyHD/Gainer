@@ -292,6 +292,32 @@ void main() {
     expect(await templates.load(), isEmpty);
   });
 
+  test(
+    'eine anderswo gelöschte Vorlage lässt sich nicht neu sichern',
+    () async {
+      final id = templateUuid(8);
+      pullBatches = [batch(1, id, 1, snapshot: snapshot(id, 'Schwelle', 1))];
+      await sync.synchronize(now: DateTime.utc(2026, 12, 10, 9));
+      // Ein Editor hält „Schwelle“, während der Assistent sie löscht.
+      final open = (await templates.load()).single;
+      pullBatches = [...pullBatches, batch(2, id, 2)];
+      await sync.synchronize(now: DateTime.utc(2026, 12, 10, 10));
+
+      await expectLater(
+        templates.save(open.copyWith(name: 'Schwelle neu')),
+        throwsA(
+          isA<CardioTemplateSaveException>().having(
+            (error) => error.message,
+            'message',
+            'Die Vorlage wurde inzwischen gelöscht.',
+          ),
+        ),
+      );
+      expect(await store.readOutbox(), isEmpty);
+      expect(await templates.load(), isEmpty);
+    },
+  );
+
   test('eigene Phasen und fremder Name führen zusammen', () async {
     final id = templateUuid(3);
     pullBatches = [batch(1, id, 1, snapshot: snapshot(id, '4×4', 1))];

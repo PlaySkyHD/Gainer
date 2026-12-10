@@ -32,6 +32,10 @@ public sealed class GainerCardioTemplateWriteTools(
 
     internal const string NotFound = "No cardio template with this ID; call list_cardio_templates for current IDs.";
 
+    /// <summary>The tool has no <c>again</c>: a deliberate second template with the same content needs another name.</summary>
+    internal const string RepeatSummary = "Schon angelegt: Dieselbe Vorlage kam vor weniger als 2 Minuten an und wurde " +
+        "nicht erneut gespeichert. Für eine zweite Vorlage mit gleichen Phasen einen anderen Namen wählen.";
+
     private const string ConfirmHint = " Changing or deleting needs the user's confirmation: the first call changes " +
         "nothing and returns a summary and a confirmationToken (unless the client asks the user itself); show the " +
         "summary, and only after the user agrees call again with the same arguments and the token. Only on the user's " +
@@ -138,7 +142,7 @@ public sealed class GainerCardioTemplateWriteTools(
                 return new WriteResult<CardioTemplateResult>(
                     WriteStatus.Done, $"Intervall-Vorlage „{saved.Name}“ angelegt.", Result: CardioTemplateResult.Own(saved));
             }, cancellationToken));
-        }, cancellationToken);
+        }, cancellationToken, RepeatSummary);
     }
 
     /// <summary>An own template; ids that are no GUID, unknown or another user's are all „not found“.</summary>

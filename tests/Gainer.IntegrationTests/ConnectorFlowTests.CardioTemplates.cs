@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gainer.Api.Mcp;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Mutations;
 using Gainer.Core.Profile;
@@ -231,6 +232,9 @@ public sealed partial class ConnectorFlowTests
         using (JsonDocument repeated = await JsonAsync(mcp, "save_cardio_template", fiftieth))
         {
             Assert.AreEqual("AlreadyDone", repeated.RootElement.GetProperty("status").GetString());
+            // The tool has no again parameter; the hint names the way that exists.
+            Assert.AreEqual(GainerCardioTemplateWriteTools.RepeatSummary, repeated.RootElement.GetProperty("summary").GetString());
+            Assert.DoesNotContain("again", repeated.RootElement.GetProperty("summary").GetString()!);
         }
 
         CallToolResult full = await CallAsync(mcp, "save_cardio_template", new() { ["name"] = "Nummer 51", ["phases"] = RadPhases });
