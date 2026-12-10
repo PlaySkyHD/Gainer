@@ -435,6 +435,15 @@ public sealed class AccountDeletionTests
                 UpdatedAtUtc = now,
                 Version = 1,
             });
+            context.CardioTemplates.Add(new CardioTemplate
+            {
+                Id = Guid.NewGuid(),
+                Name = $"Template {label}",
+                Phases = [new CardioTemplatePhase("Belastung", 240, CardioTemplateTarget.ForZone(4))],
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now,
+                Version = 1,
+            });
         });
         await SaveAsync(id, context =>
         {

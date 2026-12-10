@@ -1,0 +1,1562 @@
+{
+  "rules": [
+    "Intervall-Vorlagen (#837), gelesen von CardioTemplatesFixtureTests (Server) und cardio_templates_fixture_test.dart (App).",
+    "Validierung (kind validate): template hat name und phases in der App-Form {name, durationSeconds, target}; target ist {type: none}, {type: zone, zone} oder {type: bpm, lowBpm, highBpm}. errors sind die Fehlerschlüssel des Servers (camelCase); leer heißt gültig. Die App lehnt dieselben Fälle ab (Parsen oder validate()).",
+    "Grenzen: Name 1–100 Zeichen nach Trim, 1–30 Phasen, Phasenname 1–60 Zeichen nach Trim, Dauer 30–3600 s je Phase, Summe höchstens 14400 s, Zone 1–5, bpm 40 <= lowBpm < highBpm <= 230. Unbekannter type, fehlende Werte oder Werte eines anderen Typs sind ungültig. Längen zählen UTF-16-Einheiten (string.Length, String.length).",
+    "Normalisierung (kind normalize): Name und Phasennamen werden getrimmt gespeichert.",
+    "Inhaltsgleichheit (kind sameContent, nur App-Übernahme): Name nach Trim ohne Groß-/Kleinschreibung gleich und Phasen in gleicher Reihenfolge identisch (Phasennamen nach Trim).",
+    "Mitgelieferte Vorlagen (kind builtIn): feste ID, Name und Phasen wie in der App; list_cardio_templates liefert sie unverändert."
+  ],
+  "cases": [
+    {
+      "name": "gültig mit drei Zielarten",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 150,
+              "highBpm": 170
+            }
+          },
+          {
+            "name": "Ausfahren",
+            "durationSeconds": 300,
+            "target": {
+              "type": "none"
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Name 100 Zeichen",
+      "kind": "validate",
+      "template": {
+        "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Name 101 Zeichen",
+      "kind": "validate",
+      "template": {
+        "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "name"
+      ]
+    },
+    {
+      "name": "Name 100 Zeichen nach Trim",
+      "kind": "validate",
+      "template": {
+        "name": "  NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN ",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Name leer nach Trim",
+      "kind": "validate",
+      "template": {
+        "name": "   ",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "name"
+      ]
+    },
+    {
+      "name": "Phasenname 60 Zeichen",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Phasenname 61 Zeichen",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].name"
+      ]
+    },
+    {
+      "name": "Phasenname leer",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": " ",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].name"
+      ]
+    },
+    {
+      "name": "Dauer 29 s",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 29,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].durationSeconds"
+      ]
+    },
+    {
+      "name": "Dauer 30 s",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 30,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Dauer 3600 s",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 3600,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Dauer 3601 s",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 3601,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].durationSeconds"
+      ]
+    },
+    {
+      "name": "keine Phase",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": []
+      },
+      "errors": [
+        "phases"
+      ]
+    },
+    {
+      "name": "30 Phasen",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Phase 1",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 2",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 3",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 4",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 5",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 6",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 7",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 8",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 9",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 10",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 11",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 12",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 13",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 14",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 15",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 16",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 17",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 18",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 19",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 20",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 21",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 22",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 23",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 24",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 25",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 26",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 27",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 28",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 29",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 30",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "31 Phasen",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Phase 1",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 2",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 3",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 4",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 5",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 6",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 7",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 8",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 9",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 10",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 11",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 12",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 13",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 14",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 15",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 16",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 17",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 18",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 19",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 20",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 21",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 22",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 23",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 24",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 25",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 26",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 27",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 28",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 29",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 30",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          },
+          {
+            "name": "Phase 31",
+            "durationSeconds": 30,
+            "target": {
+              "type": "none"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases"
+      ]
+    },
+    {
+      "name": "Summe 14400 s",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Block 1",
+            "durationSeconds": 3600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Block 2",
+            "durationSeconds": 3600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Block 3",
+            "durationSeconds": 3600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Block 4",
+            "durationSeconds": 3600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Summe 14401 s",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Block 1",
+            "durationSeconds": 3600,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          },
+          {
+            "name": "Block 2",
+            "durationSeconds": 3600,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          },
+          {
+            "name": "Block 3",
+            "durationSeconds": 3600,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          },
+          {
+            "name": "Block 4",
+            "durationSeconds": 3571,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          },
+          {
+            "name": "Block 5",
+            "durationSeconds": 30,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases"
+      ]
+    },
+    {
+      "name": "Zone 0",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 0
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "Zone 1",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 1
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Zone 5",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 5
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "Zone 6",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 6
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "bpm unten 39",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 39,
+              "highBpm": 120
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "bpm unten 40",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 40,
+              "highBpm": 120
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "bpm oben 230",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 120,
+              "highBpm": 230
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "bpm oben 231",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 120,
+              "highBpm": 231
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "bpm 229 bis 230",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 229,
+              "highBpm": 230
+            }
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "bpm unten gleich oben",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 150,
+              "highBpm": 150
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "bpm unten über oben",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 160,
+              "highBpm": 150
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "unbekannter Zieltyp",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "pace"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "Zone ohne Wert",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone"
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "bpm ohne obere Grenze",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 120
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "bpm mit Zone",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 120,
+              "highBpm": 140,
+              "zone": 3
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "kein Ziel mit Zone",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "none",
+              "zone": 2
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[0].target"
+      ]
+    },
+    {
+      "name": "zweite Phase ungültig",
+      "kind": "validate",
+      "template": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          },
+          {
+            "name": "Erholung",
+            "durationSeconds": 20,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          }
+        ]
+      },
+      "errors": [
+        "phases[1].durationSeconds"
+      ]
+    },
+    {
+      "name": "Trim von Name und Phasennamen",
+      "kind": "normalize",
+      "template": {
+        "name": "  4×4 Rad  ",
+        "phases": [
+          {
+            "name": "  Belastung ",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "expected": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "gleich",
+      "kind": "sameContent",
+      "a": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "b": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "same": true
+    },
+    {
+      "name": "Name ohne Groß- und Kleinschreibung und Leerzeichen",
+      "kind": "sameContent",
+      "a": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "b": {
+        "name": "  4×4 RAD ",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "same": true
+    },
+    {
+      "name": "gleicher Name, andere Dauer",
+      "kind": "sameContent",
+      "a": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "b": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 300,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "same": false
+    },
+    {
+      "name": "gleicher Name, anderes Ziel",
+      "kind": "sameContent",
+      "a": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "b": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "bpm",
+              "lowBpm": 150,
+              "highBpm": 170
+            }
+          }
+        ]
+      },
+      "same": false
+    },
+    {
+      "name": "gleicher Name, andere Reihenfolge",
+      "kind": "sameContent",
+      "a": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "b": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          },
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          }
+        ]
+      },
+      "same": false
+    },
+    {
+      "name": "anderer Name",
+      "kind": "sameContent",
+      "a": {
+        "name": "4×4 Rad",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "b": {
+        "name": "4×4 Ergometer",
+        "phases": [
+          {
+            "name": "Aufwärmen",
+            "durationSeconds": 600,
+            "target": {
+              "type": "zone",
+              "zone": 2
+            }
+          },
+          {
+            "name": "Belastung",
+            "durationSeconds": 240,
+            "target": {
+              "type": "zone",
+              "zone": 4
+            }
+          }
+        ]
+      },
+      "same": false
+    },
+    {
+      "name": "Zone 2 – 30 min",
+      "kind": "builtIn",
+      "templateId": "builtin-zone2-30",
+      "phases": [
+        {
+          "name": "Zone 2",
+          "durationSeconds": 1800,
+          "target": {
+            "type": "zone",
+            "zone": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "4×4 (Norwegisch)",
+      "kind": "builtIn",
+      "templateId": "builtin-4x4",
+      "phases": [
+        {
+          "name": "Aufwärmen",
+          "durationSeconds": 600,
+          "target": {
+            "type": "zone",
+            "zone": 2
+          }
+        },
+        {
+          "name": "Belastung",
+          "durationSeconds": 240,
+          "target": {
+            "type": "zone",
+            "zone": 4
+          }
+        },
+        {
+          "name": "Erholung",
+          "durationSeconds": 180,
+          "target": {
+            "type": "zone",
+            "zone": 2
+          }
+        },
+        {
+          "name": "Belastung",
+          "durationSeconds": 240,
+          "target": {
+            "type": "zone",
+            "zone": 4
+          }
+        },
+        {
+          "name": "Erholung",
+          "durationSeconds": 180,
+          "target": {
+            "type": "zone",
+            "zone": 2
+          }
+        },
+        {
+          "name": "Belastung",
+          "durationSeconds": 240,
+          "target": {
+            "type": "zone",
+            "zone": 4
+          }
+        },
+        {
+          "name": "Erholung",
+          "durationSeconds": 180,
+          "target": {
+            "type": "zone",
+            "zone": 2
+          }
+        },
+        {
+          "name": "Belastung",
+          "durationSeconds": 240,
+          "target": {
+            "type": "zone",
+            "zone": 4
+          }
+        },
+        {
+          "name": "Ausfahren",
+          "durationSeconds": 300,
+          "target": {
+            "type": "zone",
+            "zone": 1
+          }
+        }
+      ]
+    }
+  ]
+}

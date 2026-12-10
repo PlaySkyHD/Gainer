@@ -104,6 +104,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<CardioSession> CardioSessions => Set<CardioSession>();
 
+    /// <summary>Own cardio interval templates; built-in templates are not stored.</summary>
+    public DbSet<CardioTemplate> CardioTemplates => Set<CardioTemplate>();
+
     public DbSet<StravaConnection> StravaConnections => Set<StravaConnection>();
 
     public DbSet<StravaExport> StravaExports => Set<StravaExport>();
@@ -203,6 +206,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureSavedFoods(builder);
         ConfigureTraining(builder);
         ConfigureTrainingRestSettings(builder);
+        ConfigureCardioTemplates(builder);
         ConfigureSync(builder);
         ConfigureIntegrations(builder);
         ConfigureMemory(builder);
@@ -390,6 +394,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             settings.Property(item => item.ShowSuggestionHint).HasDefaultValue(true).HasSentinel(true);
             settings.HasIndex(item => item.UserId).IsUnique();
             settings.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>
+    /// Own cardio interval templates. The phases are one value (jsonb) like the phases of a cardio session; the handler
+    /// validates them, the checks guard name and version.
+    /// </summary>
+    private static void ConfigureCardioTemplates(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CardioTemplate>(template =>
+        {
+            template.ToTable("cardio_templates", DatabaseSchemas.Training, table =>
+            {
+                table.HasCheckConstraint("CK_cardio_templates_name", NameNotBlankCheck);
+                table.HasCheckConstraint("CK_cardio_templates_version", "\"Version\" > 0");
+            });
+            template.HasKey(item => item.Id);
+            template.Property(item => item.Name).HasMaxLength(CardioTemplateLimits.MaxNameLength).IsRequired();
+            template.Property(item => item.Phases)
+                .HasColumnType(JsonbColumnType)
+                .HasConversion(
+                    phases => JsonSerializer.Serialize(phases, PhaseJsonOptions),
+                    json => JsonSerializer.Deserialize<CardioTemplatePhase[]>(json, PhaseJsonOptions) ?? Array.Empty<CardioTemplatePhase>(),
+                    new ValueComparer<IReadOnlyList<CardioTemplatePhase>>(
+                        (left, right) => left!.SequenceEqual(right!),
+                        phases => phases.Aggregate(0, (hash, phase) => HashCode.Combine(hash, phase)),
+                        phases => phases.ToArray()))
+                .IsRequired();
+            template.Property(item => item.Version).IsConcurrencyToken();
+            template.HasIndex(item => new { item.UserId, item.CreatedAtUtc });
+            template.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

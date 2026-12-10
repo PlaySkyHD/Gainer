@@ -79,6 +79,15 @@ public interface IConnectorWriteSession
         long baseVersion,
         CancellationToken cancellationToken);
 
+    /// <summary>Creates or replaces an own cardio template; needs an active writer on protocol 18.</summary>
+    Task<CardioTemplateSnapshot> SaveCardioTemplateAsync(
+        Guid templateId,
+        long baseVersion,
+        CardioTemplateDraft template,
+        CancellationToken cancellationToken);
+
+    Task DeleteCardioTemplateAsync(Guid templateId, long baseVersion, CancellationToken cancellationToken);
+
     Task<NutritionTargetScheduleSnapshot> SaveNutritionTargetScheduleAsync(
         Guid scheduleId,
         long baseVersion,

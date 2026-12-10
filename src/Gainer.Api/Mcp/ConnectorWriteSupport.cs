@@ -376,17 +376,22 @@ internal static class McpWrites
         {
             throw Invalid(exception.Errors);
         }
+        catch (CardioTemplateValidationException exception)
+        {
+            throw Invalid(exception.Errors);
+        }
         catch (Exception exception) when (exception is NutritionDayConflictException or NutritionDayTemplateConflictException
             or ReusableMealConflictException or NutritionTargetScheduleConflictException or WaterIntakeConflictException
             or WaterIntakeDayExistsException or DailyCheckInConflictException or BodyGoalConflictException
-            or UserProfileConflictException or TrainingRestSettingsConflictException or SavedFoodConflictException)
+            or UserProfileConflictException or TrainingRestSettingsConflictException or SavedFoodConflictException
+            or CardioTemplateConflictException)
         {
             throw new McpException("The data changed at the same moment, for example on the phone. Read it again and retry.");
         }
         catch (Exception exception) when (exception is NutritionDayNotFoundException or NutritionDayTemplateNotFoundException
             or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or WaterIntakeNotFoundException
             or DailyCheckInNotFoundException or UserProfileNotFoundException or TrainingRestSettingsNotFoundException
-            or SavedFoodNotFoundException)
+            or SavedFoodNotFoundException or CardioTemplateNotFoundException)
         {
             throw new McpException("Not found.");
         }
