@@ -126,6 +126,10 @@ public sealed partial class ConnectorFlowTests
         string withBodyWeight = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, new(withHeartRate) { ["includeBodyWeight"] = true });
         Assert.Contains("Ausgeblendet: Notizen.", withBodyWeight);
         Assert.DoesNotContain("geschätzte Energie", withBodyWeight);
+        string description = (await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken))
+            .Single(tool => tool.Name == CreateShareLinkTool).Description;
+        Assert.Contains("an estimate only with includeBodyWeight because it reveals the body weight", description);
+        Assert.Contains("measured or entered energy (never an estimate)", description);
 
         // A token confirmed for the summary with heart rate does not publish the one without.
         string mismatchToken = await ConfirmationTokenAsync(mcp, CreateShareLinkTool, withHeartRate);

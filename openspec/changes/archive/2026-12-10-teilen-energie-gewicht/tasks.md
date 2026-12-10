@@ -11,7 +11,7 @@
 
 ## 3. MCP
 
-- [x] 3.1 `GainerShareTools.Summary` nennt „geschätzte Energie“ wie der Fuß; Tool-Beschreibung von `create_share_link` nennt die Regel. Prüfung: `ConnectorFlowTests.ShareLinks` (Zusammenfassung ohne und mit `includeBodyWeight`).
+- [x] 3.1 `GainerShareTools.Summary` nennt „geschätzte Energie“ wie der Fuß; Tool-Beschreibung von `create_share_link` nennt die Regel. Prüfung: `ConnectorFlowTests.ShareLinks` (Zusammenfassung ohne und mit `includeBodyWeight`, Tool-Beschreibung).
 
 ## 4. App
 

@@ -1680,3 +1680,8 @@ Die Zusammenfassung von `create_share_link` vor der Bestätigung MUST „geschä
 - **GIVEN** dasselbe Training
 - **WHEN** der Assistent `create_share_link` mit `includeBodyWeight = true` ohne Token aufruft
 - **THEN** nennt die Zusammenfassung „geschätzte Energie“ nicht
+
+#### Scenario: Regel in der Tool-Beschreibung
+- **GIVEN** ein mit dem Connector verbundener Assistent
+- **WHEN** er die Tools auflistet
+- **THEN** sagt die Beschreibung von `create_share_link`, dass eine Schätzung nur mit `includeBodyWeight` erscheint und eine Cardio-Einheit nur gemessene oder eingetragene Energie zeigt
