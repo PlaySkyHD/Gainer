@@ -916,9 +916,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
             WeightUnit.kg,
       );
 
-  /// Zeile „Koffein“ unter dem Panel Tagesziel, wie die Hinweise unter der
-  /// Karte statt in ihr: Die Karte gibt als Ganzes beim Drücken nach. Null,
-  /// wenn weder der Tag noch der Vortag Koffein enthält.
   /// Zeile „Aktivitätsausgleich“ unter der Karte, nicht im drückbaren Panel,
   /// damit sich die Gesten nicht überlagern; ausgeschaltet keine Zeile.
   Widget? _activityAdjustmentRow(
@@ -942,6 +939,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
     );
   }
 
+  /// Zeile „Koffein“ unter dem Panel Tagesziel, wie die Hinweise unter der
+  /// Karte statt in ihr: Die Karte gibt als Ganzes beim Drücken nach. Null,
+  /// wenn weder der Tag noch der Vortag Koffein enthält.
   Widget? _caffeineRow(NutritionViewModel vm) {
     final curve = vm.caffeineCurve;
     if (curve == null || !curve.visible) return null;

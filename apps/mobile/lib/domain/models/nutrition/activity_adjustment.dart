@@ -34,6 +34,24 @@ enum ActivityAdjustmentStatus {
   applied,
 }
 
+/// Bezugstag X (gestern von D aus) als `JJJJ-MM-TT`, seine wirksame
+/// Tagesart (null, wenn die Version kein Ruhetag-Ziel hat und alle Tage eine
+/// Gruppe bilden) und seine aktive Energie in kcal (null ohne Daten).
+typedef ActivityAdjustmentReference = ({
+  String date,
+  NutritionDayKind? kind,
+  int? activeEnergyKcal,
+});
+
+/// Verlauf: passende Tage, ihr ungerundetes Mittel und A(X) − Mittel, halb
+/// von 0 weg auf ganze kcal gerundet. Mittel und Abweichung nur bei
+/// `applied`, bei `insufficientHistory` nur die Anzahl.
+typedef ActivityAdjustmentBaseline = ({
+  int days,
+  double? kcal,
+  int? deviationKcal,
+});
+
 /// Aktivitätsausgleich eines Tages D nach `activity-adjustment-v1`: Der
 /// fertige Vortag X = D − 1 wird mit dem Mittel der 28 Tage davor derselben
 /// Tagesart verglichen; 75 % der Abweichung kommen zum Ziel von D.
@@ -41,12 +59,8 @@ class ActivityAdjustment {
   const ActivityAdjustment({
     required this.status,
     this.adjustmentKcal = 0,
-    this.referenceDate,
-    this.referenceKind,
-    this.activeEnergyKcal,
-    this.baselineKcal,
-    this.baselineDays,
-    this.deviationKcal,
+    this.reference,
+    this.baseline,
     this.limited = false,
   });
 
@@ -57,24 +71,29 @@ class ActivityAdjustment {
   /// Ausgleich in ganzen kcal; 0 außer bei [ActivityAdjustmentStatus.applied].
   final int adjustmentKcal;
 
-  /// Bezugstag X (gestern von D aus), `JJJJ-MM-TT`; null bei `off`.
-  final String? referenceDate;
+  /// Bezugstag; null bei `off`.
+  final ActivityAdjustmentReference? reference;
 
-  /// Wirksame Tagesart von X; null, wenn die Version kein Ruhetag-Ziel hat
-  /// und alle Tage eine Gruppe bilden.
-  final NutritionDayKind? referenceKind;
+  /// Verlauf; bei `applied` und `insufficientHistory`.
+  final ActivityAdjustmentBaseline? baseline;
+
+  /// Bezugstag X, `JJJJ-MM-TT`; null bei `off`.
+  String? get referenceDate => reference?.date;
+
+  /// Wirksame Tagesart von X.
+  NutritionDayKind? get referenceKind => reference?.kind;
 
   /// Aktive Energie von X in kcal; null ohne Daten.
-  final int? activeEnergyKcal;
+  int? get activeEnergyKcal => reference?.activeEnergyKcal;
 
   /// Ungerundetes Mittel des Verlaufs; nur bei `applied`.
-  final double? baselineKcal;
+  double? get baselineKcal => baseline?.kcal;
 
   /// Passende Tage im Verlauf; bei `applied` und `insufficientHistory`.
-  final int? baselineDays;
+  int? get baselineDays => baseline?.days;
 
-  /// A(X) − Mittel, halb von 0 weg auf ganze kcal gerundet; nur bei `applied`.
-  final int? deviationKcal;
+  /// A(X) − Mittel in ganzen kcal; nur bei `applied`.
+  int? get deviationKcal => baseline?.deviationKcal;
 
   /// Wurde auf −250 oder +1.000 kcal begrenzt?
   final bool limited;
@@ -125,8 +144,7 @@ ActivityAdjustment computeActivityAdjustment({
   if (energy == null) {
     return ActivityAdjustment(
       status: ActivityAdjustmentStatus.noData,
-      referenceDate: referenceDate,
-      referenceKind: kind,
+      reference: (date: referenceDate, kind: kind, activeEnergyKcal: null),
     );
   }
   var count = 0;
@@ -142,10 +160,8 @@ ActivityAdjustment computeActivityAdjustment({
   if (count < activityAdjustmentMinimumDays) {
     return ActivityAdjustment(
       status: ActivityAdjustmentStatus.insufficientHistory,
-      referenceDate: referenceDate,
-      referenceKind: kind,
-      activeEnergyKcal: energy,
-      baselineDays: count,
+      reference: (date: referenceDate, kind: kind, activeEnergyKcal: energy),
+      baseline: (days: count, kcal: null, deviationKcal: null),
     );
   }
   // Ganzzahlig: 0,75 · (A − S/n) = 3·(n·A − S) / (4·n); so kippt kein
@@ -159,12 +175,12 @@ ActivityAdjustment computeActivityAdjustment({
   return ActivityAdjustment(
     status: ActivityAdjustmentStatus.applied,
     adjustmentKcal: adjustment,
-    referenceDate: referenceDate,
-    referenceKind: kind,
-    activeEnergyKcal: energy,
-    baselineKcal: sum / count,
-    baselineDays: count,
-    deviationKcal: _roundHalfAwayFromZero(difference, count),
+    reference: (date: referenceDate, kind: kind, activeEnergyKcal: energy),
+    baseline: (
+      days: count,
+      kcal: sum / count,
+      deviationKcal: _roundHalfAwayFromZero(difference, count),
+    ),
     limited: adjustment != raw,
   );
 }

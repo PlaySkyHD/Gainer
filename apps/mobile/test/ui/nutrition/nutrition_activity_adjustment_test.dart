@@ -63,71 +63,76 @@ NutritionTargetVersion _version({bool activityAdjustment = false}) =>
 const _plus = ActivityAdjustment(
   status: ActivityAdjustmentStatus.applied,
   adjustmentKcal: 390,
-  referenceDate: '2026-10-11',
-  referenceKind: NutritionDayKind.rest,
-  activeEnergyKcal: 1150,
-  baselineKcal: 630,
-  baselineDays: 12,
-  deviationKcal: 520,
+  reference: (
+    date: '2026-10-11',
+    kind: NutritionDayKind.rest,
+    activeEnergyKcal: 1150,
+  ),
+  baseline: (days: 12, kcal: 630, deviationKcal: 520),
 );
 
 const _minus = ActivityAdjustment(
   status: ActivityAdjustmentStatus.applied,
   adjustmentKcal: -135,
-  referenceDate: '2026-10-11',
-  referenceKind: NutritionDayKind.rest,
-  activeEnergyKcal: 450,
-  baselineKcal: 630,
-  baselineDays: 12,
-  deviationKcal: -180,
+  reference: (
+    date: '2026-10-11',
+    kind: NutritionDayKind.rest,
+    activeEnergyKcal: 450,
+  ),
+  baseline: (days: 12, kcal: 630, deviationKcal: -180),
 );
 
 const _limitedDown = ActivityAdjustment(
   status: ActivityAdjustmentStatus.applied,
   adjustmentKcal: -250,
-  referenceDate: '2026-10-11',
-  referenceKind: NutritionDayKind.rest,
-  activeEnergyKcal: 20,
-  baselineKcal: 530,
-  baselineDays: 12,
-  deviationKcal: -510,
+  reference: (
+    date: '2026-10-11',
+    kind: NutritionDayKind.rest,
+    activeEnergyKcal: 20,
+  ),
+  baseline: (days: 12, kcal: 530, deviationKcal: -510),
   limited: true,
 );
 
 const _limitedUp = ActivityAdjustment(
   status: ActivityAdjustmentStatus.applied,
   adjustmentKcal: 1000,
-  referenceDate: '2026-10-11',
-  referenceKind: NutritionDayKind.rest,
-  activeEnergyKcal: 2400,
-  baselineKcal: 630,
-  baselineDays: 12,
-  deviationKcal: 1770,
+  reference: (
+    date: '2026-10-11',
+    kind: NutritionDayKind.rest,
+    activeEnergyKcal: 2400,
+  ),
+  baseline: (days: 12, kcal: 630, deviationKcal: 1770),
   limited: true,
 );
 
 const _usual = ActivityAdjustment(
   status: ActivityAdjustmentStatus.applied,
-  referenceDate: '2026-10-11',
-  referenceKind: NutritionDayKind.rest,
-  activeEnergyKcal: 630,
-  baselineKcal: 630,
-  baselineDays: 12,
-  deviationKcal: 0,
+  reference: (
+    date: '2026-10-11',
+    kind: NutritionDayKind.rest,
+    activeEnergyKcal: 630,
+  ),
+  baseline: (days: 12, kcal: 630, deviationKcal: 0),
 );
 
 const _fewDays = ActivityAdjustment(
   status: ActivityAdjustmentStatus.insufficientHistory,
-  referenceDate: '2026-10-11',
-  referenceKind: NutritionDayKind.rest,
-  activeEnergyKcal: 900,
-  baselineDays: 4,
+  reference: (
+    date: '2026-10-11',
+    kind: NutritionDayKind.rest,
+    activeEnergyKcal: 900,
+  ),
+  baseline: (days: 4, kcal: null, deviationKcal: null),
 );
 
 const _noData = ActivityAdjustment(
   status: ActivityAdjustmentStatus.noData,
-  referenceDate: '2026-10-11',
-  referenceKind: NutritionDayKind.rest,
+  reference: (
+    date: '2026-10-11',
+    kind: NutritionDayKind.rest,
+    activeEnergyKcal: null,
+  ),
 );
 
 NutritionDayTargetResult _result(ActivityAdjustment adjustment) =>
