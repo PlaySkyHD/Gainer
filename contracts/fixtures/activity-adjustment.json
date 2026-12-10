@@ -1,0 +1,3525 @@
+{
+  "algorithm": "activity-adjustment-v1",
+  "rules": [
+    "Tag D (date), Bezugstag X = D − 1. A(d) = activeEnergyKcal eines Tages in days; fehlt der Wert oder der Tag, gibt es keine Daten. kind ist die wirksame Tagesart k(d) (training, rest oder null bei einer Version ohne Ruhetag-Ziel); fehlt sie, ist sie null.",
+    "enabled false: status off, adjustmentKcal 0, kein weiteres Feld nötig.",
+    "A(X) fehlt: status noData, adjustmentKcal 0.",
+    "Verlauf H: alle Tage d von X − 28 bis X − 1 mit A(d) (auch 0), deren kind gleich kind(X) ist; ist kind(X) null, alle Tage mit Daten. Weniger als 7 Tage: status insufficientHistory, adjustmentKcal 0, baselineDays = |H|.",
+    "Sonst status applied: μ = Summe(H)/|H| ungerundet (baselineKcal), roh = 0,75 · (A(X) − μ) auf ganze kcal halb von 0 weg gerundet, adjustmentKcal = clamp(roh, −250, 1000), limited = adjustmentKcal ≠ roh, deviationKcal = A(X) − μ halb von 0 weg gerundet. Ganzzahlig rechnen: roh = 3·(n·A − S)/(4·n).",
+    "target: base mit kilocalories + adjustmentKcal und carbohydrateGrams + floor(adjustmentKcal / 4) (zu −∞), beide mindestens 0; Protein und Fett bleiben. base null: target null.",
+    "Ganzzahlen werden exakt verglichen, baselineKcal auf 1e-9."
+  ],
+  "cases": [
+    {
+      "name": "mehr-bewegt",
+      "description": "Beispiel des Issues: gestern 1.150 kcal, Mittel 630 aus 12 Ruhetagen; Trainingstage, Tage ohne Daten, X-29 und der laufende Tag zählen nicht.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 1150,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": 390,
+        "limited": false,
+        "baselineKcal": 630,
+        "deviationKcal": 520,
+        "target": {
+          "kilocalories": 3120,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 447,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "halbe-kcal-plus",
+      "description": "0,75 · 270 = 202,5 rundet halb von 0 weg auf 203.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 900,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": 203,
+        "limited": false,
+        "baselineKcal": 630,
+        "deviationKcal": 270,
+        "target": {
+          "kilocalories": 2933,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 400,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "wie-ueblich",
+      "description": "Gestern genau im Mittel: Ausgleich 0, Status applied.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 630,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": 0,
+        "limited": false,
+        "baselineKcal": 630,
+        "deviationKcal": 0,
+        "target": {
+          "kilocalories": 2730,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 350,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "weniger-bewegt",
+      "description": "0,75 · −180 = −135; Kohlenhydrate floor(−33,75) = −34 g.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 450,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 450,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": -135,
+        "limited": false,
+        "baselineKcal": 630,
+        "deviationKcal": -180,
+        "target": {
+          "kilocalories": 2595,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 316,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "halbe-kcal-minus",
+      "description": "0,75 · −270 = −202,5 rundet halb von 0 weg auf −203; floor(−50,75) = −51 g.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 360,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 360,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": -203,
+        "limited": false,
+        "baselineKcal": 630,
+        "deviationKcal": -270,
+        "target": {
+          "kilocalories": 2527,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 299,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "begrenzt-unten",
+      "description": "0,75 · −510 = −382,5 → −383, begrenzt auf −250; floor(−62,5) = −63 g.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 120,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 120,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": -250,
+        "limited": true,
+        "baselineKcal": 630,
+        "deviationKcal": -510,
+        "target": {
+          "kilocalories": 2480,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 287,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "null-kcal",
+      "description": "Ein vorhandener Wert 0 ist eine Messung: −472,5 → −473, begrenzt auf −250.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 0,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 0,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": -250,
+        "limited": true,
+        "baselineKcal": 630,
+        "deviationKcal": -630,
+        "target": {
+          "kilocalories": 2480,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 287,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "begrenzt-oben",
+      "description": "0,75 · 1.770 = 1.327,5 → 1.328, begrenzt auf +1.000.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 2400,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 2400,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": 1000,
+        "limited": true,
+        "baselineKcal": 630,
+        "deviationKcal": 1770,
+        "target": {
+          "kilocalories": 3730,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 600,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "ohne-daten",
+      "description": "Gestern ohne aktive Energie: noData, Ziel der Tagesart.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "status": "noData",
+        "adjustmentKcal": 0,
+        "target": {
+          "kilocalories": 2730,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 350,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "aus",
+      "description": "Schalter aus oder Feld fehlt: off, Ziel der Tagesart.",
+      "date": "2026-12-10",
+      "enabled": false,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "status": "off",
+        "adjustmentKcal": 0,
+        "target": {
+          "kilocalories": 2730,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 350,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "ohne-zielversion",
+      "description": "D ohne Zielversion: kein Ziel, kein Ausgleich.",
+      "date": "2026-12-10",
+      "enabled": false,
+      "base": null,
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "status": "off",
+        "adjustmentKcal": 0,
+        "target": null
+      }
+    },
+    {
+      "name": "sechs-tage",
+      "description": "6 passende Tage: insufficientHistory mit 6.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 700,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 1150,
+        "baselineDays": 6,
+        "status": "insufficientHistory",
+        "adjustmentKcal": 0,
+        "target": {
+          "kilocalories": 2730,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 350,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "sieben-tage",
+      "description": "Genau 7 Tage reichen; Mittel 630.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 700,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 610,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 1150,
+        "baselineDays": 7,
+        "status": "applied",
+        "adjustmentKcal": 390,
+        "limited": false,
+        "baselineKcal": 630,
+        "deviationKcal": 520,
+        "target": {
+          "kilocalories": 3120,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 447,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "nullwerte-im-verlauf",
+      "description": "0-Werte im Verlauf zählen mit (Mittel 525).",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 0,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 0,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 1150,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": 469,
+        "limited": false,
+        "baselineKcal": 525,
+        "deviationKcal": 625,
+        "target": {
+          "kilocalories": 3199,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 467,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "training-gestern-ruhetag-heute",
+      "description": "Gestern Trainingstag: Basis aus den 7 Trainingstagen mit 900 kcal; der Ausgleich kommt auf das Ruhetag-Ziel von heute.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1100,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "training",
+        "activeEnergyKcal": 1100,
+        "baselineDays": 7,
+        "status": "applied",
+        "adjustmentKcal": 150,
+        "limited": false,
+        "baselineKcal": 900,
+        "deviationKcal": 200,
+        "target": {
+          "kilocalories": 2880,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 387,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "tagesart-geaendert",
+      "description": "Gestern nachträglich als Trainingstag festgelegt: dieselben Werte wie mehr-bewegt, Basis jetzt aus Trainingstagen (Mittel 900).",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "training",
+        "activeEnergyKcal": 1150,
+        "baselineDays": 7,
+        "status": "applied",
+        "adjustmentKcal": 188,
+        "limited": false,
+        "baselineKcal": 900,
+        "deviationKcal": 250,
+        "target": {
+          "kilocalories": 2918,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 397,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "ohne-ruhetag-ziel",
+      "description": "Version ohne Ruhetag-Ziel: k(d) null, alle Tage mit Daten bilden eine Gruppe (12 Ruhe- + 7 Trainingstage).",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 3030,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 420,
+        "fatGrams": 85
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500
+        },
+        {
+          "date": "2026-11-12"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 760
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 600
+        },
+        {
+          "date": "2026-11-16"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 660
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 630
+        },
+        {
+          "date": "2026-11-20"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 630
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 550
+        },
+        {
+          "date": "2026-11-24"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 710
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 580
+        },
+        {
+          "date": "2026-11-28"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 680
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 640
+        },
+        {
+          "date": "2026-12-02"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 620
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900
+        },
+        {
+          "date": "2026-12-05"
+        },
+        {
+          "date": "2026-12-06"
+        },
+        {
+          "date": "2026-12-07"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": null,
+        "activeEnergyKcal": 1150,
+        "baselineDays": 19,
+        "status": "applied",
+        "adjustmentKcal": 315,
+        "limited": false,
+        "baselineKcal": 729.4736842105264,
+        "deviationKcal": 421,
+        "target": {
+          "kilocalories": 3345,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 498,
+          "fatGrams": 85
+        }
+      }
+    },
+    {
+      "name": "drittel-mittel",
+      "description": "Mittel 639,33…: 0,75 · 0,666… = 0,5 genau, rundet auf +1; in double läge der Wert knapp darunter oder darüber.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 5000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "kind": "training"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 639,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 643,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-07",
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 900,
+          "kind": "training"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 640,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-10",
+          "activeEnergyKcal": 4000,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 640,
+        "baselineDays": 12,
+        "status": "applied",
+        "adjustmentKcal": 1,
+        "limited": false,
+        "baselineKcal": 639.3333333333334,
+        "deviationKcal": 1,
+        "target": {
+          "kilocalories": 2731,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 350,
+          "fatGrams": 80
+        }
+      }
+    },
+    {
+      "name": "fenstergrenze",
+      "description": "X−28 zählt (1.290), X−29 nicht (9.000): Mittel aus 7 Tagen 630, Ausgleich +390. Ohne X−28 wären es 6 Tage.",
+      "date": "2026-12-10",
+      "enabled": true,
+      "base": {
+        "kilocalories": 2730,
+        "proteinGrams": 180,
+        "carbohydrateGrams": 350,
+        "fatGrams": 80
+      },
+      "days": [
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 9000,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 1290,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 520,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 520,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-05",
+          "activeEnergyKcal": 520,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "activeEnergyKcal": 520,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-07",
+          "activeEnergyKcal": 520,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 520,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 1150,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "referenceDate": "2026-12-09",
+        "referenceKind": "rest",
+        "activeEnergyKcal": 1150,
+        "baselineDays": 7,
+        "status": "applied",
+        "adjustmentKcal": 390,
+        "limited": false,
+        "baselineKcal": 630,
+        "deviationKcal": 520,
+        "target": {
+          "kilocalories": 3120,
+          "proteinGrams": 180,
+          "carbohydrateGrams": 447,
+          "fatGrams": 80
+        }
+      }
+    }
+  ],
+  "series": [
+    {
+      "name": "im-mittel-null",
+      "description": "Rechtsschiefer, periodischer Verlauf 900, 500, 500, 500 (Mittel 600, Median 500): Für 28 aufeinanderfolgende Tage D ist die Summe der Ausgleiche 0.",
+      "from": "2026-11-13",
+      "through": "2026-12-10",
+      "enabled": true,
+      "days": [
+        {
+          "date": "2026-10-15",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-16",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-17",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-18",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-19",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-20",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-21",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-22",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-23",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-24",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-25",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-26",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-27",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-28",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-29",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-30",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-10-31",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-01",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-02",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-03",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-04",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-05",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-06",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-07",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-08",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-09",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-10",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-11",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-12",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-13",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-14",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-15",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-16",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-17",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-18",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-19",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-20",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-21",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-22",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-23",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-24",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-25",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-26",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-27",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-28",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-29",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-11-30",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-01",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-02",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-03",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-04",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-05",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-06",
+          "activeEnergyKcal": 900,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-07",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-08",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        },
+        {
+          "date": "2026-12-09",
+          "activeEnergyKcal": 500,
+          "kind": "rest"
+        }
+      ],
+      "expected": {
+        "adjustments": [
+          225,
+          -75,
+          -75,
+          -75,
+          225,
+          -75,
+          -75,
+          -75,
+          225,
+          -75,
+          -75,
+          -75,
+          225,
+          -75,
+          -75,
+          -75,
+          225,
+          -75,
+          -75,
+          -75,
+          225,
+          -75,
+          -75,
+          -75,
+          225,
+          -75,
+          -75,
+          -75
+        ],
+        "sum": 0
+      }
+    }
+  ]
+}

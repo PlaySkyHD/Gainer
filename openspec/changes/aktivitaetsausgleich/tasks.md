@@ -2,9 +2,9 @@
 
 ## 1. Regel und Fixture
 
-- [ ] 1.1 Fixture `contracts/fixtures/activity-adjustment.json` mit allen Randfällen des Issues (aus, ohne Daten, 0 kcal, 6 von 7 Tagen, 0-Werte im Verlauf, 202,5 → 203, −382,5 → −250, +1.328 → +1.000, −135 → −34 g, Trainingstag gestern/Ruhetag heute, Version ohne Ruhetag-Ziel, geänderte Tagesart, D ohne Version) und dem Fall „im Mittel null“; Präzision und Rundung dokumentiert
-- [ ] 1.2 Dart `apps/mobile/lib/domain/models/nutrition/activity_adjustment.dart` mit Fixture-Test `test/domain/nutrition/activity_adjustment_fixture_test.dart` (grün)
-- [ ] 1.3 C# `src/Gainer.Core/Nutrition/ActivityAdjustment.cs` mit Fixture-Test `tests/Gainer.UnitTests/ActivityAdjustmentFixtureTests.cs` (grün)
+- [x] 1.1 Fixture `contracts/fixtures/activity-adjustment.json` mit allen Randfällen des Issues (aus, ohne Daten, 0 kcal, 6 von 7 Tagen, 0-Werte im Verlauf, 202,5 → 203, −382,5 → −250, +1.328 → +1.000, −135 → −34 g, Trainingstag gestern/Ruhetag heute, Version ohne Ruhetag-Ziel, geänderte Tagesart, D ohne Version) und dem Fall „im Mittel null“; Präzision und Rundung dokumentiert
+- [x] 1.2 Dart `apps/mobile/lib/domain/models/nutrition/activity_adjustment.dart` mit Fixture-Test `test/domain/nutrition/activity_adjustment_fixture_test.dart` (grün)
+- [x] 1.3 C# `src/Gainer.Core/Nutrition/ActivityAdjustment.cs` mit Fixture-Test `tests/Gainer.UnitTests/ActivityAdjustmentFixtureTests.cs` (grün)
 
 ## 2. Feld und Sync
 
