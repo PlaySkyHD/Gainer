@@ -1,0 +1,87 @@
+# Design
+
+## Context
+
+Motivation und Umfang: siehe proposal.md und Issue #804. Für den Ansatz relevant:
+
+- Cardio speichert Puls schon als `SampleIntervalSeconds` + `HeartRateBpm` (`int[]`, 0 = kein Wert) und verdichtet Messwerte mit `CardioBucketer` aus `readStatus(afterSequence)`. Der native Monitor (`NativeHeartRateMonitor.swift`) hält genau eine Überwachung; ihr Puffer bleibt bis `stopMonitoring` erhalten und wird beim Lesen nicht verbraucht, mehrere Leser mit eigenem Cursor sind also möglich.
+- Ein aktives Training lebt im `ActiveWorkoutController` (je Konto), der heute schon je Training einen Pausentimer über eine Fabrik hält. Beenden läuft über `WorkoutViewModel.requestFinish` → `TrainingLogRepository.finishWorkout` (eine Sync-Mutation).
+- `WorkoutSet` hat keinen Zeitstempel; „erfasst“ heißt in der App `isSetRecorded` (alle Pflichtwerte gesetzt).
+- Server: `WorkoutValues` mit `null` = „Gespeichertes behalten“ für Mobility und Cardio-Blöcke; MCP `update_workout` baut seine Werte aus dem aktuellen Snapshot.
+- Sync-Protokoll heute 12, `Workout` verlangt Protokoll 3.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Eine Reihe je Training, ohne Sync-Last während des Trainings.
+- Eine Berechnung der Satzwerte, auf Server und App mit derselben Fixture geprüft.
+- Wiederverwendung von Bucketer, Chart, Ø/Max und Health-Fenstern aus Cardio.
+
+**Non-Goals:**
+
+- Live-Satzwerte während des laufenden Trainings (nur im beendeten Training).
+- Ändern der Pulsreihe durch Nutzer oder Assistent.
+
+## Decisions
+
+### Datenmodell und Wire-Format
+
+- Server `Workout`: `SampleIntervalSeconds` (int, Standard 5, CHECK 1–60), `HeartRateBpm` (`integer[]`, leer = keine Reihe), `HeartRateSensorName` (≤ 100). `WorkoutSet.CompletedAtUtc` (timestamptz, nullable). Eine Migration.
+- Wire-Format: verschachteltes Objekt `heartRate: { sampleIntervalSeconds, heartRateBpm, sensorName }` am Workout, `null` ohne Reihe; `completedAtUtc` je Satz. In `WorkoutValues` ist `HeartRate` nullable mit Bedeutung „behalten“, wie `MobilityEntries`. So ändern MCP-Schreibvorgänge und alte Payloads die Reihe nie versehentlich. Alternative flache Felder: `null` wäre zwischen „keine Reihe“ und „nicht gesendet“ nicht unterscheidbar.
+- `CompletedAtUtc` wird nicht „behalten“, sondern mit dem Satz gesendet: Der Satz ist die Einheit, die App sendet immer alle Sätze. MCP `update_workout` übernimmt die Satzzeit behaltener Sätze (gleiche `SetId`) aus dem Snapshot; neue Sätze bleiben null.
+- Validierung wie Cardio: Intervall 1–60, Werte 0 oder 25–250, höchstens `24 h / Intervall + 1` Werte, Sensorname ≤ 100. Keine Bindung der Länge an die Trainingsdauer, weil Start und Ende eines beendeten Trainings nachträglich änderbar sind; die Analyse ignoriert Werte außerhalb.
+
+### Protokoll 13
+
+`SyncProtocol.CurrentVersion` und `nativeSyncProtocolVersion` werden 13, `Workout` verlangt Protokoll 13 (`SyncResourceProtocol.MinimumVersions`). Damit erhalten alte Apps für Konten mit Trainings `upgrade_required`, bevor sie Satzzeiten durch Speichern ohne das Feld verlieren könnten. MCP-Schreib-Tools für beendete Trainings (`log_workout`, `update_workout`, `delete_workout`) laufen auf Protokoll 13 (eigene Konstante neben `TrainingWrites.Protocol`), Pläne und Übungen bleiben auf 7. Bewegt sich main vor dem Merge (#828, #819, #820), nimmt der Branch die nächste freie Nummer.
+
+### Satzzeit
+
+Eine reine Domänenfunktion stempelt beim Übergang offen → erfasst die aktuelle Zeit (sekundengenau) und leert sie bei erfasst → offen, nur solange das Training aktiv ist. Sie läuft zentral in `WorkoutViewModel.edit()`, über das alle Satzänderungen gehen, auch das Abhaken von der Uhr (`applyPreviousValues`) und „Vorwerte übernehmen“ beim Beenden. Alternative je Aufrufstelle stempeln: zu viele Pfade (Feld, Statusfeld, Uhr, Duplizieren, Satzart).
+
+### Aufzeichnung
+
+- Neuer `WorkoutHeartRateRecorder` je aktivem Training, über eine Fabrik im `ActiveWorkoutController` gehalten wie der Pausentimer. Er läuft nur mit eingeschaltetem Schalter und gemerkter Quelle (`HeartRateStatus.sensorId`).
+- Er pollt `readStatus(cursor)` jede Sekunde im Vordergrund und beim Zurückkehren. Läuft keine Überwachung (`monitoringSessionId == null`), startet er eine eigene mit Session-ID = Workout-ID, ohne Alarme, Live Activity und Sprache. Hält eine andere Überwachung den Monitor (Cardio, Ruhemessung), liest er deren Puffer mit eigenem Cursor mit und startet nichts. Wechselt die Session-ID, beginnt sein Cursor bei 0; der Bucketer verwirft Proben vor dem Start oder für schon geschlossene Intervalle. Beendet wird nur die eigene Überwachung.
+- Verdichtung: Der Kern von `CardioBucketer` (Intervalle, offenes Intervall, Abschluss) wandert in einen gemeinsamen `HeartRateBuckets`-Wert; Cardio behält RR-Werte und Pausen darüber. Der Entwurf des Trainings (Workout-ID, Buckets, Cursor-Session, Quelle) liegt in den kontogebundenen Sync-Metadaten des Geräts, wie der Cardio-Entwurf, und wird höchstens alle 15 s sowie beim Wechsel in den Hintergrund gesichert. Alternative: Zwischenstand im Workout speichern; das erzeugte während des Trainings laufend Sync-Mutationen und Merge-Konflikte mit Satzänderungen.
+- Beenden: `requestFinish` liest den Recorder ein letztes Mal und übergibt `finishWorkout` eine Funktion, die zum Endzeitpunkt die geklemmte Reihe liefert; Training und Reihe gehen in einer Mutation. Danach endet der Recorder und löscht den Entwurf. Ohne Entwurf (Schalter aus) bleibt die gespeicherte Reihe des Trainings unverändert.
+- Wird ein beendetes Training fortgesetzt, setzt der Recorder seine Buckets aus der gespeicherten Reihe fort; die Lücke bis zur Wiederaufnahme bleibt 0.
+- Verschwindet das aktive Training (Verwerfen, Sync), endet der Recorder und löscht den Entwurf; ein Entwurf ohne aktives Training wird beim Laden verworfen.
+- Schalter aus während des Trainings: Recorder endet, Entwurf weg. Schalter an: neuer Entwurf, Intervalle vor dem Einschalten bleiben 0.
+- Live-Anzeige: `WorkoutHeartRateText` zeigt den Wert, solange `connectionState == connected`; die 10-s-Grenze gegen die Messzeit entfällt, weil das iPhone Uhrwerte bis 60 s alt annimmt (#803).
+
+### Auswertung
+
+- Fachfunktion `WorkoutHeartRate` in Core (C#) und `workout_heart_rate_analysis.dart` in der Domain der App, beide gegen `contracts/fixtures/workout-heart-rate.json`.
+- Intervallindex eines Zeitpunkts = ⌊(t − Start) / Intervall⌋ (Abrundung auch bei negativem Abstand). Ein Fenster [a, b] umfasst die Intervalle ⌊a⌋…⌊b⌋ innerhalb der Reihe; Werte 0 zählen nicht. Spitze = Maximum über [t−30 s, t+15 s], Start = Minimum über [max(t−120 s, vorige Satzzeit+15 s), t−10 s] (leer, wenn a > b), Erholung = Spitze − Wert im Intervall von t+60 s.
+- „Vorige“ und „nächste“ Satzzeit: zeitlich, über alle Übungen, gleiche Zeitpunkte zählen nicht. `heartRateNote`: `noData`, wenn Reihe und Satzzeit vorliegen, aber keine Spitze; sonst `shortRest`, wenn die nächste Satzzeit vor t+60 s liegt; sonst null.
+- Rundung der Mittelwerte wie `CardioHeartRate.Average` (ab ,5 vom Nullpunkt weg).
+- MCP: `get_workout` rechnet aus dem Snapshot; `get_workout_summary` lädt dafür zusätzlich den Snapshot über `IWorkoutHistoryQueries`.
+
+### Oberfläche
+
+- Abschnitt „Puls“ im beendeten Training direkt unter den Metadaten: `CardioHeartRateChart` ohne Zone, neu mit optionalen Satzmarken und Übungsbalken (Cardio übergibt keine), darunter drei Kennzahlen und die Quellzeile.
+- Kurzzeile im Kopf der Übungskarte; Pulsangabe je Satz als eigene Zeile unter der Satzzeile (wie die Notiz), weil die Satzzeile eines beendeten Trainings editierbare Felder trägt. Bei großer Schrift entspricht das dem Entwurf; bei normaler Schrift steht die Angabe unter statt rechts neben den Werten.
+- Schalter in einem eigenen Abschnitt direkt unter „Puls“ der Cardio-Einstellungen, mit dem Fußtext aus dem Entwurf; der bestehende Fußtext zu den Herzdaten bleibt.
+
+### Apple Health
+
+- Pigeon: `exportCompletedWorkout` nimmt ein Exportobjekt (`PlatformCompletedWorkoutExport`) mit Pulsreihe statt fünf Einzelwerten.
+- Swift: Pulsproben wie Cardio aus `heartRateWindows`, markiert mit Gainers Probenschlüssel (Kennung + Version); Speichern, Zuordnen und Aufräumen ersetzter Proben teilen sich Cardio und Krafttraining in einer Hilfsfunktion. `deleteExportedWorkout` räumt markierte Proben für beide Kennungsarten auf.
+- `watchSamplesExist(type:start:end:scope:)` fragt Proben im Intervall und prüft die Herkunft über eine statische, getestete Funktion: `.gainerWatchApp` = Bundle-ID der Watch-App (`<App-Bundle>.watchkitapp`), `.anyAppleWatch` zusätzlich `device.model == "Watch"`. Liegen Proben der Gainer-Watch-App vor, entfallen die eigenen Pulsproben.
+- Die Exportversion bleibt die Server-Version; jede Änderung der Reihe erhöht sie.
+- Der automatische Export wartet bei Krafttrainings mit Reihe wie bei Cardio, bis die gemeinsame Anfrage beantwortet ist.
+
+## Risks / Trade-offs
+
+- [Uhrproben erreichen das iPhone erst nach dem Export] → Puls steht doppelt in Health; Pulsproben summiert Health nicht. Der Nachweis nach Merge hält das Ausmaß fest.
+- [App beendet während des Trainings] → Native Überwachung weg; der Recorder startet sie beim nächsten Öffnen neu, Proben der Zwischenzeit fehlen (0). Gleiches Verhalten wie Cardio.
+- [Cardio startet während des Krafttrainings] → Cardio ersetzt die Überwachung; ungelesene Proben der letzten Sekunde gehen verloren.
+- [Protokoll 13 sperrt alte Apps für alle Konten mit Trainings] → beabsichtigt; Backend vor TestFlight ausrollen.
+- [Satzwerte hängen von Pausenlänge und Quelle ab] → Skill-Text nennt den Vorbehalt.
+
+## Migration Plan
+
+1. Migration fügt Spalten mit Standardwerten hinzu (leere Reihe, Intervall 5, keine Satzzeit); bestehende Trainings bleiben gültig.
+2. Backend vor TestFlight deployen. Rollback des Backends nach dem App-Release ist nicht vorgesehen, weil Apps mit Protokoll 13 dann `upgrade_required` vom alten Server bekämen.
