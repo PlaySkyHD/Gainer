@@ -87,7 +87,7 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | start a new weight goal | `set_body_goal` | when an active goal exists |
 | enter or correct birth date, height, sex, heart rates, weight unit or caffeine settings (half-life, bedtime, tolerance) | `set_profile` (`clear` empties a field) | when changing or clearing a stored value |
 | turn the Strava export on or off | `update_strava_settings` | yes |
-| send one cardio session to Strava | `send_cardio_session_to_strava` (not for sessions imported from Apple Health; a session already on Strava returns Unchanged; check the state afterwards with `get_cardio_session`) | yes |
+| send one cardio session to Strava | `send_cardio_session_to_strava` (not for sessions imported from Apple Health; a session already on Strava or still being sent returns Unchanged, a failed one can be sent again; check the state afterwards with `get_cardio_session`) | yes |
 | create or change a training plan, including its cardio blocks before or after the strength part | `save_training_plan` (entry and cardio block IDs from `get_training_plan` keep them) | when changing an existing plan |
 | remove a plan or change the order of plans | `archive_training_plan`, `reorder_training_plans` | archiving: yes |
 | set up or change the training rhythm | `save_training_schedule` | when replacing a rhythm |

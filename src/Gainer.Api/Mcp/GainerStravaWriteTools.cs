@@ -35,7 +35,8 @@ public sealed class GainerStravaWriteTools(
     [Description("Sends one cardio session recorded in Gainer to Strava now, like „An Strava senden“ on the session's " +
         "detail screen in the app, also when the automatic cardio export is off or an earlier upload failed. Strava " +
         "must be connected in the app. Sessions imported from Apple Health (source healthKit) are refused: their " +
-        "recording device sends them itself. A session already on Strava returns Unchanged with its activityId. The " +
+        "recording device sends them itself. A session already on Strava or still being sent returns Unchanged with its " +
+        "state (activityId once on Strava); only a session without export or with a failed one can be sent. The " +
         "upload runs in the background; read its state afterwards with get_cardio_session (strava.status). Sending " +
         "passes the user's workout to Strava, a third party, so it needs the user's confirmation: the first call sends " +
         "nothing and returns a summary and a confirmationToken (unless the client asks the user itself); show the " +
@@ -70,8 +71,10 @@ public sealed class GainerStravaWriteTools(
             throw new McpException(Imported);
         }
 
+        // Like the app: only a session without export or with a failed one can be sent; one on its way or on Strava
+        // keeps its state, so a repeated call neither asks again nor resets the retries of the export.
         StravaExportState? current = await strava.GetExportAsync(StravaExportKind.Cardio, sessionId, cancellationToken);
-        if (current is { Status: StravaExportStatus.Completed })
+        if (current is { Status: not StravaExportStatus.Failed })
         {
             return new WriteResult<CardioStravaResult>(WriteStatus.Unchanged, Summary(current),
                 Result: CardioStravaResult.From(current));
@@ -87,8 +90,10 @@ public sealed class GainerStravaWriteTools(
         // app, becomes the general Strava tool error without the service's own message.
         StravaExportState requested = await McpWrites.RunAsync(
             () => strava.RequestExportAsync(StravaExportKind.Cardio, sessionId, cancellationToken));
-        return new WriteResult<CardioStravaResult>(WriteStatus.Done, Summary(requested),
-            Result: CardioStravaResult.From(requested));
+        string summary = requested.Status == StravaExportStatus.Pending
+            ? "An Strava übergeben, wird gesendet."
+            : Summary(requested);
+        return new WriteResult<CardioStravaResult>(WriteStatus.Done, summary, Result: CardioStravaResult.From(requested));
     }
 
     /// <summary>„Rad-Ergometer vom 08.12.2026 um 07:30 (30 min) an Strava senden? …“ in local time.</summary>
@@ -103,12 +108,10 @@ public sealed class GainerStravaWriteTools(
             "Strava ist ein Drittanbieter.";
     }
 
-    private static string Summary(StravaExportState state) => state.Status switch
-    {
-        StravaExportStatus.Completed => $"Schon an Strava gesendet (Aktivität {state.ActivityId}).",
-        StravaExportStatus.Processing => "Strava verarbeitet die Einheit gerade.",
-        _ => "An Strava übergeben, wird gesendet.",
-    };
+    /// <summary>The state of an export that was already requested before this call.</summary>
+    private static string Summary(StravaExportState state) => state.Status == StravaExportStatus.Completed
+        ? $"Schon an Strava gesendet (Aktivität {state.ActivityId})."
+        : "Wird schon an Strava gesendet.";
 
     private Guid UserId() => userContext.UserId ?? throw new McpException("No user.");
 }

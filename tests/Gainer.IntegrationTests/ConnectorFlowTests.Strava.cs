@@ -19,12 +19,14 @@ public sealed partial class ConnectorFlowTests
 {
     private const string SendToStravaTool = "send_cardio_session_to_strava";
     private const long StravaAthlete = 4711;
+    private const string ImportedMessage =
+        "This session was imported from Apple Health; its recording device sends it to Strava itself.";
     private static readonly DateTime StravaSessionStart = DateTime.UtcNow.Date.AddDays(-2).AddHours(6).AddMinutes(30);
 
     [TestMethod]
     public async Task AssistantSendsOwnCardioSessionToStravaOnlyAfterConfirmation()
     {
-        var strava = new StravaApiFake { Upload = _ => new StravaUploadState(77, 9001, null, null) };
+        var strava = new StravaApiFake { Upload = _ => new StravaUploadState(77, null, null, null) };
         await using WebApplication app = await CreateApplicationAsync(services => UseStravaFake(services, strava));
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid other = await CreateUserAsync(app, "other@example.test");
@@ -39,7 +41,7 @@ public sealed partial class ConnectorFlowTests
                 .Select(tool => tool.Name));
             Assert.IsNull(await StravaStateAsync(mcp, own), "Connected, but nothing was sent yet.");
 
-            // The first call only previews; the export is queued once, also when confirmed twice.
+            // The first call only previews; the confirmed call queues one export.
             Dictionary<string, object?> send = new() { ["sessionId"] = own };
             string question = await ConfirmationQuestionAsync(mcp, SendToStravaTool, send);
             DateTime local = TimeZoneInfo.ConvertTimeFromUtc(StravaSessionStart, LocalDays.Default);
@@ -48,37 +50,40 @@ public sealed partial class ConnectorFlowTests
                 $"{local.ToString("HH:mm", CultureInfo.InvariantCulture)} (30 min) an Strava senden? Strava ist ein Drittanbieter.",
                 question);
             Assert.AreEqual(0, await CountStravaExportsAsync(owner));
-            await ConfirmAndWriteAsync(mcp, SendToStravaTool, send);
-            Assert.AreEqual(StravaExportStatus.Pending, (await SingleStravaExportAsync(owner)).Status);
-            await ConfirmAndWriteAsync(mcp, SendToStravaTool, send);
-            Assert.AreEqual(1, await CountStravaExportsAsync(owner), "A second confirmed call adds no second export.");
-
-            using (JsonDocument pending = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = own }))
+            string token = await ConfirmationTokenAsync(mcp, SendToStravaTool, send);
+            Dictionary<string, object?> confirmed = new(send) { ["confirmationToken"] = token };
+            using (JsonDocument done = await WriteAsync(mcp, SendToStravaTool, confirmed))
             {
-                JsonElement state = pending.RootElement.GetProperty("strava");
-                Assert.AreEqual("Pending", state.GetProperty("status").GetString());
-                Assert.AreEqual(JsonValueKind.Null, state.GetProperty("activityId").ValueKind);
+                Assert.AreEqual("An Strava übergeben, wird gesendet.", done.RootElement.GetProperty("summary").GetString());
+                Assert.AreEqual("Pending", done.RootElement.GetProperty("result").GetProperty("status").GetString());
             }
 
+            // On its way, like the app: no new question, and the confirmed call again adds no second export.
+            await AssertStravaUnchangedAsync(mcp, confirmed, "Wird schon an Strava gesendet.", "Pending");
+            Assert.AreEqual(1, await CountStravaExportsAsync(owner), "A second confirmed call adds no second export.");
+            Assert.AreEqual((StravaExportStatus.Pending, 0), await StravaExportStateAsync(owner));
+            Assert.AreEqual("Pending", (await StravaStateAsync(mcp, own))?.GetProperty("status").GetString());
+
+            // Strava still processes the upload, then reports the activity.
             await RunStravaExportAsync(app, owner);
             Assert.HasCount(1, strava.Uploads);
-            using (JsonDocument completed = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = own }))
-            {
-                JsonElement state = completed.RootElement.GetProperty("strava");
-                Assert.AreEqual("Completed", state.GetProperty("status").GetString());
-                Assert.AreEqual(9001, state.GetProperty("activityId").GetInt64());
-            }
+            Assert.AreEqual("Processing", (await StravaStateAsync(mcp, own))?.GetProperty("status").GetString());
+            await AssertStravaUnchangedAsync(mcp, send, "Wird schon an Strava gesendet.", "Processing");
+            strava.Poll = id => new StravaUploadState(id, 9001, null, null);
+            await RunStravaExportAsync(app, owner, dueNow: true);
+            JsonElement? completed = await StravaStateAsync(mcp, own);
+            Assert.AreEqual("Completed", completed?.GetProperty("status").GetString());
+            Assert.AreEqual(9001, completed?.GetProperty("activityId").GetInt64());
 
             // Already on Strava: nothing to confirm and nothing sent again.
-            using (JsonDocument unchanged = await JsonAsync(mcp, SendToStravaTool, send))
+            using (JsonDocument unchanged = await AssertStravaUnchangedAsync(
+                mcp, send, "Schon an Strava gesendet (Aktivität 9001).", "Completed"))
             {
-                Assert.AreEqual("Unchanged", unchanged.RootElement.GetProperty("status").GetString());
-                Assert.AreEqual(JsonValueKind.Null, unchanged.RootElement.GetProperty("confirmationToken").ValueKind);
                 Assert.AreEqual(9001, unchanged.RootElement.GetProperty("result").GetProperty("activityId").GetInt64());
             }
 
-            await AssertStravaRefusedAsync(mcp, imported, "Apple Health");
-            await AssertStravaRefusedAsync(mcp, foreign, "not found");
+            await AssertStravaRefusedAsync(mcp, imported, ImportedMessage);
+            await AssertStravaRefusedAsync(mcp, foreign, "The cardio session was not found.");
             Assert.AreEqual(1, await CountStravaExportsAsync(owner));
             Assert.AreEqual(0, await CountStravaExportsAsync(other));
         }
@@ -113,19 +118,62 @@ public sealed partial class ConnectorFlowTests
         Assert.IsNull(await StravaStateAsync(mcp, session));
 
         await ConnectStravaAsync(app, owner, needsReconnect: true);
-        await AssertStravaRefusedAsync(mcp, session, "connected again");
+        await AssertStravaRefusedAsync(mcp, session, "Strava has to be connected again; the user reconnects it in the Gainer app.");
         Assert.AreEqual(0, await CountStravaExportsAsync(owner));
         Assert.IsEmpty(strava.Uploads);
     }
 
-    /// <summary>Strava is configured, its API is the fake, and the test runs the export itself instead of the worker.</summary>
-    private static void UseStravaFake(IServiceCollection services, StravaApiFake strava)
+    [TestMethod]
+    public async Task SendingToStravaNeedsStravaOnTheServer()
     {
-        services.Configure<StravaOptions>(options =>
+        var strava = new StravaApiFake();
+        await using WebApplication app = await CreateApplicationAsync(
+            services => UseStravaFake(services, strava, configured: false));
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        await ConnectStravaAsync(app, owner);
+        Guid session = await SeedStravaCardioAsync(owner, source: null);
+
+        await using McpClient mcp = await ConnectStravaWriterAsync(app, "owner@example.test", allowWrite: true);
+        await AssertStravaRefusedAsync(
+            mcp, session, "Strava is not available on this server right now; the user can check it in the Gainer app.");
+        Assert.IsNull(await StravaStateAsync(mcp, session));
+        Assert.AreEqual(0, await CountStravaExportsAsync(owner));
+    }
+
+    [TestMethod]
+    public async Task AFailedStravaExportIsSentAgainOnlyAfterConfirmation()
+    {
+        var strava = new StravaApiFake();
+        await using WebApplication app = await CreateApplicationAsync(services => UseStravaFake(services, strava));
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        await ConnectStravaAsync(app, owner);
+        Guid session = await SeedStravaCardioAsync(owner, source: null);
+        await SeedFailedStravaExportAsync(owner, session);
+
+        await using McpClient mcp = await ConnectStravaWriterAsync(app, "owner@example.test", allowWrite: true);
+        Assert.AreEqual("Failed", (await StravaStateAsync(mcp, session))?.GetProperty("status").GetString());
+        Dictionary<string, object?> send = new() { ["sessionId"] = session };
+        string token = await ConfirmationTokenAsync(mcp, SendToStravaTool, send);
+        Assert.AreEqual((StravaExportStatus.Failed, 3), await StravaExportStateAsync(owner), "The preview changes nothing.");
+
+        using JsonDocument done = await WriteAsync(mcp, SendToStravaTool, new(send) { ["confirmationToken"] = token });
+        Assert.AreEqual("Pending", done.RootElement.GetProperty("result").GetProperty("status").GetString());
+        Assert.AreEqual((StravaExportStatus.Pending, 0), await StravaExportStateAsync(owner));
+        Assert.AreEqual(1, await CountStravaExportsAsync(owner));
+    }
+
+    /// <summary>Strava is configured (or not), its API is the fake, and the test runs the export instead of the worker.</summary>
+    private static void UseStravaFake(IServiceCollection services, StravaApiFake strava, bool configured = true)
+    {
+        if (configured)
         {
-            options.ClientId = "123";
-            options.ClientSecret = "secret";
-        });
+            services.Configure<StravaOptions>(options =>
+            {
+                options.ClientId = "123";
+                options.ClientSecret = "secret";
+            });
+        }
+
         services.AddSingleton<IStravaApiClient>(strava);
         ServiceDescriptor worker = services.Single(descriptor =>
             descriptor.ServiceType == typeof(IHostedService) && descriptor.ImplementationType == typeof(StravaExportWorker));
@@ -185,9 +233,38 @@ public sealed partial class ConnectorFlowTests
         return session.Id;
     }
 
-    /// <summary>One pass of the export for the user, as the worker would run it.</summary>
-    private async Task RunStravaExportAsync(WebApplication app, Guid userId)
+    /// <summary>An export that gave up after three attempts, as the worker leaves it.</summary>
+    private async Task SeedFailedStravaExportAsync(Guid userId, Guid sessionId)
     {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        DateTime now = DateTime.UtcNow;
+        context.StravaExports.Add(new StravaExport
+        {
+            Id = Guid.NewGuid(),
+            Kind = StravaExportKind.Cardio,
+            ResourceId = sessionId,
+            AthleteId = StravaAthlete,
+            Status = StravaExportStatus.Failed,
+            Attempts = 3,
+            NextAttemptAtUtc = now.AddHours(-1),
+            LastErrorCode = "upload_failed",
+            CreatedAtUtc = now.AddHours(-2),
+            UpdatedAtUtc = now.AddHours(-1),
+        });
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+    }
+
+    /// <summary>One pass of the export for the user, as the worker would run it; <paramref name="dueNow"/> skips the wait for the next check.</summary>
+    private async Task RunStravaExportAsync(WebApplication app, Guid userId, bool dueNow = false)
+    {
+        if (dueNow)
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+            StravaExport export = await context.StravaExports.SingleAsync(TestContext.CancellationToken);
+            export.NextAttemptAtUtc = DateTime.UtcNow.AddSeconds(-1);
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
         await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<BackgroundUserScope>().Enter(userId);
         await scope.ServiceProvider.GetRequiredService<StravaExportProcessor>().RunAsync(TestContext.CancellationToken);
@@ -201,12 +278,30 @@ public sealed partial class ConnectorFlowTests
         return state.ValueKind == JsonValueKind.Null ? null : state.Clone();
     }
 
-    private async Task AssertStravaRefusedAsync(McpClient mcp, Guid sessionId, string reason)
+    /// <summary>The call is a tool error with exactly this own message, never the Strava service's text.</summary>
+    private async Task AssertStravaRefusedAsync(McpClient mcp, Guid sessionId, string message)
     {
         CallToolResult result = await CallAsync(mcp, SendToStravaTool, new() { ["sessionId"] = sessionId });
         Assert.IsTrue(result.IsError, Text(result));
-        Assert.Contains(reason, Text(result));
-        Assert.DoesNotContain("confirmationToken", Text(result));
+        Assert.AreEqual($"An error occurred invoking '{SendToStravaTool}': {message}", Text(result));
+    }
+
+    /// <summary>The call ends as Unchanged with the export's state, without a question or token.</summary>
+    private async Task<JsonDocument> AssertStravaUnchangedAsync(
+        McpClient mcp, Dictionary<string, object?> arguments, string summary, string status)
+    {
+        JsonDocument result = await JsonAsync(mcp, SendToStravaTool, arguments);
+        Assert.AreEqual("Unchanged", result.RootElement.GetProperty("status").GetString());
+        Assert.AreEqual(summary, result.RootElement.GetProperty("summary").GetString());
+        Assert.AreEqual(JsonValueKind.Null, result.RootElement.GetProperty("confirmationToken").ValueKind);
+        Assert.AreEqual(status, result.RootElement.GetProperty("result").GetProperty("status").GetString());
+        return result;
+    }
+
+    private async Task<(StravaExportStatus Status, int Attempts)> StravaExportStateAsync(Guid userId)
+    {
+        StravaExport export = await SingleStravaExportAsync(userId);
+        return (export.Status, export.Attempts);
     }
 
     private async Task<int> CountStravaExportsAsync(Guid userId)
@@ -227,6 +322,8 @@ public sealed partial class ConnectorFlowTests
         public Func<StravaUpload, StravaUploadState> Upload { get; init; } =
             _ => throw new InvalidOperationException("Unexpected upload.");
 
+        public Func<long, StravaUploadState> Poll { get; set; } = id => new StravaUploadState(id, null, null, null);
+
         public List<string> Uploads { get; } = [];
 
         public Task<StravaTokens> ExchangeCodeAsync(string code, CancellationToken cancellationToken = default) =>
@@ -245,7 +342,7 @@ public sealed partial class ConnectorFlowTests
         }
 
         public Task<StravaUploadState> GetUploadAsync(string accessToken, long uploadId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new StravaUploadState(uploadId, null, null, null));
+            Task.FromResult(Poll(uploadId));
 
         public Task SetSportTypeAsync(string accessToken, long activityId, string sportType, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
