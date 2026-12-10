@@ -6,6 +6,7 @@ import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 const _accountId = '11111111-1111-4111-8111-111111111111';
@@ -122,6 +123,68 @@ void main() {
 
   test('Protokoll 14 kennt Pulsreihe und Satzzeit im Training', () {
     expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(14));
+  });
+
+  test('Protokoll 15 kennt die Energie einer Einheit', () {
+    expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(15));
+  });
+
+  test('Energie des Trainings geht mit Methode und Algorithmus hin und '
+      'zurück', () {
+    final workout = Workout.fromJson({
+      ..._workoutBody(endedAt: '2026-10-17T09:00:00.000Z'),
+      'energyKcal': 200,
+      'energyMethod': 'met',
+      'energyAlgorithm': 'unit-energy-v1',
+    });
+    expect(
+      workout.energy,
+      const UnitEnergyValue(
+        energyKcal: 200,
+        method: UnitEnergyMethod.met,
+        algorithm: 'unit-energy-v1',
+      ),
+    );
+    final body = workout.toJson();
+    final payload =
+        SyncPayloadCodec.serverPayload(
+              _mutation(
+                'workout',
+                LocalMutationOperation.update,
+                _workoutId,
+                body,
+              ),
+              body,
+              1,
+            )!
+            as Map<String, Object?>;
+    final sent = payload['workout']! as Map<String, Object?>;
+    expect(sent['energyKcal'], 200);
+    expect(sent['energyMethod'], 'met');
+    expect(sent['energyAlgorithm'], 'unit-energy-v1');
+    expect(Workout.fromJson(body), workout);
+
+    // Ohne Energie fehlen die Felder; ein Stand ohne Methode gilt als von Hand.
+    final without = Workout.fromJson(_workoutBody()).toJson();
+    final plain =
+        (SyncPayloadCodec.serverPayload(
+                  _mutation(
+                    'workout',
+                    LocalMutationOperation.create,
+                    _workoutId,
+                    without,
+                  ),
+                  without,
+                  0,
+                )!
+                as Map<String, Object?>)['workout']!
+            as Map<String, Object?>;
+    expect(plain.containsKey('energyKcal'), isFalse);
+    expect(plain.containsKey('energyMethod'), isFalse);
+    expect(
+      Workout.fromJson({..._workoutBody(), 'energyKcal': 150}).energy,
+      const UnitEnergyValue(energyKcal: 150, method: UnitEnergyMethod.manual),
+    );
   });
 
   group('operations', () {

@@ -7,7 +7,9 @@ public sealed record WorkoutHistorySummary(
     DateTime EndedAtUtc,
     int CompletedSetCount,
     long Version,
-    Guid? SourcePlanId = null);
+    Guid? SourcePlanId = null,
+    decimal? EnergyKcal = null,
+    string? EnergyMethod = null);
 
 /// <summary>Workouts that started on the local days <see cref="From"/> through <see cref="Through"/>.</summary>
 public sealed record WorkoutHistoryRange(DateOnly From, DateOnly Through, TimeZoneInfo TimeZone);

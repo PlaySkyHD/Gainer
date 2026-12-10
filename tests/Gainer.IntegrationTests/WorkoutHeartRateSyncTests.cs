@@ -162,7 +162,7 @@ public sealed class WorkoutHeartRateSyncTests
                 new { baseVersion = 2, workout = WorkoutPayload(workoutId, "Alt", exerciseId, null, null) })));
 
         await using AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        SyncChangeFeedPage page = await new SyncChangeFeed(reader).GetAsync(0, 200, SyncProtocol.WorkoutHeartRateVersion, TestContext.CancellationToken);
+        SyncChangeFeedPage page = await new SyncChangeFeed(reader).GetAsync(0, 200, SyncProtocol.CurrentVersion, TestContext.CancellationToken);
         Assert.IsFalse(page.UpgradeRequired);
         JsonElement[] snapshots = page.Batches.SelectMany(batch => batch.Changes)
             .Where(change => change.ResourceType == "Workout")

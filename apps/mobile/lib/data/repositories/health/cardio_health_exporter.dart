@@ -125,8 +125,12 @@ class CardioHealthExporter {
   /// Hash der Inhalte, die Apple Health erhält. Notiz, Zone oder Vorlage
   /// zählen nicht: Sie ändern nichts in Apple Health. Pausen hängen nur an,
   /// wenn es welche gibt, damit Einheiten ohne Pause ihren bisherigen Hash
-  /// behalten und nicht erneut exportiert werden.
+  /// behalten und nicht erneut exportiert werden. Ebenso die Herkunft der
+  /// Energie (#820) nur, wenn sie nicht „von Hand“ ist: Energie von vor #820
+  /// gilt als von Hand und behält so ihren Hash; jeder Wechsel der Herkunft
+  /// ändert ihn.
   static String contentHash(CardioSession session) {
+    final method = session.energyKcal == null ? null : session.energyMethod;
     final content = jsonEncode([
       session.activityType.wireName,
       session.startedAtUtc.toUtc().toIso8601String(),
@@ -140,6 +144,8 @@ class CardioHealthExporter {
           for (final pause in session.pauses)
             [pause.startOffsetSeconds, pause.endOffsetSeconds],
         ],
+      if (method != null && method != UnitEnergyMethod.manual)
+        {'energyMethod': method.wireName},
     ]);
     return sha256.convert(utf8.encode(content)).toString();
   }
@@ -272,6 +278,7 @@ class CardioHealthExporter {
           heartRateBpm: session.heartRateBpm,
           distanceKm: session.distanceKm,
           energyKcal: session.energyKcal,
+          energyMethod: session.energyMethod,
           pauses: session.pauses,
         ),
       );

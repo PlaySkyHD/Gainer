@@ -242,6 +242,57 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(isWatch(".watchkitapp", model: nil, app: "", .gainerWatchApp))
   }
 
+  func testOwnEnergyAndDistanceSamplesOnlyWithoutWatchCoverage() async throws {
+    let energy = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .activeEnergyBurned))
+    let distance = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning))
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let end = start.addingTimeInterval(58 * 60)
+    func writes(_ method: String?, _ type: HKQuantityType, _ store: FakeWatchSampleStore) async -> Bool {
+      await NativeHealthKit.writesOwnActivitySample(
+        method: method, type: type, start: start, end: end, checker: store)
+    }
+
+    // Ohne Uhrproben schreibt der Export Energie und Distanz selbst.
+    let empty = FakeWatchSampleStore(samplesExist: false)
+    let methodsWithOwnSample = ["met", "heartRate", "power", "speed", "manual"]
+    for method in methodsWithOwnSample {
+      let writesEnergy = await writes(method, energy, empty)
+      XCTAssertTrue(writesEnergy, method)
+    }
+    let writesDistance = await writes("speed", distance, empty)
+    XCTAssertTrue(writesDistance)
+    // Gefragt wird nach jeder Apple Watch, auch der ganztägigen Messung, im Zeitraum der Einheit.
+    XCTAssertEqual(empty.asked.last?.type, distance)
+    XCTAssertEqual(empty.asked.last?.scope, .anyAppleWatch)
+    XCTAssertEqual(empty.asked.last?.start, start)
+    XCTAssertEqual(empty.asked.last?.end, end)
+
+    // Getragene Uhr: keine eigene Probe neben ihren Proben.
+    let worn = FakeWatchSampleStore(samplesExist: true)
+    let writesEnergyWorn = await writes("met", energy, worn)
+    let writesDistanceWorn = await writes("speed", distance, worn)
+    XCTAssertFalse(writesEnergyWorn)
+    XCTAssertFalse(writesDistanceWorn)
+
+    // Methode `watch`: Die Uhrsitzung hat gemessen; der Store wird nicht gefragt.
+    let unasked = FakeWatchSampleStore(samplesExist: false)
+    let writesWatch = await writes("watch", energy, unasked)
+    XCTAssertFalse(writesWatch)
+    XCTAssertTrue(unasked.asked.isEmpty)
+
+    // Ein Lesefehler zählt wie vorhandene Uhrproben.
+    let failing = FakeWatchSampleStore(samplesExist: nil)
+    let writesOnError = await writes("met", energy, failing)
+    XCTAssertFalse(writesOnError)
+  }
+
+  func testStrengthWorkoutIsTraditionalStrengthTrainingWithTotalEnergy() {
+    XCTAssertEqual(NativeHealthKit.strengthWorkoutActivityType, .traditionalStrengthTraining)
+    XCTAssertEqual(NativeHealthKit.totalEnergy(kcal: 200)?.doubleValue(for: .kilocalorie()), 200)
+    XCTAssertNil(NativeHealthKit.totalEnergy(kcal: nil))
+    XCTAssertNil(NativeHealthKit.totalEnergy(kcal: 0))
+  }
+
   func testStrengthSamplesCarryTheWorkoutIdentifierAndOnlyOtherVersionsAreStale() throws {
     let identifier = try XCTUnwrap(
       NativeHealthKit.stableWorkoutSyncIdentifier(
@@ -649,6 +700,31 @@ private final class BlockingMobileRouteFlutterApi: MobileRouteFlutterApiProtocol
   func resumeFirstDispatch() {
     firstDispatchContinuation?.resume()
     firstDispatchContinuation = nil
+  }
+}
+
+/// Ersatz für die Abfrage von Uhrproben (#820); `samplesExist` nil wirft wie ein Lesefehler.
+private final class FakeWatchSampleStore: NativeWatchSampleChecking {
+  struct Question {
+    let type: HKQuantityType
+    let start: Date
+    let end: Date
+    let scope: NativeWatchSampleScope
+  }
+
+  let samplesExist: Bool?
+  private(set) var asked: [Question] = []
+
+  init(samplesExist: Bool?) {
+    self.samplesExist = samplesExist
+  }
+
+  func watchSamplesExist(
+    type: HKQuantityType, start: Date, end: Date, scope: NativeWatchSampleScope
+  ) async throws -> Bool {
+    asked.append(Question(type: type, start: start, end: end, scope: scope))
+    guard let samplesExist else { throw NativeHealthKitError.saveFailed }
+    return samplesExist
   }
 }
 

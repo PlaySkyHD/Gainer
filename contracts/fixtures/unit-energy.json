@@ -1,0 +1,1366 @@
+{
+  "rules": [
+    "unit-energy-v1 ist eine reine Funktion; Server (UnitEnergy.cs) und App (unit_energy.dart) liefern für jede Eingabe dasselbe Ergebnis {energyKcal, energyMethod, energyAlgorithm}.",
+    "Vorrang: eine vorhandene Energie (current) mit manual, watch oder imported bleibt unverändert und ohne Algorithmus; sonst die erste passende Schätzung power, heartRate, speed, met mit energyAlgorithm unit-energy-v1.",
+    "Ohne weightKg (> 0) oder ohne activeSeconds (> 0) gibt es keine Schätzung: alle drei Felder null, auch wenn current eine Schätzung war.",
+    "Grundumsatz je Stunde: Mifflin-St-Jeor (10·kg + 6,25·cm − 5·Jahre + 5 bzw. − 161) / 24 mit sex, ageYears, heightCm; fehlt eines davon, 1 kcal·kg⁻¹·h⁻¹, also kg.",
+    "power nur bei IndoorCycling mit 50 ≤ averagePowerWatts ≤ 200: VO2 = 1,8 · (W · 6,12) / kg + 7 ml·kg⁻¹·min⁻¹; Brutto je Stunde = VO2 · kg / 1000 · 5 · 60.",
+    "heartRate nur bei Cardio (nicht strength) mit sex und ageYears: Wert i liegt bei Sekunde i · Intervall ab Start und ist pausiert, wenn diese Sekunde in einer Pause [Beginn, Ende) liegt; gültig sind nicht pausierte Werte > 0. Bedingung gültig · Intervall · 5 ≥ activeSeconds · 4. Je gültigem Wert Keytel 2005 ohne VO2max in kJ/min (negativ als 0); Brutto je Stunde = Mittel / 4,184 · 60.",
+    "speed nur bei Walking und Running mit distanceKm > 0: v = distanceKm · 1000 / (activeSeconds / 60) m/min; 50 ≤ v ≤ 100 Gehen (VO2 = 0,1·v + 3,5), v ≥ 134 Laufen (VO2 = 0,2·v + 3,5), sonst nicht; Brutto je Stunde = VO2 · kg / 1000 · 5 · 60.",
+    "met: strength 3,5 MET, Cardio die moderate MET der Sportart aus energy-calculator.json; Brutto je Stunde = MET · kg.",
+    "Netto = activeSeconds / 3600 · max(0, Brutto je Stunde − Grundumsatz je Stunde) in double; danach auf ganze kcal gerundet (halbe Werte weg von null) und auf höchstens 20 000 begrenzt.",
+    "heartRate.runs ist lauflängenkodiert: [Wert, Anzahl] hintereinander ergibt die Pulsreihe; ohne heartRate ist sie leer."
+  ],
+  "cases": [
+    {
+      "name": "kraft-met-58-min",
+      "description": "Krafttraining 58 min, Mann 35 J., 180 cm, 80 kg: 58/60 · max(0, 3,5·80 − 1755/24).",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 200,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "kraft-mit-gurt-bleibt-met",
+      "description": "Krafttraining mit Pulsreihe: Puls zählt bei Kraft nie, es bleibt met.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              696
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 200,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "kraft-ohne-profil",
+      "description": "Ohne Geschlecht, Alter und Größe gilt 1 kcal·kg⁻¹·h⁻¹ als Grundumsatz.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": 80,
+        "sex": null,
+        "ageYears": null,
+        "heightCm": null,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 193,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "kraft-ohne-groesse",
+      "description": "Fehlt nur die Größe, gilt ebenfalls 1 kcal·kg⁻¹·h⁻¹.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": 80,
+        "sex": "female",
+        "ageYears": 30,
+        "heightCm": null,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 193,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "ohne-gewicht",
+      "description": "Ohne Körpergewicht keine Schätzung.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": null,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": null,
+        "energyMethod": null,
+        "energyAlgorithm": null
+      }
+    },
+    {
+      "name": "gewicht-null",
+      "description": "Gewicht 0 gilt als fehlend.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": 0,
+        "sex": null,
+        "ageYears": null,
+        "heightCm": null,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": null,
+        "energyMethod": null,
+        "energyAlgorithm": null
+      }
+    },
+    {
+      "name": "ohne-dauer",
+      "description": "Aktive Zeit 0: keine Schätzung.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 0,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": null,
+        "energyMethod": null,
+        "energyAlgorithm": null
+      }
+    },
+    {
+      "name": "rad-150-watt",
+      "description": "Rad 30 min, Ø 150 W: ACSM-Beinergometrie.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": 150,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 295,
+        "energyMethod": "power",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rad-150-watt-mit-puls",
+      "description": "Leistung geht vor Puls (820-4).",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": 150,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              360
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 295,
+        "energyMethod": "power",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rad-50-watt",
+      "description": "Untere Grenze 50 W gehört dazu.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": 50,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 130,
+        "energyMethod": "power",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rad-49-9-watt",
+      "description": "Knapp unter 50 W: nächste Methode (hier met).",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": 49.9,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 235,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rad-200-watt",
+      "description": "Obere Grenze 200 W gehört dazu.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": 200,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              360
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 378,
+        "energyMethod": "power",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rad-200-1-watt-mit-puls",
+      "description": "Knapp über 200 W: Puls.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": 200.1,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              360
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 366,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rad-250-watt-mit-puls",
+      "description": "Indoor-Rad 250 W mit Gurt: heartRate.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": 250,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              360
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 366,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rudern-150-watt-ohne-puls",
+      "description": "Rudern hat keine ACSM-Gleichung: met moderat 7,3.",
+      "input": {
+        "kind": "Rowing",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": 150,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 255,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rudern-ohne-alles",
+      "description": "Rudern ohne Leistung, Puls, Distanz: met moderat.",
+      "input": {
+        "kind": "Rowing",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 255,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-genau-80-prozent",
+      "description": "288 von 360 Werten gültig: genau 80 % reichen (288·5·5 = 1800·4).",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              288
+            ],
+            [
+              0,
+              72
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 366,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-unter-80-prozent",
+      "description": "287 von 360: unter 80 %, met moderat 6,8.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              287
+            ],
+            [
+              0,
+              73
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 235,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-mit-pause",
+      "description": "Pause 600–900 s: pausierte Werte zählen nicht, aktive Zeit 1500 s.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1500,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              360
+            ]
+          ]
+        },
+        "pauses": [
+          {
+            "startOffsetSeconds": 600,
+            "endOffsetSeconds": 900
+          }
+        ],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 305,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-pause-mit-luecken",
+      "description": "Fehlende Werte in der Pause zählen nicht gegen die Abdeckung.",
+      "input": {
+        "kind": "Elliptical",
+        "activeSeconds": 1500,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              150,
+              120
+            ],
+            [
+              0,
+              60
+            ],
+            [
+              150,
+              180
+            ]
+          ]
+        },
+        "pauses": [
+          {
+            "startOffsetSeconds": 600,
+            "endOffsetSeconds": 900
+          }
+        ],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 343,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-frau",
+      "description": "Frau 30 J., 165 cm, 60 kg, Puls 140: Keytel-Gleichung für Frauen.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 60,
+        "sex": "female",
+        "ageYears": 30,
+        "heightCm": 165,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              360
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 237,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-gemischt",
+      "description": "Wechselnder Puls: Mittel über die gültigen Werte, 160 von 200 gültig.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 1000,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              120,
+              80
+            ],
+            [
+              160,
+              80
+            ],
+            [
+              0,
+              40
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 204,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-netto-null",
+      "description": "Niedriger Puls ergibt negative Keytel-Werte je Bucket (als 0): Netto 0.",
+      "input": {
+        "kind": "Elliptical",
+        "activeSeconds": 600,
+        "weightKg": 60,
+        "sex": "female",
+        "ageYears": 30,
+        "heightCm": 165,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              40,
+              120
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 0,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-ohne-alter",
+      "description": "Ohne Alter kein Puls: nächste Methode.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": null,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              360
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 232,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-intervall-10",
+      "description": "Intervall 10 s: 144 von 180 Werten gültig = 80 %.",
+      "input": {
+        "kind": "StairStepper",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 10,
+          "runs": [
+            [
+              130,
+              144
+            ],
+            [
+              0,
+              36
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 321,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufband-5-km",
+      "description": "Laufen 5 km in 30 min ohne Puls: ACSM Laufen (166,7 m/min).",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 5,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 405,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufen-mit-puls",
+      "description": "Puls geht vor Tempo.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 5,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              150,
+              360
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 412,
+        "energyMethod": "heartRate",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "gehen-50-m-min",
+      "description": "Gehen genau 50 m/min: ACSM Gehen.",
+      "input": {
+        "kind": "Walking",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 1.5,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 65,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "gehen-unter-50-m-min",
+      "description": "Gehen 49,5 m/min: met moderat 3,8.",
+      "input": {
+        "kind": "Walking",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 1.485,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 115,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "gehen-100-m-min",
+      "description": "Gehen genau 100 m/min: ACSM Gehen.",
+      "input": {
+        "kind": "Walking",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 3,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 125,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "zwischen-100-und-134",
+      "description": "Laufen 120 m/min liegt zwischen den Gleichungen: met moderat 9,3.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 3.6,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 335,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufen-134-m-min",
+      "description": "Laufen genau 134 m/min (16,75 km in 125 min, binär exakt): ACSM Laufen.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 7500,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 16.75,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 1363,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufen-knapp-unter-134",
+      "description": "133,92 m/min: met.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 7500,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 16.74,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 1398,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "gehen-knapp-ueber-100",
+      "description": "Gehen 100,1 m/min liegt zwischen den Gleichungen: met moderat 3,8.",
+      "input": {
+        "kind": "Walking",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 3.003,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 115,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "puls-reihe-zu-kurz",
+      "description": "Die Abdeckung zählt gegen die aktive Zeit: 200 Werte à 5 s für 1300 s sind 77 %.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 1300,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": {
+          "sampleIntervalSeconds": 5,
+          "runs": [
+            [
+              140,
+              200
+            ]
+          ]
+        },
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 242,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "tempo-nur-gehen-laufen",
+      "description": "Distanz beim Crosstrainer zählt nicht: met moderat 7,0.",
+      "input": {
+        "kind": "Elliptical",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 5,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 243,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "distanz-null",
+      "description": "Distanz 0 zählt nicht: met.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 0,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 335,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "von-hand-bleibt",
+      "description": "manual geht allem vor und bleibt unverändert, ohne Algorithmus.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 5,
+        "heartRate": null,
+        "pauses": [],
+        "current": {
+          "energyKcal": 300,
+          "energyMethod": "manual"
+        }
+      },
+      "expected": {
+        "energyKcal": 300,
+        "energyMethod": "manual",
+        "energyAlgorithm": null
+      }
+    },
+    {
+      "name": "von-hand-dezimal-bleibt",
+      "description": "Auch eine Eingabe mit Nachkommastelle bleibt unverändert.",
+      "input": {
+        "kind": "Rowing",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": {
+          "energyKcal": 250.5,
+          "energyMethod": "manual"
+        }
+      },
+      "expected": {
+        "energyKcal": 250.5,
+        "energyMethod": "manual",
+        "energyAlgorithm": null
+      }
+    },
+    {
+      "name": "uhr-bleibt",
+      "description": "watch bleibt auch ohne Gewicht.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": null,
+        "sex": null,
+        "ageYears": null,
+        "heightCm": null,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": {
+          "energyKcal": 312,
+          "energyMethod": "watch"
+        }
+      },
+      "expected": {
+        "energyKcal": 312,
+        "energyMethod": "watch",
+        "energyAlgorithm": null
+      }
+    },
+    {
+      "name": "importiert-bleibt",
+      "description": "imported bleibt.",
+      "input": {
+        "kind": "Elliptical",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": {
+          "energyKcal": 412,
+          "energyMethod": "imported"
+        }
+      },
+      "expected": {
+        "energyKcal": 412,
+        "energyMethod": "imported",
+        "energyAlgorithm": null
+      }
+    },
+    {
+      "name": "schaetzung-wird-neu-gerechnet",
+      "description": "Eine gespeicherte Schätzung wird neu gerechnet.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": {
+          "energyKcal": 150,
+          "energyMethod": "met"
+        }
+      },
+      "expected": {
+        "energyKcal": 200,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "schaetzung-ohne-gewicht-entfaellt",
+      "description": "Eine gespeicherte Schätzung entfällt ohne Gewicht.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3480,
+        "weightKg": null,
+        "sex": null,
+        "ageYears": null,
+        "heightCm": null,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": {
+          "energyKcal": 150,
+          "energyMethod": "met"
+        }
+      },
+      "expected": {
+        "energyKcal": null,
+        "energyMethod": null,
+        "energyAlgorithm": null
+      }
+    },
+    {
+      "name": "deckel-20000",
+      "description": "24 h Laufen mit 300 m/min und 150 kg: auf 20 000 begrenzt.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 86400,
+        "weightKg": 150,
+        "sex": "male",
+        "ageYears": 30,
+        "heightCm": 190,
+        "averagePowerWatts": null,
+        "distanceKm": 432,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 20000,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "rundung-halbe-weg-von-null",
+      "description": "0,25 h · (3,5·20 − 20) = 12,5 → 13 (zur geraden Zahl wäre es 12).",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 900,
+        "weightKg": 20,
+        "sex": null,
+        "ageYears": null,
+        "heightCm": null,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 13,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "aktive-sekunden-dezimal",
+      "description": "Aktive Zeit mit Bruchteil einer Sekunde.",
+      "input": {
+        "kind": "strength",
+        "activeSeconds": 3599.5,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 207,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "met-IndoorCycling",
+      "description": "Jede Sportart ohne Werte: moderate MET aus nutrition-targets.",
+      "input": {
+        "kind": "IndoorCycling",
+        "activeSeconds": 2400,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 314,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "met-Running",
+      "description": "Jede Sportart ohne Werte: moderate MET aus nutrition-targets.",
+      "input": {
+        "kind": "Running",
+        "activeSeconds": 2400,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 447,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "met-Walking",
+      "description": "Jede Sportart ohne Werte: moderate MET aus nutrition-targets.",
+      "input": {
+        "kind": "Walking",
+        "activeSeconds": 2400,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 154,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "met-Rowing",
+      "description": "Jede Sportart ohne Werte: moderate MET aus nutrition-targets.",
+      "input": {
+        "kind": "Rowing",
+        "activeSeconds": 2400,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 341,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "met-Elliptical",
+      "description": "Jede Sportart ohne Werte: moderate MET aus nutrition-targets.",
+      "input": {
+        "kind": "Elliptical",
+        "activeSeconds": 2400,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 325,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "met-SkiErgometer",
+      "description": "Jede Sportart ohne Werte: moderate MET aus nutrition-targets.",
+      "input": {
+        "kind": "SkiErgometer",
+        "activeSeconds": 2400,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 341,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "met-StairStepper",
+      "description": "Jede Sportart ohne Werte: moderate MET aus nutrition-targets.",
+      "input": {
+        "kind": "StairStepper",
+        "activeSeconds": 2400,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 325,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    }
+  ]
+}

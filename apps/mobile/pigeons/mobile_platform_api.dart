@@ -335,6 +335,7 @@ class PlatformCardioExport {
     required this.heartRateBpm,
     this.distanceKm,
     this.energyKcal,
+    this.energyMethod,
     this.pauses,
   });
 
@@ -353,6 +354,10 @@ class PlatformCardioExport {
   final double? distanceKm;
   final double? energyKcal;
 
+  /// Herkunft der Energie (#820), z. B. `watch` oder `heartRate`. Bei `watch`
+  /// schreibt der Export keine eigene Energie- oder Distanzprobe.
+  final String? energyMethod;
+
   /// Pausen als flache Liste `[Beginn, Ende, Beginn, Ende, …]` in Sekunden ab
   /// Start; null oder leer ohne Pause. Der Export schreibt je Pause ein Pause-
   /// und ein Fortsetzen-Ereignis.
@@ -369,6 +374,8 @@ class PlatformCompletedWorkoutExport {
     required this.completedAtUtcEpochMilliseconds,
     this.sampleIntervalSeconds,
     this.heartRateBpm,
+    this.energyKcal,
+    this.energyMethod,
   });
 
   final String accountId;
@@ -384,6 +391,13 @@ class PlatformCompletedWorkoutExport {
   /// Export schreibt daraus Pulsproben, außer die Gainer-Watch-App hat im
   /// Zeitraum schon welche geschrieben.
   final List<int>? heartRateBpm;
+
+  /// Aktive Energie des Trainings (#820); null ohne Energie.
+  final double? energyKcal;
+
+  /// Herkunft der Energie, z. B. `met` oder `watch`. Eine eigene Energieprobe
+  /// schreibt der Export nur ohne `watch` und ohne Proben einer Apple Watch.
+  final String? energyMethod;
 }
 
 /// Rohdaten eines neu erstellten Passkeys; Dart setzt daraus die WebAuthn-Antwort zusammen.

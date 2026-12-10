@@ -838,6 +838,7 @@ public sealed partial class ConnectorFlowTests
             DistanceKm = 12.5m,
             AveragePowerWatts = 180m,
             EnergyKcal = 300m,
+            EnergyMethod = UnitEnergyMethods.Manual,
             Notes = "Locker",
             RecoveryStartBpm = 150,
             RecoveryEndBpm = 120,

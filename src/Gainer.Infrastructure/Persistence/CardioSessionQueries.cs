@@ -34,6 +34,7 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                 item.DistanceKm,
                 item.AveragePowerWatts,
                 item.EnergyKcal,
+                item.EnergyMethod,
                 item.Notes,
                 item.Source,
                 item.SourceName,
@@ -57,7 +58,8 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                     item.Notes,
                     item.Source,
                     item.SourceName,
-                    item.Pauses?.ToArray() ?? []);
+                    item.Pauses?.ToArray() ?? [],
+                    item.EnergyMethod);
             })
             .ToList();
     }

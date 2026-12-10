@@ -49,6 +49,7 @@ public static class GainerConnectorExtensions
         services.AddSingleton<ConnectorWriteDeduplicator>();
         services.AddScoped<FoodSources>();
         services.AddScoped<CalculatedTargetPlanner>();
+        services.AddScoped<WorkoutEnergy>();
         services.AddScoped<RecalculationHintReader>();
         services.AddScoped<BodyGoalProgressReader>();
         // Stateless: every tool call runs in the HTTP request that carries its own connector token,

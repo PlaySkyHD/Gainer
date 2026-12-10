@@ -52,8 +52,15 @@ double? bodyweightForWorkout(
   Workout workout,
   List<DailyCheckIn> checkIns, {
   LocalDayOf localDayOf = deviceLocalDay,
+}) => bodyweightOn(workout.startedAtUtc, checkIns, localDayOf: localDayOf);
+
+/// Wie [bodyweightForWorkout] für eine Einheit, die um [startedAtUtc] begann.
+double? bodyweightOn(
+  DateTime startedAtUtc,
+  List<DailyCheckIn> checkIns, {
+  LocalDayOf localDayOf = deviceLocalDay,
 }) {
-  final startDay = localDayOf(workout.startedAtUtc);
+  final startDay = localDayOf(startedAtUtc);
   DailyCheckIn? latest;
   for (final checkIn in checkIns) {
     if (checkIn.localDate.compareTo(startDay) > 0) continue;

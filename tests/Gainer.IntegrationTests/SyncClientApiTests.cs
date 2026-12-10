@@ -256,7 +256,7 @@ public sealed class SyncClientApiTests
             Assert.AreEqual("upgrade_required", await ProblemCodeAsync(old));
         }
         using (HttpResponseMessage current = await client.GetAsync(
-            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.CardioActivityTypesVersion}", TestContext.CancellationToken))
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.UnitEnergyVersion}", TestContext.CancellationToken))
         {
             Assert.AreEqual(HttpStatusCode.OK, current.StatusCode);
             PullChangesResponse page = (await current.Content.ReadFromJsonAsync<PullChangesResponse>(TestContext.CancellationToken))!;

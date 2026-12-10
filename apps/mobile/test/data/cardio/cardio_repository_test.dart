@@ -15,6 +15,7 @@ import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 
 import '../../support/fake_health_platform.dart';
 import '../../support/legacy_preferences.dart';
@@ -497,6 +498,46 @@ void main() {
       expect(
         CardioHealthExporter.contentHash(paused),
         isNot(CardioHealthExporter.contentHash(longer)),
+      );
+    });
+
+    test('the content hash keeps manual energy and changes with its origin '
+        '(#820)', () {
+      final manual = finished(testId(1)).copyWith(
+        energy: const UnitEnergyValue(
+          energyKcal: 300,
+          method: UnitEnergyMethod.manual,
+        ),
+      );
+      final legacy = finished(testId(1))
+          .copyWith(energy: const UnitEnergyValue(energyKcal: 300));
+      final estimated = manual.copyWith(
+        energy: const UnitEnergyValue(
+          energyKcal: 300,
+          method: UnitEnergyMethod.met,
+          algorithm: UnitEnergy.algorithmVersion,
+        ),
+      );
+      // Energie von vor #820 gilt als von Hand und bleibt gesichert.
+      expect(
+        CardioHealthExporter.contentHash(manual),
+        CardioHealthExporter.contentHash(legacy),
+      );
+      expect(
+        CardioHealthExporter.contentHash(estimated),
+        isNot(CardioHealthExporter.contentHash(manual)),
+      );
+      expect(
+        CardioHealthExporter.contentHash(
+          estimated.copyWith(
+            energy: const UnitEnergyValue(
+              energyKcal: 300,
+              method: UnitEnergyMethod.heartRate,
+              algorithm: UnitEnergy.algorithmVersion,
+            ),
+          ),
+        ),
+        isNot(CardioHealthExporter.contentHash(estimated)),
       );
     });
 

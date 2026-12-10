@@ -430,6 +430,11 @@ class SyncPayloadCodec {
         'previousValueSource': body['previousValueSource'],
         'sourcePlanId': body['sourcePlanId'],
         'sourceWorkoutId': body['sourceWorkoutId'],
+        // Ohne Energie fehlen die Felder; der Server speichert dann keine
+        // (#820). Energie ohne Methode bekommt dort `manual`.
+        'energyKcal': body['energyKcal'],
+        'energyMethod': body['energyMethod'],
+        'energyAlgorithm': body['energyAlgorithm'],
         'exercises': _mappedList(
           body['exercises'],
           (exercise) => _compact({
@@ -552,6 +557,10 @@ class SyncPayloadCodec {
         'distanceKm': body['distanceKm'],
         'averagePowerWatts': body['averagePowerWatts'],
         'energyKcal': body['energyKcal'],
+        // Ein Stand vor #820 hat keine Methode; der Server setzt dann
+        // `imported` bei Apple Health, sonst `manual`.
+        'energyMethod': body['energyMethod'],
+        'energyAlgorithm': body['energyAlgorithm'],
         'notes': body['notes'],
         'recoveryStartBpm': body['recoveryStartBpm'],
         'recoveryEndBpm': body['recoveryEndBpm'],

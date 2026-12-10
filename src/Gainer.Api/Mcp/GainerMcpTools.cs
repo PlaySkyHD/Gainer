@@ -108,7 +108,7 @@ public sealed class GainerMcpTools(
         "the ID of the training plan the workout was started from (null without plan). Optionally limited to " +
         "workouts that started on the local days from through through (YYYY-MM-DD, Europe/Berlin); with only one " +
         "of them the range ends today or spans 30 days, at most 366 days. Use get_workout for exercises and sets " +
-        "and get_workout_summary for totals and records.")]
+        "and get_workout_summary for totals and records. " + WorkoutEnergyDescription)]
     public async Task<WorkoutListResult> ListWorkouts(
         [Description("Number of workouts to skip.")] int offset = 0,
         [Description("Number of workouts to return, 1 to 50.")] int limit = 10,
@@ -131,7 +131,8 @@ public sealed class GainerMcpTools(
         IReadOnlyList<WorkoutHistorySummary> items = await workoutHistory.ListAsync(range, offset, limit, cancellationToken);
         return new WorkoutListResult(items
             .Select(item => new WorkoutSummaryResult(
-                item.WorkoutId, item.Title, item.StartedAtUtc, item.EndedAtUtc, item.CompletedSetCount, item.SourcePlanId))
+                item.WorkoutId, item.Title, item.StartedAtUtc, item.EndedAtUtc, item.CompletedSetCount, item.SourcePlanId,
+                item.EnergyKcal, item.EnergyMethod))
             .ToList());
     }
 
@@ -148,7 +149,7 @@ public sealed class GainerMcpTools(
         "doneBy: cardioSession when a cardio session of the same activity started on the workout's local day " +
         "(Europe/Berlin; recorded in Gainer or imported from Apple Health), else manual when the user ticked it off. " +
         "These entries and blocks are no sets and never count in sets, volume or records. " +
-        WorkoutHeartRateDescription)]
+        WorkoutHeartRateDescription + " " + WorkoutEnergyDescription)]
     public async Task<WorkoutResult> GetWorkout(
         [Description("ID of the workout from list_workouts.")] Guid workoutId,
         CancellationToken cancellationToken = default)
@@ -204,6 +205,14 @@ public sealed class GainerMcpTools(
         "there is neither a start nor a peak. Recovery and rise depend on rest length and source; compare them only " +
         "within the same source.";
 
+    /// <summary>How the tools describe the energy of a training unit (#820).</summary>
+    internal const string WorkoutEnergyDescription =
+        "energyKcal is the active energy of the unit above the resting metabolic rate, rounded to whole kcal; " +
+        "energyMethod says where it comes from: manual (entered by the user), watch (Apple Watch), imported (Apple " +
+        "Health), or an estimate from power, heartRate, speed or met (duration and body weight only). Estimates are " +
+        "uncertain, met the most. Watch and exported energy is already part of the daily activity from Apple Health; " +
+        "never add unit energy to it. Both are null without energy (no body weight on that day).";
+
     /// <summary>A workout as get_workout returns it.</summary>
     internal static WorkoutResult Workout(
         WorkoutSnapshot workout,
@@ -242,7 +251,9 @@ public sealed class GainerMcpTools(
             heartRate?.AverageRecovery60Bpm,
             workout.HeartRate?.SensorName,
             heartRate is null ? null : workout.HeartRate!.SampleIntervalSeconds,
-            heartRate is null ? [] : workout.HeartRate!.HeartRateBpm);
+            heartRate is null ? [] : workout.HeartRate!.HeartRateBpm,
+            workout.EnergyKcal,
+            workout.EnergyMethod);
     }
 
     private static WorkoutSetResult SetResult(WorkoutSetValues set, WorkoutSetHeartRate? heartRate) =>
@@ -460,7 +471,9 @@ public sealed record WorkoutSummaryResult(
     DateTime StartedAtUtc,
     DateTime EndedAtUtc,
     int CompletedSets,
-    Guid? SourcePlanId);
+    Guid? SourcePlanId,
+    decimal? EnergyKcal = null,
+    string? EnergyMethod = null);
 
 public sealed record WorkoutResult(
     Guid WorkoutId,
@@ -477,7 +490,9 @@ public sealed record WorkoutResult(
     int? HeartRateRecovery60AverageBpm = null,
     string? HeartRateSensorName = null,
     int? SampleIntervalSeconds = null,
-    IReadOnlyList<int>? HeartRateBpm = null);
+    IReadOnlyList<int>? HeartRateBpm = null,
+    decimal? EnergyKcal = null,
+    string? EnergyMethod = null);
 
 /// <summary>
 /// A cardio block of a workout. Done with DoneBy cardioSession when a session of the same activity started on the

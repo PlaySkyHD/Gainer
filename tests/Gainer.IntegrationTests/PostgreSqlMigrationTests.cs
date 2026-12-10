@@ -836,6 +836,64 @@ public sealed class PostgreSqlMigrationTests
         }
     }
 
+    [TestMethod]
+    public async Task AddUnitEnergyGivesStoredCardioEnergyItsMethodAndRejectsAMethodWithoutEnergy()
+    {
+        const string previousMigration = "20261210044840_AddWorkoutHeartRate";
+        Guid userId = Guid.NewGuid();
+        Guid imported = Guid.NewGuid();
+        Guid manual = Guid.NewGuid();
+        Guid withoutEnergy = Guid.NewGuid();
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await ((IInfrastructure<IServiceProvider>)previous).Instance.GetRequiredService<IMigrator>().MigrateAsync(previousMigration, TestContext.CancellationToken);
+        }
+        await using (NpgsqlConnection connection = new(ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await ExecuteAsync(connection, """
+                INSERT INTO "identity".users ("Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed", "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount", "IsActive", "SecurityStamp", "ConcurrencyStamp")
+                VALUES (@user, 'energy@example.test', 'ENERGY@EXAMPLE.TEST', 'energy@example.test', 'ENERGY@EXAMPLE.TEST', FALSE, FALSE, FALSE, FALSE, 0, TRUE, 'stamp', 'stamp');
+                INSERT INTO training.cardio_sessions ("Id", "UserId", "ActivityType", "StartedAtUtc", "EndedAtUtc", "SampleIntervalSeconds", "HeartRateBpm", "RrIntervalsMs", "EnergyKcal", "Source", "SourceName", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES
+                    (@imported, @user, 'Running', '2026-12-01T08:00:00Z', '2026-12-01T08:30:00Z', 5, '{}', '{}', 412, 'healthKit', 'Apple Watch', '2026-12-01T08:00:00Z', '2026-12-01T08:00:00Z', 2),
+                    (@manual, @user, 'IndoorCycling', '2026-12-02T08:00:00Z', '2026-12-02T08:30:00Z', 5, '{120}', '{}', 250, NULL, NULL, '2026-12-02T08:00:00Z', '2026-12-02T08:00:00Z', 2),
+                    (@none, @user, 'Walking', '2026-12-03T08:00:00Z', '2026-12-03T08:30:00Z', 5, '{100}', '{}', NULL, NULL, NULL, '2026-12-03T08:00:00Z', '2026-12-03T08:00:00Z', 2);
+                """, ("user", userId), ("imported", imported), ("manual", manual), ("none", withoutEnergy));
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            Dictionary<Guid, CardioSession> stored = await context.CardioSessions.AsNoTracking()
+                .ToDictionaryAsync(item => item.Id, TestContext.CancellationToken);
+            Assert.AreEqual(UnitEnergyMethods.Imported, stored[imported].EnergyMethod);
+            Assert.AreEqual(412m, stored[imported].EnergyKcal);
+            Assert.AreEqual(UnitEnergyMethods.Manual, stored[manual].EnergyMethod);
+            Assert.IsNull(stored[withoutEnergy].EnergyMethod);
+            Assert.IsTrue(stored.Values.All(item => item.EnergyAlgorithm is null && item.Version == 2));
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            CardioSession methodOnly = CardioRow(Guid.NewGuid(), CardioActivityTypes.Walking, new DateTime(2026, 12, 4, 8, 0, 0, DateTimeKind.Utc), null);
+            methodOnly.EnergyMethod = UnitEnergyMethods.Met;
+            context.CardioSessions.Add(methodOnly);
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            CardioSession unknown = CardioRow(Guid.NewGuid(), CardioActivityTypes.Walking, new DateTime(2026, 12, 5, 8, 0, 0, DateTimeKind.Utc), null);
+            unknown.EnergyKcal = 100m;
+            unknown.EnergyMethod = "guess";
+            context.CardioSessions.Add(unknown);
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+        }
+    }
+
     private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, params (string Name, Guid Value)[] parameters)
     {
         await using var command = new NpgsqlCommand(sql, connection);

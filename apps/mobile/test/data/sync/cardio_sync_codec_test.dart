@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 
 const _id = '22222222-2222-4222-8222-222222222222';
 
@@ -19,6 +20,56 @@ LocalMutation _mutation(LocalMutationOperation operation, Object? body) =>
     );
 
 void main() {
+  test('energy keeps its method; a stored state without method gets the '
+      'implied one', () {
+    final snapshot =
+        SyncPayloadCodec.normalizeSnapshot('CardioSession', {
+              'sessionId': _id,
+              'version': 2,
+              'activityType': 'IndoorCycling',
+              'startedAtUtc': '2026-10-18T10:00:00Z',
+              'endedAtUtc': '2026-10-18T10:30:00Z',
+              'sampleIntervalSeconds': 5,
+              'heartRateBpm': [100],
+              'rrIntervalsMs': <int>[],
+              'energyKcal': 295,
+              'energyMethod': 'power',
+              'energyAlgorithm': 'unit-energy-v1',
+              'createdAtUtc': '2026-10-18T10:31:00Z',
+              'updatedAtUtc': '2026-10-18T10:31:00Z',
+            })!
+            as Map<String, dynamic>;
+    final session = CardioSession.fromJson(snapshot);
+    expect(session.energyMethod, UnitEnergyMethod.power);
+    expect(session.energyAlgorithm, 'unit-energy-v1');
+    final body = session.toJson();
+    final sent =
+        (SyncPayloadCodec.serverPayload(
+                  _mutation(LocalMutationOperation.update, body),
+                  body,
+                  2,
+                )!
+                as Map<String, Object?>)['session']!
+            as Map<String, Object?>;
+    expect(sent['energyKcal'], 295);
+    expect(sent['energyMethod'], 'power');
+    expect(sent['energyAlgorithm'], 'unit-energy-v1');
+
+    final imported = CardioSession.fromJson({
+      ...snapshot,
+      'energyMethod': null,
+      'energyAlgorithm': null,
+      'source': 'healthKit',
+    });
+    expect(
+      imported.energy,
+      const UnitEnergyValue(energyKcal: 295, method: UnitEnergyMethod.imported),
+    );
+    final manual = CardioSession.fromJson({...snapshot, 'energyMethod': null});
+    expect(manual.energyMethod, UnitEnergyMethod.manual);
+    expect(manual.energyAlgorithm, isNull);
+  });
+
   test('maps the CardioSession resource', () {
     expect(
       SyncPayloadCodec.aggregateTypeForResource('CardioSession'),

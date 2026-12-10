@@ -47,6 +47,7 @@ import '../../repositories/training/api_exercise_catalog_provider.dart';
 import '../../repositories/training/mobility_catalog_provider.dart';
 import '../../repositories/training/muscle_suggestion_service.dart';
 import '../../repositories/training/training_log_repository.dart';
+import '../../repositories/training/unit_energy_people.dart';
 import '../../repositories/training/workout_heart_rate_drafts.dart';
 import '../../services/api/api_client.dart';
 import '../../services/api/api_session_service.dart';
@@ -999,7 +1000,16 @@ class MobileAuthController extends ChangeNotifier
       openPrivacyPolicy: () =>
           externalUrls.openExternalUrl(configuration.privacyPolicyUri),
     );
-    final cardio = CardioRepository(store: store, personalData: personalData);
+    // Körperwerte für die Energie je Einheit (#820).
+    final energyPeople = UnitEnergyPeople(
+      personalData: personalData,
+      body: body,
+    );
+    final cardio = CardioRepository(
+      store: store,
+      personalData: personalData,
+      energyPeople: energyPeople,
+    );
     final training = TrainingLogRepository(
       store: store,
       catalog: ApiExerciseCatalogProvider(api, store: store),
@@ -1008,6 +1018,7 @@ class MobileAuthController extends ChangeNotifier
       aiConsent: aiConsent,
       personalData: personalData,
       cardio: cardio,
+      energyPeople: energyPeople,
     );
     final restTimerStore = RestTimerStore(store: store);
     // Pausenvorgaben des Kontos; Timer und Timer-Sheet lesen sie hierüber.

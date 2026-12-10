@@ -11,6 +11,7 @@ import 'package:gainer_mobile/ui/features/training/workout_metadata_card.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
+import '../../support/unit_energy_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
 
@@ -328,7 +329,10 @@ void main() {
 
     testWidgets('Zusammenfassung mit neuem Rekord $name', (tester) async {
       _phoneSize(tester);
-      final harness = await tester.runAsync(TrainingHarness.create);
+      // Mit Körperwerten: Unterzeile mit geschätzter Energie (#820).
+      final harness = await tester.runAsync(
+        () => TrainingHarness.create(energyPeople: FixedEnergyPeople.man()),
+      );
       if (harness == null) throw StateError('Harness nicht erstellt.');
       addTearDown(() => tester.runAsync(harness.dispose));
       await tester.runAsync(
@@ -363,6 +367,7 @@ void main() {
           home: WorkoutSummaryScreen(
             repository: harness.repository,
             workoutId: workout!.workoutId,
+            today: _goldenSummaryToday,
           ),
         ),
       );
@@ -497,6 +502,10 @@ WorkoutBlock _squatBlock(LoggedSet first, [LoggedSet? second]) => WorkoutBlock(
 );
 
 final _goldenBarStart = DateTime.utc(2026, 10, 17, 8);
+
+/// Fester Bezugstag der Zusammenfassung, mittags: das Datum der Unterzeile
+/// hängt sonst an der echten Uhr und bekommt ab 2027 die Jahreszahl.
+final _goldenSummaryToday = DateTime(2026, 12, 10, 12);
 final _goldenBarNow = _goldenBarStart.add(
   const Duration(minutes: 12, seconds: 34),
 );

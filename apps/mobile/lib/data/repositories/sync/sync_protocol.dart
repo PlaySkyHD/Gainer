@@ -16,8 +16,10 @@
 /// Aufwärm- und normale Pause). Version 13 kennt gespeicherte Lebensmittel
 /// (`SavedFood`, eigene und gemerkte). Version 14 kennt die Pulsreihe eines
 /// Krafttrainings (`heartRate`) und die Satzzeit (`completedAtUtc`);
-/// Trainings verlangen sie. Ältere Versionen beantwortet der Server mit
-/// `upgrade_required`, soweit sie eine Ressource nicht kennen.
+/// Trainings verlangen sie. Version 15 kennt die Energie einer Einheit mit
+/// Methode und Algorithmus (`energyKcal`, `energyMethod`, `energyAlgorithm`);
+/// Trainings und Cardio-Einheiten verlangen sie. Ältere Versionen beantwortet
+/// der Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 14;
+const nativeSyncProtocolVersion = 15;
