@@ -179,6 +179,8 @@ void main() {
         final recorder = await resumeAfterWatchReading();
         expect(recorder.energyKcal.value, 200);
         expect(await recorder.energyForFinish(), 200);
+        // Der Ausgangsstand ist sofort gesichert, nicht erst nach 15 s.
+        expect((await drafts.read())?.metrics.lastEnergySum, 200);
 
         // Die Uhr beginnt nach dem Fortsetzen eine neue Sitzung ab 0.
         watchReports(4800, 40);

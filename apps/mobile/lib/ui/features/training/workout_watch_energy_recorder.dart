@@ -170,10 +170,13 @@ class WorkoutWatchEnergyRecorder {
       next = _metrics.count(reading, activeShare: (_, _) => 1);
     }
     if (next == _metrics) return;
+    // Der erste Stand sichert sofort, auch nach dem gesicherten Beginn eines
+    // fortgesetzten Trainings.
+    final first = !_metrics.hasReading;
     _metrics = next;
     _dirty = true;
     _publish();
-    await _persist();
+    await _persist(force: first);
   }
 
   void _stopListening() {
