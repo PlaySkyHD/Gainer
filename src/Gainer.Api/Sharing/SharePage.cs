@@ -17,8 +17,8 @@ public static partial class SharePage
     public const string ImagePath = "/s/og.png";
 
     internal const string Style = """
-        :root{color-scheme:light dark;--bg:#EDF0F5;--card:#F4F6FA;--raised:#E4E9F1;--line:#D3DAE5;--text:#0A101C;--muted:#4D586B;--accent:#08705D;--warn:#A33A08;--p:#2F6BDB;--c:#A86A00;--f:#C8336B;--body:#DCE2EA;--outline:#C9D1DD;--idle:#C3CCD8;--l1:#97A6BB;--l2:#56677F;--l3:#0A101C;--l4:#A33A08;--col:rgba(10,16,28,.07)}
-        @media (prefers-color-scheme:dark){:root{--bg:#06080F;--card:#0E1422;--raised:#172034;--line:#243049;--text:#F2F5FA;--muted:#A3AEC2;--accent:#3DF2A0;--warn:#FF7A3D;--p:#6EA0FF;--c:#FFC247;--f:#E879D9;--body:#1E2A40;--outline:#283247;--idle:#2A3650;--l1:#4F6A86;--l2:#8FA6C2;--l3:#F2F5FA;--l4:#FF7A3D;--col:rgba(242,245,250,.07)}}
+        :root{color-scheme:light dark;--t0:#2D4A66;--t1:#243C54;--t2:#1C2D41;--t3:#131F2F;--t4:#0A101C;--bg:#EDF0F5;--card:#F4F6FA;--raised:#E4E9F1;--line:#D3DAE5;--text:#0A101C;--muted:#4D586B;--accent:#08705D;--warn:#A33A08;--p:#2F6BDB;--c:#A86A00;--f:#C8336B;--body:#DCE2EA;--outline:#C9D1DD;--idle:#C3CCD8;--l1:#97A6BB;--l2:#56677F;--l3:#0A101C;--l4:#A33A08;--col:rgba(10,16,28,.07)}
+        @media (prefers-color-scheme:dark){:root{--t0:#A6BED6;--t1:#B9CCDF;--t2:#CCDAE8;--t3:#DFE7F1;--t4:#F2F5FA;--bg:#06080F;--card:#0E1422;--raised:#172034;--line:#243049;--text:#F2F5FA;--muted:#A3AEC2;--accent:#3DF2A0;--warn:#FF7A3D;--p:#6EA0FF;--c:#FFC247;--f:#E879D9;--body:#1E2A40;--outline:#283247;--idle:#2A3650;--l1:#4F6A86;--l2:#8FA6C2;--l3:#F2F5FA;--l4:#FF7A3D;--col:rgba(242,245,250,.07)}}
         *{box-sizing:border-box}
         html{-webkit-text-size-adjust:100%}
         body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;overflow-wrap:anywhere}
@@ -99,6 +99,14 @@ public static partial class SharePage
         .wrap li{flex-wrap:wrap;column-gap:12px;row-gap:2px}
         .wrap span:first-child{min-width:0}
         .rows.wrap span:last-child{white-space:normal}
+        .rt{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+        .t0{stroke:var(--t0)}.t1{stroke:var(--t1)}.t2{stroke:var(--t2)}.t3{stroke:var(--t3)}.t4{stroke:var(--t4)}
+        .tf0{fill:var(--t0)}.tf1{fill:var(--t1)}.tf2{fill:var(--t2)}.tf3{fill:var(--t3)}.tf4{fill:var(--t4)}
+        .tbar{display:block;width:100%;max-width:240px;height:6px;margin:4px 0 0;border-radius:3px}
+        .km{fill:var(--card);stroke:var(--text);stroke-width:1.5}
+        .kt{fill:var(--text);font-size:10px;font-weight:700}
+        .elev{fill:var(--raised);stroke:var(--l2);stroke-width:2;stroke-linejoin:round}
+        tr.best td{color:var(--accent);font-weight:700}
         @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
         """;
 
@@ -137,6 +145,10 @@ public static partial class SharePage
         else if (snapshot.Day is not null)
         {
             SharePageDay.Write(body, snapshot);
+        }
+        else if (snapshot.Cardio is not null)
+        {
+            SharePageCardio.WritePage(body, snapshot);
         }
         else
         {
@@ -190,13 +202,17 @@ public static partial class SharePage
     internal static DateOnly PageDate(ShareSnapshot snapshot) => snapshot.Day?.Date
         ?? snapshot.Week?.Start
         ?? snapshot.Month?.Start
-        ?? DateOnly.FromDateTime(snapshot.Workouts[0].StartLocal);
+        ?? DateOnly.FromDateTime(snapshot.Cardio?.StartLocal ?? snapshot.Workouts[0].StartLocal);
 
-    /// <summary>"Krafttraining · 8. Dezember 2026", "Woche · 30. November – 6. Dezember 2026", "Monat · November 2026".</summary>
+    /// <summary>
+    /// "Krafttraining · 8. Dezember 2026", "Laufen · 8. Dezember 2026", "Woche · 30. November – 6. Dezember 2026",
+    /// "Monat · November 2026".
+    /// </summary>
     internal static string Description(ShareSnapshot snapshot)
     {
         if (snapshot.Week is { } week) return "Woche · " + ShareFormat.Range(week.Start, week.Start.AddDays(6));
         if (snapshot.Month is { } month) return "Monat · " + ShareFormat.Month(month.Start);
+        if (snapshot.Cardio is { } cardio) return cardio.Activity + " · " + ShareFormat.Date(PageDate(snapshot));
         return (snapshot.Day is not null ? "Tag" : "Krafttraining") + " · " + ShareFormat.Date(PageDate(snapshot));
     }
 
@@ -207,7 +223,9 @@ public static partial class SharePage
         string until = page.ExpiresAtUtc is { } expires
             ? "bis " + ShareFormat.Date(DateOnly.FromDateTime(Local(expires)))
             : "bis du ihn beendest";
-        (string included, string hidden) = Contents(snapshot.Include, KindOf(snapshot));
+        (string included, string hidden) = snapshot.Cardio is { } cardio
+            ? CardioContents(snapshot.Include, CardioParts(cardio))
+            : Contents(snapshot.Include, KindOf(snapshot));
         string sharedBy = page.DisplayName is { } name ? "Geteilt von " + name : "Geteilt über Gainer";
         html.Append($$"""
             <footer>
@@ -225,17 +243,59 @@ public static partial class SharePage
     {
         if (snapshot.Week is not null) return ShareLinkKind.Week;
         if (snapshot.Month is not null) return ShareLinkKind.Month;
+        if (snapshot.Cardio is not null) return ShareLinkKind.Cardio;
         return snapshot.Day is not null ? ShareLinkKind.Day : ShareLinkKind.Workout;
     }
 
-    /// <summary>The German name of a kind: "Krafttraining", "Tag", "Woche", "Monat".</summary>
+    /// <summary>The German name of a kind: "Krafttraining", "Tag", "Woche", "Monat", "Cardio".</summary>
     internal static string KindName(ShareLinkKind kind) => kind switch
     {
         ShareLinkKind.Workout => "Krafttraining",
         ShareLinkKind.Day => "Tag",
         ShareLinkKind.Week => "Woche",
-        _ => "Monat",
+        ShareLinkKind.Month => "Monat",
+        _ => "Cardio",
     };
+
+    /// <summary>
+    /// The fixed parts of a cardio page that the snapshot holds: the route (without one distance and tempo), splits,
+    /// elevation, best efforts and energy.
+    /// </summary>
+    internal static IReadOnlyList<string> CardioParts(SharedCardioSession cardio)
+    {
+        ArgumentNullException.ThrowIfNull(cardio);
+        List<string> parts = cardio.Route is not null ? ["Strecke"] : ["Distanz", "Tempo"];
+        if (cardio.Splits.Count > 0) parts.Add("Splits");
+        if (cardio.Elevation is not null) parts.Add("Höhe");
+        if (cardio.BestEfforts.Count > 0) parts.Add("Bestzeiten");
+        if (cardio.Energy is not null) parts.Add("Energie");
+        return parts;
+    }
+
+    /// <summary>
+    /// The contents of a cardio link: the fixed <paramref name="parts" />, then notes and heart rate. Heart rate is
+    /// listed as hidden only when <paramref name="heartRateHidden" /> says so, as for workouts.
+    /// </summary>
+    internal static (string Included, string Hidden) CardioContents(
+        ShareLinkInclude include,
+        IReadOnlyList<string> parts,
+        bool heartRateHidden = false)
+    {
+        ArgumentNullException.ThrowIfNull(include);
+        var included = new List<string>(parts);
+        var hidden = new List<string>();
+        (include.Notes ? included : hidden).Add("Notizen");
+        if (include.HeartRate)
+        {
+            included.Add("Puls");
+        }
+        else if (heartRateHidden)
+        {
+            hidden.Add("Puls");
+        }
+
+        return (string.Join(", ", included), hidden.Count == 0 ? "nichts" : string.Join(", ", hidden));
+    }
 
     /// <summary>
     /// The fixed and the chosen content, and what the owner hid. „Puls“ is included when the page shows heart rate. It

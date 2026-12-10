@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-/// Art eines Teilen-Links: ein beendetes Training, ein Tag oder eine
-/// abgeschlossene Woche bzw. ein abgeschlossener Monat.
+/// Art eines Teilen-Links: ein beendetes Training, ein Tag, eine
+/// abgeschlossene Woche bzw. ein abgeschlossener Monat oder eine Cardio-Einheit
+/// mit Strecke oder Distanz.
 enum ShareLinkKind {
   workout('workout', 'Krafttraining', _workoutContents),
   day(
@@ -14,7 +15,11 @@ enum ShareLinkKind {
     'Woche',
     'Training, Kalorien, Makros, Muskelübersicht, Einheiten',
   ),
-  month('month', 'Monat', 'Kalender, Volumen, Grundübungen, Ernährung');
+  month('month', 'Monat', 'Kalender, Volumen, Grundübungen, Ernährung'),
+
+  /// Die Liste kennt die Einheit nicht und nennt Distanz, Tempo und Energie;
+  /// das Sheet nennt, was die Einheit hat (`cardioShareContents`).
+  cardio('cardio', 'Cardio', 'Distanz, Tempo, Energie');
 
   const ShareLinkKind(this.wire, this.label, this.fixedContents);
 
@@ -31,18 +36,26 @@ enum ShareLinkKind {
       'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie';
 
   /// Woche und Monat zeigen keine Notizen.
-  bool get hasNotes => this == workout || this == day;
+  bool get hasNotes => this != week && this != month;
 
-  /// Puls zeigen nur Training und Tag, und nur mit einer Pulsreihe.
-  bool get hasHeartRate => this == workout || this == day;
+  /// Puls zeigen Training, Tag und Cardio, und nur mit Pulsdaten.
+  bool get hasHeartRate => this != week && this != month;
+
+  /// Eine Cardio-Seite zeigt kein Körpergewicht.
+  bool get hasBodyWeight => this != cardio;
 
   /// Schalter für den Mahlzeitenwert: „Mahlzeiten“ beim Tag, „Eiweißquellen“
-  /// bei Woche und Monat, null beim Training.
+  /// bei Woche und Monat, null bei Training und Cardio.
   String? get mealsLabel => switch (this) {
-    workout => null,
+    workout || cardio => null,
     day => 'Mahlzeiten',
     week || month => 'Eiweißquellen',
   };
+
+  /// Startwerte des Sheets: Puls ist bei Cardio aus (#844), bei Training und
+  /// Tag an (#843).
+  ShareLinkContents get defaultContents =>
+      ShareLinkContents(heartRate: this != cardio);
 
   /// Null bei einer unbekannten Art.
   static ShareLinkKind? fromWire(Object? value) {
@@ -66,46 +79,65 @@ enum ShareLinkExpiry {
   final String label;
 }
 
-/// Was ein Link geteilt hat: ein Training, ein Tag, eine Woche oder ein Monat.
+/// Was ein Link geteilt hat: ein Training, ein Tag, eine Woche, ein Monat
+/// oder eine Cardio-Einheit.
 @immutable
 class ShareLinkTarget {
   const ShareLinkTarget.workout(String this.workoutId)
     : kind = ShareLinkKind.workout,
-      localDate = null;
+      localDate = null,
+      cardioSessionId = null;
 
   /// [localDate] im Format `yyyy-MM-dd`.
   const ShareLinkTarget.day(String this.localDate)
     : kind = ShareLinkKind.day,
-      workoutId = null;
+      workoutId = null,
+      cardioSessionId = null;
 
   /// Eine abgeschlossene Woche ab ihrem Montag ([monday] `yyyy-MM-dd`).
   const ShareLinkTarget.week(String monday)
     : kind = ShareLinkKind.week,
       workoutId = null,
-      localDate = monday;
+      localDate = monday,
+      cardioSessionId = null;
 
   /// Ein abgeschlossener Monat ab seinem Ersten ([first] `yyyy-MM-dd`).
   const ShareLinkTarget.month(String first)
     : kind = ShareLinkKind.month,
       workoutId = null,
-      localDate = first;
+      localDate = first,
+      cardioSessionId = null;
 
-  const ShareLinkTarget._(this.kind, this.workoutId, this.localDate);
+  /// Eine Cardio-Einheit mit Strecke oder Distanz.
+  const ShareLinkTarget.cardio(String this.cardioSessionId)
+    : kind = ShareLinkKind.cardio,
+      workoutId = null,
+      localDate = null;
+
+  const ShareLinkTarget._(
+    this.kind,
+    this.workoutId,
+    this.localDate,
+    this.cardioSessionId,
+  );
 
   /// Aus Listeneinträgen des Servers; die Art bestimmt, welcher Bezug zählt.
   factory ShareLinkTarget.of(
     ShareLinkKind kind, {
     String? workoutId,
     String? localDate,
-  }) => ShareLinkTarget._(kind, workoutId, localDate);
+    String? cardioSessionId,
+  }) => ShareLinkTarget._(kind, workoutId, localDate, cardioSessionId);
 
   final ShareLinkKind kind;
   final String? workoutId;
   final String? localDate;
+  final String? cardioSessionId;
 }
 
 /// Ein- und ausblendbare Inhalte. Standard: Notizen und Körpergewicht aus,
-/// Mahlzeiten und Puls an.
+/// Mahlzeiten und Puls an; bei Cardio Puls aus
+/// ([ShareLinkKind.defaultContents]).
 @immutable
 class ShareLinkContents {
   const ShareLinkContents({
@@ -122,8 +154,8 @@ class ShareLinkContents {
   /// Training hat keine.
   final bool meals;
 
-  /// Puls der geteilten Trainings (Training und Tag). Wirkt nur, wenn ein
-  /// Training eine Pulsreihe hat; in der Liste steht der wirksame Wert.
+  /// Puls der geteilten Trainings (Training und Tag) bzw. der Cardio-Einheit.
+  /// Wirkt nur mit Pulsdaten; in der Liste steht der wirksame Wert.
   final bool heartRate;
 
   ShareLinkContents copyWith({
@@ -143,7 +175,7 @@ class ShareLinkContents {
   String describe(ShareLinkKind kind) => [
     kind.fixedContents,
     if (notes && kind.hasNotes) 'Notizen',
-    if (bodyWeight) 'Körpergewicht',
+    if (bodyWeight && kind.hasBodyWeight) 'Körpergewicht',
     if (kind.mealsLabel case final label? when meals) label,
     if (heartRate && kind.hasHeartRate) 'Puls',
   ].join(', ');
@@ -229,8 +261,8 @@ enum ShareLinkFailure {
   /// Ohne Verbindung oder Netzfehler.
   offline,
 
-  /// `share_link_not_found`: Training oder Tag (noch) nicht beim Server, Link
-  /// schon beendet.
+  /// `share_link_not_found`: Training, Tag oder Cardio-Einheit bzw. ihre
+  /// Strecke (noch) nicht beim Server, Link schon beendet.
   notFound,
 
   /// `share_link_day_empty`: Der Tag hat weder Training noch Eintrag, Wasser

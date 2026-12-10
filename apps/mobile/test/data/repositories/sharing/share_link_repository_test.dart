@@ -10,7 +10,9 @@ import 'package:gainer_mobile/domain/models/sharing/share_link.dart';
 const _workoutId = '10000000-0000-4000-8000-000000000001';
 const _linkId = '20000000-0000-4000-8000-000000000002';
 const _otherLinkId = '20000000-0000-4000-8000-000000000003';
+const _cardioLinkId = '20000000-0000-4000-8000-000000000004';
 const _path = '/s/abcdefghijklmnopqrstuv';
+const _cardioSessionId = '40000000-0000-4000-8000-000000000004';
 
 void main() {
   late _Server server;
@@ -144,6 +146,39 @@ void main() {
         }
       },
     );
+
+    test('sends a cardio session with its id and heart rate off', () async {
+      server.respond(201, {
+        'id': _linkId,
+        'path': _path,
+        'title': 'Laufen über 5,2 km in 26:00 min',
+        'expiresAt': '2027-01-09T12:00:00Z',
+      });
+
+      await repository().create(
+        ShareLinkDraft(
+          target: const ShareLinkTarget.cardio(_cardioSessionId),
+          contents: ShareLinkKind.cardio.defaultContents.copyWith(
+            bodyWeight: true,
+          ),
+        ),
+      );
+
+      // Cardio kennt weder Körpergewicht noch Mahlzeiten; Puls ist aus, bis
+      // der Nutzer ihn einschaltet.
+      expect(server.requests.single.body, {
+        'kind': 'cardio',
+        'workoutId': null,
+        'localDate': null,
+        'cardioSessionId': _cardioSessionId,
+        'expiresInDays': 30,
+        'includeNotes': false,
+        'includeBodyWeight': false,
+        'includeMeals': false,
+        'includeHeartRate': false,
+        'displayName': null,
+      });
+    });
 
     test('sends seven days and null for a blank name', () async {
       server.respond(201, {
@@ -280,6 +315,21 @@ void main() {
           'expiresAt': '2027-01-07T18:00:00Z',
         },
         {
+          'id': _cardioLinkId,
+          'kind': 'cardio',
+          'workoutId': null,
+          'localDate': null,
+          'cardioSessionId': _cardioSessionId,
+          'title': 'Laufen über 5,2 km in 26:00 min',
+          'includeNotes': false,
+          'includeBodyWeight': false,
+          'includeMeals': false,
+          'includeHeartRate': true,
+          'displayName': null,
+          'createdAt': '2026-12-08T12:00:00Z',
+          'expiresAt': '2027-01-07T12:00:00Z',
+        },
+        {
           'id': _otherLinkId,
           'kind': 'day',
           'workoutId': null,
@@ -301,7 +351,11 @@ void main() {
 
     expect(server.requests.single.method, 'GET');
     expect(server.requests.single.path, '/api/v1/share-links');
-    expect(items.map((link) => link.id), [_linkId, _otherLinkId]);
+    expect(items.map((link) => link.id), [
+      _linkId,
+      _cardioLinkId,
+      _otherLinkId,
+    ]);
     final workout = items.first;
     expect(workout.kind, ShareLinkKind.workout);
     expect(workout.target.workoutId, _workoutId);
@@ -310,6 +364,14 @@ void main() {
     expect(workout.displayName, 'Testname');
     expect(workout.createdAt, DateTime.utc(2026, 12, 8, 18));
     expect(workout.expiresAt, DateTime.utc(2027, 1, 7, 18));
+    final cardio = items[1];
+    expect(cardio.kind, ShareLinkKind.cardio);
+    expect(cardio.kind.label, 'Cardio');
+    expect(cardio.target.cardioSessionId, _cardioSessionId);
+    expect(
+      cardio.contents.describe(cardio.kind),
+      'Distanz, Tempo, Energie, Puls',
+    );
     final day = items.last;
     expect(day.kind, ShareLinkKind.day);
     expect(day.target.localDate, '2026-12-01');
@@ -321,7 +383,7 @@ void main() {
       reason: 'ein älterer Server ohne Feld zeigt keinen Puls',
     );
     expect(day.expiresAt, isNull);
-    expect(links.activeCount.value, 2);
+    expect(links.activeCount.value, 3);
   });
 
   test('an invalid list response fails', () async {

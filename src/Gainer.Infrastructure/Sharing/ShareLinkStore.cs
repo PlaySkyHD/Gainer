@@ -40,6 +40,7 @@ public sealed class ShareLinkStore(AppDbContext context, IUserContext userContex
             Kind = request.Target.Kind,
             WorkoutId = request.Target.WorkoutId,
             LocalDate = request.Target.LocalDate,
+            CardioSessionId = request.Target.CardioSessionId,
             Title = ShareLinkRules.ClipTitle(draft.Title),
             IncludeNotes = request.Include.Notes,
             IncludeBodyWeight = request.Include.BodyWeight,
@@ -91,6 +92,7 @@ public sealed class ShareLinkStore(AppDbContext context, IUserContext userContex
             Kind = item.Kind,
             WorkoutId = item.WorkoutId,
             LocalDate = item.LocalDate,
+            CardioSessionId = item.CardioSessionId,
             Title = item.Title,
             IncludeNotes = item.IncludeNotes,
             IncludeBodyWeight = item.IncludeBodyWeight,
@@ -103,7 +105,7 @@ public sealed class ShareLinkStore(AppDbContext context, IUserContext userContex
 
     private static ShareLinkSummary Summary(ShareLink link) => new(
         link.Id,
-        new ShareLinkTarget(link.Kind, link.WorkoutId, link.LocalDate),
+        new ShareLinkTarget(link.Kind, link.WorkoutId, link.LocalDate, link.CardioSessionId),
         link.Title,
         new ShareLinkInclude(link.IncludeNotes, link.IncludeBodyWeight, link.IncludeMeals, link.IncludeHeartRate),
         link.DisplayName,

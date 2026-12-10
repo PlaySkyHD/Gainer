@@ -5103,6 +5103,13 @@
             ],
             "format": "uuid"
           },
+          "cardioSessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "localDate": {
             "type": [
               "null",
@@ -8174,6 +8181,13 @@
             ],
             "format": "date"
           },
+          "cardioSessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "title": {
             "type": "string"
           },
@@ -8254,6 +8268,13 @@
               "string"
             ],
             "format": "date"
+          },
+          "cardioSessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "title": {
             "type": "string"

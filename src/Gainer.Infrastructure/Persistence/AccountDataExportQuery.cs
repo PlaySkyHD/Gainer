@@ -65,6 +65,7 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
                 item.Kind,
                 item.WorkoutId,
                 item.LocalDate,
+                item.CardioSessionId,
                 item.Title,
                 item.IncludeNotes,
                 item.IncludeBodyWeight,
@@ -89,7 +90,7 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
         {
             ShareLinks = shareLinks.Select(item => new ShareLinkSummary(
                 item.Id,
-                new ShareLinkTarget(item.Kind, item.WorkoutId, item.LocalDate),
+                new ShareLinkTarget(item.Kind, item.WorkoutId, item.LocalDate, item.CardioSessionId),
                 item.Title,
                 new ShareLinkInclude(item.IncludeNotes, item.IncludeBodyWeight, item.IncludeMeals, item.IncludeHeartRate),
                 item.DisplayName,

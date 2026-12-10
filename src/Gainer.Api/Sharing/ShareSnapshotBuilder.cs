@@ -10,14 +10,16 @@ namespace Gainer.Api.Sharing;
 /// The only writer of share snapshots. The training part comes from <see cref="IShareTrainingSource" /> and
 /// <see cref="ShareWorkoutSnapshots" /> with the records of <see cref="IWorkoutSummaryQueries" />; the day part calls the
 /// same MCP tool classes as the assistant, so page, app and assistant compute alike; weeks and months come from
-/// <see cref="SharePeriodSources" />. Hidden content never enters the snapshot. The heart rate switch of the snapshot is
-/// the effective one: on only when it was switched on and a shared workout has a series (#843).
+/// <see cref="SharePeriodSources" />, cardio sessions from <see cref="ShareCardioSource" />. Hidden content never enters
+/// the snapshot. The heart rate switch of the snapshot is the effective one: on only when it was switched on and a shared
+/// workout has a series (#843) or the shared cardio session has heart rate data (#844).
 /// </summary>
 public sealed class ShareSnapshotBuilder(
     IShareTrainingSource training,
     IWorkoutSummaryQueries summaries,
     ShareDaySources day,
     SharePeriodSources periods,
+    ShareCardioSource cardio,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -32,6 +34,11 @@ public sealed class ShareSnapshotBuilder(
         if (request.Target.Kind is ShareLinkKind.Week or ShareLinkKind.Month)
         {
             return await PeriodAsync(request, now, cancellationToken);
+        }
+
+        if (request.Target.Kind == ShareLinkKind.Cardio)
+        {
+            return await CardioAsync(request, now, cancellationToken);
         }
 
         if (request.Target.Kind == ShareLinkKind.Workout)
@@ -99,6 +106,27 @@ public sealed class ShareSnapshotBuilder(
             Workouts = [],
             Week = week,
             Month = month,
+        };
+    }
+
+    /// <summary>A cardio session; heart rate stays on only when the session has heart rate data.</summary>
+    private async Task<ShareSnapshot> CardioAsync(ValidShareLinkRequest request, DateTime now, CancellationToken cancellationToken)
+    {
+        ShareCardioInput input = await cardio.LoadAsync(request.Target.CardioSessionId!.Value, cancellationToken);
+        ShareLinkInclude include = request.Include with
+        {
+            HeartRate = request.Include.HeartRate && ShareCardioSnapshots.HasHeartRate(input.Session),
+        };
+        SharedCardioSession session = ShareCardioSnapshots.Session(input, include, LocalDays.Default);
+        return new ShareSnapshot
+        {
+            SchemaVersion = ShareLinkRules.SchemaVersion,
+            Kind = ShareLinkRules.ToWire(ShareLinkKind.Cardio),
+            CreatedAtUtc = now,
+            Include = include,
+            Headline = SharePageCardio.Headline(session),
+            Workouts = [],
+            Cardio = session,
         };
     }
 

@@ -265,6 +265,73 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
         await context.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// A 5.2 km run of 50 min from <paramref name="startedAtUtc" /> with six splits, two best efforts, a 5-s heart rate
+    /// series (none with <paramref name="heartRate" /> off) and a note. With <paramref name="track" /> it stores a
+    /// made-up track of 520 points 10 m apart going north; <paramref name="configure" /> changes the session before it
+    /// is stored.
+    /// </summary>
+    public async Task<Guid> SeedRunAsync(
+        Guid userId,
+        DateTime startedAtUtc,
+        bool track,
+        bool heartRate = false,
+        Action<CardioSession>? configure = null)
+    {
+        await using AppDbContext context = Context(userId);
+        DateTime now = DateTime.UtcNow;
+        var session = new CardioSession
+        {
+            Id = Guid.NewGuid(),
+            ActivityType = CardioActivityTypes.Running,
+            StartedAtUtc = startedAtUtc,
+            EndedAtUtc = startedAtUtc.AddMinutes(50),
+            TargetZoneLowBpm = 140,
+            TargetZoneHighBpm = 165,
+            SampleIntervalSeconds = 5,
+            HeartRateBpm = heartRate ? Enumerable.Range(0, 600).Select(index => 140 + index % 25).ToArray() : [],
+            SensorName = heartRate ? "Brustgurt Test" : null,
+            DistanceKm = 5.2m,
+            EnergyKcal = 410m,
+            EnergyMethod = UnitEnergyMethods.Manual,
+            Notes = "Runde am Kanal",
+            TrackRecorded = track,
+            ElevationGainM = 42,
+            ElevationLossM = 40,
+            Splits = Enumerable.Range(1, 6)
+                .Select(index => new CardioSplitValues(index, index < 6 ? 1_000 : 200, index < 6 ? 300 : 60, 7, 6, heartRate ? 152 : null))
+                .ToArray(),
+            BestEfforts = [new CardioBestEffortValues(1_000, 290, 300), new CardioBestEffortValues(5_000, 1_500, 0)],
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+            Version = 1,
+        };
+        configure?.Invoke(session);
+        context.CardioSessions.Add(session);
+        if (track)
+        {
+            const int points = 520;
+            context.CardioTracks.Add(new CardioTrack
+            {
+                SessionId = session.Id,
+                OffsetsMs = Enumerable.Range(0, points).Select(index => index * 5_000).ToArray(),
+                LatitudesE6 = Enumerable.Range(0, points).Select(index => TrackLatitudeE6 + index * 90).ToArray(),
+                LongitudesE6 = Enumerable.Range(0, points).Select(index => TrackLongitudeE6 + index % 3 * 20).ToArray(),
+                AltitudesDm = Enumerable.Range(0, points).Select(index => (int?)(1_000 + index % 40)).ToArray(),
+                CreatedAtUtc = now,
+            });
+        }
+
+        await context.SaveChangesAsync();
+        return session.Id;
+    }
+
+    /// <summary>Latitude of the start of the made-up track, degrees · 10⁶.</summary>
+    public const int TrackLatitudeE6 = 47_100_000;
+
+    /// <summary>Longitude of the start of the made-up track, degrees · 10⁶.</summary>
+    public const int TrackLongitudeE6 = 9_300_000;
+
     public async Task SeedCheckInAsync(Guid userId, DateOnly date, decimal weightKg, int? steps)
     {
         await using AppDbContext context = Context(userId);
@@ -353,6 +420,31 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
         includeMeals = false,
         includeHeartRate = heartRate,
     };
+
+    /// <summary>
+    /// A cardio link as the app sends it; body weight and meals are sent on and must be stored off. Without
+    /// <paramref name="heartRate" /> the field is missing, as from an older client.
+    /// </summary>
+    public static object CardioLink(Guid sessionId, bool? heartRate = null, bool notes = false) => heartRate is { } on
+        ? new
+        {
+            kind = "cardio",
+            cardioSessionId = sessionId,
+            expiresInDays = 7,
+            includeNotes = notes,
+            includeBodyWeight = true,
+            includeMeals = true,
+            includeHeartRate = on,
+        }
+        : new
+        {
+            kind = "cardio",
+            cardioSessionId = sessionId,
+            expiresInDays = 7,
+            includeNotes = notes,
+            includeBodyWeight = true,
+            includeMeals = true,
+        };
 
     public static object DayLink(DateOnly date, bool meals = true, bool bodyWeight = false, bool notes = false) => new
     {

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/sharing/share_link_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_status.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/sharing/share_link.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -21,6 +22,7 @@ import '../training/training_test_support.dart';
 final shareNow = DateTime.utc(2026, 12, 10, 12);
 
 const shareWorkoutId = '10000000-0000-4000-8000-000000000001';
+const shareCardioSessionId = '40000000-0000-4000-8000-000000000004';
 const sharePath = '/s/abcdefghijklmnopqrstuv';
 const shareOrigin = 'https://api.gainer.example';
 
@@ -182,6 +184,20 @@ final shareWorkout = Workout(
   previousValueSource: PreviousValueSource.exercise,
 );
 
+/// Lauf mit Strecke und Puls am 8. Dezember (synthetisch).
+final shareCardioSession = CardioSession(
+  sessionId: shareCardioSessionId,
+  activityType: CardioActivityType.running,
+  startedAtUtc: DateTime.utc(2026, 12, 8, 7),
+  endedAtUtc: DateTime.utc(2026, 12, 8, 7, 30),
+  heartRateBpm: const [140, 142, 145],
+  rrIntervalsMs: const [],
+  distanceKm: 5.2,
+  trackStats: CardioTrackStats(elevationGainM: 20),
+  createdAtUtc: DateTime.utc(2026, 12, 8, 7, 30),
+  updatedAtUtc: DateTime.utc(2026, 12, 8, 7, 30),
+);
+
 /// Öffnet das Teilen-Sheet eines Trainings bzw. Tags über eine Taste; mit
 /// [kind] Woche ab 30. November oder Monat November 2026.
 Future<void> openShareSheet(
@@ -242,6 +258,11 @@ Future<void> _open(
     context,
     feature: bed.feature,
     month: LocalDay(2026, 11, 17),
+  ),
+  ShareLinkKind.cardio => showCardioShareLinkSheet(
+    context,
+    feature: bed.feature,
+    session: shareCardioSession,
   ),
 };
 

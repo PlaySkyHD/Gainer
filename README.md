@@ -54,8 +54,9 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 ### Teilen
 
-- Teilen-Links für ein beendetes Krafttraining oder einen Tag: eine öffentliche Nur-Lese-Seite unter `/s/<token>` mit Muskelkarte, Übungen, Bestwerten, Energie und Puls bzw. Kalorienverlauf, Makros, Wasser und Aktivität
-- Inhalte wählbar (Notizen, Körpergewicht, Mahlzeiten, Puls bei Trainings mit Pulsaufzeichnung), gültig 7 oder 30 Tage oder bis zum Beenden; Verwaltung unter „Mehr › Geteilte Links“ und per MCP (`create_share_link`, `list_share_links`, `revoke_share_link`)
+- Teilen-Links für ein beendetes Krafttraining, einen Tag, eine abgeschlossene Woche oder einen Monat: eine öffentliche Nur-Lese-Seite unter `/s/<token>` mit Muskelkarte, Übungen, Bestwerten, Energie und Puls bzw. Kalorienverlauf, Makros, Wasser und Aktivität
+- Teilen-Links für Cardio-Einheiten mit Strecke oder Distanz: Kopfwerte, Splits, Höhenprofil, Bestzeiten und die Streckenlinie nach Tempo gefärbt, ohne Karte und mit verdeckten 200 m um Start und Ziel
+- Inhalte wählbar (Notizen, Körpergewicht, Mahlzeiten, Puls bei Trainings und Cardio-Einheiten mit Pulsaufzeichnung), gültig 7 oder 30 Tage oder bis zum Beenden; Verwaltung unter „Mehr › Geteilte Links“ und per MCP (`create_share_link`, `list_share_links`, `revoke_share_link`)
 
 ### KI-Assistenten (MCP)
 

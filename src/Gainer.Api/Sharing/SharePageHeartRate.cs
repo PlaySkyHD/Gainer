@@ -304,7 +304,7 @@ internal static class SharePageHeartRate
     /// A path through the values above 0 between <paramref name="from" /> and <paramref name="to" /> seconds; a value of
     /// 0 (no signal) breaks the line. The first value lies at <paramref name="offsetSeconds" />.
     /// </summary>
-    private static string Line(
+    internal static string Line(
         IReadOnlyList<int> values,
         int offsetSeconds,
         int intervalSeconds,
@@ -333,7 +333,7 @@ internal static class SharePageHeartRate
     }
 
     /// <summary>The bpm range of all values above 0, widened to whole tens with room; 60–180 without a value.</summary>
-    private static (int Low, int High) Range(IReadOnlyList<IReadOnlyList<int>> series)
+    internal static (int Low, int High) Range(IReadOnlyList<IReadOnlyList<int>> series)
     {
         int[] values = series.SelectMany(item => item).Where(bpm => bpm > 0).ToArray();
         if (values.Length == 0)
@@ -347,7 +347,7 @@ internal static class SharePageHeartRate
     }
 
     /// <summary>The y position of <paramref name="bpm" />: <paramref name="low" /> at the range's low end.</summary>
-    private static decimal Scale(int bpm, (int Low, int High) range, decimal low, decimal high) =>
+    internal static decimal Scale(int bpm, (int Low, int High) range, decimal low, decimal high) =>
         low + (high - low) * (bpm - range.Low) / Math.Max(range.High - range.Low, 1);
 
     /// <summary>„+50“, „−5“, „0“ with the typographic minus.</summary>
@@ -363,6 +363,6 @@ internal static class SharePageHeartRate
         ? Minus + (-value).ToString(CultureInfo.InvariantCulture)
         : value.ToString(CultureInfo.InvariantCulture);
 
-    private static string N(decimal value) =>
+    internal static string N(decimal value) =>
         decimal.Round(value, 1, MidpointRounding.AwayFromZero).ToString("0.#", CultureInfo.InvariantCulture);
 }

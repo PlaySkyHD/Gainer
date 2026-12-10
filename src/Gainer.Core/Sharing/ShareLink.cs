@@ -19,6 +19,9 @@ public enum ShareLinkKind
 
     /// <summary>One completed calendar month.</summary>
     Month,
+
+    /// <summary>One cardio session with a GPS track or a distance (#844).</summary>
+    Cardio,
 }
 
 /// <summary>
@@ -32,12 +35,19 @@ public sealed class ShareLink : UserOwnedEntity
     public ShareLinkKind Kind { get; init; }
     public Guid? WorkoutId { get; init; }
     public DateOnly? LocalDate { get; init; }
+
+    /// <summary>The shared cardio session of a cardio link; null for the other kinds.</summary>
+    public Guid? CardioSessionId { get; init; }
+
     public string Title { get; init; } = string.Empty;
     public bool IncludeNotes { get; init; }
     public bool IncludeBodyWeight { get; init; }
     public bool IncludeMeals { get; init; }
 
-    /// <summary>The page shows heart rate: switched on and a shared workout has a series (#843).</summary>
+    /// <summary>
+    /// The page shows heart rate: switched on and a shared workout has a series (#843) or the shared cardio session has
+    /// heart rate data (#844).
+    /// </summary>
     public bool IncludeHeartRate { get; init; }
 
     public string? DisplayName { get; init; }
@@ -47,15 +57,16 @@ public sealed class ShareLink : UserOwnedEntity
 }
 
 /// <summary>
-/// The workout, day, week or month a link shows; exactly one of the references fits the kind. A week has its Monday as
-/// <see cref="LocalDate" />, a month its first day.
+/// The workout, day, week, month or cardio session a link shows; exactly one of the references fits the kind. A week has
+/// its Monday as <see cref="LocalDate" />, a month its first day.
 /// </summary>
-public sealed record ShareLinkTarget(ShareLinkKind Kind, Guid? WorkoutId, DateOnly? LocalDate);
+public sealed record ShareLinkTarget(ShareLinkKind Kind, Guid? WorkoutId, DateOnly? LocalDate, Guid? CardioSessionId = null);
 
 /// <summary>
 /// The content switches of a link. A day without meals shows no foods and no meal names; on a week or month the meals
-/// switch stands for the protein sources. Weeks and months have no notes and no heart rate. Heart rate is off unless
-/// set: it is health data the owner chooses per link, and it is stored as on only when a shared workout has a series.
+/// switch stands for the protein sources. Weeks and months have no notes and no heart rate; cardio sessions have no
+/// body weight and no meals. Heart rate is off unless set: it is health data the owner chooses per link, and it is
+/// stored as on only when a shared workout or the shared cardio session has heart rate data.
 /// </summary>
 public sealed record ShareLinkInclude(bool Notes, bool BodyWeight, bool Meals, bool HeartRate = false);
 
@@ -66,11 +77,12 @@ public sealed record ShareLinkRequest(
     DateOnly? LocalDate,
     int? ExpiresInDays,
     ShareLinkInclude Include,
-    string? DisplayName);
+    string? DisplayName,
+    Guid? CardioSessionId = null);
 
 /// <summary>
-/// A validated request: the meals switch is off for workouts, notes and heart rate are off for weeks and months and the
-/// display name is normalized.
+/// A validated request: the meals switch is off for workouts, notes and heart rate are off for weeks and months, body
+/// weight and meals are off for cardio sessions and the display name is normalized.
 /// </summary>
 public sealed record ValidShareLinkRequest(
     ShareLinkTarget Target,
@@ -182,7 +194,8 @@ public static class ShareLinkRules
         ShareLinkKind.Workout => "workout",
         ShareLinkKind.Day => "day",
         ShareLinkKind.Week => "week",
-        _ => "month",
+        ShareLinkKind.Month => "month",
+        _ => "cardio",
     };
 
     public static bool TryParseKind(string? value, out ShareLinkKind kind)
@@ -201,6 +214,9 @@ public static class ShareLinkRules
             case "month":
                 kind = ShareLinkKind.Month;
                 return true;
+            case "cardio":
+                kind = ShareLinkKind.Cardio;
+                return true;
             default:
                 kind = default;
                 return false;
@@ -208,25 +224,16 @@ public static class ShareLinkRules
     }
 
     /// <summary>
-    /// Checks reference, expiry and display name. A workout needs only its id; a day, week or month only its date,
-    /// a week the Monday and a month the first day. The meals switch is stored as false for workouts, the notes and
-    /// heart rate switches as false for weeks and months. Whether the period is completed depends on today and is
-    /// checked by the builder, as is whether a workout has heart rate.
+    /// Checks reference, expiry and display name. A workout needs only its id, a cardio session only its id; a day,
+    /// week or month only its date, a week the Monday and a month the first day. The meals switch is stored as false for
+    /// workouts, the notes and heart rate switches as false for weeks and months, body weight and meals as false for
+    /// cardio sessions. Whether the period is completed depends on today and is checked by the builder, as is whether a
+    /// workout or a cardio session has heart rate.
     /// </summary>
     public static ValidShareLinkRequest Validate(ShareLinkRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ShareLinkTarget target = request.Kind switch
-        {
-            ShareLinkKind.Workout when request.WorkoutId is { } id && id != Guid.Empty && request.LocalDate is null =>
-                new ShareLinkTarget(ShareLinkKind.Workout, id, null),
-            ShareLinkKind.Day or ShareLinkKind.Week or ShareLinkKind.Month
-                when request.LocalDate is { } date && request.WorkoutId is null =>
-                new ShareLinkTarget(request.Kind, null, date),
-            _ => throw new ShareLinkException(
-                ShareLinkException.Invalid,
-                "A workout link needs only workoutId, a day, week or month link needs only localDate."),
-        };
+        ShareLinkTarget target = Target(request);
         CheckPeriodStart(target);
         if (request.ExpiresInDays is not (null or 7 or 30))
         {
@@ -237,10 +244,25 @@ public static class ShareLinkRules
         {
             ShareLinkKind.Workout => request.Include with { Meals = false },
             ShareLinkKind.Week or ShareLinkKind.Month => request.Include with { Notes = false, HeartRate = false },
+            ShareLinkKind.Cardio => request.Include with { BodyWeight = false, Meals = false },
             _ => request.Include,
         };
         return new ValidShareLinkRequest(target, include, request.ExpiresInDays, DisplayName(request.DisplayName));
     }
+
+    /// <summary>The single reference that fits the kind; any other combination is invalid.</summary>
+    private static ShareLinkTarget Target(ShareLinkRequest request) => request switch
+    {
+        { Kind: ShareLinkKind.Workout, WorkoutId: { } id, LocalDate: null, CardioSessionId: null } when id != Guid.Empty =>
+            new ShareLinkTarget(ShareLinkKind.Workout, id, null),
+        { Kind: ShareLinkKind.Day or ShareLinkKind.Week or ShareLinkKind.Month, LocalDate: { } date, WorkoutId: null, CardioSessionId: null } =>
+            new ShareLinkTarget(request.Kind, null, date),
+        { Kind: ShareLinkKind.Cardio, CardioSessionId: { } session, WorkoutId: null, LocalDate: null } when session != Guid.Empty =>
+            new ShareLinkTarget(ShareLinkKind.Cardio, null, null, session),
+        _ => throw new ShareLinkException(
+            ShareLinkException.Invalid,
+            "A workout link needs only workoutId, a cardio link only cardioSessionId, a day, week or month link only localDate."),
+    };
 
     /// <summary>
     /// A week starts on a Monday, a month on its first day. Both lie at least a year after
