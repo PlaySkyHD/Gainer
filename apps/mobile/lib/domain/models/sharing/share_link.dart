@@ -17,9 +17,8 @@ enum ShareLinkKind {
   ),
   month('month', 'Monat', 'Kalender, Volumen, Grundübungen, Ernährung'),
 
-  /// Ohne Strecke zeigt die Seite Distanz, Tempo und Energie; mit Strecke
-  /// zusätzlich [cardioRouteContents]. Die Liste kennt die Strecke nicht und
-  /// nennt nur, was jede Cardio-Seite zeigt.
+  /// Die Liste kennt die Einheit nicht und nennt Distanz, Tempo und Energie;
+  /// das Sheet nennt, was die Einheit hat (`cardioShareContents`).
   cardio('cardio', 'Cardio', 'Distanz, Tempo, Energie');
 
   const ShareLinkKind(this.wire, this.label, this.fixedContents);
@@ -35,10 +34,6 @@ enum ShareLinkKind {
 
   static const _workoutContents =
       'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie';
-
-  /// Feste Inhalte einer Cardio-Einheit mit Strecke.
-  static const cardioRouteContents =
-      'Strecke, Splits, Höhe, Bestzeiten, Energie';
 
   /// Woche und Monat zeigen keine Notizen.
   bool get hasNotes => this != week && this != month;

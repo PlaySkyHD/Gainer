@@ -124,7 +124,7 @@ void main() {
     await openSheet(tester);
 
     expect(find.text('Cardio · Laufen · Di., 8. Dez.'), findsOneWidget);
-    expect(find.text(ShareLinkKind.cardioRouteContents), findsOneWidget);
+    expect(find.text('Strecke, Höhe, Energie'), findsOneWidget);
     expect(find.text(ShareLinkTexts.routeHidden), findsOneWidget);
     expect(_switchValue(tester, 'share-link-notes'), isFalse);
     expect(_switchValue(tester, 'share-link-heart-rate'), isFalse);

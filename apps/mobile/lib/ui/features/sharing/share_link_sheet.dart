@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../data/repositories/sync/sync_status.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/sharing/share_link.dart';
+import '../../../domain/models/sharing/share_link_cardio.dart';
 import '../../../domain/models/sharing/share_link_heart_rate.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
@@ -128,9 +129,10 @@ Future<void> showMonthShareLinkSheet(
 }
 
 /// Teilen-Sheet einer Cardio-Einheit mit Strecke oder Distanz (#844), Kopf
-/// etwa „Cardio · Laufen · Di., 8. Dez.“. Mit Strecke nennt die feste Zeile
-/// Strecke, Splits, Höhe und Bestzeiten und ein Hinweis das Verdecken von
-/// Start und Ziel. Den Schalter „Puls“ gibt es nur mit Pulsdaten.
+/// etwa „Cardio · Laufen · Di., 8. Dez.“. Die feste Zeile nennt, was die
+/// Einheit hat (`cardioShareContents`); mit Strecke nennt ein Hinweis das
+/// Verdecken von Start und Ziel. Den Schalter „Puls“ gibt es nur mit
+/// Pulsdaten.
 Future<void> showCardioShareLinkSheet(
   BuildContext context, {
   required ShareLinkFeature feature,
@@ -148,9 +150,7 @@ Future<void> showCardioShareLinkSheet(
     target: ShareLinkTarget.cardio(session.sessionId),
     heading: heading,
     options: ShareLinkSheetOptions(
-      fixedContents: route
-          ? ShareLinkKind.cardioRouteContents
-          : ShareLinkKind.cardio.fixedContents,
+      fixedContents: cardioShareContents(session),
       hint: route ? ShareLinkTexts.routeHidden : null,
       heartRateAvailable: cardioSessionHasHeartRate(session),
     ),

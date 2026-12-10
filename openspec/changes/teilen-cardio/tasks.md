@@ -22,7 +22,7 @@
 ## 4. App
 
 - [x] 4.1 `ShareLinkKind.cardio`, `ShareLinkTarget.cardio`, Standardinhalte je Art, API-Modelle und Repository mit `cardioSessionId`; Tests in `share_link_repository_test.dart`.
-- [x] 4.2 Teilen-Sheet für Cardio (feste Zeile, Hinweis zum Verdecken, „Puls“ aus und nur mit Pulsdaten, „Notizen“, Fehlertext 404), Liste „Geteilte Links“ mit „Cardio“; Widget-Tests in `share_link_cardio_test.dart`.
+- [x] 4.2 Teilen-Sheet für Cardio (feste Zeile aus den Teilen der Einheit wie `SharePage.CardioParts`, Hinweis zum Verdecken, „Puls“ aus und nur mit Pulsdaten, „Notizen“, Fehlertext 404), Liste „Geteilte Links“ mit „Cardio“; Widget-Tests in `test/ui/sharing/share_link_cardio_test.dart`, Unit-Tests in `test/domain/sharing/share_link_cardio_test.dart`.
 - [x] 4.3 Taste „Teilen“ im Cardio-Detail nur mit Strecke oder Distanz, Verdrahtung in `CardioFeature` und `mobile_shell.dart`; Widget-Tests.
 
 ## 5. Datenschutz und Abschluss

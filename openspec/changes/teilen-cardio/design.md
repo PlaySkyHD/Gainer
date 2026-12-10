@@ -124,7 +124,7 @@ Standardwerte:
 
 - `ShareLinkKind.cardio` (Label „Cardio“) und `ShareLinkTarget.cardio(sessionId)`. Die Anfrage sendet `cardioSessionId` nur bei Cardio; Training, Tag, Woche und Monat senden wie bisher.
 - Das Sheet heißt „Cardio · {Sportart} · {Datum}“. Es bekommt `ShareLinkSheetOptions` mit fester Zeile, Hinweis und Pulsdaten der Einheit, denn nur das Detail kennt Strecke und Pulsreihe:
-  - Feste Zeile mit Strecke „Strecke, Splits, Höhe, Bestzeiten, Energie“, ohne Strecke „Distanz, Tempo, Energie“. Die Liste der Links kennt die Strecke nicht und nennt immer „Distanz, Tempo, Energie“.
+  - Die feste Zeile nennt wie der Fuß der Seite (`SharePage.CardioParts`), was die Einheit hat: mit Strecke „Strecke“, sonst „Distanz, Tempo“, danach Splits, Höhe, Bestzeiten und Energie, soweit vorhanden (`cardioShareContents`). Nur eine Strecke, die 7 Tage nach dem Ende noch nicht beim Server liegt, kennt die App nicht. Die Liste der Links kennt die Einheit nicht und nennt immer „Distanz, Tempo, Energie“.
   - Der Hinweis zum Verdecken steht nur mit Strecke unter den Inhalten.
   - Cardio hat Notizen und Puls, aber weder Körpergewicht noch Mahlzeiten.
 - `shareLinkHeartRateAvailable` prüft für Cardio über `readCardioSession` die Pulsreihe bzw. den Ø-Puls der Einheit (`cardioSessionHasHeartRate`); das Sheet aus dem Detail nutzt die geladene Einheit direkt.
