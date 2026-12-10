@@ -62,7 +62,7 @@ extension _SavedFoodFlows on _NutritionScreenState {
       child: Semantics(
         customSemanticsActions: {
           const CustomSemanticsAction(label: 'Bearbeiten'): () =>
-              unawaited(_editFromAmount(match, onPick)),
+              unawaited(_editFromAmount(match, food, onPick)),
         },
         child: button,
       ),
@@ -70,8 +70,11 @@ extension _SavedFoodFlows on _NutritionScreenState {
   }
 
   /// „Bearbeiten“ im Mengenschritt; nach „Sichern“ gilt die neue Fassung.
+  /// Ein gescannter Barcode der bisherigen [choice] bleibt, solange das
+  /// Lebensmittel ihn noch trägt.
   Future<void> _editFromAmount(
     StoredSavedFood food,
+    _FoodChoice choice,
     ValueChanged<_FoodChoice> onPick,
   ) async {
     final id = await _openSavedFoodForm(
@@ -80,7 +83,17 @@ extension _SavedFoodFlows on _NutritionScreenState {
       id: food.id,
     );
     if (id == null || !mounted) return;
-    if (_savedById(id) case final updated?) onPick(_savedChoice(updated));
+    final updated = _savedById(id);
+    if (updated == null) return;
+    final barcode = choice.source?.barcode;
+    onPick(
+      _savedChoice(
+        updated,
+        scannedBarcode: updated.value.barcodes.contains(barcode)
+            ? barcode
+            : null,
+      ),
+    );
   }
 
   Future<void> _toggleBookmark(_FoodChoice food) async {
@@ -260,15 +273,33 @@ extension _SavedFoodFlows on _NutritionScreenState {
   }
 
   /// Vollbild über Sheet oder Bibliothek; liefert die ID des gesicherten
-  /// Lebensmittels, beim Abbrechen null.
+  /// Lebensmittels, beim Abbrechen null. Fehler aus dem Formular (etwa von
+  /// „Etikett scannen“) gehören zu ihm und bleiben danach nicht stehen.
   Future<String?> _openSavedFoodForm({
+    required String title,
+    required SavedFoodFormInput initial,
+    String? id,
+    bool showErrors = false,
+  }) async {
+    final vm = widget.viewModel;
+    vm.dismissActionError();
+    final saved = await _pushSavedFoodForm(
+      title: title,
+      initial: initial,
+      id: id,
+      showErrors: showErrors,
+    );
+    vm.dismissActionError();
+    return saved;
+  }
+
+  Future<String?> _pushSavedFoodForm({
     required String title,
     required SavedFoodFormInput initial,
     String? id,
     bool showErrors = false,
   }) {
     final vm = widget.viewModel;
-    vm.dismissActionError();
     return Navigator.of(context, rootNavigator: true).push<String>(
       CupertinoPageRoute<String>(
         fullscreenDialog: true,

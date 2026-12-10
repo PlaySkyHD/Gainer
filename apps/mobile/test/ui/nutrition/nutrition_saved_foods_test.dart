@@ -815,6 +815,58 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('after „Bearbeiten“ „Zurück“ still leads to the list, and a '
+        'scanned barcode stays on the entry', (tester) async {
+      final handle = tester.ensureSemantics();
+      const second = '4000000000024';
+      final capture = _Capture()..barcode = second;
+      final vm = await _pump(
+        tester,
+        capture: capture,
+        seed: (repository) =>
+            repository.savedFoods.save(_skyr(barcodes: [_skyrBarcode, second])),
+      );
+      Future<void> edit() async {
+        final node = tester.getSemantics(
+          find.byKey(const ValueKey('nutrition-amount-bookmark')),
+        );
+        node.owner!.performAction(
+          node.id,
+          SemanticsAction.customAction,
+          CustomSemanticsAction.getIdentifier(
+            const CustomSemanticsAction(label: 'Bearbeiten'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('saved-food-kcal')),
+          '70',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Sichern'));
+        await tester.pumpAndSettle();
+      }
+
+      await _openSaved(tester);
+      await _tapRow(tester, 'saved-food-Skyr natur');
+      await edit();
+      await tester.tap(find.byKey(const ValueKey('nutrition-entry-options')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('saved-food-Skyr natur')), findsOne);
+      expect(find.byKey(const ValueKey('nutrition-amount-food')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('nutrition-entry-options')));
+      await tester.pumpAndSettle();
+      await _tapRow(tester, 'nutrition-mode-barcode');
+      await edit();
+      await tester.tap(find.byKey(const ValueKey('nutrition-amount-add')));
+      await tester.pumpAndSettle();
+      final entry = vm.snapshot!.day.entries.single;
+      expect(entry.per100Grams.kilocalories, 70);
+      expect(entry.source?.barcode, second);
+      handle.dispose();
+    });
+
     testWidgets('„Rückgängig“ after removing the bookmark names a rejection '
         'and stays available', (tester) async {
       final vm = await _pump(tester, localFoods: _Catalog());
@@ -1001,6 +1053,34 @@ void main() {
       capture.barcode = _skyrBarcode;
       await _tapRow(tester, 'saved-food-barcode-scan');
       expect(_fieldText(tester, 'saved-food-barcode-1'), _skyrBarcode);
+    });
+
+    testWidgets('a failed „Barcode scannen“ shows its reason in the form and '
+        'not in the sheet after „Abbrechen“', (tester) async {
+      final capture = _Capture()..barcode = _newBarcode;
+      await _pump(tester, capture: capture);
+      await _openSheet(tester);
+      await _tapRow(tester, 'nutrition-mode-barcode');
+      await tester.tap(find.byKey(const ValueKey('nutrition-barcode-create')));
+      await tester.pumpAndSettle();
+
+      capture.failure = PlatformException(code: 'camera_permission_denied');
+      await _tapRow(tester, 'saved-food-barcode-scan');
+      final reason = find.textContaining('Gainer darf die Kamera nicht nutzen');
+      expect(reason, findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('saved-food-cancel')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('nutrition-barcode-missed')),
+            )
+            .data,
+        'Offline nicht gefunden',
+      );
+      expect(reason, findsNothing);
+      expect(find.byType(GainerErrorText), findsNothing);
     });
 
     testWidgets('a taken barcode names the other food and shows it', (
@@ -1533,8 +1613,14 @@ class _Catalog implements LocalFoodCatalog {
 class _Capture implements CapturePlatform {
   String? barcode;
 
+  /// Gesetzt: der nächste Barcode-Scan scheitert damit.
+  PlatformException? failure;
+
   @override
-  Future<String?> scanBarcode() async => barcode;
+  Future<String?> scanBarcode() async {
+    if (failure case final error?) throw error;
+    return barcode;
+  }
 
   @override
   Future<CapturedImage?> capturePhoto() => chooseImage();

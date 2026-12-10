@@ -265,7 +265,10 @@ class _SavedFoodFormState extends State<_SavedFoodForm> {
     if (!mounted) return;
     if (scanned == null) {
       if (vm.errorOperation == NutritionErrorOperation.barcode) {
-        setState(() => _scanError = vm.errorMessage);
+        final message = vm.errorMessage;
+        // Die Meldung steht hier am Formular, nicht zusätzlich im Sheet.
+        vm.dismissActionError();
+        setState(() => _scanError = message);
       }
       return;
     }

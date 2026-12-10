@@ -1047,7 +1047,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
       // Die angezeigte Uhrzeit gilt beim Speichern, auch wenn der Schritt
       // länger offen bleibt.
       if (target is DayMealTarget) _entryTime = vm.newEntryTime;
-      navigation.pickedFrom = navigation.mode;
+      // Eine neue Fassung im Mengenschritt (etwa nach „Bearbeiten“) behält
+      // die Seite, zu der „Zurück“ führt.
+      if (navigation.mode != _NutritionEntryMode.amount) {
+        navigation.pickedFrom = navigation.mode;
+      }
       navigation.mode = _NutritionEntryMode.amount;
     });
     final mode = navigation.mode;
