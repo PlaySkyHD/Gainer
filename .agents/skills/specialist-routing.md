@@ -10,7 +10,7 @@ Fehlt die Graphify-CLI, die Einschränkung einmal melden und die erlaubte lesend
 
 ## UI-Refinement mit Apple Design
 
-Bei fachlich betroffenen UI-Entscheidungen ruft refine-issue (L2) apple-design (L1) auf. Auslöser sind etwa Hierarchie, Navigation, Formular-/Sheet-Verhalten, Gesten, Rückmeldung, Typografie und Barrierefreiheit. Gainer-/Flutter-/Cupertino-Konventionen gelten; Erkenntnisse als konkrete Akzeptanzkriterien und geeignete Prüfungen festhalten. Der Aufruf bleibt Planung und startet weder Codeänderungen noch ein allgemeines Redesign. Vorhandene Entscheidungen wiederverwenden.
+Bei fachlich betroffenen UI-Entscheidungen ruft refine-issue (L2) apple-design (L1) auf. Auslöser sind etwa Hierarchie, Navigation, Formular-/Sheet-Verhalten, Gesten, Rückmeldung, Typografie und Barrierefreiheit. Gainer-/Flutter-/Cupertino-Konventionen gelten (Spec `app-design`, Regel in apple-design); Erkenntnisse als konkrete Akzeptanzkriterien und geeignete Prüfungen festhalten. Der Aufruf bleibt Planung und startet weder Codeänderungen noch ein allgemeines Redesign. Vorhandene Entscheidungen wiederverwenden.
 
 Statische UI-Aufgaben können diesen Design-Aufruf benötigen, ohne ein Motion-Audit auszulösen. Backend-Änderungen und reine Textkorrekturen ohne Designentscheidung benötigen ihn nicht. Den Aufruf beziehungsweise die begründete Nichtbetroffenheit wie die übrigen Routing-Entscheidungen ausweisen. Die anschließende Retro gehört zum fachlichen Refinement-Abschluss.
 
