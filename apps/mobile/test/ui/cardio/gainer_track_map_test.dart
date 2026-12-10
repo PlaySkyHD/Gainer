@@ -293,6 +293,50 @@ void main() {
       expect(recenter, findsNothing);
     });
 
+    testWidgets('live: Hell/Dunkel-Wechsel behält Ansicht und Kanal', (
+      tester,
+    ) async {
+      Widget liveIn(Brightness brightness, List<GpsTrackPoint> points) =>
+          trainingTestApp(
+            brightness: brightness,
+            home: Center(
+              child: SizedBox(
+                width: 300,
+                child: GainerTrackMap(
+                  mode: GainerTrackMapMode.live,
+                  points: points,
+                  segmentStarts: const [0],
+                  interactive: true,
+                  aspectRatio: 1,
+                ),
+              ),
+            ),
+          );
+      final points = run(count: 3, every: 5, step: 15);
+      await tester.pumpWidget(liveIn(Brightness.dark, points));
+      await tester.pump();
+      final id = viewId();
+      listen(id);
+
+      // Live färbt MapKit selbst; ein Wechsel legt keine neue Ansicht an.
+      await tester.pumpWidget(liveIn(Brightness.light, points));
+      await tester.pump();
+      await tester.pumpWidget(liveIn(Brightness.dark, points));
+      await tester.pump();
+      expect(created, hasLength(1));
+
+      final more = [
+        ...points,
+        ...run(count: 1, every: 5, step: 15, fromSeconds: 60, fromMeters: 60),
+      ];
+      await tester.pumpWidget(liveIn(Brightness.dark, more));
+      expect(created, hasLength(1));
+      expect(mapCalls.single.method, 'append');
+      expect((mapCalls.single.arguments as Map)['latitudesE6'], [
+        more.last.latitudeE6,
+      ]);
+    });
+
     testWidgets('Ladefehler zeigt die Zeichnung mit Hinweis', (tester) async {
       await tester.pumpWidget(live(run(count: 3, every: 5, step: 15), [0]));
       await tester.pump();

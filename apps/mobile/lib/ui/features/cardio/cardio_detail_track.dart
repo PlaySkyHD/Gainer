@@ -36,6 +36,7 @@ class CardioTrackHeadMetrics extends StatelessWidget {
   final String? energyOrigin;
 
   static const _dash = '–';
+  static const _noValue = 'kein Wert';
 
   @override
   Widget build(BuildContext context) => CardioMetricGrid(
@@ -80,7 +81,7 @@ class CardioTrackHeadMetrics extends StatelessWidget {
       spokenLabel: 'Durchschnittliches Tempo',
       value: tempo == null ? _dash : formatTrackTempo(tempo, cycling: cycling),
       spoken: tempo == null
-          ? 'kein Wert'
+          ? _noValue
           : spokenTrackTempo(tempo, cycling: cycling),
     );
   }
@@ -92,7 +93,7 @@ class CardioTrackHeadMetrics extends StatelessWidget {
       label: 'Anstieg',
       value: gain == null ? _dash : formatGermanNumber(gain),
       unit: gain == null ? null : 'm',
-      spoken: gain == null ? 'kein Wert' : '${formatGermanNumber(gain)} Meter',
+      spoken: gain == null ? _noValue : '${formatGermanNumber(gain)} Meter',
     );
   }
 
@@ -102,7 +103,7 @@ class CardioTrackHeadMetrics extends StatelessWidget {
       label: 'Ø Puls',
       value: average == null ? _dash : formatGermanNumber(average),
       unit: average == null ? null : 'bpm',
-      spoken: average == null ? 'kein Wert' : formatAverageBpm(average),
+      spoken: average == null ? _noValue : formatAverageBpm(average),
     );
   }
 
@@ -118,7 +119,7 @@ class CardioTrackHeadMetrics extends StatelessWidget {
           ? _dash
           : '$approximately${UnitEnergyText.number(kcal)}',
       unit: kcal == null ? null : 'kcal',
-      spoken: UnitEnergyText.spoken(energy) ?? 'kein Wert',
+      spoken: UnitEnergyText.spoken(energy) ?? _noValue,
       below: origin == null
           ? null
           : Text(

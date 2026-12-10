@@ -386,7 +386,7 @@ final class GainerTrackMapView: NSObject, FlutterPlatformView, MKMapViewDelegate
 
   // MARK: - MKMapViewDelegate
 
-  func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+  func mapView(_: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
     guard let polyline = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
     let renderer: MKPolylineRenderer
     if let stops = gradients[ObjectIdentifier(polyline)] {
@@ -419,7 +419,7 @@ final class GainerTrackMapView: NSObject, FlutterPlatformView, MKMapViewDelegate
     return view
   }
 
-  func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) {
+  func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated _: Bool) {
     // Ohne bekannte Position setzt MapKit das Folgen selbst zurück; das ist kein Verschieben.
     guard self.mode == .live, mode == MKUserTrackingMode.none, following,
       mapView.userLocation.location != nil
@@ -428,11 +428,11 @@ final class GainerTrackMapView: NSObject, FlutterPlatformView, MKMapViewDelegate
     channel.invokeMethod("userMoved", arguments: nil)
   }
 
-  func mapViewDidFinishLoadingMap(_ mapView: MKMapView) {
+  func mapViewDidFinishLoadingMap(_: MKMapView) {
     sendLoadState("loadFinished")
   }
 
-  func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: Error) {
+  func mapViewDidFailLoadingMap(_: MKMapView, withError _: Error) {
     sendLoadState("loadFailed")
   }
 
