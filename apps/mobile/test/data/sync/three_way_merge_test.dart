@@ -1020,4 +1020,64 @@ void main() {
       expect(merged, isNull);
     });
   });
+
+  group('Intervall-Vorlagen', () {
+    const id = '00000000-0000-4000-8000-000000000837';
+    Map<String, Object?> phase(String name, int seconds, int zone) => {
+      'name': name,
+      'durationSeconds': seconds,
+      'target': {'type': 'zone', 'zone': zone},
+    };
+    Map<String, Object?> template(
+      String name,
+      List<Map<String, Object?>> phases, {
+      String updatedAtUtc = '2026-12-10T08:00:00Z',
+    }) => {
+      'templateId': id,
+      'name': name,
+      'phases': phases,
+      'createdAtUtc': '2026-12-01T08:00:00Z',
+      'updatedAtUtc': updatedAtUtc,
+    };
+    final base = template('4×4', [phase('Belastung', 240, 4)]);
+    Map<String, Object?>? merge(Object? ours, Object? theirs) => threeWayMerge(
+      base: base,
+      ours: ours,
+      theirs: theirs,
+      aggregateType: 'cardio-template',
+    );
+
+    test('fremder Name und eigene Phasen führen zusammen', () {
+      final merged = merge(
+        template('4×4', [phase('Belastung', 300, 4)]),
+        template('4×4 Rad', [
+          phase('Belastung', 240, 4),
+        ], updatedAtUtc: '2026-12-10T09:00:00Z'),
+      );
+      expect(merged!['name'], '4×4 Rad');
+      expect(merged['phases'], [phase('Belastung', 300, 4)]);
+      expect(merged['updatedAtUtc'], '2026-12-10T09:00:00Z');
+      expect(merged['templateId'], id);
+    });
+
+    test('Phasen beider Seiten verschieden sind ein Konflikt', () {
+      expect(
+        merge(
+          template('4×4', [phase('Belastung', 300, 4)]),
+          template('4×4', [phase('Belastung', 240, 5)]),
+        ),
+        isNull,
+      );
+    });
+
+    test('ein ungültiger fremder Stand ist ein Konflikt', () {
+      expect(
+        merge(
+          template('4×4 neu', [phase('Belastung', 240, 4)]),
+          template('4×4', [phase('Belastung', 10, 4)]),
+        ),
+        isNull,
+      );
+    });
+  });
 }

@@ -102,23 +102,48 @@ class CardioPhase {
 sealed class CardioPhaseTarget {
   const CardioPhaseTarget();
 
+  /// Liest streng wie der Server: Ein unbekannter Typ, ein fehlender Wert oder
+  /// ein Wert eines anderen Typs (etwa `zone` bei `bpm`) ist eine
+  /// [FormatException]. Werte `null` gelten als nicht vorhanden.
   factory CardioPhaseTarget.fromJson(Map<String, dynamic> json) {
-    switch (json['type']) {
-      case 'zone':
-        return CardioZoneTarget((json['zone'] as num).toInt());
-      case 'bpm':
-        return CardioBpmTarget(
-          (json['lowBpm'] as num).toInt(),
-          (json['highBpm'] as num).toInt(),
-        );
-      case 'none':
-        return const CardioNoTarget();
+    final type = json['type'];
+    final allowed = switch (type) {
+      'zone' => const {'type', 'zone'},
+      'bpm' => const {'type', 'lowBpm', 'highBpm'},
+      'none' => const {'type'},
+      _ => throw FormatException('Unbekanntes Phasenziel: $type.'),
+    };
+    for (final entry in json.entries) {
+      if (entry.value != null && !allowed.contains(entry.key)) {
+        throw FormatException('Phasenziel $type mit fremdem Wert.');
+      }
     }
-    throw FormatException('Unbekanntes Phasenziel: ${json['type']}.');
+    return switch (type) {
+      'zone' => CardioZoneTarget(_wholeNumber(json['zone'], 'zone')),
+      'bpm' => CardioBpmTarget(
+        _wholeNumber(json['lowBpm'], 'lowBpm'),
+        _wholeNumber(json['highBpm'], 'highBpm'),
+      ),
+      _ => const CardioNoTarget(),
+    };
   }
 
   Map<String, Object?> toJson();
 }
+
+int _wholeNumber(Object? value, String field) {
+  if (value is int) return value;
+  if (value is double && value == value.roundToDouble()) return value.toInt();
+  throw FormatException('$field fehlt oder ist keine ganze Zahl.');
+}
+
+String _text(Object? value, String field) =>
+    value is String ? value : throw FormatException('$field fehlt.');
+
+Map<String, dynamic> _object(Object? value, String field) =>
+    value is Map<String, dynamic>
+    ? value
+    : throw FormatException('$field fehlt.');
 
 final class CardioZoneTarget extends CardioPhaseTarget {
   const CardioZoneTarget(this.number);
@@ -178,13 +203,15 @@ class CardioTemplatePhase {
     this.target = const CardioNoTarget(),
   });
 
+  /// Wirft [FormatException] bei fehlenden oder falsch typisierten Werten.
   factory CardioTemplatePhase.fromJson(Map<String, dynamic> json) =>
       CardioTemplatePhase(
-        name: json['name'] as String,
-        durationSeconds: (json['durationSeconds'] as num).toInt(),
-        target: CardioPhaseTarget.fromJson(
-          json['target'] as Map<String, dynamic>,
+        name: _text(json['name'], 'name'),
+        durationSeconds: _wholeNumber(
+          json['durationSeconds'],
+          'durationSeconds',
         ),
+        target: CardioPhaseTarget.fromJson(_object(json['target'], 'target')),
       );
 
   final String name;
@@ -242,14 +269,34 @@ class CardioTemplate {
   static const zone2Id = 'builtin-zone2-30';
   static const norwegianId = 'builtin-4x4';
 
+  /// Form des alten Gerätespeichers (`id`, vor #837).
   factory CardioTemplate.fromJson(Map<String, dynamic> json) => CardioTemplate(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    phases: [
-      for (final phase in json['phases'] as List)
-        CardioTemplatePhase.fromJson(phase as Map<String, dynamic>),
-    ],
+    id: _text(json['id'], 'id'),
+    name: _text(json['name'], 'name'),
+    phases: _phasesFrom(json['phases']),
   );
+
+  /// Sync-Form (Snapshot und Arbeitskopie, #837): ID unter `templateId`.
+  /// Wirft [FormatException], wenn der Stand unlesbar oder ungültig ist;
+  /// Zeitstempel und andere Felder liest das Repository.
+  factory CardioTemplate.fromSyncJson(Map<String, dynamic> json) {
+    final template = CardioTemplate(
+      id: _text(json['templateId'], 'templateId'),
+      name: _text(json['name'], 'name'),
+      phases: _phasesFrom(json['phases']),
+    );
+    final error = template.validate();
+    if (error != null) throw FormatException(error);
+    return template;
+  }
+
+  static List<CardioTemplatePhase> _phasesFrom(Object? raw) {
+    if (raw is! List) throw const FormatException('phases fehlt.');
+    return [
+      for (final phase in raw)
+        CardioTemplatePhase.fromJson(_object(phase, 'phases')),
+    ];
+  }
 
   final String id;
   final String name;
@@ -433,6 +480,33 @@ class CardioTemplate {
     'name': name,
     'phases': [for (final phase in phases) phase.toJson()],
   };
+
+  /// Sync-Form ohne Zeitstempel; siehe [CardioTemplate.fromSyncJson].
+  Map<String, Object?> toSyncJson() => {
+    'templateId': id,
+    'name': name,
+    'phases': [for (final phase in phases) phase.toJson()],
+  };
+
+  /// Gespeicherte Form wie auf dem Server: Name und Phasennamen getrimmt.
+  CardioTemplate normalized() => CardioTemplate(
+    id: id,
+    name: name.trim(),
+    builtIn: builtIn,
+    phases: [
+      for (final phase in phases) phase.copyWith(name: phase.name.trim()),
+    ],
+  );
+
+  /// Gleicher Inhalt für die Übernahme der Gerätevorlagen: Name nach Trim
+  /// ohne Groß- und Kleinschreibung gleich, Phasen in gleicher Reihenfolge
+  /// identisch (Phasennamen nach Trim). Die ID zählt nicht.
+  bool hasSameContent(CardioTemplate other) {
+    final mine = normalized();
+    final theirs = other.normalized();
+    return mine.name.toLowerCase() == theirs.name.toLowerCase() &&
+        _listEquals(mine.phases, theirs.phases);
+  }
 
   @override
   bool operator ==(Object other) =>

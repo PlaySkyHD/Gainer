@@ -50,6 +50,7 @@ class CardioRepository {
        preferences = CardioPreferences(
          store: store,
          personalData: personalData,
+         clock: clock,
        );
 
   final LocalSyncStore store;

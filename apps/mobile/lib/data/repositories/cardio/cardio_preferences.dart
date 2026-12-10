@@ -6,6 +6,7 @@ import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
 import '../profile/personal_data.dart';
 import '../sync/local_sync_store.dart';
+import 'cardio_template_repository.dart';
 
 /// Metadaten-Schlüssel der Cardio-Einstellungen; die Übernahme (#424) liest
 /// daraus die alten Pulswerte.
@@ -21,6 +22,10 @@ const strengthHeartRateKey = 'strengthHeartRateRecording';
 /// und werden nie mehr geschrieben.
 const _personalKeys = ['maxHeartRate', 'age', 'restingHeartRate'];
 
+/// Eigene Vorlagen vor #837. Bis zur Übernahme bleibt der Schlüssel, wie er
+/// ist; nur [CardioTemplateRepository] liest und schreibt ihn.
+const _templatesKey = 'templates';
+
 /// Einstellungen für Cardio. Gerätezustand des Kontos, keine Sync-Mutation.
 final class CardioPreferenceValues {
   const CardioPreferenceValues({
@@ -33,7 +38,6 @@ final class CardioPreferenceValues {
     this.alertsEnabled = true,
     this.weeklyTargetMinutes = defaultWeeklyTargetMinutes,
     this.hrvMinutes = defaultHrvMinutes,
-    this.templates = const [],
     this.lastTemplateId,
     this.offerAfterStrength = true,
     this.voiceEnabled = false,
@@ -47,7 +51,6 @@ final class CardioPreferenceValues {
   static const defaultHrvMinutes = 2;
   static const minHrvMinutes = 1;
   static const maxHrvMinutes = 5;
-  static const maxTemplates = 50;
 
   /// Erlaubte Intervalle der Sprachansage in Minuten; 0 = aus.
   static const voiceIntervalOptions = [0, 1, 2, 5, 10];
@@ -75,10 +78,8 @@ final class CardioPreferenceValues {
   /// Messdauer der HRV-Messung in Minuten (1–5).
   final int hrvMinutes;
 
-  /// Eigene Vorlagen; die mitgelieferten kommen über [allTemplates] dazu.
-  final List<CardioTemplate> templates;
-
   /// Zuletzt genutzte Vorlage; null = zuletzt freie Einheit mit Zielbereich.
+  /// Die Vorlage selbst liefert [CardioTemplateRepository.templateById].
   final String? lastTemplateId;
 
   /// Nach dem Krafttraining „Cardio anhängen“ anbieten.
@@ -91,23 +92,6 @@ final class CardioPreferenceValues {
   /// Zuletzt genutzte Sportart: Vorbelegung im Start-Sheet, beim Angebot nach
   /// dem Krafttraining und als Filter der Cardio-Statistik.
   final CardioActivityType lastActivityType;
-
-  /// Mitgelieferte Vorlagen zuerst, dann eigene.
-  List<CardioTemplate> get allTemplates => [
-    ...CardioTemplate.builtIns,
-    ...templates,
-  ];
-
-  CardioTemplate? templateById(String? id) {
-    if (id == null) return null;
-    for (final template in allTemplates) {
-      if (template.id == id) return template;
-    }
-    return null;
-  }
-
-  /// Zuletzt genutzte Vorlage, falls sie noch existiert.
-  CardioTemplate? get lastTemplate => templateById(lastTemplateId);
 
   /// Maximalpuls: angegebener Wert, sonst aus dem Alter, sonst null.
   int? get effectiveMaxHeartRate =>
@@ -133,7 +117,6 @@ final class CardioPreferenceValues {
     bool? alertsEnabled,
     int? weeklyTargetMinutes,
     int? hrvMinutes,
-    List<CardioTemplate>? templates,
     String? Function()? lastTemplateId,
     bool? offerAfterStrength,
     bool? voiceEnabled,
@@ -151,7 +134,6 @@ final class CardioPreferenceValues {
     alertsEnabled: alertsEnabled ?? this.alertsEnabled,
     weeklyTargetMinutes: weeklyTargetMinutes ?? this.weeklyTargetMinutes,
     hrvMinutes: hrvMinutes ?? this.hrvMinutes,
-    templates: templates ?? this.templates,
     lastTemplateId: lastTemplateId == null
         ? this.lastTemplateId
         : lastTemplateId(),
@@ -171,7 +153,6 @@ final class CardioPreferenceValues {
     'alertsEnabled': alertsEnabled,
     'weeklyTargetMinutes': weeklyTargetMinutes,
     'hrvMinutes': hrvMinutes,
-    'templates': [for (final t in templates) t.toJson()],
     'lastTemplateId': lastTemplateId,
     'offerAfterStrength': offerAfterStrength,
     'voiceEnabled': voiceEnabled,
@@ -191,7 +172,6 @@ final class CardioPreferenceValues {
       other.alertsEnabled == alertsEnabled &&
       other.weeklyTargetMinutes == weeklyTargetMinutes &&
       other.hrvMinutes == hrvMinutes &&
-      listEquals(other.templates, templates) &&
       other.lastTemplateId == lastTemplateId &&
       other.offerAfterStrength == offerAfterStrength &&
       other.voiceEnabled == voiceEnabled &&
@@ -209,7 +189,6 @@ final class CardioPreferenceValues {
     alertsEnabled,
     weeklyTargetMinutes,
     hrvMinutes,
-    Object.hashAll(templates),
     lastTemplateId,
     offerAfterStrength,
     voiceEnabled,
@@ -225,11 +204,26 @@ final class CardioPreferenceValues {
 /// gelten die alten, lokal gespeicherten Werte. Geschrieben werden diese drei
 /// nie mehr.
 class CardioPreferences {
-  CardioPreferences({required this.store, this.personalData}) {
+  CardioPreferences({
+    required this.store,
+    this.personalData,
+    String Function()? templateIds,
+    DateTime Function()? clock,
+  }) {
     personalData?.state.addListener(_onPersonalData);
+    templates = CardioTemplateRepository(
+      store: store,
+      legacy: _LegacyTemplates(this),
+      ids: templateIds,
+      clock: clock,
+    );
   }
 
   final LocalSyncStore store;
+
+  /// Eigene Intervall-Vorlagen des Kontos (#837). Hängt hier, weil alle
+  /// Cardio-Oberflächen die Einstellungen des Kontos schon erhalten.
+  late final CardioTemplateRepository templates;
 
   /// „Persönliche Daten“ des Kontos; ohne Wert (Tests) nur die alten Werte.
   final PersonalData? personalData;
@@ -270,7 +264,7 @@ class CardioPreferences {
   Future<void> write(CardioPreferenceValues next) async {
     final stored = await store.readSyncMetadata(cardioPreferencesKey);
     final json = next.toJson();
-    for (final key in _personalKeys) {
+    for (final key in [..._personalKeys, _templatesKey]) {
       if (stored is Map && stored[key] != null) {
         json[key] = stored[key];
       } else {
@@ -315,13 +309,16 @@ class CardioPreferences {
   /// selben alten Stand ausgehen und sich überschreiben.
   Future<CardioPreferenceValues> update(
     CardioPreferenceValues Function(CardioPreferenceValues current) change,
-  ) {
-    final result = _queue.then((_) async {
-      final current = await read();
-      final next = change(current);
-      if (next != current) await write(next);
-      return next;
-    });
+  ) => _serialized(() async {
+    final current = await read();
+    final next = change(current);
+    if (next != current) await write(next);
+    return next;
+  });
+
+  /// Gemeinsame Warteschlange von [update] und dem alten Vorlagenspeicher.
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final result = _queue.then((_) => action());
     _queue = result.then((_) {}, onError: (_) {});
     return result;
   }
@@ -380,7 +377,6 @@ class CardioPreferences {
             CardioPreferenceValues.maxHrvMinutes,
           ) ??
           CardioPreferenceValues.defaultHrvMinutes,
-      templates: _decodeTemplates(raw['templates']),
       lastTemplateId: raw['lastTemplateId'] is String
           ? raw['lastTemplateId'] as String
           : null,
@@ -422,6 +418,62 @@ class CardioPreferences {
         continue;
       }
     }
-    return result.take(CardioPreferenceValues.maxTemplates).toList();
+    return result.take(CardioTemplateRepository.maxTemplates).toList();
   }
+}
+
+/// Der alte Vorlagenspeicher im Schlüssel `templates` der Einstellungen.
+final class _LegacyTemplates implements LegacyCardioTemplates {
+  _LegacyTemplates(this._preferences);
+
+  final CardioPreferences _preferences;
+
+  LocalSyncStore get _store => _preferences.store;
+
+  @override
+  Future<List<CardioTemplate>?> read() async {
+    final stored = await _store.readSyncMetadata(cardioPreferencesKey);
+    if (stored is! Map || !stored.containsKey(_templatesKey)) return null;
+    return CardioPreferences._decodeTemplates(stored[_templatesKey]);
+  }
+
+  @override
+  Future<void> change(
+    List<CardioTemplate> Function(List<CardioTemplate> current) change,
+  ) => _preferences._serialized(() async {
+    final stored = await _store.readSyncMetadata(cardioPreferencesKey);
+    final json = stored is Map
+        ? Map<String, Object?>.from(stored)
+        : <String, Object?>{};
+    final next = change(
+      CardioPreferences._decodeTemplates(json[_templatesKey]),
+    );
+    json[_templatesKey] = [for (final template in next) template.toJson()];
+    await _store.writeSyncMetadata(cardioPreferencesKey, json);
+  });
+
+  @override
+  Future<void> retire({
+    required Map<String, String> renamed,
+    required String marker,
+  }) => _preferences._serialized(() async {
+    final stored = await _store.readSyncMetadata(cardioPreferencesKey);
+    final writes = <String, Object?>{marker: true};
+    if (stored is Map) {
+      final json = Map<String, Object?>.from(stored)..remove(_templatesKey);
+      final last = json['lastTemplateId'];
+      if (last is String && renamed.containsKey(last)) {
+        json['lastTemplateId'] = renamed[last];
+      }
+      writes[cardioPreferencesKey] = json;
+    }
+    await _store.writeSyncMetadataBatch(writes);
+    final current = _preferences.values.value;
+    final last = current.lastTemplateId;
+    if (last != null && renamed.containsKey(last)) {
+      _preferences.values.value = current.copyWith(
+        lastTemplateId: () => renamed[last],
+      );
+    }
+  });
 }

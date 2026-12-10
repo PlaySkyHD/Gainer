@@ -1,5 +1,6 @@
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/user_profile.dart';
+import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/health/daily_activity.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/saved_food.dart';
@@ -55,6 +56,7 @@ import '../../../domain/models/training/workout_validation.dart';
 ///   nie zusammen.
 /// - Pausenvorgaben: je Feld wie oben. Die eigene Seite enthält nur die
 ///   Felder, die wartende Änderungen nennen (`foreign_change_merge`).
+/// - Intervall-Vorlagen: Name je Feld, die Phasen als ein Wert.
 /// - Lehnt das Domänenmodell den Stand ab, ist es ein Konflikt.
 ///
 /// Gibt den zusammengeführten Arbeitsstand zurück oder `null` bei einem
@@ -276,6 +278,10 @@ final Map<String, _MergeSpec> _specs = {
   ),
   'training-rest-settings': const _MergeSpec(
     normalize: _normalizedRestSettings,
+  ),
+  // Name je Feld; die Phasen sind ohne ID-Regel ein Wert.
+  'cardio-template': _MergeSpec(
+    normalize: (json) => CardioTemplate.fromSyncJson(json).toSyncJson(),
   ),
 };
 

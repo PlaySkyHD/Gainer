@@ -5,6 +5,7 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
 
+import '../../support/cardio_templates.dart';
 import '../../support/legacy_preferences.dart';
 import 'cardio_test_support.dart';
 
@@ -210,34 +211,32 @@ void main() {
     );
   });
 
-  test('preferences round trip templates and new options', () async {
-    const custom = CardioTemplate(
-      id: 'tpl-1',
-      name: 'Eigene',
-      phases: [
-        CardioTemplatePhase(
-          name: 'A',
-          durationSeconds: 120,
-          target: CardioBpmTarget(120, 140),
-        ),
-      ],
-    );
+  test('preferences round trip new options', () async {
     await prefs(
       const CardioPreferenceValues(
-        templates: [custom],
-        lastTemplateId: 'tpl-1',
+        lastTemplateId: 'x',
         offerAfterStrength: false,
         voiceEnabled: true,
         voiceIntervalMinutes: 2,
       ),
     );
     final back = await harness.repository.preferences.read();
-    expect(back.templates, [custom]);
-    expect(back.lastTemplate, custom);
+    expect(back.lastTemplateId, 'x');
     expect(back.offerAfterStrength, isFalse);
     expect(back.voiceEnabled, isTrue);
     expect(back.voiceIntervalMinutes, 2);
-    expect(back.allTemplates, hasLength(3));
+  });
+
+  test('start with last values uses a synced own template', () async {
+    final templates = harness.repository.preferences.templates;
+    final custom = await templates.save(
+      CardioTemplate.zone2.copyWith(id: templateUuid(1), name: 'Eigene'),
+    );
+    await prefs(
+      CardioPreferenceValues(maxHeartRate: 190, lastTemplateId: custom.id),
+    );
+    final draft = await controller.startWithLastValues();
+    expect(draft.templateName, 'Eigene');
   });
 
   test('defaults and invalid stored templates', () async {
@@ -245,7 +244,8 @@ void main() {
     expect(defaults.offerAfterStrength, isTrue);
     expect(defaults.voiceEnabled, isFalse);
     expect(defaults.voiceIntervalMinutes, 0);
-    expect(defaults.allTemplates, CardioTemplate.builtIns);
+    final templates = harness.repository.preferences.templates;
+    expect(templates.allTemplates, CardioTemplate.builtIns);
 
     await harness.store.writeSyncMetadata('cardioPreferences', {
       'templates': [
@@ -257,7 +257,9 @@ void main() {
       'voiceIntervalMinutes': 3,
     });
     final back = await harness.repository.preferences.read();
-    expect(back.templates.map((t) => t.id), ['ok']);
     expect(back.voiceIntervalMinutes, 0);
+    // Vor der Übernahme gilt der alte Gerätespeicher; Ungültiges entfällt.
+    expect((await templates.load()).map((t) => t.id), ['ok']);
+    expect(templates.allTemplates, hasLength(3));
   });
 }

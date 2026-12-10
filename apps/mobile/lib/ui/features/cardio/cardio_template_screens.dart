@@ -4,6 +4,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../../../data/repositories/cardio/cardio_preferences.dart';
+import '../../../data/repositories/cardio/cardio_template_repository.dart';
+import '../../../data/repositories/sync/local_sync_store.dart' show newUuidV4;
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
@@ -25,12 +27,13 @@ Future<void> openCardioTemplates(
   );
 }
 
-String _newTemplateId() => 'tpl-${DateTime.now().microsecondsSinceEpoch}';
+/// Neue Vorlagen tragen eine UUID wie jede synchronisierte Ressource.
+String _newTemplateId() => newUuidV4();
 
 enum _TemplateAction { edit, duplicate, delete }
 
 const _limitText =
-    'Höchstens ${CardioPreferenceValues.maxTemplates} eigene Vorlagen. '
+    'Höchstens ${CardioTemplateRepository.maxTemplates} eigene Vorlagen. '
     'Lösche eine, um eine neue anzulegen.';
 
 /// Liste der Vorlagen: mitgelieferte (nicht löschbar, duplizierbar) und eigene
@@ -47,31 +50,29 @@ class CardioTemplatesScreen extends StatefulWidget {
 class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
   CardioPreferences get _preferences => widget.preferences;
 
+  CardioTemplateRepository get _templates => _preferences.templates;
+
   @override
   void initState() {
     super.initState();
     _preferences.read();
+    // Gezogene Änderungen anderer Geräte oder des Assistenten zeigen.
+    _templates.load();
   }
 
-  /// Mehr eigene Vorlagen verwirft das Lesen still; am Limit gibt es keine neue.
-  static bool _atLimit(CardioPreferenceValues values) =>
-      values.templates.length >= CardioPreferenceValues.maxTemplates;
+  /// Am Limit eigener Vorlagen gibt es keine neue.
+  bool get _atLimit => !_templates.canAdd;
 
-  /// Speichert die Vorlage. Ist das Limit eigener Vorlagen erreicht, bleibt
-  /// alles unverändert und das Ergebnis ist der Hinweis dazu, sonst null.
+  /// Speichert die Vorlage. Lehnt das Repository ab (Limit, inzwischen
+  /// gelöscht), bleibt alles unverändert und das Ergebnis ist der Hinweis
+  /// dazu, sonst null.
   Future<String?> _save(CardioTemplate template) async {
-    var full = false;
-    await _preferences.update((current) {
-      final index = current.templates.indexWhere((e) => e.id == template.id);
-      if (index < 0) {
-        full = _atLimit(current);
-        if (full) return current;
-        return current.copyWith(templates: [...current.templates, template]);
-      }
-      final next = [...current.templates]..[index] = template;
-      return current.copyWith(templates: next);
-    });
-    return full ? _limitText : null;
+    try {
+      await _templates.save(template);
+      return null;
+    } on CardioTemplateSaveException catch (error) {
+      return error.message;
+    }
   }
 
   /// Löscht die Vorlage und liefert, ob das gelang; ein Fehler wird gemeldet
@@ -83,14 +84,7 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
     bool confirmation = true,
   }) async {
     try {
-      await _preferences.update(
-        (current) => current.copyWith(
-          templates: [
-            for (final entry in current.templates)
-              if (entry.id != template.id) entry,
-          ],
-        ),
-      );
+      await _templates.delete(template.id);
     } on Object {
       if (mounted) {
         await showGainerConfirmation(
@@ -137,7 +131,7 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
   }
 
   Future<void> _duplicate(CardioTemplate template) async {
-    if (_atLimit(_preferences.values.value)) return;
+    if (_atLimit) return;
     final name = '${template.name} Kopie';
     String? problem;
     try {
@@ -175,7 +169,7 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
   }
 
   Future<void> _showActions(CardioTemplate template) async {
-    final full = _atLimit(_preferences.values.value);
+    final full = _atLimit;
     final action = await showGainerActionSheet<_TemplateAction>(
       context: context,
       title: template.name,
@@ -217,24 +211,24 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<CardioPreferenceValues>(
-      valueListenable: _preferences.values,
-      builder: (context, values, _) => GainerScaffold(
+    return ValueListenableBuilder<List<CardioTemplate>>(
+      valueListenable: _templates.own,
+      builder: (context, own, _) => GainerScaffold(
         title: 'Vorlagen',
         trailing: [
           GainerToolbarButton(
             key: const ValueKey('cardio-template-add'),
             icon: CupertinoIcons.add,
             semanticLabel: 'Neue Vorlage',
-            onPressed: _atLimit(values) ? null : _create,
+            onPressed: _atLimit ? null : _create,
           ),
         ],
-        children: [_content(values)],
+        children: [_content(own)],
       ),
     );
   }
 
-  Widget _row(CardioTemplate template, CardioPreferenceValues values) {
+  Widget _row(CardioTemplate template) {
     final row = GainerListRow(
       key: ValueKey('cardio-template-${template.id}'),
       title: template.name,
@@ -263,7 +257,7 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
     );
   }
 
-  Widget _content(CardioPreferenceValues values) {
+  Widget _content(List<CardioTemplate> own) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -273,12 +267,11 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
               'Halte eine Vorlage gedrückt, um sie zu duplizieren und '
               'anzupassen.',
           children: [
-            for (final template in CardioTemplate.builtIns)
-              _row(template, values),
+            for (final template in CardioTemplate.builtIns) _row(template),
           ],
         ),
         const SizedBox(height: GainerSpacing.l),
-        if (values.templates.isEmpty)
+        if (own.isEmpty)
           const GainerGroupedSection(
             header: 'Eigene',
             children: [
@@ -294,10 +287,8 @@ class _CardioTemplatesScreenState extends State<CardioTemplatesScreen> {
         else
           GainerGroupedSection(
             header: 'Eigene',
-            footer: _atLimit(values) ? _limitText : null,
-            children: [
-              for (final template in values.templates) _row(template, values),
-            ],
+            footer: _atLimit ? _limitText : null,
+            children: [for (final template in own) _row(template)],
           ),
       ],
     );

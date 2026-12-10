@@ -667,7 +667,9 @@ class CardioSessionController extends ChangeNotifier {
   /// Start-Sheet ohne Änderungen. Wirft wie [start].
   Future<CardioDraft> startWithLastValues() async {
     final prefs = await repository.preferences.read();
-    final template = prefs.lastTemplate;
+    final template = await repository.preferences.templates.find(
+      prefs.lastTemplateId,
+    );
     return start(
       activityType: prefs.lastActivityType,
       template: template,

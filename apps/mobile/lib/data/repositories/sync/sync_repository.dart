@@ -2064,6 +2064,7 @@ String _resourceTypeForAggregate(String aggregateType) =>
       'nutrition-day' => 'NutritionDay',
       'reusable-meal' => 'ReusableMeal',
       savedFoodAggregateType => 'SavedFood',
+      cardioTemplateAggregateType => 'CardioTemplate',
       'nutrition-target-schedule' => 'NutritionTargetSchedule',
       'nutrition-day-template' => 'NutritionDayTemplate',
       'cardio-session' => 'CardioSession',
