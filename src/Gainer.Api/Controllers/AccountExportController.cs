@@ -2,6 +2,8 @@ using System.Globalization;
 using Gainer.Api.Composition;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Feedback;
+using Gainer.Core.Sharing;
+using Gainer.Contracts.Sharing;
 using Gainer.Core.Memory;
 using Gainer.Core.Sync;
 using Microsoft.AspNetCore.Authorization;
@@ -50,6 +52,21 @@ public sealed class AccountExportController(IAccountDataExport export, TimeProvi
                 FeedbackRules.ToWire(item.Source),
                 item.Text,
                 FeedbackRules.ToWire(item.Status),
-                item.CreatedAtUtc)).ToList()));
+                item.CreatedAtUtc)).ToList())
+        {
+            ShareLinks = data.ShareLinks.Select(item => new ShareLinkExportResponse
+            {
+                Kind = ShareLinkRules.ToWire(item.Target.Kind),
+                WorkoutId = item.Target.WorkoutId,
+                LocalDate = item.Target.LocalDate,
+                Title = item.Title,
+                IncludeNotes = item.Include.Notes,
+                IncludeBodyWeight = item.Include.BodyWeight,
+                IncludeMeals = item.Include.Meals,
+                DisplayName = item.DisplayName,
+                CreatedAt = item.CreatedAtUtc,
+                ExpiresAt = item.ExpiresAtUtc,
+            }).ToList(),
+        });
     }
 }

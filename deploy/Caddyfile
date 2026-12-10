@@ -62,7 +62,7 @@
             </head>
             <body>
             <h1>Datenschutzerklärung für Gainer</h1>
-            <p>Stand: 4. Dezember 2026</p>
+            <p>Stand: 10. Dezember 2026</p>
 
             <h2>Verantwortlicher und Kontakt</h2>
             <p>Verantwortlich: {$GAINER_PRIVACY_CONTROLLER:[nicht konfiguriert]}</p>
@@ -83,6 +83,7 @@
             <li>Einwilligung in die Verarbeitung von Gesundheitsdaten: Fassung des Hinweises, dem du zugestimmt hast, Zeitpunkt deiner Einwilligung und gegebenenfalls Zeitpunkt deines Widerrufs.</li>
             <li>Löschanfrage: ob du die Löschung deines Kontos angefordert oder deine Einwilligung widerrufen hast, mit Zeitpunkt.</li>
             <li>Feedback, wenn du es in der App oder über einen verbundenen KI-Assistenten sendest: Art, Bereich, App-Version oder Name der verbundenen App und dein Text, mit Eingang und Bearbeitungsstand. Es ist mit deinem Konto verknüpft und für die Admins der Kontoverwaltung zusammen mit deiner E-Mail-Adresse sichtbar, damit sie nachfragen können. Bitte trage keine Gesundheitswerte wie Gewicht, Kalorien oder Mahlzeiten ein.</li>
+            <li>Geteilte Links, wenn du ein Training oder einen Tag teilst: Art, Titel, gewählte Inhalte, angezeigter Name, Erstellungs- und Ablaufzeitpunkt und die Momentaufnahme der geteilten Werte. Den Schlüssel im Link speichert der Server nur als Hash.</li>
             </ul>
 
             <h2>Rechtsgrundlagen</h2>
@@ -93,6 +94,7 @@
             <li>Strava und KI-Assistenten über MCP: Diese Verbindungen laufen nur, wenn du sie selbst einrichtest.</li>
             <li>Feedback: Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist, Fehler zu beheben und Gainer weiterzuentwickeln. Du entscheidest selbst, ob du Feedback sendest.</li>
             <li>Gesundheitsdaten wie Gewicht, Körperfett, Schlaf, Ruhepuls, HRV, Herzfrequenz und Ernährung: deine ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO, die du in der App erteilst. Ohne sie kannst du Gainer nicht nutzen.</li>
+            <li>Geteilte Seiten: deine ausdrückliche Einwilligung nach Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO, die du beim Erstellen jedes Links gibst. Beendest du einen Link, widerrufst du sie für diesen Link.</li>
             </ul>
 
             <h2>Einwilligung und Widerruf</h2>
@@ -103,7 +105,7 @@
             <p>Wenn du eine MCP- oder Strava-Verbindung trennst, stoppt Gainer weitere Zugriffe beziehungsweise Übertragungen über diese Verbindung. Bereits übertragene Daten werden dadurch beim jeweiligen Anbieter nicht automatisch gelöscht.</p>
 
             <h2>IP-Adressen</h2>
-            <p>Die Gainer-Dienste speichern keine IP-Adressen. Sie dienen nur kurzzeitig im Arbeitsspeicher dazu, die Zahl der Anfragen zu begrenzen. Die Gainer-Dienste schreiben kein Zugriffsprotokoll. Vor Gainer steht ein Webserver des Betreibers; ob und wie lange er Zugriffe protokolliert, steht unter „Empfänger und Drittländer“.</p>
+            <p>Die Gainer-Dienste speichern keine IP-Adressen. Sie dienen nur kurzzeitig im Arbeitsspeicher dazu, die Zahl der Anfragen zu begrenzen, auch beim Aufruf geteilter Seiten. Die Gainer-Dienste schreiben kein Zugriffsprotokoll. Vor Gainer steht ein Webserver des Betreibers; ob und wie lange er Zugriffe protokolliert, steht unter „Empfänger und Drittländer“.</p>
 
             <h2>Speicherort und Backups</h2>
             <p>Die Daten liegen auf einem eigenen Server: {$GAINER_PRIVACY_HOSTING:[nicht konfiguriert]}.</p>
@@ -113,6 +115,7 @@
             <ul>
             <li>Deine Daten bleiben gespeichert, bis dein Konto gelöscht wird.</li>
             <li>Feedback: 30 Tage, nachdem ein Admin es übernommen oder verworfen hat, spätestens 180 Tage nach dem Eingang; mit deinem Konto wird es ebenfalls gelöscht. Die Bereinigung läuft täglich.</li>
+            <li>Geteilte Links: bis zum gewählten Ablauf nach 7 oder 30 Tagen oder bis du sie beendest. Beenden löscht einen Link sofort, abgelaufene Links löscht Gainer spätestens nach einer Stunde. Wird dein Konto gesperrt oder gelöscht oder widerrufst du die Einwilligung in Gesundheitsdaten, löscht Gainer alle deine Links.</li>
             <li>Gelöschte Trainings werden zunächst nur als gelöscht markiert. Abgelaufene Sitzungen und Einladungen verschwinden nicht sofort.</li>
             <li>Backups: Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.</li>
             <li>Die Löschung deines Kontos kannst du in der App unter Mehr → Datenschutz → Konto löschen oder per E-Mail beantragen. Der Betreiber löscht dann dein Konto mit allen Daten auf dem Gainer-Server.</li>
@@ -130,6 +133,11 @@
             <h2>Apple Watch</h2>
             <p>Mit der Gainer-App auf der Apple Watch misst die Uhr während einer laufenden Einheit deinen Puls, deine aktive Energie und je nach Sportart die Distanz und sendet sie direkt an dein iPhone. Dort wird der Puls wie der eines Gurts verarbeitet; Energie und Distanz gehen in die Einheit ein. watchOS legt diese Messwerte während der Sitzung in Apple Health ab. Die Uhr zeigt die laufende Einheit und kann sie bedienen. Sie speichert keine Gainer-Daten und legt kein eigenes Training in Apple Health an. Bei der Ruhemessung mit der Uhr übernimmt Gainer den jüngsten HRV-Wert der Apple Watch aus Apple Health der letzten 24 Stunden.</p>
 
+            <h2>Geteilte Seiten</h2>
+            <p>Du kannst ein beendetes Training oder einen Tag als Seite teilen, in der App oder über einen verbundenen KI-Assistenten. Gainer veröffentlicht dann unter einem Link eine Momentaufnahme der Werte, die du beim Erstellen auswählst: beim Training Dauer, Übungen mit Sätzen, Gewichten und Wiederholungen, Vergleich mit früheren Trainings, Bestwerte und beanspruchte Muskeln, beim Tag Trainings und Cardio-Einheiten, Ernährung mit Kalorien und Makros, Tagesziel mit seiner Herleitung, Wasser, Koffein, Schritte und aktive Energie. Körpergewicht, Notizen und einzelne Mahlzeiten zeigt die Seite nur, wenn du sie einschaltest. Spätere Änderungen in der App erscheinen dort nicht.</p>
+            <p>Die Seite kann jeder öffnen, der den Link hat, auch ohne Konto. Teilst du den Link in einem Messenger, ruft dieser für die Vorschau Titel und Beschreibung der Seite ab. Die Seite enthält keine Kontodaten wie deine E-Mail-Adresse, nur den Namen, den du dafür angibst. Sie ist für Suchmaschinen gesperrt und lädt nichts von Dritten. Den Schlüssel im Link speichert Gainer nur als Hash; er erscheint in keinem Protokoll der Gainer-Dienste.</p>
+            <p>Ein Link gilt 7 oder 30 Tage oder bis du ihn beendest. Du beendest ihn in der App unter Mehr → Daten &amp; Sync → Geteilte Links oder über einen verbundenen KI-Assistenten; Gainer löscht ihn dann sofort. Abgelaufene Links löscht Gainer spätestens nach einer Stunde. Was jemand vorher gesehen, gespeichert oder weitergegeben hat, kann Gainer nicht zurückholen.</p>
+
             <h2>Empfänger und Drittländer</h2>
             <ul>
             <li>Hosting-Anbieter: betreibt den Server, auf dem alle gespeicherten Daten liegen.</li>
@@ -139,6 +147,7 @@
             <li>Strava: nur wenn du dein Strava-Konto verbindest. Gainer exportiert dann die Trainings, deren Export du einschaltest oder die du einzeln sendest, und liest keine Strava-Aktivitäten.</li>
             <li>KI-Assistenten über MCP, zum Beispiel Claude oder ChatGPT: nur wenn du die Verbindung selbst einrichtest. Den Anbieter wählst du selbst. Der Assistent erhält die Daten, die du über ihn abfragst. Für ihn gilt die Datenschutzerklärung seines Anbieters.</li>
             <li>GitHub: Nach der Sichtung kann ein Admin den Inhalt eines Feedbacks als öffentliches Issue im Gainer-Repository auf GitHub übernehmen. Übernommen werden nur Art, Bereich, Quelle und der vom Admin geprüfte Text, ohne deine E-Mail-Adresse, Konto-Kennung und Eingangszeit. Der Admin entfernt dabei persönliche Angaben und Gesundheitswerte.</li>
+            <li>Geteilte Seiten: alle, denen du einen Link gibst, und alle, an die sie ihn weitergeben. Sie sehen die Momentaufnahme, die du beim Erstellen ausgewählt hast. Messenger, in denen der Link geteilt wird, rufen für die Vorschau Titel und Beschreibung der Seite ab; für sie gilt die Datenschutzerklärung ihres Anbieters.</li>
             <li>Die Lebensmitteldatenbank BLS liegt in der App. Deine Suchbegriffe verlassen dabei das Gerät nicht.</li>
             </ul>
             <p>Vom Betreiber geprüfte Angaben zu Vertragsgesellschaften, Ländern der Verarbeitung, Übermittlungen in Drittländer und den Protokollen seines Webservers: {$GAINER_PRIVACY_TRANSFERS:[nicht konfiguriert]}</p>
@@ -165,6 +174,19 @@
         reverse_proxy api:8080 {
             header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
             header_up X-Forwarded-Host {http.request.header.X-Forwarded-Host}
+        }
+    }
+
+    # Shared pages carry the link token in the path, so no access log may record them. The edge sets the
+    # security headers above; the API's own copies are dropped so each header appears once.
+    handle /s/* {
+        log_skip
+        reverse_proxy api:8080 {
+            header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+            header_up X-Forwarded-Host {http.request.header.X-Forwarded-Host}
+            header_down -X-Content-Type-Options
+            header_down -X-Frame-Options
+            header_down -Referrer-Policy
         }
     }
 

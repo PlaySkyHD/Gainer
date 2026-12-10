@@ -1527,6 +1527,84 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.Sharing.ShareLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IncludeBodyWeight")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IncludeMeals")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IncludeNotes")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateOnly?>("LocalDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("WorkoutId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("share_links", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_share_links_display_name", "\"DisplayName\" IS NULL OR (length(trim(\"DisplayName\")) > 0 AND length(\"DisplayName\") <= 40)");
+
+                            t.HasCheckConstraint("CK_share_links_expiry", "\"ExpiresAtUtc\" IS NULL OR \"ExpiresAtUtc\" > \"CreatedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day')");
+
+                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" = 'Day' OR NOT \"IncludeMeals\"");
+
+                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR (\"Kind\" = 'Day' AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_share_links_title", "length(trim(\"Title\")) > 0 AND length(\"Title\") <= 120");
+
+                            t.HasCheckConstraint("CK_share_links_token_hash", "octet_length(\"TokenHash\") = 32");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Sync.ChangeBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25911,6 +25989,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gainer.Core.Profile.UserProfile", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Sharing.ShareLink", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()

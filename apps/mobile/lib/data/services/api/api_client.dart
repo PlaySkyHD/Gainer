@@ -8,6 +8,7 @@ import '../../models/api/ai_consent_api_models.dart';
 import '../../models/api/api_models.dart';
 import '../../models/api/feedback_api_models.dart';
 import '../../models/api/health_consent_api_models.dart';
+import '../../models/api/share_link_api_models.dart';
 import '../../models/api/strava_api_models.dart';
 import '../../models/api/sync_api_models.dart';
 
@@ -765,6 +766,36 @@ class ApiClient {
       body: {'status': status},
     );
   }
+
+  /// Erstellt einen öffentlichen Teilen-Link für ein eigenes Training oder
+  /// einen eigenen Tag (201). 400 `share_link_invalid` bzw.
+  /// `share_link_too_large`, 404 `share_link_not_found`, 409
+  /// `share_link_limit_reached`, 429 bei zu vielen Links.
+  Future<ApiCreatedShareLink> createShareLink(
+    ApiShareLinkRequest request,
+  ) async {
+    final response = await _mutate(
+      'POST',
+      _shareLinksPath,
+      body: request.toJson(),
+    );
+    return ApiCreatedShareLink.fromJson(_asObject(response.data));
+  }
+
+  /// Aktive Teilen-Links des Kontos, neueste zuerst; ohne Adresse.
+  Future<ApiShareLinkList> listShareLinks() async {
+    final response = await _request('GET', _shareLinksPath);
+    return ApiShareLinkList.fromJson(_asObject(response.data));
+  }
+
+  /// Beendet einen Link sofort (204); 404 `share_link_not_found`, wenn er
+  /// schon beendet, abgelaufen oder fremd ist.
+  Future<void> deleteShareLink(String id) async {
+    _validateIdentifier(id, 'id');
+    await _mutate('DELETE', '$_shareLinksPath/$id');
+  }
+
+  static const _shareLinksPath = '/api/v1/share-links';
 
   Future<void> setAccountStatus(String accountId, bool isActive) async {
     _validateIdentifier(accountId, 'accountId');

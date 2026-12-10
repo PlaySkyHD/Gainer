@@ -3,9 +3,11 @@ using Gainer.Api.Middleware;
 using Gainer.Api.Controllers;
 using Gainer.Api.Operations;
 using Gainer.Api.Security;
+using Gainer.Api.Sharing;
 using Gainer.Core.Security;
 using Gainer.Infrastructure.Integrations;
 using Gainer.Infrastructure.Feedback;
+using Gainer.Infrastructure.Sharing;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -60,6 +62,10 @@ public static class GainerApiExtensions
         builder.Services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            // Share pages are HTML for anyone with the link: the fixed 429 page instead of ProblemDetails.
+            options.OnRejected = (context, cancellationToken) => SharePageResponses.IsSharePath(context.HttpContext)
+                ? SharePageResponses.WriteTooManyAsync(context.HttpContext, cancellationToken)
+                : ValueTask.CompletedTask;
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 context.Request.Path.StartsWithSegments(ReadinessPath)
                     ? PerClientWindow(context, "readiness", permitLimit: 30)
@@ -83,6 +89,18 @@ public static class GainerApiExtensions
                     AutoReplenishment = true,
                 }));
             options.AddPolicy(
+                ApiConstants.SharePageRateLimitPolicy,
+                context => PerClientWindow(context, ApiConstants.SharePageRateLimitPolicy, Gainer.Core.Sharing.ShareLinkRules.PagePermitsPerMinute));
+            options.AddPolicy(ApiConstants.ShareLinkCreateRateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+                $"{ApiConstants.ShareLinkCreateRateLimitPolicy}:{context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = Gainer.Core.Sharing.ShareLinkRules.CreatePermitsPerHour,
+                    Window = TimeSpan.FromHours(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true,
+                }));
+            options.AddPolicy(
                 ApiConstants.TokenRefreshRateLimitPolicy,
                 context => PerClientWindow(context, ApiConstants.TokenRefreshRateLimitPolicy, permitLimit: 60));
             GainerConnectorExtensions.AddMcpRateLimit(options);
@@ -97,6 +115,16 @@ public static class GainerApiExtensions
         builder.Services.AddHostedService<StravaExportWorker>();
         builder.Services.AddHostedService<AccountSignalCleanupWorker>();
         builder.Services.AddHostedService<FeedbackCleanupWorker>();
+        builder.Services.AddHostedService<ShareLinkCleanupWorker>();
+        builder.Services.AddSingleton<ShareLinkCreateLimiter>();
+        // The day part of a snapshot reads through the assistant's tools; the MCP server creates them per call.
+        builder.Services.TryAddScoped<Gainer.Api.Mcp.GainerNutritionTools>();
+        builder.Services.TryAddScoped<Gainer.Api.Mcp.GainerCaffeineTools>();
+        builder.Services.TryAddScoped<Gainer.Api.Mcp.GainerBodyTools>();
+        builder.Services.TryAddScoped<Gainer.Api.Mcp.GainerCardioTools>();
+        builder.Services.AddScoped<ShareDaySources>();
+        builder.Services.AddScoped<ShareSnapshotBuilder>();
+        builder.Services.AddScoped<ShareLinkService>();
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services
             .AddControllers()

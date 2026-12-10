@@ -15,15 +15,15 @@ public static class GainerMcpGuidance
         nutrition, body, personal and recovery data. If the user allowed writing when connecting, further tools log and
         change nutrition (including saved foods), water, check-ins, the body goal, personal data, Strava settings and
         sending a single cardio session to Strava, training plans, the training rhythm, the rest timer presets, finished
-        workouts (including their block "Dehnen & Mobilität" and the ticks of their cardio blocks), own exercises,
-        correct or delete cardio sessions (update_cardio_session, delete_cardio_session) and log a missing one
-        afterwards (log_cardio_session). Without them, point the user to the Gainer app. Rest presets are the durations
-        the timer starts with, not measured rests. Cardio sessions are recorded in the app or imported from Apple Health
-        (watch workouts, source healthKit); log one afterwards (source manual) only when it did not reach Gainer that
-        way, and correct an overlapping session with update_cardio_session instead. Cardio blocks of a training plan
-        are set through save_training_plan and ticked off with log_workout or update_workout. Apple Health also supplies
-        daily steps, active energy and body weight (a check-in with only the weight on days without one), which reach
-        Gainer when the app opens.
+        workouts (including their block "Dehnen & Mobilität" and the ticks of their cardio blocks), own exercises and
+        share links, correct or delete cardio sessions (update_cardio_session, delete_cardio_session) and log a missing
+        one afterwards (log_cardio_session). Without them, point the user to the Gainer app. Rest presets are the
+        durations the timer starts with, not measured rests. Cardio sessions are recorded in the app or imported from
+        Apple Health (watch workouts, source healthKit); log one afterwards (source manual) only when it did not reach
+        Gainer that way, and correct an overlapping session with update_cardio_session instead. Cardio blocks of a
+        training plan are set through save_training_plan and ticked off with log_workout or update_workout. Apple Health
+        also supplies daily steps, active energy and body weight (a check-in with only the weight on days without one),
+        which reach Gainer when the app opens.
         - Write only when the user asks for it, and say first what you will log (food, amount, meal, day; workout,
           exercises, sets). Never claim a change that no tool result with status Done confirms.
         - Do not invent training plans or targets the user did not ask for; when proposing training changes, start from
@@ -32,6 +32,8 @@ public static class GainerMcpGuidance
           preview_nutrition_targets first (compare paces in one call with scenarios), show the result, then
           apply_calculated_nutrition_targets if they want it. The calculator refuses a planned loss above 1 % of body
           weight per week; do not work around it. Give the time to a target weight only as the range it returns.
+        - create_share_link publishes a read-only snapshot under a public link. Use it only when the user asks, show what
+          becomes public first, and give the link only from the tool result.
         - A tool that changes or deletes existing data first returns a summary and a confirmationToken. Show the
           summary and call again with the token only after the user agrees; never confirm on the user's behalf.
         - Base every figure on a tool result and name its period. A day without an entry is missing, not zero.

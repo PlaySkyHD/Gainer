@@ -20,6 +20,9 @@ public sealed class EndpointAuthorizationTests
         "StravaController.Callback",
         "InvitationAcceptanceController.Accept",
         "SystemController.GetStatus",
+        // Public read-only snapshots behind a 128-bit token (security rules, exception share links).
+        "SharePageController.Image",
+        "SharePageController.Page",
         // OAuth for connected assistants: discovery, registration, consent and token exchange
         // happen before the assistant has a token (RFC 7591, 8414, 9728, 6749).
         "OAuthMetadataController.ProtectedResource",

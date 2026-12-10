@@ -3211,6 +3211,28 @@ class MobilePlatformApi {
     );
   }
 
+  /// Öffnet das Teilen-Sheet für die `https`-Adresse [url], z. B. einen
+  /// Teilen-Link. Kehrt zurück, sobald das Sheet geschlossen ist; andere
+  /// Schemata lehnt iOS mit `invalid_url` ab.
+  Future<void> shareUrl(String url) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.shareUrl$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[url],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
   /// Zeigt die `https`-Seite [url] in einem Safari-View-Controller über der
   /// App, z. B. die Datenschutzerklärung. Andere Schemata lehnt iOS mit
   /// `invalid_url` ab.

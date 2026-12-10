@@ -28,6 +28,7 @@ public sealed partial class ConnectorFlowTests
 {
     private static readonly string[] ExpectedWriteTools =
     [
+        "create_share_link", "revoke_share_link",
         "log_food", "update_nutrition_entry", "delete_nutrition_entry", "set_day_kind", "apply_day_template",
         "save_day_template", "delete_day_template", "save_saved_meal", "archive_saved_meal", "set_nutrition_targets",
         "log_water", "save_check_in", "set_body_goal", "set_profile", "update_strava_settings",
@@ -41,7 +42,7 @@ public sealed partial class ConnectorFlowTests
     private static readonly string[] AppendingTools =
     [
         "log_food", "apply_day_template", "log_workout", "reorder_training_plans", "reschedule_workout",
-        "shift_training_schedule", "log_cardio_session",
+        "shift_training_schedule", "log_cardio_session", "create_share_link",
     ];
 
     private static readonly decimal[] ScaledMealGrams = [75m, 300m];
