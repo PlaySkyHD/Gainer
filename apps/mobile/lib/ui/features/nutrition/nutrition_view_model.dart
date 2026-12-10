@@ -19,6 +19,7 @@ import '../../../domain/models/nutrition/nutrition_averages.dart'
     show shiftLocalDate;
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import 'energy_calculator_view_model.dart';
+import 'nutrition_targets_editor.dart' show NutritionHealthAccess;
 
 class NutritionViewModel extends ChangeNotifier {
   NutritionViewModel({
@@ -28,6 +29,7 @@ class NutritionViewModel extends ChangeNotifier {
     this.energyCalculator,
     this.aiConsent,
     this.personalData,
+    this.healthAccess,
   }) : _today = localDateOf(repository.clock()) {
     if (!isValidLocalDate(localDate)) {
       throw ArgumentError.value(localDate, 'localDate');
@@ -42,6 +44,10 @@ class NutritionViewModel extends ChangeNotifier {
   /// Persönliche Daten mit den Koffein-Einstellungen; ohne gelten die
   /// Standardwerte.
   final PersonalData? personalData;
+
+  /// Apple-Health-Freigabe für den Aktivitätsausgleich; ohne (kein Health
+  /// auf dem Gerät) lässt er sich nicht einschalten.
+  final NutritionHealthAccess? healthAccess;
 
   /// Umliegende Tage des angezeigten Tags für die Koffeinkurve: sieben
   /// Vortage (Rechenfenster) und der Folgetag (Schlafenszeit nach
@@ -553,6 +559,7 @@ class NutritionViewModel extends ChangeNotifier {
     required NutritionDayTarget? restDay,
     required double? saltGrams,
     required double? fiberGrams,
+    bool? activityAdjustment,
   }) => _run(
     () async {
       await repository.saveTargets(
@@ -560,6 +567,7 @@ class NutritionViewModel extends ChangeNotifier {
         restDay: restDay,
         saltGrams: saltGrams,
         fiberGrams: fiberGrams,
+        activityAdjustment: activityAdjustment,
       );
       await _refresh();
       _status('Ziele gesichert.', NutritionStatusKind.success);

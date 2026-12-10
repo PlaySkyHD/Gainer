@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Training;
@@ -17,6 +18,7 @@ public sealed class GainerNutritionTools(
     IWaterIntakeQueries water,
     INutritionDayTemplateQueries dayTemplates,
     ITrainingScheduleQueries schedules,
+    IDailyActivityQueries dailyActivity,
     CalculatedTargetPlanner planner,
     RecalculationHintReader recalculation,
     TimeProvider timeProvider)
@@ -36,7 +38,13 @@ public sealed class GainerNutritionTools(
         "finished that day or a workout of the rhythm is due, done, missed or moved in there; otherwise Rest, also " +
         "without rhythm; omitted when no target version has a rest-day target) and AppliedTarget, the kcal and macros that apply as in the app: the rest-day target when the " +
         "version has one and the day counts as rest day (chosen DayKind, else AutomaticDayKind), otherwise the " +
-        "version's target; AppliedTarget.DayKind is omitted when the version has no rest-day target. " +
+        "version's target; AppliedTarget.DayKind is omitted when the version has no rest-day target. When the version " +
+        "has the activity adjustment on (activity-adjustment-v1), AppliedTarget kcal and carbohydrates include it and " +
+        "AppliedTarget.ActivityAdjustment explains it: 75 % of how far yesterday's active energy from Apple Health " +
+        "(ReferenceDate) was above or below the mean of the up to 28 days before it with data and the same day type, " +
+        "limited to -250..+1000 kcal (Limited), carbohydrates change by a quarter of it rounded down; Status NoData " +
+        "(no active energy yesterday) or InsufficientHistory (fewer than 7 such days) add nothing. It is omitted when " +
+        "the adjustment is off. " +
         "Days without entries have empty entries and zero totals. Defaults to today; at most 31 days.")]
     public async Task<NutritionDaysResult> GetNutritionDays(
         [Description("First local day (YYYY-MM-DD); default through.")] DateOnly? from = null,
@@ -44,28 +52,39 @@ public sealed class GainerNutritionTools(
         CancellationToken cancellationToken = default)
     {
         (DateOnly start, DateOnly end) = McpDates.Range(timeProvider, from, through, 1, MaximumNutritionDays);
-        Dictionary<DateOnly, NutritionDaySnapshot> logged = (await nutrition.GetDaysAsync(start, end, cancellationToken))
-            .ToDictionary(day => day.LocalDate);
         IReadOnlyList<NutritionTargetVersionDraft> versions =
             (await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken))?.Versions ?? [];
+        bool adjusts = versions.Any(version => version.ActivityAdjustment == true);
+        // The activity adjustment of the first day reads the 29 days before it.
+        DateOnly history = adjusts ? start.AddDays(-ActivityAdjustmentRule.WindowDays - 1) : start;
+        IReadOnlyList<NutritionDaySnapshot> loaded = await nutrition.GetDaysAsync(history, end, cancellationToken);
+        Dictionary<DateOnly, NutritionDaySnapshot> logged = loaded.ToDictionary(day => day.LocalDate);
         // The day kind only matters for versions with a rest-day target.
         TrainingScheduleProjection? projection = versions.Any(version => version.RestDay is not null)
-            ? await schedules.ProjectionAsync(start, end, McpDates.Today(timeProvider), McpDates.TimeZone, cancellationToken)
+            ? await schedules.ProjectionAsync(history, end, McpDates.Today(timeProvider), McpDates.TimeZone, cancellationToken)
             : null;
+        NutritionDayKind AutomaticOn(DateOnly day) => projection?.AutomaticDayKind(day) ?? NutritionDayKind.Training;
+        ActivityAdjustmentDays activity = NutritionAverages.AdjustmentDays(
+            versions.Select(NutritionAverageTargets.Of).ToArray(),
+            loaded.Select(day => new NutritionAverageDayInput(day.LocalDate, null, day.DayKind)),
+            AutomaticOn,
+            adjusts ? ActivityAdjustmentRule.ActiveEnergy(await dailyActivity.GetDaysAsync(history, end, cancellationToken)) : null);
         var days = new List<NutritionDayResult>();
         for (DateOnly day = start; day <= end; day = day.AddDays(1))
         {
             NutritionDaySnapshot? log = logged.GetValueOrDefault(day);
             NutritionTargetVersionDraft? target = EffectiveOn(versions, day);
-            NutritionDayKind? automatic = projection?.AutomaticDayKind(day);
+            DateOnly date = day;
             days.Add(new NutritionDayResult(
                 day,
                 log?.DayKind,
                 log?.Totals ?? NutritionTotals.Empty,
                 (log?.Entries ?? []).Select(Entry).ToList(),
                 target is null ? null : Target(target),
-                automatic,
-                target is null ? null : AppliedTarget(DayTarget.On(target, log?.DayKind, () => automatic ?? NutritionDayKind.Training))));
+                projection?.AutomaticDayKind(day),
+                target is null
+                    ? null
+                    : AppliedTarget(DayTarget.On(target, log?.DayKind, () => AutomaticOn(date)), activity.On(day))));
         }
 
         return new NutritionDaysResult(days);
@@ -81,7 +100,8 @@ public sealed class GainerNutritionTools(
         "(omitted for days without entries). The target of a day is the target version in effect; its rest-day " +
         "target applies when the day counts as rest day: the day type the user chose, otherwise the AutomaticDayKind " +
         "of get_training_schedule (Training when a strength workout was finished that day or a workout of the rhythm " +
-        "is due, done, missed or moved in there; otherwise Rest), as in the app.")]
+        "is due, done, missed or moved in there; otherwise Rest), as in the app. When the version has the activity " +
+        "adjustment on, the kcal target includes it (AppliedTarget of get_nutrition_days).")]
     public async Task<NutritionAveragesResult> GetNutritionAverages(
         [Description("Window length in days: 7 or 30.")] int days = 7,
         CancellationToken cancellationToken = default)
@@ -92,19 +112,24 @@ public sealed class GainerNutritionTools(
         }
 
         DateOnly today = McpDates.Today(timeProvider);
-        NutritionAverageDayInput[] logged = (await nutrition.GetDaysAsync(today.AddDays(-days), today, cancellationToken))
+        // The activity adjustment of the oldest day reads the 29 days before it.
+        DateOnly from = today.AddDays(-days - ActivityAdjustmentRule.WindowDays - 1);
+        NutritionAverageDayInput[] logged = (await nutrition.GetDaysAsync(from, today, cancellationToken))
             .Select(day => new NutritionAverageDayInput(day.LocalDate, day.Entries.Count > 0 ? day.Totals : null, day.DayKind))
             .ToArray();
         NutritionAverageTargetInput[] targets =
             ((await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken))?.Versions ?? [])
-            .Select(version => new NutritionAverageTargetInput(
-                version.EffectiveFrom, version.EffectiveUntil, version.Kilocalories, version.RestDay?.Kilocalories))
+            .Select(NutritionAverageTargets.Of)
             .ToArray();
         // Without a rest-day target the day kind is never asked for, so the projection is not loaded.
         Func<DateOnly, NutritionDayKind> automaticDayKind = targets.Any(target => target.RestDayKilocalories is not null)
-            ? (await schedules.ProjectionAsync(today.AddDays(-days), today, today, McpDates.TimeZone, cancellationToken)).AutomaticDayKind
+            ? (await schedules.ProjectionAsync(from, today, today, McpDates.TimeZone, cancellationToken)).AutomaticDayKind
             : _ => NutritionDayKind.Training;
-        NutritionAveragesSnapshot averages = NutritionAverages.Compute(logged, targets, today, days, automaticDayKind);
+        Dictionary<DateOnly, int>? activeEnergy = targets.Any(target => target.ActivityAdjustment)
+            ? ActivityAdjustmentRule.ActiveEnergy(await dailyActivity.GetDaysAsync(from, today, cancellationToken))
+            : null;
+        NutritionAveragesSnapshot averages = NutritionAverages.Compute(
+            logged, targets, today, days, automaticDayKind, activeEnergy);
         return new NutritionAveragesResult(
             averages.WindowDays,
             averages.From,
@@ -162,7 +187,9 @@ public sealed class GainerNutritionTools(
         OpenWorld = false, UseStructuredContent = true)]
     [Description("All versions of the nutrition target schedule, oldest first: kcal, protein, carbohydrates and fat " +
         "in grams (and percent when entered so), fiber, salt, the separate rest-day target and the dates each version " +
-        "applies. Which of the two targets applies on a day is in get_nutrition_days (AppliedTarget). Origin " +
+        "applies. ActivityAdjustment is true when the version adjusts each day's kcal target to yesterday's active " +
+        "energy from Apple Health (details per day in get_nutrition_days). Which of the two targets applies on a day is " +
+        "in get_nutrition_days (AppliedTarget). Origin " +
         "Calculated means the user saved the target from the calorie calculator; Reason and Derivation explain it. " +
         "RecalculationHint is set when the app suggests recalculating today's calculated target, with the first " +
         "reason: BodyGoal (the active body goal differs from the one calculated for), Weight (7-day average at least " +
@@ -291,8 +318,15 @@ public sealed class GainerNutritionTools(
             .OrderByDescending(version => version.EffectiveFrom)
             .FirstOrDefault();
 
-    private static AppliedTargetResult AppliedTarget(DayTargetValues target) => new(
-        target.DayKind, target.DayKindChosen, target.Kilocalories, target.ProteinGrams, target.CarbohydrateGrams, target.FatGrams);
+    private static AppliedTargetResult AppliedTarget(DayTargetValues baseTarget, ActivityAdjustmentResult adjustment)
+    {
+        DayTargetValues target = adjustment.ApplyTo(baseTarget);
+        return new AppliedTargetResult(
+            target.DayKind, target.DayKindChosen, target.Kilocalories, target.ProteinGrams, target.CarbohydrateGrams, target.FatGrams)
+        {
+            ActivityAdjustment = AppliedActivityAdjustmentResult.From(adjustment),
+        };
+    }
 
     private static decimal? Round(decimal? value) => TrainingStatistics.RoundForOutput(value);
 
@@ -326,6 +360,7 @@ public sealed class GainerNutritionTools(
         Reason = target.Reason,
         BodyGoalId = target.BodyGoalId,
         Derivation = target.Derivation,
+        ActivityAdjustment = target.ActivityAdjustment ?? false,
     };
 }
 
@@ -340,14 +375,66 @@ public sealed record NutritionDayResult(
     NutritionDayKind? AutomaticDayKind,
     AppliedTargetResult? AppliedTarget);
 
-/// <summary>Kcal and macros that apply on a day; <paramref name="DayKind"/> is null when the version has no rest-day target.</summary>
+/// <summary>
+/// Kcal and macros that apply on a day, including the activity adjustment; <paramref name="DayKind"/> is null when the
+/// version has no rest-day target.
+/// </summary>
 public sealed record AppliedTargetResult(
     NutritionDayKind? DayKind,
     bool DayKindChosen,
     decimal Kilocalories,
     decimal ProteinGrams,
     decimal CarbohydrateGrams,
-    decimal FatGrams);
+    decimal FatGrams)
+{
+    /// <summary>How the activity adjustment changed the target; null when the version has it off.</summary>
+    public AppliedActivityAdjustmentResult? ActivityAdjustment { get; init; }
+}
+
+/// <summary>
+/// The activity adjustment (activity-adjustment-v1) of a day as the app's day card shows it: <paramref name="AdjustmentKcal"/>
+/// is added to the kcal target, <paramref name="CarbohydrateGrams"/> to the carbohydrates.
+/// </summary>
+/// <param name="ReferenceDate">Yesterday, the finished day whose active energy counts.</param>
+/// <param name="ReferenceDayKind">Day type of the reference day; null when the version has no rest-day target.</param>
+/// <param name="BaselineKcal">Mean active energy of the history days, whole kcal.</param>
+/// <param name="BaselineDays">History days with data and the same day type, at most 28.</param>
+/// <param name="DeviationKcal">Active energy of the reference day minus the mean.</param>
+/// <param name="CreditPercent">Share of the deviation that counts.</param>
+/// <param name="Limited">The adjustment was limited to -250 or +1000 kcal.</param>
+public sealed record AppliedActivityAdjustmentResult(
+    string AlgorithmVersion,
+    ActivityAdjustmentStatus Status,
+    int AdjustmentKcal,
+    int CarbohydrateGrams,
+    DateOnly? ReferenceDate,
+    NutritionDayKind? ReferenceDayKind,
+    int? ActiveEnergyKcal,
+    int? BaselineKcal,
+    int? BaselineDays,
+    int? DeviationKcal,
+    int CreditPercent,
+    bool Limited)
+{
+    public static AppliedActivityAdjustmentResult? From(ActivityAdjustmentResult adjustment)
+    {
+        ArgumentNullException.ThrowIfNull(adjustment);
+        if (adjustment.Status == ActivityAdjustmentStatus.Off) return null;
+        return new AppliedActivityAdjustmentResult(
+            ActivityAdjustmentRule.Algorithm,
+            adjustment.Status,
+            adjustment.AdjustmentKcal,
+            adjustment.CarbohydrateGrams,
+            adjustment.ReferenceDate,
+            adjustment.ReferenceKind,
+            adjustment.ActiveEnergyKcal,
+            adjustment.BaselineKcal is { } baseline ? (int)Math.Round(baseline, MidpointRounding.AwayFromZero) : null,
+            adjustment.BaselineDays,
+            adjustment.DeviationKcal,
+            ActivityAdjustmentRule.CreditPercent,
+            adjustment.Limited);
+    }
+}
 
 /// <summary>
 /// A logged entry; <paramref name="EntryId"/> identifies it for update_nutrition_entry and delete_nutrition_entry,
@@ -600,6 +687,9 @@ public sealed record NutritionTargetResult(
 
     /// <summary>Inputs and intermediate results of the calculation as a JSON object.</summary>
     public JsonElement? Derivation { get; init; }
+
+    /// <summary>The kcal target of each day follows yesterday's active energy (activity-adjustment-v1).</summary>
+    public bool ActivityAdjustment { get; init; }
 }
 
 public sealed record RestDayTargetResult(

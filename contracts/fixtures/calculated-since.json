@@ -1,0 +1,94 @@
+{
+  "rules": [
+    "Erster Tag der berechneten Zielphase, die an today gilt; danach zählt das Alter des Hinweises zur Neuberechnung. Gilt an today keine berechnete Version, ist expected null.",
+    "Die Version, die am Vortag des Beginns gilt, setzt sich fort, wenn sie berechnet ist, dieselbe Herleitung hat (JSON-Gleichheit ohne Schlüsselreihenfolge, Zahlen nach Wert) und einen anderen activityAdjustment hat. Dann zählt ihr Beginn; so weiter rückwärts.",
+    "Dieselbe Herleitung mit demselben Schalter ist eine Neuberechnung und beginnt eine neue Zielphase. Eine Lücke, ein manuelles Ziel oder eine andere Herleitung beendet die Suche.",
+    "Versionen ohne effectiveUntil laufen offen."
+  ],
+  "cases": [
+    {
+      "name": "eine-version",
+      "today": "2026-11-20",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": null, "origin": "calculated", "activityAdjustment": false, "derivation": { "rate": 0.25, "weightKg": 80.47 } }
+      ],
+      "expected": "2026-10-01"
+    },
+    {
+      "name": "einschalten-setzt-fort",
+      "description": "Beispiel des Reviews: berechnet seit 01.10., Ausgleich am 20.11. eingeschaltet; das Alter zählt weiter ab 01.10.",
+      "today": "2026-11-20",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": "2026-11-19", "origin": "calculated", "activityAdjustment": false, "derivation": { "rate": 0.25, "weightKg": 80.47 } },
+        { "effectiveFrom": "2026-11-20", "effectiveUntil": null, "origin": "calculated", "activityAdjustment": true, "derivation": { "rate": 0.25, "weightKg": 80.47 } }
+      ],
+      "expected": "2026-10-01"
+    },
+    {
+      "name": "zweimal-umgeschaltet",
+      "today": "2026-11-25",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": "2026-11-09", "origin": "calculated", "activityAdjustment": false, "derivation": { "rate": 0.25, "weightKg": 80.47 } },
+        { "effectiveFrom": "2026-11-10", "effectiveUntil": "2026-11-19", "origin": "calculated", "activityAdjustment": true, "derivation": { "rate": 0.25, "weightKg": 80.47 } },
+        { "effectiveFrom": "2026-11-20", "effectiveUntil": null, "origin": "calculated", "activityAdjustment": false, "derivation": { "rate": 0.25, "weightKg": 80.47 } }
+      ],
+      "expected": "2026-10-01"
+    },
+    {
+      "name": "schluesselreihenfolge-und-zahlenformat",
+      "description": "Gespeichertes jsonb ordnet Schlüssel neu und schreibt 80.0 als 80; das ist dieselbe Herleitung.",
+      "today": "2026-11-20",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": "2026-11-19", "origin": "calculated", "activityAdjustment": false, "derivation": { "weightKg": 80.0, "inputs": { "sessions": [ { "kind": "strength", "minutes": 75 } ], "mode": "detailed" } } },
+        { "effectiveFrom": "2026-11-20", "effectiveUntil": null, "origin": "calculated", "activityAdjustment": true, "derivation": { "inputs": { "mode": "detailed", "sessions": [ { "minutes": 75, "kind": "strength" } ] }, "weightKg": 80 } }
+      ],
+      "expected": "2026-10-01"
+    },
+    {
+      "name": "neuberechnung-gleiche-herleitung",
+      "description": "Neu berechnet mit gleichem Ergebnis und gleichem Schalter: neue Zielphase.",
+      "today": "2026-11-20",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": "2026-11-19", "origin": "calculated", "activityAdjustment": true, "derivation": { "rate": 0.25, "weightKg": 80.47 } },
+        { "effectiveFrom": "2026-11-20", "effectiveUntil": null, "origin": "calculated", "activityAdjustment": true, "derivation": { "rate": 0.25, "weightKg": 80.47 } }
+      ],
+      "expected": "2026-11-20"
+    },
+    {
+      "name": "andere-herleitung",
+      "today": "2026-11-20",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": "2026-11-19", "origin": "calculated", "activityAdjustment": false, "derivation": { "rate": 0.25, "weightKg": 80.47 } },
+        { "effectiveFrom": "2026-11-20", "effectiveUntil": null, "origin": "calculated", "activityAdjustment": true, "derivation": { "rate": 0.25, "weightKg": 78.1 } }
+      ],
+      "expected": "2026-11-20"
+    },
+    {
+      "name": "manuell-davor",
+      "today": "2026-11-20",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": "2026-11-19", "origin": "manual", "activityAdjustment": false, "derivation": null },
+        { "effectiveFrom": "2026-11-20", "effectiveUntil": null, "origin": "calculated", "activityAdjustment": true, "derivation": { "rate": 0.25, "weightKg": 80.47 } }
+      ],
+      "expected": "2026-11-20"
+    },
+    {
+      "name": "luecke",
+      "today": "2026-11-20",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": "2026-11-17", "origin": "calculated", "activityAdjustment": false, "derivation": { "rate": 0.25, "weightKg": 80.47 } },
+        { "effectiveFrom": "2026-11-19", "effectiveUntil": null, "origin": "calculated", "activityAdjustment": true, "derivation": { "rate": 0.25, "weightKg": 80.47 } }
+      ],
+      "expected": "2026-11-19"
+    },
+    {
+      "name": "heute-manuell",
+      "today": "2026-11-20",
+      "versions": [
+        { "effectiveFrom": "2026-10-01", "effectiveUntil": "2026-11-19", "origin": "calculated", "activityAdjustment": false, "derivation": { "rate": 0.25, "weightKg": 80.47 } },
+        { "effectiveFrom": "2026-11-20", "effectiveUntil": null, "origin": "manual", "activityAdjustment": true, "derivation": null }
+      ],
+      "expected": null
+    }
+  ]
+}

@@ -354,6 +354,7 @@ public sealed class NutritionController(
     {
         BodyGoalId = target.BodyGoalId,
         Derivation = target.Derivation,
+        ActivityAdjustment = target.ActivityAdjustment ?? false,
     };
 
     private static NutritionProgressResponse? Progress(NutritionTotals totals, NutritionTargetVersionDraft? target) =>

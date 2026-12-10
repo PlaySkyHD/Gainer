@@ -108,9 +108,8 @@ void main() {
         NutritionTargetsEditor(
           current: _targets,
           hasSchedule: false,
-          hasBodyGoal: true,
           onSetUpSchedule: () {},
-          onRecalculate: () {},
+          recalculation: (run: () {}, hasBodyGoal: true),
         ),
       );
 

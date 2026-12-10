@@ -1,6 +1,7 @@
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/insights/week_review.dart';
+import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -75,7 +76,7 @@ class LocalWeekReviewSource implements WeekReviewSource {
     final projection = await _projection();
     final schedule = projection?.schedule;
     final days = await nutrition?.readDays('0001-01-01', '9999-12-31');
-    final activity = await dailyActivity.readAll();
+    final activityDays = await dailyActivity.readAll();
     return WeekReviewData(
       input: WeekReviewInput(
         weekStart: mondayOf(LocalDay.of(DateTime.now())),
@@ -91,7 +92,7 @@ class LocalWeekReviewSource implements WeekReviewSource {
         bodyGoals: await _goals(),
         cardioSessions: await _cardioSessions(),
         dailySteps: [
-          for (final day in activity)
+          for (final day in activityDays)
             if (day.steps case final steps?)
               (date: day.localDate, value: steps),
         ],
@@ -100,6 +101,10 @@ class LocalWeekReviewSource implements WeekReviewSource {
               in (await nutrition?.water.readAll() ?? const {}).entries)
             (date: key, value: value),
         ],
+        activity: ActivityHistory.from(
+          activity: activityDays,
+          days: days?.days ?? const [],
+        ),
       ),
       weightUnit: await _weightUnit(),
       cardioWeeklyTargetMinutes: await _cardioTarget(),

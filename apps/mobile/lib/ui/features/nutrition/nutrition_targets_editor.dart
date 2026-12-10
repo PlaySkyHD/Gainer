@@ -12,7 +12,25 @@ typedef NutritionTargetsInput = ({
   NutritionDayTarget? restDay,
   double? saltGrams,
   double? fiberGrams,
+  bool activityAdjustment,
 });
+
+/// Apple-Health-Freigabe, die der Aktivitätsausgleich braucht.
+class NutritionHealthAccess {
+  const NutritionHealthAccess({required this.requested, this.request});
+
+  /// Ob auf diesem Gerät die gemeinsame Health-Anfrage schon gestellt wurde.
+  final Future<bool> Function() requested;
+
+  /// Stellt die Anfrage nach einer Nutzeraktion und liefert danach
+  /// [requested]; ohne gibt es in der App keinen Weg zur Freigabe.
+  final Future<bool> Function()? request;
+}
+
+/// Bedarfsrechner am Körperziel: [run] öffnet ihn, der Editor schließt
+/// vorher. Ohne aktives Körperziel ([hasBodyGoal] false) ist die Zeile
+/// deaktiviert und erklärt warum.
+typedef NutritionTargetsRecalculation = ({VoidCallback run, bool hasBodyGoal});
 
 /// Speichert die Ziele; liefert null bei Erfolg, sonst die Fehlermeldung.
 typedef NutritionTargetsSave = Future<String?> Function(
@@ -27,8 +45,8 @@ Future<void> showNutritionTargetsEditor(
   required bool hasSchedule,
   required NutritionTargetsSave onSave,
   VoidCallback? onSetUpSchedule,
-  VoidCallback? onRecalculate,
-  bool hasBodyGoal = false,
+  NutritionTargetsRecalculation? recalculation,
+  NutritionHealthAccess? healthAccess,
 }) => showGainerSheet<void>(
   context: context,
   heightFactor: 0.92,
@@ -37,8 +55,8 @@ Future<void> showNutritionTargetsEditor(
     hasSchedule: hasSchedule,
     onSetUpSchedule: onSetUpSchedule,
     onSave: onSave,
-    onRecalculate: onRecalculate,
-    hasBodyGoal: hasBodyGoal,
+    recalculation: recalculation,
+    healthAccess: healthAccess,
   ),
 );
 
@@ -49,21 +67,21 @@ class NutritionTargetsEditor extends StatefulWidget {
     required this.hasSchedule,
     this.onSetUpSchedule,
     this.onSave,
-    this.onRecalculate,
-    this.hasBodyGoal = false,
+    this.recalculation,
+    this.healthAccess,
     super.key,
   });
 
   final NutritionTargetVersion? current;
+
+  /// Ohne Health-Freigabe lässt sich der Aktivitätsausgleich nicht
+  /// einschalten, nur ausschalten.
+  final NutritionHealthAccess? healthAccess;
   final bool hasSchedule;
   final VoidCallback? onSetUpSchedule;
 
-  /// Öffnet den Bedarfsrechner am Körperziel; der Editor schließt vorher.
   /// Ohne entfällt die Zeile „Aus Körperziel neu berechnen“.
-  final VoidCallback? onRecalculate;
-
-  /// Ohne aktives Körperziel ist die Zeile deaktiviert und erklärt warum.
-  final bool hasBodyGoal;
+  final NutritionTargetsRecalculation? recalculation;
 
   /// Speichert die Eingaben. Ohne [onSave] schließt das Sheet mit den
   /// Eingaben als Ergebnis.
@@ -89,12 +107,35 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
   );
   bool _saving = false;
   String? _saveError;
+  late bool _activityAdjustment = widget.current?.activityAdjustment ?? false;
+
+  /// Ob die Health-Anfrage gestellt wurde; null, solange es offen ist.
+  bool? _healthRequested;
+  bool _connectingHealth = false;
   late final _fiber = TextEditingController(
     text: _plain(
       widget.current?.effectiveFiberGrams ??
           NutritionTargetVersion.defaultFiberGrams,
     ),
   );
+
+  @override
+  void initState() {
+    super.initState();
+    final access = widget.healthAccess;
+    if (access == null) {
+      _healthRequested = false;
+      return;
+    }
+    access.requested().then(
+      (requested) {
+        if (mounted) setState(() => _healthRequested = requested);
+      },
+      onError: (Object _) {
+        if (mounted) setState(() => _healthRequested = false);
+      },
+    );
+  }
 
   @override
   void dispose() {
@@ -153,6 +194,7 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
       restDay: _restEnabled ? _rest.target : null,
       saltGrams: keepDefault ? null : salt,
       fiberGrams: keepFiberDefault ? null : fiber,
+      activityAdjustment: _activityAdjustment,
     );
     final onSave = widget.onSave;
     if (onSave == null) {
@@ -222,7 +264,7 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
                   key: const ValueKey('nutrition-targets-save-error'),
                   padding: const EdgeInsets.only(bottom: GainerSpacing.s),
                 ),
-              if (widget.onRecalculate case final recalculate?) ...[
+              if (widget.recalculation case final recalculate?) ...[
                 _recalculateSection(recalculate),
                 const SizedBox(height: GainerSpacing.l),
               ],
@@ -265,6 +307,8 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
                   keyPrefix: 'rest',
                 ),
               ],
+              const SizedBox(height: GainerSpacing.l),
+              _activityAdjustmentSection(),
               const SizedBox(height: GainerSpacing.l),
               GainerGroupedSection(
                 footer: 'Mindestens pro Tag, für Trainings- und Ruhetage. Die DGE empfiehlt mindestens 30 g.',
@@ -313,9 +357,66 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
     );
   }
 
+  /// Schalter „Aktivitätsausgleich“. Einschalten braucht die Health-Freigabe;
+  /// ohne sie stehen Grund und Weg zur Freigabe darunter. Ausschalten geht
+  /// immer.
+  Widget _activityAdjustmentSection() {
+    final allowed = _healthRequested ?? false;
+    final canToggle = _activityAdjustment || allowed;
+    final request = widget.healthAccess?.request;
+    return GainerGroupedSection(
+      footer:
+          'Hast du dich gestern mehr oder weniger bewegt als üblich, ändert '
+          'sich dein Ziel heute um 75 % des Unterschieds (Apple Health). '
+          'Gilt ab heute.',
+      children: [
+        GainerListRow(
+          key: const ValueKey('nutrition-targets-activity-row'),
+          title: 'Aktivitätsausgleich',
+          subtitle: canToggle || _healthRequested == null
+              ? null
+              : 'Braucht Zugriff auf Apple Health.',
+          leadingIcon: CupertinoIcons.flame_fill,
+          enabled: canToggle,
+          trailing: GainerSwitch(
+            key: const ValueKey('nutrition-targets-activity-switch'),
+            value: _activityAdjustment,
+            onChanged: canToggle
+                ? (value) => setState(() => _activityAdjustment = value)
+                : null,
+          ),
+        ),
+        if (!canToggle && _healthRequested == false && request != null)
+          GainerListRow(
+            key: const ValueKey('nutrition-targets-connect-health'),
+            title: 'Apple Health verbinden',
+            leadingIcon: CupertinoIcons.heart,
+            isAction: true,
+            enabled: !_connectingHealth,
+            onTap: () => _connectHealth(request),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _connectHealth(Future<bool> Function() request) async {
+    setState(() => _connectingHealth = true);
+    bool requested;
+    try {
+      requested = await request();
+    } on Object {
+      requested = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _connectingHealth = false;
+      _healthRequested = requested;
+    });
+  }
+
   /// Derselbe Rechner wie am Körperziel; ohne Körperziel nicht möglich.
-  Widget _recalculateSection(VoidCallback recalculate) {
-    final enabled = widget.hasBodyGoal;
+  Widget _recalculateSection(NutritionTargetsRecalculation recalculation) {
+    final enabled = recalculation.hasBodyGoal;
     return GainerGroupedSection(
       children: [
         GainerListRow(
@@ -327,7 +428,7 @@ class _NutritionTargetsEditorState extends State<NutritionTargetsEditor> {
           enabled: enabled,
           onTap: () {
             Navigator.of(context).pop();
-            recalculate();
+            recalculation.run();
           },
         ),
       ],

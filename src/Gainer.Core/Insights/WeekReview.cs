@@ -55,6 +55,12 @@ public sealed class WeekReviewInput
 
     /// <summary>Stored water per local day in ml.</summary>
     public IReadOnlyCollection<WeekReviewDayValue> Water { get; init; } = [];
+
+    /// <summary>
+    /// Active energy per local day for the activity adjustment of the kcal target; <see cref="NutritionDays"/> then
+    /// also holds the 29 days before the week for their chosen day kinds.
+    /// </summary>
+    public IReadOnlyDictionary<DateOnly, int> ActiveEnergyKcal { get; init; } = new Dictionary<DateOnly, int>();
 }
 
 public sealed record WeekReviewRecord(Guid ExerciseId, string ExerciseName, RecordKind Kind, decimal Value);
@@ -318,6 +324,8 @@ public static class WeekReviewCalculator
     /// <summary>Days of the week with totals (the last entry per date) and their kcal and protein status.</summary>
     private static List<LoggedDay> LoggedDays(WeekReviewInput input)
     {
+        ActivityAdjustmentDays activity = NutritionAverages.AdjustmentDays(
+            input.NutritionTargets, LastPerDate(input.NutritionDays), input.AutomaticDayKind, input.ActiveEnergyKcal);
         var logged = new List<LoggedDay>();
         foreach (IGrouping<DateOnly, NutritionAverageDayInput> group in input.NutritionDays
             .Where(day => InWeek(day.Date, input.WeekStart))
@@ -332,7 +340,8 @@ public static class WeekReviewCalculator
             WeekReviewTargetStatus calories = NutritionAverages.TargetOn(input.NutritionTargets, date, day.DayKind, Automatic) switch
             {
                 null => WeekReviewTargetStatus.NoTarget,
-                decimal target => Status(NutritionAverages.IsWithin(totals.Kilocalories, target)),
+                decimal target => Status(NutritionAverages.IsWithin(
+                    totals.Kilocalories, activity.On(date).ApplyToKilocalories(target))),
             };
             WeekReviewTargetStatus protein = NutritionAverages.ProteinTargetOn(input.NutritionTargets, date, day.DayKind, Automatic) switch
             {
@@ -344,6 +353,9 @@ public static class WeekReviewCalculator
 
         return logged;
     }
+
+    private static IEnumerable<NutritionAverageDayInput> LastPerDate(IEnumerable<NutritionAverageDayInput> days) =>
+        days.GroupBy(day => day.Date).Select(group => group.Last());
 
     private static WeekReviewTargetStatus Status(bool hit) => hit ? WeekReviewTargetStatus.Hit : WeekReviewTargetStatus.Missed;
 

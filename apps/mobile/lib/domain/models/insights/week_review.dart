@@ -42,6 +42,7 @@ final class WeekReviewInput {
     this.cardioSessions = const [],
     this.dailySteps = const [],
     this.water = const [],
+    this.activity = ActivityHistory.empty,
     this.dayOf = localDayOfUtc,
   });
 
@@ -74,6 +75,10 @@ final class WeekReviewInput {
   /// Gespeicherte Wassermenge je lokalem Tag in ml.
   final List<WeekReviewDayValue> water;
 
+  /// Aktive Energie und gewählte Tagesarten für den Aktivitätsausgleich im
+  /// Kalorienziel; leer ohne Tagesaktivität.
+  final ActivityHistory activity;
+
   /// Lokaler Tag eines UTC-Zeitpunkts (Training, Cardio).
   final LocalDay Function(DateTime utc) dayOf;
 
@@ -91,6 +96,7 @@ final class WeekReviewInput {
     cardioSessions: cardioSessions,
     dailySteps: dailySteps,
     water: water,
+    activity: activity,
     dayOf: dayOf,
   );
 
@@ -548,6 +554,7 @@ List<_LoggedDay> _loggedDays(WeekReviewInput input) {
             targets: input.nutritionTargets,
             manualKind: day.dayKind,
             projection: projection,
+            activity: input.activity,
           )?.target,
         ),
   ];

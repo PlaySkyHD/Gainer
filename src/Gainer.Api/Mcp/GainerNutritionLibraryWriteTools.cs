@@ -236,8 +236,13 @@ public sealed class GainerNutritionLibraryWriteTools(
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Sets a new nutrition target from a local day on (default today, at most 7 days ahead): kcal and " +
         "protein, carbohydrates and fat in grams, optionally fiber, salt and a separate rest-day target. The target " +
-        "running before ends the day before; targets that start on or after that day are replaced. Set targets only " +
-        "when the user asks for these numbers; do not invent them." + ConfirmHint)]
+        "running before ends the day before; targets that start on or after that day are replaced. activityAdjustment " +
+        "true adjusts each day's kcal target to yesterday's active energy from Apple Health (activity-adjustment-v1, " +
+        "see get_nutrition_days); without it the new target has the adjustment off, so pass the value of the running " +
+        "target from get_nutrition_targets to keep it. As in the app, a calculated target given again with the same " +
+        "values (kcal, macros, rest day, fiber, salt) stays calculated with its name, reason and derivation, and only " +
+        "the activity adjustment changes; with the same adjustment too, nothing is saved (status Unchanged) and planned " +
+        "targets stay. Set targets only when the user asks for these numbers; do not invent them." + ConfirmHint)]
     public async Task<WriteResult<NutritionTargetsResult>> SetNutritionTargets(
         RequestContext<CallToolRequestParams> request,
         [Description("kcal per day.")] decimal kcal,
@@ -253,6 +258,7 @@ public sealed class GainerNutritionLibraryWriteTools(
         [Description("Rest-day fat in g.")] decimal? restFat = null,
         [Description("Name of the phase, e.g. „Diät Frühjahr“.")] string? name = null,
         [Description("Goal of the phase: Custom, Cut, Maintenance or Bulk.")] NutritionGoalCategory category = NutritionGoalCategory.Custom,
+        [Description("Activity adjustment of the kcal target from yesterday's active energy; default off.")] bool? activityAdjustment = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
@@ -263,21 +269,33 @@ public sealed class GainerNutritionLibraryWriteTools(
             fiber,
             salt,
             string.IsNullOrWhiteSpace(name) ? "Ziel" : name.Trim(),
-            category);
+            category,
+            activityAdjustment ?? false);
         NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
+        NutritionTargetVersionDraft? running = NutritionTargetWrites.VersionOn(schedule, target.From);
+        NutritionTargetVersionDraft? kept = NutritionTargetWrites.KeptCalculated(running, NewVersion(target));
+        if (NutritionTargetWrites.Unchanged(running, kept))
+        {
+            // Before RequireReplaceable: nothing is written, so a planned target from tomorrow must not block it.
+            return new WriteResult<NutritionTargetsResult>(WriteStatus.Unchanged,
+                "Das berechnete Ziel gilt schon mit diesen Werten und diesem Aktivitätsausgleich.",
+                Result: Targets(schedule!));
+        }
+
         NutritionTargetWrites.RequireReplaceable(
             schedule, target.From, timeProvider.GetUtcNow().UtcDateTime, NutritionTargetWrites.LaterStartAdvice);
+        bool keepsCalculated = kept is not null;
         if (confirmations.Check<NutritionTargetsResult>(
             request,
             UserId(),
             string.Join('|', schedule?.Version, target),
-            TargetQuestion(target, schedule, McpDates.Today(timeProvider)),
+            TargetQuestion(target, schedule, McpDates.Today(timeProvider), running, keepsCalculated),
             confirmationToken) is { } pending)
         {
             return pending;
         }
 
-        return await McpWrites.RunAsync(() => writer.WriteAsync(async (session, token) =>
+        return await McpWrites.RunAsync(() => writer.WriteAsync(TargetProtocol(target, keepsCalculated), async (session, token) =>
         {
             NutritionTargetScheduleSnapshot? current = await smartNutrition.GetNutritionTargetScheduleAsync(token);
             if (current?.Version != schedule?.Version)
@@ -285,7 +303,11 @@ public sealed class GainerNutritionLibraryWriteTools(
                 throw new McpException("The targets changed since the confirmation; call again without the token.");
             }
 
-            NutritionTargetsResult saved = await SaveTargetAsync(session, current, NewVersion(target), token);
+            NutritionTargetVersionDraft requested = NewVersion(target);
+            NutritionTargetVersionDraft version =
+                NutritionTargetWrites.KeptCalculated(NutritionTargetWrites.VersionOn(current, target.From), requested) ??
+                requested;
+            NutritionTargetsResult saved = await SaveTargetAsync(session, current, version, token);
             return new WriteResult<NutritionTargetsResult>(
                 WriteStatus.Done, $"Ernährungsziel ab {McpWrites.Date(target.From)} gesetzt.", Result: saved);
         }, cancellationToken));
@@ -294,7 +316,8 @@ public sealed class GainerNutritionLibraryWriteTools(
     [McpServerTool(Name = "apply_calculated_nutrition_targets", Title = "Berechnetes Kalorienziel übernehmen",
         ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Calculates the targets again like preview_nutrition_targets (same arguments) and saves them from " +
-        "today on as a calculated target phase with reason, body goal and derivation: the running target ends " +
+        "today on as a calculated target phase with reason, body goal, derivation and the activity adjustment setting " +
+        "of today's target: the running target ends " +
         "yesterday, a target of today and planned later ones are replaced; a planned target from tomorrow that has " +
         "already begun for the server blocks it until that day. Only when the user explicitly asks to " +
         "calculate or recalculate their calorie target: call preview_nutrition_targets first and show its result. " +
@@ -328,8 +351,11 @@ public sealed class GainerNutritionLibraryWriteTools(
             return pending;
         }
 
-        // Older apps do not know the derivation of a calculated target and would drop it.
-        return await McpWrites.RunAsync(() => writer.WriteAsync(SyncResourceProtocol.ProtocolEight, async (session, token) =>
+        // Older apps do not know the derivation of a calculated target and would drop it, nor a kept adjustment.
+        int minimumProtocol = NutritionTargetWrites.ActivityAdjustmentOn(schedule, plan.Today)
+            ? SyncResourceProtocol.ProtocolSixteen
+            : SyncResourceProtocol.ProtocolEight;
+        return await McpWrites.RunAsync(() => writer.WriteAsync(minimumProtocol, async (session, token) =>
         {
             NutritionTargetScheduleSnapshot? current = await smartNutrition.GetNutritionTargetScheduleAsync(token);
             CalculatedTargetPlan latest = await planner.PlanAsync(arguments, token);
@@ -338,8 +364,11 @@ public sealed class GainerNutritionLibraryWriteTools(
                 throw new McpException(TrainingWrites.ChangedSinceConfirmation);
             }
 
-            NutritionTargetsResult saved = await SaveTargetAsync(
-                session, current, NutritionTargetWrites.CalculatedVersion(latest), token);
+            NutritionTargetVersionDraft calculated = NutritionTargetWrites.CalculatedVersion(latest);
+            NutritionTargetsResult saved = await SaveTargetAsync(session, current, calculated with
+            {
+                ActivityAdjustment = NutritionTargetWrites.ActivityAdjustmentOn(current, latest.Today),
+            }, token);
             return new WriteResult<NutritionTargetsResult>(WriteStatus.Done,
                 $"Berechnetes Kalorienziel ab heute übernommen: {NutritionTargetWrites.TargetText(latest)}.",
                 Result: saved);
@@ -357,9 +386,11 @@ public sealed class GainerNutritionLibraryWriteTools(
             current?.Version ?? 0,
             NutritionTargetScheduleDraft.Create(NutritionTargetPlacement.Place(current?.Versions ?? [], version)),
             cancellationToken);
-        return new NutritionTargetsResult(
-            saved.Versions.OrderBy(item => item.EffectiveFrom).Select(GainerNutritionTools.Target).ToList());
+        return Targets(saved);
     }
+
+    private static NutritionTargetsResult Targets(NutritionTargetScheduleSnapshot schedule) =>
+        new(schedule.Versions.OrderBy(item => item.EffectiveFrom).Select(GainerNutritionTools.Target).ToList());
 
     /// <summary>The first day of a new target: today up to 7 days ahead, default today.</summary>
     private DateOnly TargetStart(DateOnly? effectiveFrom)
@@ -380,14 +411,41 @@ public sealed class GainerNutritionLibraryWriteTools(
             _ => throw new McpException("Give all four rest-day values or none."),
         };
 
-    private static string TargetQuestion(TargetRequest target, NutritionTargetScheduleSnapshot? schedule, DateOnly today)
+    /// <summary>
+    /// Older apps would show and save the target without an adjustment the user switches on, and drop the derivation
+    /// of a calculated target that stays.
+    /// </summary>
+    private static int TargetProtocol(TargetRequest target, bool keepsCalculated) =>
+        (target.ActivityAdjustment, keepsCalculated) switch
+        {
+            (true, _) => SyncResourceProtocol.ProtocolSixteen,
+            (false, true) => SyncResourceProtocol.ProtocolEight,
+            _ => SyncResourceProtocol.ProtocolSix,
+        };
+
+    private static string TargetQuestion(
+        TargetRequest target,
+        NutritionTargetScheduleSnapshot? schedule,
+        DateOnly today,
+        NutritionTargetVersionDraft? running,
+        bool keepsCalculated)
     {
         string restText = target.Rest is { } rest ? $"; Ruhetag {MacroText(rest)}" : string.Empty;
+        string keptText = keepsCalculated ? " Das berechnete Ziel bleibt berechnet." : string.Empty;
         string replaced = NutritionTargetWrites.ReplacedText(
             schedule, target.From, today, "Das bisherige Ziel endet am Vortag.");
         return $"Ernährungsziel ab {McpWrites.Date(target.From)}: {MacroText(target.Macros)}{restText}." +
-            $"{replaced} Übernehmen?";
+            $"{ActivityText(target.ActivityAdjustment, running?.ActivityAdjustment ?? false)}{keptText}{replaced} " +
+            "Übernehmen?";
     }
+
+    /// <summary>Names the switch when it is on or when the new target turns off a running adjustment.</summary>
+    private static string ActivityText(bool requested, bool running) => (requested, running) switch
+    {
+        (true, _) => " Aktivitätsausgleich an.",
+        (false, true) => " Aktivitätsausgleich aus.",
+        _ => string.Empty,
+    };
 
     private static string MacroText(NutritionMacroTargets macros) =>
         $"{McpWrites.Number(macros.Kilocalories)} kcal, Eiweiß {McpWrites.Number(macros.ProteinGrams)} g, " +
@@ -398,7 +456,11 @@ public sealed class GainerNutritionLibraryWriteTools(
         NutritionTargetVersionDraft version = NutritionTargetVersionDraft.CreateInGrams(
             new NutritionTargetPhase(Guid.NewGuid(), target.Name, target.Category, target.From),
             target.Macros,
-            new NutritionTargetOptions(SaltGrams: target.Salt, FiberGrams: target.Fiber));
+            new NutritionTargetOptions(SaltGrams: target.Salt, FiberGrams: target.Fiber))
+            with
+        {
+            ActivityAdjustment = target.ActivityAdjustment,
+        };
         return target.Rest is { } rest
             ? version with { RestDay = NutritionRestDayTargetDraft.Create(NutritionTargetInputMode.Grams, rest) }
             : version;
@@ -412,7 +474,8 @@ public sealed class GainerNutritionLibraryWriteTools(
         decimal? Fiber,
         decimal? Salt,
         string Name,
-        NutritionGoalCategory Category);
+        NutritionGoalCategory Category,
+        bool ActivityAdjustment);
 
     private async Task<IReadOnlyList<FoodAmount>?> ComponentsAsync(
         IReadOnlyList<SavedMealComponentInput>? components,

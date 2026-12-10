@@ -13,7 +13,30 @@ public sealed record NutritionAverageTargetInput(
     decimal Kilocalories,
     decimal? RestDayKilocalories,
     decimal? ProteinGrams = null,
-    decimal? RestDayProteinGrams = null);
+    decimal? RestDayProteinGrams = null)
+{
+    /// <summary>Whether the version adds the activity adjustment to its kcal target.</summary>
+    public bool ActivityAdjustment { get; init; }
+}
+
+/// <summary>Maps stored target versions to the inputs of the averages and the week review.</summary>
+public static class NutritionAverageTargets
+{
+    public static NutritionAverageTargetInput Of(NutritionTargetVersionDraft version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return new NutritionAverageTargetInput(
+            version.EffectiveFrom,
+            version.EffectiveUntil,
+            version.Kilocalories,
+            version.RestDay?.Kilocalories,
+            version.ProteinGrams,
+            version.RestDay?.ProteinGrams)
+        {
+            ActivityAdjustment = version.ActivityAdjustment ?? false,
+        };
+    }
+}
 
 /// <summary>One calendar day of the window; the target is set only for logged days.</summary>
 public sealed record NutritionAverageDay(DateOnly Date, decimal? Kilocalories, decimal? TargetKilocalories, bool WithinTarget);
@@ -38,7 +61,9 @@ public sealed record NutritionAveragesSnapshot(
 /// <summary>
 /// Port of the app's nutrition averages (<c>NutritionAverages.compute</c> in nutrition_averages.dart); the rules are in
 /// contracts/fixtures/nutrition-averages.json. The target of a day follows <see cref="DayTarget"/>: a day without a
-/// chosen day kind takes the automatic kind of the training schedule projection.
+/// chosen day kind takes the automatic kind of the training schedule projection. A version with the activity
+/// adjustment adds it from <c>activeEnergyKcal</c>; <c>days</c> then also holds the 29 days before the window for their
+/// chosen day kinds.
 /// </summary>
 public static class NutritionAverages
 {
@@ -47,13 +72,15 @@ public static class NutritionAverages
         IReadOnlyCollection<NutritionAverageTargetInput> targets,
         DateOnly today,
         int windowDays,
-        Func<DateOnly, NutritionDayKind> automaticDayKind)
+        Func<DateOnly, NutritionDayKind> automaticDayKind,
+        IReadOnlyDictionary<DateOnly, int>? activeEnergyKcal = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(windowDays, 1);
         ArgumentNullException.ThrowIfNull(automaticDayKind);
         Dictionary<DateOnly, NutritionAverageDayInput> byDate = days
             .GroupBy(day => day.Date)
             .ToDictionary(group => group.Key, group => group.Last());
+        ActivityAdjustmentDays activity = AdjustmentDays(targets, byDate.Values, automaticDayKind, activeEnergyKcal);
         bool includesToday = byDate.GetValueOrDefault(today)?.Totals is not null;
         DateOnly through = includesToday ? today : today.AddDays(-1);
         DateOnly from = through.AddDays(1 - windowDays);
@@ -71,7 +98,9 @@ public static class NutritionAverages
             }
 
             logged.Add(totals);
-            decimal? target = TargetOn(targets, date, day.DayKind, () => automaticDayKind(date));
+            decimal? target = TargetOn(targets, date, day.DayKind, () => automaticDayKind(date)) is { } baseTarget
+                ? activity.On(date).ApplyToKilocalories(baseTarget)
+                : null;
             if (target is { } value) targetsOfLoggedDays.Add(value);
             window.Add(new NutritionAverageDay(date, totals.Kilocalories, target, IsWithin(totals.Kilocalories, target)));
         }
@@ -121,6 +150,31 @@ public static class NutritionAverages
             ? version.RestDayProteinGrams
             : version.ProteinGrams;
         return protein is > 0 ? protein : null;
+    }
+
+    /// <summary>
+    /// The activity adjustment of <paramref name="targets"/> with the chosen day kinds of <paramref name="days"/>; without
+    /// <paramref name="activeEnergyKcal"/> every switched-on version finds no data.
+    /// </summary>
+    public static ActivityAdjustmentDays AdjustmentDays(
+        IReadOnlyCollection<NutritionAverageTargetInput> targets,
+        IEnumerable<NutritionAverageDayInput> days,
+        Func<DateOnly, NutritionDayKind> automaticDayKind,
+        IReadOnlyDictionary<DateOnly, int>? activeEnergyKcal)
+    {
+        ArgumentNullException.ThrowIfNull(days);
+        Dictionary<DateOnly, NutritionDayKind> chosen = [];
+        foreach (NutritionAverageDayInput day in days)
+        {
+            if (day.DayKind is { } kind) chosen[day.Date] = kind;
+        }
+        return new ActivityAdjustmentDays(
+            date => VersionOn(targets, date) is { } version
+                ? new ActivityAdjustmentVersion(version.ActivityAdjustment, version.RestDayKilocalories is not null)
+                : null,
+            chosen,
+            automaticDayKind,
+            activeEnergyKcal ?? new Dictionary<DateOnly, int>());
     }
 
     private static NutritionAverageTargetInput? VersionOn(IEnumerable<NutritionAverageTargetInput> targets, DateOnly date) =>

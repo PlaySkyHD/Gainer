@@ -751,6 +751,9 @@ class SyncPayloadCodec {
             'bodyGoalId': version['bodyGoalId'],
           if (version['derivation'] != null)
             'derivation': version['derivation'],
+          // Immer senden: Ohne Feld behält der Server den gespeicherten Wert
+          // (für ältere Apps), ausschalten muss also ausdrücklich false sein.
+          'activityAdjustment': version['activityAdjustment'] == true,
           // Nur senden, wenn gesetzt; ältere Server kennen Ruhetag-Ziele nicht.
           if (version['restDay'] case final Map<String, dynamic> rest)
             'restDay': {

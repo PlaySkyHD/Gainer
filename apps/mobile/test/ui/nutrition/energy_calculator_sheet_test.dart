@@ -239,6 +239,7 @@ void _size(WidgetTester tester, {double height = 844}) {
 const _hint = RecalculationHint(
   reason: RecalculationReason.age,
   targetVersionId: 'aktuelle-zielphase',
+  phaseVersionId: 'aktuelle-zielphase',
   previousKcal: 2788,
   ageDays: 30,
   goalKey: 'koerperziel',

@@ -13,7 +13,7 @@ namespace Gainer.Core.Sync;
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
 /// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c>,
-/// <c>UnitEnergyVersion</c> and <c>CurrentVersion</c>.
+/// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -101,8 +101,15 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolFifteen = 15;
 
+    /// <summary>
+    /// The activity adjustment switch of a nutrition target version (#819). No resource type needs it: older apps omit
+    /// the field and the server keeps the stored value. Connector writes that switch it on need an active writer on
+    /// this version, so no older device writes the schedule without showing it.
+    /// </summary>
+    public const int ProtocolSixteen = 16;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolFifteen;
+    public const int CurrentVersion = ProtocolSixteen;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {

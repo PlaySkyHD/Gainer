@@ -746,7 +746,7 @@ Mit `bodyFatPercent` MUST die Vorschau `leanMass` liefern: Körperfett, fettfrei
 
 ### Requirement: Tagesaktivität in den Check-ins über MCP
 
-`list_check_ins` MUST je lokalem Tag eine Zeile liefern, wenn es einen Check-in oder Tagesaktivität aus Apple Health gibt: Gewicht (ohne Check-in null), Werte des Check-ins, Schritte (der höhere Wert beider Quellen) und aktive Energie. Tage ohne beides fehlen; null heißt keine Daten, nie 0. Aktive Energie MUST NOT in Kalorienziele einfließen.
+`list_check_ins` MUST je lokalem Tag eine Zeile liefern, wenn es einen Check-in oder Tagesaktivität aus Apple Health gibt: Gewicht (ohne Check-in null), Werte des Check-ins, Schritte (der höhere Wert beider Quellen) und aktive Energie. Tage ohne beides fehlen; null heißt keine Daten, nie 0. Aktive Energie MUST nur über den eingeschalteten Aktivitätsausgleich in Tagesziele einfließen, nie in den Rechner.
 
 #### Scenario: Tag ohne Gewicht
 - **GIVEN** Nutzer A hat für gestern 9.200 Schritte und 480 kcal aktive Energie aus Apple Health, aber keinen Check-in; Nutzer B hat eigene Tage
@@ -1015,12 +1015,17 @@ Der MCP-Server SHALL das Lese-Tool `get_caffeine_timeline` mit `from`/`through` 
 
 ### Requirement: Cardio-Blöcke in get_workout
 
-`get_workout` SHALL die Cardio-Blöcke eines Trainings mit „erledigt“ und Grund (`manual` oder `cardioSession`) liefern, nach derselben Regel wie die App. Es gibt kein Tool zum Abhaken.
+`get_workout` SHALL die Cardio-Blöcke eines Trainings mit „erledigt“ und Grund (`manual` oder `cardioSession`) liefern, nach derselben Regel wie die App. Abhaken und Zurücknehmen gehen über `update_workout` und beim Eintragen über `log_workout` (Anforderung „Cardio-Blöcke über MCP abhaken“).
 
 #### Scenario: Erledigt im Training
 - **GIVEN** ein Training von Nutzer A mit einem Crosstrainer-Block und am selben Tag eine Crosstrainer-Einheit von Nutzer A, Nutzer B hat am selben Tag eine Rad-Einheit
 - **WHEN** die verbundene App `get_workout` aufruft
 - **THEN** ist der Block erledigt mit Grund `cardioSession`
+
+#### Scenario: Block per MCP abhaken
+- **GIVEN** ein beendetes Training von Nutzer A mit einem offenen Rudergerät-Block ohne Rudergerät-Einheit am Tag
+- **WHEN** die verbundene App `update_workout` mit `cardioBlocks` `[{ cardioBlockId, completed: true }]` aufruft und der Nutzer bestätigt
+- **THEN** liefert `get_workout` den Block erledigt mit Grund `manual`
 
 ### Requirement: Feedback über MCP
 
@@ -1245,3 +1250,95 @@ Mit Schreibrecht SHALL `send_cardio_session_to_strava` in dieser Reihenfolge pr�
 - **GIVEN** Nutzer B hat Strava nicht verbunden
 - **WHEN** die verbundene App von Nutzer B `get_cardio_session` für eine eigene Einheit aufruft
 - **THEN** ist `strava` null
+
+### Requirement: Aktivitätsausgleich in den Ernährungs-Tools
+
+`get_nutrition_days` MUST in `AppliedTarget` kcal und Kohlenhydrate einschließlich Aktivitätsausgleich liefern und bei eingeschaltetem Ausgleich `AppliedTarget.ActivityAdjustment` mit Status, Ausgleich, Bezugstag, aktiver Energie, Mittel, Anzahl der Tage, Anrechnung in Prozent und `limited`; bei `off` fehlt es. `get_nutrition_averages` und `get_week_review` MUST das Tagesziel mit Ausgleich nutzen, `get_nutrition_targets` MUST `activityAdjustment` je Version liefern.
+
+#### Scenario: Ziel mit Ausgleich
+- **GIVEN** Nutzer A hat den Ausgleich an, Ruhetag-Ziel 2.730 kcal mit 350 g Kohlenhydraten, gestern 1.150 kcal aktive Energie und ein Mittel von 630 kcal aus 12 Ruhetagen; Nutzer B hat andere Tage
+- **WHEN** die verbundene App von Nutzer A `get_nutrition_days` für heute aufruft
+- **THEN** nennt `AppliedTarget` 3.120 kcal und 447 g Kohlenhydrate und `ActivityAdjustment` den Status Applied, +390 kcal, gestern als Bezugstag, 1.150 kcal, 630 kcal aus 12 Tagen und 75 %, wie die Tageskarte der App, ohne Daten von B
+
+#### Scenario: Ausgleich aus
+- **GIVEN** der Ausgleich der gültigen Version ist aus
+- **WHEN** die verbundene App `get_nutrition_days` aufruft
+- **THEN** fehlt `ActivityAdjustment`, und `AppliedTarget` ist das Ziel der Tagesart
+
+#### Scenario: Zielversionen lesen
+- **WHEN** die verbundene App `get_nutrition_targets` aufruft
+- **THEN** enthält jede Version `activityAdjustment` (true oder false)
+
+### Requirement: Aktivitätsausgleich über MCP setzen
+
+`set_nutrition_targets` MUST `activityAdjustment` optional annehmen; ohne Angabe ist der Ausgleich der neuen Version aus. Mit eingeschaltetem Ausgleich MUST das Tool ein Schreibgerät auf dem Sync-Protokoll verlangen, das den Ausgleich kennt (heute 16), sonst mit dem Hinweis ablehnen, die App zu aktualisieren. `apply_calculated_nutrition_targets` MUST die Einstellung der heute gültigen Version übernehmen.
+
+#### Scenario: Einschalten über MCP
+- **GIVEN** das Schreibgerät von Nutzer A ist mit dem aktuellen Protokoll registriert
+- **WHEN** die verbundene App `set_nutrition_targets` mit `activityAdjustment: true` und nach Zustimmung mit dem Bestätigungstoken aufruft
+- **THEN** legt sie eine Version ab heute mit Ausgleich an, und `get_nutrition_targets` liefert sie mit `activityAdjustment` true
+
+#### Scenario: Älteres Schreibgerät
+- **GIVEN** das Schreibgerät von Nutzer A ist mit dem Protokoll davor registriert
+- **WHEN** die verbundene App `set_nutrition_targets` mit `activityAdjustment: true` und Bestätigungstoken aufruft
+- **THEN** meldet das Tool, dass die App aktualisiert werden muss, und speichert kein Ziel; ohne `activityAdjustment` speichert es das Ziel mit Ausgleich aus
+
+### Requirement: Nur den Aktivitätsausgleich über MCP ändern
+
+Gibt `set_nutrition_targets` dieselben Werte (kcal, Makros, Ruhetag, Ballaststoffe, Salz) wie ein an diesem Tag gültiges berechnetes Ziel an, MUST das Ziel wie im Ziel-Editor der App berechnet bleiben, und nur der Schalter ändert sich. Die Bestätigung MUST nennen, wenn der Ausgleich der laufenden Version dadurch ausgeht. Gleicht auch der Schalter, MUST das Tool nichts speichern und `Unchanged` melden.
+
+#### Scenario: Nur den Schalter eines berechneten Ziels ändern
+- **GIVEN** Nutzer A hat ab heute ein berechnetes Ziel mit Ausgleich an
+- **WHEN** die verbundene App `set_nutrition_targets` mit denselben Werten ohne `activityAdjustment` aufruft
+- **THEN** nennt die Bestätigung „Aktivitätsausgleich aus.“ und „Das berechnete Ziel bleibt berechnet.“, und nach Zustimmung gilt ab heute das berechnete Ziel mit Herleitung und Körperziel, aber ohne Ausgleich; mit einem geänderten Wert wird es ein manuelles Ziel
+
+#### Scenario: Schalter und Werte unverändert
+- **GIVEN** Nutzer A hat seit 20 Tagen ein berechnetes Ziel und hat heute über `set_nutrition_targets` mit denselben Werten den Ausgleich eingeschaltet
+- **WHEN** die verbundene App denselben Aufruf wiederholt
+- **THEN** meldet das Tool `Unchanged` ohne neue Version, `recalculationHint` nennt weiter 20 Tage ab dem ersten Tag der Berechnung, und das Ziel von Nutzer B bleibt unverändert
+
+### Requirement: Dehnen & Mobilität über MCP schreiben
+
+`log_workout` und `update_workout` SHALL mit dem Argument `mobilityEntries` den Block „Dehnen & Mobilität“ eines beendeten Trainings nach den Regeln der App schreiben: höchstens 50 Einträge aus dem Mobilitätskatalog in Reihenfolge, Dauer 5 bis 1800 s, „je Seite“ aus dem Katalog. Bei `update_workout` MUST eine Liste alle Einträge ersetzen, eine leere Liste sie entfernen und ein fehlendes Argument sie behalten; ein Eintrag mit `mobilityEntryId` behält seine ID.
+
+#### Scenario: Eintragen
+- **GIVEN** im Mobilitätskatalog eine Dehnung mit „je Seite“ und eine Mobilitätsübung ohne
+- **WHEN** die verbundene App von Nutzer A `log_workout` mit `mobilityEntries` erst 60 s für die Dehnung, dann 30 s für die Mobilitätsübung aufruft
+- **THEN** zeigt das Ergebnis wie `get_workout` beide Einträge in dieser Reihenfolge mit Name, Dauer und „je Seite“ bei der Dehnung sowie die Gesamtdauer 150 s
+- **AND** die Trainings von Nutzer B bleiben unverändert
+
+#### Scenario: Ersetzen und leeren
+- **GIVEN** ein beendetes Training von Nutzer A mit zwei Mobilitätseinträgen
+- **WHEN** die verbundene App `update_workout` nur mit einem neuen Titel aufruft und der Nutzer bestätigt
+- **THEN** behält das Training beide Einträge mit ihren IDs
+- **AND** mit `mobilityEntries` `[]` nennt die Bestätigungsfrage die entfernten Einträge, und nach Bestätigung hat das Training keine Mobilitätseinträge mehr
+
+#### Scenario: Unbekannte Katalog-ID oder zu viele Einträge
+- **GIVEN** ein beendetes Training von Nutzer A
+- **WHEN** die verbundene App `update_workout` mit einer Katalog-ID aufruft, die es im Mobilitätskatalog nicht gibt, oder mit 51 Einträgen
+- **THEN** meldet das Tool einen Fehler, der die unbekannte ID beziehungsweise die Grenze von 50 nennt, und ändert nichts
+
+### Requirement: Cardio-Blöcke über MCP abhaken
+
+`log_workout` mit Plan SHALL dessen Cardio-Blöcke mit neuen IDs übernehmen wie ein in der App aus dem Plan gestartetes Training und die in `completedCardioBlockIds` genannten Plan-Blöcke abhaken. `update_workout` SHALL mit `cardioBlocks` den Haken genannter Blöcke von Hand setzen oder zurücknehmen; andere bleiben. Ein durch eine Cardio-Einheit erledigter Block MUST erledigt bleiben. Blöcke anlegen oder entfernen geht nur über den Plan.
+
+#### Scenario: Mit Plan eintragen und abhaken
+- **GIVEN** Nutzer A hat den Plan „Push“ mit dem Block „Crosstrainer · 5 min vorher“ und am Tag keine Crosstrainer-Einheit
+- **WHEN** die verbundene App `log_workout` mit „Push“ und der Block-ID aus `get_training_plan` in `completedCardioBlockIds` aufruft
+- **THEN** hat das Training den Block mit neuer ID, erledigt mit Grund `manual`
+- **AND** ohne `completedCardioBlockIds` ist der Block offen, mit einer Crosstrainer-Einheit von Nutzer A am Tag erledigt mit Grund `cardioSession`
+
+#### Scenario: Haken zurücknehmen
+- **GIVEN** ein beendetes Training von Nutzer A mit einem von Hand abgehakten Block
+- **WHEN** die verbundene App `update_workout` mit `cardioBlocks` `[{ cardioBlockId, completed: false }]` aufruft
+- **THEN** nennt die Bestätigungsfrage Sportart und Zieldauer des Blocks, und nach Bestätigung ist der Block offen
+
+#### Scenario: Durch eine Cardio-Einheit erledigt
+- **GIVEN** ein Training von Nutzer A mit einem Crosstrainer-Block und eine Crosstrainer-Einheit von Nutzer A am selben Tag
+- **WHEN** die verbundene App `update_workout` mit `completed: false` für diesen Block aufruft
+- **THEN** meldet das Tool, dass der Block durch die Cardio-Einheit vom Tag des Trainings erledigt ist, und ändert nichts
+
+#### Scenario: Ungültige Block-IDs und fremde Trainings
+- **GIVEN** Nutzer A mit einem Training und dem Plan „Push“, Nutzer B mit einem Training mit Cardio-Block
+- **WHEN** die verbundene App von Nutzer A `update_workout` mit einer Block-ID aufruft, die das Training nicht hat, `log_workout` mit `completedCardioBlockIds` ohne Plan oder mit einer ID, die nicht zu „Push“ gehört, oder `update_workout` für das Training von Nutzer B
+- **THEN** meldet das Tool jeweils einen Fehler und ändert nichts, und das Training von Nutzer B bleibt unverändert
