@@ -2176,6 +2176,14 @@ refine-issue (Absatz zu apple-design) und `specialist-routing.md` SHALL bei den 
 - **WHEN** der Agent nachliest, auf welche Gainer-Konventionen er die Grundsätze anwendet
 - **THEN** nennen refine-issue und `specialist-routing.md` die Spec `app-design` und verweisen auf die Regel in apple-design
 
+### Requirement: Pfad überladener Symbole in der Apple-Entwicklerdoku
+Liefert die JSON-Quelle der Apple-Entwicklerdoku für einen Symbolpfad HTTP 404, SHALL das Refinement die JSON der Elternseite lesen und den Pfad aus deren `references[].url` übernehmen, statt Pfade zu raten, weil überladene Symbole ein Suffix im Pfad tragen. `refinement-readiness.md` SHALL diesen Weg mit einem Beispielpfad samt Suffix nennen.
+
+#### Scenario: Überladene Methode ohne Suffix liefert 404
+- **GIVEN** das Refinement belegt das Verhalten von `HKHealthStore.delete(_:withCompletion:)` und `https://developer.apple.com/tutorials/data/documentation/healthkit/hkhealthstore/delete(_:withcompletion:).json` liefert HTTP 404
+- **WHEN** es den gültigen Pfad sucht
+- **THEN** liest es `healthkit/hkhealthstore.json`, übernimmt aus `references[].url` den Pfad mit Suffix, etwa `healthkit/hkhealthstore/delete(_:withcompletion:)-17hzm`, und liest dessen JSON-Quelle
+
 ### Requirement: MCP-Parität als Regel mit Prüfung
 `backend.instructions.md` (Abschnitt „MCP-Connector“) SHALL Parität von der App zum MCP-Server festlegen: Angezeigtes liefert ein Lese-Tool, Anlegen, Ändern und Löschen ein Schreib-Tool, auch für bestehende Eingaben. Ausnahmen SHALL nur dort nummeriert mit Grund stehen; Mobile- und Review-Regeln SHALL darauf verweisen. `ConnectorFlowTests.Parity` SHALL jedem `ResourceKind` Schreib-Tools, eine Ausnahme oder eine bekannte Lücke mit Issue-URL zuordnen.
 
