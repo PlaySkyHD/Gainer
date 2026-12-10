@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_body_composition_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
@@ -59,6 +60,7 @@ void main() {
     platform = FakeHealthPlatform();
     coordinator = CheckInHealthCoordinator(
       platform: platform,
+      authorization: HealthAuthorization(platform: platform),
       accountId: _account,
       clock: () => now,
     );
@@ -112,7 +114,7 @@ void main() {
       expect(second.bodyFatPercent, 23.4);
       expect(second.leanBodyMassKg, isNull);
       expect(second.leanBodyMassValues, isEmpty);
-      expect(platform.checkInAuthorizations, 0);
+      expect(platform.healthAuthorizationRequests, 0);
       expect(
         platform.bodyCompositionReads.single.from,
         DateTime(2026, 11, 30).toUtc(),

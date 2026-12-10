@@ -107,8 +107,12 @@ class PigeonNativeFeaturesPlatform
   Future<bool> isAvailable() => _api.isHealthDataAvailable();
 
   @override
-  Future<PlatformAuthorizationRequestResult>
-  requestBodyMassReadAuthorization() => _api.requestBodyMassReadAuthorization();
+  Future<bool> healthAuthorizationPending() =>
+      _api.healthAuthorizationPending();
+
+  @override
+  Future<void> requestHealthAuthorization() =>
+      _api.requestHealthAuthorization();
 
   @override
   Future<List<BodyCompositionSample>> readBodyFatPercentSamples({
@@ -172,10 +176,6 @@ class PigeonNativeFeaturesPlatform
         )
         .toList(growable: false);
   }
-
-  @override
-  Future<PlatformAuthorizationRequestResult> requestCheckInAuthorization() =>
-      _api.requestCheckInAuthorization();
 
   @override
   Future<int?> readStepCount({
@@ -271,10 +271,6 @@ class PigeonNativeFeaturesPlatform
         PlatformHealthWriteStatus.notAuthorized =>
           HealthWriteStatus.notAuthorized,
       };
-
-  @override
-  Future<PlatformAuthorizationRequestResult>
-  requestWorkoutWriteAuthorization() => _api.requestWorkoutWriteAuthorization();
 
   @override
   Future<WorkoutExportReceipt> exportCompletedWorkout(
@@ -499,10 +495,6 @@ class PigeonNativeFeaturesPlatform
   }
 
   @override
-  Future<void> requestWriteAuthorization() =>
-      _api.requestCardioWriteAuthorization();
-
-  @override
   Future<HealthWorkoutWriteAccess> workoutWriteAccess() async =>
       switch (await _api.workoutWriteAccess()) {
         PlatformWorkoutWriteAccess.notDetermined =>
@@ -511,11 +503,6 @@ class PigeonNativeFeaturesPlatform
         PlatformWorkoutWriteAccess.authorized =>
           HealthWorkoutWriteAccess.authorized,
       };
-
-  /// Derselbe Dialog wie beim Cardio-Export: Er deckt auch Krafttraining ab.
-  @override
-  Future<void> requestWorkoutSyncAuthorization() =>
-      _api.requestCardioWriteAuthorization();
 
   @override
   Future<bool> workoutSyncAuthorizationPending() =>

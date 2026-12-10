@@ -8,6 +8,7 @@ import '../../models/local/local_aggregate.dart';
 import '../../services/platform/platform_ports.dart';
 import '../cardio/cardio_repository.dart';
 import '../sync/local_sync_store.dart';
+import 'health_authorization.dart';
 
 /// Stand des Apple-Health-Exports einer Cardio-Einheit.
 class CardioExportState {
@@ -45,12 +46,16 @@ class CardioHealthExporter {
     required this.store,
     required this.repository,
     required this.platform,
+    required this.authorization,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final LocalSyncStore store;
   final CardioRepository repository;
   final CardioHealthPlatform platform;
+
+  /// Die gemeinsame Health-Anfrage vor einem Export von Hand.
+  final HealthAuthorization authorization;
   final DateTime Function() _clock;
   final ValueNotifier<int> _revision = ValueNotifier(0);
   final Map<String, Future<WorkoutExportReceipt>> _running = {};
@@ -204,8 +209,9 @@ class CardioHealthExporter {
   /// Schreibt die Einheit nach Apple Health. Die Version ist die Server-
   /// Version, solange die Einheit synchronisiert ist, sonst die lokale
   /// optimistische Version; nach einer Inhaltsänderung mindestens eine über
-  /// der zuletzt exportierten. Mit [requestAuthorization] `false` (automatisches
-  /// Sichern) zeigt der Export keinen Dialog. Läuft für die Einheit schon ein
+  /// der zuletzt exportierten. Mit [requestAuthorization] `true` (von Hand)
+  /// stellt er vorher die gemeinsame Health-Anfrage, falls sie noch etwas
+  /// fragen würde; mit `false` (automatisches Sichern) zeigt er keinen Dialog. Läuft für die Einheit schon ein
   /// Export, liefert dies dessen Ergebnis statt eines zweiten.
   Future<WorkoutExportReceipt> export(
     String sessionId, {
@@ -253,7 +259,7 @@ class CardioHealthExporter {
       await store.readSyncMetadata(ledgerKey(sessionId)),
     );
     try {
-      if (requestAuthorization) await platform.requestWriteAuthorization();
+      if (requestAuthorization) await authorization.request();
       final receipt = await platform.exportCardioSession(
         CardioHealthExport(
           accountId: store.accountId,

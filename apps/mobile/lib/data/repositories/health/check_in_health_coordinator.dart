@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../domain/models/training/training_schedule.dart';
 import '../../services/platform/platform_ports.dart';
-import 'health_activity_importer.dart' show HealthImportAuthorizationFlag;
+import 'health_authorization.dart';
 
 /// Körperfett (Prozent) und fettfreie Masse (kg) eines Tages aus Apple
 /// Health: die jüngste Messung je Größe (null ohne Messung) und alle
@@ -69,7 +69,7 @@ class CheckInHealthCoordinator {
   CheckInHealthCoordinator({
     required this.platform,
     required this.accountId,
-    this.weightReadRequested,
+    required this.authorization,
     DateTime Function()? clock,
     void Function(Object error)? onError,
   }) : _clock = clock ?? DateTime.now,
@@ -78,10 +78,9 @@ class CheckInHealthCoordinator {
   final HealthPlatform platform;
   final String accountId;
 
-  /// Merkt, dass der Health-Dialog des Check-ins (er enthält den
-  /// Gewicht-Lesezugriff) angefragt wurde; danach darf `HealthWeightSync`
-  /// automatisch übernehmen.
-  final HealthImportAuthorizationFlag? weightReadRequested;
+  /// Die gemeinsame Health-Anfrage für alle Typen; sie schaltet auch die
+  /// automatische Gewichtsübernahme frei.
+  final HealthAuthorization authorization;
   final DateTime Function() _clock;
   final void Function(Object error) _onError;
 
@@ -204,16 +203,15 @@ class CheckInHealthCoordinator {
   static double _twoDecimals(double value) =>
       (value * 100).roundToDouble() / 100;
 
-  /// Fragt die Berechtigung an und liest die Tageswerte; wirft nie.
+  /// Stellt die gemeinsame Health-Anfrage, falls sie noch etwas fragen würde,
+  /// und liest die Tageswerte; wirft nie.
   Future<CheckInHealthSnapshot> load(String localDate) async {
     try {
-      if (!await platform.isAvailable()) return CheckInHealthSnapshot.empty;
-      await platform.requestCheckInAuthorization();
+      if (!await authorization.request()) return CheckInHealthSnapshot.empty;
     } catch (error) {
       _onError(error);
       return CheckInHealthSnapshot.empty;
     }
-    await _markWeightReadRequested();
     final day = dayWindow(localDate);
     final night = nightWindow(localDate);
 
@@ -236,15 +234,6 @@ class CheckInHealthCoordinator {
       sleep: sleep?.window,
       sleepChecked: sleep != null,
     );
-  }
-
-  /// Ein Fehler beim Merken verhindert nur die automatische Übernahme.
-  Future<void> _markWeightReadRequested() async {
-    try {
-      await weightReadRequested?.markRequested();
-    } catch (error) {
-      _onError(error);
-    }
   }
 
   /// Gewicht des Tages; null, wenn das Lesen scheiterte (nicht geprüft).

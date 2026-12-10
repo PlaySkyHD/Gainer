@@ -22,16 +22,16 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
   /// Die Spiegelung wurde für die laufende Sitzung gestartet.
   private var mirroringStarted = false
 
-  private static let heartRateType = HKQuantityType(.heartRate)
   nonisolated private static let bpmUnit = HKUnit.count().unitDivided(by: .minute())
 
   /// Startet die Sitzung mit der Konfiguration vom iPhone; eine laufende bleibt bestehen.
   func start(_ configuration: HKWorkoutConfiguration) {
     guard session == nil else { return }
     Task {
-      // Ohne Erlaubnis liefert die Sitzung keinen Puls; die Abfrage zeigt iOS nur einmal.
+      // Ohne Erlaubnis liefert die Sitzung keinen Puls. Die einzige Anfrage der Uhr; watchOS
+      // zeigt das Blatt nur, solange ein Typ aus `GainerHealthTypes` noch nicht entschieden ist.
       try? await healthStore.requestAuthorization(
-        toShare: [HKObjectType.workoutType()], read: [Self.heartRateType])
+        toShare: GainerHealthTypes.watchShare, read: GainerHealthTypes.watchRead)
       begin(configuration)
     }
   }

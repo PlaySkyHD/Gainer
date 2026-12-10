@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_steps_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -34,6 +35,7 @@ void main() {
     sync = HealthStepsSync(
       health: CheckInHealthCoordinator(
         platform: platform,
+        authorization: HealthAuthorization(platform: platform),
         accountId: _account,
         clock: () => now,
       ),
@@ -67,7 +69,7 @@ void main() {
     platform.steps = 8450;
 
     expect(await sync.today(), 8450);
-    expect(platform.checkInAuthorizations, 0);
+    expect(platform.healthAuthorizationRequests, 0);
     expect(platform.stepReads.single.from, DateTime(2026, 10, 24).toUtc());
     expect(platform.stepReads.single.to, now.toUtc());
   });
@@ -108,7 +110,7 @@ void main() {
     expect(await storedSteps('2026-10-22'), 9000);
     expect(await storedSteps('2026-10-24'), 900);
     expect(await storedSteps('2026-10-10'), 100);
-    expect(platform.checkInAuthorizations, 0);
+    expect(platform.healthAuthorizationRequests, 0);
     // Die Änderung ist für den Sync vorgemerkt.
     final outbox = await store.readOutbox(aggregateType: 'daily-check-in');
     expect(
@@ -129,6 +131,7 @@ void main() {
     final springSync = HealthStepsSync(
       health: CheckInHealthCoordinator(
         platform: platform,
+        authorization: HealthAuthorization(platform: platform),
         accountId: _account,
         clock: () => monday,
       ),

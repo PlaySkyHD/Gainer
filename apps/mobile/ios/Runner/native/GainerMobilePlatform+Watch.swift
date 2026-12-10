@@ -18,10 +18,6 @@ extension GainerMobilePlatform {
     NativeWatchConnectivity.shared.takeCommands()
   }
 
-  func requestHeartRateVariabilityAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    try await NativeHeartRateVariability().requestAuthorization()
-  }
-
   func readLatestHeartRateVariability(
     sinceUtcEpochMilliseconds: Int64
   ) async throws -> PlatformHeartRateVariability? {

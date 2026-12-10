@@ -215,8 +215,6 @@ abstract interface class WatchPlatform {
   /// Meldet, dass neue Befehle bereitliegen.
   Stream<void> get commandsAvailable;
 
-  Future<void> requestHeartRateVariabilityAuthorization();
-
   /// Jüngster SDNN-Wert, der nach [since] endete; null ohne Wert.
   Future<HeartRateVariabilityReading?> readLatestHeartRateVariability({
     required DateTime since,

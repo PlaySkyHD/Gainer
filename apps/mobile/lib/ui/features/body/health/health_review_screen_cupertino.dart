@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../../data/repositories/health/health_activity_importer.dart';
+import '../../../../data/repositories/health/health_authorization.dart';
 import '../../../../data/repositories/health/health_review_coordinator.dart';
 import '../../../../data/repositories/health/health_weight_sync.dart';
 import '../../../../data/repositories/health/health_workout_auto_exporter.dart';
@@ -12,6 +13,7 @@ import '../../../../domain/models/training/training_schedule.dart';
 import '../../../core/components/components.dart';
 import '../../../core/german_date_time.dart';
 import '../../../core/theme.dart';
+import 'health_connection_section.dart';
 import 'health_review_view_model.dart';
 
 class HealthReviewScreen extends StatefulWidget {
@@ -22,8 +24,13 @@ class HealthReviewScreen extends StatefulWidget {
     this.activityImport,
     this.workoutAutoExport,
     this.weightImport,
+    this.authorization,
   });
   final HealthReviewViewModel viewModel;
+
+  /// Die gemeinsame Health-Anfrage für den Abschnitt „Verbindung“; null ohne
+  /// Apple Health (andere Plattformen, Tests).
+  final HealthAuthorization? authorization;
 
   /// Automatisches Sichern von Trainings; null ohne Apple Health (andere
   /// Plattformen, Tests).
@@ -85,23 +92,31 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     _from = LocalDay.of(today).addDays(-6).toDateTime();
     _to = today;
     widget.viewModel.load();
-    widget.activityImport?.accessRequested.then((allowed) {
-      if (mounted) setState(() => _importAllowed = allowed);
-    }, onError: (Object _) {});
     widget.workoutAutoExport?.setting.isEnabled().then((enabled) {
       if (mounted) setState(() => _autoExport = enabled);
     }, onError: (Object _) {});
+    _readAccessStates();
+    widget.authorization?.addListener(_readAccessStates);
     if (widget.workoutAutoExport != null) {
-      _readWorkoutWriteAccess();
       _lifecycle = AppLifecycleListener(onResume: _readWorkoutWriteAccess);
     }
-    _readWeightImportState();
   }
 
   @override
   void dispose() {
+    widget.authorization?.removeListener(_readAccessStates);
     _lifecycle?.dispose();
     super.dispose();
+  }
+
+  /// Beim Öffnen und nach jeder gemeinsamen Health-Anfrage: die Abschnitte
+  /// lesen ihren Freigabe-Stand neu, ohne zu fragen.
+  void _readAccessStates() {
+    widget.activityImport?.accessRequested.then((allowed) {
+      if (mounted) setState(() => _importAllowed = allowed);
+    }, onError: (Object _) {});
+    _readWorkoutWriteAccess();
+    _readWeightImportState();
   }
 
   /// Fragt nie nach: der Dialog erscheint erst nach dem nächsten Training.
@@ -316,6 +331,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
         title: 'Apple Health',
         trailing: _toolbar(vm, review),
         children: [
+          if (widget.authorization case final authorization?)
+            HealthConnectionSection(authorization: authorization),
           if (widget.activityImport case final importer?)
             ..._activityImportChildren(context, importer),
           if (widget.weightImport case final sync?) ...[

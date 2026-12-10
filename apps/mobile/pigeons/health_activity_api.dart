@@ -99,13 +99,6 @@ class HealthActivityWorkoutBatch {
 
 @HostApi()
 abstract class HealthActivityApi {
-  /// Fragt nur Lesen an (Schritte, aktive Energie, Puls, Workouts, Distanz
-  /// Gehen/Laufen und Rad). HealthKit zeigt den Dialog nur für noch nicht
-  /// entschiedene Typen. Das Ergebnis verrät keine Lese-Berechtigung; false,
-  /// wenn Apple Health auf dem Gerät fehlt.
-  @async
-  bool requestActivityImportAuthorization();
-
   /// Tagessummen (Schritte, aktive Energie) je lokalem Tag von
   /// [fromUtcEpochMilliseconds] bis höchstens jetzt. [timeZoneId] ist eine
   /// IANA-Kennung; null oder unbekannt nutzt die Gerätezeitzone.

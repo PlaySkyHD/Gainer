@@ -11,10 +11,6 @@ class PigeonHealthActivityPlatform implements HealthActivityPlatform {
 
   final HealthActivityApi _api;
 
-  @override
-  Future<bool> requestAuthorization() =>
-      _api.requestActivityImportAuthorization();
-
   /// Die Tage gelten in der Gerätezeitzone, wie `DateTime.toLocal()` in Dart:
   /// Swift nutzt `TimeZone.current`, weil Dart keine IANA-Kennung kennt.
   @override

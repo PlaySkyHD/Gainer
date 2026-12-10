@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/cardio_health_exporter.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/health/health_workout_auto_exporter.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -20,9 +21,6 @@ const _accountId = '00000000-0000-4000-8000-000000000007';
 
 class _CardioHealth implements CardioHealthPlatform {
   @override
-  Future<void> requestWriteAuthorization() async {}
-
-  @override
   Future<WorkoutExportReceipt> exportCardioSession(
     CardioHealthExport export,
   ) async => throw UnimplementedError();
@@ -31,7 +29,6 @@ class _CardioHealth implements CardioHealthPlatform {
 class _SyncPlatform implements HealthWorkoutSyncPlatform {
   var access = HealthWorkoutWriteAccess.notDetermined;
   var accessReads = 0;
-  var requests = 0;
 
   @override
   Future<HealthWorkoutWriteAccess> workoutWriteAccess() async {
@@ -46,9 +43,6 @@ class _SyncPlatform implements HealthWorkoutSyncPlatform {
       access == HealthWorkoutWriteAccess.notDetermined || samplesPending;
 
   @override
-  Future<void> requestWorkoutSyncAuthorization() async => requests++;
-
-  @override
   Future<bool> deleteExportedWorkout(String syncIdentifier) async => false;
 }
 
@@ -58,14 +52,18 @@ void main() {
   late HealthReviewViewModel viewModel;
   late HealthWorkoutAutoExporter exporter;
   late InstallationHealthWorkoutAutoExportSetting setting;
+  late FakeHealthPlatform health;
 
   setUp(() {
+    health = FakeHealthPlatform();
+    final authorization = HealthAuthorization(platform: health);
     database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(database: database, accountId: _accountId);
     final coordinator = HealthReviewCoordinator(
       store: store,
       bodyRepository: BodyRepository(store: store),
-      platform: FakeHealthPlatform(),
+      platform: health,
+      authorization: authorization,
       accountId: _accountId,
       currentSessionIdentity: () =>
           const HealthSessionIdentity(accountId: _accountId, generation: 1),
@@ -84,6 +82,7 @@ void main() {
         store: store,
         repository: CardioRepository(store: store),
         platform: _CardioHealth(),
+        authorization: authorization,
       ),
       setting: setting,
     );
@@ -125,7 +124,7 @@ void main() {
     expect(find.text('Trainings automatisch sichern'), findsOneWidget);
     expect(switchOf(tester).value, isTrue);
     // Der Bildschirm fragt nie selbst nach Apple Health.
-    expect(platform.requests, 0);
+    expect(health.healthAuthorizationRequests, 0);
     final readsBefore = platform.accessReads;
 
     await tester.tap(find.byType(CupertinoSwitch));
@@ -150,7 +149,7 @@ void main() {
     expect(await tester.runAsync(setting.isEnabled), isTrue);
     // Der Nachholauf liest den Zugriff, fragt aber nicht.
     expect(platform.accessReads, readsBefore + 1);
-    expect(platform.requests, 0);
+    expect(health.healthAuthorizationRequests, 0);
   });
 
   final asksOnce = find.textContaining('fragt einmal');
@@ -165,7 +164,7 @@ void main() {
 
     expect(asksOnce, findsOneWidget);
     expect(howToAllow, findsNothing);
-    expect(platform.requests, 0);
+    expect(health.healthAuthorizationRequests, 0);
   });
 
   testWidgets('denied access explains how to allow it in iOS', (tester) async {
@@ -174,7 +173,7 @@ void main() {
 
     expect(howToAllow, findsOneWidget);
     expect(asksOnce, findsNothing);
-    expect(platform.requests, 0);
+    expect(health.healthAuthorizationRequests, 0);
   });
 
   testWidgets('allowed access shows neither hint', (tester) async {
@@ -194,7 +193,7 @@ void main() {
 
     expect(find.textContaining('bis dahin warten Cardio-Einheiten'), findsOne);
     expect(howToAllow, findsNothing);
-    expect(platform.requests, 0);
+    expect(health.healthAuthorizationRequests, 0);
   });
 
   testWidgets('returning from the iOS settings reads the access again', (
@@ -210,7 +209,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(howToAllow, findsNothing);
-    expect(platform.requests, 0);
+    expect(health.healthAuthorizationRequests, 0);
   });
 
   for (final scale in [1.3, 2.0]) {

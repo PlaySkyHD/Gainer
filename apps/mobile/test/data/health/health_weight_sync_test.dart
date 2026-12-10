@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -62,8 +63,11 @@ void main() {
     setting = InstallationHealthWeightAutoImportSetting(database);
     sync = HealthWeightSync(
       platform: platform,
+      authorization: HealthAuthorization(
+        platform: platform,
+        weightReadRequested: flag,
+      ),
       body: body,
-      authorizationFlag: flag,
       setting: setting,
       clock: () => now,
     );
@@ -155,8 +159,11 @@ void main() {
     setUp(() {
       fresh = HealthWeightSync(
         platform: platform,
+        authorization: HealthAuthorization(
+          platform: platform,
+          weightReadRequested: flag,
+        ),
         body: body,
-        authorizationFlag: flag,
         setting: setting,
         clock: () => now,
       );
@@ -506,7 +513,7 @@ void main() {
 
         expect(await sync.setEnabled(true), 1);
 
-        expect(platform.bodyMassReadAuthorizations, 1);
+        expect(platform.healthAuthorizationRequests, 1);
         expect(flag.requested, isTrue);
         expect(await weights(), {'2026-12-09': 80.4});
       },
@@ -539,7 +546,7 @@ void main() {
 
       expect(await sync.setEnabled(false), 0);
 
-      expect(platform.bodyMassReadAuthorizations, 0);
+      expect(platform.healthAuthorizationRequests, 0);
       expect(flag.requested, isFalse);
     });
 
@@ -549,8 +556,11 @@ void main() {
         ..saveError = StateError('Speichern gescheitert');
       final withFailingSetting = HealthWeightSync(
         platform: platform,
+        authorization: HealthAuthorization(
+          platform: platform,
+          weightReadRequested: flag,
+        ),
         body: body,
-        authorizationFlag: flag,
         setting: failing,
         clock: () => now,
       );
@@ -581,8 +591,8 @@ void main() {
         sync.activate();
         expect(await sync.run(), 0);
 
-        expect(platform.bodyMassReadAuthorizations, 0);
-        expect(platform.checkInAuthorizations, 0);
+        expect(platform.healthAuthorizationRequests, 0);
+        expect(platform.healthAuthorizationRequests, 0);
         expect(platform.bodyMassReads, isEmpty);
         expect((await body.read()).checkIns, isEmpty);
       },
@@ -592,8 +602,11 @@ void main() {
       final requested = MemoryHealthImportAuthorizationFlag();
       final coordinator = CheckInHealthCoordinator(
         platform: platform,
+        authorization: HealthAuthorization(
+          platform: platform,
+          weightReadRequested: requested,
+        ),
         accountId: _account,
-        weightReadRequested: requested,
         clock: () => now,
       );
 
@@ -613,7 +626,10 @@ void main() {
         accountId: _account,
         currentSessionIdentity: () =>
             const HealthSessionIdentity(accountId: _account, generation: 1),
-        weightReadRequested: requested,
+        authorization: HealthAuthorization(
+          platform: platform,
+          weightReadRequested: requested,
+        ),
         clock: () => now,
       );
 
@@ -748,8 +764,11 @@ void main() {
       var active = true;
       final guarded = HealthWeightSync(
         platform: platform,
+        authorization: HealthAuthorization(
+          platform: platform,
+          weightReadRequested: flag,
+        ),
         body: body,
-        authorizationFlag: flag,
         setting: setting,
         clock: () => now,
         isActive: () => active,

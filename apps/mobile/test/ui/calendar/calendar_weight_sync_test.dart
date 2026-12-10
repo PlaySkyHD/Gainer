@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 
@@ -18,8 +19,11 @@ void main() {
     MemoryHealthImportAuthorizationFlag flag,
   ) => HealthWeightSync(
     platform: health,
+    authorization: HealthAuthorization(
+      platform: health,
+      weightReadRequested: flag,
+    ),
     body: harness.body,
-    authorizationFlag: flag,
     setting: MemoryHealthWeightAutoImportSetting(),
     clock: () => harness.training.now.toLocal(),
   );
@@ -65,8 +69,8 @@ void main() {
 
     expect(checkInValue('Gewicht'), findsOneWidget);
     expect(checkInValue('80,4 kg'), findsOneWidget);
-    expect(health.bodyMassReadAuthorizations, 0);
-    expect(health.checkInAuthorizations, 0);
+    expect(health.healthAuthorizationRequests, 0);
+    expect(health.healthAuthorizationRequests, 0);
   });
 
   testWidgets('eine Übernahme beim Öffnen der App lädt den Kalender neu', (

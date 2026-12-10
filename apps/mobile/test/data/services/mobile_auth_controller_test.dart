@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/models/api/health_consent_api_models.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
@@ -2270,6 +2271,33 @@ void _healthWeightTests() {
     for (final item in (await scope.bodyViewModel.repository.read()).checkIns)
       item.value.weightKg,
   ];
+
+  test('alle Health-Funktionen des Kontos teilen eine Anfrage', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      final shared = scope.healthAuthorization;
+
+      expect(scope.bodyViewModel.health!.authorization, same(shared));
+      expect(scope.healthViewModel.coordinator.authorization, same(shared));
+      expect(scope.healthWeight!.authorization, same(shared));
+      expect(scope.cardioHealth.authorization, same(shared));
+      if (scope.healthImport case final importer?) {
+        expect(importer.authorization, same(shared));
+      }
+      if (scope.watchSession case final watch?) {
+        expect(watch.authorization, same(shared));
+      }
+      // Der Merker einer früheren Gewichtsanfrage zählt als frühere Anfrage.
+      expect(await shared.status(), HealthConnectionStatus.newTypes);
+      expect(health.healthAuthorizationRequests, 0);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
 
   test(
     'ohne vollständigen Pull liest und übernimmt die App kein Gewicht',

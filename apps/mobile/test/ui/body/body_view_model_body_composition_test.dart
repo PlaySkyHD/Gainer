@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/check_in_health_coordinator.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
@@ -38,6 +39,7 @@ void main() {
       repository,
       health: CheckInHealthCoordinator(
         platform: platform,
+        authorization: HealthAuthorization(platform: platform),
         accountId: _account,
         clock: () => now,
       ),
@@ -60,7 +62,7 @@ void main() {
     final value = model.snapshot!.checkIns.single.value;
     expect(value.bodyFatPercent, 23);
     expect(value.leanBodyMassKg, 62.79);
-    expect(platform.checkInAuthorizations, 0);
+    expect(platform.healthAuthorizationRequests, 0);
   });
 
   test('neuer Check-in bekommt die Messung des Tages beim Speichern', () async {

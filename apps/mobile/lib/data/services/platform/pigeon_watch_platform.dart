@@ -46,11 +46,6 @@ class PigeonWatchPlatform implements WatchPlatform, MobileWatchFlutterApi {
   ];
 
   @override
-  Future<void> requestHeartRateVariabilityAuthorization() async {
-    await _api.requestHeartRateVariabilityAuthorization();
-  }
-
-  @override
   Future<HeartRateVariabilityReading?> readLatestHeartRateVariability({
     required DateTime since,
   }) async {

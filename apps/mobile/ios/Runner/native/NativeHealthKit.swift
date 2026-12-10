@@ -310,13 +310,22 @@ final class NativeHealthKit {
     HKHealthStore.isHealthDataAvailable()
   }
 
-  /// HealthKit reports request-sheet completion, not whether read access was granted.
-  func requestBodyMassReadAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    guard isAvailable(), let bodyMass = HKObjectType.quantityType(forIdentifier: .bodyMass) else {
-      throw NativeHealthKitError.unavailable
-    }
-    try await store.requestAuthorization(toShare: [], read: [bodyMass])
+  /// Die einzige Anfrage der iPhone-App: ein Systemdialog für alle Typen aus
+  /// `GainerHealthTypes`. HealthKit zeigt ihn nur, solange ein Typ noch nicht entschieden ist,
+  /// und meldet nur das Ende des Dialogs, nicht, ob Lesen erlaubt wurde.
+  func requestHealthAuthorization() async throws -> PlatformAuthorizationRequestResult {
+    guard isAvailable() else { throw NativeHealthKitError.unavailable }
+    try await store.requestAuthorization(
+      toShare: GainerHealthTypes.phoneShare, read: GainerHealthTypes.phoneRead)
     return .requestCompleted
+  }
+
+  /// Ob `requestHealthAuthorization` noch etwas fragen würde; zeigt nie einen Dialog. Ohne
+  /// Apple Health `false`, damit niemand nachfragt.
+  func healthAuthorizationPending() async throws -> Bool {
+    guard isAvailable() else { return false }
+    return try await store.statusForAuthorizationRequest(
+      toShare: GainerHealthTypes.phoneShare, read: GainerHealthTypes.phoneRead) == .shouldRequest
   }
 
   func readBodyMassSamples(from start: Date, to end: Date) async throws -> [NativeBodyMassSample] {
@@ -378,22 +387,6 @@ final class NativeHealthKit {
         syncIdentifier: sample.metadata?[HKMetadataKeySyncIdentifier] as? String
       )
     }
-  }
-
-  /// Ein Systemdialog für alle Check-in-Typen: Lesen Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf;
-  /// Schreiben Gewicht und Schlaf. Das Ergebnis verrät keine Lese-Berechtigung.
-  func requestCheckInAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    guard isAvailable(),
-      let bodyMass = HKObjectType.quantityType(forIdentifier: .bodyMass),
-      let steps = HKObjectType.quantityType(forIdentifier: .stepCount),
-      let bodyFat = HKObjectType.quantityType(forIdentifier: .bodyFatPercentage),
-      let leanBodyMass = HKObjectType.quantityType(forIdentifier: .leanBodyMass),
-      let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis)
-    else { throw NativeHealthKitError.unavailable }
-    let share: Set<HKSampleType> = [bodyMass, bodyFat, leanBodyMass, sleep]
-    let read: Set<HKObjectType> = [bodyMass, bodyFat, leanBodyMass, steps, sleep]
-    try await store.requestAuthorization(toShare: share, read: read)
-    return .requestCompleted
   }
 
   /// Tagessumme der Schritte (HealthKit dedupliziert Quellen); nil ohne Daten.
@@ -592,14 +585,6 @@ final class NativeHealthKit {
     }
   }
 
-  /// This is a distinct, user-triggered request from the Body Mass read request.
-  func requestWorkoutWriteAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    guard isAvailable() else { throw NativeHealthKitError.unavailable }
-    let workoutType = HKObjectType.workoutType()
-    try await store.requestAuthorization(toShare: [workoutType], read: [])
-    return .requestCompleted
-  }
-
   /// Workout-Schreibrecht, ohne einen Dialog zu zeigen. Ohne Apple Health gilt es als verweigert,
   /// damit niemand nachfragt.
   func workoutWriteAccess() -> PlatformWorkoutWriteAccess {
@@ -612,11 +597,13 @@ final class NativeHealthKit {
     }
   }
 
-  /// Ob der Cardio-Dialog noch etwas fragen würde, etwa Puls, wenn das Workout schon über den
-  /// Krafttraining-Export erlaubt ist. Zeigt nie einen Dialog.
+  /// Ob für den Cardio-Export noch ein Schreibrecht unbestimmt ist, etwa Puls, wenn das Workout
+  /// schon erlaubt ist. Prüft die Teilmenge `GainerHealthTypes.cardioShare`, die auch die
+  /// gemeinsame Anfrage enthält. Zeigt nie einen Dialog.
   func workoutSyncAuthorizationPending() async throws -> Bool {
-    guard isAvailable(), let share = Self.cardioShareTypes() else { return false }
-    return try await store.statusForAuthorizationRequest(toShare: share, read: []) == .shouldRequest
+    guard isAvailable() else { return false }
+    return try await store.statusForAuthorizationRequest(
+      toShare: GainerHealthTypes.cardioShare, read: []) == .shouldRequest
   }
 
   /// Löscht Gainers eigene Workouts mit dieser Kennung samt zugeordneten Proben (Puls, Distanz,
@@ -706,24 +693,6 @@ final class NativeHealthKit {
       // identifier/version and checks the store before attempting another save.
       throw NativeHealthKitError.saveFailed
     }
-  }
-
-  /// Eigener Dialog für Cardio: Workout (alle Sportarten), Puls, Distanz (Rad, Gehen/Laufen) und
-  /// aktive Energie schreiben.
-  func requestCardioWriteAuthorization() async throws -> PlatformAuthorizationRequestResult {
-    guard isAvailable(), let share = Self.cardioShareTypes() else { throw NativeHealthKitError.unavailable }
-    try await store.requestAuthorization(toShare: share, read: [])
-    return .requestCompleted
-  }
-
-  /// Dieselben Typen für Dialog und Status, damit beide nie auseinanderlaufen.
-  private static func cardioShareTypes() -> Set<HKSampleType>? {
-    guard let heartRate = HKObjectType.quantityType(forIdentifier: .heartRate),
-      let cycling = HKObjectType.quantityType(forIdentifier: .distanceCycling),
-      let walkingRunning = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning),
-      let energy = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)
-    else { return nil }
-    return [HKObjectType.workoutType(), heartRate, cycling, walkingRunning, energy]
   }
 
   /// Workout-Art je Sportart der Cardio-Einheit (Wire-Name aus dem Sync-Vertrag). `distance` ist der
