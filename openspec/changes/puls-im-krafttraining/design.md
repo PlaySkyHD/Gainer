@@ -67,7 +67,8 @@ Eine reine Domänenfunktion (`stampSetCompletionTimes`) stempelt beim Übergang 
 
 ### Oberfläche
 
-- Abschnitt „Puls“ im beendeten Training direkt unter den Metadaten: `CardioHeartRateChart` ohne Zone, neu mit optionalen Satzmarken und Übungsbalken (Cardio übergibt keine), darunter drei Kennzahlen und die Quellzeile.
+- Abschnitt „Puls“ im beendeten Training direkt unter den Metadaten: neues `WorkoutHeartRateChart`, das den `CardioChartPainter` ohne Zone zeichnet und darüber Satzmarken, darunter Übungsbalken legt; darunter drei Kennzahlen und die Quellzeile. `CardioHeartRateChart` und sein Painter bleiben unverändert, damit ihre Konstruktoren nicht über sieben Parameter wachsen (Sonar S107) und die Cardio-Goldens gleich bleiben. Überlappende Übungen (Supersätze) liegen in eigenen Balkenzeilen.
+- Das Herz der Satzangabe ist wie im Live-Puls `CupertinoIcons.heart_fill`, weil die App-Schrift kein „♥“ enthält; Satz- und Übungszeilen sind eigene VoiceOver-Elemente.
 - Kurzzeile im Kopf der Übungskarte; Pulsangabe je Satz als eigene Zeile unter der Satzzeile (wie die Notiz), weil die Satzzeile eines beendeten Trainings editierbare Felder trägt. Bei großer Schrift entspricht das dem Entwurf; bei normaler Schrift steht die Angabe unter statt rechts neben den Werten.
 - Schalter in einem eigenen Abschnitt direkt unter „Puls“ der Cardio-Einstellungen, mit dem Fußtext aus dem Entwurf; der bestehende Fußtext zu den Herzdaten bleibt.
 

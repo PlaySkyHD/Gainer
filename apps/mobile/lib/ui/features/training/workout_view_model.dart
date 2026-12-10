@@ -12,6 +12,7 @@ import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/previous_values.dart';
 import '../../../domain/models/training/warmup.dart';
+import '../../../domain/models/training/workout_heart_rate_analysis.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
@@ -90,6 +91,21 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<void> _queue = Future.value();
 
   Workout? get workout => _workout;
+
+  Workout? _analyzed;
+  WorkoutHeartRateAnalysis? _heartRateAnalysis;
+
+  /// Pulsauswertung des beendeten Trainings (#804); null im laufenden
+  /// Training oder ohne gespeicherte Reihe. Je Stand einmal gerechnet.
+  WorkoutHeartRateAnalysis? get heartRateAnalysis {
+    final workout = _workout;
+    if (workout == null || workout.isActive) return null;
+    if (!identical(workout, _analyzed)) {
+      _analyzed = workout;
+      _heartRateAnalysis = WorkoutHeartRateAnalysis.of(workout);
+    }
+    return _heartRateAnalysis;
+  }
 
   /// Satz mit laufender Eingabe: vollständig gespeichert, aber bis zum
   /// Abschluss der Eingabe noch nicht erfasst. null ohne laufende Eingabe.

@@ -30,8 +30,8 @@
 
 ## 5. App: Auswertung
 
-- [ ] 5.1 `CardioHeartRateChart` mit optionalen Satzmarken und Übungsbalken; Cardio-Goldens unverändert.
-- [ ] 5.2 Abschnitt „Puls“, Kurzzeile je Übung und Pulsangabe je Satz im beendeten Training, VoiceOver-Texte; Widget-Tests bei Textgröße 1,0, 1,3 und 2,0 und Golden.
+- [x] 5.1 `WorkoutHeartRateChart` auf dem `CardioChartPainter` mit Satzmarken und Übungsbalken; `CardioHeartRateChart` und Cardio-Goldens unverändert.
+- [x] 5.2 Abschnitt „Puls“, Kurzzeile je Übung und Pulsangabe je Satz im beendeten Training, VoiceOver-Texte; Widget-Tests bei Textgröße 1,0, 1,3 und 2,0 und Golden.
 
 ## 6. Apple Health
 

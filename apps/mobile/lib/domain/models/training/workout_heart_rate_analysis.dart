@@ -101,36 +101,17 @@ class WorkoutHeartRateAnalysis {
       return null;
     }
     final series = _Series(workout.startedAtUtc.toUtc(), heartRate);
-    final completions = {
-      for (final block in workout.exercises)
-        for (final set in block.sets)
-          if (set.completedAtUtc != null) set.completedAtUtc!.toUtc(),
-    }.toList()..sort();
+    final completions = _completions(workout);
     final sets = <SetHeartRate>[];
     final exercises = <ExerciseHeartRate>[];
     for (final block in workout.exercises) {
       final own = [
         for (final set in block.sets)
-          if (set.completedAtUtc != null)
-            _forSet(
-              series,
-              set.setId,
-              set.completedAtUtc!.toUtc(),
-              completions,
-            ),
+          if (set.completedAtUtc case final at?)
+            _forSet(series, set.setId, at.toUtc(), completions),
       ];
       sets.addAll(own);
-      exercises.add(
-        ExerciseHeartRate(
-          workoutExerciseId: block.workoutExerciseId,
-          averageStartBpm: roundedMean(own.map((item) => item.startBpm)),
-          averagePeakBpm: roundedMean(own.map((item) => item.peakBpm)),
-          averageRiseBpm: roundedMean(own.map((item) => item.riseBpm)),
-          averageRecovery60Bpm: roundedMean(
-            own.map((item) => item.recovery60Bpm),
-          ),
-        ),
-      );
+      exercises.add(_forExercise(block.workoutExerciseId, own));
     }
     final signal = [
       for (final value in heartRate.heartRateBpm)
@@ -138,12 +119,30 @@ class WorkoutHeartRateAnalysis {
     ];
     return WorkoutHeartRateAnalysis(
       averageBpm: roundedMean(signal),
-      maxBpm: signal.isEmpty ? null : signal.reduce((a, b) => a > b ? a : b),
+      maxBpm: _max(signal),
       averageRecovery60Bpm: roundedMean(sets.map((item) => item.recovery60Bpm)),
       sets: List.unmodifiable(sets),
       exercises: List.unmodifiable(exercises),
     );
   }
+
+  /// Alle Satzzeiten des Trainings, aufsteigend und ohne Doppel.
+  static List<DateTime> _completions(Workout workout) => {
+    for (final block in workout.exercises)
+      for (final set in block.sets)
+        if (set.completedAtUtc case final at?) at.toUtc(),
+  }.toList()..sort();
+
+  static ExerciseHeartRate _forExercise(
+    String workoutExerciseId,
+    List<SetHeartRate> sets,
+  ) => ExerciseHeartRate(
+    workoutExerciseId: workoutExerciseId,
+    averageStartBpm: roundedMean(sets.map((item) => item.startBpm)),
+    averagePeakBpm: roundedMean(sets.map((item) => item.peakBpm)),
+    averageRiseBpm: roundedMean(sets.map((item) => item.riseBpm)),
+    averageRecovery60Bpm: roundedMean(sets.map((item) => item.recovery60Bpm)),
+  );
 
   SetHeartRate? forSet(String setId) {
     for (final set in sets) {
