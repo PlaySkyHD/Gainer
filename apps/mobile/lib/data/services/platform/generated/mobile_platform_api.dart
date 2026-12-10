@@ -1795,6 +1795,7 @@ class PlatformWatchState {
     this.hasSets,
     this.activeEnergyKcal,
     this.distanceMeters,
+    this.setInput,
   });
 
   /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
@@ -1861,6 +1862,9 @@ class PlatformWatchState {
   /// Gemessene Distanz der Einheit in Metern, gerundet und gedrosselt.
   double? distanceMeters;
 
+  /// Werte-Eingabe mit der Krone für den nächsten offenen Satz (#832).
+  PlatformWatchSetInput? setInput;
+
   List<Object?> _toList() {
     return <Object?>[
       kind,
@@ -1886,6 +1890,7 @@ class PlatformWatchState {
       hasSets,
       activeEnergyKcal,
       distanceMeters,
+      setInput,
     ];
   }
 
@@ -1919,6 +1924,7 @@ class PlatformWatchState {
       hasSets: result[20] as bool?,
       activeEnergyKcal: result[21] as double?,
       distanceMeters: result[22] as double?,
+      setInput: result[23] as PlatformWatchSetInput?,
     );
   }
 
@@ -1962,7 +1968,8 @@ class PlatformWatchState {
         _deepEquals(allSetsDone, other.allSetsDone) &&
         _deepEquals(hasSets, other.hasSets) &&
         _deepEquals(activeEnergyKcal, other.activeEnergyKcal) &&
-        _deepEquals(distanceMeters, other.distanceMeters);
+        _deepEquals(distanceMeters, other.distanceMeters) &&
+        _deepEquals(setInput, other.setInput);
   }
 
   @override
@@ -1971,7 +1978,92 @@ class PlatformWatchState {
 
   @override
   String toString() {
-    return 'PlatformWatchState(kind: $kind, sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, zones: $zones, exerciseName: $exerciseName, setLabel: $setLabel, targetText: $targetText, setId: $setId, canCompleteSet: $canCompleteSet, restEndsAtUtcEpochMilliseconds: $restEndsAtUtcEpochMilliseconds, restRemainingSeconds: $restRemainingSeconds, pausedAtUtcEpochMilliseconds: $pausedAtUtcEpochMilliseconds, pausedSeconds: $pausedSeconds, setPosition: $setPosition, setCount: $setCount, setsDone: $setsDone, isWarmup: $isWarmup, nextIsNewExercise: $nextIsNewExercise, allSetsDone: $allSetsDone, hasSets: $hasSets, activeEnergyKcal: $activeEnergyKcal, distanceMeters: $distanceMeters)';
+    return 'PlatformWatchState(kind: $kind, sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, zones: $zones, exerciseName: $exerciseName, setLabel: $setLabel, targetText: $targetText, setId: $setId, canCompleteSet: $canCompleteSet, restEndsAtUtcEpochMilliseconds: $restEndsAtUtcEpochMilliseconds, restRemainingSeconds: $restRemainingSeconds, pausedAtUtcEpochMilliseconds: $pausedAtUtcEpochMilliseconds, pausedSeconds: $pausedSeconds, setPosition: $setPosition, setCount: $setCount, setsDone: $setsDone, isWarmup: $isWarmup, nextIsNewExercise: $nextIsNewExercise, allSetsDone: $allSetsDone, hasSets: $hasSets, activeEnergyKcal: $activeEnergyKcal, distanceMeters: $distanceMeters, setInput: $setInput)';
+  }
+}
+
+/// Startwerte und Rahmen der Kronen-Eingabe für den nächsten offenen Satz.
+class PlatformWatchSetInput {
+  PlatformWatchSetInput({
+    required this.exerciseKind,
+    required this.weightUnit,
+    this.weightKg,
+    this.repetitions,
+    this.previousText,
+    this.valuesChangedAtUtcEpochMilliseconds,
+  });
+
+  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted`.
+  String exerciseKind;
+
+  /// `kg` oder `lbs`.
+  String weightUnit;
+
+  /// Startwerte: Wert am iPhone, Vorwert oder letzter erfasster Satz.
+  double? weightKg;
+
+  int? repetitions;
+
+  /// Werte vom letzten Mal, etwa „80 × 8“; null ohne Vorwert.
+  String? previousText;
+
+  /// Letzte Änderung von Gewicht oder Wiederholungen am iPhone; null ohne.
+  int? valuesChangedAtUtcEpochMilliseconds;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      exerciseKind,
+      weightUnit,
+      weightKg,
+      repetitions,
+      previousText,
+      valuesChangedAtUtcEpochMilliseconds,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformWatchSetInput decode(Object result) {
+    result as List<Object?>;
+    return PlatformWatchSetInput(
+      exerciseKind: result[0]! as String,
+      weightUnit: result[1]! as String,
+      weightKg: result[2] as double?,
+      repetitions: result[3] as int?,
+      previousText: result[4] as String?,
+      valuesChangedAtUtcEpochMilliseconds: result[5] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformWatchSetInput || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(exerciseKind, other.exerciseKind) &&
+        _deepEquals(weightUnit, other.weightUnit) &&
+        _deepEquals(weightKg, other.weightKg) &&
+        _deepEquals(repetitions, other.repetitions) &&
+        _deepEquals(previousText, other.previousText) &&
+        _deepEquals(
+          valuesChangedAtUtcEpochMilliseconds,
+          other.valuesChangedAtUtcEpochMilliseconds,
+        );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformWatchSetInput(exerciseKind: $exerciseKind, weightUnit: $weightUnit, weightKg: $weightKg, repetitions: $repetitions, previousText: $previousText, valuesChangedAtUtcEpochMilliseconds: $valuesChangedAtUtcEpochMilliseconds)';
   }
 }
 
@@ -1983,6 +2075,9 @@ class PlatformWatchCommand {
     required this.sessionId,
     this.setId,
     this.deltaSeconds,
+    this.weightKg,
+    this.repetitions,
+    this.editedAtUtcEpochMilliseconds,
   });
 
   String type;
@@ -1994,8 +2089,25 @@ class PlatformWatchCommand {
   /// Verschiebung des Pausentimers in Sekunden für `adjustRest`.
   int? deltaSeconds;
 
+  /// Auf der Uhr gezeigte Werte für `completeSet` (#832); null bei einer Uhr
+  /// ohne Krone.
+  double? weightKg;
+
+  int? repetitions;
+
+  /// Zeitpunkt der letzten Drehung; null ohne Drehung.
+  int? editedAtUtcEpochMilliseconds;
+
   List<Object?> _toList() {
-    return <Object?>[type, sessionId, setId, deltaSeconds];
+    return <Object?>[
+      type,
+      sessionId,
+      setId,
+      deltaSeconds,
+      weightKg,
+      repetitions,
+      editedAtUtcEpochMilliseconds,
+    ];
   }
 
   Object encode() {
@@ -2009,6 +2121,9 @@ class PlatformWatchCommand {
       sessionId: result[1]! as String,
       setId: result[2] as String?,
       deltaSeconds: result[3] as int?,
+      weightKg: result[4] as double?,
+      repetitions: result[5] as int?,
+      editedAtUtcEpochMilliseconds: result[6] as int?,
     );
   }
 
@@ -2024,7 +2139,13 @@ class PlatformWatchCommand {
     return _deepEquals(type, other.type) &&
         _deepEquals(sessionId, other.sessionId) &&
         _deepEquals(setId, other.setId) &&
-        _deepEquals(deltaSeconds, other.deltaSeconds);
+        _deepEquals(deltaSeconds, other.deltaSeconds) &&
+        _deepEquals(weightKg, other.weightKg) &&
+        _deepEquals(repetitions, other.repetitions) &&
+        _deepEquals(
+          editedAtUtcEpochMilliseconds,
+          other.editedAtUtcEpochMilliseconds,
+        );
   }
 
   @override
@@ -2033,7 +2154,7 @@ class PlatformWatchCommand {
 
   @override
   String toString() {
-    return 'PlatformWatchCommand(type: $type, sessionId: $sessionId, setId: $setId, deltaSeconds: $deltaSeconds)';
+    return 'PlatformWatchCommand(type: $type, sessionId: $sessionId, setId: $setId, deltaSeconds: $deltaSeconds, weightKg: $weightKg, repetitions: $repetitions, editedAtUtcEpochMilliseconds: $editedAtUtcEpochMilliseconds)';
   }
 }
 
@@ -2176,11 +2297,14 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformWatchState) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchCommand) {
+    } else if (value is PlatformWatchSetInput) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateVariability) {
+    } else if (value is PlatformWatchCommand) {
       buffer.putUint8(156);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformHeartRateVariability) {
+      buffer.putUint8(157);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2249,8 +2373,10 @@ class _PigeonCodec extends StandardMessageCodec {
       case 154:
         return PlatformWatchState.decode(readValue(buffer)!);
       case 155:
-        return PlatformWatchCommand.decode(readValue(buffer)!);
+        return PlatformWatchSetInput.decode(readValue(buffer)!);
       case 156:
+        return PlatformWatchCommand.decode(readValue(buffer)!);
+      case 157:
         return PlatformHeartRateVariability.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);

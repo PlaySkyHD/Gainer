@@ -149,6 +149,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   late final WorkoutScreenLink _screenLink = WorkoutScreenLink(
     workoutId: widget.workoutId,
     applyPreviousValues: _viewModel.applyPreviousValues,
+    applySetValues: _viewModel.applySetValues,
     finish: _finishFromWatch,
   );
 

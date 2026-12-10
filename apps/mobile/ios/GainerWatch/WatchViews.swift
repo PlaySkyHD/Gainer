@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 
 /// Spiegelt die laufende iPhone-Einheit. Die Uhr bietet keinen eigenen Start an. Was sie je
@@ -11,10 +12,14 @@ struct WatchRootView: View {
   var body: some View {
     if let screen = GainerWatchScreen.make(
       state: link.state, phoneReachable: link.isReachable, workoutRunning: workout.isRunning,
-      heartRate: workout.heartRate, now: max(tick, Date()))
+      heartRate: workout.heartRate, now: max(tick, Date()), setDraft: link.setDraft)
     {
-      WatchSessionView(screen: screen, busy: link.pendingCommand != nil) { link.perform($0) }
-        .task(id: screen.refreshAt) { await refresh(at: screen.refreshAt) }
+      WatchSessionView(
+        screen: screen, busy: link.pendingCommand != nil,
+        input: WatchSetEntryInput(
+          turn: { link.turn($0, crown: $1) }, step: { link.step($0, by: $1) })
+      ) { link.perform($0) }
+      .task(id: screen.refreshAt) { await refresh(at: screen.refreshAt) }
     } else {
       ScrollView {
         VStack(alignment: .leading, spacing: 8) {
@@ -44,6 +49,7 @@ struct WatchSessionView: View {
   let screen: GainerWatchScreen
   /// Ein Befehl ist unterwegs; Knöpfe für das iPhone bleiben bis zur Antwort gesperrt.
   let busy: Bool
+  let input: WatchSetEntryInput
   let perform: (GainerWatchScreen.Action) -> Void
   @State private var page = WatchPage.main
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
@@ -58,7 +64,7 @@ struct WatchSessionView: View {
   @ViewBuilder
   private var pages: some View {
     if screen.controls.isEmpty {
-      WatchMainPage(screen: screen, busy: busy, perform: perform)
+      WatchMainPage(screen: screen, busy: busy, input: input, perform: perform)
     } else {
       TabView(selection: $page) {
         WatchControlPage(screen: screen, busy: busy) { action in
@@ -66,7 +72,7 @@ struct WatchSessionView: View {
           perform(action)
         }
         .tag(WatchPage.controls)
-        WatchMainPage(screen: screen, busy: busy, perform: perform)
+        WatchMainPage(screen: screen, busy: busy, input: input, perform: perform)
           .tag(WatchPage.main)
       }
       .tabViewStyle(.page(indexDisplayMode: isLuminanceReduced ? .never : .automatic))
@@ -79,6 +85,7 @@ struct WatchSessionView: View {
 struct WatchMainPage: View {
   let screen: GainerWatchScreen
   let busy: Bool
+  let input: WatchSetEntryInput
   let perform: (GainerWatchScreen.Action) -> Void
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -96,7 +103,7 @@ struct WatchMainPage: View {
       if let subtitle = screen.subtitle {
         Text(subtitle).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
       }
-      WatchMainContent(main: screen.main)
+      WatchMainContent(main: screen.main, input: input)
       // Abgedunkelt keine Knöpfe.
       if !isLuminanceReduced { actions }
       if fill { Spacer(minLength: 0) }
@@ -178,6 +185,7 @@ struct WatchControlButton: View {
 /// Hauptinfo je Zustand in SF Rounded mit festen Ziffernbreiten.
 struct WatchMainContent: View {
   let main: GainerWatchScreen.Main
+  let input: WatchSetEntryInput
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @ScaledMetric(relativeTo: .largeTitle) private var valueSize: CGFloat = 40
 
@@ -189,6 +197,11 @@ struct WatchMainContent: View {
         if let caption { Text(caption).font(.footnote).foregroundStyle(.secondary) }
         bigValue(Text(value))
         if let hint { secondaryLine(hint) }
+      }
+    case .setEntry(let dots, let position, let entry):
+      VStack(spacing: 2) {
+        if dots != nil || position != nil { WatchSetDotsRow(dots: dots, position: position) }
+        WatchSetEntryView(entry: entry, input: input)
       }
     case .rest(let endsAt, let remaining, let nextLabel, let nextDetail):
       VStack(spacing: 2) {
@@ -288,6 +301,124 @@ struct WatchMainContent: View {
       .font(.footnote)
       .foregroundStyle(.secondary)
       .multilineTextAlignment(.center)
+  }
+}
+
+/// Verbindet die Wertfelder mit dem Entwurf in `WatchPhoneLink` (#832).
+struct WatchSetEntryInput {
+  /// Rohwert der Krone auf einem Feld.
+  let turn: @MainActor (GainerWatchSetDraft.Field, Double) -> GainerWatchSetDraft.Turn
+  /// Eine Stufe nach oben (+1) oder unten (−1) für VoiceOver.
+  let step: @MainActor (GainerWatchSetDraft.Field, Int) -> GainerWatchSetDraft.Turn
+}
+
+/// Wertfelder der Kronen-Eingabe (#832): darüber „zuletzt …“ bzw. 2 s der Grenzhinweis,
+/// darunter „Kg“ und „Wdh.“ nebeneinander, in Bedienungshilfen-Größen untereinander. Die Krone
+/// liegt auf dem grün umrandeten Feld, Antippen wechselt es. In Bedienungshilfen-Größen hat
+/// zu Beginn kein Feld die Krone (sie scrollt); erneutes Antippen gibt sie dem Scrollen zurück.
+/// Abgedunkelt ändert die Krone nichts und die Umrandung fehlt.
+struct WatchSetEntryView: View {
+  let entry: GainerWatchScreen.SetEntry
+  let input: WatchSetEntryInput
+  @FocusState private var focus: GainerWatchSetDraft.Field?
+  /// Rohwert der Krone je Feld; ohne Eintrag der Startwert des Feldes.
+  @State private var crown: [GainerWatchSetDraft.Field: Double] = [:]
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @ScaledMetric(relativeTo: .title2) private var valueSize: CGFloat = 28
+
+  private static let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+
+  var body: some View {
+    let stacked = dynamicTypeSize.isAccessibilitySize
+    let layout = stacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
+    VStack(spacing: 4) {
+      Text(entry.line)
+        .font(.footnote)
+        .foregroundStyle(entry.lineIsHint ? Color.primary : Color.secondary)
+        .multilineTextAlignment(.center)
+      layout {
+        ForEach(entry.fields, id: \.field) { field in valueField(field) }
+      }
+    }
+    .task(id: entry.setId) {
+      // Fokus erst nach dem Aufbau setzen, sonst übernimmt ihn watchOS nicht.
+      crown = [:]
+      focus = stacked ? nil : entry.initialFocus
+    }
+    .onChange(of: entry.inputId) { crown = [:] }
+    .onChange(of: isLuminanceReduced) { crown = [:] }
+    .onChange(of: stacked) { focus = stacked ? nil : entry.initialFocus }
+  }
+
+  private func valueField(_ field: GainerWatchScreen.ValueField) -> some View {
+    let showsFocus = focus == field.field && !isLuminanceReduced
+    return VStack(spacing: 0) {
+      Text(field.label)
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+      Text(field.value)
+        .font(.system(size: valueSize, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .opacity(isLuminanceReduced ? 0.6 : 1)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 4)
+    .padding(.horizontal, 2)
+    .background(Self.shape.fill(Color.gray.opacity(isLuminanceReduced ? 0 : 0.2)))
+    .overlay(Self.shape.strokeBorder(Color.green, lineWidth: 2).opacity(showsFocus ? 1 : 0))
+    .contentShape(Self.shape)
+    .focusable()
+    .focused($focus, equals: field.field)
+    .focusEffectDisabled()
+    .digitalCrownRotation(
+      crownBinding(field), from: field.scale.minimum - field.scale.step,
+      through: field.scale.maximum + field.scale.step, by: field.scale.step,
+      sensitivity: field.field == .weight ? .high : .medium, isContinuous: false,
+      isHapticFeedbackEnabled: true
+    )
+    .onTapGesture { tap(field.field) }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(field.accessibilityLabel)
+    .accessibilityValue(field.accessibilityValue)
+    .accessibilityAdjustableAction { direction in adjust(field.field, direction) }
+  }
+
+  /// Die Krone dreht einen eigenen Rohwert, damit Teildrehungen sich aufsummieren; der
+  /// Entwurf entscheidet, wann daraus eine Stufe wird.
+  private func crownBinding(_ field: GainerWatchScreen.ValueField) -> Binding<Double> {
+    Binding(
+      get: { @MainActor in crown[field.field] ?? field.crownStart },
+      set: { @MainActor raw in
+        guard !isLuminanceReduced else { return }
+        crown[field.field] = raw
+        apply(input.turn(field.field, raw), to: field.field)
+      })
+  }
+
+  private func tap(_ field: GainerWatchSetDraft.Field) {
+    guard !isLuminanceReduced else { return }
+    focus = dynamicTypeSize.isAccessibilitySize && focus == field ? nil : field
+  }
+
+  private func adjust(
+    _ field: GainerWatchSetDraft.Field, _ direction: AccessibilityAdjustmentDirection
+  ) {
+    guard !isLuminanceReduced else { return }
+    switch direction {
+    case .increment: apply(input.step(field, 1), to: field)
+    case .decrement: apply(input.step(field, -1), to: field)
+    @unknown default: return
+    }
+  }
+
+  private func apply(_ turn: GainerWatchSetDraft.Turn, to field: GainerWatchSetDraft.Field) {
+    if let reset = turn.resetCrown { crown[field] = reset }
+    if let hint = turn.hint { AccessibilityNotification.Announcement(hint).post() }
   }
 }
 
