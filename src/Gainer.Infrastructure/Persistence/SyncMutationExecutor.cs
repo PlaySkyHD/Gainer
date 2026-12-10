@@ -330,8 +330,6 @@ public sealed class SyncMutationExecutor(
                             Metadata(mutationId, content), payload.ReusableMealId, payload.BaseVersion), cancellationToken);
                     return Result(collector, snapshot);
                 }
-            case "saveSavedFood" or "archiveSavedFood":
-                return await ExecuteSavedFoodAsync(mutationId, content, collector, cancellationToken);
             case "saveNutritionTargetSchedule":
                 {
                     SaveNutritionTargetSchedulePayload payload = Deserialize<SaveNutritionTargetSchedulePayload>(content.Payload);
@@ -347,34 +345,43 @@ public sealed class SyncMutationExecutor(
                     return Result(collector, snapshot);
                 }
             default:
-                throw new SyncMutationValidationException("unsupported_operation", "The mutation operation is not supported.");
+                return await ExecuteFurtherAsync(mutationId, content, collector, cancellationToken);
         }
     }
 
-    private async Task<SyncMutationExecutionResult> ExecuteSavedFoodAsync(
+    /// <summary>
+    /// Operations beyond the main switch, which stays within 30 case clauses including <c>default</c> (Sonar S1479).
+    /// Unknown operations are rejected here.
+    /// </summary>
+    private async Task<SyncMutationExecutionResult> ExecuteFurtherAsync(
         Guid mutationId,
         CanonicalMutationContent content,
         ChangeCollector collector,
         CancellationToken cancellationToken)
     {
-        var handler = new SavedFoodMutationHandler(context, userContext, timeProvider, collector);
-        SavedFoodSnapshot snapshot;
-        if (content.Operation == "saveSavedFood")
+        switch (content.Operation)
         {
-            (Guid savedFoodId, long baseVersion, SavedFoodDraft values) = SavedFoodSyncPayload.ParseSave(content.Payload);
-            ValidateExpectation(content, ResourceKind.SavedFood, savedFoodId, baseVersion);
-            snapshot = await handler.SaveAsync(
-                SaveSavedFoodMutation.Create(Metadata(mutationId, content), savedFoodId, baseVersion, values), cancellationToken);
+            case "saveSavedFood":
+                {
+                    (Guid savedFoodId, long baseVersion, SavedFoodDraft values) = SavedFoodSyncPayload.ParseSave(content.Payload);
+                    ValidateExpectation(content, ResourceKind.SavedFood, savedFoodId, baseVersion);
+                    SavedFoodSnapshot snapshot = await new SavedFoodMutationHandler(context, userContext, timeProvider, collector)
+                        .SaveAsync(SaveSavedFoodMutation.Create(
+                            Metadata(mutationId, content), savedFoodId, baseVersion, values), cancellationToken);
+                    return Result(collector, snapshot);
+                }
+            case "archiveSavedFood":
+                {
+                    (Guid savedFoodId, long baseVersion) = SavedFoodSyncPayload.ParseArchive(content.Payload);
+                    ValidateExpectation(content, ResourceKind.SavedFood, savedFoodId, baseVersion);
+                    SavedFoodSnapshot snapshot = await new SavedFoodMutationHandler(context, userContext, timeProvider, collector)
+                        .ArchiveAsync(ArchiveSavedFoodMutation.Create(
+                            Metadata(mutationId, content), savedFoodId, baseVersion), cancellationToken);
+                    return Result(collector, snapshot);
+                }
+            default:
+                throw new SyncMutationValidationException("unsupported_operation", "The mutation operation is not supported.");
         }
-        else
-        {
-            (Guid savedFoodId, long baseVersion) = SavedFoodSyncPayload.ParseArchive(content.Payload);
-            ValidateExpectation(content, ResourceKind.SavedFood, savedFoodId, baseVersion);
-            snapshot = await handler.ArchiveAsync(
-                ArchiveSavedFoodMutation.Create(Metadata(mutationId, content), savedFoodId, baseVersion), cancellationToken);
-        }
-
-        return Result(collector, snapshot);
     }
 
     /// <summary>A missing list or a null element is an invalid payload; without this check it would surface as a 500.</summary>
