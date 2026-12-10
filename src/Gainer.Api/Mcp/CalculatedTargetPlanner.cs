@@ -10,7 +10,8 @@ namespace Gainer.Api.Mcp;
 
 /// <summary>A recurring training session as an argument; all four values are required.</summary>
 public sealed record EnergySessionArgument(
-    [property: Description("strength, IndoorCycling, Running, Walking, Rowing, Elliptical, SkiErgometer or StairStepper.")]
+    [property: Description("strength, IndoorCycling, Running, Walking, Hiking, OutdoorCycling, Rowing, Elliptical, " +
+        "SkiErgometer or StairStepper.")]
     string? Kind = null,
     [property: Description("Sessions per week, 0 to 21 with at most two decimals.")] double? PerWeek = null,
     [property: Description("Minutes per session, 5 to 180.")] int? Minutes = null,

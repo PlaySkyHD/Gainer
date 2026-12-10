@@ -9,6 +9,8 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
+    /// Protocol 18 adds outdoor cardio with GPS (hiking, outdoor cycling, track flag, elevation, splits and best
+    /// efforts); cardio sessions need it.
     /// Protocol 17 adds cardio sessions logged by a connected assistant (source <c>manual</c>) and their average heart
     /// rate without a series; cardio sessions need it.
     /// Protocol 16 adds the activity adjustment switch of a nutrition target version; no resource type needs it.
@@ -24,7 +26,7 @@ public static class SyncProtocol
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 17;
+    public const int CurrentVersion = 18;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -98,6 +100,13 @@ public static class SyncProtocol
     /// account with them, and connected assistants log cardio sessions only while the active writer speaks it.
     /// </summary>
     public const int ManualCardioVersion = 17;
+
+    /// <summary>
+    /// Lowest protocol that knows outdoor cardio with GPS (#823): the activity types hiking and outdoor cycling, the
+    /// track flag, elevation, splits and best efforts. Older apps must update before they pull or write cardio
+    /// sessions or register for an account with them.
+    /// </summary>
+    public const int OutdoorCardioVersion = 18;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

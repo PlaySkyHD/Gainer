@@ -1,3 +1,4 @@
+import CoreLocation
 import CryptoKit
 import Foundation
 import HealthKit
@@ -89,6 +90,8 @@ struct NativeWorkoutExportResult {
   let status: String
   let syncIdentifier: String
   let syncVersion: Int64
+  /// Nur mit Strecke (#823): ob Apple Health die Route hat; nil ohne Strecke.
+  var routeSaved: Bool? = nil
 }
 
 /// Beendetes Krafttraining, wie es nach Apple Health geschrieben wird (#804). Ohne Pulsreihe ist
@@ -130,6 +133,18 @@ struct NativeCardioExport: Equatable {
   var pauses: [NativeCardioPause] = []
   /// Herkunft der Energie (#820), z. B. `heartRate` oder `watch`; nil ohne Energie.
   var energyMethod: String? = nil
+  /// Strecke der Einheit (#823); nil ohne Strecke.
+  var track: NativeCardioTrack? = nil
+}
+
+/// Strecke einer Cardio-Einheit (#823) wie in `PlatformCardioExport`: gleich lange Listen,
+/// Millisekunden ab Start, Grad · 10⁶ und Höhe in Dezimetern.
+struct NativeCardioTrack: Equatable {
+  let offsetsMs: [Int64]
+  let latitudesE6: [Int64]
+  let longitudesE6: [Int64]
+  /// nil ohne jede Höhe, einzelne fehlende Höhen als nil.
+  let altitudesDm: [Int64?]?
 }
 
 /// Fragt, ob im Zeitraum Proben einer Uhr liegen (#820). `NativeHealthKit` liest dafür HealthKit;
@@ -294,12 +309,19 @@ final class NativeHealthKit {
     return false
   }
 
-  /// Probentypen, die Gainer einem exportierten Cardio-Workout zuordnet.
-  private static func associatedSampleTypes() -> [HKQuantityType] {
+  /// Probentypen, die Gainer einem exportierten Cardio-Workout zuordnet, samt Route (#823).
+  static func associatedSampleTypes() -> [HKSampleType] {
     let identifiers: [HKQuantityTypeIdentifier] = [
       .heartRate, .distanceCycling, .distanceWalkingRunning, .activeEnergyBurned,
     ]
-    return identifiers.compactMap { HKObjectType.quantityType(forIdentifier: $0) }
+    var types: [HKSampleType] = []
+    for identifier in identifiers {
+      if let type = HKObjectType.quantityType(forIdentifier: identifier) {
+        types.append(type)
+      }
+    }
+    types.append(HKSeriesType.workoutRoute())
+    return types
   }
 
   /// Gainers eigener Schlüssel auf Cardio- und (seit #804) Krafttraining-Proben: Kennung der
@@ -311,6 +333,58 @@ final class NativeHealthKit {
 
   static func cardioSampleMetadata(identifier: String, version: Int64) -> [String: Any] {
     [cardioSampleIdentifierKey: identifier, cardioSampleVersionKey: NSNumber(value: version)]
+  }
+
+  /// Metadaten der Route (#823): dieselben Gainer-Schlüssel wie die Proben, damit das Ersetzen
+  /// einer Version die Route der alten Version mit löscht.
+  static func routeMetadata(identifier: String, version: Int64) -> [String: Any] {
+    cardioSampleMetadata(identifier: identifier, version: version)
+  }
+
+  /// Höchstens so viele Punkte; die App dünnt beim Speichern auf diese Zahl aus.
+  static let maxRoutePoints = 15_000
+  /// Gespeicherte Punkte haben die Filtergrenzen 25 m bzw. 15 m (Höhe) eingehalten; die genaue
+  /// Genauigkeit speichert Gainer nicht.
+  static let routeHorizontalAccuracyMeters: CLLocationAccuracy = 25
+  static let routeVerticalAccuracyMeters: CLLocationAccuracy = 15
+  private static let routeBatchSize = 500
+
+  /// Orte der Route: Zeit = Start + Versatz, Höhe falls vorhanden. Nil bei ungültiger Strecke
+  /// (Längen, Versätze nicht streng steigend oder negativ, Koordinaten oder Höhe außerhalb, mehr
+  /// als 15.000 Punkte). Punkte nach dem Ende der Einheit entfallen.
+  static func routeLocations(track: NativeCardioTrack, startedAt: Date, completedAt: Date) -> [CLLocation]? {
+    let count = track.offsetsMs.count
+    guard count >= 1, count <= maxRoutePoints,
+      track.latitudesE6.count == count, track.longitudesE6.count == count,
+      track.altitudesDm.map({ $0.count == count }) ?? true
+    else { return nil }
+    var locations: [CLLocation] = []
+    locations.reserveCapacity(count)
+    var previousOffset: Int64 = -1
+    for index in 0..<count {
+      let offset = track.offsetsMs[index]
+      let latitude = track.latitudesE6[index]
+      let longitude = track.longitudesE6[index]
+      let altitude: Int64? = track.altitudesDm.flatMap { $0[index] }
+      guard offset > previousOffset,
+        (-90_000_000...90_000_000).contains(latitude),
+        (-180_000_000...180_000_000).contains(longitude),
+        altitude.map({ (-5_000...90_000).contains($0) }) ?? true
+      else { return nil }
+      previousOffset = offset
+      let timestamp = startedAt.addingTimeInterval(TimeInterval(offset) / 1000)
+      guard timestamp <= completedAt else { continue }
+      locations.append(
+        CLLocation(
+          coordinate: CLLocationCoordinate2D(
+            latitude: Double(latitude) / 1_000_000, longitude: Double(longitude) / 1_000_000),
+          altitude: altitude.map { Double($0) / 10 } ?? 0,
+          horizontalAccuracy: routeHorizontalAccuracyMeters,
+          verticalAccuracy: altitude == nil ? -1 : routeVerticalAccuracyMeters,
+          timestamp: timestamp
+        ))
+    }
+    return locations
   }
 
   /// Ob eine Gainer-Probe dieser Einheit weg muss: jede Version außer der des gültigen Workouts.
@@ -654,8 +728,9 @@ final class NativeHealthKit {
   }
 
   /// Löscht Gainers eigene Workouts mit dieser Kennung samt zugeordneten Proben (Puls, Distanz,
-  /// Energie). HealthKit lässt eine App nur selbst gespeicherte Objekte löschen; mit Teilen-Recht
-  /// findet die Abfrage sie auch ohne Leserecht. `false`, wenn kein Workout (mehr) existiert.
+  /// Energie) und Route (#823). HealthKit lässt eine App nur selbst gespeicherte Objekte löschen;
+  /// mit Teilen-Recht findet die Abfrage sie auch ohne Leserecht. `false`, wenn kein Workout
+  /// (mehr) existiert.
   func deleteExportedWorkout(syncIdentifier: String) async throws -> Bool {
     guard isAvailable(), Self.validExportSyncIdentifier(syncIdentifier) else {
       throw NativeHealthKitError.invalidWorkout
@@ -851,12 +926,14 @@ final class NativeHealthKit {
     try await removeStaleSamples(syncIdentifier: syncIdentifier, keepVersion: keepVersion)
   }
 
-  /// Speichert Proben, Workout und ihre Zuordnung und räumt danach Gainers Proben anderer
-  /// Versionen auf. Scheitert das Workout oder die Zuordnung, löscht es das Geschriebene wieder;
-  /// ein Workout ohne seine Proben würde später als vorhanden gelten. Scheitert nur das
-  /// Aufräumen, wirft es; der nächste Aufruf landet im `alreadyPresent`-Zweig und räumt dort auf.
+  /// Speichert Proben, Workout, ihre Zuordnung und mit `route` die Route (#823) und räumt danach
+  /// Gainers Proben und Routen anderer Versionen auf. Scheitert das Workout, die Zuordnung oder die
+  /// Route, löscht es das Geschriebene wieder; ein Workout ohne seine Proben würde später als
+  /// vorhanden gelten. Scheitert nur das Aufräumen, wirft es; der nächste Aufruf landet im
+  /// `alreadyPresent`-Zweig und räumt dort auf.
   private func save(
-    _ workout: HKWorkout, with samples: [HKSample], syncIdentifier: String, version: Int64
+    _ workout: HKWorkout, with samples: [HKSample], route: [CLLocation]? = nil, syncIdentifier: String,
+    version: Int64
   ) async throws {
     // Proben zuerst, damit das Workout nie ohne seine Pulskurve „fertig“ ist.
     if !samples.isEmpty { try await store.save(samples) }
@@ -877,6 +954,11 @@ final class NativeHealthKit {
           }
         }
       }
+      if let route {
+        // Zuletzt: Die Route braucht das gespeicherte Workout.
+        try await saveRoute(
+          route, to: workout, metadata: Self.routeMetadata(identifier: syncIdentifier, version: version))
+      }
     } catch {
       var leftovers: [HKObject] = samples
       if workoutSaved { leftovers.append(workout) }
@@ -884,6 +966,61 @@ final class NativeHealthKit {
       throw error
     }
     try await removeStaleSamples(syncIdentifier: syncIdentifier, keepVersion: version)
+  }
+
+  /// Schreibt die Route zum gespeicherten Workout (#823) in Teilen über einen eigenen
+  /// `HKWorkoutRouteBuilder`, mit Gainers Schlüsseln. Bei einem Fehler verwirft es den Builder
+  /// und wirft.
+  private func saveRoute(_ locations: [CLLocation], to workout: HKWorkout, metadata: [String: Any]) async throws {
+    let builder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
+    do {
+      var start = 0
+      while start < locations.count {
+        let end = min(start + Self.routeBatchSize, locations.count)
+        let batch = Array(locations[start..<end])
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+          builder.insertRouteData(batch) { success, error in
+            if success {
+              continuation.resume()
+            } else {
+              continuation.resume(throwing: error ?? NativeHealthKitError.saveFailed)
+            }
+          }
+        }
+        start = end
+      }
+      try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        builder.finishRoute(with: workout, metadata: metadata) { route, error in
+          if route != nil {
+            continuation.resume()
+          } else {
+            continuation.resume(throwing: error ?? NativeHealthKitError.saveFailed)
+          }
+        }
+      }
+    } catch {
+      builder.discard()
+      throw error
+    }
+  }
+
+  /// Ob Gainers eigene Route dieser Kennung und Version in Apple Health liegt (#823). Ohne
+  /// Teilen-Recht für Routen kann keine liegen.
+  private func hasStoredRoute(syncIdentifier: String, version: Int64) async throws -> Bool {
+    let routeType = HKSeriesType.workoutRoute()
+    guard store.authorizationStatus(for: routeType) == .sharingAuthorized else { return false }
+    let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      HKQuery.predicateForObjects(
+        withMetadataKey: Self.cardioSampleIdentifierKey,
+        operatorType: .equalTo,
+        value: syncIdentifier
+      ),
+      HKQuery.predicateForObjects(from: HKSource.default()),
+    ])
+    let routes = try await fetchSamples(type: routeType, predicate: predicate)
+    return routes.contains { route in
+      (route.metadata?[Self.cardioSampleVersionKey] as? NSNumber)?.int64Value == version
+    }
   }
 
   /// Workout-Art je Sportart der Cardio-Einheit (Wire-Name aus dem Sync-Vertrag). `distance` ist der
@@ -903,6 +1040,10 @@ final class NativeHealthKit {
       return CardioWorkoutKind(activityType: .running, indoor: false, distance: .distanceWalkingRunning)
     case "Walking":
       return CardioWorkoutKind(activityType: .walking, indoor: false, distance: .distanceWalkingRunning)
+    case "Hiking":
+      return CardioWorkoutKind(activityType: .hiking, indoor: false, distance: .distanceWalkingRunning)
+    case "OutdoorCycling":
+      return CardioWorkoutKind(activityType: .cycling, indoor: false, distance: .distanceCycling)
     case "Rowing":
       return CardioWorkoutKind(activityType: .rowing, indoor: true, distance: nil)
     case "Elliptical":
@@ -921,6 +1062,10 @@ final class NativeHealthKit {
   /// Distanz- und Energieproben nur nach `writesOwnActivitySample` (#820). Fehlt die Erlaubnis für
   /// einen einzelnen Probentyp, entfallen nur dessen Proben; ohne Workout-Erlaubnis gibt es einen
   /// Fehler.
+  ///
+  /// Mit Strecke (#823, nur Outdoor-Arten) ist es ein Outdoor-Workout mit `HKWorkoutRoute`;
+  /// `routeSaved` sagt, ob die Route in Apple Health liegt. Ohne Teilen-Recht für Routen sichert es
+  /// ohne Route (`routeSaved` false), ohne Strecke bleibt `routeSaved` nil.
   ///
   /// HealthKit ersetzt beim Speichern nur das Workout gleicher Kennung; dessen Puls-, Distanz- und
   /// Energieproben blieben stehen und zählten doppelt. Jeder Aufruf räumt sie deshalb auf, auch
@@ -943,6 +1088,18 @@ final class NativeHealthKit {
     guard store.authorizationStatus(for: workoutType) == .sharingAuthorized else {
       throw NativeHealthKitError.writePermissionNotGranted
     }
+    // Strecke (#823): nur bei Outdoor-Arten; eine ungültige Strecke gilt als ungültiges Workout.
+    // Ohne Teilen-Recht für Routen oder ohne Punkt bis zum Ende sichert der Export ohne Route.
+    let track: NativeCardioTrack? = kind.indoor ? nil : export.track
+    var route: [CLLocation]? = nil
+    if let track {
+      guard let locations = Self.routeLocations(
+        track: track, startedAt: export.startedAt, completedAt: export.completedAt)
+      else { throw NativeHealthKitError.invalidWorkout }
+      if !locations.isEmpty, store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized {
+        route = locations
+      }
+    }
 
     let existing = try await queryWorkouts(syncIdentifier: syncIdentifier)
     let highestVersion = Self.highestSyncVersion(of: existing)
@@ -950,10 +1107,15 @@ final class NativeHealthKit {
       if let highestVersion, highestVersion >= export.syncVersion {
         // Holt ein nach einem früheren Speichern gescheitertes Aufräumen nach.
         try await removeStaleSamples(syncIdentifier: syncIdentifier, keepVersion: highestVersion)
+        var routeSaved: Bool? = nil
+        if track != nil {
+          routeSaved = try await hasStoredRoute(syncIdentifier: syncIdentifier, version: highestVersion)
+        }
         return NativeWorkoutExportResult(
           status: "alreadyPresent",
           syncIdentifier: syncIdentifier,
-          syncVersion: highestVersion
+          syncVersion: highestVersion,
+          routeSaved: routeSaved
         )
       }
       try await removeReplacedSamples(of: existing, syncIdentifier: syncIdentifier, keepVersion: highestVersion)
@@ -1012,6 +1174,8 @@ final class NativeHealthKit {
     var metadata = Self.syncMetadata(identifier: syncIdentifier, version: export.syncVersion)
     if kind.indoor {
       metadata[HKMetadataKeyIndoorWorkout] = NSNumber(value: true)
+    } else if track != nil {
+      metadata[HKMetadataKeyIndoorWorkout] = NSNumber(value: false)
     }
     let distance = export.distanceKm.flatMap { $0 > 0 ? HKQuantity(unit: .meterUnit(with: .kilo), doubleValue: $0) : nil }
     let energy = Self.totalEnergy(kcal: export.energyKcal)
@@ -1045,11 +1209,13 @@ final class NativeHealthKit {
       )
     }
     do {
-      try await save(workout, with: samples, syncIdentifier: syncIdentifier, version: export.syncVersion)
+      try await save(
+        workout, with: samples, route: route, syncIdentifier: syncIdentifier, version: export.syncVersion)
       return NativeWorkoutExportResult(
         status: "saved",
         syncIdentifier: syncIdentifier,
-        syncVersion: export.syncVersion
+        syncVersion: export.syncVersion,
+        routeSaved: track == nil ? nil : (route != nil)
       )
     } catch {
       // Keine Nutzdaten loggen. Ein neuer Versuch prüft zuerst den Bestand per Kennung und Version.

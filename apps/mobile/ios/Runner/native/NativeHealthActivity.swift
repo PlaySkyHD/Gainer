@@ -236,6 +236,7 @@ final class NativeHealthActivity: HealthActivityApi {
     switch type {
     case .running: return "running"
     case .walking: return "walking"
+    case .hiking: return "hiking"
     case .cycling: return "cycling"
     case .rowing: return "rowing"
     case .elliptical: return "elliptical"
@@ -255,7 +256,7 @@ final class NativeHealthActivity: HealthActivityApi {
   static func distanceKm(_ workout: HKWorkout, kind: String) -> Double? {
     var identifier: HKQuantityTypeIdentifier?
     switch kind {
-    case "running", "walking": identifier = .distanceWalkingRunning
+    case "running", "walking", "hiking": identifier = .distanceWalkingRunning
     case "cycling": identifier = .distanceCycling
     default: identifier = nil
     }

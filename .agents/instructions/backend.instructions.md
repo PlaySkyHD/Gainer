@@ -34,7 +34,7 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
   1. Sicherheit: Kontoverwaltung, Anmeldung, Kontolöschung und Feedback-Sichtung (`security.instructions.md`).
   2. Live-Aufzeichnung auf dem Gerät: laufendes Training, laufende Cardio-Einheit, Ruhe- und HRV-Messung. Abgeschlossenes lässt sich ändern und löschen.
   3. Import aus Apple Health und Health-Freigaben.
-  4. Geräte-Einstellungen ohne Sync (Darstellung, Töne, Live Activity, Pausentimer-Automatik, Aufwärmhinweis, Cardio-Ansagen, Wasser- und Cardio-Wochenziel, Pulszonen).
+  4. Geräte-Einstellungen ohne Sync (Darstellung, Töne, Live Activity, Pausentimer-Automatik, Aufwärmhinweis, Cardio-Ansagen, Auto-Pause und gemerkte Wahl „Strecke aufzeichnen“ bei Outdoor-Cardio, Wasser- und Cardio-Wochenziel, Pulszonen).
   5. Verknüpfen und Trennen eines Fremdkontos (Strava).
   6. Reihenfolge von Einträgen innerhalb einer Mahlzeit.
 

@@ -7,6 +7,7 @@ import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/cardio_health_exporter.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/cardio/gps_track.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
@@ -14,9 +15,11 @@ import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
 import '../training/unit_energy_text.dart';
 import '../training/workout_text_sheet.dart';
+import 'cardio_detail_track.dart';
 import 'cardio_feature.dart';
 import 'cardio_format.dart';
 import 'cardio_heart_rate_chart.dart';
+import 'cardio_track_map_data.dart';
 
 /// Öffnet die Detailansicht einer gespeicherten Einheit. Liefert true, wenn
 /// die Einheit dort gelöscht wurde.
@@ -74,6 +77,15 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   /// erneut Haptik und Ansage auslöst.
   int _ergometerErrorCount = 0;
   int _notesErrorCount = 0;
+
+  /// Strecke (#823): geladen (lokal oder vom Server), Karte und Höhen; ohne
+  /// abrufbare Strecke bleiben beide null.
+  bool _trackLoaded = false;
+  CardioTrackMapData? _trackMap;
+  List<double>? _altitudes;
+
+  /// Bestzeiten früherer Einheiten derselben Sportart für „Neue Bestzeit“.
+  List<CardioBestEffort>? _earlierEfforts;
 
   CardioRepository get _repository => widget.feature.repository;
 
@@ -193,6 +205,10 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         _weightMissing = weightMissing;
         _loaded = true;
       });
+      if (session != null && session.trackRecorded) {
+        unawaited(_loadTrack(session));
+        unawaited(_loadEarlierEfforts(session));
+      }
     } on Object {
       if (mounted) {
         setState(() {
@@ -200,6 +216,41 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           _error = 'Die Einheit konnte nicht geladen werden.';
         });
       }
+    }
+  }
+
+  /// Lädt die Strecke lokal oder vom Server; ohne Verbindung bleibt sie aus.
+  Future<void> _loadTrack(CardioSession session) async {
+    GpsTrack? track;
+    try {
+      track = await _repository.tracks.load(session.sessionId);
+    } on Object {
+      track = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _trackLoaded = true;
+      if (track != null && !track.isEmpty) {
+        _trackMap = CardioTrackMapData.of(track, session.pauses);
+        _altitudes = GpsElevation.of(track)?.smoothedMeters;
+      }
+    });
+  }
+
+  /// Bestzeiten früher gestarteter Einheiten derselben Sportart.
+  Future<void> _loadEarlierEfforts(CardioSession session) async {
+    if (session.bestEfforts.isEmpty) return;
+    try {
+      final sessions = await _repository.readSessions();
+      final earlier = [
+        for (final other in sessions)
+          if (other.activityType == session.activityType &&
+              other.startedAtUtc.isBefore(session.startedAtUtc))
+            ...other.bestEfforts,
+      ];
+      if (mounted) setState(() => _earlierEfforts = earlier);
+    } on Object {
+      // Ohne Vergleich steht keine „Neue Bestzeit“.
     }
   }
 
@@ -391,72 +442,26 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   );
 
   List<Widget> _content(BuildContext context, CardioSession session) {
-    final colors = GainerDesign.colorsOf(context);
     final analysis = _analysis!;
-    final local = session.startedAtUtc.toLocal();
-    final zone = session.targetZone;
     final hasTemplate = session.phases.isNotEmpty;
-    final hasSignal = session.heartRateBpm.any((bpm) => bpm > 0);
     return [
       if (_error case final error?) ...[
         GainerCard(child: GainerErrorText(error)),
         const SizedBox(height: GainerSpacing.s),
       ],
-      GainerCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  cardioActivityIcon(session.activityType),
-                  key: const ValueKey('cardio-detail-activity-icon'),
-                  size: 16,
-                  color: colors.secondaryText,
-                ),
-                const SizedBox(width: GainerSpacing.xxs),
-                Expanded(
-                  child: Text(
-                    '${formatGermanDateTime(local)}'
-                    '${session.templateName == null ? '' : ' · ${session.templateName}'}',
-                    style: GainerTypography.label.copyWith(
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: GainerSpacing.s),
-            if (hasSignal)
-              CardioHeartRateChart(
-                heartRateBpm: session.heartRateBpm,
-                sampleIntervalSeconds: session.sampleIntervalSeconds,
-                zone: zone,
-                phases: session.phases,
-                pauses: session.pauses,
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
-                child: Text(
-                  'Kein Puls erfasst',
-                  textAlign: TextAlign.center,
-                  style: GainerTypography.body.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-              ),
-            if (zone != null && !hasTemplate && hasSignal) ...[
-              const SizedBox(height: GainerSpacing.xs),
-              Text(
-                'Zielbereich $zone bpm',
-                style: GainerTypography.caption.copyWith(color: colors.accent),
-              ),
+      if (session.trackRecorded)
+        ..._trackSections(session, analysis)
+      else
+        GainerCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _dateRow(session),
+              const SizedBox(height: GainerSpacing.s),
+              ..._pulseChart(session),
             ],
-          ],
+          ),
         ),
-      ),
       const SizedBox(height: GainerSpacing.l),
       _metrics(session, analysis),
       if (hasTemplate) ...[
@@ -478,13 +483,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       GainerGroupedSection(
         header: 'Werte',
         children: [
-          GainerListRow(
-            key: const ValueKey('cardio-edit-ergometer'),
-            title: 'Distanz',
-            value: _valueOrDash(session.distanceKm, 'km'),
-            showChevron: true,
-            onTap: _editErgometer,
-          ),
+          _distanceRow(session),
           // Leistung nur bei Geräten, die sie anzeigen; der Server lehnt sie
           // sonst ab.
           if (session.activityType.hasPower)
@@ -551,6 +550,144 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         _stravaSection(),
       ],
     ];
+  }
+
+  /// Sportart, Datum und Vorlage über dem Inhalt des Kopfs.
+  Widget _dateRow(CardioSession session) {
+    final colors = GainerDesign.colorsOf(context);
+    final local = session.startedAtUtc.toLocal();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          cardioActivityIcon(session.activityType),
+          key: const ValueKey('cardio-detail-activity-icon'),
+          size: 16,
+          color: colors.secondaryText,
+        ),
+        const SizedBox(width: GainerSpacing.xxs),
+        Expanded(
+          child: Text(
+            '${formatGermanDateTime(local)}'
+            '${session.templateName == null ? '' : ' · ${session.templateName}'}',
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Pulskurve mit Zielband, ohne Puls der Hinweis.
+  List<Widget> _pulseChart(CardioSession session) {
+    final colors = GainerDesign.colorsOf(context);
+    final zone = session.targetZone;
+    final hasTemplate = session.phases.isNotEmpty;
+    final hasSignal = session.heartRateBpm.any((bpm) => bpm > 0);
+    return [
+      if (hasSignal)
+        CardioHeartRateChart(
+          heartRateBpm: session.heartRateBpm,
+          sampleIntervalSeconds: session.sampleIntervalSeconds,
+          zone: zone,
+          phases: session.phases,
+          pauses: session.pauses,
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: GainerSpacing.l),
+          child: Text(
+            'Kein Puls erfasst',
+            textAlign: TextAlign.center,
+            style: GainerTypography.body.copyWith(color: colors.secondaryText),
+          ),
+        ),
+      if (zone != null && !hasTemplate && hasSignal) ...[
+        const SizedBox(height: GainerSpacing.xs),
+        Text(
+          'Zielbereich $zone bpm',
+          style: GainerTypography.caption.copyWith(color: colors.accent),
+        ),
+      ],
+    ];
+  }
+
+  /// Kopf, Karte, Splits, Höhenprofil, Bestzeiten und Pulskurve einer
+  /// Einheit mit Strecke (#823); Kennzahlen und Werte folgen wie ohne.
+  List<Widget> _trackSections(CardioSession session, CardioAnalysis analysis) {
+    final gain = session.elevationGainM;
+    final loss = session.elevationLossM;
+    final map = _trackMap;
+    return [
+      GainerCard(
+        key: const ValueKey('cardio-detail-track-head'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _dateRow(session),
+            const SizedBox(height: GainerSpacing.m),
+            CardioTrackHeadMetrics(
+              session: session,
+              averageBpm: analysis.averageBpm,
+              energyOrigin: _energyOrigin(session),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: GainerSpacing.l),
+      CardioTrackMapCard(loading: !_trackLoaded, data: map),
+      if (session.splits.isNotEmpty) ...[
+        const SizedBox(height: GainerSpacing.l),
+        CardioSplitsCard(
+          splits: session.splits,
+          cycling: session.activityType.isCycling,
+        ),
+      ],
+      if (gain != null && loss != null) ...[
+        const SizedBox(height: GainerSpacing.l),
+        CardioElevationCard(
+          gainM: gain,
+          lossM: loss,
+          distanceMeters: map?.distanceMeters,
+          altitudeMeters: _altitudes,
+        ),
+      ],
+      if (session.bestEfforts.isNotEmpty) ...[
+        const SizedBox(height: GainerSpacing.l),
+        CardioBestEffortsSection(
+          efforts: session.bestEfforts,
+          earlier: _earlierEfforts,
+        ),
+      ],
+      const SizedBox(height: GainerSpacing.l),
+      GainerCard(
+        key: const ValueKey('cardio-detail-pulse'),
+        header: const GainerPanelHeader(kennung: 'Puls'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _pulseChart(session),
+        ),
+      ),
+    ];
+  }
+
+  /// Distanz unter „Werte“: mit Strecke gemessen und nicht änderbar.
+  Widget _distanceRow(CardioSession session) {
+    final km = session.distanceKm;
+    if (session.trackRecorded) {
+      return GainerListRow(
+        key: const ValueKey('cardio-detail-distance-gps'),
+        title: 'Distanz',
+        subtitle: 'Gemessen per GPS',
+        value: km == null ? '–' : '${formatDistanceKm(km)} km',
+      );
+    }
+    return GainerListRow(
+      key: const ValueKey('cardio-edit-ergometer'),
+      title: 'Distanz',
+      value: _valueOrDash(km, 'km'),
+      showChevron: true,
+      onTap: _editErgometer,
+    );
   }
 
   /// Ohne Bestätigung von Strava kann die Aktivität schon dort sein; ein
@@ -696,8 +833,9 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
               : null),
       children: [
         if (_export.exported)
-          const GainerListRow(
-            title: 'In Apple Health gesichert',
+          GainerListRow(
+            key: const ValueKey('cardio-exported'),
+            title: 'In Apple Health gesichert${_routeSuffix(session)}',
             leadingIcon: CupertinoIcons.checkmark_circle_fill,
           )
         else
@@ -713,6 +851,17 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           ),
       ],
     );
+  }
+
+  /// „ (mit Strecke)“ bzw. „ (ohne Strecke)“ bei einer Einheit mit Strecke
+  /// (#823); leer ohne Strecke oder bei einem Export von vor #823.
+  String _routeSuffix(CardioSession session) {
+    if (!session.trackRecorded) return '';
+    return switch (_export.routeSaved) {
+      true => ' (mit Strecke)',
+      false => ' (ohne Strecke)',
+      null => '',
+    };
   }
 
   String _valueOrDash(double? value, String unit) =>
@@ -737,7 +886,8 @@ class _Ergometer {
 }
 
 /// Sheet für Distanz, Ø-Leistung (nur bei Arten mit Leistung) und Energie.
-/// Leere Felder löschen den Wert.
+/// Leere Felder löschen den Wert. Mit Strecke (#823) ist die Distanz
+/// gemessen: Sie steht ohne Feld da und geht unverändert zurück.
 class _ErgometerSheet extends StatefulWidget {
   const _ErgometerSheet({required this.session});
 
@@ -787,8 +937,12 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
     return (true, value);
   }
 
+  bool get _measured => widget.session.trackRecorded;
+
   void _submit() {
-    final distance = _parse(_distance.text, maxDistanceKm);
+    final distance = _measured
+        ? (true, widget.session.distanceKm)
+        : _parse(_distance.text, maxDistanceKm);
     final hasPower = widget.session.activityType.hasPower;
     final power = hasPower ? _parse(_power.text, maxPowerWatts) : (true, null);
     final energy = _parse(_energy.text, maxEnergyKcal);
@@ -809,6 +963,16 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
         powerWatts: power.$2,
         energyKcal: energyUnchanged ? stored : energy.$2,
       ),
+    );
+  }
+
+  Widget _measuredDistance() {
+    final km = widget.session.distanceKm;
+    return GainerListRow(
+      key: const ValueKey('cardio-field-distance-gps'),
+      title: 'Distanz',
+      subtitle: 'Gemessen per GPS',
+      value: km == null ? '–' : '${formatDistanceKm(km)} km',
     );
   }
 
@@ -835,14 +999,17 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
                         ? 'Trage die Werte vom Display des Geräts ein.'
                         : 'Trage die Werte von deiner Uhr oder App ein.',
                     children: [
-                      GainerTextFieldRow(
-                        label: 'Distanz',
-                        unit: 'km',
-                        controller: _distance,
-                        fieldKey: const ValueKey('cardio-field-distance'),
-                        keyboardType: decimal,
-                        errorText: _errors['distance'],
-                      ),
+                      if (_measured)
+                        _measuredDistance()
+                      else
+                        GainerTextFieldRow(
+                          label: 'Distanz',
+                          unit: 'km',
+                          controller: _distance,
+                          fieldKey: const ValueKey('cardio-field-distance'),
+                          keyboardType: decimal,
+                          errorText: _errors['distance'],
+                        ),
                       if (type.hasPower)
                         GainerTextFieldRow(
                           label: 'Ø-Leistung',

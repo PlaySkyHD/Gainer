@@ -388,12 +388,13 @@ void main() {
         next(8, HealthWorkoutKind.cycling),
         next(9, HealthWorkoutKind.crossCountrySkiing),
         next(10, HealthWorkoutKind.other),
+        next(11, HealthWorkoutKind.hiking),
       ]);
 
       final result = await importer.run();
 
-      expect(result.imported, 7);
-      expect(result.skippedByType, 3);
+      expect(result.imported, 9);
+      expect(result.skippedByType, 2);
       final types = {
         for (final session in await cardio.readSessions())
           session.sessionId: session.activityType,
@@ -406,6 +407,8 @@ void main() {
         _hkUuid(5).toLowerCase(): CardioActivityType.elliptical,
         _hkUuid(6).toLowerCase(): CardioActivityType.stairStepper,
         _hkUuid(7).toLowerCase(): CardioActivityType.skiErgometer,
+        _hkUuid(8).toLowerCase(): CardioActivityType.outdoorCycling,
+        _hkUuid(11).toLowerCase(): CardioActivityType.hiking,
       });
     });
 

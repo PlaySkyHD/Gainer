@@ -424,16 +424,29 @@ public sealed class AccountDeletionTests
                 UpdatedAtUtc = now,
                 Version = 1,
             });
+            Guid outdoorRun = Guid.NewGuid();
             context.CardioSessions.Add(new CardioSession
             {
-                Id = Guid.NewGuid(),
+                Id = outdoorRun,
                 StartedAtUtc = now.AddHours(-2),
                 EndedAtUtc = now.AddHours(-1),
                 SampleIntervalSeconds = 5,
                 HeartRateBpm = [120, 130],
+                ActivityType = CardioActivityTypes.Running,
+                DistanceKm = 0.1m,
+                TrackRecorded = true,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 Version = 1,
+            });
+            context.CardioTracks.Add(new CardioTrack
+            {
+                SessionId = outdoorRun,
+                OffsetsMs = [0, 30_000],
+                LatitudesE6 = [52_520_000, 52_520_900],
+                LongitudesE6 = [13_405_000, 13_405_000],
+                AltitudesDm = [341, 342],
+                CreatedAtUtc = now,
             });
         });
         await SaveAsync(id, context =>

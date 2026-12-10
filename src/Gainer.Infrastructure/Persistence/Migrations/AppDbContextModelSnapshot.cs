@@ -1885,12 +1885,21 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasPrecision(7, 2)
                         .HasColumnType("numeric(7,2)");
 
+                    b.Property<string>("BestEfforts")
+                        .HasColumnType("jsonb");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal?>("DistanceKm")
                         .HasPrecision(8, 3)
                         .HasColumnType("numeric(8,3)");
+
+                    b.Property<int?>("ElevationGainM")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ElevationLossM")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("EndedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1946,6 +1955,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("Splits")
+                        .HasColumnType("jsonb");
+
                     b.Property<DateTime>("StartedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1959,6 +1971,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<bool>("TrackRecorded")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1971,16 +1986,16 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("UserId", "Id");
-
                     b.HasIndex("UserId", "StartedAtUtc")
                         .IsDescending(false, true);
 
                     b.ToTable("cardio_sessions", "training", t =>
                         {
-                            t.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling', 'Running', 'Walking', 'Rowing', 'Elliptical', 'SkiErgometer', 'StairStepper')");
+                            t.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling', 'Running', 'Walking', 'Hiking', 'OutdoorCycling', 'Rowing', 'Elliptical', 'SkiErgometer', 'StairStepper')");
 
                             t.HasCheckConstraint("CK_cardio_sessions_average_heart_rate", "\"AverageHeartRateBpm\" IS NULL OR \"AverageHeartRateBpm\" BETWEEN 25 AND 250");
+
+                            t.HasCheckConstraint("CK_cardio_sessions_elevation", "(\"ElevationGainM\" IS NULL OR \"ElevationGainM\" BETWEEN 0 AND 20000) AND (\"ElevationLossM\" IS NULL OR \"ElevationLossM\" BETWEEN 0 AND 20000)");
 
                             t.HasCheckConstraint("CK_cardio_sessions_end_after_start", "\"EndedAtUtc\" > \"StartedAtUtc\"");
 
@@ -1997,6 +2012,42 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_cardio_sessions_source", "\"Source\" IS NULL OR \"Source\" IN ('healthKit', 'manual')");
 
                             t.HasCheckConstraint("CK_cardio_sessions_target_zone", "(\"TargetZoneLowBpm\" IS NULL AND \"TargetZoneHighBpm\" IS NULL) OR (\"TargetZoneLowBpm\" >= 40 AND \"TargetZoneHighBpm\" <= 230 AND \"TargetZoneLowBpm\" < \"TargetZoneHighBpm\")");
+                        });
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.CardioTrack", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<int?[]>("AltitudesDm")
+                        .HasColumnType("integer[]");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<int[]>("LatitudesE6")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.PrimitiveCollection<int[]>("LongitudesE6")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.PrimitiveCollection<int[]>("OffsetsMs")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("UserId", "SessionId");
+
+                    b.ToTable("cardio_tracks", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_cardio_tracks_points", "cardinality(\"OffsetsMs\") BETWEEN 1 AND 15000 AND cardinality(\"LatitudesE6\") = cardinality(\"OffsetsMs\") AND cardinality(\"LongitudesE6\") = cardinality(\"OffsetsMs\") AND (\"AltitudesDm\" IS NULL OR cardinality(\"AltitudesDm\") = cardinality(\"OffsetsMs\"))");
                         });
                 });
 
@@ -26113,6 +26164,22 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.CardioTrack", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Core.Training.CardioSession", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "SessionId")
+                        .HasPrincipalKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

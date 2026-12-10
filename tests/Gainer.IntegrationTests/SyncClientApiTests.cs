@@ -255,15 +255,16 @@ public sealed class SyncClientApiTests
             Assert.AreEqual(HttpStatusCode.Conflict, old.StatusCode);
             Assert.AreEqual("upgrade_required", await ProblemCodeAsync(old));
         }
-        // Protocol 16 does not know sessions logged by an assistant (#834).
-        using (HttpResponseMessage beforeManual = await client.GetAsync(
-            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.ManualCardioVersion - 1}", TestContext.CancellationToken))
+        // Cardio sessions carry the source manual since protocol 17 (#834) and outdoor GPS fields since protocol 18 (#823);
+        // a protocol-17 app updates first.
+        using (HttpResponseMessage beforeOutdoor = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.OutdoorCardioVersion - 1}", TestContext.CancellationToken))
         {
-            Assert.AreEqual(HttpStatusCode.Conflict, beforeManual.StatusCode);
-            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(beforeManual));
+            Assert.AreEqual(HttpStatusCode.Conflict, beforeOutdoor.StatusCode);
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(beforeOutdoor));
         }
         using (HttpResponseMessage current = await client.GetAsync(
-            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.ManualCardioVersion}", TestContext.CancellationToken))
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.OutdoorCardioVersion}", TestContext.CancellationToken))
         {
             Assert.AreEqual(HttpStatusCode.OK, current.StatusCode);
             PullChangesResponse page = (await current.Content.ReadFromJsonAsync<PullChangesResponse>(TestContext.CancellationToken))!;

@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Gainer.Core.Integrations;
 using Gainer.Core.Security;
 using Gainer.Core.Training;
@@ -72,6 +73,66 @@ public sealed class StravaExportTests
 
         Assert.AreEqual((9002L, "Rowing"), strava.SportTypes.Single());
         Assert.AreEqual(StravaExportStatus.Completed, (await SingleExportAsync(db, user)).Status);
+    }
+
+    [TestMethod]
+    public async Task GpsSessionWaitsForItsTrackAndGoesOutWithPositions()
+    {
+        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
+        await ConnectAsync(db, user);
+        DateTime ended = time.Now.AddDays(-2);
+        Guid sessionId = await AddCardioAsync(db, user, ended, CardioActivityTypes.Running, trackRecorded: true);
+        strava.Upload = _ => new StravaUploadState(79, 9003, null, null);
+
+        await RunAsync(db, user);
+
+        Assert.IsEmpty(strava.Uploads, "The session waits for its track.");
+        StravaExport waiting = await SingleExportAsync(db, user);
+        Assert.AreEqual(StravaExportStatus.Pending, waiting.Status);
+        Assert.AreEqual(0, waiting.Attempts);
+        Assert.IsNull(waiting.LastErrorCode);
+        AssertNear(time.Now + StravaExportProcessor.TrackCheckDelay, waiting.NextAttemptAtUtc);
+
+        time.Advance(StravaExportProcessor.TrackCheckDelay);
+        await RunAsync(db, user);
+        Assert.IsEmpty(strava.Uploads, "Still no track.");
+
+        await AddTrackAsync(db, user, sessionId);
+        time.Advance(StravaExportProcessor.TrackCheckDelay);
+        await RunAsync(db, user);
+
+        RecordedUpload upload = strava.Uploads.Single();
+        XNamespace tcx = "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2";
+        XElement[] points = XDocument.Load(new MemoryStream(upload.TcxFile)).Descendants(tcx + "Trackpoint").ToArray();
+        Assert.HasCount(2, points);
+        Assert.AreEqual("52.520100", points[1].Element(tcx + "Position")!.Element(tcx + "LatitudeDegrees")!.Value);
+        Assert.AreEqual(StravaExportStatus.Completed, (await SingleExportAsync(db, user)).Status);
+        Assert.AreEqual((9003L, "Run"), strava.SportTypes.Single());
+    }
+
+    [TestMethod]
+    public async Task GpsSessionGoesOutWithoutPositionsSevenDaysAfterItsEnd()
+    {
+        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
+        await ConnectAsync(db, user);
+        DateTime ended = time.Now - StravaExportProcessor.TrackWaitLimit + TimeSpan.FromMinutes(10);
+        await AddCardioAsync(db, user, ended, CardioActivityTypes.OutdoorCycling, trackRecorded: true);
+        strava.Upload = _ => new StravaUploadState(80, 9004, null, null);
+
+        await RunAsync(db, user);
+
+        Assert.IsEmpty(strava.Uploads);
+        AssertNear(ended + StravaExportProcessor.TrackWaitLimit, (await SingleExportAsync(db, user)).NextAttemptAtUtc);
+
+        time.Advance(TimeSpan.FromMinutes(10));
+        await RunAsync(db, user);
+
+        RecordedUpload upload = strava.Uploads.Single();
+        XNamespace tcx = "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2";
+        XDocument document = XDocument.Load(new MemoryStream(upload.TcxFile));
+        Assert.IsEmpty(document.Descendants(tcx + "Position"));
+        Assert.AreEqual("Biking", document.Descendants(tcx + "Activity").Single().Attribute("Sport")!.Value);
+        Assert.AreEqual((9004L, "Ride"), strava.SportTypes.Single());
     }
 
     [TestMethod]
@@ -743,12 +804,15 @@ public sealed class StravaExportTests
         DateTime endedAtUtc,
         string activityType = CardioActivityTypes.IndoorCycling,
         string? source = null,
-        Action<CardioSession>? adjust = null)
+        Action<CardioSession>? adjust = null,
+        bool trackRecorded = false)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user);
         var session = new CardioSession
         {
             Id = Guid.NewGuid(),
+            TrackRecorded = trackRecorded,
+            DistanceKm = trackRecorded ? 0.011m : null,
             ActivityType = activityType,
             StartedAtUtc = endedAtUtc.AddMinutes(-30),
             EndedAtUtc = endedAtUtc,
@@ -764,6 +828,24 @@ public sealed class StravaExportTests
         context.CardioSessions.Add(session);
         await context.SaveChangesAsync();
         return session.Id;
+    }
+
+    /// <summary>Postgres keeps microseconds; the clock has ticks.</summary>
+    private static void AssertNear(DateTime expected, DateTime actual) =>
+        Assert.IsLessThan(TimeSpan.FromMilliseconds(1), (expected - actual).Duration(), $"{expected:O} vs {actual:O}");
+
+    private static async Task AddTrackAsync(string db, Guid user, Guid sessionId)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user);
+        context.CardioTracks.Add(new CardioTrack
+        {
+            SessionId = sessionId,
+            OffsetsMs = [0, 5_000],
+            LatitudesE6 = [52_520_000, 52_520_100],
+            LongitudesE6 = [13_405_000, 13_405_000],
+            CreatedAtUtc = DateTime.UtcNow,
+        });
+        await context.SaveChangesAsync();
     }
 
     private static async Task<Guid> AddWorkoutAsync(string db, Guid user, DateTime endedAtUtc)
@@ -864,7 +946,7 @@ public sealed class StravaExportTests
         public override DateTimeOffset GetUtcNow() => new(Now, TimeSpan.Zero);
     }
 
-    private sealed record RecordedUpload(string AccessToken, string ExternalId, string? Description);
+    private sealed record RecordedUpload(string AccessToken, string ExternalId, string? Description, byte[] TcxFile);
 
     private sealed class FakeStrava : IStravaApiClient
     {
@@ -890,7 +972,7 @@ public sealed class StravaExportTests
 
         public Task<StravaUploadState> UploadAsync(string accessToken, StravaUpload upload, CancellationToken cancellationToken = default)
         {
-            Uploads.Add(new RecordedUpload(accessToken, upload.ExternalId, upload.Description));
+            Uploads.Add(new RecordedUpload(accessToken, upload.ExternalId, upload.Description, upload.TcxFile));
             return Task.FromResult(Upload(upload));
         }
 

@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_screen.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_view_model.dart';
@@ -22,8 +23,9 @@ const _accountId = '00000000-0000-4000-8000-000000000007';
 class _CardioHealth implements CardioHealthPlatform {
   @override
   Future<WorkoutExportReceipt> exportCardioSession(
-    CardioHealthExport export,
-  ) async => throw UnimplementedError();
+    CardioHealthExport export, {
+    GpsTrack? route,
+  }) async => throw UnimplementedError();
 }
 
 class _SyncPlatform implements HealthWorkoutSyncPlatform {

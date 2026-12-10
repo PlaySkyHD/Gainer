@@ -30,13 +30,17 @@ abstract final class HealthWorkoutImport {
   static const stravaBundlePrefix = 'com.strava';
 
   /// Gainer-Sportart des Workouts; null, wenn Gainer die Art nicht importiert
-  /// (Rad draußen, Wandern, Kraft, Schwimmen …).
+  /// (Kraft, Schwimmen, Skilanglauf draußen …). Rad ohne Indoor-Kennzeichen
+  /// ist Rad draußen (#823).
   static CardioActivityType? activityTypeOf(HealthWorkout workout) =>
       switch (workout.kind) {
         HealthWorkoutKind.running => CardioActivityType.running,
         HealthWorkoutKind.walking => CardioActivityType.walking,
+        HealthWorkoutKind.hiking => CardioActivityType.hiking,
         HealthWorkoutKind.cycling =>
-          workout.isIndoor ? CardioActivityType.indoorCycling : null,
+          workout.isIndoor
+              ? CardioActivityType.indoorCycling
+              : CardioActivityType.outdoorCycling,
         HealthWorkoutKind.rowing => CardioActivityType.rowing,
         HealthWorkoutKind.elliptical => CardioActivityType.elliptical,
         HealthWorkoutKind.stairClimbing => CardioActivityType.stairStepper,

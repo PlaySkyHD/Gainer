@@ -2418,6 +2418,455 @@ class InstallationMetadataCompanion
   }
 }
 
+class $LocalCardioTracksTable extends LocalCardioTracks
+    with TableInfo<$LocalCardioTracksTable, LocalCardioTrack> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalCardioTracksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _trackJsonMeta = const VerificationMeta(
+    'trackJson',
+  );
+  @override
+  late final GeneratedColumn<String> trackJson = GeneratedColumn<String>(
+    'track_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _uploadStateMeta = const VerificationMeta(
+    'uploadState',
+  );
+  @override
+  late final GeneratedColumn<String> uploadState = GeneratedColumn<String>(
+    'upload_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _uploadAttemptsMeta = const VerificationMeta(
+    'uploadAttempts',
+  );
+  @override
+  late final GeneratedColumn<int> uploadAttempts = GeneratedColumn<int>(
+    'upload_attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _nextUploadAtEpochMsMeta =
+      const VerificationMeta('nextUploadAtEpochMs');
+  @override
+  late final GeneratedColumn<int> nextUploadAtEpochMs = GeneratedColumn<int>(
+    'next_upload_at_epoch_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtEpochMsMeta = const VerificationMeta(
+    'createdAtEpochMs',
+  );
+  @override
+  late final GeneratedColumn<int> createdAtEpochMs = GeneratedColumn<int>(
+    'created_at_epoch_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sessionId,
+    trackJson,
+    uploadState,
+    uploadAttempts,
+    nextUploadAtEpochMs,
+    createdAtEpochMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cardio_tracks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalCardioTrack> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('track_json')) {
+      context.handle(
+        _trackJsonMeta,
+        trackJson.isAcceptableOrUnknown(data['track_json']!, _trackJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackJsonMeta);
+    }
+    if (data.containsKey('upload_state')) {
+      context.handle(
+        _uploadStateMeta,
+        uploadState.isAcceptableOrUnknown(
+          data['upload_state']!,
+          _uploadStateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_uploadStateMeta);
+    }
+    if (data.containsKey('upload_attempts')) {
+      context.handle(
+        _uploadAttemptsMeta,
+        uploadAttempts.isAcceptableOrUnknown(
+          data['upload_attempts']!,
+          _uploadAttemptsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('next_upload_at_epoch_ms')) {
+      context.handle(
+        _nextUploadAtEpochMsMeta,
+        nextUploadAtEpochMs.isAcceptableOrUnknown(
+          data['next_upload_at_epoch_ms']!,
+          _nextUploadAtEpochMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at_epoch_ms')) {
+      context.handle(
+        _createdAtEpochMsMeta,
+        createdAtEpochMs.isAcceptableOrUnknown(
+          data['created_at_epoch_ms']!,
+          _createdAtEpochMsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtEpochMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId};
+  @override
+  LocalCardioTrack map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalCardioTrack(
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      trackJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}track_json'],
+      )!,
+      uploadState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}upload_state'],
+      )!,
+      uploadAttempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}upload_attempts'],
+      )!,
+      nextUploadAtEpochMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}next_upload_at_epoch_ms'],
+      ),
+      createdAtEpochMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at_epoch_ms'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalCardioTracksTable createAlias(String alias) {
+    return $LocalCardioTracksTable(attachedDatabase, alias);
+  }
+}
+
+class LocalCardioTrack extends DataClass
+    implements Insertable<LocalCardioTrack> {
+  final String sessionId;
+
+  /// Spaltenform wie `GpsTrack.toJson()` (Body von `PUT …/track`).
+  final String trackJson;
+  final String uploadState;
+  final int uploadAttempts;
+
+  /// Frühester nächster Upload-Versuch; null sofort.
+  final int? nextUploadAtEpochMs;
+  final int createdAtEpochMs;
+  const LocalCardioTrack({
+    required this.sessionId,
+    required this.trackJson,
+    required this.uploadState,
+    required this.uploadAttempts,
+    this.nextUploadAtEpochMs,
+    required this.createdAtEpochMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['track_json'] = Variable<String>(trackJson);
+    map['upload_state'] = Variable<String>(uploadState);
+    map['upload_attempts'] = Variable<int>(uploadAttempts);
+    if (!nullToAbsent || nextUploadAtEpochMs != null) {
+      map['next_upload_at_epoch_ms'] = Variable<int>(nextUploadAtEpochMs);
+    }
+    map['created_at_epoch_ms'] = Variable<int>(createdAtEpochMs);
+    return map;
+  }
+
+  LocalCardioTracksCompanion toCompanion(bool nullToAbsent) {
+    return LocalCardioTracksCompanion(
+      sessionId: Value(sessionId),
+      trackJson: Value(trackJson),
+      uploadState: Value(uploadState),
+      uploadAttempts: Value(uploadAttempts),
+      nextUploadAtEpochMs: nextUploadAtEpochMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextUploadAtEpochMs),
+      createdAtEpochMs: Value(createdAtEpochMs),
+    );
+  }
+
+  factory LocalCardioTrack.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalCardioTrack(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      trackJson: serializer.fromJson<String>(json['trackJson']),
+      uploadState: serializer.fromJson<String>(json['uploadState']),
+      uploadAttempts: serializer.fromJson<int>(json['uploadAttempts']),
+      nextUploadAtEpochMs: serializer.fromJson<int?>(
+        json['nextUploadAtEpochMs'],
+      ),
+      createdAtEpochMs: serializer.fromJson<int>(json['createdAtEpochMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'trackJson': serializer.toJson<String>(trackJson),
+      'uploadState': serializer.toJson<String>(uploadState),
+      'uploadAttempts': serializer.toJson<int>(uploadAttempts),
+      'nextUploadAtEpochMs': serializer.toJson<int?>(nextUploadAtEpochMs),
+      'createdAtEpochMs': serializer.toJson<int>(createdAtEpochMs),
+    };
+  }
+
+  LocalCardioTrack copyWith({
+    String? sessionId,
+    String? trackJson,
+    String? uploadState,
+    int? uploadAttempts,
+    Value<int?> nextUploadAtEpochMs = const Value.absent(),
+    int? createdAtEpochMs,
+  }) => LocalCardioTrack(
+    sessionId: sessionId ?? this.sessionId,
+    trackJson: trackJson ?? this.trackJson,
+    uploadState: uploadState ?? this.uploadState,
+    uploadAttempts: uploadAttempts ?? this.uploadAttempts,
+    nextUploadAtEpochMs: nextUploadAtEpochMs.present
+        ? nextUploadAtEpochMs.value
+        : this.nextUploadAtEpochMs,
+    createdAtEpochMs: createdAtEpochMs ?? this.createdAtEpochMs,
+  );
+  LocalCardioTrack copyWithCompanion(LocalCardioTracksCompanion data) {
+    return LocalCardioTrack(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      trackJson: data.trackJson.present ? data.trackJson.value : this.trackJson,
+      uploadState: data.uploadState.present
+          ? data.uploadState.value
+          : this.uploadState,
+      uploadAttempts: data.uploadAttempts.present
+          ? data.uploadAttempts.value
+          : this.uploadAttempts,
+      nextUploadAtEpochMs: data.nextUploadAtEpochMs.present
+          ? data.nextUploadAtEpochMs.value
+          : this.nextUploadAtEpochMs,
+      createdAtEpochMs: data.createdAtEpochMs.present
+          ? data.createdAtEpochMs.value
+          : this.createdAtEpochMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalCardioTrack(')
+          ..write('sessionId: $sessionId, ')
+          ..write('trackJson: $trackJson, ')
+          ..write('uploadState: $uploadState, ')
+          ..write('uploadAttempts: $uploadAttempts, ')
+          ..write('nextUploadAtEpochMs: $nextUploadAtEpochMs, ')
+          ..write('createdAtEpochMs: $createdAtEpochMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    sessionId,
+    trackJson,
+    uploadState,
+    uploadAttempts,
+    nextUploadAtEpochMs,
+    createdAtEpochMs,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalCardioTrack &&
+          other.sessionId == this.sessionId &&
+          other.trackJson == this.trackJson &&
+          other.uploadState == this.uploadState &&
+          other.uploadAttempts == this.uploadAttempts &&
+          other.nextUploadAtEpochMs == this.nextUploadAtEpochMs &&
+          other.createdAtEpochMs == this.createdAtEpochMs);
+}
+
+class LocalCardioTracksCompanion extends UpdateCompanion<LocalCardioTrack> {
+  final Value<String> sessionId;
+  final Value<String> trackJson;
+  final Value<String> uploadState;
+  final Value<int> uploadAttempts;
+  final Value<int?> nextUploadAtEpochMs;
+  final Value<int> createdAtEpochMs;
+  final Value<int> rowid;
+  const LocalCardioTracksCompanion({
+    this.sessionId = const Value.absent(),
+    this.trackJson = const Value.absent(),
+    this.uploadState = const Value.absent(),
+    this.uploadAttempts = const Value.absent(),
+    this.nextUploadAtEpochMs = const Value.absent(),
+    this.createdAtEpochMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalCardioTracksCompanion.insert({
+    required String sessionId,
+    required String trackJson,
+    required String uploadState,
+    this.uploadAttempts = const Value.absent(),
+    this.nextUploadAtEpochMs = const Value.absent(),
+    required int createdAtEpochMs,
+    this.rowid = const Value.absent(),
+  }) : sessionId = Value(sessionId),
+       trackJson = Value(trackJson),
+       uploadState = Value(uploadState),
+       createdAtEpochMs = Value(createdAtEpochMs);
+  static Insertable<LocalCardioTrack> custom({
+    Expression<String>? sessionId,
+    Expression<String>? trackJson,
+    Expression<String>? uploadState,
+    Expression<int>? uploadAttempts,
+    Expression<int>? nextUploadAtEpochMs,
+    Expression<int>? createdAtEpochMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (trackJson != null) 'track_json': trackJson,
+      if (uploadState != null) 'upload_state': uploadState,
+      if (uploadAttempts != null) 'upload_attempts': uploadAttempts,
+      if (nextUploadAtEpochMs != null)
+        'next_upload_at_epoch_ms': nextUploadAtEpochMs,
+      if (createdAtEpochMs != null) 'created_at_epoch_ms': createdAtEpochMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalCardioTracksCompanion copyWith({
+    Value<String>? sessionId,
+    Value<String>? trackJson,
+    Value<String>? uploadState,
+    Value<int>? uploadAttempts,
+    Value<int?>? nextUploadAtEpochMs,
+    Value<int>? createdAtEpochMs,
+    Value<int>? rowid,
+  }) {
+    return LocalCardioTracksCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      trackJson: trackJson ?? this.trackJson,
+      uploadState: uploadState ?? this.uploadState,
+      uploadAttempts: uploadAttempts ?? this.uploadAttempts,
+      nextUploadAtEpochMs: nextUploadAtEpochMs ?? this.nextUploadAtEpochMs,
+      createdAtEpochMs: createdAtEpochMs ?? this.createdAtEpochMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (trackJson.present) {
+      map['track_json'] = Variable<String>(trackJson.value);
+    }
+    if (uploadState.present) {
+      map['upload_state'] = Variable<String>(uploadState.value);
+    }
+    if (uploadAttempts.present) {
+      map['upload_attempts'] = Variable<int>(uploadAttempts.value);
+    }
+    if (nextUploadAtEpochMs.present) {
+      map['next_upload_at_epoch_ms'] = Variable<int>(nextUploadAtEpochMs.value);
+    }
+    if (createdAtEpochMs.present) {
+      map['created_at_epoch_ms'] = Variable<int>(createdAtEpochMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalCardioTracksCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('trackJson: $trackJson, ')
+          ..write('uploadState: $uploadState, ')
+          ..write('uploadAttempts: $uploadAttempts, ')
+          ..write('nextUploadAtEpochMs: $nextUploadAtEpochMs, ')
+          ..write('createdAtEpochMs: $createdAtEpochMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LocalDatabase extends GeneratedDatabase {
   _$LocalDatabase(QueryExecutor e) : super(e);
   $LocalDatabaseManager get managers => $LocalDatabaseManager(this);
@@ -2431,6 +2880,8 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
   );
   late final $InstallationMetadataTable installationMetadata =
       $InstallationMetadataTable(this);
+  late final $LocalCardioTracksTable localCardioTracks =
+      $LocalCardioTracksTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2442,6 +2893,7 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
     localConflicts,
     localTombstones,
     installationMetadata,
+    localCardioTracks,
   ];
 }
 
@@ -3833,6 +4285,255 @@ typedef $$InstallationMetadataTableProcessedTableManager =
       InstallationMetadataData,
       PrefetchHooks Function()
     >;
+typedef $$LocalCardioTracksTableCreateCompanionBuilder =
+    LocalCardioTracksCompanion Function({
+      required String sessionId,
+      required String trackJson,
+      required String uploadState,
+      Value<int> uploadAttempts,
+      Value<int?> nextUploadAtEpochMs,
+      required int createdAtEpochMs,
+      Value<int> rowid,
+    });
+typedef $$LocalCardioTracksTableUpdateCompanionBuilder =
+    LocalCardioTracksCompanion Function({
+      Value<String> sessionId,
+      Value<String> trackJson,
+      Value<String> uploadState,
+      Value<int> uploadAttempts,
+      Value<int?> nextUploadAtEpochMs,
+      Value<int> createdAtEpochMs,
+      Value<int> rowid,
+    });
+
+class $$LocalCardioTracksTableFilterComposer
+    extends Composer<_$LocalDatabase, $LocalCardioTracksTable> {
+  $$LocalCardioTracksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get trackJson => $composableBuilder(
+    column: $table.trackJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uploadState => $composableBuilder(
+    column: $table.uploadState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get uploadAttempts => $composableBuilder(
+    column: $table.uploadAttempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nextUploadAtEpochMs => $composableBuilder(
+    column: $table.nextUploadAtEpochMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAtEpochMs => $composableBuilder(
+    column: $table.createdAtEpochMs,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalCardioTracksTableOrderingComposer
+    extends Composer<_$LocalDatabase, $LocalCardioTracksTable> {
+  $$LocalCardioTracksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get trackJson => $composableBuilder(
+    column: $table.trackJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uploadState => $composableBuilder(
+    column: $table.uploadState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get uploadAttempts => $composableBuilder(
+    column: $table.uploadAttempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nextUploadAtEpochMs => $composableBuilder(
+    column: $table.nextUploadAtEpochMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAtEpochMs => $composableBuilder(
+    column: $table.createdAtEpochMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalCardioTracksTableAnnotationComposer
+    extends Composer<_$LocalDatabase, $LocalCardioTracksTable> {
+  $$LocalCardioTracksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get trackJson =>
+      $composableBuilder(column: $table.trackJson, builder: (column) => column);
+
+  GeneratedColumn<String> get uploadState => $composableBuilder(
+    column: $table.uploadState,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get uploadAttempts => $composableBuilder(
+    column: $table.uploadAttempts,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get nextUploadAtEpochMs => $composableBuilder(
+    column: $table.nextUploadAtEpochMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAtEpochMs => $composableBuilder(
+    column: $table.createdAtEpochMs,
+    builder: (column) => column,
+  );
+}
+
+class $$LocalCardioTracksTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDatabase,
+          $LocalCardioTracksTable,
+          LocalCardioTrack,
+          $$LocalCardioTracksTableFilterComposer,
+          $$LocalCardioTracksTableOrderingComposer,
+          $$LocalCardioTracksTableAnnotationComposer,
+          $$LocalCardioTracksTableCreateCompanionBuilder,
+          $$LocalCardioTracksTableUpdateCompanionBuilder,
+          (
+            LocalCardioTrack,
+            BaseReferences<
+              _$LocalDatabase,
+              $LocalCardioTracksTable,
+              LocalCardioTrack
+            >,
+          ),
+          LocalCardioTrack,
+          PrefetchHooks Function()
+        > {
+  $$LocalCardioTracksTableTableManager(
+    _$LocalDatabase db,
+    $LocalCardioTracksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalCardioTracksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalCardioTracksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalCardioTracksTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> sessionId = const Value.absent(),
+                Value<String> trackJson = const Value.absent(),
+                Value<String> uploadState = const Value.absent(),
+                Value<int> uploadAttempts = const Value.absent(),
+                Value<int?> nextUploadAtEpochMs = const Value.absent(),
+                Value<int> createdAtEpochMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalCardioTracksCompanion(
+                sessionId: sessionId,
+                trackJson: trackJson,
+                uploadState: uploadState,
+                uploadAttempts: uploadAttempts,
+                nextUploadAtEpochMs: nextUploadAtEpochMs,
+                createdAtEpochMs: createdAtEpochMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sessionId,
+                required String trackJson,
+                required String uploadState,
+                Value<int> uploadAttempts = const Value.absent(),
+                Value<int?> nextUploadAtEpochMs = const Value.absent(),
+                required int createdAtEpochMs,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalCardioTracksCompanion.insert(
+                sessionId: sessionId,
+                trackJson: trackJson,
+                uploadState: uploadState,
+                uploadAttempts: uploadAttempts,
+                nextUploadAtEpochMs: nextUploadAtEpochMs,
+                createdAtEpochMs: createdAtEpochMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalCardioTracksTable, LocalCardioTrack>(table),
+                  BaseReferences<
+                    _$LocalDatabase,
+                    $LocalCardioTracksTable,
+                    LocalCardioTrack
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalCardioTracksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDatabase,
+      $LocalCardioTracksTable,
+      LocalCardioTrack,
+      $$LocalCardioTracksTableFilterComposer,
+      $$LocalCardioTracksTableOrderingComposer,
+      $$LocalCardioTracksTableAnnotationComposer,
+      $$LocalCardioTracksTableCreateCompanionBuilder,
+      $$LocalCardioTracksTableUpdateCompanionBuilder,
+      (
+        LocalCardioTrack,
+        BaseReferences<
+          _$LocalDatabase,
+          $LocalCardioTracksTable,
+          LocalCardioTrack
+        >,
+      ),
+      LocalCardioTrack,
+      PrefetchHooks Function()
+    >;
 
 class $LocalDatabaseManager {
   final _$LocalDatabase _db;
@@ -3849,4 +4550,6 @@ class $LocalDatabaseManager {
       $$LocalTombstonesTableTableManager(_db, _db.localTombstones);
   $$InstallationMetadataTableTableManager get installationMetadata =>
       $$InstallationMetadataTableTableManager(_db, _db.installationMetadata);
+  $$LocalCardioTracksTableTableManager get localCardioTracks =>
+      $$LocalCardioTracksTableTableManager(_db, _db.localCardioTracks);
 }

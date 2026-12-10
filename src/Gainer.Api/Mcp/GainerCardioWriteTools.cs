@@ -21,6 +21,7 @@ namespace Gainer.Api.Mcp;
 public sealed class GainerCardioWriteTools(
     IConnectorWriter writer,
     ICardioSessionQueries cardio,
+    ICardioTrackStore tracks,
     IStravaIntegrationService strava,
     ConnectorConfirmations confirmations,
     IUserContext userContext,
@@ -46,7 +47,8 @@ public sealed class GainerCardioWriteTools(
         "Gainer's estimate, which stays empty without a body weight. After every " +
         "change an estimated energy is calculated anew from the new values, as in the app; energy entered by hand, from " +
         "the watch or imported stays. Activity, times, heart rate (also the average of a logged session), phases and " +
-        "pauses cannot be changed. The result is " +
+        "pauses cannot be changed, nor the distance of a session with a GPS track (hasTrack), which comes from the " +
+        "track. The result is " +
         "the session as get_cardio_session returns it." + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<CardioSessionResult>> UpdateCardioSession(
         RequestContext<CallToolRequestParams> request,
@@ -153,8 +155,12 @@ public sealed class GainerCardioWriteTools(
             Result: await ResultAsync(current, cancellationToken));
 
     private async Task<CardioSessionResult> ResultAsync(CardioSessionSnapshot session, CancellationToken cancellationToken) =>
-        GainerCardioTools.Session(
-            session, await strava.GetExportAsync(StravaExportKind.Cardio, session.SessionId, cancellationToken));
+        await GainerCardioTools.DetailAsync(
+            session,
+            await strava.GetExportAsync(StravaExportKind.Cardio, session.SessionId, cancellationToken),
+            (cardio, tracks),
+            includeTrack: false,
+            cancellationToken);
 
     /// <summary>Runs a cardio write and turns rejections into tool errors without echoing stored values.</summary>
     private Task<T> RunAsync<T>(
@@ -202,6 +208,12 @@ public sealed class GainerCardioWriteTools(
 
         // Rounded like the database columns, so the preview, the unchanged check and the result show what is saved.
         decimal? distance = cleared.Contains(DistanceField) ? null : Round(input.DistanceKm, 3) ?? stored.Distance;
+        if (current.TrackRecorded && distance != stored.Distance)
+        {
+            // As in the app and the server's validation: the track sets the distance of a GPS session (#823).
+            throw new McpException("Die Distanz einer Einheit mit GPS-Strecke ergibt sich aus der Strecke und bleibt.");
+        }
+
         decimal? power = cleared.Contains(PowerField) ? null : Round(input.AveragePowerWatts, 2) ?? stored.Power;
         string? note = cleared.Contains(NotesField) ? null : input.Notes?.Trim() ?? stored.Note;
         return new CardioEdit(distance, power, RequestedEnergy(stored.EnergyValue, cleared.Contains(EnergyField),

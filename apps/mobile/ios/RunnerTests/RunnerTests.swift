@@ -182,6 +182,7 @@ class RunnerTests: XCTestCase {
       HKQuantityType(.distanceWalkingRunning),
       HKQuantityType(.distanceCycling),
       HKQuantityType(.activeEnergyBurned),
+      HKSeriesType.workoutRoute(),
     ]
     XCTAssertEqual(GainerHealthTypes.phoneRead, read)
     XCTAssertEqual(GainerHealthTypes.phoneShare, share)

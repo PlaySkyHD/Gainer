@@ -87,6 +87,7 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<IWorkoutMutationHandler, WorkoutMutationHandler>();
         builder.Services.AddScoped<ICardioSessionMutationHandler, CardioSessionMutationHandler>();
         builder.Services.AddScoped<ICardioSessionQueries, CardioSessionQueries>();
+        builder.Services.AddScoped<ICardioTrackStore, CardioTrackStore>();
         builder.Services.AddScoped<IWorkoutHistoryQueries, WorkoutHistoryQueries>();
         builder.Services.AddScoped<ISyncMutationExecutor, SyncMutationExecutor>();
         builder.Services.AddScoped<ISyncMutationProcessor, SyncMutationProcessor>();

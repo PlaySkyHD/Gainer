@@ -22,6 +22,47 @@ class CardioSample {
   final List<int> rrIntervalsMs;
 }
 
+/// GPS-Zustand einer laufenden Einheit (#823). Die Punkte liegen im nativen
+/// Puffer, nicht im Entwurf.
+class CardioDraftTrack {
+  const CardioDraftTrack({
+    this.recording = false,
+    this.autoPaused = false,
+    this.announcedKilometers = 0,
+  });
+
+  /// Ohne Strecke.
+  static const none = CardioDraftTrack();
+
+  /// Die Einheit zeichnet ihre Strecke auf.
+  final bool recording;
+
+  /// Die offene Pause hat die Auto-Pause ausgelöst; nur sie setzt die Einheit
+  /// selbst fort.
+  final bool autoPaused;
+
+  /// Höchster schon angesagter Kilometer; jeder Kilometer wird höchstens
+  /// einmal angesagt, auch nach einem Neustart der App.
+  final int announcedKilometers;
+
+  CardioDraftTrack copyWith({bool? autoPaused, int? announcedKilometers}) =>
+      CardioDraftTrack(
+        recording: recording,
+        autoPaused: autoPaused ?? this.autoPaused,
+        announcedKilometers: announcedKilometers ?? this.announcedKilometers,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CardioDraftTrack &&
+      other.recording == recording &&
+      other.autoPaused == autoPaused &&
+      other.announcedKilometers == announcedKilometers;
+
+  @override
+  int get hashCode => Object.hash(recording, autoPaused, announcedKilometers);
+}
+
 /// Laufende Cardio-Einheit, nur lokal als Sync-Metadatum gesichert. Enthält die
 /// schon zu Intervall-Werten verdichteten Pulswerte, die RR-Werte, die letzte
 /// gelesene Sequenz und den Zwischenstand des noch offenen Intervalls.
@@ -45,6 +86,7 @@ class CardioDraft {
     List<CardioPause> pauses = const [],
     this.pausedAtUtc,
     this.watchMetrics,
+    this.track = CardioDraftTrack.none,
   }) : buckets = List.unmodifiable(buckets),
        rrIntervalsMs = List.unmodifiable(rrIntervalsMs),
        phases = List.unmodifiable(phases),
@@ -81,6 +123,15 @@ class CardioDraft {
         ? null
         : DateTime.parse(json['pausedAtUtc'] as String).toUtc(),
     watchMetrics: WatchMetrics.fromJson(json['watchMetrics']),
+    // Ein Entwurf vor #823 hat keine Strecke.
+    track: json['trackRecording'] == true
+        ? CardioDraftTrack(
+            recording: true,
+            autoPaused: json['autoPaused'] == true,
+            announcedKilometers:
+                (json['announcedKilometers'] as num?)?.toInt() ?? 0,
+          )
+        : CardioDraftTrack.none,
   );
 
   final String sessionId;
@@ -116,7 +167,19 @@ class CardioDraft {
   /// Gezählte Energie und Distanz der Apple Watch (#831); null ohne Uhrstand.
   final WatchMetrics? watchMetrics;
 
+  /// Strecke, Auto-Pause und Kilometeransage (#823).
+  final CardioDraftTrack track;
+
   bool get isPaused => pausedAtUtc != null;
+
+  /// Die Einheit zeichnet ihre Strecke auf (#823).
+  bool get trackRecording => track.recording;
+
+  /// Die offene Pause kam von der Auto-Pause.
+  bool get autoPaused => track.autoPaused;
+
+  /// Höchster schon angesagter Kilometer.
+  int get announcedKilometers => track.announcedKilometers;
 
   /// Summe der abgeschlossenen Pausen.
   int get pausedSeconds => CardioPause.totalSeconds(pauses);
@@ -185,6 +248,7 @@ class CardioDraft {
     List<CardioPause>? pauses,
     DateTime? Function()? pausedAtUtc,
     WatchMetrics? watchMetrics,
+    CardioDraftTrack? track,
   }) => CardioDraft(
     sessionId: sessionId,
     activityType: activityType,
@@ -204,6 +268,7 @@ class CardioDraft {
     pauses: pauses ?? this.pauses,
     pausedAtUtc: pausedAtUtc == null ? this.pausedAtUtc : pausedAtUtc(),
     watchMetrics: watchMetrics ?? this.watchMetrics,
+    track: track ?? this.track,
   );
 
   Map<String, Object?> toJson() => {
@@ -226,6 +291,11 @@ class CardioDraft {
     if (pausedAtUtc != null)
       'pausedAtUtc': pausedAtUtc!.toUtc().toIso8601String(),
     if (watchMetrics != null) 'watchMetrics': watchMetrics!.toJson(),
+    if (track.recording) ...{
+      'trackRecording': true,
+      if (track.autoPaused) 'autoPaused': true,
+      'announcedKilometers': track.announcedKilometers,
+    },
   };
 }
 

@@ -39,8 +39,10 @@ void main() {
       (HealthWorkoutKind.running, false, CardioActivityType.running),
       (HealthWorkoutKind.running, true, CardioActivityType.running),
       (HealthWorkoutKind.walking, false, CardioActivityType.walking),
+      (HealthWorkoutKind.hiking, false, CardioActivityType.hiking),
       (HealthWorkoutKind.cycling, true, CardioActivityType.indoorCycling),
-      (HealthWorkoutKind.cycling, false, null),
+      // Ohne Indoor-Kennzeichen ist Rad „Rad draußen“ (#823).
+      (HealthWorkoutKind.cycling, false, CardioActivityType.outdoorCycling),
       (HealthWorkoutKind.rowing, true, CardioActivityType.rowing),
       (HealthWorkoutKind.elliptical, true, CardioActivityType.elliptical),
       (HealthWorkoutKind.stairClimbing, true, CardioActivityType.stairStepper),
@@ -64,7 +66,8 @@ void main() {
     }
 
     test('unbekannte Namen aus Swift sind „other“', () {
-      expect(HealthWorkoutKind.fromWire('hiking'), HealthWorkoutKind.other);
+      expect(HealthWorkoutKind.fromWire('swimming'), HealthWorkoutKind.other);
+      expect(HealthWorkoutKind.fromWire('hiking'), HealthWorkoutKind.hiking);
       expect(HealthWorkoutKind.fromWire('rowing'), HealthWorkoutKind.rowing);
     });
   });

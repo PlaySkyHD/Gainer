@@ -10,8 +10,12 @@ import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
+import '../../../domain/models/cardio/gps_track.dart';
 import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/watch_metrics.dart';
+import 'cardio_track_recorder.dart';
+
+export 'cardio_track_recorder.dart';
 
 /// Ergebnis von „Beenden“ auf der Apple Watch.
 enum CardioWatchEndResult {
@@ -31,6 +35,23 @@ enum CardioWatchEndResult {
 /// gemessen.
 class CardioSessionDeletedException implements Exception {
   const CardioSessionDeletedException();
+}
+
+/// Start mit Strecke ohne passende Standortfreigabe (#823): nicht „Beim
+/// Verwenden“ oder „Immer“, oder ohne „Genauer Standort“. Es wurde nichts
+/// gestartet; das Start-Sheet zeigt den Hinweis und bietet „Ohne Strecke
+/// starten“ an.
+class CardioLocationPermissionException implements Exception {
+  const CardioLocationPermissionException(this.authorization);
+
+  final LocationAuthorization authorization;
+
+  /// Nur „Genauer Standort“ fehlt.
+  bool get reducedAccuracy =>
+      authorization == LocationAuthorization.reducedAccuracy;
+
+  @override
+  String toString() => 'Standort nicht freigegeben ($authorization).';
 }
 
 /// Erholungsphase nach dem Beenden: 60 s weiter messen, um den Pulsabfall zu
@@ -70,7 +91,9 @@ class CardioRecovery {
 /// Dart fragt im Vordergrund jede Sekunde ([pollInterval]) per
 /// `readStatus(lastSequence)`, verdichtet die neuen Messwerte und sichert den
 /// Entwurf höchstens alle [persistInterval] sowie beim Verlassen des
-/// Vordergrunds. Im Hintergrund ruht die Abfrage.
+/// Vordergrunds. Im Hintergrund ruht die Abfrage, außer die Einheit zeichnet
+/// eine Strecke auf (#823): Dann fragt sie weiter jede Sekunde ab, damit
+/// Auto-Pause, Kilometeransage und Uhrdistanz bei gesperrtem Display wirken.
 class CardioSessionController extends ChangeNotifier {
   CardioSessionController({
     required this.repository,
@@ -128,6 +151,18 @@ class CardioSessionController extends ChangeNotifier {
 
   /// Ruhemessung mit der Uhr; setzt der Watch-Coordinator des Kontos.
   WatchMeasurementLink? watchMeasurement;
+
+  /// GPS-Aufzeichnung (#823); setzt das Konto. Ohne zeichnet keine Einheit
+  /// eine Strecke auf.
+  GpsTrackPlatform? gpsPlatform;
+
+  /// Kopie der Strecke der laufenden Einheit; null ohne Strecke.
+  CardioTrackRecorder? _track;
+
+  /// Wartende Aufrufe von [finish]: Solange einer wartet, löst die Abfrage
+  /// keine Auto-Pause aus (sie würde hinter dem Beenden auf die Abfrage
+  /// warten, die das Beenden abwartet).
+  int _finishesQueued = 0;
   WatchAvailability _watchAvailability = WatchAvailability.none;
 
   /// „Beenden“ der Uhr bei einer kurzen Einheit wartet auf die Live-Ansicht.
@@ -383,7 +418,9 @@ class CardioSessionController extends ChangeNotifier {
     return result;
   }
 
-  Future<bool> _pauseNow() async {
+  /// [auto]: von der Auto-Pause (#823); sie beginnt jetzt, nicht
+  /// rückwirkend.
+  Future<bool> _pauseNow({bool auto = false}) async {
     final draft = _active;
     if (draft == null || draft.isPaused || _recovery != null) return false;
     var at = _roundToSecond(_clock());
@@ -391,13 +428,20 @@ class CardioSessionController extends ChangeNotifier {
     // 0 < Beginn).
     final earliest = draft.startedAtUtc.add(const Duration(seconds: 1));
     if (at.isBefore(earliest)) at = earliest;
-    return _applyPauseState(draft.copyWith(pausedAtUtc: () => at));
+    return _applyPauseState(
+      draft.copyWith(
+        pausedAtUtc: () => at,
+        track: draft.track.copyWith(autoPaused: auto),
+      ),
+    );
   }
 
-  Future<bool> _resumeNow() async {
+  /// [auto]: von der Auto-Pause; setzt nur eine automatische Pause fort.
+  Future<bool> _resumeNow({bool auto = false}) async {
     final draft = _active;
     final pausedAt = draft?.pausedAtUtc;
     if (draft == null || pausedAt == null) return false;
+    if (auto && !draft.autoPaused) return false;
     final start = pausedAt.difference(draft.startedAtUtc).inSeconds;
     final end = _roundToSecond(_clock())
         .difference(draft.startedAtUtc)
@@ -409,14 +453,18 @@ class CardioSessionController extends ChangeNotifier {
           ]
         : draft.pauses;
     return _applyPauseState(
-      draft.copyWith(pauses: pauses, pausedAtUtc: () => null),
+      draft.copyWith(
+        pauses: pauses,
+        pausedAtUtc: () => null,
+        track: draft.track.copyWith(autoPaused: false),
+      ),
     );
   }
 
   /// Übernimmt den neuen Pausenzustand, sichert den Entwurf sofort und meldet
-  /// ihn der nativen Überwachung (Alarm, Ansagen, Live Activity). Scheitert
-  /// das Sichern, bleibt der vorige Zustand und der Fehler geht an den
-  /// Aufrufer.
+  /// ihn der GPS-Aufzeichnung und der nativen Überwachung (Alarm, Ansagen,
+  /// Live Activity). Scheitert das Sichern, bleibt der vorige Zustand und der
+  /// Fehler geht an den Aufrufer.
   Future<bool> _applyPauseState(CardioDraft next) async {
     final previous = _active;
     _active = next;
@@ -430,6 +478,7 @@ class CardioSessionController extends ChangeNotifier {
       if (!_disposed) notifyListeners();
       rethrow;
     }
+    await _pauseTrack(next);
     try {
       await platform.updateMonitoring(await _config(next));
     } on BluetoothUnavailableException catch (error) {
@@ -440,6 +489,19 @@ class CardioSessionController extends ChangeNotifier {
     }
     if (!_disposed) notifyListeners();
     return true;
+  }
+
+  /// Meldet Pause und Fortsetzen dem GPS-Recorder; in der Pause nimmt er
+  /// keine Punkte an. Die Auto-Pause misst danach neu.
+  Future<void> _pauseTrack(CardioDraft next) async {
+    final track = _track;
+    if (track == null || track.sessionId != next.sessionId) return;
+    track.autoPause.reset();
+    try {
+      await track.setPaused(next.isPaused);
+    } on Object {
+      // Die Pause ist gesichert; ein Neustart des Recorders übernimmt sie.
+    }
   }
 
   /// Ø, Max und Zeit im Zielbereich der laufenden Einheit (ohne HRV).
@@ -480,11 +542,64 @@ class CardioSessionController extends ChangeNotifier {
   }
 
   /// Gemessene Distanz der laufenden Einheit in Metern nach derselben
-  /// Rangfolge wie beim Speichern; null ohne Messung. Für die Uhr (#821).
+  /// Rangfolge wie beim Speichern: Strecke (#823) vor Uhr (#831); null ohne
+  /// Messung. Für die Uhr (#821).
   double? get liveMeasuredDistanceMeters {
     final draft = _active;
-    final km = draft == null ? null : _measuredDistanceKm(draft);
+    if (draft == null) return null;
+    final track = _liveRecorder;
+    if (track != null && !track.timeline.isEmpty) {
+      return track.timeline.totalMeters;
+    }
+    final km = _measuredDistanceKm(draft);
     return km == null ? null : km * 1000;
+  }
+
+  /// Bietet die Sportart „Strecke aufzeichnen“ an? Nur mit GPS (iOS) und
+  /// für Gehen, Laufen, Wandern und Rad draußen.
+  bool canRecordTrack(CardioActivityType type) =>
+      gpsPlatform != null && type.supportsGps;
+
+  /// Zeichnet die laufende Einheit eine Strecke auf?
+  bool get recordsTrack => _active?.trackRecording ?? false;
+
+  /// Hat die Auto-Pause die laufende Einheit pausiert?
+  bool get isAutoPaused => isPaused && (_active?.autoPaused ?? false);
+
+  /// Seit wann die automatische Pause dauert („Automatisch pausiert · seit
+  /// m:ss“); null ohne automatische Pause.
+  Duration? get autoPausedFor => isAutoPaused ? pausedFor : null;
+
+  /// GPS-Zustand oben rechts; null ohne Strecke.
+  GpsSignal? get gpsSignal {
+    if (!recordsTrack) return null;
+    return _liveRecorder?.signal(_clock()) ?? GpsSignal.searching;
+  }
+
+  /// Distanz, Tempo, Ø-Tempo, letzter Kilometer und GPS-Zustand; null ohne
+  /// Strecke.
+  CardioTrackLive? get liveTrack =>
+      _liveRecorder?.live(nowUtc: _clock(), active: elapsed, paused: isPaused);
+
+  /// Punkte der laufenden Strecke ab Index [from] für die Karte (neue Punkte
+  /// nachzeichnen: `from` = bisher gezeichnete Punkte); leer ohne Strecke.
+  List<GpsTrackPoint> liveTrackPoints([int from = 0]) =>
+      _liveRecorder?.pointsFrom(from) ?? const [];
+
+  /// Indizes der Punkte, mit denen nach einer Pause ein neues Segment
+  /// beginnt (keine Linie über die Pause).
+  List<int> get liveTrackSegmentStarts =>
+      _liveRecorder?.timeline.segmentStarts ?? const [];
+
+  /// Standortfreigabe ohne Dialog; null ohne GPS.
+  Future<LocationAuthorization?> readLocationAuthorization() async =>
+      gpsPlatform?.locationAuthorization();
+
+  CardioTrackRecorder? get _liveRecorder {
+    final track = _track;
+    final draft = _active;
+    if (track == null || draft == null || !draft.trackRecording) return null;
+    return track.sessionId == draft.sessionId ? track : null;
   }
 
   /// Ergebnis der letzten Suche.
@@ -510,8 +625,10 @@ class CardioSessionController extends ChangeNotifier {
 
   /// Stellt eine laufende Einheit aus dem Entwurf wieder her. Hat die native
   /// Seite die Überwachung verloren, startet sie neu; ein gemerkter Gurt wird
-  /// wieder verbunden. Ist die Einheit schon gespeichert (Abbruch zwischen
-  /// Speichern und Entwurf löschen), wird der Entwurf verworfen.
+  /// wieder verbunden. Eine Strecke liest die erste Abfrage ab Index 0 aus dem
+  /// nativen Puffer und startet den Recorder bei Bedarf mit derselben Einheit
+  /// neu. Ist die Einheit schon gespeichert (Abbruch zwischen Speichern und
+  /// Entwurf löschen), werden Entwurf und GPS-Puffer verworfen.
   Future<void> load() async {
     final restoring = _restoring = Completer<void>();
     try {
@@ -526,10 +643,14 @@ class CardioSessionController extends ChangeNotifier {
     if (draft != null && await repository.hasSession(draft.sessionId)) {
       await _clearDraftQuietly();
       await _stopNative(draft.sessionId);
+      await _endTrack(draft, discard: true);
       draft = null;
     }
     if (_disposed) return;
     _active = draft;
+    _track = draft == null ? null : _recorderFor(draft);
+    // Auto-Pause liest die Einstellung aus `preferences.outdoor`.
+    if (_track != null) unawaited(_readOutdoorQuietly());
     restoring.complete();
     if (draft == null) {
       _analysis = null;
@@ -556,12 +677,22 @@ class CardioSessionController extends ChangeNotifier {
   /// aufgelöst (Zonen aus den Einstellungen) und [zone] entfällt: die Einheit
   /// hat dann keinen festen Zielbereich. Fehlen Zonen, wirft der Aufruf
   /// [CardioTemplateResolutionException], ohne etwas zu starten.
+  ///
+  /// [recordTrack] zeichnet bei GPS-fähigen Sportarten die Strecke auf
+  /// (#823) und merkt die Wahl je Sportart, außer [rememberTrackChoice] ist
+  /// false (Start ohne Strecke, weil die Freigabe fehlt: Das ist keine Wahl
+  /// des Nutzers). Vorher fragt der Aufruf die
+  /// Standortfreigabe an (Dialog nur, solange sie nicht entschieden ist).
+  /// Fehlt sie oder „Genauer Standort“, wirft er
+  /// [CardioLocationPermissionException], ohne etwas zu starten.
   Future<CardioDraft> start({
     CardioActivityType activityType = CardioActivityType.indoorCycling,
     CardioTemplate? template,
     CardioTargetZone? zone,
     int warmupSeconds = 180,
     HeartRateSensor? sensor,
+    bool recordTrack = false,
+    bool rememberTrackChoice = true,
   }) {
     final running = _active;
     if (running != null) return Future.value(running);
@@ -573,6 +704,7 @@ class CardioSessionController extends ChangeNotifier {
       zone: zone,
       warmupSeconds: warmupSeconds,
       sensor: sensor,
+      track: (record: recordTrack, remember: rememberTrackChoice),
     ).whenComplete(() => _starting = null);
   }
 
@@ -584,6 +716,7 @@ class CardioSessionController extends ChangeNotifier {
     CardioTargetZone? zone,
     required int warmupSeconds,
     HeartRateSensor? sensor,
+    required ({bool record, bool remember}) track,
   }) async {
     if (zone != null && !zone.isValid) {
       throw ArgumentError.value(zone, 'zone', 'Ungültiger Zielbereich.');
@@ -591,6 +724,8 @@ class CardioSessionController extends ChangeNotifier {
     final phases = template == null
         ? const <CardioPhase>[]
         : await _resolvePhases(template);
+    final withTrack = track.record && canRecordTrack(activityType);
+    if (withTrack) await _requireLocation(gpsPlatform!);
     if (_recovery != null) await skipRecovery();
     final draft = CardioDraft(
       sessionId: repository.newSessionId(),
@@ -602,6 +737,9 @@ class CardioSessionController extends ChangeNotifier {
       warmupSeconds: warmupSeconds.clamp(0, 600),
       sensorId: sensor?.id ?? _status.sensorId,
       sensorName: sensor?.name ?? _status.sensorName,
+      track: withTrack
+          ? const CardioDraftTrack(recording: true)
+          : CardioDraftTrack.none,
     );
     await repository.writeDraft(draft);
     _active = draft;
@@ -623,6 +761,7 @@ class CardioSessionController extends ChangeNotifier {
       rethrow;
     }
     if (sensor != null) await _connectQuietly(sensor.id);
+    await _startTrack(draft);
     unawaited(
       _rememberStart(
         activityType: activityType,
@@ -631,9 +770,71 @@ class CardioSessionController extends ChangeNotifier {
         warmupSeconds: draft.warmupSeconds,
       ),
     );
+    if (track.remember && canRecordTrack(activityType)) {
+      unawaited(_rememberTrackChoice(activityType, track.record));
+    }
     notifyListeners();
     _syncTimer();
     return draft;
+  }
+
+  /// Fragt die Standortfreigabe an (Dialog nur bei `notDetermined`) und wirft
+  /// [CardioLocationPermissionException], wenn sie für eine Strecke nicht
+  /// reicht.
+  Future<void> _requireLocation(GpsTrackPlatform gps) async {
+    var authorization = await gps.locationAuthorization();
+    if (authorization == LocationAuthorization.notDetermined) {
+      authorization = await gps.requestLocationPermission();
+    }
+    if (!authorization.allowsTrack) {
+      throw CardioLocationPermissionException(authorization);
+    }
+  }
+
+  CardioTrackRecorder? _recorderFor(CardioDraft draft) {
+    final gps = gpsPlatform;
+    if (gps == null || !draft.trackRecording) return null;
+    return CardioTrackRecorder(
+      platform: gps,
+      sessionId: draft.sessionId,
+      activityType: draft.activityType,
+      startedAtUtc: draft.startedAtUtc,
+    );
+  }
+
+  /// Startet die GPS-Aufzeichnung der neuen Einheit. Scheitert der Start,
+  /// versucht ihn jede Abfrage erneut; ohne Punkte speichert [finish] die
+  /// Einheit ohne Strecke.
+  Future<void> _startTrack(CardioDraft draft) async {
+    final track = _track = _recorderFor(draft);
+    if (track == null) return;
+    unawaited(_readOutdoorQuietly());
+    try {
+      await track.start(paused: draft.isPaused);
+    } on Object {
+      // Die nächste Abfrage startet den Recorder neu.
+    }
+  }
+
+  /// Lädt die Einstellungen für draußen (Auto-Pause) in
+  /// `repository.preferences.outdoor`.
+  Future<void> _readOutdoorQuietly() async {
+    try {
+      await repository.preferences.readOutdoor();
+    } on Object {
+      // Ohne gelesene Einstellung bleibt Auto-Pause aus (Standard).
+    }
+  }
+
+  Future<void> _rememberTrackChoice(
+    CardioActivityType type,
+    bool enabled,
+  ) async {
+    try {
+      await repository.preferences.writeTrackRecording(type, enabled);
+    } on Object {
+      // Vorbelegung ist optional.
+    }
   }
 
   /// Löst die Phasen der Vorlage mit den Zonen der Einstellungen in bpm auf.
@@ -663,16 +864,19 @@ class CardioSessionController extends ChangeNotifier {
   }
 
   /// Startet mit den zuletzt genutzten Werten: zuletzt genutzte Vorlage, sonst
-  /// letzter Zielbereich und Aufwärmzeit. Dasselbe wie „Starten“ im
-  /// Start-Sheet ohne Änderungen. Wirft wie [start].
+  /// letzter Zielbereich und Aufwärmzeit, Strecke wie zuletzt für die
+  /// Sportart gewählt. Dasselbe wie „Starten“ im Start-Sheet ohne Änderungen.
+  /// Wirft wie [start].
   Future<CardioDraft> startWithLastValues() async {
     final prefs = await repository.preferences.read();
+    final outdoor = await repository.preferences.readOutdoor();
     final template = prefs.lastTemplate;
     return start(
       activityType: prefs.lastActivityType,
       template: template,
       zone: template == null ? prefs.lastZone : null,
       warmupSeconds: prefs.warmupSeconds,
+      recordTrack: outdoor.recordsTrack(prefs.lastActivityType),
     );
   }
 
@@ -708,13 +912,16 @@ class CardioSessionController extends ChangeNotifier {
   /// Beendet die Einheit und speichert sie. Gibt die gespeicherte Einheit
   /// zurück. Die Rückfrage bei unter 60 s (verwerfen oder speichern) stellt der
   /// Aufrufer vor dem Aufruf, siehe [discard].
-  Future<CardioSession> finish() => _serialized(() async {
-    final draft = _active;
-    if (draft == null) {
-      throw StateError('Es läuft keine Cardio-Einheit.');
-    }
-    return _finishNow(draft);
-  });
+  Future<CardioSession> finish() {
+    _finishesQueued++;
+    return _serialized(() async {
+      final draft = _active;
+      if (draft == null) {
+        throw StateError('Es läuft keine Cardio-Einheit.');
+      }
+      return _finishNow(draft);
+    }).whenComplete(() => _finishesQueued--);
+  }
 
   Future<CardioSession> _finishNow(CardioDraft draft) async {
     _timer?.cancel();
@@ -738,32 +945,9 @@ class CardioSessionController extends ChangeNotifier {
     if (!endedAt.isAfter(current.startedAtUtc)) {
       endedAt = current.startedAtUtc.add(const Duration(seconds: 1));
     }
-    final saved = CardioSession(
-      sessionId: current.sessionId,
-      activityType: current.activityType,
-      startedAtUtc: current.startedAtUtc,
-      endedAtUtc: endedAt,
-      // Vorlage: Zone der längsten Phase, damit Tagebuch und Statistik passen.
-      targetZone: current.phases.isEmpty
-          ? current.targetZone
-          : longestPhaseZone(current.phases),
-      templateName: current.templateName,
-      phases: current.phases,
-      pauses: current.pauses,
-      sampleIntervalSeconds: current.sampleIntervalSeconds,
-      heartRateBpm: CardioBucketer.finish(current, endedAt),
-      rrIntervalsMs: current.rrIntervalsMs,
-      sensorName: current.sensorName ?? _status.sensorName,
-      distanceKm: _measuredDistanceKm(current),
-      energyKcal: current.watchMetrics?.roundedEnergyKcal,
-      energyMethod: current.watchMetrics?.roundedEnergyKcal == null
-          ? null
-          : UnitEnergyMethod.watch,
-      createdAtUtc: endedAt,
-      updatedAtUtc: endedAt,
-    );
+    final (:saved, :track) = _finishedSession(current, endedAt);
     try {
-      final stored = await _saveOrExisting(saved);
+      final stored = await _saveOrExisting(saved, track);
       // Ab hier gilt die Einheit als beendet: keine Abfrage schreibt den
       // Entwurf mehr zurück.
       _active = null;
@@ -771,6 +955,7 @@ class CardioSessionController extends ChangeNotifier {
       _dirty = false;
       await _settlePoll();
       await _clearDraftQuietly();
+      await _endTrack(current, discard: true);
       if (stored == null) {
         // Schon gespeichert und inzwischen gelöscht: nicht wiederbeleben und
         // keine Erholung auf einer gelöschten Einheit.
@@ -779,27 +964,7 @@ class CardioSessionController extends ChangeNotifier {
         throw const CardioSessionDeletedException();
       }
       _notifySessionFinished();
-      // Nach einer Pause ist der Puls schon gesunken: keine Erholung.
-      final startBpm = endedInPause
-          ? null
-          : _recoveryStartBpm(stored.endedAtUtc);
-      final recovery = startBpm == null
-          ? null
-          : CardioRecovery(
-              sessionId: current.sessionId,
-              endedAtUtc: stored.endedAtUtc,
-              startBpm: startBpm,
-              config: HeartRateMonitoringConfig(
-                sessionId: current.sessionId,
-                title: current.activityType.label,
-                startedAtUtc: current.startedAtUtc,
-                soundId: trainingPreferences.timerSoundId.value,
-                // Erholung: kein Alarm, keine Zone, keine Live Activity.
-                alertsEnabled: false,
-                liveActivityEnabled: false,
-              ),
-            );
-      if (recovery != null && await _beginRecovery(recovery)) {
+      if (await _recoverAfter(current, stored, endedInPause: endedInPause)) {
         notifyListeners();
         return stored;
       }
@@ -813,9 +978,103 @@ class CardioSessionController extends ChangeNotifier {
     }
   }
 
-  /// Gemessene Distanz in km: die erste vorhandene Quelle in der Rangfolge.
-  /// Heute nur die Apple Watch; eine aufgezeichnete Strecke (#823) gehört
-  /// davor.
+  /// Beginnt die Erholung nach dem Speichern; false ohne Erholung (Ende in
+  /// der Pause, kein Puls oder Fehler der nativen Seite).
+  Future<bool> _recoverAfter(
+    CardioDraft current,
+    CardioSession stored, {
+    required bool endedInPause,
+  }) async {
+    // Nach einer Pause ist der Puls schon gesunken: keine Erholung.
+    final startBpm = endedInPause ? null : _recoveryStartBpm(stored.endedAtUtc);
+    if (startBpm == null) return false;
+    return _beginRecovery(
+      CardioRecovery(
+        sessionId: current.sessionId,
+        endedAtUtc: stored.endedAtUtc,
+        startBpm: startBpm,
+        config: HeartRateMonitoringConfig(
+          sessionId: current.sessionId,
+          title: current.activityType.label,
+          startedAtUtc: current.startedAtUtc,
+          soundId: trainingPreferences.timerSoundId.value,
+          // Erholung: kein Alarm, keine Zone, keine Live Activity.
+          alertsEnabled: false,
+          liveActivityEnabled: false,
+        ),
+      ),
+    );
+  }
+
+  /// Die zu speichernde Einheit und ihre Strecke (#823): Punkte nach dem
+  /// Ende verworfen, auf [GpsTrack.maxPoints] ausgedünnt; Distanz, Höhe,
+  /// Splits und Bestzeiten aus der ausgedünnten Strecke. Ohne Punkt ohne
+  /// Strecke mit der Uhrdistanz.
+  ({CardioSession saved, GpsTrack? track}) _finishedSession(
+    CardioDraft current,
+    DateTime endedAt,
+  ) {
+    final heartRate = CardioBucketer.finish(current, endedAt);
+    final track = _finishedTrack(current, endedAt);
+    final analysis = track == null
+        ? null
+        : GpsTrackAnalysis.of(
+            track: track,
+            pauses: current.pauses,
+            activityType: current.activityType,
+            heartRateBpm: heartRate,
+            sampleIntervalSeconds: current.sampleIntervalSeconds,
+          );
+    final saved = CardioSession(
+      sessionId: current.sessionId,
+      activityType: current.activityType,
+      startedAtUtc: current.startedAtUtc,
+      endedAtUtc: endedAt,
+      // Vorlage: Zone der längsten Phase, damit Tagebuch und Statistik passen.
+      targetZone: current.phases.isEmpty
+          ? current.targetZone
+          : longestPhaseZone(current.phases),
+      templateName: current.templateName,
+      phases: current.phases,
+      pauses: current.pauses,
+      sampleIntervalSeconds: current.sampleIntervalSeconds,
+      heartRateBpm: heartRate,
+      rrIntervalsMs: current.rrIntervalsMs,
+      sensorName: current.sensorName ?? _status.sensorName,
+      distanceKm: analysis?.distanceKm ?? _measuredDistanceKm(current),
+      energyKcal: current.watchMetrics?.roundedEnergyKcal,
+      energyMethod: current.watchMetrics?.roundedEnergyKcal == null
+          ? null
+          : UnitEnergyMethod.watch,
+      createdAtUtc: endedAt,
+      updatedAtUtc: endedAt,
+      trackStats: analysis == null
+          ? null
+          : CardioTrackStats(
+              elevationGainM: analysis.elevationGainM,
+              elevationLossM: analysis.elevationLossM,
+              splits: analysis.splits,
+              bestEfforts: analysis.bestEfforts,
+            ),
+    );
+    return (saved: saved, track: track);
+  }
+
+  /// Gelesene Punkte bis zum Ende, ausgedünnt; null ohne Strecke oder ohne
+  /// Punkt.
+  GpsTrack? _finishedTrack(CardioDraft current, DateTime endedAt) {
+    final recorder = _track;
+    if (recorder == null || recorder.sessionId != current.sessionId) {
+      return null;
+    }
+    final endOffsetMs = endedAt.difference(current.startedAtUtc).inMilliseconds;
+    final points = recorder.trackUntil(endOffsetMs);
+    if (points.isEmpty) return null;
+    return GpsTrackThinning.thin(points, current.pauses, GpsTrack.maxPoints);
+  }
+
+  /// Gemessene Distanz der Uhr in km (#831); null ohne. Mit Strecke (#823)
+  /// gilt stattdessen die GPS-Distanz.
   static double? _measuredDistanceKm(CardioDraft draft) =>
       [draft.watchMetrics?.distanceKm].nonNulls.firstOrNull;
 
@@ -844,9 +1103,12 @@ class CardioSessionController extends ChangeNotifier {
   /// Speichert die Einheit. Gibt es sie schon (Abbruch zwischen Speichern und
   /// Entwurf löschen), gilt sie als gespeichert und es bleibt nur Aufräumen.
   /// Null, wenn sie schon gespeichert und inzwischen gelöscht ist.
-  Future<CardioSession?> _saveOrExisting(CardioSession session) async {
+  Future<CardioSession?> _saveOrExisting(
+    CardioSession session,
+    GpsTrack? track,
+  ) async {
     try {
-      return await repository.saveFinished(session);
+      return await repository.saveFinished(session, track: track);
     } on CardioSessionExistsException {
       return repository.readSession(session.sessionId);
     }
@@ -961,7 +1223,24 @@ class CardioSessionController extends ChangeNotifier {
     await _settlePoll();
     await _clearDraftQuietly();
     await _stopNative(draft.sessionId);
+    await _endTrack(draft, discard: true);
     if (!_disposed) notifyListeners();
+  }
+
+  /// Beendet die GPS-Aufzeichnung der Einheit [draft], falls sie eine
+  /// Strecke aufzeichnet; [discard] löscht auch den nativen Puffer. Wirft
+  /// nicht: Ein übrig gebliebener Puffer verfällt nativ nach 48 h.
+  Future<void> _endTrack(CardioDraft draft, {required bool discard}) async {
+    final sessionId = draft.sessionId;
+    if (_track?.sessionId == sessionId) _track = null;
+    final gps = gpsPlatform;
+    if (gps == null || !draft.trackRecording) return;
+    try {
+      await gps.stopGpsTrack(sessionId);
+      if (discard) await gps.discardGpsTrack(sessionId);
+    } on Object {
+      // Siehe oben.
+    }
   }
 
   /// Wartet auf eine laufende Abfrage; ihre Fehler gelten hier nicht.
@@ -1093,6 +1372,14 @@ class CardioSessionController extends ChangeNotifier {
     final draft = _active;
     if (draft == null) return _pollRecovery();
     try {
+      await _pollHeartRate(draft);
+    } finally {
+      await _pollTrack(draft.sessionId);
+    }
+  }
+
+  Future<void> _pollHeartRate(CardioDraft draft) async {
+    try {
       final sequence = draft.lastSequence;
       final status = await platform.readStatus(sequence);
       final current = _active;
@@ -1145,6 +1432,61 @@ class CardioSessionController extends ChangeNotifier {
       _bluetoothException = error.problem;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  /// Liest neue GPS-Punkte der Einheit [sessionId], löst Auto-Pause und
+  /// Kilometeransage aus. Wirft nicht: Fehlt GPS kurz, liest die nächste
+  /// Abfrage weiter.
+  Future<void> _pollTrack(String sessionId) async {
+    final track = _liveRecorder;
+    if (track == null || track.sessionId != sessionId) return;
+    try {
+      await track.poll(() => _active);
+      if (_disposed || !identical(_liveRecorder, track)) return;
+      await _autoPause(track);
+      await _announceKilometers(track);
+    } on Object {
+      // Siehe oben.
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Auto-Pause (#823) nach Design 7; aus, solange ein [finish] wartet.
+  Future<void> _autoPause(CardioTrackRecorder track) async {
+    final draft = _active;
+    if (draft == null || _finishesQueued > 0) return;
+    final action = track.autoPause.next(
+      fix: track.location,
+      nowUtc: _clock(),
+      state: (paused: draft.isPaused, autoPaused: draft.autoPaused),
+      enabled: repository.preferences.outdoor.value.autoPauseEnabled,
+    );
+    switch (action) {
+      case CardioAutoPauseAction.pause:
+        await _serialized(() => _pauseNow(auto: true));
+      case CardioAutoPauseAction.resume:
+        await _serialized(() => _resumeNow(auto: true));
+      case CardioAutoPauseAction.none:
+        break;
+    }
+  }
+
+  /// Merkt jeden neuen vollen Kilometer im Entwurf (höchstens einmal, auch
+  /// nach einem Neustart) und sagt ihn mit eingeschalteten Sprachansagen an;
+  /// in der Pause nicht.
+  Future<void> _announceKilometers(CardioTrackRecorder track) async {
+    final draft = _active;
+    final kilometer = track.fullKilometers;
+    if (draft == null || kilometer <= draft.announcedKilometers) return;
+    _active = draft.copyWith(
+      track: draft.track.copyWith(announcedKilometers: kilometer),
+    );
+    await _persist(force: true);
+    if (draft.isPaused) return;
+    final prefs = await repository.preferences.read();
+    final text = track.announcement(kilometer, heartRateBpm: liveBpm);
+    if (!prefs.voiceEnabled || text == null) return;
+    await track.platform.speakCardioAnnouncement(text);
   }
 
   /// Fehlt die Live Activity, obwohl sie erlaubt ist (beim Start waren Live
@@ -1326,16 +1668,20 @@ class CardioSessionController extends ChangeNotifier {
       _syncTimer();
       unawaited(poll());
     } else {
-      _timer?.cancel();
-      _timer = null;
+      // Mit Strecke fragt die Abfrage auch im Hintergrund weiter ab.
+      _syncTimer();
       unawaited(_persist(force: true));
     }
   }
 
+  /// Im Hintergrund fragt nur eine Einheit mit Strecke weiter ab; die
+  /// Standortaktualisierung hält die App dort wach.
+  bool get _pollsInBackground => _liveRecorder != null;
+
   void _syncTimer() {
     final needed =
         autoPoll &&
-        _foreground &&
+        (_foreground || _pollsInBackground) &&
         !_disposed &&
         (isRunning || isRecovering || _previewing);
     if (!needed) {
@@ -1353,7 +1699,8 @@ class CardioSessionController extends ChangeNotifier {
   }
 
   /// Sichert den Entwurf, hält die Abfrage an und beendet die native
-  /// Überwachung (Abmelden). Beim nächsten [load] startet sie wieder.
+  /// Überwachung und die GPS-Aufzeichnung (Abmelden). Beim nächsten [load]
+  /// startet beides wieder.
   Future<void> close() async {
     _timer?.cancel();
     _timer = null;
@@ -1361,6 +1708,8 @@ class CardioSessionController extends ChangeNotifier {
     if (draft != null) {
       await _persist(force: true);
       await _stopNative(draft.sessionId);
+      // Der Puffer bleibt; der nächste [load] zeichnet weiter.
+      await _endTrack(draft, discard: false);
     }
     final recovery = _recovery;
     if (recovery != null) {

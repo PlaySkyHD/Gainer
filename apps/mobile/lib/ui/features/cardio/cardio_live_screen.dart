@@ -13,6 +13,7 @@ import '../training/unit_energy_text.dart';
 import 'cardio_detail_screen.dart';
 import 'cardio_feature.dart';
 import 'cardio_format.dart';
+import 'cardio_live_track.dart';
 import 'cardio_session_controller.dart';
 import 'cardio_settings_screen.dart';
 import 'cardio_zone_bar.dart';
@@ -299,6 +300,11 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
             semanticLabel: 'Minimieren',
             onPressed: () => Navigator.of(context).pop(),
           ),
+          // GPS-Zustand oben rechts, nur mit Strecke (#823).
+          trailing: [
+            if (session.gpsSignal case final signal?)
+              CardioGpsStatus(signal: signal),
+          ],
           children: _children(context, session),
         );
       },
@@ -392,60 +398,76 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
   /// Energie unter den laufenden Werten: gemessen von der Apple Watch (#831),
   /// sonst aus dem Puls geschätzt (#820); in der Pause steht der Wert.
   List<Widget> _energy(CardioSessionController session) {
-    final Widget section;
-    if (session.liveWatchMetrics case final watch?) {
-      section = _LiveWatchMetrics(metrics: watch);
-    } else if (session.liveEnergy?.energyKcal case final kcal?) {
-      section = _LiveEnergy(kcal: kcal);
-    } else {
-      return const [];
-    }
+    final section = _energySection(session);
+    if (section == null) return const [];
     return [const SizedBox(height: GainerSpacing.m), section];
+  }
+
+  Widget? _energySection(CardioSessionController session) {
+    if (session.liveWatchMetrics case final watch?) {
+      return _LiveWatchMetrics(metrics: watch, track: session.recordsTrack);
+    }
+    if (session.liveEnergy?.energyKcal case final kcal?) {
+      return _LiveEnergy(kcal: kcal);
+    }
+    return null;
+  }
+
+  /// Pausen- und Live-Activities-Hinweis über dem Inhalt.
+  List<Widget> _hints(CardioSessionController session) => [
+    if (session.pausedFor case final pausedFor?) ...[
+      _PausedHint(pausedFor: pausedFor, auto: session.isAutoPaused),
+      const SizedBox(height: GainerSpacing.m),
+    ],
+    if (session.liveActivitiesOff) ...[
+      _LiveActivitiesOffHint(onOpenSettings: session.openSettings),
+      const SizedBox(height: GainerSpacing.m),
+    ],
+  ];
+
+  /// Mit Strecke (#823): Seiten „Werte“ und „Karte“; Phase, Ziel, Energie
+  /// und Gurt stehen auf „Werte“ unter den Kacheln, „Pause“ und „Beenden“
+  /// unter den Seiten.
+  List<Widget> _trackContent(CardioSessionController session) {
+    final energy = _energySection(session);
+    return [
+      ..._hints(session),
+      CardioLiveTrackPages(
+        key: const ValueKey('cardio-live-track'),
+        session: session,
+        details: [
+          if (session.hasTemplate) _PhaseCard(session: session),
+          _zoneSection(session),
+          ?energy,
+          _sensorSection(session),
+        ],
+      ),
+      ..._errorLine(),
+      ..._actions(session.isPaused),
+    ];
   }
 
   List<Widget> _content(BuildContext context) {
     final session = widget.feature.session;
-    final zone = session.currentZone;
+    if (session.recordsTrack) return _trackContent(session);
     final analysis = session.currentAnalysis;
     final average = analysis?.averageBpm;
     final max = analysis?.maxBpm;
-    final problem = session.bluetoothProblem;
     final paused = session.isPaused;
     return [
-      if (session.pausedFor case final pausedFor?) ...[
-        _PausedHint(pausedFor: pausedFor),
-        const SizedBox(height: GainerSpacing.m),
-      ],
-      if (session.liveActivitiesOff) ...[
-        _LiveActivitiesOffHint(onOpenSettings: session.openSettings),
-        const SizedBox(height: GainerSpacing.m),
-      ],
+      ..._hints(session),
       _Hero(
         bpm: session.liveBpm,
         state: session.zoneState,
         hasSensor: session.sensorId != null,
-        zone: zone,
+        zone: session.currentZone,
       ),
       if (session.hasTemplate) ...[
         const SizedBox(height: GainerSpacing.m),
         _PhaseCard(session: session),
       ],
       const SizedBox(height: GainerSpacing.l),
-      GainerGroupedSection(
-        // Bei einer Vorlage bestimmen die Phasen das Ziel.
-        footer: session.hasTemplate
-            ? 'Die Phasen der Vorlage bestimmen das Ziel.'
-            : null,
-        children: [
-          GainerListRow(
-            key: const ValueKey('cardio-live-zone'),
-            title: 'Ziel',
-            value: zone == null ? 'Kein Zielbereich' : '$zone bpm',
-            showChevron: !session.hasTemplate,
-            onTap: session.hasTemplate ? null : _editZone,
-          ),
-        ],
-      ),
+      _zoneSection(session),
       const SizedBox(height: GainerSpacing.m),
       // Laufende Werte nebeneinander wie auf einer Trainingsuhr.
       _LiveStats(
@@ -476,34 +498,62 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       ),
       ..._energy(session),
       const SizedBox(height: GainerSpacing.l),
-      GainerGroupedSection(
-        children: [
-          GainerListRow(
-            key: const ValueKey('cardio-live-sensor'),
-            title: session.sensorName ?? 'Kein Gurt',
-            subtitle: session.sensorId == null
-                ? 'Es wird kein Puls erfasst.'
-                : _sensorSubtitle(session),
-            leadingIcon: CupertinoIcons.heart_fill,
-          ),
-          // Fehler mit Achteck (Spec 3.4); er entsteht ohne eigene Aktion,
-          // deshalb ohne Haptik, aber angesagt.
-          if (problem != null)
-            GainerErrorText(
-              bluetoothProblemText(problem),
-              key: const ValueKey('cardio-live-bluetooth-problem'),
-              haptic: false,
-              padding: const EdgeInsets.all(GainerSpacing.m),
-            ),
-        ],
-      ),
-      if (_error case final error?) ...[
-        const SizedBox(height: GainerSpacing.s),
-        GainerErrorText(error, key: const ValueKey('cardio-live-error')),
-      ],
+      _sensorSection(session),
+      ..._errorLine(),
       ..._actions(paused),
     ];
   }
+
+  Widget _zoneSection(CardioSessionController session) {
+    final zone = session.currentZone;
+    return GainerGroupedSection(
+      // Bei einer Vorlage bestimmen die Phasen das Ziel.
+      footer: session.hasTemplate
+          ? 'Die Phasen der Vorlage bestimmen das Ziel.'
+          : null,
+      children: [
+        GainerListRow(
+          key: const ValueKey('cardio-live-zone'),
+          title: 'Ziel',
+          value: zone == null ? 'Kein Zielbereich' : '$zone bpm',
+          showChevron: !session.hasTemplate,
+          onTap: session.hasTemplate ? null : _editZone,
+        ),
+      ],
+    );
+  }
+
+  Widget _sensorSection(CardioSessionController session) {
+    final problem = session.bluetoothProblem;
+    return GainerGroupedSection(
+      children: [
+        GainerListRow(
+          key: const ValueKey('cardio-live-sensor'),
+          title: session.sensorName ?? 'Kein Gurt',
+          subtitle: session.sensorId == null
+              ? 'Es wird kein Puls erfasst.'
+              : _sensorSubtitle(session),
+          leadingIcon: CupertinoIcons.heart_fill,
+        ),
+        // Fehler mit Achteck (Spec 3.4); er entsteht ohne eigene Aktion,
+        // deshalb ohne Haptik, aber angesagt.
+        if (problem != null)
+          GainerErrorText(
+            bluetoothProblemText(problem),
+            key: const ValueKey('cardio-live-bluetooth-problem'),
+            haptic: false,
+            padding: const EdgeInsets.all(GainerSpacing.m),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _errorLine() => [
+    if (_error case final error?) ...[
+      const SizedBox(height: GainerSpacing.s),
+      GainerErrorText(error, key: const ValueKey('cardio-live-error')),
+    ],
+  ];
 
   /// „Pause“ bzw. „Fortsetzen“ über „Beenden“. Pausiert ist „Fortsetzen“
   /// die eine Aktion des Moments (Signal).
@@ -543,19 +593,22 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
 enum _FinishAction { save, discard, cancel }
 
 /// Hinweis „Pausiert · seit m:ss“ unter dem Titel; mit Symbol und Wort, damit
-/// der Zustand nicht nur an der Farbe hängt.
+/// der Zustand nicht nur an der Farbe hängt. Hat die Auto-Pause pausiert
+/// (#823): „Automatisch pausiert · seit m:ss“.
 class _PausedHint extends StatelessWidget {
-  const _PausedHint({required this.pausedFor});
+  const _PausedHint({required this.pausedFor, this.auto = false});
 
   final Duration pausedFor;
+  final bool auto;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final since = formatClockDuration(pausedFor);
+    final state = auto ? 'Automatisch pausiert' : 'Pausiert';
     return Semantics(
       key: const ValueKey('cardio-paused-hint'),
-      label: 'Pausiert seit $since',
+      label: '$state seit $since',
       excludeSemantics: true,
       child: Row(
         children: [
@@ -567,7 +620,7 @@ class _PausedHint extends StatelessWidget {
           const SizedBox(width: GainerSpacing.xs),
           Flexible(
             child: Text(
-              'Pausiert · seit $since',
+              '$state · seit $since',
               style: GainerTypography.headline.copyWith(
                 color: colors.secondaryText,
               ),
@@ -876,22 +929,25 @@ class _LiveEnergy extends StatelessWidget {
 }
 
 /// Von der Apple Watch gemessene Energie und Distanz (#831), ohne „≈“. Ohne
-/// Distanz der Uhr fehlt nur deren Zeile.
+/// Distanz der Uhr fehlt nur deren Zeile. Mit Strecke ([track], #823)
+/// zeigt die Kachel „Distanz“ die Strecke; die Distanz der Uhr entfällt.
 class _LiveWatchMetrics extends StatelessWidget {
-  const _LiveWatchMetrics({required this.metrics});
+  const _LiveWatchMetrics({required this.metrics, this.track = false});
 
   final WatchMetrics metrics;
+  final bool track;
 
   @override
   Widget build(BuildContext context) {
     final energy = UnitEnergyText.number(metrics.energyKcal ?? 0);
-    final km = metrics.distanceKm;
+    final km = track ? null : metrics.distanceKm;
     final distance = km == null ? null : formatGermanNumber(km, maxDecimals: 2);
     return GainerGroupedSection(
       key: const ValueKey('cardio-live-watch'),
-      footer:
-          'Energie und Distanz misst die Apple Watch; Pausen zählen nicht '
-          'mit.',
+      footer: track
+          ? 'Energie misst die Apple Watch; Pausen zählen nicht mit.'
+          : 'Energie und Distanz misst die Apple Watch; Pausen zählen nicht '
+                'mit.',
       children: [
         Semantics(
           container: true,

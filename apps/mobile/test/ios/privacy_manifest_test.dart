@@ -32,6 +32,7 @@ void main() {
         'NSPrivacyCollectedDataTypeUserID',
         'NSPrivacyCollectedDataTypeHealth',
         'NSPrivacyCollectedDataTypeFitness',
+        'NSPrivacyCollectedDataTypePreciseLocation',
         'NSPrivacyCollectedDataTypePhotosorVideos',
         'NSPrivacyCollectedDataTypeOtherUserContent',
         'NSPrivacyCollectedDataTypeCustomerSupport',
@@ -56,6 +57,27 @@ void main() {
       'NSPrivacyAccessedAPICategoryUserDefaults': ['CA92.1', '1C8F.1'],
       'NSPrivacyAccessedAPICategoryFileTimestamp': ['C617.1'],
     });
+  });
+
+  test('Info.plist fragt nur Standort beim Verwenden an (#823)', () {
+    final info = _readPlist('ios/Runner/Info.plist');
+
+    expect(
+      info['NSLocationWhenInUseUsageDescription'],
+      'Gainer zeichnet während einer Outdoor-Einheit deine Strecke auf, '
+      'für Karte, Distanz, Tempo und Splits.',
+    );
+    expect(info['UIBackgroundModes'], [
+      'bluetooth-central',
+      'audio',
+      'location',
+    ]);
+    expect(
+      info.containsKey('NSLocationAlwaysAndWhenInUseUsageDescription'),
+      isFalse,
+    );
+    expect(info.containsKey('NSLocationAlwaysUsageDescription'), isFalse);
+    expect(info['NSHealthUpdateUsageDescription'], contains('Strecke'));
   });
 
   test('Widget-Manifest ohne Tracking und ohne Required-Reason-APIs', () {

@@ -82,6 +82,8 @@ public static class CardioSessionValidation
 
         List<CardioPhaseValues>? phases = NormalizePhases(session.Phases, errors);
         ValidatePauses(session.Pauses, duration, errors);
+        CardioSessionTrackValidation.Validate(
+            session, CardioPauses.ActiveDuration(startedAtUtc, endedAtUtc, session.Pauses).TotalSeconds, errors);
 
         if (session.Source is not null && !CardioSessionSources.IsKnown(session.Source))
         {
@@ -119,7 +121,12 @@ public static class CardioSessionValidation
             session.Pauses?.ToArray(),
             energy.Method,
             energy.Algorithm,
-            session.AverageHeartRateBpm);
+            session.AverageHeartRateBpm,
+            session.TrackRecorded,
+            session.ElevationGainM,
+            session.ElevationLossM,
+            CardioSessionTrackValidation.Normalized(session.Splits),
+            CardioSessionTrackValidation.Normalized(session.BestEfforts));
     }
 
     /// <summary>

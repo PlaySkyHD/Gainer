@@ -5,7 +5,7 @@ namespace Gainer.Contracts.Sync;
 public static class AccountExportFormat
 {
     public const string Name = "gainer-account-export";
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 }
 
 public sealed record AccountExportResourceResponse(
@@ -33,8 +33,20 @@ public sealed record FeedbackExportResponse(
     DateTime CreatedAtUtc);
 
 /// <summary>
+/// The GPS track of one cardio session: offsets from the start in milliseconds, latitudes and longitudes in millionths
+/// of a degree, altitudes in decimetres (null without altitude).
+/// </summary>
+public sealed record CardioTrackExportResponse(
+    Guid SessionId,
+    IReadOnlyList<int> OffsetsMs,
+    IReadOnlyList<int> LatitudesE6,
+    IReadOnlyList<int> LongitudesE6,
+    IReadOnlyList<int?>? AltitudesDm);
+
+/// <summary>
 /// The account export file. <see cref="UserMemories" /> was added later without a new schema version; schema version 2
-/// added <see cref="Feedback" />. Both fields are additive: older readers can ignore them.
+/// added <see cref="Feedback" />, schema version 3 <see cref="CardioTracks" />. These fields are additive: older readers
+/// can ignore them.
 /// </summary>
 public sealed record AccountExportResponse(
     string Format,
@@ -44,7 +56,8 @@ public sealed record AccountExportResponse(
     long AsOfRevision,
     IReadOnlyList<AccountExportResourceResponse> Resources,
     IReadOnlyList<UserMemoryExportResponse>? UserMemories = null,
-    IReadOnlyList<FeedbackExportResponse>? Feedback = null)
+    IReadOnlyList<FeedbackExportResponse>? Feedback = null,
+    IReadOnlyList<CardioTrackExportResponse>? CardioTracks = null)
 {
     /// <summary>The user's share links, without token, hash and snapshot; added without a new schema version.</summary>
     public IReadOnlyList<Gainer.Contracts.Sharing.ShareLinkExportResponse>? ShareLinks { get; init; }

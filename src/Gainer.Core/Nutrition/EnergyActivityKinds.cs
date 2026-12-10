@@ -22,6 +22,8 @@ public static class EnergyActivityKinds
     public const string IndoorCycling = "IndoorCycling";
     public const string Running = "Running";
     public const string Walking = "Walking";
+    public const string Hiking = "Hiking";
+    public const string OutdoorCycling = "OutdoorCycling";
     public const string Rowing = "Rowing";
     public const string Elliptical = "Elliptical";
     public const string SkiErgometer = "SkiErgometer";
@@ -55,6 +57,14 @@ public static class EnergyActivityKinds
             Light: 3.0, // 17170
             Moderate: 3.8, // 17190
             High: 4.8), // 17200
+        [Hiking] = new(
+            Light: 3.8, // 17081
+            Moderate: 5.3, // 17082
+            High: 6.0), // 17080
+        [OutdoorCycling] = new(
+            Light: 4.3, // 01015
+            Moderate: 7.0, // 01016
+            High: 9.0), // 01017
         [Rowing] = RowingMet,
         [Elliptical] = EllipticalMet,
         [SkiErgometer] = RowingMet, // Näherung, kein Compendium-Code (wie Rowing)
