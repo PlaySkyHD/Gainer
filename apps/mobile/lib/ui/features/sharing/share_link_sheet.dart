@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
@@ -512,6 +514,11 @@ class _Note extends StatelessWidget {
 /// Begrenzt den Text auf [maxLength] UTF-16-Einheiten wie der Server, ohne ein
 /// Zeichen (Emoji, Akzent) zu zerteilen. `LengthLimitingTextInputFormatter`
 /// zählt Zeichen und ließe 40 Emoji zu, die der Server ablehnt.
+///
+/// Gekürzt wird nur der eingefügte Teil; Text davor und danach und der Cursor
+/// bleiben. Wie unter iOS üblich darf markierter Text einer laufenden
+/// Komposition (Pinyin, Romaji) die Grenze kurz überschreiten, gekürzt wird
+/// nach ihrem Abschluss.
 class Utf16LengthLimitingFormatter extends TextInputFormatter {
   const Utf16LengthLimitingFormatter(this.maxLength);
 
@@ -522,17 +529,72 @@ class Utf16LengthLimitingFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    if (newValue.text.length <= maxLength) return newValue;
-    if (oldValue.text.length == maxLength) return oldValue;
-    final kept = StringBuffer();
-    for (final character in newValue.text.characters) {
-      if (kept.length + character.length > maxLength) break;
-      kept.write(character);
+    final composing = newValue.composing;
+    if (newValue.text.length <= maxLength ||
+        (composing.isValid && !composing.isCollapsed)) {
+      return newValue;
     }
-    final text = kept.toString();
+    final before = oldValue.text;
+    final after = newValue.text;
+    final prefix = _commonPrefix(before, after);
+    final suffix = _commonSuffix(before, after, prefix);
+    final inserted = after.substring(prefix, after.length - suffix);
+    final room = maxLength - (after.length - inserted.length);
+    // Ist schon der Text ohne Einfügung zu lang (von außen gesetzt), bleibt
+    // der Anfang.
+    if (room < 0) return _collapsedAtEnd(_fit(after, maxLength));
+    final kept = _fit(inserted, room);
     return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+      text:
+          after.substring(0, prefix) +
+          kept +
+          after.substring(after.length - suffix),
+      selection: TextSelection.collapsed(offset: prefix + kept.length),
     );
   }
+
+  /// Die ersten ganzen Zeichen von [text], die in [room] Einheiten passen.
+  static String _fit(String text, int room) {
+    final kept = StringBuffer();
+    for (final character in text.characters) {
+      if (kept.length + character.length > room) break;
+      kept.write(character);
+    }
+    return kept.toString();
+  }
+
+  static TextEditingValue _collapsedAtEnd(String text) => TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: text.length),
+  );
+
+  /// Gemeinsamer Anfang in Einheiten, ohne ein Surrogatpaar zu teilen.
+  static int _commonPrefix(String a, String b) {
+    final limit = math.min(a.length, b.length);
+    var length = 0;
+    while (length < limit && a.codeUnitAt(length) == b.codeUnitAt(length)) {
+      length++;
+    }
+    if (length > 0 && _isHighSurrogate(b.codeUnitAt(length - 1))) length--;
+    return length;
+  }
+
+  /// Gemeinsames Ende hinter [prefix], ohne ein Surrogatpaar zu teilen.
+  static int _commonSuffix(String a, String b, int prefix) {
+    final limit = math.min(a.length, b.length) - prefix;
+    var length = 0;
+    while (length < limit &&
+        a.codeUnitAt(a.length - 1 - length) ==
+            b.codeUnitAt(b.length - 1 - length)) {
+      length++;
+    }
+    if (length > 0 && _isLowSurrogate(b.codeUnitAt(b.length - length))) {
+      length--;
+    }
+    return length;
+  }
+
+  static bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
+
+  static bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 }

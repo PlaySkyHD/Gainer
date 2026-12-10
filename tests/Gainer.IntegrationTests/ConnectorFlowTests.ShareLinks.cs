@@ -24,6 +24,16 @@ public sealed partial class ConnectorFlowTests
             (exerciseId, exerciseName, [("normal", 80m, 8), ("normal", 80m, 8)]));
         await using McpClient mcp = await ConnectedAsync(app, "owner@example.test", allowWrite: true);
 
+        // A day without anything has its own code and needs no confirmation: nothing would be published.
+        CallToolResult emptyDay = await CallAsync(mcp, CreateShareLinkTool, new()
+        {
+            ["kind"] = "day",
+            ["date"] = DateOnly.FromDateTime(Started).AddDays(-30).ToString("O"),
+        });
+        Assert.IsTrue(emptyDay.IsError);
+        Assert.Contains(ShareLinkException.EmptyDay, Text(emptyDay));
+        Assert.Contains("nothing to share", Text(emptyDay));
+
         Dictionary<string, object?> arguments = new()
         {
             ["kind"] = "workout",

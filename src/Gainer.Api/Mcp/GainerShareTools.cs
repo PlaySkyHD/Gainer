@@ -72,7 +72,7 @@ public sealed class GainerShareTools(
         [Description("Show body weight, weight-related values and volume of bodyweight exercises. Default false.")]
         bool includeBodyWeight = false,
         [Description("Show the foods and meals of the day; only for kind day. Default true.")] bool includeMeals = true,
-        [Description("Name shown on the page, at most 40 characters; omitted shows none.")] string? displayName = null,
+        [Description("Name shown on the page, at most 40 UTF-16 code units (an emoji usually counts two); omitted shows none.")] string? displayName = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
@@ -176,7 +176,7 @@ public sealed class GainerShareTools(
             throw new McpException(exception.Code switch
             {
                 ShareLinkException.NotFound =>
-                    "share_link_not_found: no finished workout or share link with this id.",
+                    "share_link_not_found: no finished workout with this id.",
                 ShareLinkException.EmptyDay =>
                     "share_link_day_empty: no workout, food, water or activity on this day; there is nothing to share yet.",
                 ShareLinkException.LimitReached =>

@@ -191,6 +191,69 @@ void main() {
     expect(_displayName(tester), 'x' * 40);
   });
 
+  group('Utf16LengthLimitingFormatter', () {
+    const formatter = Utf16LengthLimitingFormatter(40);
+
+    TextEditingValue at(String text, int offset) => TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+
+    test('Einfügen in der Mitte, das nicht passt: nichts geht verloren', () {
+      final before = at('a' * 39, 5);
+      final typed = at('${'a' * 5}💪${'a' * 34}', 7);
+
+      final result = formatter.formatEditUpdate(before, typed);
+
+      expect(result.text, 'a' * 39);
+      expect(result.selection, const TextSelection.collapsed(offset: 5));
+    });
+
+    test('Einfügen in der Mitte, das passt: Cursor bleibt dahinter', () {
+      final result = formatter.formatEditUpdate(
+        at('a' * 38, 5),
+        at('${'a' * 5}💪${'a' * 33}', 7),
+      );
+
+      expect(result.text, '${'a' * 5}💪${'a' * 33}');
+      expect(result.selection, const TextSelection.collapsed(offset: 7));
+    });
+
+    test('langes Einfügen in der Mitte: nur der eingefügte Teil wird kurz', () {
+      final result = formatter.formatEditUpdate(
+        at('${'a' * 10}${'b' * 10}', 10),
+        at('${'a' * 10}${'💪' * 15}${'b' * 10}', 40),
+      );
+
+      expect(result.text, '${'a' * 10}${'💪' * 10}${'b' * 10}');
+      expect(result.selection, const TextSelection.collapsed(offset: 30));
+    });
+
+    test('laufende Komposition darf kurz über die Grenze', () {
+      final composing = TextEditingValue(
+        text: '${'a' * 39}にほ',
+        selection: const TextSelection.collapsed(offset: 41),
+        composing: const TextRange(start: 39, end: 41),
+      );
+      expect(composing.text.length, greaterThan(40));
+
+      expect(
+        formatter.formatEditUpdate(at('a' * 39, 39), composing),
+        composing,
+      );
+    });
+
+    test('von außen zu langer Text: der Anfang bleibt', () {
+      final result = formatter.formatEditUpdate(
+        at('x' * 45, 45),
+        at('x' * 46, 46),
+      );
+
+      expect(result.text, 'x' * 40);
+      expect(result.selection, const TextSelection.collapsed(offset: 40));
+    });
+  });
+
   testWidgets('ohne Ablauf: „Gültig bis du ihn beendest“', (tester) async {
     final bed = ShareLinkTestBed();
     bed.repository.created = CreatedShareLink(

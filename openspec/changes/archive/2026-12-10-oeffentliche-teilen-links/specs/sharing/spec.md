@@ -2,7 +2,7 @@
 
 ### Requirement: Teilen-Link erstellen
 
-`POST /api/v1/share-links` SHALL für den Nutzer der Sitzung einen Link für ein eigenes beendetes Training (`kind = workout`) oder einen eigenen Tag (`kind = day`) erstellen und mit 201 `id`, `path` (`/s/` + 22 Zeichen Base64Url aus 128 Bit Zufall), `title` und `expiresAt` liefern. Fremde, unbekannte, gelöschte oder laufende Trainings und Tage ohne Training, Ernährungseintrag, Wasser und Aktivität MUST 404 `share_link_not_found` liefern.
+`POST /api/v1/share-links` SHALL für den Nutzer der Sitzung einen Link für ein eigenes beendetes Training (`kind = workout`) oder einen eigenen Tag (`kind = day`) erstellen und mit 201 `id`, `path` (`/s/` + 22 Zeichen Base64Url aus 128 Bit Zufall), `title` und `expiresAt` liefern. Fremde, unbekannte, gelöschte oder laufende Trainings MUST 404 `share_link_not_found` liefern, Tage ohne Training, Ernährungseintrag, Wasser und Aktivität 404 `share_link_day_empty`.
 
 #### Scenario: Link für ein Training
 - **GIVEN** Nutzer A hat das beendete Training „Push A“
@@ -52,7 +52,7 @@ Das System MUST vom Token nur den SHA-256-Hash speichern. Das Token MUST nur in 
 
 ### Requirement: Grenzen für Teilen-Links
 
-Ein Konto MUST höchstens 50 aktive Links haben; der 51. MUST mit 409 `share_link_limit_reached` scheitern, auch bei parallelen Anfragen. Das Erstellen MUST auf 30 Anfragen pro Stunde je Nutzer begrenzt sein (429). Der Anzeigename MUST getrimmt höchstens 40 Zeichen haben, leer wird null.
+Ein Konto MUST höchstens 50 aktive Links haben; der 51. MUST mit 409 `share_link_limit_reached` scheitern, auch bei parallelen Anfragen. Das Erstellen MUST auf 30 Anfragen pro Stunde je Nutzer begrenzt sein (429). Der Anzeigename MUST getrimmt höchstens 40 UTF-16-Einheiten haben, leer wird null.
 
 #### Scenario: 51. aktiver Link
 - **GIVEN** Nutzer A hat 50 aktive Links, Nutzer B keinen
