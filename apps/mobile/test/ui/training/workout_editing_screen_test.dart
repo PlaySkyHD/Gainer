@@ -154,6 +154,7 @@ void main() {
 
     await enter(tester, 0, '102,5');
     await enter(tester, 1, '8');
+    await leaveSetField(tester);
 
     final set = (await stored(tester, id))!.exercises.single.sets.single;
     expect(set.weightKg, 102.5);
@@ -223,6 +224,7 @@ void main() {
       expect(_labelled('Übung vollständig'), findsNothing);
 
       await enter(tester, 1, '10');
+      await leaveSetField(tester);
 
       expect(_labelled('Übung vollständig'), findsOneWidget);
       final set = (await stored(tester, id))!.exercises.single.sets.single;

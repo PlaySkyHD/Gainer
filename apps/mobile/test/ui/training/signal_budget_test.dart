@@ -98,7 +98,7 @@ void main() {
 
   /// Glow-Flächen in der aktiven Übungskarte bzw. in der Pausenleiste.
   Finder glowIn(Type type) =>
-      find.descendant(of: find.byType(type), matching: find.byType(GainerGlow));
+      find.descendant(of: find.byType(type), matching: enabledGlows);
 
   for (final (name, world, brightness) in _worlds) {
     group(name, () {

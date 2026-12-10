@@ -267,6 +267,25 @@ void main() {
     expect(platform.calls.last, 'update');
   });
 
+  test('Satz mit laufender Eingabe bleibt bis zum Abschluss der aktuelle '
+      '(#816)', () async {
+    await setDetails(true);
+    final workout = await startTraining(blocks: [_block('Latzug')]);
+    final block = _block('Latzug', recorded: 1);
+    final typed = block.sets.first.setId;
+    active.holdPendingSet(workout.workoutId, typed);
+    await harness.repository.saveWorkout(workout.copyWith(exercises: [block]));
+    await active.load();
+    await _flush();
+
+    expect(platform.states.last.detail!.setIndex, 1);
+
+    active.holdPendingSet(workout.workoutId, null);
+    await _flush();
+
+    expect(platform.states.last.detail!.setIndex, 2);
+  });
+
   test(
     'Standard zeigt Übung und Satz auch während und nach der Pause',
     () async {

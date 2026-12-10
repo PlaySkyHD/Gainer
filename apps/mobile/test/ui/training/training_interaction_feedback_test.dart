@@ -251,6 +251,9 @@ void main() {
 
       await tester.enterText(find.byType(CupertinoTextField).at(1), '8');
       await settle(tester);
+      // Erfasst ist der Satz erst mit dem Verlassen des Feldes.
+      expect(haptics.events, isNot(contains('HapticFeedbackType.lightImpact')));
+      await leaveSetField(tester);
 
       expect(haptics.events, contains('HapticFeedbackType.lightImpact'));
       expect(

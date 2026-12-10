@@ -236,14 +236,23 @@ class TrainingLiveActivityCoordinator {
   };
 
   /// Erste Übung mit unvollständigen Sätzen; sind alle vollständig, die letzte.
+  /// Ein Satz mit laufender Eingabe bleibt offen, bis sie abgeschlossen ist
+  /// (#816).
   LiveActivityDetail? _detailFor(Workout workout) {
     final blocks = workout.exercises;
     if (blocks.isEmpty) return null;
-    final found = blocks.indexWhere((block) => !isBlockComplete(block));
+    final pendingSetId = activeWorkout.pendingSetId;
+    final found = blocks.indexWhere(
+      (block) => !isBlockComplete(block, pendingSetId: pendingSetId),
+    );
     final blockIndex = found >= 0 ? found : blocks.length - 1;
     final block = blocks[blockIndex];
     final unrecorded = block.sets.indexWhere(
-      (set) => !isSetRecorded(set, block.exerciseTypeSnapshot),
+      (set) => !countsAsRecorded(
+        set,
+        block.exerciseTypeSnapshot,
+        pendingSetId: pendingSetId,
+      ),
     );
     final position = unrecorded >= 0 ? unrecorded + 1 : block.sets.length;
     final setIndex = math.max(position, 1);

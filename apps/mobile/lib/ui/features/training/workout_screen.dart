@@ -266,10 +266,15 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     }
   }
 
-  /// Ein Satz ist vollständig: spürbar und für VoiceOver angesagt. Sichtbar
-  /// wird er über den gefüllten Satzkreis.
+  /// Ein Satz ist erfasst: spürbar und für VoiceOver angesagt. Sichtbar
+  /// wird er über den gefüllten Satzkreis. Schließt eine laufende Eingabe
+  /// erst nach dem Abbau des Screens ab, bleibt nur der Vorschlag „Pause
+  /// starten“ für das Wiederöffnen.
   void _onSetRecorded(String blockId, String setId) {
-    if (!mounted) return;
+    if (!mounted) {
+      widget.activeWorkout.rememberRestSuggested(widget.workoutId, true);
+      return;
+    }
     _restSuggested.value = true;
     final blocks = _viewModel.workout?.exercises ?? const <WorkoutBlock>[];
     for (final block in blocks) {
@@ -306,6 +311,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final previous = _lifecycleState;
     _lifecycleState = state;
     if (!mounted) return;
+    // Im Hintergrund ist eine laufende Eingabe abgeschlossen (#816); das Feld
+    // behält dabei den Fokus.
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _viewModel.settlePending();
+    }
     if (previous == AppLifecycleState.resumed &&
         state != AppLifecycleState.resumed) {
       _keyboardOpenOnLeave = View.of(context).viewInsets.bottom > 0;
@@ -430,7 +441,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     super.dispose();
   }
 
-  void _close() => Navigator.of(context).pop();
+  /// Schließt den Screen. Ein fokussiertes Feld gibt den Fokus vorher ab,
+  /// damit seine Eingabe noch mit Rückmeldung abgeschlossen wird (#816).
+  void _close() {
+    _unfocus();
+    Navigator.of(context).pop();
+  }
 
   /// Ab dieser Schriftgröße zieht der Titel aus dem Kopf in den Inhalt.
   bool get _largeText => MediaQuery.textScalerOf(context).scale(1) >= 1.5;
@@ -458,6 +474,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   bool _finishing = false;
 
   Future<void> _finishOnce({required bool repeatIfDismissed}) async {
+    // Eine laufende Eingabe zuerst abschließen: Rückmeldung und Pausenvorwahl
+    // gehören vor das Trainingsende, nicht danach (#816). Den Fokus behält das
+    // Feld; „Weitertrainieren“ kehrt so mit der Tastatur zurück.
+    _viewModel.settlePending();
     var applyPreviousValues = false;
     final missing = _viewModel.missingValues;
     if (missing.count > 0) {
@@ -967,7 +987,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// „Bankdrücken · Satz 3“ und „75 kg × 8“ für „ALS NÄCHSTES“: eingetragene
   /// Werte oder sonst die Vorwerte; ohne beides nur der Name.
   RestTimerNextSet? _nextSetLabel(Workout workout) {
-    final next = nextOpenSet(workout);
+    final next = nextOpenSet(workout, pendingSetId: _viewModel.pendingSetId);
     if (next == null) return null;
     final block = next.block;
     final index = next.position - 1;
@@ -1083,8 +1103,11 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   List<Widget> _blocks(Workout workout) {
     final accent = GainerDesign.colorsOf(context).accent;
     // Der aktuelle Satz ist der erste offene des laufenden Trainings, wie in
-    // der Pausenleiste und der minimierten Leiste.
-    final next = workout.isActive ? nextOpenSet(workout) : null;
+    // der Pausenleiste und der minimierten Leiste. Ein Satz mit laufender
+    // Eingabe bleibt bis zu deren Abschluss aktuell (#816).
+    final next = workout.isActive
+        ? nextOpenSet(workout, pendingSetId: _viewModel.pendingSetId)
+        : null;
     final currentSetId = next?.block.sets[next.position - 1].setId;
     return [
       for (final (index, group) in supersetGroups(workout.exercises).indexed)

@@ -388,6 +388,10 @@ void main() {
       await settle(tester);
       await tester.enterText(_field(1), '8');
       await settle(tester);
+      // Während der Eingabe gilt der Satz noch nicht als erfasst.
+      expect(active.restTimer!.phase, RestTimerPhase.expired);
+
+      await leaveSetField(tester);
       expect(findKennung(restTimerExpiredText), findsNothing);
       expect(active.restTimer!.phase, RestTimerPhase.ready);
     },
@@ -631,6 +635,9 @@ void main() {
       await tester.tap(_field(1));
       await settle(tester);
       await tester.enterText(_field(1), '8');
+      await settle(tester);
+      // „Weiter“ schließt die Eingabe ab und hält die Tastatur offen.
+      await tester.tap(_labelled('Weiter'));
       await settle(tester);
     }
 
