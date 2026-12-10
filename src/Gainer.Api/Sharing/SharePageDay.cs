@@ -8,6 +8,7 @@ namespace Gainer.Api.Sharing;
 internal static class SharePageDay
 {
     private const string NoValue = "keine Angabe";
+    private const string SectionEnd = "</section>";
 
     public static void Write(StringBuilder html, ShareSnapshot snapshot)
     {
@@ -86,7 +87,7 @@ internal static class SharePageDay
             html.Append($"<p class=\"sub\">{SharePage.E(time)}</p>{SharePageWorkout.Findings(workout)}");
             SharePageWorkout.Stats(html, workout);
             SharePageWorkout.WriteSections(html, workout, snapshot.Include, headingLevel: 3);
-            html.Append("</section>");
+            html.Append(SectionEnd);
         }
 
         if (snapshot.Day!.Cardio.Count == 0)
@@ -119,7 +120,7 @@ internal static class SharePageDay
             html.Append("<p class=\"note\">Aufsummiert nach Uhrzeit. Gestrichelt: Tagesziel. Hinterlegt: Training.</p>");
         }
 
-        html.Append("</section>");
+        html.Append(SectionEnd);
         Macros(html, day);
         ProteinPerMeal(html, day);
         Meals(html, day.Meals);
@@ -213,7 +214,7 @@ internal static class SharePageDay
             html.Append($"</ul><p class=\"note\">{SharePage.E(MacroLine(meal.Totals))}</p>");
         }
 
-        html.Append("</section>");
+        html.Append(SectionEnd);
     }
 
     private static string Amount(SharedFood food) => food.Pieces is { } pieces
@@ -288,7 +289,7 @@ internal static class SharePageDay
                 break;
         }
 
-        html.Append("</section>");
+        html.Append(SectionEnd);
     }
 
     private static string TargetMacros(SharedMacros target)

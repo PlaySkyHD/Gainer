@@ -30,7 +30,7 @@ internal static class SharePageWorkout
     public static string Findings(SharedWorkout workout)
     {
         var items = new List<string>();
-        if (workout.Records.FirstOrDefault() is { } record)
+        if (workout.Records is [var record, ..])
         {
             items.Add($"Neuer Bestwert: {RecordLabel(record.Kind)} {record.Exercise} {RecordValue(record)}");
         }

@@ -72,7 +72,7 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
 
     internal static int StatusOf(string code) => code switch
     {
-        ShareLinkException.NotFound => StatusCodes.Status404NotFound,
+        ShareLinkException.NotFound or ShareLinkException.EmptyDay => StatusCodes.Status404NotFound,
         ShareLinkException.LimitReached => StatusCodes.Status409Conflict,
         ShareLinkCreateLimiter.RateLimited => StatusCodes.Status429TooManyRequests,
         _ => StatusCodes.Status400BadRequest,

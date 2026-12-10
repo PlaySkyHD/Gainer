@@ -48,7 +48,7 @@ public sealed class ShareSnapshotBuilder(
         SharedDay sharedDay = await day.BuildAsync(date, request.Include, cancellationToken);
         if (workouts.Count == 0 && IsEmpty(sharedDay))
         {
-            throw NotFound("The day has no workout, entry, water or activity.");
+            throw new ShareLinkException(ShareLinkException.EmptyDay, "The day has no workout, entry, water or activity.");
         }
 
         return new ShareSnapshot

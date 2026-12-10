@@ -118,6 +118,7 @@ public sealed class ShareLinkException(string code, string message) : Exception(
     public const string Invalid = "share_link_invalid";
     public const string TooLarge = "share_link_too_large";
     public const string NotFound = "share_link_not_found";
+    public const string EmptyDay = "share_link_day_empty";
     public const string LimitReached = "share_link_limit_reached";
 
     public string Code { get; } = code;
@@ -225,6 +226,18 @@ public static class ShareLinkRules
     public static string ClipTitle(string title)
     {
         string trimmed = title.Trim();
-        return trimmed.Length <= MaxTitleLength ? trimmed : trimmed[..(MaxTitleLength - 1)].TrimEnd() + "…";
+        if (trimmed.Length <= MaxTitleLength)
+        {
+            return trimmed;
+        }
+
+        // Never split a surrogate pair: an emoji at the cut goes as a whole.
+        int cut = MaxTitleLength - 1;
+        if (char.IsHighSurrogate(trimmed[cut - 1]))
+        {
+            cut--;
+        }
+
+        return trimmed[..cut].TrimEnd() + "…";
     }
 }

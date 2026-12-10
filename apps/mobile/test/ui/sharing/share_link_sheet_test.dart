@@ -20,6 +20,13 @@ bool _switchValue(WidgetTester tester, String key) => tester
     )
     .value;
 
+String _displayName(WidgetTester tester) => tester
+    .widget<CupertinoTextField>(
+      find.byKey(const ValueKey('share-link-display-name')),
+    )
+    .controller!
+    .text;
+
 GainerPillButton _createButton(WidgetTester tester) =>
     tester.widget<GainerPillButton>(_create());
 
@@ -162,6 +169,28 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Anzeigename: 40 UTF-16-Einheiten wie der Server', (
+    tester,
+  ) async {
+    final bed = ShareLinkTestBed();
+    await openShareSheet(tester, bed);
+    final field = find.byKey(const ValueKey('share-link-display-name'));
+
+    await tester.enterText(field, '💪' * 25);
+    await tester.pump();
+    expect(_displayName(tester), '💪' * 20);
+
+    await tester.enterText(field, '');
+    await tester.enterText(field, '${'a' * 39}💪');
+    await tester.pump();
+    expect(_displayName(tester), 'a' * 39, reason: 'kein halbes Emoji');
+
+    await tester.enterText(field, '');
+    await tester.enterText(field, 'x' * 41);
+    await tester.pump();
+    expect(_displayName(tester), 'x' * 40);
+  });
+
   testWidgets('ohne Ablauf: „Gültig bis du ihn beendest“', (tester) async {
     final bed = ShareLinkTestBed();
     bed.repository.created = CreatedShareLink(
@@ -219,6 +248,7 @@ void main() {
       ShareLinkFailure failure,
       String message, {
       bool day = false,
+      bool retry = true,
     }) async {
       final bed = ShareLinkTestBed();
       bed.repository.createFailure = failure;
@@ -227,8 +257,9 @@ void main() {
 
       expect(find.byKey(const ValueKey('share-link-error')), findsOneWidget);
       expect(find.text(message), findsOneWidget);
-      // Das Sheet bleibt im Formular; ein neuer Versuch ist möglich.
-      expect(_createButton(tester).onPressed, isNotNull);
+      // Das Sheet bleibt im Formular; ein neuer Versuch ist möglich, außer
+      // er kann nicht klappen.
+      expect(_createButton(tester).onPressed, retry ? isNotNull : isNull);
       expect(find.text('Teilen …'), findsNothing);
     }
 
@@ -248,6 +279,17 @@ void main() {
         'Der Tag ist noch nicht beim Server. Bitte gleich noch einmal '
         'versuchen.',
         day: true,
+      );
+    });
+
+    testWidgets('leerer Tag (404): Grund statt neuem Versuch', (tester) async {
+      await expectFailure(
+        tester,
+        ShareLinkFailure.emptyDay,
+        'An diesem Tag gibt es nichts zu teilen: kein Training, keine '
+        'Einträge, kein Wasser und keine Aktivität.',
+        day: true,
+        retry: false,
       );
     });
 

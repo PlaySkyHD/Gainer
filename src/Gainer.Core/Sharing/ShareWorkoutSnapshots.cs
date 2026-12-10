@@ -116,8 +116,12 @@ public static class ShareWorkoutSnapshots
     public static string Headline(SharedWorkout workout)
     {
         ArgumentNullException.ThrowIfNull(workout);
-        SharedRecord? record = workout.Records.FirstOrDefault(item => item.Kind == OneRepMaxKind)
-            ?? workout.Records.FirstOrDefault();
+        SharedRecord? record = workout.Records.FirstOrDefault(item => item.Kind == OneRepMaxKind);
+        if (record is null && workout.Records is [var first, ..])
+        {
+            record = first;
+        }
+
         if (record is not null)
         {
             return $"{workout.Title} mit neuem Bestwert in {record.Exercise}";

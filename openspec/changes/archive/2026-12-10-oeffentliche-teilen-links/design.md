@@ -48,7 +48,7 @@ Grenzen: Ein Training ist beendet und nicht gelöscht, sonst `404`. Ein Tag „o
 
 ### API und Grenzen
 
-- `ShareLinksController` unter `/api/v1/share-links`, App-Token (Connector-Token gelten nur für MCP), Gesundheits-Einwilligung durch den bestehenden Wächter. Policy `ShareLinkCreate`: 30 pro Stunde je Nutzer (Muster Datenexport). Fehler als ProblemDetails mit `code`: `share_link_invalid` (400), `share_link_too_large` (400), `share_link_not_found` (404), `share_link_limit_reached` (409), `rate_limited` (429).
+- `ShareLinksController` unter `/api/v1/share-links`, App-Token (Connector-Token gelten nur für MCP), Gesundheits-Einwilligung durch den bestehenden Wächter. Policy `ShareLinkCreate`: 30 pro Stunde je Nutzer (Muster Datenexport). Fehler als ProblemDetails mit `code`: `share_link_invalid` (400), `share_link_too_large` (400), `share_link_not_found` (404), `share_link_day_empty` (404, Tag ohne Inhalt; eigener Code, damit die App den Grund nennt statt einen neuen Versuch nahezulegen), `share_link_limit_reached` (409), `rate_limited` (429).
 - Obergrenze 50 aktive Links je Konto, serialisiert mit `pg_advisory_xact_lock` je Nutzer wie beim Feedback, damit parallele Anfragen sie nicht gemeinsam überschreiten.
 - Beenden löscht die Zeile. `ShareLinkCleanupWorker` löscht stündlich abgelaufene Zeilen aller Konten.
 - Kontolöschung (`AccountDeletionService`), Widerruf der Gesundheits-Einwilligung und Deaktivierung durch einen Admin oder eine Löschanfrage löschen alle Links des Kontos in derselben Transaktion; zusätzlich liefert der Lookup nur Links aktiver Konten.

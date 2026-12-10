@@ -108,13 +108,20 @@ public sealed class ShareLinksApiTests
         [
             ShareLinkTestHost.WorkoutLink(running),
             ShareLinkTestHost.WorkoutLink(Guid.NewGuid()),
-            ShareLinkTestHost.DayLink(ShareLinkTestHost.Yesterday.AddDays(-20)),
         ];
         foreach (object request in missing)
         {
             using HttpResponseMessage response = await ShareLinkTestHost.CreateLinkAsync(client, request);
             Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode, JsonSerializer.Serialize(request));
             Assert.AreEqual(ShareLinkException.NotFound, await ShareLinkTestHost.ProblemCodeAsync(response));
+        }
+
+        // An empty day has its own code: the app names the reason instead of suggesting a retry.
+        using (HttpResponseMessage emptyDay = await ShareLinkTestHost.CreateLinkAsync(
+                   client, ShareLinkTestHost.DayLink(ShareLinkTestHost.Yesterday.AddDays(-20))))
+        {
+            Assert.AreEqual(HttpStatusCode.NotFound, emptyDay.StatusCode);
+            Assert.AreEqual(ShareLinkException.EmptyDay, await ShareLinkTestHost.ProblemCodeAsync(emptyDay));
         }
 
         Assert.IsEmpty((await client.GetFromJsonAsync<ShareLinkListResponse>(ShareLinkTestHost.LinksPath, TestContext.CancellationToken))!.Items);

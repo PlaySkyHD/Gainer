@@ -151,6 +151,7 @@ void main() {
         (400, 'share_link_invalid'): ShareLinkFailure.invalid,
         (400, 'share_link_too_large'): ShareLinkFailure.tooLarge,
         (404, 'share_link_not_found'): ShareLinkFailure.notFound,
+        (404, 'share_link_day_empty'): ShareLinkFailure.emptyDay,
         (409, 'share_link_limit_reached'): ShareLinkFailure.limitReached,
         (429, 'rate_limited'): ShareLinkFailure.rateLimited,
         (429, null): ShareLinkFailure.rateLimited,

@@ -159,6 +159,17 @@ public sealed class ShareWorkoutSnapshotsTests
         Assert.AreEqual(ShareLinkRules.MaxTitleLength, ShareLinkRules.ClipTitle(new string('a', 200)).Length);
     }
 
+    [TestMethod]
+    public void ClipTitleKeepsAnEmojiAtTheCutWhole()
+    {
+        // 118 letters, then an emoji whose surrogate pair straddles the cut after 119 UTF-16 units.
+        string title = new string('a', ShareLinkRules.MaxTitleLength - 2) + "💪💪💪";
+
+        string clipped = ShareLinkRules.ClipTitle(title);
+
+        Assert.AreEqual(new string('a', ShareLinkRules.MaxTitleLength - 2) + "…", clipped);
+    }
+
     private static ShareWorkoutData Data(bool withPullUps = false)
     {
         Guid benchBlock = Guid.NewGuid();

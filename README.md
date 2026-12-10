@@ -51,6 +51,11 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Täglicher Check-in mit Gewicht, optional Körperfett und fettfreier Masse, Schlaf, Schritten, Ruhepuls und HRV, vorausgefüllt aus Apple Health
 - Körperziele, Gewichtsverlauf und Tagesübersicht
 
+### Teilen
+
+- Teilen-Links für ein beendetes Krafttraining oder einen Tag: eine öffentliche Nur-Lese-Seite unter `/s/<token>` mit Muskelkarte, Übungen und Bestwerten bzw. Kalorienverlauf, Makros, Wasser und Aktivität
+- Inhalte wählbar (Notizen, Körpergewicht, Mahlzeiten), gültig 7 oder 30 Tage oder bis zum Beenden; Verwaltung unter „Mehr › Geteilte Links“ und per MCP (`create_share_link`, `list_share_links`, `revoke_share_link`)
+
 ### KI-Assistenten (MCP)
 
 - Verbindung mit Claude, ChatGPT und anderen MCP-Clients über OAuth mit Passkey, nur lesend oder mit Schreibrecht und Bestätigung vor jeder Änderung

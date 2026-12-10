@@ -103,7 +103,8 @@ class ShareLinkContents {
   ].join(', ');
 }
 
-/// Höchstlänge des Anzeigenamens.
+/// Höchstlänge des Anzeigenamens in UTF-16-Einheiten, wie der Server zählt
+/// (ein Emoji zählt meist zwei).
 const shareLinkDisplayNameMaxLength = 40;
 
 /// Wahl im Teilen-Sheet für einen neuen Link.
@@ -185,6 +186,10 @@ enum ShareLinkFailure {
   /// `share_link_not_found`: Training oder Tag (noch) nicht beim Server, Link
   /// schon beendet.
   notFound,
+
+  /// `share_link_day_empty`: Der Tag hat weder Training noch Eintrag, Wasser
+  /// oder Aktivität; ein neuer Versuch hilft nicht.
+  emptyDay,
 
   /// `share_link_limit_reached`: 50 aktive Links.
   limitReached,

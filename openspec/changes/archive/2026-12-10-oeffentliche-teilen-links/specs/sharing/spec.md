@@ -17,7 +17,7 @@
 #### Scenario: Leerer Tag
 - **GIVEN** Nutzer A hat am 2026-12-01 weder Training noch Ernährungseintrag noch Wasser noch Aktivität
 - **WHEN** die App einen Link für diesen Tag erstellen will
-- **THEN** antwortet die API mit 404 `share_link_not_found`
+- **THEN** antwortet die API mit 404 `share_link_day_empty` und es entsteht kein Link
 
 ### Requirement: Token nur als Hash
 
@@ -62,6 +62,10 @@ Ein Konto MUST höchstens 50 aktive Links haben; der 51. MUST mit 409 `share_lin
 #### Scenario: Zu langer Anzeigename
 - **WHEN** die App einen Anzeigenamen mit 41 Zeichen sendet
 - **THEN** antwortet die API mit 400 `share_link_invalid`
+
+#### Scenario: Anzeigename mit Emoji
+- **WHEN** der Nutzer im Teilen-Sheet 25 Emoji als Anzeigenamen eingibt
+- **THEN** nimmt das Feld nur 20 an, weil App und Server 40 UTF-16-Einheiten zählen, und der Server nimmt den Namen an
 
 ### Requirement: Öffentliche Seite eines Links
 
@@ -261,6 +265,11 @@ Ein beendetes Training SHALL unter „Weitere Aktionen“ „Als Link teilen“ 
 ### Requirement: Zustände des Teilen-Sheets
 
 Ohne Verbindung MUST „Link erstellen“ deaktiviert sein mit „Ohne Verbindung nicht möglich.“. Das Sheet SHALL beim Öffnen den Sync anstoßen und bei offenen Änderungen „Noch nicht gesendete Änderungen fehlen im Link.“ zeigen; ist das Training noch nicht beim Server, „Das Training ist noch nicht beim Server. Bitte gleich noch einmal versuchen.“. 409 und 429 zeigen je einen Hinweis. Während der Anfrage MUST das Sheet nicht per Wischen schließbar sein.
+
+#### Scenario: Leerer Tag im Sheet
+- **GIVEN** der Server antwortet mit 404 `share_link_day_empty`
+- **WHEN** der Nutzer „Link erstellen“ für einen Tag tippt
+- **THEN** zeigt das Sheet „An diesem Tag gibt es nichts zu teilen: kein Training, keine Einträge, kein Wasser und keine Aktivität.“ und „Link erstellen“ ist deaktiviert
 
 #### Scenario: Zu viele Anfragen
 - **GIVEN** der Server antwortet mit 429

@@ -8,6 +8,7 @@ namespace Gainer.Api.Sharing;
 internal static class SharePageSvg
 {
     private const int MinutesPerDay = 1440;
+    private const string SvgEnd = "</svg>";
     private static int mapCount;
 
     /// <summary>
@@ -53,7 +54,7 @@ internal static class SharePageSvg
             svg.Append("</g>");
         }
 
-        svg.Append("</svg>");
+        svg.Append(SvgEnd);
         return svg.ToString();
     }
 
@@ -99,7 +100,7 @@ internal static class SharePageSvg
         const int bottom = 24;
         decimal last = day.Curve.Count == 0 ? 0m : day.Curve[^1].Kcal;
         decimal maximum = Math.Max(Math.Max(last, day.Target?.Kcal ?? 0m), 100m) * 1.1m;
-        decimal X(int minutes) => left + (width - left - right) * (decimal)minutes / MinutesPerDay;
+        static decimal X(int minutes) => left + (width - left - right) * (decimal)minutes / MinutesPerDay;
         decimal Y(decimal kcal) => top + (height - top - bottom) * (1m - kcal / maximum);
 
         string label = day.Target is { } target
@@ -140,7 +141,7 @@ internal static class SharePageSvg
             svg.Append($"<circle class=\"dot\" cx=\"{N(X(MinuteOf(point.Time)))}\" cy=\"{N(Y(point.Kcal))}\" r=\"4\"><title>{SharePage.E(title)}</title></circle>");
         }
 
-        svg.Append("</svg>");
+        svg.Append(SvgEnd);
         return svg.ToString();
     }
 
@@ -156,7 +157,7 @@ internal static class SharePageSvg
             svg.Append($"<line class=\"mark\" x1=\"{N(mark / scale * 100m)}\" y1=\"0\" x2=\"{N(mark / scale * 100m)}\" y2=\"10\"/>");
         }
 
-        return svg.Append("</svg>").ToString();
+        return svg.Append(SvgEnd).ToString();
     }
 
     /// <summary>Stacked parts (value, css class) with marks for the target and what was eaten.</summary>
@@ -180,7 +181,7 @@ internal static class SharePageSvg
             svg.Append($"<line class=\"goal\" x1=\"{N(value2 / scale * 100m)}\" y1=\"0\" x2=\"{N(value2 / scale * 100m)}\" y2=\"10\"/>");
         }
 
-        return svg.Append("</svg>").ToString();
+        return svg.Append(SvgEnd).ToString();
     }
 
     private static int MinuteOf(DateTime local) => local.Hour * 60 + local.Minute;

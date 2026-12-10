@@ -176,7 +176,9 @@ public sealed class GainerShareTools(
             throw new McpException(exception.Code switch
             {
                 ShareLinkException.NotFound =>
-                    "share_link_not_found: no finished workout with this id, or no workout, food, water or activity on this day.",
+                    "share_link_not_found: no finished workout or share link with this id.",
+                ShareLinkException.EmptyDay =>
+                    "share_link_day_empty: no workout, food, water or activity on this day; there is nothing to share yet.",
                 ShareLinkException.LimitReached =>
                     $"share_link_limit_reached: at most {ShareLinkRules.MaxActiveLinks} active links; end one with revoke_share_link first.",
                 ShareLinkCreateLimiter.RateLimited =>

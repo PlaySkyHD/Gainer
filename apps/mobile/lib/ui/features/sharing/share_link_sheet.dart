@@ -26,6 +26,9 @@ abstract final class ShareLinkTexts {
   static const dayMissing =
       'Der Tag ist noch nicht beim Server. Bitte gleich noch einmal '
       'versuchen.';
+  static const dayEmpty =
+      'An diesem Tag gibt es nichts zu teilen: kein Training, keine '
+      'Einträge, kein Wasser und keine Aktivität.';
   static const limitReached =
       'Du hast 50 aktive Links. Beende einen unter Mehr › Geteilte Links.';
   static const rateLimited =
@@ -259,8 +262,8 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
           label: 'Anzeigename (optional)',
           controller: _name,
           fieldKey: const ValueKey('share-link-display-name'),
-          inputFormatters: [
-            LengthLimitingTextInputFormatter(shareLinkDisplayNameMaxLength),
+          inputFormatters: const [
+            Utf16LengthLimitingFormatter(shareLinkDisplayNameMaxLength),
           ],
         ),
       ],
@@ -277,7 +280,10 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
       label: 'Link erstellen',
       isLoading: _busy,
       expand: true,
-      onPressed: _online ? _create : null,
+      // Ein leerer Tag bleibt leer: kein Versuch, der nicht klappen kann.
+      onPressed: _online && _failure != ShareLinkFailure.emptyDay
+          ? _create
+          : null,
     ),
     ..._createStatus(),
   ];
@@ -388,6 +394,7 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
     ShareLinkFailure.offline => ShareLinkTexts.offline,
     ShareLinkFailure.notFound =>
       _isDay ? ShareLinkTexts.dayMissing : ShareLinkTexts.workoutMissing,
+    ShareLinkFailure.emptyDay => ShareLinkTexts.dayEmpty,
     ShareLinkFailure.limitReached => ShareLinkTexts.limitReached,
     ShareLinkFailure.rateLimited => ShareLinkTexts.rateLimited,
     ShareLinkFailure.tooLarge => ShareLinkTexts.tooLarge,
@@ -465,6 +472,34 @@ class _Note extends StatelessWidget {
         text,
         style: GainerTypography.footnote.copyWith(color: colors.secondaryText),
       ),
+    );
+  }
+}
+
+/// Begrenzt den Text auf [maxLength] UTF-16-Einheiten wie der Server, ohne ein
+/// Zeichen (Emoji, Akzent) zu zerteilen. `LengthLimitingTextInputFormatter`
+/// zählt Zeichen und ließe 40 Emoji zu, die der Server ablehnt.
+class Utf16LengthLimitingFormatter extends TextInputFormatter {
+  const Utf16LengthLimitingFormatter(this.maxLength);
+
+  final int maxLength;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.length <= maxLength) return newValue;
+    if (oldValue.text.length == maxLength) return oldValue;
+    final kept = StringBuffer();
+    for (final character in newValue.text.characters) {
+      if (kept.length + character.length > maxLength) break;
+      kept.write(character);
+    }
+    final text = kept.toString();
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

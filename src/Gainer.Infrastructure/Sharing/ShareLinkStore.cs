@@ -134,13 +134,16 @@ public sealed class SharedPageLookup(AppDbContext context, TimeProvider timeProv
                 where link.TokenHash == hash && (link.ExpiresAtUtc == null || link.ExpiresAtUtc > now) && user.IsActive
                 select new { link.Snapshot, link.DisplayName, link.CreatedAtUtc, link.ExpiresAtUtc })
             .SingleOrDefaultAsync(cancellationToken);
-        return row is null
-            ? null
-            : new SharedPage(
-                row.Snapshot,
-                row.DisplayName,
-                ShareLinkStore.Utc(row.CreatedAtUtc),
-                row.ExpiresAtUtc is { } expires ? ShareLinkStore.Utc(expires) : null);
+        if (row is null)
+        {
+            return null;
+        }
+
+        return new SharedPage(
+            row.Snapshot,
+            row.DisplayName,
+            ShareLinkStore.Utc(row.CreatedAtUtc),
+            row.ExpiresAtUtc is { } expires ? ShareLinkStore.Utc(expires) : null);
     }
 }
 
