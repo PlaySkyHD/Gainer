@@ -7,6 +7,7 @@ import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../cardio/cardio_feature.dart';
+import '../sharing/share_link_feature.dart';
 import 'rest_timer_controller.dart';
 import 'workout_heart_rate_recorder.dart';
 import 'workout_watch_energy_recorder.dart';
@@ -86,6 +87,10 @@ class ActiveWorkoutController extends ChangeNotifier {
   /// Cardio des Kontos; setzt die Shell. Mit Wert bietet die Zusammenfassung
   /// eines beendeten Trainings „Cardio anhängen“ an.
   CardioFeature? cardio;
+
+  /// Teilen-Links des Kontos; setzt die Shell. Mit Wert bietet ein beendetes
+  /// Training „Als Link teilen“ an.
+  ShareLinkFeature? shareLinks;
 
   /// Öffnet die App-Einstellungen; setzt der Live-Activity-Coordinator.
   Future<void> Function()? openLiveActivitySettings;

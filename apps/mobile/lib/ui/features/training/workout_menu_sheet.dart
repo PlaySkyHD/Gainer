@@ -14,6 +14,7 @@ enum WorkoutMenuAction {
   savePlan,
   reorder,
   rename,
+  shareLink,
   weightUnit,
   warmupHint,
   delete,
@@ -26,18 +27,30 @@ Future<WorkoutMenuAction?> showWorkoutMenuSheet(
   BuildContext context, {
   required WorkoutViewModel viewModel,
   required Workout workout,
+  bool canShareLink = false,
 }) {
   return showGainerSheet<WorkoutMenuAction>(
     context: context,
-    builder: (_) => _WorkoutMenuSheet(viewModel: viewModel, workout: workout),
+    builder: (_) => _WorkoutMenuSheet(
+      viewModel: viewModel,
+      workout: workout,
+      canShareLink: canShareLink,
+    ),
   );
 }
 
 class _WorkoutMenuSheet extends StatelessWidget {
-  const _WorkoutMenuSheet({required this.viewModel, required this.workout});
+  const _WorkoutMenuSheet({
+    required this.viewModel,
+    required this.workout,
+    required this.canShareLink,
+  });
 
   final WorkoutViewModel viewModel;
   final Workout workout;
+
+  /// „Als Link teilen“ gibt es nur für beendete Trainings mit Teilen-Links.
+  final bool canShareLink;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +149,13 @@ class _WorkoutMenuSheet extends StatelessWidget {
           trailing: _icon(colors, CupertinoIcons.pencil),
           onTap: () => choose(WorkoutMenuAction.rename),
         ),
+        if (canShareLink && !workout.isActive)
+          GainerListRow(
+            key: const ValueKey('workout-menu-share-link'),
+            title: 'Als Link teilen',
+            trailing: _icon(colors, CupertinoIcons.link),
+            onTap: () => choose(WorkoutMenuAction.shareLink),
+          ),
       ],
     );
   }

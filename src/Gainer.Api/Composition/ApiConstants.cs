@@ -29,4 +29,10 @@ public static class ApiConstants
 
     /// <summary>Rate-limit policy for the anonymous system status endpoint.</summary>
     public const string SystemStatusRateLimitPolicy = "system-status";
+
+    /// <summary>Rate-limit policy for the anonymous share pages under <c>/s/</c>, per IP.</summary>
+    public const string SharePageRateLimitPolicy = "share-page";
+
+    /// <summary>Rate-limit policy for creating share links in the app, per user.</summary>
+    public const string ShareLinkCreateRateLimitPolicy = "share-link-create";
 }

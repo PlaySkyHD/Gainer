@@ -13,6 +13,7 @@ import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
 import '../profile/personal_data_screen.dart';
+import '../sharing/share_link_sheet.dart';
 import 'active_workout_controller.dart';
 import 'cardio_block_card.dart';
 import 'completed_block_card.dart';
@@ -619,10 +620,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 
   Future<void> _showMenu(Workout workout) async {
+    final shareLinks = widget.activeWorkout.shareLinks;
     final choice = await showWorkoutMenuSheet(
       context,
       viewModel: _viewModel,
       workout: workout,
+      canShareLink: shareLinks != null,
     );
     if (!mounted) return;
     switch (choice) {
@@ -647,6 +650,14 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         await _reorderBlocks(workout);
       case WorkoutMenuAction.rename:
         await _editTitle(workout);
+      case WorkoutMenuAction.shareLink:
+        if (shareLinks != null) {
+          await showWorkoutShareLinkSheet(
+            context,
+            feature: shareLinks,
+            workout: workout,
+          );
+        }
       case WorkoutMenuAction.weightUnit:
         if (_viewModel.personalData case final personalData?) {
           await openPersonalData(context, personalData, rootNavigator: true);

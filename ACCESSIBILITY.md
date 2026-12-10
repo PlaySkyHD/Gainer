@@ -10,6 +10,7 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 
 - iOS-App (Flutter) auf iPhone mit aktueller iOS-Version
 - Apple-Watch-App (watchOS 10 oder neuer) als Begleiter der iPhone-App
+- Geteilte Seiten (`/s/<token>`) in aktuellen Browsern, nur lesend
 - VoiceOver
 - dynamische Schriftgröße (wir testen bis zur doppelten Textgröße)
 - Hell- und Dunkelmodus
@@ -83,11 +84,17 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 - „Satz erledigt“ und „Beenden“ sind Standard-Schaltflächen. Kann die Uhr einen Satz nicht abhaken (iPhone-App ohne Kronen-Eingabe), steht stattdessen „Werte am iPhone eintragen“; ist das iPhone nicht erreichbar, sagt die Uhr das.
 - Gewicht und Wiederholungen stellt die Digital Crown ein, mit fühlbaren Rasten. Das Feld mit der Krone ist grün umrandet, Antippen wechselt es. VoiceOver liest jedes Feld als einstellbares Element („Wiederholungen, 8“, „Gewicht, 82,5 Kilogramm“); die Anpassen-Gesten ändern den Wert um eine Stufe, ein Hinweis an der Grenze („Höchstens 10000 kg“) wird angesagt. In Bedienungshilfen-Größen stehen die Felder untereinander, und die Krone scrollt, bis ein Feld angetippt wird; erneutes Antippen gibt sie dem Scrollen zurück. Abgedunkelt ändert die Krone nichts.
 
+## Geteilte Seiten im Browser
+
+- Die Seite eines Teilen-Links ist serverseitig erzeugtes HTML mit `lang="de"`, Überschriften und Tabellen für die Sätze. Sie folgt Hell- und Dunkelmodus des Systems und schaltet bei reduzierter Bewegung Übergänge ab. Ohne JavaScript bleibt alles lesbar; nur das Hervorheben in der Muskelkarte entfällt.
+- Diagramme (Muskelkarte, Kalorienverlauf) sind Grafiken mit `role="img"` und einer Beschreibung, die Screenreader vorlesen; die Muskelkarte nennt dabei jeden Muskel mit seinen Sätzen. Die Stufen der Karte stehen auch als Text (Legende in Sätzen, „Stufe …“ in der Muskelliste).
+- Die Muskelliste ist per Tastatur erreichbar. Fokus, Zeigen oder Tippen hebt den Muskel in der Karte hervor, und eine Live-Region liest ihn mit seinen Sätzen vor.
+
 Die verbindlichen Anforderungen stehen in den fachlichen Specs unter [`openspec/specs`](openspec/specs).
 
 ## Bekannte Einschränkungen
 
-- Die App gibt es nur für iOS. Android und Web werden nicht unterstützt.
+- Die App gibt es nur für iOS; Android wird nicht unterstützt. Im Web gibt es nur die geteilten Nur-Lese-Seiten.
 - Diagramme (zum Beispiel Verläufe und Herzfrequenz) sind visuell; VoiceOver liest Zusammenfassungen, nicht jeden Datenpunkt.
 - Widgets und Live Activity haben noch keine eigenen Farben für „Kontrast erhöhen“; der Sekundärtext im hellen Home-Widget erreicht dann 6,84:1 statt 7:1. Die Dynamic Island zeigt als Ausnahme einen kleinen Ring statt einer Skala.
 - Widgets und Live Activity folgen der Farbwelt nicht und zeigen immer „Graphit“ (Limette); die Seite „Darstellung“ sagt das in ihrer Fußnote.

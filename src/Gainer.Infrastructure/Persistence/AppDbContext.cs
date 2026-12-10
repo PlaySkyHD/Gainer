@@ -3,6 +3,7 @@ using System.Text.Json;
 using Gainer.Core.Access;
 using Gainer.Core.Ai;
 using Gainer.Core.Security;
+using Gainer.Core.Sharing;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
@@ -113,6 +114,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     /// <summary>Feedback of the users to the operators; admins read it across accounts.</summary>
     public DbSet<FeedbackEntry> FeedbackEntries => Set<FeedbackEntry>();
 
+    /// <summary>Read-only snapshots the users published under a public link; only the token hash is stored.</summary>
+    public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
+
     /// <summary>Gets the consent of users to AI evaluation by OpenAI.</summary>
     public DbSet<AiConsent> AiConsents => Set<AiConsent>();
 
@@ -203,6 +207,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureIntegrations(builder);
         ConfigureMemory(builder);
         ConfigureFeedback(builder);
+        ConfigureShareLinks(builder);
         ConfigureAiConsent(builder);
         ConfigureHealthConsent(builder);
         ApplyStorageConventions(builder.Model);
@@ -289,6 +294,47 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             feedback.HasIndex(item => new { item.Status, item.CreatedAtUtc });
             feedback.HasIndex(item => new { item.UserId, item.CreatedAtUtc });
             feedback.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureShareLinks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ShareLink>(link =>
+        {
+            link.ToTable("share_links", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day')");
+                table.HasCheckConstraint(
+                    "CK_share_links_target",
+                    "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR " +
+                    "(\"Kind\" = 'Day' AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
+                table.HasCheckConstraint("CK_share_links_meals", "\"Kind\" = 'Day' OR NOT \"IncludeMeals\"");
+                table.HasCheckConstraint("CK_share_links_token_hash", "octet_length(\"TokenHash\") = 32");
+                table.HasCheckConstraint(
+                    "CK_share_links_title",
+                    $"length(trim(\"Title\")) > 0 AND length(\"Title\") <= {ShareLinkRules.MaxTitleLength}");
+                table.HasCheckConstraint(
+                    "CK_share_links_display_name",
+                    "\"DisplayName\" IS NULL OR " +
+                    $"(length(trim(\"DisplayName\")) > 0 AND length(\"DisplayName\") <= {ShareLinkRules.MaxDisplayNameLength})");
+                table.HasCheckConstraint(
+                    "CK_share_links_expiry",
+                    "\"ExpiresAtUtc\" IS NULL OR \"ExpiresAtUtc\" > \"CreatedAtUtc\"");
+            });
+            link.HasKey(item => item.Id);
+            link.Property(item => item.Id).ValueGeneratedNever();
+            link.Property(item => item.TokenHash).IsRequired();
+            link.Property(item => item.Kind).HasConversion<string>().HasMaxLength(16);
+            link.Property(item => item.Title).HasMaxLength(ShareLinkRules.MaxTitleLength).IsRequired();
+            link.Property(item => item.DisplayName).HasMaxLength(ShareLinkRules.MaxDisplayNameLength);
+            link.Property(item => item.Snapshot).HasColumnType(JsonbColumnType).IsRequired();
+            link.HasIndex(item => item.TokenHash).IsUnique();
+            link.HasIndex(item => new { item.UserId, item.CreatedAtUtc });
+            link.HasIndex(item => item.ExpiresAtUtc);
+            link.HasOne<AppUser>()
                 .WithMany()
                 .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
