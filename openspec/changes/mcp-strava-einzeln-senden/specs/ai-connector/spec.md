@@ -27,7 +27,7 @@ Mit Schreibrecht SHALL `send_cardio_session_to_strava` eine eigene, in Gainer au
 - **AND** der Aufruf mit Token setzt denselben Export wie die App auf `Pending` zurück, ohne einen zweiten anzulegen
 
 #### Scenario: Ohne Verbindung
-- **GIVEN** Nutzer A hat Strava nicht verbunden oder muss es neu verbinden
+- **GIVEN** der Server ist für Strava eingerichtet, aber Nutzer A hat Strava nicht verbunden oder muss es neu verbinden
 - **WHEN** die verbundene App `send_cardio_session_to_strava` aufruft
 - **THEN** meldet das Tool, dass der Nutzer Strava in der Gainer-App verbindet, und legt keinen Export an
 
