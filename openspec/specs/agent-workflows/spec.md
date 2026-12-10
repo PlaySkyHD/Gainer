@@ -2229,9 +2229,15 @@ Liefert die JSON-Quelle der Apple-Entwicklerdoku für einen Symbolpfad HTTP 404,
 - **THEN** scheitert der Test mit einer Meldung, die Datenart und Tool-Namen nennt
 
 #### Scenario: Bekannte Lücke mit Folge-Issue
-- **GIVEN** `CardioSession` steht als bekannte Lücke mit der URL von #833 in der Tabelle
+- **GIVEN** eine Datenart steht als bekannte Lücke mit der URL ihres Folge-Issues in der Tabelle
 - **WHEN** `ConnectorFlowTests.Parity` läuft
 - **THEN** besteht der Test für diese Datenart, ohne ein Schreib-Tool zu verlangen
+- **AND** eine Lücke ohne gültige Issue-URL lässt den Test mit einer Meldung scheitern, die die Datenart nennt
+
+#### Scenario: Geschlossene Lücke
+- **GIVEN** `CardioSession` stand als bekannte Lücke mit der URL von #833 in der Tabelle
+- **WHEN** #833 `update_cardio_session` und `delete_cardio_session` liefert
+- **THEN** führt die Tabelle `CardioSession` mit diesen beiden Schreib-Tools statt als bekannte Lücke, und der Test verlangt, dass beide mit Schreibrecht in `tools/list` stehen
 
 #### Scenario: Eingabe der App ohne Schreib-Tool im Review
 - **GIVEN** ein Diff fügt der App eine Eingabe hinzu, die kein Schreib-Tool erhält und unter keine Ausnahme in `backend.instructions.md` fällt
