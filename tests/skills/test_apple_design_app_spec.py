@@ -18,6 +18,11 @@ PRECEDENCE = (
     f"Gainers Konventionen für die iPhone-App stehen verbindlich in `{SPEC_PATH}`."
 )
 READ_COMMAND = f"`git grep -n 'Requirement:' origin/main -- {SPEC_PATH}`"
+READ_STEP = (
+    "Vor jeder Designentscheidung für die iPhone-App die Anforderungen der Spec auflisten "
+    f"({READ_COMMAND}) und die betroffenen samt Szenarien lesen"
+)
+CONFLICT_RULE = "Widerspricht dabei ein Grundsatz unten oder eine native Plattformkonvention dieser Spec, gilt die Spec."
 NAMED_REQUIREMENTS = (
     "Listenzeilen und Gesten",
     "Bestätigungsdialoge",
@@ -42,13 +47,13 @@ class AppleDesignAppSpecTests(unittest.TestCase):
     def setUp(self):
         self.intro = paragraph(APPLE_DESIGN, INTRO_START)
 
-    def test_intro_names_spec_as_binding_with_read_command(self):
+    def test_intro_names_spec_as_binding_for_iphone_with_read_step(self):
         self.assertIn(PRECEDENCE, self.intro)
-        self.assertIn(READ_COMMAND, self.intro)
+        self.assertIn(READ_STEP, self.intro)
 
-    def test_intro_lets_spec_win_and_requires_spec_delta_for_deviation(self):
-        self.assertIn("gilt die Spec", self.intro)
-        self.assertIn("Produktentscheidung samt Spec-Delta", self.intro)
+    def test_spec_wins_over_principles_and_native_conventions(self):
+        self.assertIn(CONFLICT_RULE, self.intro)
+        self.assertIn("Eine Abweichung ist eine Produktentscheidung samt Spec-Delta.", self.intro)
 
     def test_named_requirements_exist_in_spec(self):
         self.assertTrue(SPEC.is_file(), SPEC_PATH)

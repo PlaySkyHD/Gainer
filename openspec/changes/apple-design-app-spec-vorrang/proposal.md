@@ -4,7 +4,7 @@ Im Refinement von #817 (Lauf `rwr-20261209-training-feedback`) sah der erste Ent
 
 ## What Changes
 
-- `.agents/skills/apple-design/SKILL.md`, Einleitung: Nach dem Vorrang-Satz steht, dass Gainers Konventionen für die iPhone-App verbindlich in `openspec/specs/app-design/spec.md` stehen, mit Befehl zum Lesen ihrer Anforderungen und Beispielen. Widerspricht ein Grundsatz des Skills der Spec, gilt die Spec; eine Abweichung ist eine Produktentscheidung samt Spec-Delta. Beispiel ist der Widerspruch aus #817.
+- `.agents/skills/apple-design/SKILL.md`, Einleitung: Nach dem Vorrang-Satz steht, dass Gainers Konventionen für die iPhone-App verbindlich in `openspec/specs/app-design/spec.md` stehen. Vor Designentscheidungen für die iPhone-App listet der Agent ihre Anforderungen auf und liest die betroffenen samt Szenarien. Widerspricht ein Grundsatz des Skills oder eine native Plattformkonvention der Spec, gilt die Spec; eine Abweichung ist eine Produktentscheidung samt Spec-Delta. Beispiel ist der Widerspruch aus #817.
 - `.agents/skills/refine-issue/SKILL.md` (Absatz zu apple-design) und `.agents/skills/specialist-routing.md` (Absatz zu apple-design): Der Hinweis auf Gainer-Konventionen nennt die Spec `app-design` und verweist auf die Regel in apple-design.
 - Neuer Test `tests/skills/test_apple_design_app_spec.py` für die drei Stellen.
 
@@ -15,8 +15,8 @@ Non-Goals: keine Änderung an der Spec `app-design` selbst und an den übrigen A
 ### New Capabilities
 
 ### Modified Capabilities
-- `agent-workflows`: apple-design nennt die Spec `app-design` als verbindliche Quelle der Gainer-Konventionen und lässt sie bei Widerspruch vor den eigenen Grundsätzen gelten; refine-issue und `specialist-routing.md` verweisen darauf.
+- `agent-workflows`: apple-design nennt die Spec `app-design` als verbindliche Quelle der Gainer-Konventionen für die iPhone-App und lässt sie bei Widerspruch vor den eigenen Grundsätzen und nativen Plattformkonventionen gelten; refine-issue und `specialist-routing.md` verweisen darauf.
 
 ## Impact
 
-Drei Sätze in Skill-Texten und ein neuer Test. Keine Frontmatter-Metadaten betroffen; `layers.json` und `docs/skill-graph.html` ändern sich nicht.
+Ein Absatz in `apple-design/SKILL.md`, je ein Klammerzusatz in `refine-issue/SKILL.md` und `specialist-routing.md` und ein neuer Test. Keine Frontmatter-Metadaten betroffen; `layers.json` und `docs/skill-graph.html` ändern sich nicht.
