@@ -154,6 +154,49 @@ void main() {
       expect(finished.energy.energyKcal, 240);
       expect(finished.energy.method, UnitEnergyMethod.watch);
     });
+
+    /// Beendet das Training mit 200 kcal der Uhr; das iPhone hält danach den
+    /// letzten Stand der Uhr von kurz vor dem Ende und meldet ihn weiter.
+    /// Fortgesetzt wird es in derselben App-Sitzung.
+    Future<WorkoutWatchEnergyRecorder> resumeAfterWatchReading() async {
+      watchReports(3590, 200);
+      harness.now = at(3600);
+      await harness.repository.finishWorkout(
+        workout.workoutId,
+        watchEnergyKcal: 200,
+      );
+      harness.now = at(4000);
+      final resumed = await harness.repository.resumeWorkout(workout.workoutId);
+      final recorder = recorderFor(resumed);
+      await recorder.load();
+      return recorder;
+    }
+
+    test(
+      'ein fortgesetztes Training zählt den letzten Stand vor dem Ende nicht '
+      'erneut',
+      () async {
+        final recorder = await resumeAfterWatchReading();
+        expect(recorder.energyKcal.value, 200);
+        expect(await recorder.energyForFinish(), 200);
+
+        // Die Uhr beginnt nach dem Fortsetzen eine neue Sitzung ab 0.
+        watchReports(4800, 40);
+
+        expect(await recorder.energyForFinish(), 240);
+      },
+    );
+
+    test('ein fortgesetztes Training zählt nur den Zuwachs, wenn die Uhr ihre '
+        'Sitzung weiterführt', () async {
+      final recorder = await resumeAfterWatchReading();
+
+      // Die Uhr hat das Ende nicht erfahren und summiert weiter.
+      watchReports(4800, 240);
+
+      expect(await recorder.energyForFinish(), 240);
+      expect(recorder.energyKcal.value, 240);
+    });
   });
 
   group('finishWorkout', () {

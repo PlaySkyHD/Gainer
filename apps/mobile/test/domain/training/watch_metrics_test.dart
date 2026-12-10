@@ -114,6 +114,29 @@ void main() {
       expect(metrics.energyKcal, closeTo(240, 1e-9));
     });
 
+    test('Ein Ausgangsstand zählt nicht, nur der Zuwachs danach', () {
+      final resumed = WatchMetrics.start(
+        _start,
+        energyKcal: 200,
+      ).baseline(_reading(600, kcal: 200, meters: 900));
+      expect(resumed.energyKcal, 200);
+      expect(resumed.distanceMeters, isNull);
+      // Ein älterer Stand ändert den Ausgangsstand nicht mehr.
+      expect(
+        identical(resumed.baseline(_reading(500, kcal: 190)), resumed),
+        isTrue,
+      );
+
+      final continued = _countAll([
+        _reading(1200, kcal: 240, meters: 1400),
+      ], from: resumed);
+      final restarted = _countAll([_reading(1200, kcal: 40)], from: resumed);
+
+      expect(continued.energyKcal, closeTo(240, 1e-9));
+      expect(continued.distanceMeters, closeTo(500, 1e-9));
+      expect(restarted.energyKcal, closeTo(240, 1e-9));
+    });
+
     test('Energie und Distanz zählen unabhängig voneinander', () {
       final metrics = _countAll([
         _reading(300, kcal: 30),

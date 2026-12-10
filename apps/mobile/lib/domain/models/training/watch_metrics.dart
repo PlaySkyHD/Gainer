@@ -105,6 +105,21 @@ class WatchMetrics {
     );
   }
 
+  /// Übernimmt [reading] nur als Ausgangsstand, ohne ihn zu zählen: Er
+  /// gehört zu einem früheren Abschnitt, etwa vor dem Fortsetzen eines
+  /// beendeten Trainings. Der nächste Stand zählt seinen Zuwachs dazu. Ein
+  /// Stand, der nicht neuer als der vorige ist, ändert nichts.
+  WatchMetrics baseline(WatchMetricsReading reading) {
+    if (_hasReading && !reading.atUtc.isAfter(sinceUtc)) return this;
+    return WatchMetrics(
+      sinceUtc: reading.atUtc.isAfter(sinceUtc) ? reading.atUtc : sinceUtc,
+      energyKcal: energyKcal,
+      distanceMeters: distanceMeters,
+      lastEnergySum: reading.activeEnergyKcal ?? lastEnergySum,
+      lastDistanceSum: reading.distanceMeters ?? lastDistanceSum,
+    );
+  }
+
   Map<String, Object?> toJson() => {
     'sinceUtc': sinceUtc.toUtc().toIso8601String(),
     if (energyKcal != null) 'energyKcal': energyKcal,

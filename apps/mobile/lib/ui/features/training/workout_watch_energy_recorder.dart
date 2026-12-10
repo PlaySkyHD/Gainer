@@ -17,7 +17,10 @@ import '../../../domain/models/training/workout_model.dart';
 /// (ohne Pausen). Der Zwischenstand liegt höchstens alle [persistInterval]
 /// und beim Wechsel in den Hintergrund in den Metadaten; die Uhr summiert im
 /// Hintergrund weiter, der nächste Stand holt die Lücke nach. Ein
-/// fortgesetztes Training mit Uhrenergie zählt ab dieser weiter.
+/// fortgesetztes Training mit Uhrenergie zählt ab dieser weiter; ein Stand von
+/// vor dem Fortsetzen gilt dabei nur als Ausgangsstand, weil das iPhone den
+/// letzten Stand vor dem Ende weiter meldet und die Uhr ihre Sitzung
+/// weiterführen kann.
 class WorkoutWatchEnergyRecorder {
   WorkoutWatchEnergyRecorder({
     required this.workout,
@@ -44,12 +47,20 @@ class WorkoutWatchEnergyRecorder {
 
   String get workoutId => workout.workoutId;
 
+  /// Gespeicherte Uhrenergie eines fortgesetzten Trainings; null sonst.
+  double? get _resumedEnergyKcal =>
+      workout.energy.method == UnitEnergyMethod.watch
+      ? workout.energy.energyKcal
+      : null;
+
   late WatchMetrics _metrics = WatchMetrics.start(
     workout.startedAtUtc,
-    energyKcal: workout.energy.method == UnitEnergyMethod.watch
-        ? workout.energy.energyKcal
-        : null,
+    energyKcal: _resumedEnergyKcal,
   );
+
+  /// Fortgesetztes Training ohne Zwischenstand: Stände bis zum Laden gehören
+  /// zum Abschnitt vor dem Fortsetzen und gelten nur als Ausgangsstand.
+  DateTime? _countFrom;
   final ValueNotifier<double?> _energyKcal = ValueNotifier(null);
   Timer? _timer;
   AppLifecycleListener? _lifecycle;
@@ -69,13 +80,16 @@ class WorkoutWatchEnergyRecorder {
     final state = WidgetsBinding.instance.lifecycleState;
     _foreground = state == null || state == AppLifecycleState.resumed;
     _lifecycle ??= AppLifecycleListener(onStateChange: _onLifecycle);
+    final loadedAt = _clock();
     final stored = await drafts.read();
     if (_ended) return;
     if (stored?.workoutId == workoutId) {
       _metrics = stored!.metrics;
       _publish();
-    } else if (stored != null) {
-      await _clearQuietly();
+      _countFrom = null;
+    } else {
+      _countFrom = _resumedEnergyKcal == null ? null : loadedAt;
+      if (stored != null) await _clearQuietly();
     }
     _syncTimer();
     await poll();
@@ -133,8 +147,11 @@ class WorkoutWatchEnergyRecorder {
       return;
     }
     if (_ended || reading == null || reading.sessionId != workoutId) return;
-    // Krafttraining hat keine Pausen: Jeder Zuwachs zählt ganz.
-    final next = _metrics.count(reading, activeShare: (_, _) => 1);
+    final countFrom = _countFrom;
+    final next = countFrom != null && !reading.atUtc.isAfter(countFrom)
+        ? _metrics.baseline(reading)
+        // Krafttraining hat keine Pausen: Jeder Zuwachs zählt ganz.
+        : _metrics.count(reading, activeShare: (_, _) => 1);
     if (next == _metrics) return;
     _metrics = next;
     _dirty = true;
