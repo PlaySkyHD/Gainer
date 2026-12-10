@@ -39,10 +39,16 @@ internal static class SharePagePeriod
         _ => NoValue,
     };
 
-    /// <summary>"420 kcal · Apple Watch"; without energy "keine Angabe".</summary>
-    public static string Energy(SharedUnit unit) => unit.EnergyKcal is { } kcal
-        ? ShareFormat.Kcal(kcal) + " · " + EnergyMethod(unit.EnergyMethod)
-        : NoValue;
+    /// <summary>"420 kcal · Apple Watch"; a left-out estimate "ausgeblendet" (#930); without energy "keine Angabe".</summary>
+    public static string Energy(SharedUnit unit) => unit switch
+    {
+        { EnergyHidden: true } => EnergyHidden,
+        { EnergyKcal: { } kcal } => ShareFormat.Kcal(kcal) + " · " + EnergyMethod(unit.EnergyMethod),
+        _ => NoValue,
+    };
+
+    /// <summary>The cell of a unit whose estimated energy is left out.</summary>
+    public const string EnergyHidden = "ausgeblendet";
 
     public static string Distance(decimal km) => ShareFormat.Number(km, 1) + " km";
 
@@ -77,9 +83,11 @@ internal static class SharePagePeriod
             "<th scope=\"col\">Tag</th><th scope=\"col\">Einheit</th><th scope=\"col\">Dauer</th>" +
             "<th scope=\"col\">Leistung</th><th scope=\"col\">Energie</th></tr></thead><tbody>");
         bool leftOut = false;
+        bool energyHidden = false;
         foreach (SharedUnit unit in units)
         {
             leftOut |= unit.VolumeWithoutBodyweight;
+            energyHidden |= unit.EnergyHidden;
             html.Append($"<tr><td>{SharePage.E(ShareFormat.ShortWeekdayDate(unit.Date) + " " + unit.Start)}</td>" +
                 $"<td>{SharePage.E(unit.Name)}</td><td>{SharePage.E(ShareFormat.Minutes(unit.DurationMinutes))}</td>" +
                 $"<td>{SharePage.E(Work(unit))}</td><td>{SharePage.E(Energy(unit))}</td></tr>");
@@ -91,7 +99,13 @@ internal static class SharePagePeriod
             html.Append("<p class=\"note\">* Ohne Übungen mit Körpergewicht, weil das Körpergewicht ausgeblendet ist.</p>");
         }
 
-        html.Append("<p class=\"note\">Energie mit ihrer Herkunft wie in der App; ohne Messung „keine Angabe“.</p></section>");
+        html.Append("<p class=\"note\">Energie mit ihrer Herkunft wie in der App; ohne Messung „keine Angabe“.</p>");
+        if (energyHidden)
+        {
+            html.Append("<p class=\"note\">„ausgeblendet“: geschätzte Energie, weil das Körpergewicht ausgeblendet ist.</p>");
+        }
+
+        html.Append("</section>");
     }
 
     /// <summary>Average kcal and macros with their targets and the logged days.</summary>

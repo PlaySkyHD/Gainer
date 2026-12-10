@@ -54,7 +54,9 @@ public static class ShareCardioSnapshots
             DistanceFromGps = session.TrackRecorded,
             ElevationGainM = session.ElevationGainM,
             ElevationLossM = session.ElevationLossM,
-            Energy = session.EnergyKcal is { } kcal && session.EnergyMethod is { } method ? new SharedEnergy(kcal, method) : null,
+            // A cardio page never shows body weight, so an estimate never appears (#930).
+            Energy = SharedEnergy.Visible(session.EnergyKcal, session.EnergyMethod, withBodyWeight: false),
+            EnergyHidden = SharedEnergy.IsHidden(session.EnergyKcal, session.EnergyMethod, withBodyWeight: false),
             Splits = (session.Splits ?? [])
                 .Select(split => new SharedSplit(
                     split.Index,

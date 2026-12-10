@@ -200,7 +200,7 @@ public sealed class ShareSnapshotTests
     }
 
     [TestMethod]
-    public async Task HeartRateIsSharedOnlyWithTheSwitchAndASeriesWhileEnergyAndSetSpacingAlwaysAre()
+    public async Task HeartRateIsSharedOnlyWithTheSwitchAndASeriesWhileSetSpacingAlwaysIs()
     {
         await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
         (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
@@ -247,8 +247,7 @@ public sealed class ShareSnapshotTests
             Assert.AreEqual(171, sets[2].GetProperty("heartRate").GetProperty("peakBpm").GetInt32());
             Assert.AreEqual(27, sets[2].GetProperty("heartRate").GetProperty("window").GetArrayLength());
             Assert.AreEqual(130, workout.GetProperty("exercises")[0].GetProperty("setSpacingSeconds").GetInt32());
-            Assert.AreEqual(295m, workout.GetProperty("energy").GetProperty("kcal").GetDecimal());
-            Assert.AreEqual("met", workout.GetProperty("energy").GetProperty("method").GetString());
+            Assert.IsFalse(workout.TryGetProperty("energy", out _), "the estimate would reveal the hidden body weight");
         }
 
         foreach (Guid id in new[] { offId, withoutSeriesId, olderAppId })
@@ -264,7 +263,6 @@ public sealed class ShareSnapshotTests
         using (JsonDocument off = await host.SnapshotAsync(owner, offId))
         {
             JsonElement workout = off.RootElement.GetProperty("workouts")[0];
-            Assert.AreEqual(295m, workout.GetProperty("energy").GetProperty("kcal").GetDecimal());
             Assert.AreEqual(130, workout.GetProperty("exercises")[0].GetProperty("setSpacingSeconds").GetInt32());
         }
 
@@ -286,6 +284,73 @@ public sealed class ShareSnapshotTests
         Assert.IsFalse(include[withoutSeriesId], "the switch is stored as it takes effect: without a series it is off");
         Assert.IsFalse(include[olderAppId], "an app without the switch does not send it");
         Assert.IsTrue(include[dayId]);
+    }
+
+    [TestMethod]
+    public async Task EstimatedEnergyIsSharedOnlyWithBodyWeightWhileMeasuredEnergyAlwaysIs()
+    {
+        // Strength energy estimated from duration and body weight reveals the weight: 2.5 · kg · h (#930).
+        await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
+        (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
+        (Guid exercise, string name) = await host.BaseExerciseAsync(owner);
+        Guid estimated = await host.SeedWorkoutAsync(owner, "Push A", ShareLinkTestHost.YesterdayAt(18), ShareLinkTestHost.YesterdayAt(19), null,
+            (exercise, name, null, [("normal", 80m, 8, null)]));
+        Guid measured = await host.SeedWorkoutAsync(owner, "Pull A", ShareLinkTestHost.YesterdayAt(8), ShareLinkTestHost.YesterdayAt(9), null,
+            (exercise, name, null, [("normal", 80m, 8, null)]));
+        await using (Gainer.Infrastructure.Persistence.AppDbContext context = host.Context(owner))
+        {
+            await ShareLinkTestHost.AddHeartRateAsync(context, estimated, [(300, 110)]);
+            await ShareLinkTestHost.AddHeartRateAsync(context, measured, [(300, 110)], energyKcal: 412m, energyMethod: "watch");
+        }
+
+        (Guid hiddenId, string hiddenPath) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.WorkoutLink(estimated));
+        (Guid shownId, _) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.WorkoutLink(estimated, bodyWeight: true));
+        (Guid measuredId, string measuredPath) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.WorkoutLink(measured));
+        (Guid dayId, string dayPath) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.DayLink(ShareLinkTestHost.Yesterday));
+
+        using (JsonDocument hidden = await host.SnapshotAsync(owner, hiddenId))
+        {
+            JsonElement workout = hidden.RootElement.GetProperty("workouts")[0];
+            Assert.IsFalse(workout.TryGetProperty("energy", out _));
+            Assert.IsTrue(workout.GetProperty("energyHidden").GetBoolean());
+            Assert.DoesNotContain("\"kcal\":", hidden.RootElement.GetRawText());
+        }
+
+        using (JsonDocument shown = await host.SnapshotAsync(owner, shownId))
+        {
+            JsonElement workout = shown.RootElement.GetProperty("workouts")[0];
+            Assert.AreEqual(295m, workout.GetProperty("energy").GetProperty("kcal").GetDecimal());
+            Assert.AreEqual("met", workout.GetProperty("energy").GetProperty("method").GetString());
+            Assert.IsFalse(workout.GetProperty("energyHidden").GetBoolean());
+        }
+
+        using (JsonDocument kept = await host.SnapshotAsync(owner, measuredId))
+        {
+            JsonElement workout = kept.RootElement.GetProperty("workouts")[0];
+            Assert.AreEqual(412m, workout.GetProperty("energy").GetProperty("kcal").GetDecimal());
+            Assert.AreEqual("watch", workout.GetProperty("energy").GetProperty("method").GetString());
+        }
+
+        using (JsonDocument day = await host.SnapshotAsync(owner, dayId))
+        {
+            JsonElement[] workouts = day.RootElement.GetProperty("workouts").EnumerateArray().ToArray();
+            Assert.AreSequenceEqual(["Pull A", "Push A"], workouts.Select(item => item.GetProperty("title").GetString()).ToArray());
+            Assert.AreEqual(412m, workouts[0].GetProperty("energy").GetProperty("kcal").GetDecimal());
+            Assert.IsFalse(workouts[1].TryGetProperty("energy", out _));
+            Assert.IsTrue(workouts[1].GetProperty("energyHidden").GetBoolean());
+        }
+
+        using HttpClient anonymous = host.Client();
+        string hiddenPage = await anonymous.GetStringAsync(hiddenPath, TestContext.CancellationToken);
+        Assert.DoesNotContain("295 kcal", hiddenPage);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, geschätzte Energie</p>", hiddenPage);
+        string measuredPage = await anonymous.GetStringAsync(measuredPath, TestContext.CancellationToken);
+        Assert.Contains("<li><b>412 kcal</b><span>Energie, Apple Watch</span></li>", measuredPage);
+        Assert.DoesNotContain("geschätzte Energie", measuredPage);
+        string dayPage = await anonymous.GetStringAsync(dayPath, TestContext.CancellationToken);
+        Assert.Contains("412 kcal", dayPage);
+        Assert.DoesNotContain("295 kcal", dayPage);
+        Assert.Contains("Körpergewicht, geschätzte Energie", dayPage);
     }
 
     private static JsonElement Exercise(JsonElement workout, string name) => workout.GetProperty("exercises")

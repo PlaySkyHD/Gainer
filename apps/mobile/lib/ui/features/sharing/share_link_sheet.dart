@@ -40,6 +40,11 @@ abstract final class ShareLinkTexts {
       'Die Einheit oder ihre Strecke ist noch nicht beim Server. $_retrySoon';
   static const routeHidden =
       'Start und Ziel sind auf der Strecke immer auf 200 m verdeckt.';
+
+  /// Unter „Körpergewicht“ bei Training und Tag, deren feste Zeile „Energie“
+  /// nennt: Eine Schätzung verrät das Gewicht und fehlt ohne es (#930).
+  static const estimatedEnergyHidden =
+      'Ohne Körpergewicht fehlt auch geschätzte Energie.';
   static const periodEmpty = 'In diesem Zeitraum gibt es nichts zu teilen.';
   static const limitReached =
       'Du hast 50 aktive Links. Beende einen unter Mehr › Geteilte Links.';
@@ -476,6 +481,9 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
           'Körpergewicht',
           _contents.bodyWeight,
           (value) => _contents.copyWith(bodyWeight: value),
+          subtitle: _kind.namesUnitEnergy
+              ? ShareLinkTexts.estimatedEnergyHidden
+              : null,
         ),
       if (_kind == ShareLinkKind.day) _mealsToggle(),
       if (_heartRateAvailable)
@@ -496,15 +504,18 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
     (value) => _contents.copyWith(meals: value),
   );
 
-  /// Zeile mit Schalter; VoiceOver liest Titel und Zustand als ein Element.
+  /// Zeile mit Schalter; VoiceOver liest Titel, Untertitel und Zustand als ein
+  /// Element.
   Widget _toggle(
     String key,
     String title,
     bool value,
-    ShareLinkContents Function(bool value) apply,
-  ) => GainerListRow(
+    ShareLinkContents Function(bool value) apply, {
+    String? subtitle,
+  }) => GainerListRow(
     key: ValueKey(key),
     title: title,
+    subtitle: subtitle,
     trailing: GainerSwitch(
       value: value,
       onChanged: _busy

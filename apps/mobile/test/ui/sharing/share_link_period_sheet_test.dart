@@ -33,6 +33,8 @@ void main() {
     expect(find.text('Eiweißquellen'), findsOneWidget);
     expect(_switchValue(tester, 'share-link-meals'), isTrue);
     expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
+    // Das Sheet der Woche nennt keine Energie, also auch keinen Hinweis (#930).
+    expect(find.text(ShareLinkTexts.estimatedEnergyHidden), findsNothing);
     // Eiweißquellen steht vor Körpergewicht, wie im Entwurf.
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('share-link-meals'))).dy,

@@ -35,12 +35,13 @@ public sealed class ShareWorkoutHeartRatesTests
     [TestMethod]
     public void HeartRateSwitchedOffLeavesNoHeartRateValueButKeepsEnergyAndSpacing()
     {
-        SharedWorkout workout = ShareWorkoutSnapshots.Build(Data(), [], Off, Berlin);
+        SharedWorkout workout = ShareWorkoutSnapshots.Build(Data(), [], Off with { BodyWeight = true }, Berlin);
 
         Assert.IsNull(workout.HeartRate);
         Assert.IsTrue(workout.Exercises.All(exercise => exercise.HeartRate is null));
         Assert.IsTrue(workout.Exercises.SelectMany(exercise => exercise.Sets).All(set => set.HeartRate is null));
-        Assert.AreEqual(new SharedEnergy(295m, "met"), workout.Energy, "energy stays with body weight hidden");
+        Assert.AreEqual(new SharedEnergy(295m, "met"), workout.Energy, "an estimate stays with body weight shown");
+        Assert.IsFalse(workout.EnergyHidden);
         string json = JsonSerializer.Serialize(workout);
         Assert.DoesNotContain("Polar", json);
         Assert.DoesNotContain("\"Window\"", json);
@@ -52,7 +53,45 @@ public sealed class ShareWorkoutHeartRatesTests
         ShareWorkoutData data = Data();
         data = data with { Workout = data.Workout with { EnergyKcal = null, EnergyMethod = null } };
 
-        Assert.IsNull(ShareWorkoutSnapshots.Build(data, [], Off, Berlin).Energy);
+        SharedWorkout workout = ShareWorkoutSnapshots.Build(data, [], Off, Berlin);
+
+        Assert.IsNull(workout.Energy);
+        Assert.IsFalse(workout.EnergyHidden, "nothing is hidden without energy");
+    }
+
+    [TestMethod]
+    [DataRow("met")]
+    [DataRow("heartRate")]
+    [DataRow("speed")]
+    [DataRow("power")]
+    public void EstimatedEnergyIsLeftOutWithBodyWeightHidden(string method)
+    {
+        // An estimate grows linearly with the body weight: 295 kcal over 68 min of strength reveal it (#930).
+        ShareWorkoutData data = Data();
+        data = data with { Workout = data.Workout with { EnergyMethod = method } };
+
+        SharedWorkout workout = ShareWorkoutSnapshots.Build(data, [], Off, Berlin);
+
+        Assert.IsNull(workout.Energy);
+        Assert.IsTrue(workout.EnergyHidden);
+        string json = JsonSerializer.Serialize(workout);
+        Assert.DoesNotContain("295", json);
+        Assert.DoesNotContain(method, json);
+    }
+
+    [TestMethod]
+    [DataRow("watch")]
+    [DataRow("imported")]
+    [DataRow("manual")]
+    public void MeasuredOrEnteredEnergyStaysWithBodyWeightHidden(string method)
+    {
+        ShareWorkoutData data = Data();
+        data = data with { Workout = data.Workout with { EnergyKcal = 412m, EnergyMethod = method } };
+
+        SharedWorkout workout = ShareWorkoutSnapshots.Build(data, [], Off, Berlin);
+
+        Assert.AreEqual(new SharedEnergy(412m, method), workout.Energy);
+        Assert.IsFalse(workout.EnergyHidden);
     }
 
     [TestMethod]

@@ -115,12 +115,17 @@ public sealed partial class ConnectorFlowTests
         Dictionary<string, object?> withHeartRate = new() { ["kind"] = "workout", ["workoutId"] = workout };
         string question = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, withHeartRate);
         Assert.Contains("Enthalten: Sätze, Gewichte, Muskelübersicht, Vergleich, Energie, Puls.", question);
-        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht.", question);
+        // The workout's 295 kcal are estimated (met) and would reveal the hidden body weight (#930).
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, geschätzte Energie.", question);
 
         Dictionary<string, object?> withoutHeartRate = new(withHeartRate) { ["includeHeartRate"] = false };
         string hiddenQuestion = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, withoutHeartRate);
-        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Puls.", hiddenQuestion);
-        Assert.DoesNotContain("Energie, Puls", hiddenQuestion);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, geschätzte Energie, Puls.", hiddenQuestion);
+        Assert.DoesNotContain("Vergleich, Energie, Puls", hiddenQuestion);
+
+        string withBodyWeight = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, new(withHeartRate) { ["includeBodyWeight"] = true });
+        Assert.Contains("Ausgeblendet: Notizen.", withBodyWeight);
+        Assert.DoesNotContain("geschätzte Energie", withBodyWeight);
 
         // A token confirmed for the summary with heart rate does not publish the one without.
         string mismatchToken = await ConfirmationTokenAsync(mcp, CreateShareLinkTool, withHeartRate);
@@ -162,8 +167,10 @@ public sealed partial class ConnectorFlowTests
             JsonElement exercise = root.GetProperty("exerciseHeartRates").EnumerateArray().Single();
             Assert.AreEqual(exercise.GetProperty("averagePeakHeartRateBpm").GetInt32(), sharedExercise.GetProperty("averagePeakBpm").GetInt32());
             Assert.AreEqual(exercise.GetProperty("averageHeartRateRecovery60Bpm").GetInt32(), sharedExercise.GetProperty("averageRecovery60Bpm").GetInt32());
-            Assert.AreEqual(root.GetProperty("energyKcal").GetDecimal(), sharedWorkout.GetProperty("energy").GetProperty("kcal").GetDecimal());
-            Assert.AreEqual(root.GetProperty("energyMethod").GetString(), sharedWorkout.GetProperty("energy").GetProperty("method").GetString());
+            Assert.AreEqual("met", root.GetProperty("energyMethod").GetString());
+            Assert.IsFalse(sharedWorkout.TryGetProperty("energy", out _), "an estimate without body weight is not shared");
+            Assert.IsTrue(sharedWorkout.GetProperty("energyHidden").GetBoolean());
+            Assert.DoesNotContain("\"kcal\":", snapshot);
         }
 
         Assert.IsTrue(sharedWorkout.GetProperty("exercises")[0].GetProperty("sets")[2].GetProperty("heartRate").GetProperty("shortRest").GetBoolean(),

@@ -12,6 +12,7 @@ CardioSession _session({
   int? averageBpm,
   double? distanceKm = 5.2,
   double? energyKcal,
+  UnitEnergyMethod energyMethod = UnitEnergyMethod.watch,
   CardioTrackStats? trackStats,
 }) => CardioSession(
   sessionId: _sessionId,
@@ -23,7 +24,7 @@ CardioSession _session({
   averageHeartRateBpm: averageBpm,
   distanceKm: distanceKm,
   energyKcal: energyKcal,
-  energyMethod: energyKcal == null ? null : UnitEnergyMethod.watch,
+  energyMethod: energyKcal == null ? null : energyMethod,
   trackStats: trackStats,
   createdAtUtc: _start,
   updatedAtUtc: _start,
@@ -66,6 +67,17 @@ void main() {
         'Distanz, Tempo, Energie',
       );
       expect(cardioShareContents(_session()), 'Distanz, Tempo');
+    });
+
+    test('geschätzte Energie nennt die Zeile nicht, die Seite zeigt sie nie '
+        '(#930)', () {
+      for (final method in UnitEnergyMethod.values) {
+        expect(
+          cardioShareContents(_session(energyKcal: 410, energyMethod: method)),
+          method.isEstimate ? 'Distanz, Tempo' : 'Distanz, Tempo, Energie',
+          reason: method.wireName,
+        );
+      }
     });
   });
 

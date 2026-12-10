@@ -52,8 +52,12 @@ public sealed partial class SharePageTests
         Assert.DoesNotContain("Skyr", html);
         Assert.DoesNotContain("des Eiweißes kamen", html);
         Assert.DoesNotContain("g/kg", html);
-        Assert.Contains("Ausgeblendet: Eiweißquellen, Körpergewicht", html);
+        Assert.Contains("Ausgeblendet: Eiweißquellen, Körpergewicht, geschätzte Energie</p>", html);
         Assert.DoesNotContain("Notizen", html);
+        Assert.Contains("420 kcal · Apple Watch", html);
+        Assert.Contains("<td>ausgeblendet</td>", html);
+        Assert.DoesNotContain("310 kcal", html);
+        Assert.DoesNotContain("730 kcal", html, "no energy sum with the hidden estimate");
     }
 
     [TestMethod]
@@ -196,11 +200,18 @@ public sealed partial class SharePageTests
                     Kind = "cardio", Date = Monday.AddDays(2), Start = "07:00", Name = "Laufen", DurationMinutes = 40, DistanceKm = 8.1m,
                     EnergyKcal = 420m, EnergyMethod = "watch",
                 },
-                new SharedUnit
-                {
-                    Kind = "cardio", Date = Monday.AddDays(4), Start = "07:00", Name = "Laufen", DurationMinutes = 35, DistanceKm = 6.1m,
-                    EnergyKcal = 310m, EnergyMethod = "met",
-                },
+                // An estimate is in the snapshot only with body weight shown (#930).
+                include.BodyWeight
+                    ? new SharedUnit
+                    {
+                        Kind = "cardio", Date = Monday.AddDays(4), Start = "07:00", Name = "Laufen", DurationMinutes = 35, DistanceKm = 6.1m,
+                        EnergyKcal = 310m, EnergyMethod = "met",
+                    }
+                    : new SharedUnit
+                    {
+                        Kind = "cardio", Date = Monday.AddDays(4), Start = "07:00", Name = "Laufen", DurationMinutes = 35, DistanceKm = 6.1m,
+                        EnergyHidden = true,
+                    },
             ],
         },
     };

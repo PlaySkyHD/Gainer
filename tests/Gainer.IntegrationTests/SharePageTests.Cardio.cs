@@ -28,7 +28,7 @@ public sealed partial class SharePageTests
         Assert.Contains("<li><b>52:10 min</b><span>Aktive Zeit</span></li>", html);
         Assert.Contains("<li><b>5:13 /km</b><span>Tempo Ø</span></li>", html);
         Assert.Contains("<li><b>85 m</b><span>Anstieg</span></li>", html);
-        Assert.Contains("<li><b>≈ 690 kcal</b><span>Energie, aus Dauer und Gewicht geschätzt</span></li>", html);
+        Assert.Contains("<li><b>690 kcal</b><span>Energie, aus Apple Health</span></li>", html);
         Assert.Contains("<h2>Strecke</h2>", html);
         Assert.Contains(
             "aria-label=\"Strecke über 10 km ohne Kartenhintergrund, gefärbt nach Tempo; Start und Ziel sind auf 200 m verdeckt\"",
@@ -149,6 +149,19 @@ public sealed partial class SharePageTests
     }
 
     [TestMethod]
+    public void CardioPageWithAnEstimateLeftOutShowsNoEnergyAndNamesItAsHidden()
+    {
+        // A cardio snapshot never holds an estimate (#930); the footer says what is missing.
+        ShareSnapshot snapshot = CardioSnapshot(Run() with { Energy = null, EnergyHidden = true }, CardioOff);
+
+        string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
+
+        Assert.DoesNotContain("kcal", html);
+        Assert.Contains("Enthalten: Strecke, Splits, Höhe, Bestzeiten</p>", html);
+        Assert.Contains("Ausgeblendet: Notizen, geschätzte Energie</p>", html);
+    }
+
+    [TestMethod]
     public void CardioPageWithTheWholeRouteHiddenSaysSoInsteadOfALine()
     {
         SharedCardioSession run = Run() with { Route = new SharedRoute { WidthM = 0, HeightM = 0, Pieces = [], Markers = [] } };
@@ -218,7 +231,7 @@ public sealed partial class SharePageTests
             DistanceFromGps = true,
             ElevationGainM = 85,
             ElevationLossM = 80,
-            Energy = new SharedEnergy(690m, "met"),
+            Energy = new SharedEnergy(690m, "imported"),
             Splits = seconds
                 .Select((time, index) => index == 0
                     ? new SharedSplit(1, 1000, time, 5, 8, null)
