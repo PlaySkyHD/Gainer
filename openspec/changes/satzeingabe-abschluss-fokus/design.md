@@ -35,6 +35,7 @@ Verworfen: `GlobalKey` um den Inhalt. Das verschiebt Elemente zwischen Wrappern,
 ### Tippen und Abschluss trennen
 
 - `_NumberInput` ruft pro gültiger Eingabe weiter `onCommit` (speichert sofort) und beim Verlassen nach dem abschließenden `onCommit` zusätzlich `onSettled`. `SetRow` reicht `onSettled` als `onInputSettled` durch.
+- Ein fokussiertes Feld ohne eigene Eingabe seit dem Fokussieren folgt dem gespeicherten Wert (etwa „Mit Vorwerten beenden“ oder „Satz erledigt“ der Uhr) und übernimmt beim Verlassen nichts. Bisher fing der Neuaufbau beim Vervollständigen solche Werte ab; mit dem stabilen Baum würde sonst der veraltete Text den Wert überschreiben.
 - Die Übungskarte ruft `WorkoutViewModel.setWeight/setRepetitions/setRir(…, typing: true)` und bei `onInputSettled` `settleSet(setId)`. Der Standard `typing: false` lässt alle anderen Aufrufer (Modelltests, Statusfeld, Uhr, Vorwerte) unverändert sofort erfassen.
 - `_editSet(…, typing:)`: Wird ein Satz durch eine getippte Änderung erstmals vollständig, merkt das ViewModel ihn als ausstehend (`pendingSetId`), bevor es speichert, und ruft weder `onSetRecorded` noch `_notifyRestTimer`. Eine nicht getippte Änderung, die den Satz vollständig macht, erfasst sofort und löscht einen Ausstand desselben Satzes.
 - `settleSet(setId)`: Ist der Satz ausstehend, endet der Ausstand; ist er dann vollständig, laufen `_recordedAt`, `onSetRecorded` und `_notifyRestTimer` genau einmal. Ist er wieder unvollständig, passiert nichts weiter (keine Rückmeldung).
@@ -63,6 +64,7 @@ Die Anforderungstexte von „Zahleneingabe mit Navigationsleiste“, „Vollstä
 
 ## Risks / Trade-offs
 
+- [Veralteter Text in einem fokussierten Feld überschreibt einen Wert von außen] → Nur Felder mit eigener Eingabe behalten ihren Text und übernehmen ihn beim Verlassen; alle anderen folgen dem gespeicherten Wert.
 - [Ausstand bleibt hängen, wenn ein fokussiertes Feld ohne Fokusverlust verschwindet] → Gelöschte Sätze beenden den Ausstand im ViewModel; jeder neue Ausstand, Hintergrund, Minimieren und Entsorgen schließen ab.
 - [Rückfall beim Entsorgen ohne Haptik/Ansage] → Nur, wenn der Screen ohne vorherigen Fokusverlust verschwindet; Minimieren nimmt den Fokus vorher, „Beenden“ schließt die Eingabe vorher ab.
 - [Tests, die Folgen pro Tastendruck erwarten] → Betroffene Widget-Tests verlassen das Feld vor der Prüfung; Modelltests bleiben mit `typing: false` unverändert.

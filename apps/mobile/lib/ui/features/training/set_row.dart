@@ -953,6 +953,11 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   /// dem Tipp ist das nicht mehr ablesbar: Dann hat das Feld ihn schon.
   bool _focusedAtPointerDown = false;
 
+  /// Ob der Nutzer seit dem Fokussieren getippt hat. Ohne eigene Eingabe
+  /// folgt das Feld auch mit Fokus dem gespeicherten Wert (Vorwerte, Uhr) und
+  /// schreibt beim Verlassen nichts zurück (#816).
+  bool _edited = false;
+
   FocusNode get _focus => widget.focusNode;
 
   @override
@@ -979,8 +984,10 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
       _focus.addListener(_handleFocusChanged);
     }
     // Während der Eingabe oder bei einem ungültigen Text bleibt der Text des
-    // Nutzers stehen; sonst folgt das Feld dem gespeicherten Wert.
-    if (!_focus.hasFocus && _error == null && _controller.text != widget.text) {
+    // Nutzers stehen; sonst folgt das Feld dem gespeicherten Wert, auch ein
+    // fokussiertes Feld ohne eigene Eingabe.
+    final typing = _focus.hasFocus && _edited;
+    if (!typing && _error == null && _controller.text != widget.text) {
       _controller.text = widget.text;
     }
   }
@@ -995,6 +1002,7 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   }
 
   void _handleChanged(String text) {
+    _edited = true;
     final result = widget.parse(text, committing: false);
     if (result.pending) {
       if (_error != null) setState(() => _error = null);
@@ -1039,7 +1047,10 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
       if (node.hasFocus) _selectAllAfterFrame();
     }
     if (_focus.hasFocus) return;
-    _commitOnLeave();
+    // Ohne eigene Eingabe gibt es nichts zu übernehmen; der Text könnte einen
+    // inzwischen von außen gesetzten Wert sonst überschreiben.
+    if (_edited) _commitOnLeave();
+    _edited = false;
     // Auch mit Fehler: Gespeichert ist der zuletzt gültige Wert, und die
     // Eingabe ist vorbei.
     widget.onSettled?.call();

@@ -456,6 +456,77 @@ void main() {
       await finish(tester);
     });
 
+    group('Wert von außen in einem fokussierten Feld ohne Eingabe', () {
+      /// Vortraining mit Bankdrücken 95 × 8 als Vorwert für beide Sätze.
+      Future<void> seedPrevious(WidgetTester tester) => tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Vorher',
+          start: DateTime.utc(2026, 10, 10, 8),
+          end: DateTime.utc(2026, 10, 10, 9),
+          blocks: [
+            WorkoutBlock(
+              workoutExerciseId: 'old-bench',
+              sourceExerciseId: 'bench-source',
+              exerciseNameSnapshot: 'Bankdrücken',
+              exerciseTypeSnapshot: ExerciseKind.strength,
+              sets: const [
+                LoggedSet(setId: 'old-0', weightKg: 95, repetitions: 8),
+                LoggedSet(setId: 'old-1', weightKg: 95, repetitions: 8),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      Future<LoggedSet> storedSet(WidgetTester tester, String id) async =>
+          (await storedWorkout(tester, harness, id))!.exercises.single.sets[1];
+
+      testWidgets('„Mit Vorwerten beenden“ behält die Vorwerte', (
+        tester,
+      ) async {
+        await seedPrevious(tester);
+        final id = await open(tester, [_bench(sets: 2, done: 1)]);
+        await tester.ensureVisible(_field(1, 1));
+        await tester.tap(_field(1, 1));
+        await settle(tester);
+
+        await tester.tap(find.text('Beenden'));
+        await settle(tester);
+        await tester.tap(find.text('Mit Vorwerten beenden'));
+        await settle(tester);
+
+        final set = await storedSet(tester, id);
+        expect(set.weightKg, 95);
+        expect(set.repetitions, 8);
+        await finish(tester);
+      });
+
+      testWidgets('„Satz erledigt“ der Uhr: Das Feld zeigt den Wert und '
+          'überschreibt ihn beim Verlassen nicht', (tester) async {
+        await seedPrevious(tester);
+        final id = await open(tester, [_bench(sets: 2, done: 1)]);
+        await tester.ensureVisible(_field(1, 1));
+        await tester.tap(_field(1, 1));
+        await settle(tester);
+
+        await tester.runAsync(
+          () => active.screenFor(id)!.applyPreviousValues('bench', 'set-1'),
+        );
+        await settle(tester);
+        expect(_focusOf(tester, _field(1, 1)).hasFocus, isTrue);
+        expect(
+          tester.widget<CupertinoTextField>(_field(1, 1)).controller!.text,
+          '8',
+        );
+
+        await leaveSetField(tester);
+        final set = await storedSet(tester, id);
+        expect(set.weightKg, 95);
+        expect(set.repetitions, 8);
+        await finish(tester);
+      });
+    });
+
     testWidgets('Abbau ohne Fokusverlust: keine Ansage, „Pause starten“ '
         'bleibt vorgeschlagen', (tester) async {
       final id = await open(tester, [_bench(sets: 3)]);
