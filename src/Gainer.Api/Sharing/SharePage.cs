@@ -83,6 +83,11 @@ public static partial class SharePage
         footer{margin-top:32px;color:var(--muted);font-size:.9rem}
         footer p{margin:.35em 0}
         .notice{max-width:520px;margin:20vh auto 0;padding:0 16px;text-align:center}
+        .cal{max-width:420px;margin:0 auto}
+        .cn{fill:var(--text);font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px}
+        .band{fill:var(--raised)}
+        .pt{fill:var(--l2)}
+        polyline.curve{stroke-linecap:round}
         @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
         """;
 
@@ -110,8 +115,15 @@ public static partial class SharePage
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(page);
         var body = new StringBuilder();
-        bool isDay = snapshot.Day is not null;
-        if (isDay)
+        if (snapshot.Week is not null)
+        {
+            SharePageWeek.Write(body, snapshot);
+        }
+        else if (snapshot.Month is not null)
+        {
+            SharePageMonth.Write(body, snapshot);
+        }
+        else if (snapshot.Day is not null)
         {
             SharePageDay.Write(body, snapshot);
         }
@@ -121,7 +133,7 @@ public static partial class SharePage
         }
 
         Footer(body, snapshot, page);
-        string description = (isDay ? "Tag" : "Krafttraining") + " · " + ShareFormat.Date(PageDate(snapshot));
+        string description = Description(snapshot);
         return $$"""
             <!doctype html>
             <html lang="de">
@@ -163,19 +175,28 @@ public static partial class SharePage
             .Replace("\"", "&quot;", StringComparison.Ordinal)
             .Replace("'", "&#39;", StringComparison.Ordinal);
 
-    /// <summary>The local day the page is about.</summary>
+    /// <summary>The local day the page is about; a week's Monday or a month's first day.</summary>
     internal static DateOnly PageDate(ShareSnapshot snapshot) => snapshot.Day?.Date
+        ?? snapshot.Week?.Start
+        ?? snapshot.Month?.Start
         ?? DateOnly.FromDateTime(snapshot.Workouts[0].StartLocal);
+
+    /// <summary>"Krafttraining · 8. Dezember 2026", "Woche · 30. November – 6. Dezember 2026", "Monat · November 2026".</summary>
+    internal static string Description(ShareSnapshot snapshot)
+    {
+        if (snapshot.Week is { } week) return "Woche · " + ShareFormat.Range(week.Start, week.Start.AddDays(6));
+        if (snapshot.Month is { } month) return "Monat · " + ShareFormat.Month(month.Start);
+        return (snapshot.Day is not null ? "Tag" : "Krafttraining") + " · " + ShareFormat.Date(PageDate(snapshot));
+    }
 
     private static void Footer(StringBuilder html, ShareSnapshot snapshot, SharedPage page)
     {
-        bool isDay = snapshot.Day is not null;
         string created = ShareFormat.Date(DateOnly.FromDateTime(Local(page.CreatedAtUtc))) + ", " +
             ShareFormat.Time(Local(page.CreatedAtUtc));
         string until = page.ExpiresAtUtc is { } expires
             ? "bis " + ShareFormat.Date(DateOnly.FromDateTime(Local(expires)))
             : "bis du ihn beendest";
-        (string included, string hidden) = Contents(snapshot.Include, isDay);
+        (string included, string hidden) = Contents(snapshot.Include, KindOf(snapshot));
         string sharedBy = page.DisplayName is { } name ? "Geteilt von " + name : "Geteilt über Gainer";
         html.Append($$"""
             <footer>
@@ -188,15 +209,50 @@ public static partial class SharePage
             """);
     }
 
-    /// <summary>The fixed and the chosen content, and what the owner hid.</summary>
-    internal static (string Included, string Hidden) Contents(ShareLinkInclude include, bool isDay)
+    /// <summary>The kind of a stored snapshot by its parts.</summary>
+    internal static ShareLinkKind KindOf(ShareSnapshot snapshot)
     {
+        if (snapshot.Week is not null) return ShareLinkKind.Week;
+        if (snapshot.Month is not null) return ShareLinkKind.Month;
+        return snapshot.Day is not null ? ShareLinkKind.Day : ShareLinkKind.Workout;
+    }
+
+    /// <summary>The German name of a kind: "Krafttraining", "Tag", "Woche", "Monat".</summary>
+    internal static string KindName(ShareLinkKind kind) => kind switch
+    {
+        ShareLinkKind.Workout => "Krafttraining",
+        ShareLinkKind.Day => "Tag",
+        ShareLinkKind.Week => "Woche",
+        _ => "Monat",
+    };
+
+    /// <summary>The fixed and the chosen content, and what the owner hid.</summary>
+    internal static (string Included, string Hidden) Contents(ShareLinkInclude include, ShareLinkKind kind)
+    {
+        if (kind is ShareLinkKind.Week or ShareLinkKind.Month)
+        {
+            return PeriodContents(include, kind == ShareLinkKind.Week);
+        }
+
+        bool isDay = kind == ShareLinkKind.Day;
         var included = new List<string> { "Sätze", "Gewichte", "Muskelübersicht", "Vergleich" };
         if (isDay) included.AddRange(["Kalorien", "Makros", "Wasser", "Koffein", "Schritte"]);
         var hidden = new List<string>();
         (include.Notes ? included : hidden).Add("Notizen");
         (include.BodyWeight ? included : hidden).Add("Körpergewicht");
         if (isDay) (include.Meals ? included : hidden).Add("Mahlzeiten");
+        return (string.Join(", ", included), hidden.Count == 0 ? "nichts" : string.Join(", ", hidden));
+    }
+
+    /// <summary>Weeks and months have no notes; the meals switch stands for the protein sources.</summary>
+    private static (string Included, string Hidden) PeriodContents(ShareLinkInclude include, bool isWeek)
+    {
+        List<string> included = isWeek
+            ? ["Training", "Kalorien", "Makros", "Muskelübersicht", "Einheiten"]
+            : ["Kalender", "Volumen", "Grundübungen", "Ernährung"];
+        var hidden = new List<string>();
+        (include.Meals ? included : hidden).Add("Eiweißquellen");
+        (include.BodyWeight ? included : hidden).Add("Körpergewicht");
         return (string.Join(", ", included), hidden.Count == 0 ? "nichts" : string.Join(", ", hidden));
     }
 

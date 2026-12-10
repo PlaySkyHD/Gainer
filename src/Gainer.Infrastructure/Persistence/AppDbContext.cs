@@ -309,12 +309,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         {
             link.ToTable("share_links", DatabaseSchemas.Tracking, table =>
             {
-                table.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day')");
+                table.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month')");
                 table.HasCheckConstraint(
                     "CK_share_links_target",
                     "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR " +
-                    "(\"Kind\" = 'Day' AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
-                table.HasCheckConstraint("CK_share_links_meals", "\"Kind\" = 'Day' OR NOT \"IncludeMeals\"");
+                    "(\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
+                table.HasCheckConstraint(
+                    "CK_share_links_period",
+                    "(\"Kind\" <> 'Week' OR extract(isodow FROM \"LocalDate\") = 1) AND " +
+                    "(\"Kind\" <> 'Month' OR extract(day FROM \"LocalDate\") = 1)");
+                table.HasCheckConstraint("CK_share_links_meals", "\"Kind\" <> 'Workout' OR NOT \"IncludeMeals\"");
+                table.HasCheckConstraint("CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeNotes\"");
                 table.HasCheckConstraint("CK_share_links_token_hash", "octet_length(\"TokenHash\") = 32");
                 table.HasCheckConstraint(
                     "CK_share_links_title",

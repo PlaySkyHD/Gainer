@@ -80,6 +80,79 @@ public sealed class ShareLinksApiTests
     }
 
     [TestMethod]
+    public async Task WeekAndMonthNeedACompletedPeriodWithOwnData()
+    {
+        await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
+        (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
+        (Guid other, _) = await host.SignedInAsync("other@example.test");
+        DateOnly monday = ShareLinkTestHost.LastWeekMonday;
+        DateOnly first = ShareLinkTestHost.LastMonthFirst;
+        (Guid exercise, string name) = await host.BaseExerciseAsync(owner);
+        await host.SeedWorkoutAsync(owner, "Push A", ShareLinkTestHost.LocalAt(monday.AddDays(1), 18),
+            ShareLinkTestHost.LocalAt(monday.AddDays(1), 19), null, (exercise, name, null, [("normal", 80m, 8, null)]));
+        await host.SeedCheckInAsync(owner, first.AddDays(3), 80m, 8000);
+        DateOnly foreignMonth = first.AddMonths(-1);
+        (Guid otherExercise, string otherName) = await host.BaseExerciseAsync(other);
+        await host.SeedWorkoutAsync(other, "Fremdtraining", ShareLinkTestHost.LocalAt(foreignMonth.AddDays(3), 18),
+            ShareLinkTestHost.LocalAt(foreignMonth.AddDays(3), 19), null, (otherExercise, otherName, null, [("normal", 100m, 5, null)]));
+
+        using (HttpResponseMessage week = await ShareLinkTestHost.CreateLinkAsync(client, ShareLinkTestHost.PeriodLink("week", monday)))
+        {
+            Assert.AreEqual(HttpStatusCode.Created, week.StatusCode, await week.Content.ReadAsStringAsync(TestContext.CancellationToken));
+            ShareLinkCreatedResponse body = (await week.Content.ReadFromJsonAsync<ShareLinkCreatedResponse>(TestContext.CancellationToken))!;
+            Assert.StartsWith("KW ", body.Title);
+            using HttpClient anonymous = host.Client();
+            string page = await anonymous.GetStringAsync(body.Path, TestContext.CancellationToken);
+            Assert.Contains("<p class=\"kicker\">Woche</p>", page);
+            Assert.Contains("Ausgeblendet: Körpergewicht", page);
+        }
+
+        await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.PeriodLink("month", first));
+        ShareLinkListResponse list = (await client.GetFromJsonAsync<ShareLinkListResponse>(ShareLinkTestHost.LinksPath, TestContext.CancellationToken))!;
+        Assert.AreEqual("month", list.Items[0].Kind);
+        Assert.AreEqual(first, list.Items[0].LocalDate);
+        Assert.IsFalse(list.Items[0].IncludeNotes);
+        Assert.AreEqual("week", list.Items[1].Kind);
+        Assert.AreEqual(monday, list.Items[1].LocalDate);
+
+        object[] invalid =
+        [
+            ShareLinkTestHost.PeriodLink("week", monday.AddDays(7)),
+            ShareLinkTestHost.PeriodLink("week", monday.AddDays(1)),
+            ShareLinkTestHost.PeriodLink("month", first.AddMonths(1)),
+            ShareLinkTestHost.PeriodLink("month", first.AddDays(1)),
+            // Periods reaching past the last representable day are never completed.
+            ShareLinkTestHost.PeriodLink("week", new DateOnly(9999, 12, 27)),
+            ShareLinkTestHost.PeriodLink("month", new DateOnly(9999, 12, 1)),
+            // Periods whose look-back would fall before the first representable day.
+            ShareLinkTestHost.PeriodLink("week", new DateOnly(1, 1, 1)),
+            ShareLinkTestHost.PeriodLink("month", new DateOnly(1, 1, 1)),
+        ];
+        foreach (object request in invalid)
+        {
+            using HttpResponseMessage response = await ShareLinkTestHost.CreateLinkAsync(client, request);
+            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode, JsonSerializer.Serialize(request));
+            Assert.AreEqual(ShareLinkException.Invalid, await ShareLinkTestHost.ProblemCodeAsync(response));
+        }
+
+        // Nothing of the owner in the period, even when another account trained then: nothing to share.
+        object[] empty =
+        [
+            ShareLinkTestHost.PeriodLink("month", foreignMonth),
+            ShareLinkTestHost.PeriodLink("month", first.AddMonths(-3)),
+            ShareLinkTestHost.PeriodLink("week", monday.AddDays(-70)),
+        ];
+        foreach (object request in empty)
+        {
+            using HttpResponseMessage response = await ShareLinkTestHost.CreateLinkAsync(client, request);
+            Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode, JsonSerializer.Serialize(request));
+            Assert.AreEqual(ShareLinkException.EmptyPeriod, await ShareLinkTestHost.ProblemCodeAsync(response));
+        }
+
+        Assert.HasCount(2, (await client.GetFromJsonAsync<ShareLinkListResponse>(ShareLinkTestHost.LinksPath, TestContext.CancellationToken))!.Items);
+    }
+
+    [TestMethod]
     public async Task InvalidRequestsEmptyDaysAndRunningWorkoutsAreRefusedWithStableCodes()
     {
         await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
@@ -91,7 +164,7 @@ public sealed class ShareLinksApiTests
 
         object[] invalid =
         [
-            new { kind = "week", localDate = ShareLinkTestHost.Yesterday },
+            new { kind = "year", localDate = ShareLinkTestHost.Yesterday },
             new { kind = "workout" },
             new { kind = "workout", workoutId = workout, localDate = ShareLinkTestHost.Yesterday },
             new { kind = "workout", workoutId = workout, expiresInDays = 14 },

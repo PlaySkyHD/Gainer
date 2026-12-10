@@ -123,6 +123,7 @@ public static class GainerApiExtensions
         builder.Services.TryAddScoped<Gainer.Api.Mcp.GainerBodyTools>();
         builder.Services.TryAddScoped<Gainer.Api.Mcp.GainerCardioTools>();
         builder.Services.AddScoped<ShareDaySources>();
+        builder.Services.AddScoped<SharePeriodSources>();
         builder.Services.AddScoped<ShareSnapshotBuilder>();
         builder.Services.AddScoped<ShareLinkService>();
         builder.Services.TryAddSingleton(TimeProvider.System);

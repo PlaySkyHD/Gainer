@@ -91,20 +91,24 @@ internal static class SharePageWorkout
         html.Append("</div>");
     }
 
-    private static void Muscles(StringBuilder html, SharedWorkout workout, string h)
+    private static void Muscles(StringBuilder html, SharedWorkout workout, string h) =>
+        MuscleSection(html, workout.Muscles, "Muskelübersicht", h);
+
+    /// <summary>The interactive body map with the muscle list; the week reuses it with its own heading.</summary>
+    internal static void MuscleSection(StringBuilder html, IReadOnlyList<SharedMuscle> muscles, string heading, string h)
     {
-        html.Append($"<section class=\"card wide mm\"><{h}>Muskelübersicht</{h}>");
-        html.Append(SharePageSvg.BodyMap(workout.Muscles));
+        html.Append($"<section class=\"card wide mm\"><{h}>{SharePage.E(heading)}</{h}>");
+        html.Append(SharePageSvg.BodyMap(muscles));
         html.Append(SharePageSvg.Legend());
         html.Append("<p class=\"pick\" aria-live=\"polite\"></p>");
-        if (workout.Muscles.Count == 0)
+        if (muscles.Count == 0)
         {
             html.Append("<p class=\"note\">Keine Übung mit zugeordneten Muskeln.</p>");
         }
         else
         {
             html.Append("<ol class=\"muscles\">");
-            foreach (SharedMuscle muscle in workout.Muscles.OrderByDescending(item => item.Sets))
+            foreach (SharedMuscle muscle in muscles.OrderByDescending(item => item.Sets))
             {
                 string text = MuscleText(muscle);
                 string exercises = string.Join(", ", muscle.Exercises.Select(item =>
