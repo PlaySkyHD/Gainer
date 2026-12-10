@@ -19,7 +19,7 @@ Keine.
 
 ### Modified Capabilities
 
-- `ai-connector`: neue Anforderung „Einzeln an Strava senden über MCP“ und neue Anforderung „Strava-Stand einer Cardio-Einheit über MCP“.
+- `ai-connector`: neue Anforderungen „Einzeln an Strava senden über MCP“, „Prüfreihenfolge beim Senden an Strava über MCP“ und „Strava-Stand einer Cardio-Einheit über MCP“.
 
 ## Impact
 
