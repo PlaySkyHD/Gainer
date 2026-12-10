@@ -24,18 +24,15 @@ abstract final class ShareLinkTexts {
   static const onlyNow =
       'Gainer zeigt den Link nur jetzt. Beenden kannst du ihn unter Mehr › '
       'Daten & Sync › Geteilte Links.';
+  static const _retrySoon = 'Bitte gleich noch einmal versuchen.';
   static const workoutMissing =
-      'Das Training ist noch nicht beim Server. Bitte gleich noch einmal '
-      'versuchen.';
-  static const dayMissing =
-      'Der Tag ist noch nicht beim Server. Bitte gleich noch einmal '
-      'versuchen.';
+      'Das Training ist noch nicht beim Server. $_retrySoon';
+  static const dayMissing = 'Der Tag ist noch nicht beim Server. $_retrySoon';
   static const dayEmpty =
       'An diesem Tag gibt es nichts zu teilen: kein Training, keine '
       'Einträge, kein Wasser und keine Aktivität.';
   static const periodMissing =
-      'Die Daten sind noch nicht beim Server. Bitte gleich noch einmal '
-      'versuchen.';
+      'Die Daten sind noch nicht beim Server. $_retrySoon';
   static const periodEmpty = 'In diesem Zeitraum gibt es nichts zu teilen.';
   static const limitReached =
       'Du hast 50 aktive Links. Beende einen unter Mehr › Geteilte Links.';
