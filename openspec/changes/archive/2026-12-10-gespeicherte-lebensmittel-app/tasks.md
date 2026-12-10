@@ -18,7 +18,7 @@
 - [x] 3.3 Lesezeichen im Mengenschritt: setzen mit Kategorie nach Zuordnung, „Ändern“ mit Aktionsblatt, entfernen mit „Rückgängig“, ungültige Werte → Formular, VoiceOver, Quellenzeile „Gespeichert · …“; Widget-Tests
 - [x] 3.4 Suche: Gruppe „Gespeichert“ (bis 5) unter „Alle“, Dublettenregel, Lesezeichen in „Lebensmittel“ und „Marken“; Widget-Tests
 - [x] 3.5 Barcode: gespeicherter Treffer → Mengenschritt ohne externen Aufruf (online und offline), „Produkt nicht gefunden“ und „Offline nicht gefunden“ mit „Als eigenes Lebensmittel anlegen“; Widget-Tests
-- [x] 3.6 Nach Review: Lesezeichen erkennt gemerkte BLS-Lebensmittel aus „Zuletzt verwendet“, kein Namenstreffer bei Code oder Barcode, gespeicherte Treffer mit ID als Key, Dublettenregel nur gegen angezeigte gespeicherte Treffer, Verbindungsverlust gilt als offline, „Rückgängig“ meldet eine Abweisung, VoiceOver „Bearbeiten“ am Lesezeichen; Domain- und Widget-Tests
+- [x] 3.6 Nach Review: Lesezeichen erkennt gemerkte BLS-Lebensmittel aus „Zuletzt verwendet“, kein Namenstreffer bei Code oder Barcode, gespeicherte Treffer mit ID als Key, Dublettenregel nur gegen angezeigte gespeicherte Treffer, Verbindungsverlust gilt als offline, „Rückgängig“ meldet eine Abweisung, VoiceOver „Bearbeiten“ am Lesezeichen (Menge, Einheit und Uhrzeit bleiben); Domain- und Widget-Tests
 
 ## 4. Formular
 

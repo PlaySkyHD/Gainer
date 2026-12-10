@@ -226,6 +226,7 @@ Der Mengenschritt SHALL für Treffer aus BLS, Open Food Facts, „Zuletzt verwen
 - **GIVEN** der Mengenschritt zeigt ein gespeichertes Lebensmittel
 - **WHEN** der Nutzer am Lesezeichen die VoiceOver-Aktion „Bearbeiten“ wählt
 - **THEN** öffnet „Lebensmittel bearbeiten“, und nach „Sichern“ zeigt der Mengenschritt die neuen Werte
+- **AND** eingegebene Menge, Einheit und Uhrzeit bleiben; entfällt das Stückgewicht, steht eine Stückmenge in Gramm
 
 ### Requirement: Quelle eines gespeicherten Lebensmittels
 
