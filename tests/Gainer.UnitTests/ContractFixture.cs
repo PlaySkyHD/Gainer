@@ -130,7 +130,7 @@ internal static class ContractFixture
             ? value.EnumerateArray().Select(entry => entry.GetString()!).ToArray()
             : [];
 
-    private static JsonElement[] Cases(string fileName)
+    public static JsonElement[] Cases(string fileName)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fileName);
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));

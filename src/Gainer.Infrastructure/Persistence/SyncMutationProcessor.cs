@@ -105,7 +105,7 @@ public sealed class SyncMutationProcessor(
             BodyGoalConflictException or TrainingPlanConflictException or TrainingScheduleConflictException or WorkoutConflictException or
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
             CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException or DailyActivityConflictException or
-            TrainingRestSettingsConflictException or SavedFoodConflictException)
+            TrainingRestSettingsConflictException or SavedFoodConflictException or CardioTemplateConflictException)
         {
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
@@ -113,7 +113,7 @@ public sealed class SyncMutationProcessor(
             TrainingPlanNotFoundException or TrainingScheduleNotFoundException or WorkoutNotFoundException or NutritionDayNotFoundException or
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
             WaterIntakeNotFoundException or UserProfileNotFoundException or DailyActivityNotFoundException or
-            TrainingRestSettingsNotFoundException or SavedFoodNotFoundException)
+            TrainingRestSettingsNotFoundException or SavedFoodNotFoundException or CardioTemplateNotFoundException)
         {
             throw new SyncMutationConflictException("resource_not_found", "The resource is no longer available.");
         }

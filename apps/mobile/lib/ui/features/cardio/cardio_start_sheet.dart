@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_preferences.dart';
+import '../../../data/repositories/cardio/cardio_template_repository.dart';
 import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
@@ -100,19 +101,21 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     super.initState();
     _authorization = widget.locationAuthorization;
     _initTrack();
-    final values = widget.feature.repository.preferences.values.value;
+    final preferences = widget.feature.repository.preferences;
+    final values = preferences.values.value;
     _initialZone = values.lastZone;
     _zone = _initialZone;
     _warmupSeconds = values.warmupSeconds;
-    _template = values.lastTemplate;
+    _template = _templates.templateById(values.lastTemplateId);
     _activityType = values.lastActivityType;
     _session.watch();
-    widget.feature.repository.preferences.read().then((loaded) {
+    Future.wait([preferences.read(), _templates.load()]).then((_) {
       if (!mounted || _touched) return;
+      final loaded = preferences.values.value;
       setState(() {
         _warmupSeconds = loaded.warmupSeconds;
         _zone = loaded.lastZone;
-        _template = loaded.lastTemplate;
+        _template = _templates.templateById(loaded.lastTemplateId);
         _activityType = loaded.lastActivityType;
       });
       _zoneKey.currentState?.setZone(loaded.lastZone);
@@ -177,6 +180,9 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
   CardioPreferenceValues get _values =>
       widget.feature.repository.preferences.values.value;
 
+  CardioTemplateRepository get _templates =>
+      widget.feature.repository.preferences.templates;
+
   /// Die Vorlage braucht Zonen, aber es ist kein Maximalpuls bekannt.
   bool get _missingZones =>
       _template != null && _template!.needsZones && _values.zones.isEmpty;
@@ -197,7 +203,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
   }
 
   Future<void> _pickTemplate() async {
-    final templates = _values.allTemplates;
+    final templates = _templates.allTemplates;
     final picked = await showGainerActionSheet<String>(
       context: context,
       title: 'Vorlage',
@@ -230,7 +236,7 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     setState(() {
       _touched = true;
       _error = null;
-      _template = _values.templateById(picked);
+      _template = _templates.templateById(picked);
       // Das Zielfeld wird neu aufgebaut; es behält den zuletzt gültigen Wert.
       if (_zone != null) _initialZone = _zone!;
     });

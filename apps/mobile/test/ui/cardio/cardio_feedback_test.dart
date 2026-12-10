@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
+import 'package:gainer_mobile/data/repositories/cardio/cardio_template_repository.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_zones.dart';
@@ -16,6 +17,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_statistics_area.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_zone_fields.dart';
 
+import '../../support/cardio_templates.dart';
 import '../feedback_test_support.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
@@ -263,12 +265,10 @@ void main() {
     ) async {
       final preferences = _FailingPreferences(store: harness.store);
       final custom = CardioTemplate.zone2.copyWith(
-        id: 'tpl-1',
+        id: templateUuid(1),
         name: 'Meine Vorlage',
       );
-      await tester.runAsync(
-        () => preferences.write(CardioPreferenceValues(templates: [custom])),
-      );
+      await tester.runAsync(() => seedCardioTemplates(preferences, [custom]));
       preferences.failWrites = true;
       final haptics = recordHaptics(tester);
       phoneSize(tester, height: 1200);
@@ -300,7 +300,7 @@ void main() {
       await tester.tap(inDialog('Löschen'));
       await pumpUi(tester);
       expect(find.text('Meine Vorlage'), findsNothing);
-      expect(preferences.values.value.templates, isEmpty);
+      expect(preferences.templates.own.value, isEmpty);
     });
   });
 }
@@ -310,11 +310,46 @@ class _FailingPreferences extends CardioPreferences {
 
   var failWrites = false;
 
+  late final _FailingTemplates _templates = _FailingTemplates(this);
+
+  @override
+  CardioTemplateRepository get templates => _templates;
+
   @override
   Future<void> write(CardioPreferenceValues next) async {
     if (failWrites) throw StateError('Speicher nicht verfügbar.');
     return super.write(next);
   }
+}
+
+/// Löschen scheitert, solange [_FailingPreferences.failWrites] gilt.
+class _FailingTemplates extends CardioTemplateRepository {
+  _FailingTemplates(this._preferences)
+    : super(store: _preferences.store, legacy: _NoLegacyTemplates());
+
+  final _FailingPreferences _preferences;
+
+  @override
+  Future<void> delete(String id) async {
+    if (_preferences.failWrites) throw StateError('Speicher nicht verfügbar.');
+    return super.delete(id);
+  }
+}
+
+final class _NoLegacyTemplates implements LegacyCardioTemplates {
+  @override
+  Future<List<CardioTemplate>?> read() async => null;
+
+  @override
+  Future<void> change(
+    List<CardioTemplate> Function(List<CardioTemplate> current) change,
+  ) async => throw StateError('Kein alter Speicher.');
+
+  @override
+  Future<void> retire({
+    required Map<String, String> renamed,
+    required String marker,
+  }) async {}
 }
 
 class _FailingSessionsRepository extends CardioRepository {

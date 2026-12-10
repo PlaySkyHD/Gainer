@@ -60,6 +60,7 @@ class CardioRepository {
        preferences = CardioPreferences(
          store: store,
          personalData: personalData,
+         clock: clock,
        ),
        tracks = CardioTrackRepository(
          store: store,

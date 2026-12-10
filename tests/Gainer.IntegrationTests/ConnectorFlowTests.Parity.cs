@@ -38,6 +38,7 @@ public sealed partial class ConnectorFlowTests
         [ResourceKind.DailyActivityDay] = Parity.ListedException(3, "Import aus Apple Health und Health-Freigaben"),
         [ResourceKind.TrainingRestSettings] = Parity.WriteTools("set_training_rest_settings"),
         [ResourceKind.SavedFood] = Parity.WriteTools("save_saved_food", "archive_saved_food"),
+        [ResourceKind.CardioTemplate] = Parity.WriteTools("save_cardio_template", "delete_cardio_template"),
     };
 
     private static readonly string[] ExpectedParityProblems =

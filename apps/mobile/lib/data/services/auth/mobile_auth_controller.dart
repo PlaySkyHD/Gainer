@@ -1688,6 +1688,11 @@ class AccountScope {
     // Ein vollständiger Pull bestätigt den Profilstand; die Übernahme der
     // alten Werte geht danach weiter.
     await personalData.onSyncFinished(pulled: report.pullCompleted);
+    // Nach dem ersten vollständigen Pull übernimmt die App einmal die
+    // Gerätevorlagen (#837); danach zeigt sie gezogene Vorlagen.
+    await cardio.preferences.templates.onSyncFinished(
+      pullCompleted: report.pullCompleted,
+    );
     // Gewicht aus Apple Health erst nach dem Pull: Sonst überschriebe ein
     // lokal angelegter Check-in beim Pull eine Eingabe anderer Geräte.
     if (report.pullCompleted && weightPhase != null) {

@@ -1,3 +1,4 @@
+import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/nutrition/nutrition.dart'
     show NutritionValidationException;
 import '../../../domain/models/nutrition/saved_food.dart';
@@ -10,6 +11,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../models/local/local_mutation.dart';
 import 'local_conflict_recovery.dart'
     show
+        cardioTemplateAggregateType,
         dailyActivityAggregateType,
         savedFoodAggregateType,
         trainingRestSettingsAggregateType,
@@ -49,6 +51,7 @@ class SyncPayloadCodec {
         'NutritionTargetSchedule' => _nutritionTargetScheduleType,
         'NutritionDayTemplate' => _nutritionDayTemplateType,
         'CardioSession' => _cardioSessionType,
+        'CardioTemplate' => cardioTemplateAggregateType,
         'WaterIntakeDay' => _waterIntakeDayType,
         'DailyActivityDay' => _dailyActivityDayType,
         'UserProfile' => userProfileAggregateType,
@@ -91,6 +94,10 @@ class SyncPayloadCodec {
             : 'saveNutritionDayTemplate';
       case _cardioSessionType:
         return _cardioSessionOperation(mutation);
+      case cardioTemplateAggregateType:
+        return mutation.operation == LocalMutationOperation.delete
+            ? 'deleteCardioTemplate'
+            : 'saveCardioTemplate';
       case _waterIntakeDayType:
         // Immer die Summe des Tages; die Basisversion schützt vor Überschreiben.
         return 'setWaterIntake';
@@ -190,6 +197,8 @@ class SyncPayloadCodec {
         return _nutritionDayTemplatePayload(mutation, body, baseVersion);
       case _cardioSessionType:
         return _cardioSessionPayload(mutation, body, baseVersion);
+      case cardioTemplateAggregateType:
+        return _cardioTemplatePayload(mutation, body, baseVersion);
       case _waterIntakeDayType:
         return {
           'waterIntakeDayId': mutation.aggregateId,
@@ -649,6 +658,25 @@ class SyncPayloadCodec {
     };
   }
 
+  /// Ganzer Stand wie die Tagesvorlage; Basis 0 legt an. Löschen trägt nur
+  /// ID und Basis.
+  static Object? _cardioTemplatePayload(
+    LocalMutation mutation,
+    Map<String, dynamic> body,
+    int baseVersion,
+  ) {
+    final id = mutation.aggregateId;
+    if (mutation.operation == LocalMutationOperation.delete) {
+      return {'templateId': id, 'baseVersion': baseVersion};
+    }
+    return {
+      'templateId': id,
+      'baseVersion': baseVersion,
+      'name': body['name'],
+      'phases': body['phases'],
+    };
+  }
+
   static Object? _reusableMealPayload(
     LocalMutation mutation,
     Map<String, dynamic> body,
@@ -798,8 +826,8 @@ class SyncPayloadCodec {
     return source.cast<Map<String, dynamic>>().map(map).toList(growable: false);
   }
 
-  /// Prüft einen normalisierten Trainings-Snapshot oder ein gespeichertes
-  /// Lebensmittel gegen das lokale Modell. Ein unlesbarer Snapshot (z. B.
+  /// Prüft einen normalisierten Trainings-Snapshot, ein gespeichertes
+  /// Lebensmittel oder eine Intervall-Vorlage gegen das lokale Modell. Ein unlesbarer Snapshot (z. B.
   /// unbekannter Übungstyp oder unbekannte Kategorie) bricht den Pull ab,
   /// damit der Cursor nicht über ihn hinweg vorrückt.
   static void verifyTrainingSnapshot(String resourceType, Object? snapshot) {
@@ -821,6 +849,13 @@ class SyncPayloadCodec {
         TrainingSchedule.fromJson(_mapValue(snapshot));
       case 'CustomExercise':
         CatalogExercise.fromJson(_mapValue(snapshot));
+      case 'CardioTemplate':
+        try {
+          CardioTemplate.fromSyncJson(_mapValue(snapshot));
+        } on FormatException {
+          // Ohne Inhalt: Name und Phasen sind Daten des Nutzers.
+          throw const UnknownWireValueException('Unreadable cardio template.');
+        }
     }
   }
 

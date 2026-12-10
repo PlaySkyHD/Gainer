@@ -37,6 +37,7 @@ public sealed partial class ConnectorFlowTests
         "delete_workout", "save_exercise", "archive_exercise", "merge_exercises", "apply_calculated_nutrition_targets",
         "save_user_memory", "delete_user_memory", "set_training_rest_settings", "save_saved_food",
         "archive_saved_food", "update_cardio_session", "delete_cardio_session", "log_cardio_session",
+        "save_cardio_template", "delete_cardio_template",
     ];
 
     private static readonly string[] AppendingTools =

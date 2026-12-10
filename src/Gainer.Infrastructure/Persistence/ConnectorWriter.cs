@@ -212,6 +212,20 @@ public sealed partial class ConnectorWriter(
                 ArchiveSavedFoodMutation.Create(Metadata(), savedFoodId, baseVersion),
                 cancellationToken);
 
+        public Task<CardioTemplateSnapshot> SaveCardioTemplateAsync(
+            Guid templateId,
+            long baseVersion,
+            CardioTemplateDraft template,
+            CancellationToken cancellationToken) =>
+            new CardioTemplateMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
+                SaveCardioTemplateMutation.Create(Metadata(), templateId, baseVersion, template),
+                cancellationToken);
+
+        public async Task DeleteCardioTemplateAsync(Guid templateId, long baseVersion, CancellationToken cancellationToken) =>
+            _ = await new CardioTemplateMutationHandler(context, userContext, timeProvider, collector).DeleteAsync(
+                DeleteCardioTemplateMutation.Create(Metadata(), templateId, baseVersion),
+                cancellationToken);
+
         public Task<NutritionTargetScheduleSnapshot> SaveNutritionTargetScheduleAsync(
             Guid scheduleId,
             long baseVersion,
