@@ -8,6 +8,7 @@ import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
+import '../training/unit_energy_text.dart';
 import 'cardio_detail_screen.dart';
 import 'cardio_feature.dart';
 import 'cardio_format.dart';
@@ -458,6 +459,11 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
             _LiveValue('Max-Puls', '$max', unit: 'bpm', spoken: formatBpm(max)),
         ],
       ),
+      // Nur mit Pulsschätzung (#820); in der Pause steht der Wert.
+      if (session.liveEnergy?.energyKcal case final kcal?) ...[
+        const SizedBox(height: GainerSpacing.m),
+        _LiveEnergy(kcal: kcal),
+      ],
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
         children: [
@@ -835,6 +841,27 @@ class _LiveStats extends StatelessWidget {
       ],
     ],
   );
+}
+
+/// Aus dem Puls geschätzte Energie unter den laufenden Werten (#820).
+class _LiveEnergy extends StatelessWidget {
+  const _LiveEnergy({required this.kcal});
+
+  final double kcal;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = UnitEnergyText.number(kcal);
+    return Semantics(
+      key: const ValueKey('cardio-live-energy'),
+      label: 'Energie etwa $value Kilokalorien, aus Puls geschätzt',
+      excludeSemantics: true,
+      child: GainerGroupedSection(
+        footer: 'Energie aus Puls geschätzt.',
+        children: [GainerListRow(title: 'Energie', value: '≈ $value kcal')],
+      ),
+    );
+  }
 }
 
 /// Ein laufender Wert: Kennung oben, Anzeige darunter.

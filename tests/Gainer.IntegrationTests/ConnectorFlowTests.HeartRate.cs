@@ -122,7 +122,7 @@ public sealed partial class ConnectorFlowTests
         Assert.Contains("update the app", Text(oldApp));
         Assert.AreEqual(0, await ServerBatchesAsync(owner));
 
-        await RegisterWriterAsync(appClient, SyncProtocol.WorkoutHeartRateVersion, writer);
+        await RegisterWriterAsync(appClient, SyncProtocol.UnitEnergyVersion, writer);
         await ConfirmAndWriteAsync(mcp, "update_workout", new()
         {
             ["workoutId"] = workoutId,

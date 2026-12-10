@@ -79,6 +79,9 @@ const Map<String, Object?> contractWorkoutJson = {
     'heartRateBpm': [98, 0, 148],
     'sensorName': 'Polar H10',
   },
+  'energyKcal': 223.0,
+  'energyMethod': 'met',
+  'energyAlgorithm': 'unit-energy-v1',
 };
 
 void main() {

@@ -24,7 +24,10 @@ internal static class WorkoutSnapshots
         workout.Version,
         mobilityEntries,
         cardioBlocks,
-        HeartRate(workout));
+        HeartRate(workout),
+        workout.EnergyKcal,
+        workout.EnergyMethod,
+        workout.EnergyAlgorithm);
 
     /// <summary>The stored series; null when the workout has none.</summary>
     internal static WorkoutHeartRateValues? HeartRate(Workout workout) =>

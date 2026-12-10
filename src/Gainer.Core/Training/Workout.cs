@@ -26,6 +26,15 @@ public sealed class Workout : UserOwnedEntity
 
     /// <summary>Name of the heart rate source (Apple Watch or strap) of <see cref="HeartRateBpm"/>.</summary>
     public string? HeartRateSensorName { get; set; }
+
+    /// <summary>Active energy above the basal metabolic rate (#820); null without energy.</summary>
+    public decimal? EnergyKcal { get; set; }
+
+    /// <summary>One of <see cref="UnitEnergyMethods.Known"/>; null exactly when <see cref="EnergyKcal"/> is null.</summary>
+    public string? EnergyMethod { get; set; }
+
+    /// <summary>Version of the estimate (<see cref="UnitEnergy.AlgorithmVersion"/>); null unless estimated.</summary>
+    public string? EnergyAlgorithm { get; set; }
     public DateTime? DeletedAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }

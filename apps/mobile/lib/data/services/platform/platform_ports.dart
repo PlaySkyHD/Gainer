@@ -7,6 +7,7 @@ import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_pause.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
+import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
 import 'generated/mobile_platform_api.dart';
 
@@ -220,6 +221,7 @@ class CompletedWorkoutHealthExport {
     required DateTime startedAtUtc,
     required DateTime completedAtUtc,
     WorkoutHeartRate? heartRate,
+    UnitEnergyValue energy = UnitEnergyValue.none,
   }) {
     if (status != 'completed' || serverVersion <= 0) {
       throw ArgumentError(
@@ -236,6 +238,7 @@ class CompletedWorkoutHealthExport {
       startedAtUtc: startedAtUtc.toUtc(),
       completedAtUtc: completedAtUtc.toUtc(),
       heartRate: heartRate?.sanitized(),
+      energy: energy,
     );
   }
 
@@ -246,6 +249,7 @@ class CompletedWorkoutHealthExport {
     required this.startedAtUtc,
     required this.completedAtUtc,
     this.heartRate,
+    this.energy = UnitEnergyValue.none,
   });
 
   final String accountId;
@@ -256,6 +260,9 @@ class CompletedWorkoutHealthExport {
 
   /// Pulsreihe des Trainings (#804); null ohne Reihe.
   final WorkoutHeartRate? heartRate;
+
+  /// Aktive Energie mit Herkunft (#820); ohne Energie leer.
+  final UnitEnergyValue energy;
 }
 
 class WorkoutExportReceipt {
@@ -628,6 +635,7 @@ class CardioHealthExport {
     required this.heartRateBpm,
     this.distanceKm,
     this.energyKcal,
+    this.energyMethod,
     this.pauses = const [],
   });
 
@@ -641,6 +649,9 @@ class CardioHealthExport {
   final List<int> heartRateBpm;
   final double? distanceKm;
   final double? energyKcal;
+
+  /// Herkunft der Energie (#820); null ohne Energie.
+  final UnitEnergyMethod? energyMethod;
 
   /// Abgeschlossene Pausen; der Export schreibt dafür Pause- und
   /// Fortsetzen-Ereignisse, die Workout-Dauer ist die aktive Zeit.

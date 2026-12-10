@@ -12,8 +12,8 @@ namespace Gainer.Core.Sync;
 /// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>,
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
-/// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c> and
-/// <c>CurrentVersion</c>.
+/// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c>,
+/// <c>UnitEnergyVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -94,8 +94,15 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolFourteen = 14;
 
+    /// <summary>
+    /// Energy of a training unit with method and algorithm (#820). Protocol-14 apps would drop the energy of a workout
+    /// and the method of a cardio session when saving them; connector writes of workouts need an active writer on this
+    /// version.
+    /// </summary>
+    public const int ProtocolFifteen = 15;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolFourteen;
+    public const int CurrentVersion = ProtocolFifteen;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -106,8 +113,8 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.NutritionTargetSchedule)] = ProtocolTwo,
         [nameof(ResourceKind.CustomExercise)] = ProtocolFive,
         [nameof(ResourceKind.TrainingPlan)] = ProtocolThree,
-        [nameof(ResourceKind.Workout)] = ProtocolFourteen,
-        [nameof(ResourceKind.CardioSession)] = ProtocolNine,
+        [nameof(ResourceKind.Workout)] = ProtocolFifteen,
+        [nameof(ResourceKind.CardioSession)] = ProtocolFifteen,
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolEleven,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,

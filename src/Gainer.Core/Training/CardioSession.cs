@@ -76,6 +76,12 @@ public sealed class CardioSession : UserOwnedEntity
     public decimal? DistanceKm { get; set; }
     public decimal? AveragePowerWatts { get; set; }
     public decimal? EnergyKcal { get; set; }
+
+    /// <summary>One of <see cref="UnitEnergyMethods.Known"/>; null exactly when <see cref="EnergyKcal"/> is null.</summary>
+    public string? EnergyMethod { get; set; }
+
+    /// <summary>Version of the estimate (<see cref="UnitEnergy.AlgorithmVersion"/>); null unless estimated.</summary>
+    public string? EnergyAlgorithm { get; set; }
     public string? Notes { get; set; }
     public int? RecoveryStartBpm { get; set; }
     public int? RecoveryEndBpm { get; set; }

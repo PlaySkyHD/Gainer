@@ -4,6 +4,7 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/training_statistics.dart';
+import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
@@ -13,6 +14,7 @@ import '../../core/theme.dart';
 import '../cardio/cardio_feature.dart';
 import '../cardio/cardio_offer_card.dart';
 import 'training_format.dart';
+import 'unit_energy_text.dart';
 
 /// Ergebnis der Zusammenfassung: „Fertig“ schließt das Training, „Training
 /// fortsetzen“ öffnet es wieder.
@@ -64,6 +66,7 @@ class _SummaryData {
     required this.counts,
     required this.unit,
     required this.bodyweightMissing,
+    this.energyWeightMissing = false,
     this.mobilityNames = const {},
   });
 
@@ -75,6 +78,9 @@ class _SummaryData {
   final WorkoutCounts counts;
   final WeightUnit unit;
   final bool bodyweightMissing;
+
+  /// Ohne Energie, weil am Tag kein Körpergewicht bekannt ist (#820).
+  final bool energyWeightMissing;
 
   String exerciseName(String sourceExerciseId) {
     for (final block in workout.exercises) {
@@ -127,11 +133,24 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
         counts: workoutCounts(diary, now: workout.startedAtUtc),
         unit: settings.weightUnit,
         bodyweightMissing: stats.any((stat) => stat.bodyweightMissing),
+        energyWeightMissing: await _isEnergyWeightMissing(workout),
       );
       if (!mounted) return;
       setState(() => _data = data);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  /// Fehlt die Energie, weil am Tag kein Körpergewicht bekannt ist? Ohne
+  /// Quelle der Körperwerte oder bei einem Lesefehler nein.
+  Future<bool> _isEnergyWeightMissing(Workout workout) async {
+    final people = widget.repository.energyPeople;
+    if (workout.energy.energyKcal != null || people == null) return false;
+    try {
+      return (await people.personAt(workout.startedAtUtc)).weightKg == null;
+    } on Object {
+      return false;
     }
   }
 
@@ -322,13 +341,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
                 ),
               ),
               const SizedBox(height: GainerSpacing.xxs),
-              Text(
-                '${formatGermanRelativeDate(workout.startedAtUtc, weekday: true)} · '
-                '${formatDurationMinutes(summary.duration)}',
-                style: GainerTypography.label.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
+              _SummaryLine(workout: workout, duration: summary.duration),
               const SizedBox(height: GainerSpacing.m),
               _Metrics(
                 metrics: [
@@ -349,6 +362,10 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
                     value: formatCount(summary.totalRepetitions),
                   ),
                 ],
+              ),
+              _EnergyNote(
+                energy: workout.energy,
+                weightMissing: data.energyWeightMissing,
               ),
               if (data.bodyweightMissing) ...[
                 const SizedBox(height: GainerSpacing.m),
@@ -450,6 +467,86 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Unterzeile „Fr., 17. Okt. · 58 min · ≈ 200 kcal aktiv“ (#820); VoiceOver
+/// liest die Energie mit ihrer Herkunft.
+class _SummaryLine extends StatelessWidget {
+  const _SummaryLine({required this.workout, required this.duration});
+
+  final Workout workout;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final energy = workout.energy;
+    final kcal = UnitEnergyText.kcal(energy);
+    return Text.rich(
+      key: const ValueKey('summary-line'),
+      TextSpan(
+        children: [
+          TextSpan(
+            text:
+                '${formatGermanRelativeDate(workout.startedAtUtc, weekday: true)} · '
+                '${formatDurationMinutes(duration)}',
+          ),
+          if (kcal != null)
+            TextSpan(
+              text: ' · $kcal aktiv',
+              semanticsLabel: ', ${_spokenEnergy(energy)}',
+            ),
+        ],
+      ),
+      style: GainerTypography.label.copyWith(
+        color: GainerDesign.colorsOf(context).secondaryText,
+      ),
+    );
+  }
+
+  static String _spokenEnergy(UnitEnergyValue energy) {
+    final value = '${UnitEnergyText.spoken(energy)} aktiv';
+    return switch (energy.method) {
+      UnitEnergyMethod.met =>
+        '$value, geschätzt aus Trainingsdauer und Körpergewicht',
+      UnitEnergyMethod.watch => '$value, gemessen mit der Apple Watch',
+      final method? => '$value, ${UnitEnergyText.origin(method)}',
+      null => value,
+    };
+  }
+}
+
+/// Erklärung unter der Kennzahlenreihe (#820): bei einer Schätzung aus
+/// Dauer und Gewicht, wie sie entsteht; ohne Energie, dass das Gewicht fehlt.
+class _EnergyNote extends StatelessWidget {
+  const _EnergyNote({required this.energy, required this.weightMissing});
+
+  static const metText =
+      'Aktive Energie geschätzt aus Trainingsdauer und Körpergewicht. Mit '
+      'Apple Watch wird sie gemessen.';
+
+  final UnitEnergyValue energy;
+  final bool weightMissing;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? text;
+    if (energy.energyKcal == null) {
+      text = weightMissing ? UnitEnergyText.missingWeight : null;
+    } else {
+      text = energy.method == UnitEnergyMethod.met ? metText : null;
+    }
+    if (text == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.m),
+      child: Text(
+        text,
+        key: const ValueKey('summary-energy-note'),
+        style: GainerTypography.caption.copyWith(
+          color: GainerDesign.colorsOf(context).secondaryText,
+        ),
+      ),
     );
   }
 }

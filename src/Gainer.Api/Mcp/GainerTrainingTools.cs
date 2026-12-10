@@ -47,7 +47,7 @@ public sealed class GainerTrainingTools(
         "Heart rate (only with a series recorded by the phone, else null and an empty list): averageHeartRateBpm, " +
         "maxHeartRateBpm, heartRateRecovery60AverageBpm and per exercise the means of the set values start, peak, rise " +
         "and recovery 60 s after the set, each over the sets that have it; get_workout explains the windows and lists " +
-        "them per set.")]
+        "them per set. " + GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<WorkoutSummaryToolResult> GetWorkoutSummary(
         [Description("ID of the workout from list_workouts.")] Guid workoutId,
         CancellationToken cancellationToken = default)
@@ -91,7 +91,9 @@ public sealed class GainerTrainingTools(
             heartRate?.AverageBpm,
             heartRate?.MaximumBpm,
             heartRate?.AverageRecovery60Bpm,
-            ExerciseHeartRates(workout, heartRate));
+            ExerciseHeartRates(workout, heartRate),
+            workout?.EnergyKcal,
+            workout?.EnergyMethod);
     }
 
     /// <summary>Means per exercise that has at least one set value; empty without a series.</summary>
@@ -188,7 +190,9 @@ public sealed record WorkoutSummaryToolResult(
     int? AverageHeartRateBpm = null,
     int? MaxHeartRateBpm = null,
     int? HeartRateRecovery60AverageBpm = null,
-    IReadOnlyList<WorkoutExerciseHeartRateResult>? ExerciseHeartRates = null);
+    IReadOnlyList<WorkoutExerciseHeartRateResult>? ExerciseHeartRates = null,
+    decimal? EnergyKcal = null,
+    string? EnergyMethod = null);
 
 /// <summary>Heart rate means of one exercise in a workout, each over the sets that have the value.</summary>
 public sealed record WorkoutExerciseHeartRateResult(

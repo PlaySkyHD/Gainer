@@ -1807,9 +1807,17 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("EndedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("EnergyAlgorithm")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<decimal?>("EnergyKcal")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
+
+                    b.Property<string>("EnergyMethod")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.PrimitiveCollection<int[]>("HeartRateBpm")
                         .IsRequired()
@@ -1885,6 +1893,12 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling', 'Running', 'Walking', 'Rowing', 'Elliptical', 'SkiErgometer', 'StairStepper')");
 
                             t.HasCheckConstraint("CK_cardio_sessions_end_after_start", "\"EndedAtUtc\" > \"StartedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_cardio_sessions_energy_method", "\"EnergyMethod\" IS NULL OR \"EnergyMethod\" IN ('manual', 'watch', 'imported', 'power', 'heartRate', 'speed', 'met')");
+
+                            t.HasCheckConstraint("CK_cardio_sessions_energy_method_with_energy", "(\"EnergyKcal\" IS NULL) = (\"EnergyMethod\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_cardio_sessions_energy_range", "\"EnergyKcal\" IS NULL OR \"EnergyKcal\" BETWEEN 0 AND 20000");
 
                             t.HasCheckConstraint("CK_cardio_sessions_recovery", "(\"RecoveryStartBpm\" IS NULL AND \"RecoveryEndBpm\" IS NULL) OR (\"RecoveryStartBpm\" BETWEEN 25 AND 250 AND \"RecoveryEndBpm\" BETWEEN 25 AND 250)");
 
@@ -24955,6 +24969,18 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("EndedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("EnergyAlgorithm")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal?>("EnergyKcal")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<string>("EnergyMethod")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.PrimitiveCollection<int[]>("HeartRateBpm")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -25020,6 +25046,12 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.ToTable("workouts", "training", t =>
                         {
                             t.HasCheckConstraint("CK_workouts_end_after_start", "\"EndedAtUtc\" IS NULL OR \"EndedAtUtc\" > \"StartedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_workouts_energy_method", "\"EnergyMethod\" IS NULL OR \"EnergyMethod\" IN ('manual', 'watch', 'imported', 'power', 'heartRate', 'speed', 'met')");
+
+                            t.HasCheckConstraint("CK_workouts_energy_method_with_energy", "(\"EnergyKcal\" IS NULL) = (\"EnergyMethod\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_workouts_energy_range", "\"EnergyKcal\" IS NULL OR \"EnergyKcal\" BETWEEN 0 AND 20000");
 
                             t.HasCheckConstraint("CK_workouts_previous_value_source", "\"PreviousValueSource\" IN ('exercise', 'plan', 'workout')");
 

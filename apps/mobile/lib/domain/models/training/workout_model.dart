@@ -1,4 +1,5 @@
 import 'cardio_block.dart';
+import 'unit_energy.dart';
 import 'unknown_wire_value_exception.dart';
 import 'workout_heart_rate.dart';
 
@@ -311,6 +312,7 @@ class Workout {
     List<MobilityEntry> mobilityEntries = const [],
     List<WorkoutCardioBlock> cardioBlocks = const [],
     this.heartRate,
+    this.energy = UnitEnergyValue.none,
     this.deletedAtUtc,
   }) : exercises = List.unmodifiable(exercises),
        mobilityEntries = List.unmodifiable(mobilityEntries),
@@ -345,6 +347,7 @@ class Workout {
     heartRate: json['heartRate'] == null
         ? null
         : WorkoutHeartRate.fromJson(json['heartRate']! as Map<String, Object?>),
+    energy: unitEnergyFromJson(json, UnitEnergyMethod.manual),
     deletedAtUtc: _nullableDateTimeFromJson(json['deletedAtUtc']),
   );
 
@@ -366,10 +369,30 @@ class Workout {
 
   /// Beim Beenden gespeicherte Pulsreihe (#804); null ohne Aufzeichnung.
   final WorkoutHeartRate? heartRate;
+
+  /// Aktive Energie über dem Grundumsatz (#820); [UnitEnergyValue.none] bei
+  /// laufenden Trainings und ohne Gewicht.
+  final UnitEnergyValue energy;
   final DateTime? deletedAtUtc;
 
   /// Ein Training ist aktiv, solange es weder beendet noch gelöscht ist.
   bool get isActive => endedAtUtc == null && deletedAtUtc == null;
+
+  /// Energie nach [UnitEnergy.resolve] mit der Dauer von Start bis Ende:
+  /// gemessene oder eingegebene bleibt, eine Schätzung wird neu gerechnet. Ein
+  /// laufendes Training hat keine Schätzung.
+  UnitEnergyValue resolvedEnergy(UnitEnergyPerson person) {
+    final ended = endedAtUtc;
+    if (ended == null) {
+      return energy.isEstimate ? UnitEnergyValue.none : energy;
+    }
+    return UnitEnergy.resolve(
+      kind: UnitEnergy.strengthKind,
+      activeSeconds: ended.difference(startedAtUtc).inMilliseconds / 1000,
+      person: person,
+      current: energy,
+    );
+  }
 
   Workout copyWith({
     String? workoutId,
@@ -384,6 +407,7 @@ class Workout {
     List<MobilityEntry>? mobilityEntries,
     List<WorkoutCardioBlock>? cardioBlocks,
     WorkoutHeartRate? Function()? heartRate,
+    UnitEnergyValue? energy,
     DateTime? Function()? deletedAtUtc,
   }) => Workout(
     workoutId: workoutId ?? this.workoutId,
@@ -400,6 +424,7 @@ class Workout {
     mobilityEntries: mobilityEntries ?? this.mobilityEntries,
     cardioBlocks: cardioBlocks ?? this.cardioBlocks,
     heartRate: heartRate != null ? heartRate() : this.heartRate,
+    energy: energy ?? this.energy,
     deletedAtUtc: deletedAtUtc != null ? deletedAtUtc() : this.deletedAtUtc,
   );
 
@@ -419,6 +444,9 @@ class Workout {
     'mobilityEntries': [for (final entry in mobilityEntries) entry.toJson()],
     'cardioBlocks': [for (final block in cardioBlocks) block.toJson()],
     'heartRate': heartRate?.toJson(),
+    'energyKcal': energy.energyKcal,
+    'energyMethod': energy.method?.wireName,
+    'energyAlgorithm': energy.algorithm,
     'deletedAtUtc': deletedAtUtc == null
         ? null
         : _dateTimeToJson(deletedAtUtc!),
@@ -437,6 +465,7 @@ class Workout {
       other.sourceWorkoutId == sourceWorkoutId &&
       other.deletedAtUtc == deletedAtUtc &&
       other.heartRate == heartRate &&
+      other.energy == energy &&
       listsEqual(other.exercises, exercises) &&
       listsEqual(other.mobilityEntries, mobilityEntries) &&
       listsEqual(other.cardioBlocks, cardioBlocks);
@@ -453,6 +482,7 @@ class Workout {
     sourceWorkoutId,
     deletedAtUtc,
     heartRate,
+    energy,
     Object.hashAll(exercises),
     Object.hashAll(mobilityEntries),
     Object.hashAll(cardioBlocks),

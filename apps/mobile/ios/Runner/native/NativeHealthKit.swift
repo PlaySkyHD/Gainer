@@ -101,6 +101,10 @@ struct NativeCompletedWorkoutExport: Equatable {
   let completedAt: Date
   let sampleIntervalSeconds: Int
   let heartRateBpm: [Int]
+  /// Aktive Energie (#820); nil ohne Energie.
+  var energyKcal: Double? = nil
+  /// Herkunft der Energie, z. B. `met` oder `watch`; nil ohne Energie.
+  var energyMethod: String? = nil
 }
 
 /// Welche Uhrproben `watchSamplesExist` zählt: nur die der Gainer-Watch-App (deren laufende
@@ -124,6 +128,16 @@ struct NativeCardioExport: Equatable {
   let energyKcal: Double?
   /// Abgeschlossene Pausen in Sekunden ab Start; leer ohne Pause.
   var pauses: [NativeCardioPause] = []
+  /// Herkunft der Energie (#820), z. B. `heartRate` oder `watch`; nil ohne Energie.
+  var energyMethod: String? = nil
+}
+
+/// Fragt, ob im Zeitraum Proben einer Uhr liegen (#820). `NativeHealthKit` liest dafür HealthKit;
+/// Tests setzen einen Ersatz ein.
+protocol NativeWatchSampleChecking {
+  func watchSamplesExist(
+    type: HKQuantityType, start: Date, end: Date, scope: NativeWatchSampleScope
+  ) async throws -> Bool
 }
 
 /// Pause einer Cardio-Einheit in Sekunden ab Start, halboffen `[start, end)`.
@@ -666,10 +680,34 @@ final class NativeHealthKit {
     }
   }
 
-  /// Schreibt ein beendetes Krafttraining als Workout, mit Pulsproben je Wert der Reihe (#804).
-  /// Die Art bleibt `.other`: Das Training kennt keine Kategorie, und aus Übungsnamen wird keine
-  /// abgeleitet. Pulsproben entfallen ohne Schreibrecht für Puls und wenn die Gainer-Watch-App im
-  /// Zeitraum schon welche geschrieben hat; ohne Workout-Erlaubnis gibt es einen Fehler.
+  /// Workout-Art eines Krafttrainings (#820, Entscheidung 820-2); vorher `.other`. Bestehende
+  /// Exporte ändern sich erst mit einem neuen Export.
+  static let strengthWorkoutActivityType: HKWorkoutActivityType = .traditionalStrengthTraining
+
+  /// Gesamtenergie eines Workouts aus der gespeicherten Energie; nil ohne oder bei 0 kcal.
+  static func totalEnergy(kcal: Double?) -> HKQuantity? {
+    kcal.flatMap { $0 > 0 ? HKQuantity(unit: .kilocalorie(), doubleValue: $0) : nil }
+  }
+
+  /// Ob der Export neben der Gesamtenergie des Workouts eine eigene Probe (aktive Energie bzw.
+  /// Distanz) über die Einheit schreibt (#820): nie bei Methode `watch`, sonst nur, wenn im
+  /// Zeitraum keine Proben dieses Typs von einer Apple Watch liegen, auch nicht aus der
+  /// ganztägigen Messung. Sonst zählte Apple Health die Energie doppelt. Ein Lesefehler zählt wie
+  /// vorhandene Uhrproben: Die Gesamtenergie trägt das Workout auch ohne Probe.
+  static func writesOwnActivitySample(
+    method: String?, type: HKQuantityType, start: Date, end: Date, checker: NativeWatchSampleChecking
+  ) async -> Bool {
+    guard method != "watch" else { return false }
+    let covered =
+      (try? await checker.watchSamplesExist(type: type, start: start, end: end, scope: .anyAppleWatch)) ?? true
+    return !covered
+  }
+
+  /// Schreibt ein beendetes Krafttraining als `traditionalStrengthTraining` (#820), mit Pulsproben
+  /// je Wert der Reihe (#804) und der gespeicherten Energie als Gesamtenergie. Pulsproben entfallen
+  /// ohne Schreibrecht für Puls und wenn die Gainer-Watch-App im Zeitraum schon welche geschrieben
+  /// hat; eine eigene Energieprobe nach `writesOwnActivitySample`. Ohne Workout-Erlaubnis gibt es
+  /// einen Fehler.
   ///
   /// Wie bei Cardio ersetzt HealthKit nur das Workout gleicher Kennung; jeder Aufruf räumt
   /// Gainers Proben anderer Versionen auf, auch `alreadyPresent`, und wirft, wenn das scheitert.
@@ -678,6 +716,7 @@ final class NativeHealthKit {
       export.heartRateBpm.isEmpty
         || ((1...60).contains(export.sampleIntervalSeconds)
           && export.heartRateBpm.count <= 24 * 60 * 60 / export.sampleIntervalSeconds + 1),
+      export.energyKcal.map({ $0.isFinite && $0 >= 0 && $0 <= 50_000 }) ?? true,
       Self.validWorkoutInterval(startedAt: export.startedAt, completedAt: export.completedAt, now: now()),
       let syncIdentifier = Self.stableWorkoutSyncIdentifier(
         accountId: export.accountId, workoutId: export.workoutId)
@@ -722,12 +761,28 @@ final class NativeHealthKit {
         metadata: Self.cardioSampleMetadata(identifier: syncIdentifier, version: export.syncVersion)
       )
     }
+    let energy = Self.totalEnergy(kcal: export.energyKcal)
+    if let energy, let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned),
+      store.authorizationStatus(for: energyType) == .sharingAuthorized,
+      await Self.writesOwnActivitySample(
+        method: export.energyMethod, type: energyType, start: export.startedAt, end: export.completedAt,
+        checker: self)
+    {
+      samples.append(
+        HKQuantitySample(
+          type: energyType,
+          quantity: energy,
+          start: export.startedAt,
+          end: export.completedAt,
+          metadata: Self.cardioSampleMetadata(identifier: syncIdentifier, version: export.syncVersion)
+        ))
+    }
     let workout = HKWorkout(
-      activityType: .other,
+      activityType: Self.strengthWorkoutActivityType,
       start: export.startedAt,
       end: export.completedAt,
       duration: export.completedAt.timeIntervalSince(export.startedAt),
-      totalEnergyBurned: nil,
+      totalEnergyBurned: energy,
       totalDistance: nil,
       metadata: Self.syncMetadata(identifier: syncIdentifier, version: export.syncVersion)
     )
@@ -862,9 +917,10 @@ final class NativeHealthKit {
   }
 
   /// Schreibt eine Cardio-Einheit als Workout ihrer Sportart mit Pulsproben; Geräte gelten als
-  /// Indoor-Workout. Distanz und Energie fließen nur ein, wenn sie eingetragen sind. Fehlt die
-  /// Erlaubnis für einen einzelnen Probentyp, entfallen nur dessen Proben; ohne Workout-Erlaubnis
-  /// gibt es einen Fehler.
+  /// Indoor-Workout. Distanz und Energie trägt das Workout, wenn sie gespeichert sind; eigene
+  /// Distanz- und Energieproben nur nach `writesOwnActivitySample` (#820). Fehlt die Erlaubnis für
+  /// einen einzelnen Probentyp, entfallen nur dessen Proben; ohne Workout-Erlaubnis gibt es einen
+  /// Fehler.
   ///
   /// HealthKit ersetzt beim Speichern nur das Workout gleicher Kennung; dessen Puls-, Distanz- und
   /// Energieproben blieben stehen und zählten doppelt. Jeder Aufruf räumt sie deshalb auf, auch
@@ -923,7 +979,10 @@ final class NativeHealthKit {
       )
     }
     if let distanceKm = export.distanceKm, distanceKm > 0, let distanceIdentifier = kind.distance,
-      let distanceType = HKObjectType.quantityType(forIdentifier: distanceIdentifier), canShare(distanceType)
+      let distanceType = HKObjectType.quantityType(forIdentifier: distanceIdentifier), canShare(distanceType),
+      await Self.writesOwnActivitySample(
+        method: export.energyMethod, type: distanceType, start: export.startedAt, end: export.completedAt,
+        checker: self)
     {
       samples.append(
         HKQuantitySample(
@@ -935,7 +994,10 @@ final class NativeHealthKit {
         ))
     }
     if let energyKcal = export.energyKcal, energyKcal > 0,
-      let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned), canShare(energyType)
+      let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned), canShare(energyType),
+      await Self.writesOwnActivitySample(
+        method: export.energyMethod, type: energyType, start: export.startedAt, end: export.completedAt,
+        checker: self)
     {
       samples.append(
         HKQuantitySample(
@@ -952,7 +1014,7 @@ final class NativeHealthKit {
       metadata[HKMetadataKeyIndoorWorkout] = NSNumber(value: true)
     }
     let distance = export.distanceKm.flatMap { $0 > 0 ? HKQuantity(unit: .meterUnit(with: .kilo), doubleValue: $0) : nil }
-    let energy = export.energyKcal.flatMap { $0 > 0 ? HKQuantity(unit: .kilocalorie(), doubleValue: $0) : nil }
+    let energy = Self.totalEnergy(kcal: export.energyKcal)
     let workout: HKWorkout
     if pauseEvents.isEmpty {
       workout = HKWorkout(
@@ -1125,3 +1187,5 @@ final class NativeHealthKit {
     }
   }
 }
+
+extension NativeHealthKit: NativeWatchSampleChecking {}

@@ -9,6 +9,7 @@ import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../profile/personal_data.dart';
 import '../sync/local_sync_store.dart';
+import '../training/unit_energy_people.dart';
 import 'cardio_preferences.dart';
 
 const cardioSessionAggregateType = 'cardio-session';
@@ -43,6 +44,7 @@ class CardioRepository {
     CardioIdFactory? ids,
     DateTime Function()? clock,
     PersonalData? personalData,
+    this.energyPeople,
   }) : ids = ids ?? _newUuidV4,
        clock = clock ?? DateTime.now,
        preferences = CardioPreferences(
@@ -56,6 +58,10 @@ class CardioRepository {
 
   /// Cardio-Einstellungen desselben Kontos.
   final CardioPreferences preferences;
+
+  /// Körperwerte der Energieschätzung (#820); ohne Wert bleibt die Energie,
+  /// wie sie übergeben wurde.
+  final UnitEnergyPersonSource? energyPeople;
 
   final ValueNotifier<int> _revision = ValueNotifier(0);
 
@@ -108,7 +114,7 @@ class CardioRepository {
   /// und RR-Werte außerhalb 200–3000 ms entfallen, weil der Server sie ablehnt.
   Future<CardioSession> saveFinished(CardioSession session) async {
     final now = _roundToSecond(clock());
-    final saved = sanitize(session, now: now);
+    final saved = await _withEnergy(sanitize(session, now: now));
     if (await hasSession(saved.sessionId)) {
       throw CardioSessionExistsException(saved.sessionId);
     }
@@ -158,6 +164,7 @@ class CardioRepository {
           highBpm: phase.highBpm,
         ),
     ];
+    final energy = _sanitizedEnergy(session);
     return CardioSession(
       sessionId: session.sessionId,
       activityType: session.activityType,
@@ -180,7 +187,9 @@ class CardioRepository {
       averagePowerWatts: session.activityType.hasPower
           ? _withinOrNull(session.averagePowerWatts, maxPowerWatts)
           : null,
-      energyKcal: _withinOrNull(session.energyKcal, maxEnergyKcal),
+      energyKcal: energy.energyKcal,
+      energyMethod: energy.method,
+      energyAlgorithm: energy.algorithm,
       notes: _trimmedOrNull(session.notes, 2000),
       recoveryStartBpm: _validRecovery(session)
           ? session.recoveryStartBpm
@@ -202,6 +211,41 @@ class CardioRepository {
       ),
       createdAtUtc: stamp,
       updatedAtUtc: stamp,
+    );
+  }
+
+  /// Energie der Einheit (#820): gemessene, eingegebene oder importierte
+  /// bleibt, eine Schätzung oder fehlende Energie rechnet sich mit den
+  /// Körperwerten am Tag neu.
+  Future<CardioSession> _withEnergy(CardioSession session) async {
+    final people = energyPeople;
+    if (people == null) return session;
+    final energy = session.resolvedEnergy(
+      await people.personAt(session.startedAtUtc),
+    );
+    return energy == session.energy
+        ? session
+        : session.copyWith(energy: energy);
+  }
+
+  /// Energie innerhalb der Grenzen mit Methode; ohne Methode wie die Migration
+  /// `imported` bei Apple Health, sonst `manual`. Den Algorithmus tragen nur
+  /// Schätzungen.
+  static UnitEnergyValue _sanitizedEnergy(CardioSession session) {
+    final kcal = _withinOrNull(session.energyKcal, maxEnergyKcal);
+    if (kcal == null) return UnitEnergyValue.none;
+    final method =
+        session.energyMethod ??
+        (session.isImportedFromHealth
+            ? UnitEnergyMethod.imported
+            : UnitEnergyMethod.manual);
+    final algorithm = session.energyAlgorithm?.trim();
+    return UnitEnergyValue(
+      energyKcal: kcal,
+      method: method,
+      algorithm: method.isEstimate && algorithm != null && algorithm.isNotEmpty
+          ? _trimmedOrNull(algorithm, 32)
+          : null,
     );
   }
 
@@ -239,6 +283,11 @@ class CardioRepository {
   /// Ersetzt Ergometerwerte und Notiz (Operation `update`). `null` löscht den
   /// Wert. Leere Notizen entfallen. Eine Ø-Leistung bei einer Sportart ohne
   /// Leistung lehnt der Server ab, deshalb hier schon ein [ArgumentError].
+  ///
+  /// Energie (#820): Der gespeicherte Wert gilt als unverändert und behält
+  /// seine Methode; eine Schätzung rechnet sich mit den neuen Werten neu. Eine
+  /// andere Zahl ist eine Eingabe von Hand (`manual`), `null` stellt die
+  /// Schätzung wieder her.
   Future<CardioSession> updateDetails(
     String id, {
     double? distanceKm,
@@ -276,12 +325,14 @@ class CardioRepository {
     if (note != null && note.length > 2000) {
       throw ArgumentError.value(notes, 'notes', 'Höchstens 2000 Zeichen.');
     }
-    final updated = current.copyWith(
-      distanceKm: () => distanceKm,
-      averagePowerWatts: () => averagePowerWatts,
-      energyKcal: () => energyKcal,
-      notes: () => note,
-      updatedAtUtc: _roundToSecond(clock()),
+    final updated = await _withEnergy(
+      current.copyWith(
+        distanceKm: () => distanceKm,
+        averagePowerWatts: () => averagePowerWatts,
+        energy: _editedEnergy(current, energyKcal),
+        notes: () => note,
+        updatedAtUtc: _roundToSecond(clock()),
+      ),
     );
     final body = updated.toJson();
     await store.commitMutation(
@@ -298,6 +349,12 @@ class CardioRepository {
     );
     _changed();
     return updated;
+  }
+
+  static UnitEnergyValue _editedEnergy(CardioSession current, double? kcal) {
+    if (kcal == current.energyKcal) return current.energy;
+    if (kcal == null) return UnitEnergyValue.none;
+    return UnitEnergyValue(energyKcal: kcal, method: UnitEnergyMethod.manual);
   }
 
   /// Speichert die Erholungswerte (Puls beim Beenden und 60 s später) als

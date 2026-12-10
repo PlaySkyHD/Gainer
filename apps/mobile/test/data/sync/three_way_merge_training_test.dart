@@ -316,6 +316,45 @@ void main() {
   });
 
   group('Training', () {
+    test('fremd neu geschätzte Energie geht mit eigenem Titel zusammen', () {
+      Map<String, Object?> withEnergy(
+        Map<String, Object?> workout,
+        num? kcal,
+        String? method,
+      ) => {
+        ...workout,
+        'energyKcal': kcal,
+        'energyMethod': method,
+        'energyAlgorithm': method == null ? null : 'unit-energy-v1',
+      };
+      final blocks = [
+        _block('x', [_set('x1')]),
+      ];
+      final merged = _mergeWorkouts(
+        withEnergy(_workout(blocks), 200, 'met'),
+        withEnergy(
+          _workout(blocks, title: 'Push spät', server: false),
+          200,
+          'met',
+        ),
+        withEnergy(_workout(blocks), 230, 'met'),
+      );
+
+      expect(merged!['title'], 'Push spät');
+      expect(merged['energyKcal'], 230);
+      expect(merged['energyMethod'], 'met');
+
+      // Eigene Eingabe von Hand gegen fremde Neuschätzung: Konflikt.
+      expect(
+        _mergeWorkouts(
+          withEnergy(_workout(blocks), 200, 'met'),
+          withEnergy(_workout(blocks, server: false), 300, 'manual'),
+          withEnergy(_workout(blocks), 230, 'met'),
+        ),
+        isNull,
+      );
+    });
+
     test('Sätze verschiedener Übungen gehen zusammen', () {
       final base = _workout([
         _block('x', [_set('x1')]),

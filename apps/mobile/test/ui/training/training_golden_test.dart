@@ -11,6 +11,7 @@ import 'package:gainer_mobile/ui/features/training/workout_metadata_card.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
 
+import '../../support/unit_energy_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
 
@@ -328,7 +329,10 @@ void main() {
 
     testWidgets('Zusammenfassung mit neuem Rekord $name', (tester) async {
       _phoneSize(tester);
-      final harness = await tester.runAsync(TrainingHarness.create);
+      // Mit Körperwerten: Unterzeile mit geschätzter Energie (#820).
+      final harness = await tester.runAsync(
+        () => TrainingHarness.create(energyPeople: FixedEnergyPeople.man()),
+      );
       if (harness == null) throw StateError('Harness nicht erstellt.');
       addTearDown(() => tester.runAsync(harness.dispose));
       await tester.runAsync(

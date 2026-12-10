@@ -1222,6 +1222,7 @@ class PlatformCardioExport {
     required this.heartRateBpm,
     this.distanceKm,
     this.energyKcal,
+    this.energyMethod,
     this.pauses,
   });
 
@@ -1247,6 +1248,10 @@ class PlatformCardioExport {
 
   double? energyKcal;
 
+  /// Herkunft der Energie (#820), z. B. `watch` oder `heartRate`. Bei `watch`
+  /// schreibt der Export keine eigene Energie- oder Distanzprobe.
+  String? energyMethod;
+
   /// Pausen als flache Liste `[Beginn, Ende, Beginn, Ende, …]` in Sekunden ab
   /// Start; null oder leer ohne Pause. Der Export schreibt je Pause ein Pause-
   /// und ein Fortsetzen-Ereignis.
@@ -1264,6 +1269,7 @@ class PlatformCardioExport {
       heartRateBpm,
       distanceKm,
       energyKcal,
+      energyMethod,
       pauses,
     ];
   }
@@ -1285,7 +1291,8 @@ class PlatformCardioExport {
       heartRateBpm: (result[7]! as List<Object?>).cast<int>(),
       distanceKm: result[8] as double?,
       energyKcal: result[9] as double?,
-      pauses: (result[10] as List<Object?>?)?.cast<int>(),
+      energyMethod: result[10] as String?,
+      pauses: (result[11] as List<Object?>?)?.cast<int>(),
     );
   }
 
@@ -1314,6 +1321,7 @@ class PlatformCardioExport {
         _deepEquals(heartRateBpm, other.heartRateBpm) &&
         _deepEquals(distanceKm, other.distanceKm) &&
         _deepEquals(energyKcal, other.energyKcal) &&
+        _deepEquals(energyMethod, other.energyMethod) &&
         _deepEquals(pauses, other.pauses);
   }
 
@@ -1323,7 +1331,7 @@ class PlatformCardioExport {
 
   @override
   String toString() {
-    return 'PlatformCardioExport(accountId: $accountId, sessionId: $sessionId, syncVersion: $syncVersion, activityType: $activityType, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, endedAtUtcEpochMilliseconds: $endedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm, distanceKm: $distanceKm, energyKcal: $energyKcal, pauses: $pauses)';
+    return 'PlatformCardioExport(accountId: $accountId, sessionId: $sessionId, syncVersion: $syncVersion, activityType: $activityType, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, endedAtUtcEpochMilliseconds: $endedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm, distanceKm: $distanceKm, energyKcal: $energyKcal, energyMethod: $energyMethod, pauses: $pauses)';
   }
 }
 
@@ -1337,6 +1345,8 @@ class PlatformCompletedWorkoutExport {
     required this.completedAtUtcEpochMilliseconds,
     this.sampleIntervalSeconds,
     this.heartRateBpm,
+    this.energyKcal,
+    this.energyMethod,
   });
 
   String accountId;
@@ -1357,6 +1367,13 @@ class PlatformCompletedWorkoutExport {
   /// Zeitraum schon welche geschrieben.
   List<int>? heartRateBpm;
 
+  /// Aktive Energie des Trainings (#820); null ohne Energie.
+  double? energyKcal;
+
+  /// Herkunft der Energie, z. B. `met` oder `watch`. Eine eigene Energieprobe
+  /// schreibt der Export nur ohne `watch` und ohne Proben einer Apple Watch.
+  String? energyMethod;
+
   List<Object?> _toList() {
     return <Object?>[
       accountId,
@@ -1366,6 +1383,8 @@ class PlatformCompletedWorkoutExport {
       completedAtUtcEpochMilliseconds,
       sampleIntervalSeconds,
       heartRateBpm,
+      energyKcal,
+      energyMethod,
     ];
   }
 
@@ -1383,6 +1402,8 @@ class PlatformCompletedWorkoutExport {
       completedAtUtcEpochMilliseconds: result[4]! as int,
       sampleIntervalSeconds: result[5] as int?,
       heartRateBpm: (result[6] as List<Object?>?)?.cast<int>(),
+      energyKcal: result[7] as double?,
+      energyMethod: result[8] as String?,
     );
   }
 
@@ -1408,7 +1429,9 @@ class PlatformCompletedWorkoutExport {
           other.completedAtUtcEpochMilliseconds,
         ) &&
         _deepEquals(sampleIntervalSeconds, other.sampleIntervalSeconds) &&
-        _deepEquals(heartRateBpm, other.heartRateBpm);
+        _deepEquals(heartRateBpm, other.heartRateBpm) &&
+        _deepEquals(energyKcal, other.energyKcal) &&
+        _deepEquals(energyMethod, other.energyMethod);
   }
 
   @override
@@ -1417,7 +1440,7 @@ class PlatformCompletedWorkoutExport {
 
   @override
   String toString() {
-    return 'PlatformCompletedWorkoutExport(accountId: $accountId, workoutId: $workoutId, syncVersion: $syncVersion, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, completedAtUtcEpochMilliseconds: $completedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm)';
+    return 'PlatformCompletedWorkoutExport(accountId: $accountId, workoutId: $workoutId, syncVersion: $syncVersion, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, completedAtUtcEpochMilliseconds: $completedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm, energyKcal: $energyKcal, energyMethod: $energyMethod)';
   }
 }
 
