@@ -46,6 +46,8 @@ class RunWithRetroSerialTests(unittest.TestCase):
             "eigenen Auftrag",
             "Nennt sein Auftrag ein Paket gemeinsam refineter Issues oder entstehen Folge-Issues",
             "nur vorläufig und setzt kein Todo",
+            "zusätzlich zum Originalauftrag in jeden Auftrag an einen Unteragenten",
+            "Beschränkung auf das eine Issue, Rückgabe der Folge-Issues und gegebenenfalls das Paket",
             "](../refinement-readiness.md#paketprüfung-gemeinsam-refineter-issues)",
             "`ready` und Todo",
         ):
@@ -70,6 +72,7 @@ class RefinementQueueSerialTests(unittest.TestCase):
         step = lines_starting_with(REFINEMENT, "8. ")
         self.assertIn("Bei nur einem Issue ohne Folge-Issues entfällt dieser Schritt", step)
         self.assertIn("übernimmt der Auftraggeber die Paketprüfung, führt er sie aus", step)
+        self.assertIn("Schritt 9 meldet `refined=true` und `ready` hier nur vorläufig", step)
 
 
 class SearchIssueRateLimitTests(unittest.TestCase):
