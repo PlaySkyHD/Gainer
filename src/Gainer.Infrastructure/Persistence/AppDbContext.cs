@@ -738,6 +738,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_workouts_previous_value_source",
                     "\"PreviousValueSource\" IN ('exercise', 'plan', 'workout')");
+                table.HasCheckConstraint(
+                    "CK_workouts_sample_interval",
+                    "\"SampleIntervalSeconds\" BETWEEN 1 AND 60");
             });
             workout.HasKey(item => item.Id);
             workout.HasAlternateKey(item => new { item.UserId, item.Id });
@@ -750,6 +753,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                     value => PreviousValueSources.Parse(value)))
                 .HasMaxLength(16)
                 .IsRequired();
+            workout.Property(item => item.SampleIntervalSeconds).HasDefaultValue(WorkoutHeartRateSeries.DefaultSampleIntervalSeconds);
+            workout.Property(item => item.HeartRateBpm).HasColumnType("integer[]").HasDefaultValueSql("'{}'::integer[]").IsRequired();
+            workout.Property(item => item.HeartRateSensorName).HasMaxLength(WorkoutHeartRateSeries.MaximumSensorNameLength);
             workout.Property(item => item.Version).IsConcurrencyToken();
             workout.HasIndex(item => item.UserId)
                 .IsUnique()

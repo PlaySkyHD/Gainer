@@ -38,12 +38,25 @@ internal static class TrainingWrites
     /// </summary>
     public const int ScheduleProtocol = SyncResourceProtocol.ProtocolEleven;
 
+    /// <summary>
+    /// An active writer below this protocol drops the heart rate series and set completion times when it saves a
+    /// workout; every write of a finished workout needs it.
+    /// </summary>
+    public const int WorkoutProtocol = SyncResourceProtocol.ProtocolThirteen;
+
     /// <summary>Runs a training write on protocol 7 and turns rejections into tool errors without echoing stored values.</summary>
     public static Task<T> RunAsync<T>(
         IConnectorWriter writer,
         Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
         CancellationToken cancellationToken) =>
         McpWrites.RunAsync(() => TranslateAsync(() => writer.WriteAsync(Protocol, write, cancellationToken)));
+
+    /// <summary>Runs a write of a finished workout on <see cref="WorkoutProtocol"/>, otherwise like <see cref="RunAsync{T}"/>.</summary>
+    public static Task<T> RunWorkoutAsync<T>(
+        IConnectorWriter writer,
+        Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
+        CancellationToken cancellationToken) =>
+        McpWrites.RunAsync(() => TranslateAsync(() => writer.WriteAsync(WorkoutProtocol, write, cancellationToken)));
 
     /// <summary>Runs a write of the training schedule on <see cref="ScheduleProtocol"/>, otherwise like <see cref="RunAsync{T}"/>.</summary>
     public static Task<T> RunScheduleAsync<T>(

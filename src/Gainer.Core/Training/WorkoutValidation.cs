@@ -63,6 +63,7 @@ public static class WorkoutValidation
         CardioBlockValidation.Validate(workout.CardioBlocks, block => new TrainingPlanCardioBlockValues(
             block.CardioBlockId, block.Placement, block.Kind, block.ActivityType, block.TargetMinutes, block.Intensity),
             nameof(WorkoutValues.CardioBlocks), errors);
+        WorkoutHeartRateValues? heartRate = WorkoutHeartRateSeries.Normalize(workout.HeartRate, errors);
         if (errors.Count > 0)
         {
             throw new WorkoutValidationException(errors);
@@ -80,7 +81,8 @@ public static class WorkoutValidation
             workout.MobilityEntries?.ToList(),
             workout.CardioBlocks?
                 .Select(block => block with { Intensity = CardioBlockValidation.NormalizeIntensity(block.Intensity) })
-                .ToList());
+                .ToList(),
+            heartRate);
     }
 
     /// <summary>Null keeps the stored entries and is not checked; a list must fit the bounds of the block.</summary>
@@ -188,6 +190,7 @@ public static class WorkoutValidation
         {
             SetType = WorkoutSetTypes.ToStorageValue(WorkoutSetTypes.ParseOrNormal(set.SetType)),
             Notes = NormalizeText(set.Notes),
+            CompletedAtUtc = set.CompletedAtUtc is { } completed ? ToUtc(completed) : null,
         };
     }
 

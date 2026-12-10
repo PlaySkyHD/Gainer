@@ -24792,6 +24792,16 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("EndedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.PrimitiveCollection<int[]>("HeartRateBpm")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer[]")
+                        .HasDefaultValueSql("'{}'::integer[]");
+
+                    b.Property<string>("HeartRateSensorName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -24800,6 +24810,11 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<int>("SampleIntervalSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(5);
 
                     b.Property<Guid?>("SourcePlanId")
                         .HasColumnType("uuid");
@@ -24844,6 +24859,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_workouts_end_after_start", "\"EndedAtUtc\" IS NULL OR \"EndedAtUtc\" > \"StartedAtUtc\"");
 
                             t.HasCheckConstraint("CK_workouts_previous_value_source", "\"PreviousValueSource\" IN ('exercise', 'plan', 'workout')");
+
+                            t.HasCheckConstraint("CK_workouts_sample_interval", "\"SampleIntervalSeconds\" BETWEEN 1 AND 60");
 
                             t.HasCheckConstraint("CK_workouts_title", "length(trim(\"Title\")) > 0");
                         });
@@ -25006,6 +25023,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
