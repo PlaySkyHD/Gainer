@@ -413,5 +413,47 @@ void main() {
       expect(active.restSuggestedFor(active.active!.workoutId), isTrue);
       await finish(tester);
     });
+
+    testWidgets('„Beenden“ mit laufender Eingabe meldet den Satz vor dem '
+        'Trainingsende', (tester) async {
+      final haptics = _Haptics(tester);
+      await open(tester, [_bench(sets: 2, done: 1)]);
+      await type(tester, _field(1, 0), '80');
+      await type(tester, _field(1, 1), '8');
+      expect(haptics.confirms, 0);
+
+      await tester.tap(find.text('Beenden'));
+      await settle(tester);
+
+      final confirm = haptics.events.indexOf('HapticFeedbackType.lightImpact');
+      final success = haptics.events.indexOf(
+        'HapticFeedbackType.successNotification',
+      );
+      expect(confirm, isNonNegative, reason: 'Satz erfasst');
+      expect(success, isNonNegative, reason: 'Training beendet');
+      expect(confirm, lessThan(success));
+      expect(haptics.confirms, 1);
+      expect(_recordedAnnouncements(tester), ['Bankdrücken: Satz 2 erfasst']);
+      expect(active.pendingSetId, isNull);
+      await finish(tester);
+    });
+
+    testWidgets('Abbau ohne Fokusverlust: keine Ansage, „Pause starten“ '
+        'bleibt vorgeschlagen', (tester) async {
+      final id = await open(tester, [_bench(sets: 3)]);
+      await type(tester, _field(0, 0), '80');
+      await type(tester, _field(0, 1), '8');
+      expect(active.pendingSetId, 'set-0');
+      expect(active.restSuggestedFor(id), isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await settle(tester);
+
+      expect(_recordedAnnouncements(tester), isEmpty);
+      expect(active.pendingSetId, isNull);
+      expect(active.restSuggestedFor(id), isTrue);
+      expect(active.restTimer!.nextKind, RestKind.normal);
+      await finish(tester);
+    });
   });
 }

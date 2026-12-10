@@ -47,7 +47,8 @@ Verworfen: `GlobalKey` um den Inhalt. Das verschiebt Elemente zwischen Wrappern,
 - Fokusverlust des Feldes: weiter, zurück, fertig, Tastatur ausblenden, Statusfeld (das Statusfeld nimmt den Fokus heute schon vor der Übernahme), Zuklappen einer Übung.
 - App in den Hintergrund: Der vorhandene `WidgetsBindingObserver` des Screens ruft bei `hidden`/`paused` `settlePending()`, ohne den Fokus zu nehmen. `inactive` allein (Kontrollzentrum) schließt nicht ab. Die vorhandene Regel „Fokus nur behalten, wenn die Tastatur beim Verlassen offen war“ bleibt.
 - Minimieren über „⌄“: `_close` nimmt zuerst den Fokus; der Abschluss läuft dann noch mit gültigem Kontext (volle Rückmeldung) während die Route schließt.
-- Rückfall beim Entsorgen des Screens (etwa nach „Beenden“): `settlePending()` ohne Ansage; Pausenvorwahl und Signaltaste werden noch gemerkt, Haptik und Ansage entfallen, weil der Screen keinen gültigen Kontext mehr hat.
+- „Beenden“ (Taste oder Uhr): `_finishOnce` schließt eine laufende Eingabe zuerst ab, vor Fehlwert-Rückfrage und Beenden. Rückmeldung und Pausenvorwahl kommen damit wie bisher vor dem Trainingsende, nicht danach.
+- Rückfall beim Entsorgen des Screens ohne vorherigen Fokusverlust: `settlePending()` ohne Ansage; Pausenvorwahl und Signaltaste werden noch gemerkt, Haptik und Ansage entfallen, weil der Screen keinen gültigen Kontext mehr hat.
 
 ### Gehaltener aktueller Satz
 
@@ -63,7 +64,7 @@ Die Anforderungstexte von „Zahleneingabe mit Navigationsleiste“, „Vollstä
 ## Risks / Trade-offs
 
 - [Ausstand bleibt hängen, wenn ein fokussiertes Feld ohne Fokusverlust verschwindet] → Gelöschte Sätze beenden den Ausstand im ViewModel; jeder neue Ausstand, Hintergrund, Minimieren und Entsorgen schließen ab.
-- [Rückfall beim Entsorgen ohne Haptik/Ansage] → Nur, wenn der Screen ohne vorherigen Fokusverlust verschwindet; Minimieren nimmt den Fokus vorher.
+- [Rückfall beim Entsorgen ohne Haptik/Ansage] → Nur, wenn der Screen ohne vorherigen Fokusverlust verschwindet; Minimieren nimmt den Fokus vorher, „Beenden“ schließt die Eingabe vorher ab.
 - [Tests, die Folgen pro Tastendruck erwarten] → Betroffene Widget-Tests verlassen das Feld vor der Prüfung; Modelltests bleiben mit `typing: false` unverändert.
 - [Glow-Zählung in Tests] → `countGlows` und Glow-Finder zählen nur `enabled`-Flächen.
 
