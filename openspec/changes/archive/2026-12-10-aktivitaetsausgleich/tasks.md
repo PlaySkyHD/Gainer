@@ -32,8 +32,8 @@
 
 ## 6. Abschluss
 
-- [ ] 6.1 `flutter analyze`, `dart format --set-exit-if-changed`, betroffene Testordner, `python3 scripts/check_dart_cognitive_complexity.py`, `dotnet build` ohne Warnungen, gefilterte `dotnet test`, `openspec validate aktivitaetsausgleich --strict`
-- [ ] 6.2 `graphify update .` nach den Codeänderungen
+- [x] 6.1 `flutter analyze`, `dart format --set-exit-if-changed`, betroffene Testordner, `python3 scripts/check_dart_cognitive_complexity.py`, `dotnet build` ohne Warnungen, gefilterte `dotnet test`, `openspec validate aktivitaetsausgleich --strict`
+- [x] 6.2 `graphify update .` nach den Codeänderungen
 
 ## Workflow follow-up
 
