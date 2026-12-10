@@ -106,8 +106,10 @@ void _verifyTarget(ActivityAdjustment result, Object? base, Object? expected) {
 
 void _verifySeries(Map<String, Object?> series) {
   final inputs = _inputs(series['days']);
-  final from = DateTime.parse(series['from']! as String);
-  final through = DateTime.parse(series['through']! as String);
+  // Kalendertage in UTC: Die CI rechnet auch unter TZ=Europe/Berlin, und
+  // ein lokales `through` läge dort vor dem UTC-Tag gleichen Datums.
+  final from = DateTime.parse('${series['from']! as String}T00:00:00Z');
+  final through = DateTime.parse('${series['through']! as String}T00:00:00Z');
   final adjustments = <int>[];
   for (
     var day = from;
