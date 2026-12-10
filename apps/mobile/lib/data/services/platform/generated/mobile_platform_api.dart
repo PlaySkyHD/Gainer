@@ -1786,6 +1786,15 @@ class PlatformWatchState {
     this.restRemainingSeconds,
     this.pausedAtUtcEpochMilliseconds,
     this.pausedSeconds,
+    this.setPosition,
+    this.setCount,
+    this.setsDone,
+    this.isWarmup,
+    this.nextIsNewExercise,
+    this.allSetsDone,
+    this.hasSets,
+    this.activeEnergyKcal,
+    this.distanceMeters,
   });
 
   /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
@@ -1825,6 +1834,33 @@ class PlatformWatchState {
   /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; null = 0.
   int? pausedSeconds;
 
+  /// Position des offenen Satzes in seiner Übung (1-basiert) und Zahl ihrer
+  /// Sätze.
+  int? setPosition;
+
+  int? setCount;
+
+  /// Erfasst-Status jedes Satzes der aktuellen Übung in Satzreihenfolge.
+  List<bool>? setsDone;
+
+  /// Der offene Satz ist ein Aufwärmsatz.
+  bool? isWarmup;
+
+  /// Der offene Satz gehört zu einer anderen Übung als der zuletzt erledigte.
+  bool? nextIsNewExercise;
+
+  /// Kein offener Satz mehr, mindestens einer erledigt.
+  bool? allSetsDone;
+
+  /// Das Training hat mindestens einen Satz.
+  bool? hasSets;
+
+  /// Gezählte Energie der Uhr in kcal, gerundet und gedrosselt.
+  double? activeEnergyKcal;
+
+  /// Gemessene Distanz der Einheit in Metern, gerundet und gedrosselt.
+  double? distanceMeters;
+
   List<Object?> _toList() {
     return <Object?>[
       kind,
@@ -1841,6 +1877,15 @@ class PlatformWatchState {
       restRemainingSeconds,
       pausedAtUtcEpochMilliseconds,
       pausedSeconds,
+      setPosition,
+      setCount,
+      setsDone,
+      isWarmup,
+      nextIsNewExercise,
+      allSetsDone,
+      hasSets,
+      activeEnergyKcal,
+      distanceMeters,
     ];
   }
 
@@ -1865,6 +1910,15 @@ class PlatformWatchState {
       restRemainingSeconds: result[11] as int?,
       pausedAtUtcEpochMilliseconds: result[12] as int?,
       pausedSeconds: result[13] as int?,
+      setPosition: result[14] as int?,
+      setCount: result[15] as int?,
+      setsDone: (result[16] as List<Object?>?)?.cast<bool>(),
+      isWarmup: result[17] as bool?,
+      nextIsNewExercise: result[18] as bool?,
+      allSetsDone: result[19] as bool?,
+      hasSets: result[20] as bool?,
+      activeEnergyKcal: result[21] as double?,
+      distanceMeters: result[22] as double?,
     );
   }
 
@@ -1899,7 +1953,16 @@ class PlatformWatchState {
           pausedAtUtcEpochMilliseconds,
           other.pausedAtUtcEpochMilliseconds,
         ) &&
-        _deepEquals(pausedSeconds, other.pausedSeconds);
+        _deepEquals(pausedSeconds, other.pausedSeconds) &&
+        _deepEquals(setPosition, other.setPosition) &&
+        _deepEquals(setCount, other.setCount) &&
+        _deepEquals(setsDone, other.setsDone) &&
+        _deepEquals(isWarmup, other.isWarmup) &&
+        _deepEquals(nextIsNewExercise, other.nextIsNewExercise) &&
+        _deepEquals(allSetsDone, other.allSetsDone) &&
+        _deepEquals(hasSets, other.hasSets) &&
+        _deepEquals(activeEnergyKcal, other.activeEnergyKcal) &&
+        _deepEquals(distanceMeters, other.distanceMeters);
   }
 
   @override
@@ -1908,17 +1971,18 @@ class PlatformWatchState {
 
   @override
   String toString() {
-    return 'PlatformWatchState(kind: $kind, sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, zones: $zones, exerciseName: $exerciseName, setLabel: $setLabel, targetText: $targetText, setId: $setId, canCompleteSet: $canCompleteSet, restEndsAtUtcEpochMilliseconds: $restEndsAtUtcEpochMilliseconds, restRemainingSeconds: $restRemainingSeconds, pausedAtUtcEpochMilliseconds: $pausedAtUtcEpochMilliseconds, pausedSeconds: $pausedSeconds)';
+    return 'PlatformWatchState(kind: $kind, sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, zones: $zones, exerciseName: $exerciseName, setLabel: $setLabel, targetText: $targetText, setId: $setId, canCompleteSet: $canCompleteSet, restEndsAtUtcEpochMilliseconds: $restEndsAtUtcEpochMilliseconds, restRemainingSeconds: $restRemainingSeconds, pausedAtUtcEpochMilliseconds: $pausedAtUtcEpochMilliseconds, pausedSeconds: $pausedSeconds, setPosition: $setPosition, setCount: $setCount, setsDone: $setsDone, isWarmup: $isWarmup, nextIsNewExercise: $nextIsNewExercise, allSetsDone: $allSetsDone, hasSets: $hasSets, activeEnergyKcal: $activeEnergyKcal, distanceMeters: $distanceMeters)';
   }
 }
 
-/// Befehl der Uhr: `completeSet`, `end`, `pause` oder `resume` für die Einheit
-/// [sessionId].
+/// Befehl der Uhr: `completeSet`, `end`, `pause`, `resume`, `adjustRest` oder
+/// `endRest` für die Einheit [sessionId].
 class PlatformWatchCommand {
   PlatformWatchCommand({
     required this.type,
     required this.sessionId,
     this.setId,
+    this.deltaSeconds,
   });
 
   String type;
@@ -1927,8 +1991,11 @@ class PlatformWatchCommand {
 
   String? setId;
 
+  /// Verschiebung des Pausentimers in Sekunden für `adjustRest`.
+  int? deltaSeconds;
+
   List<Object?> _toList() {
-    return <Object?>[type, sessionId, setId];
+    return <Object?>[type, sessionId, setId, deltaSeconds];
   }
 
   Object encode() {
@@ -1941,6 +2008,7 @@ class PlatformWatchCommand {
       type: result[0]! as String,
       sessionId: result[1]! as String,
       setId: result[2] as String?,
+      deltaSeconds: result[3] as int?,
     );
   }
 
@@ -1955,7 +2023,8 @@ class PlatformWatchCommand {
     }
     return _deepEquals(type, other.type) &&
         _deepEquals(sessionId, other.sessionId) &&
-        _deepEquals(setId, other.setId);
+        _deepEquals(setId, other.setId) &&
+        _deepEquals(deltaSeconds, other.deltaSeconds);
   }
 
   @override
@@ -1964,7 +2033,7 @@ class PlatformWatchCommand {
 
   @override
   String toString() {
-    return 'PlatformWatchCommand(type: $type, sessionId: $sessionId, setId: $setId)';
+    return 'PlatformWatchCommand(type: $type, sessionId: $sessionId, setId: $setId, deltaSeconds: $deltaSeconds)';
   }
 }
 

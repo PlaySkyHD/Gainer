@@ -13,6 +13,9 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, IStravaInteg
 {
     private const int MaximumCardioDays = 366;
 
+    /// <summary>Tool error for an unknown session; a session of another user is unknown too.</summary>
+    internal const string NotFound = "The cardio session was not found.";
+
     [McpServerTool(Name = "list_cardio_sessions", Title = "Cardio-Einheiten", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Cardio sessions that started on a range of local days, newest first: activity type (IndoorCycling, " +
@@ -76,9 +79,15 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, IStravaInteg
         CancellationToken cancellationToken = default)
     {
         CardioSessionSnapshot session = await cardio.GetAsync(sessionId, cancellationToken)
-            ?? throw new McpException("The cardio session was not found.");
-        CardioAnalysis analysis = CardioAnalysis.Of(session);
+            ?? throw new McpException(NotFound);
         StravaExportState? export = await strava.GetExportAsync(StravaExportKind.Cardio, sessionId, cancellationToken);
+        return Session(session, export);
+    }
+
+    /// <summary>The session as get_cardio_session returns it, with its Strava state.</summary>
+    internal static CardioSessionResult Session(CardioSessionSnapshot session, StravaExportState? export)
+    {
+        CardioAnalysis analysis = CardioAnalysis.Of(session);
         int[] active = CardioHeartRate.Active(session.HeartRateBpm, session.SampleIntervalSeconds, session.Pauses).ToArray();
         return new CardioSessionResult(
             session.SessionId,

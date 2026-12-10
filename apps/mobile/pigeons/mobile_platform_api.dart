@@ -836,6 +836,15 @@ class PlatformWatchState {
     this.restRemainingSeconds,
     this.pausedAtUtcEpochMilliseconds,
     this.pausedSeconds,
+    this.setPosition,
+    this.setCount,
+    this.setsDone,
+    this.isWarmup,
+    this.nextIsNewExercise,
+    this.allSetsDone,
+    this.hasSets,
+    this.activeEnergyKcal,
+    this.distanceMeters,
   });
 
   /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
@@ -869,20 +878,50 @@ class PlatformWatchState {
 
   /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; null = 0.
   final int? pausedSeconds;
+
+  /// Position des offenen Satzes in seiner Übung (1-basiert) und Zahl ihrer
+  /// Sätze.
+  final int? setPosition;
+  final int? setCount;
+
+  /// Erfasst-Status jedes Satzes der aktuellen Übung in Satzreihenfolge.
+  final List<bool>? setsDone;
+
+  /// Der offene Satz ist ein Aufwärmsatz.
+  final bool? isWarmup;
+
+  /// Der offene Satz gehört zu einer anderen Übung als der zuletzt erledigte.
+  final bool? nextIsNewExercise;
+
+  /// Kein offener Satz mehr, mindestens einer erledigt.
+  final bool? allSetsDone;
+
+  /// Das Training hat mindestens einen Satz.
+  final bool? hasSets;
+
+  /// Gezählte Energie der Uhr in kcal, gerundet und gedrosselt.
+  final double? activeEnergyKcal;
+
+  /// Gemessene Distanz der Einheit in Metern, gerundet und gedrosselt.
+  final double? distanceMeters;
 }
 
-/// Befehl der Uhr: `completeSet`, `end`, `pause` oder `resume` für die Einheit
-/// [sessionId].
+/// Befehl der Uhr: `completeSet`, `end`, `pause`, `resume`, `adjustRest` oder
+/// `endRest` für die Einheit [sessionId].
 class PlatformWatchCommand {
   const PlatformWatchCommand({
     required this.type,
     required this.sessionId,
     this.setId,
+    this.deltaSeconds,
   });
 
   final String type;
   final String sessionId;
   final String? setId;
+
+  /// Verschiebung des Pausentimers in Sekunden für `adjustRest`.
+  final int? deltaSeconds;
 }
 
 /// Jüngster HRV-Wert (SDNN) aus Apple Health.

@@ -153,6 +153,17 @@ public interface IConnectorWriteSession
     /// <summary>Deletes a finished workout; an active one is refused.</summary>
     Task DeleteWorkoutAsync(Guid workoutId, long baseVersion, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Changes a stored cardio session; <paramref name="baseVersion"/> must be positive, so nothing is created. The
+    /// values replace the stored ones, so the caller passes the unchanged fields from the stored session.
+    /// </summary>
+    Task<CardioSessionSnapshot> UpdateCardioSessionAsync(
+        long baseVersion,
+        CardioSessionValues session,
+        CancellationToken cancellationToken);
+
+    Task DeleteCardioSessionAsync(Guid sessionId, long baseVersion, CancellationToken cancellationToken);
+
     Task<CustomExerciseSnapshot> CreateCustomExerciseAsync(
         Guid exerciseId,
         CustomExerciseValues values,

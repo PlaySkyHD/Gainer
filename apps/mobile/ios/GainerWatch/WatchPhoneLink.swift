@@ -101,26 +101,31 @@ final class WatchPhoneLink: ObservableObject {
     return true
   }
 
-  func complete(setId: String) {
-    sendCommand(.completeSet, setId: setId)
+  /// Führt eine Aktion der Anzeige aus. Befehle an das iPhone wirken dort wie die Tasten der
+  /// App; das iPhone entscheidet und schickt den neuen Zustand zurück. „Auf der Uhr beenden“
+  /// beendet nur die Sitzung der Uhr.
+  func perform(_ action: GainerWatchScreen.Action) {
+    switch action {
+    case .completeSet(let setId): sendCommand(.completeSet, setId: setId)
+    case .adjustRest(let deltaSeconds): sendCommand(.adjustRest, deltaSeconds: deltaSeconds)
+    case .endRest: sendCommand(.endRest)
+    case .end: sendCommand(.end)
+    case .pause: sendCommand(.pause)
+    case .resume: sendCommand(.resume)
+    case .closeOnWatch: WatchWorkoutManager.shared.finish()
+    }
   }
 
-  func end() {
-    sendCommand(.end, setId: nil)
-  }
-
-  /// Pause bzw. Fortsetzen der Cardio-Einheit; das iPhone entscheidet und schickt den
-  /// neuen Zustand zurück.
-  func togglePause() {
-    sendCommand(state.isPaused ? .resume : .pause, setId: nil)
-  }
-
-  private func sendCommand(_ type: GainerWatchCommandType, setId: String?) {
+  private func sendCommand(
+    _ type: GainerWatchCommandType, setId: String? = nil, deltaSeconds: Int? = nil
+  ) {
     // Ohne erreichbaren Weg nicht senden, sonst bliebe der Knopf 5 s gesperrt. Pulswerte
     // versucht `send` dagegen immer, damit die Spiegelung nach einem Abbruch wieder greift.
     guard pendingCommand == nil, isReachable, let sessionId = state.sessionId else { return }
     let metrics = WatchWorkoutManager.shared.currentMetrics()
-    guard send(.command(type, sessionId: sessionId, setId: setId, metrics: metrics)) else { return }
+    let message = GainerWatchMessage.command(
+      type, sessionId: sessionId, setId: setId, deltaSeconds: deltaSeconds, metrics: metrics)
+    guard send(message) else { return }
     pendingCommand = type
     // Antwortet das iPhone nicht mit einem neuen Zustand, wird der Knopf wieder frei.
     Task { [weak self] in
@@ -142,7 +147,7 @@ final class WatchPhoneLink: ObservableObject {
   fileprivate func apply(_ next: GainerWatchState) {
     guard next.isValid else { return }
     let wasActive = state.kind != .idle
-    if next != state { pendingCommand = nil }
+    if !next.matchesIgnoringWatchValues(state) { pendingCommand = nil }
     state = next
     WatchWorkoutManager.shared.phoneStateChanged(next)
     // Die Einheit auf dem iPhone ist vorbei: Sitzung beenden und Workout verwerfen.
