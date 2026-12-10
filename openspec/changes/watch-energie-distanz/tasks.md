@@ -26,7 +26,7 @@
 
 ## 6. Krafttraining
 
-- [x] 6.1 `WorkoutWatchEnergyRecorder` mit Metadaten-Speicher `workout-watch-metrics`, Fabrik und Einbau in `ActiveWorkoutController` (Laden, Abfrage alle 5 s im Vordergrund, Sichern, Ende, Abmelden, Fortsetzen ab gespeicherter Uhrenergie) und Verdrahtung im Konto; Unit-Tests (Zählen, Neustart, fremde Session, Ende verwirft, unabhängig vom Pulsschalter)
+- [x] 6.1 `WorkoutWatchEnergyRecorder` mit Metadaten-Speicher `workout-watch-metrics`, Fabrik und Einbau in `ActiveWorkoutController` (Laden, Abfrage alle 5 s im Vordergrund, Sichern, Ende, Abmelden, Fortsetzen ab gespeicherter Uhrenergie) und Verdrahtung im Konto; Unit-Tests (Zählen, Neustart, fremde Session, Ende verwirft, unabhängig vom Pulsschalter, Fortsetzen ohne erneute Zählung des letzten Stands vor dem Ende, weitergeführte Uhrsitzung, App-Neustart nach dem Fortsetzen)
 - [x] 6.2 `TrainingLogRepository.finishWorkout(watchEnergy:)` und `WorkoutViewModel.requestFinish` übernehmen die Uhrenergie außer bei `manual`; Repository- und View-Model-Tests (240 kcal `watch`, `manual` bleibt, ohne Uhr `met` wie bisher)
 - [x] 6.3 Trainingskopf „♥ N bpm · M kcal“ bzw. „M kcal“ mit VoiceOver; Widget-Tests (Uhr, Uhr getrennt, Gurt unverändert) und Textgröße 1,0/1,3/2,0 ohne Überlauf
 

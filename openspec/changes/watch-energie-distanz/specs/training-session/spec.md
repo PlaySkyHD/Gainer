@@ -34,6 +34,11 @@ Liefert die Uhr in einem aktiven Krafttraining Energie, MUST die App sie nach de
 - **WHEN** der Nutzer es fortsetzt, die Uhr 40 kcal misst und er es erneut beendet
 - **THEN** speichert die App 240 kcal mit Methode `watch`
 
+#### Scenario: Uhr führt ihre Sitzung nach dem Fortsetzen weiter
+- **GIVEN** ein beendetes Training mit 200 kcal Methode `watch`, und der letzte Stand der Uhr vor dem Ende lautete 200 kcal
+- **WHEN** der Nutzer es fortsetzt, die Uhr ihre Sitzung weiterführt und 240 kcal meldet und er es erneut beendet
+- **THEN** zählt die App nur den Zuwachs von 40 kcal und speichert 240 kcal mit Methode `watch`
+
 ## MODIFIED Requirements
 
 ### Requirement: Apple Watch im Krafttraining
