@@ -278,6 +278,24 @@ void main() {
     expect(_placeholders(tester, 0), ('92,5', '6'));
   });
 
+  testWidgets('„Satz erledigt“ der Uhr ohne Werte nimmt bei offenem Screen '
+      'die Werte vom letzten Mal', (tester) async {
+    final id = await open(tester, empty.sublist(0, 2));
+    expect(_placeholders(tester, 0), ('92,5', '6'));
+
+    await tester.runAsync(
+      () => active.screenFor(id)!.applyPreviousValues('now', 's1'),
+    );
+    await settle(tester);
+
+    final first = (await storedWorkout(
+      tester,
+      harness,
+      id,
+    ))!.exercises.single.sets.first;
+    expect((first.weightKg, first.repetitions), (90, 12));
+  });
+
   testWidgets('Mit Vorwerten beenden nimmt die Werte vom letzten Mal', (
     tester,
   ) async {
