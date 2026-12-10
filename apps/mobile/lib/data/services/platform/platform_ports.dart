@@ -8,6 +8,7 @@ import '../../../domain/models/cardio/cardio_pause.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/unit_energy.dart';
+import '../../../domain/models/training/watch_metrics.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
 import 'generated/mobile_platform_api.dart';
 
@@ -568,6 +569,7 @@ class HeartRateStatus {
     this.monitoringSessionId,
     this.zoneState,
     this.liveActivityState,
+    this.watchMetrics,
   });
 
   final HeartRateBluetoothState bluetoothState;
@@ -588,6 +590,10 @@ class HeartRateStatus {
 
   /// Live Activity der Überwachung; null ohne Überwachung mit Live Activity.
   final CardioLiveActivityState? liveActivityState;
+
+  /// Jüngster Stand von Energie und Distanz der Apple Watch (#831); null ohne
+  /// Stand. Gilt nur für die Einheit mit seiner Session-ID.
+  final WatchMetricsReading? watchMetrics;
 }
 
 /// Zustand der Live Activity einer laufenden Cardio-Einheit.

@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import '../training/watch_metrics.dart';
 import 'cardio_session.dart';
 import 'cardio_template.dart';
 import 'heart_rate_buckets.dart';
@@ -41,6 +44,7 @@ class CardioDraft {
     this.openCount = 0,
     List<CardioPause> pauses = const [],
     this.pausedAtUtc,
+    this.watchMetrics,
   }) : buckets = List.unmodifiable(buckets),
        rrIntervalsMs = List.unmodifiable(rrIntervalsMs),
        phases = List.unmodifiable(phases),
@@ -76,6 +80,7 @@ class CardioDraft {
     pausedAtUtc: json['pausedAtUtc'] == null
         ? null
         : DateTime.parse(json['pausedAtUtc'] as String).toUtc(),
+    watchMetrics: WatchMetrics.fromJson(json['watchMetrics']),
   );
 
   final String sessionId;
@@ -108,6 +113,9 @@ class CardioDraft {
   /// Beginn der offenen Pause; null, solange die Einheit läuft.
   final DateTime? pausedAtUtc;
 
+  /// Gezählte Energie und Distanz der Apple Watch (#831); null ohne Uhrstand.
+  final WatchMetrics? watchMetrics;
+
   bool get isPaused => pausedAtUtc != null;
 
   /// Summe der abgeschlossenen Pausen.
@@ -136,6 +144,35 @@ class CardioDraft {
     return value.isNegative ? Duration.zero : value;
   }
 
+  /// Anteil aktiver Zeit zwischen [fromUtc] und [toUtc] (abgeschlossene und
+  /// offene Pause abgezogen), zwischen 0 und 1. Ohne Zeitraum zählt der
+  /// Pausenzustand bei [toUtc].
+  double activeShare(DateTime fromUtc, DateTime toUtc) {
+    final total = toUtc.difference(fromUtc).inMilliseconds;
+    if (total <= 0) return isPausedAt(toUtc) ? 0 : 1;
+    final active =
+        _activeMillisecondsUntil(toUtc) - _activeMillisecondsUntil(fromUtc);
+    return (active / total).clamp(0.0, 1.0);
+  }
+
+  /// Aktive Millisekunden vom Start bis [atUtc].
+  int _activeMillisecondsUntil(DateTime atUtc) {
+    final elapsed = atUtc.difference(startedAtUtc).inMilliseconds;
+    if (elapsed <= 0) return 0;
+    var paused = 0;
+    for (final pause in pauses) {
+      final start = pause.startOffsetSeconds * 1000;
+      final end = math.min(pause.endOffsetSeconds * 1000, elapsed);
+      if (end > start) paused += end - start;
+    }
+    final open = pausedAtUtc;
+    if (open != null) {
+      final start = open.difference(startedAtUtc).inMilliseconds;
+      if (elapsed > start) paused += elapsed - math.max(start, 0);
+    }
+    return math.max(elapsed - paused, 0);
+  }
+
   CardioDraft copyWith({
     CardioTargetZone? Function()? targetZone,
     String? Function()? sensorId,
@@ -147,6 +184,7 @@ class CardioDraft {
     int? openCount,
     List<CardioPause>? pauses,
     DateTime? Function()? pausedAtUtc,
+    WatchMetrics? watchMetrics,
   }) => CardioDraft(
     sessionId: sessionId,
     activityType: activityType,
@@ -165,6 +203,7 @@ class CardioDraft {
     openCount: openCount ?? this.openCount,
     pauses: pauses ?? this.pauses,
     pausedAtUtc: pausedAtUtc == null ? this.pausedAtUtc : pausedAtUtc(),
+    watchMetrics: watchMetrics ?? this.watchMetrics,
   );
 
   Map<String, Object?> toJson() => {
@@ -186,6 +225,7 @@ class CardioDraft {
     if (pauses.isNotEmpty) 'pauses': [for (final p in pauses) p.toJson()],
     if (pausedAtUtc != null)
       'pausedAtUtc': pausedAtUtc!.toUtc().toIso8601String(),
+    if (watchMetrics != null) 'watchMetrics': watchMetrics!.toJson(),
   };
 }
 

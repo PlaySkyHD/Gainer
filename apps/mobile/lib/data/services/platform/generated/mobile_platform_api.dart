@@ -1099,6 +1099,10 @@ class PlatformHeartRateStatus {
     this.monitoringSessionId,
     this.zoneState,
     this.liveActivityState,
+    this.watchActiveEnergyKcal,
+    this.watchDistanceMeters,
+    this.watchMetricsSessionId,
+    this.watchMetricsAtUtcEpochMilliseconds,
   });
 
   /// One of `unknown`, `poweredOn`, `poweredOff`, `unauthorized`, `unsupported`, `resetting`.
@@ -1134,6 +1138,20 @@ class PlatformHeartRateStatus {
   /// nicht erneut starten); null ohne Überwachung mit Live Activity.
   String? liveActivityState;
 
+  /// Aktive Energie der Uhr in kcal seit Beginn der Einheit
+  /// [watchMetricsSessionId], kumulativ; null, wenn die Uhr keine liefert.
+  double? watchActiveEnergyKcal;
+
+  /// Distanz der Uhr in Metern seit Beginn der Einheit, kumulativ; null, wenn
+  /// die Uhr keine liefert.
+  double? watchDistanceMeters;
+
+  /// Einheit (Cardio oder Training), zu der der Stand der Uhr gehört.
+  String? watchMetricsSessionId;
+
+  /// Zeitpunkt des Stands der Uhr.
+  int? watchMetricsAtUtcEpochMilliseconds;
+
   List<Object?> _toList() {
     return <Object?>[
       bluetoothState,
@@ -1148,6 +1166,10 @@ class PlatformHeartRateStatus {
       monitoringSessionId,
       zoneState,
       liveActivityState,
+      watchActiveEnergyKcal,
+      watchDistanceMeters,
+      watchMetricsSessionId,
+      watchMetricsAtUtcEpochMilliseconds,
     ];
   }
 
@@ -1170,6 +1192,10 @@ class PlatformHeartRateStatus {
       monitoringSessionId: result[9] as String?,
       zoneState: result[10] as String?,
       liveActivityState: result[11] as String?,
+      watchActiveEnergyKcal: result[12] as double?,
+      watchDistanceMeters: result[13] as double?,
+      watchMetricsSessionId: result[14] as String?,
+      watchMetricsAtUtcEpochMilliseconds: result[15] as int?,
     );
   }
 
@@ -1196,7 +1222,14 @@ class PlatformHeartRateStatus {
         ) &&
         _deepEquals(monitoringSessionId, other.monitoringSessionId) &&
         _deepEquals(zoneState, other.zoneState) &&
-        _deepEquals(liveActivityState, other.liveActivityState);
+        _deepEquals(liveActivityState, other.liveActivityState) &&
+        _deepEquals(watchActiveEnergyKcal, other.watchActiveEnergyKcal) &&
+        _deepEquals(watchDistanceMeters, other.watchDistanceMeters) &&
+        _deepEquals(watchMetricsSessionId, other.watchMetricsSessionId) &&
+        _deepEquals(
+          watchMetricsAtUtcEpochMilliseconds,
+          other.watchMetricsAtUtcEpochMilliseconds,
+        );
   }
 
   @override
@@ -1205,7 +1238,7 @@ class PlatformHeartRateStatus {
 
   @override
   String toString() {
-    return 'PlatformHeartRateStatus(bluetoothState: $bluetoothState, connectionState: $connectionState, lastSequence: $lastSequence, samples: $samples, sensorId: $sensorId, sensorName: $sensorName, batteryPercent: $batteryPercent, latestBpm: $latestBpm, latestAtUtcEpochMilliseconds: $latestAtUtcEpochMilliseconds, monitoringSessionId: $monitoringSessionId, zoneState: $zoneState, liveActivityState: $liveActivityState)';
+    return 'PlatformHeartRateStatus(bluetoothState: $bluetoothState, connectionState: $connectionState, lastSequence: $lastSequence, samples: $samples, sensorId: $sensorId, sensorName: $sensorName, batteryPercent: $batteryPercent, latestBpm: $latestBpm, latestAtUtcEpochMilliseconds: $latestAtUtcEpochMilliseconds, monitoringSessionId: $monitoringSessionId, zoneState: $zoneState, liveActivityState: $liveActivityState, watchActiveEnergyKcal: $watchActiveEnergyKcal, watchDistanceMeters: $watchDistanceMeters, watchMetricsSessionId: $watchMetricsSessionId, watchMetricsAtUtcEpochMilliseconds: $watchMetricsAtUtcEpochMilliseconds)';
   }
 }
 

@@ -1,0 +1,64 @@
+# Design
+
+## Context
+
+Die Uhr führt je iPhone-Einheit eine `HKWorkoutSession` mit `HKLiveWorkoutDataSource`, wertet bisher nur den Puls aus und verwirft ihr Workout (`WatchWorkoutManager.swift`). Pulswerte gehen als `GainerWatchMessage` über die gespiegelte Sitzung oder WatchConnectivity an `NativeWatchConnectivity`, von dort an `NativeHeartRateMonitor`, und Dart liest sie mit `readHeartRateStatus` im Sekundentakt (Cardio-Controller, Pulsaufzeichnung und Trainingskopf). Die Watch-App startet nur, wenn die Uhr die gemerkte Pulsquelle ist (`WatchSessionCoordinator._watchIsSource`). Den Energievertrag (`UnitEnergyValue`, Methode `watch`, Vorrang `manual` vor `watch`) und die Grenzen 20 000 kcal bzw. 1 000 km liefert #820. Der Cardio-Entwurf liegt als lokales Sync-Metadatum; das Krafttraining hat außer dem Pulsentwurf (#804, nur mit eingeschalteter Aufzeichnung) keinen lokalen Zwischenstand.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Ein kleiner, rückwärtskompatibler Zusatz am bestehenden Nachrichtenweg statt eines zweiten Kanals.
+- Eine reine, testbare Dart-Zählregel für Cardio und Krafttraining.
+- Speichern über den bestehenden Energievertrag ohne neue Sync-Felder.
+
+**Non-Goals:**
+- Anzeige auf der Uhr (#821) und GPS (#823).
+- Eigene Probenschreibung der Uhr oder ein Workout der Uhr in Apple Health.
+- Server, MCP und Health-Export (unverändert aus #820).
+
+## Decisions
+
+### Nachricht: optionale Felder, an Befehlen mitgeschickt
+
+`GainerWatchMessage` erhält `activeEnergyKcal`, `distanceMeters` (beide `Double?`) und `metricsAtMs` (`Int64?`), Schema 1. `JSONDecoder` ignoriert unbekannte Schlüssel; eine alte Uhr sendet die Felder nicht. Die vorhandene `sessionId` trägt die Einheit. Die Uhr sendet einen eigenen Stand höchstens alle 5 s und hängt den aktuellen Stand an jeden Befehl (Pause, Fortsetzen, Satz, Beenden). Das iPhone verarbeitet die Messwerte einer Nachricht vor deren Befehl; dadurch kennt `finish()` nach „Beenden“ von der Uhr den Endstand, ohne von der Reihenfolge zweier Nachrichten abzuhängen. Beim Ende der Uhrsitzung (`finish`) sendet die Uhr einen letzten Stand.
+Verworfen: ein eigener Nachrichtentyp mit neuem Schema (bräche alte Gegenstellen) und ein Rückkanal mit Bestätigung (mehr Zustand ohne Nutzen, weil Summen kumulativ sind).
+
+### Uhr: Summen je Einheit
+
+`WatchWorkoutManager` liest in `workoutBuilder(_:didCollectDataOf:)` `statistics(for:)?.sumQuantity()` für `activeEnergyBurned` (kcal) sowie `distanceWalkingRunning` und `distanceCycling` (m; Distanz ist die Summe der vorhandenen, nil ohne beide). Die Uhr sendet nur für `cardio` und `strength`. Ein Basisstand je Session-ID des iPhones zieht Summen ab, die vor dem Wechsel zu einer neuen Einheit in derselben Uhrsitzung entstanden sind (etwa Cardio während eines Trainings, danach Training ohne Zwischenstand `idle`); die erste Einheit einer neuen Uhrsitzung startet bei 0, auch nach `recover()`.
+
+### iPhone nativ: prüfen und durchreichen
+
+`GainerWatchMessage.validMetrics(for:)` (geteilt, XCTest ohne HealthKit) liefert die einzelnen Werte, die endlich, ≥ 0 und innerhalb der Grenzen sind, nur bei passender Session-ID und `metricsAtMs > 0`; ein ungültiger Wert fällt allein weg. `NativeWatchConnectivity` gleicht mit seinem Zustand ab (nur `cardio`/`strength`) und gibt den Stand an `NativeHeartRateMonitor`, der je Session den jüngsten Stand hält und ihn in `PlatformHeartRateStatus` (`watchActiveEnergyKcal`, `watchDistanceMeters`, `watchMetricsSessionId`, `watchMetricsAtUtcEpochMilliseconds`) meldet. Verworfen: eigene Pigeon-Abfrage (Dart liest den Status ohnehin jede Sekunde).
+
+### Dart: reine Zählregel
+
+`WatchMetrics` (`lib/domain/models/training/watch_metrics.dart`) hält gezählte Energie und Distanz sowie den letzten Stand (Zeit, Summen). `count(reading, activeShare:)` ignoriert Stände, die nicht neuer sind; je Wert ist der Zuwachs `Summe − letzte Summe`, bei fallender Summe die neue Summe selbst (neuer Abschnitt); er zählt mit dem Anteil aktiver Zeit zwischen letztem Stand (bzw. Start der Einheit) und neuem Stand. Cardio liefert den Anteil aus seinen Pausen (`CardioDraft.activeShare`, abgeschlossene Pausen und offene Pause), Krafttraining hat keine Pausen (Anteil 1). Verworfen: Zuwächse nur nach dem Pausenzustand beim Empfang zu verwerfen (zählt nach einer Lücke die ganze Pause mit) und eine Zählung auf der Uhr (kennt Pausen nur über das iPhone und verliert bei einem Neustart ihren Stand).
+
+### Zwischenstand
+
+Cardio: Feld `watchMetrics` im `CardioDraft`-JSON, gesichert mit dem bestehenden Entwurf (alle 5 s, beim Wechsel in den Hintergrund). Krafttraining: neuer `WorkoutWatchEnergyRecorder` je aktivem Training am `ActiveWorkoutController`, unabhängig vom Schalter „Puls im Krafttraining aufzeichnen“ (der regelt nur den Puls). Er liest im Vordergrund alle 5 s den Status ohne Messwerte, sichert höchstens alle 15 s und beim Wechsel in den Hintergrund unter dem Metadatum `workout-watch-metrics` und stellt die gezählte Energie als `ValueListenable` für den Kopf bereit. Ein fortgesetztes Training mit Methode `watch` beginnt bei seiner gespeicherten Energie. Verworfen: Zählen im Pulsrecorder (#804), weil der nur mit eingeschalteter Aufzeichnung läuft.
+
+### Speichern
+
+Cardio `_finishNow` liest wie bisher einmal frisch und setzt bei Uhrenergie `UnitEnergyValue(energyKcal: gerundet, method: watch)`; `_withEnergy` behält gemessene Werte. Die Distanz kommt aus `_measuredDistanceKm`, einer Rangfolge gemessener Quellen, die heute nur die Uhr enthält; #823 setzt die aufgezeichnete Strecke davor (Kommentar im Issue). Eine auf den Meter gerundete Distanz von 0 gilt als nicht geliefert. Krafttraining: `finishWorkout(watchEnergy:)` übernimmt die Uhrenergie, außer die Methode ist `manual`.
+
+### Oberfläche
+
+Cardio live: Abschnitt wie die Pulsschätzung aus #820 (`GainerGroupedSection` mit Zeilen „Energie“ und „Distanz“, Fußnote, Semantik je Zeile); er ersetzt die Pulsschätzung, sobald Uhrenergie vorliegt. `GainerListRow` stapelt bei großer Schrift. Trainingskopf: `WorkoutHeartRateText` zeigt „♥ N bpm · M kcal“, ohne verbundene Uhr nur „M kcal“; das Label für VoiceOver fasst beides zusammen.
+
+### Keine Sync-Änderung
+
+Entwurf und Zwischenstand sind lokale Metadaten; gespeichert wird über die vorhandenen Felder `energyKcal`, `energyMethod` und `distanceKm`. Keine Protokollerhöhung.
+
+## Risks / Trade-offs
+
+- [Hintergrund ohne Abfrage] → Summen sind kumulativ; nach der Rückkehr zählt der nächste Stand die Lücke mit dem Anteil aktiver Zeit.
+- [Uhrzeit von Uhr und iPhone weicht ab] → Der Anteil aktiver Zeit nutzt die Zeit der Uhr; Abweichungen von Sekunden verschieben höchstens Bruchteile eines 5-s-Zuwachses.
+- [App neu gestartet, Zustand noch nicht an der Uhr] → Stände ohne passende Session werden verworfen; der nächste passende Stand holt die Summe nach.
+- [Distanz bei `indoor` nicht zugesichert] → Ohne Distanz fehlt nur deren Zeile; der Gerätenachweis nach dem Merge hält fest, was die Uhr liefert.
+- [Health-Lesefreigabe abgelehnt] → Die Uhr liefert keine Summen; Anzeige und Speichern bleiben wie ohne Uhrwerte (Pulsschätzung bzw. Schätzung aus #820).
+
+## Migration Plan
+
+Keine Datenmigration: ältere Entwürfe ohne `watchMetrics` lesen sich als „keine Uhrwerte“. Die Watch-App kommt mit demselben App-Build; gemischte Versionen sind abgedeckt. Rücknahme durch Revert ohne Datenfolgen.

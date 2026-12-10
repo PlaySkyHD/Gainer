@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../../../domain/models/cardio/cardio_draft.dart';
+import '../../../domain/models/training/watch_metrics.dart';
 import '../native/rest_timer_alert_port.dart';
 import 'generated/mobile_platform_api.dart';
 import 'platform_ports.dart';
@@ -415,8 +416,26 @@ class PigeonNativeFeaturesPlatform
       liveActivityState: CardioLiveActivityState.values
           .where((v) => v.name == status.liveActivityState)
           .firstOrNull,
+      watchMetrics: _watchMetrics(status),
     );
   });
+
+  /// Stand der Uhr (#831); null ohne Session, Zeitpunkt oder Wert.
+  static WatchMetricsReading? _watchMetrics(PlatformHeartRateStatus status) {
+    final sessionId = status.watchMetricsSessionId;
+    final atMs = status.watchMetricsAtUtcEpochMilliseconds;
+    final energy = status.watchActiveEnergyKcal;
+    final distance = status.watchDistanceMeters;
+    if (sessionId == null || atMs == null || (energy ?? distance) == null) {
+      return null;
+    }
+    return WatchMetricsReading(
+      sessionId: sessionId,
+      atUtc: DateTime.fromMillisecondsSinceEpoch(atMs, isUtc: true),
+      activeEnergyKcal: energy,
+      distanceMeters: distance,
+    );
+  }
 
   @override
   Future<List<HeartRateSensor>> scan(Duration duration) => _ble(() async {

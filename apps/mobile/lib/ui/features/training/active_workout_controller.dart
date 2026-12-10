@@ -8,6 +8,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../cardio/cardio_feature.dart';
 import 'rest_timer_controller.dart';
 import 'workout_heart_rate_recorder.dart';
+import 'workout_watch_energy_recorder.dart';
 
 /// Offener Trainingsscreen eines Trainings. Befehle der Apple Watch laufen
 /// über ihn, damit Eingabe, Haptik und Rückfragen dort ankommen wie bei einem
@@ -43,6 +44,7 @@ class ActiveWorkoutController extends ChangeNotifier {
     this._repository, {
     this.restTimerFactory,
     this.heartRateRecorders,
+    this.watchEnergyRecorders,
   });
 
   final TrainingLogRepository _repository;
@@ -53,6 +55,10 @@ class ActiveWorkoutController extends ChangeNotifier {
   /// Baut die Pulsaufzeichnung je aktivem Training. Ohne Fabrik zeichnet
   /// nichts auf.
   final WorkoutHeartRateRecorderFactory? heartRateRecorders;
+
+  /// Baut die Zählung der Uhrenergie je aktivem Training (#831). Ohne Fabrik
+  /// zählt nichts.
+  final WorkoutWatchEnergyRecorderFactory? watchEnergyRecorders;
 
   /// `true`, wenn Live Activities in den iOS-Einstellungen aus sind. Der
   /// Live-Activity-Coordinator hält den Wert aktuell.
@@ -72,6 +78,8 @@ class ActiveWorkoutController extends ChangeNotifier {
   RestTimerController? _restTimer;
   WorkoutHeartRateRecorder? _heartRate;
   bool _staleHeartRateChecked = false;
+  WorkoutWatchEnergyRecorder? _watchEnergy;
+  bool _staleWatchEnergyChecked = false;
 
   /// Letzte Scrollposition des Trainingsscreens je Training, nur im Speicher.
   /// Minimieren verwirft den Screen; beim Wiederöffnen steht die Liste dann
@@ -213,7 +221,10 @@ class ActiveWorkoutController extends ChangeNotifier {
       final workout = await _repository.readActiveWorkout();
       lastLoadError = null;
       if (_disposed) return;
-      if (workout == null) _discardStaleHeartRateOnce();
+      if (workout == null) {
+        _discardStaleHeartRateOnce();
+        _discardStaleWatchEnergyOnce();
+      }
       if (_sameAs(workout)) return;
       _active = workout;
       // Endet, verschwindet oder wechselt das Training, verfällt die Position.
@@ -223,6 +234,7 @@ class ActiveWorkoutController extends ChangeNotifier {
       if (_pendingSet?.workoutId != workout?.workoutId) _pendingSet = null;
       _syncRestTimer();
       _syncHeartRateRecorder();
+      _syncWatchEnergyRecorder();
       notifyListeners();
     } catch (error, stackTrace) {
       lastLoadError = error;
@@ -244,6 +256,22 @@ class ActiveWorkoutController extends ChangeNotifier {
     if (recorder == null || recorder.workoutId != workoutId) return null;
     await recorder.poll();
     return recorder.seriesFor;
+  }
+
+  /// Uhrenergie für das beendete Training [workoutId] nach einer letzten
+  /// Abfrage, auf ganze kcal; null, wenn die Uhr keine geliefert hat. Für
+  /// `TrainingLogRepository.finishWorkout`.
+  Future<double?> watchEnergyForFinish(String workoutId) async {
+    final recorder = _watchEnergy;
+    if (recorder == null || recorder.workoutId != workoutId) return null;
+    return recorder.energyForFinish();
+  }
+
+  /// Gezählte Uhrenergie des aktiven Trainings [workoutId] für den Kopf; null
+  /// ohne Zählung.
+  ValueListenable<double?>? watchEnergyFor(String workoutId) {
+    final recorder = _watchEnergy;
+    return recorder?.workoutId == workoutId ? recorder!.energyKcal : null;
   }
 
   /// Beendet den Pausentimer eines Trainings, das beendet oder gelöscht wurde.
@@ -271,6 +299,36 @@ class ActiveWorkoutController extends ChangeNotifier {
     final recorder = factory.create(workout);
     _heartRate = recorder;
     unawaited(recorder.load().catchError((Object _) {}));
+  }
+
+  /// Hält genau eine Zählung der Uhrenergie für das aktive Training, wie die
+  /// Pulsaufzeichnung.
+  void _syncWatchEnergyRecorder() {
+    final factory = watchEnergyRecorders;
+    final workout = _active;
+    if (factory == null || _watchEnergy?.workoutId == workout?.workoutId) {
+      return;
+    }
+    final previous = _watchEnergy;
+    _watchEnergy = null;
+    if (previous != null) unawaited(previous.end());
+    if (workout == null) return;
+    // Der Recorder verwirft selbst einen Stand eines anderen Trainings.
+    _staleWatchEnergyChecked = true;
+    final recorder = factory.create(workout);
+    _watchEnergy = recorder;
+    unawaited(recorder.load().catchError((Object _) {}));
+  }
+
+  /// Ein Zwischenstand ohne aktives Training ist verwaist; einmal je Konto
+  /// verwerfen.
+  void _discardStaleWatchEnergyOnce() {
+    final factory = watchEnergyRecorders;
+    if (factory == null || _watchEnergy != null || _staleWatchEnergyChecked) {
+      return;
+    }
+    _staleWatchEnergyChecked = true;
+    unawaited(factory.discardStale());
   }
 
   /// Ein Entwurf ohne aktives Training ist verwaist (Training anderswo beendet
@@ -324,6 +382,9 @@ class ActiveWorkoutController extends ChangeNotifier {
     final heartRate = _heartRate;
     _heartRate = null;
     if (heartRate != null) unawaited(heartRate.close());
+    final watchEnergy = _watchEnergy;
+    _watchEnergy = null;
+    if (watchEnergy != null) unawaited(watchEnergy.close());
     liveActivitiesOff.dispose();
     super.dispose();
   }

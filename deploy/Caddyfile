@@ -128,7 +128,7 @@
             </ul>
 
             <h2>Apple Watch</h2>
-            <p>Mit der Gainer-App auf der Apple Watch misst die Uhr während einer laufenden Einheit deinen Puls und sendet ihn direkt an dein iPhone; dort wird er wie der Puls eines Gurts verarbeitet. Die Uhr zeigt die laufende Einheit und kann sie bedienen. Sie speichert keine Gainer-Daten und legt kein eigenes Training in Apple Health an. Bei der Ruhemessung mit der Uhr übernimmt Gainer den jüngsten HRV-Wert der Apple Watch aus Apple Health der letzten 24 Stunden.</p>
+            <p>Mit der Gainer-App auf der Apple Watch misst die Uhr während einer laufenden Einheit deinen Puls, deine aktive Energie und je nach Sportart die Distanz und sendet sie direkt an dein iPhone. Dort wird der Puls wie der eines Gurts verarbeitet; Energie und Distanz gehen in die Einheit ein. watchOS legt diese Messwerte während der Sitzung in Apple Health ab. Die Uhr zeigt die laufende Einheit und kann sie bedienen. Sie speichert keine Gainer-Daten und legt kein eigenes Training in Apple Health an. Bei der Ruhemessung mit der Uhr übernimmt Gainer den jüngsten HRV-Wert der Apple Watch aus Apple Health der letzten 24 Stunden.</p>
 
             <h2>Empfänger und Drittländer</h2>
             <ul>

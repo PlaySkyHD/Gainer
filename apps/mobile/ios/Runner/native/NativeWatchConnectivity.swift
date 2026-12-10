@@ -232,7 +232,12 @@ final class NativeWatchConnectivity {
     sendState()
   }
 
+  /// Verarbeitet erst Energie und Distanz, dann Puls oder Befehl: Ein Befehl wie „Beenden“
+  /// trägt den Endstand, den Dart beim Beenden schon kennen muss.
   fileprivate func receive(_ message: GainerWatchMessage) {
+    if let metrics = Self.metrics(in: message, for: state) {
+      monitor?.receiveWatchMetrics(metrics)
+    }
     if let heartRate = message.validHeartRate {
       monitor?.receiveWatchHeartRate(bpm: heartRate.bpm, at: heartRate.at)
       return
@@ -273,6 +278,15 @@ final class NativeWatchConnectivity {
   }
 
   // MARK: - Hilfen
+
+  /// Gültige Messwerte der Nachricht für die laufende Einheit; nur Cardio und Krafttraining.
+  nonisolated static func metrics(in message: GainerWatchMessage, for state: GainerWatchState)
+    -> GainerWatchMetrics?
+  {
+    guard state.kind == .cardio || state.kind == .strength, let sessionId = state.sessionId
+    else { return nil }
+    return message.validMetrics(for: sessionId)
+  }
 
   nonisolated static func isPlausibleId(_ id: String) -> Bool {
     !id.isEmpty && id.count <= 128

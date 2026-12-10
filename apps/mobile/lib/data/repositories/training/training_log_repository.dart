@@ -336,10 +336,13 @@ class TrainingLogRepository {
 
   /// Beendet das Training mit der aktuellen Zeit. Mit [applyPreviousValues]
   /// werden leere Gewichts- und Wiederholungsfelder aus dem Vorwert gefüllt.
+  /// [watchEnergyKcal] ist die gezählte Energie der Apple Watch (#831); sie
+  /// ersetzt jede Energie außer einer eingegebenen (`manual`).
   Future<Workout> finishWorkout(
     String workoutId, {
     bool applyPreviousValues = false,
     WorkoutHeartRate? Function(Workout finished)? heartRate,
+    double? watchEnergyKcal,
   }) async {
     var workout = await _requireActiveWorkout(workoutId);
     if (applyPreviousValues) {
@@ -357,6 +360,15 @@ class TrainingLogRepository {
     // Aufzeichnung bleibt eine gespeicherte Reihe (#804).
     final series = heartRate?.call(workout);
     if (series != null) workout = workout.copyWith(heartRate: () => series);
+    if (watchEnergyKcal != null &&
+        workout.energy.method != UnitEnergyMethod.manual) {
+      workout = workout.copyWith(
+        energy: UnitEnergyValue(
+          energyKcal: watchEnergyKcal,
+          method: UnitEnergyMethod.watch,
+        ),
+      );
+    }
     return saveWorkout(workout);
   }
 

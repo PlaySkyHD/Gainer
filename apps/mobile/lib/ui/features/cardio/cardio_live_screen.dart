@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/training/watch_metrics.dart';
 import '../../core/components/components.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
@@ -388,6 +389,20 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     ];
   }
 
+  /// Energie unter den laufenden Werten: gemessen von der Apple Watch (#831),
+  /// sonst aus dem Puls geschätzt (#820); in der Pause steht der Wert.
+  List<Widget> _energy(CardioSessionController session) {
+    final Widget section;
+    if (session.liveWatchMetrics case final watch?) {
+      section = _LiveWatchMetrics(metrics: watch);
+    } else if (session.liveEnergy?.energyKcal case final kcal?) {
+      section = _LiveEnergy(kcal: kcal);
+    } else {
+      return const [];
+    }
+    return [const SizedBox(height: GainerSpacing.m), section];
+  }
+
   List<Widget> _content(BuildContext context) {
     final session = widget.feature.session;
     final zone = session.currentZone;
@@ -459,11 +474,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
             _LiveValue('Max-Puls', '$max', unit: 'bpm', spoken: formatBpm(max)),
         ],
       ),
-      // Nur mit Pulsschätzung (#820); in der Pause steht der Wert.
-      if (session.liveEnergy?.energyKcal case final kcal?) ...[
-        const SizedBox(height: GainerSpacing.m),
-        _LiveEnergy(kcal: kcal),
-      ],
+      ..._energy(session),
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
         children: [
@@ -860,6 +871,42 @@ class _LiveEnergy extends StatelessWidget {
         footer: 'Energie aus Puls geschätzt.',
         children: [GainerListRow(title: 'Energie', value: '≈ $value kcal')],
       ),
+    );
+  }
+}
+
+/// Von der Apple Watch gemessene Energie und Distanz (#831), ohne „≈“. Ohne
+/// Distanz der Uhr fehlt nur deren Zeile.
+class _LiveWatchMetrics extends StatelessWidget {
+  const _LiveWatchMetrics({required this.metrics});
+
+  final WatchMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final energy = UnitEnergyText.number(metrics.energyKcal ?? 0);
+    final km = metrics.distanceKm;
+    final distance = km == null ? null : formatGermanNumber(km, maxDecimals: 2);
+    return GainerGroupedSection(
+      key: const ValueKey('cardio-live-watch'),
+      footer:
+          'Energie und Distanz misst die Apple Watch; Pausen zählen nicht '
+          'mit.',
+      children: [
+        Semantics(
+          container: true,
+          label: 'Energie $energy Kilokalorien',
+          excludeSemantics: true,
+          child: GainerListRow(title: 'Energie', value: '$energy kcal'),
+        ),
+        if (distance != null)
+          Semantics(
+            container: true,
+            label: 'Distanz $distance Kilometer',
+            excludeSemantics: true,
+            child: GainerListRow(title: 'Distanz', value: '$distance km'),
+          ),
+      ],
     );
   }
 }

@@ -291,6 +291,10 @@ class PlatformHeartRateStatus {
     this.monitoringSessionId,
     this.zoneState,
     this.liveActivityState,
+    this.watchActiveEnergyKcal,
+    this.watchDistanceMeters,
+    this.watchMetricsSessionId,
+    this.watchMetricsAtUtcEpochMilliseconds,
   });
 
   /// One of `unknown`, `poweredOn`, `poweredOff`, `unauthorized`, `unsupported`, `resetting`.
@@ -320,6 +324,20 @@ class PlatformHeartRateStatus {
   /// (erlaubt, aber keine Activity), `dismissed` (lief und wurde entfernt,
   /// nicht erneut starten); null ohne Überwachung mit Live Activity.
   final String? liveActivityState;
+
+  /// Aktive Energie der Uhr in kcal seit Beginn der Einheit
+  /// [watchMetricsSessionId], kumulativ; null, wenn die Uhr keine liefert.
+  final double? watchActiveEnergyKcal;
+
+  /// Distanz der Uhr in Metern seit Beginn der Einheit, kumulativ; null, wenn
+  /// die Uhr keine liefert.
+  final double? watchDistanceMeters;
+
+  /// Einheit (Cardio oder Training), zu der der Stand der Uhr gehört.
+  final String? watchMetricsSessionId;
+
+  /// Zeitpunkt des Stands der Uhr.
+  final int? watchMetricsAtUtcEpochMilliseconds;
 }
 
 /// Beendete Cardio-Einheit für den Export nach Apple Health.
