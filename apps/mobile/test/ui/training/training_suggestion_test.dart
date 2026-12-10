@@ -258,6 +258,26 @@ void main() {
     expect((first.weightKg, first.repetitions), (null, null));
   });
 
+  testWidgets('ein mit dem Vorschlag erfasster Satz öffnet sich wieder', (
+    tester,
+  ) async {
+    final id = await open(tester, empty.sublist(0, 2));
+
+    await tester.tap(labelled('Satz 1, Vorwert übernehmen'));
+    await settle(tester);
+    harness.now = harness.now.add(const Duration(seconds: 2));
+    await tester.tap(labelled('Satz 1, erfasst, wieder öffnen'));
+    await settle(tester);
+
+    final first = (await storedWorkout(
+      tester,
+      harness,
+      id,
+    ))!.exercises.single.sets.first;
+    expect((first.weightKg, first.repetitions), (null, null));
+    expect(_placeholders(tester, 0), ('92,5', '6'));
+  });
+
   testWidgets('Mit Vorwerten beenden nimmt die Werte vom letzten Mal', (
     tester,
   ) async {
