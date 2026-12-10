@@ -21,7 +21,7 @@
 
 ### Requirement: Gespeicherte Lebensmittel zusammenführen
 
-Für gespeicherte Lebensmittel MUST die App fremde Änderungen je Feld zusammenführen, die Werte je 100 g je Nährwert; Portionen und Barcodes gelten je als ein Wert. Archiviert die fremde Seite, während eigene Änderungen warten, MUST es ein Konflikt sein. Der wartende Stand MUST zusammengefasst werden, ohne ein Archivieren in ein wartendes Anlegen oder wartende Änderungen zu ziehen; abweichend von „Ein wartender Stand je Ressource“ und „Lokalen Stand erzwingen“ warten dann zwei Einträge.
+Für gespeicherte Lebensmittel MUST die App fremde Änderungen je Feld zusammenführen, die Werte je 100 g je Nährwert; Portionen und Barcodes gelten je als ein Wert. Archiviert nur die fremde Seite, während eigene Änderungen warten, MUST es ein Konflikt sein. Ein Archivieren MUST nie mit einem wartenden Anlegen oder wartenden Änderungen verschmelzen; abweichend von „Ein wartender Stand je Ressource“, „Fremde Änderungen zusammenführen“ und „Lokalen Stand erzwingen“ warten dann zwei Einträge.
 
 #### Scenario: Verschiedene Felder
 - **GIVEN** das Telefon hat offline den Namen von „Skyr“ geändert, und der Assistent hat die Portionen ersetzt
@@ -37,6 +37,16 @@ Für gespeicherte Lebensmittel MUST die App fremde Änderungen je Feld zusammenf
 - **GIVEN** die kcal-Änderung und das Archivieren von „Skyr“ warten, und die Änderung steht in der Konfliktliste
 - **WHEN** der Nutzer „Lokalen Stand erzwingen“ wählt
 - **THEN** erhält der Server erst die geänderten kcal und danach das Archivieren
+
+#### Scenario: Fremde Änderung nach Ändern und Archivieren
+- **GIVEN** das Telefon hat offline eine Portion von „Skyr“ geändert und „Skyr“ danach archiviert, und der Assistent hat es umbenannt
+- **WHEN** das Telefon synchronisiert
+- **THEN** erhält der Server erst die Portion mit dem neuen Namen und danach das Archivieren
+
+#### Scenario: Beide Seiten archivieren
+- **GIVEN** das Telefon hat offline eine Portion von „Skyr“ geändert und „Skyr“ danach archiviert, und der Assistent hat es ebenfalls archiviert
+- **WHEN** das Telefon synchronisiert
+- **THEN** entsteht kein Konflikt, und der Server hat „Skyr“ archiviert mit der geänderten Portion
 
 #### Scenario: Barcodes von beiden Seiten geändert
 - **GIVEN** das Telefon hat einen Barcode ergänzt, und der Assistent hat einen anderen ergänzt

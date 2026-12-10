@@ -30,17 +30,21 @@ void main() {
   late SyncRepository sync;
   late NutritionRepository nutrition;
   late List<Map<String, dynamic>> mutations;
+  late List<String> mutationIds;
   late List<Map<String, dynamic>> pullBatches;
   late List<String?> pullProtocols;
   Map<String, Object?>? rejection;
+  var rejectOnce = false;
   var counter = 0x500;
 
   setUp(() async {
     counter = 0x500;
     mutations = [];
+    mutationIds = [];
     pullBatches = [];
     pullProtocols = [];
     rejection = null;
+    rejectOnce = false;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       final path = request.uri.path;
@@ -70,7 +74,9 @@ void main() {
           jsonDecode(await utf8.decoder.bind(request).join())
               as Map<String, dynamic>,
         );
+        mutationIds.add(path.split('/').last);
         if (rejection case final problem?) {
+          if (rejectOnce) rejection = null;
           request.response.statusCode = 409;
           request.response.write(jsonEncode(problem));
         } else {
@@ -410,6 +416,106 @@ void main() {
     expect(merged.name, 'Skyr Vanille');
     expect(merged.portions.single.label, 'Löffel');
   });
+
+  /// Offline Portion geändert und danach archiviert, während eine fremde
+  /// Seite [theirs] als Version 2 schreibt. Liefert die nach der abgelehnten
+  /// Basis gesendeten Mutationen, nachdem der Server den gesendeten Stand als
+  /// Version 3 bestätigt hat.
+  Future<List<Map<String, dynamic>>> mergeAfterEditAndArchive(
+    String foodId,
+    Map<String, dynamic> theirs,
+  ) async {
+    pullBatches = [batch(1, snapshot(foodId, 'Skyr', 1))];
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 9));
+    await nutrition.saveSavedFood(
+      SavedFood(
+        name: 'Skyr',
+        category: SavedFoodCategory.dairyEggs,
+        per100Grams: const NutritionTotals(
+          kilocalories: 63,
+          proteinGrams: 11,
+          carbohydrateGrams: 4,
+          fatGrams: 0.2,
+        ),
+        portions: const [SavedFoodPortion(label: 'Löffel', grams: 15)],
+        barcodes: const [_barcode],
+      ),
+      id: foodId,
+    );
+    await nutrition.archiveSavedFood(foodId);
+    expect(await store.readOutbox(), hasLength(2));
+    pullBatches = [...pullBatches, batch(2, theirs)];
+    rejection = {'title': 'Stale', 'status': 409, 'code': 'stale_base_version'};
+    rejectOnce = true;
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 10));
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 11));
+    expect(mutations.first['payload'], containsPair('baseVersion', 1));
+    final saved = mutations.indexed
+        .skip(1)
+        .where((entry) => entry.$2['operation'] == 'saveSavedFood');
+    if (saved.isNotEmpty) {
+      pullBatches = [
+        ...pullBatches,
+        batch(3, {
+          ...snapshot(foodId, theirs['name'] as String, 3),
+          'portions': [
+            {'label': 'Löffel', 'grams': 15.0},
+          ],
+        }, origin: mutationIds[saved.first.$1]),
+      ];
+    }
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 12));
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 13));
+    expect(await sync.readConflicts(), isEmpty);
+    return mutations.skip(1).toList();
+  }
+
+  test('fremde Änderung gegen Ändern und Archivieren sendet beides', () async {
+    final foodId = _id(0x777);
+
+    final sent = await mergeAfterEditAndArchive(
+      foodId,
+      snapshot(foodId, 'Skyr Vanille', 2),
+    );
+
+    expect(
+      [for (final mutation in sent) mutation['operation']],
+      ['saveSavedFood', 'archiveSavedFood'],
+      reason: 'Die Portion muss vor dem Archivieren beim Server ankommen.',
+    );
+    expect(
+      sent.first['payload'],
+      allOf(
+        containsPair('name', 'Skyr Vanille'),
+        containsPair('baseVersion', 2),
+        containsPair('portions', [
+          {'label': 'Löffel', 'grams': 15.0},
+        ]),
+      ),
+    );
+    expect(sent.last['payload'], {'savedFoodId': foodId, 'baseVersion': 3});
+  });
+
+  test(
+    'fremdes Archivieren gegen Ändern und Archivieren sendet beides',
+    () async {
+      final foodId = _id(0x778);
+
+      final sent = await mergeAfterEditAndArchive(
+        foodId,
+        snapshot(foodId, 'Skyr', 2, status: 'Archived'),
+      );
+
+      expect(
+        [for (final mutation in sent) mutation['operation']],
+        ['saveSavedFood', 'archiveSavedFood'],
+        reason:
+            'Die Portion darf beim schon archivierten nicht verloren gehen.',
+      );
+      expect(sent.first['payload'], containsPair('baseVersion', 2));
+      expect(sent.last['payload'], {'savedFoodId': foodId, 'baseVersion': 3});
+    },
+  );
 
   test('eine unbekannte Kategorie verlangt ein Update', () async {
     pullBatches = [

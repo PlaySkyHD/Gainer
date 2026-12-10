@@ -481,7 +481,7 @@ extension LocalConflictRecovery on LocalSyncStore {
             : rows.first.createdAtUtc,
         baseVersion: serverVersion ?? 0,
       ),
-      mutations: _replacementMutations(
+      mutations: replacementMutations(
         aggregateType,
         operation,
         workingCopy,
@@ -687,7 +687,7 @@ const trainingRestSettingsAggregateType = 'training-rest-settings';
 /// Lokaler Typ gespeicherter Lebensmittel (Server: `SavedFood`). Erzwingbar:
 /// Der Mutationsbody ist die Arbeitskopie; der Status darin wählt Speichern
 /// oder Archivieren. Ein archiviertes mit wartenden Änderungen geht beim
-/// Erzwingen als zwei Einträge hinaus (siehe [_replacementMutations]).
+/// Erzwingen als zwei Einträge hinaus (siehe [replacementMutations]).
 const savedFoodAggregateType = 'saved-food';
 
 /// Aggregattypen, deren Mutationsnutzlast der Arbeitskopie entspricht. Bei
@@ -758,13 +758,14 @@ class ConflictResourceInfo {
 Object? _operationOf(LocalOutboxData row) =>
     (jsonDecode(row.payloadJson) as Map<String, dynamic>)['operation'];
 
-/// Ersatzeinträge für einen erzwungenen oder selbst geheilten Stand: in der
-/// Regel einer mit der Arbeitskopie. Archivieren sendet bei gespeicherten
+/// Ersatzeinträge für einen erzwungenen, selbst geheilten oder mit einer
+/// fremden Änderung zusammengeführten Stand: in der Regel einer mit der
+/// Arbeitskopie. Archivieren sendet bei gespeicherten
 /// Lebensmitteln nur ID und Basis. Ist eines archiviert und wartete davor
 /// ein Anlegen oder Speichern, gehen deshalb zwei Einträge hinaus: erst der
 /// Stand als aktiv, dann das Archivieren. Sonst gingen die Änderungen
 /// verloren, und ein nie gesendetes käme nie beim Server an.
-List<(LocalMutationOperation, Object?)> _replacementMutations(
+List<(LocalMutationOperation, Object?)> replacementMutations(
   String aggregateType,
   LocalMutationOperation operation,
   Object? workingCopy,
