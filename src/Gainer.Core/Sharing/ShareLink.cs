@@ -244,15 +244,17 @@ public static class ShareLinkRules
 
     /// <summary>
     /// The last day of a week or month link; null for workouts and days. A period is completed once this day lies
-    /// before today.
+    /// before today. A period reaching past <see cref="DateOnly.MaxValue" /> ends there, so it is never completed.
     /// </summary>
     public static DateOnly? PeriodEnd(ShareLinkTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
+        DateOnly last = DateOnly.MaxValue;
         return target switch
         {
-            { Kind: ShareLinkKind.Week, LocalDate: { } monday } => monday.AddDays(6),
-            { Kind: ShareLinkKind.Month, LocalDate: { } first } => first.AddMonths(1).AddDays(-1),
+            { Kind: ShareLinkKind.Week, LocalDate: { } monday } => monday > last.AddDays(-6) ? last : monday.AddDays(6),
+            { Kind: ShareLinkKind.Month, LocalDate: { } first } =>
+                first > last.AddMonths(-1) ? last : first.AddMonths(1).AddDays(-1),
             _ => null,
         };
     }

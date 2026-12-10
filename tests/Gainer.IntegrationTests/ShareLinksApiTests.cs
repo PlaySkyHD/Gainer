@@ -121,6 +121,9 @@ public sealed class ShareLinksApiTests
             ShareLinkTestHost.PeriodLink("week", monday.AddDays(1)),
             ShareLinkTestHost.PeriodLink("month", first.AddMonths(1)),
             ShareLinkTestHost.PeriodLink("month", first.AddDays(1)),
+            // Periods reaching past the last representable day are never completed.
+            ShareLinkTestHost.PeriodLink("week", new DateOnly(9999, 12, 27)),
+            ShareLinkTestHost.PeriodLink("month", new DateOnly(9999, 12, 1)),
         ];
         foreach (object request in invalid)
         {

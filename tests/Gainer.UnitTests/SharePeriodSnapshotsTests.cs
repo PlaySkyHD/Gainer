@@ -201,6 +201,10 @@ public sealed class SharePeriodSnapshotsTests
         Assert.AreEqual(new DateOnly(2026, 11, 30), ShareLinkRules.PeriodEnd(month.Target));
         Assert.AreEqual(new DateOnly(2027, 2, 28), ShareLinkRules.PeriodEnd(new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(2027, 2, 1))));
         Assert.IsNull(ShareLinkRules.PeriodEnd(new ShareLinkTarget(ShareLinkKind.Day, null, Monday)));
+        Assert.AreEqual(DateOnly.MaxValue, ShareLinkRules.PeriodEnd(new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(9999, 12, 27))));
+        Assert.AreEqual(DateOnly.MaxValue, ShareLinkRules.PeriodEnd(new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(9999, 12, 1))));
+        Assert.AreEqual(new DateOnly(9999, 12, 26), ShareLinkRules.PeriodEnd(new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(9999, 12, 20))));
+        Assert.AreEqual(new DateOnly(9999, 11, 30), ShareLinkRules.PeriodEnd(new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(9999, 11, 1))));
         Assert.AreEqual("week", ShareLinkRules.ToWire(ShareLinkKind.Week));
         Assert.IsTrue(ShareLinkRules.TryParseKind("month", out ShareLinkKind parsed));
         Assert.AreEqual(ShareLinkKind.Month, parsed);
