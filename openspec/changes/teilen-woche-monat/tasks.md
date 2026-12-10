@@ -46,7 +46,7 @@
   Prüfung: `share_link_period_sheet_test.dart`, `share_link_repository_test.dart` und die Goldens `share_link_sheet_week`/`share_link_sheet_month`.
 - [x] 5.2 „Woche als Link teilen“ in der Wochenrückschau, Teilen-Symbol im Monatskopf (nur vergangene Monate), Verdrahtung in `mobile_shell.dart`.
 
-  Prüfung: `share_link_period_entry_test.dart` (Wochenrückschau und Monatskopf, jeweils mit und ohne Teilen-Funktion) sowie die unveränderten Goldens von Kalender und Wochenrückschau.
+  Prüfung: `share_link_period_entry_test.dart` (Wochenrückschau aus Kalender und Statistik, Woche nur mit Wasser ohne Taste, Monatskopf, jeweils mit und ohne Teilen-Funktion), `calendar_month_share_real_font_test.dart` (Monatsname bleibt mit echter Schrift ganz) sowie die unveränderten Goldens von Kalender und Wochenrückschau.
 
 ## 6. Datenschutz und Abschluss
 

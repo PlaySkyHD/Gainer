@@ -142,8 +142,8 @@ Verworfen: Eigene Spalten für Wochen- und Monatsbezug. Sie hätten keinen Nutze
   - „Notizen“ fehlt.
 - Neue Fehlerart `emptyPeriod` mit eigenem Text.
 - Eingänge:
-  - Woche: Taste „Woche als Link teilen“ als letzte Gruppe der Wochenrückschau. Die Wochenrückschau zeigt nur abgeschlossene Wochen.
-  - Monat: Kompaktes Teilen-Symbol im Kopf der Monatsansicht, VoiceOver „Monat als Link teilen“. Nur sichtbar, wenn der angezeigte Monat vor dem heutigen liegt.
+  - Woche: Taste „Woche als Link teilen“ als letzte Gruppe der Wochenrückschau. Die Wochenrückschau zeigt nur abgeschlossene Wochen. Eine Woche nur mit Wasser zeigt die Taste nicht (`WeekReview.hasShareableData`), weil der Server sie als leer ablehnt.
+  - Monat: Kompaktes Teilen-Symbol im Kopf der Monatsansicht, VoiceOver „Monat als Link teilen“. Nur sichtbar, wenn der angezeigte Monat vor dem heutigen liegt. Mit dem Symbol rückt „Heute“ in eine eigene Zeile, bei Textgröße über 1,3 auch das Symbol; so hat der Monatsname nie weniger Platz als ohne Symbol.
 - Beide brauchen eine angemeldete Sitzung mit Server. `mobile_shell.dart` reicht `ShareLinkFeature` an Kalender und Trainings-Tab weiter.
 
 ## Risiken

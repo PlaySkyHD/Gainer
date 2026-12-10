@@ -101,13 +101,32 @@ Woche und Monat SHALL nur die Schalter „Eiweißquellen“ (gespeichert als Mah
 
 ### Requirement: Teilen aus Wochenrückschau und Monatsansicht
 
-Die Wochenrückschau SHALL am Ende die Taste „Woche als Link teilen“ zeigen. Der Kopf der Monatsansicht SHALL für vergangene Monate ein Teilen-Symbol (VoiceOver „Monat als Link teilen“) zeigen, für den laufenden Monat MUST es fehlen. Beide öffnen das Teilen-Sheet mit Art „Woche“ bzw. „Monat“, den Schaltern „Eiweißquellen“ und „Körpergewicht“, ohne „Notizen“. Bei 404 `share_link_period_empty` zeigt das Sheet „In diesem Zeitraum gibt es nichts zu teilen.“.
+Die Wochenrückschau SHALL am Ende die Taste „Woche als Link teilen“ zeigen; in einer Woche, die der Server als leer ablehnt (etwa nur Wasser), MUST sie fehlen. Der Kopf der Monatsansicht SHALL für vergangene Monate ein Teilen-Symbol (VoiceOver „Monat als Link teilen“) zeigen, für den laufenden Monat MUST es fehlen. Das Symbol MUST NOT den Monatsnamen mitten im Wort umbrechen lassen.
 
 #### Scenario: Laufender Monat
 - **GIVEN** der Kalender zeigt den laufenden Monat
 - **WHEN** der Nutzer den Kopf der Monatsansicht ansieht
 - **THEN** fehlt das Teilen-Symbol, und für den Vormonat ist es da
 
+#### Scenario: Monatsname bleibt ganz
+- **GIVEN** der Kalender zeigt „September 2026“ auf 320 pt Breite oder mit Textgröße 1,3
+- **WHEN** das Teilen-Symbol im Kopf steht
+- **THEN** steht „Heute“ in eigener Zeile darunter und kein Wort des Monatsnamens bricht um
+
+#### Scenario: Woche nur mit Wasser
+- **GIVEN** in der Vorwoche wurde nur Wasser erfasst
+- **WHEN** der Nutzer die Wochenrückschau bis zum Ende ansieht
+- **THEN** fehlt „Woche als Link teilen“
+
+### Requirement: Teilen-Sheet für Woche und Monat
+
+Beide Einstiege SHALL das Teilen-Sheet mit Art „Woche“ bzw. „Monat“ und den Schaltern „Eiweißquellen“ und „Körpergewicht“ öffnen, ohne „Notizen“. Bei 404 `share_link_period_empty` MUST das Sheet „In diesem Zeitraum gibt es nichts zu teilen.“ zeigen.
+
 #### Scenario: Sheet einer Woche
 - **WHEN** der Nutzer „Woche als Link teilen“ tippt
 - **THEN** zeigt das Sheet die Art „Woche“ mit dem Zeitraum, „Eiweißquellen“ ist an, „Körpergewicht“ ist aus und „Notizen“ fehlt
+
+#### Scenario: Leerer Zeitraum im Sheet
+- **GIVEN** der Server antwortet beim Anlegen mit 404 `share_link_period_empty`
+- **WHEN** das Sheet den Fehler zeigt
+- **THEN** steht dort „In diesem Zeitraum gibt es nichts zu teilen.“ ohne Taste zum Wiederholen
