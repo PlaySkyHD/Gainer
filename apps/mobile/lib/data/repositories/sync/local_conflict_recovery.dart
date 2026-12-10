@@ -655,6 +655,11 @@ const userProfileAggregateType = 'user-profile';
 /// schriebe ungenannte Werte (z. B. Standardwerte) über fremde Änderungen.
 const trainingRestSettingsAggregateType = 'training-rest-settings';
 
+/// Lokaler Typ gespeicherter Lebensmittel (Server: `SavedFood`). Erzwingbar:
+/// Der Mutationsbody ist die Arbeitskopie; der Status darin wählt Speichern
+/// oder Archivieren.
+const savedFoodAggregateType = 'saved-food';
+
 /// Aggregattypen, deren Mutationsnutzlast der Arbeitskopie entspricht. Bei
 /// Körperzielen (erwartetes aktives Ziel) und wiederverwendbaren Mahlzeiten
 /// (Archivstatus im Body) fehlt diese Gleichheit. Zielpläne
@@ -675,6 +680,7 @@ const forceableAggregateTypes = {
   _cardioSessionType,
   waterIntakeAggregateType,
   dailyActivityAggregateType,
+  savedFoodAggregateType,
 };
 
 class ConflictResourceInfo {
@@ -737,6 +743,7 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   'workout' ||
   _nutritionDayType ||
   'reusable-meal' ||
+  savedFoodAggregateType ||
   'nutrition-target-schedule' ||
   nutritionDayTemplateType ||
   _cardioSessionType ||
@@ -801,6 +808,7 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   'workout' => 'Workout',
   _nutritionDayType => 'NutritionDay',
   'reusable-meal' => 'ReusableMeal',
+  savedFoodAggregateType => 'SavedFood',
   'nutrition-target-schedule' => 'NutritionTargetSchedule',
   nutritionDayTemplateType => 'NutritionDayTemplate',
   _cardioSessionType => 'CardioSession',

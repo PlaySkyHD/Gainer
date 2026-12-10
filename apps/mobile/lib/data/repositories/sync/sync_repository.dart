@@ -1801,6 +1801,8 @@ class SyncRepository implements MobileSyncActions {
         'baseVersion': mutation.baseVersion,
         'knownServerVersion': known,
       },
+      // Z. B. das andere Lebensmittel mit demselben Barcode.
+      ...?error.conflictDetail,
     });
   }
 
@@ -2061,6 +2063,7 @@ String _resourceTypeForAggregate(String aggregateType) =>
       'workout' => 'Workout',
       'nutrition-day' => 'NutritionDay',
       'reusable-meal' => 'ReusableMeal',
+      savedFoodAggregateType => 'SavedFood',
       'nutrition-target-schedule' => 'NutritionTargetSchedule',
       'nutrition-day-template' => 'NutritionDayTemplate',
       'cardio-session' => 'CardioSession',

@@ -9,6 +9,7 @@ import '../../../domain/models/nutrition/energy_calculator.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/nutrition_averages.dart';
 import '../../../domain/models/nutrition/recent_foods.dart';
+import '../../../domain/models/nutrition/saved_food.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
@@ -20,10 +21,14 @@ import '../sync/local_conflict_recovery.dart' show dailyActivityAggregateType;
 import '../sync/local_sync_store.dart';
 import 'bls_food_catalog.dart';
 import 'nutrition_preferences.dart';
+import 'saved_food_repository.dart';
 import 'water_intake_repository.dart';
 
 export '../../../domain/models/nutrition/recent_foods.dart'
     show RecentFood, RecentPortion;
+export '../../../domain/models/nutrition/saved_food.dart';
+export 'saved_food_repository.dart'
+    show SavedFoodEntryDraft, SavedFoodRejectedException, StoredSavedFood;
 
 typedef NutritionIdFactory = String Function();
 
@@ -315,6 +320,57 @@ class NutritionRepository {
     ids: ids,
     clock: clock,
   );
+
+  /// Gespeicherte Lebensmittel (eigene und gemerkte, eigene Sync-Ressource).
+  late final SavedFoodRepository savedFoods = SavedFoodRepository(
+    store: store,
+    ids: ids,
+    clock: clock,
+    days: _allDays,
+  );
+
+  /// Beobachtet die gespeicherten Lebensmittel in Anzeige-Reihenfolge
+  /// (Kategorie, Name); archivierte nur mit [includeArchived].
+  Stream<List<StoredSavedFood>> watchSavedFoods({
+    bool includeArchived = false,
+  }) => savedFoods.watch(includeArchived: includeArchived);
+
+  /// Gespeicherte Lebensmittel, gefiltert nach Text in Name oder Marke und
+  /// Kategorie; archivierte nur mit [includeArchived].
+  Future<List<StoredSavedFood>> listSavedFoods({
+    bool includeArchived = false,
+    String? query,
+    SavedFoodCategory? category,
+  }) => savedFoods.list(
+    includeArchived: includeArchived,
+    query: query,
+    category: category,
+  );
+
+  /// Das aktive gespeicherte Lebensmittel mit [barcode], ohne Netz.
+  Future<StoredSavedFood?> findSavedFoodByBarcode(String barcode) =>
+      savedFoods.findByBarcode(barcode);
+
+  /// Legt ein gespeichertes Lebensmittel an oder ersetzt [id]; siehe
+  /// [SavedFoodRepository.save].
+  Future<String> saveSavedFood(SavedFood input, {String? id}) =>
+      savedFoods.save(input, id: id);
+
+  Future<void> archiveSavedFood(String id) => savedFoods.archive(id);
+
+  Future<void> restoreSavedFood(String id) => savedFoods.restore(id);
+
+  /// Gewohnte Menge eines gespeicherten Lebensmittels aus den eigenen
+  /// Einträgen, sonst erste Portion, sonst 100 g.
+  Future<SavedFoodAmount> defaultAmountFor(String savedFoodId) =>
+      savedFoods.defaultAmountFor(savedFoodId);
+
+  /// Snapshot und Standardmenge für einen Eintrag aus einem gespeicherten
+  /// Lebensmittel; der Eintrag verweist danach nicht auf das Lebensmittel.
+  Future<SavedFoodEntryDraft> entryDraftFromSavedFood(
+    String savedFoodId, {
+    String? scannedBarcode,
+  }) => savedFoods.entryDraftFor(savedFoodId, scannedBarcode: scannedBarcode);
 
   /// Gerätelokale Einstellungen der Ernährung (z. B. Wasser erfassen).
   late final NutritionPreferences preferences = NutritionPreferences(

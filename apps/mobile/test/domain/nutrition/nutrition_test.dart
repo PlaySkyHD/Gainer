@@ -24,6 +24,43 @@ NutritionEntry entry({
 );
 
 void main() {
+  test('names and brands allow the server lengths (200 and 160)', () {
+    NutritionEntry named(String name, String? brand) => NutritionEntry(
+      entryId: 'entry-a',
+      meal: NutritionMeal.breakfast,
+      position: 0,
+      productName: name,
+      brand: brand,
+      amountGrams: 50,
+      per100Grams: const NutritionTotals(kilocalories: 100),
+      source: null,
+    );
+    ReusableMealComponent component(String name) => ReusableMealComponent(
+      componentId: 'component-a',
+      position: 0,
+      name: name,
+      brand: null,
+      amountGrams: 50,
+      per100Grams: const NutritionTotals(kilocalories: 100),
+      source: null,
+    );
+
+    expect(named('a' * 200, 'b' * 160).productName, hasLength(200));
+    expect(component('a' * 200).name, hasLength(200));
+    expect(
+      () => named('a' * 201, null),
+      throwsA(isA<NutritionValidationException>()),
+    );
+    expect(
+      () => named('Skyr', 'b' * 161),
+      throwsA(isA<NutritionValidationException>()),
+    );
+    expect(
+      () => component('a' * 201),
+      throwsA(isA<NutritionValidationException>()),
+    );
+  });
+
   test('scales per-100g values with two decimal rounding and preserves unknown macros', () {
     final value = entry();
     expect(value.totals.kilocalories, 185.25);

@@ -786,6 +786,149 @@ void main() {
     });
   });
 
+  group('Gespeicherte Lebensmittel', () {
+    // Server-Snapshot ohne ID und Version, wie die App ihn speichert.
+    Map<String, Object?> food({
+      String name = 'Skyr',
+      num kcal = 63,
+      num protein = 11,
+      List<String> barcodes = const ['4006040000001'],
+      List<Map<String, Object?>> portions = const [
+        {'label': 'Becher', 'grams': 150},
+      ],
+      String category = 'DairyEggs',
+      String status = 'Active',
+      bool edited = false,
+    }) => {
+      'origin': 'OpenFoodFacts',
+      'sourceProvider': 'Open Food Facts',
+      'sourceCode': null,
+      'sourceRetrievedAtUtc': '2026-12-01T08:30:00Z',
+      'valuesEditedByUser': edited,
+      'name': name,
+      'brand': null,
+      'category': category,
+      'per100Grams': {
+        'kilocalories': kcal,
+        'proteinGrams': protein,
+        'carbohydrateGrams': 4,
+        'fatGrams': 0.2,
+        'saltGrams': null,
+        'fiberGrams': null,
+        'caffeineMilligrams': null,
+      },
+      'portions': portions,
+      'barcodes': barcodes,
+      'status': status,
+      'createdAtUtc': '2026-12-01T08:30:00Z',
+      'updatedAtUtc': '2026-12-01T08:30:00Z',
+    };
+
+    test('Felder und Werte je 100 g gehen je Feld zusammen', () {
+      final merged = threeWayMerge(
+        base: food(),
+        ours: food(name: 'Skyr Natur', edited: true),
+        theirs: food(protein: 12, category: 'Other', edited: true),
+        aggregateType: 'saved-food',
+      )!;
+
+      expect(merged['name'], 'Skyr Natur');
+      expect(merged['category'], 'Other');
+      expect(merged['valuesEditedByUser'], isTrue);
+      final per100 = merged['per100Grams']! as Map<String, Object?>;
+      expect(per100['proteinGrams'], 12);
+      expect(per100['kilocalories'], 63);
+    });
+
+    test('Portionen und Barcodes sind je ein Wert', () {
+      final merged = threeWayMerge(
+        base: food(),
+        ours: food(barcodes: ['4006040000001', '4006040000002']),
+        theirs: food(
+          portions: [
+            {'label': 'Becher', 'grams': 150},
+            {'label': 'Löffel', 'grams': 15},
+          ],
+        ),
+        aggregateType: 'saved-food',
+      )!;
+      expect(merged['barcodes'], ['4006040000001', '4006040000002']);
+      expect(merged['portions'], hasLength(2));
+
+      expect(
+        threeWayMerge(
+          base: food(),
+          ours: food(barcodes: ['4006040000002']),
+          theirs: food(barcodes: ['4006040000003']),
+          aggregateType: 'saved-food',
+        ),
+        isNull,
+      );
+    });
+
+    test('fremdes Archivieren gegen wartende Änderungen ist ein Konflikt', () {
+      expect(
+        threeWayMerge(
+          base: food(),
+          ours: food(kcal: 70),
+          theirs: food(status: 'Archived'),
+          aggregateType: 'saved-food',
+        ),
+        isNull,
+      );
+      // Hat die eigene Seite ebenfalls archiviert, geht nichts verloren.
+      expect(
+        threeWayMerge(
+          base: food(),
+          ours: food(status: 'Archived'),
+          theirs: food(status: 'Archived', protein: 12),
+          aggregateType: 'saved-food',
+        )?['status'],
+        'Archived',
+      );
+    });
+
+    test('ein ungültiger zusammengeführter Stand ist ein Konflikt', () {
+      // Je Seite gültig, zusammen über 105 g Makros je 100 g.
+      Map<String, Object?> macros(num protein, num carbohydrates) => {
+        ...food(),
+        'per100Grams': {
+          'kilocalories': 63,
+          'proteinGrams': protein,
+          'carbohydrateGrams': carbohydrates,
+          'fatGrams': 0,
+        },
+      };
+      expect(
+        threeWayMerge(
+          base: macros(50, 50),
+          ours: macros(55, 50),
+          theirs: macros(50, 55),
+          aggregateType: 'saved-food',
+        ),
+        isNull,
+      );
+    });
+
+    test('gleiche Änderung auf beiden Seiten entspricht dem fremden Stand', () {
+      final merged = threeWayMerge(
+        base: food(),
+        ours: food(kcal: 65, edited: true),
+        theirs: food(kcal: 65, edited: true),
+        aggregateType: 'saved-food',
+      );
+
+      expect(
+        matchesForeignState(
+          merged: merged,
+          theirs: food(kcal: 65, edited: true),
+          aggregateType: 'saved-food',
+        ),
+        isTrue,
+      );
+    });
+  });
+
   group('Uhrzeit je Eintrag', () {
     Map<String, Object?> timed(Map<String, Object?> entry, String? time) => {
       ...entry,

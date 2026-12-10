@@ -77,6 +77,29 @@ const _trainingAggregateTypes = [
 /// werden (höchstens eine je Nutzer, z. B. der Trainingsrhythmus).
 const _recreatableAggregateTypes = {'training-schedule'};
 
+/// Weder geclaimt noch gesendet, ohne Versuch und ohne Fehler.
+bool _neverClaimed(LocalOutboxData row) =>
+    row.status == LocalMutationStatus.pending.name &&
+    row.sentAtUtc == null &&
+    row.attemptCount == 0 &&
+    row.nextAttemptAtUtc == null &&
+    row.lastErrorCode == null;
+
+/// Archiviert: Pläne und Übungen über `isArchived`, gespeicherte Lebensmittel
+/// über `status`.
+bool _archives(Object? body) =>
+    body is Map && (body['isArchived'] == true || body['status'] == 'Archived');
+
+/// Archivieren über `status` sendet nur ID und Basis: Wartende Änderungen
+/// eines gespeicherten Lebensmittels gingen darin verloren.
+bool _archivesOverWaitingEdits(Object? body, LocalOutboxData waiting) =>
+    body is Map &&
+    body['status'] == 'Archived' &&
+    switch ((jsonDecode(waiting.payloadJson) as Map<String, dynamic>)['body']) {
+      final Map<String, dynamic> queued => queued['status'] != 'Archived',
+      _ => true,
+    };
+
 const _nutritionDayAggregateType = 'nutrition-day';
 
 const _trainingResourceTypes = [
@@ -646,9 +669,10 @@ class LocalSyncStore {
   ///
   /// | wartend | neu    | Ergebnis                                  |
   /// |---------|--------|-------------------------------------------|
-  /// | create  | update | create mit neuem Body                     |
+  /// | create  | update | create mit neuem Body (nicht: Archivieren) |
   /// | create  | delete | beide entfallen, Ressource wird entfernt  |
-  /// | update  | update | update mit neuem Body                     |
+  /// | update  | update | update mit neuem Body (nicht: Archivieren |
+  /// |         |        | über `status` nach wartenden Änderungen)  |
   /// | update  | delete | delete mit Basisversion des Wartenden     |
   /// | delete  | update | update mit Basisversion des Wartenden,    |
   /// |         |        | nur für [_recreatableAggregateTypes]      |
@@ -674,14 +698,7 @@ class LocalSyncStore {
               ..orderBy([(t) => OrderingTerm.desc(t.sequence)])
               ..limit(1))
             .getSingleOrNull();
-    if (tail == null ||
-        tail.status != LocalMutationStatus.pending.name ||
-        tail.sentAtUtc != null ||
-        tail.attemptCount != 0 ||
-        tail.nextAttemptAtUtc != null ||
-        tail.lastErrorCode != null) {
-      return null;
-    }
+    if (tail == null || !_neverClaimed(tail)) return null;
     final waiting =
         (jsonDecode(tail.payloadJson) as Map<String, dynamic>)['operation'];
     if (waiting == LocalMutationOperation.create.name) {
@@ -689,10 +706,11 @@ class LocalSyncStore {
         return _CoalescingTail(tail, LocalMutationOperation.create, true);
       }
       // Archivieren steckt nicht in der Anlegen-Nutzlast und ginge verloren.
-      if (body is Map && body['isArchived'] == true) return null;
+      if (_archives(body)) return null;
       return _CoalescingTail(tail, LocalMutationOperation.create, false);
     }
     if (waiting == LocalMutationOperation.update.name) {
+      if (_archivesOverWaitingEdits(body, tail)) return null;
       return _CoalescingTail(tail, operation, false);
     }
     // Eine ungesendete Löschung, nach der der Nutzer neu speichert, ersetzt

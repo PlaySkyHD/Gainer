@@ -1,11 +1,16 @@
+import '../../../domain/models/nutrition/nutrition.dart'
+    show NutritionValidationException;
+import '../../../domain/models/nutrition/saved_food.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/unknown_wire_value_exception.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../models/local/local_mutation.dart';
 import 'local_conflict_recovery.dart'
     show
         dailyActivityAggregateType,
+        savedFoodAggregateType,
         trainingRestSettingsAggregateType,
         userProfileAggregateType,
         waterIntakeAggregateType;
@@ -39,6 +44,7 @@ class SyncPayloadCodec {
         'Workout' => _workoutType,
         'NutritionDay' => _nutritionDayType,
         'ReusableMeal' => _reusableMealType,
+        'SavedFood' => savedFoodAggregateType,
         'NutritionTargetSchedule' => _nutritionTargetScheduleType,
         'NutritionDayTemplate' => _nutritionDayTemplateType,
         'CardioSession' => _cardioSessionType,
@@ -72,6 +78,10 @@ class SyncPayloadCodec {
         return _nutritionDayOperation(mutation);
       case _reusableMealType:
         return _reusableMealOperation(body);
+      case savedFoodAggregateType:
+        return body['status'] == 'Archived'
+            ? 'archiveSavedFood'
+            : 'saveSavedFood';
       case _nutritionTargetScheduleType:
         return 'saveNutritionTargetSchedule';
       case _nutritionDayTemplateType:
@@ -171,6 +181,8 @@ class SyncPayloadCodec {
         return _nutritionDayPayload(mutation, body, baseVersion);
       case _reusableMealType:
         return _reusableMealPayload(mutation, body, baseVersion);
+      case savedFoodAggregateType:
+        return _savedFoodPayload(mutation, body, baseVersion);
       case _nutritionTargetScheduleType:
         return _nutritionTargetSchedulePayload(mutation, body, baseVersion);
       case _nutritionDayTemplateType:
@@ -655,6 +667,38 @@ class SyncPayloadCodec {
     };
   }
 
+  /// Die Arbeitskopie ohne Status und Zeitstempel; Archivieren sendet nur ID
+  /// und Basis. Werte je 100 g bleiben verschachtelt wie im Snapshot.
+  static Object? _savedFoodPayload(
+    LocalMutation mutation,
+    Map<String, dynamic> body,
+    int baseVersion,
+  ) {
+    final id = mutation.aggregateId;
+    if (body['status'] == 'Archived') {
+      return {'savedFoodId': id, 'baseVersion': baseVersion};
+    }
+    return {
+      'savedFoodId': id,
+      'baseVersion': baseVersion,
+      for (final key in _savedFoodFields) key: body[key],
+    };
+  }
+
+  static const _savedFoodFields = [
+    'origin',
+    'sourceProvider',
+    'sourceCode',
+    'sourceRetrievedAtUtc',
+    'valuesEditedByUser',
+    'name',
+    'brand',
+    'category',
+    'per100Grams',
+    'portions',
+    'barcodes',
+  ];
+
   static Object? _nutritionTargetSchedulePayload(
     LocalMutation mutation,
     Map<String, dynamic> body,
@@ -725,11 +769,21 @@ class SyncPayloadCodec {
     return source.cast<Map<String, dynamic>>().map(map).toList(growable: false);
   }
 
-  /// Prüft einen normalisierten Trainings-Snapshot gegen das lokale Modell.
-  /// Ein unlesbarer Snapshot (z. B. unbekannter Übungstyp) bricht den Pull ab,
+  /// Prüft einen normalisierten Trainings-Snapshot oder ein gespeichertes
+  /// Lebensmittel gegen das lokale Modell. Ein unlesbarer Snapshot (z. B.
+  /// unbekannter Übungstyp oder unbekannte Kategorie) bricht den Pull ab,
   /// damit der Cursor nicht über ihn hinweg vorrückt.
   static void verifyTrainingSnapshot(String resourceType, Object? snapshot) {
     switch (resourceType) {
+      case 'SavedFood':
+        try {
+          SavedFood.fromJson(_mapValue(snapshot));
+        } on NutritionValidationException catch (error) {
+          // Nur die Feldnamen: Die Werte sind Daten des Nutzers.
+          throw UnknownWireValueException(
+            'Unreadable saved food: ${error.fields.keys.join(', ')}.',
+          );
+        }
       case 'Workout':
         Workout.fromJson(_mapValue(snapshot));
       case 'TrainingPlan':
@@ -774,6 +828,7 @@ class SyncPayloadCodec {
       'goalId',
       'nutritionDayId',
       'reusableMealId',
+      'savedFoodId',
       'nutritionTargetScheduleId',
       'waterIntakeDayId',
       'dailyActivityDayId',
