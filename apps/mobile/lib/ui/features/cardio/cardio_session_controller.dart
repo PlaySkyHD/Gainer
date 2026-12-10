@@ -1619,9 +1619,8 @@ class CardioSessionController extends ChangeNotifier {
 
   /// Die aktuelle ID der Vorlage: Lief die Übernahme der Gerätevorlagen
   /// (#837) nach dem Öffnen des Start-Sheets, trägt sie eine neue ID.
-  String? _currentTemplateId(String? id) => id == null
-      ? null
-      : repository.preferences.templates.templateById(id)?.id ?? id;
+  String? _currentTemplateId(String? id) =>
+      id == null ? null : repository.preferences.templates.currentId(id);
 
   /// Merkt Vorlage bzw. Zielbereich und Aufwärmzeit für den nächsten Start.
   /// Eine freie Einheit löscht die gemerkte Vorlage, eine Vorlage lässt den

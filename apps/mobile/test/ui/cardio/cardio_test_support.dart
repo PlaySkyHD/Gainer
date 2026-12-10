@@ -437,9 +437,12 @@ class CardioHarness {
     bool personalData = false,
     WatchPlatform? watch,
     UnitEnergyPersonSource? energyPeople,
+    LocalSyncStore Function(LocalDatabase database)? storeFor,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
-    final store = LocalSyncStore(database: database, accountId: accountId);
+    final store =
+        storeFor?.call(database) ??
+        LocalSyncStore(database: database, accountId: accountId);
     final clock = _Clock(now ?? DateTime.utc(2026, 10, 18, 10));
     var id = 100;
     final personal = personalData

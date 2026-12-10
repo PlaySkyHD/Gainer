@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
+import 'package:gainer_mobile/data/repositories/cardio/cardio_template_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
@@ -85,6 +87,51 @@ void main() {
       await controller.start(template: legacy);
       await pumpEventQueue();
 
+      expect((await preferences.read()).lastTemplateId, adopted);
+    },
+  );
+
+  test(
+    'eine während der Übernahme gewählte Vorlage wird mit neuer ID gemerkt',
+    () async {
+      late _HookedStore store;
+      final hooked = await CardioHarness.create(
+        now: t0,
+        storeFor: (database) =>
+            store = _HookedStore(database: database, accountId: accountId),
+      );
+      addTearDown(hooked.dispose);
+      final preferences = hooked.repository.preferences;
+      await seedCardioPreferences(
+        preferences,
+        const CardioPreferenceValues(maxHeartRate: 190),
+      );
+      const legacy = CardioTemplate(
+        id: 'tpl-1',
+        name: 'Schwelle',
+        phases: [
+          CardioTemplatePhase(
+            name: 'Block',
+            durationSeconds: 600,
+            target: CardioZoneTarget(4),
+          ),
+        ],
+      );
+      await seedLegacyCardioTemplates(preferences, [legacy]);
+      await preferences.templates.load();
+      // „Starten“ fällt in die Übernahme: Das Merken wartet hinter dem
+      // Abschluss der Übernahme und läuft, bevor die Liste neu geladen ist.
+      store.beforeBatch = (values) async {
+        if (!values.containsKey(cardioTemplatesMigratedKey)) return;
+        store.beforeBatch = null;
+        await hooked.controller.start(template: legacy);
+      };
+
+      await preferences.templates.migrateDeviceTemplates();
+      await pumpEventQueue();
+
+      final adopted = preferences.templates.own.value.single.id;
+      expect(adopted, isNot('tpl-1'));
       expect((await preferences.read()).lastTemplateId, adopted);
     },
   );
@@ -292,4 +339,17 @@ void main() {
     expect((await templates.load()).map((t) => t.id), ['ok']);
     expect(templates.allTemplates, hasLength(3));
   });
+}
+
+/// Ruft vor jedem Metadaten-Batch [beforeBatch] auf.
+class _HookedStore extends LocalSyncStore {
+  _HookedStore({required super.database, required super.accountId});
+
+  Future<void> Function(Map<String, Object?> values)? beforeBatch;
+
+  @override
+  Future<void> writeSyncMetadataBatch(Map<String, Object?> values) async {
+    await beforeBatch?.call(values);
+    return super.writeSyncMetadataBatch(values);
+  }
 }

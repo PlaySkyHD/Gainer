@@ -102,6 +102,11 @@ class CardioTemplateRepository {
   /// Neue Vorlagen-ID (UUID v4).
   String newId() => ids();
 
+  /// Die aktuelle ID zu [id]: Nach der Übernahme der Gerätevorlagen trägt
+  /// eine alte Geräte-ID die neue, auch bevor die Liste neu geladen ist.
+  /// Andere IDs bleiben unverändert.
+  String currentId(String id) => _resolve(id);
+
   CardioTemplate? templateById(String? id) {
     if (id == null) return null;
     final current = _resolve(id);
