@@ -87,6 +87,7 @@ public static class GainerConnectorExtensions
             .WithTools<GainerScheduleWriteTools>(ToolJson)
             .WithTools<GainerTrainingRestWriteTools>(ToolJson)
             .WithTools<GainerWorkoutWriteTools>(ToolJson)
+            .WithTools<GainerCardioWriteTools>(ToolJson)
             .WithTools<GainerExerciseWriteTools>(ToolJson)
             .WithTools<GainerMemoryTools>(ToolJson)
             .WithTools<GainerFeedbackTools>(ToolJson)
