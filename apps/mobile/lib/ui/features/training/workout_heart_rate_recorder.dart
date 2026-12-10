@@ -122,14 +122,16 @@ class WorkoutHeartRateRecorder {
     await _discard();
   }
 
-  /// Hält die Abfrage an und sichert den Entwurf (Abmelden, Kontowechsel).
-  /// Die eigene Überwachung läuft weiter; beim nächsten [load] liest der
-  /// Recorder ab dem gesicherten Cursor weiter.
+  /// Hält die Abfrage an, sichert den Entwurf und beendet die eigene
+  /// Überwachung (Abmelden, Kontowechsel), wie die Cardio-Einheit. Beim
+  /// nächsten [load] desselben Kontos startet sie neu; Werte dazwischen fehlen.
   Future<void> close() async {
     if (_ended) return;
     _ended = true;
     _stopListening();
+    final draft = _draft;
     await _persist(force: true);
+    if (draft?.monitorSessionId == workoutId) await _stopOwn();
   }
 
   void _stopListening() {
@@ -158,12 +160,7 @@ class WorkoutHeartRateRecorder {
     }
     _draft = draft;
     _dirty = true;
-    try {
-      await _persist(force: true);
-    } on Object {
-      // Der Entwurf läuft im Speicher weiter; ein späteres Speichern holt ihn nach.
-      _dirty = true;
-    }
+    await _persist(force: true);
   }
 
   /// Einschalten im laufenden Training: Aufgezeichnet wird ab jetzt. Ohne
@@ -284,6 +281,9 @@ class WorkoutHeartRateRecorder {
     }
   }
 
+  /// Sichert den Entwurf, ohne [force] höchstens alle [persistInterval].
+  /// Wirft nie: Ein Schreibfehler lässt den Entwurf für den nächsten Versuch
+  /// offen.
   Future<void> _persist({bool force = false}) async {
     final draft = _draft;
     if (draft == null || !(force || _dirty)) return;
@@ -294,7 +294,12 @@ class WorkoutHeartRateRecorder {
     }
     _lastPersistAt = now;
     _dirty = false;
-    await drafts.write(draft);
+    try {
+      await drafts.write(draft);
+    } on Object {
+      // Der Entwurf läuft im Speicher weiter; ein späteres Speichern holt ihn nach.
+      _dirty = true;
+    }
   }
 
   /// Aus: Entwurf weg. An: neuer Entwurf ab jetzt, Intervalle davor bleiben 0.

@@ -34,6 +34,11 @@ Ein aktives Training SHALL im Kopf neben der Laufzeit den aktuellen Puls zeigen,
 - **WHEN** der Nutzer das Training verwirft
 - **THEN** speichert die App keine Pulsreihe und beendet die Aufzeichnung
 
+#### Scenario: Abmelden während eines Trainings
+- **GIVEN** die App zeichnet in einem aktiven Training den Puls mit eigener Überwachung auf
+- **WHEN** der Nutzer sich abmeldet oder das Konto wechselt
+- **THEN** sichert die App den Entwurf des Kontos und beendet die Überwachung; meldet sich dasselbe Konto wieder an, zeichnet sie weiter auf, und die Werte dazwischen fehlen
+
 #### Scenario: Gleichzeitige Cardio-Einheit
 - **GIVEN** eine Cardio-Einheit misst mit dem Gurt den Puls, und der Nutzer startet ein Krafttraining
 - **WHEN** beide laufen

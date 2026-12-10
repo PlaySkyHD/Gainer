@@ -435,8 +435,8 @@ void main() {
     },
   );
 
-  test('nach einem Neustart liest der Recorder ab dem gesicherten Cursor '
-      'weiter', () async {
+  test('Abmelden sichert den Entwurf und beendet die eigene Überwachung; '
+      'nach dem Anmelden geht es weiter', () async {
     final first = recorderFor(workout);
     await first.load();
     monitor
@@ -445,15 +445,32 @@ void main() {
     harness.now = at(8);
     await first.poll();
     await first.close();
+    expect(monitor.stopped, [workout.workoutId]);
 
     final second = recorderFor(workout);
     await second.load();
-    expect(monitor.started, hasLength(1));
+    expect(monitor.started, hasLength(2));
     monitor.emit(at(11), 120);
     harness.now = at(15);
     final finished = await finish(second);
 
     expect(finished.heartRate!.heartRateBpm, [100, 110, 120]);
+  });
+
+  test('scheitert das Speichern beim Abmelden, endet die Überwachung '
+      'trotzdem', () async {
+    final failing = _FailingDrafts(harness.store);
+    drafts = failing;
+    final recorder = recorderFor(workout);
+    await recorder.load();
+    monitor.emit(at(1), 100);
+    harness.now = at(8);
+    await recorder.poll();
+    failing.failingWrites = 1;
+
+    await recorder.close();
+
+    expect(monitor.stopped, [workout.workoutId]);
   });
 
   test('ein Entwurf eines anderen Trainings wird verworfen', () async {

@@ -307,19 +307,6 @@ class RunnerTests: XCTestCase {
       identifier,
       "gainer.cardio.v1.6098a79ba0ef6bfc2bfbb31ecabfdeadf0e0bf06f8a5615ab7ed6bdf8d69c2ab"
     )
-    XCTAssertTrue(NativeHealthKit.isCardioSyncIdentifier(identifier))
-    XCTAssertFalse(
-      NativeHealthKit.isCardioSyncIdentifier(
-        try XCTUnwrap(
-          NativeHealthKit.stableWorkoutSyncIdentifier(
-            accountId: "a1111111-1111-4111-8111-111111111111",
-            workoutId: "b2222222-2222-4222-8222-222222222222"
-          )
-        )
-      ),
-      "Krafttraining hat keine getaggten Proben"
-    )
-    XCTAssertFalse(NativeHealthKit.isCardioSyncIdentifier("gainer.cardio.v1.abc"))
 
     XCTAssertTrue(NativeHealthKit.isUntaggedCardioSample(metadata: nil))
     XCTAssertTrue(NativeHealthKit.isUntaggedCardioSample(metadata: [HKMetadataKeySyncVersion: NSNumber(value: 1)]))

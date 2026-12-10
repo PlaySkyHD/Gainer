@@ -280,11 +280,6 @@ final class NativeHealthKit {
     return false
   }
 
-  /// Kennung einer exportierten Cardio-Einheit; nur deren Proben tragen Gainers eigenen Schlüssel.
-  static func isCardioSyncIdentifier(_ identifier: String) -> Bool {
-    identifier.hasPrefix("gainer.cardio.v1.") && validExportSyncIdentifier(identifier)
-  }
-
   /// Probentypen, die Gainer einem exportierten Cardio-Workout zuordnet.
   private static func associatedSampleTypes() -> [HKQuantityType] {
     let identifiers: [HKQuantityTypeIdentifier] = [

@@ -52,6 +52,7 @@ Eine reine Domänenfunktion (`stampSetCompletionTimes`) stempelt beim Übergang 
 - Wird ein beendetes Training fortgesetzt, setzt der Recorder seine Buckets aus der gespeicherten Reihe fort; die Lücke bis zur Wiederaufnahme bleibt 0.
 - Verschwindet das aktive Training (Verwerfen, Sync), endet der Recorder und löscht den Entwurf; ein Entwurf ohne aktives Training wird beim Laden verworfen.
 - Schalter aus während des Trainings: Recorder endet, Entwurf weg. Schalter an: neuer Entwurf, Intervalle vor dem Einschalten bleiben 0.
+- Abmelden oder Kontowechsel: Der Recorder sichert den Entwurf und beendet seine eigene Überwachung wie `CardioSessionController.close`, damit sie nicht unter einem anderen Konto weiterläuft. Meldet sich dasselbe Konto wieder an, startet er sie neu; die Werte dazwischen fehlen. Ein Schreibfehler beim Sichern hält die Aufzeichnung nicht an, der Entwurf bleibt für den nächsten Versuch offen.
 - Der Schalter liegt in `CardioPreferences` unter eigenem Metadaten-Schlüssel statt in `CardioPreferenceValues`, damit dessen Konstruktor nicht weiter wächst (Sonar S107); ein fehlender oder unlesbarer Wert gilt als an.
 - Ändert der Nutzer den Start eines laufenden Trainings, verschiebt der Entwurf die Reihe beim Beenden um ganze Intervalle (vorn kürzen oder mit 0 auffüllen), damit Index 0 wieder am gespeicherten Start liegt.
 - Bei einem beendeten Training verschiebt `setStartedAt` die gespeicherte Reihe auf dieselbe Weise (`WorkoutHeartRate.withStartMovedBy`); bleibt kein Wert mit Signal, entfällt die Reihe.
