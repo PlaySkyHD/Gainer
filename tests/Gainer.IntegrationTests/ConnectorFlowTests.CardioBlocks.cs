@@ -292,6 +292,10 @@ public sealed partial class ConnectorFlowTests
             ["workoutId"] = foreignWorkout,
             ["cardioBlocks"] = Json(new[] { new { cardioBlockId = crossTrainerBlock, completed = true } }),
         });
+        // A rowing session logged afterwards for the same day completes the open block, as in the app.
+        (await WriteAsync(mcp, LogCardioTool, Log(Today.AddDays(-1), "20:00", CardioActivityTypes.Rowing, 10, null))).Dispose();
+        Assert.AreEqual("cardioSession", await CardioDoneByAsync(mcp, logged, 1));
+
         await using AppDbContext others = PostgreSqlTestFixture.CreateContext(connectionString, other);
         Assert.AreEqual(1, (await others.Workouts.SingleAsync(item => item.Id == foreignWorkout, TestContext.CancellationToken)).Version);
         Assert.IsFalse((await others.WorkoutCardioBlocks.SingleAsync(TestContext.CancellationToken)).Completed);

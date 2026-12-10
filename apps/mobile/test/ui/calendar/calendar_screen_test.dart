@@ -465,6 +465,24 @@ void main() {
     expect(areas, isEmpty);
   });
 
+  testWidgets('a logged cardio session shows its stored average heart rate', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(
+      () => harness.cardioOn(_oct(14), loggedAverageBpm: 140),
+    );
+    await pumpCalendar(tester, harness);
+
+    await tapDay(tester, _oct(14));
+
+    expect(find.text('32:00 min · Ø 140 bpm'), findsOneWidget);
+  });
+
   testWidgets('a past day shows body fat and the derived lean mass', (
     tester,
   ) async {

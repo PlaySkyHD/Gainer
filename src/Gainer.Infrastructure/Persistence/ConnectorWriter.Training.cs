@@ -73,6 +73,28 @@ public sealed partial class ConnectorWriter
             _ = await Workouts().DeleteAsync(DeleteWorkoutMutation.Create(Metadata(), workoutId, baseVersion), cancellationToken);
         }
 
+        public async Task<CardioSessionSnapshot> CreateCardioSessionAsync(
+            CardioSessionValues session,
+            CancellationToken cancellationToken)
+        {
+            // Invalid values fail before the overlap check, so the caller learns about them first.
+            CardioSessionValues normalized = CardioSessionValidation.Normalize(session);
+            DateTime start = normalized.StartedAtUtc;
+            DateTime end = normalized.EndedAtUtc;
+            List<CardioSession> touching = await Context.CardioSessions.AsNoTracking()
+                .Where(item => item.StartedAtUtc < end && item.EndedAtUtc > start)
+                .OrderBy(item => item.StartedAtUtc)
+                .ThenBy(item => item.Id)
+                .ToListAsync(cancellationToken);
+            CardioSession? overlapping = touching.Find(item =>
+                CardioSessionOverlap.IsSameActivity(item.StartedAtUtc, item.EndedAtUtc, start, end));
+            if (overlapping is not null)
+            {
+                throw new CardioSessionOverlapException(TrainingSnapshots.Cardio(overlapping));
+            }
+            return await Cardio().SaveAsync(SaveCardioSessionMutation.Create(Metadata(), 0, normalized), cancellationToken);
+        }
+
         public Task<CardioSessionSnapshot> UpdateCardioSessionAsync(
             long baseVersion,
             CardioSessionValues session,

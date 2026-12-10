@@ -1,3 +1,4 @@
+using Gainer.Core.Insights;
 using Gainer.Core.Integrations;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
@@ -96,9 +97,10 @@ public sealed class StravaExportProcessor(
         if (connection.CardioExportSinceUtc is { } cardioSince)
         {
             // Imported sessions reach Strava from the recording watch or app; uploading them again would duplicate them.
+            // Sessions logged afterwards are sent only on request: the activity may already be on Strava.
             Guid[] ids = await context.CardioSessions
                 .Where(item => item.EndedAtUtc >= cardioSince && item.UpdatedAtUtc <= settledBefore)
-                .Where(item => item.Source != CardioSessionSources.HealthKit)
+                .Where(item => item.Source != CardioSessionSources.HealthKit && item.Source != CardioSessionSources.Manual)
                 .Where(item => !context.StravaExports.Any(export =>
                     export.Kind == StravaExportKind.Cardio && export.ResourceId == item.Id && export.AthleteId == athleteId))
                 .OrderBy(item => item.EndedAtUtc)
@@ -167,6 +169,13 @@ public sealed class StravaExportProcessor(
             }
             StravaUploadState state = await strava.GetUploadAsync(accessToken, uploadId, cancellationToken);
             await ApplyAsync(export, state, accessToken, cancellationToken);
+            return;
+        }
+
+        if (await ManualCardioAsync(export, cancellationToken) is { } manual)
+        {
+            // Without a series there is no file; Strava creates the activity at once, without processing.
+            Complete(export, await strava.CreateActivityAsync(accessToken, manual, cancellationToken));
             return;
         }
 
@@ -249,6 +258,16 @@ public sealed class StravaExportProcessor(
             .Select(item => item.ActivityType)
             .SingleOrDefaultAsync(cancellationToken);
         return activityType is null ? null : StravaActivityContent.CardioSportType(activityType);
+    }
+
+    /// <summary>The manual activity of a cardio session logged afterwards (#834); null for every other entry.</summary>
+    private async Task<StravaManualActivity?> ManualCardioAsync(StravaExport export, CancellationToken cancellationToken)
+    {
+        if (export.Kind != StravaExportKind.Cardio) return null;
+        CardioSession? session = await context.CardioSessions.AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.Id == export.ResourceId && item.Source == CardioSessionSources.Manual, cancellationToken);
+        return session is null ? null : StravaActivityContent.ForManualCardio(session, LocalDays.Default);
     }
 
     private async Task<StravaUpload?> BuildAsync(StravaExport export, CancellationToken cancellationToken)

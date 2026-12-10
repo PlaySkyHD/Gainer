@@ -903,6 +903,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_cardio_sessions_recovery",
                     "(\"RecoveryStartBpm\" IS NULL AND \"RecoveryEndBpm\" IS NULL) OR (\"RecoveryStartBpm\" BETWEEN 25 AND 250 AND \"RecoveryEndBpm\" BETWEEN 25 AND 250)");
+                table.HasCheckConstraint(
+                    "CK_cardio_sessions_average_heart_rate",
+                    "\"AverageHeartRateBpm\" IS NULL OR \"AverageHeartRateBpm\" BETWEEN 25 AND 250");
                 AddEnergyChecks(table, "cardio_sessions");
             });
             session.HasKey(item => item.Id);

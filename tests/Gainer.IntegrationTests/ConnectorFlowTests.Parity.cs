@@ -29,7 +29,7 @@ public sealed partial class ConnectorFlowTests
             "log_food", "update_nutrition_entry", "delete_nutrition_entry", "set_day_kind", "apply_day_template"),
         [ResourceKind.ReusableMeal] = Parity.WriteTools("save_saved_meal", "archive_saved_meal"),
         [ResourceKind.NutritionTargetSchedule] = Parity.WriteTools("set_nutrition_targets", "apply_calculated_nutrition_targets"),
-        [ResourceKind.CardioSession] = Parity.WriteTools("update_cardio_session", "delete_cardio_session"),
+        [ResourceKind.CardioSession] = Parity.WriteTools("update_cardio_session", "delete_cardio_session", "log_cardio_session"),
         [ResourceKind.TrainingSchedule] = Parity.WriteTools(
             "save_training_schedule", "reschedule_workout", "shift_training_schedule", "delete_training_schedule"),
         [ResourceKind.NutritionDayTemplate] = Parity.WriteTools("save_day_template", "delete_day_template"),

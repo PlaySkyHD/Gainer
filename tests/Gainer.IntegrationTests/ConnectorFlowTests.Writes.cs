@@ -35,13 +35,13 @@ public sealed partial class ConnectorFlowTests
         "save_training_schedule", "reschedule_workout", "shift_training_schedule", "delete_training_schedule", "log_workout", "update_workout",
         "delete_workout", "save_exercise", "archive_exercise", "merge_exercises", "apply_calculated_nutrition_targets",
         "save_user_memory", "delete_user_memory", "set_training_rest_settings", "save_saved_food",
-        "archive_saved_food", "update_cardio_session", "delete_cardio_session",
+        "archive_saved_food", "update_cardio_session", "delete_cardio_session", "log_cardio_session",
     ];
 
     private static readonly string[] AppendingTools =
     [
         "log_food", "apply_day_template", "log_workout", "reorder_training_plans", "reschedule_workout",
-        "shift_training_schedule",
+        "shift_training_schedule", "log_cardio_session",
     ];
 
     private static readonly decimal[] ScaledMealGrams = [75m, 300m];

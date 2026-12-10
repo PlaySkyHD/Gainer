@@ -42,6 +42,38 @@ public sealed class CardioSessionTests
     }
 
     [TestMethod]
+    public void StoredAverageCountsOnlyWithoutSignal()
+    {
+        Assert.AreEqual(140, CardioHeartRate.AverageOr([], 140));
+        Assert.AreEqual(140, CardioHeartRate.AverageOr([0, 0], 140));
+        Assert.AreEqual(121, CardioHeartRate.AverageOr([0, 120, 122], 140), "A recorded series wins.");
+        Assert.IsNull(CardioHeartRate.AverageOr([], null));
+    }
+
+    [TestMethod]
+    public void LoggedSessionsKeepTheirSourceAndAverage()
+    {
+        CardioSessionValues normalized = CardioSessionValidation.Normalize(Valid() with
+        {
+            HeartRateBpm = [],
+            Source = CardioSessionSources.Manual,
+            SourceName = " Claude ",
+            AverageHeartRateBpm = 140,
+            EnergyKcal = 300m,
+        });
+
+        Assert.AreEqual(CardioSessionSources.Manual, normalized.Source);
+        Assert.AreEqual("Claude", normalized.SourceName);
+        Assert.AreEqual(140, normalized.AverageHeartRateBpm);
+        Assert.AreEqual(UnitEnergyMethods.Manual, normalized.EnergyMethod, "Energy without method counts as entered by hand.");
+        CardioSessionValidation.Normalize(Valid() with { AverageHeartRateBpm = 25 });
+        CardioSessionValidation.Normalize(Valid() with { AverageHeartRateBpm = 250 });
+        AssertInvalid(Valid() with { AverageHeartRateBpm = 24 }, nameof(CardioSessionValues.AverageHeartRateBpm));
+        AssertInvalid(Valid() with { AverageHeartRateBpm = 251 }, nameof(CardioSessionValues.AverageHeartRateBpm));
+        AssertInvalid(Valid() with { Source = "garmin" }, nameof(CardioSessionValues.Source));
+    }
+
+    [TestMethod]
     public void UnknownActivityAndTimeRangeAreRejected()
     {
         AssertInvalid(Valid() with { ActivityType = "Swimming" }, nameof(CardioSessionValues.ActivityType));

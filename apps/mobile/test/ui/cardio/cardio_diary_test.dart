@@ -139,6 +139,33 @@ void main() {
     expect(find.text('2 Trainings'), findsOneWidget);
   });
 
+  testWidgets('eine nachgetragene Einheit zeigt ihren gespeicherten Ø-Puls', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final start = DateTime(2026, 10, 18, 18).toUtc();
+      final end = start.add(const Duration(minutes: 30));
+      await cardio.repository.saveFinished(
+        CardioSession(
+          sessionId: cardio.repository.newSessionId(),
+          activityType: CardioActivityType.running,
+          startedAtUtc: start,
+          endedAtUtc: end,
+          heartRateBpm: const [],
+          rrIntervalsMs: const [],
+          averageHeartRateBpm: 140,
+          source: CardioSessionSource.manual,
+          sourceName: 'Claude',
+          createdAtUtc: end,
+          updatedAtUtc: end,
+        ),
+      );
+    });
+    await pumpHome(tester);
+
+    expect(find.text('Ø 140 bpm'), findsOneWidget);
+  });
+
   testWidgets('Löschen außerhalb des Tagebuchs kommt sofort an', (
     tester,
   ) async {

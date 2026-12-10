@@ -1,6 +1,4 @@
 using System.ComponentModel;
-using System.Security.Claims;
-using Gainer.Api.Security;
 using Gainer.Core.Access;
 using Gainer.Core.Feedback;
 using Gainer.Core.Security;
@@ -70,7 +68,8 @@ public sealed class GainerFeedbackTools(
             again: false,
             async () =>
             {
-                string? client = await ClientNameAsync(request.User, userId, cancellationToken);
+                string? client = await ConnectorClientNames.NameAsync(
+                    sessions, request.User, userId, FeedbackRules.MaxClientLength, cancellationToken);
                 try
                 {
                     await feedback.SubmitAsync(
@@ -91,21 +90,6 @@ public sealed class GainerFeedbackTools(
             },
             cancellationToken,
             RepeatSummary);
-    }
-
-    /// <summary>The name of the connected app from its connector session, cut to the stored length.</summary>
-    private async Task<string?> ClientNameAsync(ClaimsPrincipal? user, Guid userId, CancellationToken cancellationToken)
-    {
-        if (!Guid.TryParse(user?.FindFirstValue(GainerIdentityOptions.DeviceSessionClaimType), out Guid sessionId))
-        {
-            return null;
-        }
-
-        IReadOnlyList<ConnectorSessionSummary> connectors = await sessions.ListConnectorsAsync(userId, cancellationToken);
-        string? name = connectors.FirstOrDefault(item => item.SessionId == sessionId)?.Name;
-        return name is null || name.Length <= FeedbackRules.MaxClientLength
-            ? name
-            : name[..FeedbackRules.MaxClientLength];
     }
 
     private static (string Text, string? Area) Valid(string text, string? area)

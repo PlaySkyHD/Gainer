@@ -358,5 +358,15 @@ public sealed partial class ConnectorFlowTests
 
         public Task SetSportTypeAsync(string accessToken, long activityId, string sportType, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+
+        /// <summary>Manual activities created without a file (sessions logged afterwards).</summary>
+        public List<StravaManualActivity> Created { get; } = [];
+
+        public Task<long> CreateActivityAsync(
+            string accessToken, StravaManualActivity activity, CancellationToken cancellationToken = default)
+        {
+            Created.Add(activity);
+            return Task.FromResult(9100L + Created.Count);
+        }
     }
 }

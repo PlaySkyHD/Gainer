@@ -34,8 +34,6 @@ public sealed class GainerWorkoutWriteTools(
     private const string Recording = "The phone is recording this workout right now; it can be changed once the user " +
         "has finished it in the Gainer app.";
 
-    private static readonly string[] TimeFormats = ["H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss"];
-
     [McpServerTool(Name = "log_workout", Title = "Training eintragen", ReadOnly = false, Destructive = false,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Adds a finished strength workout of a past local day (today back to 30 days ago) with its " +
@@ -72,7 +70,7 @@ public sealed class GainerWorkoutWriteTools(
             throw new McpException("durationMinutes must be between 1 and 600.");
         }
 
-        DateTime started = StartUtc(day, startTime);
+        DateTime started = McpWrites.StartUtc(day, startTime);
         DateTime ended = started.AddMinutes(durationMinutes);
         if (ended > timeProvider.GetUtcNow().UtcDateTime)
         {
@@ -341,27 +339,6 @@ public sealed class GainerWorkoutWriteTools(
         }
 
         return result;
-    }
-
-    /// <summary>The start in UTC of a local Berlin time; a time skipped by the clock change is an error.</summary>
-    private static DateTime StartUtc(DateOnly day, string startTime)
-    {
-        if (!TimeOnly.TryParseExact(startTime?.Trim(), TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None,
-                out TimeOnly time))
-        {
-            throw new McpException("startTime must be a local time like 18:30.");
-        }
-
-        DateTime local = day.ToDateTime(time, DateTimeKind.Unspecified);
-        TimeZoneInfo zone = McpDates.TimeZone;
-        if (zone.IsInvalidTime(local))
-        {
-            throw new McpException("This time does not exist on that day because the clocks moved forward.");
-        }
-
-        // When the clocks go back, the earlier of both times is meant.
-        TimeSpan offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
-        return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
     }
 
     /// <summary>

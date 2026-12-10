@@ -109,6 +109,7 @@ public sealed class CardioSessionMutationHandler(
         session.DistanceKm = values.DistanceKm;
         session.AveragePowerWatts = values.AveragePowerWatts;
         session.EnergyKcal = values.EnergyKcal;
+        session.AverageHeartRateBpm = values.AverageHeartRateBpm;
         session.EnergyMethod = values.EnergyMethod;
         session.EnergyAlgorithm = values.EnergyAlgorithm;
         session.Notes = values.Notes;

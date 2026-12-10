@@ -157,6 +157,45 @@ void main() {
     );
   });
 
+  test('editing a logged session keeps its source and average', () async {
+    final id = repository.newSessionId();
+    await repository.saveFinished(
+      CardioSession(
+        sessionId: id,
+        activityType: CardioActivityType.running,
+        startedAtUtc: DateTime.utc(2026, 10, 18, 10),
+        endedAtUtc: DateTime.utc(2026, 10, 18, 10, 30),
+        heartRateBpm: const [],
+        rrIntervalsMs: const [],
+        averageHeartRateBpm: 140,
+        source: CardioSessionSource.manual,
+        sourceName: 'Claude',
+        createdAtUtc: DateTime.utc(2026),
+        updatedAtUtc: DateTime.utc(2026),
+      ),
+    );
+
+    await repository.updateDetails(id, notes: 'locker');
+
+    final read = (await repository.readSession(id))!;
+    expect(read.notes, 'locker');
+    expect(read.isLoggedByAssistant, isTrue);
+    expect(read.sourceName, 'Claude');
+    expect(read.averageHeartRateBpm, 140);
+    final outbox = await store.readOutbox(
+      aggregateType: cardioSessionAggregateType,
+    );
+    final last = outbox.last;
+    final payload = SyncPayloadCodec.serverPayload(
+      last,
+      last.body as Map<String, dynamic>,
+      1,
+    ) as Map<String, Object?>;
+    final session = payload['session'] as Map<String, Object?>;
+    expect(session['averageHeartRateBpm'], 140);
+    expect(session['source'], CardioSessionSource.manual);
+  });
+
   test('sessions without recovery send no recovery keys', () async {
     final id = repository.newSessionId();
     await repository.saveFinished(finished(id));
@@ -317,6 +356,40 @@ void main() {
       expect(running.averagePowerWatts, isNull);
       expect(running.distanceKm, 5.2);
     });
+
+    test(
+      'keeps a logged source and an average heart rate within 25 to 250',
+      () {
+        final start = DateTime.utc(2026, 10, 18, 10);
+        CardioSession logged(int? average) => CardioSession(
+          sessionId: testId(2),
+          activityType: CardioActivityType.running,
+          startedAtUtc: start,
+          endedAtUtc: start.add(const Duration(minutes: 30)),
+          heartRateBpm: const [],
+          rrIntervalsMs: const [],
+          averageHeartRateBpm: average,
+          source: CardioSessionSource.manual,
+          sourceName: 'Claude',
+          createdAtUtc: start,
+          updatedAtUtc: start,
+        );
+        final clean = CardioRepository.sanitize(logged(140));
+        expect(clean.averageHeartRateBpm, 140);
+        expect(clean.source, CardioSessionSource.manual);
+        expect(clean.sourceName, 'Claude');
+        expect(CardioRepository.sanitize(logged(25)).averageHeartRateBpm, 25);
+        expect(CardioRepository.sanitize(logged(250)).averageHeartRateBpm, 250);
+        expect(
+          CardioRepository.sanitize(logged(24)).averageHeartRateBpm,
+          isNull,
+        );
+        expect(
+          CardioRepository.sanitize(logged(251)).averageHeartRateBpm,
+          isNull,
+        );
+      },
+    );
 
     test('limits RR count, duration and end after start', () {
       final start = DateTime.utc(2026, 10, 18, 10);

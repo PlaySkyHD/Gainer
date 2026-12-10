@@ -32,10 +32,11 @@ public sealed class GainerStravaWriteTools(
 
     [McpServerTool(Name = SendCardioSessionTool, Title = "Cardio-Einheit an Strava senden", ReadOnly = false,
         Destructive = true, Idempotent = true, OpenWorld = true, UseStructuredContent = true)]
-    [Description("Sends one cardio session recorded in Gainer to Strava now, like „An Strava senden“ on the session's " +
-        "detail screen in the app, also when the automatic cardio export is off or an earlier upload failed. Strava " +
-        "must be connected in the app. Sessions imported from Apple Health (source healthKit) are refused: their " +
-        "recording device sends them itself. A session already on Strava or still being sent returns Unchanged with its " +
+    [Description("Sends one cardio session recorded in Gainer or logged afterwards to Strava now, like „An Strava " +
+        "senden“ on the session's detail screen in the app, also when the automatic cardio export is off or an earlier " +
+        "upload failed. Strava must be connected in the app. Sessions imported from Apple Health (source healthKit) are " +
+        "refused: their recording device sends them itself. A logged session (source manual) is never sent " +
+        "automatically; sent here it becomes a manual Strava activity without a heart rate series. A session already on Strava or still being sent returns Unchanged with its " +
         "state (activityId once on Strava); only a session without export or with a failed one can be sent. The " +
         "upload runs in the background; read its state afterwards with get_cardio_session (strava.status). Sending " +
         "passes the user's workout to Strava, a third party, so it needs the user's confirmation: the first call sends " +
