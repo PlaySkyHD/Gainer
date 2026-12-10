@@ -1,6 +1,6 @@
 ## Why
 
-Vor der Idee #823 fand die Duplikatsuche mit fünf Varianten aus zwei bis drei Wörtern fast nichts: Vier Varianten lieferten 0 Treffer, die fünfte nur ein fachfremdes Issue. Erst eine zweite Runde mit Einzelwörtern fand die verwandten Issues. GitHub verlangt alle Wörter einer Variante (Kontrolllauf: `GPS` 10 Treffer, `GPS Strecke Karte` 3). `search-issue` empfiehlt aber „Natürliche Suchbegriffe/Phrasen“ und sagt nicht, was bei 0 Treffern einer Mehrwort-Variante zu tun ist (#825).
+Vor der Idee #823 fand die Duplikatsuche mit fünf Varianten aus zwei bis drei Wörtern fast nichts: Vier Varianten lieferten 0 Treffer, die fünfte nur ein fachfremdes Issue. Erst eine zweite Runde mit Einzelwörtern fand die verwandten Issues. GitHub verlangt alle Wörter einer Variante (Kontrolllauf im Issue-Body von #825 mit `gh api`: `GPS` 4, `GPS Distanz` 3, `GPS Strecke Karte` 1 Treffer; Wiederholung im Delivery-Preflight am 2026-12-10 mit `search_issue.py`: `GPS` 10, `GPS Strecke Karte` 3). `search-issue` empfiehlt aber „Natürliche Suchbegriffe/Phrasen“ und sagt nicht, was bei 0 Treffern einer Mehrwort-Variante zu tun ist (#825).
 
 ## What Changes
 
