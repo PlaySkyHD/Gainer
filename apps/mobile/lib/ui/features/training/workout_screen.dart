@@ -475,9 +475,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   Future<void> _finishOnce({required bool repeatIfDismissed}) async {
     // Eine laufende Eingabe zuerst abschließen: Rückmeldung und Pausenvorwahl
-    // gehören vor das Trainingsende, nicht danach (#816).
+    // gehören vor das Trainingsende, nicht danach (#816). Den Fokus behält das
+    // Feld; „Weitertrainieren“ kehrt so mit der Tastatur zurück.
     _viewModel.settlePending();
-    _unfocus();
     var applyPreviousValues = false;
     final missing = _viewModel.missingValues;
     if (missing.count > 0) {

@@ -438,6 +438,24 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('„Beenden“ und „Weitertrainieren“: Satz erfasst, das Feld '
+        'hat danach wieder den Fokus', (tester) async {
+      await open(tester, [_bench(sets: 3)]);
+      await type(tester, _field(0, 0), '80');
+      await type(tester, _field(0, 1), '8');
+
+      await tester.tap(find.text('Beenden'));
+      await settle(tester);
+      expect(_recordedAnnouncements(tester), ['Bankdrücken: Satz 1 erfasst']);
+      await tester.tap(find.text('Weitertrainieren'));
+      await settle(tester);
+
+      expect(active.active?.isActive, isTrue);
+      expect(_focusOf(tester, _field(0, 1)).hasFocus, isTrue);
+      expect(_recordedAnnouncements(tester), isEmpty);
+      await finish(tester);
+    });
+
     testWidgets('Abbau ohne Fokusverlust: keine Ansage, „Pause starten“ '
         'bleibt vorgeschlagen', (tester) async {
       final id = await open(tester, [_bench(sets: 3)]);
