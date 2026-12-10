@@ -167,13 +167,24 @@ public sealed class GainerMcpTools(
     }
 
     /// <summary>Activity and local day of the cardio sessions on the workout's day; no query without cardio blocks.</summary>
-    internal static async Task<IReadOnlyList<(string ActivityType, DateOnly Day)>> CardioDaysAsync(
+    internal static Task<IReadOnlyList<(string ActivityType, DateOnly Day)>> CardioDaysAsync(
         ICardioSessionQueries cardio,
         WorkoutSnapshot workout,
+        CancellationToken cancellationToken) =>
+        CardioDaysAsync(cardio, workout.StartedAtUtc, workout.CardioBlocks.Count, cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="CardioDaysAsync(ICardioSessionQueries, WorkoutSnapshot, CancellationToken)"/> for a workout
+    /// that starts at <paramref name="startedAtUtc"/> with <paramref name="cardioBlocks"/> blocks, before it is saved.
+    /// </summary>
+    internal static async Task<IReadOnlyList<(string ActivityType, DateOnly Day)>> CardioDaysAsync(
+        ICardioSessionQueries cardio,
+        DateTime startedAtUtc,
+        int cardioBlocks,
         CancellationToken cancellationToken)
     {
-        if (workout.CardioBlocks.Count == 0) return [];
-        DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
+        if (cardioBlocks == 0) return [];
+        DateOnly day = LocalDays.DateOf(startedAtUtc, McpDates.TimeZone);
         IReadOnlyList<CardioSessionSummary> sessions = await cardio.ListAsync(day, day, McpDates.TimeZone, cancellationToken);
         return sessions
             .Select(session => (session.ActivityType, LocalDays.DateOf(session.StartedAtUtc, McpDates.TimeZone)))

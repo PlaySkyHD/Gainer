@@ -272,6 +272,20 @@ public sealed record WorkoutSetInput(
     [property: Description("Reps in reserve, 0 to 10.")] decimal? Rir = null,
     [property: Description("Notes for this set.")] string? Notes = null);
 
+/// <summary>An entry of the block "Dehnen &amp; Mobilität" for log_workout and update_workout.</summary>
+public sealed record MobilityEntryInput(
+    [property: Description("update_workout only: ID of an entry of this workout (MobilityEntryId from get_workout) to " +
+        "keep; omitted fields keep their values. Omit for a new entry.")] Guid? MobilityEntryId = null,
+    [property: Description("ID of the stretching, mobility or foam-rolling exercise from search_mobility_exercises. " +
+        "Required for a new entry; PerSide is taken from the catalog.")] Guid? MobilityExerciseId = null,
+    [property: Description("Duration in seconds, 5 to 1800, per side for a PerSide exercise; a new entry defaults to " +
+        "the exercise's default duration.")] int? DurationSeconds = null);
+
+/// <summary>The manual tick of a cardio block of a workout, as update_workout takes it.</summary>
+public sealed record CardioBlockCheckInput(
+    [property: Description("ID of a cardio block of this workout (CardioBlockId from get_workout).")] Guid CardioBlockId,
+    [property: Description("True ticks the block off by hand, false takes the tick back.")] bool Completed);
+
 /// <summary>A cardio block for save_training_plan; a kept block keeps every omitted field.</summary>
 public sealed record PlanCardioBlockInput(
     [property: Description("ID of a cardio block of this plan (CardioBlockId from get_training_plan) to keep; omitted " +
