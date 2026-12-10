@@ -82,7 +82,7 @@ public sealed partial class SharePageTests
         Assert.Contains("Gewicht im Plan zum Ziel", html);
         Assert.Contains("Ø 5,4 Einheiten pro Woche", html);
         Assert.Contains("Kalender", html);
-        Assert.Contains("aria-label=\"Kalender November 2026: Krafttraining an 2 Tagen, Cardio an 1 Tagen\"", html);
+        Assert.Contains("aria-label=\"Kalender November 2026: Krafttraining an 2 Tagen, Cardio an 1 Tag\"", html);
         Assert.Contains("Volumen je Woche", html);
         Assert.Contains("Grundübungen", html);
         Assert.Contains("3. Nov.: 116,7 kg", html);

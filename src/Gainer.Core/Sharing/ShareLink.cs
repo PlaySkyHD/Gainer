@@ -218,16 +218,7 @@ public static class ShareLinkRules
                 ShareLinkException.Invalid,
                 "A workout link needs only workoutId, a day, week or month link needs only localDate."),
         };
-        if (target.Kind == ShareLinkKind.Week && target.LocalDate!.Value.DayOfWeek != DayOfWeek.Monday)
-        {
-            throw new ShareLinkException(ShareLinkException.Invalid, "A week link needs the Monday as localDate.");
-        }
-
-        if (target.Kind == ShareLinkKind.Month && target.LocalDate!.Value.Day != 1)
-        {
-            throw new ShareLinkException(ShareLinkException.Invalid, "A month link needs the first day as localDate.");
-        }
-
+        CheckPeriodStart(target);
         if (request.ExpiresInDays is not (null or 7 or 30))
         {
             throw new ShareLinkException(ShareLinkException.Invalid, "expiresInDays must be 7, 30 or null.");
@@ -240,6 +231,34 @@ public static class ShareLinkRules
             _ => request.Include,
         };
         return new ValidShareLinkRequest(target, include, request.ExpiresInDays, DisplayName(request.DisplayName));
+    }
+
+    /// <summary>
+    /// A week starts on a Monday, a month on its first day. Both lie at least a year after
+    /// <see cref="DateOnly.MinValue" />, so the look-backs for weights, activity and the previous week stay representable.
+    /// </summary>
+    private static void CheckPeriodStart(ShareLinkTarget target)
+    {
+        if (target.Kind is not (ShareLinkKind.Week or ShareLinkKind.Month))
+        {
+            return;
+        }
+
+        DateOnly start = target.LocalDate!.Value;
+        if (target.Kind == ShareLinkKind.Week && start.DayOfWeek != DayOfWeek.Monday)
+        {
+            throw new ShareLinkException(ShareLinkException.Invalid, "A week link needs the Monday as localDate.");
+        }
+
+        if (target.Kind == ShareLinkKind.Month && start.Day != 1)
+        {
+            throw new ShareLinkException(ShareLinkException.Invalid, "A month link needs the first day as localDate.");
+        }
+
+        if (start < DateOnly.MinValue.AddYears(1))
+        {
+            throw new ShareLinkException(ShareLinkException.Invalid, "The period lies too far in the past.");
+        }
     }
 
     /// <summary>

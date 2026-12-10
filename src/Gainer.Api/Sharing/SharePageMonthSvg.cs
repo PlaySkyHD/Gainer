@@ -26,8 +26,9 @@ internal static class SharePageMonthSvg
         int width = 7 * Cell + 6 * Gap;
         int height = HeaderHeight + rows * (Cell + Gap);
         Dictionary<DateOnly, SharedCalendarDay> byDate = month.Calendar.ToDictionary(day => day.Date);
-        string label = $"Kalender {ShareFormat.Month(first)}: Krafttraining an {month.Calendar.Count(day => day.Level > 0)} Tagen, " +
-            $"Cardio an {month.Calendar.Count(day => day.Cardio)} Tagen";
+        string label = $"Kalender {ShareFormat.Month(first)}: " +
+            $"Krafttraining an {SharePagePeriod.Count(month.Calendar.Count(day => day.Level > 0), "Tag", "Tagen")}, " +
+            $"Cardio an {SharePagePeriod.Count(month.Calendar.Count(day => day.Cardio), "Tag", "Tagen")}";
         var svg = new StringBuilder($"<svg class=\"chart cal\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
         for (int column = 0; column < 7; column++)
         {
