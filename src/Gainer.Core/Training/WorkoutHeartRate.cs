@@ -242,10 +242,10 @@ public static class WorkoutHeartRate
         }
 
         /// <summary>Interval index, rounded down also before the start.</summary>
-        private long Index(DateTime at) => Math.DivRem((at - startedAtUtc).Ticks, intervalTicks) switch
+        private long Index(DateTime at)
         {
-            var (quotient, remainder) when remainder < 0 => quotient - 1,
-            var (quotient, _) => quotient,
-        };
+            (long quotient, long remainder) = Math.DivRem((at - startedAtUtc).Ticks, intervalTicks);
+            return remainder < 0 ? quotient - 1 : quotient;
+        }
     }
 }
