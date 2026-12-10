@@ -44,7 +44,7 @@ Mit Schreibrecht SHALL `send_cardio_session_to_strava` eine eigene, in Gainer au
 
 ### Requirement: Prüfreihenfolge beim Senden an Strava über MCP
 
-`send_cardio_session_to_strava` SHALL in dieser Reihenfolge prüfen: Strava auf dem Server eingerichtet, Strava verbunden, Verbindung gültig (keine Neuverbindung nötig), Einheit gefunden, nicht importiert, Stand des Exports. Das Tool MUST die erste nicht erfüllte Bedingung melden; jedes Szenario zum Senden setzt die davor geprüften Bedingungen als erfüllt voraus.
+Mit Schreibrecht SHALL `send_cardio_session_to_strava` in dieser Reihenfolge prüfen: Strava auf dem Server eingerichtet, Strava verbunden, Verbindung gültig (keine Neuverbindung nötig), Einheit gefunden, nicht importiert, Stand des Exports. Das Tool MUST die erste nicht erfüllte Bedingung melden; jedes Szenario zum Senden setzt die davor geprüften Bedingungen als erfüllt voraus.
 
 #### Scenario: Neuverbindung vor Exportstand
 - **GIVEN** der Server ist für Strava eingerichtet, Nutzer A muss Strava neu verbinden, und seine Einheit hat einen fehlgeschlagenen Export

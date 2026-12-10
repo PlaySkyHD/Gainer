@@ -113,8 +113,14 @@ public sealed partial class ConnectorFlowTests
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid session = await SeedStravaCardioAsync(owner, source: null);
 
+        Guid imported = await SeedStravaCardioAsync(owner, CardioSessionSources.HealthKit);
+        const string notConnected = "Strava is not connected; the user connects it in the Gainer app.";
+
+        // The connection comes before the session: unknown and imported sessions get the same answer without it.
         await using McpClient mcp = await ConnectStravaWriterAsync(app, "owner@example.test", allowWrite: true);
-        await AssertStravaRefusedAsync(mcp, session, "Strava is not connected; the user connects it in the Gainer app.");
+        await AssertStravaRefusedAsync(mcp, session, notConnected);
+        await AssertStravaRefusedAsync(mcp, imported, notConnected);
+        await AssertStravaRefusedAsync(mcp, Guid.NewGuid(), notConnected);
         Assert.IsNull(await StravaStateAsync(mcp, session));
 
         // The connection comes before the export's state: a failed export stays as it is until the user reconnects.
