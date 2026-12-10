@@ -177,6 +177,7 @@ public sealed class ShareCardioRouteTests
         Assert.AreEqual(5, ShareCardioRoute.KilometerStep(104));
         Assert.AreEqual(10, ShareCardioRoute.KilometerStep(105));
         Assert.AreEqual(50, ShareCardioRoute.KilometerStep(1000));
+        Assert.AreEqual(200_000_000, ShareCardioRoute.KilometerStep(int.MaxValue), "the largest step still fits an int");
     }
 
     /// <summary>No kept point and no drawn connection comes within the hidden radius of start or finish.</summary>

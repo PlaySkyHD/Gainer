@@ -52,14 +52,17 @@ public static class ShareCardioRoute
     /// <summary>Distance between kilometre marks: 1, 2, 5, 10, 20, 50 … km, so that at most 20 marks exist.</summary>
     public static int KilometerStep(int kilometers)
     {
-        for (int magnitude = 1; ; magnitude *= 10)
+        int magnitude = 1;
+        int factor = 0;
+        while (kilometers / (StepFactors[factor] * magnitude) > MaxKilometerMarkers)
         {
-            foreach (int factor in StepFactors)
-            {
-                int step = factor * magnitude;
-                if (kilometers / step <= MaxKilometerMarkers) return step;
-            }
+            factor++;
+            if (factor < StepFactors.Length) continue;
+            factor = 0;
+            magnitude *= 10;
         }
+
+        return StepFactors[factor] * magnitude;
     }
 
     /// <summary>
