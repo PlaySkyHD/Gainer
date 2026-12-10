@@ -59,6 +59,8 @@ Alternative: Merker durch einen neuen dritten Merker ersetzen. Verworfen, weil d
 
 - [Das erste Blatt zeigt auch Typen ohne Bezug zur gerade genutzten Funktion] → bewusste Produktentscheidung 815-1 = A; der Fußtext unter „Apple Health verbinden“ erklärt, dass sich Einzelnes abwählen lässt.
 - [Nutzer älterer Versionen sehen nach dem Update einmal ein Blatt mit den Typen, nach denen Gainer sie noch nie gefragt hat] → gewollt („Neue Typen nach einem Update“); der Abschnitt zeigt dafür „Neue Daten“.
+- [Wer bisher nur Workout-Export, Cardio-Export oder die Ruhemessung genutzt hat, sieht nach dem Update „Apple Health verbinden“ statt „Neue Daten“] → bekannte Grenze: Diese alten Einzelanfragen setzten keinen Merker, und `status()` erkennt eine frühere Anfrage nur an den beiden Merkern. Es betrifft nur Text und Fußtext; die Anfrage selbst ist dieselbe.
+- [Jede gebündelte Anfrage schaltet auch den automatischen Aktivitätsimport frei, der keinen eigenen Schalter hat] → gewollt nach Soll 4 und AK5 des Issues („einmal und dann fertig“); Änderungen an Schaltern und Importlogik liegen außerhalb des Umfangs. Abstellen lässt sich der Import über die iOS-Freigabe.
 - [„Verbunden“ heißt nur „alles gefragt“, nicht „alles erlaubt“] → der Fußtext sagt, dass iOS Leserechte nicht verrät; ein verweigertes Schreibrecht erklärt weiter „Trainings sichern“.
 - [Swift baut unter Linux nicht] → `swiftc -parse` lokal, Build und XCTest in der CI; Swift-Diff zeilenweise reviewen.
 

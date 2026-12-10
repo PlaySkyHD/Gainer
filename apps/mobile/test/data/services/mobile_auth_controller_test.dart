@@ -2299,6 +2299,44 @@ void _healthWeightTests() {
     }
   });
 
+  test('die Auslöser eines Kontos stellen zusammen genau eine Anfrage', () async {
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      final gate = Completer<void>();
+      health.healthAuthorizationGate = gate.future;
+      const day = '2026-12-09';
+
+      // Gleichzeitig: Check-in, Gewichtsschalter und manueller Gewichtsimport.
+      final concurrent = Future.wait<Object?>([
+        scope.bodyViewModel.health!.load(day),
+        scope.healthWeight!.setEnabled(true),
+        scope.healthViewModel.coordinator.prepareWeightReview(
+          fromLocalDate: day,
+          toLocalDate: day,
+        ),
+      ]);
+      await pumpEventQueue();
+      expect(health.healthAuthorizationRequests, 1);
+      gate.complete();
+      await concurrent;
+
+      // Nach dem Dialog fragt kein weiterer Auslöser erneut.
+      await scope.bodyViewModel.health!.load(day);
+      await scope.healthWeight!.setEnabled(true);
+      expect(health.healthAuthorizationRequests, 1);
+      expect(
+        await scope.healthAuthorization.status(),
+        HealthConnectionStatus.connected,
+      );
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
   test(
     'ohne vollständigen Pull liest und übernimmt die App kein Gewicht',
     () async {
