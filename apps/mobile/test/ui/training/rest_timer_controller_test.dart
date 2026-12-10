@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
@@ -248,6 +250,44 @@ void main() {
           expect(controller.phase, RestTimerPhase.expired);
           expect(fixture.alerts.played, ['digital_alarm', 'system']);
           expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        });
+      },
+    );
+
+    testWidgets(
+      'Ablauf bei inaktiver, aber geöffneter App (Kontrollzentrum): App-Ton',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+          await advanceRestTimer(tester, fixture.clock, 60);
+
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(fixture.alerts.played, ['digital_alarm']);
+          expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        });
+      },
+    );
+
+    testWidgets(
+      'Ersatzton entfällt, wenn die App vor dem Fehler in den Hintergrund geht',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final failure = Completer<void>();
+          fixture.alerts.pending['digital_alarm'] = failure;
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          await advanceRestTimer(tester, fixture.clock, 60);
+          controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+          failure.completeError(StateError('timer_sound_failed'));
+          await tester.pump();
+
+          expect(fixture.alerts.played, ['digital_alarm']);
         });
       },
     );

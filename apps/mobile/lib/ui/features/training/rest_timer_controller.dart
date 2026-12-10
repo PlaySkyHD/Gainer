@@ -296,7 +296,9 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
       // Berechtigungen können in den Systemeinstellungen geändert worden sein.
       _permissionGranted = null;
       unawaited(_reloadFromStore());
-    } else {
+    } else if (state != AppLifecycleState.inactive) {
+      // Inaktiv (Kontrollzentrum, Systemdialog) bleibt die App sichtbar; iOS
+      // zeigt die Benachrichtigung dann ohne Ton, also spielt die App ihn.
       _foreground = false;
     }
   }
@@ -452,7 +454,9 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await alerts.playSound(selected);
     } catch (_) {
-      if (_ended || selected == RestTimerSound.systemId) return;
+      if (_ended || !_foreground || selected == RestTimerSound.systemId) {
+        return;
+      }
       await alerts.playSound(RestTimerSound.systemId).catchError((Object _) {});
     }
   }
