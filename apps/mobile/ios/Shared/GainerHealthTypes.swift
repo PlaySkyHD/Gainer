@@ -71,7 +71,8 @@ enum GainerHealthTypes {
   static var phoneRead: Set<HKObjectType> {
     var types = checkInRead.union(activityImportRead)
     types.insert(heartRateVariability)
-    types.insert(workoutRoute)
+    // Routen nur schreiben (#823): Eigene Routen findet HealthKit auch ohne Leserecht,
+    // fremde liest Gainer nicht.
     return types
   }
 

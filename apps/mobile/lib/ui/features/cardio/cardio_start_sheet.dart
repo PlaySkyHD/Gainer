@@ -252,6 +252,8 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
         warmupSeconds: _warmupSeconds,
         sensor: _selected,
         recordTrack: _recordTrack,
+        // Ohne Freigabe ist „aus“ keine Wahl; der Schalter bleibt gemerkt.
+        rememberTrackChoice: !_locationBlocked,
       );
       if (!mounted) return;
       // Die Aufzeichnung läuft: spürbar bestätigen.

@@ -571,6 +571,13 @@ class SyncPayloadCodec {
         // Herkunft: fehlt bei in Gainer aufgezeichneten Einheiten.
         'source': body['source'],
         'sourceName': body['sourceName'],
+        // Strecke (#823): fehlt ohne Strecke ganz; der Server behält dann
+        // seine Werte. Die Punkte selbst gehen über `PUT …/track`.
+        'trackRecorded': body['trackRecorded'],
+        'elevationGainM': body['elevationGainM'],
+        'elevationLossM': body['elevationLossM'],
+        'splits': body['splits'],
+        'bestEfforts': body['bestEfforts'],
       }),
     };
   }

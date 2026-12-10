@@ -80,7 +80,7 @@ class LocalTombstones extends Table {
 /// Zeile entsteht in derselben Transaktion wie die Einheit und verschwindet
 /// mit ihr. [uploadState] `pending` wartet auf den Upload nach der
 /// Serverbestätigung der Einheit, `uploaded` liegt auf dem Server (auch nach
-/// einem Abruf).
+/// einem Abruf), `rejected` hat der Server dauerhaft abgelehnt (400).
 class LocalCardioTracks extends Table {
   @override
   String get tableName => 'cardio_tracks';

@@ -171,7 +171,6 @@ class RunnerTests: XCTestCase {
       HKQuantityType(.distanceWalkingRunning),
       HKQuantityType(.distanceCycling),
       HKQuantityType(.heartRateVariabilitySDNN),
-      HKSeriesType.workoutRoute(),
     ]
     let share: Set<HKSampleType> = [
       HKObjectType.workoutType(),

@@ -201,6 +201,18 @@ void main() {
       expect(harness.controller.isRunning, isTrue);
       expect(harness.controller.recordsTrack, isFalse);
       expect(gps.permissionRequests, 0);
+      await tester.runAsync(() => harness.controller.discard());
+
+      // Ohne Freigabe ist „aus“ keine Wahl des Nutzers: Nach der Freigabe
+      // steht der Schalter wieder an, auch für den Schnellstart (#823).
+      final stored = await tester.runAsync(
+        () => harness.repository.preferences.readOutdoor(),
+      );
+      expect(stored!.recordsTrack(CardioActivityType.running), isTrue);
+      gps.authorization = LocationAuthorization.whenInUse;
+      await openSheet(tester);
+      expect(blocked, findsNothing);
+      expect(switchOf(tester).value, isTrue);
     });
 
     testWidgets('ohne Weg in die Einstellungen fehlt die Taste', (

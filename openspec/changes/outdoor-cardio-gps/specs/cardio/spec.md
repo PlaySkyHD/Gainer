@@ -267,7 +267,7 @@ Beim Beenden MUST die App aus der Strecke (höchstens 15.000 Punkte, sonst ausge
 
 ### Requirement: Strecke speichern und abrufen
 
-Die Strecke MUST außerhalb des Sync-Payloads gespeichert werden: Nach bestätigtem Push lädt die App sie mit `PUT /api/v1/cardio-sessions/{id}/track` hoch und wiederholt Fehler mit Backoff über Neustarts. Gleiche Strecke MUST `204`, eine andere `409 track_immutable`, eine fremde oder unbekannte Einheit `404` ergeben. Andere Geräte MUST sie beim Öffnen des Details abrufen. Sie MUST mit der Einheit gelöscht werden.
+Die Strecke MUST außerhalb des Sync-Payloads gespeichert werden: Nach bestätigtem Push lädt die App sie mit `PUT /api/v1/cardio-sessions/{id}/track` hoch und wiederholt vorübergehende Fehler mit Backoff über Neustarts. Gleiche Strecke MUST `204`, eine andere `409 track_immutable`, eine fremde oder unbekannte Einheit `404` ergeben. Andere Geräte MUST sie beim Öffnen des Details abrufen. Sie MUST mit der Einheit gelöscht werden.
 
 #### Scenario: Zweites Gerät
 - **GIVEN** eine auf dem iPhone A aufgezeichnete und hochgeladene Strecke
@@ -293,6 +293,15 @@ Die Strecke MUST außerhalb des Sync-Payloads gespeichert werden: Nach bestätig
 - **GIVEN** eine Einheit mit Strecke
 - **WHEN** der Nutzer sie löscht
 - **THEN** sind Einheit und Strecke auf Gerät und Server entfernt
+
+### Requirement: Abgelehnte Strecke nicht wiederholen
+
+Lehnt der Server eine Strecke dauerhaft ab (`400`), MUST die App den Upload ohne weitere Versuche beenden und die Strecke auf dem Gerät für Detail und Export behalten. `404` MUST mit Backoff warten, bis der nächste Pull eine dort gelöschte Einheit samt Strecke entfernt.
+
+#### Scenario: Strecke dauerhaft abgelehnt
+- **GIVEN** eine bestätigte Einheit, deren Strecke der Server mit `400` ablehnt
+- **WHEN** die App danach erneut synchronisiert
+- **THEN** sendet sie die Strecke nicht noch einmal, und sie bleibt auf dem Gerät für Detail und Export
 
 ### Requirement: Detail mit Strecke
 

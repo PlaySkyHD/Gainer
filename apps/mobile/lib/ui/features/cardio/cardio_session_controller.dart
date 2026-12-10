@@ -679,7 +679,9 @@ class CardioSessionController extends ChangeNotifier {
   /// [CardioTemplateResolutionException], ohne etwas zu starten.
   ///
   /// [recordTrack] zeichnet bei GPS-fähigen Sportarten die Strecke auf
-  /// (#823) und merkt die Wahl je Sportart. Vorher fragt der Aufruf die
+  /// (#823) und merkt die Wahl je Sportart, außer [rememberTrackChoice] ist
+  /// false (Start ohne Strecke, weil die Freigabe fehlt: Das ist keine Wahl
+  /// des Nutzers). Vorher fragt der Aufruf die
   /// Standortfreigabe an (Dialog nur, solange sie nicht entschieden ist).
   /// Fehlt sie oder „Genauer Standort“, wirft er
   /// [CardioLocationPermissionException], ohne etwas zu starten.
@@ -690,6 +692,7 @@ class CardioSessionController extends ChangeNotifier {
     int warmupSeconds = 180,
     HeartRateSensor? sensor,
     bool recordTrack = false,
+    bool rememberTrackChoice = true,
   }) {
     final running = _active;
     if (running != null) return Future.value(running);
@@ -701,7 +704,7 @@ class CardioSessionController extends ChangeNotifier {
       zone: zone,
       warmupSeconds: warmupSeconds,
       sensor: sensor,
-      recordTrack: recordTrack,
+      track: (record: recordTrack, remember: rememberTrackChoice),
     ).whenComplete(() => _starting = null);
   }
 
@@ -713,7 +716,7 @@ class CardioSessionController extends ChangeNotifier {
     CardioTargetZone? zone,
     required int warmupSeconds,
     HeartRateSensor? sensor,
-    required bool recordTrack,
+    required ({bool record, bool remember}) track,
   }) async {
     if (zone != null && !zone.isValid) {
       throw ArgumentError.value(zone, 'zone', 'Ungültiger Zielbereich.');
@@ -721,7 +724,7 @@ class CardioSessionController extends ChangeNotifier {
     final phases = template == null
         ? const <CardioPhase>[]
         : await _resolvePhases(template);
-    final withTrack = recordTrack && canRecordTrack(activityType);
+    final withTrack = track.record && canRecordTrack(activityType);
     if (withTrack) await _requireLocation(gpsPlatform!);
     if (_recovery != null) await skipRecovery();
     final draft = CardioDraft(
@@ -767,8 +770,8 @@ class CardioSessionController extends ChangeNotifier {
         warmupSeconds: draft.warmupSeconds,
       ),
     );
-    if (canRecordTrack(activityType)) {
-      unawaited(_rememberTrackChoice(activityType, recordTrack));
+    if (track.remember && canRecordTrack(activityType)) {
+      unawaited(_rememberTrackChoice(activityType, track.record));
     }
     notifyListeners();
     _syncTimer();

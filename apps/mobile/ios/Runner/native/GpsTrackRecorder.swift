@@ -84,7 +84,7 @@ enum GpsTrackFilter {
   /// 25 m; Zeit vor dem Start, vor `notBeforeMs` (in der Pause) oder nicht nach dem letzten
   /// Punkt; näher als der Mindestabstand (5 m zu Fuß, 10 m Rad) oder schneller als 12 bzw.
   /// 25 m/s zum letzten Punkt (Sprung). Der erste Punkt nach einer Pause (`startsSegment`) kommt
-  /// ohne Abstandsprüfung, die Sprungprüfung gilt weiter. Höhe nur bei vertikaler Genauigkeit
+  /// ohne Abstands- und Sprungprüfung (neues Segment). Höhe nur bei vertikaler Genauigkeit
   /// 0–15 m.
   static func point(
     for fix: GpsFix,
@@ -109,9 +109,13 @@ enum GpsTrackFilter {
         latitude2: fix.latitude,
         longitude2: fix.longitude
       )
-      guard startsSegment || distance >= minimumDistanceMeters(cycling: cycling) else { return nil }
-      let seconds = Double(offsetMs - last.offsetMs) / 1000
-      guard distance / seconds <= maximumSpeedMetersPerSecond(cycling: cycling) else { return nil }
+      // Nach einer Pause beginnt ein neues Segment: kein Abstand und keine Geschwindigkeit
+      // gegen den Punkt vor der Pause (Bus oder Zug in der Pause ist kein Sprung).
+      if !startsSegment {
+        guard distance >= minimumDistanceMeters(cycling: cycling) else { return nil }
+        let seconds = Double(offsetMs - last.offsetMs) / 1000
+        guard distance / seconds <= maximumSpeedMetersPerSecond(cycling: cycling) else { return nil }
+      }
     }
     let altitudeDm: Int64?
     if fix.verticalAccuracy >= 0, fix.verticalAccuracy <= maxVerticalAccuracyMeters,

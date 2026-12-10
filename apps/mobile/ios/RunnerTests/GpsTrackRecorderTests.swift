@@ -89,8 +89,10 @@ final class GpsTrackRecorderTests: XCTestCase {
     XCTAssertNotNil(point(fix(latitude: 0.001, seconds: 5), last: origin, cycling: true))
     // 0,0012° ≈ 133 m in 5 s: 27 m/s.
     XCTAssertNil(point(fix(latitude: 0.0012, seconds: 5), last: origin, cycling: true))
-    // Auch der erste Punkt nach einer Pause darf nicht springen.
-    XCTAssertNil(point(fix(latitude: 0.001, seconds: 5), last: origin, startsSegment: true))
+    // Der erste Punkt nach einer Pause beginnt ein neues Segment: Eine Fahrt in der Pause
+    // ist kein Sprung (#823, Review Runde 1).
+    XCTAssertNotNil(point(fix(latitude: 0.2, seconds: 900), last: origin, startsSegment: true))
+    XCTAssertNotNil(point(fix(latitude: 0.001, seconds: 5), last: origin, startsSegment: true))
   }
 
   func testFilterNeedsTimeAfterTheLastPointTheStartAndTheResume() {

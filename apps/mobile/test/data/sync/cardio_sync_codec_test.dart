@@ -116,6 +116,86 @@ void main() {
     expect(session.containsKey('updatedAtUtc'), isFalse);
   });
 
+  test('a session with a GPS track sends its track values; one without '
+      'none (#823)', () {
+    Map<String, Object?> sent(Map<String, Object?> extra) {
+      final snapshot =
+          SyncPayloadCodec.normalizeSnapshot('CardioSession', {
+                'sessionId': _id,
+                'version': 2,
+                'activityType': 'Running',
+                'startedAtUtc': '2026-10-18T10:00:00Z',
+                'endedAtUtc': '2026-10-18T10:30:00Z',
+                'sampleIntervalSeconds': 5,
+                'heartRateBpm': [140],
+                'rrIntervalsMs': <int>[],
+                'distanceKm': 1.2,
+                'createdAtUtc': '2026-10-18T10:31:00Z',
+                'updatedAtUtc': '2026-10-18T10:31:00Z',
+                ...extra,
+              })!
+              as Map<String, dynamic>;
+      // Wie beim Speichern: Der lokale Stand geht über `toJson` in die Outbox.
+      final body = CardioSession.fromJson(snapshot).toJson();
+      return (SyncPayloadCodec.serverPayload(
+                _mutation(LocalMutationOperation.update, body),
+                body,
+                2,
+              )!
+              as Map<String, Object?>)['session']!
+          as Map<String, Object?>;
+    }
+
+    final withTrack = sent({
+      'trackRecorded': true,
+      'elevationGainM': 12,
+      'elevationLossM': 9,
+      'splits': [
+        {
+          'index': 1,
+          'distanceM': 1000,
+          'activeSeconds': 300,
+          'elevationGainM': 10,
+          'elevationLossM': 8,
+          'averageHeartRateBpm': 150,
+        },
+        {'index': 2, 'distanceM': 200, 'activeSeconds': 62},
+      ],
+      'bestEfforts': [
+        {'distanceM': 1000, 'seconds': 300, 'startOffsetSeconds': 0},
+      ],
+    });
+    expect(withTrack['trackRecorded'], isTrue);
+    expect(withTrack['elevationGainM'], 12);
+    expect(withTrack['elevationLossM'], 9);
+    expect(withTrack['splits'], [
+      {
+        'index': 1,
+        'distanceM': 1000,
+        'activeSeconds': 300,
+        'elevationGainM': 10,
+        'elevationLossM': 8,
+        'averageHeartRateBpm': 150,
+      },
+      {'index': 2, 'distanceM': 200, 'activeSeconds': 62},
+    ]);
+    expect(withTrack['bestEfforts'], [
+      {'distanceM': 1000, 'seconds': 300, 'startOffsetSeconds': 0},
+    ]);
+
+    // Ohne Strecke fehlen die Felder; der Server behält dann seine Werte.
+    final withoutTrack = sent({});
+    for (final key in [
+      'trackRecorded',
+      'elevationGainM',
+      'elevationLossM',
+      'splits',
+      'bestEfforts',
+    ]) {
+      expect(withoutTrack.containsKey(key), isFalse, reason: key);
+    }
+  });
+
   test(
     'pauses survive the snapshot round trip; without pauses none are sent',
     () {

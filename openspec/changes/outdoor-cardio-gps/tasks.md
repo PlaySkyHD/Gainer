@@ -41,6 +41,7 @@
 
 - [x] 6.1 Datenschutzerklärung in `deploy/Caddyfile` (Standort, Strecken, Apple Karten, Strava mit Strecke); Prüfung Edge-Test der Datenschutzseite
 - [x] 6.2 `graphify update .`, `python3 scripts/check_dart_cognitive_complexity.py`, `flutter analyze`, betroffene Dart-Ordner, betroffene C#-Testklassen; Prüfung Befehle grün
+- [x] 6.3 Review Runde 1: Sync-Codec sendet `trackRecorded`, Höhe, Splits und Bestzeiten; Start ohne Standortfreigabe merkt „aus“ nicht; `400` beendet den Upload als `rejected`; erster Punkt nach einer Pause ohne Sprungprüfung; kein Leserecht für Routen; Höhe und Bestzeiten nur mit `trackRecorded`; Prüfung `cardio_sync_codec_test`, `cardio_start_sheet_track_test`, `cardio_track_repository_test`, `GpsTrackRecorderTests`, `OutdoorHealthExportTests`, `CardioSessionTrackValidationTests`, `OutdoorCardioSyncTests`
 
 ## Workflow follow-up
 

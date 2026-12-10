@@ -19,17 +19,19 @@ public static class CardioSessionTrackValidation
     internal static void Validate(CardioSessionValues session, double activeSeconds, Dictionary<string, string> errors)
     {
         ValidateTrackRecorded(session, errors);
-        ValidateElevation(session.ElevationGainM, nameof(CardioSessionValues.ElevationGainM), errors);
-        ValidateElevation(session.ElevationLossM, nameof(CardioSessionValues.ElevationLossM), errors);
-        if (session.Splits is { Count: > 0 } splits)
+        // Elevation, splits and best efforts come from the track only (#823).
+        bool recorded = session.TrackRecorded == true;
+        ValidateElevation(session.ElevationGainM, recorded, nameof(CardioSessionValues.ElevationGainM), errors);
+        ValidateElevation(session.ElevationLossM, recorded, nameof(CardioSessionValues.ElevationLossM), errors);
+        if (session.Splits is { Count: > 0 } splits &&
+            (recorded ? SplitsError(splits, session.DistanceKm, activeSeconds) : "Splits need trackRecorded.") is { } error)
         {
-            string? error = session.TrackRecorded == true
-                ? SplitsError(splits, session.DistanceKm, activeSeconds)
-                : "Splits need trackRecorded.";
-            if (error is not null) errors[nameof(CardioSessionValues.Splits)] = error;
+            errors[nameof(CardioSessionValues.Splits)] = error;
         }
         if (session.BestEfforts is { Count: > 0 } efforts &&
-            BestEffortsError(efforts, session.ActivityType, session.DistanceKm, activeSeconds) is { } effortError)
+            (recorded
+                ? BestEffortsError(efforts, session.ActivityType, session.DistanceKm, activeSeconds)
+                : "Best efforts need trackRecorded.") is { } effortError)
         {
             errors[nameof(CardioSessionValues.BestEfforts)] = effortError;
         }
@@ -87,9 +89,17 @@ public static class CardioSessionTrackValidation
         }
     }
 
-    private static void ValidateElevation(int? value, string key, Dictionary<string, string> errors)
+    private static void ValidateElevation(int? value, bool recorded, string key, Dictionary<string, string> errors)
     {
-        if (value is < 0 or > MaximumElevationM)
+        if (value is null)
+        {
+            return;
+        }
+        if (!recorded)
+        {
+            errors[key] = "Elevation needs trackRecorded.";
+        }
+        else if (value is < 0 or > MaximumElevationM)
         {
             errors[key] = $"The elevation must be between 0 and {MaximumElevationM} m.";
         }

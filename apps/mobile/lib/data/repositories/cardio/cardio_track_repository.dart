@@ -52,7 +52,11 @@ enum CardioTrackUploadState {
   pending,
 
   /// Liegt auf dem Server (hochgeladen oder von dort abgerufen).
-  uploaded;
+  uploaded,
+
+  /// Vom Server dauerhaft abgelehnt (400): Erneutes Senden ändert nichts.
+  /// Die Strecke bleibt lokal für Detail und Export.
+  rejected;
 
   static CardioTrackUploadState? fromWire(String value) {
     for (final state in values) {
@@ -245,23 +249,30 @@ class CardioTrackRepository {
       // 409: Der Server hat schon eine Strecke dieser Einheit; erneutes
       // Senden ändert nichts. Ein Kontowechsel ist kein solcher Fall.
       if (error.statusCode == 409 && error.code != 'account_changed') {
-        await _markUploaded(row.sessionId);
+        await _markDone(row.sessionId, CardioTrackUploadState.uploaded);
+        return null;
+      }
+      // 400: Die Strecke passt nicht zur Einheit auf dem Server; dieselbe
+      // Anfrage scheitert immer wieder. 404 wartet: Der nächste Pull löscht
+      // eine dort gelöschte Einheit samt Strecke.
+      if (error.statusCode == 400) {
+        await _markDone(row.sessionId, CardioTrackUploadState.rejected);
         return null;
       }
       return _defer(row);
     } on Object {
       return _defer(row);
     }
-    await _markUploaded(row.sessionId);
+    await _markDone(row.sessionId, CardioTrackUploadState.uploaded);
     return null;
   }
 
-  Future<void> _markUploaded(String sessionId) =>
+  Future<void> _markDone(String sessionId, CardioTrackUploadState state) =>
       (_db.update(
         _db.localCardioTracks,
       )..where((t) => t.sessionId.equals(sessionId))).write(
         LocalCardioTracksCompanion(
-          uploadState: Value(CardioTrackUploadState.uploaded.name),
+          uploadState: Value(state.name),
           nextUploadAtEpochMs: const Value(null),
         ),
       );

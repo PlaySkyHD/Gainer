@@ -100,11 +100,26 @@ public sealed class OutdoorCardioSyncTests
         // Distance and track fields stay as recorded.
         CardioSessionValidationException distance = await Assert.ThrowsAsync<CardioSessionValidationException>(() =>
             ProcessAsync(connectionString, owner, Save(writer, 4, SyncProtocol.CurrentVersion, 1,
-                Run(sessionId) with { DistanceKm = 2.6m, Splits = null, BestEfforts = null, TrackRecorded = null })));
+                Run(sessionId) with
+                {
+                    DistanceKm = 2.6m,
+                    ElevationGainM = null,
+                    ElevationLossM = null,
+                    Splits = null,
+                    BestEfforts = null,
+                    TrackRecorded = null,
+                })));
         Assert.IsTrue(distance.Errors.ContainsKey(nameof(CardioSessionValues.DistanceKm)));
         CardioSessionValidationException switchedOff = await Assert.ThrowsAsync<CardioSessionValidationException>(() =>
             ProcessAsync(connectionString, owner, Save(writer, 5, SyncProtocol.CurrentVersion, 1,
-                Run(sessionId) with { TrackRecorded = false, Splits = null, BestEfforts = null })));
+                Run(sessionId) with
+                {
+                    TrackRecorded = false,
+                    ElevationGainM = null,
+                    ElevationLossM = null,
+                    Splits = null,
+                    BestEfforts = null,
+                })));
         Assert.IsTrue(switchedOff.Errors.ContainsKey(nameof(CardioSessionValues.TrackRecorded)));
 
         // A save without the fields (an older outbox entry) changes the notes and keeps the track fields.

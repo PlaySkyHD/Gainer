@@ -110,12 +110,13 @@ class CardioTrackHeadMetrics extends StatelessWidget {
     final energy = session.energy;
     final kcal = energy.energyKcal;
     final origin = energyOrigin;
+    final approximately = energy.isEstimate ? '≈ ' : '';
     return CardioMetric(
       key: const ValueKey('cardio-detail-track-energy'),
       label: 'Energie',
       value: kcal == null
           ? _dash
-          : '${energy.isEstimate ? '≈ ' : ''}${UnitEnergyText.number(kcal)}',
+          : '$approximately${UnitEnergyText.number(kcal)}',
       unit: kcal == null ? null : 'kcal',
       spoken: UnitEnergyText.spoken(energy) ?? 'kein Wert',
       below: origin == null

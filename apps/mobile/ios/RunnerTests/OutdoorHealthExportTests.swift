@@ -135,7 +135,8 @@ final class OutdoorHealthExportTests: XCTestCase {
 
   func testRouteTypeIsRequestedButNotRequiredForTheExport() {
     XCTAssertTrue(GainerHealthTypes.phoneShare.contains(HKSeriesType.workoutRoute()))
-    XCTAssertTrue(GainerHealthTypes.phoneRead.contains(HKSeriesType.workoutRoute()))
+    // Nur schreiben: Gainer liest keine Routen anderer Apps.
+    XCTAssertFalse(GainerHealthTypes.phoneRead.contains(HKSeriesType.workoutRoute()))
     XCTAssertFalse(GainerHealthTypes.cardioShare.contains(HKSeriesType.workoutRoute()))
     XCTAssertFalse(GainerHealthTypes.watchShare.contains(HKSeriesType.workoutRoute()))
   }

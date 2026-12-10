@@ -239,6 +239,43 @@ void main() {
       expect((await row(id))!.uploadAttempts, 0);
     });
 
+    test('400 ends the upload as rejected; 404 waits with backoff', () async {
+      final id = await saveWithTrack();
+      await confirm(id);
+      remote.uploadError = const ApiException(
+        statusCode: 404,
+        code: 'not_found',
+        message: 'Unknown session.',
+      );
+      await repository.tracks.uploadPending();
+      expect(
+        await repository.tracks.uploadStateOf(id),
+        CardioTrackUploadState.pending,
+      );
+      expect((await row(id))!.uploadAttempts, 1);
+
+      now = now.add(const Duration(seconds: 30));
+      remote.uploadError = const ApiException(
+        statusCode: 400,
+        code: 'validation_failed',
+        message: 'The session has no GPS track.',
+      );
+      await repository.tracks.uploadPending();
+      expect(
+        await repository.tracks.uploadStateOf(id),
+        CardioTrackUploadState.rejected,
+      );
+      expect((await row(id))!.nextUploadAtEpochMs, isNull);
+      expect(remote.uploads, hasLength(2));
+
+      // Kein weiterer Versuch, auch nicht nach langer Zeit; lokal bleibt sie.
+      now = now.add(const Duration(days: 1));
+      remote.uploadError = null;
+      await repository.tracks.uploadPending();
+      expect(remote.uploads, hasLength(2));
+      expect(await repository.tracks.readLocal(id), isNotNull);
+    });
+
     test('network errors and 5xx back off from 30 s, doubling', () async {
       final id = await saveWithTrack();
       await confirm(id);

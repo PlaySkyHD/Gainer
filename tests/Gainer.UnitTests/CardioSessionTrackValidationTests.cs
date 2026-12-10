@@ -67,6 +67,24 @@ public sealed class CardioSessionTrackValidationTests
     }
 
     [TestMethod]
+    [DataRow(null)]
+    [DataRow(false)]
+    public void ElevationAndBestEffortsNeedARecordedTrack(bool? trackRecorded)
+    {
+        CardioSessionValues withoutTrack = Run() with { TrackRecorded = trackRecorded, Splits = null };
+        AssertInvalid(withoutTrack with { BestEfforts = null }, nameof(CardioSessionValues.ElevationGainM));
+        AssertInvalid(
+            withoutTrack with { ElevationGainM = null, BestEfforts = null },
+            nameof(CardioSessionValues.ElevationLossM));
+        AssertInvalid(
+            withoutTrack with { ElevationGainM = null, ElevationLossM = null },
+            nameof(CardioSessionValues.BestEfforts));
+        // Without any track field the session is an ordinary one.
+        CardioSessionValidation.Normalize(
+            withoutTrack with { ElevationGainM = null, ElevationLossM = null, BestEfforts = null });
+    }
+
+    [TestMethod]
     public void SplitsAreNumberedFullKilometresThatAddUpToTheDistance()
     {
         AssertSplitsInvalid([Split(1, 1_000, 300), Split(3, 1_000, 300), Split(2, 500, 150)]);
@@ -134,11 +152,13 @@ public sealed class CardioSessionTrackValidationTests
 
         // Without a track the distance stays editable.
         CardioSession withoutTrack = Stored(CardioSessionValidation.Normalize(
-            Run() with { TrackRecorded = false, Splits = null, BestEfforts = null }));
+            Run() with { TrackRecorded = false, ElevationGainM = null, ElevationLossM = null, Splits = null, BestEfforts = null }));
         CardioSessionTrackValidation.EnsureUnchanged(withoutTrack, Run() with
         {
             TrackRecorded = null,
             DistanceKm = 3m,
+            ElevationGainM = null,
+            ElevationLossM = null,
             Splits = null,
             BestEfforts = null,
         });
