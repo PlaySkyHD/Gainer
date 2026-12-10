@@ -240,6 +240,24 @@ void main() {
     expect(messages, ['Bankdrücken: Satz 1 erfasst']);
   });
 
+  testWidgets('ein Satz mit den Werten vom letzten Mal (etwa von der Uhr) '
+      'öffnet sich trotz Vorschlag wieder', (tester) async {
+    final id = await open(tester, const [
+      LoggedSet(setId: 's1', weightKg: 90, repetitions: 12),
+      LoggedSet(setId: 's2'),
+    ]);
+
+    await tester.tap(labelled('Satz 1, erfasst, wieder öffnen'));
+    await settle(tester);
+
+    final first = (await storedWorkout(
+      tester,
+      harness,
+      id,
+    ))!.exercises.single.sets.first;
+    expect((first.weightKg, first.repetitions), (null, null));
+  });
+
   testWidgets('Mit Vorwerten beenden nimmt die Werte vom letzten Mal', (
     tester,
   ) async {

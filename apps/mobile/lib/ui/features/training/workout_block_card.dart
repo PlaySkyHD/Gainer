@@ -280,7 +280,9 @@ class WorkoutBlockCard extends StatelessWidget {
       onLabelTap: _canApplyPrevious(set, shown)
           ? () => _applyPrevious(context, set.setId)
           : null,
-      onReopen: recorded && _canReopen(set, shown, block.exerciseTypeSnapshot)
+      onReopen:
+          recorded &&
+              _canReopen(set, [shown, before], block.exerciseTypeSnapshot)
           ? () => _reopen(context, set.setId)
           : null,
       onNotesTap: () => _editSetNotes(context, set),
@@ -312,29 +314,39 @@ class WorkoutBlockCard extends StatelessWidget {
         (set.repetitions == null && previous.repetitions != null);
   }
 
-  /// Ein erfasster Satz öffnet sich per Haken wieder, solange genau die
-  /// angezeigten Platzhalter (Vorschlag oder Vorwert) drinstehen, verglichen auf den gespeicherten kg-Werten, und
-  /// weder RIR noch Notiz gesetzt sind. Eigene Werte bleiben so geschützt.
+  /// Ein erfasster Satz öffnet sich per Haken wieder, solange genau einer
+  /// der [candidates] drinsteht, verglichen auf den gespeicherten kg-Werten,
+  /// und weder RIR noch Notiz gesetzt sind. Kandidaten sind der angezeigte
+  /// Platzhalter (Vorschlag oder Vorwert) und die Werte vom letzten Mal, die
+  /// „Satz erledigt“ der Uhr übernimmt. Eigene Werte bleiben so geschützt.
   static bool _canReopen(
     LoggedSet set,
-    LoggedSet? previous,
+    List<LoggedSet?> candidates,
     ExerciseKind kind,
   ) {
-    if (previous == null || !isSetRecorded(set, kind)) return false;
-    return set.weightKg == previous.weightKg &&
-        set.repetitions == previous.repetitions &&
-        set.rir == null &&
-        (set.notes?.trim().isEmpty ?? true);
+    if (!isSetRecorded(set, kind) ||
+        set.rir != null ||
+        (set.notes?.trim().isNotEmpty ?? false)) {
+      return false;
+    }
+    return candidates.any(
+      (previous) =>
+          previous != null &&
+          set.weightKg == previous.weightKg &&
+          set.repetitions == previous.repetitions,
+    );
   }
 
   /// Hat ein Feld des Satzes den Fokus, wird es zuerst verlassen, damit sein
   /// Text gespeichert ist; sonst schriebe es beim späteren Verlassen seinen
   /// alten Stand über die Änderung. Die Tastatur bleibt danach zu. Liefert
-  /// den aktuellen Satz mit seinem Vorwert oder null, wenn es ihn nicht mehr
+  /// den aktuellen Satz mit seinem angezeigten Platzhalter und den Werten
+  /// vom letzten Mal oder null, wenn es ihn nicht mehr
   /// gibt.
-  Future<({LoggedSet set, LoggedSet? previous, String label})?> _settledSet(
-    String setId,
-  ) async {
+  Future<
+    ({LoggedSet set, LoggedSet? previous, LoggedSet? lastTime, String label})?
+  >
+  _settledSet(String setId) async {
     if (fieldFocus.hasFocusIn(setId)) {
       FocusManager.instance.primaryFocus?.unfocus();
       await WidgetsBinding.instance.endOfFrame;
@@ -347,9 +359,12 @@ class WorkoutBlockCard extends StatelessWidget {
       if (index < 0) return null;
       final previous =
           viewModel.placeholderValues[current.workoutExerciseId] ?? const [];
+      final lastTime =
+          viewModel.previousValues[current.workoutExerciseId] ?? const [];
       return (
         set: current.sets[index],
         previous: index < previous.length ? previous[index] : null,
+        lastTime: index < lastTime.length ? lastTime[index] : null,
         label: setLabels(current.sets)[index],
       );
     }
@@ -387,11 +402,10 @@ class WorkoutBlockCard extends StatelessWidget {
     if (viewModel.wasJustRecorded(setId)) return;
     final settled = await _settledSet(setId);
     if (settled == null ||
-        !_canReopen(
-          settled.set,
+        !_canReopen(settled.set, [
           settled.previous,
-          block.exerciseTypeSnapshot,
-        )) {
+          settled.lastTime,
+        ], block.exerciseTypeSnapshot)) {
       return;
     }
     final cleared = await viewModel.clearSetValues(
