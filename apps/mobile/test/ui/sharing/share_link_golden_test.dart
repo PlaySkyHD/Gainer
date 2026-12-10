@@ -25,6 +25,12 @@ void main() {
     await expectSheet(tester, 'default');
   }, tags: ['golden']);
 
+  testWidgets('Teilen-Sheet Training mit Puls', (tester) async {
+    final bed = ShareLinkTestBed(heartRate: true);
+    await openShareSheet(tester, bed, height: height);
+    await expectSheet(tester, 'heart_rate');
+  }, tags: ['golden']);
+
   testWidgets('Teilen-Sheet Woche', (tester) async {
     final bed = ShareLinkTestBed();
     await openShareSheet(tester, bed, kind: ShareLinkKind.week, height: height);

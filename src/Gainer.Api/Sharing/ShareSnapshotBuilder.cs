@@ -10,7 +10,8 @@ namespace Gainer.Api.Sharing;
 /// The only writer of share snapshots. The training part comes from <see cref="IShareTrainingSource" /> and
 /// <see cref="ShareWorkoutSnapshots" /> with the records of <see cref="IWorkoutSummaryQueries" />; the day part calls the
 /// same MCP tool classes as the assistant, so page, app and assistant compute alike; weeks and months come from
-/// <see cref="SharePeriodSources" />. Hidden content never enters the snapshot.
+/// <see cref="SharePeriodSources" />. Hidden content never enters the snapshot. The heart rate switch of the snapshot is
+/// the effective one: on only when it was switched on and a shared workout has a series (#843).
 /// </summary>
 public sealed class ShareSnapshotBuilder(
     IShareTrainingSource training,
@@ -42,7 +43,7 @@ public sealed class ShareSnapshotBuilder(
                 SchemaVersion = ShareLinkRules.SchemaVersion,
                 Kind = ShareLinkRules.ToWire(ShareLinkKind.Workout),
                 CreatedAtUtc = now,
-                Include = request.Include,
+                Include = Effective(request.Include, [workout]),
                 Headline = ShareWorkoutSnapshots.Headline(workout),
                 Workouts = [workout],
             };
@@ -66,7 +67,7 @@ public sealed class ShareSnapshotBuilder(
             SchemaVersion = ShareLinkRules.SchemaVersion,
             Kind = ShareLinkRules.ToWire(ShareLinkKind.Day),
             CreatedAtUtc = now,
-            Include = request.Include,
+            Include = Effective(request.Include, workouts),
             Headline = DayHeadline(workouts, sharedDay),
             Workouts = workouts,
             Day = sharedDay,
@@ -136,6 +137,10 @@ public sealed class ShareSnapshotBuilder(
             ? null
             : ShareWorkoutSnapshots.Build(data, summary!.Summary.NewRecords, include, LocalDays.Default);
     }
+
+    /// <summary>Heart rate stays on only when a shared workout carries it.</summary>
+    private static ShareLinkInclude Effective(ShareLinkInclude include, IReadOnlyList<SharedWorkout> workouts) =>
+        include with { HeartRate = include.HeartRate && workouts.Any(item => item.HeartRate is not null) };
 
     private static bool IsEmpty(SharedDay day) =>
         day.Totals is null && day.WaterMl is null && day.Steps is null && day.ActiveEnergyKcal is null &&

@@ -102,6 +102,7 @@ public sealed class ShareLinkAccountTests
         Assert.StartsWith("Export Push", exported.Title);
         Assert.IsTrue(exported.IncludeNotes);
         Assert.IsFalse(exported.IncludeMeals);
+        Assert.IsFalse(exported.IncludeHeartRate);
         Assert.AreEqual("Alex", exported.DisplayName);
         string json = JsonSerializer.Serialize(response, WebJson);
         Assert.Contains("\"shareLinks\":[", json);

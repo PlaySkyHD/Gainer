@@ -170,6 +170,10 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   Future<void>? _sync;
   bool _synced = false;
 
+  /// Der Schalter „Puls“ erscheint erst, wenn das Gerät eine Pulsreihe
+  /// kennt; ohne ihn sendet das Sheet Puls aus.
+  bool _heartRateAvailable = false;
+
   /// Läuft die Anfrage, nimmt das Sheet keinen zweiten Tipp an und bleibt
   /// offen.
   bool _busy = false;
@@ -198,6 +202,7 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
     super.initState();
     widget.feature.syncStatus.addListener(_onSyncStatus);
     if (_online) _sync = _synchronize();
+    _loadHeartRate();
   }
 
   @override
@@ -220,6 +225,18 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   /// „Nichts zu teilen“ gilt dann nicht mehr, ein neuer Versuch ist möglich.
   void _onSyncStatus() {
     if (mounted && _empty) setState(() => _failure = null);
+  }
+
+  Future<void> _loadHeartRate() async {
+    final available = widget.feature.heartRateAvailable;
+    if (available == null || !_kind.hasHeartRate) return;
+    var result = false;
+    try {
+      result = await available(widget.target);
+    } catch (_) {
+      // Ohne lesbare Pulsreihe bleibt der Schalter verborgen und Puls aus.
+    }
+    if (mounted && result) setState(() => _heartRateAvailable = true);
   }
 
   Future<void> _synchronize() async {
@@ -245,7 +262,9 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
         ShareLinkDraft(
           target: widget.target,
           expiry: _expiry,
-          contents: _contents,
+          contents: _contents.copyWith(
+            heartRate: _heartRateAvailable && _contents.heartRate,
+          ),
           displayName: _name.text,
         ),
       );
@@ -389,6 +408,13 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
         (value) => _contents.copyWith(bodyWeight: value),
       ),
       if (_kind == ShareLinkKind.day) _mealsToggle(),
+      if (_heartRateAvailable)
+        _toggle(
+          'share-link-heart-rate',
+          'Puls',
+          _contents.heartRate,
+          (value) => _contents.copyWith(heartRate: value),
+        ),
     ],
   );
 

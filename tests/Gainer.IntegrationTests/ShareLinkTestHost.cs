@@ -192,6 +192,47 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
             (exerciseId, name, null, [("warmup", 40m, 10, null), ("normal", 80m, 8, null), ("normal", 82.5m, 8, null)]));
     }
 
+    /// <summary>
+    /// Gives a stored workout a 5-s heart rate series from its start to its end, the completion times of its sets in
+    /// their order (exercise, then set; null leaves a set without time) and the energy. The series is 100 bpm, with the
+    /// 25 s before each completion at that set's peak.
+    /// </summary>
+    public static async Task AddHeartRateAsync(
+        AppDbContext context,
+        Guid workoutId,
+        (int Second, int Peak)?[] sets,
+        decimal? energyKcal = 295m,
+        string? energyMethod = "met")
+    {
+        Workout workout = await context.Workouts.SingleAsync(item => item.Id == workoutId);
+        int count = (int)Math.Ceiling((workout.EndedAtUtc!.Value - workout.StartedAtUtc).TotalSeconds / 5);
+        int[] bpm = Enumerable.Repeat(100, count).ToArray();
+        List<WorkoutSet> stored = await context.WorkoutSets
+            .Where(item => item.WorkoutId == workoutId)
+            .Join(context.WorkoutExercises, set => set.WorkoutExerciseId, exercise => exercise.Id, (set, exercise) => new { set, exercise.Position })
+            .OrderBy(item => item.Position)
+            .ThenBy(item => item.set.Position)
+            .Select(item => item.set)
+            .ToListAsync();
+        for (int index = 0; index < stored.Count && index < sets.Length; index++)
+        {
+            if (sets[index] is not { } set) continue;
+            stored[index].CompletedAtUtc = workout.StartedAtUtc.AddSeconds(set.Second);
+            for (int sample = Math.Max((set.Second - 25) / 5, 0); sample <= Math.Min(set.Second / 5, count - 1); sample++)
+            {
+                bpm[sample] = set.Peak;
+            }
+        }
+
+        workout.SampleIntervalSeconds = 5;
+        workout.HeartRateBpm = bpm;
+        workout.HeartRateSensorName = "Polar H10";
+        workout.EnergyKcal = energyKcal;
+        workout.EnergyMethod = energyKcal is null ? null : energyMethod;
+        workout.EnergyAlgorithm = energyKcal is not null && UnitEnergyMethods.IsEstimate(energyMethod) ? UnitEnergy.AlgorithmVersion : null;
+        await context.SaveChangesAsync();
+    }
+
     public async Task SeedNutritionAsync(
         Guid userId,
         DateOnly date,
@@ -300,6 +341,19 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
         displayName,
     };
 
+    /// <summary>A workout or day link with the heart rate switch as the app sends it.</summary>
+    public static object HeartRateLink(Guid? workoutId, DateOnly? date, bool heartRate) => new
+    {
+        kind = workoutId is null ? "day" : "workout",
+        workoutId,
+        localDate = date,
+        expiresInDays = 7,
+        includeNotes = false,
+        includeBodyWeight = false,
+        includeMeals = false,
+        includeHeartRate = heartRate,
+    };
+
     public static object DayLink(DateOnly date, bool meals = true, bool bodyWeight = false, bool notes = false) => new
     {
         kind = "day",
@@ -310,13 +364,17 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
         includeMeals = meals,
     };
 
-    /// <summary>A week (its Monday) or month (its first day); the notes switch is sent on and must come back off.</summary>
+    /// <summary>
+    /// A week (its Monday) or month (its first day); the notes and heart rate switches are sent on and must come back
+    /// off.
+    /// </summary>
     public static object PeriodLink(string kind, DateOnly date, bool meals = true, bool bodyWeight = false) => new
     {
         kind,
         localDate = date,
         expiresInDays = 7,
         includeNotes = true,
+        includeHeartRate = true,
         includeBodyWeight = bodyWeight,
         includeMeals = meals,
     };

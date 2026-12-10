@@ -11,6 +11,7 @@ import '../../../data/repositories/sync/data_export_service.dart';
 import '../../../data/repositories/sync/sync_status.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../../data/services/platform/pigeon_url_share_platform.dart';
+import '../../../domain/models/sharing/share_link_heart_rate.dart';
 import '../../features/access/account_operator_screen.dart';
 import '../../features/access/connected_apps_screen.dart';
 import '../../features/access/logout_everywhere.dart';
@@ -251,6 +252,11 @@ ShareLinkFeature _shareLinksOf(
   syncStatus: account.syncStatus,
   share: PigeonUrlSharePlatform(),
   externalUrls: controller.externalUrls,
+  heartRateAvailable: (target) => shareLinkHeartRateAvailable(
+    target,
+    readWorkout: account.training.readWorkout,
+    readWorkoutsStartedOn: account.training.readWorkoutsStartedOn,
+  ),
 );
 
 CardioFeature _cardioOf(AccountScope account) => CardioFeature(

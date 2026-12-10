@@ -55,7 +55,67 @@ public sealed record SharedWorkout
     public required IReadOnlyList<SharedExercise> Exercises { get; init; }
     public SharedComparison? Comparison { get; init; }
     public string? Notes { get; init; }
+
+    /// <summary>The stored energy of the workout (#820); null without energy. Shown also without body weight.</summary>
+    public SharedEnergy? Energy { get; init; }
+
+    /// <summary>Heart rate of the workout; null unless switched on and recorded (#843).</summary>
+    public SharedWorkoutHeartRate? HeartRate { get; init; }
 }
+
+/// <summary>Active energy of a unit in kcal and its method, one of the unit energy methods.</summary>
+public sealed record SharedEnergy(decimal Kcal, string Method);
+
+/// <summary>
+/// Heart rate of a shared workout from <c>WorkoutHeartRate.Analyze</c>: mean and maximum as in get_workout_summary, the
+/// source, the interval of the recorded series, the curve for the chart and the working set with the highest peak.
+/// </summary>
+public sealed record SharedWorkoutHeartRate
+{
+    public int? AverageBpm { get; init; }
+    public int? MaximumBpm { get; init; }
+    public string? SensorName { get; init; }
+
+    /// <summary>Interval of the recorded series and of the set windows in seconds.</summary>
+    public required int SampleIntervalSeconds { get; init; }
+
+    public required SharedHeartRateCurve Curve { get; init; }
+
+    /// <summary>The working set with the highest peak; null without a peak value.</summary>
+    public SharedHeartRatePeak? Peak { get; init; }
+}
+
+/// <summary>
+/// The series from the workout start to its end for the chart: one value per <see cref="IntervalSeconds" />, the largest
+/// value above 0 of the recorded values it covers, 0 without signal.
+/// </summary>
+public sealed record SharedHeartRateCurve(int IntervalSeconds, IReadOnlyList<int> Bpm);
+
+/// <summary>Position of a set: index of the exercise in the workout and of the set in its exercise.</summary>
+public sealed record SharedHeartRatePeak(int Exercise, int Set);
+
+/// <summary>
+/// Heart rate of one working set with a completion time. <see cref="CompletedSecond" /> counts from the workout start.
+/// The window holds the recorded values from 40 s before to 90 s after the completion; its first value starts
+/// <see cref="WindowOffsetSeconds" /> (negative) relative to the completion.
+/// </summary>
+public sealed record SharedSetHeartRate
+{
+    public required int CompletedSecond { get; init; }
+    public int? StartBpm { get; init; }
+    public int? PeakBpm { get; init; }
+    public int? RiseBpm { get; init; }
+    public int? Recovery60Bpm { get; init; }
+
+    /// <summary>The next set was completed less than 60 s later, so there is no recovery value.</summary>
+    public bool ShortRest { get; init; }
+
+    public required int WindowOffsetSeconds { get; init; }
+    public required IReadOnlyList<int> Window { get; init; }
+}
+
+/// <summary>Means of the set values of one exercise as in get_workout_summary.</summary>
+public sealed record SharedExerciseHeartRate(int? AveragePeakBpm, int? AverageRecovery60Bpm);
 
 /// <summary>A personal record first set in this workout; <see cref="Kind" /> is the wire name of the record kind.</summary>
 public sealed record SharedRecord(string Exercise, string Kind, decimal Value);
@@ -80,6 +140,14 @@ public sealed record SharedExercise
     public decimal? VolumeKg { get; init; }
     public string? Notes { get; init; }
     public required IReadOnlyList<SharedSet> Sets { get; init; }
+
+    /// <summary>
+    /// Mean time from one completed working set to the next in whole seconds; null with fewer than two completion times.
+    /// </summary>
+    public int? SetSpacingSeconds { get; init; }
+
+    /// <summary>Peak and recovery means of the exercise; null without heart rate or without a value.</summary>
+    public SharedExerciseHeartRate? HeartRate { get; init; }
 }
 
 /// <summary>One set with its previous value of the same position within the set type.</summary>
@@ -95,6 +163,9 @@ public sealed record SharedSet
     public SharedPreviousSet? Previous { get; init; }
     public bool Record { get; init; }
     public string? Notes { get; init; }
+
+    /// <summary>Heart rate of a working set with a completion time; null otherwise or without heart rate.</summary>
+    public SharedSetHeartRate? HeartRate { get; init; }
 }
 
 /// <summary>The entered weight and repetitions of the previous value.</summary>

@@ -1545,6 +1545,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IncludeBodyWeight")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IncludeHeartRate")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IncludeMeals")
                         .HasColumnType("boolean");
 
@@ -1592,6 +1595,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_share_links_display_name", "\"DisplayName\" IS NULL OR (length(trim(\"DisplayName\")) > 0 AND length(\"DisplayName\") <= 40)");
 
                             t.HasCheckConstraint("CK_share_links_expiry", "\"ExpiresAtUtc\" IS NULL OR \"ExpiresAtUtc\" > \"CreatedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_share_links_heart_rate", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeHeartRate\"");
 
                             t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month')");
 

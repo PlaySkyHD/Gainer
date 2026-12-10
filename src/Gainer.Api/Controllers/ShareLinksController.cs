@@ -41,7 +41,8 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
                     request.WorkoutId,
                     request.LocalDate,
                     request.ExpiresInDays,
-                    new ShareLinkInclude(request.IncludeNotes, request.IncludeBodyWeight, request.IncludeMeals),
+                    new ShareLinkInclude(
+                        request.IncludeNotes, request.IncludeBodyWeight, request.IncludeMeals, request.IncludeHeartRate),
                     request.DisplayName),
                 cancellationToken);
             return StatusCode(
@@ -89,6 +90,7 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
         IncludeNotes = link.Include.Notes,
         IncludeBodyWeight = link.Include.BodyWeight,
         IncludeMeals = link.Include.Meals,
+        IncludeHeartRate = link.Include.HeartRate,
         DisplayName = link.DisplayName,
         CreatedAt = link.CreatedAtUtc,
         ExpiresAt = link.ExpiresAtUtc,

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Gainer.Api.Sharing;
 using Gainer.Core.Nutrition;
+using Microsoft.EntityFrameworkCore;
 
 namespace Gainer.IntegrationTests;
 
@@ -196,6 +197,95 @@ public sealed class ShareSnapshotTests
         Assert.AreEqual(2, shownMonth.GetProperty("weight").GetProperty("points").GetArrayLength());
         Assert.AreEqual("Skyr Natur", shownMonth.GetProperty("proteinSources").GetProperty("items")[0].GetProperty("name").GetString());
         Assert.DoesNotContain("99.9", shown.RootElement.GetRawText());
+    }
+
+    [TestMethod]
+    public async Task HeartRateIsSharedOnlyWithTheSwitchAndASeriesWhileEnergyAndSetSpacingAlwaysAre()
+    {
+        await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
+        (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
+        (Guid other, _) = await host.SignedInAsync("other@example.test");
+        (Guid exercise, string name) = await host.BaseExerciseAsync(owner);
+        Guid measured = await host.SeedWorkoutAsync(owner, "Push A", ShareLinkTestHost.YesterdayAt(18), ShareLinkTestHost.YesterdayAt(19, 5), null,
+            (exercise, name, null, [("warmup", 40m, 10, null), ("normal", 80m, 8, null), ("normal", 82.5m, 8, null)]));
+        Guid plain = await host.SeedWorkoutAsync(owner, "Beine", ShareLinkTestHost.YesterdayAt(8), ShareLinkTestHost.YesterdayAt(9), null,
+            (exercise, name, null, [("normal", 100m, 5, null)]));
+        await using (Gainer.Infrastructure.Persistence.AppDbContext context = host.Context(owner))
+        {
+            await ShareLinkTestHost.AddHeartRateAsync(context, measured, [(300, 110), (600, 150), (730, 171)]);
+        }
+
+        (Guid otherExercise, string otherName) = await host.BaseExerciseAsync(other);
+        Guid foreign = await host.SeedWorkoutAsync(other, "Fremdtraining", ShareLinkTestHost.YesterdayAt(12), ShareLinkTestHost.YesterdayAt(13), null,
+            (otherExercise, otherName, null, [("normal", 100m, 5, null)]));
+        await using (Gainer.Infrastructure.Persistence.AppDbContext context = host.Context(other))
+        {
+            await ShareLinkTestHost.AddHeartRateAsync(context, foreign, [(600, 199)]);
+        }
+
+        (Guid onId, _) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.HeartRateLink(measured, null, heartRate: true));
+        (Guid offId, _) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.HeartRateLink(measured, null, heartRate: false));
+        (Guid withoutSeriesId, _) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.HeartRateLink(plain, null, heartRate: true));
+        (Guid olderAppId, _) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.WorkoutLink(measured));
+        (Guid dayId, _) = await ShareLinkTestHost.CreatedLinkAsync(
+            client, ShareLinkTestHost.HeartRateLink(null, ShareLinkTestHost.Yesterday, heartRate: true));
+
+        using (JsonDocument on = await host.SnapshotAsync(owner, onId))
+        {
+            Assert.IsTrue(on.RootElement.GetProperty("include").GetProperty("heartRate").GetBoolean());
+            JsonElement workout = on.RootElement.GetProperty("workouts")[0];
+            JsonElement heartRate = workout.GetProperty("heartRate");
+            Assert.AreEqual(171, heartRate.GetProperty("maximumBpm").GetInt32());
+            Assert.AreEqual("Polar H10", heartRate.GetProperty("sensorName").GetString());
+            // 65 minutes of 5-s values are 780 values, more than 720: two become one.
+            Assert.AreEqual(390, heartRate.GetProperty("curve").GetProperty("bpm").GetArrayLength());
+            Assert.AreEqual(10, heartRate.GetProperty("curve").GetProperty("intervalSeconds").GetInt32());
+            Assert.AreEqual(0, heartRate.GetProperty("peak").GetProperty("exercise").GetInt32());
+            Assert.AreEqual(2, heartRate.GetProperty("peak").GetProperty("set").GetInt32());
+            JsonElement sets = workout.GetProperty("exercises")[0].GetProperty("sets");
+            Assert.IsFalse(sets[0].TryGetProperty("heartRate", out _), "warm-ups get no heart rate");
+            Assert.AreEqual(171, sets[2].GetProperty("heartRate").GetProperty("peakBpm").GetInt32());
+            Assert.AreEqual(27, sets[2].GetProperty("heartRate").GetProperty("window").GetArrayLength());
+            Assert.AreEqual(130, workout.GetProperty("exercises")[0].GetProperty("setSpacingSeconds").GetInt32());
+            Assert.AreEqual(295m, workout.GetProperty("energy").GetProperty("kcal").GetDecimal());
+            Assert.AreEqual("met", workout.GetProperty("energy").GetProperty("method").GetString());
+        }
+
+        foreach (Guid id in new[] { offId, withoutSeriesId, olderAppId })
+        {
+            using JsonDocument off = await host.SnapshotAsync(owner, id);
+            string json = off.RootElement.GetRawText();
+            Assert.IsFalse(off.RootElement.GetProperty("include").GetProperty("heartRate").GetBoolean());
+            Assert.DoesNotContain("\"heartRate\":{", json);
+            Assert.DoesNotContain("Bpm", json);
+            Assert.DoesNotContain("Polar", json);
+        }
+
+        using (JsonDocument off = await host.SnapshotAsync(owner, offId))
+        {
+            JsonElement workout = off.RootElement.GetProperty("workouts")[0];
+            Assert.AreEqual(295m, workout.GetProperty("energy").GetProperty("kcal").GetDecimal());
+            Assert.AreEqual(130, workout.GetProperty("exercises")[0].GetProperty("setSpacingSeconds").GetInt32());
+        }
+
+        using (JsonDocument day = await host.SnapshotAsync(owner, dayId))
+        {
+            Assert.IsTrue(day.RootElement.GetProperty("include").GetProperty("heartRate").GetBoolean());
+            JsonElement[] workouts = day.RootElement.GetProperty("workouts").EnumerateArray().ToArray();
+            Assert.AreSequenceEqual(["Beine", "Push A"], workouts.Select(item => item.GetProperty("title").GetString()).ToArray());
+            Assert.IsFalse(workouts[0].TryGetProperty("heartRate", out _));
+            Assert.AreEqual(171, workouts[1].GetProperty("heartRate").GetProperty("maximumBpm").GetInt32());
+            Assert.DoesNotContain("Fremdtraining", day.RootElement.GetRawText());
+        }
+
+        await using Gainer.Infrastructure.Persistence.AppDbContext stored = host.Context(owner);
+        Dictionary<Guid, bool> include = await stored.ShareLinks.ToDictionaryAsync(
+            link => link.Id, link => link.IncludeHeartRate, TestContext.CancellationToken);
+        Assert.IsTrue(include[onId]);
+        Assert.IsFalse(include[offId]);
+        Assert.IsFalse(include[withoutSeriesId], "the switch is stored as it takes effect: without a series it is off");
+        Assert.IsFalse(include[olderAppId], "an app without the switch does not send it");
+        Assert.IsTrue(include[dayId]);
     }
 
     private static JsonElement Exercise(JsonElement workout, string name) => workout.GetProperty("exercises")

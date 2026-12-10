@@ -44,12 +44,13 @@ void main() {
       );
       expect(find.text('Inhalte'), findsOneWidget);
       expect(
-        find.text('Sätze, Gewichte, Muskelübersicht, Vergleich'),
+        find.text('Sätze, Gewichte, Muskelübersicht, Vergleich, Energie'),
         findsOneWidget,
       );
       expect(_switchValue(tester, 'share-link-notes'), isFalse);
       expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
       expect(find.byKey(const ValueKey('share-link-meals')), findsNothing);
+      expect(find.byKey(const ValueKey('share-link-heart-rate')), findsNothing);
       expect(find.text('Gültig'), findsOneWidget);
       expect(
         tester
@@ -79,8 +80,8 @@ void main() {
       expect(find.text('Tag · Di., 8. Dez.'), findsOneWidget);
       expect(
         find.text(
-          'Sätze, Gewichte, Muskelübersicht, Vergleich, Kalorien, Makros, '
-          'Wasser, Koffein, Schritte',
+          'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie, Kalorien, '
+          'Makros, Wasser, Koffein, Schritte',
         ),
         findsOneWidget,
       );
@@ -113,6 +114,86 @@ void main() {
         );
       }
       semantics.dispose();
+    });
+  });
+
+  group('Puls', () {
+    Finder heartRateRow() =>
+        find.byKey(const ValueKey('share-link-heart-rate'));
+
+    testWidgets('Training mit Pulsreihe: Schalter zuletzt und an', (
+      tester,
+    ) async {
+      final bed = ShareLinkTestBed(heartRate: true);
+      await openShareSheet(tester, bed);
+
+      expect(bed.heartRateTargets.single.workoutId, shareWorkoutId);
+      expect(heartRateRow(), findsOneWidget);
+      expect(_switchValue(tester, 'share-link-heart-rate'), isTrue);
+      expect(
+        tester.getTopLeft(heartRateRow()).dy,
+        greaterThan(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('share-link-body-weight')))
+              .dy,
+        ),
+      );
+      await tapCreate(tester);
+
+      final draft = bed.repository.drafts.single;
+      expect(draft.contents.heartRate, isTrue);
+    });
+
+    testWidgets('ausgeschaltet sendet Puls aus', (tester) async {
+      final bed = ShareLinkTestBed(heartRate: true);
+      await openShareSheet(tester, bed);
+
+      await tester.tap(
+        find.descendant(
+          of: heartRateRow(),
+          matching: find.byType(GainerSwitch),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_switchValue(tester, 'share-link-heart-rate'), isFalse);
+      await tapCreate(tester);
+
+      expect(bed.repository.drafts.single.contents.heartRate, isFalse);
+    });
+
+    testWidgets('ohne Pulsreihe kein Schalter und Puls aus', (tester) async {
+      final bed = ShareLinkTestBed(heartRate: false);
+      await openShareSheet(tester, bed);
+
+      expect(bed.heartRateTargets, hasLength(1));
+      expect(heartRateRow(), findsNothing);
+      await tapCreate(tester);
+
+      expect(bed.repository.drafts.single.contents.heartRate, isFalse);
+    });
+
+    testWidgets('Tag mit Pulsreihe: Schalter nach den Mahlzeiten', (
+      tester,
+    ) async {
+      final bed = ShareLinkTestBed(heartRate: true);
+      await openShareSheet(tester, bed, day: true);
+
+      expect(bed.heartRateTargets.single.localDate, isNotNull);
+      expect(
+        tester.getTopLeft(heartRateRow()).dy,
+        greaterThan(
+          tester.getTopLeft(find.byKey(const ValueKey('share-link-meals'))).dy,
+        ),
+      );
+      expect(_switchValue(tester, 'share-link-heart-rate'), isTrue);
+    });
+
+    testWidgets('Woche und Monat fragen nicht nach Puls', (tester) async {
+      final bed = ShareLinkTestBed(heartRate: true);
+      await openShareSheet(tester, bed, kind: ShareLinkKind.week);
+
+      expect(bed.heartRateTargets, isEmpty);
+      expect(heartRateRow(), findsNothing);
     });
   });
 
@@ -517,9 +598,13 @@ void main() {
       testWidgets('$scale: Formular und Ergebnis ohne Überlauf', (
         tester,
       ) async {
-        final bed = ShareLinkTestBed(pending: 1);
+        final bed = ShareLinkTestBed(pending: 1, heartRate: true);
         bed.repository.createFailure = ShareLinkFailure.limitReached;
         await openShareSheet(tester, bed, day: true, textScale: scale);
+        expect(
+          find.byKey(const ValueKey('share-link-heart-rate')),
+          findsOneWidget,
+        );
         await tapCreate(tester);
         expect(tester.takeException(), isNull);
         expect(find.text(ShareLinkTexts.limitReached), findsOneWidget);
