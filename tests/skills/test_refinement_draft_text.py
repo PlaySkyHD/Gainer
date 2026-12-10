@@ -41,12 +41,7 @@ class RefinementDraftTextTests(unittest.TestCase):
 
     def test_rule_rejects_local_files_and_image_only(self):
         rule, _ = self.rule_and_rest()
-        for needle in (
-            "Lokale Entwurfsdateien erreicht die Delivery nicht;",
-            RULE_END,
-        ):
-            with self.subTest(needle=needle):
-                self.assertIn(needle, rule)
+        self.assertIn("Lokale Entwurfsdateien erreicht die Delivery nicht; " + RULE_END, rule)
 
     def test_agentic_sentence_stays_after_rule(self):
         _, after = self.rule_and_rest()
