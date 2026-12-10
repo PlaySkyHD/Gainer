@@ -515,8 +515,15 @@ void main() {
         await settle(tester);
         expect(_focusOf(tester, _field(1, 1)).hasFocus, isTrue);
         expect(
-          tester.widget<CupertinoTextField>(_field(1, 1)).controller!.text,
-          '8',
+          tester.widget<CupertinoTextField>(_field(1, 1)).controller!.value,
+          isA<TextEditingValue>()
+              .having((v) => v.text, 'Text', '8')
+              // Markiert wie nach einem Tipp ins Feld: „1“ ersetzt die 8.
+              .having(
+                (v) => v.selection,
+                'Auswahl',
+                const TextSelection(baseOffset: 0, extentOffset: 1),
+              ),
         );
 
         await leaveSetField(tester);

@@ -988,7 +988,17 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
     // fokussiertes Feld ohne eigene Eingabe.
     final typing = _focus.hasFocus && _edited;
     if (!typing && _error == null && _controller.text != widget.text) {
-      _controller.text = widget.text;
+      final text = widget.text;
+      if (!_focus.hasFocus) {
+        _controller.text = text;
+      } else {
+        // Mit Fokus markiert wie nach einem Tipp ins Feld: Die nächste Ziffer
+        // ersetzt den übernommenen Wert, statt ihn zu verlängern.
+        _controller.value = TextEditingValue(
+          text: text,
+          selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+        );
+      }
     }
   }
 
