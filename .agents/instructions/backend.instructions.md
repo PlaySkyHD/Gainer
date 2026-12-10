@@ -30,7 +30,17 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
 
 ## MCP-Connector
 
-- Was die App zeigt oder erfasst, muss auch der MCP-Server (`src/Gainer.Api/Mcp/`) lesen bzw. schreiben können. Neue Daten, Ansichten, Eingaben, Kennzahlen oder Felder bekommen im selben PR ein Tool oder die Erweiterung eines bestehenden, samt Eintrag in der Spec `ai-connector` und einem Fall in `ConnectorFlowTests` mit zwei Nutzern.
+- Parität: Was die App zeigt, liefert ein Lese-Tool; was ein Nutzer in der App anlegt, ändert oder löscht, kann ein Schreib-Tool, auch für schon bestehende Eingaben. Neue Daten, Ansichten, Eingaben, Kennzahlen oder Felder bekommen im selben PR ein Tool oder die Erweiterung eines bestehenden, samt Eintrag in der Spec `ai-connector` und einem Fall in `ConnectorFlowTests` mit zwei Nutzern. Ausnahmen gibt es nur diese:
+  1. Sicherheit: Kontoverwaltung, Anmeldung, Kontolöschung und Feedback-Sichtung (`security.instructions.md`).
+  2. Live-Aufzeichnung auf dem Gerät: laufendes Training, laufende Cardio-Einheit, Ruhe- und HRV-Messung. Abgeschlossenes lässt sich ändern und löschen.
+  3. Import aus Apple Health und Health-Freigaben.
+  4. Geräte-Einstellungen ohne Sync (Darstellung, Töne, Live Activity, Pausentimer-Automatik, Aufwärmhinweis, Cardio-Ansagen, Wasser- und Cardio-Wochenziel, Pulszonen).
+  5. Verknüpfen und Trennen eines Fremdkontos (Strava).
+  6. Reihenfolge von Einträgen innerhalb einer Mahlzeit.
+
+  Eine weitere Ausnahme braucht hier einen Eintrag mit Grund. Liegen Nutzerinhalte nur auf dem Gerät, gehören sie zuerst in den Sync. `ConnectorFlowTests.Parity` prüft jede synchronisierte Datenart (`ResourceKind`).
+
+  Die Parität gilt von der App zum MCP-Server. MCP-eigene Funktionen ohne Gegenstück in der App sind erlaubt (z. B. Cardio nachtragen). Was sie schreiben, zeigt die App wie andere Daten mit sichtbarer Herkunft (Lese-Parität).
 - Grundsätze für Assistenten stehen in `GainerMcpGuidance.Instructions` (feste Regeln für jeden Client) und im Skill `Mcp/Skills/fitness-data-principles/SKILL.md` (welches Tool welche Frage beantwortet). Ein neues Tool, das eine typische Nutzerfrage beantwortet, kommt in die Tabelle des Skills; `ConnectorFlowTests` prüft, dass jedes in einer Datei eines Skills genannte Tool existiert.
 - Ändert ein Change, was Gainer erfasst, berechnet oder ein Tool liefert, alle Skills unter `src/Gainer.Api/Mcp/Skills/` einschließlich `references/` und `GainerMcpGuidance.Instructions` nach betroffenen Aussagen durchsuchen (`git grep -n -i '<Begriff>' -- src/Gainer.Api/Mcp`) und anpassen, nicht nur die Tabelle in `fitness-data-principles`. Aussagen wie „Gainer does not log …“ werden sonst still falsch; `ConnectorFlowTests` prüft nur Tool-Namen.
 - Skills liegen in `src/Gainer.Api/Mcp/Skills/<name>/`. `WithSkillsFromSubdirectories` liefert jede Datei des Ordners rekursiv an verbundene Assistenten aus, symbolische Links sind ein Fehler. Dort liegen nur `SKILL.md` und `references/*.md`; die `SKILL.md` nennt jede Referenz mit ihrem relativen Pfad. Testfälle des Skill-Creators gehören nach `tests/mcp-skill-evals/<name>/evals/`.
