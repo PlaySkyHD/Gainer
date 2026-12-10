@@ -49,6 +49,7 @@ class RunWithRetroSerialTests(unittest.TestCase):
             "zusätzlich zum Originalauftrag in jeden Auftrag an einen Unteragenten",
             "Beschränkung auf das eine Issue, Rückgabe der Folge-Issues und gegebenenfalls das Paket",
             "](../refinement-readiness.md#paketprüfung-gemeinsam-refineter-issues)",
+            "speichert danach Bereitschaft und Übergabemodus im jeweiligen Issue",
             "`ready` und Todo",
         ):
             with self.subTest(needle=needle):
@@ -66,7 +67,8 @@ class RefinementQueueSerialTests(unittest.TestCase):
     def test_subagent_with_returned_queue_reports_provisional_readiness(self):
         paragraph = paragraph_containing(REFINEMENT, FOLLOW_UP_PARAGRAPH)
         self.assertIn("Gibt ein solcher Auftrag die Folge-Issues an einen Auftraggeber zurück", paragraph)
-        self.assertIn("die eigene Bereitschaft nur vorläufig melden und kein Todo setzen", paragraph)
+        self.assertIn("die eigene Bereitschaft nur vorläufig melden", paragraph)
+        self.assertIn("`ready` und Übergabemodus noch nicht im Issue speichern und kein Todo setzen", paragraph)
 
     def test_package_check_is_skipped_only_without_follow_up_issues(self):
         step = lines_starting_with(REFINEMENT, "8. ")
