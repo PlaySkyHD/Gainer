@@ -40,7 +40,7 @@
 ## 6. Datenschutz und Abschluss
 
 - [x] 6.1 Datenschutzerklärung in `deploy/Caddyfile` (Standort, Strecken, Apple Karten, Strava mit Strecke); Prüfung Edge-Test der Datenschutzseite
-- [ ] 6.2 `graphify update .`, `python3 scripts/check_dart_cognitive_complexity.py`, `flutter analyze`, betroffene Dart-Ordner, betroffene C#-Testklassen; Prüfung Befehle grün
+- [x] 6.2 `graphify update .`, `python3 scripts/check_dart_cognitive_complexity.py`, `flutter analyze`, betroffene Dart-Ordner, betroffene C#-Testklassen; Prüfung Befehle grün
 
 ## Workflow follow-up
 
