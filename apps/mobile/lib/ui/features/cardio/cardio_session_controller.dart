@@ -479,6 +479,14 @@ class CardioSessionController extends ChangeNotifier {
     return metrics?.energyKcal == null ? null : metrics;
   }
 
+  /// Gemessene Distanz der laufenden Einheit in Metern nach derselben
+  /// Rangfolge wie beim Speichern; null ohne Messung. Für die Uhr (#821).
+  double? get liveMeasuredDistanceMeters {
+    final draft = _active;
+    final km = draft == null ? null : _measuredDistanceKm(draft);
+    return km == null ? null : km * 1000;
+  }
+
   /// Ergebnis der letzten Suche.
   List<HeartRateSensor> get sensors => _sensors;
   bool get isScanning => _scanning;
