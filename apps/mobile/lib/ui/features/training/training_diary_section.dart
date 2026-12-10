@@ -416,10 +416,11 @@ class _CardioRow extends StatelessWidget {
   /// „Ø 132 bpm · 78 % in Zone“; fehlende Teile entfallen.
   String? get _summary {
     final analysis = CardioAnalysis.of(session);
-    final average = analysis.averageBpm;
+    // Ohne Pulsreihe (nachgetragen) gilt der gespeicherte Ø-Puls.
+    final average = analysis.averageBpm?.round() ?? session.averageHeartRateBpm;
     final share = analysis.zoneShare;
     final parts = [
-      if (average != null) 'Ø ${formatBpm(average.round())}',
+      if (average != null) 'Ø ${formatBpm(average)}',
       if (share != null) '${formatPercent(share)} in Zone',
     ];
     return parts.isEmpty ? null : parts.join(' · ');

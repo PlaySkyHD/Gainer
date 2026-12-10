@@ -109,6 +109,56 @@ public sealed class StravaApiClientTests
     }
 
     [TestMethod]
+    public async Task ManualActivityIsPostedAsFormAndReturnsItsId()
+    {
+        var handler = new RecordingHandler(_ => Json(HttpStatusCode.Created, """{"id":7001,"name":"Laufen"}"""));
+        var activity = new StravaManualActivity("Laufen", "Run", "2026-12-09T18:00:00", 1800, "Locker\nØ 140 bpm", 5000.000m, Trainer: true);
+
+        long id = await Client(handler).CreateActivityAsync("token", activity, TestContext.CancellationToken);
+
+        Assert.AreEqual(7001, id);
+        RecordedRequest request = handler.Requests.Single();
+        Assert.AreEqual("POST https://strava.test/api/v3/activities", $"{request.Method} {request.Uri}");
+        Assert.AreEqual("Bearer token", request.Authorization);
+        Dictionary<string, string> form = request.Body.Split('&')
+            .Select(pair => pair.Split('='))
+            .ToDictionary(pair => Uri.UnescapeDataString(pair[0]), pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')));
+        Assert.AreEqual("Laufen", form["name"]);
+        Assert.AreEqual("Run", form["sport_type"]);
+        Assert.AreEqual("2026-12-09T18:00:00", form["start_date_local"]);
+        Assert.AreEqual("1800", form["elapsed_time"]);
+        Assert.AreEqual("Locker\nØ 140 bpm", form["description"]);
+        Assert.AreEqual("5000", form["distance"]);
+        Assert.AreEqual("1", form["trainer"]);
+    }
+
+    [TestMethod]
+    public async Task ManualActivityWithoutOptionalFieldsOrReadableIdIsNotRetried()
+    {
+        var handler = new RecordingHandler(_ => Json(HttpStatusCode.Created, "{}"));
+        var activity = new StravaManualActivity("Gehen", "Walk", "2026-12-09T18:00:00", 600, null, null, Trainer: false);
+
+        StravaApiException error = await Assert.ThrowsExactlyAsync<StravaApiException>(() =>
+            Client(handler).CreateActivityAsync("token", activity, TestContext.CancellationToken));
+
+        // Strava created the activity; a retry would create a second one. Without a status code the worker treats it
+        // as unconfirmed, never as a refusal.
+        Assert.AreEqual((StravaFailure.Rejected, (int?)null), (error.Failure, error.StatusCode));
+        Assert.AreEqual("name=Gehen&sport_type=Walk&start_date_local=2026-12-09T18%3A00%3A00&elapsed_time=600", handler.Requests.Single().Body);
+
+        StravaApiException rejected = await Assert.ThrowsExactlyAsync<StravaApiException>(() =>
+            Client(new RecordingHandler(_ => Json(HttpStatusCode.BadRequest, "{}")))
+                .CreateActivityAsync("token", activity, TestContext.CancellationToken));
+        Assert.AreEqual((StravaFailure.Rejected, (int?)400), (rejected.Failure, rejected.StatusCode));
+
+        // A gateway error keeps its status but stays transient, so the worker ends it unconfirmed too.
+        StravaApiException gateway = await Assert.ThrowsExactlyAsync<StravaApiException>(() =>
+            Client(new RecordingHandler(_ => Json(HttpStatusCode.BadGateway, "{}")))
+                .CreateActivityAsync("token", activity, TestContext.CancellationToken));
+        Assert.AreEqual((StravaFailure.Transient, (int?)502), (gateway.Failure, gateway.StatusCode));
+    }
+
+    [TestMethod]
     public async Task PollingSportTypeAndDeauthorizationUseTheirEndpoints()
     {
         var handler = new RecordingHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/uploads/9", StringComparison.Ordinal)

@@ -96,6 +96,11 @@ abstract final class CardioSessionSource {
   /// Apple Health oder an Strava.
   static const healthKit = 'healthKit';
 
+  /// Von einem verbundenen Assistenten nachgetragen (MCP-Tool
+  /// `log_cardio_session`); [CardioSession.sourceName] ist die verbundene App.
+  /// Geht nicht automatisch nach Apple Health oder an Strava.
+  static const manual = 'manual';
+
   /// Höchstlänge von [CardioSession.sourceName] laut Server.
   static const maxNameLength = 100;
 }
@@ -118,6 +123,7 @@ class CardioSession {
     this.energyKcal,
     this.energyMethod,
     this.energyAlgorithm,
+    this.averageHeartRateBpm,
     this.notes,
     this.recoveryStartBpm,
     this.recoveryEndBpm,
@@ -170,6 +176,7 @@ class CardioSession {
       energyKcal: energy.energyKcal,
       energyMethod: energy.method,
       energyAlgorithm: energy.algorithm,
+      averageHeartRateBpm: (json['averageHeartRateBpm'] as num?)?.toInt(),
       notes: json['notes'] as String?,
       recoveryStartBpm: (json['recoveryStartBpm'] as num?)?.toInt(),
       recoveryEndBpm: (json['recoveryEndBpm'] as num?)?.toInt(),
@@ -213,6 +220,10 @@ class CardioSession {
 
   /// Version der Schätzregel, nur bei geschätzter Energie.
   final String? energyAlgorithm;
+
+  /// Ø-Puls ohne Pulsreihe, etwa bei einer nachgetragenen Einheit (#834).
+  /// Anzeigen nutzen ihn nur, wenn die Reihe kein Signal hat.
+  final int? averageHeartRateBpm;
   final String? notes;
 
   /// Puls beim Beenden und 60 s später (Erholung); beide oder keiner.
@@ -229,10 +240,12 @@ class CardioSession {
   final List<CardioPause> pauses;
 
   /// Herkunft: null = in Gainer aufgezeichnet, [CardioSessionSource.healthKit]
-  /// = aus Apple Health importiert. Unbekannte Werte bleiben erhalten.
+  /// = aus Apple Health importiert, [CardioSessionSource.manual] = von einem
+  /// Assistenten nachgetragen. Unbekannte Werte bleiben erhalten.
   final String? source;
 
-  /// Name der Quelle in Apple Health (z. B. die Uhr oder App), höchstens
+  /// Name der Quelle in Apple Health (z. B. die Uhr oder App) bzw. der
+  /// verbundenen App, die nachgetragen hat; höchstens
   /// [CardioSessionSource.maxNameLength] Zeichen.
   final String? sourceName;
   final DateTime createdAtUtc;
@@ -254,6 +267,10 @@ class CardioSession {
   /// Aus Apple Health importiert; geht nie zurück nach Apple Health oder an
   /// Strava.
   bool get isImportedFromHealth => source == CardioSessionSource.healthKit;
+
+  /// Von einem Assistenten nachgetragen; geht nicht automatisch nach Apple
+  /// Health oder an Strava, nur einzeln auf Wunsch.
+  bool get isLoggedByAssistant => source == CardioSessionSource.manual;
 
   UnitEnergyValue get energy => UnitEnergyValue(
     energyKcal: energyKcal,
@@ -321,6 +338,7 @@ class CardioSession {
     energyKcal: energy == null ? energyKcal : energy.energyKcal,
     energyMethod: energy == null ? energyMethod : energy.method,
     energyAlgorithm: energy == null ? energyAlgorithm : energy.algorithm,
+    averageHeartRateBpm: averageHeartRateBpm,
     notes: notes == null ? this.notes : notes(),
     recoveryStartBpm: recoveryStartBpm == null
         ? this.recoveryStartBpm
@@ -354,6 +372,7 @@ class CardioSession {
     'energyKcal': ?energyKcal,
     'energyMethod': ?energyMethod?.wireName,
     'energyAlgorithm': ?energyAlgorithm,
+    'averageHeartRateBpm': ?averageHeartRateBpm,
     'notes': ?notes,
     'recoveryStartBpm': ?recoveryStartBpm,
     'recoveryEndBpm': ?recoveryEndBpm,

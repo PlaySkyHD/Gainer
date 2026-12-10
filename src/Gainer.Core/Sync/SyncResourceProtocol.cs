@@ -13,7 +13,7 @@ namespace Gainer.Core.Sync;
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
 /// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c>,
-/// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c> and <c>CurrentVersion</c>.
+/// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c>, <c>ManualCardioVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -108,8 +108,16 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolSixteen = 16;
 
+    /// <summary>
+    /// Cardio sessions logged by a connected assistant (source <c>manual</c>) with an average heart rate without a series
+    /// (#834). Protocol-16 apps would treat such a session as recorded in Gainer, export it to Apple Health and drop the
+    /// average when saving it, so cardio sessions need this version and the MCP tool <c>log_cardio_session</c> needs an
+    /// active writer on it.
+    /// </summary>
+    public const int ProtocolSeventeen = 17;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolSixteen;
+    public const int CurrentVersion = ProtocolSeventeen;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -121,7 +129,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.CustomExercise)] = ProtocolFive,
         [nameof(ResourceKind.TrainingPlan)] = ProtocolThree,
         [nameof(ResourceKind.Workout)] = ProtocolFifteen,
-        [nameof(ResourceKind.CardioSession)] = ProtocolFifteen,
+        [nameof(ResourceKind.CardioSession)] = ProtocolSeventeen,
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolEleven,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,

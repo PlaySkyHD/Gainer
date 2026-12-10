@@ -296,10 +296,11 @@ class CalendarDayView extends StatelessWidget {
 
   String _cardioSummary(CardioSession session) {
     final analysis = CardioAnalysis.of(session);
-    final average = analysis.averageBpm;
+    // Ohne Pulsreihe (nachgetragen) gilt der gespeicherte Ø-Puls.
+    final average = analysis.averageBpm?.round() ?? session.averageHeartRateBpm;
     return [
       formatCardioDuration(session.duration),
-      if (average != null) 'Ø ${formatBpm(average.round())}',
+      if (average != null) 'Ø ${formatBpm(average)}',
     ].join(' · ');
   }
 

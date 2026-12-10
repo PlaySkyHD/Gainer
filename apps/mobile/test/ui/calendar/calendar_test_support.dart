@@ -214,9 +214,12 @@ class CalendarHarness {
     clock: () => training.now,
   ).save(DailyActivityDay(localDate: date.toIso(), activeEnergyKcal: kcal));
 
-  Future<void> cardioOn(LocalDay date) async {
+  /// Eine Cardio-Einheit um 17 Uhr; mit [loggedAverageBpm] wie von einem
+  /// Assistenten nachgetragen, ohne Pulsreihe und mit gespeichertem Ø-Puls.
+  Future<void> cardioOn(LocalDay date, {int? loggedAverageBpm}) async {
     final start = DateTime.utc(date.year, date.month, date.day, 17);
     const length = Duration(minutes: 32);
+    final logged = loggedAverageBpm != null;
     training.now = start.add(length);
     await cardio.saveFinished(
       CardioSession(
@@ -224,10 +227,16 @@ class CalendarHarness {
         activityType: CardioActivityType.values.first,
         startedAtUtc: start,
         endedAtUtc: start.add(length),
-        heartRateBpm: [
-          for (var i = 0; i < length.inSeconds ~/ 5 + 1; i++) 125 + (i % 20),
-        ],
+        heartRateBpm: logged
+            ? const []
+            : [
+                for (var i = 0; i < length.inSeconds ~/ 5 + 1; i++)
+                  125 + (i % 20),
+              ],
         rrIntervalsMs: const [],
+        averageHeartRateBpm: loggedAverageBpm,
+        source: logged ? CardioSessionSource.manual : null,
+        sourceName: logged ? 'Claude' : null,
         createdAtUtc: start.add(length),
         updatedAtUtc: start.add(length),
       ),

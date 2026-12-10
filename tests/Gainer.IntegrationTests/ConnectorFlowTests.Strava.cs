@@ -163,7 +163,9 @@ public sealed partial class ConnectorFlowTests
         await SeedFailedStravaExportAsync(owner, session);
 
         await using McpClient mcp = await ConnectStravaWriterAsync(app, "owner@example.test", allowWrite: true);
-        Assert.AreEqual("Failed", (await StravaStateAsync(mcp, session))?.GetProperty("status").GetString());
+        JsonElement failed = (await StravaStateAsync(mcp, session))!.Value;
+        Assert.AreEqual("Failed", failed.GetProperty("status").GetString());
+        Assert.AreEqual("strava_upload_error", failed.GetProperty("errorCode").GetString(), "The reason, as the app shows it.");
         Dictionary<string, object?> send = new() { ["sessionId"] = session };
         string token = await ConfirmationTokenAsync(mcp, SendToStravaTool, send);
         Assert.AreEqual((StravaExportStatus.Failed, 3), await StravaExportStateAsync(owner), "The preview changes nothing.");
@@ -172,6 +174,14 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual("Pending", done.RootElement.GetProperty("result").GetProperty("status").GetString());
         Assert.AreEqual((StravaExportStatus.Pending, 0), await StravaExportStateAsync(owner));
         Assert.AreEqual(1, await CountStravaExportsAsync(owner));
+
+        // Strava may already have a logged session whose creation it did not confirm: the question says to look first.
+        Guid logged = await SeedStravaCardioAsync(owner, CardioSessionSources.Manual);
+        await SeedFailedStravaExportAsync(owner, logged, StravaExportNames.UnconfirmedCode);
+        string question = await ConfirmationQuestionAsync(mcp, SendToStravaTool, new() { ["sessionId"] = logged });
+        Assert.EndsWith(
+            "Strava ist ein Drittanbieter. Strava hat das letzte Anlegen nicht bestätigt: Prüfe zuerst in Strava, ob die Aktivität schon da ist.",
+            question);
     }
 
     /// <summary>Strava is configured (or not), its API is the fake, and the test runs the export instead of the worker.</summary>
@@ -245,8 +255,8 @@ public sealed partial class ConnectorFlowTests
         return session.Id;
     }
 
-    /// <summary>An export that gave up after three attempts, as the worker leaves it.</summary>
-    private async Task SeedFailedStravaExportAsync(Guid userId, Guid sessionId)
+    /// <summary>A failed export as the worker leaves it, by default one whose file Strava refused.</summary>
+    private async Task SeedFailedStravaExportAsync(Guid userId, Guid sessionId, string errorCode = "strava_upload_error")
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         DateTime now = DateTime.UtcNow;
@@ -259,7 +269,7 @@ public sealed partial class ConnectorFlowTests
             Status = StravaExportStatus.Failed,
             Attempts = 3,
             NextAttemptAtUtc = now.AddHours(-1),
-            LastErrorCode = "upload_failed",
+            LastErrorCode = errorCode,
             CreatedAtUtc = now.AddHours(-2),
             UpdatedAtUtc = now.AddHours(-1),
         });
@@ -358,5 +368,15 @@ public sealed partial class ConnectorFlowTests
 
         public Task SetSportTypeAsync(string accessToken, long activityId, string sportType, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+
+        /// <summary>Manual activities created without a file (sessions logged afterwards).</summary>
+        public List<StravaManualActivity> Created { get; } = [];
+
+        public Task<long> CreateActivityAsync(
+            string accessToken, StravaManualActivity activity, CancellationToken cancellationToken = default)
+        {
+            Created.Add(activity);
+            return Task.FromResult(9100L + Created.Count);
+        }
     }
 }
