@@ -13,6 +13,7 @@ import '../../../domain/models/nutrition/nutrition_averages.dart'
     show shiftLocalDate;
 import '../../../domain/models/nutrition/rate_miss_hint.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
+import '../../../domain/models/nutrition/saved_food_catalog.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
@@ -36,9 +37,13 @@ import 'nutrition_number_input.dart';
 import 'nutrition_targets_editor.dart';
 import 'nutrition_view_model.dart';
 import 'nutrition_water_card.dart';
+import 'saved_food_form_model.dart';
 
 part 'nutrition_day_card.dart';
 part 'nutrition_entry_composer.dart';
+part 'nutrition_saved_food_form.dart';
+part 'nutrition_saved_food_list.dart';
+part 'nutrition_saved_foods.dart';
 
 const _notRecognizedLabel = 'nicht erkannt';
 
@@ -59,9 +64,10 @@ const _trackWaterLabel = 'Wasser erfassen';
 /// Nach so langer Zeit im Hintergrund zeigt das Tagebuch wieder heute.
 const _returnToTodayAfter = Duration(minutes: 30);
 
-/// Grund, wenn Barcode, KI-Schätzung oder Etikett gesperrt sind. Die
-/// Online-Dienste fehlen genau dann, wenn die App ohne Verbindung geöffnet
-/// wurde ([NutritionViewModel.canSearchOnline]).
+/// Grund, wenn KI-Schätzung oder Etikett gesperrt sind. Die Online-Dienste
+/// fehlen genau dann, wenn die App ohne Verbindung geöffnet wurde
+/// ([NutritionViewModel.canSearchOnline]); der Barcode-Scan findet dann nur
+/// gespeicherte Lebensmittel.
 const _needsConnectionLabel = 'Nur mit Verbindung.';
 const _saltName = 'Salz';
 const _saltPer100 = NutritionTotals(
@@ -83,6 +89,7 @@ const _saltPresets = [
 enum _NutritionEntryMode {
   choices,
   recent,
+  saved,
   meals,
   manual,
   salt,
@@ -97,6 +104,7 @@ extension on _NutritionEntryMode {
   String get title => switch (this) {
     _NutritionEntryMode.choices => 'Lebensmittel hinzufügen',
     _NutritionEntryMode.recent => _recentLabel,
+    _NutritionEntryMode.saved => _savedFoodsLabel,
     _NutritionEntryMode.meals => 'Gespeicherte Gerichte',
     _NutritionEntryMode.manual => 'Manuell erfassen',
     _NutritionEntryMode.salt => _addSaltLabel,
@@ -112,23 +120,23 @@ extension on _NutritionEntryMode {
   bool get hasOwnAction => switch (this) {
     _NutritionEntryMode.choices ||
     _NutritionEntryMode.recent ||
+    _NutritionEntryMode.saved ||
     _NutritionEntryMode.meals ||
     _NutritionEntryMode.search => false,
     _ => true,
   };
 
-  /// Braucht den Gainer-Dienst (Open Food Facts, KI); ohne Online-Anbindung
-  /// ist der Weg gesperrt.
+  /// Braucht den Gainer-Dienst (KI); ohne Online-Anbindung ist der Weg
+  /// gesperrt. Der Barcode-Scan findet offline gespeicherte Lebensmittel.
   bool get needsOnline => switch (this) {
-    _NutritionEntryMode.barcode ||
-    _NutritionEntryMode.estimate ||
-    _NutritionEntryMode.label => true,
+    _NutritionEntryMode.estimate || _NutritionEntryMode.label => true,
     _ => false,
   };
 
   IconData get icon => switch (this) {
     _NutritionEntryMode.choices => CupertinoIcons.add,
     _NutritionEntryMode.recent => CupertinoIcons.clock,
+    _NutritionEntryMode.saved => CupertinoIcons.bookmark,
     _NutritionEntryMode.meals => CupertinoIcons.book,
     _NutritionEntryMode.manual => CupertinoIcons.pencil,
     _NutritionEntryMode.salt => CupertinoIcons.circle_grid_hex,
@@ -181,6 +189,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
   final _pieceCount = TextEditingController();
   final _addPieces = TextEditingController();
   final _search = TextEditingController();
+
+  /// „In Gespeichert suchen“ in der Liste der gespeicherten Lebensmittel.
+  final _savedSearch = TextEditingController();
   final _estimateText = TextEditingController();
   final _saltAmount = TextEditingController();
   MealDictationController? _dictation;
@@ -232,7 +243,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   late int _shownStatusId;
 
   /// Erfolge und Löschungen bestätigt eine kurze Pille mit Haptik und
-  /// Ansage, auch auf „Gerichte und Vorlagen“ und in Editoren. Hinweise
+  /// Ansage, auch in der „Bibliothek“ und in Editoren. Hinweise
   /// stehen beim Werkzeug im Hinzufügen-Sheet.
   void _onStatus() {
     final vm = widget.viewModel;
@@ -394,6 +405,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       _pieceCount,
       _addPieces,
       _search,
+      _savedSearch,
       _estimateText,
       _saltAmount,
     ]) {
@@ -757,7 +769,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         onPressed: () => unawaited(_editTargets()),
       ),
       GainerMenuItem(
-        label: 'Gerichte und Vorlagen verwalten',
+        label: _libraryLabel,
         icon: CupertinoIcons.slider_horizontal_3,
         onPressed: () => unawaited(_openPlanning()),
       ),
@@ -1035,8 +1047,17 @@ class _NutritionScreenState extends State<NutritionScreen> {
       // Die angezeigte Uhrzeit gilt beim Speichern, auch wenn der Schritt
       // länger offen bleibt.
       if (target is DayMealTarget) _entryTime = vm.newEntryTime;
-      navigation.pickedFrom = navigation.mode;
+      // Eine Auswahl im Mengenschritt (etwa ein später Barcode-Treffer)
+      // behält die Seite, zu der „Zurück“ führt.
+      if (navigation.mode != _NutritionEntryMode.amount) {
+        navigation.pickedFrom = navigation.mode;
+      }
       navigation.mode = _NutritionEntryMode.amount;
+    });
+    // Die neue Fassung nach „Bearbeiten“ behält die Eingaben im Mengenschritt.
+    void replaceFood(_FoodChoice food) => setSheetState(() {
+      vm.dismissActionError();
+      _replacePickedFood(food);
     });
     final mode = navigation.mode;
     final amount = mode == _NutritionEntryMode.amount;
@@ -1068,6 +1089,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             onBack: () => selectMode(
               amount ? navigation.pickedFrom : _NutritionEntryMode.choices,
             ),
+            action: _entryHeaderAction(mode, pickFood, replaceFood),
           ),
           // Die Mahlzeit wird auf der Startseite gewählt; Unterseiten zeigen
           // nur ihr Werkzeug.
@@ -1106,6 +1128,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
     } else {
       _addPieces.clear();
     }
+  }
+
+  /// Ersetzt im Mengenschritt das gewählte Lebensmittel durch seine neue
+  /// Fassung. Menge, Einheit und Uhrzeit bleiben; entfällt das Stückgewicht,
+  /// steht die bisherige Stückmenge in Gramm.
+  void _replacePickedFood(_FoodChoice food) {
+    if (food.pieceGrams == null) _setAmountUnit(false);
+    _pickedFood = food;
   }
 
   /// Wechselt zwischen Gramm und Stück und rechnet die Menge mit, damit die
@@ -1208,6 +1238,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     _estimateText.clear();
     _saltAmount.clear();
     _search.clear();
+    _savedSearch.clear();
     _clearManualFields();
     _addPieces.clear();
     widget.viewModel
@@ -1259,12 +1290,33 @@ class _NutritionScreenState extends State<NutritionScreen> {
     await _openEntry(multiple: true);
   }
 
+  /// Werkzeugtaste rechts im Kopf: „+“ für ein neues Lebensmittel in der
+  /// Liste der gespeicherten, das Lesezeichen im Mengenschritt.
+  Widget? _entryHeaderAction(
+    _NutritionEntryMode mode,
+    ValueChanged<_FoodChoice> onPick,
+    ValueChanged<_FoodChoice> onReplace,
+  ) => switch (mode) {
+    _NutritionEntryMode.saved => GainerToolbarButton(
+      key: const ValueKey('nutrition-saved-new'),
+      icon: CupertinoIcons.add,
+      semanticLabel: _newSavedFoodLabel,
+      onPressed: () => unawaited(_createSavedFood(onCreated: onPick)),
+    ),
+    _NutritionEntryMode.amount => switch (_pickedFood) {
+      final food? => _bookmarkButton(food, onReplace),
+      null => null,
+    },
+    _ => null,
+  };
+
   Widget _entryHeader(
     BuildContext sheetContext,
     FoodAddTarget target,
     _NutritionEntryMode mode, {
     required VoidCallback onBack,
     bool multiple = false,
+    Widget? action,
   }) {
     final atChoices = mode == _NutritionEntryMode.choices;
     final title = switch (target) {
@@ -1272,19 +1324,31 @@ class _NutritionScreenState extends State<NutritionScreen> {
       MealDraftTarget() => 'Bestandteil hinzufügen',
       _ => _addLabel,
     };
+    // „Fertig“ schließt das Hinzufügen mehrerer ab, gefüllt wie andere
+    // Abschlüsse im Kopf. Seiten mit eigener Hauptaktion (Menge, Formular,
+    // Scan) behalten ihre einzige gefüllte Kapsel; „Zurück“ führt zur Liste
+    // mit „Fertig“.
+    final done = multiple && !mode.hasOwnAction
+        ? GainerPillButton(
+            key: const ValueKey('nutrition-entry-done'),
+            label: 'Fertig',
+            onPressed: () => Navigator.of(sheetContext).pop(),
+          )
+        : null;
     return GainerSheetHeader(
       title: title,
-      // „Fertig“ schließt das Hinzufügen mehrerer ab, gefüllt wie andere
-      // Abschlüsse im Kopf. Seiten mit eigener Hauptaktion (Menge, Formular,
-      // Scan) behalten ihre einzige gefüllte Kapsel; „Zurück“ führt zur
-      // Liste mit „Fertig“.
-      trailing: multiple && !mode.hasOwnAction
-          ? GainerPillButton(
-              key: const ValueKey('nutrition-entry-done'),
-              label: 'Fertig',
-              onPressed: () => Navigator.of(sheetContext).pop(),
-            )
-          : null,
+      trailing: switch ((action, done)) {
+        (final tool?, final pill?) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            tool,
+            const SizedBox(width: GainerSpacing.xs),
+            pill,
+          ],
+        ),
+        (final tool?, null) => tool,
+        (null, final pill) => pill,
+      },
       leading: GainerToolbarButton(
         key: ValueKey(
           atChoices ? 'nutrition-entry-close' : 'nutrition-entry-options',
@@ -1357,8 +1421,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
       if (day) (mode: _NutritionEntryMode.label, label: 'Etikett scannen'),
       (mode: _NutritionEntryMode.manual, label: 'Manuell'),
     ];
-    // Kachel und Knopf im Suchfeld öffnen gleich die Kamera.
-    final scanBarcode = !online || vm.isOnlineOperation
+    // Kachel und Knopf im Suchfeld öffnen gleich die Kamera, auch offline:
+    // Dann findet der Scan gespeicherte Lebensmittel.
+    final scanBarcode = vm.isOnlineOperation
         ? null
         : () => _startBarcodeScan(vm, onSelectMode, onPick);
     return [
@@ -1372,8 +1437,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
       _FoodSearchField(
         key: const ValueKey('nutrition-mode-search'),
         onTap: () => onSelectMode(_NutritionEntryMode.search),
-        barcode: true,
-        onBarcode: scanBarcode,
+        barcode: (onPressed: scanBarcode),
       ),
       const SizedBox(height: GainerSpacing.s),
       ..._quickActionTiles(
@@ -1404,6 +1468,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
         children: [
+          GainerListRow(
+            key: const ValueKey('nutrition-mode-saved'),
+            leadingIcon: _NutritionEntryMode.saved.icon,
+            title: _savedFoodsLabel,
+            value: _formatCount(vm.savedFoods.length),
+            showChevron: true,
+            onTap: () => onSelectMode(_NutritionEntryMode.saved),
+          ),
           if (day)
             GainerListRow(
               key: const ValueKey('nutrition-mode-meals'),
@@ -1522,11 +1594,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         vm.errorMessage!,
         padding: const EdgeInsets.symmetric(vertical: 6),
       ),
-    // Der Mengenschritt zeigt das Lebensmittel selbst; ein Hinweis der
-    // vorigen Seite („Produkt gefunden …“) wäre dort doppelt.
-    if (vm.statusMessage case final message?
-        when vm.statusKind == NutritionStatusKind.info &&
-            mode != _NutritionEntryMode.amount)
+    if (vm.statusMessage case final message? when _showsNotice(vm, mode))
       Semantics(liveRegion: true, child: _notice(context, message)),
     ..._entryTools(context, vm, mode, target, onDraft, actions),
     if ((vm.isSaving || vm.isOnlineOperation) &&
@@ -1536,6 +1604,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
         child: Center(child: CupertinoActivityIndicator()),
       ),
   ];
+
+  /// Der Mengenschritt zeigt das Lebensmittel selbst; ein Hinweis der
+  /// vorigen Seite („Produkt gefunden …“) wäre dort doppelt, ebenso neben dem
+  /// Titel „Produkt nicht gefunden“ der Barcode-Seite.
+  bool _showsNotice(NutritionViewModel vm, _NutritionEntryMode mode) =>
+      vm.statusKind == NutritionStatusKind.info &&
+      mode != _NutritionEntryMode.amount &&
+      !(mode == _NutritionEntryMode.barcode && vm.barcodeMissed);
 
   List<Widget> _entryTools(
     BuildContext context,
@@ -1585,6 +1661,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         actions.onPick,
         actions.onQuickAdd,
       ),
+      _NutritionEntryMode.saved => _savedTools(vm, target, actions),
       _NutritionEntryMode.meals => _mealTools(vm),
       _NutritionEntryMode.search => _searchTools(
         vm,
@@ -1665,10 +1742,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
   /// Ergebniszeilen von „Zuletzt“, Suche und Barcode. Antippen führt zum
   /// Mengenschritt.
+  /// [isSaved] markiert gespeicherte Treffer mit einem gefüllten
+  /// Lesezeichen.
   Widget _foodResults(
     List<NutritionFood> foods,
     ValueChanged<_FoodChoice> onSelect, {
     String? header,
+    bool Function(NutritionFood food)? isSaved,
   }) => GainerGroupedSection(
     header: header,
     children: [
@@ -1678,6 +1758,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
           subtitle: _foodSubtitle(food),
           prominent: true,
           showChevron: true,
+          trailing: (isSaved?.call(food) ?? false)
+              ? const _SavedMarker()
+              : null,
           onTap: widget.viewModel.canSave
               ? () => onSelect(_FoodChoice.food(food))
               : null,
@@ -1847,7 +1930,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   }
 
   /// Kontext-Sheet eines gespeicherten Gerichts im Hinzufügen-Sheet, wie
-  /// unter „Gerichte und Vorlagen“.
+  /// in der „Bibliothek“.
   Future<void> _savedMealActions(
     NutritionViewModel vm,
     String id,
@@ -1906,13 +1989,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
     String query,
   ) {
     final source = vm.searchSource;
-    final showLocal = source != FoodSourceFilter.openFoodFacts;
     final showOnline = source != FoodSourceFilter.bls;
     final onlineCurrent = vm.onlineSearchQuery == query;
-    final foods = [
-      if (showLocal) ...vm.localResults,
-      if (showOnline && onlineCurrent) ...vm.searchResults,
-    ];
+    final hits = _searchHits(vm, query);
     final canStartOnline =
         showOnline &&
         vm.canSearchOnline &&
@@ -1922,6 +2001,11 @@ class _NutritionScreenState extends State<NutritionScreen> {
     // Lebensmittel.
     final needsInternet =
         source == FoodSourceFilter.openFoodFacts && !vm.canSearchOnline;
+    final noHits =
+        hits.saved.isEmpty &&
+        !canStartOnline &&
+        !vm.isOnlineOperation &&
+        !needsInternet;
     return [
       const SizedBox(height: GainerSpacing.s),
       _SourceFilter(
@@ -1929,46 +2013,112 @@ class _NutritionScreenState extends State<NutritionScreen> {
         value: source,
         onChanged: (value) => _selectSearchSource(vm, value, query),
       ),
-      if (foods.isNotEmpty) ...[
+      if (hits.saved.isNotEmpty) ...[
+        const SizedBox(height: GainerSpacing.m),
+        _savedFoodResults(hits.saved, onSelect, header: 'Gespeichert'),
+      ],
+      if (hits.foods.isNotEmpty) ...[
         const SizedBox(height: GainerSpacing.m),
         _foodResults(
-          foods,
+          hits.foods,
           onSelect,
-          header: showLocal && vm.localResultsPartial ? 'Teiltreffer' : null,
+          header:
+              source != FoodSourceFilter.openFoodFacts && vm.localResultsPartial
+              ? 'Teiltreffer'
+              : null,
+          isSaved: hits.isSaved,
         ),
-      ] else if (!canStartOnline &&
-          !vm.isOnlineOperation &&
-          !needsInternet) ...[
+      ] else if (noHits) ...[
         const SizedBox(height: GainerSpacing.m),
         _hint('Keine Treffer.'),
       ],
       // Treffer zuerst; die Markensuche ergänzt sie auf Wunsch.
-      if (needsInternet) ...[
-        const SizedBox(height: GainerSpacing.m),
-        _hint('Markensuche braucht Internet.'),
-      ] else if (canStartOnline) ...[
-        const SizedBox(height: GainerSpacing.m),
-        GainerPillButton(
-          key: const ValueKey('nutrition-search-online'),
-          label: 'Auch Markenprodukte suchen',
-          icon: CupertinoIcons.globe,
-          variant: GainerPillVariant.tonal,
-          expand: true,
-          onPressed: () => _searchFoods(vm, query),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: GainerSpacing.xs),
-          child: Text(
-            'Aus Open Food Facts',
-            textAlign: TextAlign.center,
-            style: GainerTypography.caption.copyWith(
-              color: GainerDesign.colorsOf(context).secondaryText,
-            ),
-          ),
-        ),
-      ],
+      ..._onlineSearchTools(
+        vm,
+        query,
+        needsInternet: needsInternet,
+        canStart: canStartOnline,
+      ),
     ];
   }
+
+  /// Treffer für [query] im gewählten Filter. Unter „Alle“ stehen bis zu fünf
+  /// gespeicherte Treffer zuerst, und Katalog-Treffer mit gleichem BLS-Code
+  /// bzw. Barcode wie einer davon erscheinen nur dort; ein gespeichertes
+  /// Lebensmittel außerhalb dieser fünf (umbenannt oder weiter hinten)
+  /// verdeckt seinen Katalog-Treffer nicht. [isSaved] markiert gespeicherte
+  /// Katalog-Treffer.
+  ({
+    List<StoredSavedFood> saved,
+    List<NutritionFood> foods,
+    bool Function(NutritionFood food)? isSaved,
+  })
+  _searchHits(NutritionViewModel vm, String query) {
+    final source = vm.searchSource;
+    final all = source == FoodSourceFilter.all;
+    final catalog = [
+      if (source != FoodSourceFilter.openFoodFacts) ...vm.localResults,
+      if (source != FoodSourceFilter.bls && vm.onlineSearchQuery == query)
+        ...vm.searchResults,
+    ];
+    bool isSaved(NutritionFood food) =>
+        savedCatalogDuplicate(
+          vm.savedFoods,
+          blsCode: food.catalogCode,
+          barcode: food.source.barcode,
+        ) !=
+        null;
+    if (!all) {
+      return (saved: const [], foods: catalog, isSaved: isSaved);
+    }
+    final saved = searchSavedFoods(vm.savedFoods, query).take(5).toList();
+    return (
+      saved: saved,
+      foods: [
+        for (final food in catalog)
+          if (savedCatalogDuplicate(
+                saved,
+                blsCode: food.catalogCode,
+                barcode: food.source.barcode,
+              ) ==
+              null)
+            food,
+      ],
+      isSaved: isSaved,
+    );
+  }
+
+  List<Widget> _onlineSearchTools(
+    NutritionViewModel vm,
+    String query, {
+    required bool needsInternet,
+    required bool canStart,
+  }) => [
+    if (needsInternet) ...[
+      const SizedBox(height: GainerSpacing.m),
+      _hint('Markensuche braucht Internet.'),
+    ] else if (canStart) ...[
+      const SizedBox(height: GainerSpacing.m),
+      GainerPillButton(
+        key: const ValueKey('nutrition-search-online'),
+        label: 'Auch Markenprodukte suchen',
+        icon: CupertinoIcons.globe,
+        variant: GainerPillVariant.tonal,
+        expand: true,
+        onPressed: () => _searchFoods(vm, query),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: GainerSpacing.xs),
+        child: Text(
+          'Aus Open Food Facts',
+          textAlign: TextAlign.center,
+          style: GainerTypography.caption.copyWith(
+            color: GainerDesign.colorsOf(context).secondaryText,
+          ),
+        ),
+      ),
+    ],
+  ];
 
   /// „Marken“ heißt: Open Food Facts zeigen. Für die aktuelle Eingabe wird
   /// dann online gesucht, falls das noch nicht geschehen ist.
@@ -1997,23 +2147,34 @@ class _NutritionScreenState extends State<NutritionScreen> {
   }
 
   /// Barcode-Seite nach einem Scan: Ein Treffer steht als „Gefunden“ da (nach
-  /// „Zurück“ aus dem Mengenschritt). Nach „nicht gefunden“ oder einem
-  /// Fehler bietet sie „Erneut scannen“ und „Manuell erfassen“ an, sonst einen
-  /// Knopf zum Scannen.
+  /// „Zurück“ aus dem Mengenschritt). Ohne Treffer nennt sie „Produkt nicht
+  /// gefunden“ bzw. „Offline nicht gefunden“ mit dem Barcode und bietet
+  /// „Als eigenes Lebensmittel anlegen“, „Erneut scannen“ und „Manuell
+  /// erfassen“ an; nach einem Fehler nur die beiden letzten. Sonst steht da
+  /// ein Knopf zum Scannen.
   List<Widget> _barcodeTools(
     NutritionViewModel vm,
     ValueChanged<_FoodChoice> onSelect,
     ValueChanged<_NutritionEntryMode> onSelectMode,
   ) {
-    final online = vm.canSearchOnline;
     final failed =
         vm.errorOperation == NutritionErrorOperation.barcode &&
         vm.errorMessage != null;
     final found = vm.barcodeFood;
-    final canScan = !vm.isOnlineOperation && online;
+    final saved = vm.barcodeSavedFood;
+    final canScan = !vm.isOnlineOperation;
     void scan() => _lookupBarcode(vm, onFound: onSelect);
+    final missed = vm.barcodeMissed && !vm.isOnlineOperation;
     return [
-      if (found != null) ...[
+      if (saved != null) ...[
+        _savedFoodResults(
+          [saved],
+          onSelect,
+          header: 'Gefunden',
+          scannedBarcode: vm.scannedBarcode,
+        ),
+        const SizedBox(height: GainerSpacing.l),
+      ] else if (found != null) ...[
         _foodResults(
           [found],
           (_) => onSelect(_barcodeChoice(vm, found)),
@@ -2021,7 +2182,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ),
         const SizedBox(height: GainerSpacing.l),
       ],
-      if ((vm.barcodeMissed || failed) && !vm.isOnlineOperation)
+      if (missed) ..._barcodeMissedTools(vm, onSelect),
+      if (missed || (failed && !vm.isOnlineOperation))
         GainerGroupedSection(
           children: [
             GainerListRow(
@@ -2043,13 +2205,16 @@ class _NutritionScreenState extends State<NutritionScreen> {
       else
         _barcodeScanButton(
           vm,
-          found: found != null,
+          found: found != null || saved != null,
           onPressed: canScan ? scan : null,
         ),
-      if (!online)
-        _hint(_needsConnectionLabel)
-      else
-        _hint('Das Produkt wird in Open Food Facts gesucht.'),
+      _hint(
+        vm.canSearchOnline
+            ? 'Gesucht wird in deinen gespeicherten Lebensmitteln und in '
+                  'Open Food Facts.'
+            : 'Ohne Verbindung sucht der Scan nur in deinen gespeicherten '
+                  'Lebensmitteln.',
+      ),
     ];
   }
 
@@ -2126,6 +2291,12 @@ class _NutritionScreenState extends State<NutritionScreen> {
     if (!looked) {
       final failed = vm.errorOperation == NutritionErrorOperation.barcode;
       if (!failed) onCancel?.call();
+      return;
+    }
+    if (vm.barcodeSavedFood case final saved?) {
+      await GainerHaptics.success();
+      if (!stillOpen() || vm.barcodeSavedFood != saved) return;
+      onFound(_savedChoice(saved, scannedBarcode: vm.scannedBarcode));
       return;
     }
     final food = vm.barcodeFood;
@@ -2583,7 +2754,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         builder: (_) => AnimatedBuilder(
           animation: vm,
           builder: (context, _) => GainerScaffold(
-            title: 'Gerichte und Vorlagen',
+            title: _libraryLabel,
             children: _planningChildren(context, vm),
           ),
         ),
@@ -2594,11 +2765,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
   List<Widget> _planningChildren(BuildContext context, NutritionViewModel vm) =>
       [
         if (vm.errorMessage != null &&
-            vm.errorOperation == NutritionErrorOperation.planning)
+            (vm.errorOperation == NutritionErrorOperation.planning ||
+                vm.errorOperation == NutritionErrorOperation.savedFood))
           GainerErrorText(
             vm.errorMessage!,
             padding: const EdgeInsets.symmetric(vertical: 6),
           ),
+        ..._libraryFoodSection(vm),
+        const SizedBox(height: GainerSpacing.l),
         const GainerSectionHeader(title: 'Gerichte'),
         const SizedBox(height: GainerSpacing.xs),
         GainerGroupedSection(
@@ -5729,8 +5903,7 @@ class _ReorderSheetState extends State<_ReorderSheet> {
 enum _ReusableMealAction { add, edit, archive }
 
 /// Kontext-Sheet eines gespeicherten Gerichts: Übernehmen (mit Portion),
-/// Bearbeiten und Archivieren; im Hinzufügen-Sheet wie unter „Gerichte und
-/// Vorlagen“.
+/// Bearbeiten und Archivieren; im Hinzufügen-Sheet wie in der Bibliothek.
 Future<_ReusableMealAction?> _chooseReusableMealAction(
   BuildContext context,
   ReusableMeal meal,
@@ -5768,7 +5941,7 @@ String _reusableMealSummary(ReusableMeal meal) =>
 String _portionLabel(double portion) =>
     '${_fmtGrams(portion)} ${portion == 1 ? 'Portion' : 'Portionen'}';
 
-/// Aktives gespeichertes Gericht unter „Gerichte und Vorlagen“. Antippen
+/// Aktives gespeichertes Gericht in der „Bibliothek“. Antippen
 /// öffnet die Bearbeitung, langes Drücken das Kontext-Sheet mit Übernehmen,
 /// Bearbeiten und Archivieren.
 /// Auswählbarer Text ohne Material-Widgets (Kopieren über das iOS-Menü).

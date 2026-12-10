@@ -62,7 +62,15 @@ void main() {
       testWidgets('meal component row in the dish editor', (tester) async {
         final viewModel = await _pump(tester, scale);
         await _openPlanning(tester);
-        await tester.tap(find.text('Neues Gericht anlegen'));
+        // Der Abschnitt „Lebensmittel“ steht vor den Gerichten.
+        final newMeal = find.text('Neues Gericht anlegen');
+        await tester.scrollUntilVisible(
+          newMeal,
+          200,
+          scrollable: _verticalScrollable().last,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(newMeal);
         await tester.pumpAndSettle();
 
         await _scrollTo(tester, const ValueKey('meal-component-add'));
@@ -94,7 +102,7 @@ Future<void> _openPlanning(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
   await tester.pumpAndSettle();
   // Bei großer Schrift liegt die Aktion unterhalb des sichtbaren Bereichs.
-  final action = find.text('Gerichte und Vorlagen verwalten');
+  final action = find.text('Bibliothek');
   await tester.scrollUntilVisible(
     action,
     100,

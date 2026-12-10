@@ -193,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+    await tester.tap(find.text('Bibliothek'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('day-template-Trainingstag')));
     await tester.pumpAndSettle();

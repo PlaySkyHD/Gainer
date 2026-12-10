@@ -346,6 +346,34 @@ void main() {
     expect(draft.amount.grams, 250);
   });
 
+  test(
+    'the day snapshot carries saved foods and their default amounts',
+    () async {
+      final skyr = await nutrition.saveSavedFood(
+        _food(
+          'Skyr',
+          barcodes: [_skyrBarcode],
+          portions: const [SavedFoodPortion(label: 'Becher', grams: 150)],
+        ),
+      );
+      final oats = await nutrition.saveSavedFood(_food('Haferflocken'));
+      await nutrition.archiveSavedFood(oats);
+
+      final snapshot = await nutrition.read('2026-12-10');
+
+      expect(
+        snapshot.savedFoods.map((food) => food.id),
+        unorderedEquals([skyr, oats]),
+      );
+      expect(snapshot.activeSavedFoods.map((food) => food.id), [skyr]);
+      expect(snapshot.archivedSavedFoods.map((food) => food.id), [oats]);
+      final amount = snapshot.savedFoodAmounts[skyr]!;
+      expect((amount.grams, amount.pieces, amount.pieceGrams), (150, 1, 150));
+      expect(snapshot.savedFoodAmounts.containsKey(oats), isFalse);
+      expect(snapshot.withWater(0).savedFoods, snapshot.savedFoods);
+    },
+  );
+
   test('invalid values are rejected before anything is stored', () async {
     expect(
       () => _food('Skyr', barcodes: ['123']),

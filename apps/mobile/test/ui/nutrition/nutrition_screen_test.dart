@@ -385,7 +385,7 @@ void main() {
     expect(find.text('Heute'), findsOneWidget);
     expect(find.text('Montag, 12. Oktober'), findsNothing);
     expect(find.byKey(const ValueKey('nutrition-add-food')), findsOneWidget);
-    expect(find.text('Gerichte und Vorlagen verwalten'), findsNothing);
+    expect(find.text('Bibliothek'), findsNothing);
     expect(find.text('Noch nichts eingetragen'), findsNothing);
     // „+“ je Mahlzeit im Kopf (R5 E #6); die Zeile „Hinzufügen“ entfällt.
     expect(find.textContaining('Hinzufügen'), findsNothing);
@@ -2130,7 +2130,7 @@ class _FailingNutritionOnlineProvider implements NutritionOnlineProvider {
 Future<void> _openPlanning(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+  await tester.tap(find.text('Bibliothek'));
   await tester.pumpAndSettle();
 }
 

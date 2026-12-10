@@ -128,7 +128,7 @@ void main() {
       await harness.viewModel.load();
       await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+      await tester.tap(find.text('Bibliothek'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('reusable-meal-Reisbowl')));
       await tester.pumpAndSettle();
@@ -167,7 +167,7 @@ void main() {
       await harness.viewModel.load();
       await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+      await tester.tap(find.text('Bibliothek'));
       await tester.pumpAndSettle();
       await tester.longPress(
         find.byKey(const ValueKey('reusable-meal-Reisbowl')),
