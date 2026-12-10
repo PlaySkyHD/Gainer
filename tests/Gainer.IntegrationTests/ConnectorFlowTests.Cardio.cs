@@ -218,6 +218,14 @@ public sealed partial class ConnectorFlowTests
             Assert.IsTrue(IsEmpty(missing.RootElement, "energyMethod"));
         }
 
+        // Without a weight, clearing the missing energy again changes nothing and needs no confirmation.
+        using (JsonDocument same = await JsonAsync(mcp, UpdateCardioTool, new() { ["sessionId"] = early, ["clear"] = Json(ClearEnergy) }))
+        {
+            Assert.AreEqual("Unchanged", same.RootElement.GetProperty("status").GetString());
+        }
+
+        Assert.AreEqual(2, (await StoredCardioAsync(owner, early)).Version);
+
         // Once a weight for that day is logged, clearing the missing energy again restores the estimate: 12.5 km in
         // 30 minutes are 416.7 m/min, 0.5 h · ((0.2 · 416.7 + 3.5) · 80 · 0.3 − 80 kcal per hour) ≈ 1002.
         await SeedCheckInAsync(owner, day.AddDays(-3), 80m);
