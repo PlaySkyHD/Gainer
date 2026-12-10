@@ -1,14 +1,15 @@
 using System.ComponentModel;
 using Gainer.Core.Insights;
+using Gainer.Core.Integrations;
 using Gainer.Core.Training;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace Gainer.Api.Mcp;
 
-/// <summary>Recorded cardio sessions with their heart rate data.</summary>
+/// <summary>Recorded cardio sessions with their heart rate data and, for one session, its Strava state.</summary>
 [McpServerToolType]
-public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider timeProvider)
+public sealed class GainerCardioTools(ICardioSessionQueries cardio, IStravaIntegrationService strava, TimeProvider timeProvider)
 {
     private const int MaximumCardioDays = 366;
 
@@ -66,7 +67,10 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         "intervals (values outside 300-2000 ms and jumps above 20 % are artifacts; omitted below 30 valid differences) " +
         "and the recovery change in bpm (end minus start, negative is a drop). Heart rate zones and the weekly cardio " +
         "target are stored only on the phone, so zone progress is not available; maximum and resting heart rate " +
-        "come from get_profile. " + GainerMcpTools.WorkoutEnergyDescription)]
+        "come from get_profile. strava is the session's Strava state as on the detail screen: status Pending or " +
+        "Processing while it is being sent, Completed with the Strava activityId, Failed when sending failed (the user " +
+        "can send it again); null when Strava is not connected or nothing was sent for this session. " +
+        GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<CardioSessionResult> GetCardioSession(
         [Description("ID of the session from list_cardio_sessions.")] Guid sessionId,
         CancellationToken cancellationToken = default)
@@ -74,6 +78,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
         CardioSessionSnapshot session = await cardio.GetAsync(sessionId, cancellationToken)
             ?? throw new McpException("The cardio session was not found.");
         CardioAnalysis analysis = CardioAnalysis.Of(session);
+        StravaExportState? export = await strava.GetExportAsync(StravaExportKind.Cardio, sessionId, cancellationToken);
         int[] active = CardioHeartRate.Active(session.HeartRateBpm, session.SampleIntervalSeconds, session.Pauses).ToArray();
         return new CardioSessionResult(
             session.SessionId,
@@ -114,10 +119,11 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, TimeProvider
                 analysis.ZoneShare is { } share ? TrainingStatistics.RoundForOutput(share * 100) : null,
                 analysis.RmssdMs,
                 analysis.RecoveryDropBpm),
-            session.EnergyMethod);
+            session.EnergyMethod,
+            export is null ? null : CardioStravaResult.From(export));
     }
 
-    private static int Minutes(TimeSpan duration) =>
+    internal static int Minutes(TimeSpan duration) =>
         (int)Math.Round(duration.TotalMinutes, MidpointRounding.AwayFromZero);
 }
 
@@ -173,7 +179,8 @@ public sealed record CardioSessionResult(
     string? Source,
     string? SourceName,
     CardioMetricsResult Metrics,
-    string? EnergyMethod = null);
+    string? EnergyMethod = null,
+    CardioStravaResult? Strava = null);
 
 public sealed record CardioMetricsResult(
     int ActiveDurationSeconds,
