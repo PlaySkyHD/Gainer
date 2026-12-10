@@ -80,16 +80,16 @@ internal static class WorkoutCardioBlocks
     internal static string Describe(IReadOnlyList<WorkoutCardioBlockValues> blocks) =>
         JsonSerializer.Serialize(blocks.Select(block => new object[] { block.CardioBlockId, block.Completed }));
 
-    /// <summary>Blocks in German for a result, e.g. „; Cardio: Crosstrainer 5 min vorher (erledigt)“; empty without blocks.</summary>
+    /// <summary>Blocks in German for a result, e.g. „; Cardio: Crosstrainer 5 min vorher (Aufwärmen, erledigt)“; empty without blocks.</summary>
     internal static string Summary(WorkoutSnapshot workout, IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays)
     {
         if (workout.CardioBlocks.Count == 0) return string.Empty;
         DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
         return "; Cardio: " + string.Join(", ", workout.CardioBlocks.Select(block =>
-            CardioBlockCompletion.DoneBy(block, day, cardioDays) is null ? Label(block) : $"{Label(block)} (erledigt)"));
+            Label(block, CardioBlockCompletion.DoneBy(block, day, cardioDays) is not null)));
     }
 
-    /// <summary>Changed ticks in German, e.g. „Cardio Rudergerät 10 min danach abhaken“.</summary>
+    /// <summary>Changed ticks in German, e.g. „Cardio Rudergerät 10 min danach (Cool-down) abhaken“.</summary>
     internal static IEnumerable<string> Changes(
         IReadOnlyList<WorkoutCardioBlockValues> stored,
         IReadOnlyList<WorkoutCardioBlockValues> after)
@@ -100,7 +100,14 @@ internal static class WorkoutCardioBlocks
             .Select(block => $"Cardio {Label(block)} {(block.Completed ? "abhaken" : "Haken zurücknehmen")}");
     }
 
-    /// <summary>A block as the app names it, e.g. „Crosstrainer 5 min vorher“.</summary>
-    private static string Label(WorkoutCardioBlockValues block) =>
-        $"{CardioActivityTypes.Label(block.ActivityType)} {block.TargetMinutes} min {CardioBlockPlacements.Label(block.Placement)}";
+    /// <summary>
+    /// A block as the plan summary and the app's row name it, e.g. „Crosstrainer 5 min vorher (Aufwärmen, locker)“,
+    /// so blocks that differ only in kind or intensity stay apart.
+    /// </summary>
+    private static string Label(WorkoutCardioBlockValues block, bool done = false)
+    {
+        string intensity = block.Intensity is null ? string.Empty : $", {block.Intensity}";
+        return $"{CardioActivityTypes.Label(block.ActivityType)} {block.TargetMinutes} min " +
+            $"{CardioBlockPlacements.Label(block.Placement)} ({CardioBlockKinds.Label(block.Kind)}{intensity}{(done ? ", erledigt" : string.Empty)})";
+    }
 }

@@ -215,7 +215,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("manual", blocks[0].GetProperty("doneBy").GetString());
             Assert.AreEqual("Rudergerät", blocks[1].GetProperty("activityName").GetString());
             Assert.IsFalse(blocks[1].GetProperty("done").GetBoolean());
-            Assert.Contains("Cardio: Crosstrainer 5 min vorher (erledigt), Rudergerät 10 min danach",
+            Assert.Contains("Cardio: Crosstrainer 5 min vorher (Aufwärmen, erledigt), Rudergerät 10 min danach (Cool-down)",
                 saved.RootElement.GetProperty("summary").GetString()!);
         }
 
@@ -249,11 +249,11 @@ public sealed partial class ConnectorFlowTests
 
         // Ticking off and taking it back again, each after the user agreed.
         Dictionary<string, object?> tick = new() { ["workoutId"] = logged, ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = true } }) };
-        Assert.Contains("Cardio Rudergerät 10 min danach abhaken", await ConfirmationQuestionAsync(mcp, "update_workout", tick));
+        Assert.Contains("Cardio Rudergerät 10 min danach (Cool-down) abhaken", await ConfirmationQuestionAsync(mcp, "update_workout", tick));
         await ConfirmAndWriteAsync(mcp, "update_workout", tick);
         Assert.AreEqual("manual", await CardioDoneByAsync(mcp, logged, 1));
         Dictionary<string, object?> untick = new() { ["workoutId"] = logged, ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = false } }) };
-        Assert.Contains("Cardio Rudergerät 10 min danach Haken zurücknehmen", await ConfirmationQuestionAsync(mcp, "update_workout", untick));
+        Assert.Contains("Cardio Rudergerät 10 min danach (Cool-down) Haken zurücknehmen", await ConfirmationQuestionAsync(mcp, "update_workout", untick));
         await ConfirmAndWriteAsync(mcp, "update_workout", untick);
         Assert.IsNull(await CardioDoneByAsync(mcp, logged, 1));
 
