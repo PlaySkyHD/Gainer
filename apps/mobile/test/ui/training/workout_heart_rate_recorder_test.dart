@@ -424,6 +424,24 @@ void main() {
     expect(monitor.sessionId, isNull);
   });
 
+  test('Abmelden während des Starts beendet die eben gestartete '
+      'Überwachung', () async {
+    final gate = Completer<void>();
+    monitor.startGate = gate;
+    final recorder = recorderFor(workout);
+    final loading = recorder.load();
+    await pumpEventQueue();
+    expect(monitor.started, hasLength(1));
+
+    final closing = recorder.close();
+    gate.complete();
+    await loading;
+    await closing;
+
+    expect(monitor.stopped, [workout.workoutId]);
+    expect(monitor.sessionId, isNull);
+  });
+
   test(
     'ausgeschaltet beim Laden: kein Entwurf und keine Überwachung',
     () async {

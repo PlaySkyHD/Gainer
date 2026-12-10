@@ -206,7 +206,7 @@ class WorkoutHeartRateRecorder {
     }
     try {
       final status = await platform.readStatus(draft.buckets.lastSequence);
-      if (!identical(_draft, draft)) return;
+      if (_ended || !identical(_draft, draft)) return;
       await _apply(draft, status);
     } on Object {
       // Bluetooth aus oder nicht erlaubt: Das Training läuft ohne Puls weiter.
@@ -259,10 +259,10 @@ class WorkoutHeartRateRecorder {
         warmupSeconds: 0,
       ),
     );
-    if (!identical(_draft, draft)) {
-      // Schalter aus oder Training vorbei, während der Start lief: Die eben
-      // gestartete Überwachung gehört niemandem mehr.
-      if (_draft == null) await _stopOwn();
+    if (_ended || !identical(_draft, draft)) {
+      // Schalter aus, Training vorbei oder abgemeldet, während der Start lief:
+      // Die eben gestartete Überwachung gehört niemandem mehr.
+      if (_ended || _draft == null) await _stopOwn();
       return;
     }
     _draft = draft.copyWith(
