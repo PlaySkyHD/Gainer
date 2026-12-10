@@ -44,7 +44,7 @@ Die Cardio-Tage des Trainings liest das Tool vor dem Schreiben (der Tag ändert 
 
 ### Bestätigung, Unverändert-Prüfung und Deduplizierung
 
-Die Bindung `{workoutId}|{version}|{after}` und der Vergleich auf „unverändert“ enthalten zusätzlich Mobilitätseinträge (ID-Token über `StableIds`, Katalog-ID, Dauer, je Seite) und Haken (Block-ID, `Completed`). `Changes` nennt `Dehnen & Mobilität: <Name> <Dauer> s[ je Seite]`, `<Name> entfernen` bzw. die Reihenfolge, und `Cardio <Sportart> <Zieldauer> min abhaken` bzw. `Haken zurücknehmen`. Der Schlüssel von `log_workout` enthält Katalog-ID und Dauer je Eintrag in Reihenfolge und die sortierten `completedCardioBlockIds`; erzeugte IDs bleiben draußen.
+Die Bindung `{workoutId}|{version}|{after}` und der Vergleich auf „unverändert“ enthalten zusätzlich Mobilitätseinträge (ID-Token über `StableIds`, Katalog-ID, Dauer, je Seite) und Haken (Block-ID, `Completed`). `Changes` nennt `Dehnen & Mobilität: <Name> <Dauer> s[ je Seite]`, `<Name> <Dauer> s[ je Seite] entfernen` bzw. die Reihenfolge, und `Cardio <Sportart> <Zieldauer> min <vorher|danach> abhaken` bzw. `Haken zurücknehmen`. Dauer und Lage unterscheiden gleiche Einträge und Blöcke, die die App erlaubt. Der Schlüssel von `log_workout` enthält Katalog-ID und Dauer je Eintrag in Reihenfolge und die sortierten `completedCardioBlockIds`; erzeugte IDs bleiben draußen.
 
 ### Ergebnis
 

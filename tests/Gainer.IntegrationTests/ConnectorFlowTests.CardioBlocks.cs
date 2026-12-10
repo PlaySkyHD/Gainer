@@ -249,11 +249,11 @@ public sealed partial class ConnectorFlowTests
 
         // Ticking off and taking it back again, each after the user agreed.
         Dictionary<string, object?> tick = new() { ["workoutId"] = logged, ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = true } }) };
-        Assert.Contains("Cardio Rudergerät 10 min abhaken", await ConfirmationQuestionAsync(mcp, "update_workout", tick));
+        Assert.Contains("Cardio Rudergerät 10 min danach abhaken", await ConfirmationQuestionAsync(mcp, "update_workout", tick));
         await ConfirmAndWriteAsync(mcp, "update_workout", tick);
         Assert.AreEqual("manual", await CardioDoneByAsync(mcp, logged, 1));
         Dictionary<string, object?> untick = new() { ["workoutId"] = logged, ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = false } }) };
-        Assert.Contains("Cardio Rudergerät 10 min Haken zurücknehmen", await ConfirmationQuestionAsync(mcp, "update_workout", untick));
+        Assert.Contains("Cardio Rudergerät 10 min danach Haken zurücknehmen", await ConfirmationQuestionAsync(mcp, "update_workout", untick));
         await ConfirmAndWriteAsync(mcp, "update_workout", untick);
         Assert.IsNull(await CardioDoneByAsync(mcp, logged, 1));
 

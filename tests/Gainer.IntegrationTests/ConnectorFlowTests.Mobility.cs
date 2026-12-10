@@ -69,7 +69,11 @@ public sealed partial class ConnectorFlowTests
         {
             ["date"] = Iso(Today.AddDays(-1)),
             ["startTime"] = "18:00",
-            ["exercises"] = Json(new[] { new { exerciseId, sets = new[] { new { weightKg = 60m, repetitions = 10 } } } }),
+            ["exercises"] = Json(new[]
+            {
+                new { exerciseId, sets = new[] { new { weightKg = 60m, repetitions = 10 } } },
+                new { exerciseId, sets = new[] { new { weightKg = 50m, repetitions = 12 } } },
+            }),
             ["mobilityEntries"] = Json(new object[] { new { mobilityExerciseId = stretchId, durationSeconds = 60 }, new { mobilityExerciseId = drillId, durationSeconds = 30 } }),
         }))
         {
@@ -121,6 +125,43 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("Unchanged", same.RootElement.GetProperty("status").GetString());
         }
 
+        // Only a new order of exercises or entries is asked as such.
+        Guid[] exerciseIds;
+        using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = logged }))
+        {
+            exerciseIds = [.. workout.RootElement.GetProperty("exercises").EnumerateArray()
+                .Select(exercise => exercise.GetProperty("workoutExerciseId").GetGuid())];
+        }
+
+        Dictionary<string, object?> reorder = new()
+        {
+            ["workoutId"] = logged,
+            ["exercises"] = Json(new[] { exerciseIds[1], exerciseIds[0] }.Select(id => new { workoutExerciseId = id }).ToArray()),
+            ["mobilityEntries"] = Json(new[] { kept[2], kept[0], kept[1] }.Select(id => new { mobilityEntryId = id }).ToArray()),
+        };
+        string reordered = await ConfirmationQuestionAsync(mcp, "update_workout", reorder);
+        Assert.Contains("Reihenfolge der Übungen", reordered);
+        Assert.Contains("Dehnen & Mobilität: Reihenfolge", reordered);
+        await ConfirmAndWriteAsync(mcp, "update_workout", reorder);
+        Assert.AreSequenceEqual(new[] { kept[2], kept[0], kept[1] }, await MobilityEntryIdsAsync(mcp, logged));
+
+        // A kept entry with another exercise keeps its ID and duration and takes "je Seite" from the catalog.
+        Dictionary<string, object?> swap = new()
+        {
+            ["workoutId"] = logged,
+            ["mobilityEntries"] = Json(new object[]
+            {
+                new { mobilityEntryId = kept[2] }, new { mobilityEntryId = kept[0] }, new { mobilityEntryId = kept[1], mobilityExerciseId = stretchId },
+            }),
+        };
+        Assert.Contains($"Dehnen & Mobilität: {stretchName} 30 s je Seite", await ConfirmationQuestionAsync(mcp, "update_workout", swap));
+        await ConfirmAndWriteAsync(mcp, "update_workout", swap);
+        using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = logged }))
+        {
+            AssertMobility(workout.RootElement, (drillName, drillSeconds, false), (stretchName, 45, true), (stretchName, 30, true));
+            Assert.AreSequenceEqual(new[] { kept[2], kept[0], kept[1] }, MobilityEntryIds(workout.RootElement));
+        }
+
         Guid unknown = Guid.NewGuid();
         await AssertRefusedAsync(mcp, "update_workout", unknown.ToString("D"), new()
         {
@@ -160,11 +201,13 @@ public sealed partial class ConnectorFlowTests
             ["mobilityEntries"] = Json(Array.Empty<object>()),
         });
 
-        // An empty list removes the whole block after the user agreed to the named entries.
+        // An empty list removes the whole block after the user agreed to the named entries; the duration tells
+        // two entries of the same exercise apart.
         Dictionary<string, object?> clear = new() { ["workoutId"] = logged, ["mobilityEntries"] = Json(Array.Empty<object>()) };
         string question = await ConfirmationQuestionAsync(mcp, "update_workout", clear);
-        Assert.Contains($"{stretchName} entfernen", question);
-        Assert.Contains($"{drillName} entfernen", question);
+        Assert.Contains($"{drillName} {drillSeconds} s entfernen", question);
+        Assert.Contains($"{stretchName} 45 s je Seite entfernen", question);
+        Assert.Contains($"{stretchName} 30 s je Seite entfernen", question);
         await ConfirmAndWriteAsync(mcp, "update_workout", clear);
         using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = logged }))
         {

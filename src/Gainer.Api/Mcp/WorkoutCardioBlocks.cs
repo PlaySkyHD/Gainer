@@ -89,7 +89,7 @@ internal static class WorkoutCardioBlocks
             CardioBlockCompletion.DoneBy(block, day, cardioDays) is null ? Label(block) : $"{Label(block)} (erledigt)"));
     }
 
-    /// <summary>Changed ticks in German, e.g. „Cardio Rudergerät 10 min abhaken“.</summary>
+    /// <summary>Changed ticks in German, e.g. „Cardio Rudergerät 10 min danach abhaken“.</summary>
     internal static IEnumerable<string> Changes(
         IReadOnlyList<WorkoutCardioBlockValues> stored,
         IReadOnlyList<WorkoutCardioBlockValues> after)
@@ -97,8 +97,7 @@ internal static class WorkoutCardioBlocks
         Dictionary<Guid, bool> before = stored.ToDictionary(block => block.CardioBlockId, block => block.Completed);
         return after
             .Where(block => before.TryGetValue(block.CardioBlockId, out bool completed) && completed != block.Completed)
-            .Select(block => $"Cardio {CardioActivityTypes.Label(block.ActivityType)} {block.TargetMinutes} min " +
-                (block.Completed ? "abhaken" : "Haken zurücknehmen"));
+            .Select(block => $"Cardio {Label(block)} {(block.Completed ? "abhaken" : "Haken zurücknehmen")}");
     }
 
     /// <summary>A block as the app names it, e.g. „Crosstrainer 5 min vorher“.</summary>

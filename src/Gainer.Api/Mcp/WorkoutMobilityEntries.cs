@@ -79,7 +79,7 @@ internal static class WorkoutMobilityEntries
             .ToList();
         HashSet<Guid> remaining = after.Select(entry => entry.MobilityEntryId).ToHashSet();
         changes.AddRange(stored.Where(entry => !remaining.Contains(entry.MobilityEntryId))
-            .Select(entry => $"{Name(entry, names)} entfernen"));
+            .Select(entry => $"{Text(entry, names)} entfernen"));
         if (changes.Count == 0 && !stored.SequenceEqual(after))
         {
             changes.Add("Reihenfolge");
