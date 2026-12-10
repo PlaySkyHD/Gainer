@@ -42,7 +42,7 @@
 ## 7. Abschluss
 
 - [x] 7.1 Datenschutzerklärung in `deploy/Caddyfile` angepasst.
-- [ ] 7.2 Lokale Prüfungen: betroffene `dotnet test`-Filter, `flutter analyze`, betroffene Flutter-Tests, `dart format`, Komplexitätscheck, `graphify update .`.
+- [x] 7.2 Lokale Prüfungen: betroffene `dotnet test`-Filter, `flutter analyze`, betroffene Flutter-Tests, `dart format`, Komplexitätscheck, `graphify update .`.
 
 ## Workflow follow-up
 
