@@ -31,8 +31,12 @@ class _Monitor implements HeartRatePlatform {
   /// So viele Statusabfragen scheitern als Nächstes.
   int failingReads = 0;
 
+  /// Hält Statusabfragen an, bis der Test ihn abschließt.
+  Completer<void>? readGate;
+
   @override
   Future<HeartRateStatus> readStatus(int afterSequence) async {
+    await readGate?.future;
     if (failingReads > 0) {
       failingReads--;
       throw StateError('Bluetooth nicht bereit');
@@ -439,6 +443,23 @@ void main() {
     await closing;
 
     expect(monitor.stopped, [workout.workoutId]);
+    expect(monitor.sessionId, isNull);
+  });
+
+  test('Abmelden während einer Statusabfrage startet keine Überwachung '
+      'mehr', () async {
+    final gate = Completer<void>();
+    monitor.readGate = gate;
+    final recorder = recorderFor(workout);
+    final loading = recorder.load();
+    await pumpEventQueue();
+
+    final closing = recorder.close();
+    gate.complete();
+    await loading;
+    await closing;
+
+    expect(monitor.started, isEmpty);
     expect(monitor.sessionId, isNull);
   });
 
