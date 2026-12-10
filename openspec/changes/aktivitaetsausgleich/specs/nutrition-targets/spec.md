@@ -103,12 +103,17 @@ Der Ziel-Editor SHALL unter den kcal-Feldern den Schalter „Aktivitätsausgleic
 
 ### Requirement: Umschalten setzt eine berechnete Zielphase fort
 
-Eine berechnete Version, die gegenüber der berechneten Version am Vortag mit derselben Herleitung nur den Aktivitätsausgleich umschaltet, MUST deren Zielphase fortsetzen: Der Hinweis zur Neuberechnung zählt das Alter ab dem ersten Tag dieser Zielphase, in App und Server gleich (`contracts/fixtures/calculated-since.json`). Gleiche Herleitung mit gleichem Schalter ist eine Neuberechnung und beginnt eine neue Zielphase.
+Eine berechnete Version, die gegenüber der berechneten Version am Vortag mit derselben Herleitung nur den Aktivitätsausgleich umschaltet, MUST deren Zielphase fortsetzen: Der Hinweis zur Neuberechnung zählt das Alter ab dem ersten Tag dieser Zielphase, in App und Server gleich (`contracts/fixtures/calculated-since.json`), und „Ausblenden“ gilt für die ganze Zielphase. Gleiche Herleitung mit gleichem Schalter ist eine Neuberechnung und beginnt eine neue Zielphase.
 
 #### Scenario: Umschalten zählt das Alter weiter
 - **GIVEN** ein berechnetes Ziel ohne Ausgleich gilt seit 01.10.
 - **WHEN** der Nutzer am 20.11. im Ziel-Editor nur den Ausgleich einschaltet und speichert
 - **THEN** gilt ab 20.11. eine berechnete Version mit derselben Herleitung, und der Hinweis zur Neuberechnung zählt ab 01.10., z. B. „Letzte Berechnung vor 7 Wochen.“
+
+#### Scenario: Ausblenden gilt nach dem Umschalten weiter
+- **GIVEN** der Nutzer hat den Hinweis zur Neuberechnung eines berechneten Ziels ausgeblendet
+- **WHEN** er vor Ablauf der 14 Tage nur den Ausgleich umschaltet
+- **THEN** bleibt der Hinweis ausgeblendet
 
 #### Scenario: Neuberechnung mit gleichem Ergebnis
 - **GIVEN** ein berechnetes Ziel mit Ausgleich gilt seit 01.10.
