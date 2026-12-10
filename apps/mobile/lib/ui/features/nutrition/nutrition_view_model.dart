@@ -799,18 +799,29 @@ class NutritionViewModel extends ChangeNotifier {
       return;
     }
     if (!canSearchOnline) {
-      barcodeMissed = true;
-      barcodeMissedOffline = true;
-      _status('Offline nicht gefunden.');
+      _missOffline();
       return;
     }
-    barcodeFood = await repository.lookupBarcode(barcode);
+    try {
+      barcodeFood = await repository.lookupBarcode(barcode);
+    } on NutritionOnlineException catch (error) {
+      // Verbindung während der Sitzung verloren: wie offline gestartet.
+      if (error.code != 'network_error') rethrow;
+      _missOffline();
+      return;
+    }
     barcodeMissed = barcodeFood == null;
     _status(
       barcodeFood == null
           ? 'Kein Produkt zu diesem Barcode gefunden.'
           : 'Produkt gefunden: ${barcodeFood!.name}. Bitte Menge prüfen und eintragen.',
     );
+  }
+
+  void _missOffline() {
+    barcodeMissed = true;
+    barcodeMissedOffline = true;
+    _status('Offline nicht gefunden.');
   }
 
   void _forgetBarcode() {

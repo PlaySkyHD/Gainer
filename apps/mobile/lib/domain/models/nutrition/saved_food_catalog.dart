@@ -100,6 +100,10 @@ SavedFoodCategory savedFoodCategoryFor(SavedFoodSource source) =>
 /// [savedFoodId], sonst gleicher [blsCode], sonst ein gemeinsamer [barcode],
 /// sonst – nur bei gespeicherten ohne Code und Barcode – gleicher Name und
 /// gleiche Marke (getrimmt, ohne Groß-/Kleinschreibung).
+///
+/// Eine BLS-Auswahl ohne Code ([fromBls], etwa aus „Zuletzt verwendet“:
+/// Einträge speichern den BLS-Code nicht) passt über Name und Marke auch zu
+/// einem gemerkten BLS-Lebensmittel mit Code.
 SavedFoodWithId? matchingSavedFood(
   Iterable<SavedFoodWithId> foods, {
   required String name,
@@ -107,6 +111,7 @@ SavedFoodWithId? matchingSavedFood(
   String? savedFoodId,
   String? blsCode,
   String? barcode,
+  bool fromBls = false,
 }) {
   final active = [
     for (final food in foods)
@@ -123,12 +128,13 @@ SavedFoodWithId? matchingSavedFood(
   );
   if (duplicate != null) return duplicate;
   final key = _nameKey(name, brand);
+  final blsWithoutCode = fromBls && (blsCode?.trim().isEmpty ?? true);
   return active
       .where(
         (food) =>
-            food.value.sourceCode == null &&
-            food.value.barcodes.isEmpty &&
-            _nameKey(food.value.name, food.value.brand) == key,
+            _nameKey(food.value.name, food.value.brand) == key &&
+            ((food.value.sourceCode == null && food.value.barcodes.isEmpty) ||
+                (blsWithoutCode && food.value.origin == SavedFoodOrigin.bls)),
       )
       .firstOrNull;
 }

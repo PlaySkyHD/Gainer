@@ -39,6 +39,7 @@ extension _SavedFoodFlows on _NutritionScreenState {
     savedFoodId: food.savedFoodId,
     blsCode: food.catalogCode,
     barcode: food.source?.barcode,
+    fromBls: food.source?.provider?.trim().startsWith('BLS') ?? false,
   );
 
   /// Lesezeichen im Kopf des Mengenschritts: leer „Merken“, gefüllt „Nicht

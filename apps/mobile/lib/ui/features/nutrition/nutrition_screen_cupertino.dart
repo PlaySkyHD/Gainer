@@ -2026,8 +2026,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
   /// Treffer für [query] im gewählten Filter. Unter „Alle“ stehen bis zu fünf
   /// gespeicherte Treffer zuerst, und Katalog-Treffer mit gleichem BLS-Code
-  /// bzw. Barcode wie ein gespeichertes Lebensmittel erscheinen nur dort; in
-  /// „Lebensmittel“ und „Marken“ markiert [isSaved] sie.
+  /// bzw. Barcode wie einer davon erscheinen nur dort; ein gespeichertes
+  /// Lebensmittel außerhalb dieser fünf (umbenannt oder weiter hinten)
+  /// verdeckt seinen Katalog-Treffer nicht. [isSaved] markiert gespeicherte
+  /// Katalog-Treffer.
   ({
     List<StoredSavedFood> saved,
     List<NutritionFood> foods,
@@ -2051,13 +2053,20 @@ class _NutritionScreenState extends State<NutritionScreen> {
     if (!all) {
       return (saved: const [], foods: catalog, isSaved: isSaved);
     }
+    final saved = searchSavedFoods(vm.savedFoods, query).take(5).toList();
     return (
-      saved: searchSavedFoods(vm.savedFoods, query).take(5).toList(),
+      saved: saved,
       foods: [
         for (final food in catalog)
-          if (!isSaved(food)) food,
+          if (savedCatalogDuplicate(
+                saved,
+                blsCode: food.catalogCode,
+                barcode: food.source.barcode,
+              ) ==
+              null)
+            food,
       ],
-      isSaved: null,
+      isSaved: isSaved,
     );
   }
 

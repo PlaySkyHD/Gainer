@@ -186,7 +186,7 @@ extension _SavedFoodList on _NutritionScreenState {
       children: [
         for (final food in foods)
           GainerListRow(
-            key: ValueKey('nutrition-saved-hit-${food.value.name}'),
+            key: ValueKey('nutrition-saved-hit-${food.id}'),
             title: food.value.name,
             subtitle: _savedChoice(food).presetSubtitle,
             prominent: true,

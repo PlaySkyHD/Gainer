@@ -183,6 +183,26 @@ void main() {
       expect(matchingSavedFood(foods, name: 'Apfel roh'), isNull);
     });
 
+    test('BLS-Auswahl ohne Code (Zuletzt verwendet) über Name und Marke', () {
+      expect(
+        matchingSavedFood(foods, name: 'apfel roh ', fromBls: true)?.id,
+        'a',
+      );
+      expect(
+        matchingSavedFood(foods, name: 'Skyr natur', brand: 'Arla'),
+        isNull,
+      );
+      expect(
+        matchingSavedFood(
+          foods,
+          name: 'Apfel roh',
+          blsCode: 'F110400',
+          fromBls: true,
+        ),
+        isNull,
+      );
+    });
+
     test('archivierte zählen nicht', () {
       expect(matchingSavedFood(foods, name: 'Müsli', barcode: '9999'), isNull);
       expect(savedCatalogDuplicate(foods, barcode: '9999'), isNull);

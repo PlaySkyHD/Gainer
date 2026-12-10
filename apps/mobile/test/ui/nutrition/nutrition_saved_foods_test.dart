@@ -3,6 +3,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/nutrition/api_nutrition_online_provider.dart'
+    show NutritionOnlineException;
 import 'package:gainer_mobile/data/repositories/nutrition/bls_food_catalog.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -565,14 +567,17 @@ void main() {
 
     testWidgets('„Alle“ shows saved hits first without catalog duplicates; '
         '„Lebensmittel“ marks them', (tester) async {
+      late String appleId;
       await _pump(
         tester,
         localFoods: _Catalog(),
-        seed: (repository) => repository.savedFoods.save(_apple),
+        seed: (repository) async {
+          appleId = await repository.savedFoods.save(_apple);
+        },
       );
       await _searchFor(tester, 'Apfel');
 
-      final savedHit = find.byKey(const ValueKey('nutrition-saved-hit-Apfel'));
+      final savedHit = find.byKey(ValueKey('nutrition-saved-hit-$appleId'));
       expect(savedHit, findsOneWidget);
       expect(find.text('Apfel, roh'), findsNothing);
       expect(
@@ -611,6 +616,114 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets('a saved food outside the saved hits does not hide its '
+        'catalog hit under „Alle“', (tester) async {
+      await _pump(
+        tester,
+        localFoods: _Catalog(),
+        seed: (repository) => repository.savedFoods.save(
+          SavedFood(
+            name: 'Pink Lady',
+            category: SavedFoodCategory.fruitVegetables,
+            per100Grams: const NutritionTotals(kilocalories: 52),
+            source: _bls,
+          ),
+        ),
+      );
+      await _searchFor(tester, 'Apfel');
+
+      final row = find.ancestor(
+        of: find.text('Apfel, roh'),
+        matching: find.byType(GainerListRow),
+      );
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.byIcon(CupertinoIcons.bookmark_fill),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('saved foods with the same name both show under „Alle“', (
+      tester,
+    ) async {
+      final vm = await _pump(
+        tester,
+        seed: (repository) async {
+          await repository.savedFoods.save(_skyr());
+          await repository.savedFoods.save(
+            SavedFood(
+              name: 'Skyr natur',
+              brand: 'Arla',
+              category: SavedFoodCategory.dairyEggs,
+              per100Grams: const NutritionTotals(kilocalories: 60),
+            ),
+          );
+        },
+      );
+      await _searchFor(tester, 'skyr');
+
+      expect(tester.takeException(), isNull);
+      expect(vm.savedFoods, hasLength(2));
+      for (final food in vm.savedFoods) {
+        expect(
+          find.byKey(ValueKey('nutrition-saved-hit-${food.id}')),
+          findsOneWidget,
+        );
+      }
+    });
+
+    testWidgets('a bookmarked BLS food from „Zuletzt verwendet“ shows the '
+        'filled bookmark and is not saved twice', (tester) async {
+      final handle = tester.ensureSemantics();
+      final vm = await _pump(
+        tester,
+        seed: (repository) async {
+          await repository.savedFoods.save(
+            SavedFood(
+              name: 'Apfel, roh',
+              category: SavedFoodCategory.fruitVegetables,
+              per100Grams: const NutritionTotals(kilocalories: 52),
+              source: _bls,
+            ),
+          );
+          await repository.saveEntry(
+            _yesterday,
+            NutritionEntry(
+              entryId: '00000000-0000-4000-8000-000000000301',
+              meal: NutritionMeal.snacks,
+              position: 0,
+              productName: 'Apfel, roh',
+              brand: null,
+              amountGrams: 150,
+              per100Grams: const NutritionTotals(kilocalories: 52),
+              source: const NutritionSource(
+                provider: 'BLS 4.0',
+                basisGrams: 100,
+              ),
+            ),
+          );
+        },
+      );
+      await _openSheet(tester);
+      await _tapRow(tester, 'nutrition-recent-Apfel, roh');
+
+      final bookmark = find.byKey(const ValueKey('nutrition-amount-bookmark'));
+      expect(
+        tester.getSemantics(bookmark),
+        isSemantics(label: 'Nicht mehr merken', isButton: true),
+      );
+      await tester.tap(bookmark);
+      await tester.pump();
+      await tester.pump();
+      expect(vm.savedFoods, isEmpty);
+      expect(vm.archivedSavedFoods, hasLength(1));
+      await tester.pumpAndSettle();
+      handle.dispose();
+    });
   });
 
   group('Barcode', () {
@@ -639,6 +752,26 @@ void main() {
         expect(network.calls, 0);
       });
     }
+
+    testWidgets('a connection lost during the session counts as offline', (
+      tester,
+    ) async {
+      final capture = _Capture()..barcode = _newBarcode;
+      await _pump(tester, online: _NoConnectionOnline(), capture: capture);
+      await _openSheet(tester);
+      await _tapRow(tester, 'nutrition-mode-barcode');
+
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('nutrition-barcode-missed')),
+            )
+            .data,
+        'Offline nicht gefunden',
+      );
+      expect(find.byKey(const ValueKey('nutrition-barcode-create')), findsOne);
+      expect(find.byKey(const ValueKey('nutrition-barcode-retry')), findsOne);
+    });
 
     testWidgets('offline not found: create with the barcode, log it, and '
         'the next scan finds it', (tester) async {
@@ -1289,6 +1422,23 @@ class _FailingOnline implements NutritionOnlineProvider {
     calls++;
     throw StateError('Kein Netzaufruf erwartet: ${invocation.memberName}');
   }
+}
+
+/// Online gestartet, aber die Verbindung ist weg: jeder Barcode-Abruf
+/// scheitert mit `network_error`.
+class _NoConnectionOnline implements NutritionOnlineProvider {
+  @override
+  Future<NutritionFood?> lookupBarcode(String barcode) async =>
+      throw const NutritionOnlineException(
+        'Barcode-Abfrage',
+        null,
+        'network_error',
+        'Keine Verbindung.',
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
 }
 
 class _LabelOnline implements NutritionOnlineProvider {
