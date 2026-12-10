@@ -313,19 +313,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         {
             link.ToTable("share_links", DatabaseSchemas.Tracking, table =>
             {
-                table.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month')");
+                table.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month', 'Cardio')");
                 table.HasCheckConstraint(
                     "CK_share_links_target",
-                    "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR " +
-                    "(\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
+                    "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL AND \"CardioSessionId\" IS NULL) OR " +
+                    "(\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL AND \"CardioSessionId\" IS NULL) OR " +
+                    "(\"Kind\" = 'Cardio' AND \"CardioSessionId\" IS NOT NULL AND \"WorkoutId\" IS NULL AND \"LocalDate\" IS NULL)");
                 table.HasCheckConstraint(
                     "CK_share_links_period",
                     "(\"Kind\" <> 'Week' OR extract(isodow FROM \"LocalDate\") = 1) AND " +
                     "(\"Kind\" <> 'Month' OR extract(day FROM \"LocalDate\") = 1)");
-                table.HasCheckConstraint("CK_share_links_meals", "\"Kind\" <> 'Workout' OR NOT \"IncludeMeals\"");
-                table.HasCheckConstraint("CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeNotes\"");
+                table.HasCheckConstraint("CK_share_links_meals", "\"Kind\" NOT IN ('Workout', 'Cardio') OR NOT \"IncludeMeals\"");
+                table.HasCheckConstraint("CK_share_links_body_weight", "\"Kind\" <> 'Cardio' OR NOT \"IncludeBodyWeight\"");
                 table.HasCheckConstraint(
-                    "CK_share_links_heart_rate", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeHeartRate\"");
+                    "CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day', 'Cardio') OR NOT \"IncludeNotes\"");
+                table.HasCheckConstraint(
+                    "CK_share_links_heart_rate", "\"Kind\" IN ('Workout', 'Day', 'Cardio') OR NOT \"IncludeHeartRate\"");
                 table.HasCheckConstraint("CK_share_links_token_hash", "octet_length(\"TokenHash\") = 32");
                 table.HasCheckConstraint(
                     "CK_share_links_title",

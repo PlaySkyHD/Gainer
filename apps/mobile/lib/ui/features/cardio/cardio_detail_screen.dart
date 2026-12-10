@@ -13,6 +13,7 @@ import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
+import '../sharing/share_link_sheet.dart';
 import '../training/unit_energy_text.dart';
 import '../training/workout_text_sheet.dart';
 import 'cardio_detail_track.dart';
@@ -408,12 +409,31 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     }
   }
 
+  /// „Teilen“ nur mit Strecke oder Distanz (#844): Ohne beides hat die Seite
+  /// nichts, was über das Detail hinausgeht, und der Server lehnt ab.
+  Widget? _shareButton(CardioSession session) {
+    final shareLinks = widget.feature.shareLinks;
+    final shareable = session.trackRecorded || (session.distanceKm ?? 0) > 0;
+    if (shareLinks == null || !shareable) return null;
+    return GainerToolbarButton(
+      key: const ValueKey('cardio-detail-share'),
+      icon: CupertinoIcons.square_arrow_up,
+      semanticLabel: 'Teilen',
+      onPressed: () => showCardioShareLinkSheet(
+        context,
+        feature: shareLinks,
+        session: session,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = _session;
     return GainerScaffold(
       title: session?.activityType.label ?? 'Cardio',
       trailing: [
+        if (session != null) ?_shareButton(session),
         if (session != null)
           GainerToolbarButton(
             icon: CupertinoIcons.trash,

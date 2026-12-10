@@ -1532,6 +1532,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CardioSessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1592,21 +1595,23 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.ToTable("share_links", "tracking", t =>
                         {
+                            t.HasCheckConstraint("CK_share_links_body_weight", "\"Kind\" <> 'Cardio' OR NOT \"IncludeBodyWeight\"");
+
                             t.HasCheckConstraint("CK_share_links_display_name", "\"DisplayName\" IS NULL OR (length(trim(\"DisplayName\")) > 0 AND length(\"DisplayName\") <= 40)");
 
                             t.HasCheckConstraint("CK_share_links_expiry", "\"ExpiresAtUtc\" IS NULL OR \"ExpiresAtUtc\" > \"CreatedAtUtc\"");
 
-                            t.HasCheckConstraint("CK_share_links_heart_rate", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeHeartRate\"");
+                            t.HasCheckConstraint("CK_share_links_heart_rate", "\"Kind\" IN ('Workout', 'Day', 'Cardio') OR NOT \"IncludeHeartRate\"");
 
-                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month')");
+                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month', 'Cardio')");
 
-                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" <> 'Workout' OR NOT \"IncludeMeals\"");
+                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" NOT IN ('Workout', 'Cardio') OR NOT \"IncludeMeals\"");
 
-                            t.HasCheckConstraint("CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeNotes\"");
+                            t.HasCheckConstraint("CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day', 'Cardio') OR NOT \"IncludeNotes\"");
 
                             t.HasCheckConstraint("CK_share_links_period", "(\"Kind\" <> 'Week' OR extract(isodow FROM \"LocalDate\") = 1) AND (\"Kind\" <> 'Month' OR extract(day FROM \"LocalDate\") = 1)");
 
-                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR (\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
+                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL AND \"CardioSessionId\" IS NULL) OR (\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL AND \"CardioSessionId\" IS NULL) OR (\"Kind\" = 'Cardio' AND \"CardioSessionId\" IS NOT NULL AND \"WorkoutId\" IS NULL AND \"LocalDate\" IS NULL)");
 
                             t.HasCheckConstraint("CK_share_links_title", "length(trim(\"Title\")) > 0 AND length(\"Title\") <= 120");
 

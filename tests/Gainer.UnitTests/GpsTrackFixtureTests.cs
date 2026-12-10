@@ -14,6 +14,7 @@ public sealed class GpsTrackFixtureTests
     private const string FileName = "gps-track.json";
     private static readonly int[] StraightLineEnds = [0, 4];
     private static readonly int[] SegmentEnds = [0, 1, 2, 4];
+    private static readonly int[] PieceEnds = [0, 2, 3, 4];
 
     public static IEnumerable<object[]> Names => CaseNames(FileName);
 
@@ -98,6 +99,8 @@ public sealed class GpsTrackFixtureTests
         // A pause between the second and third point makes both segment ends stay.
         Assert.AreSequenceEqual(
             SegmentEnds, GpsTrackThinning.KeptIndices(track, [new CardioPauseValues(1, 2)], 2).ToArray());
+        // Pieces given by their first index (#844) keep their ends like segments between pauses.
+        Assert.AreSequenceEqual(PieceEnds, GpsTrackThinning.KeptIndicesOfSegments(track, [0, 3], 2).ToArray());
         Assert.IsNull(GpsRouteSummary.Of(new CardioTrackValues([], [], [], null)));
     }
 

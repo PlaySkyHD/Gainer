@@ -30,7 +30,7 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
         ArgumentNullException.ThrowIfNull(request);
         if (!ShareLinkRules.TryParseKind(request.Kind, out ShareLinkKind kind))
         {
-            return Refused(StatusCodes.Status400BadRequest, ShareLinkException.Invalid, "kind must be workout, day, week or month.");
+            return Refused(StatusCodes.Status400BadRequest, ShareLinkException.Invalid, "kind must be workout, day, week, month or cardio.");
         }
 
         try
@@ -43,7 +43,8 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
                     request.ExpiresInDays,
                     new ShareLinkInclude(
                         request.IncludeNotes, request.IncludeBodyWeight, request.IncludeMeals, request.IncludeHeartRate),
-                    request.DisplayName),
+                    request.DisplayName,
+                    request.CardioSessionId),
                 cancellationToken);
             return StatusCode(
                 StatusCodes.Status201Created,
@@ -86,6 +87,7 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
         Kind = ShareLinkRules.ToWire(link.Target.Kind),
         WorkoutId = link.Target.WorkoutId,
         LocalDate = link.Target.LocalDate,
+        CardioSessionId = link.Target.CardioSessionId,
         Title = link.Title,
         IncludeNotes = link.Include.Notes,
         IncludeBodyWeight = link.Include.BodyWeight,

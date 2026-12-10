@@ -140,20 +140,7 @@ public sealed class ShareWorkoutHeartRates
         ArgumentNullException.ThrowIfNull(series);
         int interval = series.SampleIntervalSeconds;
         int count = (int)Math.Min(series.HeartRateBpm.Count, Math.Ceiling(Math.Max(durationSeconds, 0) / interval));
-        int factor = Math.Max(1, (count + MaxCurvePoints - 1) / MaxCurvePoints);
-        var points = new List<int>((count + factor - 1) / factor);
-        for (int start = 0; start < count; start += factor)
-        {
-            int peak = 0;
-            for (int index = start; index < Math.Min(start + factor, count); index++)
-            {
-                peak = Math.Max(peak, series.HeartRateBpm[index]);
-            }
-
-            points.Add(peak);
-        }
-
-        return new SharedHeartRateCurve(interval * factor, points);
+        return ShareHeartRateCurves.Compress(series.HeartRateBpm, count, interval, MaxCurvePoints);
     }
 
     /// <summary>The working set with the highest peak; the first one on a tie, null without a peak.</summary>

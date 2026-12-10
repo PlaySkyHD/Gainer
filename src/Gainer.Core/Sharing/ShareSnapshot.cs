@@ -15,12 +15,15 @@ public sealed record ShareSnapshot
     public required DateTime CreatedAtUtc { get; init; }
     public required ShareLinkInclude Include { get; init; }
     public required string Headline { get; init; }
-    /// <summary>The workout of a workout link and the workouts of a day; empty for weeks and months.</summary>
+    /// <summary>The workout of a workout link and the workouts of a day; empty for weeks, months and cardio sessions.</summary>
     public required IReadOnlyList<SharedWorkout> Workouts { get; init; }
 
     public SharedDay? Day { get; init; }
     public SharedWeek? Week { get; init; }
     public SharedMonth? Month { get; init; }
+
+    /// <summary>The cardio session of a cardio link (#844).</summary>
+    public SharedCardioSession? Cardio { get; init; }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -488,3 +491,99 @@ public sealed record SharedWeightGoal(
     decimal TargetKg,
     DateOnly? TargetDate,
     string Pace);
+
+/// <summary>
+/// One cardio session as the page shows it (#844). Distance, splits and times are those of the whole session; the route
+/// is cut around start and finish and holds no coordinates. Without effective heart rate no bpm value is in it.
+/// </summary>
+public sealed record SharedCardioSession
+{
+    /// <summary>Wire name of the activity type, for the tempo unit (km/h on the bike).</summary>
+    public required string ActivityType { get; init; }
+
+    /// <summary>German name of the activity type.</summary>
+    public required string Activity { get; init; }
+
+    public required DateTime StartLocal { get; init; }
+    public required DateTime EndLocal { get; init; }
+
+    /// <summary>Duration without pauses in whole seconds.</summary>
+    public required int ActiveSeconds { get; init; }
+
+    public decimal? DistanceKm { get; init; }
+
+    /// <summary>The distance was measured by GPS (the session recorded a track).</summary>
+    public bool DistanceFromGps { get; init; }
+
+    public int? ElevationGainM { get; init; }
+    public int? ElevationLossM { get; init; }
+    public SharedEnergy? Energy { get; init; }
+    public required IReadOnlyList<SharedSplit> Splits { get; init; }
+
+    /// <summary>Smoothed altitude over the distance; null without a track with altitudes.</summary>
+    public SharedElevationProfile? Elevation { get; init; }
+
+    public required IReadOnlyList<SharedBestEffort> BestEfforts { get; init; }
+
+    /// <summary>The cut and simplified route; null without a stored track.</summary>
+    public SharedRoute? Route { get; init; }
+
+    /// <summary>Heart rate of the session; null unless switched on and recorded.</summary>
+    public SharedCardioHeartRate? HeartRate { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>One split: a full kilometre or the rest; the heart rate only with effective heart rate.</summary>
+public sealed record SharedSplit(int Index, int DistanceM, int ActiveSeconds, int? ElevationGainM, int? ElevationLossM, int? AverageBpm);
+
+/// <summary>Points of the elevation chart: distance from the start in metres and smoothed altitude in decimetres.</summary>
+public sealed record SharedElevationProfile(IReadOnlyList<int> DistanceM, IReadOnlyList<int> AltitudeDm);
+
+/// <summary>Fastest time over a distance within the session; new when no earlier session of the type was faster.</summary>
+public sealed record SharedBestEffort(int DistanceM, int Seconds, bool IsPersonalBest);
+
+/// <summary>
+/// The route without the parts within 200 m of start and finish, in whole metres relative to the lower left corner of
+/// its bounding box (x to the east, y to the north). Empty pieces mean the whole route lies in the hidden areas.
+/// </summary>
+public sealed record SharedRoute
+{
+    public required int WidthM { get; init; }
+    public required int HeightM { get; init; }
+    public required IReadOnlyList<SharedRoutePiece> Pieces { get; init; }
+    public required IReadOnlyList<SharedRouteMarker> Markers { get; init; }
+}
+
+/// <summary>A connected part of the route; <see cref="Tempo" /> is the tempo step per point, 0 (slow) to 4 (fast).</summary>
+public sealed record SharedRoutePiece(IReadOnlyList<int> X, IReadOnlyList<int> Y, IReadOnlyList<int> Tempo);
+
+/// <summary>A kilometre mark outside the hidden areas.</summary>
+public sealed record SharedRouteMarker(int Kilometer, int X, int Y);
+
+/// <summary>
+/// Heart rate of a shared cardio session from <c>CardioAnalysis</c>: mean and maximum, the curve over the active time,
+/// the target zone or the phases and the time in the target. A session with only an average has no curve.
+/// </summary>
+public sealed record SharedCardioHeartRate
+{
+    public int? AverageBpm { get; init; }
+    public int? MaximumBpm { get; init; }
+    public string? SensorName { get; init; }
+
+    /// <summary>The series over the active time, paused samples left out; null without a series.</summary>
+    public SharedHeartRateCurve? Curve { get; init; }
+
+    public SharedTargetZone? TargetZone { get; init; }
+    public IReadOnlyList<SharedPhase>? Phases { get; init; }
+    public int? TimeInZoneSeconds { get; init; }
+
+    /// <summary>Share of the targeted samples in the target, 0 to 1; null without a target.</summary>
+    public decimal? ZoneShare { get; init; }
+}
+
+/// <summary>The fixed target zone of a session.</summary>
+public sealed record SharedTargetZone(int LowBpm, int HighBpm);
+
+/// <summary>A planned phase on the active time axis, with its zone when it has one.</summary>
+public sealed record SharedPhase(int StartSeconds, int DurationSeconds, string Name, int? LowBpm, int? HighBpm);
