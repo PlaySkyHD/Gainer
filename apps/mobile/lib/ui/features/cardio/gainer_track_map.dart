@@ -107,6 +107,14 @@ class _GainerTrackMapState extends State<GainerTrackMap> {
 
   Map<String, Object>? _creationParams;
 
+  /// Farben, mit denen [_creationParams] die Detail-Linie färben. Die
+  /// Plattformansicht nimmt sie nur beim Anlegen; wechseln sie (Hell/Dunkel),
+  /// entsteht die Ansicht neu.
+  (Color, Color)? _paramsPalette;
+
+  /// Schlüssel der Plattformansicht; steigt mit jeder neu angelegten.
+  int _viewGeneration = 0;
+
   @override
   void didUpdateWidget(GainerTrackMap oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -279,8 +287,19 @@ class _GainerTrackMapState extends State<GainerTrackMap> {
   }
 
   Widget _native(GainerColors colors) {
+    final palette = widget.mode == GainerTrackMapMode.detail
+        ? (colors.info, colors.primaryText)
+        : null;
+    if (_creationParams != null && palette != _paramsPalette) {
+      _channel?.setMethodCallHandler(null);
+      _channel = null;
+      _creationParams = null;
+      _viewGeneration++;
+    }
+    _paramsPalette = palette;
     final params = _creationParams ??= _params(colors);
     return UiKitView(
+      key: ValueKey(_viewGeneration),
       viewType: GainerTrackMap.viewType,
       creationParams: params,
       creationParamsCodec: const StandardMessageCodec(),

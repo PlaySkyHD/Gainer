@@ -20,6 +20,9 @@ public sealed class GpsTrackFixtureTests
     public static IEnumerable<object[]> ThinNames =>
         ThinCases().Select(item => new object[] { item.GetProperty("name").GetString()! });
 
+    public static IEnumerable<object[]> RouteNames =>
+        Section("routes").Select(item => new object[] { item.GetProperty("name").GetString()! });
+
     [TestMethod]
     [DynamicData(nameof(ThinNames))]
     public void ThinningKeepsTheIndicesOfTheFixture(string caseName)
@@ -42,10 +45,20 @@ public sealed class GpsTrackFixtureTests
     public void RouteSummaryMatchesTheFixture(string caseName)
     {
         JsonElement item = Case(FileName, caseName);
-        CardioTrackValues track = Track(item.GetProperty("track"));
-        JsonElement expected = item.GetProperty("expected").GetProperty("routeSummary");
+        AssertRouteSummary(item.GetProperty("track"), item.GetProperty("expected").GetProperty("routeSummary"), caseName);
+    }
 
-        GpsRouteSummary? summary = GpsRouteSummary.Of(track);
+    [TestMethod]
+    [DynamicData(nameof(RouteNames))]
+    public void RouteSummaryMatchesTheBoundaryCasesOfTheFixture(string caseName)
+    {
+        JsonElement item = Section("routes").Single(entry => entry.GetProperty("name").GetString() == caseName);
+        AssertRouteSummary(item.GetProperty("track"), item.GetProperty("expected"), caseName);
+    }
+
+    private static void AssertRouteSummary(JsonElement trackJson, JsonElement expected, string caseName)
+    {
+        GpsRouteSummary? summary = GpsRouteSummary.Of(Track(trackJson));
 
         Assert.IsNotNull(summary, caseName);
         Assert.AreEqual(expected.GetProperty("pointCount").GetInt32(), summary.PointCount, caseName);
@@ -107,10 +120,12 @@ public sealed class GpsTrackFixtureTests
 
     private static int[] Ints(JsonElement values) => values.EnumerateArray().Select(item => item.GetInt32()).ToArray();
 
-    private static JsonElement[] ThinCases()
+    private static JsonElement[] ThinCases() => Section("thin");
+
+    private static JsonElement[] Section(string name)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", FileName);
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
-        return document.RootElement.GetProperty("thin").Clone().EnumerateArray().ToArray();
+        return document.RootElement.GetProperty(name).Clone().EnumerateArray().ToArray();
     }
 }

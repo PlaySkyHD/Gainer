@@ -360,5 +360,65 @@ void main() {
       await tester.tap(find.byType(GainerTrackMap));
       expect(taps, 1);
     });
+
+    testWidgets('Detail: Hell/Dunkel-Wechsel färbt die Linie neu', (
+      tester,
+    ) async {
+      final data = CardioTrackMapData.of(
+        GpsTrack(run(count: 26, every: 30, step: 100)),
+        const [],
+      );
+      Widget detail(Brightness brightness) => trainingTestApp(
+        brightness: brightness,
+        home: Center(
+          child: SizedBox(
+            width: 300,
+            child: GainerTrackMap(
+              mode: GainerTrackMapMode.detail,
+              points: data.points,
+              segmentStarts: data.segmentStarts,
+              tempo: data.tempo,
+              markers: data.markers,
+              aspectRatio: 4 / 3,
+            ),
+          ),
+        ),
+      );
+      List<int> colorsNow() {
+        final colors = GainerDesign.colorsOf(
+          tester.element(find.byType(GainerTrackMap)),
+        );
+        return [
+          for (final t in data.tempo)
+            GainerTrackMap.tempoColor(colors, t).toARGB32(),
+        ];
+      }
+
+      Map<Object?, Object?> paramsOf(MethodCall call) {
+        final bytes = (call.arguments as Map)['params'] as Uint8List;
+        return const StandardMessageCodec().decodeMessage(
+          ByteData.sublistView(Uint8List.fromList(bytes)),
+        ) as Map<Object?, Object?>;
+      }
+
+      await tester.pumpWidget(detail(Brightness.dark));
+      await tester.pump();
+      final dark = colorsNow();
+      expect(created, hasLength(1));
+      expect(paramsOf(created.last)['colors'], dark);
+
+      await tester.pumpWidget(detail(Brightness.light));
+      await tester.pump();
+      final light = colorsNow();
+      expect(light, isNot(dark));
+      // Die Plattformansicht nimmt Farben nur beim Anlegen; sie entsteht neu.
+      expect(created, hasLength(2));
+      expect(paramsOf(created.last)['colors'], light);
+
+      // Ohne Farbwechsel bleibt dieselbe Ansicht.
+      await tester.pumpWidget(detail(Brightness.light));
+      await tester.pump();
+      expect(created, hasLength(2));
+    });
   });
 }

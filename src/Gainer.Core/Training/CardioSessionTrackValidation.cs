@@ -124,7 +124,7 @@ public static class CardioSessionTrackValidation
             {
                 return error;
             }
-            meters += split!.DistanceM;
+            meters += split.DistanceM;
             seconds += split.ActiveSeconds;
         }
         if (distanceKm is not { } km ||

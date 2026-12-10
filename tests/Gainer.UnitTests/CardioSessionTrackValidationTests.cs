@@ -43,7 +43,7 @@ public sealed class CardioSessionTrackValidationTests
     [DataRow(CardioActivityTypes.Hiking)]
     [DataRow(CardioActivityTypes.OutdoorCycling)]
     public void OutdoorTypesRecordATrack(string activityType) =>
-        CardioSessionValidation.Normalize(Run() with { ActivityType = activityType, BestEfforts = null });
+        Assert.IsTrue(CardioSessionValidation.Normalize(Run() with { ActivityType = activityType, BestEfforts = null }).TrackRecorded);
 
     [TestMethod]
     public void ImportedSessionsHaveNoTrack() =>

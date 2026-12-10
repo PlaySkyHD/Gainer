@@ -1413,7 +1413,12 @@ void main() {
     expect(find.textContaining('Krafttrainings in 4 Wochen'), findsNothing);
 
     await _tap(tester, 'energy-session-0');
-    await tester.tap(find.byKey(const ValueKey('energy-session-remove')));
+    // „Einheit entfernen“ steht unter der Liste der Arten und kann unter dem
+    // Rand liegen; das Sheet scrollt.
+    final remove = find.byKey(const ValueKey('energy-session-remove'));
+    await tester.ensureVisible(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(remove);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('energy-session-0')), findsNothing);
 

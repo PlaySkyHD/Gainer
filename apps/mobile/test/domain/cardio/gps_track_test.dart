@@ -84,6 +84,14 @@ void main() {
       });
     }
 
+    for (final item in fixtureList(_fixture()['routes'])) {
+      final routeCase = item! as Map<String, Object?>;
+      test('Routenzusammenfassung ${routeCase['name']}', () {
+        final track = _track(routeCase['track']);
+        expect(GpsRouteSummary.of(track)?.toJson(), routeCase['expected']);
+      });
+    }
+
     for (final item in fixtureList(_fixture()['thin'])) {
       final thinCase = item! as Map<String, Object?>;
       test('Ausdünnen ${thinCase['name']}', () {

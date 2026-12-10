@@ -28,6 +28,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
 {
     private const string PositionNonNegativeCheck = "\"Position\" >= 0";
+    private const string IntegerArray = "integer[]";
     private const string NameNotBlankCheck = "length(trim(\"Name\")) > 0";
     private const string ByteaColumnType = "bytea";
     private const string JsonbColumnType = "jsonb";
@@ -934,7 +935,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 .HasMaxLength(16)
                 .IsRequired();
             workout.Property(item => item.SampleIntervalSeconds).HasDefaultValue(WorkoutHeartRateSeries.DefaultSampleIntervalSeconds);
-            workout.Property(item => item.HeartRateBpm).HasColumnType("integer[]").HasDefaultValueSql("'{}'::integer[]").IsRequired();
+            workout.Property(item => item.HeartRateBpm).HasColumnType(IntegerArray).HasDefaultValueSql("'{}'::integer[]").IsRequired();
             workout.Property(item => item.HeartRateSensorName).HasMaxLength(WorkoutHeartRateSeries.MaximumSensorNameLength);
             workout.Property(item => item.EnergyKcal).HasPrecision(8, 2);
             workout.Property(item => item.EnergyMethod).HasMaxLength(UnitEnergyMethods.MaximumLength);
@@ -991,8 +992,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             session.HasAlternateKey(item => new { item.UserId, item.Id });
             session.Property(item => item.UserId).ValueGeneratedNever();
             session.Property(item => item.ActivityType).HasMaxLength(32).IsRequired();
-            session.Property(item => item.HeartRateBpm).HasColumnType("integer[]").IsRequired();
-            session.Property(item => item.RrIntervalsMs).HasColumnType("integer[]").IsRequired();
+            session.Property(item => item.HeartRateBpm).HasColumnType(IntegerArray).IsRequired();
+            session.Property(item => item.RrIntervalsMs).HasColumnType(IntegerArray).IsRequired();
             session.Property(item => item.SensorName).HasMaxLength(100);
             session.Property(item => item.DistanceKm).HasPrecision(8, 3);
             session.Property(item => item.AveragePowerWatts).HasPrecision(7, 2);
@@ -1044,10 +1045,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             track.HasKey(item => item.SessionId);
             track.Property(item => item.SessionId).ValueGeneratedNever();
             track.Property(item => item.UserId).ValueGeneratedNever();
-            track.Property(item => item.OffsetsMs).HasColumnType("integer[]").IsRequired();
-            track.Property(item => item.LatitudesE6).HasColumnType("integer[]").IsRequired();
-            track.Property(item => item.LongitudesE6).HasColumnType("integer[]").IsRequired();
-            track.Property(item => item.AltitudesDm).HasColumnType("integer[]");
+            track.Property(item => item.OffsetsMs).HasColumnType(IntegerArray).IsRequired();
+            track.Property(item => item.LatitudesE6).HasColumnType(IntegerArray).IsRequired();
+            track.Property(item => item.LongitudesE6).HasColumnType(IntegerArray).IsRequired();
+            track.Property(item => item.AltitudesDm).HasColumnType(IntegerArray);
             // The track goes with its session, which must belong to the same user.
             track.HasOne<CardioSession>()
                 .WithMany()

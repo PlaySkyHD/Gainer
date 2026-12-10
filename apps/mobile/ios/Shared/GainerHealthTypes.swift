@@ -47,9 +47,10 @@ enum GainerHealthTypes {
   /// HRV (SDNN) der Apple Watch für die Ruhemessung; Gainer schreibt keine HRV.
   static var heartRateVariability: HKQuantityType { HKQuantityType(.heartRateVariabilitySDNN) }
 
-  /// Strecke einer Outdoor-Einheit (#823): schreiben für den Export, lesen, um Gainers eigene Route
-  /// einer ersetzten Version zu finden. Bewusst nicht in `cardioShare`: Ohne Route-Freigabe sichert
-  /// der Export ohne Strecke, statt als nicht freigegeben zu gelten.
+  /// Strecke einer Outdoor-Einheit (#823), nur schreiben für den Export. Gainers eigene Route einer
+  /// ersetzten Version findet HealthKit ohne Leserecht; ein Leserecht holt Gainer nicht ein (siehe
+  /// `phoneRead`). Bewusst nicht in `cardioShare`: Ohne Route-Freigabe sichert der Export ohne
+  /// Strecke, statt als nicht freigegeben zu gelten.
   static var workoutRoute: HKSeriesType { HKSeriesType.workoutRoute() }
 
   /// Krafttraining und Cardio sichern: Workout (alle Sportarten), Puls, Distanz (Rad,

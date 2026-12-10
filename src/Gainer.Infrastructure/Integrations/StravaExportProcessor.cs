@@ -287,9 +287,9 @@ public sealed class StravaExportProcessor(
 
         DateTime deadline = DateTime.SpecifyKind(session.EndedAtUtc, DateTimeKind.Utc) + TrackWaitLimit;
         DateTime utcNow = Now();
-        return utcNow < deadline
-            ? new StravaContent(null, utcNow + TrackCheckDelay < deadline ? utcNow + TrackCheckDelay : deadline)
-            : new StravaContent(StravaActivityContent.ForCardio(session), null);
+        if (utcNow >= deadline) return new StravaContent(StravaActivityContent.ForCardio(session), null);
+        DateTime nextCheck = utcNow + TrackCheckDelay;
+        return new StravaContent(null, nextCheck < deadline ? nextCheck : deadline);
     }
 
     private async Task<StravaUpload?> BuildStrengthAsync(StravaExport export, CancellationToken cancellationToken)

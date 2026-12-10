@@ -11,6 +11,11 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_detail_track.dart';
 import '../training/training_test_support.dart';
 import 'cardio_test_support.dart';
 
+/// Die Linie des Höhenprofils; ohne Strecke stehen nur die Summen da.
+final _elevationProfile = find.byWidgetPredicate(
+  (widget) => widget is CustomPaint && widget.painter is CardioElevationPainter,
+);
+
 /// Detail einer Einheit mit Strecke (#823). Strecke und Werte sind
 /// synthetisch (am Nullpunkt nach Norden).
 void main() {
@@ -237,6 +242,7 @@ void main() {
     await reveal(tester, find.byKey(const ValueKey('cardio-detail-elevation')));
     expect(find.text('Anstieg 42 m · Abstieg 38 m'), findsOneWidget);
     expect(find.byType(CardioElevationCard), findsOneWidget);
+    expect(_elevationProfile, findsOneWidget);
 
     final fiveK = find.byKey(const ValueKey('cardio-best-effort-5000'));
     await reveal(tester, fiveK);
@@ -334,7 +340,7 @@ void main() {
     // Höhe ohne Profil, nur die Summen.
     await reveal(tester, find.byKey(const ValueKey('cardio-detail-elevation')));
     expect(find.text('Anstieg 42 m · Abstieg 38 m'), findsOneWidget);
-    expect(find.byType(CustomPaint), findsWidgets);
+    expect(_elevationProfile, findsNothing);
     await reveal(tester, find.text('Kennzahlen'));
     expect(find.text('Kennzahlen'), findsOneWidget);
   });

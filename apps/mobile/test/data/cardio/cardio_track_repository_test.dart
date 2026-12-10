@@ -239,6 +239,24 @@ void main() {
       expect((await row(id))!.uploadAttempts, 0);
     });
 
+    test('409 account_changed keeps the track waiting', () async {
+      final id = await saveWithTrack();
+      await confirm(id);
+      remote.uploadError = const ApiException(
+        statusCode: 409,
+        code: 'account_changed',
+        message: 'Account changed.',
+      );
+      await repository.tracks.uploadPending();
+      // Die Strecke liegt nicht auf dem Server; sie darf nicht als
+      // hochgeladen gelten.
+      expect(
+        await repository.tracks.uploadStateOf(id),
+        CardioTrackUploadState.pending,
+      );
+      expect((await row(id))!.uploadAttempts, 1);
+    });
+
     test('400 ends the upload as rejected; 404 waits with backoff', () async {
       final id = await saveWithTrack();
       await confirm(id);
