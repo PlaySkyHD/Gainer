@@ -26,7 +26,8 @@ public sealed record CardioPauseValues(int StartOffsetSeconds, int EndOffsetSeco
 /// is null for a session recorded in Gainer and <see cref="CardioSessionSources.HealthKit"/> for one imported from Apple
 /// Health; a save without a source keeps the stored source and source name. Likewise a save without
 /// <see cref="Pauses"/> (null) keeps the stored pauses; an empty list means no pauses. <see cref="EnergyMethod"/>
-/// names where <see cref="EnergyKcal"/> comes from (#820).
+/// names where <see cref="EnergyKcal"/> comes from (#820). <see cref="AverageHeartRateBpm"/> is an average given
+/// without a series (#834).
 /// </summary>
 public sealed record CardioSessionValues(
     Guid SessionId,
@@ -50,7 +51,8 @@ public sealed record CardioSessionValues(
     string? SourceName = null,
     IReadOnlyList<CardioPauseValues>? Pauses = null,
     string? EnergyMethod = null,
-    string? EnergyAlgorithm = null);
+    string? EnergyAlgorithm = null,
+    int? AverageHeartRateBpm = null);
 
 public sealed record SaveCardioSessionMutation : ITypedMutation
 {
@@ -137,7 +139,8 @@ public sealed record CardioSessionSnapshot(
     string? SourceName = null,
     IReadOnlyList<CardioPauseValues>? Pauses = null,
     string? EnergyMethod = null,
-    string? EnergyAlgorithm = null) : IResourceSnapshot
+    string? EnergyAlgorithm = null,
+    int? AverageHeartRateBpm = null) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.CardioSession, SessionId);
 }
@@ -157,3 +160,13 @@ public sealed class CardioSessionValidationException(IReadOnlyDictionary<string,
 public sealed class CardioSessionConflictException(string message) : Exception(message);
 
 public sealed class CardioSessionNotFoundException : Exception;
+
+/// <summary>
+/// A new session would overlap an existing one by at least half of the shorter duration (the Apple Health import rule);
+/// <see cref="Existing"/> is the earliest such session.
+/// </summary>
+public sealed class CardioSessionOverlapException(CardioSessionSnapshot existing)
+    : Exception("The cardio session overlaps an existing one.")
+{
+    public CardioSessionSnapshot Existing { get; } = existing;
+}

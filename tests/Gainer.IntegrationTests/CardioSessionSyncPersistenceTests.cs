@@ -294,6 +294,60 @@ public sealed class CardioSessionSyncPersistenceTests
     }
 
     [TestMethod]
+    public async Task LoggedSessionKeepsSourceAndAverageThroughPushAndPull()
+    {
+        (string connectionString, Guid user, Guid _) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        Guid sessionId = Guid.NewGuid();
+        CardioSessionValues logged = Session(sessionId) with
+        {
+            HeartRateBpm = [],
+            RrIntervalsMs = [],
+            TargetZone = null,
+            Source = CardioSessionSources.Manual,
+            SourceName = "Claude",
+            AverageHeartRateBpm = 140,
+        };
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(context, user).ProcessAsync(Save(Guid.NewGuid(), client, 1, 0, logged), TestContext.CancellationToken);
+        }
+
+        // The app changes the note and sends the whole session again: source, name and average stay.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            _ = await Processor(context, user).ProcessAsync(
+                Save(Guid.NewGuid(), client, 2, 1, logged with { Notes = "Locker" }), TestContext.CancellationToken);
+            CardioSession stored = await context.CardioSessions.AsNoTracking().SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual((CardioSessionSources.Manual, "Claude", 140, "Locker"),
+                (stored.Source, stored.SourceName, stored.AverageHeartRateBpm, stored.Notes));
+            SyncChangeFeedPage feed = await new SyncChangeFeed(context)
+                .GetAsync(0, 10, Gainer.Contracts.Sync.SyncProtocol.CurrentVersion, TestContext.CancellationToken);
+            JsonElement last = feed.Batches[^1].Changes.Single().Snapshot!.Value;
+            Assert.AreEqual("manual", last.GetProperty("source").GetString());
+            Assert.AreEqual(140, last.GetProperty("averageHeartRateBpm").GetInt32());
+        }
+
+        // An average outside 25 to 250 bpm is a validation error; the database enforces the same range.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            CardioSessionValidationException error = await Assert.ThrowsAsync<CardioSessionValidationException>(() =>
+                Processor(context, user).ProcessAsync(
+                    Save(Guid.NewGuid(), client, 3, 2, logged with { AverageHeartRateBpm = 251 }), TestContext.CancellationToken));
+            Assert.IsTrue(error.Errors.ContainsKey(nameof(CardioSessionValues.AverageHeartRateBpm)));
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            CardioSession stored = await context.CardioSessions.SingleAsync(TestContext.CancellationToken);
+            stored.AverageHeartRateBpm = 251;
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
     public async Task UnknownSourceIsRejectedAndRecordedSessionsKeepNoSource()
     {
         (string connectionString, Guid user, Guid other) = await CreateDatabaseAsync();

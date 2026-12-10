@@ -1003,5 +1003,9 @@ public sealed class AccountDeletionTests
 
         public Task SetSportTypeAsync(string accessToken, long activityId, string sportType, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Unexpected sport type.");
+
+        public Task<long> CreateActivityAsync(
+            string accessToken, StravaManualActivity activity, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Unexpected manual activity.");
     }
 }

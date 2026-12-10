@@ -50,10 +50,16 @@ public static class CardioSessionSources
     /// <summary>Imported from Apple Health (for example a watch workout); the watch already sends it to Strava.</summary>
     public const string HealthKit = "healthKit";
 
+    /// <summary>
+    /// Logged afterwards by a connected assistant (MCP tool <c>log_cardio_session</c>); the source name is the connected
+    /// app. Neither exported automatically to Apple Health nor to Strava.
+    /// </summary>
+    public const string Manual = "manual";
+
     public const int MaximumSourceLength = 32;
     public const int MaximumSourceNameLength = 100;
 
-    public static IReadOnlyList<string> Known { get; } = [HealthKit];
+    public static IReadOnlyList<string> Known { get; } = [HealthKit, Manual];
 
     public static bool IsKnown(string? value) => value is not null && Known.Contains(value, StringComparer.Ordinal);
 }
@@ -77,6 +83,12 @@ public sealed class CardioSession : UserOwnedEntity
     public decimal? AveragePowerWatts { get; set; }
     public decimal? EnergyKcal { get; set; }
 
+    /// <summary>
+    /// Average heart rate given without a series, e.g. when the session was logged afterwards. Readers use it only when
+    /// <see cref="HeartRateBpm"/> holds no signal.
+    /// </summary>
+    public int? AverageHeartRateBpm { get; set; }
+
     /// <summary>One of <see cref="UnitEnergyMethods.Known"/>; null exactly when <see cref="EnergyKcal"/> is null.</summary>
     public string? EnergyMethod { get; set; }
 
@@ -93,10 +105,16 @@ public sealed class CardioSession : UserOwnedEntity
     /// <summary>Finished pauses in seconds from the start; stored as jsonb. Null when the session had no pause.</summary>
     public IReadOnlyList<CardioPauseValues>? Pauses { get; set; }
 
-    /// <summary>Null when recorded in Gainer; <see cref="CardioSessionSources.HealthKit"/> when imported from Apple Health.</summary>
+    /// <summary>
+    /// Null when recorded in Gainer; <see cref="CardioSessionSources.HealthKit"/> when imported from Apple Health;
+    /// <see cref="CardioSessionSources.Manual"/> when logged afterwards by an assistant.
+    /// </summary>
     public string? Source { get; set; }
 
-    /// <summary>Name of the app or device that recorded an imported session, e.g. "Apple Watch" or "Garmin Connect".</summary>
+    /// <summary>
+    /// Name of the app or device that recorded an imported session, e.g. "Apple Watch" or "Garmin Connect", or of the
+    /// connected app that logged it.
+    /// </summary>
     public string? SourceName { get; set; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }

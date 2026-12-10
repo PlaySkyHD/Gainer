@@ -262,8 +262,11 @@ class HealthWorkoutAutoExporter {
       // Ältere Einheiten erst gar nicht vollständig lesen (Pulsreihen).
       if (!_endedSince(value, since)) continue;
       final session = _cardioSession(row);
+      // Importierte Einheiten liegen schon in Apple Health; nachgetragene
+      // sichert der Nutzer nur auf Wunsch einzeln.
       if (session != null &&
           !session.isImportedFromHealth &&
+          !session.isLoggedByAssistant &&
           CardioHealthExporter.needsExport(row, ledger[key])) {
         await _attempt(
           () => cardio.export(row.aggregateId, requestAuthorization: false),

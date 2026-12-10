@@ -22,9 +22,11 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, IStravaInteg
         "Running, Walking, Rowing, Elliptical, SkiErgometer or StairStepper) with its German label, name of the " +
         "guided template (null for free sessions), start and end as clock times, duration in minutes as active time " +
         "without pauses, pausedMinutes (sum of pauses, 0 without pause), average and maximum heart rate in bpm " +
-        "(from the recorded series without paused samples, null without signal), distance in km, average power in watts, energy in " +
-        "kcal, note and source: null when recorded in Gainer, healthKit when imported from Apple Health, with " +
-        "sourceName naming the recording app or device (e.g. Apple Watch, Garmin Connect). Defaults to the last 30 " +
+        "(from the recorded series without paused samples, null without signal; a session logged without a series " +
+        "shows the average given when logging and no maximum), distance in km, average power in watts, energy in " +
+        "kcal, note and source: null when recorded in Gainer, healthKit when imported from Apple Health, manual when " +
+        "logged afterwards by an assistant (log_cardio_session), with sourceName naming the recording app or device " +
+        "(e.g. Apple Watch, Garmin Connect) or the connected app that logged it. Defaults to the last 30 " +
         "days; at most 366 days. Use get_cardio_session for the series. " + GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<CardioSessionListResult> ListCardioSessions(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,
@@ -72,7 +74,10 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, IStravaInteg
         "target are stored only on the phone, so zone progress is not available; maximum and resting heart rate " +
         "come from get_profile. strava is the session's Strava state as on the detail screen: status Pending or " +
         "Processing while it is being sent, Completed with the Strava activityId, Failed when sending failed (the user " +
-        "can send it again); null when Strava is not connected or nothing was sent for this session. " +
+        "can send it again; errorCode strava_unconfirmed means Strava did not confirm the creation of a logged " +
+        "session (no answer, a server error or an unreadable answer), so it may be there already: let the user check " +
+        "Strava first); null when Strava is not connected or " +
+        "nothing was sent for this session. " +
         GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<CardioSessionResult> GetCardioSession(
         [Description("ID of the session from list_cardio_sessions.")] Guid sessionId,
@@ -98,7 +103,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, IStravaInteg
             session.EndedAtUtc,
             Minutes(analysis.ActiveDuration),
             Minutes(TimeSpan.FromSeconds(CardioPauses.TotalSeconds(session.Pauses))),
-            CardioHeartRate.Average(active),
+            CardioHeartRate.AverageOr(active, session.AverageHeartRateBpm),
             CardioHeartRate.Maximum(active),
             session.DistanceKm,
             session.AveragePowerWatts,
@@ -123,7 +128,7 @@ public sealed class GainerCardioTools(ICardioSessionQueries cardio, IStravaInteg
             session.SourceName,
             new CardioMetricsResult(
                 (int)analysis.ActiveDuration.TotalSeconds,
-                TrainingStatistics.RoundForOutput(analysis.AverageBpm),
+                TrainingStatistics.RoundForOutput(analysis.AverageBpm) ?? session.AverageHeartRateBpm,
                 analysis.ZoneShare is null ? null : (int)analysis.TimeInZone.TotalSeconds,
                 analysis.ZoneShare is { } share ? TrainingStatistics.RoundForOutput(share * 100) : null,
                 analysis.RmssdMs,

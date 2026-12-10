@@ -42,6 +42,12 @@ public static class CardioHeartRate
             : (int)Math.Round(signal.Average(), MidpointRounding.AwayFromZero);
     }
 
+    /// <summary>
+    /// The average of the series, or <paramref name="storedAverage"/> when the series has no signal (a session logged
+    /// afterwards with only an average).
+    /// </summary>
+    public static int? AverageOr(IEnumerable<int> series, int? storedAverage) => Average(series) ?? storedAverage;
+
     public static int? Maximum(IEnumerable<int> series)
     {
         int[] signal = series.Where(value => value > 0).ToArray();

@@ -571,6 +571,27 @@ void main() {
     expect(await ledger(CardioHealthExporter.ledgerKey(id)), isNull);
   });
 
+  test('logged cardio sessions are exported only on request', () async {
+    final id = cardio.newSessionId();
+    await cardio.saveFinished(session(id, source: CardioSessionSource.manual));
+
+    await exporter.run();
+    await exporter.afterUserFinished();
+
+    expect(cardioHealth.exports, isEmpty);
+    expect(await ledger(CardioHealthExporter.ledgerKey(id)), isNull);
+
+    await CardioHealthExporter(
+      store: store,
+      repository: cardio,
+      platform: cardioHealth,
+      authorization: authorization,
+      clock: () => now,
+    ).export(id);
+
+    expect(cardioHealth.exports.single.sessionId, id);
+  });
+
   test('Kriterium 5: switched off nothing happens automatically, manual export still works', () async {
     setting.enabled = false;
     platform.access = HealthWorkoutWriteAccess.notDetermined;

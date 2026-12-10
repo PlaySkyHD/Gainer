@@ -556,6 +556,8 @@ class SyncPayloadCodec {
         'sensorName': body['sensorName'],
         'distanceKm': body['distanceKm'],
         'averagePowerWatts': body['averagePowerWatts'],
+        // Ø-Puls einer nachgetragenen Einheit ohne Pulsreihe.
+        'averageHeartRateBpm': body['averageHeartRateBpm'],
         'energyKcal': body['energyKcal'],
         // Ein Stand vor #820 hat keine Methode; der Server setzt dann
         // `imported` bei Apple Health, sonst `manual`.

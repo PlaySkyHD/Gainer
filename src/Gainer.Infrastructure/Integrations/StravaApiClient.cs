@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -93,6 +94,9 @@ public interface IStravaApiClient
     Task<StravaUploadState> GetUploadAsync(string accessToken, long uploadId, CancellationToken cancellationToken = default);
 
     Task SetSportTypeAsync(string accessToken, long activityId, string sportType, CancellationToken cancellationToken = default);
+
+    /// <summary>Creates a manual activity without a file and returns its id (<c>POST /activities</c>).</summary>
+    Task<long> CreateActivityAsync(string accessToken, StravaManualActivity activity, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The few Strava endpoints Gainer needs: OAuth, uploads and the activity type.</summary>
@@ -172,6 +176,33 @@ public sealed partial class StravaApiClient(
         request.Headers.Authorization = new AuthenticationHeaderValue(BearerScheme, accessToken);
         using HttpResponseMessage response = await SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response);
+    }
+
+    public async Task<long> CreateActivityAsync(
+        string accessToken, StravaManualActivity activity, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(activity);
+        var form = new Dictionary<string, string>
+        {
+            ["name"] = activity.Name,
+            ["sport_type"] = activity.SportType,
+            ["start_date_local"] = activity.StartDateLocal,
+            ["elapsed_time"] = activity.ElapsedSeconds.ToString(CultureInfo.InvariantCulture),
+        };
+        if (activity.Description is { } description) form["description"] = description;
+        if (activity.DistanceMeters is { } meters) form["distance"] = meters.ToString("0.###", CultureInfo.InvariantCulture);
+        if (activity.Trainer) form["trainer"] = "1";
+        using var request = new HttpRequestMessage(HttpMethod.Post, ApiUri("activities"))
+        {
+            Content = new FormUrlEncodedContent(form),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue(BearerScheme, accessToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response);
+        // Strava created the activity; retrying an unreadable answer would create a second one, so the export ends
+        // unconfirmed (StravaExportProcessor) and the user checks Strava first.
+        long? id = await TryReadActivityIdAsync(response, cancellationToken);
+        return id is > 0 ? id.Value : throw new StravaApiException(StravaFailure.Rejected, "Strava returned an unreadable activity.");
     }
 
     /// <summary>Reads the activity id from texts like „x.tcx duplicate of activity 123“.</summary>
@@ -291,6 +322,18 @@ public sealed partial class StravaApiClient(
         }
     }
 
+    private static async Task<long?> TryReadActivityIdAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await response.Content.ReadFromJsonAsync<ActivityResponse>(cancellationToken))?.Id;
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     private Uri OAuthUri(string path) => new(new Uri(settings.OAuthBaseUrl), path);
 
     private Uri ApiUri(string path) => new(new Uri(settings.ApiBaseUrl), path);
@@ -308,6 +351,8 @@ public sealed partial class StravaApiClient(
         [property: JsonPropertyName("id")] long Id,
         [property: JsonPropertyName("firstname")] string? FirstName,
         [property: JsonPropertyName("lastname")] string? LastName);
+
+    private sealed record ActivityResponse([property: JsonPropertyName("id")] long Id);
 
     private sealed record UploadResponse(
         [property: JsonPropertyName("id")] long Id,

@@ -42,6 +42,11 @@ enum StravaExportKind {
 
 enum StravaExportStatus { pending, processing, completed, failed }
 
+/// Fehlercode einer nachgetragenen Einheit, deren Anlage Strava nicht
+/// bestätigt hat; sie kann dort schon existieren (Server:
+/// `StravaExportNames.UnconfirmedCode`).
+const stravaUnconfirmedCode = 'strava_unconfirmed';
+
 class ApiStravaExport {
   const ApiStravaExport({
     required this.status,
