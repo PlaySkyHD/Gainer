@@ -239,7 +239,9 @@ public sealed class GainerNutritionLibraryWriteTools(
         "running before ends the day before; targets that start on or after that day are replaced. activityAdjustment " +
         "true adjusts each day's kcal target to yesterday's active energy from Apple Health (activity-adjustment-v1, " +
         "see get_nutrition_days); without it the new target has the adjustment off, so pass the value of the running " +
-        "target from get_nutrition_targets to keep it. Set targets only when the user asks for these numbers; do not " +
+        "target from get_nutrition_targets to keep it. As in the app, a calculated target given again with the same " +
+        "values (kcal, macros, rest day, fiber, salt) stays calculated with its name, reason and derivation, and only " +
+        "the activity adjustment changes. Set targets only when the user asks for these numbers; do not " +
         "invent them." + ConfirmHint)]
     public async Task<WriteResult<NutritionTargetsResult>> SetNutritionTargets(
         RequestContext<CallToolRequestParams> request,
@@ -272,19 +274,19 @@ public sealed class GainerNutritionLibraryWriteTools(
         NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
         NutritionTargetWrites.RequireReplaceable(
             schedule, target.From, timeProvider.GetUtcNow().UtcDateTime, NutritionTargetWrites.LaterStartAdvice);
+        NutritionTargetVersionDraft? running = NutritionTargetWrites.VersionOn(schedule, target.From);
+        bool keepsCalculated = NutritionTargetWrites.KeptCalculated(running, NewVersion(target)) is not null;
         if (confirmations.Check<NutritionTargetsResult>(
             request,
             UserId(),
             string.Join('|', schedule?.Version, target),
-            TargetQuestion(target, schedule, McpDates.Today(timeProvider)),
+            TargetQuestion(target, schedule, McpDates.Today(timeProvider), running, keepsCalculated),
             confirmationToken) is { } pending)
         {
             return pending;
         }
 
-        // Older apps would show and save the target without the adjustment the user just switched on.
-        int minimumProtocol = target.ActivityAdjustment ? SyncResourceProtocol.ProtocolSixteen : SyncResourceProtocol.ProtocolSix;
-        return await McpWrites.RunAsync(() => writer.WriteAsync(minimumProtocol, async (session, token) =>
+        return await McpWrites.RunAsync(() => writer.WriteAsync(TargetProtocol(target, keepsCalculated), async (session, token) =>
         {
             NutritionTargetScheduleSnapshot? current = await smartNutrition.GetNutritionTargetScheduleAsync(token);
             if (current?.Version != schedule?.Version)
@@ -292,7 +294,11 @@ public sealed class GainerNutritionLibraryWriteTools(
                 throw new McpException("The targets changed since the confirmation; call again without the token.");
             }
 
-            NutritionTargetsResult saved = await SaveTargetAsync(session, current, NewVersion(target), token);
+            NutritionTargetVersionDraft requested = NewVersion(target);
+            NutritionTargetVersionDraft version =
+                NutritionTargetWrites.KeptCalculated(NutritionTargetWrites.VersionOn(current, target.From), requested) ??
+                requested;
+            NutritionTargetsResult saved = await SaveTargetAsync(session, current, version, token);
             return new WriteResult<NutritionTargetsResult>(
                 WriteStatus.Done, $"Ernährungsziel ab {McpWrites.Date(target.From)} gesetzt.", Result: saved);
         }, cancellationToken));
@@ -394,15 +400,41 @@ public sealed class GainerNutritionLibraryWriteTools(
             _ => throw new McpException("Give all four rest-day values or none."),
         };
 
-    private static string TargetQuestion(TargetRequest target, NutritionTargetScheduleSnapshot? schedule, DateOnly today)
+    /// <summary>
+    /// Older apps would show and save the target without an adjustment the user switches on, and drop the derivation
+    /// of a calculated target that stays.
+    /// </summary>
+    private static int TargetProtocol(TargetRequest target, bool keepsCalculated) =>
+        (target.ActivityAdjustment, keepsCalculated) switch
+        {
+            (true, _) => SyncResourceProtocol.ProtocolSixteen,
+            (false, true) => SyncResourceProtocol.ProtocolEight,
+            _ => SyncResourceProtocol.ProtocolSix,
+        };
+
+    private static string TargetQuestion(
+        TargetRequest target,
+        NutritionTargetScheduleSnapshot? schedule,
+        DateOnly today,
+        NutritionTargetVersionDraft? running,
+        bool keepsCalculated)
     {
         string restText = target.Rest is { } rest ? $"; Ruhetag {MacroText(rest)}" : string.Empty;
-        string activityText = target.ActivityAdjustment ? " Aktivitätsausgleich an." : string.Empty;
+        string keptText = keepsCalculated ? " Das berechnete Ziel bleibt berechnet." : string.Empty;
         string replaced = NutritionTargetWrites.ReplacedText(
             schedule, target.From, today, "Das bisherige Ziel endet am Vortag.");
         return $"Ernährungsziel ab {McpWrites.Date(target.From)}: {MacroText(target.Macros)}{restText}." +
-            $"{activityText}{replaced} Übernehmen?";
+            $"{ActivityText(target.ActivityAdjustment, running?.ActivityAdjustment ?? false)}{keptText}{replaced} " +
+            "Übernehmen?";
     }
+
+    /// <summary>Names the switch when it is on or when the new target turns off a running adjustment.</summary>
+    private static string ActivityText(bool requested, bool running) => (requested, running) switch
+    {
+        (true, _) => " Aktivitätsausgleich an.",
+        (false, true) => " Aktivitätsausgleich aus.",
+        _ => string.Empty,
+    };
 
     private static string MacroText(NutritionMacroTargets macros) =>
         $"{McpWrites.Number(macros.Kilocalories)} kcal, Eiweiß {McpWrites.Number(macros.ProteinGrams)} g, " +

@@ -169,7 +169,53 @@ public sealed partial class ConnectorFlowTests
         NutritionTargetVersionDraft calculated = (await TargetScheduleAsync(owner))!.Versions.Single();
         Assert.AreEqual(NutritionTargetOrigin.Calculated, calculated.Origin);
         Assert.IsTrue(calculated.ActivityAdjustment);
+
+        // The same values again only switch the adjustment: the target stays calculated, as in the app's editor, and
+        // the confirmation names that the adjustment goes off.
+        Dictionary<string, object?> same = SameValues(calculated);
+        string offQuestion = await ConfirmationQuestionAsync(mcp, "set_nutrition_targets", same);
+        Assert.Contains("Aktivitätsausgleich aus.", offQuestion);
+        Assert.Contains("Das berechnete Ziel bleibt berechnet.", offQuestion);
+        await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", same);
+        NutritionTargetVersionDraft kept = (await TargetScheduleAsync(owner))!.Versions
+            .Single(item => item.EffectiveUntil is null);
+        Assert.AreEqual(NutritionTargetOrigin.Calculated, kept.Origin);
+        Assert.IsFalse(kept.ActivityAdjustment);
+        Assert.AreEqual(calculated.Kilocalories, kept.Kilocalories);
+        Assert.AreEqual(calculated.BodyGoalId, kept.BodyGoalId);
+        Assert.IsNotNull(kept.Derivation);
+
+        // A changed value makes it a manual target.
+        Dictionary<string, object?> changed = new(same) { ["kcal"] = calculated.Kilocalories + 1m };
+        Assert.DoesNotContain("bleibt berechnet", await ConfirmationQuestionAsync(mcp, "set_nutrition_targets", changed));
+        await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", changed);
+        NutritionTargetVersionDraft manual = (await TargetScheduleAsync(owner))!.Versions
+            .Single(item => item.EffectiveUntil is null);
+        Assert.AreEqual(NutritionTargetOrigin.Manual, manual.Origin);
         Assert.IsNull(await TargetScheduleAsync(other));
+    }
+
+    /// <summary>The arguments of <c>set_nutrition_targets</c> that repeat the values of <paramref name="version"/>.</summary>
+    private static Dictionary<string, object?> SameValues(NutritionTargetVersionDraft version)
+    {
+        Dictionary<string, object?> arguments = new()
+        {
+            ["kcal"] = version.Kilocalories,
+            ["protein"] = version.ProteinGrams,
+            ["carbs"] = version.CarbohydrateGrams,
+            ["fat"] = version.FatGrams,
+            ["fiber"] = version.FiberGrams,
+            ["salt"] = version.SaltGrams,
+        };
+        if (version.RestDay is { } rest)
+        {
+            arguments["restKcal"] = rest.Kilocalories;
+            arguments["restProtein"] = rest.ProteinGrams;
+            arguments["restCarbs"] = rest.CarbohydrateGrams;
+            arguments["restFat"] = rest.FatGrams;
+        }
+
+        return arguments;
     }
 
     private async Task SeedAdjustedTargetAsync(Guid userId)

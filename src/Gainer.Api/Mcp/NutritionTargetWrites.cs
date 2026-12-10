@@ -66,10 +66,55 @@ internal static class NutritionTargetWrites
     /// keeps it, as in the app.
     /// </summary>
     public static bool ActivityAdjustmentOn(NutritionTargetScheduleSnapshot? schedule, DateOnly today) =>
+        VersionOn(schedule, today)?.ActivityAdjustment ?? false;
+
+    /// <summary>The version in effect on <paramref name="day"/>, if any.</summary>
+    public static NutritionTargetVersionDraft? VersionOn(NutritionTargetScheduleSnapshot? schedule, DateOnly day) =>
         (schedule?.Versions ?? [])
-            .Where(item => item.EffectiveFrom <= today && (item.EffectiveUntil is null || item.EffectiveUntil >= today))
+            .Where(item => item.EffectiveFrom <= day && (item.EffectiveUntil is null || item.EffectiveUntil >= day))
             .OrderByDescending(item => item.EffectiveFrom)
-            .FirstOrDefault()?.ActivityAdjustment ?? false;
+            .FirstOrDefault();
+
+    /// <summary>
+    /// As in the app's target editor: a calculated target saved again with the same values stays calculated with its
+    /// name, reason, body goal and derivation; only the activity adjustment takes the requested value. Null when
+    /// <paramref name="running"/> is not calculated or a value differs; the request then becomes a manual target.
+    /// </summary>
+    public static NutritionTargetVersionDraft? KeptCalculated(
+        NutritionTargetVersionDraft? running,
+        NutritionTargetVersionDraft requested)
+    {
+        if (running is not { Origin: NutritionTargetOrigin.Calculated } || !SameValues(running, requested))
+        {
+            return null;
+        }
+
+        return running with
+        {
+            TargetVersionId = requested.TargetVersionId,
+            EffectiveFrom = requested.EffectiveFrom,
+            EffectiveUntil = null,
+            ActivityAdjustment = requested.ActivityAdjustment,
+        };
+    }
+
+    private static bool SameValues(NutritionTargetVersionDraft running, NutritionTargetVersionDraft requested) =>
+        running.Kilocalories == requested.Kilocalories &&
+        running.ProteinGrams == requested.ProteinGrams &&
+        running.CarbohydrateGrams == requested.CarbohydrateGrams &&
+        running.FatGrams == requested.FatGrams &&
+        running.SaltGrams == requested.SaltGrams &&
+        running.FiberGrams == requested.FiberGrams &&
+        SameRestDay(running.RestDay, requested.RestDay);
+
+    private static bool SameRestDay(NutritionRestDayTargetDraft? running, NutritionRestDayTargetDraft? requested) =>
+        (running, requested) switch
+        {
+            (null, null) => true,
+            ({ } a, { } b) => a.Kilocalories == b.Kilocalories && a.ProteinGrams == b.ProteinGrams &&
+                a.CarbohydrateGrams == b.CarbohydrateGrams && a.FatGrams == b.FatGrams,
+            _ => false,
+        };
 
     /// <summary>The calculated version as the app saves it: grams, without own salt and fiber targets.</summary>
     public static NutritionTargetVersionDraft CalculatedVersion(CalculatedTargetPlan plan)
