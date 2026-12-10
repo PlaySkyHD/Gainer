@@ -387,6 +387,21 @@ void main() {
       expect(_createButton(tester).onPressed, isNotNull);
     });
 
+    testWidgets('leerer Tag mit nur einem Konflikt: kein nutzloser Versuch', (
+      tester,
+    ) async {
+      final bed = ShareLinkTestBed();
+      bed.status.value = const SyncStatus(conflictCount: 1);
+      bed.repository.createFailure = ShareLinkFailure.emptyDay;
+      await openShareSheet(tester, bed, day: true);
+      await tapCreate(tester);
+
+      // Ein Konflikt löst sich nicht durch einen neuen Versuch.
+      expect(find.text(ShareLinkTexts.dayEmpty), findsOneWidget);
+      expect(find.text(ShareLinkTexts.dayMissing), findsNothing);
+      expect(_createButton(tester).onPressed, isNull);
+    });
+
     testWidgets('leerer Tag: neuer Sync-Stand gibt die Taste wieder frei', (
       tester,
     ) async {

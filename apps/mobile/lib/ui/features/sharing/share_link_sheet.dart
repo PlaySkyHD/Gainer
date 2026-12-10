@@ -142,11 +142,9 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   bool get _isDay => widget.target.kind == ShareLinkKind.day;
 
   /// Lokale Änderungen, die der Server noch nicht hat. Solange es sie gibt,
-  /// kann ein Tag dort leer erscheinen, auf dem Gerät aber nicht.
-  bool get _pendingChanges {
-    final status = widget.feature.syncStatus.value;
-    return status.pendingCount + status.conflictCount > 0;
-  }
+  /// kann ein Tag dort leer erscheinen, auf dem Gerät aber nicht. Konflikte
+  /// zählen nicht: Ein neuer Versuch löst sie nicht, das tut nur der Nutzer.
+  bool get _pendingChanges => widget.feature.syncStatus.value.pendingCount > 0;
 
   @override
   void initState() {
