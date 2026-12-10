@@ -14,8 +14,8 @@
 
 ## 3. Tagesziel mit Ausgleich
 
-- [ ] 3.1 App: `ActivityHistory`, `dayTarget` mit `target`/`baseTarget`/`activityAdjustment`; Aufrufer `nutrition_repository.dart`, `nutrition_averages.dart`, `week_review.dart` (+ `week_review_source.dart`), `calendar_view_model.dart` mit Aktivität und Tagesarten der 29 Vortage; Tests je Aufrufer (Tageskarte, Durchschnitt, Wochenrückschau, Kalender, Einschalten heute lässt gestern unverändert)
-- [ ] 3.2 Server: `DayTarget.On` mit Ausgleich, Eingaben aus `DailyActivityDay`, Tagesarten und Projektion der 29 Vortage; `NutritionAverages`, `WeekReviewQueries`; `InsightQueries` bleibt ohne Ausgleich; Unit- und Integrationstests inkl. „tdee-observed unverändert“
+- [x] 3.1 App: `ActivityHistory`, `dayTarget` mit `target`/`baseTarget`/`activityAdjustment`; Aufrufer `nutrition_repository.dart`, `nutrition_averages.dart`, `week_review.dart` (+ `week_review_source.dart`), `calendar_view_model.dart` mit Aktivität und Tagesarten der 29 Vortage; Tests je Aufrufer (Tageskarte, Durchschnitt, Wochenrückschau, Kalender, Einschalten heute lässt gestern unverändert)
+- [x] 3.2 Server: `DayTarget.On` mit Ausgleich, Eingaben aus `DailyActivityDay`, Tagesarten und Projektion der 29 Vortage; `NutritionAverages`, `WeekReviewQueries`; `InsightQueries` bleibt ohne Ausgleich; Unit- und Integrationstests inkl. „tdee-observed unverändert“
 
 ## 4. Oberfläche
 
@@ -26,9 +26,9 @@
 
 ## 5. MCP
 
-- [ ] 5.1 `get_nutrition_days` mit `AppliedTarget.ActivityAdjustment`, `get_nutrition_averages` und `get_week_review` mit Ausgleich, `get_nutrition_targets` mit `activityAdjustment`; `ConnectorFlowTests` mit zwei Nutzern und Gleichheit zur Fixture
-- [ ] 5.2 `set_nutrition_targets` mit `activityAdjustment` und Protokollsperre 16, `apply_calculated_nutrition_targets` übernimmt den Wert; `ConnectorFlowTests` (Bestätigung, älteres Schreibgerät, ohne Feld aus)
-- [ ] 5.3 Beschreibungen (`list_check_ins`, `get_nutrition_days`, `set_nutrition_targets`) und Skills `fitness-data-principles/SKILL.md`, `nutrition-energy-macros/SKILL.md`; `ConnectorFlowTests` der Skills grün
+- [x] 5.1 `get_nutrition_days` mit `AppliedTarget.ActivityAdjustment`, `get_nutrition_averages` und `get_week_review` mit Ausgleich, `get_nutrition_targets` mit `activityAdjustment`; `ConnectorFlowTests` mit zwei Nutzern und Gleichheit zur Fixture
+- [x] 5.2 `set_nutrition_targets` mit `activityAdjustment` und Protokollsperre 16, `apply_calculated_nutrition_targets` übernimmt den Wert; `ConnectorFlowTests` (Bestätigung, älteres Schreibgerät, ohne Feld aus)
+- [x] 5.3 Beschreibungen (`list_check_ins`, `get_nutrition_days`, `set_nutrition_targets`) und Skills `fitness-data-principles/SKILL.md`, `nutrition-energy-macros/SKILL.md`; `ConnectorFlowTests` der Skills grün
 
 ## 6. Abschluss
 

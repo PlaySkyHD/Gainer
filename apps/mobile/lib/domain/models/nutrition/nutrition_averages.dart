@@ -61,6 +61,7 @@ class NutritionAverages {
     required String today,
     required int windowDays,
     TrainingScheduleProjection? projection,
+    ActivityHistory activity = ActivityHistory.empty,
   }) {
     if (windowDays < 1) throw RangeError.value(windowDays, 'windowDays');
     final byDate = {for (final day in days) day.localDate: day};
@@ -76,6 +77,7 @@ class NutritionAverages {
             workouts: const [],
             today: LocalDay.parse(today),
           ),
+      activity,
       end,
       windowDays,
     );
@@ -114,18 +116,27 @@ class NutritionAverages {
     Map<String, NutritionDay> byDate,
     NutritionTargetSchedule? schedule,
     TrainingScheduleProjection projection,
+    ActivityHistory activity,
     String end,
     int windowDays,
   ) => [
     for (var offset = windowDays - 1; offset >= 0; offset--)
-      _averageDay(byDate, schedule, projection, shiftLocalDate(end, -offset)),
+      _averageDay(
+        byDate,
+        schedule,
+        projection,
+        activity,
+        shiftLocalDate(end, -offset),
+      ),
   ];
 
-  /// Ziel je Tag nach Tagesart (Trainings- oder Ruhetag).
+  /// Ziel je Tag nach Tagesart (Trainings- oder Ruhetag) mit
+  /// Aktivitätsausgleich.
   static NutritionAverageDay _averageDay(
     Map<String, NutritionDay> byDate,
     NutritionTargetSchedule? schedule,
     TrainingScheduleProjection projection,
+    ActivityHistory activity,
     String date,
   ) {
     final day = byDate[date];
@@ -138,6 +149,7 @@ class NutritionAverages {
         targets: schedule,
         manualKind: day?.dayKind,
         projection: projection,
+        activity: activity,
       )?.target.kilocalories,
     );
   }
@@ -194,12 +206,14 @@ class NutritionAveragesOverview {
     required NutritionTargetSchedule? schedule,
     required String today,
     TrainingScheduleProjection? projection,
+    ActivityHistory activity = ActivityHistory.empty,
   }) : week = NutritionAverages.compute(
          days: days,
          schedule: schedule,
          today: today,
          windowDays: 7,
          projection: projection,
+         activity: activity,
        ),
        month = NutritionAverages.compute(
          days: days,
@@ -207,6 +221,7 @@ class NutritionAveragesOverview {
          today: today,
          windowDays: 30,
          projection: projection,
+         activity: activity,
        );
 
   final NutritionAverages week;

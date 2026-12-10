@@ -34,9 +34,11 @@ public sealed class WeekReviewQueries(AppDbContext context, IUserContext userCon
             ? await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
             : null;
         TrainingInputs training = await TrainingAsync(weekStart, timeZone, userId, cancellationToken);
-        NutritionInputs nutrition = await NutritionAsync(weekStart, cancellationToken);
+        // The activity adjustment of Monday reads the 29 days before it: active energy and day kinds.
+        DateOnly historyStart = weekStart.AddDays(-ActivityAdjustmentRule.WindowDays - 1);
+        NutritionInputs nutrition = await NutritionAsync(historyStart, weekEnd, cancellationToken);
         TrainingScheduleProjection projection = await new TrainingScheduleQueries(context)
-            .ProjectionAsync(weekStart, weekEnd, today, timeZone, cancellationToken);
+            .ProjectionAsync(historyStart, weekEnd, today, timeZone, cancellationToken);
         // All check-ins up to Sunday: the body goal reads the weights since its start, records the bodyweight then.
         List<WeekReviewCheckIn> checkIns = await context.DailyCheckIns.AsNoTracking()
             .Where(item => item.LocalDate <= weekEnd)
@@ -49,6 +51,8 @@ public sealed class WeekReviewQueries(AppDbContext context, IUserContext userCon
             .Where(item => item.LocalDate >= weekStart && item.LocalDate <= weekEnd && item.Steps != null)
             .Select(item => new WeekReviewDayValue(item.LocalDate, item.Steps!.Value))
             .ToListAsync(cancellationToken);
+        Dictionary<DateOnly, int> activeEnergy = ActivityAdjustmentRule.ActiveEnergy(
+            await new DailyActivityQueries(context).GetDaysAsync(historyStart, weekEnd, cancellationToken));
         List<WeekReviewDayValue> water = await context.WaterIntakeDays.AsNoTracking()
             .Where(item => item.LocalDate >= weekStart && item.LocalDate <= weekEnd)
             .Select(item => new WeekReviewDayValue(item.LocalDate, item.AmountMl))
@@ -74,6 +78,7 @@ public sealed class WeekReviewQueries(AppDbContext context, IUserContext userCon
             CardioSessions = cardio,
             DailySteps = steps,
             Water = water,
+            ActiveEnergyKcal = activeEnergy,
         };
         return new WeekReviewData(input, unit ?? ProfileWeightUnit.Kg);
     }
@@ -117,21 +122,15 @@ public sealed class WeekReviewQueries(AppDbContext context, IUserContext userCon
         return new TrainingInputs(workouts, factors, names);
     }
 
-    private async Task<NutritionInputs> NutritionAsync(DateOnly weekStart, CancellationToken cancellationToken)
+    private async Task<NutritionInputs> NutritionAsync(DateOnly from, DateOnly through, CancellationToken cancellationToken)
     {
         NutritionAverageDayInput[] days = (await new NutritionQueries(context)
-                .GetDaysAsync(weekStart, weekStart.AddDays(6), cancellationToken))
+                .GetDaysAsync(from, through, cancellationToken))
             .Select(day => new NutritionAverageDayInput(day.LocalDate, day.Entries.Count > 0 ? day.Totals : null, day.DayKind))
             .ToArray();
         NutritionAverageTargetInput[] targets =
             ((await new SmartNutritionQueries(context).GetNutritionTargetScheduleAsync(cancellationToken))?.Versions ?? [])
-            .Select(version => new NutritionAverageTargetInput(
-                version.EffectiveFrom,
-                version.EffectiveUntil,
-                version.Kilocalories,
-                version.RestDay?.Kilocalories,
-                version.ProteinGrams,
-                version.RestDay?.ProteinGrams))
+            .Select(NutritionAverageTargets.Of)
             .ToArray();
         return new NutritionInputs(days, targets);
     }

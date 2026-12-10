@@ -152,7 +152,10 @@ public sealed class WeekReviewFixtureTests
                     item.GetProperty("kilocalories").GetDecimal(),
                     OptionalDecimal(item, "restDayKilocalories"),
                     OptionalDecimal(item, "proteinGrams"),
-                    OptionalDecimal(item, "restDayProteinGrams")))
+                    OptionalDecimal(item, "restDayProteinGrams"))
+                {
+                    ActivityAdjustment = item.TryGetProperty("activityAdjustment", out JsonElement adjustment) && adjustment.GetBoolean(),
+                })
                 .ToArray(),
             AutomaticDayKind = date => throw new InvalidOperationException($"The fixture sets the day kind of {date}."),
             CheckIns = fixtureCase.GetProperty("checkIns").EnumerateArray()
@@ -170,10 +173,13 @@ public sealed class WeekReviewFixtureTests
                 .ToArray(),
             DailySteps = DayValues(fixtureCase.GetProperty("dailyActivity"), "steps"),
             Water = DayValues(fixtureCase.GetProperty("water"), "milliliters"),
+            ActiveEnergyKcal = DayValues(fixtureCase.GetProperty("dailyActivity"), "activeEnergyKcal")
+                .ToDictionary(item => item.Date, item => item.Value),
         };
     }
 
     private static WeekReviewDayValue[] DayValues(JsonElement items, string name) => items.EnumerateArray()
+        .Where(item => item.TryGetProperty(name, out _))
         .Select(item => new WeekReviewDayValue(Date(item.GetProperty("localDate")), item.GetProperty(name).GetInt32()))
         .ToArray();
 

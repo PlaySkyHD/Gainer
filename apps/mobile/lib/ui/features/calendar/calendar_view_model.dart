@@ -68,6 +68,7 @@ class CalendarNutritionTarget {
     this.kind,
     this.manual = false,
     this.automaticKind = NutritionDayKind.rest,
+    this.activityAdjustmentKcal = 0,
   });
 
   /// Ziel nach Tagesart; [automatic] ist die Tagesart ohne Festlegung.
@@ -84,6 +85,7 @@ class CalendarNutritionTarget {
          kind: result.kind,
          manual: result.manual,
          automaticKind: automatic,
+         activityAdjustmentKcal: result.activityAdjustment.adjustmentKcal,
        );
 
   final double kilocalories;
@@ -105,6 +107,9 @@ class CalendarNutritionTarget {
 
   /// Tagesart ohne Festlegung, für „Automatisch (…)“.
   final NutritionDayKind automaticKind;
+
+  /// Aktivitätsausgleich in [kilocalories]; 0 ohne Ausgleich.
+  final int activityAdjustmentKcal;
 }
 
 /// Ernährung eines Tages mit Ziel, sofern eine Zielphase gilt.
@@ -410,8 +415,20 @@ class CalendarViewModel extends ChangeNotifier {
     final food = await _guard(
       CalendarSource.nutrition,
       failed,
-      () async => nutrition?.readDays(days.first.toIso(), days.last.toIso()),
+      // 29 Tage mehr: der Verlauf des Aktivitätsausgleichs des ersten Tages.
+      () async => nutrition?.readDays(
+        days.first.addDays(-29).toIso(),
+        days.last.toIso(),
+      ),
       null,
+    );
+    final activity = await _guard(
+      CalendarSource.nutrition,
+      failed,
+      () async =>
+          await nutrition?.readActivityHistory(food?.days ?? const []) ??
+          ActivityHistory.empty,
+      ActivityHistory.empty,
     );
     if (_disposed) return;
 
@@ -422,7 +439,10 @@ class CalendarViewModel extends ChangeNotifier {
       today: today,
     );
     _projection = projection;
-    _days = _buildDays(days.first, days.last, history, food, projection);
+    _days = _buildDays(days.first, days.last, history, food, (
+      projection: projection,
+      activity: activity,
+    ));
     _failed = failed;
     _isLoading = false;
     _notify();
@@ -493,8 +513,9 @@ class CalendarViewModel extends ChangeNotifier {
     LocalDay to,
     _History history,
     ({List<NutritionDay> days, NutritionTargetSchedule? targets})? food,
-    TrainingScheduleProjection projection,
+    ({TrainingScheduleProjection projection, ActivityHistory activity}) context,
   ) {
+    final (:projection, :activity) = context;
     bool inRange(LocalDay day) => !day.isBefore(from) && !day.isAfter(to);
 
     final workoutsByDay = _workoutsByDay(history, inRange);
@@ -517,6 +538,7 @@ class CalendarViewModel extends ChangeNotifier {
         targets: targets,
         manualKind: manualKinds[day.toIso()],
         projection: projection,
+        activity: activity,
       );
       return result == null
           ? null

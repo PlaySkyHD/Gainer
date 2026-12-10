@@ -1,3 +1,5 @@
+using Gainer.Core.BodyTracking;
+
 namespace Gainer.Core.Nutrition;
 
 /// <summary>Outcome of the activity adjustment for a day.</summary>
@@ -61,10 +63,48 @@ public sealed record ActivityAdjustmentResult
         if (AdjustmentKcal == 0) return target;
         return target with
         {
-            Kilocalories = Math.Max(0m, target.Kilocalories + AdjustmentKcal),
+            Kilocalories = ApplyToKilocalories(target.Kilocalories),
             CarbohydrateGrams = Math.Max(0m, target.CarbohydrateGrams + CarbohydrateGrams),
         };
     }
+
+    /// <summary>A kcal target with the adjustment, never below 0.</summary>
+    public decimal ApplyToKilocalories(decimal kilocalories) =>
+        AdjustmentKcal == 0 ? kilocalories : Math.Max(0m, kilocalories + AdjustmentKcal);
+}
+
+/// <summary>What the activity adjustment needs from the target version of a day.</summary>
+/// <param name="Enabled">The version has the activity adjustment switched on.</param>
+/// <param name="HasRestDayTarget">The version has a rest-day target, so the day kind selects the target.</param>
+public sealed record ActivityAdjustmentVersion(bool Enabled, bool HasRestDayTarget);
+
+/// <summary>
+/// The inputs of <see cref="ActivityAdjustmentRule"/> per day: the version of a day, the day kinds the user chose, the
+/// automatic day kind of the training schedule projection and the active energy from Apple Health. A day's effective
+/// kind is the one that selects its target (<see cref="DayTarget.KindOn"/>), null for a version without rest-day
+/// target or a day without version. Callers load these for the 29 days before their first day.
+/// </summary>
+public sealed class ActivityAdjustmentDays(
+    Func<DateOnly, ActivityAdjustmentVersion?> versionOn,
+    IReadOnlyDictionary<DateOnly, NutritionDayKind> chosenKinds,
+    Func<DateOnly, NutritionDayKind> automaticDayKind,
+    IReadOnlyDictionary<DateOnly, int> activeEnergyKcal)
+{
+    /// <summary>The adjustment on <paramref name="date"/>; off when no version applies or it has the switch off.</summary>
+    public ActivityAdjustmentResult On(DateOnly date) =>
+        ActivityAdjustmentRule.Compute(
+            versionOn(date)?.Enabled ?? false,
+            date,
+            day => activeEnergyKcal.TryGetValue(day, out int value) ? value : null,
+            KindOn);
+
+    private NutritionDayKind? KindOn(DateOnly date) =>
+        versionOn(date) is { } version
+            ? DayTarget.KindOn(
+                version.HasRestDayTarget,
+                chosenKinds.TryGetValue(date, out NutritionDayKind chosen) ? chosen : null,
+                () => automaticDayKind(date))
+            : null;
 }
 
 /// <summary>
@@ -156,6 +196,18 @@ public static class ActivityAdjustmentRule
             sum += value;
         }
         return (count, sum);
+    }
+
+    /// <summary>Active energy per local day of the stored daily activity; days without active energy are missing.</summary>
+    public static Dictionary<DateOnly, int> ActiveEnergy(IEnumerable<DailyActivityDaySnapshot> days)
+    {
+        ArgumentNullException.ThrowIfNull(days);
+        Dictionary<DateOnly, int> energy = [];
+        foreach (DailyActivityDaySnapshot day in days)
+        {
+            if (day.ActiveEnergyKcal is { } kcal) energy[day.LocalDate] = kcal;
+        }
+        return energy;
     }
 
     /// <summary><paramref name="numerator"/> / <paramref name="denominator"/> (&gt; 0) to a whole number, halves away from 0.</summary>

@@ -15,9 +15,9 @@ import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/platform/platform_ports.dart';
 import '../cardio/cardio_repository.dart' show cardioSessionAggregateType;
+import '../health/daily_activity_repository.dart';
 import '../sync/day_adoption.dart' show dailyCheckInAggregateType;
 import '../sync/day_row_selection.dart';
-import '../sync/local_conflict_recovery.dart' show dailyActivityAggregateType;
 import '../sync/local_sync_store.dart';
 import 'bls_food_catalog.dart';
 import 'nutrition_preferences.dart';
@@ -341,6 +341,14 @@ class NutritionRepository {
   final NutritionIdFactory ids;
   final DateTime Function() clock;
 
+  /// Tagesaktivität aus Apple Health; hier nur gelesen, für den
+  /// Aktivitätsausgleich.
+  late final DailyActivityRepository _dailyActivity = DailyActivityRepository(
+    store: store,
+    ids: ids,
+    clock: clock,
+  );
+
   /// Wassermenge je Tag (eigene Sync-Ressource).
   late final WaterIntakeRepository water = WaterIntakeRepository(
     store: store,
@@ -541,6 +549,10 @@ class NutritionRepository {
         targets: schedule,
         manualKind: day.dayKind,
         projection: projection,
+        activity: ActivityHistory.from(
+          activity: await _dailyActivity.readAll(),
+          days: history,
+        ),
       ),
       automaticDayKind: automatic,
       templates: templates,
@@ -630,13 +642,24 @@ class NutritionRepository {
         'localDate': _invalidCalendarDayMessage,
       });
     }
+    // 29 Tage mehr: der Verlauf des Aktivitätsausgleichs des ältesten Tages.
+    final days = await _readDaysBetween(shiftLocalDate(today, -59), today);
     return NutritionAveragesOverview(
-      days: await _readDaysBetween(shiftLocalDate(today, -30), today),
+      days: days,
       schedule: await _readTargetSchedule(),
       today: today,
       projection: await readProjection(),
+      activity: await readActivityHistory(days),
     );
   }
+
+  /// Eingaben des Aktivitätsausgleichs: aktive Energie aller Tage und die
+  /// gewählten Tagesarten aus [days].
+  Future<ActivityHistory> readActivityHistory(List<NutritionDay> days) async =>
+      ActivityHistory.from(
+        activity: await _dailyActivity.readAll(),
+        days: days,
+      );
 
   /// Lokale Tage von [from] bis [to] einschließlich; jede Zeile wird nur
   /// einmal dekodiert.

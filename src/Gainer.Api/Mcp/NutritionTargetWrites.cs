@@ -61,6 +61,16 @@ internal static class NutritionTargetWrites
         return planned.Length == 0 ? current : $"{current} Dabei entfallen die geplanten Ziele {planned}.";
     }
 
+    /// <summary>
+    /// Whether the version in effect on <paramref name="today"/> has the activity adjustment on; a calculated target
+    /// keeps it, as in the app.
+    /// </summary>
+    public static bool ActivityAdjustmentOn(NutritionTargetScheduleSnapshot? schedule, DateOnly today) =>
+        (schedule?.Versions ?? [])
+            .Where(item => item.EffectiveFrom <= today && (item.EffectiveUntil is null || item.EffectiveUntil >= today))
+            .OrderByDescending(item => item.EffectiveFrom)
+            .FirstOrDefault()?.ActivityAdjustment ?? false;
+
     /// <summary>The calculated version as the app saves it: grams, without own salt and fiber targets.</summary>
     public static NutritionTargetVersionDraft CalculatedVersion(CalculatedTargetPlan plan)
     {
