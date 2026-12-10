@@ -75,6 +75,38 @@ final class WatchSetDraftTests: XCTestCase {
     XCTAssertFalse(zeroReps.isComplete)
   }
 
+  func testInStandardSizeATapMovesTheCrownAndKeepsIt() {
+    var focus = GainerWatchSetDraft.CrownFocus(initial: .repetitions, stacked: false)
+    XCTAssertEqual(focus.field, .repetitions)
+    focus.tap(.weight, current: .repetitions)
+    XCTAssertEqual(focus.field, .weight)
+    focus.tap(.weight, current: .weight)
+    XCTAssertEqual(focus.field, .weight)
+  }
+
+  func testInLargeTextASecondTapReturnsTheCrownToScrolling() {
+    var focus = GainerWatchSetDraft.CrownFocus(initial: .repetitions, stacked: true)
+    XCTAssertNil(focus.field)
+    // watchOS kann den Fokus beim Antippen schon vor der Geste auf das Feld setzen.
+    focus.tap(.weight, current: .weight)
+    XCTAssertEqual(focus.field, .weight)
+    focus.tap(.weight, current: .weight)
+    XCTAssertNil(focus.field)
+    // Ohne vorgezogenen Fokus gilt dasselbe.
+    focus.tap(.repetitions, current: nil)
+    XCTAssertEqual(focus.field, .repetitions)
+    focus.tap(.repetitions, current: .repetitions)
+    XCTAssertNil(focus.field)
+  }
+
+  func testInLargeTextATapGetsALostCrownBack() {
+    var focus = GainerWatchSetDraft.CrownFocus(initial: .repetitions, stacked: true)
+    focus.tap(.repetitions, current: nil)
+    // watchOS hat den Fokus genommen; das Feld zeigt keine Umrandung mehr.
+    focus.tap(.repetitions, current: nil)
+    XCTAssertEqual(focus.field, .repetitions)
+  }
+
   func testImplausibleStartValuesAreEmpty() throws {
     let draft = try Self.draft(Self.input(weightKg: 10_000.5, repetitions: 10_001))
     XCTAssertNil(draft.weightKg)

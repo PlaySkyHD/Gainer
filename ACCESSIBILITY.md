@@ -80,7 +80,8 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 ## Apple Watch
 
 - Die Watch-App nutzt SwiftUI-Systemschriften, die mit der Textgröße der Uhr wachsen; nur die große Pulszahl hat eine feste Größe. VoiceOver liest den Puls als ein Element („Puls 128 Schläge pro Minute“), die Zone steht als Text („Zone 3“), nicht nur als Farbe.
-- „Satz erledigt“ und „Beenden“ sind Standard-Schaltflächen. Kann die Uhr einen Satz nicht abhaken, steht stattdessen „Werte am iPhone eintragen“; ist das iPhone nicht erreichbar, sagt die Uhr das.
+- „Satz erledigt“ und „Beenden“ sind Standard-Schaltflächen. Kann die Uhr einen Satz nicht abhaken (iPhone-App ohne Kronen-Eingabe), steht stattdessen „Werte am iPhone eintragen“; ist das iPhone nicht erreichbar, sagt die Uhr das.
+- Gewicht und Wiederholungen stellt die Digital Crown ein, mit fühlbaren Rasten. Das Feld mit der Krone ist grün umrandet, Antippen wechselt es. VoiceOver liest jedes Feld als einstellbares Element („Wiederholungen, 8“, „Gewicht, 82,5 Kilogramm“); die Anpassen-Gesten ändern den Wert um eine Stufe, ein Hinweis an der Grenze („Höchstens 10000 kg“) wird angesagt. In Bedienungshilfen-Größen stehen die Felder untereinander, und die Krone scrollt, bis ein Feld angetippt wird; erneutes Antippen gibt sie dem Scrollen zurück. Abgedunkelt ändert die Krone nichts.
 
 Die verbindlichen Anforderungen stehen in den fachlichen Specs unter [`openspec/specs`](openspec/specs).
 

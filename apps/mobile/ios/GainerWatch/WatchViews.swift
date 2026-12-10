@@ -321,6 +321,8 @@ struct WatchSetEntryView: View {
   let entry: GainerWatchScreen.SetEntry
   let input: WatchSetEntryInput
   @FocusState private var focus: GainerWatchSetDraft.Field?
+  /// Wer die Krone hat; `focus` folgt diesem Wert.
+  @State private var crownFocus = GainerWatchSetDraft.CrownFocus(initial: nil, stacked: false)
   /// Rohwert der Krone je Feld; ohne Eintrag der Startwert des Feldes.
   @State private var crown: [GainerWatchSetDraft.Field: Double] = [:]
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
@@ -342,13 +344,23 @@ struct WatchSetEntryView: View {
       }
     }
     .task(id: entry.setId) {
-      // Fokus erst nach dem Aufbau setzen, sonst übernimmt ihn watchOS nicht.
+      // Fokus erst nach dem Aufbau setzen, sonst übernimmt ihn watchOS nicht. Die Aufgabe
+      // läuft bei jedem Erscheinen neu, also auch nach dem Wechsel zurück von der Steuerseite.
       crown = [:]
-      focus = stacked ? nil : entry.initialFocus
+      startFocus(stacked: stacked)
     }
     .onChange(of: entry.inputId) { crown = [:] }
-    .onChange(of: isLuminanceReduced) { crown = [:] }
-    .onChange(of: stacked) { focus = stacked ? nil : entry.initialFocus }
+    .onChange(of: isLuminanceReduced) {
+      crown = [:]
+      // Nach dem Aufwecken bekommt das Feld die Krone zurück, falls watchOS sie genommen hat.
+      if !isLuminanceReduced { focus = crownFocus.field }
+    }
+    .onChange(of: stacked) { startFocus(stacked: stacked) }
+  }
+
+  private func startFocus(stacked: Bool) {
+    crownFocus = GainerWatchSetDraft.CrownFocus(initial: entry.initialFocus, stacked: stacked)
+    focus = crownFocus.field
   }
 
   private func valueField(_ field: GainerWatchScreen.ValueField) -> some View {
@@ -402,7 +414,8 @@ struct WatchSetEntryView: View {
 
   private func tap(_ field: GainerWatchSetDraft.Field) {
     guard !isLuminanceReduced else { return }
-    focus = dynamicTypeSize.isAccessibilitySize && focus == field ? nil : field
+    crownFocus.tap(field, current: focus)
+    focus = crownFocus.field
   }
 
   private func adjust(

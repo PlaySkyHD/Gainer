@@ -52,6 +52,27 @@ struct GainerWatchSetDraft: Equatable {
     var hint: String?
   }
 
+  /// Wer die Krone hat. Die View spiegelt `field` in `@FocusState`. Maßgeblich ist dieser Wert
+  /// und nicht allein der Fokus von watchOS, der beim Antippen schon vor der Geste wechseln kann.
+  struct CrownFocus: Equatable {
+    /// Feld mit der Krone; nil = die Krone scrollt.
+    private(set) var field: Field?
+    /// Bedienungshilfen-Größe: Felder untereinander, zu Beginn scrollt die Krone.
+    let stacked: Bool
+
+    init(initial: Field?, stacked: Bool) {
+      self.stacked = stacked
+      field = stacked ? nil : initial
+    }
+
+    /// Antippen gibt dem Feld die Krone. In Bedienungshilfen-Größen gibt erneutes Antippen sie
+    /// dem Scrollen zurück, aber nur, wenn das Feld sie laut watchOS (`current`) auch hat;
+    /// sonst holt das Antippen eine verlorene Krone zurück.
+    mutating func tap(_ tapped: Field, current: Field?) {
+      field = stacked && field == tapped && current == tapped ? nil : tapped
+    }
+  }
+
   /// Wie `poundsPerKilogram` am iPhone.
   static let poundsPerKilogram = 2.20462
   static let maxWeightKg = 10_000.0
