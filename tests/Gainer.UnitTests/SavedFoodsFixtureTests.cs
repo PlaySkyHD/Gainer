@@ -34,6 +34,9 @@ public sealed class SavedFoodsFixtureTests
             case "list":
                 VerifyList(caseName, item);
                 break;
+            case "rounded":
+                VerifyRounded(caseName, item);
+                break;
             default:
                 Assert.Fail($"{caseName}: unknown kind");
                 break;
@@ -76,6 +79,37 @@ public sealed class SavedFoodsFixtureTests
 
         Assert.AreEqual(DateTimeKind.Utc, draft.SourceRetrievedAtUtc!.Value.Kind);
         Assert.AreEqual(retrieved.UtcDateTime, draft.SourceRetrievedAtUtc);
+    }
+
+    [TestMethod]
+    public void TheLongestSourceOfAnEditedCatalogFoodFitsTheSourceOfAnEntry()
+    {
+        var food = new SavedFoodSnapshot
+        {
+            SavedFoodId = Guid.NewGuid(),
+            Origin = SavedFoodOrigin.OpenFoodFacts,
+            SourceProvider = new string('q', NutritionLimits.MaxSavedFoodSourceProviderLength),
+            ValuesEditedByUser = true,
+            Name = "Skyr",
+            Category = SavedFoodCategory.DairyEggs,
+            Per100Grams = new NutritionPer100Grams(63m, 11m, 4m, 0.2m, null),
+            Portions = [],
+            Barcodes = [],
+            Status = SavedFoodStatus.Active,
+        };
+
+        SavedFoodEntryFood entry = SavedFoodRules.EntryFood(food);
+
+        Assert.AreEqual(NutritionLimits.MaxSourceProviderLength, entry.Source.Provider!.Length);
+    }
+
+    private static void VerifyRounded(string caseName, JsonElement item)
+    {
+        SavedFoodDraft draft = SavedFoodDraft.Create(Input(Merged(item.GetProperty("changes"))));
+
+        JsonElement expected = item.GetProperty("expected");
+        Assert.AreEqual(Per100Grams(expected.GetProperty("per100Grams")), draft.Per100Grams, caseName);
+        Assert.AreSequenceEqual(Portions(expected), draft.Portions.ToArray(), caseName);
     }
 
     private static void VerifyValidation(string caseName, JsonElement item)

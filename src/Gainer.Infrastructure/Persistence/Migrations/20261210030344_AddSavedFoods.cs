@@ -18,7 +18,7 @@ public partial class AddSavedFoods : Migration
             {
                 Id = table.Column<Guid>(type: "uuid", nullable: false),
                 Origin = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                SourceProvider = table.Column<string>(type: "character varying(46)", maxLength: 46, nullable: true),
+                SourceProvider = table.Column<string>(type: "character varying(45)", maxLength: 45, nullable: true),
                 SourceCode = table.Column<string>(type: "character varying(7)", maxLength: 7, nullable: true),
                 SourceRetrievedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                 ValuesEditedByUser = table.Column<bool>(type: "boolean", nullable: false),

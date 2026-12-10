@@ -75,7 +75,7 @@ abstract final class SavedFoodLimits {
   static const maxBarcodes = 5;
   static const minBarcodeLength = 4;
   static const maxBarcodeLength = 32;
-  static const maxSourceProviderLength = 46;
+  static const maxSourceProviderLength = 45;
   static const blsCodeLength = 7;
 }
 
@@ -562,6 +562,14 @@ class _Per100 {
   /// Optionale Werte nach Fehlerschlüssel.
   final Map<String, double?> values;
 
+  _Per100 rounded() {
+    final kilocalories = this.kilocalories;
+    return _Per100(kilocalories == null ? null : _hundredths(kilocalories), {
+      for (final MapEntry(:key, :value) in values.entries)
+        key: value == null ? null : _hundredths(value),
+    });
+  }
+
   NutritionTotals get totals => NutritionTotals(
     kilocalories: kilocalories!,
     proteinGrams: values[_protein],
@@ -605,7 +613,35 @@ const _per100Maximums = {
 /// Hundertsteln.
 const _epsilon = 1e-9;
 
-SavedFood _validated(_Fields fields) {
+/// Wie der Server (`decimal.Round(x, 2, MidpointRounding.AwayFromZero)`) und
+/// seine numeric(…, 2)-Spalten: Hundertstel, die Mitte von null weg.
+double _hundredths(double value) =>
+    value < 0 ? -roundNutrition(-value) : roundNutrition(value);
+
+/// Rundet Werte je 100 g und Portionsgramm vor jeder Prüfung und jedem
+/// Vergleich, damit App, Server und Datenbank dieselben Werte halten.
+_Fields _rounded(_Fields fields) => (
+  origin: fields.origin,
+  provider: fields.provider,
+  code: fields.code,
+  retrievedAtUtc: fields.retrievedAtUtc,
+  valuesEditedByUser: fields.valuesEditedByUser,
+  name: fields.name,
+  brand: fields.brand,
+  category: fields.category,
+  per100: fields.per100.rounded(),
+  portions: [
+    for (final portion in fields.portions)
+      SavedFoodPortion(label: portion.label, grams: _hundredths(portion.grams)),
+  ],
+  barcodes: fields.barcodes,
+  status: fields.status,
+  createdAtUtc: fields.createdAtUtc,
+  updatedAtUtc: fields.updatedAtUtc,
+);
+
+SavedFood _validated(_Fields raw) {
+  final fields = _rounded(raw);
   final errors = <String, String>{
     ..._textErrors(fields),
     ..._per100Errors(fields.per100),
@@ -735,7 +771,7 @@ String? _catalogSourceError(
 ) {
   if (provider == null ||
       provider.length > SavedFoodLimits.maxSourceProviderLength) {
-    return 'Ein Katalog-Lebensmittel braucht eine Quelle (1 bis 46 Zeichen).';
+    return 'Ein Katalog-Lebensmittel braucht eine Quelle (1 bis 45 Zeichen).';
   }
   if (origin == SavedFoodOrigin.bls) {
     if (retrievedAtUtc != null) {

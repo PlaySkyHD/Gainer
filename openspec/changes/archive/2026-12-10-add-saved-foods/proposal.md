@@ -5,7 +5,7 @@ Gainer kennt kein dauerhaftes, nutzergebundenes Lebensmittel. Ein unbekannter Ba
 ## What Changes
 
 - Neue kontogebundene Sync-Ressource `SavedFood` (App-Aggregat `saved-food`): eigenes Lebensmittel (`Own`) oder gemerktes Katalog-Lebensmittel (`Bls`, `OpenFoodFacts`) mit Name, Marke, fester Kategorie, Werten je 100 g, bis zu 10 Portionen, bis zu 5 Barcodes und Status aktiv/archiviert. Operationen `saveSavedFood` (Anlegen, Ersetzen, Wiederherstellen) und `archiveSavedFood`.
-- Grenzen wie im Vertrag aus #828, außer wo der Snapshot sonst einen ungültigen Eintrag ergäbe: Marke bis 160 Zeichen, Portionsgewicht bis 5.000 g, `sourceProvider` bis 46 Zeichen (Begründung im Design). Höchstens 1.000 aktive gespeicherte Lebensmittel je Nutzer; Barcodes unter den aktiven eines Nutzers eindeutig. Fehlercodes `saved_food_barcode_taken` (nennt das andere Lebensmittel) und `saved_food_limit_reached`.
+- Grenzen wie im Vertrag aus #828, außer wo der Snapshot sonst einen ungültigen Eintrag ergäbe: Marke bis 160 Zeichen, Portionsgewicht bis 5.000 g, `sourceProvider` bis 45 Zeichen (Begründung im Design). Höchstens 1.000 aktive gespeicherte Lebensmittel je Nutzer; Barcodes unter den aktiven eines Nutzers eindeutig. Fehlercodes `saved_food_barcode_taken` (nennt das andere Lebensmittel) und `saved_food_limit_reached`.
 - Gemeinsame Regeln für App und Server mit Fixture `contracts/fixtures/saved-foods.json`: Validierung, `valuesEditedByUser`, Standardmenge und Snapshot für Einträge und Gericht-Bestandteile.
 - Sync-Protokoll 13; ältere Apps erhalten für `SavedFood` `upgrade_required`.
 - App-Datenschicht ohne Oberfläche: Modell, Codec, Drei-Wege-Merge, Konfliktwiederherstellung, Repository-Methoden in `NutritionRepository` (Logik in `SavedFoodRepository`).

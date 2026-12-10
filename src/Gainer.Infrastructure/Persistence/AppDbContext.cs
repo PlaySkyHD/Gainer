@@ -153,7 +153,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         entry.Property(item => item.Meal).HasConversion<string>().HasMaxLength(16);
         entry.Property(item => item.ProductName).HasMaxLength(200).IsRequired();
         entry.Property(item => item.Brand).HasMaxLength(160);
-        entry.Property(item => item.Provider).HasMaxLength(64);
+        entry.Property(item => item.Provider).HasMaxLength(NutritionLimits.MaxSourceProviderLength);
         entry.Property(item => item.Barcode).HasMaxLength(64);
         foreach (Expression<Func<TEntry, decimal?>> column in new Expression<Func<TEntry, decimal?>>[]
                  {
@@ -1253,7 +1253,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             component.HasKey(item => item.Id);
             component.Property(item => item.Name).HasMaxLength(NutritionLimits.MaxComponentNameLength).IsRequired();
             component.Property(item => item.Brand).HasMaxLength(160);
-            component.Property(item => item.Provider).HasMaxLength(64);
+            component.Property(item => item.Provider).HasMaxLength(NutritionLimits.MaxSourceProviderLength);
             component.Property(item => item.Barcode).HasMaxLength(64);
             component.Property(item => item.AmountGrams).HasPrecision(10, 2);
             component.Property(item => item.Kilocalories).HasPrecision(10, 2);

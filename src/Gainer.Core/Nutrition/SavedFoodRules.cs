@@ -152,13 +152,13 @@ internal static class SavedFoodValidation
         const decimal maxMacroSumGrams = 105m;
         if (input.KilocaloriesPer100Grams is null) errors["KilocaloriesPer100Grams"] = "KilocaloriesPer100Grams is required.";
         var values = new NutritionPer100Grams(
-            input.KilocaloriesPer100Grams ?? 0m,
-            input.ProteinGramsPer100Grams,
-            input.CarbohydrateGramsPer100Grams,
-            input.FatGramsPer100Grams,
-            input.SaltGramsPer100Grams,
-            input.FiberGramsPer100Grams,
-            input.CaffeineMilligramsPer100Grams);
+            Hundredths(input.KilocaloriesPer100Grams) ?? 0m,
+            Hundredths(input.ProteinGramsPer100Grams),
+            Hundredths(input.CarbohydrateGramsPer100Grams),
+            Hundredths(input.FatGramsPer100Grams),
+            Hundredths(input.SaltGramsPer100Grams),
+            Hundredths(input.FiberGramsPer100Grams),
+            Hundredths(input.CaffeineMilligramsPer100Grams));
         NutritionLimits.ValidatePer100Grams(values, errors);
         if (values.Kilocalories > NutritionLimits.MaxSavedFoodKilocaloriesPer100Grams)
         {
@@ -186,7 +186,7 @@ internal static class SavedFoodValidation
         Dictionary<string, string> errors)
     {
         SavedFoodPortionValue[] portions = (input ?? [])
-            .Select(item => new SavedFoodPortionValue(item?.Label?.Trim() ?? string.Empty, item?.Grams ?? 0m))
+            .Select(item => new SavedFoodPortionValue(item?.Label?.Trim() ?? string.Empty, Hundredths(item?.Grams) ?? 0m))
             .ToArray();
         if (portions.Length > NutritionLimits.MaxSavedFoodPortions)
             errors["Portions"] = $"A saved food can have at most {NutritionLimits.MaxSavedFoodPortions} portions.";
@@ -198,6 +198,13 @@ internal static class SavedFoodValidation
             errors["Portions"] = $"Each portion must weigh {NutritionLimits.MinAmountGrams} to {NutritionPortion.MaxPieceGrams} g.";
         return portions;
     }
+
+    /// <summary>
+    /// Rounds as the numeric(…, 2) columns do, before any check or comparison, so the stored food, the change feed and
+    /// the app hold the same values.
+    /// </summary>
+    private static decimal? Hundredths(decimal? value) =>
+        value is { } number ? decimal.Round(number, 2, MidpointRounding.AwayFromZero) : null;
 
     internal static IReadOnlyList<string> Barcodes(IReadOnlyList<string?>? input, Dictionary<string, string> errors)
     {

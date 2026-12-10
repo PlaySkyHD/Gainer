@@ -25,8 +25,13 @@ public static class NutritionLimits
     public const int MaxSavedFoodPortionLabelLength = 40;
     /// <summary>Plausibility limit of a saved food, as for a scanned nutrition label.</summary>
     public const int MaxSavedFoodKilocaloriesPer100Grams = 950;
-    /// <summary>The entry source column holds 64 characters, including the suffix „ (von dir geändert)“.</summary>
-    public const int MaxSavedFoodSourceProviderLength = 46;
+    /// <summary>Source provider of diary entries, day template entries and meal components.</summary>
+    public const int MaxSourceProviderLength = 64;
+    /// <summary>
+    /// <see cref="MaxSourceProviderLength"/> minus the suffix „ (von dir geändert)“ (19 characters) that an entry
+    /// snapshot of an edited catalog food adds.
+    /// </summary>
+    public const int MaxSavedFoodSourceProviderLength = 45;
     public const int SavedFoodBlsCodeLength = 7;
     public const int MaxEstimateComponents = 20;
     public const int MaxDataGapsPerEstimateComponent = 10;

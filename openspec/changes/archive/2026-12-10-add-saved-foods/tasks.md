@@ -2,7 +2,7 @@
 
 - [x] 1.1 `NutritionLimits` um die Konstanten gespeicherter Lebensmittel ergänzen; `src/Gainer.Core/Nutrition/SavedFoods.cs` mit Entität, Portion, Barcode, Enums, Entwurf mit Validierung, Snapshot, Mutationen, Handler-Schnittstelle und Ausnahmen anlegen (Test: `SavedFoodsFixtureTests`)
 - [x] 1.2 Standardmenge, Snapshot-Regel und `valuesEditedByUser` in `SavedFoodRules` umsetzen (Test: `SavedFoodsFixtureTests`)
-- [x] 1.3 Gemeinsame Fixture `contracts/fixtures/saved-foods.json` mit Grenzfällen für Validierung, Standardmenge, Snapshot und `valuesEditedByUser` anlegen (Test: `SavedFoodsFixtureTests`, `saved_foods_fixture_test.dart`)
+- [x] 1.3 Gemeinsame Fixture `contracts/fixtures/saved-foods.json` mit Grenzfällen für Validierung, Rundung auf 0,01, Standardmenge, Snapshot (längste Quelle mit Zusatz genau 64 Zeichen) und `valuesEditedByUser` anlegen (Test: `SavedFoodsFixtureTests`, `saved_foods_fixture_test.dart`)
 
 ## 2. Server Persistenz und Sync
 

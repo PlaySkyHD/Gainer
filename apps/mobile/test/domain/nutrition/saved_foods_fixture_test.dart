@@ -31,6 +31,8 @@ void main() {
           _verifyValuesEdited(testCase);
         case 'list':
           _verifyList(testCase);
+        case 'rounded':
+          _verifyRounded(testCase, baseFood);
         default:
           fail('Unbekannte Art ${testCase['kind']}');
       }
@@ -98,6 +100,51 @@ void _verifyValidation(
       reason: '${testCase['name']}',
     );
   }
+}
+
+void _verifyRounded(
+  Map<String, Object?> testCase,
+  Map<String, Object?> baseFood,
+) {
+  final food = SavedFood.fromJson(
+    _decoded({...baseFood, ...(testCase['changes']! as Map<String, Object?>)}),
+  );
+
+  final expected = testCase['expected']! as Map<String, Object?>;
+  final per100 = expected['per100Grams']! as Map<String, Object?>;
+  final label = '${testCase['name']}';
+  // Exakt, ohne die Rundung von expectFixtureNumber: Sie verdeckte sonst
+  // eine fehlende Rundung im Modell.
+  final values = food.per100Grams;
+  expect(
+    {
+      'kilocalories': values.kilocalories,
+      'proteinGrams': values.proteinGrams,
+      'carbohydrateGrams': values.carbohydrateGrams,
+      'fatGrams': values.fatGrams,
+      'saltGrams': values.saltGrams,
+      'fiberGrams': values.fiberGrams,
+      'caffeineMilligrams': values.caffeineMilligrams,
+    },
+    {
+      for (final MapEntry(:key, :value) in per100.entries)
+        key: (value as num?)?.toDouble(),
+    },
+    reason: label,
+  );
+  expect(
+    [
+      for (final portion in food.portions)
+        {'label': portion.label, 'grams': portion.grams},
+    ],
+    [
+      for (final item in fixtureList(
+        expected['portions'],
+      ).cast<Map<String, Object?>>())
+        {'label': item['label'], 'grams': (item['grams']! as num).toDouble()},
+    ],
+    reason: label,
+  );
 }
 
 void _verifyDefaultAmount(Map<String, Object?> testCase) {

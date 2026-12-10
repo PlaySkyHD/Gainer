@@ -1010,12 +1010,17 @@ Der Verlauf SHALL ab jetzt die Hauptlinie durchgezogen und „Mit Geplantem“ g
 
 ### Requirement: Gespeicherte Lebensmittel
 
-Das System SHALL je Nutzer gespeicherte Lebensmittel führen: eigene (`Own`) und gemerkte aus BLS oder Open Food Facts. App und Server MUST gleich prüfen: Name 1–200 und Marke bis 160 Zeichen, kcal je 100 g Pflicht bis 950, je Makro bis 100 g und zusammen bis 105 g, bis 10 Portionen und 5 Barcodes. Ein Barcode MUST unter aktiven Lebensmitteln eindeutig sein (`saved_food_barcode_taken`), höchstens 1.000 sind aktiv (`saved_food_limit_reached`).
+Das System SHALL je Nutzer gespeicherte Lebensmittel führen: eigene (`Own`) und gemerkte aus BLS oder Open Food Facts. App und Server MUST Werte je 100 g und Portionen auf 0,01 runden und gleich prüfen: Name 1–200 und Marke bis 160 Zeichen, kcal je 100 g Pflicht bis 950, je Makro bis 100 g und zusammen bis 105 g, bis 10 Portionen und 5 Barcodes. Ein Barcode MUST unter aktiven Lebensmitteln eindeutig sein (`saved_food_barcode_taken`), höchstens 1.000 sind aktiv (`saved_food_limit_reached`).
 
 #### Scenario: Pflichtfelder und fehlende Makros
 - **GIVEN** ein neues Lebensmittel ohne Namen oder ohne kcal je 100 g
 - **WHEN** App oder Server es prüfen
 - **THEN** melden beide denselben Feldfehler, und ein Lebensmittel mit Name und kcal ohne Makros wird ohne Makros gespeichert, nicht mit 0
+
+#### Scenario: Gerundete Werte
+- **GIVEN** Open Food Facts liefert für „Skyr“ 3,575 g Eiweiß je 100 g, und der Nutzer merkt es sich
+- **WHEN** er später nur die Kategorie ändert
+- **THEN** stehen in App und Server 3,58 g Eiweiß, und die Quelle gilt nicht als von ihm geändert
 
 #### Scenario: Barcode schon vergeben
 - **GIVEN** Nutzer A hat „Skyr“ mit Barcode 4001234567890 aktiv und ein archiviertes „Quark“ mit demselben Barcode

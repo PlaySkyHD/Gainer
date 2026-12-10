@@ -1304,8 +1304,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(7)");
 
                     b.Property<string>("SourceProvider")
-                        .HasMaxLength(46)
-                        .HasColumnType("character varying(46)");
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
 
                     b.Property<DateTime?>("SourceRetrievedAtUtc")
                         .HasColumnType("timestamp with time zone");
