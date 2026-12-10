@@ -536,8 +536,14 @@ class Utf16LengthLimitingFormatter extends TextInputFormatter {
     }
     final before = oldValue.text;
     final after = newValue.text;
-    final prefix = _commonPrefix(before, after);
-    final suffix = _commonSuffix(before, after, prefix);
+    // Der Text einer eben beendeten Komposition war noch nicht begrenzt: Er
+    // zählt wie eingefügt, auch wenn das Beenden den Text nicht ändert.
+    final composed = oldValue.composing;
+    final open = composed.isValid && !composed.isCollapsed;
+    var prefix = _commonPrefix(before, after);
+    if (open) prefix = math.min(prefix, composed.start);
+    var suffix = _commonSuffix(before, after, prefix);
+    if (open) suffix = math.min(suffix, before.length - composed.end);
     final inserted = after.substring(prefix, after.length - suffix);
     final room = maxLength - (after.length - inserted.length);
     // Ist schon der Text ohne Einfügung zu lang (von außen gesetzt), bleibt

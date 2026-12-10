@@ -243,6 +243,23 @@ void main() {
       );
     });
 
+    test('beendete Komposition in der Mitte: nur sie wird kurz', () {
+      final composing = TextEditingValue(
+        text: '${'a' * 19}にほん${'b' * 19}',
+        selection: const TextSelection.collapsed(offset: 22),
+        composing: const TextRange(start: 19, end: 22),
+      );
+      final committed = TextEditingValue(
+        text: composing.text,
+        selection: const TextSelection.collapsed(offset: 22),
+      );
+
+      final result = formatter.formatEditUpdate(composing, committed);
+
+      expect(result.text, '${'a' * 19}にほ${'b' * 19}');
+      expect(result.selection, const TextSelection.collapsed(offset: 21));
+    });
+
     test('von außen zu langer Text: der Anfang bleibt', () {
       final result = formatter.formatEditUpdate(
         at('x' * 45, 45),
