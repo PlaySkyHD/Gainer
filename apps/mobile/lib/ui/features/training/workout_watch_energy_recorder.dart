@@ -58,8 +58,8 @@ class WorkoutWatchEnergyRecorder {
     energyKcal: _resumedEnergyKcal,
   );
 
-  /// Fortgesetztes Training ohne Zwischenstand: Stände bis zum Laden gehören
-  /// zum Abschnitt vor dem Fortsetzen und gelten nur als Ausgangsstand.
+  /// Fortgesetztes Training ohne gezählten Stand: Stände bis zum Fortsetzen
+  /// gehören zum Abschnitt davor und gelten nur als Ausgangsstand.
   DateTime? _countFrom;
   final ValueNotifier<double?> _energyKcal = ValueNotifier(null);
   Timer? _timer;
@@ -85,14 +85,27 @@ class WorkoutWatchEnergyRecorder {
     if (_ended) return;
     if (stored?.workoutId == workoutId) {
       _metrics = stored!.metrics;
+      // Gesicherter Beginn eines fortgesetzten Trainings ohne Stand.
+      _countFrom = _metrics.hasReading ? null : _metrics.sinceUtc;
       _publish();
-      _countFrom = null;
     } else {
-      _countFrom = _resumedEnergyKcal == null ? null : loadedAt;
       if (stored != null) await _clearQuietly();
+      if (workout.energy.method != null) await _startResumed(loadedAt);
     }
     _syncTimer();
     await poll();
+  }
+
+  /// Ein beendetes Training trägt schon Energie: Es zählt ab [resumedAt]
+  /// weiter, Uhrenergie ab ihrem Wert. Der Beginn wird sofort gesichert,
+  /// damit nach einem App-Neustart ein Stand der neuen Uhrsitzung vor dem
+  /// nächsten Laden nicht als Ausgangsstand verloren geht.
+  Future<void> _startResumed(DateTime resumedAt) async {
+    if (_ended) return;
+    _metrics = WatchMetrics.start(resumedAt, energyKcal: _resumedEnergyKcal);
+    _countFrom = resumedAt;
+    _dirty = true;
+    await _persist(force: true);
   }
 
   /// Fragt einmal ab; parallele Aufrufe teilen sich einen Lauf.
@@ -148,10 +161,14 @@ class WorkoutWatchEnergyRecorder {
     }
     if (_ended || reading == null || reading.sessionId != workoutId) return;
     final countFrom = _countFrom;
-    final next = countFrom != null && !reading.atUtc.isAfter(countFrom)
-        ? _metrics.baseline(reading)
-        // Krafttraining hat keine Pausen: Jeder Zuwachs zählt ganz.
-        : _metrics.count(reading, activeShare: (_, _) => 1);
+    final WatchMetrics next;
+    if (countFrom != null && !reading.atUtc.isAfter(countFrom)) {
+      next = _metrics.baseline(reading);
+    } else {
+      _countFrom = null;
+      // Krafttraining hat keine Pausen: Jeder Zuwachs zählt ganz.
+      next = _metrics.count(reading, activeShare: (_, _) => 1);
+    }
     if (next == _metrics) return;
     _metrics = next;
     _dirty = true;

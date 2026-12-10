@@ -197,6 +197,67 @@ void main() {
       expect(await recorder.energyForFinish(), 240);
       expect(recorder.energyKcal.value, 240);
     });
+
+    test('nach einem App-Neustart zählt ein fortgesetztes Training den ersten '
+        'Stand der neuen Uhrsitzung ganz', () async {
+      harness.now = at(3600);
+      await harness.repository.finishWorkout(
+        workout.workoutId,
+        watchEnergyKcal: 200,
+      );
+      harness.now = at(4000);
+      final resumed = await harness.repository.resumeWorkout(workout.workoutId);
+      await recorderFor(resumed).load();
+
+      // iOS beendet die App im Hintergrund, bevor ein Stand ankommt; die Uhr
+      // misst in ihrer neuen Sitzung weiter.
+      platform.watchMetrics = WatchMetricsReading(
+        sessionId: workout.workoutId,
+        atUtc: at(4100),
+        activeEnergyKcal: 30,
+      );
+      harness.now = at(4500);
+      final restarted = recorderFor(resumed);
+      await restarted.load();
+      expect(restarted.energyKcal.value, 230);
+
+      watchReports(4800, 50);
+      expect(await restarted.energyForFinish(), 250);
+    });
+
+    test('ein fortgesetztes Training mit eingetragener Energie zeigt nur den '
+        'Zuwachs der Uhr', () async {
+      watchReports(3590, 200);
+      harness.now = at(3600);
+      final finished = await harness.repository.finishWorkout(
+        workout.workoutId,
+        watchEnergyKcal: 200,
+      );
+      await harness.repository.saveWorkout(
+        finished.copyWith(
+          energy: const UnitEnergyValue(
+            energyKcal: 300,
+            method: UnitEnergyMethod.manual,
+          ),
+        ),
+      );
+      harness.now = at(4000);
+      final resumed = await harness.repository.resumeWorkout(workout.workoutId);
+      final recorder = recorderFor(resumed);
+      await recorder.load();
+      expect(recorder.energyKcal.value, isNull);
+
+      watchReports(4800, 240);
+      await recorder.poll();
+      expect(recorder.energyKcal.value, 40);
+
+      final saved = await harness.repository.finishWorkout(
+        workout.workoutId,
+        watchEnergyKcal: await recorder.energyForFinish(),
+      );
+      expect(saved.energy.energyKcal, 300);
+      expect(saved.energy.method, UnitEnergyMethod.manual);
+    });
   });
 
   group('finishWorkout', () {

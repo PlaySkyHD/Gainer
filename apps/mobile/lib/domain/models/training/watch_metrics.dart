@@ -65,7 +65,8 @@ class WatchMetrics {
   final double? lastEnergySum;
   final double? lastDistanceSum;
 
-  bool get _hasReading => lastEnergySum != null || lastDistanceSum != null;
+  /// Ob schon ein Stand der Uhr gezählt oder als Ausgangsstand übernommen ist.
+  bool get hasReading => lastEnergySum != null || lastDistanceSum != null;
 
   /// Energie auf ganze kcal für das Speichern; null ohne Uhrenergie.
   double? get roundedEnergyKcal => energyKcal?.roundToDouble();
@@ -84,7 +85,7 @@ class WatchMetrics {
     WatchMetricsReading reading, {
     required WatchActiveShare activeShare,
   }) {
-    if (_hasReading && !reading.atUtc.isAfter(sinceUtc)) return this;
+    if (hasReading && !reading.atUtc.isAfter(sinceUtc)) return this;
     final share = activeShare(sinceUtc, reading.atUtc).clamp(0.0, 1.0);
     return WatchMetrics(
       sinceUtc: reading.atUtc.isAfter(sinceUtc) ? reading.atUtc : sinceUtc,
@@ -107,12 +108,13 @@ class WatchMetrics {
 
   /// Übernimmt [reading] nur als Ausgangsstand, ohne ihn zu zählen: Er
   /// gehört zu einem früheren Abschnitt, etwa vor dem Fortsetzen eines
-  /// beendeten Trainings. Der nächste Stand zählt seinen Zuwachs dazu. Ein
-  /// Stand, der nicht neuer als der vorige ist, ändert nichts.
+  /// beendeten Trainings. Der nächste Stand zählt seinen Zuwachs dazu; ein
+  /// neuerer früherer Stand ersetzt ihn. Ein Stand, der nicht neuer als der
+  /// vorige ist, ändert nichts.
   WatchMetrics baseline(WatchMetricsReading reading) {
-    if (_hasReading && !reading.atUtc.isAfter(sinceUtc)) return this;
+    if (hasReading && !reading.atUtc.isAfter(sinceUtc)) return this;
     return WatchMetrics(
-      sinceUtc: reading.atUtc.isAfter(sinceUtc) ? reading.atUtc : sinceUtc,
+      sinceUtc: reading.atUtc,
       energyKcal: energyKcal,
       distanceMeters: distanceMeters,
       lastEnergySum: reading.activeEnergyKcal ?? lastEnergySum,
