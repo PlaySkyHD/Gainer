@@ -49,7 +49,9 @@ class RunWithRetroSerialTests(unittest.TestCase):
             "zusätzlich zum Originalauftrag in jeden Auftrag an einen Unteragenten",
             "Beschränkung auf das eine Issue, Rückgabe der Folge-Issues und gegebenenfalls das Paket",
             "](../refinement-readiness.md#paketprüfung-gemeinsam-refineter-issues)",
-            "speichert danach Bereitschaft und Übergabemodus im jeweiligen Issue",
+            "Danach speichert er Bereitschaft und Übergabemodus im jeweiligen Issue",
+            "Body vorher neu lesen, Fremdänderungen einarbeiten statt überschreiben, danach zurücklesen",
+            "Erst dann bestätigt er `ready` und Todo",
             "`ready` und Todo",
         ):
             with self.subTest(needle=needle):
