@@ -2,7 +2,7 @@
 
 ### Requirement: Energie der Uhr im Krafttraining
 
-Liefert die Uhr in einem aktiven Krafttraining Energie, MUST die App sie nach der Zählregel aus `cardio` zählen, unabhängig von „Puls im Krafttraining aufzeichnen“. Der Kopf MUST dann „♥ N bpm · M kcal“ zeigen, ohne verbundene Uhr nur „M kcal“; mit Gurt oder ohne Pulsquelle bleibt er unverändert. Beim Beenden MUST das Training `energyMethod = watch` mit der gezählten Energie auf ganze kcal tragen, außer bei `manual`.
+Liefert die Uhr in einem aktiven Krafttraining Energie, MUST die App sie nach der Zählregel aus `cardio` zählen, unabhängig von „Puls im Krafttraining aufzeichnen“. Der Kopf MUST dann „♥ N bpm · M kcal“ zeigen, ohne verbundene Uhr nur „M kcal“; mit Gurt oder ohne Pulsquelle bleibt er unverändert. Beim Beenden MUST das Training `energyMethod = watch` mit der gezählten Energie auf ganze kcal tragen, außer bei `manual` und in den Fällen von „Uhrenergie im fortgesetzten Training“.
 
 #### Scenario: Kopf mit Uhr
 - **GIVEN** ein aktives Training mit der Uhr als Quelle, Puls 118 und gezählten 164 kcal

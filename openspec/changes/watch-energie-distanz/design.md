@@ -41,7 +41,7 @@ Cardio: Feld `watchMetrics` im `CardioDraft`-JSON, gesichert mit dem bestehenden
 
 ### Speichern
 
-Cardio `_finishNow` liest wie bisher einmal frisch und setzt bei Uhrenergie `UnitEnergyValue(energyKcal: gerundet, method: watch)`; `_withEnergy` behält gemessene Werte. Die Distanz kommt aus `_measuredDistanceKm`, einer Rangfolge gemessener Quellen, die heute nur die Uhr enthält; #823 setzt die aufgezeichnete Strecke davor (Kommentar im Issue). Eine auf den Meter gerundete Distanz von 0 gilt als nicht geliefert. Krafttraining: `finishWorkout(watchEnergy:)` übernimmt die Uhrenergie, außer die Methode ist `manual`.
+Cardio `_finishNow` liest wie bisher einmal frisch und setzt bei Uhrenergie `UnitEnergyValue(energyKcal: gerundet, method: watch)`; `_withEnergy` behält gemessene Werte. Die Distanz kommt aus `_measuredDistanceKm`, einer Rangfolge gemessener Quellen, die heute nur die Uhr enthält; #823 setzt die aufgezeichnete Strecke davor (Kommentar im Issue). Eine auf den Meter gerundete Distanz von 0 gilt als nicht geliefert. Krafttraining: `finishWorkout(watchEnergy:)` übernimmt die Uhrenergie, außer die Methode ist `manual`. Nach dem Fortsetzen eines Trainings, dessen Energie nicht von der Uhr stammte, liefert der Recorder keine (`keepEnergy`, siehe Zwischenstand).
 
 ### Oberfläche
 
