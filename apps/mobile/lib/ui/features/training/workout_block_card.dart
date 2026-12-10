@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/training/training_suggestion.dart';
 import '../../../domain/models/training/warmup.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
@@ -113,9 +114,12 @@ class WorkoutBlockCard extends StatelessWidget {
     final labels = setLabels(block.sets);
     final previous =
         viewModel.previousValues[block.workoutExerciseId] ?? const [];
+    final placeholders =
+        viewModel.placeholderValues[block.workoutExerciseId] ?? const [];
     final stammnotiz = viewModel.exerciseNoteFor(block);
     final notes = block.notes;
     final warmupHint = viewModel.warmupHintFor(block, previous);
+    final suggestion = viewModel.suggestionHintOf(block);
     final heartRate = viewModel.heartRateAnalysis?.forExercise(
       block.workoutExerciseId,
     );
@@ -140,6 +144,7 @@ class WorkoutBlockCard extends StatelessWidget {
             style: GainerTypography.label.copyWith(color: colors.secondaryText),
           ),
         ),
+      if (suggestion != null) _SuggestionHintRow(hint: suggestion),
       if (warmupHint != null)
         _WarmupHintRow(
           targets: warmupHint,
@@ -154,7 +159,10 @@ class WorkoutBlockCard extends StatelessWidget {
           showRir: viewModel.showRir,
         ),
       for (var index = 0; index < block.sets.length; index++)
-        _buildSetRow(context, index, labels, previous),
+        _buildSetRow(context, index, labels, (
+          previous: previous,
+          placeholders: placeholders,
+        )),
       _BlockActions(
         blockId: block.workoutExerciseId,
         onAddSet: () => viewModel.addSet(block.workoutExerciseId),
@@ -219,13 +227,20 @@ class WorkoutBlockCard extends StatelessWidget {
     );
   }
 
+  /// [values]: Vorwerte vom letzten Mal (Fußzeile „zuletzt …“) und die
+  /// angezeigten Platzhalter (Vorschlag oder Vorwert) je Satz.
   Widget _buildSetRow(
     BuildContext context,
     int index,
     List<String> labels,
-    List<LoggedSet?> previous,
+    ({List<LoggedSet?> previous, List<LoggedSet?> placeholders}) values,
   ) {
-    final before = index < previous.length ? previous[index] : null;
+    final before = index < values.previous.length
+        ? values.previous[index]
+        : null;
+    final shown = index < values.placeholders.length
+        ? values.placeholders[index]
+        : null;
     final set = block.sets[index];
     final blockId = block.workoutExerciseId;
     // Ein getippter Satz zeigt Haken und Tönung erst mit dem Abschluss der
@@ -247,6 +262,7 @@ class WorkoutBlockCard extends StatelessWidget {
       repetitionsFocus: fieldFocus.node(set.setId, SetField.repetitions),
       rirFocus: fieldFocus.node(set.setId, SetField.rir),
       previous: before,
+      placeholder: shown,
       // Getippt: Ein dadurch vollständiger Satz gilt erst mit dem
       // Verlassen des Feldes als erfasst.
       onWeightChanged: (kg) =>
@@ -261,10 +277,10 @@ class WorkoutBlockCard extends StatelessWidget {
           viewModel.setRir(blockId, set.setId, rir, typing: true),
       onInputSettled: () => viewModel.settleSet(set.setId),
       recorded: recorded,
-      onLabelTap: _canApplyPrevious(set, before)
+      onLabelTap: _canApplyPrevious(set, shown)
           ? () => _applyPrevious(context, set.setId)
           : null,
-      onReopen: recorded && _canReopen(set, before, block.exerciseTypeSnapshot)
+      onReopen: recorded && _canReopen(set, shown, block.exerciseTypeSnapshot)
           ? () => _reopen(context, set.setId)
           : null,
       onNotesTap: () => _editSetNotes(context, set),
@@ -288,8 +304,8 @@ class WorkoutBlockCard extends StatelessWidget {
     );
   }
 
-  /// Nur wenn ein Vorwert ein leeres Feld füllen würde, ist das Satzlabel
-  /// tippbar.
+  /// Nur wenn der angezeigte Platzhalter (Vorschlag oder Vorwert) ein leeres
+  /// Feld füllen würde, ist das Satzlabel tippbar.
   static bool _canApplyPrevious(LoggedSet set, LoggedSet? previous) {
     if (previous == null) return false;
     return (set.weightKg == null && previous.weightKg != null) ||
@@ -297,7 +313,7 @@ class WorkoutBlockCard extends StatelessWidget {
   }
 
   /// Ein erfasster Satz öffnet sich per Haken wieder, solange genau die
-  /// Vorwerte drinstehen, verglichen auf den gespeicherten kg-Werten, und
+  /// angezeigten Platzhalter (Vorschlag oder Vorwert) drinstehen, verglichen auf den gespeicherten kg-Werten, und
   /// weder RIR noch Notiz gesetzt sind. Eigene Werte bleiben so geschützt.
   static bool _canReopen(
     LoggedSet set,
@@ -330,7 +346,7 @@ class WorkoutBlockCard extends StatelessWidget {
       final index = current.sets.indexWhere((set) => set.setId == setId);
       if (index < 0) return null;
       final previous =
-          viewModel.previousValues[current.workoutExerciseId] ?? const [];
+          viewModel.placeholderValues[current.workoutExerciseId] ?? const [];
       return (
         set: current.sets[index],
         previous: index < previous.length ? previous[index] : null,
@@ -900,6 +916,54 @@ class _BlockActions extends StatelessWidget {
 /// 1,5-fach wie die Satzzeilen und wird gekürzt: zuerst die wiederholte
 /// Einheit („Aufwärmen 47,5 · 75 kg“), dann das Wort („47,5 · 75 kg“), erst
 /// danach mit Auslassungszeichen. VoiceOver hört immer den ganzen Hinweis.
+/// Hinweiszeile zum Vorschlag der Trainingsanalyse (#897): „Vorschlag:
+/// 92,5 kg × 6“ fett, dahinter „ · “ und die Begründung; ohne Wert nur die
+/// Begründung. Gestaltet wie der Aufwärmhinweis, aber nicht tippbar. Bricht
+/// bei großer Schrift um und wird nie gekürzt; VoiceOver liest sie als ein
+/// Element.
+class _SuggestionHintRow extends StatelessWidget {
+  const _SuggestionHintRow({required this.hint});
+
+  final SuggestionHint hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    final style = GainerTypography.meta.copyWith(
+      color: colors.secondaryText,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final value = hint.value;
+    return Semantics(
+      key: const ValueKey('suggestion-hint'),
+      container: true,
+      label: hint.semanticsLabel,
+      excludeSemantics: true,
+      // Wächst wie die Satzzeilen höchstens 1,5-fach, bricht aber um.
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
+        child: Text.rich(
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: 1.5),
+          TextSpan(
+            style: style,
+            children: [
+              if (value != null) ...[
+                TextSpan(
+                  text: value,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const TextSpan(text: ' · '),
+              ],
+              TextSpan(text: hint.reason),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _WarmupHintRow extends StatelessWidget {
   const _WarmupHintRow({
     required this.targets,

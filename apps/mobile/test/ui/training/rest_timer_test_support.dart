@@ -87,6 +87,9 @@ class FakeTrainingRestSettings implements TrainingRestSettingsSource {
   StoredTrainingRestSettings current = StoredTrainingRestSettings.unsaved;
   final _changes = StreamController<StoredTrainingRestSettings>.broadcast();
   final saves = <({int? warmup, int? normal})>[];
+
+  /// Gespeicherte Trainingsvorgaben (Schalter), getrennt von [saves].
+  final switchSaves = <({bool? suggestions, bool? hint})>[];
   Object? failNext;
 
   @override
@@ -102,8 +105,17 @@ class FakeTrainingRestSettings implements TrainingRestSettingsSource {
   Future<StoredTrainingRestSettings> save({
     int? warmupRestSeconds,
     int? normalRestSeconds,
+    bool? suggestionsAsPreviousValues,
+    bool? showSuggestionHint,
   }) async {
-    saves.add((warmup: warmupRestSeconds, normal: normalRestSeconds));
+    if (suggestionsAsPreviousValues != null || showSuggestionHint != null) {
+      switchSaves.add((
+        suggestions: suggestionsAsPreviousValues,
+        hint: showSuggestionHint,
+      ));
+    } else {
+      saves.add((warmup: warmupRestSeconds, normal: normalRestSeconds));
+    }
     final error = failNext;
     if (error != null) {
       failNext = null;
@@ -114,6 +126,8 @@ class FakeTrainingRestSettings implements TrainingRestSettingsSource {
         settings: current.settings.copyWith(
           warmupRestSeconds: warmupRestSeconds,
           normalRestSeconds: normalRestSeconds,
+          suggestionsAsPreviousValues: suggestionsAsPreviousValues,
+          showSuggestionHint: showSuggestionHint,
         ),
         pending: true,
         saved: true,
@@ -272,6 +286,7 @@ ActiveWorkoutController activeWorkoutWithTimers(
   RestTimerFixture fixture,
 ) => ActiveWorkoutController(
   harness.repository,
+  restSettings: fixture.restSettings,
   restTimerFactory: (workoutId) => RestTimerController(
     workoutId: workoutId,
     store: fixture.store,

@@ -170,6 +170,7 @@ class TrainingRecommendation {
     this.weightStepKg,
     this.sessionsSinceBest = 0,
     this.weightChangePercent,
+    this.sleepMinutes,
     this.alternatives = const [],
   });
 
@@ -183,6 +184,10 @@ class TrainingRecommendation {
 
   /// Änderung des Gewichts beim Deload in Prozent (auf zwei Stellen gerundet).
   final double? weightChangePercent;
+
+  /// Schlafdauer der letzten Nacht, wenn die Schlafbremse aus „Gewicht
+  /// erhöhen“ „Gewicht halten“ gemacht hat; sonst `null`.
+  final int? sleepMinutes;
 
   /// Bei „Reiz wechseln“ bis zu drei Alternativen nach Muskelüberschneidung
   /// ([rankExerciseAlternatives]); sonst oder ohne Katalogeintrag leer.
@@ -198,8 +203,26 @@ class TrainingRecommendation {
         weightStepKg: weightStepKg,
         sessionsSinceBest: sessionsSinceBest,
         weightChangePercent: weightChangePercent,
+        sleepMinutes: sleepMinutes,
         alternatives: value,
       );
+
+  /// „Gewicht halten“ mit dem letzten Topsatz [last] nach einer kurzen Nacht.
+  TrainingRecommendation _keptAfterShortSleep(
+    AnalysisSession last,
+    int minutes,
+  ) => TrainingRecommendation(
+    kind: RecommendationKind.keepWeight,
+    suggestedWeightKg: last.topLoggedWeightKg,
+    suggestedRepetitions: last.topSetMinRepetitions,
+    repetitionRangeLow: repetitionRangeLow,
+    repetitionRangeHigh: repetitionRangeHigh,
+    weightStepKg: weightStepKg,
+    sessionsSinceBest: sessionsSinceBest,
+    weightChangePercent: weightChangePercent,
+    sleepMinutes: minutes,
+    alternatives: alternatives,
+  );
 
   /// Begründung auf Deutsch, gleich formuliert wie auf dem Server.
   /// [formatWeight] formatiert Gewichte, Standard „92,5 kg“.
@@ -220,6 +243,9 @@ class TrainingRecommendation {
             ? 'Im Bereich $range: auf $reps Wdh. je Satz steigern.'
             : 'Im Bereich $range: $weight halten und auf $reps Wdh. je Satz '
                   'steigern.',
+      RecommendationKind.keepWeight when sleepMinutes != null =>
+        'Gewicht halten: letzte Nacht ${formatSleepDuration(sleepMinutes!)} '
+            'Schlaf (6 h oder weniger).',
       RecommendationKind.keepWeight =>
         'Unter $repetitionRangeLow Wdh. im Bereich $range: '
             '${weight ?? 'Belastung'} halten, bis alle Sätze $reps Wdh. '
@@ -359,6 +385,23 @@ class TrainingAnalysisOverall {
 /// (`get_training_analysis`). Prozentwerte werden vor jedem Vergleich mit
 /// einer Schwelle auf zwei Stellen gerundet, damit `double` und `decimal`
 /// gleich entscheiden.
+/// Version der Regeln der Trainingsanalyse; der Server meldet dieselbe.
+/// v2: Deload auf die Stufe abgerundet und Schlafbremse; v1 war das
+/// unversionierte Verhalten.
+const trainingAnalysisAlgorithmVersion = 'training-analysis-v2';
+
+/// Höchstens so viele Minuten Schlaf im Check-in des Analysetags bremsen eine
+/// Gewichtssteigerung (konservative Gainer-Heuristik).
+const shortNightSleepMinutes = 360;
+
+/// „5 h 40 min“, volle Stunden „6 h“, unter einer Stunde „45 min“.
+String formatSleepDuration(int minutes) {
+  final hours = minutes ~/ 60;
+  final rest = minutes % 60;
+  if (hours == 0) return '$rest min';
+  return rest == 0 ? '$hours h' : '$hours h $rest min';
+}
+
 class TrainingAnalysis {
   const TrainingAnalysis({
     required this.period,
@@ -373,6 +416,9 @@ class TrainingAnalysis {
   final LocalDay today;
   final List<ExerciseAnalysis> exercises;
   final TrainingAnalysisOverall overall;
+
+  /// Version der Regeln ([trainingAnalysisAlgorithmVersion]).
+  String get algorithmVersion => trainingAnalysisAlgorithmVersion;
 
   bool get isEmpty => exercises.isEmpty;
 
@@ -431,29 +477,68 @@ class TrainingAnalysis {
         analyses,
         overall,
         index ?? ExerciseCatalogIndex.of(catalog),
-        start,
-        today,
+        (start: start, today: today),
+        _sleepOn(checkIns, today),
       ),
       overall: overall,
     );
   }
 
-  /// Ergänzt Gründe und bei „Reiz wechseln“ Alternativen aus dem Katalog.
+  /// Schlaf aus dem Check-in von [today]; ohne Check-in oder Wert `null`.
+  static int? _sleepOn(List<DailyCheckIn> checkIns, LocalDay today) {
+    final iso = today.toIso();
+    for (final checkIn in checkIns) {
+      if (checkIn.localDate == iso) return checkIn.sleepMinutes;
+    }
+    return null;
+  }
+
+  /// Ergänzt Gründe, bei „Reiz wechseln“ Alternativen aus dem Katalog und
+  /// wendet die Schlafbremse an.
   static List<ExerciseAnalysis> _link(
     List<ExerciseAnalysis> analyses,
     TrainingAnalysisOverall overall,
     ExerciseCatalogIndex catalog,
-    LocalDay start,
-    LocalDay today,
+    ({LocalDay start, LocalDay today}) period,
+    int? sleepMinutes,
   ) {
-    final halves = AnalysisHalves.of(analyses, catalog.muscles, start, today);
+    final halves = AnalysisHalves.of(
+      analyses,
+      catalog.muscles,
+      period.start,
+      period.today,
+    );
     return [
       for (final item in analyses)
         item._linked(
           analysisCausesOf(item, analyses, overall, catalog.muscles, halves),
-          _withAlternatives(item, catalog.find(item.exerciseId), catalog),
+          _withSleepBrake(
+            item,
+            _withAlternatives(item, catalog.find(item.exerciseId), catalog),
+            sleepMinutes,
+          ),
         ),
     ];
+  }
+
+  /// Schlafbremse: Nach höchstens [shortNightSleepMinutes] Minuten Schlaf
+  /// wird aus „Gewicht erhöhen“ „Gewicht halten“ mit Gewicht und
+  /// Wiederholungen des letzten Topsatzes. Ohne Schlafwert keine Bremse:
+  /// fehlend ist nicht 0.
+  static TrainingRecommendation _withSleepBrake(
+    ExerciseAnalysis item,
+    TrainingRecommendation recommendation,
+    int? sleepMinutes,
+  ) {
+    if (sleepMinutes == null ||
+        sleepMinutes > shortNightSleepMinutes ||
+        recommendation.kind != RecommendationKind.increaseWeight) {
+      return recommendation;
+    }
+    return recommendation._keptAfterShortSleep(
+      item.sessions.last,
+      sleepMinutes,
+    );
   }
 
   static TrainingRecommendation _withAlternatives(
@@ -933,12 +1018,11 @@ TrainingRecommendation _doubleProgression(
   );
 }
 
-/// 90 % des eingetragenen Gewichts auf die nächste Stufe gerundet (Hälfte
-/// aufwärts); `null` ohne positives Ergebnis.
+/// 90 % des eingetragenen Gewichts auf ein Vielfaches der Stufe abgerundet
+/// (in ganzen Cent); `null` ohne positives Ergebnis.
 double? _deloadWeight(double? logged, int stepCents) {
   if (logged == null) return null;
-  final target =
-      (_cents(logged) * 9 * 2 + 10 * stepCents) ~/ (20 * stepCents) * stepCents;
+  final target = _cents(logged) * 9 ~/ (10 * stepCents) * stepCents;
   return target > 0 ? target / 100 : null;
 }
 

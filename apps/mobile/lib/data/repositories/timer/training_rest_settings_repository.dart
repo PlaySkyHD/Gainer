@@ -85,7 +85,8 @@ class TrainingRestSettingsRepository implements TrainingRestSettingsSource {
         .distinct();
   }
 
-  /// Speichert [warmupRestSeconds] und/oder [normalRestSeconds]. Nur Werte,
+  /// Speichert [warmupRestSeconds], [normalRestSeconds] und die Schalter
+  /// [suggestionsAsPreviousValues] und [showSuggestionHint]. Nur Werte,
   /// die sich vom aktuellen Stand (ohne Stand: von den Standardwerten)
   /// unterscheiden, gehen in den Body; ohne Unterschied entsteht keine
   /// Mutation und der aktuelle Stand kommt zurück. Werte außerhalb 5 s bis
@@ -94,6 +95,8 @@ class TrainingRestSettingsRepository implements TrainingRestSettingsSource {
   Future<StoredTrainingRestSettings> save({
     int? warmupRestSeconds,
     int? normalRestSeconds,
+    bool? suggestionsAsPreviousValues,
+    bool? showSuggestionHint,
   }) {
     for (final (name, value) in [
       ('warmupRestSeconds', warmupRestSeconds),
@@ -108,6 +111,8 @@ class TrainingRestSettingsRepository implements TrainingRestSettingsSource {
         (current) => current.copyWith(
           warmupRestSeconds: warmupRestSeconds,
           normalRestSeconds: normalRestSeconds,
+          suggestionsAsPreviousValues: suggestionsAsPreviousValues,
+          showSuggestionHint: showSuggestionHint,
         ),
       ),
     );

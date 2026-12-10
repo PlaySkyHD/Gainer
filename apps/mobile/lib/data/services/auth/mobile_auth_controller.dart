@@ -1040,6 +1040,7 @@ class MobileAuthController extends ChangeNotifier
     )..openSettings = nativeFeatures.openSettings;
     final activeWorkout = ActiveWorkoutController(
       training,
+      restSettings: restSettings,
       restTimerFactory: (workoutId) => RestTimerController(
         workoutId: workoutId,
         store: restTimerStore,

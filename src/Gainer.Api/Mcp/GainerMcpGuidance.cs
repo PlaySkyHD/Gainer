@@ -17,7 +17,8 @@ public static class GainerMcpGuidance
         sending a single cardio session to Strava, training plans, the training rhythm, the rest timer presets, finished
         workouts (including their block "Dehnen & Mobilität" and the ticks of their cardio blocks) and own exercises.
         Without them, point the user to the Gainer app. Rest presets are the durations the timer starts with, not
-        measured rests. Cardio sessions have no tool to log or change them (cardio blocks of a training plan do, through
+        measured rests; the switches next to them (suggestions as placeholders, suggestion hint) are app settings for
+        the running workout, not training data. Cardio sessions have no tool to log or change them (cardio blocks of a training plan do, through
         save_training_plan, and are ticked off with log_workout or update_workout): they are recorded in the app or imported from Apple Health (watch workouts, source healthKit), and Apple Health also supplies daily steps, active energy and body weight (a check-in with only the weight on days
         without one), which reach Gainer when the app opens.
         - Write only when the user asks for it, and say first what you will log (food, amount, meal, day; workout,

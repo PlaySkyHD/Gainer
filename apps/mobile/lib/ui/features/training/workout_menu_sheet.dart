@@ -178,6 +178,26 @@ class _WorkoutMenuSheet extends StatelessWidget {
           onTap: () => choose(WorkoutMenuAction.warmupHint),
         ),
         GainerListRow(
+          key: const ValueKey('workout-menu-suggestions'),
+          title: 'Vorschläge als Vorwerte',
+          subtitle:
+              'Aus: Werte vom letzten Mal; Vorschläge nur in der '
+              'Trainingsanalyse',
+          trailing: GainerSwitch(
+            value: viewModel.suggestionsAsPreviousValues,
+            onChanged: viewModel.setSuggestionsAsPreviousValues,
+          ),
+        ),
+        if (viewModel.suggestionsAsPreviousValues)
+          GainerListRow(
+            key: const ValueKey('workout-menu-suggestion-hint'),
+            title: 'Vorschlag-Hinweis anzeigen',
+            trailing: GainerSwitch(
+              value: viewModel.showSuggestionHint,
+              onChanged: viewModel.setShowSuggestionHint,
+            ),
+          ),
+        GainerListRow(
           key: const ValueKey('workout-menu-lock-screen'),
           title: 'Details in Live-Aktivität',
           trailing: GainerSwitch(

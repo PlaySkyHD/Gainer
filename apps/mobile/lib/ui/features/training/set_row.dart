@@ -169,6 +169,7 @@ class SetRow extends StatelessWidget {
     required this.menuSections,
     this.onReopen,
     this.previous,
+    this.placeholder,
     this.recorded = false,
     this.current = false,
     this.checkGroup,
@@ -188,6 +189,11 @@ class SetRow extends StatelessWidget {
   /// Vorwert an derselben Position; zeigt sich nur in leeren Feldern, dezent
   /// und als „Vorschlag“ gekennzeichnet.
   final LoggedSet? previous;
+
+  /// Angezeigte Platzhalter der leeren Felder: der Vorschlag der
+  /// Trainingsanalyse oder ohne ihn [previous]. Die Fußzeile „zuletzt …“
+  /// zeigt weiter [previous].
+  final LoggedSet? placeholder;
   final FocusNode weightFocus;
   final FocusNode repetitionsFocus;
   final FocusNode rirFocus;
@@ -231,10 +237,11 @@ class SetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final set = loggedSet;
     final colors = GainerDesign.colorsOf(context);
-    final weightPlaceholder = previous?.weightKg == null
+    final shown = placeholder ?? previous;
+    final weightPlaceholder = shown?.weightKg == null
         ? null
-        : formatWeight(previous!.weightKg!, unit);
-    final repetitionsPlaceholder = previous?.repetitions?.toString();
+        : formatWeight(shown!.weightKg!, unit);
+    final repetitionsPlaceholder = shown?.repetitions?.toString();
     final notes = set.notes?.trim() ?? '';
     final draft = current && !recorded;
     // Offene Zeilen mit Vorwert halten den Platz der Beschriftung

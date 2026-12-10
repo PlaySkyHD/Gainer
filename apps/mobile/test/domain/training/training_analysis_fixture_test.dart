@@ -70,6 +70,12 @@ void main() {
     expect(set.toJson()['rir'], 0.25);
   });
 
+  test('Schlafdauer in Stunden und Minuten', () {
+    expect(formatSleepDuration(340), '5 h 40 min');
+    expect(formatSleepDuration(360), '6 h');
+    expect(formatSleepDuration(45), '45 min');
+  });
+
   test('Vorzeichen mit typografischem Minus', () {
     expect(formatSigned(-9.26, suffix: ' %'), '−9,26 %');
     expect(formatSigned(3), '+3');

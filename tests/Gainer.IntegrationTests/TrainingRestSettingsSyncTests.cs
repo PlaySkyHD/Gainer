@@ -101,6 +101,49 @@ public sealed class TrainingRestSettingsSyncTests
     }
 
     [TestMethod]
+    public async Task TrainingPresetsDefaultOnAndOnlyNamedValuesChange()
+    {
+        (string connectionString, Guid user, Guid other) = await CreateDatabaseAsync();
+        Guid phone = Guid.NewGuid();
+        Guid otherPhone = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, phone);
+        await RegisterAsync(connectionString, other, otherPhone);
+        Guid id = TrainingRestSettingsIdentity.For(user);
+
+        // Created by a preset alone, as an older app does: both switches are on.
+        TrainingRestSettingsSnapshot created = await Apply(connectionString, user, phone, 1, Save(id, 0, new { warmupRestSeconds = 90 }));
+        Assert.IsTrue(created.SuggestionsAsPreviousValues);
+        Assert.IsTrue(created.ShowSuggestionHint);
+
+        TrainingRestSettingsSnapshot switched = await Apply(connectionString, user, phone, 2,
+            Save(id, 1, new { suggestionsAsPreviousValues = false }));
+        Assert.IsFalse(switched.SuggestionsAsPreviousValues);
+        Assert.IsTrue(switched.ShowSuggestionHint);
+        Assert.AreEqual(90, switched.WarmupRestSeconds);
+
+        // Writing only the rest presets (an app with protocol 12 to 15) leaves the switches as they are.
+        TrainingRestSettingsSnapshot restOnly = await Apply(connectionString, user, phone, 3, Save(id, 2, new { normalRestSeconds = 240 }));
+        Assert.AreEqual(240, restOnly.NormalRestSeconds);
+        Assert.IsFalse(restOnly.SuggestionsAsPreviousValues);
+
+        // A first save with a switch off stores false, not the column default; the other account is untouched.
+        Guid otherId = TrainingRestSettingsIdentity.For(other);
+        _ = await Apply(connectionString, other, otherPhone, 1, Save(otherId, 0, new { showSuggestionHint = false }));
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user);
+        TrainingRestSettings stored = await context.TrainingRestSettings.SingleAsync(TestContext.CancellationToken);
+        Assert.IsFalse(stored.SuggestionsAsPreviousValues);
+        Assert.IsTrue(stored.ShowSuggestionHint);
+        SyncChangeFeedPage feed = await new SyncChangeFeed(context).GetAsync(0, 50, SyncProtocol.CurrentVersion, TestContext.CancellationToken);
+        JsonElement snapshot = feed.Batches.SelectMany(batch => batch.Changes).Last().Snapshot!.Value;
+        Assert.IsFalse(snapshot.GetProperty("suggestionsAsPreviousValues").GetBoolean());
+        Assert.IsTrue(snapshot.GetProperty("showSuggestionHint").GetBoolean());
+        await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
+        TrainingRestSettings otherStored = await otherContext.TrainingRestSettings.SingleAsync(TestContext.CancellationToken);
+        Assert.IsFalse(otherStored.ShowSuggestionHint);
+        Assert.IsTrue(otherStored.SuggestionsAsPreviousValues);
+    }
+
+    [TestMethod]
     public async Task BoundaryValuesAreAccepted()
     {
         (string connectionString, Guid user, _) = await CreateDatabaseAsync();
@@ -123,6 +166,8 @@ public sealed class TrainingRestSettingsSyncTests
         [new { trainingRestSettingsId = id, baseVersion = 0, normalRestSeconds = "90" }],
         [new { trainingRestSettingsId = id, baseVersion = 0, normalRestSeconds = 90.5m }],
         [new { trainingRestSettingsId = id, baseVersion = 0, warmupRestSeconds = 90, dropRestSeconds = 60 }],
+        [new { trainingRestSettingsId = id, baseVersion = 0, suggestionsAsPreviousValues = "false" }],
+        [new { trainingRestSettingsId = id, baseVersion = 0, showSuggestionHint = (bool?)null }],
         [new { trainingRestSettingsId = id, baseVersion = 0 }],
         [new { trainingRestSettingsId = id, warmupRestSeconds = 90 }],
         [new { baseVersion = 0, warmupRestSeconds = 90 }],

@@ -39,11 +39,27 @@ void main() {
     expect(settings.toJson(), {
       'warmupRestSeconds': 90,
       'normalRestSeconds': 240,
+      'suggestionsAsPreviousValues': true,
+      'showSuggestionHint': true,
     });
     expect(TrainingRestSettings.fromJson(settings.toJson()), settings);
     expect(
       TrainingRestSettings.fromJson({'warmupRestSeconds': 90.0}),
       const TrainingRestSettings(warmupRestSeconds: 90),
+    );
+  });
+
+  test('Trainingsvorgaben: standardmäßig an, aus JSON gelesen', () {
+    expect(TrainingRestSettings.defaults.suggestionsAsPreviousValues, isTrue);
+    expect(TrainingRestSettings.defaults.showSuggestionHint, isTrue);
+    const off = TrainingRestSettings(showSuggestionHint: false);
+    expect(TrainingRestSettings.fromJson(off.toJson()), off);
+    expect(off.differingFrom(TrainingRestSettings.defaults), {
+      TrainingRestSettingsField.showSuggestionHint,
+    });
+    expect(
+      () => TrainingRestSettings.fromJson({'showSuggestionHint': 'false'}),
+      throwsFormatException,
     );
   });
 

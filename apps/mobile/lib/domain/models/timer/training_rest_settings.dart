@@ -10,22 +10,40 @@ const defaultWarmupRestSeconds = 120;
 /// Standardvorgabe für normale Pausen in Sekunden.
 const defaultNormalRestSeconds = 180;
 
-/// Felder der synchronisierten Pausenvorgaben (Server: `TrainingRestSettings`).
-enum TrainingRestSettingsField { warmupRestSeconds, normalRestSeconds }
+/// Felder der synchronisierten Pausen- und Trainingsvorgaben (Server:
+/// `TrainingRestSettings`). Die Pausen sind Sekunden (`int`), die beiden
+/// Trainingsvorgaben Schalter (`bool`).
+enum TrainingRestSettingsField {
+  warmupRestSeconds,
+  normalRestSeconds,
+  suggestionsAsPreviousValues,
+  showSuggestionHint;
 
-/// Zwei globale Pausenvorgaben des Kontos. Sie sind Vorgaben für den Timer,
-/// keine Messung absolvierter Pausen. Ohne gespeicherten Stand gelten
-/// [TrainingRestSettings.defaults].
+  /// Schalter statt Sekunden.
+  bool get isSwitch =>
+      this == suggestionsAsPreviousValues || this == showSuggestionHint;
+}
+
+/// Zwei globale Pausenvorgaben des Kontos und zwei Trainingsvorgaben für das
+/// laufende Training. Die Pausen sind Vorgaben für den Timer, keine Messung
+/// absolvierter Pausen. [suggestionsAsPreviousValues] zeigt den Vorschlag der
+/// Trainingsanalyse als Platzhalter, [showSuggestionHint] die Hinweiszeile
+/// dazu; beide sind App-Einstellungen, keine Trainingsdaten. Ohne
+/// gespeicherten Stand gelten [TrainingRestSettings.defaults].
 class TrainingRestSettings {
   const TrainingRestSettings({
     this.warmupRestSeconds = defaultWarmupRestSeconds,
     this.normalRestSeconds = defaultNormalRestSeconds,
+    this.suggestionsAsPreviousValues = true,
+    this.showSuggestionHint = true,
   });
 
   static const defaults = TrainingRestSettings();
 
   final int warmupRestSeconds;
   final int normalRestSeconds;
+  final bool suggestionsAsPreviousValues;
+  final bool showSuggestionHint;
 
   /// Vorgabe für [kind].
   int secondsFor(RestKind kind) => switch (kind) {
@@ -33,17 +51,26 @@ class TrainingRestSettings {
     RestKind.normal => normalRestSeconds,
   };
 
-  int valueOf(TrainingRestSettingsField field) => switch (field) {
+  /// Wert von [field]: Sekunden als `int`, Schalter als `bool`.
+  Object valueOf(TrainingRestSettingsField field) => switch (field) {
     TrainingRestSettingsField.warmupRestSeconds => warmupRestSeconds,
     TrainingRestSettingsField.normalRestSeconds => normalRestSeconds,
+    TrainingRestSettingsField.suggestionsAsPreviousValues =>
+      suggestionsAsPreviousValues,
+    TrainingRestSettingsField.showSuggestionHint => showSuggestionHint,
   };
 
   TrainingRestSettings copyWith({
     int? warmupRestSeconds,
     int? normalRestSeconds,
+    bool? suggestionsAsPreviousValues,
+    bool? showSuggestionHint,
   }) => TrainingRestSettings(
     warmupRestSeconds: warmupRestSeconds ?? this.warmupRestSeconds,
     normalRestSeconds: normalRestSeconds ?? this.normalRestSeconds,
+    suggestionsAsPreviousValues:
+        suggestionsAsPreviousValues ?? this.suggestionsAsPreviousValues,
+    showSuggestionHint: showSuggestionHint ?? this.showSuggestionHint,
   );
 
   /// Felder, in denen sich [other] von diesem Stand unterscheidet.
@@ -52,9 +79,10 @@ class TrainingRestSettings {
       if (valueOf(field) != other.valueOf(field)) field,
   };
 
-  /// Wirft [ArgumentError], wenn ein Wert außerhalb 5 s bis 30 min liegt.
+  /// Wirft [ArgumentError], wenn eine Pause außerhalb 5 s bis 30 min liegt.
   void requireValid() {
     for (final field in TrainingRestSettingsField.values) {
+      if (field.isSwitch) continue;
       final value = valueOf(field);
       if (!isValidRestSeconds(value)) {
         throw ArgumentError.value(
@@ -72,12 +100,12 @@ class TrainingRestSettings {
       value <= restTimerMaxSeconds;
 
   Map<String, Object?> toJson() => {
-    TrainingRestSettingsField.warmupRestSeconds.name: warmupRestSeconds,
-    TrainingRestSettingsField.normalRestSeconds.name: normalRestSeconds,
+    for (final field in TrainingRestSettingsField.values)
+      field.name: valueOf(field),
   };
 
-  /// Liest beide Werte; fehlende Werte erhalten ihren Standard, ungültige
-  /// werfen [FormatException].
+  /// Liest alle Werte; fehlende Werte erhalten ihren Standard (Schalter:
+  /// an), ungültige werfen [FormatException].
   factory TrainingRestSettings.fromJson(Map<String, dynamic> json) {
     int read(TrainingRestSettingsField field, int fallback) {
       final value = json[field.name];
@@ -86,6 +114,13 @@ class TrainingRestSettings {
         final seconds = value.toInt();
         if (isValidRestSeconds(seconds)) return seconds;
       }
+      throw FormatException('Invalid ${field.name}.', value);
+    }
+
+    bool readSwitch(TrainingRestSettingsField field) {
+      final value = json[field.name];
+      if (value == null) return true;
+      if (value is bool) return value;
       throw FormatException('Invalid ${field.name}.', value);
     }
 
@@ -98,6 +133,12 @@ class TrainingRestSettings {
         TrainingRestSettingsField.normalRestSeconds,
         defaultNormalRestSeconds,
       ),
+      suggestionsAsPreviousValues: readSwitch(
+        TrainingRestSettingsField.suggestionsAsPreviousValues,
+      ),
+      showSuggestionHint: readSwitch(
+        TrainingRestSettingsField.showSuggestionHint,
+      ),
     );
   }
 
@@ -105,14 +146,22 @@ class TrainingRestSettings {
   bool operator ==(Object other) =>
       other is TrainingRestSettings &&
       other.warmupRestSeconds == warmupRestSeconds &&
-      other.normalRestSeconds == normalRestSeconds;
+      other.normalRestSeconds == normalRestSeconds &&
+      other.suggestionsAsPreviousValues == suggestionsAsPreviousValues &&
+      other.showSuggestionHint == showSuggestionHint;
 
   @override
-  int get hashCode => Object.hash(warmupRestSeconds, normalRestSeconds);
+  int get hashCode => Object.hash(
+    warmupRestSeconds,
+    normalRestSeconds,
+    suggestionsAsPreviousValues,
+    showSuggestionHint,
+  );
 
   @override
   String toString() =>
-      'TrainingRestSettings($warmupRestSeconds, $normalRestSeconds)';
+      'TrainingRestSettings($warmupRestSeconds, $normalRestSeconds, '
+      '$suggestionsAsPreviousValues, $showSuggestionHint)';
 }
 
 /// Gespeicherte Vorgaben samt Sync-Zustand: `pending`, solange eine lokale
@@ -161,6 +210,8 @@ abstract interface class TrainingRestSettingsSource {
   Future<StoredTrainingRestSettings> save({
     int? warmupRestSeconds,
     int? normalRestSeconds,
+    bool? suggestionsAsPreviousValues,
+    bool? showSuggestionHint,
   });
 }
 
