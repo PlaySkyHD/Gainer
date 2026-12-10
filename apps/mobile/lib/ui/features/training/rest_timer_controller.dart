@@ -81,7 +81,7 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   int presetSeconds(RestKind kind) =>
       _storedRestSettings.settings.secondsFor(kind);
 
-  /// Gewählter Ablaufton für Benachrichtigung und Ersatzton in der App.
+  /// Gewählter Ablaufton für Benachrichtigung und Ton der geöffneten App.
   String get soundId =>
       RestTimerSound.resolveId(preferences?.timerSoundId.value);
 
@@ -431,22 +431,17 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Ablauf: Die geplante Benachrichtigung bleibt bestehen, sie ist das
-  /// Tonsignal. Bei geöffneter App kommt nur die Haptik dazu; einen eigenen Ton
-  /// spielt die App nur, wenn keine Benachrichtigung erscheinen kann.
+  /// Ablauf: Die geplante Benachrichtigung bleibt bestehen. Im Hintergrund ist
+  /// sie das Tonsignal. Bei geöffneter App erscheint sie ohne eigenen Ton; die
+  /// App spielt den gewählten Ton selbst, damit er auch im Stummmodus und bei
+  /// vorgelesenen Mitteilungen zu hören ist, und gibt eine Haptik.
   void _expire(DateTime at) {
     _state = _state.expire(now: at);
     _syncTicker();
     notifyListeners();
     unawaited(_persist(_state));
     if (!_foreground) return;
-    unawaited(_alertForeground());
-  }
-
-  Future<void> _alertForeground() async {
-    final notified = await _notificationsAllowed();
-    if (_ended || !_foreground) return;
-    if (!notified) alerts.playSound(soundId).catchError((Object _) {});
+    alerts.playSound(soundId).catchError((Object _) {});
     haptics.perform(HapticIntent.timerComplete).catchError((Object _) {});
   }
 

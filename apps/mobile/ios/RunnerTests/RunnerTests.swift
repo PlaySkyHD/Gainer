@@ -2,6 +2,7 @@ import CryptoKit
 import Flutter
 import HealthKit
 import UIKit
+import AVFoundation
 import XCTest
 import UserNotifications
 @testable import Runner
@@ -624,10 +625,11 @@ class RunnerTests: XCTestCase {
     XCTAssertTrue(center.pending.isEmpty, "A late schedule from the canceled timer generation must stay canceled.")
   }
 
-  func testTimerNotificationShowsBannerWithSoundWhileAppIsOpen() {
+  func testTimerNotificationShowsBannerWithoutSoundWhileAppIsOpen() {
+    // Die geöffnete App spielt den gewählten Ton selbst; ein zweiter Ton entfällt.
     XCTAssertEqual(
       TimerNotificationDelegate.presentationOptions(forIdentifier: "com.gainer.mobile.pause.\(notificationKey(for: "workout-a")).4"),
-      [.banner, .sound, .list]
+      [.banner, .list]
     )
     XCTAssertNil(TimerNotificationDelegate.presentationOptions(forIdentifier: "com.gainer.mobile.other.4"))
     XCTAssertNil(TimerNotificationDelegate.presentationOptions(forIdentifier: "reminder.weekly"))
@@ -664,6 +666,51 @@ class RunnerTests: XCTestCase {
     XCTAssertNotNil(request.content.sound)
   }
 
+  @MainActor
+  func testTimerSoundSessionIsAudibleInSilentModeAndDucksOtherAudio() throws {
+    let fake = FakeTimerAudioSession()
+    let session = TimerSoundSession(session: fake)
+
+    _ = try session.activate()
+
+    XCTAssertEqual(TimerSoundSession.category, .playback, "Only .playback is audible with the ring/silent switch on silent.")
+    XCTAssertTrue(TimerSoundSession.options.contains(.mixWithOthers), "Music from other apps must keep playing.")
+    XCTAssertTrue(TimerSoundSession.options.contains(.duckOthers))
+    XCTAssertEqual(fake.categories.count, 1)
+    XCTAssertEqual(fake.categories.first?.category, AVAudioSession.Category.playback)
+    XCTAssertEqual(fake.categories.first?.mode, AVAudioSession.Mode.default)
+    XCTAssertEqual(fake.categories.first?.options, AVAudioSession.CategoryOptions([.mixWithOthers, .duckOthers]))
+    XCTAssertEqual(fake.activations.map(\.active), [true])
+  }
+
+  @MainActor
+  func testTimerSoundSessionIsReleasedAfterTheLatestSoundOnly() throws {
+    let fake = FakeTimerAudioSession()
+    let session = TimerSoundSession(session: fake)
+
+    let first = try session.activate()
+    let second = try session.activate()
+    session.release(first)
+    XCTAssertEqual(fake.activations.map(\.active), [true, true], "A replaced sound must not release the session of the next one.")
+
+    session.release(second)
+    session.release(second)
+    XCTAssertEqual(fake.activations.map(\.active), [true, true, false])
+    XCTAssertEqual(fake.activations.last?.options, AVAudioSession.SetActiveOptions.notifyOthersOnDeactivation)
+  }
+
+  @MainActor
+  func testTimerSoundSessionStaysInactiveWhenActivationFails() {
+    let fake = FakeTimerAudioSession()
+    fake.failActivation = true
+    let session = TimerSoundSession(session: fake)
+
+    XCTAssertThrowsError(try session.activate())
+    session.release(1)
+
+    XCTAssertEqual(fake.activations.map(\.active), [true])
+  }
+
   func testTimerSoundIdMapsToFileNameAndFallsBackToDefault() {
     XCTAssertEqual(NativeTimerSounds.fileName(forSoundId: "gong"), "gong.wav")
     XCTAssertEqual(NativeTimerSounds.fileName(forSoundId: "digital_alarm"), "digital_alarm.wav")
@@ -676,6 +723,25 @@ class RunnerTests: XCTestCase {
   private func notificationKey(for value: String) -> String {
     let digest = SHA256.hash(data: Data(value.utf8))
     return digest.map { String(format: "%02x", $0) }.joined()
+  }
+}
+
+private final class FakeTimerAudioSession: TimerAudioSessionControlling {
+  struct FakeError: Error {}
+
+  var failActivation = false
+  private(set) var categories: [(category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)] = []
+  private(set) var activations: [(active: Bool, options: AVAudioSession.SetActiveOptions)] = []
+
+  func setCategory(
+    _ category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions
+  ) throws {
+    categories.append((category, mode, options))
+  }
+
+  func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {
+    activations.append((active, options))
+    if active && failActivation { throw FakeError() }
   }
 }
 

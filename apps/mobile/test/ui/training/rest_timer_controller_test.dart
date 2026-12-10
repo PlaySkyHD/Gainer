@@ -167,31 +167,34 @@ void main() {
 
   group('Ablauf signalisieren', () {
     testWidgets(
-      'Ablauf im Vordergrund mit Berechtigung: Haptik genau einmal, kein App-Ton',
+      'Ablauf im Vordergrund mit Berechtigung: gewählter Ton und Haptik genau einmal',
       (tester) {
         return runRestTimerTest((fixture) async {
           final controller = fixture.controllerFor();
           await controller.load();
+          await controller.selectSound('boxing_bell');
+          fixture.alerts.played.clear();
+          fixture.alerts.plays = 0;
           await controller.start();
 
           await advanceRestTimer(tester, fixture.clock, 180);
 
           expect(controller.phase, RestTimerPhase.expired);
           expect(controller.remainingSeconds, 0);
-          expect(fixture.alerts.plays, 0);
+          expect(fixture.alerts.played, ['boxing_bell']);
           expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
 
           await advanceRestTimer(tester, fixture.clock, 30);
           expect(controller.phase, RestTimerPhase.expired);
           expect(controller.remainingSeconds, 0);
-          expect(fixture.alerts.plays, 0);
+          expect(fixture.alerts.plays, 1);
           expect(fixture.haptics.intents, hasLength(1));
         });
       },
     );
 
     testWidgets(
-      'Ablauf im Vordergrund nach Rückkehr aus dem Hintergrund: weiterhin kein App-Ton',
+      'Ablauf im Vordergrund nach Rückkehr aus dem Hintergrund: App-Ton',
       (tester) {
         return runRestTimerTest((fixture) async {
           final controller = fixture.controllerFor();
@@ -204,7 +207,7 @@ void main() {
           await advanceRestTimer(tester, fixture.clock, 60);
 
           expect(controller.phase, RestTimerPhase.expired);
-          expect(fixture.alerts.plays, 0);
+          expect(fixture.alerts.played, ['digital_alarm']);
           expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
         });
       },
@@ -221,7 +224,7 @@ void main() {
 
           await advanceRestTimer(tester, fixture.clock, 60);
           expect(controller.phase, RestTimerPhase.expired);
-          expect(fixture.alerts.plays, 1);
+          expect(fixture.alerts.played, ['digital_alarm']);
           expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
 
           await advanceRestTimer(tester, fixture.clock, 30);
@@ -374,14 +377,15 @@ void main() {
         await first.start();
         await advanceRestTimer(tester, fixture.clock, 200);
         expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        expect(fixture.alerts.plays, 1);
 
         final restarted = fixture.controllerFor();
         await restarted.load();
 
         expect(restarted.phase, RestTimerPhase.expired);
         expect(restarted.remainingSeconds, 0);
-        // Ablauf und Haptik gehören zum Vordergrund und werden nach dem Neustart nicht wiederholt.
-        expect(fixture.alerts.plays, 0);
+        // Ton und Haptik gehören zum Vordergrund und werden nach dem Neustart nicht wiederholt.
+        expect(fixture.alerts.plays, 1);
         expect(fixture.haptics.intents, hasLength(1));
       });
     });

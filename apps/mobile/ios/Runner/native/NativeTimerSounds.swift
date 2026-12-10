@@ -4,6 +4,77 @@ import Flutter
 import Foundation
 import UserNotifications
 
+/// Steuerung der Audio-Session, in Tests ersetzbar. `AVAudioSession` erfüllt sie.
+protocol TimerAudioSessionControlling: AnyObject {
+  func setCategory(
+    _ category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions) throws
+  func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws
+}
+
+extension AVAudioSession: TimerAudioSessionControlling {}
+
+/// Audio-Session der Timertöne: hörbar auch im Stummmodus, andere Wiedergabe läuft
+/// weiter und wird nur während des Tons leiser. Jeder Ton bekommt eine Marke; nur
+/// die jüngste gibt die Session wieder frei, damit ein abgelöster Ton den neuen
+/// nicht abschneidet.
+@MainActor
+final class TimerSoundSession {
+  static let category: AVAudioSession.Category = .playback
+  static let options: AVAudioSession.CategoryOptions = [.mixWithOthers, .duckOthers]
+
+  private let session: TimerAudioSessionControlling
+  private var latestToken = 0
+  private var isActive = false
+
+  init(session: TimerAudioSessionControlling? = nil) {
+    self.session = session ?? AVAudioSession.sharedInstance()
+  }
+
+  /// Aktiviert die Session für einen neuen Ton und liefert dessen Marke.
+  func activate() throws -> Int {
+    try session.setCategory(Self.category, mode: .default, options: Self.options)
+    try session.setActive(true, options: [])
+    latestToken += 1
+    isActive = true
+    return latestToken
+  }
+
+  /// Gibt die Session frei, wenn [token] der jüngste Ton ist; andere Apps werden
+  /// wieder laut.
+  func release(_ token: Int) {
+    guard isActive, token == latestToken else { return }
+    isActive = false
+    try? session.setActive(false, options: .notifyOthersOnDeactivation)
+  }
+}
+
+/// Meldet Ende oder Abbruch eines Timertons an `NativeTimerSounds`.
+private final class TimerSoundPlayerDelegate: NSObject, AVAudioPlayerDelegate {
+  weak var owner: NativeTimerSounds?
+  let token: Int
+
+  init(owner: NativeTimerSounds, token: Int) {
+    self.owner = owner
+    self.token = token
+  }
+
+  func audioPlayerDidFinishPlaying(_: AVAudioPlayer, successfully _: Bool) {
+    notifyEnded()
+  }
+
+  func audioPlayerDecodeErrorDidOccur(_: AVAudioPlayer, error _: Error?) {
+    notifyEnded()
+  }
+
+  private func notifyEnded() {
+    let owner = self.owner
+    let token = self.token
+    Task { @MainActor in
+      owner?.playbackEnded(token: token)
+    }
+  }
+}
+
 /// Timertöne: Wiedergabe in der App und Ton der Benachrichtigung „Pause vorbei“.
 /// Die WAV-Dateien liegen als Flutter-Assets im App-Bundle und werden bei Bedarf
 /// nach `Library/Sounds/` kopiert, wo `UNNotificationSound(named:)` sie findet.
@@ -19,10 +90,13 @@ final class NativeTimerSounds {
   private static let systemSoundServiceId: SystemSoundID = 1005
 
   private let fileManager: FileManager
+  private let session: TimerSoundSession
   private var player: AVAudioPlayer?
+  private var playerDelegate: TimerSoundPlayerDelegate?
 
-  init(fileManager: FileManager = .default) {
+  init(fileManager: FileManager = .default, session: TimerSoundSession? = nil) {
     self.fileManager = fileManager
+    self.session = session ?? TimerSoundSession()
   }
 
   /// Gültige Sound-Id; unbekannte Werte fallen auf den Standardton zurück.
@@ -56,18 +130,28 @@ final class NativeTimerSounds {
     guard let path = bundledPath(fileName: fileName) else {
       throw PigeonError(code: "timer_sound_unavailable", message: "The timer sound file is missing.", details: nil)
     }
+    var token: Int?
     do {
-      try AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-      try AVAudioSession.sharedInstance().setActive(true)
+      let activeToken = try session.activate()
+      token = activeToken
       let next = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+      let delegate = TimerSoundPlayerDelegate(owner: self, token: activeToken)
+      next.delegate = delegate
       player?.stop()
-      // Die Referenz bleibt bis zum nächsten Ton, sonst endet die Wiedergabe sofort.
+      // Player und Delegate bleiben bis zum nächsten Ton, sonst endet die Wiedergabe sofort.
       player = next
+      playerDelegate = delegate
       next.prepareToPlay()
-      next.play()
+      if !next.play() { session.release(activeToken) }
     } catch {
+      if let token { session.release(token) }
       throw PigeonError(code: "timer_sound_failed", message: "The timer sound could not be played.", details: "\(error)")
     }
+  }
+
+  /// Ende eines Tons: Die Session wird frei, sofern kein neuerer Ton läuft.
+  func playbackEnded(token: Int) {
+    session.release(token)
   }
 
   private func bundledPath(fileName: String) -> String? {
