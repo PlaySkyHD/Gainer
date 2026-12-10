@@ -41,6 +41,7 @@ class GainerNutritionSummary extends StatelessWidget {
     this.exceeded = false,
     this.progress = 0,
     this.secondary,
+    this.targetNote,
     this.ringKey,
     this.centreKey,
     this.compact = false,
@@ -63,6 +64,10 @@ class GainerNutritionSummary extends StatelessWidget {
 
   /// Nebenzeile, etwa „Ballaststoffe nicht erfasst · Salz 2,1 / 6 g“.
   final String? secondary;
+
+  /// Kleiner Zusatz unter den Kalorien, der das Ziel erklärt, etwa
+  /// „inkl. +390 Aktivität“; nur mit Ziel. Die Semantik trägt der Aufrufer.
+  final String? targetNote;
 
   /// Schlüssel der Grafik: Kalorienbogen bzw. im Rückfall Leitskala.
   final Key? ringKey;
@@ -97,6 +102,17 @@ class GainerNutritionSummary extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _calories(context),
+        if (targetNote case final note? when target != null)
+          ExcludeSemantics(
+            child: Text(
+              note,
+              key: const ValueKey('gainer-nutrition-target-note'),
+              textAlign: TextAlign.end,
+              style: GainerTypography.footnote.copyWith(
+                color: colors.secondaryText,
+              ),
+            ),
+          ),
         if (macros.isNotEmpty) ...[
           SizedBox(height: gap),
           // Einzige Linie im Panel: zwischen Leitwert und Makros.

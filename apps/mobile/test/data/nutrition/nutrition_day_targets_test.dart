@@ -471,6 +471,112 @@ void main() {
     );
   });
 
+  group('activity adjustment', () {
+    const calculation = NutritionTargetCalculation(
+      algorithmVersion: 'kcal-calc-v1',
+      reason: 'Erhaltung',
+      derivation: {
+        'algorithmVersion': 'kcal-calc-v1',
+        'inputs': <String, Object?>{},
+        'results': {'tdeeKcal': 2587},
+      },
+      bodyGoalId: _goalId,
+      category: NutritionTargetCategory.maintenance,
+    );
+
+    Future<void> save({bool? activityAdjustment, double kcal = 2600}) =>
+        repository.saveTargets(
+          training: NutritionDayTarget(
+            inputMode: NutritionTargetInputMode.grams,
+            kilocalories: kcal,
+            proteinGrams: 180,
+            carbohydrateGrams: 290,
+            fatGrams: 80,
+          ),
+          restDay: null,
+          saltGrams: null,
+          fiberGrams: null,
+          activityAdjustment: activityAdjustment,
+        );
+
+    test('switching on today leaves yesterday without it', () async {
+      now = DateTime(2026, 10, 1, 9);
+      await save();
+      now = DateTime(2026, 10, 22, 9);
+      await save(activityAdjustment: true);
+      final saved = await versions();
+      expect(
+        [for (final v in saved) (v.effectiveUntil, v.activityAdjustment)],
+        [('2026-10-21', false), (null, true)],
+      );
+      final outbox = await repository.store.readOutbox(
+        aggregateType: 'nutrition-target-schedule',
+      );
+      final body = outbox.last.body! as Map;
+      expect((body['versions'] as List).last['activityAdjustment'], isTrue);
+    });
+
+    test('editing the targets keeps the switch unless given', () async {
+      await save(activityAdjustment: true);
+      await save(kcal: 2500);
+      expect((await versions()).single.activityAdjustment, isTrue);
+      await save(kcal: 2500, activityAdjustment: false);
+      expect((await versions()).single.activityAdjustment, isFalse);
+    });
+
+    test('a recalculation keeps the switch of today', () async {
+      now = DateTime(2026, 10, 1, 9);
+      await save(activityAdjustment: true);
+      now = DateTime(2026, 10, 22, 9);
+      await repository.saveCalculatedTargets(
+        training: _training,
+        restDay: null,
+        saltGrams: null,
+        fiberGrams: null,
+        calculation: calculation,
+      );
+      final saved = await versions();
+      expect(saved.last.isCalculated, isTrue);
+      expect(saved.last.activityAdjustment, isTrue);
+    });
+
+    test(
+      'only the switch on a calculated target keeps it calculated',
+      () async {
+        now = DateTime(2026, 10, 1, 9);
+        await repository.saveCalculatedTargets(
+          training: _training,
+          restDay: null,
+          saltGrams: null,
+          fiberGrams: null,
+          calculation: calculation,
+        );
+        now = DateTime(2026, 10, 22, 9);
+        await save(activityAdjustment: true);
+        final saved = await versions();
+        expect(
+          [
+            for (final v in saved)
+              (v.effectiveFrom, v.isCalculated, v.activityAdjustment),
+          ],
+          [('2026-10-01', true, false), ('2026-10-22', true, true)],
+        );
+        expect(saved.last.derivation, calculation.derivation);
+        expect(saved.last.bodyGoalId, _goalId);
+
+        // Unverändert gesichert: nichts wird geschrieben.
+        final before = await repository.store.readOutbox(
+          aggregateType: 'nutrition-target-schedule',
+        );
+        await save(activityAdjustment: true);
+        final after = await repository.store.readOutbox(
+          aggregateType: 'nutrition-target-schedule',
+        );
+        expect(after.last.body, before.last.body);
+      },
+    );
+  });
+
   group('day kind', () {
     test(
       'offline choice and a meal on the same day give one waiting state',

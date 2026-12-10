@@ -148,7 +148,8 @@ public sealed class GainerStatisticsTools(
         "maxWeight and estimatedOneRepMax in kg, volume in kg × repetitions, maxRepetitions). nutrition: logged days " +
         "(days with entries), average kcal and protein in grams over logged days, days within ±10 % of the kcal target " +
         "and days with at least 90 % of the protein target, each out of the logged days with that target (rest-day " +
-        "target when the day counts as rest day, as in get_nutrition_averages). weight: average of the daily highest " +
+        "target when the day counts as rest day, kcal target with the activity adjustment when it is on, as in " +
+        "get_nutrition_averages). weight: average of the daily highest " +
         "weight in kg, change against the previous week's average (null without weights there), weigh-in days and the " +
         "progress of the body goal active on Sunday. cardio: sessions, total active minutes without pauses and minutes in the target zone " +
         "(no weekly cardio goal, it is stored only on the phone). steps: average per day with steps (the higher of " +

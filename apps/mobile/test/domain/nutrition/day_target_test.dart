@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/health/daily_activity.dart';
+import 'package:gainer_mobile/domain/models/nutrition/activity_adjustment.dart';
 import 'package:gainer_mobile/domain/models/nutrition/day_target.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition_averages.dart';
@@ -63,6 +65,7 @@ NutritionTargetVersion _version(
   String? until,
   double kcal = 2600,
   NutritionDayTarget? rest,
+  bool activityAdjustment = false,
 }) => NutritionTargetVersion(
   targetVersionId: 'v-$from',
   name: 'Ziele',
@@ -78,6 +81,7 @@ NutritionTargetVersion _version(
   carbohydratePercent: null,
   fatPercent: null,
   restDay: rest,
+  activityAdjustment: activityAdjustment,
 );
 
 NutritionDayTargetResult? _target(
@@ -85,6 +89,7 @@ NutritionDayTargetResult? _target(
   TrainingScheduleProjection projection, {
   NutritionTargetSchedule? targets,
   NutritionDayKind? manual,
+  ActivityHistory activity = ActivityHistory.empty,
 }) => dayTarget(
   localDate: date,
   targets:
@@ -92,7 +97,20 @@ NutritionDayTargetResult? _target(
       NutritionTargetSchedule(versions: [_version('2026-10-01', rest: _rest)]),
   manualKind: manual,
   projection: projection,
+  activity: activity,
 );
+
+/// Aktive Energie von 23. September bis 20. Oktober (28 Tage vor gestern)
+/// je [kcal] und gestern [yesterday].
+Map<String, int> _energy({required int kcal, required int yesterday}) => {
+  for (
+    var day = LocalDay(2026, 9, 23);
+    day.isBefore(LocalDay(2026, 10, 21));
+    day = day.addDays(1)
+  )
+    day.toIso(): kcal,
+  '2026-10-21': yesterday,
+};
 
 void main() {
   // Mo Push, Di Pull, Mi Ruhe, Do Beine, Fr Push, Sa/So Ruhe.
@@ -292,9 +310,140 @@ void main() {
           targets: null,
           manualKind: null,
           projection: _project(week),
+          activity: ActivityHistory.empty,
         ),
         isNull,
       );
+    });
+  });
+
+  group('activity adjustment', () {
+    final activity = ActivityHistory(
+      activeEnergyKcal: _energy(kcal: 600, yesterday: 1000),
+    );
+
+    test('adds 75 % of the deviation to kcal and carbohydrates', () {
+      final result = _target(
+        '2026-10-22',
+        _project(null),
+        targets: NutritionTargetSchedule(
+          versions: [_version('2026-09-01', activityAdjustment: true)],
+        ),
+        activity: activity,
+      )!;
+      expect(
+        result.activityAdjustment.status,
+        ActivityAdjustmentStatus.applied,
+      );
+      expect(result.activityAdjustment.adjustmentKcal, 300);
+      expect(result.activityAdjustment.baselineDays, 28);
+      expect(result.baseTarget.kilocalories, 2600);
+      expect(result.target.kilocalories, 2900);
+      expect(result.target.carbohydrateGrams, 365);
+      expect(result.target.proteinGrams, 180);
+      expect(result.target.fatGrams, 80);
+    });
+
+    test('switched off, the target stays the one of the version', () {
+      final result = _target(
+        '2026-10-22',
+        _project(null),
+        targets: NutritionTargetSchedule(versions: [_version('2026-09-01')]),
+        activity: activity,
+      )!;
+      expect(result.activityAdjustment.isOff, isTrue);
+      expect(result.target.kilocalories, 2600);
+    });
+
+    test('switching on today leaves yesterday unchanged', () {
+      final targets = NutritionTargetSchedule(
+        versions: [
+          _version('2026-09-01', until: '2026-10-21'),
+          _version('2026-10-22', activityAdjustment: true),
+        ],
+      );
+      final yesterday = _target(
+        '2026-10-21',
+        _project(null),
+        targets: targets,
+        activity: activity,
+      )!;
+      final today = _target(
+        '2026-10-22',
+        _project(null),
+        targets: targets,
+        activity: activity,
+      )!;
+      expect(yesterday.activityAdjustment.isOff, isTrue);
+      expect(yesterday.target.kilocalories, 2600);
+      expect(today.target.kilocalories, 2900);
+    });
+
+    test('compares yesterday with days of the same kind', () {
+      // Gestern und 7 Tage davor als Trainingstag festgelegt (je 900 kcal),
+      // die übrigen Tage ohne Rhythmus Ruhetage (je 400 kcal).
+      final training = [
+        '2026-10-21',
+        for (var d = 1; d <= 7; d++) '2026-10-0$d',
+      ];
+      final energy = _energy(kcal: 400, yesterday: 1100);
+      for (final date in training.skip(1)) {
+        energy[date] = 900;
+      }
+      final result = _target(
+        '2026-10-22',
+        _project(null),
+        targets: NutritionTargetSchedule(
+          versions: [
+            _version('2026-09-01', rest: _rest, activityAdjustment: true),
+          ],
+        ),
+        activity: ActivityHistory(
+          activeEnergyKcal: energy,
+          chosenKinds: {
+            for (final date in training) date: NutritionDayKind.training,
+          },
+        ),
+      )!;
+      expect(result.kind, NutritionDayKind.rest);
+      expect(
+        result.activityAdjustment.referenceKind,
+        NutritionDayKind.training,
+      );
+      expect(result.activityAdjustment.baselineDays, 7);
+      expect(result.activityAdjustment.adjustmentKcal, 150);
+      expect(result.target.kilocalories, 2350);
+    });
+
+    test('without data yesterday nothing changes', () {
+      final result = _target(
+        '2026-10-22',
+        _project(null),
+        targets: NutritionTargetSchedule(
+          versions: [_version('2026-09-01', activityAdjustment: true)],
+        ),
+      )!;
+      expect(result.activityAdjustment.status, ActivityAdjustmentStatus.noData);
+      expect(result.target.kilocalories, 2600);
+    });
+
+    test('builds the history from activity and chosen day kinds', () {
+      final history = ActivityHistory.from(
+        activity: [
+          DailyActivityDay(localDate: '2026-10-20', activeEnergyKcal: 500),
+          DailyActivityDay(localDate: '2026-10-21', steps: 8000),
+        ],
+        days: [
+          NutritionDay(
+            localDate: '2026-10-20',
+            entries: [],
+            dayKind: NutritionDayKind.training,
+          ),
+          NutritionDay(localDate: '2026-10-21', entries: []),
+        ],
+      );
+      expect(history.activeEnergyKcal, {'2026-10-20': 500});
+      expect(history.chosenKinds, {'2026-10-20': NutritionDayKind.training});
     });
   });
 

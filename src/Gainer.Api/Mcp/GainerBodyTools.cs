@@ -53,8 +53,9 @@ public sealed class GainerBodyTools(
         "fat (percent), lean body " +
         "mass (kg, everything but fat, not muscle mass) and active energy in kcal. Steps and active energy come from " +
         "Apple Health per day, also on days without a weight; such days have weightKg null. When a check-in and " +
-        "Apple Health both have steps, the higher value counts. Active energy is a wearable estimate and is not used " +
-        "in the calorie targets. Days with neither a check-in nor Apple Health data are missing, not zero; a null " +
+        "Apple Health both have steps, the higher value counts. Active energy is a wearable estimate; it changes a " +
+        "day's calorie target only through the activity adjustment the user can switch on (get_nutrition_days), never " +
+        "the calorie calculator. Days with neither a check-in nor Apple Health data are missing, not zero; a null " +
         "value means no data. Defaults to the last 30 days; at most 366 days.")]
     public async Task<CheckInListResult> ListCheckIns(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,

@@ -5,7 +5,8 @@ namespace Gainer.Core.BodyTracking;
 
 /// <summary>
 /// Daily activity totals of one local day from Apple Health. Null means the source had no data for that metric,
-/// never zero. Active energy is a wearable estimate; it is stored and shown but feeds no calorie calculation.
+/// never zero. Active energy is a wearable estimate; only the opt-in activity adjustment of the calorie target uses it
+/// (<see cref="Gainer.Core.Nutrition.ActivityAdjustmentRule"/>), never the energy balance or the observed TDEE.
 /// </summary>
 public sealed class DailyActivityDay : UserOwnedEntity
 {

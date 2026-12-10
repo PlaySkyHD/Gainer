@@ -678,4 +678,55 @@ void main() {
     expect(calculated['bodyGoalId'], 'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
     expect((calculated['derivation'] as Map)['results'], {'tdeeKcal': 2587});
   });
+
+  test('always sends the activity adjustment switch', () {
+    Map<String, dynamic> version(String id, {bool? activityAdjustment}) => {
+      'targetVersionId': id,
+      'name': 'Ziele',
+      'category': 'Custom',
+      'effectiveFrom': '2026-10-01',
+      'effectiveUntil': null,
+      'inputMode': 'Grams',
+      'kilocalories': 2200,
+      'proteinGrams': 150,
+      'carbohydrateGrams': 250,
+      'fatGrams': 70,
+      'proteinPercent': null,
+      'carbohydratePercent': null,
+      'fatPercent': null,
+      'origin': 'Manual',
+      'algorithmVersion': null,
+      'reason': null,
+      'activityAdjustment': ?activityAdjustment,
+    };
+    final body = {
+      'versions': [
+        version('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+        version(
+          'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+          activityAdjustment: true,
+        ),
+      ],
+    };
+    final payload =
+        SyncPayloadCodec.serverPayload(
+              _mutation(
+                'nutrition-target-schedule',
+                LocalMutationOperation.update,
+                body,
+              ),
+              body,
+              3,
+            )!
+            as Map<String, dynamic>;
+    // Ohne Feld behielte der Server den gespeicherten Wert; aus muss also
+    // ausdrücklich false sein.
+    expect(
+      [
+        for (final item in payload['versions'] as List)
+          (item as Map)['activityAdjustment'],
+      ],
+      [false, true],
+    );
+  });
 }

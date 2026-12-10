@@ -158,6 +158,29 @@ void main() {
     expect(day.nutrition!.targetFatGrams, 80);
   });
 
+  test('the nutrition target includes the activity adjustment', () async {
+    await harness.target(from: '2026-09-01', activityAdjustment: true);
+    // 28 Tage je 600 kcal vor dem 13. Oktober, an ihm 1.000 kcal: +300.
+    for (
+      var day = LocalDay(2026, 9, 15);
+      day.isBefore(oct(13));
+      day = day.addDays(1)
+    ) {
+      await harness.activeEnergy(day, 600);
+    }
+    await harness.activeEnergy(oct(13), 1000);
+    await harness.food(oct(14), kcal: 2350, protein: 142, carbs: 250, fat: 70);
+
+    await model.load();
+
+    final day = model.day(oct(14))!;
+    expect(day.nutrition!.targetKilocalories, 2900);
+    expect(day.nutrition!.targetCarbohydrateGrams, 375);
+    expect(day.nutritionTarget!.activityAdjustmentKcal, 300);
+    // Am 13. zählt der 12. mit 600 kcal: wie üblich, Ausgleich 0.
+    expect(model.day(oct(13))!.nutritionTarget!.activityAdjustmentKcal, 0);
+  });
+
   test('nutrition knows which macros every entry of the day has', () async {
     await harness.food(oct(14), kcal: 300, protein: 20, carbs: 30, fat: 10);
     await harness.food(oct(14), kcal: 200, carbs: 40, fat: 5);

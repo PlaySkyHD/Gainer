@@ -34,7 +34,7 @@ public sealed class WeekReviewQueriesTests
             AddWorkout(seed, Local(WeekStart.AddDays(7), 0).AddMinutes(30), 300m);
             seed.DailyCheckIns.Add(CheckIn(WeekStart.AddDays(-5), 80m, null));
             seed.DailyCheckIns.Add(CheckIn(WeekStart.AddDays(2), 79m, 8000));
-            seed.DailyActivityDays.Add(Activity(WeekStart.AddDays(2), 10_000));
+            seed.DailyActivityDays.Add(Activity(WeekStart.AddDays(2), 10_000, activeEnergyKcal: null));
             seed.WaterIntakeDays.Add(Water(WeekStart.AddDays(3), 1800));
             // 30 minutes clock time with a pause of 2:00: 28 active minutes count.
             CardioSession paused = Cardio(Local(WeekStart.AddDays(4), 7));
@@ -103,6 +103,48 @@ public sealed class WeekReviewQueriesTests
     }
 
     [TestMethod]
+    public async Task TheCalorieTargetIncludesTheActivityAdjustmentFromTheOwnActiveEnergy()
+    {
+        (string connectionString, Guid owner, Guid other) = await CreateDatabaseAsync();
+        DateOnly logged = WeekStart.AddDays(1);
+        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            // 28 days of 500 kcal before the previous day, 900 kcal on it: 3/4 of the 400 kcal above is +300 kcal.
+            for (int day = 1; day <= ActivityAdjustmentRule.WindowDays; day++)
+            {
+                seed.DailyActivityDays.Add(Activity(logged.AddDays(-1 - day), steps: null, activeEnergyKcal: 500));
+            }
+            seed.DailyActivityDays.Add(Activity(logged.AddDays(-1), steps: null, activeEnergyKcal: 900));
+            // 2250 kcal misses the 2000 kcal target but hits 2300 kcal.
+            seed.NutritionDays.Add(NutritionDay(logged, 2250m, 150m));
+            await seed.SaveChangesAsync(TestContext.CancellationToken);
+            await SaveTargetAsync(seed, owner, activityAdjustment: true);
+        }
+        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, other))
+        {
+            seed.DailyActivityDays.Add(Activity(logged.AddDays(-1), steps: null, activeEnergyKcal: 3000));
+            seed.NutritionDays.Add(NutritionDay(logged, 2250m, 150m));
+            await seed.SaveChangesAsync(TestContext.CancellationToken);
+            await SaveTargetAsync(seed, other, activityAdjustment: false);
+        }
+
+        await using AppDbContext ownContext = PostgreSqlTestFixture.CreateContext(connectionString, owner);
+        WeekReviewData own = await new WeekReviewQueries(ownContext, new TestUserContext(owner))
+            .InputAsync(WeekStart, Today, Berlin, TestContext.CancellationToken);
+        await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
+        WeekReviewData others = await new WeekReviewQueries(otherContext, new TestUserContext(other))
+            .InputAsync(WeekStart, Today, Berlin, TestContext.CancellationToken);
+
+        Assert.AreEqual(900, own.Input.ActiveEnergyKcal[logged.AddDays(-1)]);
+        Assert.AreEqual(500, own.Input.ActiveEnergyKcal[logged.AddDays(-1 - ActivityAdjustmentRule.WindowDays)]);
+        Assert.AreEqual(1, WeekReviewCalculator.Compute(own.Input).Nutrition!.CaloriesHitDays);
+        Assert.AreEqual(3000, others.Input.ActiveEnergyKcal[logged.AddDays(-1)]);
+        Assert.HasCount(1, others.Input.ActiveEnergyKcal);
+        // The switch is off for the other user: 2250 kcal misses the plain 2000 kcal target.
+        Assert.AreEqual(0, WeekReviewCalculator.Compute(others.Input).Nutrition!.CaloriesHitDays);
+    }
+
+    [TestMethod]
     public async Task AnotherUserWithoutDataGetsAnEmptyWeek()
     {
         (string connectionString, Guid owner, Guid other) = await CreateDatabaseAsync();
@@ -137,18 +179,18 @@ public sealed class WeekReviewQueriesTests
 
     private static DateTime Local(DateOnly date, int hour) => LocalDays.StartOfDayUtc(date, Berlin).AddHours(hour);
 
-    private async Task SaveTargetAsync(AppDbContext context, Guid userId) =>
+    private async Task SaveTargetAsync(AppDbContext context, Guid userId, bool activityAdjustment = false)
+    {
+        NutritionTargetVersionDraft version = NutritionTargetVersionDraft.Create(Guid.NewGuid(), WeekStart.AddDays(-30),
+            new NutritionMacroTargets(2000m, 150m, 220m, 70m), new NutritionTargetOptions());
         await new NutritionTargetScheduleMutationHandler(context, new TestUserContext(userId), TimeProvider.System).SaveAsync(
             SaveNutritionTargetScheduleMutation.Create(
                 MutationMetadata.Create(Guid.NewGuid(), Guid.NewGuid(), 1),
                 Guid.NewGuid(),
                 0,
-                NutritionTargetScheduleDraft.Create(
-                [
-                    NutritionTargetVersionDraft.Create(Guid.NewGuid(), WeekStart.AddDays(-30),
-                        new NutritionMacroTargets(2000m, 150m, 220m, 70m), new NutritionTargetOptions()),
-                ])),
+                NutritionTargetScheduleDraft.Create([version with { ActivityAdjustment = activityAdjustment }])),
             TestContext.CancellationToken);
+    }
 
     private static void AddWorkout(AppDbContext context, DateTime startedAtUtc, decimal weightKg)
     {
@@ -197,11 +239,12 @@ public sealed class WeekReviewQueriesTests
         Version = 1,
     };
 
-    private static DailyActivityDay Activity(DateOnly date, int steps) => new()
+    private static DailyActivityDay Activity(DateOnly date, int? steps, int? activeEnergyKcal) => new()
     {
         Id = Guid.NewGuid(),
         LocalDate = date,
         Steps = steps,
+        ActiveEnergyKcal = activeEnergyKcal,
         CreatedAtUtc = DateTime.UtcNow,
         UpdatedAtUtc = DateTime.UtcNow,
         Version = 1,

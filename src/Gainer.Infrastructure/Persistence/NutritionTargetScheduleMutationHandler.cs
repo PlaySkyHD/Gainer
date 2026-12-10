@@ -179,7 +179,9 @@ public sealed class NutritionTargetScheduleMutationHandler(
         string.Equals(stored.AlgorithmVersion, candidate.AlgorithmVersion, StringComparison.Ordinal) &&
         string.Equals(stored.Reason, candidate.Reason, StringComparison.Ordinal) &&
         stored.BodyGoalId == candidate.BodyGoalId &&
-        DerivationMatches(stored.Derivation, candidate.Derivation);
+        DerivationMatches(stored.Derivation, candidate.Derivation) &&
+        // An app without the field (protocol below 16) sends null and keeps the stored value.
+        (candidate.ActivityAdjustment is null || stored.ActivityAdjustment == candidate.ActivityAdjustment);
 
     /// <summary>jsonb re-sorts keys and reformats the text, so derivations compare by content.</summary>
     private static bool DerivationMatches(string? stored, JsonElement? candidate) =>
@@ -236,6 +238,8 @@ public sealed class NutritionTargetScheduleMutationHandler(
         // spelling of the same numbers could be longer.
         if (!DerivationMatches(target.Derivation, input.Derivation))
             target.Derivation = input.Derivation?.GetRawText();
+        if (input.ActivityAdjustment is { } activityAdjustment)
+            target.ActivityAdjustment = activityAdjustment;
     }
 
     private Guid CurrentUserId() =>
@@ -266,6 +270,7 @@ public sealed class NutritionTargetScheduleMutationHandler(
             Reason = input.Reason,
             BodyGoalId = input.BodyGoalId,
             Derivation = input.Derivation?.GetRawText(),
+            ActivityAdjustment = input.ActivityAdjustment ?? false,
         };
         ApplyRestDay(version, input.RestDay);
         return version;

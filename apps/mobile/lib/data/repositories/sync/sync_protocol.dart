@@ -18,8 +18,11 @@
 /// Krafttrainings (`heartRate`) und die Satzzeit (`completedAtUtc`);
 /// Trainings verlangen sie. Version 15 kennt die Energie einer Einheit mit
 /// Methode und Algorithmus (`energyKcal`, `energyMethod`, `energyAlgorithm`);
-/// Trainings und Cardio-Einheiten verlangen sie. Ältere Versionen beantwortet
+/// Trainings und Cardio-Einheiten verlangen sie. Version 16 kennt den
+/// Aktivitätsausgleich einer Zielversion (`activityAdjustment`); der
+/// Assistent schaltet ihn nur ein, wenn kein aktives Gerät älter ist.
+/// Ältere Versionen beantwortet
 /// der Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 15;
+const nativeSyncProtocolVersion = 16;

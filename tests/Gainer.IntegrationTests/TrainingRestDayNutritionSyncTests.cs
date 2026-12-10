@@ -74,6 +74,55 @@ public sealed class TrainingRestDayNutritionSyncTests
     }
 
     [TestMethod]
+    public async Task ActivityAdjustmentIsKeptWhenAnOlderAppOmitsIt()
+    {
+        (string connectionString, Guid user, Guid otherUser) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        Guid scheduleId = Guid.NewGuid();
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+
+        // A new version without the field is off; the new app switches it on.
+        await Apply(connectionString, user, client, 1, Targets(scheduleId, 0, Version(first, "2026-10-01", null, 2600m)));
+        Assert.IsFalse(await ActivityAdjustmentOf(connectionString, user, 0));
+        await Apply(connectionString, user, client, 2, Targets(scheduleId, 1,
+            Version(first, "2026-10-01", null, 2600m, activityAdjustment: true)));
+        Assert.IsTrue(await ActivityAdjustmentOf(connectionString, user, 0));
+
+        // An older app changes the kcal of the same version: no conflict, the switch stays on.
+        await Apply(connectionString, user, client, 3, Targets(scheduleId, 2, Version(first, "2026-10-01", null, 2500m)));
+        Assert.IsTrue(await ActivityAdjustmentOf(connectionString, user, 0));
+
+        // The older app starts a new version today: the old one keeps its switch, the new one is off.
+        await Apply(connectionString, user, client, 4, Targets(scheduleId, 3,
+            Version(first, "2026-10-01", "2026-10-23", 2500m),
+            Version(second, "2026-10-24", null, 2500m)));
+        Assert.IsTrue(await ActivityAdjustmentOf(connectionString, user, 0));
+        Assert.IsFalse(await ActivityAdjustmentOf(connectionString, user, 1));
+
+        // Days before the change keep their switch: switching the old version off is a conflict.
+        await ExpectConflict(connectionString, user, client, 5, Targets(scheduleId, 4,
+            Version(first, "2026-10-01", "2026-10-23", 2500m, activityAdjustment: false),
+            Version(second, "2026-10-24", null, 2500m, activityAdjustment: true)));
+        await Apply(connectionString, user, client, 5, Targets(scheduleId, 4,
+            Version(first, "2026-10-01", "2026-10-23", 2500m, activityAdjustment: true),
+            Version(second, "2026-10-24", null, 2500m, activityAdjustment: true)));
+        Assert.IsTrue(await ActivityAdjustmentOf(connectionString, user, 1));
+
+        await using AppDbContext other = PostgreSqlTestFixture.CreateContext(connectionString, otherUser);
+        Assert.IsFalse(await other.NutritionTargetVersions.AnyAsync(TestContext.CancellationToken));
+    }
+
+    private async Task<bool?> ActivityAdjustmentOf(string connectionString, Guid user, int index)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user);
+        NutritionTargetScheduleSnapshot schedule = await new SmartNutritionQueries(context)
+            .GetNutritionTargetScheduleAsync(TestContext.CancellationToken) ?? throw new AssertFailedException();
+        return schedule.Versions[index].ActivityAdjustment;
+    }
+
+    [TestMethod]
     public async Task PlannedPhasesCanBeDroppedAndOlderClientsKeepWorking()
     {
         (string connectionString, Guid user, _) = await CreateDatabaseAsync();
@@ -285,7 +334,7 @@ public sealed class TrainingRestDayNutritionSyncTests
     };
 
     private static Dictionary<string, object?> Version(
-        Guid id, string from, string? until, decimal kcal, object? rest = null)
+        Guid id, string from, string? until, decimal kcal, object? rest = null, bool? activityAdjustment = null)
     {
         var version = new Dictionary<string, object?>
         {
@@ -302,6 +351,7 @@ public sealed class TrainingRestDayNutritionSyncTests
             ["origin"] = "Manual",
         };
         if (rest is not null) version["restDay"] = rest;
+        if (activityAdjustment is not null) version["activityAdjustment"] = activityAdjustment;
         return version;
     }
 
