@@ -92,6 +92,80 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
+    public async Task WeekAndMonthShareLinksNeedConfirmationAndCountOnlyOwnData()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        DateOnly monday = Gainer.Core.Sharing.SharePeriods.Monday(Today).AddDays(-7);
+        DateOnly lastMonth = new DateOnly(Today.Year, Today.Month, 1).AddMonths(-1);
+        DateOnly foreignMonth = lastMonth.AddMonths(-1);
+        (Guid exerciseId, string exerciseName) = await BaseStrengthExerciseAsync(owner);
+        await SeedStrengthWorkoutAsync(owner, "Push A", monday.AddDays(1).ToDateTime(new TimeOnly(17, 0), DateTimeKind.Utc), null,
+            (exerciseId, exerciseName, [("normal", 80m, 8)]));
+        await SeedStrengthWorkoutAsync(owner, "Push A", lastMonth.AddDays(3).ToDateTime(new TimeOnly(17, 0), DateTimeKind.Utc), null,
+            (exerciseId, exerciseName, [("normal", 80m, 8)]));
+        (Guid otherExercise, string otherName) = await BaseStrengthExerciseAsync(other);
+        await SeedStrengthWorkoutAsync(other, "Fremdtraining", foreignMonth.AddDays(3).ToDateTime(new TimeOnly(17, 0), DateTimeKind.Utc), null,
+            (otherExercise, otherName, [("normal", 100m, 5)]));
+        await using McpClient mcp = await ConnectedAsync(app, "owner@example.test", allowWrite: true);
+
+        // The other account's month is empty for the owner: nothing would be published, so no confirmation.
+        CallToolResult foreign = await CallAsync(mcp, CreateShareLinkTool, new()
+        {
+            ["kind"] = "month",
+            ["date"] = foreignMonth.ToString("O"),
+        });
+        Assert.IsTrue(foreign.IsError);
+        Assert.Contains(ShareLinkException.EmptyPeriod, Text(foreign));
+
+        CallToolResult running = await CallAsync(mcp, CreateShareLinkTool, new()
+        {
+            ["kind"] = "week",
+            ["date"] = monday.AddDays(7).ToString("O"),
+        });
+        Assert.IsTrue(running.IsError);
+        Assert.Contains(ShareLinkException.Invalid, Text(running));
+
+        Dictionary<string, object?> week = new()
+        {
+            ["kind"] = "week",
+            ["date"] = monday.ToString("O"),
+            ["includeNotes"] = true,
+            ["includeMeals"] = false,
+        };
+        string question = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, week);
+        Assert.Contains("Art: Woche", question);
+        Assert.Contains("Titel: KW ", question);
+        Assert.Contains("Ausgeblendet: Eiweißquellen, Körpergewicht", question);
+        Assert.DoesNotContain("Notizen", question);
+        Assert.AreEqual(0, await CountAsync<ShareLink>(owner));
+
+        string token = await ConfirmationTokenAsync(mcp, CreateShareLinkTool, week);
+        using (JsonDocument created = await WriteAsync(mcp, CreateShareLinkTool, new(week) { ["confirmationToken"] = token }))
+        {
+            Assert.StartsWith("KW ", created.RootElement.GetProperty("result").GetProperty("title").GetString()!);
+        }
+
+        using (JsonDocument listed = await JsonAsync(mcp, ListShareLinksTool, []))
+        {
+            JsonElement link = listed.RootElement.GetProperty("links").EnumerateArray().Single();
+            Assert.AreEqual("week", link.GetProperty("kind").GetString());
+            Assert.AreEqual(monday.ToString("O"), link.GetProperty("date").GetString());
+            Assert.IsFalse(link.GetProperty("include").GetProperty("notes").GetBoolean());
+            Assert.IsFalse(link.GetProperty("include").GetProperty("meals").GetBoolean());
+        }
+
+        Dictionary<string, object?> month = new() { ["kind"] = "month", ["date"] = lastMonth.ToString("O") };
+        string monthQuestion = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, month);
+        Assert.Contains("Art: Monat", monthQuestion);
+        Assert.Contains("Eiweißquellen", monthQuestion);
+        await ConfirmAndWriteAsync(mcp, CreateShareLinkTool, month);
+        Assert.AreEqual(2, await CountAsync<ShareLink>(owner));
+        Assert.AreEqual(0, await CountAsync<ShareLink>(other));
+    }
+
+    [TestMethod]
     public async Task ReadOnlyConnectionListsShareLinksButCannotCreateOrEndThem()
     {
         await using WebApplication app = await CreateApplicationAsync();

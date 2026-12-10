@@ -1593,11 +1593,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_share_links_expiry", "\"ExpiresAtUtc\" IS NULL OR \"ExpiresAtUtc\" > \"CreatedAtUtc\"");
 
-                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day')");
+                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month')");
 
-                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" = 'Day' OR NOT \"IncludeMeals\"");
+                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" <> 'Workout' OR NOT \"IncludeMeals\"");
 
-                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR (\"Kind\" = 'Day' AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
+                            t.HasCheckConstraint("CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeNotes\"");
+
+                            t.HasCheckConstraint("CK_share_links_period", "(\"Kind\" <> 'Week' OR extract(isodow FROM \"LocalDate\") = 1) AND (\"Kind\" <> 'Month' OR extract(day FROM \"LocalDate\") = 1)");
+
+                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR (\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
 
                             t.HasCheckConstraint("CK_share_links_title", "length(trim(\"Title\")) > 0 AND length(\"Title\") <= 120");
 

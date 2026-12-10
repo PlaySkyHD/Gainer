@@ -160,10 +160,19 @@ internal static class SharePageSvg
         return svg.Append(SvgEnd).ToString();
     }
 
-    /// <summary>Stacked parts (value, css class) with marks for the target and what was eaten.</summary>
-    public static string Stack(IReadOnlyList<(decimal Value, string CssClass)> parts, decimal target, decimal? eaten, string label)
+    /// <summary>A horizontal bar of the value relative to <paramref name="largest" />, without a mark.</summary>
+    public static string Relative(decimal value, decimal largest, string cssClass, string label)
     {
-        decimal scale = Math.Max(Math.Max(parts.Sum(part => Math.Max(part.Value, 0m)), target), eaten ?? 0m);
+        decimal scale = Math.Max(Math.Max(largest, value), 1m);
+        return $"<svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" role=\"img\" aria-label=\"{SharePage.E(label)}\">" +
+            "<rect class=\"bg\" width=\"100\" height=\"10\" rx=\"2\"/>" +
+            $"<rect class=\"{cssClass}\" width=\"{N(Math.Max(value, 0m) / scale * 100m)}\" height=\"10\" rx=\"2\"/>" + SvgEnd;
+    }
+
+    /// <summary>Stacked parts (value, css class) with marks for the target (if any) and what was eaten.</summary>
+    public static string Stack(IReadOnlyList<(decimal Value, string CssClass)> parts, decimal? target, decimal? eaten, string label)
+    {
+        decimal scale = Math.Max(Math.Max(parts.Sum(part => Math.Max(part.Value, 0m)), target ?? 0m), eaten ?? 0m);
         scale = Math.Max(scale, 1m);
         var svg = new StringBuilder($"<svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
         svg.Append("<rect class=\"bg\" width=\"100\" height=\"10\"/>");
@@ -175,7 +184,11 @@ internal static class SharePageSvg
             x += w;
         }
 
-        svg.Append($"<line class=\"mark\" x1=\"{N(target / scale * 100m)}\" y1=\"0\" x2=\"{N(target / scale * 100m)}\" y2=\"10\"/>");
+        if (target is { } mark)
+        {
+            svg.Append($"<line class=\"mark\" x1=\"{N(mark / scale * 100m)}\" y1=\"0\" x2=\"{N(mark / scale * 100m)}\" y2=\"10\"/>");
+        }
+
         if (eaten is { } value2)
         {
             svg.Append($"<line class=\"goal\" x1=\"{N(value2 / scale * 100m)}\" y1=\"0\" x2=\"{N(value2 / scale * 100m)}\" y2=\"10\"/>");

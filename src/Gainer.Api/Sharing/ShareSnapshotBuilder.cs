@@ -9,20 +9,30 @@ namespace Gainer.Api.Sharing;
 /// <summary>
 /// The only writer of share snapshots. The training part comes from <see cref="IShareTrainingSource" /> and
 /// <see cref="ShareWorkoutSnapshots" /> with the records of <see cref="IWorkoutSummaryQueries" />; the day part calls the
-/// same MCP tool classes as the assistant, so page, app and assistant compute alike. Hidden content never enters the
-/// snapshot.
+/// same MCP tool classes as the assistant, so page, app and assistant compute alike; weeks and months come from
+/// <see cref="SharePeriodSources" />. Hidden content never enters the snapshot.
 /// </summary>
 public sealed class ShareSnapshotBuilder(
     IShareTrainingSource training,
     IWorkoutSummaryQueries summaries,
     ShareDaySources day,
+    SharePeriodSources periods,
     TimeProvider timeProvider)
 {
-    /// <summary>Builds the snapshot; throws <see cref="ShareLinkException" /> with <c>share_link_not_found</c>.</summary>
+    /// <summary>
+    /// Builds the snapshot; throws <see cref="ShareLinkException" /> with <c>share_link_not_found</c>,
+    /// <c>share_link_day_empty</c>, <c>share_link_period_empty</c> or, for a week or month that is not completed,
+    /// <c>share_link_invalid</c>.
+    /// </summary>
     public async Task<ShareSnapshot> BuildAsync(ValidShareLinkRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        if (request.Target.Kind is ShareLinkKind.Week or ShareLinkKind.Month)
+        {
+            return await PeriodAsync(request, now, cancellationToken);
+        }
+
         if (request.Target.Kind == ShareLinkKind.Workout)
         {
             SharedWorkout workout = await WorkoutAsync(request.Target.WorkoutId!.Value, request.Include, cancellationToken)
@@ -60,6 +70,34 @@ public sealed class ShareSnapshotBuilder(
             Headline = DayHeadline(workouts, sharedDay),
             Workouts = workouts,
             Day = sharedDay,
+        };
+    }
+
+    /// <summary>A completed week or month; the last day must lie before today (Europe/Berlin).</summary>
+    private async Task<ShareSnapshot> PeriodAsync(ValidShareLinkRequest request, DateTime now, CancellationToken cancellationToken)
+    {
+        DateOnly today = LocalDays.DateOf(now, LocalDays.Default);
+        DateOnly start = request.Target.LocalDate!.Value;
+        bool isWeek = request.Target.Kind == ShareLinkKind.Week;
+        if (ShareLinkRules.PeriodEnd(request.Target) >= today)
+        {
+            throw new ShareLinkException(
+                ShareLinkException.Invalid,
+                isWeek ? "The week is not completed yet." : "The month is not completed yet.");
+        }
+
+        SharedWeek? week = isWeek ? await periods.WeekAsync(start, today, request.Include, cancellationToken) : null;
+        SharedMonth? month = isWeek ? null : await periods.MonthAsync(start, request.Include, cancellationToken);
+        return new ShareSnapshot
+        {
+            SchemaVersion = ShareLinkRules.SchemaVersion,
+            Kind = ShareLinkRules.ToWire(request.Target.Kind),
+            CreatedAtUtc = now,
+            Include = request.Include,
+            Headline = week is not null ? SharePageWeek.Headline(week) : SharePageMonth.Headline(month!),
+            Workouts = [],
+            Week = week,
+            Month = month,
         };
     }
 
@@ -319,7 +357,8 @@ public static class ShareDayParts
         return known.Length == 0 ? null : known.Sum();
     }
 
-    private static string TimeOf(NutritionEntryResult entry) => string.IsNullOrEmpty(entry.LocalTime)
+    /// <summary>The logged time of an entry or the default time of its meal.</summary>
+    public static string TimeOf(NutritionEntryResult entry) => string.IsNullOrEmpty(entry.LocalTime)
         ? NutritionMealTimes.Format(NutritionMealTimes.Default(entry.Meal))
         : entry.LocalTime;
 

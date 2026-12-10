@@ -129,6 +129,39 @@ public sealed class ShareLinkStoreTests
         Assert.AreNotEqual(foreign.Id, left[0]);
     }
 
+    [TestMethod]
+    public async Task DatabaseKeepsWeeksOnMondaysMonthsOnFirstDaysAndPeriodsWithoutNotes()
+    {
+        (string connectionString, Guid user, _) = await CreateDatabaseAsync();
+        CancellationToken token = TestContext.CancellationToken;
+        ShareLinkInclude meals = new(false, true, true);
+        ShareLinkInclude notes = new(true, false, false);
+        (ShareLinkTarget Target, ShareLinkInclude Include)[] refused =
+        [
+            (new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(2026, 12, 1)), meals),
+            (new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(2026, 11, 2)), meals),
+            (new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(2026, 11, 30)), notes),
+            (new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(2026, 11, 1)), notes),
+            (new ShareLinkTarget(ShareLinkKind.Month, Guid.NewGuid(), new DateOnly(2026, 11, 1)), meals),
+        ];
+        foreach ((ShareLinkTarget target, ShareLinkInclude include) in refused)
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user);
+            var store = new ShareLinkStore(context, new TestUserContext(user), new ManualTimeProvider());
+            await Assert.ThrowsAsync<DbUpdateException>(
+                () => store.CreateAsync(new ShareLinkDraft(new ValidShareLinkRequest(target, include, 7, null), "Zeitraum", "{}"), token),
+                target.ToString());
+        }
+
+        await using AppDbContext valid = PostgreSqlTestFixture.CreateContext(connectionString, user);
+        var validStore = new ShareLinkStore(valid, new TestUserContext(user), new ManualTimeProvider());
+        await validStore.CreateAsync(new ShareLinkDraft(new ValidShareLinkRequest(
+            new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(2026, 11, 30)), meals, 7, null), "KW 49", "{}"), token);
+        await validStore.CreateAsync(new ShareLinkDraft(new ValidShareLinkRequest(
+            new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(2026, 11, 1)), meals, 7, null), "November", "{}"), token);
+        Assert.AreEqual(2, await valid.ShareLinks.CountAsync(token));
+    }
+
     private static ShareLinkDraft Draft(string title, int? expiresInDays) => new(
         new ValidShareLinkRequest(
             new ShareLinkTarget(ShareLinkKind.Day, null, new DateOnly(2026, 11, 29)),

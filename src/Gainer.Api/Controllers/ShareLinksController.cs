@@ -30,7 +30,7 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
         ArgumentNullException.ThrowIfNull(request);
         if (!ShareLinkRules.TryParseKind(request.Kind, out ShareLinkKind kind))
         {
-            return Refused(StatusCodes.Status400BadRequest, ShareLinkException.Invalid, "kind must be workout or day.");
+            return Refused(StatusCodes.Status400BadRequest, ShareLinkException.Invalid, "kind must be workout, day, week or month.");
         }
 
         try
@@ -72,7 +72,8 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
 
     internal static int StatusOf(string code) => code switch
     {
-        ShareLinkException.NotFound or ShareLinkException.EmptyDay => StatusCodes.Status404NotFound,
+        ShareLinkException.NotFound or ShareLinkException.EmptyDay or ShareLinkException.EmptyPeriod =>
+            StatusCodes.Status404NotFound,
         ShareLinkException.LimitReached => StatusCodes.Status409Conflict,
         ShareLinkCreateLimiter.RateLimited => StatusCodes.Status429TooManyRequests,
         _ => StatusCodes.Status400BadRequest,

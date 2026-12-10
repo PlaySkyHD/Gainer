@@ -90,6 +90,61 @@ public sealed class ShareTrainingSource(AppDbContext context, IUserContext userC
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<SharePeriodTraining> PeriodAsync(
+        DateOnly from,
+        DateOnly through,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        Guid userId = userContext.UserId ?? throw new UserIsolationViolationException();
+        DateTime fromUtc = LocalDays.StartOfDayUtc(from, timeZone);
+        DateTime toUtc = LocalDays.StartOfDayUtc(through.AddDays(1), timeZone);
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, cancellationToken);
+        List<Workout> workouts = await context.Workouts.AsNoTracking()
+            .Where(item => item.EndedAtUtc != null && item.DeletedAtUtc == null &&
+                item.StartedAtUtc >= fromUtc && item.StartedAtUtc < toUtc)
+            .OrderBy(item => item.StartedAtUtc)
+            .ThenBy(item => item.Id)
+            .ToListAsync(cancellationToken);
+        ILookup<Guid, ShareExerciseInput> exercises = await ExerciseLookupAsync(
+            workouts.Select(item => item.Id).ToArray(), withNotes: false, cancellationToken);
+        Guid[] exerciseIds = exercises.SelectMany(group => group).Select(block => block.SourceExerciseId).Distinct().ToArray();
+        List<CheckInWeight> checkIns = await context.DailyCheckIns.AsNoTracking()
+            .Where(item => item.LocalDate <= through)
+            .OrderBy(item => item.LocalDate)
+            .Select(item => new CheckInWeight(item.LocalDate, item.WeightKg))
+            .ToListAsync(cancellationToken);
+        List<Exercise> catalog = await context.Exercises.AsNoTracking()
+            .Where(item => exerciseIds.Contains(item.Id) && (item.OwnerUserId == null || item.OwnerUserId == userId))
+            .ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new SharePeriodTraining
+        {
+            Workouts = workouts
+                .Select(workout => new SharePeriodWorkout
+                {
+                    WorkoutId = workout.Id,
+                    Title = workout.Title,
+                    StartedAtUtc = Utc(workout.StartedAtUtc),
+                    EndedAtUtc = Utc(workout.EndedAtUtc!.Value),
+                    EnergyKcal = workout.EnergyKcal,
+                    EnergyMethod = workout.EnergyMethod,
+                    Exercises = exercises[workout.Id].ToArray(),
+                })
+                .ToArray(),
+            Factors = catalog.ToDictionary(
+                item => item.Id,
+                item => new ExerciseFactorInput(item.Id, item.BodyweightFactor, item.WeightFactor)),
+            CheckIns = checkIns,
+            MuscleExercises = catalog.ToDictionary(
+                item => item.Id,
+                item => new MuscleExerciseInput(item.Id, item.Name, item.PrimaryMuscles, item.SecondaryMuscles)),
+        };
+    }
+
     /// <summary>Earlier, not deleted workouts with blocks of the given exercises, as previous-value candidates.</summary>
     private async Task<List<PreviousValuesWorkout>> HistoryAsync(
         Workout workout,
@@ -177,7 +232,14 @@ public sealed class ShareTrainingSource(AppDbContext context, IUserContext userC
     }
 
     /// <summary>The blocks of the workouts with all set details, including notes.</summary>
-    private async Task<List<ShareExerciseInput>> ExercisesAsync(Guid[] workoutIds, CancellationToken cancellationToken)
+    private async Task<List<ShareExerciseInput>> ExercisesAsync(Guid[] workoutIds, CancellationToken cancellationToken) =>
+        (await ExerciseLookupAsync(workoutIds, withNotes: true, cancellationToken)).SelectMany(group => group).ToList();
+
+    /// <summary>The blocks per workout with all set details; notes only when asked for.</summary>
+    private async Task<ILookup<Guid, ShareExerciseInput>> ExerciseLookupAsync(
+        Guid[] workoutIds,
+        bool withNotes,
+        CancellationToken cancellationToken)
     {
         List<WorkoutExercise> blocks = await context.WorkoutExercises.AsNoTracking()
             .Where(item => workoutIds.Contains(item.WorkoutId))
@@ -189,17 +251,18 @@ public sealed class ShareTrainingSource(AppDbContext context, IUserContext userC
                 .OrderBy(item => item.Position)
                 .ToListAsync(cancellationToken))
             .ToLookup(item => item.WorkoutExerciseId);
-        return blocks
-            .Select(block => new ShareExerciseInput(
+        return blocks.ToLookup(
+            block => block.WorkoutId,
+            block => new ShareExerciseInput(
                 block.Id,
                 block.SourceExerciseId,
                 block.ExerciseNameSnapshot,
                 block.ExerciseTypeSnapshot,
-                block.Notes,
+                withNotes ? block.Notes : null,
                 sets[block.Id]
-                    .Select(set => new ShareSetInput(set.SetType, set.WeightKg, set.Repetitions, set.Rir, set.Notes))
-                    .ToArray()))
-            .ToList();
+                    .Select(set => new ShareSetInput(
+                        set.SetType, set.WeightKg, set.Repetitions, set.Rir, withNotes ? set.Notes : null))
+                    .ToArray()));
     }
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
