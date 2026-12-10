@@ -1175,6 +1175,77 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
   }
 }
 
+/// Beendetes Krafttraining für den Export nach Apple Health (#804).
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformCompletedWorkoutExport: Hashable, CustomStringConvertible {
+  var accountId: String
+  var workoutId: String
+  var syncVersion: Int64
+  var startedAtUtcEpochMilliseconds: Int64
+  var completedAtUtcEpochMilliseconds: Int64
+  /// Intervall der Pulsreihe in Sekunden; null ohne Reihe.
+  var sampleIntervalSeconds: Int64? = nil
+  /// Ein Wert je Intervall ab Start, 0 = kein Signal; null ohne Reihe. Der
+  /// Export schreibt daraus Pulsproben, außer die Gainer-Watch-App hat im
+  /// Zeitraum schon welche geschrieben.
+  var heartRateBpm: [Int64]? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformCompletedWorkoutExport? {
+    let accountId = pigeonVar_list[0] as! String
+    let workoutId = pigeonVar_list[1] as! String
+    let syncVersion = pigeonVar_list[2] as! Int64
+    let startedAtUtcEpochMilliseconds = pigeonVar_list[3] as! Int64
+    let completedAtUtcEpochMilliseconds = pigeonVar_list[4] as! Int64
+    let sampleIntervalSeconds: Int64? = nilOrValue(pigeonVar_list[5])
+    let heartRateBpm: [Int64]? = nilOrValue(pigeonVar_list[6])
+
+    return PlatformCompletedWorkoutExport(
+      accountId: accountId,
+      workoutId: workoutId,
+      syncVersion: syncVersion,
+      startedAtUtcEpochMilliseconds: startedAtUtcEpochMilliseconds,
+      completedAtUtcEpochMilliseconds: completedAtUtcEpochMilliseconds,
+      sampleIntervalSeconds: sampleIntervalSeconds,
+      heartRateBpm: heartRateBpm
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      accountId,
+      workoutId,
+      syncVersion,
+      startedAtUtcEpochMilliseconds,
+      completedAtUtcEpochMilliseconds,
+      sampleIntervalSeconds,
+      heartRateBpm,
+    ]
+  }
+  static func == (lhs: PlatformCompletedWorkoutExport, rhs: PlatformCompletedWorkoutExport) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.workoutId, rhs.workoutId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.completedAtUtcEpochMilliseconds, rhs.completedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformCompletedWorkoutExport")
+    MobilePlatformApiPigeonInternal.deepHash(value: accountId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: workoutId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: syncVersion, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: startedAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: completedAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: sampleIntervalSeconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: heartRateBpm, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformCompletedWorkoutExport(accountId: \(String(describing: accountId)), workoutId: \(String(describing: workoutId)), syncVersion: \(String(describing: syncVersion)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), completedAtUtcEpochMilliseconds: \(String(describing: completedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)))"
+  }
+}
+
 /// Rohdaten eines neu erstellten Passkeys; Dart setzt daraus die WebAuthn-Antwort zusammen.
 ///
 /// Generated class from Pigeon that represents data sent in messages.
@@ -1680,20 +1751,22 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
     case 147:
       return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 148:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
     case 149:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 150:
-      return PlatformDictationState.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
     case 151:
-      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
+      return PlatformDictationState.fromList(self.readValue() as! [Any?])
     case 152:
-      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
+      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
     case 153:
-      return PlatformWatchState.fromList(self.readValue() as! [Any?])
+      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
     case 154:
-      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+      return PlatformWatchState.fromList(self.readValue() as! [Any?])
     case 155:
+      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+    case 156:
       return PlatformHeartRateVariability.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1760,29 +1833,32 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformCardioExport {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformCompletedWorkoutExport {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchAvailability {
+    } else if let value = value as? PlatformDictationState {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchZone {
+    } else if let value = value as? PlatformWatchAvailability {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchState {
+    } else if let value = value as? PlatformWatchZone {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchCommand {
+    } else if let value = value as? PlatformWatchState {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateVariability {
+    } else if let value = value as? PlatformWatchCommand {
       super.writeByte(155)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformHeartRateVariability {
+      super.writeByte(156)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1848,7 +1924,7 @@ protocol MobilePlatformApi {
   /// Schreibt fettfreie Masse in kg; dieselbe `syncIdentifier` ersetzt sie.
   func writeLeanBodyMass(kilograms: Double, measuredAtUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
   func writeSleep(bedtimeUtcEpochMilliseconds: Int64, wakeUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
-  func exportCompletedWorkout(accountId: String, workoutId: String, syncVersion: Int64, startedAtUtcEpochMilliseconds: Int64, completedAtUtcEpochMilliseconds: Int64) async throws -> PlatformWorkoutExportResult
+  func exportCompletedWorkout(export: PlatformCompletedWorkoutExport) async throws -> PlatformWorkoutExportResult
   func publishNeutralExtensionSnapshot(schemaVersion: Int64, generation: Int64, updatedAtUtcEpochMilliseconds: Int64, availableRoutes: [String]) async throws
   func clearExtensionSnapshot(minimumGeneration: Int64) async throws
   func startLiveActivity(state: PlatformLiveActivityState) async throws -> Bool
@@ -2423,14 +2499,10 @@ class MobilePlatformApiSetup {
     if let api = api {
       exportCompletedWorkoutChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]
-        let accountIdArg = args[0] as! String
-        let workoutIdArg = args[1] as! String
-        let syncVersionArg = args[2] as! Int64
-        let startedAtUtcEpochMillisecondsArg = args[3] as! Int64
-        let completedAtUtcEpochMillisecondsArg = args[4] as! Int64
+        let exportArg = args[0] as! PlatformCompletedWorkoutExport
         Task { @MainActor in
           do {
-            let result = try await api.exportCompletedWorkout(accountId: accountIdArg, workoutId: workoutIdArg, syncVersion: syncVersionArg, startedAtUtcEpochMilliseconds: startedAtUtcEpochMillisecondsArg, completedAtUtcEpochMilliseconds: completedAtUtcEpochMillisecondsArg)
+            let result = try await api.exportCompletedWorkout(export: exportArg)
             reply(wrapResult(result))
           } catch {
             reply(wrapError(error))

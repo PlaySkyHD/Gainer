@@ -16,6 +16,76 @@ bool isSetRecorded(LoggedSet set, ExerciseKind kind) {
   };
 }
 
+/// Satzzeiten (#804): Ein vorhandener Satz, der im aktiven Training
+/// vollständig wird, bekommt [now] sekundengenau als Satzzeit; ein Satz, der
+/// unvollständig wird, verliert sie, in jedem Training. Neu angelegte Sätze
+/// (etwa Aufwärmsätze aus dem Hinweis) und Sätze beendeter Trainings bekommen
+/// keine; gleich bleibende vollständige Sätze behalten ihre. Bei getippten
+/// Werten zählt der Zeitpunkt, zu dem die Werte den Satz vollständig machen,
+/// nicht erst der Abschluss der Eingabe (#816): Die Tastatur kann in der Pause
+/// offen bleiben.
+Workout stampSetCompletionTimes(Workout before, Workout after, DateTime now) {
+  final recordedBefore = <String, bool>{
+    for (final block in before.exercises)
+      for (final set in block.sets)
+        set.setId: isSetRecorded(set, block.exerciseTypeSnapshot),
+  };
+  final utc = now.toUtc();
+  final stamp = after.isActive
+      ? DateTime.utc(
+          utc.year,
+          utc.month,
+          utc.day,
+          utc.hour,
+          utc.minute,
+          utc.second,
+        )
+      : null;
+  var changed = false;
+  final exercises = [
+    for (final block in after.exercises)
+      _stampedBlock(block, recordedBefore, stamp, () => changed = true),
+  ];
+  return changed ? after.copyWith(exercises: exercises) : after;
+}
+
+WorkoutBlock _stampedBlock(
+  WorkoutBlock block,
+  Map<String, bool> recordedBefore,
+  DateTime? stamp,
+  void Function() onChange,
+) {
+  final sets = [
+    for (final set in block.sets)
+      _stampedSet(
+        set,
+        recorded: isSetRecorded(set, block.exerciseTypeSnapshot),
+        wasOpen: recordedBefore[set.setId] == false,
+        stamp: stamp,
+      ),
+  ];
+  if (listsEqual(sets, block.sets)) return block;
+  onChange();
+  return block.copyWith(sets: sets);
+}
+
+LoggedSet _stampedSet(
+  LoggedSet set, {
+  required bool recorded,
+  required bool wasOpen,
+  required DateTime? stamp,
+}) {
+  if (!recorded) {
+    return set.completedAtUtc == null
+        ? set
+        : set.copyWith(completedAtUtc: () => null);
+  }
+  if (wasOpen && stamp != null) {
+    return set.copyWith(completedAtUtc: () => stamp);
+  }
+  return set;
+}
+
 /// Ob der Satz als erfasst zählt. Ein Satz mit laufender Eingabe
 /// ([pendingSetId]) ist schon vollständig gespeichert, gilt aber bis zum
 /// Abschluss der Eingabe als offen (#816).

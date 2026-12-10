@@ -12,7 +12,8 @@ namespace Gainer.Core.Sync;
 /// them equal to <c>SyncProtocol.PreviousVersion</c>, <c>TrainingContractVersion</c>, <c>CategoriesRemovedVersion</c>,
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
-/// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c> and <c>CurrentVersion</c>.
+/// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c> and
+/// <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -87,8 +88,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolThirteen = 13;
 
+    /// <summary>
+    /// Workouts with a heart rate series and set completion times. Protocol-13 apps would drop both when saving a
+    /// workout; connector writes of workouts need an active writer on this version.
+    /// </summary>
+    public const int ProtocolFourteen = 14;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolThirteen;
+    public const int CurrentVersion = ProtocolFourteen;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -99,7 +106,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.NutritionTargetSchedule)] = ProtocolTwo,
         [nameof(ResourceKind.CustomExercise)] = ProtocolFive,
         [nameof(ResourceKind.TrainingPlan)] = ProtocolThree,
-        [nameof(ResourceKind.Workout)] = ProtocolThree,
+        [nameof(ResourceKind.Workout)] = ProtocolFourteen,
         [nameof(ResourceKind.CardioSession)] = ProtocolNine,
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolEleven,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,

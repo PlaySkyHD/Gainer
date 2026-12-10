@@ -17,6 +17,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Eigener, nur lesbarer Katalog für Dehnen, Mobilität und Faszienrolle (78 Einträge, Suche auch unter dem englischen Namen, Filter nach Art und Region)
 - Muskelkarte mit Haupt- und Hilfsmuskeln; KI-Vorschlag der Muskeln für eigene Übungen
 - Statistiken je Übung, zum Beispiel geschätztes 1RM und Verlauf
+- Puls im Krafttraining von Gurt oder Apple Watch aufzeichnen (abschaltbar), mit Kurve, Satzmarken und Anstieg und Erholung je Satz; Export nach Apple Health
 
 ### Cardio
 

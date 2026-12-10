@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../cardio/cardio_feature.dart';
 import 'rest_timer_controller.dart';
+import 'workout_heart_rate_recorder.dart';
 
 /// Offener Trainingsscreen eines Trainings. Befehle der Apple Watch laufen
 /// über ihn, damit Eingabe, Haptik und Rückfragen dort ankommen wie bei einem
@@ -34,14 +36,23 @@ class WorkoutScreenLink {
 ///
 /// Der Pausentimer lebt hier mit dem aktiven Training, nicht im Screen: Minimieren
 /// oder Schließen des Trainingsscreens lässt ihn weiterlaufen, damit die
-/// Ablaufbenachrichtigung erhalten bleibt. Er endet mit dem Training.
+/// Ablaufbenachrichtigung erhalten bleibt. Er endet mit dem Training. Ebenso
+/// die Pulsaufzeichnung (#804).
 class ActiveWorkoutController extends ChangeNotifier {
-  ActiveWorkoutController(this._repository, {this.restTimerFactory});
+  ActiveWorkoutController(
+    this._repository, {
+    this.restTimerFactory,
+    this.heartRateRecorders,
+  });
 
   final TrainingLogRepository _repository;
 
   /// Baut den Pausentimer je aktivem Training. Ohne Fabrik gibt es keinen Timer.
   final RestTimerController Function(String workoutId)? restTimerFactory;
+
+  /// Baut die Pulsaufzeichnung je aktivem Training. Ohne Fabrik zeichnet
+  /// nichts auf.
+  final WorkoutHeartRateRecorderFactory? heartRateRecorders;
 
   /// `true`, wenn Live Activities in den iOS-Einstellungen aus sind. Der
   /// Live-Activity-Coordinator hält den Wert aktuell.
@@ -59,6 +70,8 @@ class ActiveWorkoutController extends ChangeNotifier {
   Future<void> Function()? onWorkoutFinished;
   Workout? _active;
   RestTimerController? _restTimer;
+  WorkoutHeartRateRecorder? _heartRate;
+  bool _staleHeartRateChecked = false;
 
   /// Letzte Scrollposition des Trainingsscreens je Training, nur im Speicher.
   /// Minimieren verwirft den Screen; beim Wiederöffnen steht die Liste dann
@@ -199,7 +212,9 @@ class ActiveWorkoutController extends ChangeNotifier {
     try {
       final workout = await _repository.readActiveWorkout();
       lastLoadError = null;
-      if (_disposed || _sameAs(workout)) return;
+      if (_disposed) return;
+      if (workout == null) _discardStaleHeartRateOnce();
+      if (_sameAs(workout)) return;
       _active = workout;
       // Endet, verschwindet oder wechselt das Training, verfällt die Position.
       _scrollOffsets.removeWhere((id, _) => id != workout?.workoutId);
@@ -207,6 +222,7 @@ class ActiveWorkoutController extends ChangeNotifier {
       _restSuggested.removeWhere((id) => id != workout?.workoutId);
       if (_pendingSet?.workoutId != workout?.workoutId) _pendingSet = null;
       _syncRestTimer();
+      _syncHeartRateRecorder();
       notifyListeners();
     } catch (error, stackTrace) {
       lastLoadError = error;
@@ -218,6 +234,18 @@ class ActiveWorkoutController extends ChangeNotifier {
     }
   }
 
+  /// Reihe der Pulsaufzeichnung für das beendete Training [finished], nach
+  /// einer letzten Abfrage; null ohne Aufzeichnung oder ohne Messwert. Für
+  /// `TrainingLogRepository.finishWorkout`.
+  Future<WorkoutHeartRate? Function(Workout finished)?> heartRateForFinish(
+    String workoutId,
+  ) async {
+    final recorder = _heartRate;
+    if (recorder == null || recorder.workoutId != workoutId) return null;
+    await recorder.poll();
+    return recorder.seriesFor;
+  }
+
   /// Beendet den Pausentimer eines Trainings, das beendet oder gelöscht wurde.
   /// Ein späterer [load] ohne aktives Training fände sonst nichts mehr zu beenden.
   Future<void> endRestTimer(String workoutId) async {
@@ -226,6 +254,34 @@ class ActiveWorkoutController extends ChangeNotifier {
     _restTimer = null;
     await _endTimer(timer);
     notifyListeners();
+  }
+
+  /// Hält genau eine Pulsaufzeichnung für das aktive Training. Endet oder
+  /// verschwindet das Training, endet sie und löscht ihren Entwurf.
+  void _syncHeartRateRecorder() {
+    final factory = heartRateRecorders;
+    final workout = _active;
+    if (factory == null || _heartRate?.workoutId == workout?.workoutId) return;
+    final previous = _heartRate;
+    _heartRate = null;
+    if (previous != null) unawaited(previous.end());
+    if (workout == null) return;
+    // Der Recorder verwirft selbst einen Entwurf eines anderen Trainings.
+    _staleHeartRateChecked = true;
+    final recorder = factory.create(workout);
+    _heartRate = recorder;
+    unawaited(recorder.load().catchError((Object _) {}));
+  }
+
+  /// Ein Entwurf ohne aktives Training ist verwaist (Training anderswo beendet
+  /// oder verworfen, App dazwischen beendet); einmal je Konto verwerfen.
+  void _discardStaleHeartRateOnce() {
+    final factory = heartRateRecorders;
+    if (factory == null || _heartRate != null || _staleHeartRateChecked) {
+      return;
+    }
+    _staleHeartRateChecked = true;
+    unawaited(factory.discardStale());
   }
 
   /// Setzt den Timer zurück und gibt ihn frei; das meldet auch den
@@ -265,6 +321,9 @@ class ActiveWorkoutController extends ChangeNotifier {
     _disposed = true;
     _restTimer?.dispose();
     _restTimer = null;
+    final heartRate = _heartRate;
+    _heartRate = null;
+    if (heartRate != null) unawaited(heartRate.close());
     liveActivitiesOff.dispose();
     super.dispose();
   }

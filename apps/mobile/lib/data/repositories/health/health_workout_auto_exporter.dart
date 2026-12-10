@@ -189,28 +189,35 @@ class HealthWorkoutAutoExporter {
       return;
     }
     // Krafttraining und Cardio sind unabhängig; ein Fehler stoppt nur die Art.
+    final settled = await _sampleRightsSettled();
     try {
-      await _syncWorkouts();
+      await _syncWorkouts(heartRateRightsSettled: settled);
     } on Object {
       // Der nächste Lauf versucht es erneut.
     }
     try {
-      if (await _cardioRightsSettled()) await _syncCardio();
+      if (settled) await _syncCardio();
     } on Object {
       // Der nächste Lauf versucht es erneut.
     }
   }
 
-  /// Cardio wartet, solange Puls, Distanz oder Energie unbestimmt sind: ein
-  /// Export davor ließe den Puls fehlen, gälte aber als gesichert. Der Lauf
-  /// nach der Anfrage in [afterUserFinished] holt die Einheit nach.
-  Future<bool> _cardioRightsSettled() async =>
-      !await platform.workoutSyncAuthorizationPending();
+  /// Cardio und Krafttrainings mit Pulsreihe (#804) warten, solange Puls,
+  /// Distanz oder Energie unbestimmt sind: ein Export davor ließe den Puls
+  /// fehlen, gälte aber als gesichert. Der Lauf nach der Anfrage in
+  /// [afterUserFinished] holt sie nach. Ein Fehler gilt als unbestimmt.
+  Future<bool> _sampleRightsSettled() async {
+    try {
+      return !await platform.workoutSyncAuthorizationPending();
+    } on Object {
+      return false;
+    }
+  }
 
   DateTime get _since =>
       _clock().toUtc().subtract(const Duration(days: lookbackDays));
 
-  Future<void> _syncWorkouts() async {
+  Future<void> _syncWorkouts({required bool heartRateRightsSettled}) async {
     final rows = await store.readAggregates(_workoutAggregateType);
     final ledger = await store.readSyncMetadataByPrefix(
       HealthReviewCoordinator.ledgerPrefix,
@@ -221,7 +228,8 @@ class HealthWorkoutAutoExporter {
       final key = HealthReviewCoordinator.ledgerKey(row.aggregateId);
       if (_isDeleted(row.workingCopy) || _isDeleted(row.serverSnapshot)) {
         await _deleteFromHealth(key, ledger[key]);
-      } else if (_workoutNeedsExport(row, ledger[key], since)) {
+      } else if (_workoutNeedsExport(row, ledger[key], since) &&
+          (heartRateRightsSettled || !_hasHeartRate(row.serverSnapshot))) {
         await _attempt(
           () => workouts.exportWorkoutAutomatically(row.aggregateId),
         );
@@ -332,6 +340,10 @@ class HealthWorkoutAutoExporter {
     final endedAt = raw is String ? DateTime.tryParse(raw) : null;
     return endedAt != null && !endedAt.toUtc().isBefore(since);
   }
+
+  /// Der Serverstand trägt eine Pulsreihe (#804).
+  static bool _hasHeartRate(Object? snapshot) =>
+      snapshot is Map && snapshot['heartRate'] is Map;
 
   static bool _isDeleted(Object? value) =>
       value is Map && value['deletedAtUtc'] != null;

@@ -9,6 +9,7 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
+    /// Protocol 14 adds the heart rate series of strength workouts and the completion time of their sets; workouts need it.
     /// Protocol 13 adds saved foods (own foods and bookmarked catalog foods with portions and barcodes).
     /// Protocol 12 adds the training rest settings (rest timer presets for warm-up and normal sets).
     /// Protocol 11 adds the training schedule mode <c>sequence</c> (next plan, weekly goal); training schedules need it.
@@ -19,7 +20,7 @@ public static class SyncProtocol
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -66,6 +67,13 @@ public static class SyncProtocol
     /// account with them, and connected assistants write them only while the active writer speaks it.
     /// </summary>
     public const int SavedFoodsVersion = 13;
+
+    /// <summary>
+    /// Lowest protocol that knows the heart rate series of strength workouts and the completion time of their sets;
+    /// older apps must update before they pull or write workouts or register for an account with them, and connected
+    /// assistants write workouts only while the active writer speaks it.
+    /// </summary>
+    public const int WorkoutHeartRateVersion = 14;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

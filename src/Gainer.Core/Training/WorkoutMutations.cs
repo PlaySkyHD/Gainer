@@ -2,13 +2,27 @@ using Gainer.Core.Mutations;
 
 namespace Gainer.Core.Training;
 
+/// <summary>
+/// One set; <paramref name="CompletedAtUtc"/> is when it became complete in the active workout (null for older sets,
+/// sets completed after the workout ended and sets logged by the assistant).
+/// </summary>
 public sealed record WorkoutSetValues(
     Guid SetId,
     string SetType,
     decimal? WeightKg,
     int? Repetitions,
     decimal? Rir,
-    string? Notes);
+    string? Notes,
+    DateTime? CompletedAtUtc = null);
+
+/// <summary>
+/// Heart rate recorded over a strength workout: one value per <paramref name="SampleIntervalSeconds"/> from the start,
+/// 0 means no signal; <paramref name="SensorName"/> names the source.
+/// </summary>
+public sealed record WorkoutHeartRateValues(
+    int SampleIntervalSeconds,
+    IReadOnlyList<int> HeartRateBpm,
+    string? SensorName);
 
 public sealed record WorkoutExerciseValues(
     Guid WorkoutExerciseId,
@@ -30,6 +44,7 @@ public sealed record WorkoutMobilityEntryValues(
 /// Complete editable state of a workout; the client builds it and the server validates it as one aggregate.
 /// <paramref name="MobilityEntries"/> null keeps the stored mobility entries (older apps, MCP writes), an empty list
 /// removes them and a list replaces them. <paramref name="CardioBlocks"/> follows the same rule.
+/// <paramref name="HeartRate"/> null keeps the stored heart rate series; a value replaces it.
 /// </summary>
 public sealed record WorkoutValues(
     Guid WorkoutId,
@@ -42,7 +57,8 @@ public sealed record WorkoutValues(
     Guid? SourceWorkoutId,
     IReadOnlyList<WorkoutExerciseValues> Exercises,
     IReadOnlyList<WorkoutMobilityEntryValues>? MobilityEntries = null,
-    IReadOnlyList<WorkoutCardioBlockValues>? CardioBlocks = null);
+    IReadOnlyList<WorkoutCardioBlockValues>? CardioBlocks = null,
+    WorkoutHeartRateValues? HeartRate = null);
 
 public sealed record CreateWorkoutMutation : ITypedMutation
 {
@@ -130,7 +146,10 @@ public sealed record DeleteWorkoutMutation : ITypedMutation
 /// <summary>Result of a deletion; the tombstone is captured through the change collector.</summary>
 public sealed record DeleteWorkoutResult(Guid WorkoutId, long Version);
 
-/// <summary>Flat pull snapshot: the workout fields plus server metadata.</summary>
+/// <summary>
+/// Flat pull snapshot: the workout fields plus server metadata. <paramref name="HeartRate"/> is null without a
+/// recorded series.
+/// </summary>
 public sealed record WorkoutSnapshot(
     Guid WorkoutId,
     string Title,
@@ -146,7 +165,8 @@ public sealed record WorkoutSnapshot(
     DateTime UpdatedAtUtc,
     long Version,
     IReadOnlyList<WorkoutMobilityEntryValues> MobilityEntries,
-    IReadOnlyList<WorkoutCardioBlockValues> CardioBlocks) : IResourceSnapshot
+    IReadOnlyList<WorkoutCardioBlockValues> CardioBlocks,
+    WorkoutHeartRateValues? HeartRate = null) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.Workout, WorkoutId);
 }

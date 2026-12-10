@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/ui/features/training/workout_heart_rate_text.dart';
 
 import '../cardio/cardio_test_support.dart';
@@ -59,8 +60,35 @@ void main() {
     expect(find.byKey(row), findsNothing);
   });
 
-  testWidgets('ein älterer Wert als 10 s wird nicht gezeigt', (tester) async {
+  testWidgets('solange die Uhr verbunden ist, zählt das Alter des Werts '
+      'nicht', (tester) async {
+    // Uhrwerte kommen bis zu 60 s spät an (#803); die Anzeige bleibt.
+    platform
+      ..sensorId = appleWatchSensorId
+      ..latestAt = now.subtract(const Duration(seconds: 45));
+    await pump(tester);
+
+    expect(find.text('128 bpm'), findsOneWidget);
+  });
+
+  testWidgets('ein Gurtwert älter als 10 s verschwindet, auch verbunden', (
+    tester,
+  ) async {
+    // Ohne Hautkontakt bleibt der Gurt verbunden, misst aber nichts.
+    platform.latestAt = now.subtract(const Duration(seconds: 10));
+    await pump(tester);
+    expect(find.text('128 bpm'), findsOneWidget);
+
     platform.latestAt = now.subtract(const Duration(seconds: 11));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.byKey(row), findsNothing);
+  });
+
+  testWidgets('verbunden, aber noch ohne Wert zeigt sie nichts', (
+    tester,
+  ) async {
+    platform.latestBpm = null;
     await pump(tester);
 
     expect(find.byKey(row), findsNothing);

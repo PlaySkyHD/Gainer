@@ -359,6 +359,33 @@ class PlatformCardioExport {
   final List<int>? pauses;
 }
 
+/// Beendetes Krafttraining für den Export nach Apple Health (#804).
+class PlatformCompletedWorkoutExport {
+  const PlatformCompletedWorkoutExport({
+    required this.accountId,
+    required this.workoutId,
+    required this.syncVersion,
+    required this.startedAtUtcEpochMilliseconds,
+    required this.completedAtUtcEpochMilliseconds,
+    this.sampleIntervalSeconds,
+    this.heartRateBpm,
+  });
+
+  final String accountId;
+  final String workoutId;
+  final int syncVersion;
+  final int startedAtUtcEpochMilliseconds;
+  final int completedAtUtcEpochMilliseconds;
+
+  /// Intervall der Pulsreihe in Sekunden; null ohne Reihe.
+  final int? sampleIntervalSeconds;
+
+  /// Ein Wert je Intervall ab Start, 0 = kein Signal; null ohne Reihe. Der
+  /// Export schreibt daraus Pulsproben, außer die Gainer-Watch-App hat im
+  /// Zeitraum schon welche geschrieben.
+  final List<int>? heartRateBpm;
+}
+
 /// Rohdaten eines neu erstellten Passkeys; Dart setzt daraus die WebAuthn-Antwort zusammen.
 class PlatformPasskeyRegistration {
   const PlatformPasskeyRegistration({
@@ -534,11 +561,7 @@ abstract class MobilePlatformApi {
 
   @async
   PlatformWorkoutExportResult exportCompletedWorkout(
-    String accountId,
-    String workoutId,
-    int syncVersion,
-    int startedAtUtcEpochMilliseconds,
-    int completedAtUtcEpochMilliseconds,
+    PlatformCompletedWorkoutExport export,
   );
 
   @async
