@@ -71,15 +71,22 @@ SignalBudget countSignalSurfaces(WidgetTester tester) {
   return SignalBudget(Map.unmodifiable(counts));
 }
 
+/// Eingeschaltete Glow-Flächen (`GainerGlow` mit `enabled`). Ausgeschaltete
+/// stehen nur für einen stabilen Baum da und zählen nicht (#816).
+final Finder enabledGlows = find.byWidgetPredicate(
+  (widget) => widget is GainerGlow && widget.enabled,
+  description: 'eingeschalteter GainerGlow',
+);
+
 /// Zählt die sichtbaren Glow-Flächen (`GainerGlow`) im aktuellen Bild
-/// (R5 C.5): höchstens eine je Screen. Gezählt wird die Markierung, auch
-/// in Welten ohne Glow, damit die Regel in Graphit und Mitternacht gleich
-/// gilt.
+/// (R5 C.5): höchstens eine je Screen. Gezählt wird die eingeschaltete
+/// Markierung, auch in Welten ohne Glow, damit die Regel in Graphit und
+/// Mitternacht gleich gilt.
 int countGlows(WidgetTester tester) {
   final view = tester.view;
   final screen = Offset.zero & (view.physicalSize / view.devicePixelRatio);
   var count = 0;
-  for (final element in find.byType(GainerGlow).evaluate()) {
+  for (final element in enabledGlows.evaluate()) {
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize || !box.attached) continue;
     final rect = box.localToGlobal(Offset.zero) & box.size;

@@ -153,6 +153,32 @@ class ActiveWorkoutController extends ChangeNotifier {
     }
   }
 
+  /// Satz mit laufender Eingabe im Trainingsscreen (#816), je Training.
+  ({String workoutId, String setId})? _pendingSet;
+
+  /// Satz des aktiven Trainings, dessen Werte schon vollständig gespeichert
+  /// sind, dessen Eingabe aber noch läuft. Er gilt bis zum Abschluss als
+  /// offen, damit Live Activity und Uhr beim aktuellen Satz bleiben. null
+  /// ohne laufende Eingabe.
+  String? get pendingSetId {
+    final pending = _pendingSet;
+    if (pending == null || pending.workoutId != _active?.workoutId) {
+      return null;
+    }
+    return pending.setId;
+  }
+
+  /// Hält den Satz [setId] des Trainings [workoutId] offen, bis die Eingabe
+  /// abgeschlossen ist; null gibt ihn frei. Das ViewModel des Screens setzt
+  /// und löscht den Wert.
+  void holdPendingSet(String workoutId, String? setId) {
+    final next = setId == null ? null : (workoutId: workoutId, setId: setId);
+    if (next == _pendingSet) return;
+    if (next == null && _pendingSet?.workoutId != workoutId) return;
+    _pendingSet = next;
+    notifyListeners();
+  }
+
   /// Erledigte Übungen, die beim letzten Verlassen offen standen; leer ohne
   /// Wert.
   Set<String> openCompleteBlocksFor(String workoutId) =>
@@ -179,6 +205,7 @@ class ActiveWorkoutController extends ChangeNotifier {
       _scrollOffsets.removeWhere((id, _) => id != workout?.workoutId);
       _openCompleteBlocks.removeWhere((id, _) => id != workout?.workoutId);
       _restSuggested.removeWhere((id) => id != workout?.workoutId);
+      if (_pendingSet?.workoutId != workout?.workoutId) _pendingSet = null;
       _syncRestTimer();
       notifyListeners();
     } catch (error, stackTrace) {

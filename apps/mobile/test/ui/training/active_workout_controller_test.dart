@@ -56,4 +56,37 @@ void main() {
     expect(controller.lastLoadError, isNull);
     expect(controller.active?.title, 'Push');
   });
+
+  test('gehaltener Satz gilt nur für das aktive Training und endet mit '
+      'ihm (#816)', () async {
+    final workout = await harness.seedWorkout(
+      title: 'Push',
+      start: DateTime.utc(2026, 10, 17, 8),
+    );
+    await controller.load();
+    var notified = 0;
+    controller.addListener(() => notified++);
+
+    controller.holdPendingSet(workout.workoutId, 'set-1');
+    expect(controller.pendingSetId, 'set-1');
+    expect(notified, 1);
+
+    // Gleicher Wert meldet nichts; ein fremdes Training gibt nichts frei.
+    controller.holdPendingSet(workout.workoutId, 'set-1');
+    controller.holdPendingSet('other', null);
+    expect(controller.pendingSetId, 'set-1');
+    expect(notified, 1);
+
+    controller.holdPendingSet(workout.workoutId, null);
+    expect(controller.pendingSetId, isNull);
+    expect(notified, 2);
+
+    controller.holdPendingSet(workout.workoutId, 'set-2');
+    await harness.repository.saveWorkout(
+      workout.copyWith(endedAtUtc: () => DateTime.utc(2026, 10, 17, 9)),
+    );
+    await controller.load();
+    expect(controller.active, isNull);
+    expect(controller.pendingSetId, isNull);
+  });
 }

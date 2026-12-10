@@ -173,6 +173,7 @@ class SetRow extends StatelessWidget {
     this.current = false,
     this.checkGroup,
     this.onEditingChanged,
+    this.onInputSettled,
     super.key,
   });
 
@@ -222,6 +223,10 @@ class SetRow extends StatelessWidget {
   /// Meldet, ob gerade ein Zahlenfeld dieser Zeile den Fokus hat.
   final ValueChanged<bool>? onEditingChanged;
 
+  /// Ein Zahlenfeld dieser Zeile hat den Fokus abgegeben, nachdem es seinen
+  /// Wert übernommen hat: Die Eingabe ist abgeschlossen (#816).
+  final VoidCallback? onInputSettled;
+
   @override
   Widget build(BuildContext context) {
     final set = loggedSet;
@@ -266,6 +271,7 @@ class SetRow extends StatelessWidget {
               format: _weightText,
               onCommit: onWeightChanged,
               onFocusChanged: _focusChanged,
+              onSettled: onInputSettled,
             ),
           ),
           const SizedBox(width: SetGrid.gap),
@@ -284,6 +290,7 @@ class SetRow extends StatelessWidget {
             format: (value) => value?.toString() ?? '',
             onCommit: onRepetitionsChanged,
             onFocusChanged: _focusChanged,
+            onSettled: onInputSettled,
           ),
         ),
         if (showRir) ...[
@@ -301,6 +308,7 @@ class SetRow extends StatelessWidget {
               format: _rirText,
               onCommit: onRirChanged,
               onFocusChanged: _focusChanged,
+              onSettled: onInputSettled,
             ),
           ),
         ],
@@ -878,8 +886,10 @@ class _SetNote extends StatelessWidget {
   }
 }
 
-/// Zahlenfeld als Eingabebox. Der Wert wird beim Verlassen des Feldes
-/// übernommen; ungültige Eingaben bleiben stehen und werden rot. Ein Vorwert
+/// Zahlenfeld als Eingabebox. Jede gültige Eingabe wird sofort übernommen
+/// ([onCommit]), beim Verlassen des Feldes noch einmal der vollständige Text;
+/// danach meldet [onSettled] den Abschluss der Eingabe. Ungültige Eingaben
+/// bleiben stehen und werden rot. Ein Vorwert
 /// steht in jedem Satz als Platzhalter in normaler Schrift und
 /// Platzhalterfarbe mit „Vorschlag“ darunter, ein eingetragener Wert
 /// halbfett. Ob ein Vorschlag sichtbar ist, folgt dem angezeigten Text: Das
@@ -894,6 +904,7 @@ class _NumberInput<T> extends StatefulWidget {
     required this.format,
     required this.onCommit,
     required this.onFocusChanged,
+    this.onSettled,
     this.placeholder,
     this.reserveSuggestion = false,
     this.recorded = false,
@@ -923,6 +934,9 @@ class _NumberInput<T> extends StatefulWidget {
   final ValueChanged<T?> onCommit;
   final ValueChanged<bool> onFocusChanged;
 
+  /// Das Feld hat den Fokus abgegeben; die Eingabe ist abgeschlossen.
+  final VoidCallback? onSettled;
+
   @override
   State<_NumberInput<T>> createState() => _NumberInputState<T>();
 }
@@ -938,6 +952,11 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   /// Ob das Feld schon beim Aufsetzen des Fingers den Fokus hatte. Erst nach
   /// dem Tipp ist das nicht mehr ablesbar: Dann hat das Feld ihn schon.
   bool _focusedAtPointerDown = false;
+
+  /// Ob der Nutzer seit dem Fokussieren getippt hat. Ohne eigene Eingabe
+  /// folgt das Feld auch mit Fokus dem gespeicherten Wert (Vorwerte, Uhr) und
+  /// schreibt beim Verlassen nichts zurück (#816).
+  bool _edited = false;
 
   FocusNode get _focus => widget.focusNode;
 
@@ -965,9 +984,21 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
       _focus.addListener(_handleFocusChanged);
     }
     // Während der Eingabe oder bei einem ungültigen Text bleibt der Text des
-    // Nutzers stehen; sonst folgt das Feld dem gespeicherten Wert.
-    if (!_focus.hasFocus && _error == null && _controller.text != widget.text) {
-      _controller.text = widget.text;
+    // Nutzers stehen; sonst folgt das Feld dem gespeicherten Wert, auch ein
+    // fokussiertes Feld ohne eigene Eingabe.
+    final typing = _focus.hasFocus && _edited;
+    if (!typing && _error == null && _controller.text != widget.text) {
+      final text = widget.text;
+      if (!_focus.hasFocus) {
+        _controller.text = text;
+      } else {
+        // Mit Fokus markiert wie nach einem Tipp ins Feld: Die nächste Ziffer
+        // ersetzt den übernommenen Wert, statt ihn zu verlängern.
+        _controller.value = TextEditingValue(
+          text: text,
+          selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+        );
+      }
     }
   }
 
@@ -981,6 +1012,7 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
   }
 
   void _handleChanged(String text) {
+    _edited = true;
     final result = widget.parse(text, committing: false);
     if (result.pending) {
       if (_error != null) setState(() => _error = null);
@@ -1025,6 +1057,17 @@ class _NumberInputState<T> extends State<_NumberInput<T>> {
       if (node.hasFocus) _selectAllAfterFrame();
     }
     if (_focus.hasFocus) return;
+    // Ohne eigene Eingabe gibt es nichts zu übernehmen; der Text könnte einen
+    // inzwischen von außen gesetzten Wert sonst überschreiben.
+    if (_edited) _commitOnLeave();
+    _edited = false;
+    // Auch mit Fehler: Gespeichert ist der zuletzt gültige Wert, und die
+    // Eingabe ist vorbei.
+    widget.onSettled?.call();
+  }
+
+  /// Übernimmt beim Verlassen den vollständigen Text, etwa „12,“ als 12.
+  void _commitOnLeave() {
     final result = widget.parse(_controller.text, committing: true);
     if (result.error != null) {
       setState(() => _error = result.error);

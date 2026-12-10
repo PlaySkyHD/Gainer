@@ -16,17 +16,42 @@ bool isSetRecorded(LoggedSet set, ExerciseKind kind) {
   };
 }
 
-bool isBlockComplete(WorkoutBlock block) =>
+/// Ob der Satz als erfasst zählt. Ein Satz mit laufender Eingabe
+/// ([pendingSetId]) ist schon vollständig gespeichert, gilt aber bis zum
+/// Abschluss der Eingabe als offen (#816).
+bool countsAsRecorded(
+  LoggedSet set,
+  ExerciseKind kind, {
+  String? pendingSetId,
+}) => set.setId != pendingSetId && isSetRecorded(set, kind);
+
+/// Ob alle Sätze der Übung erfasst sind; [pendingSetId] wie bei
+/// [countsAsRecorded].
+bool isBlockComplete(WorkoutBlock block, {String? pendingSetId}) =>
     block.sets.isNotEmpty &&
-    block.sets.every((set) => isSetRecorded(set, block.exerciseTypeSnapshot));
+    block.sets.every(
+      (set) => countsAsRecorded(
+        set,
+        block.exerciseTypeSnapshot,
+        pendingSetId: pendingSetId,
+      ),
+    );
 
 /// Nächster offener Satz: in der ersten unvollständigen Übung der erste
 /// nicht erfasste Satz, 1-basiert unter allen Sätzen der Übung. Null, wenn
-/// alle Sätze erfasst sind oder es keine gibt.
-({WorkoutBlock block, int position, int count})? nextOpenSet(Workout workout) {
+/// alle Sätze erfasst sind oder es keine gibt. Ein Satz mit laufender
+/// Eingabe ([pendingSetId]) bleibt offen, bis sie abgeschlossen ist.
+({WorkoutBlock block, int position, int count})? nextOpenSet(
+  Workout workout, {
+  String? pendingSetId,
+}) {
   for (final block in workout.exercises) {
     final open = block.sets.indexWhere(
-      (set) => !isSetRecorded(set, block.exerciseTypeSnapshot),
+      (set) => !countsAsRecorded(
+        set,
+        block.exerciseTypeSnapshot,
+        pendingSetId: pendingSetId,
+      ),
     );
     if (open >= 0) {
       return (block: block, position: open + 1, count: block.sets.length);
