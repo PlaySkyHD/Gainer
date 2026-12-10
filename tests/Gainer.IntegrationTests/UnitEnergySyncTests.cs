@@ -92,12 +92,19 @@ public sealed class UnitEnergySyncTests
         WorkoutValidationException longAlgorithm = await Assert.ThrowsAsync<WorkoutValidationException>(() => workouts.SaveAsync(
             SaveWorkoutMutation.Create(Metadata(), 1, Workout(workoutId, exerciseId, 200m, UnitEnergyMethods.Met, new string('a', 33))), TestContext.CancellationToken));
         Assert.IsTrue(longAlgorithm.Errors.ContainsKey(UnitEnergyValidation.EnergyAlgorithmKey));
+        WorkoutValidationException withoutAlgorithm = await Assert.ThrowsAsync<WorkoutValidationException>(() => workouts.SaveAsync(
+            SaveWorkoutMutation.Create(Metadata(), 1, Workout(workoutId, exerciseId, 210m, UnitEnergyMethods.Met, " ")), TestContext.CancellationToken));
+        Assert.IsTrue(withoutAlgorithm.Errors.ContainsKey(UnitEnergyValidation.EnergyAlgorithmKey));
 
         CardioSessionMutationHandler cardio = new(context, new CurrentUser(owner), TimeProvider.System);
         CardioSessionValidationException negative = await Assert.ThrowsAsync<CardioSessionValidationException>(() => cardio.SaveAsync(
             SaveCardioSessionMutation.Create(Metadata(), 0, Session(Guid.NewGuid()) with { EnergyKcal = -1m, EnergyMethod = UnitEnergyMethods.Manual }),
             TestContext.CancellationToken));
         Assert.IsTrue(negative.Errors.ContainsKey(UnitEnergyValidation.EnergyKcalKey));
+        CardioSessionValidationException estimateWithoutAlgorithm = await Assert.ThrowsAsync<CardioSessionValidationException>(() => cardio.SaveAsync(
+            SaveCardioSessionMutation.Create(Metadata(), 0, Session(Guid.NewGuid()) with { EnergyKcal = 295m, EnergyMethod = UnitEnergyMethods.Power }),
+            TestContext.CancellationToken));
+        Assert.IsTrue(estimateWithoutAlgorithm.Errors.ContainsKey(UnitEnergyValidation.EnergyAlgorithmKey));
 
         context.ChangeTracker.Clear();
         WorkoutSnapshot stored = (await new WorkoutHistoryQueries(context).GetAsync(workoutId, TestContext.CancellationToken))!;

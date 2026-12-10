@@ -216,9 +216,10 @@ public static class UnitEnergyValidation
     public const string EnergyAlgorithmKey = "EnergyAlgorithm";
 
     /// <summary>
-    /// Energy 0 to 20,000, a known method that comes only with energy and an algorithm of at most 32 characters. Energy
-    /// without method (an outbox entry from before the update) gets <paramref name="impliedMethod"/>, like the
-    /// migration; the algorithm stays only with estimates. Errors go to <paramref name="errors"/>.
+    /// Energy 0 to 20,000, a known method that comes only with energy and an algorithm of at most 32 characters that
+    /// every estimate carries. Energy without method (an outbox entry from before the update) gets
+    /// <paramref name="impliedMethod"/>, like the migration; the algorithm stays only with estimates. Errors go to
+    /// <paramref name="errors"/>.
     /// </summary>
     public static UnitEnergyValue Normalize(
         UnitEnergyValue value, string impliedMethod, IDictionary<string, string> errors)
@@ -240,6 +241,11 @@ public static class UnitEnergyValidation
         if (value.Algorithm?.Length > UnitEnergy.MaximumAlgorithmLength)
         {
             errors[EnergyAlgorithmKey] = $"The energy algorithm cannot exceed {UnitEnergy.MaximumAlgorithmLength} characters.";
+        }
+        else if (value.Method is { } estimated && UnitEnergyMethods.IsEstimate(estimated) &&
+                 string.IsNullOrWhiteSpace(value.Algorithm))
+        {
+            errors[EnergyAlgorithmKey] = "An estimated energy needs its algorithm.";
         }
 
         if (value.EnergyKcal is null) return UnitEnergyValue.None;

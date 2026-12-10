@@ -20,8 +20,10 @@ enum UnitEnergyMethod {
   /// Von [UnitEnergy] geschätzt; die anderen sind gemessen oder eingegeben.
   final bool isEstimate;
 
-  /// Null bei fehlendem oder unbekanntem Wert; ein unbekannter Wert wird wie
-  /// eine fehlende Methode behandelt und neu geschätzt.
+  /// Null bei fehlendem oder unbekanntem Wert. [UnitEnergy.resolve] schätzt
+  /// eine Einheit ohne bekannte Methode neu; [unitEnergyFromJson] gibt
+  /// gespeicherter Energie ohne bekannte Methode die Methode eines Stands vor
+  /// #820. Der Server nimmt nur bekannte Methoden an.
   static UnitEnergyMethod? tryFromWireName(Object? value) {
     for (final method in values) {
       if (method.wireName == value) return method;
