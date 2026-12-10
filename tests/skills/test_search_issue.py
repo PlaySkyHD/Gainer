@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import unittest
@@ -14,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("search_issue", ROOT / ".agents/skills/search-issue/scripts/search_issue.py")
 searcher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(searcher)
+SKILL = ROOT / ".agents/skills/search-issue/SKILL.md"
+READ_KEYS = {"complete", "searches", "issues"}
 
 
 def item(number, state="open", repo="acme/demo", is_pr=False):
@@ -94,6 +97,18 @@ class SearchTests(unittest.TestCase):
                 patch.object(searcher, "request", side_effect=subprocess.CalledProcessError(1, "gh")):
             self.assertEqual(1, searcher.main())
             self.assertIn("Issue search failed", err.getvalue())
+
+
+class SearchOutputDocumentationTests(unittest.TestCase):
+    def test_skill_names_exactly_the_output_keys(self):
+        with patch.object(searcher, "request", return_value=page([item(7)])):
+            result = searcher.search("acme/demo", ["cause"])
+        sentence = re.search(r"Die Ausgabe ist JSON:[^.]*\.", SKILL.read_text(encoding="utf-8"))
+        self.assertIsNotNone(sentence, "search-issue/SKILL.md must describe the output form")
+        self.assertIn("(nicht `items`)", sentence.group())
+        named = {name.removesuffix("[]") for name in re.findall(r"`([^`]+)`", sentence.group())} - {"items"}
+        self.assertLessEqual(READ_KEYS, set(result))
+        self.assertEqual(READ_KEYS | set(result["searches"][0]) | set(result["issues"][0]), named)
 
 
 if __name__ == "__main__":
