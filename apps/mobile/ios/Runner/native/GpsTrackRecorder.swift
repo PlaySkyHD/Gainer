@@ -115,7 +115,7 @@ enum GpsTrackFilter {
     }
     let altitudeDm: Int64?
     if fix.verticalAccuracy >= 0, fix.verticalAccuracy <= maxVerticalAccuracyMeters,
-      fix.altitude.isFinite, abs(fix.altitude) < 100_000
+      fix.altitude.isFinite, (-500.0...9_000.0).contains(fix.altitude)
     {
       altitudeDm = Int64((fix.altitude * 10).rounded())
     } else {

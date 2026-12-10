@@ -120,6 +120,11 @@ final class GpsTrackRecorderTests: XCTestCase {
     XCTAssertNil(invalid.altitudeDm)
     let low = try XCTUnwrap(point(fix(latitude: 0, seconds: 1, altitude: -0.06, verticalAccuracy: 0)))
     XCTAssertEqual(low.altitudeDm, -1)
+    // Grenzen von Server und Health-Export: −500 bis 9.000 m.
+    let high = try XCTUnwrap(point(fix(latitude: 0, seconds: 1, altitude: 9_000.1, verticalAccuracy: 3)))
+    XCTAssertNil(high.altitudeDm)
+    let deep = try XCTUnwrap(point(fix(latitude: 0, seconds: 1, altitude: -500.1, verticalAccuracy: 3)))
+    XCTAssertNil(deep.altitudeDm)
   }
 
   // MARK: - Aufzeichnung

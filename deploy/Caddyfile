@@ -62,7 +62,7 @@
             </head>
             <body>
             <h1>Datenschutzerklärung für Gainer</h1>
-            <p>Stand: 4. Dezember 2026</p>
+            <p>Stand: 10. Dezember 2026</p>
 
             <h2>Verantwortlicher und Kontakt</h2>
             <p>Verantwortlich: {$GAINER_PRIVACY_CONTROLLER:[nicht konfiguriert]}</p>
@@ -75,6 +75,7 @@
             <ul>
             <li>Konto: E-Mail-Adresse, Passwort-Hash, Passkeys und Gerätesitzungen mit Gerätename und Zeitstempeln. Anmeldetokens zum Verlängern der Sitzung speichert der Server nur als Hash.</li>
             <li>Training einschließlich Herzfrequenz während des Krafttrainings, abschaltbar, Cardio, je Einheit die aktive Energie (gemessen, eingetragen oder aus Leistung, Puls, Tempo bzw. Dauer und Körpergewicht geschätzt), Ernährung mit Wasser sowie deine Vorlagen, eigenen und gespeicherten Lebensmittel und Ziele. Für die Schätzung nutzt Gainer dein Geschlecht, Alter, deine Größe und dein Körpergewicht aus deinen persönlichen Daten und Check-ins; diese Angaben liegen schon in deinem Konto und gehen an niemand Neues.</li>
+            <li>Strecken von Outdoor-Einheiten: Standortpunkte mit Zeit und, wenn vorhanden, Höhe, nur während einer Einheit mit eingeschaltetem „Strecke aufzeichnen“.</li>
             <li>Check-ins: Gewicht, Körperfett, fettfreie Masse, Schlaf, Schritte, Ruhepuls, HRV, Kalorien und Makros.</li>
             <li>Aktivität aus Apple Health: Schritte und aktive Energie.</li>
             <li>Persönliche Daten: Geburtsdatum, Größe, Geschlecht, Maximal- und Ruhepuls.</li>
@@ -88,6 +89,7 @@
             <h2>Rechtsgrundlagen</h2>
             <ul>
             <li>Betrieb deines Kontos, Abgleich und Anzeige deiner Daten: Art. 6 Abs. 1 lit. b DSGVO, also die Nutzung, um die du gebeten hast.</li>
+            <li>Strecken von Outdoor-Einheiten: Art. 6 Abs. 1 lit. b DSGVO; du schaltest die Aufzeichnung je Einheit selbst ein. Der Standort ist kein Gesundheitsdatum nach Art. 9 DSGVO.</li>
             <li>Begrenzung der Anfragen mit deiner IP-Adresse: Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist der Schutz vor Missbrauch und Überlastung. Dieser Verarbeitung kannst du widersprechen.</li>
             <li>KI-Funktionen: deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die du in der App erteilst und unter Mehr → Datenschutz widerrufst.</li>
             <li>Strava und KI-Assistenten über MCP: Diese Verbindungen laufen nur, wenn du sie selbst einrichtest.</li>
@@ -112,6 +114,7 @@
             <h2>Wie lange Gainer Daten speichert</h2>
             <ul>
             <li>Deine Daten bleiben gespeichert, bis dein Konto gelöscht wird.</li>
+            <li>Strecken von Outdoor-Einheiten bleiben gespeichert, solange die zugehörige Einheit besteht, und werden mit ihr gelöscht.</li>
             <li>Feedback: 30 Tage, nachdem ein Admin es übernommen oder verworfen hat, spätestens 180 Tage nach dem Eingang; mit deinem Konto wird es ebenfalls gelöscht. Die Bereinigung läuft täglich.</li>
             <li>Gelöschte Trainings werden zunächst nur als gelöscht markiert. Abgelaufene Sitzungen und Einladungen verschwinden nicht sofort.</li>
             <li>Backups: Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.</li>
@@ -124,11 +127,14 @@
             <p>Gainer liest und schreibt Apple-Health-Daten nur, wenn du es in iOS erlaubst. Gainer nutzt deine Apple-Health-Daten für deine Trainings- und Gesundheitsübersicht. Sie werden nicht verkauft und nicht für Werbung genutzt. Wenn du einen KI-Assistenten über MCP verbindest, kann er auch aus Apple Health übernommene Werte abrufen. Deine gespeicherten Daten liegen außerdem auf dem Gainer-Server und in verschlüsselten Backups.</p>
             <ul>
             <li>Gelesen: Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf, Trainings, Herzfrequenz, Herzfrequenzvariabilität (HRV, nur für die Ruhemessung mit der Apple Watch), aktive Energie sowie Geh-, Lauf- und Raddistanz.</li>
-            <li>Geschrieben: Gewicht, Körperfett, fettfreie Masse, Schlaf, Krafttrainings mit Herzfrequenz und Energie sowie Cardio mit Herzfrequenz, Distanz und Energie. Eine eigene Energie- oder Distanzprobe schreibt Gainer nur, wenn im Zeitraum keine Werte einer Apple Watch liegen.</li>
+            <li>Geschrieben: Gewicht, Körperfett, fettfreie Masse, Schlaf, Krafttrainings mit Herzfrequenz und Energie sowie Cardio mit Herzfrequenz, Distanz und Energie, Outdoor-Einheiten mit Strecke. Eine eigene Energie- oder Distanzprobe schreibt Gainer nur, wenn im Zeitraum keine Werte einer Apple Watch liegen.</li>
             </ul>
 
             <h2>Apple Watch</h2>
             <p>Mit der Gainer-App auf der Apple Watch misst die Uhr während einer laufenden Einheit deinen Puls, deine aktive Energie und je nach Sportart die Distanz und sendet sie direkt an dein iPhone. Dort wird der Puls wie der eines Gurts verarbeitet; Energie und Distanz gehen in die Einheit ein. watchOS legt diese Messwerte während der Sitzung in Apple Health ab. Die Uhr zeigt die laufende Einheit und kann sie bedienen. Sie speichert keine Gainer-Daten und legt kein eigenes Training in Apple Health an. Bei der Ruhemessung mit der Uhr übernimmt Gainer den jüngsten HRV-Wert der Apple Watch aus Apple Health der letzten 24 Stunden.</p>
+
+            <h2>Standort</h2>
+            <p>Gainer liest deinen genauen Standort nur zwischen Start und Ende einer Outdoor-Einheit mit eingeschaltetem „Strecke aufzeichnen“, auch bei gesperrtem Bildschirm (iOS zeigt das an), nie außerhalb einer Einheit. Die Strecke liegt auf deinem iPhone und auf dem Gainer-Server und wird mit der Einheit gelöscht. Apple Health erhält sie auf dem Gerät mit dem Workout. Strava erhält die ganze Strecke, wenn du Strava verbunden hast und die Einheit exportierst. Ein KI-Assistent über MCP erhält Splits und eine Zusammenfassung der Strecke, Koordinaten nur auf ausdrückliche Anfrage.</p>
 
             <h2>Empfänger und Drittländer</h2>
             <ul>
@@ -136,7 +142,8 @@
             <li>Backup-Speicher Backblaze B2: erhält Backups aller gespeicherten Daten, verschlüsselt, bevor sie den Server verlassen.</li>
             <li>OpenAI: nur wenn du die Mahlzeit-Schätzung (Text, diktierter Text oder Foto), den Etiketten-Scan oder den Muskelvorschlag nutzt. Gesendet werden nur dein Text oder dein Foto, beim Muskelvorschlag Name, Art und Notiz der Übung sowie deine Antworten auf Rückfragen. Bei den eingebauten KI-Funktionen hängt Gainer dein Profil, deine Check-ins und deine Apple-Health-Daten nicht automatisch an. Was du selbst in einen Text oder ein Foto aufnimmst, wird mit dieser Eingabe übertragen. Fotos werden auf dem iPhone und auf dem Server neu kodiert; dabei fallen EXIF- und GPS-Daten weg. Die Anfragen werden mit store=false gesendet. OpenAI kann Anfragen bis zu 30 Tage zur Missbrauchserkennung aufbewahren. Die Websuche der Schätzung ist auf Nährwertseiten beschränkt. Vor der ersten Nutzung fragt die App nach deiner Zustimmung; du kannst sie unter Mehr → Datenschutz widerrufen.</li>
             <li>Open Food Facts: für Barcode und Produktsuche. Deine Suchbegriffe und Barcodes gehen dafür über den Gainer-Server an Open Food Facts. Gainer speichert davon nur Produktname, Marke, Barcode und Nährwerte.</li>
-            <li>Strava: nur wenn du dein Strava-Konto verbindest. Gainer exportiert dann die Trainings, deren Export du einschaltest oder die du einzeln sendest, und liest keine Strava-Aktivitäten.</li>
+            <li>Strava: nur wenn du dein Strava-Konto verbindest. Gainer exportiert dann die Trainings, deren Export du einschaltest oder die du einzeln sendest, mit Strecke, wenn die Einheit eine hat, und liest keine Strava-Aktivitäten.</li>
+            <li>Apple (Karten): Zum Anzeigen der Karte lädt die App Kartenausschnitte von Apple. Apple erhält dabei den angezeigten Kartenausschnitt; die Strecke zeichnet die App auf dem Gerät ein.</li>
             <li>KI-Assistenten über MCP, zum Beispiel Claude oder ChatGPT: nur wenn du die Verbindung selbst einrichtest. Den Anbieter wählst du selbst. Der Assistent erhält die Daten, die du über ihn abfragst. Für ihn gilt die Datenschutzerklärung seines Anbieters.</li>
             <li>GitHub: Nach der Sichtung kann ein Admin den Inhalt eines Feedbacks als öffentliches Issue im Gainer-Repository auf GitHub übernehmen. Übernommen werden nur Art, Bereich, Quelle und der vom Admin geprüfte Text, ohne deine E-Mail-Adresse, Konto-Kennung und Eingangszeit. Der Admin entfernt dabei persönliche Angaben und Gesundheitswerte.</li>
             <li>Die Lebensmitteldatenbank BLS liegt in der App. Deine Suchbegriffe verlassen dabei das Gerät nicht.</li>

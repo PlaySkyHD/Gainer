@@ -190,6 +190,10 @@ class FakeCardioHealth
   /// Strecke des letzten Exports (#823).
   GpsTrack? lastRoute;
 
+  /// Ob Apple Health die Route annimmt (Freigabe für Routen); ohne Strecke
+  /// gibt es kein Ergebnis.
+  bool routeAuthorized = true;
+
   @override
   Future<WorkoutExportReceipt> exportCardioSession(
     CardioHealthExport export, {
@@ -203,7 +207,7 @@ class FakeCardioHealth
       status: HealthExportStatus.saved,
       syncIdentifier: 'gainer.cardio.${export.accountId}.${export.sessionId}',
       syncVersion: export.syncVersion,
-      routeSaved: route == null ? null : true,
+      routeSaved: route == null ? null : routeAuthorized,
     );
   }
 }

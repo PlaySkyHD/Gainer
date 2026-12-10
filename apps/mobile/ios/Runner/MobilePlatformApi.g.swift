@@ -1141,8 +1141,8 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
   /// und ein Fortsetzen-Ereignis.
   var pauses: [Int64]? = nil
   /// Strecke (#823): Millisekunden ab Start, je Punkt; null ohne Strecke. Mit
-  /// Strecke exportiert Swift über `HKWorkoutBuilder` als Outdoor-Workout mit
-  /// `HKWorkoutRoute`.
+  /// Strecke exportiert Swift ein Outdoor-Workout und hängt die Route über
+  /// `HKWorkoutRouteBuilder` an.
   var trackOffsetsMs: [Int64]? = nil
   /// Breite und Länge in Grad · 10⁶, gleich lang wie [trackOffsetsMs].
   var trackLatitudesE6: [Int64]? = nil

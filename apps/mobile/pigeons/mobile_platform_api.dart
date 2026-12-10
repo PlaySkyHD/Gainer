@@ -392,8 +392,8 @@ class PlatformCardioExport {
   final List<int>? pauses;
 
   /// Strecke (#823): Millisekunden ab Start, je Punkt; null ohne Strecke. Mit
-  /// Strecke exportiert Swift über `HKWorkoutBuilder` als Outdoor-Workout mit
-  /// `HKWorkoutRoute`.
+  /// Strecke exportiert Swift ein Outdoor-Workout und hängt die Route über
+  /// `HKWorkoutRouteBuilder` an.
   final List<int>? trackOffsetsMs;
 
   /// Breite und Länge in Grad · 10⁶, gleich lang wie [trackOffsetsMs].

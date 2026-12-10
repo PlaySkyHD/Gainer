@@ -93,6 +93,7 @@ Die verbindlichen Anforderungen stehen in den fachlichen Specs unter [`openspec/
 - „Transparenz reduzieren“ wird nicht ausgewertet; Glow und Verläufe entfallen nur mit „Kontrast erhöhen“.
 - Das Startbild zeigt die Seitenfarbe der Farbwelt Graphit; in Mitternacht wechselt die Farbe beim Start.
 - Die Muskelkarte ist eine Grafik. VoiceOver liest eine Beschreibung und bietet jeden markierten Muskel als eigene Aktion an.
+- Die Streckenkarte einer Outdoor-Einheit ist visuell, die Tempo-Färbung der Linie ebenso. VoiceOver liest Distanz, Tempo, Splits, Höhe und Bestzeiten als Text, den Verlauf der Strecke selbst nicht.
 - Barcode- und Etiketten-Scan setzen das Ausrichten der Kamera voraus. Lebensmittel lassen sich alternativ per Suche, Diktat oder manuell erfassen.
 - Die App ist nur auf Deutsch verfügbar.
 
