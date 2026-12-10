@@ -109,7 +109,7 @@ void main() {
     expect(find.byType(TrainingAnalysisExerciseScreen), findsOneWidget);
     expect(
       find.text(
-        'Ermüdung oder Leistungsabfall: nächstes Mal 122,5 kg (−9,26 %) und '
+        'Ermüdung oder Leistungsabfall: nächstes Mal 120 kg (−11,11 %) und '
         'nicht bis zum Muskelversagen.',
       ),
       findsOneWidget,

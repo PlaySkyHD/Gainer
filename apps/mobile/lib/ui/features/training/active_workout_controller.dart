@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../cardio/cardio_feature.dart';
@@ -24,7 +25,8 @@ class WorkoutScreenLink {
 
   final String workoutId;
 
-  /// Wie ein Tipp auf den Satzstatus: Vorwerte in die leeren Felder.
+  /// Wie ein Tipp auf den Satzstatus, aber mit den Werten vom letzten Mal,
+  /// die die Uhr zeigt (nie mit einem Vorschlag, #897).
   final Future<bool> Function(String blockId, String setId) applyPreviousValues;
 
   /// Werte von der Uhr (#832), siehe `WorkoutViewModel.applySetValues`.
@@ -56,9 +58,16 @@ class ActiveWorkoutController extends ChangeNotifier {
     this.restTimerFactory,
     this.heartRateRecorders,
     this.watchEnergyRecorders,
+    this.restSettings,
   });
 
   final TrainingLogRepository _repository;
+
+  /// Pausen- und Trainingsvorgaben des Kontos, dieselbe Quelle wie der
+  /// Pausentimer. Der Trainingsscreen liest daraus „Vorschläge als Vorwerte“
+  /// und „Vorschlag-Hinweis anzeigen“ (#897). Ohne Quelle gelten die
+  /// Standardwerte.
+  final TrainingRestSettingsSource? restSettings;
 
   /// Baut den Pausentimer je aktivem Training. Ohne Fabrik gibt es keinen Timer.
   final RestTimerController Function(String workoutId)? restTimerFactory;

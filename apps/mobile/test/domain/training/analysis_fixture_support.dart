@@ -53,6 +53,7 @@ TrainingAnalysis computeFixtureAnalysis(Map<String, Object?> testCase) {
 }
 
 Map<String, Object?> analysisJson(TrainingAnalysis analysis) => {
+  'algorithmVersion': analysis.algorithmVersion,
   'start': analysis.start.toIso(),
   'exercises': [for (final item in analysis.exercises) exerciseJson(item)],
   'overall': {
@@ -111,6 +112,7 @@ Map<String, Object?> exerciseJson(ExerciseAnalysis item) => {
     'repetitionRangeHigh': item.recommendation.repetitionRangeHigh,
     'weightStepKg': item.recommendation.weightStepKg,
     'weightChangePercent': item.recommendation.weightChangePercent,
+    'sleepMinutes': item.recommendation.sleepMinutes,
     'text': item.recommendation.text(),
     'alternatives': [
       for (final alternative in item.recommendation.alternatives)
@@ -196,7 +198,7 @@ DailyCheckIn _checkIn(Map<String, Object?> json) => DailyCheckIn(
   carbohydrateGrams: null,
   fatGrams: null,
   steps: null,
-  sleepMinutes: null,
+  sleepMinutes: (json['sleepMinutes'] as num?)?.toInt(),
   createdAtUtc: '2026-01-01T00:00:00Z',
   updatedAtUtc: '2026-01-01T00:00:00Z',
 );

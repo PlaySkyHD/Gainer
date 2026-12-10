@@ -73,6 +73,14 @@ public sealed class TrainingAnalysisFixtureTests
         Assert.AreEqual("120", TrainingAnalysis.FormatNumber(120.00m));
     }
 
+    [TestMethod]
+    public void SleepDurationIsWrittenInHoursAndMinutes()
+    {
+        Assert.AreEqual("5 h 40 min", TrainingAnalysis.SleepDuration(340));
+        Assert.AreEqual("6 h", TrainingAnalysis.SleepDuration(360));
+        Assert.AreEqual("45 min", TrainingAnalysis.SleepDuration(45));
+    }
+
     internal static TrainingAnalysisSnapshot Compute(JsonElement fixtureCase, FixtureNames ids)
     {
         TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(fixtureCase.GetProperty("timeZone").GetString()!);
@@ -87,13 +95,20 @@ public sealed class TrainingAnalysisFixtureTests
             .Select(item => ToWorkout(item, ids))
             .ToArray();
         TrendPeriod period = Enum.Parse<TrendPeriod>(fixtureCase.GetProperty("period").GetString()!, ignoreCase: true);
-        return TrainingAnalysis.Compute(
-            workouts, checkIns, factors, timeZone, period, Date(fixtureCase.GetProperty("today")),
-            ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids)));
+        DateOnly today = Date(fixtureCase.GetProperty("today"));
+        int? sleepMinutes = fixtureCase.GetProperty("checkIns").EnumerateArray()
+            .Where(item => Date(item.GetProperty("localDate")) == today)
+            .Select(item => OptionalInt(item, "sleepMinutes"))
+            .FirstOrDefault();
+        return TrainingAnalysis.WithSleepBrake(
+            TrainingAnalysis.Compute(
+                workouts, checkIns, factors, timeZone, period, today, ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids))),
+            sleepMinutes);
     }
 
     private static JsonObject ToJson(TrainingAnalysisSnapshot analysis, FixtureNames ids) => new()
     {
+        ["algorithmVersion"] = analysis.AlgorithmVersion,
         ["start"] = Iso(analysis.Start),
         ["exercises"] = new JsonArray(analysis.Exercises.Select(item => (JsonNode)ExerciseJson(item, ids)).ToArray()),
         ["overall"] = new JsonObject
@@ -163,6 +178,7 @@ public sealed class TrainingAnalysisFixtureTests
             ["repetitionRangeHigh"] = item.Recommendation.RepetitionRangeHigh,
             ["weightStepKg"] = Round(item.Recommendation.WeightStepKg),
             ["weightChangePercent"] = Round(item.Recommendation.WeightChangePercent),
+            ["sleepMinutes"] = item.Recommendation.SleepMinutes,
             ["text"] = item.Recommendation.Text,
             ["alternatives"] = new JsonArray(
                 item.Recommendation.Alternatives.Select(alternative => (JsonNode)AlternativeJson(alternative, ids)).ToArray()),

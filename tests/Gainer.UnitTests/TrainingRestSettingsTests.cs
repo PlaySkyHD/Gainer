@@ -57,6 +57,29 @@ public sealed class TrainingRestSettingsTests
     }
 
     [TestMethod]
+    public void ASwitchAloneIsAChange()
+    {
+        var change = new TrainingRestSettingsChange(SettingsId, 0, null, null, SuggestionsAsPreviousValues: false);
+
+        SaveTrainingRestSettingsMutation mutation = SaveTrainingRestSettingsMutation.Create(
+            MutationMetadata.Create(Guid.NewGuid(), Guid.NewGuid(), 1), change);
+
+        Assert.IsFalse(mutation.Change.SuggestionsAsPreviousValues);
+        Assert.IsNull(mutation.Change.ShowSuggestionHint);
+        Assert.IsNull(mutation.Change.WarmupRestSeconds);
+    }
+
+    [TestMethod]
+    public void TrainingPresetsDefaultToOn()
+    {
+        var settings = new TrainingRestSettings();
+        TrainingRestSettingsSnapshot snapshot = TrainingRestSettingsSnapshot.From(settings);
+
+        Assert.IsTrue(snapshot.SuggestionsAsPreviousValues);
+        Assert.IsTrue(snapshot.ShowSuggestionHint);
+    }
+
+    [TestMethod]
     public void DefaultsAreTwoAndThreeMinutes()
     {
         Assert.AreEqual(120, TrainingRestSettingsLimits.DefaultWarmupRestSeconds);
@@ -77,6 +100,7 @@ public sealed class TrainingRestSettingsTests
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             Version = 3,
+            ShowSuggestionHint = false,
         };
 
         TrainingRestSettingsSnapshot snapshot = TrainingRestSettingsSnapshot.From(settings);
@@ -85,6 +109,8 @@ public sealed class TrainingRestSettingsTests
         Assert.AreEqual(90, snapshot.WarmupRestSeconds);
         Assert.AreEqual(180, snapshot.NormalRestSeconds);
         Assert.AreEqual(3, snapshot.Version);
+        Assert.IsTrue(snapshot.SuggestionsAsPreviousValues);
+        Assert.IsFalse(snapshot.ShowSuggestionHint);
     }
 
     [TestMethod]

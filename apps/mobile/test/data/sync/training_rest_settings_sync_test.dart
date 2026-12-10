@@ -86,8 +86,47 @@ void main() {
       {
         'warmupRestSeconds': 90,
         'normalRestSeconds': 180,
+        'suggestionsAsPreviousValues': true,
+        'showSuggestionHint': true,
         'createdAtUtc': '2026-12-05T08:00:00Z',
         'updatedAtUtc': '2026-12-05T09:00:00Z',
+      },
+    );
+  });
+
+  test('Trainingsvorgaben: Schalter aus dem Snapshot, fehlend an', () {
+    final snapshot = {
+      ..._snapshot(),
+      'suggestionsAsPreviousValues': false,
+      'showSuggestionHint': true,
+    };
+    final normalized = SyncPayloadCodec.normalizeSnapshot(
+      'TrainingRestSettings',
+      snapshot,
+    ) as Map<String, Object?>;
+    expect(normalized['suggestionsAsPreviousValues'], isFalse);
+    expect(normalized['showSuggestionHint'], isTrue);
+    expect(
+      () => SyncPayloadCodec.normalizeSnapshot('TrainingRestSettings', {
+        ..._snapshot(),
+        'showSuggestionHint': 'false',
+      }),
+      throwsA(isA<UnknownWireValueException>()),
+    );
+  });
+
+  test('ein geänderter Schalter geht allein in den Body', () {
+    final body = <String, dynamic>{'showSuggestionHint': false};
+    expect(
+      SyncPayloadCodec.serverPayload(
+        _mutation(LocalMutationOperation.update, body),
+        body,
+        4,
+      ),
+      {
+        'trainingRestSettingsId': _settingsId,
+        'baseVersion': 4,
+        'showSuggestionHint': false,
       },
     );
   });

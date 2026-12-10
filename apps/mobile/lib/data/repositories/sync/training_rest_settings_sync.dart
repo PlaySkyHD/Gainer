@@ -19,15 +19,23 @@ Map<String, Object?> trainingRestSettingsServerPayload(
     if (body.containsKey(field.name)) field.name: body[field.name],
 };
 
-/// Flache Arbeitskopie aus dem Server-Snapshot: beide Werte und die
-/// Zeitstempel. Fehlt ein Wert oder liegt er außerhalb der Grenzen, kennt
-/// diese App den Stand nicht und verlangt ein Update; Cursor und Daten
-/// bleiben dann unverändert.
+/// Flache Arbeitskopie aus dem Server-Snapshot: alle Werte und die
+/// Zeitstempel. Fehlt eine Pause oder liegt sie außerhalb der Grenzen, oder
+/// ist ein Schalter kein bool, kennt diese App den Stand nicht und verlangt
+/// ein Update; Cursor und Daten bleiben dann unverändert. Ein fehlender
+/// Schalter gilt als an.
 Map<String, Object?> normalizeTrainingRestSettingsSnapshot(
   Map<String, dynamic> snapshot,
 ) {
   for (final field in TrainingRestSettingsField.values) {
     final value = snapshot[field.name];
+    if (field.isSwitch) {
+      // Ein Server vor den Trainingsvorgaben nennt sie nicht: dann gilt an.
+      if (value != null && value is! bool) {
+        throw UnknownWireValueException('Unknown ${field.name}.', value);
+      }
+      continue;
+    }
     if (value is! num ||
         value != value.toInt() ||
         !TrainingRestSettings.isValidRestSeconds(value.toInt())) {

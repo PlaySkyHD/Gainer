@@ -6,11 +6,16 @@ import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/training/mobility_catalog_provider.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
+import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/previous_values.dart';
+import '../../../domain/models/training/training_analysis.dart';
+import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/training_suggestion.dart';
+import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/warmup.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/training/workout_heart_rate_analysis.dart';
@@ -50,6 +55,10 @@ class WorkoutViewModel extends ChangeNotifier {
   }) : _preferences = repository.preferences {
     _preferences.weightUnit.addListener(_onWeightUnit);
     repository.cardio?.changes.addListener(_onCardioChanged);
+    _trainingPresetsSubscription = activeWorkout.restSettings?.watch().listen(
+      _onTrainingPresets,
+      onError: (Object _) {},
+    );
   }
 
   final TrainingLogRepository repository;
@@ -64,6 +73,20 @@ class WorkoutViewModel extends ChangeNotifier {
   Map<String, MobilityExercise> _mobilityCatalog = const {};
   List<CardioSessionDay> _cardioSessionDays = const [];
   TrainingPreferenceValues _settings = const TrainingPreferenceValues();
+  List<DailyCheckIn> _checkIns = const [];
+  List<CatalogExercise> _catalog = const [];
+  TrainingRestSettings _trainingPresets = TrainingRestSettings.defaults;
+  StreamSubscription<StoredTrainingRestSettings>? _trainingPresetsSubscription;
+  TrainingAnalysis? _analysis;
+
+  /// Eingaben, aus denen [_analysis] gerechnet ist (Identität und Starttag).
+  ({
+    List<Workout> diary,
+    List<DailyCheckIn> checkIns,
+    List<CatalogExercise> catalog,
+    LocalDay today,
+  })?
+  _analyzedInputs;
   bool isLoading = false;
   String? errorMessage;
   bool _hasUnsavedChanges = false;
@@ -146,6 +169,127 @@ class WorkoutViewModel extends ChangeNotifier {
     final current = _workout;
     if (current == null) return const {};
     return previousValuesFor(current, _diary);
+  }
+
+  /// „Vorschläge als Vorwerte“: Platzhalter der Arbeitssätze zeigen die
+  /// Empfehlung der Trainingsanalyse (#897). Synchronisierte Kontoeinstellung.
+  bool get suggestionsAsPreviousValues =>
+      _trainingPresets.suggestionsAsPreviousValues;
+
+  /// „Vorschlag-Hinweis anzeigen“; wirkt nur mit
+  /// [suggestionsAsPreviousValues].
+  bool get showSuggestionHint => _trainingPresets.showSuggestionHint;
+
+  void _onTrainingPresets(StoredTrainingRestSettings stored) {
+    if (_disposed || stored.settings == _trainingPresets) return;
+    _trainingPresets = stored.settings;
+    _notify();
+  }
+
+  Future<void> setSuggestionsAsPreviousValues(bool enabled) =>
+      _saveTrainingPresets(
+        _trainingPresets.copyWith(suggestionsAsPreviousValues: enabled),
+        () => activeWorkout.restSettings?.save(
+          suggestionsAsPreviousValues: enabled,
+        ),
+      );
+
+  Future<void> setShowSuggestionHint(bool enabled) => _saveTrainingPresets(
+    _trainingPresets.copyWith(showSuggestionHint: enabled),
+    () => activeWorkout.restSettings?.save(showSuggestionHint: enabled),
+  );
+
+  /// Zeigt [next] sofort und speichert ihn über die Quelle der Vorgaben.
+  Future<void> _saveTrainingPresets(
+    TrainingRestSettings next,
+    Future<StoredTrainingRestSettings>? Function() save,
+  ) async {
+    if (next == _trainingPresets) return;
+    final before = _trainingPresets;
+    _trainingPresets = next;
+    _notify();
+    try {
+      await save();
+    } catch (_) {
+      if (_disposed) return;
+      _trainingPresets = before;
+      errorMessage = 'Die Einstellung konnte nicht gespeichert werden.';
+      _notify();
+    }
+  }
+
+  /// Empfehlung der Trainingsanalyse für die Übung von [block], wenn sie als
+  /// Vorwert dient: nur im laufenden Training und mit „Vorschläge als
+  /// Vorwerte“. Gerechnet wie in der Trainingsanalyse (3 Monate, `today` =
+  /// lokaler Starttag, nur abgeschlossene Trainings), lokal und offline.
+  /// Bei zu wenigen Daten (`insufficientData`) gibt es keinen Vorschlag.
+  TrainingRecommendation? recommendationFor(WorkoutBlock block) {
+    if (!isActive || !suggestionsAsPreviousValues) return null;
+    for (final item in _currentAnalysis()?.exercises ?? const []) {
+      if (item.exerciseId != block.sourceExerciseId) continue;
+      // Zu wenige Daten: keine Änderung und keine Hinweiszeile (#897).
+      return item.status == ExerciseProgressStatus.insufficientData
+          ? null
+          : item.recommendation;
+    }
+    return null;
+  }
+
+  /// Analyse je Verlauf, Check-ins, Katalog und Starttag nur einmal rechnen.
+  TrainingAnalysis? _currentAnalysis() {
+    final workout = _workout;
+    if (workout == null) return null;
+    final today = localDayOfUtc(workout.startedAtUtc);
+    final inputs = _analyzedInputs;
+    if (inputs != null &&
+        identical(inputs.diary, _diary) &&
+        identical(inputs.checkIns, _checkIns) &&
+        identical(inputs.catalog, _catalog) &&
+        inputs.today == today) {
+      return _analysis;
+    }
+    _analyzedInputs = (
+      diary: _diary,
+      checkIns: _checkIns,
+      catalog: _catalog,
+      today: today,
+    );
+    try {
+      _analysis = TrainingAnalysis.compute(
+        _diary,
+        checkIns: _checkIns,
+        catalog: _catalog,
+        period: TrendPeriod.threeMonths,
+        today: today,
+      );
+    } catch (_) {
+      // Ohne Analyse zeigt das Training die Werte vom letzten Mal.
+      _analysis = null;
+    }
+    return _analysis;
+  }
+
+  /// Angezeigte Platzhalter je Block-ID: der Vorschlag nach
+  /// [suggestedPlaceholders], sonst die Vorwerte ([previousValues]).
+  Map<String, List<LoggedSet?>> get placeholderValues {
+    final current = _workout;
+    if (current == null) return const {};
+    final previous = previousValues;
+    return {
+      for (final block in current.exercises)
+        block.workoutExerciseId: suggestedPlaceholders(
+          block,
+          previous[block.workoutExerciseId] ?? const [],
+          recommendationFor(block),
+        ),
+    };
+  }
+
+  /// Hinweiszeile zum Vorschlag der Übung oder `null`: nur mit beiden
+  /// Schaltern und einer Empfehlung.
+  SuggestionHint? suggestionHintOf(WorkoutBlock block) {
+    if (!showSuggestionHint) return null;
+    return suggestionHintFor(recommendationFor(block), weightUnit);
   }
 
   WarmupSettings get warmupSettings => _settings.warmup;
@@ -426,45 +570,55 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Verlauf, Stammnotizen und Einstellungen. Fehler lassen das Training
-  /// bedienbar, nur die jeweilige Zusatzinformation fehlt.
+  /// bedienbar, nur die jeweilige Zusatzinformation fehlt: ohne Check-ins
+  /// rechnet der Vorschlag ohne Körpergewicht und Schlaf, ohne gespeicherte
+  /// Trainingsvorgaben gelten die Standardwerte, ohne Mobility-Katalog zeigen
+  /// die Einträge einen neutralen Namen, ohne Cardio-Einheiten zählt nur der
+  /// Haken von Hand.
   Future<void> _loadSupportData() async {
-    try {
+    await _tryLoad(() async {
       final diary = await repository.readDiary();
       if (!_disposed) _diary = diary;
-    } catch (_) {
-      // Zusatzdaten fehlen nur in der Anzeige; das Training bleibt bedienbar.
-    }
-    try {
-      final exercises = await repository.readExercises(includeArchived: true);
-      if (!_disposed) {
-        _exerciseNotes = {
-          for (final exercise in exercises) exercise.id: exercise.notes,
-        };
-        _baseExerciseIds = {
-          for (final exercise in exercises)
-            if (exercise.isBase) exercise.id,
-        };
-      }
-    } catch (_) {
-      // Zusatzdaten fehlen nur in der Anzeige; das Training bleibt bedienbar.
-    }
-    try {
+    });
+    await _tryLoad(() async {
+      final checkIns = await repository.readCheckIns();
+      if (!_disposed) _checkIns = checkIns;
+    });
+    await _tryLoad(() async {
+      final stored = await activeWorkout.restSettings?.read();
+      if (!_disposed && stored != null) _trainingPresets = stored.settings;
+    });
+    await _tryLoad(_loadExercises);
+    await _tryLoad(() async {
       final settings = await _preferences.read();
       if (!_disposed) _settings = settings;
+    });
+    await _tryLoad(_loadMobilityNames);
+    await _tryLoad(_loadCardioSessionDays);
+    _notify();
+  }
+
+  /// Führt [load] aus; ein Fehler lässt nur diese Zusatzinformation fehlen.
+  Future<void> _tryLoad(Future<void> Function() load) async {
+    try {
+      await load();
     } catch (_) {
       // Zusatzdaten fehlen nur in der Anzeige; das Training bleibt bedienbar.
     }
-    try {
-      await _loadMobilityNames();
-    } catch (_) {
-      // Ohne Katalog zeigen die Einträge einen neutralen Namen.
-    }
-    try {
-      await _loadCardioSessionDays();
-    } catch (_) {
-      // Ohne Einheiten zählt nur der Haken von Hand.
-    }
-    _notify();
+  }
+
+  /// Katalog für die Analyse, Stammnotizen und Basisübungen.
+  Future<void> _loadExercises() async {
+    final exercises = await repository.readExercises(includeArchived: true);
+    if (_disposed) return;
+    _catalog = exercises;
+    _exerciseNotes = {
+      for (final exercise in exercises) exercise.id: exercise.notes,
+    };
+    _baseExerciseIds = {
+      for (final exercise in exercises)
+        if (exercise.isBase) exercise.id,
+    };
   }
 
   Future<void> setShowRir(bool showRir) =>
@@ -761,15 +915,22 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<void> setSetType(String blockId, String setId, SetType type) =>
       _editSet(blockId, setId, (set) => set.copyWith(setType: type));
 
-  /// Übernimmt Vorwert-Gewicht und -Wiederholungen in die leeren Felder des
-  /// Satzes. Liefert true, wenn die Übernahme gespeichert ist. Ein Satz mit
-  /// laufender Eingabe (etwa „Satz erledigt“ der Uhr) gilt danach als
-  /// erfasst.
-  Future<bool> applyPreviousValues(String blockId, String setId) {
+  /// Übernimmt die angezeigten Platzhalter ([placeholderValues]: Vorschlag
+  /// oder Vorwert) in die leeren Felder des Satzes. Mit [lastTime] (Uhr, die
+  /// keine Vorschläge zeigt) sind es die Werte vom letzten Mal
+  /// ([previousValues]). Liefert true, wenn die Übernahme gespeichert ist.
+  /// Ein Satz mit laufender Eingabe (etwa „Satz erledigt“ der Uhr) gilt
+  /// danach als erfasst.
+  Future<bool> applyPreviousValues(
+    String blockId,
+    String setId, {
+    bool lastTime = false,
+  }) {
     final index = _setIndex(blockId, setId);
     if (index < 0) return Future.value(false);
     settleSet(setId);
-    final previous = _at(previousValues[blockId], index);
+    final source = lastTime ? previousValues : placeholderValues;
+    final previous = _at(source[blockId], index);
     if (previous == null) return Future.value(false);
     return _editSet(
       blockId,
@@ -1183,6 +1344,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (pending != null) scheduleMicrotask(() => settleSet(pending.setId));
     _preferences.weightUnit.removeListener(_onWeightUnit);
     repository.cardio?.changes.removeListener(_onCardioChanged);
+    unawaited(_trainingPresetsSubscription?.cancel());
     super.dispose();
   }
 }
