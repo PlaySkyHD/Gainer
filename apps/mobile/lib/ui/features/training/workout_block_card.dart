@@ -84,27 +84,26 @@ class WorkoutBlockCard extends StatelessWidget {
     final colors = GainerDesign.colorsOf(context);
     final position = block.sets.indexWhere((set) => set.setId == _currentSetId);
     final active = position >= 0;
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (active) ...[
-          // Kicker direkt über dem Namen (R5 D.3): in Mitternacht farbig.
-          // Eigenes Element für VoiceOver, nicht mit den Sätzen verschmolzen.
-          Semantics(
-            container: true,
-            child: GainerKennung(
-              'Satz ${position + 1} von ${block.sets.length}',
-              kicker: true,
-            ),
-          ),
-          const SizedBox(height: GainerSpacing.xxs),
+    // Aktiv oder nicht, mit oder ohne Glow: Der Baum bleibt gleich. Sonst
+    // baute ein Wechsel (letzter Satz vollständig, Pause startet oder endet)
+    // die Satzzeilen neu, und ein fokussiertes Feld verlöre seine
+    // Eingabeverbindung samt Tastatur (#816).
+    return _ExercisePanel(
+      active: active,
+      glow: active && (current?.glow ?? false),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Fester erster Platz für den Kicker; inaktiv leer.
+          if (active)
+            _CurrentSetKicker(position: position + 1, count: block.sets.length)
+          else
+            const SizedBox.shrink(),
+          _buildHeader(context, colors, active: active),
+          ..._body(context, colors),
         ],
-        _buildHeader(context, colors, active: active),
-        ..._body(context, colors),
-      ],
+      ),
     );
-    if (!active) return GainerCard(child: content);
-    return _ActiveExercisePanel(glow: current?.glow ?? false, child: content);
   }
 
   /// Notizen, Aufwärmhinweis, Spaltenköpfe, Satzzeilen und „Satz
@@ -168,7 +167,11 @@ class WorkoutBlockCard extends StatelessWidget {
     GainerColors colors, {
     required bool active,
   }) {
-    final complete = isBlockComplete(block);
+    // Wie Haken und Tönung erst nach dem Abschluss der Eingabe (#816).
+    final complete = isBlockComplete(
+      block,
+      pendingSetId: viewModel.pendingSetId,
+    );
     final title = active
         ? GainerTypography.titleLarge
         : GainerTypography.titleMedium;
@@ -218,49 +221,53 @@ class WorkoutBlockCard extends StatelessWidget {
     List<LoggedSet?> previous,
   ) {
     final before = index < previous.length ? previous[index] : null;
+    final set = block.sets[index];
+    final blockId = block.workoutExerciseId;
+    // Ein getippter Satz zeigt Haken und Tönung erst mit dem Abschluss der
+    // Eingabe, im selben Moment wie Haptik und Ansage (#816).
+    final recorded = countsAsRecorded(
+      set,
+      block.exerciseTypeSnapshot,
+      pendingSetId: viewModel.pendingSetId,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
       child: SetRow(
-        key: ValueKey(block.sets[index].setId),
-        loggedSet: block.sets[index],
+        key: ValueKey(set.setId),
+        loggedSet: set,
         label: labels[index],
         kind: block.exerciseTypeSnapshot,
         unit: viewModel.weightUnit,
         showRir: viewModel.showRir,
-        weightFocus: fieldFocus.node(block.sets[index].setId, SetField.weight),
-        repetitionsFocus: fieldFocus.node(
-          block.sets[index].setId,
-          SetField.repetitions,
-        ),
-        rirFocus: fieldFocus.node(block.sets[index].setId, SetField.rir),
+        weightFocus: fieldFocus.node(set.setId, SetField.weight),
+        repetitionsFocus: fieldFocus.node(set.setId, SetField.repetitions),
+        rirFocus: fieldFocus.node(set.setId, SetField.rir),
         previous: before,
-        onWeightChanged: (kg) => viewModel.setWeight(
-          block.workoutExerciseId,
-          block.sets[index].setId,
-          kg,
-        ),
+        // Getippt: Ein dadurch vollständiger Satz gilt erst mit dem
+        // Verlassen des Feldes als erfasst.
+        onWeightChanged: (kg) =>
+            viewModel.setWeight(blockId, set.setId, kg, typing: true),
         onRepetitionsChanged: (repetitions) => viewModel.setRepetitions(
-          block.workoutExerciseId,
-          block.sets[index].setId,
+          blockId,
+          set.setId,
           repetitions,
+          typing: true,
         ),
-        onRirChanged: (rir) => viewModel.setRir(
-          block.workoutExerciseId,
-          block.sets[index].setId,
-          rir,
-        ),
-        recorded: isSetRecorded(block.sets[index], block.exerciseTypeSnapshot),
-        onLabelTap: _canApplyPrevious(block.sets[index], before)
-            ? () => _applyPrevious(context, block.sets[index].setId)
+        onRirChanged: (rir) =>
+            viewModel.setRir(blockId, set.setId, rir, typing: true),
+        onInputSettled: () => viewModel.settleSet(set.setId),
+        recorded: recorded,
+        onLabelTap: _canApplyPrevious(set, before)
+            ? () => _applyPrevious(context, set.setId)
             : null,
         onReopen:
-            _canReopen(block.sets[index], before, block.exerciseTypeSnapshot)
-            ? () => _reopen(context, block.sets[index].setId)
+            recorded && _canReopen(set, before, block.exerciseTypeSnapshot)
+            ? () => _reopen(context, set.setId)
             : null,
-        onNotesTap: () => _editSetNotes(context, block.sets[index]),
+        onNotesTap: () => _editSetNotes(context, set),
         menuSections: _setMenu(context, index, labels[index]),
-        current: block.sets[index].setId == _currentSetId,
-        checkGroup: 'sets-${block.workoutExerciseId}',
+        current: set.setId == _currentSetId,
+        checkGroup: 'sets-$blockId',
         onEditingChanged: onEditingChanged,
       ),
     );
@@ -737,28 +744,62 @@ class _SupersetLetter extends StatelessWidget {
   }
 }
 
-/// Aktive Übung als Jetzt-Karte (R5 D.5, C.5): Panelfläche mit 1,5-pt-Kante
-/// in Textfarbe statt Farbe, darunter der Glow (nur Mitternacht dunkel), der
-/// auf die Rundung geschnitten unter dem Inhalt liegt.
-class _ActiveExercisePanel extends StatelessWidget {
-  const _ActiveExercisePanel({required this.glow, required this.child});
+/// Kicker „SATZ 3 VON 4“ direkt über dem Namen der aktiven Übung (R5 D.3):
+/// in Mitternacht farbig. Eigenes Element für VoiceOver, nicht mit den
+/// Sätzen verschmolzen.
+class _CurrentSetKicker extends StatelessWidget {
+  const _CurrentSetKicker({required this.position, required this.count});
 
+  final int position;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: GainerSpacing.xxs),
+      child: Semantics(
+        container: true,
+        child: GainerKennung('Satz $position von $count', kicker: true),
+      ),
+    );
+  }
+}
+
+/// Übungskarte als Panel. Aktiv ist sie die Jetzt-Karte (R5 D.5, C.5):
+/// Panelfläche mit 1,5-pt-Kante in Textfarbe statt Farbe, darunter der Glow
+/// (nur Mitternacht dunkel), der auf die Rundung geschnitten unter dem
+/// Inhalt liegt. Inaktiv sieht sie aus wie eine [GainerCard].
+///
+/// Kante und Glow schalten über Eigenschaften, der Baum bleibt gleich
+/// (#816).
+class _ExercisePanel extends StatelessWidget {
+  const _ExercisePanel({
+    required this.active,
+    required this.glow,
+    required this.child,
+  });
+
+  final bool active;
   final bool glow;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final content = Padding(padding: GainerSpacing.panelPadding, child: child);
     return DecoratedBox(
       position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: _panelRadius,
-        border: Border.all(color: colors.primaryText, width: 1.5),
-      ),
+      decoration: active
+          ? BoxDecoration(
+              borderRadius: _panelRadius,
+              border: Border.all(color: colors.primaryText, width: 1.5),
+            )
+          : const BoxDecoration(),
       child: GainerCard(
         padding: EdgeInsets.zero,
-        child: glow ? GainerGlow(child: content) : content,
+        child: GainerGlow(
+          enabled: glow,
+          child: Padding(padding: GainerSpacing.panelPadding, child: child),
+        ),
       ),
     );
   }

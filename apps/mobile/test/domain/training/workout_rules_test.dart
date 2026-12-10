@@ -75,6 +75,32 @@ void main() {
       },
     );
 
+    test('a set with running input stays open until it is settled (#816)', () {
+      final sets = [
+        loggedSet('a', kg: 100, reps: 8),
+        loggedSet('b', kg: 100, reps: 12),
+        loggedSet('c'),
+      ];
+      final last = block('we', benchPress, sets.sublist(0, 2));
+      final training = workout(
+        id: 'w',
+        startedAt: DateTime.utc(2026, 12, 10, 8),
+        exercises: [block('we', benchPress, sets)],
+      );
+
+      expect(countsAsRecorded(sets[1], benchPress.exerciseType), isTrue);
+      expect(
+        countsAsRecorded(sets[1], benchPress.exerciseType, pendingSetId: 'b'),
+        isFalse,
+      );
+      expect(isBlockComplete(last), isTrue);
+      expect(isBlockComplete(last, pendingSetId: 'b'), isFalse);
+      expect(nextOpenSet(training)!.position, 3);
+      expect(nextOpenSet(training, pendingSetId: 'b')!.position, 2);
+      // Ein gehaltener Satz hinter dem ersten offenen ändert nichts.
+      expect(nextOpenSet(training, pendingSetId: 'x')!.position, 3);
+    });
+
     test('pull-up without added weight is recorded with weight 0', () {
       final set = loggedSet('s', reps: 10);
 
