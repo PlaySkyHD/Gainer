@@ -53,6 +53,8 @@ abstract final class EnergyActivityKinds {
   static const indoorCycling = 'IndoorCycling';
   static const running = 'Running';
   static const walking = 'Walking';
+  static const hiking = 'Hiking';
+  static const outdoorCycling = 'OutdoorCycling';
   static const rowing = 'Rowing';
   static const elliptical = 'Elliptical';
   static const skiErgometer = 'SkiErgometer';
@@ -90,6 +92,16 @@ abstract final class EnergyActivityKinds {
       light: 3.0, // 17170
       moderate: 3.8, // 17190
       high: 4.8, // 17200
+    ),
+    hiking: EnergyMet(
+      light: 3.8, // 17081
+      moderate: 5.3, // 17082
+      high: 6.0, // 17080
+    ),
+    outdoorCycling: EnergyMet(
+      light: 4.3, // 01015
+      moderate: 7.0, // 01016
+      high: 9.0, // 01017
     ),
     rowing: _rowingMet,
     elliptical: _ellipticalMet,

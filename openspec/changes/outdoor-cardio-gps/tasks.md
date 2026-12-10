@@ -2,9 +2,9 @@
 
 ## 1. Grundlagen (Vertrag, Fixture, Sportarten)
 
-- [ ] 1.1 Pigeon: `PlatformGpsTrackStatus`, GPS-Methoden, `speakCardioAnnouncement`, Streckenfelder in `PlatformCardioExport`, `routeSaved` in `PlatformWorkoutExportResult`, `HealthWorkoutKind.hiking`; neu erzeugen und formatieren; Prüfung `dart format --set-exit-if-changed lib test pigeons`, `flutter analyze`, CI-Job Pigeon-Abgleich
-- [ ] 1.2 `CardioActivityType` um `hiking` und `outdoorCycling` mit `supportsGps`/`isCycling` erweitern, MET-Tabelle in `energy_calculator.dart` und `contracts/fixtures/energy-calculator.json` (Fall Wandern moderat); Prüfung Dart-Tests `test/domain` (Enum, Energie-Fixture)
-- [ ] 1.3 `lib/domain/models/cardio/gps_track.dart` (Segmente, Distanz, Höhe, Splits, Bestzeiten, Live-Tempo, Ausdünnen, Routenzusammenfassung) mit `contracts/fixtures/gps-track.json`; Prüfung Dart-Fixture-Test aller Fälle, Randfälle (Pause zwischen Punkten, fehlende Höhe, Grenzen genau auf 1.000 m, Strecke < 1 km, ohne Puls)
+- [x] 1.1 Pigeon: `PlatformGpsTrackStatus`, GPS-Methoden, `speakCardioAnnouncement`, Streckenfelder in `PlatformCardioExport`, `routeSaved` in `PlatformWorkoutExportResult`, `HealthWorkoutKind.hiking`; neu erzeugen und formatieren; Prüfung `dart format --set-exit-if-changed lib test pigeons`, `flutter analyze`, CI-Job Pigeon-Abgleich
+- [x] 1.2 `CardioActivityType` um `hiking` und `outdoorCycling` mit `supportsGps`/`isCycling` erweitern, MET-Tabelle in `energy_calculator.dart` und `contracts/fixtures/energy-calculator.json` (Fall Wandern moderat); Prüfung Dart-Tests `test/domain` (Enum, Energie-Fixture)
+- [x] 1.3 `lib/domain/models/cardio/gps_track.dart` (Segmente, Distanz, Höhe, Splits, Bestzeiten, Live-Tempo, Ausdünnen, Routenzusammenfassung) mit `contracts/fixtures/gps-track.json`; Prüfung Dart-Fixture-Test aller Fälle, Randfälle (Pause zwischen Punkten, fehlende Höhe, Grenzen genau auf 1.000 m, Strecke < 1 km, ohne Puls)
 
 ## 2. Server
 

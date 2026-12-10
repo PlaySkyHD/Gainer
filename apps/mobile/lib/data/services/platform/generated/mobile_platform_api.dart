@@ -434,6 +434,7 @@ class PlatformWorkoutExportResult {
     required this.status,
     required this.syncIdentifier,
     required this.syncVersion,
+    this.routeSaved,
   });
 
   String status;
@@ -442,8 +443,13 @@ class PlatformWorkoutExportResult {
 
   int syncVersion;
 
+  /// Nur bei einem Export mit Strecke: true, wenn Apple Health die Route
+  /// gespeichert hat; false ohne Route-Freigabe (Workout ohne Route). Null
+  /// ohne Strecke.
+  bool? routeSaved;
+
   List<Object?> _toList() {
-    return <Object?>[status, syncIdentifier, syncVersion];
+    return <Object?>[status, syncIdentifier, syncVersion, routeSaved];
   }
 
   Object encode() {
@@ -456,6 +462,7 @@ class PlatformWorkoutExportResult {
       status: result[0]! as String,
       syncIdentifier: result[1]! as String,
       syncVersion: result[2]! as int,
+      routeSaved: result[3] as bool?,
     );
   }
 
@@ -471,7 +478,8 @@ class PlatformWorkoutExportResult {
     }
     return _deepEquals(status, other.status) &&
         _deepEquals(syncIdentifier, other.syncIdentifier) &&
-        _deepEquals(syncVersion, other.syncVersion);
+        _deepEquals(syncVersion, other.syncVersion) &&
+        _deepEquals(routeSaved, other.routeSaved);
   }
 
   @override
@@ -480,7 +488,7 @@ class PlatformWorkoutExportResult {
 
   @override
   String toString() {
-    return 'PlatformWorkoutExportResult(status: $status, syncIdentifier: $syncIdentifier, syncVersion: $syncVersion)';
+    return 'PlatformWorkoutExportResult(status: $status, syncIdentifier: $syncIdentifier, syncVersion: $syncVersion, routeSaved: $routeSaved)';
   }
 }
 
@@ -1257,6 +1265,10 @@ class PlatformCardioExport {
     this.energyKcal,
     this.energyMethod,
     this.pauses,
+    this.trackOffsetsMs,
+    this.trackLatitudesE6,
+    this.trackLongitudesE6,
+    this.trackAltitudesDm,
   });
 
   String accountId;
@@ -1290,6 +1302,19 @@ class PlatformCardioExport {
   /// und ein Fortsetzen-Ereignis.
   List<int>? pauses;
 
+  /// Strecke (#823): Millisekunden ab Start, je Punkt; null ohne Strecke. Mit
+  /// Strecke exportiert Swift über `HKWorkoutBuilder` als Outdoor-Workout mit
+  /// `HKWorkoutRoute`.
+  List<int>? trackOffsetsMs;
+
+  /// Breite und Länge in Grad · 10⁶, gleich lang wie [trackOffsetsMs].
+  List<int>? trackLatitudesE6;
+
+  List<int>? trackLongitudesE6;
+
+  /// Höhe in Dezimetern je Punkt, null für fehlende Höhe; null ohne jede Höhe.
+  List<int?>? trackAltitudesDm;
+
   List<Object?> _toList() {
     return <Object?>[
       accountId,
@@ -1304,6 +1329,10 @@ class PlatformCardioExport {
       energyKcal,
       energyMethod,
       pauses,
+      trackOffsetsMs,
+      trackLatitudesE6,
+      trackLongitudesE6,
+      trackAltitudesDm,
     ];
   }
 
@@ -1326,6 +1355,10 @@ class PlatformCardioExport {
       energyKcal: result[9] as double?,
       energyMethod: result[10] as String?,
       pauses: (result[11] as List<Object?>?)?.cast<int>(),
+      trackOffsetsMs: (result[12] as List<Object?>?)?.cast<int>(),
+      trackLatitudesE6: (result[13] as List<Object?>?)?.cast<int>(),
+      trackLongitudesE6: (result[14] as List<Object?>?)?.cast<int>(),
+      trackAltitudesDm: (result[15] as List<Object?>?)?.cast<int?>(),
     );
   }
 
@@ -1355,7 +1388,11 @@ class PlatformCardioExport {
         _deepEquals(distanceKm, other.distanceKm) &&
         _deepEquals(energyKcal, other.energyKcal) &&
         _deepEquals(energyMethod, other.energyMethod) &&
-        _deepEquals(pauses, other.pauses);
+        _deepEquals(pauses, other.pauses) &&
+        _deepEquals(trackOffsetsMs, other.trackOffsetsMs) &&
+        _deepEquals(trackLatitudesE6, other.trackLatitudesE6) &&
+        _deepEquals(trackLongitudesE6, other.trackLongitudesE6) &&
+        _deepEquals(trackAltitudesDm, other.trackAltitudesDm);
   }
 
   @override
@@ -1364,7 +1401,142 @@ class PlatformCardioExport {
 
   @override
   String toString() {
-    return 'PlatformCardioExport(accountId: $accountId, sessionId: $sessionId, syncVersion: $syncVersion, activityType: $activityType, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, endedAtUtcEpochMilliseconds: $endedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm, distanceKm: $distanceKm, energyKcal: $energyKcal, energyMethod: $energyMethod, pauses: $pauses)';
+    return 'PlatformCardioExport(accountId: $accountId, sessionId: $sessionId, syncVersion: $syncVersion, activityType: $activityType, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, endedAtUtcEpochMilliseconds: $endedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm, distanceKm: $distanceKm, energyKcal: $energyKcal, energyMethod: $energyMethod, pauses: $pauses, trackOffsetsMs: $trackOffsetsMs, trackLatitudesE6: $trackLatitudesE6, trackLongitudesE6: $trackLongitudesE6, trackAltitudesDm: $trackAltitudesDm)';
+  }
+}
+
+/// Stand der GPS-Aufzeichnung einer Outdoor-Einheit (#823) samt neuen Punkten.
+class PlatformGpsTrackStatus {
+  PlatformGpsTrackStatus({
+    this.sessionId,
+    required this.authorization,
+    required this.preciseLocation,
+    required this.paused,
+    this.horizontalAccuracyMeters,
+    this.speedMetersPerSecond,
+    this.latestAtUtcEpochMilliseconds,
+    required this.pointCount,
+    required this.fromIndex,
+    required this.offsetsMs,
+    required this.latitudesE6,
+    required this.longitudesE6,
+    required this.altitudesDm,
+  });
+
+  /// Einheit, die gerade aufzeichnet; null ohne Aufzeichnung.
+  String? sessionId;
+
+  /// One of `notDetermined`, `denied`, `restricted`, `whenInUse`, `always`.
+  String authorization;
+
+  /// „Genauer Standort“ ist an (`accuracyAuthorization == .fullAccuracy`).
+  bool preciseLocation;
+
+  /// In der Pause speichert der Recorder keine Punkte.
+  bool paused;
+
+  /// Genauigkeit des letzten Orts (auch eines verworfenen); null ohne Ort.
+  double? horizontalAccuracyMeters;
+
+  /// Geschwindigkeit des letzten Orts in m/s; null, wenn iOS keine gültige
+  /// liefert.
+  double? speedMetersPerSecond;
+
+  /// Zeit des letzten Orts.
+  int? latestAtUtcEpochMilliseconds;
+
+  /// Gespeicherte Punkte insgesamt.
+  int pointCount;
+
+  /// Index des ersten gelieferten Punkts (die Anfrage ab `fromIndex`).
+  int fromIndex;
+
+  /// Millisekunden ab Start der Einheit (Wanduhr), streng steigend.
+  List<int> offsetsMs;
+
+  /// Grad · 10⁶, gerundet.
+  List<int> latitudesE6;
+
+  List<int> longitudesE6;
+
+  /// Meter · 10, gerundet; null bei Höhe ohne ausreichende Genauigkeit.
+  List<int?> altitudesDm;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      sessionId,
+      authorization,
+      preciseLocation,
+      paused,
+      horizontalAccuracyMeters,
+      speedMetersPerSecond,
+      latestAtUtcEpochMilliseconds,
+      pointCount,
+      fromIndex,
+      offsetsMs,
+      latitudesE6,
+      longitudesE6,
+      altitudesDm,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformGpsTrackStatus decode(Object result) {
+    result as List<Object?>;
+    return PlatformGpsTrackStatus(
+      sessionId: result[0] as String?,
+      authorization: result[1]! as String,
+      preciseLocation: result[2]! as bool,
+      paused: result[3]! as bool,
+      horizontalAccuracyMeters: result[4] as double?,
+      speedMetersPerSecond: result[5] as double?,
+      latestAtUtcEpochMilliseconds: result[6] as int?,
+      pointCount: result[7]! as int,
+      fromIndex: result[8]! as int,
+      offsetsMs: (result[9]! as List<Object?>).cast<int>(),
+      latitudesE6: (result[10]! as List<Object?>).cast<int>(),
+      longitudesE6: (result[11]! as List<Object?>).cast<int>(),
+      altitudesDm: (result[12]! as List<Object?>).cast<int?>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformGpsTrackStatus || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(sessionId, other.sessionId) &&
+        _deepEquals(authorization, other.authorization) &&
+        _deepEquals(preciseLocation, other.preciseLocation) &&
+        _deepEquals(paused, other.paused) &&
+        _deepEquals(horizontalAccuracyMeters, other.horizontalAccuracyMeters) &&
+        _deepEquals(speedMetersPerSecond, other.speedMetersPerSecond) &&
+        _deepEquals(
+          latestAtUtcEpochMilliseconds,
+          other.latestAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(pointCount, other.pointCount) &&
+        _deepEquals(fromIndex, other.fromIndex) &&
+        _deepEquals(offsetsMs, other.offsetsMs) &&
+        _deepEquals(latitudesE6, other.latitudesE6) &&
+        _deepEquals(longitudesE6, other.longitudesE6) &&
+        _deepEquals(altitudesDm, other.altitudesDm);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformGpsTrackStatus(sessionId: $sessionId, authorization: $authorization, preciseLocation: $preciseLocation, paused: $paused, horizontalAccuracyMeters: $horizontalAccuracyMeters, speedMetersPerSecond: $speedMetersPerSecond, latestAtUtcEpochMilliseconds: $latestAtUtcEpochMilliseconds, pointCount: $pointCount, fromIndex: $fromIndex, offsetsMs: $offsetsMs, latitudesE6: $latitudesE6, longitudesE6: $longitudesE6, altitudesDm: $altitudesDm)';
   }
 }
 
@@ -2155,32 +2327,35 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformCardioExport) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCompletedWorkoutExport) {
+    } else if (value is PlatformGpsTrackStatus) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyRegistration) {
+    } else if (value is PlatformCompletedWorkoutExport) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyAssertion) {
+    } else if (value is PlatformPasskeyRegistration) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformDictationState) {
+    } else if (value is PlatformPasskeyAssertion) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchAvailability) {
+    } else if (value is PlatformDictationState) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchZone) {
+    } else if (value is PlatformWatchAvailability) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchState) {
+    } else if (value is PlatformWatchZone) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchCommand) {
+    } else if (value is PlatformWatchState) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateVariability) {
+    } else if (value is PlatformWatchCommand) {
       buffer.putUint8(156);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformHeartRateVariability) {
+      buffer.putUint8(157);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2235,22 +2410,24 @@ class _PigeonCodec extends StandardMessageCodec {
       case 147:
         return PlatformCardioExport.decode(readValue(buffer)!);
       case 148:
-        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
+        return PlatformGpsTrackStatus.decode(readValue(buffer)!);
       case 149:
-        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
       case 150:
-        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
       case 151:
-        return PlatformDictationState.decode(readValue(buffer)!);
+        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
       case 152:
-        return PlatformWatchAvailability.decode(readValue(buffer)!);
+        return PlatformDictationState.decode(readValue(buffer)!);
       case 153:
-        return PlatformWatchZone.decode(readValue(buffer)!);
+        return PlatformWatchAvailability.decode(readValue(buffer)!);
       case 154:
-        return PlatformWatchState.decode(readValue(buffer)!);
+        return PlatformWatchZone.decode(readValue(buffer)!);
       case 155:
-        return PlatformWatchCommand.decode(readValue(buffer)!);
+        return PlatformWatchState.decode(readValue(buffer)!);
       case 156:
+        return PlatformWatchCommand.decode(readValue(buffer)!);
+      case 157:
         return PlatformHeartRateVariability.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -3648,6 +3825,201 @@ class MobilePlatformApi {
     );
     return (pigeonVar_replyValue! as List<Object?>)
         .cast<PlatformWatchCommand>();
+  }
+
+  /// Fragt die Standortfreigabe „Beim Verwenden“ an (Dialog nur, solange iOS
+  /// noch nicht gefragt hat) und liefert danach den Stand wie
+  /// [locationAuthorization].
+  Future<String> requestLocationPermission() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestLocationPermission$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as String;
+  }
+
+  /// Stand der Standortfreigabe ohne Dialog: `notDetermined`, `denied`,
+  /// `restricted`, `reducedAccuracy` (freigegeben ohne „Genauer Standort“),
+  /// `whenInUse` oder `always`.
+  Future<String> locationAuthorization() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.locationAuthorization$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as String;
+  }
+
+  /// Startet die GPS-Aufzeichnung der Einheit; [activityType] ist der
+  /// Wire-Name der Sportart. Gibt es schon einen Puffer derselben Einheit (Neustart
+  /// der App), zeichnet der Recorder mit dessen Punkten weiter. [paused]
+  /// startet in der Pause.
+  Future<void> startGpsTrack(
+    String sessionId,
+    String activityType,
+    int startedAtUtcEpochMilliseconds,
+    bool paused,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.startGpsTrack$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sessionId, activityType, startedAtUtcEpochMilliseconds, paused],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Ab jetzt keine Punkte, bis [resumeGpsTrack].
+  Future<void> pauseGpsTrack(String sessionId) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.pauseGpsTrack$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sessionId],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> resumeGpsTrack(String sessionId) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.resumeGpsTrack$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sessionId],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Beendet die Standortaktualisierung; der Puffer bleibt erhalten.
+  Future<void> stopGpsTrack(String sessionId) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.stopGpsTrack$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sessionId],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Löscht den Puffer der Einheit.
+  Future<void> discardGpsTrack(String sessionId) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.discardGpsTrack$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sessionId],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Stand der Aufzeichnung und die Punkte ab [fromIndex]. Für eine fremde
+  /// [sessionId] liefert der Recorder die Punkte ihres Puffers, falls vorhanden.
+  Future<PlatformGpsTrackStatus> readGpsTrack(
+    String sessionId,
+    int fromIndex,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readGpsTrack$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sessionId, fromIndex],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PlatformGpsTrackStatus;
+  }
+
+  /// Spricht [text] wie die Cardio-Sprachansagen (andere Audiowiedergabe wird
+  /// leiser), z. B. die Kilometeransage.
+  Future<void> speakCardioAnnouncement(String text) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.speakCardioAnnouncement$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[text],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
   }
 
   /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.

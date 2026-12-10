@@ -10,7 +10,9 @@ export 'cardio_pause.dart';
 ///
 /// [hasPower]: das Gerät zeigt eine Leistung, nur dann gibt es „Ø Leistung“
 /// (der Server lehnt sie sonst ab). [isIndoor]: stationäres Gerät, in Apple
-/// Health als Indoor-Workout.
+/// Health als Indoor-Workout. [supportsGps]: draußen, mit Strecke
+/// aufzeichenbar (#823). [isCycling]: Rad draußen; Grenzwerte, Tempo in km/h
+/// und Bestzeiten des Rads statt „zu Fuß“.
 enum CardioActivityType {
   indoorCycling(
     'IndoorCycling',
@@ -18,8 +20,35 @@ enum CardioActivityType {
     hasPower: true,
     isIndoor: true,
   ),
-  running('Running', 'Laufen', hasPower: false, isIndoor: false),
-  walking('Walking', 'Gehen', hasPower: false, isIndoor: false),
+  running(
+    'Running',
+    'Laufen',
+    hasPower: false,
+    isIndoor: false,
+    supportsGps: true,
+  ),
+  walking(
+    'Walking',
+    'Gehen',
+    hasPower: false,
+    isIndoor: false,
+    supportsGps: true,
+  ),
+  hiking(
+    'Hiking',
+    'Wandern',
+    hasPower: false,
+    isIndoor: false,
+    supportsGps: true,
+  ),
+  outdoorCycling(
+    'OutdoorCycling',
+    'Rad draußen',
+    hasPower: false,
+    isIndoor: false,
+    supportsGps: true,
+    isCycling: true,
+  ),
   rowing('Rowing', 'Rudergerät', hasPower: true, isIndoor: true),
   elliptical('Elliptical', 'Crosstrainer', hasPower: false, isIndoor: true),
   skiErgometer('SkiErgometer', 'Ski-Ergometer', hasPower: true, isIndoor: true),
@@ -30,6 +59,8 @@ enum CardioActivityType {
     this.label, {
     required this.hasPower,
     required this.isIndoor,
+    this.supportsGps = false,
+    this.isCycling = false,
   });
 
   final String wireName;
@@ -39,6 +70,8 @@ enum CardioActivityType {
 
   final bool hasPower;
   final bool isIndoor;
+  final bool supportsGps;
+  final bool isCycling;
 
   static CardioActivityType fromWireName(Object? value) => values.firstWhere(
     (type) => type.wireName == value,
