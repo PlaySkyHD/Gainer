@@ -50,7 +50,7 @@ Alternative verworfen: Mindestprotokoll des Zielplans auf 16 anheben – ältere
 - `set_nutrition_targets` ohne Angabe: aus (Issue AC 9). Die Tool-Beschreibung sagt, den Wert aus `get_nutrition_targets` mitzugeben, um ihn zu behalten. Die Bestätigung nennt „Aktivitätsausgleich aus.“, wenn die laufende Version ihn an hat.
 - `set_nutrition_targets` mit denselben Werten wie das an diesem Tag gültige berechnete Ziel behält es wie der Ziel-Editor der App als berechnet (`NutritionTargetWrites.KeptCalculated`) und ändert nur den Schalter; Mindestprotokoll dann 8 (Herleitung), mit Ausgleich an 16.
 - Umschalten an einem berechneten Ziel legt ab heute eine Version mit derselben Herleitung an. Damit der Hinweis zur Neuberechnung sein Alter behält, setzt eine Version mit gleicher Herleitung und anderem Schalter die Zielphase der Version am Vortag fort (`RecalculationHints.CalculatedSince`, in der App `RecalculationHints.phaseStart`, Fixture `calculated-since.json`); `recalculationHint.targetEffectiveFrom` nennt den ersten Tag der Zielphase. Das lokale Ausblenden speichert die erste Version der Zielphase (`RecalculationHint.phaseVersionId`) statt der heutigen; ein bestehendes Ausblenden einer nie umgeschalteten Zielphase passt weiter. Gleiche Herleitung mit gleichem Schalter ist eine Neuberechnung (sie übernimmt den Schalter) und beginnt neu. Die Herleitung trägt kein Datum, deshalb unterscheidet erst der Schalter beides.
-- `set_nutrition_targets` mit denselben Werten und demselben Schalter schreibt nichts (`Unchanged`), wie der Ziel-Editor, der dann ebenfalls nichts schreibt.
+- `set_nutrition_targets` mit denselben Werten und demselben Schalter schreibt nichts (`Unchanged`), wie der Ziel-Editor, der dann ebenfalls nichts schreibt; ein geplantes Folgeziel bleibt dabei bestehen.
 
 ### Oberfläche
 
@@ -70,6 +70,7 @@ Alternative verworfen: Mindestprotokoll des Zielplans auf 16 anheben – ältere
 - [Ausreißer durch #820] Ohne Uhr steigt die aktive Energie an Trainingstagen nach #820, bis das 28-Tage-Mittel nachzieht → im Issue als empfohlene Reihenfolge dokumentiert; Ausgleich ist standardmäßig aus.
 - [Rundung an der Grenze] Halbe kcal → ganzzahlige Rechnung und Fixture-Fälle 202,5 und −382,5.
 - [Ein und aus am selben Tag] Der zweite Schalter ändert die heute begonnene Version, die dann der Version am Vortag gleicht; der Hinweis zählt das Alter dann ab heute → selten und harmlos; eine begonnene Version zu entfernen lehnt der Server ab.
+- [Neuberechnung am Tag eines Umschaltens] Ersetzt eine Neuberechnung mit unveränderter Herleitung die heute umgeschaltete Version, unterscheidet sie sich vom Vortag weiter nur im Schalter; die alte Zielphase läuft dann weiter → selten, weil die Herleitung gleich bleiben muss. Unterscheiden ließe es sich nur mit einer Kennung der Berechnung in der Herleitung, also einer Vertragsänderung.
 
 ## Migration Plan
 
