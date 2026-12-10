@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../data/repositories/health/health_authorization.dart';
@@ -16,6 +17,7 @@ import '../../../ui/features/training/rest_timer_controller.dart';
 import '../../../ui/features/training/workout_view_model.dart';
 import '../platform/platform_ports.dart';
 import '../platform/watch_platform.dart';
+import 'watch_value_throttle.dart';
 
 /// Wege in die App, die ein Befehl der Uhr öffnet: die Live-Ansicht der
 /// Cardio-Einheit (Rückfrage bei kurzer Einheit) und das Training
@@ -79,6 +81,8 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
   AppLifecycleListener? _lifecycle;
   StreamSubscription<void>? _commandSubscription;
   RestTimerController? _timer;
+  ValueListenable<double?>? _energy;
+  late final _values = WatchValueThrottle(onDue: _request, clock: _clock);
   int _requestSeq = 0;
   Future<void> _queue = Future<void>.value();
   WatchState? _sent;
@@ -114,6 +118,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     activeWorkout.addListener(_onChanged);
     training.preferences.weightUnit.addListener(_onChanged);
     _attachTimer();
+    _attachEnergy();
     _commandSubscription = platform.commandsAvailable.listen(
       (_) => unawaited(drainCommands()),
     );
@@ -134,6 +139,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
 
   void _onChanged() {
     _attachTimer();
+    _attachEnergy();
     _request();
   }
 
@@ -143,6 +149,18 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     _timer?.removeListener(_onChanged);
     _timer = timer;
     timer?.addListener(_onChanged);
+  }
+
+  /// Hört auf die gezählte Uhrenergie des aktiven Trainings.
+  void _attachEnergy() {
+    final workoutId = activeWorkout.active?.workoutId;
+    final energy = workoutId == null
+        ? null
+        : activeWorkout.watchEnergyFor(workoutId);
+    if (identical(energy, _energy)) return;
+    _energy?.removeListener(_onChanged);
+    _energy = energy;
+    energy?.addListener(_onChanged);
   }
 
   /// Serialisiert Plattformaufrufe; eine neuere Anfrage überholt ältere.
@@ -175,14 +193,21 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
   Future<WatchState> _currentState() async {
     final draft = cardio.active;
     if (draft != null) {
+      final zones = await _zonesForSession(draft.sessionId);
+      final values = _values.values(draft.sessionId, (
+        energyKcal: cardio.liveWatchMetrics?.energyKcal,
+        distanceMeters: cardio.liveMeasuredDistanceMeters,
+      ));
       return WatchState(
         kind: WatchSessionKind.cardio,
         sessionId: draft.sessionId,
         title: draft.activityType.label,
         startedAtUtc: draft.startedAtUtc.toUtc(),
-        zones: await _zonesForSession(draft.sessionId),
+        zones: zones,
         pausedAtUtc: draft.pausedAtUtc?.toUtc(),
         pausedSeconds: draft.pausedSeconds,
+        activeEnergyKcal: values.energyKcal,
+        distanceMeters: values.distanceMeters,
       );
     }
     final recovery = cardio.recovery;
@@ -241,25 +266,54 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     _historyFor = workoutId;
   }
 
-  WatchState _strengthState(Workout workout) => WatchState(
-    kind: WatchSessionKind.strength,
-    sessionId: workout.workoutId,
-    title: workout.title,
-    startedAtUtc: workout.startedAtUtc.toUtc(),
-    set: _setState(workout),
-    rest: _restState(),
-  );
+  WatchState _strengthState(Workout workout) {
+    final set = _setState(workout);
+    final hasSets = workout.exercises.any((block) => block.sets.isNotEmpty);
+    final values = _values.values(workout.workoutId, (
+      energyKcal: activeWorkout.watchEnergyFor(workout.workoutId)?.value,
+      distanceMeters: null,
+    ));
+    return WatchState(
+      kind: WatchSessionKind.strength,
+      sessionId: workout.workoutId,
+      title: workout.title,
+      startedAtUtc: workout.startedAtUtc.toUtc(),
+      set: set,
+      rest: _restState(),
+      hasSets: hasSets,
+      allSetsDone: hasSets && set == null,
+      activeEnergyKcal: values.energyKcal,
+    );
+  }
 
+  /// Nächster offener Satz mit Satzpunkten seiner Übung. Punkte, offener Satz
+  /// und Übungswechsel nutzen dieselbe laufende Eingabe (#816).
   WatchSetState? _setState(Workout workout) {
     final open = _openSet(workout);
     if (open == null) return null;
     final previous = open.previous;
+    final block = open.block;
+    final pending = activeWorkout.pendingSetId;
+    final lastBlockId = lastRecordedBlockId(workout, pendingSetId: pending);
     return WatchSetState(
-      exerciseName: open.block.exerciseNameSnapshot,
+      exerciseName: block.exerciseNameSnapshot,
       setLabel: 'Satz ${open.position} von ${open.count}',
       setId: open.set.setId,
       canComplete: open.completable,
+      position: open.position,
+      count: open.count,
+      done: [
+        for (final set in block.sets)
+          countsAsRecorded(
+            set,
+            block.exerciseTypeSnapshot,
+            pendingSetId: pending,
+          ),
+      ],
       targetText: previous == null ? null : _targetText(previous),
+      isWarmup: open.set.setType == SetType.warmup,
+      nextIsNewExercise:
+          lastBlockId != null && lastBlockId != block.workoutExerciseId,
     );
   }
 
@@ -429,6 +483,10 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
           await cardio.pauseFromWatch(command.sessionId);
         case WatchCommandType.resume:
           await cardio.resumeFromWatch(command.sessionId);
+        case WatchCommandType.adjustRest:
+          await _adjustRest(command);
+        case WatchCommandType.endRest:
+          await _restTimerFor(command.sessionId)?.close();
       }
     } on Object {
       // Ein gescheiterter Befehl ändert nichts; die Uhr zeigt weiter den
@@ -485,6 +543,33 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
       workout.workoutId,
       (model) => model.applyPreviousValues(blockId, setId),
     );
+  }
+
+  /// „−15 s“/„+15 s“ wie die Tasten des Pausentimers; andere Verschiebungen
+  /// verwirft das iPhone.
+  Future<void> _adjustRest(WatchCommand command) async {
+    final delta = command.deltaSeconds;
+    if (delta == null || delta.abs() != watchRestStepSeconds) return;
+    await _restTimerFor(command.sessionId)?.adjust(delta);
+  }
+
+  /// Pausentimer des aktiven Trainings [sessionId], wenn er läuft oder steht;
+  /// sonst null, und der Befehl ändert nichts.
+  RestTimerController? _restTimerFor(String sessionId) {
+    final workout = activeWorkout.active;
+    final timer = activeWorkout.restTimer;
+    if (workout == null ||
+        !workout.isActive ||
+        workout.workoutId != sessionId ||
+        cardio.isBusy ||
+        timer == null ||
+        timer.workoutId != sessionId) {
+      return null;
+    }
+    return switch (timer.phase) {
+      RestTimerPhase.running || RestTimerPhase.paused => timer,
+      RestTimerPhase.ready || RestTimerPhase.expired => null,
+    };
   }
 
   /// Kurzlebiges ViewModel, wenn der Trainingsscreen nicht offen ist.
@@ -548,6 +633,9 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     training.preferences.weightUnit.removeListener(_onChanged);
     _timer?.removeListener(_onChanged);
     _timer = null;
+    _energy?.removeListener(_onChanged);
+    _energy = null;
+    _values.dispose();
     _lifecycle?.dispose();
     _lifecycle = null;
     await _commandSubscription?.cancel();

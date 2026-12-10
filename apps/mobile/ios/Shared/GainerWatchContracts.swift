@@ -59,6 +59,22 @@ struct GainerWatchState: Codable, Equatable {
   var pausedAtMs: Int64?
   /// Summe der abgeschlossenen Cardio-Pausen in Sekunden; nil = 0.
   var pausedSeconds: Int?
+  // Ab #821, alle optional: Ältere Gegenstellen lassen sie weg bzw. ignorieren sie.
+  /// Position des offenen Satzes in seiner Übung (1-basiert) und Zahl ihrer Sätze.
+  var setPosition: Int?
+  var setCount: Int?
+  /// Erfasst-Status jedes Satzes der aktuellen Übung in Satzreihenfolge.
+  var setsDone: [Bool]?
+  var isWarmup: Bool?
+  /// Der offene Satz gehört zu einer anderen Übung als der zuletzt erledigte.
+  var nextIsNewExercise: Bool?
+  /// Kein offener Satz mehr, mindestens einer erledigt.
+  var allSetsDone: Bool?
+  /// Das Training hat mindestens einen Satz. Nur ein iPhone ab #821 sendet das Feld.
+  var hasSets: Bool?
+  /// Vom iPhone nach der Zählregel gezählte Uhrwerte der Einheit (#831).
+  var activeEnergyKcal: Double?
+  var distanceMeters: Double?
 
   static let idle = GainerWatchState(kind: .idle)
 
@@ -100,6 +116,18 @@ struct GainerWatchState: Codable, Equatable {
   func offersLocalClose(phoneReachable: Bool, workoutRunning: Bool) -> Bool {
     kind != .idle && !phoneReachable && workoutRunning
   }
+
+  /// Das iPhone versteht „±15 s“ und „Pause beenden“ (ab #821); ein älteres verwirft sie.
+  var acceptsRestCommands: Bool { kind == .strength && hasSets != nil }
+
+  /// Gleicher Stand bis auf die gedrosselten Uhrwerte (#821). Ein neuer Energie- oder
+  /// Distanzwert ist keine Antwort auf einen Befehl und gibt dessen Knopf nicht frei.
+  func matchesIgnoringWatchValues(_ other: GainerWatchState) -> Bool {
+    var aligned = other
+    aligned.activeEnergyKcal = activeEnergyKcal
+    aligned.distanceMeters = distanceMeters
+    return aligned == self
+  }
 }
 
 enum GainerWatchCommandType: String, Codable {
@@ -107,6 +135,10 @@ enum GainerWatchCommandType: String, Codable {
   case end
   case pause
   case resume
+  /// Pausentimer um `deltaSeconds` (±15) verschieben.
+  case adjustRest
+  /// Pausentimer beenden wie ✕ am iPhone.
+  case endRest
 }
 
 /// Laufende Summen der Workout-Sitzung der Uhr für eine iPhone-Einheit (#831): aktive Energie
@@ -147,6 +179,8 @@ struct GainerWatchMessage: Codable, Equatable {
   var distanceMeters: Double?
   /// Zeitpunkt des Stands von Energie und Distanz.
   var metricsAtMs: Int64?
+  /// Verschiebung des Pausentimers in Sekunden für `adjustRest` (#821).
+  var deltaSeconds: Int?
 
   static func heartRate(_ bpm: Int, at date: Date) -> GainerWatchMessage {
     GainerWatchMessage(bpm: bpm, atMs: Int64(date.timeIntervalSince1970 * 1000))
@@ -154,9 +188,10 @@ struct GainerWatchMessage: Codable, Equatable {
 
   static func command(
     _ type: GainerWatchCommandType, sessionId: String, setId: String? = nil,
-    metrics: GainerWatchMetrics? = nil
+    deltaSeconds: Int? = nil, metrics: GainerWatchMetrics? = nil
   ) -> GainerWatchMessage {
     var message = GainerWatchMessage(command: type, sessionId: sessionId, setId: setId)
+    message.deltaSeconds = deltaSeconds
     if let metrics, metrics.sessionId == sessionId { message.attach(metrics) }
     return message
   }

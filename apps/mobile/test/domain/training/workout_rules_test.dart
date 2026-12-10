@@ -194,6 +194,74 @@ void main() {
     });
   });
 
+  group('zuletzt erledigte Übung (#821)', () {
+    final start = DateTime.utc(2026, 12, 10, 8);
+    LoggedSet doneAt(String id, int minute) => loggedSet(
+      id,
+      kg: 100,
+      reps: 5,
+    ).copyWith(completedAtUtc: () => start.add(Duration(minutes: minute)));
+
+    test('gilt der Satz mit der jüngsten Satzzeit', () {
+      // Kniebeuge steht vorn, wurde aber vor dem Bankdrücken erledigt.
+      final training = workout(
+        id: 'w',
+        startedAt: start,
+        exercises: [
+          block('squat', squat, [doneAt('s1', 5), loggedSet('s2')]),
+          block('bench', benchPress, [doneAt('b1', 12), loggedSet('b2')]),
+        ],
+      );
+
+      expect(lastRecordedBlockId(training), 'bench');
+      expect(nextOpenSet(training)!.block.workoutExerciseId, 'squat');
+    });
+
+    test('ohne Satzzeiten der letzte erfasste Satz in Reihenfolge', () {
+      final training = workout(
+        id: 'w',
+        startedAt: start,
+        exercises: [
+          block('bench', benchPress, [loggedSet('b1', kg: 80, reps: 8)]),
+          block('squat', squat, [loggedSet('s1', kg: 100, reps: 5)]),
+          block('raise', lateralRaise, [loggedSet('r1')]),
+        ],
+      );
+
+      expect(lastRecordedBlockId(training), 'squat');
+    });
+
+    test('ein Satz mit laufender Eingabe zählt noch nicht', () {
+      final training = workout(
+        id: 'w',
+        startedAt: start,
+        exercises: [
+          block('bench', benchPress, [doneAt('b1', 3)]),
+          block('squat', squat, [doneAt('s1', 9), loggedSet('s2')]),
+        ],
+      );
+
+      expect(lastRecordedBlockId(training), 'squat');
+      expect(lastRecordedBlockId(training, pendingSetId: 's1'), 'bench');
+    });
+
+    test('ohne erfassten Satz oder ohne Sätze null', () {
+      expect(
+        lastRecordedBlockId(
+          workout(
+            id: 'w',
+            startedAt: start,
+            exercises: [
+              block('bench', benchPress, [loggedSet('b1')]),
+            ],
+          ),
+        ),
+        isNull,
+      );
+      expect(lastRecordedBlockId(workout(id: 'w', startedAt: start)), isNull);
+    });
+  });
+
   group('set labels and supersets', () {
     test('warmup is W, normal sets are numbered, dropset is D', () {
       final labels = setLabels([

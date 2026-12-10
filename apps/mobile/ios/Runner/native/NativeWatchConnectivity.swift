@@ -233,8 +233,9 @@ final class NativeWatchConnectivity {
   }
 
   /// Verarbeitet erst Energie und Distanz, dann Puls oder Befehl: Ein Befehl wie „Beenden“
-  /// trägt den Endstand, den Dart beim Beenden schon kennen muss.
-  fileprivate func receive(_ message: GainerWatchMessage) {
+  /// trägt den Endstand, den Dart beim Beenden schon kennen muss. Intern statt fileprivate,
+  /// damit `WatchTests` Befehle einspielen kann.
+  func receive(_ message: GainerWatchMessage) {
     if let metrics = Self.metrics(in: message, for: state) {
       monitor?.receiveWatchMetrics(metrics)
     }
@@ -249,7 +250,9 @@ final class NativeWatchConnectivity {
     else { return }
     pending.append(
       PendingCommand(
-        command: PlatformWatchCommand(type: command.rawValue, sessionId: sessionId, setId: message.setId),
+        command: PlatformWatchCommand(
+          type: command.rawValue, sessionId: sessionId, setId: message.setId,
+          deltaSeconds: message.deltaSeconds.map { Int64($0) }),
         receivedAt: Date()
       ))
     if pending.count > Self.maxPendingCommands {
@@ -347,6 +350,45 @@ final class NativeWatchConnectivity {
       pausedAtMs: kind == .cardio ? state.pausedAtUtcEpochMilliseconds : nil,
       pausedSeconds: kind == .cardio ? state.pausedSeconds.map { Int(clamping: max($0, 0)) } : nil
     )
-    return result.isValid ? result : nil
+    guard result.isValid else { return nil }
+    return withSetProgress(withWatchValues(result, from: state), from: state)
+  }
+
+  /// Höchstzahl der Sätze einer Übung, die die Uhr als Punkte zeigt.
+  nonisolated static let maxSetCount = 100
+
+  /// Satzpunkte und Trainingsstand (#821) nur für Krafttraining und nur stimmig:
+  /// 1 ≤ Position ≤ Anzahl ≤ `maxSetCount` und ein Status je Satz; sonst ohne Satzpunkte.
+  nonisolated static func withSetProgress(_ result: GainerWatchState, from state: PlatformWatchState)
+    -> GainerWatchState
+  {
+    guard result.kind == .strength else { return result }
+    var next = result
+    next.isWarmup = state.isWarmup
+    next.nextIsNewExercise = state.nextIsNewExercise
+    next.allSetsDone = state.allSetsDone
+    next.hasSets = state.hasSets
+    if let position = state.setPosition, let count = state.setCount, let done = state.setsDone,
+      (1...Int64(maxSetCount)).contains(count), (1...count).contains(position),
+      done.count == Int(count)
+    {
+      next.setPosition = Int(position)
+      next.setCount = Int(count)
+      next.setsDone = done
+    }
+    return next
+  }
+
+  /// Gezählte Uhrwerte (#831) nur für Cardio und Krafttraining und nur plausibel.
+  nonisolated static func withWatchValues(_ result: GainerWatchState, from state: PlatformWatchState)
+    -> GainerWatchState
+  {
+    guard result.kind == .cardio || result.kind == .strength else { return result }
+    var next = result
+    next.activeEnergyKcal = GainerWatchMetrics.plausible(
+      state.activeEnergyKcal, limit: GainerWatchMetrics.maxEnergyKcal)
+    next.distanceMeters = GainerWatchMetrics.plausible(
+      state.distanceMeters, limit: GainerWatchMetrics.maxDistanceMeters)
+    return next
   }
 }
