@@ -70,7 +70,6 @@ void main() {
     expect(checkInValue('Gewicht'), findsOneWidget);
     expect(checkInValue('80,4 kg'), findsOneWidget);
     expect(health.healthAuthorizationRequests, 0);
-    expect(health.healthAuthorizationRequests, 0);
   });
 
   testWidgets('eine Übernahme beim Öffnen der App lädt den Kalender neu', (

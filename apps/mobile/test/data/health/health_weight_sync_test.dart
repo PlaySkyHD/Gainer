@@ -592,7 +592,6 @@ void main() {
         expect(await sync.run(), 0);
 
         expect(platform.healthAuthorizationRequests, 0);
-        expect(platform.healthAuthorizationRequests, 0);
         expect(platform.bodyMassReads, isEmpty);
         expect((await body.read()).checkIns, isEmpty);
       },
