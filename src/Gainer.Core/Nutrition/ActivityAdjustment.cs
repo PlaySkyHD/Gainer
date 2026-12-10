@@ -98,13 +98,16 @@ public sealed class ActivityAdjustmentDays(
             day => activeEnergyKcal.TryGetValue(day, out int value) ? value : null,
             KindOn);
 
-    private NutritionDayKind? KindOn(DateOnly date) =>
-        versionOn(date) is { } version
-            ? DayTarget.KindOn(
-                version.HasRestDayTarget,
-                chosenKinds.TryGetValue(date, out NutritionDayKind chosen) ? chosen : null,
-                () => automaticDayKind(date))
-            : null;
+    private NutritionDayKind? KindOn(DateOnly date)
+    {
+        if (versionOn(date) is not { } version)
+        {
+            return null;
+        }
+
+        NutritionDayKind? chosen = chosenKinds.TryGetValue(date, out NutritionDayKind kind) ? kind : null;
+        return DayTarget.KindOn(version.HasRestDayTarget, chosen, () => automaticDayKind(date));
+    }
 }
 
 /// <summary>
