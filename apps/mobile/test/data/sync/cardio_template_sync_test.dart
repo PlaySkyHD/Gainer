@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_template_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_conflict_recovery.dart';
@@ -31,10 +32,12 @@ void main() {
   late List<Map<String, dynamic>> pullBatches;
   late List<String?> pullProtocols;
   Map<String, Object?>? rejection;
+  var activeWriter = true;
   var counter = 0x500;
 
   setUp(() async {
     counter = 0x500;
+    activeWriter = true;
     mutations = [];
     pullBatches = [];
     pullProtocols = [];
@@ -58,7 +61,7 @@ void main() {
             'clientId': _clientId,
             'displayName': 'Gainer iPhone',
             'protocolVersion': nativeSyncProtocolVersion,
-            'isActiveWriter': true,
+            'isActiveWriter': activeWriter,
             'registeredAtUtc': '2026-12-10T08:00:00Z',
             'lastSeenAtUtc': '2026-12-10T08:00:00Z',
           }),
@@ -238,6 +241,43 @@ void main() {
     expect(mutations.last['operation'], 'deleteCardioTemplate');
     expect(mutations.last['payload'], {'templateId': id, 'baseVersion': 1});
   });
+
+  test(
+    'ohne Schreibrecht übernimmt es nach dem Pull, die Einträge warten',
+    () async {
+      activeWriter = false;
+      final preferences = CardioPreferences(
+        store: store,
+        templateIds: () => templateUuid(counter++),
+        clock: () => DateTime.utc(2026, 12, 10, 9),
+      );
+      await store.deleteSyncMetadata(cardioTemplatesMigratedKey);
+      await seedLegacyCardioTemplates(preferences, [
+        interval('tpl-1', 'Schwelle 3×10'),
+      ], lastTemplateId: 'tpl-1');
+      final pulled = templateUuid(4);
+      pullBatches = [
+        batch(1, pulled, 1, snapshot: snapshot(pulled, 'Vom Assistenten', 1)),
+      ];
+
+      final report = await sync.synchronize(now: DateTime.utc(2026, 12, 10, 9));
+      expect(report.state, SyncRunState.inactiveClient);
+      expect(report.pullCompleted, isTrue);
+      await preferences.templates.onSyncFinished(
+        pullCompleted: report.pullCompleted,
+      );
+
+      expect(preferences.templates.own.value.map((t) => t.name), [
+        'Vom Assistenten',
+        'Schwelle 3×10',
+      ]);
+      expect(preferences.values.value.lastTemplateId, templateUuid(0x500));
+      final waiting = (await store.readOutbox()).single;
+      expect(waiting.operation, LocalMutationOperation.create);
+      expect((waiting.body! as Map)['name'], 'Schwelle 3×10');
+      expect(mutations, isEmpty);
+    },
+  );
 
   test('fremde Stände erscheinen, fremdes Löschen entfernt', () async {
     final id = templateUuid(2);
