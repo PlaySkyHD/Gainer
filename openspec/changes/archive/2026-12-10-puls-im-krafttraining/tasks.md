@@ -17,7 +17,7 @@
 ## 3. App: Domain und Sync
 
 - [x] 3.1 `Workout.heartRate` (`WorkoutHeartRate`-Wert) und `LoggedSet.completedAtUtc` mit JSON, `copyWith`, Gleichheit; Codec und Klemmung; Modell- und Codec-Tests.
-- [x] 3.2 `nativeSyncProtocolVersion` 13 mit Protokolltests.
+- [x] 3.2 `nativeSyncProtocolVersion` 14 mit Protokolltests.
 - [x] 3.3 Analysefunktionen in der Domain gegen dieselbe Fixture; Test.
 - [x] 3.4 Satzzeit als Domänenfunktion, zentral in `WorkoutViewModel.edit()` angewandt; Tests für iPhone, Uhr, Zurücknehmen und beendetes Training.
 

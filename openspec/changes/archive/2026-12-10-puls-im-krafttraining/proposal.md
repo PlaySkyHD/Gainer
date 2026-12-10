@@ -31,7 +31,7 @@ Keine.
 
 ## Impact
 
-- **Datenmodell/Server:** `Workout` (`SampleIntervalSeconds`, `HeartRateBpm`, `HeartRateSensorName`), `WorkoutSet` (`CompletedAtUtc`), Migration mit Prüfbedingung, `WorkoutValues`/`WorkoutSnapshot`, `WorkoutValidation`, `WorkoutMutationHandler`, `SyncResourceProtocol`/`SyncProtocol` (13), neue Fachberechnung `WorkoutHeartRate` in Core, Kontoexport über den Snapshot.
+- **Datenmodell/Server:** `Workout` (`SampleIntervalSeconds`, `HeartRateBpm`, `HeartRateSensorName`), `WorkoutSet` (`CompletedAtUtc`), Migration mit Prüfbedingung, `WorkoutValues`/`WorkoutSnapshot`, `WorkoutValidation`, `WorkoutMutationHandler`, `SyncResourceProtocol`/`SyncProtocol` (14), neue Fachberechnung `WorkoutHeartRate` in Core, Kontoexport über den Snapshot.
 - **MCP:** `GainerMcpTools.GetWorkout`, `GainerTrainingTools.GetWorkoutSummary`, `update_workout` behält Reihe und Satzzeiten; Skills `fitness-data-principles` und `training-progression-recovery`.
 - **App:** `Workout`/`LoggedSet`, Sync-Codec, Protokollkonstante, Pulsaufzeichnung im `ActiveWorkoutController`, gemeinsamer Bucketer mit Cardio, `CardioPreferences` und Cardio-Einstellungen, `WorkoutViewModel` (Satzzeit), Trainingsscreen, `CardioHeartRateChart` (optionale Satzmarken und Übungsbalken), Live-Puls, Health-Export (Pigeon, `NativeHealthKit.swift`).
 - **Datenschutz:** `deploy/Caddyfile` (`/datenschutz`). Privacy-Manifeste unverändert (Health/Fitness bereits deklariert, keine neue Required-Reason-API, kein Tracking).

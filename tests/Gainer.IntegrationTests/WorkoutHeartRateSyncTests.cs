@@ -158,7 +158,7 @@ public sealed class WorkoutHeartRateSyncTests
         await ProcessAsync(connectionString, userId, Command(writer, 2, SyncProtocol.CurrentVersion, "saveWorkout", workoutId, 1,
             new { baseVersion = 1, workout = WorkoutPayload(workoutId, "Push neu", exerciseId, completed, null) }));
         await Assert.ThrowsAsync<SyncUpgradeRequiredException>(() => ProcessAsync(connectionString, userId,
-            Command(writer, 3, SyncProtocol.TrainingRestSettingsVersion, "saveWorkout", workoutId, 2,
+            Command(writer, 3, SyncProtocol.WorkoutHeartRateVersion - 1, "saveWorkout", workoutId, 2,
                 new { baseVersion = 2, workout = WorkoutPayload(workoutId, "Alt", exerciseId, null, null) })));
 
         await using AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, userId);
@@ -182,7 +182,7 @@ public sealed class WorkoutHeartRateSyncTests
         }
         Assert.AreEqual("Push neu", snapshots[^1].GetProperty("title").GetString());
 
-        SyncChangeFeedPage old = await new SyncChangeFeed(reader).GetAsync(0, 200, SyncProtocol.TrainingRestSettingsVersion, TestContext.CancellationToken);
+        SyncChangeFeedPage old = await new SyncChangeFeed(reader).GetAsync(0, 200, SyncProtocol.WorkoutHeartRateVersion - 1, TestContext.CancellationToken);
         Assert.IsTrue(old.UpgradeRequired);
         Assert.IsEmpty(old.Batches);
     }

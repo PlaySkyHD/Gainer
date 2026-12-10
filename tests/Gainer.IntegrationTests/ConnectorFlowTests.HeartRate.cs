@@ -110,7 +110,7 @@ public sealed partial class ConnectorFlowTests
         OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
         await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
 
-        // Protocol 12 does not know set times or the series: a logged workout waits for the update.
+        // Protocol 13 does not know set times or the series: a logged workout waits for the update.
         CallToolResult oldApp = await CallAsync(mcp, "log_workout", new()
         {
             ["date"] = Iso(Today.AddDays(-1)),

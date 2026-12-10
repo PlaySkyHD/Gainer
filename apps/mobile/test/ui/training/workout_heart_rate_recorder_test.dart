@@ -86,6 +86,21 @@ class _Monitor implements HeartRatePlatform {
   Future<void> disconnect() async {}
 }
 
+class _FailingDrafts extends WorkoutHeartRateDrafts {
+  _FailingDrafts(super.store);
+
+  int failingWrites = 0;
+
+  @override
+  Future<void> write(WorkoutHeartRateDraft draft) async {
+    if (failingWrites > 0) {
+      failingWrites--;
+      throw StateError('Speicher voll');
+    }
+    await super.write(draft);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -311,6 +326,37 @@ void main() {
     expect(recorder.draft, isNull);
 
     monitor.emit(at(7), 135);
+    harness.now = at(10);
+    await recorder.poll();
+    expect(recorder.draft!.monitorSessionId, 'cardio-1');
+    monitor.emit(at(12), 140);
+    harness.now = at(20);
+    final finished = await finish(recorder);
+
+    expect(finished.heartRate!.heartRateBpm, [0, 0, 140, 0]);
+  });
+
+  test('scheitert das Speichern beim verspäteten Beginn, läuft die '
+      'Aufzeichnung weiter', () async {
+    final failing = _FailingDrafts(harness.store);
+    drafts = failing;
+    await preferences.writeStrengthHeartRate(false);
+    await monitor.startMonitoring(
+      HeartRateMonitoringConfig(
+        sessionId: 'cardio-1',
+        title: 'Rad',
+        startedAtUtc: at(0),
+        soundId: 'tick',
+      ),
+    );
+    final recorder = recorderFor(workout);
+    await recorder.load();
+    monitor.failingReads = 2;
+    await preferences.writeStrengthHeartRate(true);
+    await pumpEventQueue();
+    expect(recorder.draft, isNull);
+
+    failing.failingWrites = 1;
     harness.now = at(10);
     await recorder.poll();
     expect(recorder.draft!.monitorSessionId, 'cardio-1');

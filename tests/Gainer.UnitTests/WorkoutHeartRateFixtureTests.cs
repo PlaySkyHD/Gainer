@@ -103,6 +103,31 @@ public sealed class WorkoutHeartRateFixtureTests
     }
 
     [TestMethod]
+    public void SetTimesAtTheEndsOfTheDateRangeHaveNoDataInsteadOfFailing()
+    {
+        var startedAt = new DateTime(2026, 12, 10, 18, 0, 0, DateTimeKind.Utc);
+        DateTime[] completions =
+        [
+            new(DateTime.MinValue.Ticks + TimeSpan.TicksPerSecond, DateTimeKind.Utc),
+            startedAt.AddSeconds(5),
+            new(DateTime.MaxValue.Ticks - TimeSpan.TicksPerSecond, DateTimeKind.Utc),
+        ];
+        WorkoutExerciseValues[] exercises =
+        [
+            new(Guid.NewGuid(), Guid.NewGuid(), "Übung", "strength", null, null,
+                completions.Select(time => new WorkoutSetValues(Guid.NewGuid(), "normal", 80, 8, null, null, time)).ToArray()),
+        ];
+
+        WorkoutHeartRateAnalysis? analysis = WorkoutHeartRate.Analyze(
+            startedAt, new WorkoutHeartRateValues(5, [100, 120, 110], null), exercises);
+
+        Assert.IsNotNull(analysis);
+        Assert.AreEqual(WorkoutSetHeartRateNote.NoData, analysis.Sets[0].Note);
+        Assert.AreEqual(120, analysis.Sets[1].PeakBpm);
+        Assert.AreEqual(WorkoutSetHeartRateNote.NoData, analysis.Sets[2].Note);
+    }
+
+    [TestMethod]
     public void MeanRoundsHalfAwayFromZero()
     {
         Assert.AreEqual(50, WorkoutHeartRate.Mean([49, 50]));

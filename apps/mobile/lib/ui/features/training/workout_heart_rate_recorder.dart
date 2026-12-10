@@ -174,7 +174,12 @@ class WorkoutHeartRateRecorder {
         !preferences.recordsStrengthHeartRate.value) {
       return;
     }
-    await _begin(running: running);
+    try {
+      await _begin(running: running);
+    } on Object {
+      // Der Entwurf läuft im Speicher weiter; ein späteres Speichern holt ihn nach.
+      _dirty = true;
+    }
   }
 
   Future<void> _discard() async {
@@ -292,13 +297,14 @@ class WorkoutHeartRateRecorder {
   void _onSwitch() {
     if (_ended) return;
     final enabled = preferences.recordsStrengthHeartRate.value;
+    if (!enabled) _beginPending = false;
+    _syncTimer();
     if (enabled == (_draft != null)) return;
     if (enabled) {
       unawaited(_beginNow().then((_) => poll()));
     } else {
       unawaited(_discard());
     }
-    _syncTimer();
   }
 
   void _onLifecycle(AppLifecycleState state) {

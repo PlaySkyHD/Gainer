@@ -109,6 +109,8 @@ public static class WorkoutHeartRate
     private static readonly TimeSpan StartEndBefore = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan StartAfterPrevious = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan Recovery = TimeSpan.FromSeconds(60);
+    private static readonly DateTime EarliestSetTime = DateTime.MinValue.AddDays(1);
+    private static readonly DateTime LatestSetTime = DateTime.MaxValue.AddDays(-1);
 
     /// <summary>Null without a recorded series.</summary>
     public static WorkoutHeartRateAnalysis? Analyze(
@@ -168,6 +170,11 @@ public static class WorkoutHeartRate
 
     private static WorkoutSetHeartRate ForSet(Series series, Guid setId, DateTime completedAt, DateTime[] completions)
     {
+        // A set time at the ends of the DateTime range has no windows; adding to it would throw.
+        if (completedAt < EarliestSetTime || completedAt > LatestSetTime)
+        {
+            return new WorkoutSetHeartRate(setId, null, null, null, null, WorkoutSetHeartRateNote.NoData);
+        }
         int? peak = series.Window(completedAt - PeakBefore, completedAt + PeakAfter).Select(value => (int?)value).Max();
         DateTime startFrom = completedAt - StartBefore;
         if (Previous(completions, completedAt) is { } previous && previous + StartAfterPrevious > startFrom)

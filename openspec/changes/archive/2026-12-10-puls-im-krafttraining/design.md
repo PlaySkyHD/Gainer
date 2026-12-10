@@ -8,7 +8,7 @@ Motivation und Umfang: siehe proposal.md und Issue #804. Für den Ansatz relevan
 - Ein aktives Training lebt im `ActiveWorkoutController` (je Konto), der heute schon je Training einen Pausentimer über eine Fabrik hält. Beenden läuft über `WorkoutViewModel.requestFinish` → `TrainingLogRepository.finishWorkout` (eine Sync-Mutation).
 - `WorkoutSet` hat keinen Zeitstempel; „erfasst“ heißt in der App `isSetRecorded` (alle Pflichtwerte gesetzt).
 - Server: `WorkoutValues` mit `null` = „Gespeichertes behalten“ für Mobility und Cardio-Blöcke; MCP `update_workout` baut seine Werte aus dem aktuellen Snapshot.
-- Sync-Protokoll heute 12, `Workout` verlangt Protokoll 3.
+- Sync-Protokoll heute 13 (gespeicherte Lebensmittel, #828), `Workout` verlangt Protokoll 3.
 
 ## Goals / Non-Goals
 
