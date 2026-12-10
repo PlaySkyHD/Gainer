@@ -1,0 +1,38 @@
+## 1. Domäne und gemeinsame Testvektoren
+
+- [ ] 1.1 Gemeinsame Fixture `contracts/fixtures/cardio-templates.json` mit gültigen und ungültigen Vorlagen an allen Grenzen (Name 100/101, Phasenname 60/61, Dauer 29/30/3600/3601 s, 30/31 Phasen, Summe 14 400/14 401 s, Zone 0/1/5/6, bpm 39/40 und 230/231, `lowBpm ≥ highBpm`, unbekannter Zieltyp), Normalisierung (Name getrimmt) und Inhaltsgleichheit (Test: `CardioTemplatesFixtureTests`, `cardio_templates_fixture_test.dart`)
+- [ ] 1.2 `src/Gainer.Core/Training/CardioTemplates.cs`: Entität, Phase, Ziel, Entwurf mit Validierung, Snapshot, Mutationen, Handler- und Abfrage-Schnittstellen, Ausnahmen, mitgelieferte Vorlagen (Test: `CardioTemplatesFixtureTests`)
+- [ ] 1.3 App-Modell `cardio_template.dart` um Sync-JSON (`templateId`, Version, Zeitstempel), Normalisierung und Inhaltsgleichheit erweitern (Test: `cardio_templates_fixture_test.dart`)
+
+## 2. Server Persistenz und Sync
+
+- [ ] 2.1 `ResourceKind.CardioTemplate = 19`, `SyncProtocol.CardioTemplatesVersion`/`CurrentVersion = 18`, `SyncResourceProtocol.ProtocolEighteen` und Mindestversion (Test: `SyncContractTests`, `SyncClientApiTests`, `SyncPersistenceTests`)
+- [ ] 2.2 EF-Konfiguration `cardio_templates` (Phasen `jsonb`) und Migration `AddCardioTemplates` (Test: `CardioTemplatePersistenceTests`)
+- [ ] 2.3 `CardioTemplateMutationHandler` mit Versionsprüfung, Grenze 50, Löschen mit Tombstone, Wiederholung idempotent, fremde ID nicht gefunden (Test: `CardioTemplatePersistenceTests`)
+- [ ] 2.4 Fälle `saveCardioTemplate`/`deleteCardioTemplate` in `SyncMutationExecutor`, Fehlerzuordnung in `SyncMutationProcessor`/`SyncMutationsController` (422 `validation_failed`, `stale_base_version`, `resource_not_found`) und Payload im Änderungsfeed (Test: `CardioTemplateSyncTests`)
+- [ ] 2.5 Abfragen `ICardioTemplateQueries` in der Reihenfolge `createdAtUtc`, Name, ID nur für den Nutzer der Sitzung (Test: `CardioTemplatePersistenceTests`)
+- [ ] 2.6 Kontolöschung entfernt Vorlagen; Export enthält sie über den Änderungsfeed (Test: `AccountDeletionTests`, Export in `CardioTemplateSyncTests`)
+
+## 3. App-Datenschicht
+
+- [ ] 3.1 Codec (`cardio-template`, Operationen, Payload, ID-Schlüssel), Drei-Wege-Merge, Konfliktwiederherstellung (`forceableAggregateTypes`, Servertyp), Typzuordnung in `sync_repository.dart`, `nativeSyncProtocolVersion = 18` (Test: `cardio_template_sync_test.dart`, `three_way_merge_test.dart`)
+- [ ] 3.2 `CardioTemplateRepository` (eigene Vorlagen, alle mit mitgelieferten, Suche per ID, Speichern, Löschen, Grenze, Neuladen) auf `LocalSyncStore` (Test: `cardio_template_repository_test.dart`)
+- [ ] 3.3 `CardioPreferenceValues` ohne Vorlagen, `write` erhält den Schlüssel `templates` bis zur Übernahme, gemeinsame Warteschlange (Test: `cardio_preferences_test.dart`)
+- [ ] 3.4 `CardioTemplateMigration` mit Marker, Inhaltsgleichheit, Umschreiben von `lastTemplateId`, Abbruch und neuem Lauf, Kontowechsel; Auslöser nach vollständigem Pull in `MobileAuthController` (Test: `cardio_template_migration_test.dart`)
+
+## 4. App-Oberfläche
+
+- [ ] 4.1 Vorlagenliste, Editor, Startblatt, Angebotskarte, Einstellungen und Session-Controller lesen und schreiben über das Repository; neue Vorlagen erhalten eine GUID (Test: bestehende Cardio-UI-Tests angepasst, Goldens unverändert)
+- [ ] 4.2 Liste lädt beim Öffnen und nach jedem Sync neu (Test: `cardio_template_ui_test.dart`)
+
+## 5. MCP
+
+- [ ] 5.1 `ConnectorWrites`/`ConnectorWriter` um Speichern und Löschen von Vorlagen (Test: `ConnectorFlowTests.CardioTemplates`)
+- [ ] 5.2 `list_cardio_templates` mit mitgelieferten und eigenen Vorlagen, `ownCount`, `maxOwn`, `zonesAvailable` (Test: `ConnectorFlowTests.CardioTemplates`)
+- [ ] 5.3 `save_cardio_template` (Anlegen ohne Rückfrage mit Wiederholungsschutz, Ändern mit Token) und `delete_cardio_template` mit Token, Protokoll 18, mitgelieferte und fremde IDs abgelehnt (Test: `ConnectorFlowTests.CardioTemplates`)
+- [ ] 5.4 Parität `ResourceKind.CardioTemplate` in `ConnectorFlowTests.Parity`, Werkzeuglisten, `GainerMcpGuidance.Instructions`, Skill `fitness-data-principles` (Test: `ConnectorFlowTests`)
+
+## 6. Abschluss
+
+- [ ] 6.1 OpenAPI bei Bedarf neu erzeugen, `dotnet format`, `dart format`, `flutter analyze`, Komplexitätsprüfung, betroffene Tests (Test: lokale Läufe, CI)
+- [ ] 6.2 Protokollnummer und Migration vor dem Merge gegen aktuelles `main` prüfen (Test: `SyncContractTests`)
