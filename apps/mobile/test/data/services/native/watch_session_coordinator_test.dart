@@ -393,11 +393,15 @@ void main() {
       expect(watch.last?.set?.setLabel, 'Satz 1 von 3');
       expect(watch.last?.set?.setId, 's1');
       expect(watch.last?.set?.canComplete, isTrue);
+      // Punkte und offener Satz folgen derselben laufenden Eingabe (#821).
+      expect(watch.last?.set?.done, [false, false, false]);
+      expect(watch.last?.set?.position, 1);
 
       active.holdPendingSet(workout.workoutId, null);
       await flush();
 
       expect(watch.last?.set?.setLabel, 'Satz 2 von 3');
+      expect(watch.last?.set?.done, [true, false, false]);
     });
 
     test('Satz erledigt für einen anderen als den nächsten Satz wird '
@@ -606,6 +610,16 @@ void main() {
         expect(set.targetText, '100 kg × 5');
         expect(set.nextIsNewExercise, isTrue);
         expect(set.done, [false]);
+
+        // Läuft die Eingabe des Bankdrücken-Satzes noch, ist er der offene
+        // Satz und kein Übungswechsel.
+        final workout = (await training.repository.readActiveWorkout())!;
+        active.holdPendingSet(workout.workoutId, 'b1');
+        await flush();
+
+        expect(watch.last?.set?.exerciseName, 'Bankdrücken');
+        expect(watch.last?.set?.nextIsNewExercise, isFalse);
+        expect(watch.last?.set?.done, [false]);
       },
     );
 

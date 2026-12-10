@@ -34,7 +34,7 @@ Steuerseite im Krafttraining: „Pause beenden“ (nur während einer Pause) üb
 
 ### 4. Erreichbarkeit
 
-Ohne erreichbares iPhone ersetzt „iPhone nicht erreichbar“ den Titel, alle iPhone-Aktionen sind deaktiviert. Läuft die Workout-Sitzung der Uhr (`offersLocalClose`), zeigt die Steuerseite nur „Auf der Uhr beenden“ mit dem bisherigen Hinweis „Beendet nur die Pulsmessung der Uhr. Die Einheit auf dem iPhone läuft weiter.“; die deaktivierten iPhone-Aktionen entfallen dort, weil sie nicht wirken können. Ohne laufende Sitzung bleiben sie deaktiviert sichtbar. Erholung und Ruhemessung haben ohne iPhone-Aktionen nur dann eine Steuerseite.
+Ohne erreichbares iPhone ersetzt „iPhone nicht erreichbar“ den Titel; der ersetzte Titel (Übung, Sportart oder Zustand) steht als Unterzeile auf der Hauptseite (`subtitle`), damit der letzte Stand erkennbar bleibt. Alle iPhone-Aktionen bleiben deaktiviert an ihrem Platz. Läuft die Workout-Sitzung der Uhr (`offersLocalClose`), steht darunter auf der Steuerseite „Auf der Uhr beenden“ mit dem bisherigen Hinweis „Beendet nur die Pulsmessung der Uhr. Die Einheit auf dem iPhone läuft weiter.“. Erholung und Ruhemessung haben ohne iPhone-Aktionen nur dann eine Steuerseite.
 
 ### 5. Fußzeile und Zahlenformat
 

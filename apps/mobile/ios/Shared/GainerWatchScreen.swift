@@ -123,12 +123,11 @@ extension GainerWatchScreen {
         main: .heartRate(bpm: heartRate, detail: "Ruhig sitzen bleiben.", countdownTo: nil))
     }
     if state.offersLocalClose(phoneReachable: phoneReachable, workoutRunning: workoutRunning) {
-      // Die iPhone-Aktionen könnten nicht wirken; die Steuerseite bietet nur den lokalen Ausweg.
-      draft.controls = [
+      // Die iPhone-Aktionen bleiben deaktiviert an ihrem Platz; darunter kommt der lokale Ausweg.
+      draft.controls.append(
         Control(
           action: .closeOnWatch, title: "Auf der Uhr beenden", systemImage: "applewatch.slash",
-          isDestructive: true)
-      ]
+          isDestructive: true))
       draft.controlsNote = localCloseNote
     }
     let enable = { (control: Control) -> Control in

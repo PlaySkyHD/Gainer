@@ -62,7 +62,7 @@ Ist die Uhr als Pulsquelle gemerkt, MUST die Gainer-Watch-App beim Start eines K
 
 ### Requirement: Pause von der Uhr anpassen
 
-Läuft oder steht der Pausentimer des aktiven Trainings, SHALL die Uhr „−15 s“ und „+15 s“ auf der Hauptseite und „Pause beenden“ auf der Steuerseite anbieten; „Satz erledigt“ erscheint erst nach der Pause. Die Befehle MUST wie die Tasten des Pausentimers am iPhone wirken und Befehle mit fremder Session-ID oder ohne laufenden bzw. stehenden Timer verwerfen. Ohne erreichbares iPhone MUST alle drei deaktiviert sein.
+Läuft oder steht der Pausentimer des aktiven Trainings und folgt noch ein offener Satz, SHALL die Uhr „−15 s“ und „+15 s“ auf der Hauptseite und „Pause beenden“ auf der Steuerseite anbieten; „Satz erledigt“ erscheint erst nach der Pause. Die Befehle MUST wie die Tasten des Pausentimers am iPhone wirken und Befehle mit fremder Session-ID oder ohne laufenden bzw. stehenden Timer verwerfen. Ohne erreichbares iPhone MUST alle drei deaktiviert sein.
 
 #### Scenario: Pause verlängern
 - **GIVEN** ein aktives Training, der Pausentimer läuft mit 1:00 Restzeit
@@ -78,6 +78,11 @@ Läuft oder steht der Pausentimer des aktiven Trainings, SHALL die Uhr „−15 
 - **GIVEN** der Pausentimer steht am iPhone mit 0:45 Restzeit
 - **WHEN** die Uhr die Pause zeigt
 - **THEN** steht 0:45 in Sekundärfarbe mit „Angehalten“, und „−15 s“ setzt die Restzeit auf 0:30
+
+#### Scenario: Pausentimer nach dem letzten Satz
+- **GIVEN** „Timer automatisch starten“ ist an
+- **WHEN** der Nutzer am iPhone den letzten offenen Satz erfasst und der Pausentimer startet
+- **THEN** zeigt die Uhr „Alle Sätze erledigt“ mit „Training beenden“, ohne Restzeit und ohne „−15 s“ und „+15 s“
 
 #### Scenario: Befehl für ein anderes Training
 - **GIVEN** die Uhr sendet „+15 s“ mit der Session-ID eines beendeten Trainings

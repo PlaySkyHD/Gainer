@@ -274,12 +274,16 @@ final class WatchScreenTests: XCTestCase {
     // Der letzte Stand bleibt sichtbar, die Aktion ist deaktiviert.
     XCTAssertEqual(screen.main, try Self.make(state).main)
     XCTAssertEqual(screen.primary?.isEnabled, false)
+    // „Training beenden“ bleibt deaktiviert stehen, darunter der lokale Ausweg.
+    var disabledEnd = Self.endTraining
+    disabledEnd.isEnabled = false
     XCTAssertEqual(
       screen.controls,
       [
+        disabledEnd,
         GainerWatchScreen.Control(
           action: .closeOnWatch, title: "Auf der Uhr beenden", systemImage: "applewatch.slash",
-          isDestructive: true)
+          isDestructive: true),
       ])
     XCTAssertEqual(
       screen.controlsNote,
@@ -291,6 +295,20 @@ final class WatchScreenTests: XCTestCase {
     // Ohne laufende Sitzung der Uhr gibt es nichts lokal zu beenden.
     XCTAssertEqual(rest.controls.map(\.action), [.endRest, .end])
     XCTAssertTrue(rest.controls.allSatisfy { !$0.isEnabled })
+    // Mit laufender Sitzung bleiben alle drei Pausenaktionen deaktiviert sichtbar.
+    let restRunning = try Self.make(state, reachable: false, running: true)
+    XCTAssertEqual(restRunning.controls.map(\.action), [.endRest, .end, .closeOnWatch])
+    XCTAssertEqual(restRunning.controls.map(\.isEnabled), [false, false, true])
+    XCTAssertTrue(restRunning.adjustments.allSatisfy { !$0.isEnabled })
+  }
+
+  func testUnreachableCardioKeepsPauseDisabledBesideTheLocalClose() throws {
+    let screen = try Self.make(Self.cardio(), reachable: false, running: true)
+    XCTAssertEqual(screen.title, "iPhone nicht erreichbar")
+    XCTAssertEqual(screen.subtitle, "Laufen")
+    XCTAssertEqual(screen.controls.map(\.action), [.pause, .end, .closeOnWatch])
+    XCTAssertEqual(screen.controls.map(\.isEnabled), [false, false, true])
+    XCTAssertEqual(screen.controlsNote, GainerWatchScreen.localCloseNote)
   }
 
   func testReachablePhoneNeverOffersTheLocalClose() throws {

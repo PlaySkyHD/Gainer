@@ -18,7 +18,7 @@
 - [x] 4.1 `WatchSetState`/`WatchState`/`WatchCommand` erweitern, Adapter `platformWatchState` und `watchCommandFrom` (nur ±15 s für `adjustRest`); Adapter-Tests in `pigeon_watch_platform_test.dart`
 - [x] 4.2 Domänenregel `lastRecordedBlockId` in `workout_rules.dart`; Unit-Tests (nach Satzzeit, ohne Satzzeit nach Reihenfolge, laufende Eingabe zählt nicht, leeres Training)
 - [x] 4.3 `WatchValueThrottle` (Rundung, 10-s-Fenster, Nachreichen per Timer, Reset bei neuer Session); Unit-Tests mit fester Uhr und Test-Timer
-- [x] 4.4 `WatchSessionCoordinator` füllt Satzpunkte, Aufwärmen, Übungswechsel, `hasSets`/`allSetsDone` und gedrosselte Uhrwerte (Training aus `watchEnergyFor`, Cardio aus `liveWatchMetrics` und neuem `CardioSessionController.liveMeasuredDistanceMeters`) und führt `adjustRest`/`endRest` über den Pausentimer aus; Coordinator-Tests (Satzpunkte, Abhaken am iPhone, Aufwärmen, Übungswechsel, alles erledigt, leeres Training, Uhrenergie und Drosselung, Cardio-Distanz, ±15 s, Pause beenden, angehaltener Timer, fremde Session-ID, ohne Timer)
+- [x] 4.4 `WatchSessionCoordinator` füllt Satzpunkte, Aufwärmen, Übungswechsel, `hasSets`/`allSetsDone` und gedrosselte Uhrwerte (Training aus `watchEnergyFor`, Cardio aus `liveWatchMetrics` und neuem `CardioSessionController.liveMeasuredDistanceMeters`) und führt `adjustRest`/`endRest` über den Pausentimer aus; Coordinator-Tests (Satzpunkte, Abhaken am iPhone, laufende Eingabe, Aufwärmen, Übungswechsel, alles erledigt, leeres Training, Uhrenergie und Drosselung, Cardio-Distanz, ±15 s, Pause beenden, angehaltener Timer, fremde Session-ID, ohne Timer)
 
 ## 5. Abschluss
 
