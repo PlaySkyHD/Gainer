@@ -6,6 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / ".agents/skills"
 ENCODING = "utf-8"
 RUN_WITH_RETRO = SKILLS / "run-with-retro" / "SKILL.md"
+REFINEMENT = SKILLS / "refinement" / "SKILL.md"
+FOLLOW_UP_PARAGRAPH = "Folge-Issues gehören zur Refinement-Arbeit"
 STEP_2 = "2. "
 
 
@@ -28,7 +30,7 @@ class RunWithRetroSerialTests(unittest.TestCase):
         step = lines_starting_with(RUN_WITH_RETRO, STEP_2)
         for needle in (
             "Mehrere Ideen oder Issues in einem Auftrag nacheinander bearbeiten.",
-            "nur auf ausdrücklichen Nutzerauftrag",
+            "Für diese Ideen oder Issues parallele Unteragenten oder Sessions nur auf ausdrücklichen Nutzerauftrag",
             "](../batch-delivery.md)",
             "30 Search-Anfragen pro Minute",
             "den vollen Kontext",
@@ -42,8 +44,8 @@ class RunWithRetroSerialTests(unittest.TestCase):
             "Ein Unteragent übernimmt höchstens ein Refinement",
             "Folge-Issues gibt er als Queue zurück",
             "eigenen Auftrag",
-            "nennt der Auftrag des Unteragenten das Paket",
-            "setzt kein Todo",
+            "Nennt sein Auftrag ein Paket gemeinsam refineter Issues oder entstehen Folge-Issues",
+            "nur vorläufig und setzt kein Todo",
             "](../refinement-readiness.md#paketprüfung-gemeinsam-refineter-issues)",
             "`ready` und Todo",
         ):
@@ -53,11 +55,21 @@ class RunWithRetroSerialTests(unittest.TestCase):
 
 class RefinementQueueSerialTests(unittest.TestCase):
     def test_follow_up_queue_is_refined_in_sequence(self):
-        paragraph = paragraph_containing(SKILLS / "refinement/SKILL.md", "Folge-Issues gehören zur Refinement-Arbeit")
+        paragraph = paragraph_containing(REFINEMENT, FOLLOW_UP_PARAGRAPH)
         self.assertIn("jedes enthaltene Issue nacheinander", paragraph)
         self.assertIn("Parallele Unteragenten nur auf ausdrücklichen Nutzerauftrag", paragraph)
         self.assertIn("](../batch-delivery.md)", paragraph)
         self.assertNotIn("run-with-retro/SKILL.md", paragraph)
+
+    def test_subagent_with_returned_queue_reports_provisional_readiness(self):
+        paragraph = paragraph_containing(REFINEMENT, FOLLOW_UP_PARAGRAPH)
+        self.assertIn("Gibt ein solcher Auftrag die Folge-Issues an einen Auftraggeber zurück", paragraph)
+        self.assertIn("die eigene Bereitschaft nur vorläufig melden und kein Todo setzen", paragraph)
+
+    def test_package_check_is_skipped_only_without_follow_up_issues(self):
+        step = lines_starting_with(REFINEMENT, "8. ")
+        self.assertIn("Bei nur einem Issue ohne Folge-Issues entfällt dieser Schritt", step)
+        self.assertIn("übernimmt der Auftraggeber die Paketprüfung, führt er sie aus", step)
 
 
 class SearchIssueRateLimitTests(unittest.TestCase):
@@ -67,6 +79,7 @@ class SearchIssueRateLimitTests(unittest.TestCase):
             "`gh api rate_limit --jq .resources.search.reset`",
             "Unix-Zeit",
             "einmal",
+            "als Blocker melden",
             "keine automatische Retry-Schleife",
             "vermeintlich leere Suche",
         ):
