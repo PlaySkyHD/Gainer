@@ -9,6 +9,7 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
+    /// Protocol 16 adds the activity adjustment switch of a nutrition target version; no resource type needs it.
     /// Protocol 15 adds the energy of a training unit with its method and algorithm; workouts and cardio sessions need it.
     /// Protocol 14 adds the heart rate series of strength workouts and the completion time of their sets; workouts need it.
     /// Protocol 13 adds saved foods (own foods and bookmarked catalog foods with portions and barcodes).
@@ -21,7 +22,7 @@ public static class SyncProtocol
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -82,6 +83,12 @@ public static class SyncProtocol
     /// assistants write workouts only while the active writer speaks it.
     /// </summary>
     public const int UnitEnergyVersion = 15;
+    /// <summary>
+    /// Lowest protocol that knows the activity adjustment switch of a nutrition target version (#819). No resource type
+    /// needs it, because older apps omit the field and keep the stored value; connected assistants switch it on only
+    /// while the active writer speaks it.
+    /// </summary>
+    public const int ActivityAdjustmentVersion = 16;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

@@ -8,8 +8,8 @@
 
 ## 2. Feld und Sync
 
-- [ ] 2.1 App: `NutritionTargetVersion.activityAdjustment` (fromJson/toJson/copyWith), Sync-Codec sendet den Wert immer, `nativeSyncProtocolVersion` auf 16 mit Kommentar; Tests in `test/domain/nutrition/nutrition_test.dart`, `test/data/sync/sync_payload_codec_test.dart` und Zusammenführung
-- [ ] 2.2 Server: Entity-Spalte, `AppDbContext`, Migration `AddActivityAdjustment`, Sync-Payload `bool?`, Draft, Snapshots, Handler (neu `?? false`, gespeichert bei `null` unverändert), `NutritionTargetVersionResponse`, OpenAPI; `SyncProtocol`/`SyncResourceProtocol` 16; Integrationstests für Mutation ohne und mit Feld, ältere App ohne Konflikt, Nutzerisolation, Migrationstest (`dotnet test` gefiltert)
+- [x] 2.1 App: `NutritionTargetVersion.activityAdjustment` (fromJson/toJson/copyWith), Sync-Codec sendet den Wert immer, `nativeSyncProtocolVersion` auf 16 mit Kommentar; Tests in `test/domain/nutrition/nutrition_test.dart`, `test/data/sync/sync_payload_codec_test.dart` und Zusammenführung
+- [x] 2.2 Server: Entity-Spalte, `AppDbContext`, Migration `AddActivityAdjustment`, Sync-Payload `bool?`, Draft, Snapshots, Handler (neu `?? false`, gespeichert bei `null` unverändert), `NutritionTargetVersionResponse`, OpenAPI; `SyncProtocol`/`SyncResourceProtocol` 16; Integrationstests für Mutation ohne und mit Feld, ältere App ohne Konflikt, Nutzerisolation, Migrationstest (`dotnet test` gefiltert)
 - [ ] 2.3 App: Ziel-Editor speichert den Schalter, Rechner-Übernahme behält den Wert der heutigen Version; Repository-Tests
 
 ## 3. Tagesziel mit Ausgleich

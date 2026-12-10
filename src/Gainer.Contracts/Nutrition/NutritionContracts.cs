@@ -115,6 +115,9 @@ public sealed record NutritionTargetVersionResponse(
 
     /// <summary>Derivation of a calculated target as a JSON object; null for manual targets.</summary>
     public JsonElement? Derivation { get; init; }
+
+    /// <summary>Whether yesterday's active energy adjusts the day target (activity-adjustment-v1).</summary>
+    public bool? ActivityAdjustment { get; init; }
 }
 
 public sealed record NutritionRestDayTargetResponse(

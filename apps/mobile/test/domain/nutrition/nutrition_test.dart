@@ -543,4 +543,55 @@ void main() {
       throwsA(isA<NutritionValidationException>()),
     );
   });
+
+  group('activity adjustment', () {
+    const version = NutritionTargetVersion(
+      targetVersionId: 'phase',
+      name: 'Ziele',
+      category: NutritionTargetCategory.custom,
+      effectiveFrom: '2026-10-01',
+      effectiveUntil: null,
+      inputMode: NutritionTargetInputMode.grams,
+      kilocalories: 2600,
+      proteinGrams: 180,
+      carbohydrateGrams: 290,
+      fatGrams: 80,
+      proteinPercent: null,
+      carbohydratePercent: null,
+      fatPercent: null,
+    );
+
+    test('is off by default and survives local and server JSON', () {
+      expect(version.activityAdjustment, isFalse);
+      expect(version.toJson().containsKey('activityAdjustment'), isFalse);
+      final on = version.copyWith(activityAdjustment: true);
+      expect(on.toJson()['activityAdjustment'], isTrue);
+      expect(
+        NutritionTargetVersion.fromJson(
+          jsonDecode(jsonEncode(on.toJson())) as Map<String, dynamic>,
+        ).activityAdjustment,
+        isTrue,
+      );
+      // Der Server sendet das Feld immer, auch als false oder null.
+      for (final value in [false, null]) {
+        expect(
+          NutritionTargetVersion.fromJson({
+            ...on.toJson(),
+            'activityAdjustment': value,
+          }).activityAdjustment,
+          isFalse,
+        );
+      }
+    });
+
+    test('copies keep the switch, also as manual target', () {
+      final on = version.copyWith(activityAdjustment: true);
+      expect(on.copyWith(saltGrams: 5).activityAdjustment, isTrue);
+      expect(on.copyWith(asManual: true).activityAdjustment, isTrue);
+      expect(
+        on.copyWith(activityAdjustment: false).activityAdjustment,
+        isFalse,
+      );
+    });
+  });
 }

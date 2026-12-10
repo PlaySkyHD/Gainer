@@ -553,6 +553,7 @@ class NutritionViewModel extends ChangeNotifier {
     required NutritionDayTarget? restDay,
     required double? saltGrams,
     required double? fiberGrams,
+    bool? activityAdjustment,
   }) => _run(
     () async {
       await repository.saveTargets(
@@ -560,6 +561,7 @@ class NutritionViewModel extends ChangeNotifier {
         restDay: restDay,
         saltGrams: saltGrams,
         fiberGrams: fiberGrams,
+        activityAdjustment: activityAdjustment,
       );
       await _refresh();
       _status('Ziele gesichert.', NutritionStatusKind.success);

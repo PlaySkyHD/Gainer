@@ -77,6 +77,9 @@ public sealed class NutritionTargetVersion : UserOwnedEntity
 
     /// <summary>Derivation of a calculated target as a JSON object (jsonb); the server treats its content as opaque.</summary>
     public string? Derivation { get; set; }
+
+    /// <summary>Whether yesterday's active energy adjusts the day target (activity-adjustment-v1).</summary>
+    public bool ActivityAdjustment { get; set; }
 }
 
 /// <summary>Identity, name, category and effective period of a nutrition target phase.</summary>
@@ -141,6 +144,12 @@ public sealed record NutritionTargetVersionDraft(
 
     /// <summary>Derivation of a calculated target as an opaque JSON object; always null for manual targets.</summary>
     public JsonElement? Derivation { get; init; }
+
+    /// <summary>
+    /// Whether yesterday's active energy adjusts the day target. Null in a sync payload from an app that does not know
+    /// the field: a new version is then off and a stored one keeps its value.
+    /// </summary>
+    public bool? ActivityAdjustment { get; init; }
 
     public static NutritionTargetVersionDraft Create(
         Guid targetVersionId,

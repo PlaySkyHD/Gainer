@@ -1354,14 +1354,20 @@ class NutritionRepository {
   /// Bearbeitet der Nutzer ein berechnetes Ziel von heute, wird es manuell:
   /// Herkunft „Manual“, ohne Rechner-Version, Begründung, Körperziel und
   /// Herleitung. Sichert er ein berechnetes Ziel ohne geänderte Werte, bleibt
-  /// es berechnet, und es wird nichts geschrieben.
+  /// es berechnet, und es wird nichts geschrieben; ändert er dabei nur den
+  /// Aktivitätsausgleich, gilt das berechnete Ziel ab heute mit dem neuen
+  /// Schalter weiter. [activityAdjustment] null behält den Schalter der heute
+  /// gültigen Version.
   Future<void> saveTargets({
     required NutritionDayTarget training,
     required NutritionDayTarget? restDay,
     required double? saltGrams,
     required double? fiberGrams,
+    bool? activityAdjustment,
   }) async {
     final current = await currentTargets();
+    final adjustment =
+        activityAdjustment ?? current?.activityAdjustment ?? false;
     if (current != null &&
         current.isCalculated &&
         current.hasSameTargets(
@@ -1370,6 +1376,9 @@ class NutritionRepository {
           saltGrams: saltGrams,
           fiberGrams: fiberGrams,
         )) {
+      if (current.activityAdjustment != adjustment) {
+        await _saveActivityAdjustment(current, adjustment);
+      }
       return;
     }
     await _saveManualTargets(
@@ -1377,14 +1386,31 @@ class NutritionRepository {
       restDay: restDay,
       saltGrams: saltGrams,
       fiberGrams: fiberGrams,
+      activityAdjustment: adjustment,
     );
   }
+
+  /// Nur der Schalter ändert sich: [current] gilt ab heute mit [enabled]
+  /// weiter, gestern behält sein Ziel.
+  Future<void> _saveActivityAdjustment(
+    NutritionTargetVersion current,
+    bool enabled,
+  ) => _saveTodayTargets(
+    (id, today) => current.copyWith(
+      targetVersionId: id,
+      effectiveFrom: today,
+      clearEffectiveUntil: true,
+      activityAdjustment: enabled,
+    ),
+    (active) => active.copyWith(activityAdjustment: enabled),
+  );
 
   Future<void> _saveManualTargets({
     required NutritionDayTarget training,
     required NutritionDayTarget? restDay,
     required double? saltGrams,
     required double? fiberGrams,
+    required bool activityAdjustment,
   }) => _saveTodayTargets(
     (id, today) => NutritionTargetVersion(
       targetVersionId: id,
@@ -1403,6 +1429,7 @@ class NutritionRepository {
       saltGrams: saltGrams,
       restDay: restDay,
       fiberGrams: fiberGrams,
+      activityAdjustment: activityAdjustment,
     ),
     (active) => active.copyWith(
       name: active.isCalculated ? 'Ziele' : null,
@@ -1414,6 +1441,7 @@ class NutritionRepository {
       clearFiberGrams: fiberGrams == null,
       restDay: restDay,
       clearRestDay: restDay == null,
+      activityAdjustment: activityAdjustment,
       asManual: true,
     ),
   );
@@ -1421,39 +1449,43 @@ class NutritionRepository {
   /// Speichert Ziele aus dem Bedarfsrechner wie [saveTargets] ab heute, aber
   /// als berechnete Zielphase „Berechnet“ mit Rechner-Version, Begründung,
   /// optionalem Körperziel und Herleitung. Nur nach einer ausdrücklichen
-  /// Nutzeraktion aufrufen.
+  /// Nutzeraktion aufrufen. Der Aktivitätsausgleich bleibt, wie er heute ist.
   Future<void> saveCalculatedTargets({
     required NutritionDayTarget training,
     required NutritionDayTarget? restDay,
     required double? saltGrams,
     required double? fiberGrams,
     required NutritionTargetCalculation calculation,
-  }) => _saveTodayTargets(
-    (id, today) => NutritionTargetVersion(
-      targetVersionId: id,
-      name: 'Berechnet',
-      category: calculation.category,
-      effectiveFrom: today,
-      effectiveUntil: null,
-      inputMode: training.inputMode,
-      kilocalories: training.kilocalories,
-      proteinGrams: training.proteinGrams,
-      carbohydrateGrams: training.carbohydrateGrams,
-      fatGrams: training.fatGrams,
-      proteinPercent: training.proteinPercent,
-      carbohydratePercent: training.carbohydratePercent,
-      fatPercent: training.fatPercent,
-      origin: NutritionTargetVersion.calculatedOrigin,
-      algorithmVersion: calculation.algorithmVersion,
-      reason: calculation.reason,
-      saltGrams: saltGrams,
-      restDay: restDay,
-      fiberGrams: fiberGrams,
-      bodyGoalId: calculation.bodyGoalId,
-      derivation: calculation.derivation,
-    ),
-    null,
-  );
+  }) async {
+    final adjustment = (await currentTargets())?.activityAdjustment ?? false;
+    await _saveTodayTargets(
+      (id, today) => NutritionTargetVersion(
+        targetVersionId: id,
+        name: 'Berechnet',
+        category: calculation.category,
+        effectiveFrom: today,
+        effectiveUntil: null,
+        inputMode: training.inputMode,
+        kilocalories: training.kilocalories,
+        proteinGrams: training.proteinGrams,
+        carbohydrateGrams: training.carbohydrateGrams,
+        fatGrams: training.fatGrams,
+        proteinPercent: training.proteinPercent,
+        carbohydratePercent: training.carbohydratePercent,
+        fatPercent: training.fatPercent,
+        origin: NutritionTargetVersion.calculatedOrigin,
+        algorithmVersion: calculation.algorithmVersion,
+        reason: calculation.reason,
+        saltGrams: saltGrams,
+        restDay: restDay,
+        fiberGrams: fiberGrams,
+        bodyGoalId: calculation.bodyGoalId,
+        derivation: calculation.derivation,
+        activityAdjustment: adjustment,
+      ),
+      null,
+    );
+  }
 
   /// Gemeinsamer Ablauf: Versionen ab morgen entfallen, die laufende Version
   /// endet gestern, die neue gilt ab heute. Beginnt die laufende Version

@@ -405,7 +405,7 @@ public sealed class SyncMutationExecutor(
             DateOnly? effectiveUntil = item.EffectiveUntil;
             if (legacy && effectiveUntil is null && index + 1 < orderedPayloads.Length)
                 effectiveUntil = orderedPayloads[index + 1].EffectiveFrom.AddDays(-1);
-            return NutritionTargetVersionDraft.Restore(
+            NutritionTargetVersionDraft draft = NutritionTargetVersionDraft.Restore(
                 new NutritionTargetPhase(
                     item.TargetVersionId,
                     string.IsNullOrWhiteSpace(item.Name) ? "Ziel" : item.Name,
@@ -429,6 +429,7 @@ public sealed class SyncMutationExecutor(
                     ParseTargetOrigin(item.Origin), item.AlgorithmVersion, item.Reason, item.SaltGrams, item.FiberGrams,
                     item.BodyGoalId, item.Derivation),
                 ToRestDayDraft(item.RestDay));
+            return draft with { ActivityAdjustment = item.ActivityAdjustment };
         }).ToArray();
 
     private static NutritionRestDayTargetDraft? ToRestDayDraft(NutritionRestDayPayload? payload) =>
@@ -747,7 +748,9 @@ public sealed class SyncMutationExecutor(
         // Only for calculated targets; older apps omit them. Derivation may be any JSON value, the domain accepts only
         // an object.
         Guid? BodyGoalId = null,
-        JsonElement? Derivation = null);
+        JsonElement? Derivation = null,
+        // Protocol 16; older apps omit it and keep the stored value.
+        bool? ActivityAdjustment = null);
     private sealed record NutritionRestDayPayload(
         string? InputMode,
         decimal Kilocalories,
