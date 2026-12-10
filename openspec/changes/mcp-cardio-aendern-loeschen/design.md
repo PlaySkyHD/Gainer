@@ -42,7 +42,7 @@ Danach löst `WorkoutEnergy.ResolveCardioAsync` die Energie mit `UnitEnergy.Reso
 
 ### Unverändert
 
-`Unchanged` kommt zurück, wenn die angeforderten Werte (vor der Energieauflösung) den gespeicherten gleichen oder sich nach der Energieauflösung keine Distanz, Ø-Leistung, Notiz, kcal oder Methode unterscheidet. So löst ein Aufruf mit den gespeicherten Werten keine Rückfrage zu einer zwischenzeitlich anderen Schätzung aus, und `clear` auf eine Schätzung, die gleich bleibt, ändert nichts.
+`Unchanged` kommt zurück, wenn die angeforderten Werte (vor der Energieauflösung) den gespeicherten gleichen oder sich nach der Energieauflösung keine Distanz, Ø-Leistung, Notiz, kcal oder Methode unterscheidet. So löst ein Aufruf mit den gespeicherten Werten keine Rückfrage zu einer zwischenzeitlich anderen Schätzung aus, und `clear` auf eine Schätzung, die gleich bleibt, ändert nichts. Ausnahme: `clear` mit `energyKcal` löst die Energie immer auf, auch wenn sie schon leer ist; so entsteht die Schätzung, sobald ein Gewicht für den Tag vorliegt, wie beim nächsten Speichern in der App.
 
 ### Bestätigungsfragen
 

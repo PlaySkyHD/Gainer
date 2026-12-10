@@ -212,9 +212,21 @@ public sealed partial class ConnectorFlowTests
 
         // Without a check-in on or before its day, a cleared energy is missing, not zero.
         await ConfirmAndWriteAsync(mcp, UpdateCardioTool, new() { ["sessionId"] = early, ["clear"] = Json(ClearEnergy) });
-        using JsonDocument missing = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = early });
-        Assert.IsTrue(IsEmpty(missing.RootElement, "energyKcal"));
-        Assert.IsTrue(IsEmpty(missing.RootElement, "energyMethod"));
+        using (JsonDocument missing = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = early }))
+        {
+            Assert.IsTrue(IsEmpty(missing.RootElement, "energyKcal"));
+            Assert.IsTrue(IsEmpty(missing.RootElement, "energyMethod"));
+        }
+
+        // Once a weight for that day is logged, clearing the missing energy again restores the estimate: 12.5 km in
+        // 30 minutes are 416.7 m/min, 0.5 h · ((0.2 · 416.7 + 3.5) · 80 · 0.3 − 80 kcal per hour) ≈ 1002.
+        await SeedCheckInAsync(owner, day.AddDays(-3), 80m);
+        Dictionary<string, object?> restore = new() { ["sessionId"] = early, ["clear"] = Json(ClearEnergy) };
+        Assert.AreEqual(
+            $"Cardio-Einheit Laufen {CardioStart(Started.AddDays(-3))} ändern: Energie leer → 1.002 kcal (geschätzt)?",
+            await ConfirmationQuestionAsync(mcp, UpdateCardioTool, restore));
+        await ConfirmAndWriteAsync(mcp, UpdateCardioTool, restore);
+        await AssertCardioEnergyAsync(mcp, early, 1002m, UnitEnergyMethods.Speed);
     }
 
     [TestMethod]
@@ -255,9 +267,17 @@ public sealed partial class ConnectorFlowTests
         });
         await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
 
-        // ACSM leg ergometry over the active time: 29/60 h · (1.8 · 180 · 6.12 + 7 · 80) · 0.3 − 80 kcal per hour ≈ 330.
+        // ACSM leg ergometry over the active time: 29/60 h · ((1.8 · 180 · 6.12 + 7 · 80) · 0.3 − 80 kcal per hour) ≈ 330.
         await ConfirmAndWriteAsync(mcp, UpdateCardioTool, new() { ["sessionId"] = bike, ["clear"] = Json(ClearEnergy) });
         await AssertCardioEnergyAsync(mcp, bike, 330m, UnitEnergyMethods.Power);
+
+        // Clearing it again resolves the same estimate: nothing to confirm or save.
+        using (JsonDocument same = await JsonAsync(mcp, UpdateCardioTool, new() { ["sessionId"] = bike, ["clear"] = Json(ClearEnergy) }))
+        {
+            Assert.AreEqual("Unchanged", same.RootElement.GetProperty("status").GetString());
+        }
+
+        Assert.AreEqual(2, (await StoredCardioAsync(owner, bike)).Version);
         Assert.StartsWith(
             $"Cardio-Einheit Rad-Ergometer {CardioStart(Started)} (29 min) löschen?",
             await ConfirmationQuestionAsync(mcp, DeleteCardioTool, new() { ["sessionId"] = bike }));

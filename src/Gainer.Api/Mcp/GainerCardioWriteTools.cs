@@ -61,7 +61,10 @@ public sealed class GainerCardioWriteTools(
         CardioSessionSnapshot current = await SessionAsync(sessionId, cancellationToken);
         var stored = CardioEdit.Of(current);
         CardioEdit requested = Requested(current, stored, new CardioEditInput(distanceKm, averagePowerWatts, energyKcal, notes), clear);
-        if (requested == stored)
+        // Clearing the energy always resolves it: once the day has a weight, a missing energy gets its estimate, as when
+        // the app saves.
+        bool energyCleared = clear?.Any(name => string.Equals(name?.Trim(), EnergyField, StringComparison.OrdinalIgnoreCase)) == true;
+        if (requested == stored && !energyCleared)
         {
             return await UnchangedAsync(current, cancellationToken);
         }
