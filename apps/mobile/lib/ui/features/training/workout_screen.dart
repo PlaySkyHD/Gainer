@@ -30,6 +30,7 @@ import 'set_row.dart';
 import 'warmup_settings_sheet.dart';
 import 'workout_block_card.dart';
 import 'workout_elapsed_text.dart';
+import 'workout_heart_rate_section.dart';
 import 'workout_heart_rate_text.dart';
 import 'workout_menu_sheet.dart';
 import 'workout_metadata_card.dart';
@@ -1056,6 +1057,11 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       // Startzeit und Notiz im Menü „…“; eine Notiz bleibt als Zeile.
       WorkoutMetadataCard(viewModel: _viewModel, workout: workout),
       SizedBox(height: compact ? GainerSpacing.xs : GainerSpacing.m),
+      // Beendet und mit Pulsreihe: Abschnitt „Puls“ (#804).
+      if (_viewModel.heartRateAnalysis case final analysis?) ...[
+        WorkoutHeartRateSection(workout: workout, analysis: analysis),
+        const SizedBox(height: GainerSpacing.l),
+      ],
       if (CardioBlockCard.showsFor(workout, CardioBlockPlacement.before)) ...[
         CardioBlockCard(
           viewModel: _viewModel,

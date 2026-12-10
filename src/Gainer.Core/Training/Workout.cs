@@ -14,6 +14,18 @@ public sealed class Workout : UserOwnedEntity
     public PreviousValueSource PreviousValueSource { get; set; }
     public Guid? SourcePlanId { get; set; }
     public Guid? SourceWorkoutId { get; set; }
+
+    /// <summary>Interval of <see cref="HeartRateBpm"/> in seconds, as with cardio sessions.</summary>
+    public int SampleIntervalSeconds { get; set; } = WorkoutHeartRateSeries.DefaultSampleIntervalSeconds;
+
+    /// <summary>
+    /// Heart rate recorded by the phone over the whole workout, one value per sample interval from
+    /// <see cref="StartedAtUtc"/>; 0 means no signal, an empty array means no recording.
+    /// </summary>
+    public int[] HeartRateBpm { get; set; } = [];
+
+    /// <summary>Name of the heart rate source (Apple Watch or strap) of <see cref="HeartRateBpm"/>.</summary>
+    public string? HeartRateSensorName { get; set; }
     public DateTime? DeletedAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
@@ -43,6 +55,12 @@ public sealed class WorkoutSet : UserOwnedEntity
     public int? Repetitions { get; set; }
     public decimal? Rir { get; set; }
     public string? Notes { get; set; }
+
+    /// <summary>
+    /// When the set became complete in the active workout, on the phone or from the watch; null for older sets, sets
+    /// completed after the workout ended and sets logged by the assistant.
+    /// </summary>
+    public DateTime? CompletedAtUtc { get; set; }
 }
 
 /// <summary>

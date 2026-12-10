@@ -276,12 +276,19 @@ class PigeonNativeFeaturesPlatform
   Future<WorkoutExportReceipt> exportCompletedWorkout(
     CompletedWorkoutHealthExport workout,
   ) async {
+    final heartRate = workout.heartRate;
     final receipt = await _api.exportCompletedWorkout(
-      workout.accountId,
-      workout.workoutId,
-      workout.serverVersion,
-      workout.startedAtUtc.millisecondsSinceEpoch,
-      workout.completedAtUtc.millisecondsSinceEpoch,
+      PlatformCompletedWorkoutExport(
+        accountId: workout.accountId,
+        workoutId: workout.workoutId,
+        syncVersion: workout.serverVersion,
+        startedAtUtcEpochMilliseconds:
+            workout.startedAtUtc.millisecondsSinceEpoch,
+        completedAtUtcEpochMilliseconds:
+            workout.completedAtUtc.millisecondsSinceEpoch,
+        sampleIntervalSeconds: heartRate?.sampleIntervalSeconds,
+        heartRateBpm: heartRate?.heartRateBpm,
+      ),
     );
     final status = switch (receipt.status) {
       'saved' => HealthExportStatus.saved,

@@ -11,6 +11,11 @@ import '../sync/local_sync_store.dart';
 /// daraus die alten Pulswerte.
 const cardioPreferencesKey = 'cardioPreferences';
 
+/// Metadaten-Schlüssel des Schalters „Puls im Krafttraining aufzeichnen“
+/// (#804). Eigener Schlüssel neben [cardioPreferencesKey], damit die schon
+/// lange Werteklasse nicht weiter wächst; ohne Eintrag gilt „an“.
+const strengthHeartRateKey = 'strengthHeartRateRecording';
+
 /// Angaben über die Person, die seit #424 aus „Persönliche Daten“ kommen. Sie
 /// bleiben gespeichert, wie sie waren, damit die Übernahme sie lesen kann,
 /// und werden nie mehr geschrieben.
@@ -235,6 +240,23 @@ class CardioPreferences {
   final ValueNotifier<CardioPreferenceValues> values = ValueNotifier(
     const CardioPreferenceValues(),
   );
+
+  /// „Puls im Krafttraining aufzeichnen“, Standard an. Folgt [readStrengthHeartRate]
+  /// und [writeStrengthHeartRate]; der Recorder eines laufenden Trainings
+  /// hört darauf.
+  final ValueNotifier<bool> recordsStrengthHeartRate = ValueNotifier(true);
+
+  Future<bool> readStrengthHeartRate() async {
+    final raw = await store.readSyncMetadata(strengthHeartRateKey);
+    final value = raw is bool ? raw : true;
+    recordsStrengthHeartRate.value = value;
+    return value;
+  }
+
+  Future<void> writeStrengthHeartRate(bool value) async {
+    await store.writeSyncMetadata(strengthHeartRateKey, value);
+    recordsStrengthHeartRate.value = value;
+  }
 
   Future<CardioPreferenceValues> read() async {
     await personalData?.ensureLoaded();

@@ -1,5 +1,6 @@
 import 'cardio_block.dart';
 import 'unknown_wire_value_exception.dart';
+import 'workout_heart_rate.dart';
 
 typedef IdFactory = String Function();
 
@@ -56,6 +57,7 @@ class LoggedSet {
     this.repetitions,
     this.rir,
     this.notes,
+    this.completedAtUtc,
   });
 
   factory LoggedSet.fromJson(Map<String, Object?> json) => LoggedSet(
@@ -65,6 +67,8 @@ class LoggedSet {
     repetitions: (json['repetitions'] as num?)?.toInt(),
     rir: (json['rir'] as num?)?.toDouble(),
     notes: json['notes'] as String?,
+    // Ältere Stände und Sätze ohne Satzzeit kennen das Feld nicht.
+    completedAtUtc: _nullableDateTimeFromJson(json['completedAtUtc']),
   );
 
   final String setId;
@@ -77,6 +81,11 @@ class LoggedSet {
   final double? rir;
   final String? notes;
 
+  /// Satzzeit (#804): Zeitpunkt, zu dem der Satz im aktiven Training
+  /// vollständig wurde, sekundengenau in UTC. null bei offenen Sätzen, in
+  /// beendeten Trainings erfassten und vom Assistenten angelegten Sätzen.
+  final DateTime? completedAtUtc;
+
   LoggedSet copyWith({
     String? setId,
     SetType? setType,
@@ -84,6 +93,7 @@ class LoggedSet {
     int? Function()? repetitions,
     double? Function()? rir,
     String? Function()? notes,
+    DateTime? Function()? completedAtUtc,
   }) => LoggedSet(
     setId: setId ?? this.setId,
     setType: setType ?? this.setType,
@@ -91,6 +101,9 @@ class LoggedSet {
     repetitions: repetitions != null ? repetitions() : this.repetitions,
     rir: rir != null ? rir() : this.rir,
     notes: notes != null ? notes() : this.notes,
+    completedAtUtc: completedAtUtc != null
+        ? completedAtUtc()
+        : this.completedAtUtc,
   );
 
   Map<String, Object?> toJson() => {
@@ -100,6 +113,9 @@ class LoggedSet {
     'repetitions': repetitions,
     'rir': rir,
     'notes': notes,
+    'completedAtUtc': completedAtUtc == null
+        ? null
+        : _dateTimeToJson(completedAtUtc!),
   };
 
   @override
@@ -110,11 +126,19 @@ class LoggedSet {
       other.weightKg == weightKg &&
       other.repetitions == repetitions &&
       other.rir == rir &&
-      other.notes == notes;
+      other.notes == notes &&
+      other.completedAtUtc == completedAtUtc;
 
   @override
-  int get hashCode =>
-      Object.hash(setId, setType, weightKg, repetitions, rir, notes);
+  int get hashCode => Object.hash(
+    setId,
+    setType,
+    weightKg,
+    repetitions,
+    rir,
+    notes,
+    completedAtUtc,
+  );
 }
 
 class WorkoutBlock {
@@ -286,6 +310,7 @@ class Workout {
     List<WorkoutBlock> exercises = const [],
     List<MobilityEntry> mobilityEntries = const [],
     List<WorkoutCardioBlock> cardioBlocks = const [],
+    this.heartRate,
     this.deletedAtUtc,
   }) : exercises = List.unmodifiable(exercises),
        mobilityEntries = List.unmodifiable(mobilityEntries),
@@ -316,6 +341,10 @@ class Workout {
       for (final block in (json['cardioBlocks'] as List<Object?>? ?? const []))
         WorkoutCardioBlock.fromJson(block! as Map<String, Object?>),
     ],
+    // Ältere Stände und Trainings ohne Aufzeichnung haben keine Reihe.
+    heartRate: json['heartRate'] == null
+        ? null
+        : WorkoutHeartRate.fromJson(json['heartRate']! as Map<String, Object?>),
     deletedAtUtc: _nullableDateTimeFromJson(json['deletedAtUtc']),
   );
 
@@ -334,6 +363,9 @@ class Workout {
 
   /// Cardio-Blöcke aus dem Plan; leer ohne Plan oder ohne Cardio.
   final List<WorkoutCardioBlock> cardioBlocks;
+
+  /// Beim Beenden gespeicherte Pulsreihe (#804); null ohne Aufzeichnung.
+  final WorkoutHeartRate? heartRate;
   final DateTime? deletedAtUtc;
 
   /// Ein Training ist aktiv, solange es weder beendet noch gelöscht ist.
@@ -351,6 +383,7 @@ class Workout {
     List<WorkoutBlock>? exercises,
     List<MobilityEntry>? mobilityEntries,
     List<WorkoutCardioBlock>? cardioBlocks,
+    WorkoutHeartRate? Function()? heartRate,
     DateTime? Function()? deletedAtUtc,
   }) => Workout(
     workoutId: workoutId ?? this.workoutId,
@@ -366,6 +399,7 @@ class Workout {
     exercises: exercises ?? this.exercises,
     mobilityEntries: mobilityEntries ?? this.mobilityEntries,
     cardioBlocks: cardioBlocks ?? this.cardioBlocks,
+    heartRate: heartRate != null ? heartRate() : this.heartRate,
     deletedAtUtc: deletedAtUtc != null ? deletedAtUtc() : this.deletedAtUtc,
   );
 
@@ -384,6 +418,7 @@ class Workout {
     'exercises': [for (final block in exercises) block.toJson()],
     'mobilityEntries': [for (final entry in mobilityEntries) entry.toJson()],
     'cardioBlocks': [for (final block in cardioBlocks) block.toJson()],
+    'heartRate': heartRate?.toJson(),
     'deletedAtUtc': deletedAtUtc == null
         ? null
         : _dateTimeToJson(deletedAtUtc!),
@@ -401,6 +436,7 @@ class Workout {
       other.sourcePlanId == sourcePlanId &&
       other.sourceWorkoutId == sourceWorkoutId &&
       other.deletedAtUtc == deletedAtUtc &&
+      other.heartRate == heartRate &&
       listsEqual(other.exercises, exercises) &&
       listsEqual(other.mobilityEntries, mobilityEntries) &&
       listsEqual(other.cardioBlocks, cardioBlocks);
@@ -416,6 +452,7 @@ class Workout {
     sourcePlanId,
     sourceWorkoutId,
     deletedAtUtc,
+    heartRate,
     Object.hashAll(exercises),
     Object.hashAll(mobilityEntries),
     Object.hashAll(cardioBlocks),

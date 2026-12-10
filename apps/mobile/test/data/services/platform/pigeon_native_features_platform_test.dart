@@ -6,6 +6,7 @@ import 'package:gainer_mobile/data/services/platform/pigeon_native_features_plat
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_pause.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/training/workout_heart_rate.dart';
 
 class _FakeMobilePlatformApi extends MobilePlatformApi {
   String? barcode;
@@ -168,14 +169,15 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
     return syncIdentifier.isNotEmpty;
   }
 
+  final workoutExports = <PlatformCompletedWorkoutExport>[];
+
   @override
   Future<PlatformWorkoutExportResult> exportCompletedWorkout(
-    String accountId,
-    String workoutId,
-    int syncVersion,
-    int startedAtUtcEpochMilliseconds,
-    int completedAtUtcEpochMilliseconds,
-  ) async => exportResult;
+    PlatformCompletedWorkoutExport export,
+  ) async {
+    workoutExports.add(export);
+    return exportResult;
+  }
 
   @override
   Future<void> publishNeutralExtensionSnapshot(
@@ -391,6 +393,44 @@ void main() {
       expect(receipt.status, HealthExportStatus.saved);
       expect(receipt.syncIdentifier, startsWith('gainer.health.workout.v1.'));
       expect(receipt.syncVersion, 1);
+      // Ohne Pulsreihe gehen keine Proben mit.
+      expect(api.workoutExports.single.heartRateBpm, isNull);
+      expect(api.workoutExports.single.sampleIntervalSeconds, isNull);
+      expect(api.workoutExports.single.syncVersion, 9);
+    },
+  );
+
+  test(
+    'Krafttraining-Export übergibt die geklemmte Pulsreihe (#804)',
+    () async {
+      final api = _FakeMobilePlatformApi();
+      final platform = PigeonNativeFeaturesPlatform(api: api);
+      await platform.exportCompletedWorkout(
+        CompletedWorkoutHealthExport(
+          accountId: 'd8ff16ea-672f-4ac3-a978-2666ee8b0a5f',
+          workoutId: '849da1bf-4326-4bfb-b06e-80f994f80044',
+          status: 'completed',
+          serverVersion: 3,
+          startedAtUtc: DateTime.utc(2026, 10, 12, 9),
+          completedAtUtc: DateTime.utc(2026, 10, 12, 10),
+          heartRate: WorkoutHeartRate(
+            heartRateBpm: [0, 98, 300, 148],
+            sensorName: 'Polar H10',
+          ),
+        ),
+      );
+
+      final export = api.workoutExports.single;
+      expect(export.sampleIntervalSeconds, 5);
+      expect(export.heartRateBpm, [0, 98, 0, 148]);
+      expect(
+        export.startedAtUtcEpochMilliseconds,
+        DateTime.utc(2026, 10, 12, 9).millisecondsSinceEpoch,
+      );
+      expect(
+        export.completedAtUtcEpochMilliseconds,
+        DateTime.utc(2026, 10, 12, 10).millisecondsSinceEpoch,
+      );
     },
   );
 

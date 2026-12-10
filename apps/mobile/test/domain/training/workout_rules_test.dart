@@ -7,6 +7,87 @@ import 'package:gainer_mobile/domain/models/training/workout_validation.dart';
 import 'training_fixtures.dart';
 
 void main() {
+  group('Satzzeiten (#804)', () {
+    final now = DateTime.utc(2026, 12, 1, 18, 2, 10, 900);
+    Workout workout(List<LoggedSet> sets, {DateTime? endedAt}) => Workout(
+      workoutId: 'w',
+      title: 'Push',
+      startedAtUtc: DateTime.utc(2026, 12, 1, 18),
+      endedAtUtc: endedAt,
+      previousValueSource: PreviousValueSource.exercise,
+      exercises: [
+        WorkoutBlock(
+          workoutExerciseId: 'bench',
+          sourceExerciseId: 'source',
+          exerciseNameSnapshot: 'Bankdrücken',
+          exerciseTypeSnapshot: ExerciseKind.strength,
+          sets: sets,
+        ),
+      ],
+    );
+    LoggedSet single(Workout workout) => workout.exercises.single.sets.single;
+
+    test(
+      'a set that becomes complete in the active workout gets the second',
+      () {
+        final stamped = stampSetCompletionTimes(
+          workout([loggedSet('s', kg: 80)]),
+          workout([loggedSet('s', kg: 80, reps: 8)]),
+          now,
+        );
+        expect(
+          single(stamped).completedAtUtc,
+          DateTime.utc(2026, 12, 1, 18, 2, 10),
+        );
+      },
+    );
+
+    test('a complete set keeps its time, an opened set loses it', () {
+      final time = DateTime.utc(2026, 12, 1, 18, 1);
+      final recorded = loggedSet(
+        's',
+        kg: 80,
+        reps: 8,
+      ).copyWith(completedAtUtc: () => time);
+      final corrected = stampSetCompletionTimes(
+        workout([recorded]),
+        workout([recorded.copyWith(repetitions: () => 10)]),
+        now,
+      );
+      expect(single(corrected).completedAtUtc, time);
+      final opened = stampSetCompletionTimes(
+        workout([recorded]),
+        workout([recorded.copyWith(repetitions: () => null)]),
+        now,
+      );
+      expect(single(opened).completedAtUtc, isNull);
+    });
+
+    test('new complete sets and finished workouts get no time', () {
+      final added = stampSetCompletionTimes(
+        workout(const []),
+        workout([loggedSet('warmup', kg: 40, reps: 10)]),
+        now,
+      );
+      expect(single(added).completedAtUtc, isNull);
+      final ended = DateTime.utc(2026, 12, 1, 19);
+      final finished = stampSetCompletionTimes(
+        workout([loggedSet('s', kg: 80)], endedAt: ended),
+        workout([loggedSet('s', kg: 80, reps: 8)], endedAt: ended),
+        now,
+      );
+      expect(single(finished).completedAtUtc, isNull);
+      final unchanged = workout([loggedSet('s', kg: 80)]);
+      expect(
+        identical(
+          stampSetCompletionTimes(unchanged, unchanged, now),
+          unchanged,
+        ),
+        isTrue,
+      );
+    });
+  });
+
   group('set recording per exercise type', () {
     test('strength needs weight and repetitions', () {
       expect(

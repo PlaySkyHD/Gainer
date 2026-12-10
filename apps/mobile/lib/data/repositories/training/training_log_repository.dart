@@ -3,6 +3,7 @@ import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/previous_values.dart' as previous;
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart' as rules;
 import '../../../domain/models/training/workout_validation.dart';
@@ -315,6 +316,7 @@ class TrainingLogRepository {
   Future<Workout> finishWorkout(
     String workoutId, {
     bool applyPreviousValues = false,
+    WorkoutHeartRate? Function(Workout finished)? heartRate,
   }) async {
     var workout = await _requireActiveWorkout(workoutId);
     if (applyPreviousValues) {
@@ -328,6 +330,10 @@ class TrainingLogRepository {
       );
     }
     workout = workout.copyWith(endedAtUtc: () => _roundToSecond(_clock()));
+    // Die Reihe der Aufzeichnung geht mit dem Beenden in einer Mutation; ohne
+    // Aufzeichnung bleibt eine gespeicherte Reihe (#804).
+    final series = heartRate?.call(workout);
+    if (series != null) workout = workout.copyWith(heartRate: () => series);
     return saveWorkout(workout);
   }
 

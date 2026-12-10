@@ -147,7 +147,8 @@ public sealed class GainerMcpTools(
         "strength part, kind warmup, cooldown or standalone, activity, target minutes, intensity note) with done and " +
         "doneBy: cardioSession when a cardio session of the same activity started on the workout's local day " +
         "(Europe/Berlin; recorded in Gainer or imported from Apple Health), else manual when the user ticked it off. " +
-        "These entries and blocks are no sets and never count in sets, volume or records.")]
+        "These entries and blocks are no sets and never count in sets, volume or records. " +
+        WorkoutHeartRateDescription)]
     public async Task<WorkoutResult> GetWorkout(
         [Description("ID of the workout from list_workouts.")] Guid workoutId,
         CancellationToken cancellationToken = default)
@@ -189,12 +190,28 @@ public sealed class GainerMcpTools(
         return items.ToDictionary(item => item.Id, item => item.Name);
     }
 
+    /// <summary>Heart rate part of the get_workout description.</summary>
+    internal const string WorkoutHeartRateDescription =
+        "Heart rate: with a series recorded by the phone (Apple Watch or strap), heartRateBpm holds one value per " +
+        "sampleIntervalSeconds from the start (0 = no signal), heartRateSensorName names the source, " +
+        "averageHeartRateBpm and maxHeartRateBpm summarize it and heartRateRecovery60AverageBpm is the mean recovery of " +
+        "the sets; without a series these are null and heartRateBpm is empty. completedAtUtc is when a set was ticked " +
+        "off in the active workout (null for older sets, sets completed after the end and sets logged by an assistant). " +
+        "For a set ticked off at t: peakHeartRateBpm = highest value from t − 30 s to t + 15 s, startHeartRateBpm = " +
+        "lowest value from t − 120 s (at the earliest 15 s after the previous set of any exercise) to t − 10 s, " +
+        "heartRateRiseBpm = peak − start, heartRateRecovery60Bpm = peak minus the value at t + 60 s (positive when the " +
+        "pulse fell), null when the next set followed within 60 s (heartRateNote shortRest); heartRateNote noData when " +
+        "there is neither a start nor a peak. Recovery and rise depend on rest length and source; compare them only " +
+        "within the same source.";
+
     /// <summary>A workout as get_workout returns it.</summary>
     internal static WorkoutResult Workout(
         WorkoutSnapshot workout,
         IReadOnlyDictionary<Guid, string> mobilityNames,
-        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays) =>
-        new(
+        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays)
+    {
+        WorkoutHeartRateAnalysis? heartRate = WorkoutHeartRate.Analyze(workout.StartedAtUtc, workout.HeartRate, workout.Exercises);
+        return new(
             workout.WorkoutId,
             workout.Title,
             workout.Notes,
@@ -206,9 +223,7 @@ public sealed class GainerMcpTools(
                     exercise.ExerciseNameSnapshot,
                     exercise.ExerciseTypeSnapshot,
                     exercise.Notes,
-                    exercise.Sets
-                        .Select(set => new WorkoutSetResult(set.SetType, set.WeightKg, set.Repetitions, set.Rir, set.Notes))
-                        .ToList(),
+                    exercise.Sets.Select(set => SetResult(set, heartRate?.ForSet(set.SetId))).ToList(),
                     exercise.WorkoutExerciseId,
                     exercise.SupersetId))
                 .ToList(),
@@ -221,7 +236,36 @@ public sealed class GainerMcpTools(
                     entry.PerSide))
                 .ToList(),
             workout.MobilityEntries.Sum(entry => entry.PerSide ? entry.DurationSeconds * 2 : entry.DurationSeconds),
-            CardioBlocks(workout, cardioDays));
+            CardioBlocks(workout, cardioDays),
+            heartRate?.AverageBpm,
+            heartRate?.MaximumBpm,
+            heartRate?.AverageRecovery60Bpm,
+            workout.HeartRate?.SensorName,
+            heartRate is null ? null : workout.HeartRate!.SampleIntervalSeconds,
+            heartRate is null ? [] : workout.HeartRate!.HeartRateBpm);
+    }
+
+    private static WorkoutSetResult SetResult(WorkoutSetValues set, WorkoutSetHeartRate? heartRate) =>
+        new(
+            set.SetType,
+            set.WeightKg,
+            set.Repetitions,
+            set.Rir,
+            set.Notes,
+            set.CompletedAtUtc,
+            heartRate?.StartBpm,
+            heartRate?.PeakBpm,
+            heartRate?.RiseBpm,
+            heartRate?.Recovery60Bpm,
+            HeartRateNote(heartRate?.Note));
+
+    /// <summary>Wire name of a set's heart rate note; null without a note.</summary>
+    internal static string? HeartRateNote(WorkoutSetHeartRateNote? note) => note switch
+    {
+        WorkoutSetHeartRateNote.ShortRest => "shortRest",
+        WorkoutSetHeartRateNote.NoData => "noData",
+        _ => null,
+    };
 
     private static List<WorkoutCardioBlockResult> CardioBlocks(
         WorkoutSnapshot workout,
@@ -427,7 +471,13 @@ public sealed record WorkoutResult(
     IReadOnlyList<WorkoutExerciseResult> Exercises,
     IReadOnlyList<WorkoutMobilityEntryResult> MobilityEntries,
     int MobilitySeconds,
-    IReadOnlyList<WorkoutCardioBlockResult> CardioBlocks);
+    IReadOnlyList<WorkoutCardioBlockResult> CardioBlocks,
+    int? AverageHeartRateBpm = null,
+    int? MaxHeartRateBpm = null,
+    int? HeartRateRecovery60AverageBpm = null,
+    string? HeartRateSensorName = null,
+    int? SampleIntervalSeconds = null,
+    IReadOnlyList<int>? HeartRateBpm = null);
 
 /// <summary>
 /// A cardio block of a workout. Done with DoneBy cardioSession when a session of the same activity started on the
@@ -461,7 +511,19 @@ public sealed record WorkoutExerciseResult(
     Guid? WorkoutExerciseId = null,
     Guid? SupersetId = null);
 
-public sealed record WorkoutSetResult(string SetType, decimal? WeightKg, int? Repetitions, decimal? RepsInReserve, string? Notes);
+/// <summary>One set; the heart rate values follow the windows in the get_workout description.</summary>
+public sealed record WorkoutSetResult(
+    string SetType,
+    decimal? WeightKg,
+    int? Repetitions,
+    decimal? RepsInReserve,
+    string? Notes,
+    DateTime? CompletedAtUtc = null,
+    int? StartHeartRateBpm = null,
+    int? PeakHeartRateBpm = null,
+    int? HeartRateRiseBpm = null,
+    int? HeartRateRecovery60Bpm = null,
+    string? HeartRateNote = null);
 
 public sealed record ExerciseListResult(IReadOnlyList<ExerciseResult> Exercises, IReadOnlyList<MuscleRegionResult> Regions);
 

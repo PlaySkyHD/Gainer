@@ -125,7 +125,11 @@ class _Setting implements HealthWorkoutAutoExportSetting {
   Future<void> setEnabled(bool value) async => enabled = value;
 }
 
-Map<String, Object?> _workout({required String endedAt, String? deletedAt}) => {
+Map<String, Object?> _workout({
+  required String endedAt,
+  String? deletedAt,
+  bool heartRate = false,
+}) => {
   'workoutId': 'workout-fixture',
   'title': 'Krafttraining',
   'notes': null,
@@ -136,6 +140,12 @@ Map<String, Object?> _workout({required String endedAt, String? deletedAt}) => {
   'sourceWorkoutId': null,
   'exercises': <Object?>[],
   'deletedAtUtc': deletedAt,
+  if (heartRate)
+    'heartRate': {
+      'sampleIntervalSeconds': 5,
+      'heartRateBpm': [98, 120, 148],
+      'sensorName': 'Polar H10',
+    },
 };
 
 void main() {
@@ -208,8 +218,9 @@ void main() {
     int? serverVersion = 2,
     String endedAt = '2026-10-12T09:00:00Z',
     bool deletedLocally = false,
+    bool heartRate = false,
   }) async {
-    final server = _workout(endedAt: endedAt);
+    final server = _workout(endedAt: endedAt, heartRate: heartRate);
     final working = deletedLocally
         ? _workout(endedAt: endedAt, deletedAt: '2026-10-12T09:30:00Z')
         : server;
@@ -674,6 +685,31 @@ void main() {
 
       expect(cardioHealth.exports.single.sessionId, id);
       expect(undeterminedAtExport, [false]);
+    });
+
+    test('a workout with a heart-rate series waits for the sample rights, '
+        'one without is exported right away (#804)', () async {
+      platform.samplesUndetermined = true;
+      final plain = _id(41);
+      final withPulse = _id(42);
+      await seedWorkout(plain);
+      await seedWorkout(withPulse, heartRate: true);
+
+      exporter.activate();
+      await exporter.run();
+      expect(workoutHealth.exports.map((e) => e.workoutId), [plain]);
+      expect(
+        await ledger(HealthReviewCoordinator.ledgerKey(withPulse)),
+        isNull,
+      );
+
+      await exporter.afterUserFinished();
+      await exporter.run();
+
+      final exported = workoutHealth.exports.last;
+      expect(exported.workoutId, withPulse);
+      expect(exported.heartRate?.heartRateBpm, [98, 120, 148]);
+      expect(workoutHealth.exports, hasLength(2));
     });
 
     test('a denied workout is not asked again for its samples', () async {

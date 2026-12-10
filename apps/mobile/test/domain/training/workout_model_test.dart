@@ -4,7 +4,8 @@ import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 /// Vertragsbeispiel aus /tmp/gainer-contracts.md, ergänzt um die lokalen Felder
-/// `deletedAtUtc`, `sortOrder` und `isArchived`, die `toJson` immer schreibt.
+/// `deletedAtUtc`, `sortOrder` und `isArchived`, die `toJson` immer schreibt,
+/// sowie Satzzeit und Pulsreihe (#804).
 const Map<String, Object?> contractWorkoutJson = {
   'workoutId': 'w-1',
   'title': 'Push',
@@ -30,6 +31,7 @@ const Map<String, Object?> contractWorkoutJson = {
           'repetitions': 10,
           'rir': null,
           'notes': null,
+          'completedAtUtc': null,
         },
         {
           'setId': 's-2',
@@ -38,6 +40,7 @@ const Map<String, Object?> contractWorkoutJson = {
           'repetitions': 8,
           'rir': 2,
           'notes': 'sauber',
+          'completedAtUtc': '2026-10-17T18:10:00.000Z',
         },
         {
           'setId': 's-3',
@@ -46,6 +49,7 @@ const Map<String, Object?> contractWorkoutJson = {
           'repetitions': null,
           'rir': null,
           'notes': null,
+          'completedAtUtc': null,
         },
       ],
     },
@@ -70,6 +74,11 @@ const Map<String, Object?> contractWorkoutJson = {
     },
   ],
   'deletedAtUtc': null,
+  'heartRate': {
+    'sampleIntervalSeconds': 5,
+    'heartRateBpm': [98, 0, 148],
+    'sensorName': 'Polar H10',
+  },
 };
 
 void main() {

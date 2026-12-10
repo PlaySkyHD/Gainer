@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_hrv_measurement_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
@@ -235,6 +236,8 @@ void main() {
 
       for (final finder in [
         find.byKey(const ValueKey('cardio-settings-heart-data')),
+        find.byKey(const ValueKey('cardio-settings-strength-heart-rate')),
+        find.text('Puls im Krafttraining aufzeichnen'),
         find.byKey(const ValueKey('cardio-settings-templates')),
         find.byKey(const ValueKey('cardio-settings-offer')),
         find.byKey(const ValueKey('cardio-settings-weekly')),
@@ -265,6 +268,33 @@ void main() {
     final values = await stored(tester);
     expect(values.alertsEnabled, isFalse);
     expect(values.warmupSeconds, 300);
+  });
+
+  testWidgets('Puls im Krafttraining: Standard an, Aus wird gespeichert', (
+    tester,
+  ) async {
+    await openSettings(tester);
+    final toggle = find.byKey(
+      const ValueKey('cardio-settings-strength-heart-rate'),
+    );
+    expect(tester.widget<GainerSwitch>(toggle).value, isTrue);
+    expect(
+      find.text(
+        'Aus: Der Puls erscheint weiter live im Trainingskopf, gespeichert '
+        'wird nichts, und Satzzeiten bleiben erhalten.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await settle(tester);
+
+    expect(tester.widget<GainerSwitch>(toggle).value, isFalse);
+    final preferences = harness.repository.preferences;
+    expect(await tester.runAsync(preferences.readStrengthHeartRate), isFalse);
+    // Die Cardio-Werte bleiben davon unberührt.
+    expect((await stored(tester)).alertsEnabled, isTrue);
   });
 
   testWidgets('Wochenziel: 30 bis 600, Standard 150', (tester) async {

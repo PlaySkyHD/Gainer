@@ -298,6 +298,9 @@ class HealthReviewCoordinator {
       serverVersion: row.serverVersion!,
       startedAtUtc: start,
       completedAtUtc: endedAt,
+      // Pulsproben zum Workout (#804); die Version der Reihe ist die des
+      // Servers.
+      heartRate: data.heartRate,
     );
     try {
       final receipt = await platform.exportCompletedWorkout(request);

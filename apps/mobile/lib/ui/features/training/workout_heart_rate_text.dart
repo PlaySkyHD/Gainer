@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../data/services/platform/watch_platform.dart';
 
 /// Aktueller Puls im Kopf des laufenden Trainings, etwa „♥ 128 bpm“. Liest
 /// im Vordergrund jede Sekunde den Status der Pulsquelle (Apple Watch oder
-/// Gurt) ohne Messwerte und zeigt den Puls nur, solange die Quelle verbunden
-/// und der Wert höchstens [maxAge] alt ist. Gespeichert wird nichts. Der Stil
-/// kommt vom umgebenden `DefaultTextStyle`.
+/// Gurt) ohne Messwerte und zeigt den Puls, solange die Quelle als verbunden
+/// gilt. Die Uhr gilt mit ihrem Verbindungsstatus, weil ihre Werte bis zu
+/// 60 s spät ankommen (#803, #804). Ein Gurt bleibt per Bluetooth verbunden,
+/// auch wenn er ohne Hautkontakt nichts misst; sein Wert zählt deshalb nur
+/// [maxAge] lang. Gespeichert wird hier nichts; die Aufzeichnung übernimmt
+/// `WorkoutHeartRateRecorder`. Der Stil kommt vom umgebenden
+/// `DefaultTextStyle`.
 class WorkoutHeartRateText extends StatefulWidget {
   const WorkoutHeartRateText({
     required this.platform,
@@ -20,6 +25,8 @@ class WorkoutHeartRateText extends StatefulWidget {
 
   final HeartRatePlatform platform;
   final Duration pollInterval;
+
+  /// Höchstes Alter eines Gurtwerts.
   final Duration maxAge;
   final DateTime Function() now;
 
@@ -71,9 +78,12 @@ class _WorkoutHeartRateTextState extends State<WorkoutHeartRateText> {
   }
 
   int? _currentBpm(HeartRateStatus status) {
+    if (status.connectionState != HeartRateConnectionState.connected) {
+      return null;
+    }
+    if (status.sensorId == appleWatchSensorId) return status.latestBpm;
     final at = status.latestAtUtc;
-    if (status.connectionState != HeartRateConnectionState.connected ||
-        at == null ||
+    if (at == null ||
         widget.now().toUtc().difference(at.toUtc()) > widget.maxAge) {
       return null;
     }

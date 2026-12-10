@@ -1327,6 +1327,100 @@ class PlatformCardioExport {
   }
 }
 
+/// Beendetes Krafttraining für den Export nach Apple Health (#804).
+class PlatformCompletedWorkoutExport {
+  PlatformCompletedWorkoutExport({
+    required this.accountId,
+    required this.workoutId,
+    required this.syncVersion,
+    required this.startedAtUtcEpochMilliseconds,
+    required this.completedAtUtcEpochMilliseconds,
+    this.sampleIntervalSeconds,
+    this.heartRateBpm,
+  });
+
+  String accountId;
+
+  String workoutId;
+
+  int syncVersion;
+
+  int startedAtUtcEpochMilliseconds;
+
+  int completedAtUtcEpochMilliseconds;
+
+  /// Intervall der Pulsreihe in Sekunden; null ohne Reihe.
+  int? sampleIntervalSeconds;
+
+  /// Ein Wert je Intervall ab Start, 0 = kein Signal; null ohne Reihe. Der
+  /// Export schreibt daraus Pulsproben, außer die Gainer-Watch-App hat im
+  /// Zeitraum schon welche geschrieben.
+  List<int>? heartRateBpm;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      accountId,
+      workoutId,
+      syncVersion,
+      startedAtUtcEpochMilliseconds,
+      completedAtUtcEpochMilliseconds,
+      sampleIntervalSeconds,
+      heartRateBpm,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformCompletedWorkoutExport decode(Object result) {
+    result as List<Object?>;
+    return PlatformCompletedWorkoutExport(
+      accountId: result[0]! as String,
+      workoutId: result[1]! as String,
+      syncVersion: result[2]! as int,
+      startedAtUtcEpochMilliseconds: result[3]! as int,
+      completedAtUtcEpochMilliseconds: result[4]! as int,
+      sampleIntervalSeconds: result[5] as int?,
+      heartRateBpm: (result[6] as List<Object?>?)?.cast<int>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformCompletedWorkoutExport ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(accountId, other.accountId) &&
+        _deepEquals(workoutId, other.workoutId) &&
+        _deepEquals(syncVersion, other.syncVersion) &&
+        _deepEquals(
+          startedAtUtcEpochMilliseconds,
+          other.startedAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(
+          completedAtUtcEpochMilliseconds,
+          other.completedAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(sampleIntervalSeconds, other.sampleIntervalSeconds) &&
+        _deepEquals(heartRateBpm, other.heartRateBpm);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformCompletedWorkoutExport(accountId: $accountId, workoutId: $workoutId, syncVersion: $syncVersion, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, completedAtUtcEpochMilliseconds: $completedAtUtcEpochMilliseconds, sampleIntervalSeconds: $sampleIntervalSeconds, heartRateBpm: $heartRateBpm)';
+  }
+}
+
 /// Rohdaten eines neu erstellten Passkeys; Dart setzt daraus die WebAuthn-Antwort zusammen.
 class PlatformPasskeyRegistration {
   PlatformPasskeyRegistration({
@@ -1936,29 +2030,32 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformCardioExport) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyRegistration) {
+    } else if (value is PlatformCompletedWorkoutExport) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyAssertion) {
+    } else if (value is PlatformPasskeyRegistration) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformDictationState) {
+    } else if (value is PlatformPasskeyAssertion) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchAvailability) {
+    } else if (value is PlatformDictationState) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchZone) {
+    } else if (value is PlatformWatchAvailability) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchState) {
+    } else if (value is PlatformWatchZone) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchCommand) {
+    } else if (value is PlatformWatchState) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateVariability) {
+    } else if (value is PlatformWatchCommand) {
       buffer.putUint8(155);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformHeartRateVariability) {
+      buffer.putUint8(156);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2013,20 +2110,22 @@ class _PigeonCodec extends StandardMessageCodec {
       case 147:
         return PlatformCardioExport.decode(readValue(buffer)!);
       case 148:
-        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
       case 149:
-        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
       case 150:
-        return PlatformDictationState.decode(readValue(buffer)!);
+        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
       case 151:
-        return PlatformWatchAvailability.decode(readValue(buffer)!);
+        return PlatformDictationState.decode(readValue(buffer)!);
       case 152:
-        return PlatformWatchZone.decode(readValue(buffer)!);
+        return PlatformWatchAvailability.decode(readValue(buffer)!);
       case 153:
-        return PlatformWatchState.decode(readValue(buffer)!);
+        return PlatformWatchZone.decode(readValue(buffer)!);
       case 154:
-        return PlatformWatchCommand.decode(readValue(buffer)!);
+        return PlatformWatchState.decode(readValue(buffer)!);
       case 155:
+        return PlatformWatchCommand.decode(readValue(buffer)!);
+      case 156:
         return PlatformHeartRateVariability.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2636,11 +2735,7 @@ class MobilePlatformApi {
   }
 
   Future<PlatformWorkoutExportResult> exportCompletedWorkout(
-    String accountId,
-    String workoutId,
-    int syncVersion,
-    int startedAtUtcEpochMilliseconds,
-    int completedAtUtcEpochMilliseconds,
+    PlatformCompletedWorkoutExport export,
   ) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.exportCompletedWorkout$pigeonVar_messageChannelSuffix';
@@ -2650,13 +2745,7 @@ class MobilePlatformApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[
-        accountId,
-        workoutId,
-        syncVersion,
-        startedAtUtcEpochMilliseconds,
-        completedAtUtcEpochMilliseconds,
-      ],
+      <Object?>[export],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(

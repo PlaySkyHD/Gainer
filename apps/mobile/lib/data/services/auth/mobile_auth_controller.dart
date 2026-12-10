@@ -14,6 +14,7 @@ import '../../../ui/features/nutrition/nutrition_view_model.dart';
 import '../../../ui/features/progress/progress_view_model.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
 import '../../../ui/features/training/rest_timer_controller.dart';
+import '../../../ui/features/training/workout_heart_rate_recorder.dart';
 import '../../models/api/api_models.dart';
 import '../../models/api/feedback_api_models.dart';
 import '../../models/local/local_mutation.dart';
@@ -46,6 +47,7 @@ import '../../repositories/training/api_exercise_catalog_provider.dart';
 import '../../repositories/training/mobility_catalog_provider.dart';
 import '../../repositories/training/muscle_suggestion_service.dart';
 import '../../repositories/training/training_log_repository.dart';
+import '../../repositories/training/workout_heart_rate_drafts.dart';
 import '../../services/api/api_client.dart';
 import '../../services/api/api_session_service.dart';
 import '../../services/local/local_database.dart';
@@ -1014,6 +1016,13 @@ class MobileAuthController extends ChangeNotifier
       ids: newUuidV4,
       clock: DateTime.now,
     );
+    final cardioSession = CardioSessionController(
+      repository: cardio,
+      platform: nativeFeatures,
+      notifications: nativeFeatures,
+      trainingPreferences: training.preferences,
+      watchPlatform: watch,
+    )..openSettings = nativeFeatures.openSettings;
     final activeWorkout = ActiveWorkoutController(
       training,
       restTimerFactory: (workoutId) => RestTimerController(
@@ -1025,14 +1034,15 @@ class MobileAuthController extends ChangeNotifier
         preferences: training.preferences,
         restSettings: restSettings,
       ),
+      // Puls im Krafttraining (#804); startet keine eigene Überwachung,
+      // solange Cardio den Monitor hält oder gleich übernimmt.
+      heartRateRecorders: WorkoutHeartRateRecorderFactory(
+        platform: nativeFeatures,
+        drafts: WorkoutHeartRateDrafts(store),
+        preferences: cardio.preferences,
+        monitorBusy: () => cardioSession.isBusy,
+      ),
     );
-    final cardioSession = CardioSessionController(
-      repository: cardio,
-      platform: nativeFeatures,
-      notifications: nativeFeatures,
-      trainingPreferences: training.preferences,
-      watchPlatform: watch,
-    )..openSettings = nativeFeatures.openSettings;
     // Eine gemeinsame Health-Anfrage je Konto für alle Auslöser; sie setzt
     // beide bisherigen Merker der Installation.
     final healthAuthorization = HealthAuthorization(
