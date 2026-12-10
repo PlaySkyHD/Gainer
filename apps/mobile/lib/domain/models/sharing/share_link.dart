@@ -1,0 +1,217 @@
+import 'package:flutter/foundation.dart';
+
+/// Art eines Teilen-Links: ein beendetes Training oder ein Tag.
+enum ShareLinkKind {
+  workout('workout', 'Krafttraining', _workoutContents),
+  day(
+    'day',
+    'Tag',
+    '$_workoutContents, Kalorien, Makros, Wasser, Koffein, Schritte',
+  );
+
+  const ShareLinkKind(this.wire, this.label, this.fixedContents);
+
+  /// Wert im Vertrag (`kind`).
+  final String wire;
+
+  /// Bezeichnung in Sheet und Liste.
+  final String label;
+
+  /// Was die Seite immer zeigt, unabhängig von den Schaltern.
+  final String fixedContents;
+
+  static const _workoutContents = 'Sätze, Gewichte, Muskelübersicht, Vergleich';
+
+  /// Null bei einer unbekannten Art.
+  static ShareLinkKind? fromWire(Object? value) {
+    for (final kind in values) {
+      if (kind.wire == value) return kind;
+    }
+    return null;
+  }
+}
+
+/// Gültigkeit eines neuen Links; Standard sind 30 Tage.
+enum ShareLinkExpiry {
+  sevenDays(7, '7 Tage'),
+  thirtyDays(30, '30 Tage'),
+  untilRevoked(null, 'Bis beendet');
+
+  const ShareLinkExpiry(this.days, this.label);
+
+  /// `expiresInDays` im Vertrag; null gilt, bis der Nutzer den Link beendet.
+  final int? days;
+  final String label;
+}
+
+/// Was ein Link geteilt hat: ein Training oder ein Tag.
+@immutable
+class ShareLinkTarget {
+  const ShareLinkTarget.workout(String this.workoutId)
+    : kind = ShareLinkKind.workout,
+      localDate = null;
+
+  /// [localDate] im Format `yyyy-MM-dd`.
+  const ShareLinkTarget.day(String this.localDate)
+    : kind = ShareLinkKind.day,
+      workoutId = null;
+
+  const ShareLinkTarget._(this.kind, this.workoutId, this.localDate);
+
+  /// Aus Listeneinträgen des Servers; die Art bestimmt, welcher Bezug zählt.
+  factory ShareLinkTarget.of(
+    ShareLinkKind kind, {
+    String? workoutId,
+    String? localDate,
+  }) => ShareLinkTarget._(kind, workoutId, localDate);
+
+  final ShareLinkKind kind;
+  final String? workoutId;
+  final String? localDate;
+}
+
+/// Ein- und ausblendbare Inhalte. Standard: Notizen und Körpergewicht aus,
+/// Mahlzeiten an.
+@immutable
+class ShareLinkContents {
+  const ShareLinkContents({
+    this.notes = false,
+    this.bodyWeight = false,
+    this.meals = true,
+  });
+
+  final bool notes;
+  final bool bodyWeight;
+
+  /// Gilt nur für einen Tag; ein Training hat keine Mahlzeiten.
+  final bool meals;
+
+  ShareLinkContents copyWith({bool? notes, bool? bodyWeight, bool? meals}) =>
+      ShareLinkContents(
+        notes: notes ?? this.notes,
+        bodyWeight: bodyWeight ?? this.bodyWeight,
+        meals: meals ?? this.meals,
+      );
+
+  /// Feste Inhalte der [kind] und die eingeschalteten, etwa „Sätze, Gewichte,
+  /// Muskelübersicht, Vergleich, Notizen“.
+  String describe(ShareLinkKind kind) => [
+    kind.fixedContents,
+    if (notes) 'Notizen',
+    if (bodyWeight) 'Körpergewicht',
+    if (meals && kind == ShareLinkKind.day) 'Mahlzeiten',
+  ].join(', ');
+}
+
+/// Höchstlänge des Anzeigenamens in UTF-16-Einheiten, wie der Server zählt
+/// (ein Emoji zählt meist zwei).
+const shareLinkDisplayNameMaxLength = 40;
+
+/// Wahl im Teilen-Sheet für einen neuen Link.
+@immutable
+class ShareLinkDraft {
+  const ShareLinkDraft({
+    required this.target,
+    this.expiry = ShareLinkExpiry.thirtyDays,
+    this.contents = const ShareLinkContents(),
+    this.displayName,
+  });
+
+  final ShareLinkTarget target;
+  final ShareLinkExpiry expiry;
+  final ShareLinkContents contents;
+
+  /// Getrimmt; leer zählt als kein Name.
+  final String? displayName;
+
+  /// Getrimmter Anzeigename oder null.
+  String? get normalizedDisplayName {
+    final name = displayName?.trim();
+    return name == null || name.isEmpty ? null : name;
+  }
+}
+
+/// Gerade erstellter Link. Die Adresse zeigt Gainer nur jetzt; der Server
+/// speichert sie nicht.
+@immutable
+class CreatedShareLink {
+  const CreatedShareLink({
+    required this.id,
+    required this.url,
+    required this.title,
+    this.expiresAt,
+  });
+
+  final String id;
+
+  /// Server-Adresse der App plus `path` der Antwort.
+  final Uri url;
+  final String title;
+
+  /// Null gilt, bis der Nutzer den Link beendet.
+  final DateTime? expiresAt;
+}
+
+/// Aktiver Link in der Verwaltung, ohne Adresse.
+@immutable
+class ShareLinkSummary {
+  const ShareLinkSummary({
+    required this.id,
+    required this.target,
+    required this.title,
+    required this.contents,
+    required this.createdAt,
+    this.displayName,
+    this.expiresAt,
+  });
+
+  final String id;
+  final ShareLinkTarget target;
+  final String title;
+  final ShareLinkContents contents;
+  final DateTime createdAt;
+  final String? displayName;
+
+  /// Null gilt, bis der Nutzer den Link beendet.
+  final DateTime? expiresAt;
+
+  ShareLinkKind get kind => target.kind;
+}
+
+/// Warum Erstellen, Laden oder Beenden nicht geklappt hat.
+enum ShareLinkFailure {
+  /// Ohne Verbindung oder Netzfehler.
+  offline,
+
+  /// `share_link_not_found`: Training oder Tag (noch) nicht beim Server, Link
+  /// schon beendet.
+  notFound,
+
+  /// `share_link_day_empty`: Der Tag hat weder Training noch Eintrag, Wasser
+  /// oder Aktivität; ein neuer Versuch hilft nicht.
+  emptyDay,
+
+  /// `share_link_limit_reached`: 50 aktive Links.
+  limitReached,
+
+  /// 429: zu viele Links in kurzer Zeit.
+  rateLimited,
+
+  /// `share_link_invalid`.
+  invalid,
+
+  /// `share_link_too_large`.
+  tooLarge,
+
+  /// Alles andere.
+  failed,
+}
+
+class ShareLinkException implements Exception {
+  const ShareLinkException(this.failure);
+
+  final ShareLinkFailure failure;
+
+  @override
+  String toString() => 'ShareLinkException(${failure.name})';
+}

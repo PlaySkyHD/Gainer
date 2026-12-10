@@ -26,6 +26,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Gainer.Core.Feedback;
 using Gainer.Infrastructure.Feedback;
+using Gainer.Core.Sharing;
+using Gainer.Infrastructure.Sharing;
 
 namespace Gainer.Infrastructure.Persistence;
 
@@ -102,6 +104,10 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<IFeedbackService, FeedbackStore>();
         builder.Services.AddScoped<IFeedbackReviewService, FeedbackReviewService>();
         builder.Services.AddScoped<IFeedbackRetention, FeedbackRetention>();
+        builder.Services.AddScoped<IShareLinkStore, ShareLinkStore>();
+        builder.Services.AddScoped<ISharedPageLookup, SharedPageLookup>();
+        builder.Services.AddScoped<IShareLinkRetention, ShareLinkRetention>();
+        builder.Services.AddScoped<IShareTrainingSource, ShareTrainingSource>();
         builder.Services.AddScoped<IAiConsents, AiConsentStore>();
         builder.Services.AddScoped<IHealthConsents, HealthConsentStore>();
         builder.Services.AddScoped<IAccountDeletionRequests, AccountDeletionRequestStore>();

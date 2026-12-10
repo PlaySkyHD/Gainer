@@ -57,4 +57,8 @@ public sealed record AccountExportResponse(
     IReadOnlyList<AccountExportResourceResponse> Resources,
     IReadOnlyList<UserMemoryExportResponse>? UserMemories = null,
     IReadOnlyList<FeedbackExportResponse>? Feedback = null,
-    IReadOnlyList<CardioTrackExportResponse>? CardioTracks = null);
+    IReadOnlyList<CardioTrackExportResponse>? CardioTracks = null)
+{
+    /// <summary>The user's share links, without token, hash and snapshot; added without a new schema version.</summary>
+    public IReadOnlyList<Gainer.Contracts.Sharing.ShareLinkExportResponse>? ShareLinks { get; init; }
+}

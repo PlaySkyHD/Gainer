@@ -1,0 +1,1346 @@
+{
+  "rules": [
+    "Port von previousValuesFor (apps/mobile/lib/domain/models/training/previous_values.dart) und PreviousValues.For (src/Gainer.Core/Training/PreviousValues.cs).",
+    "Kandidaten: nicht gelöschte Trainings mit startedAtUtc vor dem aktuellen, neueste zuerst.",
+    "Quelle workout: zuerst das Quelltraining; plan: das neueste Training mit derselben sourcePlanId; danach immer das neueste Training mit der Übung.",
+    "Geeignet ist ein Block mit erfasstem Satz: Kraft Wiederholungen > 0, sonst isSetRecorded (Körpergewicht Wiederholungen >= 1, unterstützt zusätzlich ein Gewicht).",
+    "Das n-te Vorkommen einer Übung im aktuellen Training trifft den n-ten geeigneten Block des Quelltrainings, sonst den ersten.",
+    "Zuordnung je Position innerhalb desselben Satztyps; ohne Gegenstück null.",
+    "expected: je workoutExerciseId des aktuellen Trainings je Satz setType, weightKg und repetitions des Vorwerts oder null."
+  ],
+  "cases": [
+    {
+      "name": "quelle-uebung-neuestes-training",
+      "description": "Quelle Übung: das neueste frühere Training mit der Übung.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-bench-0-1",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-bench-0-2",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "w1-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "w1-bench-0-2",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 82.5,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "w2-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 82.5,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "w2-bench-0-2",
+                  "setType": "normal",
+                  "weightKg": 82.5,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": 82.5,
+            "repetitions": 5
+          },
+          {
+            "setType": "normal",
+            "weightKg": 82.5,
+            "repetitions": 5
+          },
+          {
+            "setType": "normal",
+            "weightKg": 82.5,
+            "repetitions": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "quelle-plan",
+      "description": "Quelle Plan: das neueste frühere Training desselben Plans, auch wenn ein anderes neuer ist.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "plan",
+        "sourcePlanId": "p1",
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-bench-0-1",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": "p1",
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "w1-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": "p2",
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 90,
+                  "repetitions": 3
+                },
+                {
+                  "setId": "w2-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 90,
+                  "repetitions": 3
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 5
+          },
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "quelle-plan-ohne-frueheres-training",
+      "description": "Quelle Plan ohne früheres Training des Plans: das neueste mit der Übung.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "plan",
+        "sourcePlanId": "p3",
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-bench-0-1",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": "p1",
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "w1-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": "p2",
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 90,
+                  "repetitions": 3
+                },
+                {
+                  "setId": "w2-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 90,
+                  "repetitions": 3
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": 90,
+            "repetitions": 3
+          },
+          {
+            "setType": "normal",
+            "weightKg": 90,
+            "repetitions": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "quelle-training",
+      "description": "Quelle Training: das Quelltraining; fehlt die Übung dort, das neueste mit der Übung.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "workout",
+        "sourcePlanId": null,
+        "sourceWorkoutId": "w1",
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              }
+            ]
+          },
+          {
+            "workoutExerciseId": "heute-squat-1",
+            "sourceExerciseId": "squat",
+            "exerciseNameSnapshot": "squat",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-squat-1-0",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 75,
+                  "repetitions": 6
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-squat-1",
+              "sourceExerciseId": "squat",
+              "exerciseNameSnapshot": "squat",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-squat-1-0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": 70,
+            "repetitions": 8
+          }
+        ],
+        "heute-squat-1": [
+          {
+            "setType": "normal",
+            "weightKg": 100,
+            "repetitions": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "aufwaermsaetze-verschoben",
+      "description": "Zuordnung je Position innerhalb des Satztyps: zwei Aufwärmsätze heute, einer vorher; ein vierter Arbeitssatz hat keinen Vorwert.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "warmup"
+              },
+              {
+                "setId": "heute-bench-0-1",
+                "setType": "warmup"
+              },
+              {
+                "setId": "heute-bench-0-2",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-bench-0-3",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-bench-0-4",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-bench-0-5",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "warmup",
+                  "weightKg": 40,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "w1-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "w1-bench-0-2",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 6
+                },
+                {
+                  "setId": "w1-bench-0-3",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 7
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "warmup",
+            "weightKg": 40,
+            "repetitions": 10
+          },
+          null,
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 5
+          },
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 6
+          },
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 7
+          },
+          null
+        ]
+      }
+    },
+    {
+      "name": "kein-vorwert",
+      "description": "Übung ohne früheres Training: kein Vorwert, nie 0.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-curl-0",
+            "sourceExerciseId": "curl",
+            "exerciseNameSnapshot": "curl",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-curl-0-0",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-curl-0-1",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-curl-0": [
+          null,
+          null
+        ]
+      }
+    },
+    {
+      "name": "gleiche-uebung-mehrfach",
+      "description": "Das n-te Vorkommen trifft den n-ten geeigneten Block, ein drittes den ersten.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              }
+            ]
+          },
+          {
+            "workoutExerciseId": "heute-bench-1",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-1-0",
+                "setType": "normal"
+              }
+            ]
+          },
+          {
+            "workoutExerciseId": "heute-bench-2",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-2-0",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-bench-1",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-1-0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 5
+          }
+        ],
+        "heute-bench-1": [
+          {
+            "setType": "normal",
+            "weightKg": 60,
+            "repetitions": 10
+          }
+        ],
+        "heute-bench-2": [
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "geloeschtes-und-spaeteres-training",
+      "description": "Gelöschte und später begonnene Trainings zählen nicht.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": "2026-12-06T10:00:00Z",
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 85,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w3",
+          "title": "w3",
+          "startedAtUtc": "2026-12-09T10:00:00Z",
+          "endedAtUtc": "2026-12-09T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w3-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w3-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 90,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "kraft-ohne-wiederholungen",
+      "description": "Ein Kraftblock ohne Wiederholungen ist nicht geeignet; das ältere Training liefert den Vorwert.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 100
+                },
+                {
+                  "setId": "w2-bench-0-1",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 0
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": 80,
+            "repetitions": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "kraft-wiederholungen-ohne-gewicht",
+      "description": "Bei Kraftübungen genügen Wiederholungen größer 0, auch ohne Gewicht.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "repetitions": 6
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": null,
+            "repetitions": 6
+          }
+        ]
+      }
+    },
+    {
+      "name": "andere-uebungsarten",
+      "description": "Andere Übungsarten brauchen einen erfassten Satz: Körpergewicht Wiederholungen ab 1, unterstützt zusätzlich ein Gewicht.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-pullup-0",
+            "sourceExerciseId": "pullup",
+            "exerciseNameSnapshot": "pullup",
+            "exerciseTypeSnapshot": "bodyweightOnly",
+            "sets": [
+              {
+                "setId": "heute-pullup-0-0",
+                "setType": "normal"
+              }
+            ]
+          },
+          {
+            "workoutExerciseId": "heute-dip-1",
+            "sourceExerciseId": "dip",
+            "exerciseNameSnapshot": "dip",
+            "exerciseTypeSnapshot": "assisted",
+            "sets": [
+              {
+                "setId": "heute-dip-1-0",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-pullup-0",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "pullup",
+              "exerciseTypeSnapshot": "bodyweightOnly",
+              "sets": [
+                {
+                  "setId": "w1-pullup-0-0",
+                  "setType": "normal",
+                  "repetitions": 8
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-dip-1",
+              "sourceExerciseId": "dip",
+              "exerciseNameSnapshot": "dip",
+              "exerciseTypeSnapshot": "assisted",
+              "sets": [
+                {
+                  "setId": "w1-dip-1-0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-pullup-0",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "pullup",
+              "exerciseTypeSnapshot": "bodyweightOnly",
+              "sets": [
+                {
+                  "setId": "w2-pullup-0-0",
+                  "setType": "normal",
+                  "repetitions": 0
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-dip-1",
+              "sourceExerciseId": "dip",
+              "exerciseNameSnapshot": "dip",
+              "exerciseTypeSnapshot": "assisted",
+              "sets": [
+                {
+                  "setId": "w2-dip-1-0",
+                  "setType": "normal",
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-pullup-0": [
+          {
+            "setType": "normal",
+            "weightKg": null,
+            "repetitions": 8
+          }
+        ],
+        "heute-dip-1": [
+          {
+            "setType": "normal",
+            "weightKg": 20,
+            "repetitions": 8
+          }
+        ]
+      }
+    },
+    {
+      "name": "quelltraining-geloescht",
+      "description": "Ist das Quelltraining gelöscht, gilt das neueste mit der Übung; Dropsätze werden eigens gezählt.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T10:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "workout",
+        "sourcePlanId": null,
+        "sourceWorkoutId": "w1",
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-bench-0",
+            "sourceExerciseId": "bench",
+            "exerciseNameSnapshot": "bench",
+            "exerciseTypeSnapshot": "strength",
+            "sets": [
+              {
+                "setId": "heute-bench-0-0",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-bench-0-1",
+                "setType": "dropset"
+              },
+              {
+                "setId": "heute-bench-0-2",
+                "setType": "dropset"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T10:00:00Z",
+          "endedAtUtc": "2026-12-01T11:00:00Z",
+          "deletedAtUtc": "2026-12-02T10:00:00Z",
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T10:00:00Z",
+          "endedAtUtc": "2026-12-05T11:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-bench-0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-bench-0-0",
+                  "setType": "normal",
+                  "weightKg": 75,
+                  "repetitions": 6
+                },
+                {
+                  "setId": "w2-bench-0-1",
+                  "setType": "dropset",
+                  "weightKg": 50,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-bench-0": [
+          {
+            "setType": "normal",
+            "weightKg": 75,
+            "repetitions": 6
+          },
+          {
+            "setType": "dropset",
+            "weightKg": 50,
+            "repetitions": 10
+          },
+          null
+        ]
+      }
+    }
+  ]
+}

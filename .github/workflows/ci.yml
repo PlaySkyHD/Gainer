@@ -254,6 +254,12 @@ jobs:
           grep -q 'Widerrufst du sie, sperrt Gainer dein Konto sofort, und der Betreiber löscht es.' /tmp/privacy.html
           grep -q 'Mehr → Datenschutz → Konto löschen' /tmp/privacy.html
           grep -q 'Einwilligung in die Verarbeitung von Gesundheitsdaten: Fassung des Hinweises' /tmp/privacy.html
+          # Shared pages: what becomes public, for how long, consent per link (#824).
+          grep -q '<h2>Geteilte Seiten</h2>' /tmp/privacy.html
+          grep -q 'abgelaufene Links löscht Gainer spätestens nach einer Stunde' /tmp/privacy.html
+          grep -q 'Sie ist für Suchmaschinen gesperrt' /tmp/privacy.html
+          grep -q 'die du beim Erstellen jedes Links gibst. Beendest du einen Link, widerrufst du sie' /tmp/privacy.html
+          grep -q 'Messenger, in denen der Link geteilt wird' /tmp/privacy.html
           if grep -q 'ist geplant' /tmp/privacy.html; then exit 1; fi
           grep -q '7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.' /tmp/privacy.html
           # Outdoor-Cardio mit GPS (#823): Standortabschnitt nach Apple Watch, Strecken mit Rechtsgrundlage, Apple Karten.

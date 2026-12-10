@@ -1,3 +1,6 @@
+import '../../../domain/models/training/workout_input.dart';
+import '../../../domain/models/training/workout_model.dart';
+
 /// Feste Sensor-ID der Apple Watch im Vertrag der Pulsquelle
 /// (`HeartRatePlatform.connect`). Werte der Uhr laufen wie Gurtwerte durch die
 /// native Überwachung, nur ohne RR-Intervalle.
@@ -68,6 +71,7 @@ class WatchSetState {
     this.targetText,
     this.isWarmup = false,
     this.nextIsNewExercise = false,
+    this.input,
   });
 
   final String exerciseName;
@@ -97,6 +101,10 @@ class WatchSetState {
   /// Pause zeigt dann „Nächste Übung“.
   final bool nextIsNewExercise;
 
+  /// Werte-Eingabe mit der Krone (#832); null bei Übungen, die die Uhr nicht
+  /// einstellen kann.
+  final WatchSetInput? input;
+
   @override
   bool operator ==(Object other) =>
       other is WatchSetState &&
@@ -109,7 +117,8 @@ class WatchSetState {
       _sameItems(other.done, done) &&
       other.targetText == targetText &&
       other.isWarmup == isWarmup &&
-      other.nextIsNewExercise == nextIsNewExercise;
+      other.nextIsNewExercise == nextIsNewExercise &&
+      other.input == input;
 
   @override
   int get hashCode => Object.hash(
@@ -123,6 +132,55 @@ class WatchSetState {
     targetText,
     isWarmup,
     nextIsNewExercise,
+    input,
+  );
+}
+
+/// Startwerte der Kronen-Eingabe für den nächsten offenen Satz (#832). Das
+/// Feld zeigt der Uhr, dass das iPhone Werte in „Satz erledigt“ übernimmt.
+class WatchSetInput {
+  const WatchSetInput({
+    required this.exerciseKind,
+    required this.weightUnit,
+    this.weightKg,
+    this.repetitions,
+    this.previousText,
+    this.valuesChangedAtUtc,
+  });
+
+  final ExerciseKind exerciseKind;
+  final WeightUnit weightUnit;
+
+  /// Startwerte: Wert am iPhone, Vorwert derselben Position oder letzter
+  /// erfasster Satz derselben Übung; null = „–“.
+  final double? weightKg;
+  final int? repetitions;
+
+  /// „80 × 8“ wie in der Satzzeile am iPhone; null ohne Vorwert.
+  final String? previousText;
+
+  /// Letzte Änderung von Gewicht oder Wiederholungen dieses Satzes am iPhone;
+  /// null ohne.
+  final DateTime? valuesChangedAtUtc;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WatchSetInput &&
+      other.exerciseKind == exerciseKind &&
+      other.weightUnit == weightUnit &&
+      other.weightKg == weightKg &&
+      other.repetitions == repetitions &&
+      other.previousText == previousText &&
+      other.valuesChangedAtUtc == valuesChangedAtUtc;
+
+  @override
+  int get hashCode => Object.hash(
+    exerciseKind,
+    weightUnit,
+    weightKg,
+    repetitions,
+    previousText,
+    valuesChangedAtUtc,
   );
 }
 
@@ -250,6 +308,7 @@ class WatchCommand {
     required this.sessionId,
     this.setId,
     this.deltaSeconds,
+    this.values,
   });
 
   final WatchCommandType type;
@@ -259,6 +318,21 @@ class WatchCommand {
   /// Verschiebung des Pausentimers für [WatchCommandType.adjustRest]:
   /// −[watchRestStepSeconds] oder +[watchRestStepSeconds].
   final int? deltaSeconds;
+
+  /// Auf der Uhr gezeigte Werte für [WatchCommandType.completeSet] (#832);
+  /// null bei einer Uhr ohne Krone. Prüfung und Übernahme macht der Empfänger.
+  final WatchSetValues? values;
+}
+
+/// Werte von „Satz erledigt“ der Uhr (#832).
+class WatchSetValues {
+  const WatchSetValues({this.weightKg, this.repetitions, this.editedAtUtc});
+
+  final double? weightKg;
+  final int? repetitions;
+
+  /// Zeit der letzten Drehung; null ohne Drehung.
+  final DateTime? editedAtUtc;
 }
 
 /// Jüngste HRV (SDNN) aus Apple Health, gemessen von der Apple Watch.

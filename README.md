@@ -23,7 +23,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 ### Cardio
 
 - Cardio-Einheiten mit Pulsgurt über Bluetooth oder der Apple Watch als Pulsquelle, Zielzonen, Zonenalarm und Sprachansagen
-- Apple-Watch-App: zeigt Puls, Zone und Dauer einer laufenden Cardio-Einheit bzw. Übung, Satz, Ziel und Pause im Training; „Satz erledigt“ und „Beenden“ steuern die Einheit auf dem iPhone; aktive Energie und Distanz der Uhr gehen live in die Einheit
+- Apple-Watch-App: zeigt Puls, Zone und Dauer einer laufenden Cardio-Einheit bzw. Übung, Satz, Vorwert und Pause im Training; Gewicht und Wiederholungen lassen sich mit der Digital Crown einstellen; „Satz erledigt“ und „Beenden“ steuern die Einheit auf dem iPhone; aktive Energie und Distanz der Uhr gehen live in die Einheit
 - Vorlagen mit Phasen und Aufwärmen, Live Activity während der Einheit
 - Outdoor-Einheiten (Laufen, Gehen, Wandern, Rad draußen) mit GPS-Strecke am iPhone: Live-Karte, Auto-Pause und Kilometeransage, danach Karte, Splits, Höhenprofil und Bestzeiten; Export mit Strecke nach Apple Health und Strava
 - HRV-Messung, Fortschrittsdiagramme und Export der Einheiten nach Apple Health
@@ -51,6 +51,11 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 - Täglicher Check-in mit Gewicht, optional Körperfett und fettfreier Masse, Schlaf, Schritten, Ruhepuls und HRV, vorausgefüllt aus Apple Health
 - Körperziele, Gewichtsverlauf und Tagesübersicht
+
+### Teilen
+
+- Teilen-Links für ein beendetes Krafttraining oder einen Tag: eine öffentliche Nur-Lese-Seite unter `/s/<token>` mit Muskelkarte, Übungen und Bestwerten bzw. Kalorienverlauf, Makros, Wasser und Aktivität
+- Inhalte wählbar (Notizen, Körpergewicht, Mahlzeiten), gültig 7 oder 30 Tage oder bis zum Beenden; Verwaltung unter „Mehr › Geteilte Links“ und per MCP (`create_share_link`, `list_share_links`, `revoke_share_link`)
 
 ### KI-Assistenten (MCP)
 

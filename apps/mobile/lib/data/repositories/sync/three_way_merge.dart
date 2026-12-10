@@ -106,8 +106,9 @@ bool matchesForeignState({
 
 /// True, wenn [threeWayMerge] Stände dieses Aggregattyps zusammenführen kann.
 /// Nur Typen, deren JSON-Form geprüft ist; Körperziele (Body mit erwartetem
-/// aktivem Ziel) und Cardio (schreibt der Server nicht) fehlen. Trainingstypen
-/// gehören ab Sync-Protokoll 7 dazu.
+/// aktivem Ziel) und Cardio (keine geprüfte JSON-Form; fremde Änderungen
+/// ergeben einen sichtbaren Konflikt) fehlen. Trainingstypen gehören ab
+/// Sync-Protokoll 7 dazu.
 bool supportsThreeWayMerge(String aggregateType) =>
     _specs.containsKey(aggregateType);
 

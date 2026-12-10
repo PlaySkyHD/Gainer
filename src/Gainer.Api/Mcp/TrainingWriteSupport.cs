@@ -30,7 +30,7 @@ internal static class TrainingWrites
     public const string ChangedSinceConfirmation =
         "The data changed since the confirmation, for example on the phone; call again without the token for a new summary.";
 
-    private const string Changed = "The data changed at the same moment, for example on the phone. Read it again and retry.";
+    internal const string Changed = "The data changed at the same moment, for example on the phone. Read it again and retry.";
 
     /// <summary>
     /// An active writer below this protocol cannot read a training schedule (mode sequence, next plan, weekly goal);

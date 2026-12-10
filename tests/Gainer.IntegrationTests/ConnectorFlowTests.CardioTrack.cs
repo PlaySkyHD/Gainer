@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gainer.Contracts.Sync;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
@@ -117,6 +118,41 @@ public sealed partial class ConnectorFlowTests
         Assert.IsTrue((await CallAsync(otherMcp, "get_cardio_session", new() { ["sessionId"] = run })).IsError);
         using JsonDocument otherList = await JsonAsync(otherMcp, "list_cardio_sessions", []);
         Assert.AreEqual(foreignRun, otherList.RootElement.GetProperty("sessions").EnumerateArray().Single().GetProperty("sessionId").GetGuid());
+    }
+
+    [TestMethod]
+    public async Task AssistantKeepsTheDistanceOfAGpsSessionAndShowsItsRouteAfterACorrection()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid run = await SeedOutdoorRunAsync(owner, Started, [new CardioBestEffortValues(1_000, 290, 300)], track: true);
+        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
+
+        // The track sets the distance: neither a new value nor clearing it gets a token.
+        const string kept = "Distanz einer Einheit mit GPS-Strecke";
+        await AssertRefusedAsync(mcp, UpdateCardioTool, kept, new() { ["sessionId"] = run, ["distanceKm"] = 6m });
+        await AssertRefusedAsync(mcp, UpdateCardioTool, kept, new() { ["sessionId"] = run, ["clear"] = Json(ClearDistance) });
+        CardioSession unchanged = await StoredCardioAsync(owner, run);
+        Assert.AreEqual(5.2m, unchanged.DistanceKm);
+
+        // The note changes; the result carries best efforts and route like get_cardio_session, without coordinates.
+        Dictionary<string, object?> note = new() { ["sessionId"] = run, ["notes"] = "Runde am Kanal" };
+        string token = await ConfirmationTokenAsync(mcp, UpdateCardioTool, note);
+        using (JsonDocument saved = await WriteAsync(mcp, UpdateCardioTool, new(note) { ["confirmationToken"] = token }))
+        {
+            JsonElement result = saved.RootElement.GetProperty("result");
+            Assert.AreEqual(5.2m, result.GetProperty("distanceKm").GetDecimal());
+            Assert.IsTrue(result.GetProperty("hasTrack").GetBoolean());
+            Assert.AreEqual(1_000, result.GetProperty("bestEfforts")[0].GetProperty("distanceM").GetInt32());
+            Assert.AreEqual(SeededTrackPoints, result.GetProperty("routeSummary").GetProperty("pointCount").GetInt32());
+            Assert.IsTrue(IsEmpty(result, "track"));
+        }
+
+        CardioSession stored = await StoredCardioAsync(owner, run);
+        Assert.AreEqual("Runde am Kanal", stored.Notes);
+        Assert.AreEqual(5.2m, stored.DistanceKm);
+        Assert.IsTrue(stored.TrackRecorded);
+        Assert.HasCount(6, stored.Splits!);
     }
 
     private static CardioTrackValues SeededTrack() => new(

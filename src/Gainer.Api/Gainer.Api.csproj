@@ -2,6 +2,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Connectors/authorize.js" LogicalName="Gainer.Api.Connectors.authorize.js" />
+    <!-- Geometry of the app's body map (apps/mobile/tool/export_body_map.dart) and the fixed preview image of shared pages. -->
+    <EmbeddedResource Include="Sharing/body-map.json" LogicalName="Gainer.Api.Sharing.body-map.json" />
+    <EmbeddedResource Include="Sharing/og.png" LogicalName="Gainer.Api.Sharing.og.png" />
     <!-- Skills of the MCP server, read from the output directory at startup (GainerMcpGuidance). -->
     <None Update="Mcp/Skills/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

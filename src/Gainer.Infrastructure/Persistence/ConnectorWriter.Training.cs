@@ -5,7 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gainer.Infrastructure.Persistence;
 
-/// <summary>Training handlers of a connector write. Workouts the phone is recording (without end) stay untouched.</summary>
+/// <summary>
+/// Training handlers of a connector write, cardio sessions included. Workouts the phone is recording (without end) stay
+/// untouched.
+/// </summary>
 public sealed partial class ConnectorWriter
 {
     private const string ActiveWorkoutMessage = "The phone is recording this workout right now; it can be changed " +
@@ -69,6 +72,21 @@ public sealed partial class ConnectorWriter
             await EnsureStoredWorkoutFinishedAsync(workoutId, cancellationToken);
             _ = await Workouts().DeleteAsync(DeleteWorkoutMutation.Create(Metadata(), workoutId, baseVersion), cancellationToken);
         }
+
+        public Task<CardioSessionSnapshot> UpdateCardioSessionAsync(
+            long baseVersion,
+            CardioSessionValues session,
+            CancellationToken cancellationToken)
+        {
+            // Base version 0 would create the session; a connector only changes stored ones here.
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(baseVersion);
+            return Cardio().SaveAsync(SaveCardioSessionMutation.Create(Metadata(), baseVersion, session), cancellationToken);
+        }
+
+        public async Task DeleteCardioSessionAsync(Guid sessionId, long baseVersion, CancellationToken cancellationToken) =>
+            _ = await Cardio().DeleteAsync(
+                DeleteCardioSessionMutation.Create(Metadata(), sessionId, baseVersion),
+                cancellationToken);
 
         public Task<CustomExerciseSnapshot> CreateCustomExerciseAsync(
             Guid exerciseId,
@@ -146,5 +164,7 @@ public sealed partial class ConnectorWriter
         private WorkoutMutationHandler Workouts() => new(Context, UserContext, Clock, Collector);
 
         private CustomExerciseMutationHandler Exercises() => new(Context, UserContext, Clock, Collector);
+
+        private CardioSessionMutationHandler Cardio() => new(Context, UserContext, Clock, Collector);
     }
 }

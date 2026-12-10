@@ -50,6 +50,8 @@ public sealed class HealthConsentApiTests
         "GET /api/v1/oauth/authorize.js",
         "GET /api/v1/oauth/authorize/deny",
         "GET /api/v1/system/status",
+        "GET /s/og.png",
+        "GET /s/{token}",
         "POST /api/v1/auth/invitations/accept",
         "POST /api/v1/oauth/authorize/approve",
         "POST /api/v1/oauth/register",

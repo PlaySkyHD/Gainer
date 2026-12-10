@@ -665,6 +665,23 @@ final class GainerMobilePlatform: MobilePlatformApi {
     guard FileManager.default.fileExists(atPath: url.path) else {
       throw PigeonError(code: "share_file_missing", message: "The file to share does not exist.", details: nil)
     }
+    try await presentShareSheet(items: [url])
+  }
+
+  /// Teilt eine `https`-Adresse, etwa einen Teilen-Link, über das Teilen-Sheet. Andere Schemata
+  /// und URLs ohne Host lehnt die Methode ab, ohne etwas zu öffnen.
+  func shareUrl(url: String) async throws {
+    guard pendingShare == nil else {
+      throw PigeonError(code: "share_busy", message: "A share sheet is already open.", details: nil)
+    }
+    guard let target = Self.allowedExternalUrl(url) else {
+      throw PigeonError(code: "invalid_url", message: "Only https URLs can be shared.", details: nil)
+    }
+    try await presentShareSheet(items: [target])
+  }
+
+  /// Zeigt das Teilen-Sheet über dem obersten Controller und kehrt zurück, sobald es geschlossen ist.
+  private func presentShareSheet(items: [Any]) async throws {
     let scene = UIApplication.shared.connectedScenes
       .compactMap { $0 as? UIWindowScene }
       .first { $0.activationState == .foregroundActive }
@@ -675,7 +692,7 @@ final class GainerMobilePlatform: MobilePlatformApi {
     guard let presenter = top else {
       throw PigeonError(code: "share_unavailable", message: "The share sheet is unavailable.", details: nil)
     }
-    let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
     if let popover = sheet.popoverPresentationController {
       popover.sourceView = presenter.view
       popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)

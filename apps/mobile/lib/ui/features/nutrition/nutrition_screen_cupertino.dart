@@ -21,6 +21,8 @@ import '../../core/german_date_time.dart';
 import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
 import '../profile/caffeine_settings_section.dart';
+import '../sharing/share_link_feature.dart';
+import '../sharing/share_link_sheet.dart';
 import '../training/training_schedule_sheet.dart';
 import 'activity_adjustment_view.dart';
 import 'caffeine_sheet.dart';
@@ -157,6 +159,7 @@ class NutritionScreen extends StatefulWidget {
     this.visibility,
     this.isVisible,
     this.refresh,
+    this.shareLinks,
   });
   final NutritionViewModel viewModel;
 
@@ -170,6 +173,9 @@ class NutritionScreen extends StatefulWidget {
 
   /// Löst Neuladen aus, solange der Tab sichtbar ist (z. B. Sync-Ende).
   final Listenable? refresh;
+
+  /// Teilen-Links des Kontos; ohne Wert fehlt „Tag als Link teilen“.
+  final ShareLinkFeature? shareLinks;
 
   @override
   State<NutritionScreen> createState() => _NutritionScreenState();
@@ -765,6 +771,19 @@ class _NutritionScreenState extends State<NutritionScreen> {
         subtitle: hasTemplates ? null : 'Noch keine Vorlage gespeichert.',
         onPressed: hasTemplates ? () => unawaited(_applyTemplate()) : null,
       ),
+      if (widget.shareLinks case final shareLinks?)
+        GainerMenuItem(
+          key: const ValueKey('nutrition-menu-share-link'),
+          label: 'Tag als Link teilen',
+          icon: CupertinoIcons.link,
+          onPressed: () => unawaited(
+            showDayShareLinkSheet(
+              context,
+              feature: shareLinks,
+              localDate: widget.viewModel.localDate,
+            ),
+          ),
+        ),
       GainerMenuItem(
         label: 'Ziele',
         icon: CupertinoIcons.scope,

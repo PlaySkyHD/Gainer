@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using Gainer.Core.Feedback;
+using Gainer.Core.Sharing;
 using Gainer.Core.Memory;
 using Gainer.Core.Sync;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,24 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
             .Select(item => new CardioTrackExportItem(
                 item.SessionId, item.OffsetsMs, item.LatitudesE6, item.LongitudesE6, item.AltitudesDm))
             .ToListAsync(cancellationToken);
+        var shareLinks = await context.ShareLinks.AsNoTracking()
+            .OrderBy(item => item.CreatedAtUtc)
+            .ThenBy(item => item.Id)
+            .Select(item => new
+            {
+                item.Id,
+                item.Kind,
+                item.WorkoutId,
+                item.LocalDate,
+                item.Title,
+                item.IncludeNotes,
+                item.IncludeBodyWeight,
+                item.IncludeMeals,
+                item.DisplayName,
+                item.CreatedAtUtc,
+                item.ExpiresAtUtc,
+            })
+            .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new AccountDataExport(
             revision,
@@ -65,6 +84,16 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
                 JsonDocument.Parse(item.SnapshotJson!).RootElement.Clone())).ToList(),
             userMemories,
             feedback,
-            cardioTracks);
+            cardioTracks)
+        {
+            ShareLinks = shareLinks.Select(item => new ShareLinkSummary(
+                item.Id,
+                new ShareLinkTarget(item.Kind, item.WorkoutId, item.LocalDate),
+                item.Title,
+                new ShareLinkInclude(item.IncludeNotes, item.IncludeBodyWeight, item.IncludeMeals),
+                item.DisplayName,
+                DateTime.SpecifyKind(item.CreatedAtUtc, DateTimeKind.Utc),
+                item.ExpiresAtUtc is { } expires ? DateTime.SpecifyKind(expires, DateTimeKind.Utc) : null)).ToList(),
+        };
     }
 }

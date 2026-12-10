@@ -7,6 +7,7 @@ using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
+using Gainer.Core.Sharing;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Integrations;
@@ -325,6 +326,7 @@ public sealed class AccountDeletionTests
         var today = DateOnly.FromDateTime(now);
         await AddMemoryAsync(id);
         await AddFeedbackAsync(id);
+        await AddShareLinkAsync(id);
 
         // Sync: two clients, a handover between them, a processed mutation with its change batch and item.
         Guid sourceClient = Guid.NewGuid();
@@ -422,16 +424,29 @@ public sealed class AccountDeletionTests
                 UpdatedAtUtc = now,
                 Version = 1,
             });
+            Guid outdoorRun = Guid.NewGuid();
             context.CardioSessions.Add(new CardioSession
             {
-                Id = Guid.NewGuid(),
+                Id = outdoorRun,
                 StartedAtUtc = now.AddHours(-2),
                 EndedAtUtc = now.AddHours(-1),
                 SampleIntervalSeconds = 5,
                 HeartRateBpm = [120, 130],
+                ActivityType = CardioActivityTypes.Running,
+                DistanceKm = 0.1m,
+                TrackRecorded = true,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 Version = 1,
+            });
+            context.CardioTracks.Add(new CardioTrack
+            {
+                SessionId = outdoorRun,
+                OffsetsMs = [0, 30_000],
+                LatitudesE6 = [52_520_000, 52_520_900],
+                LongitudesE6 = [13_405_000, 13_405_000],
+                AltitudesDm = [341, 342],
+                CreatedAtUtc = now,
             });
         });
         await SaveAsync(id, context =>
@@ -800,6 +815,18 @@ public sealed class AccountDeletionTests
         CreatedAtUtc = Start.UtcDateTime,
         UpdatedAtUtc = Start.UtcDateTime,
         Version = 1,
+    }));
+
+    private Task AddShareLinkAsync(Guid account) => SaveAsync(account, context => context.ShareLinks.Add(new ShareLink
+    {
+        Id = Guid.NewGuid(),
+        TokenHash = ShareLinkRules.HashToken(ShareLinkRules.NewToken()),
+        Kind = ShareLinkKind.Day,
+        LocalDate = new DateOnly(2026, 10, 1),
+        Title = "Tag",
+        Snapshot = "{}",
+        CreatedAtUtc = Start.UtcDateTime,
+        ExpiresAtUtc = Start.UtcDateTime.AddDays(7),
     }));
 
     private Task AddFeedbackAsync(Guid account) => SaveAsync(account, context => context.FeedbackEntries.Add(new FeedbackEntry

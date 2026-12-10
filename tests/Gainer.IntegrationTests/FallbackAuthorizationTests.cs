@@ -41,6 +41,8 @@ public sealed class FallbackAuthorizationTests
         "/api/v1/oauth/authorize/deny",
         "/api/v1/oauth/register",
         "/api/v1/oauth/token",
+        "/s/og.png",
+        "/s/{token}",
     ];
 
     [TestMethod]

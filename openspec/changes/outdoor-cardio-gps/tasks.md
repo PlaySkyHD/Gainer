@@ -14,6 +14,7 @@
 - [x] 2.4 Server-Ausdünnen und Routenzusammenfassung nach `gps-track.json`; Prüfung C#-Fixture-Test
 - [x] 2.5 MCP: `get_cardio_session` (Felder, `isPersonalBest`, `routeSummary`, `includeTrack`), `list_cardio_sessions` (`hasTrack`, `elevationGainM`), Beschreibungen, Guidance, Skill `fitness-data-principles`; Prüfung `ConnectorFlowTests.CardioTrack.cs` mit zwei Nutzern, Skill-Test
 - [x] 2.6 Strava: Sportarten `Hike`/`Ride`, TCX mit `Position`, `AltitudeMeters`, Streckendistanz, Warten bis 7 Tage auf die Strecke; Prüfung `StravaActivityContentTests` (Reihenfolge nach XSD, Segmente) und Export-Processor-Test (wartet, nach 7 Tagen ohne GPS)
+- [x] 2.7 Nach dem Merge von #833: `update_cardio_session` lehnt eine Distanzänderung einer Einheit mit Strecke vor der Bestätigung ab, ihr Ergebnis enthält wie `get_cardio_session` Bestzeiten und `routeSummary`; Prüfung `ConnectorFlowTests.CardioTrack.cs`
 
 ## 3. iOS nativ
 

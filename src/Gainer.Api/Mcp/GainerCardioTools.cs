@@ -17,6 +17,9 @@ public sealed class GainerCardioTools(
 {
     private const int MaximumCardioDays = 366;
 
+    /// <summary>Tool error for an unknown session; a session of another user is unknown too.</summary>
+    internal const string NotFound = "The cardio session was not found.";
+
     [McpServerTool(Name = "list_cardio_sessions", Title = "Cardio-Einheiten", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Cardio sessions that started on a range of local days, newest first: activity type (IndoorCycling, " +
@@ -95,11 +98,38 @@ public sealed class GainerCardioTools(
         CancellationToken cancellationToken = default)
     {
         CardioSessionSnapshot session = await cardio.GetAsync(sessionId, cancellationToken)
-            ?? throw new McpException("The cardio session was not found.");
-        // Only an own session reaches this point; the store reads the track of the current user only.
-        CardioTrackValues? track = session.TrackRecorded ? await tracks.GetAsync(sessionId, cancellationToken) : null;
-        CardioAnalysis analysis = CardioAnalysis.Of(session);
+            ?? throw new McpException(NotFound);
         StravaExportState? export = await strava.GetExportAsync(StravaExportKind.Cardio, sessionId, cancellationToken);
+        return await DetailAsync(session, export, (cardio, tracks), includeTrack, cancellationToken);
+    }
+
+    /// <summary>
+    /// The session as get_cardio_session returns it: <see cref="Session"/> plus the best efforts with their
+    /// personal-best flag, the route summary and, on request, the thinned track.
+    /// </summary>
+    internal static async Task<CardioSessionResult> DetailAsync(
+        CardioSessionSnapshot session,
+        StravaExportState? export,
+        (ICardioSessionQueries Cardio, ICardioTrackStore Tracks) sources,
+        bool includeTrack,
+        CancellationToken cancellationToken)
+    {
+        // Only an own session reaches this point; the store reads the track of the current user only.
+        CardioTrackValues? track = session.TrackRecorded
+            ? await sources.Tracks.GetAsync(session.SessionId, cancellationToken)
+            : null;
+        return Session(session, export) with
+        {
+            BestEfforts = await BestEffortsAsync(sources.Cardio, session, cancellationToken),
+            RouteSummary = track is null ? null : CardioRouteSummaryResult.From(GpsRouteSummary.Of(track)),
+            Track = includeTrack && track is not null ? TrackPoints(track, session.Pauses) : null,
+        };
+    }
+
+    /// <summary>The session with its Strava state, without the values <see cref="DetailAsync"/> queries.</summary>
+    private static CardioSessionResult Session(CardioSessionSnapshot session, StravaExportState? export)
+    {
+        CardioAnalysis analysis = CardioAnalysis.Of(session);
         int[] active = CardioHeartRate.Active(session.HeartRateBpm, session.SampleIntervalSeconds, session.Pauses).ToArray();
         return new CardioSessionResult(
             session.SessionId,
@@ -147,14 +177,11 @@ public sealed class GainerCardioTools(
             ElevationGainM = session.ElevationGainM,
             ElevationLossM = session.ElevationLossM,
             Splits = session.Splits?.Select(CardioSplitResult.From).ToList(),
-            BestEfforts = await BestEffortsAsync(session, cancellationToken),
-            RouteSummary = track is null ? null : CardioRouteSummaryResult.From(GpsRouteSummary.Of(track)),
-            Track = includeTrack && track is not null ? TrackPoints(track, session.Pauses) : null,
         };
     }
 
-    private async Task<IReadOnlyList<CardioBestEffortResult>?> BestEffortsAsync(
-        CardioSessionSnapshot session, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<CardioBestEffortResult>?> BestEffortsAsync(
+        ICardioSessionQueries cardio, CardioSessionSnapshot session, CancellationToken cancellationToken)
     {
         if (session.BestEfforts is not { Count: > 0 } efforts) return null;
         IReadOnlyList<CardioBestEffortValues> earlier = await cardio.EarlierBestEffortsAsync(

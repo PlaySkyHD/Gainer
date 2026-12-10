@@ -50,10 +50,43 @@ struct GainerWatchScreen: Equatable {
     let accessibilityLabel: String
   }
 
+  /// Wertfeld der Kronen-Eingabe (#832).
+  struct ValueField: Equatable {
+    let field: GainerWatchSetDraft.Field
+    /// „Kg“, „Lbs“, „+Kg“, „Unterst. Kg“ oder „Wdh.“.
+    let label: String
+    /// Wert wie im Feld am iPhone („82,5“) oder „–“.
+    let value: String
+    /// „Gewicht“, „Zusatzgewicht“, „Unterstützung“ oder „Wiederholungen“.
+    let accessibilityLabel: String
+    /// „82,5 Kilogramm“, „176 Pfund“, „7“ oder „kein Wert“.
+    let accessibilityValue: String
+    /// Rasten der Krone in Anzeigeeinheit.
+    let scale: GainerWatchSetDraft.Scale
+    /// Rohwert der Krone, wenn sie auf das Feld kommt.
+    let crownStart: Double
+  }
+
+  /// Offener Satz mit Wertfeldern für die Krone (#832).
+  struct SetEntry: Equatable {
+    let setId: String
+    /// Wechselt mit Satz, Übungsart, Einheit und jeder Übernahme vom iPhone; dann setzt die
+    /// Krone ihren Rohwert neu, nicht aber bei eigenen Drehungen.
+    let inputId: String
+    /// Feld mit der Krone zu Beginn (in Bedienungshilfen-Größen erst nach Antippen).
+    let initialFocus: GainerWatchSetDraft.Field
+    let fields: [ValueField]
+    /// Grenzhinweis, „zuletzt …“ oder „Mit Krone einstellen“.
+    let line: String
+    let lineIsHint: Bool
+  }
+
   enum Main: Equatable {
     /// Offener Satz: Satzpunkte (nil bei einem iPhone vor #821), Positionszeile, kleine
     /// Zeile über dem Hauptwert, Hauptwert und Hinweis darunter.
     case set(dots: SetDots?, position: String?, caption: String?, value: String, hint: String?)
+    /// Offener Satz mit Kronen-Eingabe (#832): Satzpunkte, Positionszeile und Wertfelder.
+    case setEntry(dots: SetDots?, position: String?, entry: SetEntry)
     /// Pausentimer: läuft bis `endsAt` oder steht bei `remainingSeconds`.
     case rest(endsAt: Date?, remainingSeconds: Int?, nextLabel: String, nextDetail: String?)
     /// Alle Sätze erledigt; Dauer seit `since`.
@@ -106,15 +139,16 @@ extension GainerWatchScreen {
   static let enterOnPhoneHint = "Werte am iPhone eintragen"
 
   /// Anzeige für [state]; nil im Leerlauf, der unverändert bleibt. [heartRate] ist der Puls der
-  /// Uhr, [workoutRunning] ihre Workout-Sitzung.
+  /// Uhr, [workoutRunning] ihre Workout-Sitzung, [setDraft] die Werte-Eingabe der Uhr (#832).
   static func make(
     state: GainerWatchState, phoneReachable: Bool, workoutRunning: Bool, heartRate: Int?,
-    now: Date
+    now: Date, setDraft: GainerWatchSetDraft? = nil
   ) -> GainerWatchScreen? {
     var draft: Draft
     switch state.kind {
     case .idle: return nil
-    case .strength: draft = strength(state, heartRate: heartRate, now: now)
+    case .strength:
+      draft = strength(state, heartRate: heartRate, now: now, setDraft: setDraft)
     case .cardio: draft = cardio(state, heartRate: heartRate)
     case .recovery: draft = recovery(state, heartRate: heartRate, now: now)
     case .measurement:
@@ -162,7 +196,9 @@ extension GainerWatchScreen {
 
   // MARK: - Krafttraining
 
-  private static func strength(_ state: GainerWatchState, heartRate: Int?, now: Date) -> Draft {
+  private static func strength(
+    _ state: GainerWatchState, heartRate: Int?, now: Date, setDraft: GainerWatchSetDraft?
+  ) -> Draft {
     let endTraining = Control(
       action: .end, title: "Training beenden", systemImage: "xmark", isDestructive: true)
     var draft = Draft(
@@ -203,6 +239,18 @@ extension GainerWatchScreen {
     }
     guard let setId = state.setId else { return draft }
     draft.title = state.exerciseName ?? draft.title
+    // Mit Werte-Eingabe des iPhones zeigt „Satz bereit“ die Wertfelder (#832).
+    if let setDraft, setDraft.setId == setId, state.setInput != nil {
+      let hint = setDraft.activeHint(at: now)
+      draft.main = .setEntry(
+        dots: setDots(state), position: Self.position(state),
+        entry: setEntry(setDraft, hint: hint?.text))
+      draft.primary = Control(
+        action: .completeSet(setId: setId), title: "Satz erledigt", systemImage: "checkmark",
+        isEnabled: setDraft.isComplete)
+      draft.refreshAt = hint?.until
+      return draft
+    }
     draft.main = openSet(state)
     if state.canCompleteSet {
       draft.primary = Control(
@@ -213,7 +261,7 @@ extension GainerWatchScreen {
 
   private static func openSet(_ state: GainerWatchState) -> Main {
     let dots = setDots(state)
-    let position = state.isWarmup == true ? "Aufwärmen" : (positionText(state) ?? state.setLabel)
+    let position = Self.position(state)
     if let target = state.targetText {
       return .set(
         dots: dots, position: position, caption: "Ziel", value: target,
@@ -221,6 +269,28 @@ extension GainerWatchScreen {
     }
     let value = state.setPosition.map { "Satz \($0)" } ?? state.setLabel ?? "Satz"
     return .set(dots: dots, position: position, caption: nil, value: value, hint: enterOnPhoneHint)
+  }
+
+  /// „Aufwärmen“, „Satz 3/4“ oder bei einem iPhone vor #821 „Satz 3 von 4“.
+  private static func position(_ state: GainerWatchState) -> String? {
+    state.isWarmup == true ? "Aufwärmen" : (positionText(state) ?? state.setLabel)
+  }
+
+  /// Wertfelder, Fokus-Start und Zeile über den Feldern aus der Werte-Eingabe.
+  private static func setEntry(_ setDraft: GainerWatchSetDraft, hint: String?) -> SetEntry {
+    let fields = setDraft.fields.map { field in
+      ValueField(
+        field: field, label: setDraft.label(field), value: setDraft.text(field),
+        accessibilityLabel: setDraft.accessibilityLabel(field),
+        accessibilityValue: setDraft.accessibilityValue(field), scale: setDraft.scale(field),
+        crownStart: setDraft.crownStart(field))
+    }
+    return SetEntry(
+      setId: setDraft.setId,
+      inputId:
+        "\(setDraft.setId):\(setDraft.kind.rawValue):\(setDraft.unit.rawValue):\(setDraft.revision)",
+      initialFocus: setDraft.initialFocus, fields: fields, line: hint ?? setDraft.previousLine,
+      lineIsHint: hint != nil)
   }
 
   /// Laufender oder stehender Pausentimer mit dem, was danach kommt.

@@ -23,3 +23,17 @@ Koordinaten MUST `get_cardio_session` nur mit `includeTrack: true` liefern, als 
 - **GIVEN** ein Lauf mit 4 800 Streckenpunkten
 - **WHEN** die verbundene App `get_cardio_session` mit `includeTrack: true` aufruft
 - **THEN** enthält `track` höchstens 1.000 Punkte mit Offset in Sekunden, Breite, Länge und Höhe
+
+### Requirement: Distanz einer Einheit mit Strecke über MCP
+
+`update_cardio_session` MUST die Distanz einer Einheit mit `hasTrack` weder ändern noch leeren, wie die App und die Server-Validierung; der Aufruf MUST als Tool-Fehler ohne Bestätigungs-Token enden. Andere Korrekturen (Notiz, Energie) MUST weiter möglich sein, und ihr Ergebnis MUST wie `get_cardio_session` Bestzeiten und `routeSummary` enthalten, ohne `track`.
+
+#### Scenario: Distanz eines Laufs mit Strecke
+- **GIVEN** ein Lauf mit Strecke über 5,2 km
+- **WHEN** die verbundene App `update_cardio_session` mit `distanceKm: 6` oder `clear: ["distanceKm"]` aufruft
+- **THEN** meldet das Tool einen Fehler ohne Token, und die Distanz bleibt 5,2 km
+
+#### Scenario: Notiz eines Laufs mit Strecke
+- **GIVEN** ein Lauf mit hochgeladener Strecke
+- **WHEN** die verbundene App die Notiz mit `update_cardio_session` bestätigt ändert
+- **THEN** enthält das Ergebnis `hasTrack`, Bestzeiten und `routeSummary`, aber kein Feld `track`

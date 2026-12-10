@@ -458,6 +458,211 @@ final class WatchScreenTests: XCTestCase {
       GainerWatchScreen.FooterItem(text: "1.234 kcal"))
   }
 
+  // MARK: - Kronen-Eingabe (#832)
+
+  private static func setInput(
+    kind: String = "strength", unit: String = "kg", weightKg: Double? = 80,
+    repetitions: Int? = 8, previousText: String? = "80 × 8"
+  ) -> GainerWatchSetInput {
+    GainerWatchSetInput(
+      exerciseKind: kind, weightUnit: unit, weightKg: weightKg, repetitions: repetitions,
+      previousText: previousText, valuesChangedAtMs: nil)
+  }
+
+  /// `readySet()` mit Werte-Eingabe und dem Entwurf, den die Uhr daraus übernimmt.
+  private static func entryState(_ input: GainerWatchSetInput = setInput())
+    -> (GainerWatchState, GainerWatchSetDraft?)
+  {
+    var state = readySet()
+    state.setInput = input
+    return (state, GainerWatchSetDraft.adopting(nil, state: state))
+  }
+
+  private static func makeEntry(
+    _ state: GainerWatchState, draft: GainerWatchSetDraft?, reachable: Bool = true,
+    at time: Date = now
+  ) throws -> GainerWatchScreen {
+    try XCTUnwrap(
+      GainerWatchScreen.make(
+        state: state, phoneReachable: reachable, workoutRunning: true, heartRate: 128, now: time,
+        setDraft: draft))
+  }
+
+  private struct NoValueFields: Error {}
+
+  private static func entry(_ screen: GainerWatchScreen) throws -> GainerWatchScreen.SetEntry {
+    guard case .setEntry(_, _, let entry) = screen.main else { throw NoValueFields() }
+    return entry
+  }
+
+  func testReadySetWithInputShowsTheLastValuesInTheFields() throws {
+    let (state, draft) = Self.entryState()
+    let screen = try Self.makeEntry(state, draft: draft)
+    XCTAssertEqual(screen.title, "Bankdrücken")
+    guard case .setEntry(let dots, let position, let entry) = screen.main else {
+      return XCTFail("keine Wertfelder")
+    }
+    XCTAssertEqual(dots?.current, 2)
+    XCTAssertEqual(position, "Satz 3/4")
+    XCTAssertEqual(entry.setId, "s3")
+    XCTAssertEqual(entry.inputId, "s3:strength:kg:0")
+    XCTAssertEqual(entry.line, "zuletzt 80 × 8")
+    XCTAssertFalse(entry.lineIsHint)
+    XCTAssertEqual(entry.initialFocus, .repetitions)
+    XCTAssertEqual(
+      entry.fields,
+      [
+        .init(
+          field: .weight, label: "Kg", value: "80", accessibilityLabel: "Gewicht",
+          accessibilityValue: "80 Kilogramm", scale: .init(step: 0.5, minimum: 0, maximum: 10_000),
+          crownStart: 80),
+        .init(
+          field: .repetitions, label: "Wdh.", value: "8", accessibilityLabel: "Wiederholungen",
+          accessibilityValue: "8", scale: .init(step: 1, minimum: 1, maximum: 10_000),
+          crownStart: 8),
+      ])
+    XCTAssertEqual(
+      screen.primary,
+      GainerWatchScreen.Control(
+        action: .completeSet(setId: "s3"), title: "Satz erledigt", systemImage: "checkmark"))
+    XCTAssertNil(screen.refreshAt)
+  }
+
+  func testTurnedValuesAppearInTheFields() throws {
+    var (state, draft) = Self.entryState()
+    _ = draft?.turn(.repetitions, crown: 7, at: Self.now)
+    _ = draft?.turn(.weight, crown: 82.5, at: Self.now)
+    state.canCompleteSet = false
+    let entry = try Self.entry(try Self.makeEntry(state, draft: draft))
+    XCTAssertEqual(entry.fields.map(\.value), ["82,5", "7"])
+    XCTAssertEqual(entry.fields.map(\.accessibilityValue), ["82,5 Kilogramm", "7"])
+    XCTAssertEqual(entry.inputId, "s3:strength:kg:0", "eigene Drehungen setzen die Krone nicht neu")
+    XCTAssertEqual(entry.line, "zuletzt 80 × 8")
+  }
+
+  func testSetEntryWithoutValuesWaitsForTheCrown() throws {
+    var (state, draft) = Self.entryState(
+      Self.setInput(weightKg: nil, repetitions: nil, previousText: nil))
+    state.targetText = nil
+    state.canCompleteSet = false
+    let screen = try Self.makeEntry(state, draft: draft)
+    let entry = try Self.entry(screen)
+    XCTAssertEqual(entry.line, "Mit Krone einstellen")
+    XCTAssertEqual(entry.fields.map(\.value), ["–", "–"])
+    XCTAssertEqual(entry.fields.map(\.accessibilityValue), ["kein Wert", "kein Wert"])
+    XCTAssertEqual(entry.fields.map(\.crownStart), [0, 1])
+    XCTAssertEqual(entry.initialFocus, .weight)
+    XCTAssertEqual(screen.primary?.isEnabled, false, "ohne Pflichtwerte kein „Satz erledigt“")
+
+    _ = draft?.turn(.weight, crown: 0.5, at: Self.now)
+    _ = draft?.turn(.weight, crown: 40, at: Self.now)
+    _ = draft?.turn(.repetitions, crown: 0, at: Self.now)
+    _ = draft?.turn(.repetitions, crown: 10, at: Self.now)
+    let filled = try Self.makeEntry(state, draft: draft)
+    XCTAssertEqual(try Self.entry(filled).fields.map(\.value), ["40", "10"])
+    XCTAssertEqual(filled.primary?.isEnabled, true)
+  }
+
+  func testLimitHintReplacesTheLineForTwoSeconds() throws {
+    let (state, start) = Self.entryState(Self.setInput(repetitions: 1))
+    var draft = start
+    _ = draft?.turn(.repetitions, crown: 0, at: Self.now)
+    let screen = try Self.makeEntry(state, draft: draft)
+    let entry = try Self.entry(screen)
+    XCTAssertEqual(entry.line, "Mindestens 1 Wdh.")
+    XCTAssertTrue(entry.lineIsHint)
+    XCTAssertEqual(screen.refreshAt, Self.now.addingTimeInterval(2))
+
+    let later = try Self.makeEntry(state, draft: draft, at: Self.now.addingTimeInterval(2))
+    XCTAssertEqual(try Self.entry(later).line, "zuletzt 80 × 8")
+    XCTAssertFalse(try Self.entry(later).lineIsHint)
+    XCTAssertNil(later.refreshAt)
+  }
+
+  func testBodyweightOnlyShowsOnlyRepetitions() throws {
+    let (state, draft) = Self.entryState(
+      Self.setInput(kind: "bodyweightOnly", weightKg: nil, repetitions: 12, previousText: "12 Wdh."))
+    let entry = try Self.entry(try Self.makeEntry(state, draft: draft))
+    XCTAssertEqual(entry.fields.map(\.field), [.repetitions])
+    XCTAssertEqual(entry.line, "zuletzt 12 Wdh.")
+  }
+
+  func testLoadedAssistedAndPoundsUseTheIPhoneLabels() throws {
+    let (loadedState, loaded) = Self.entryState(Self.setInput(kind: "bodyweightLoaded", weightKg: nil))
+    let loadedField = try XCTUnwrap(try Self.entry(try Self.makeEntry(loadedState, draft: loaded)).fields.first)
+    XCTAssertEqual(loadedField.label, "+Kg")
+    XCTAssertEqual(loadedField.value, "–")
+    XCTAssertEqual(loadedField.accessibilityLabel, "Zusatzgewicht")
+
+    let (assistedState, assisted) = Self.entryState(
+      Self.setInput(kind: "assisted", unit: "lbs", weightKg: 20))
+    let assistedEntry = try Self.entry(try Self.makeEntry(assistedState, draft: assisted))
+    let assistedField = try XCTUnwrap(assistedEntry.fields.first)
+    XCTAssertEqual(assistedField.label, "Unterst. Lbs")
+    XCTAssertEqual(assistedField.value, "44,09")
+    XCTAssertEqual(assistedField.accessibilityLabel, "Unterstützung")
+    XCTAssertEqual(assistedField.accessibilityValue, "44,09 Pfund")
+    XCTAssertEqual(assistedField.scale, .init(step: 1, minimum: 0, maximum: 22_046))
+    XCTAssertEqual(assistedEntry.inputId, "s3:assisted:lbs:0")
+  }
+
+  func testUnreachablePhoneKeepsTheFieldsButNotCompleteSet() throws {
+    let (state, draft) = Self.entryState()
+    let screen = try Self.makeEntry(state, draft: draft, reachable: false)
+    XCTAssertEqual(screen.title, "iPhone nicht erreichbar")
+    XCTAssertTrue(screen.isStatus)
+    XCTAssertEqual(try Self.entry(screen).fields.map(\.value), ["80", "8"])
+    XCTAssertEqual(screen.primary?.title, "Satz erledigt")
+    XCTAssertEqual(screen.primary?.isEnabled, false)
+  }
+
+  func testWarmupSetEntryShowsWarmup() throws {
+    var (state, draft) = Self.entryState()
+    state.isWarmup = true
+    draft = GainerWatchSetDraft.adopting(draft, state: state)
+    guard case .setEntry(_, let position, _) = try Self.makeEntry(state, draft: draft).main else {
+      return XCTFail("keine Wertfelder")
+    }
+    XCTAssertEqual(position, "Aufwärmen")
+  }
+
+  func testRestAndNextExerciseShowNoValueFields() throws {
+    let (base, draft) = Self.entryState()
+    var state = base
+    state.restEndsAtMs = Self.ms(Self.now.addingTimeInterval(75))
+    state.nextIsNewExercise = true
+    let screen = try Self.makeEntry(state, draft: draft)
+    XCTAssertEqual(screen.title, "Pause")
+    guard case .rest = screen.main else { return XCTFail("keine Pause") }
+  }
+
+  func testWithoutSetInputOrMatchingDraftTheTargetStays() throws {
+    // Älteres iPhone ohne Werte-Eingabe: „Ziel …“ wie bisher, auch mit altem Entwurf der Uhr.
+    let (withInput, draft) = Self.entryState()
+    var old = withInput
+    old.setInput = nil
+    let screen = try Self.makeEntry(old, draft: draft)
+    guard case .set(_, _, let caption, let value, _) = screen.main else {
+      return XCTFail("kein Ziel")
+    }
+    XCTAssertEqual(caption, "Ziel")
+    XCTAssertEqual(value, "80 kg × 8")
+    XCTAssertEqual(screen.primary?.isEnabled, true)
+
+    // Ein Entwurf eines anderen Satzes zeigt keine fremden Werte.
+    var next = withInput
+    next.setId = "s4"
+    guard case .set = try Self.makeEntry(next, draft: draft).main else {
+      return XCTFail("fremder Entwurf gezeigt")
+    }
+    // Unbekannte Übungsart: kein Entwurf, „Satz bereit“ ohne Krone.
+    let (unknown, none) = Self.entryState(Self.setInput(kind: "timed"))
+    XCTAssertNil(none)
+    guard case .set = try Self.makeEntry(unknown, draft: none).main else {
+      return XCTFail("Krone ohne bekannte Übungsart")
+    }
+  }
+
   // MARK: - Vertrag
 
   func testNewStateFieldsRoundTrip() throws {
@@ -527,5 +732,55 @@ final class WatchScreenTests: XCTestCase {
     var nextSet = Self.readySet()
     nextSet.setId = "s4"
     XCTAssertFalse(nextSet.matchesIgnoringWatchValues(Self.readySet()))
+  }
+
+  func testSetInputRoundTripsAndOlderPhonesSendNone() throws {
+    var state = Self.readySet()
+    state.setInput = GainerWatchSetInput(
+      exerciseKind: "assisted", weightUnit: "lbs", weightKg: 20, repetitions: 8,
+      previousText: "20 kg × 8", valuesChangedAtMs: Self.ms(Self.now))
+    let data = try XCTUnwrap(GainerWatchWire.encodeData(state))
+    XCTAssertEqual(GainerWatchWire.decodeData(GainerWatchState.self, from: data), state)
+
+    let withoutInput = try XCTUnwrap(GainerWatchWire.encodeData(Self.readySet()))
+    XCTAssertNil(GainerWatchWire.decodeData(GainerWatchState.self, from: withoutInput)?.setInput)
+  }
+
+  func testCompleteSetCarriesTheValuesOnlyForCompleteSet() throws {
+    let values = GainerWatchSetValues(weightKg: 82.5, repetitions: 7, editedAtMs: Self.ms(Self.now))
+    let complete = GainerWatchMessage.command(
+      .completeSet, sessionId: "w1", setId: "s3", values: values)
+    let payload = try XCTUnwrap(GainerWatchWire.encode(complete))
+    let decoded = try XCTUnwrap(GainerWatchWire.decode(GainerWatchMessage.self, from: payload))
+    XCTAssertEqual(decoded.command, .completeSet)
+    XCTAssertEqual(decoded.setId, "s3")
+    XCTAssertEqual(decoded.weightKg, 82.5)
+    XCTAssertEqual(decoded.repetitions, 7)
+    XCTAssertEqual(decoded.editedAtMs, Self.ms(Self.now))
+
+    let end = GainerWatchMessage.command(.endRest, sessionId: "w1", values: values)
+    XCTAssertNil(end.weightKg)
+    XCTAssertNil(end.repetitions)
+    XCTAssertNil(end.editedAtMs)
+
+    let withoutValues = GainerWatchMessage.command(.completeSet, sessionId: "w1", setId: "s3")
+    XCTAssertNil(withoutValues.repetitions)
+  }
+
+  func testOldPhoneIgnoresTheValuesOfCompleteSet() throws {
+    /// Felder eines Befehls, die ein iPhone vor #832 kennt.
+    struct OldMessage: Decodable {
+      let schemaVersion: Int
+      let command: GainerWatchCommandType?
+      let sessionId: String?
+      let setId: String?
+    }
+    let message = GainerWatchMessage.command(
+      .completeSet, sessionId: "w1", setId: "s3",
+      values: GainerWatchSetValues(weightKg: 80, repetitions: 7, editedAtMs: nil))
+    let data = try JSONEncoder().encode(message)
+    let old = try JSONDecoder().decode(OldMessage.self, from: data)
+    XCTAssertEqual(old.command, .completeSet)
+    XCTAssertEqual(old.setId, "s3")
   }
 }
