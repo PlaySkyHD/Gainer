@@ -512,4 +512,20 @@ final class WatchScreenTests: XCTestCase {
     XCTAssertTrue(Self.readySet().acceptsRestCommands)
     XCTAssertFalse(Self.cardio().acceptsRestCommands)
   }
+
+  func testNewWatchValuesAloneDoNotAnswerACommand() {
+    let state = Self.cardio()
+    var values = state
+    values.activeEnergyKcal = 230
+    values.distanceMeters = 3_600
+    XCTAssertTrue(values.matchesIgnoringWatchValues(state))
+
+    var paused = values
+    paused.pausedAtMs = Self.ms(Self.now)
+    XCTAssertFalse(paused.matchesIgnoringWatchValues(state))
+
+    var nextSet = Self.readySet()
+    nextSet.setId = "s4"
+    XCTAssertFalse(nextSet.matchesIgnoringWatchValues(Self.readySet()))
+  }
 }

@@ -147,7 +147,7 @@ final class WatchPhoneLink: ObservableObject {
   fileprivate func apply(_ next: GainerWatchState) {
     guard next.isValid else { return }
     let wasActive = state.kind != .idle
-    if next != state { pendingCommand = nil }
+    if !next.matchesIgnoringWatchValues(state) { pendingCommand = nil }
     state = next
     WatchWorkoutManager.shared.phoneStateChanged(next)
     // Die Einheit auf dem iPhone ist vorbei: Sitzung beenden und Workout verwerfen.

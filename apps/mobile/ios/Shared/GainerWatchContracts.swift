@@ -119,6 +119,15 @@ struct GainerWatchState: Codable, Equatable {
 
   /// Das iPhone versteht „±15 s“ und „Pause beenden“ (ab #821); ein älteres verwirft sie.
   var acceptsRestCommands: Bool { kind == .strength && hasSets != nil }
+
+  /// Gleicher Stand bis auf die gedrosselten Uhrwerte (#821). Ein neuer Energie- oder
+  /// Distanzwert ist keine Antwort auf einen Befehl und gibt dessen Knopf nicht frei.
+  func matchesIgnoringWatchValues(_ other: GainerWatchState) -> Bool {
+    var aligned = other
+    aligned.activeEnergyKcal = activeEnergyKcal
+    aligned.distanceMeters = distanceMeters
+    return aligned == self
+  }
 }
 
 enum GainerWatchCommandType: String, Codable {
