@@ -1,9 +1,12 @@
 import 'package:flutter/services.dart';
 
 import '../../../domain/models/cardio/cardio_draft.dart';
+import '../../../domain/models/cardio/gps_track.dart';
 import '../../../domain/models/training/watch_metrics.dart';
 import '../native/rest_timer_alert_port.dart';
 import 'generated/mobile_platform_api.dart';
+import 'gps_track_platform.dart';
+import 'pigeon_gps_track_platform.dart';
 import 'platform_ports.dart';
 
 /// Routes user-initiated Apple system features through the typed Pigeon API.
@@ -24,6 +27,9 @@ class PigeonNativeFeaturesPlatform
     : _api = api ?? MobilePlatformApi();
 
   final MobilePlatformApi _api;
+
+  /// GPS-Aufzeichnung für Cardio draußen (#823) über dieselbe Pigeon-API.
+  late final GpsTrackPlatform gpsTrack = PigeonGpsTrackPlatform(api: _api);
 
   Future<PlatformRoute?> readPendingRoute() => _api.readPendingRoute();
 
@@ -542,8 +548,14 @@ class PigeonNativeFeaturesPlatform
 
   @override
   Future<WorkoutExportReceipt> exportCardioSession(
-    CardioHealthExport export,
-  ) async {
+    CardioHealthExport export, {
+    GpsTrack? route,
+  }) async {
+    final points = route == null || route.isEmpty ? null : route.points;
+    // Höhen nur, wenn wenigstens ein Punkt eine hat (sonst null wie im Pigeon).
+    final altitudes = route != null && route.hasAltitude
+        ? [for (final point in route.points) point.altitudeDm]
+        : null;
     final receipt = await _api.exportCardioSession(
       PlatformCardioExport(
         accountId: export.accountId,
@@ -571,6 +583,10 @@ class PigeonNativeFeaturesPlatform
                   pause.endOffsetSeconds,
                 ],
               ],
+        trackOffsetsMs: points?.map((point) => point.offsetMs).toList(),
+        trackLatitudesE6: points?.map((point) => point.latitudeE6).toList(),
+        trackLongitudesE6: points?.map((point) => point.longitudeE6).toList(),
+        trackAltitudesDm: altitudes,
       ),
     );
     return WorkoutExportReceipt(
@@ -581,6 +597,7 @@ class PigeonNativeFeaturesPlatform
       },
       syncIdentifier: receipt.syncIdentifier,
       syncVersion: receipt.syncVersion,
+      routeSaved: points == null ? null : receipt.routeSaved,
     );
   }
 }

@@ -39,6 +39,8 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                 item.Notes,
                 item.Source,
                 item.SourceName,
+                item.TrackRecorded,
+                item.ElevationGainM,
             })
             .ToListAsync(cancellationToken);
         return sessions
@@ -60,7 +62,9 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                     item.Source,
                     item.SourceName,
                     item.Pauses?.ToArray() ?? [],
-                    item.EnergyMethod);
+                    item.EnergyMethod,
+                    item.TrackRecorded,
+                    item.ElevationGainM);
             })
             .ToList();
     }
@@ -70,5 +74,17 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
         CardioSession? session = await context.CardioSessions.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == sessionId, cancellationToken);
         return session is null ? null : TrainingSnapshots.Cardio(session);
+    }
+
+    public async Task<IReadOnlyList<CardioBestEffortValues>> EarlierBestEffortsAsync(
+        string activityType,
+        DateTime startedBeforeUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var lists = await context.CardioSessions.AsNoTracking()
+            .Where(item => item.ActivityType == activityType && item.StartedAtUtc < startedBeforeUtc && item.BestEfforts != null)
+            .Select(item => item.BestEfforts)
+            .ToListAsync(cancellationToken);
+        return lists.SelectMany(efforts => efforts ?? []).ToList();
     }
 }

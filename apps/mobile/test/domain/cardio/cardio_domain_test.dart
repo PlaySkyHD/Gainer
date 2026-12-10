@@ -44,36 +44,48 @@ void main() {
       expect(CardioActivityType.indoorCycling.label, 'Rad-Ergometer');
     });
 
-    test('every activity type has its wire name, power and indoor flag', () {
-      expect(
-        {
-          for (final type in CardioActivityType.values)
-            type.wireName: (type.label, type.hasPower, type.isIndoor),
-        },
-        {
-          'IndoorCycling': ('Rad-Ergometer', true, true),
-          'Running': ('Laufen', false, false),
-          'Walking': ('Gehen', false, false),
-          'Rowing': ('Rudergerät', true, true),
-          'Elliptical': ('Crosstrainer', false, true),
-          'SkiErgometer': ('Ski-Ergometer', true, true),
-          'StairStepper': ('Stepper', false, true),
-        },
-      );
-      for (final type in CardioActivityType.values) {
-        expect(CardioActivityType.fromWireName(type.wireName), type);
-        final json = session([120]).toJson()..['activityType'] = type.wireName;
+    test(
+      'every activity type has its wire name, power, indoor and GPS flag',
+      () {
         expect(
-          CardioSession.fromJson(json.cast<String, dynamic>()).activityType,
-          type,
+          {
+            for (final type in CardioActivityType.values)
+              type.wireName: (
+                type.label,
+                type.hasPower,
+                type.isIndoor,
+                type.supportsGps,
+                type.isCycling,
+              ),
+          },
+          {
+            'IndoorCycling': ('Rad-Ergometer', true, true, false, false),
+            'Running': ('Laufen', false, false, true, false),
+            'Walking': ('Gehen', false, false, true, false),
+            'Hiking': ('Wandern', false, false, true, false),
+            'OutdoorCycling': ('Rad draußen', false, false, true, true),
+            'Rowing': ('Rudergerät', true, true, false, false),
+            'Elliptical': ('Crosstrainer', false, true, false, false),
+            'SkiErgometer': ('Ski-Ergometer', true, true, false, false),
+            'StairStepper': ('Stepper', false, true, false, false),
+          },
         );
-      }
-      expect(
-        () => CardioActivityType.fromWireName('Swimming'),
-        throwsFormatException,
-      );
-      expect(CardioActivityType.tryFromWireName('Swimming'), isNull);
-    });
+        for (final type in CardioActivityType.values) {
+          expect(CardioActivityType.fromWireName(type.wireName), type);
+          final json = session([120]).toJson()
+            ..['activityType'] = type.wireName;
+          expect(
+            CardioSession.fromJson(json.cast<String, dynamic>()).activityType,
+            type,
+          );
+        }
+        expect(
+          () => CardioActivityType.fromWireName('Swimming'),
+          throwsFormatException,
+        );
+        expect(CardioActivityType.tryFromWireName('Swimming'), isNull);
+      },
+    );
   });
 
   group('CardioAnalysis', () {

@@ -262,6 +262,12 @@ jobs:
           grep -q 'Messenger, in denen der Link geteilt wird' /tmp/privacy.html
           if grep -q 'ist geplant' /tmp/privacy.html; then exit 1; fi
           grep -q '7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.' /tmp/privacy.html
+          # Outdoor-Cardio mit GPS (#823): Standortabschnitt nach Apple Watch, Strecken mit Rechtsgrundlage, Apple Karten.
+          grep -q '<li>Strecken von Outdoor-Einheiten: Standortpunkte mit Zeit' /tmp/privacy.html
+          grep -q '<li>Strecken von Outdoor-Einheiten: Art. 6 Abs. 1 lit. b DSGVO' /tmp/privacy.html
+          grep -q '<li>Apple (Karten): Zum Anzeigen der Karte' /tmp/privacy.html
+          grep -q 'mit Strecke, wenn die Einheit eine hat' /tmp/privacy.html
+          awk '/<h2>Apple Watch<\/h2>/{w=NR} /<h2>Standort<\/h2>/{s=NR} END{exit !(w && s > w)}' /tmp/privacy.html
           grep -q 'KI-Zustimmung: Fassung des Hinweises' /tmp/privacy.html
           grep -q 'kann er auch aus Apple Health übernommene Werte abrufen' /tmp/privacy.html
           grep -q 'Apple-Health-Daten nicht automatisch an' /tmp/privacy.html

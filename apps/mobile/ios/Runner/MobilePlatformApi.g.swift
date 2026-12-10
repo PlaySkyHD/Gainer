@@ -462,6 +462,10 @@ struct PlatformWorkoutExportResult: Hashable, CustomStringConvertible {
   var status: String
   var syncIdentifier: String
   var syncVersion: Int64
+  /// Nur bei einem Export mit Strecke: true, wenn Apple Health die Route
+  /// gespeichert hat; false ohne Route-Freigabe (Workout ohne Route). Null
+  /// ohne Strecke.
+  var routeSaved: Bool? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -469,11 +473,13 @@ struct PlatformWorkoutExportResult: Hashable, CustomStringConvertible {
     let status = pigeonVar_list[0] as! String
     let syncIdentifier = pigeonVar_list[1] as! String
     let syncVersion = pigeonVar_list[2] as! Int64
+    let routeSaved: Bool? = nilOrValue(pigeonVar_list[3])
 
     return PlatformWorkoutExportResult(
       status: status,
       syncIdentifier: syncIdentifier,
-      syncVersion: syncVersion
+      syncVersion: syncVersion,
+      routeSaved: routeSaved
     )
   }
   func toList() -> [Any?] {
@@ -481,13 +487,14 @@ struct PlatformWorkoutExportResult: Hashable, CustomStringConvertible {
       status,
       syncIdentifier,
       syncVersion,
+      routeSaved,
     ]
   }
   static func == (lhs: PlatformWorkoutExportResult, rhs: PlatformWorkoutExportResult) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.status, rhs.status) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncIdentifier, rhs.syncIdentifier) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.status, rhs.status) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncIdentifier, rhs.syncIdentifier) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.routeSaved, rhs.routeSaved)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -495,10 +502,11 @@ struct PlatformWorkoutExportResult: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: status, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: syncIdentifier, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: syncVersion, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: routeSaved, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformWorkoutExportResult(status: \(String(describing: status)), syncIdentifier: \(String(describing: syncIdentifier)), syncVersion: \(String(describing: syncVersion)))"
+    return "PlatformWorkoutExportResult(status: \(String(describing: status)), syncIdentifier: \(String(describing: syncIdentifier)), syncVersion: \(String(describing: syncVersion)), routeSaved: \(String(describing: routeSaved)))"
   }
 }
 
@@ -1132,6 +1140,15 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
   /// Start; null oder leer ohne Pause. Der Export schreibt je Pause ein Pause-
   /// und ein Fortsetzen-Ereignis.
   var pauses: [Int64]? = nil
+  /// Strecke (#823): Millisekunden ab Start, je Punkt; null ohne Strecke. Mit
+  /// Strecke exportiert Swift ein Outdoor-Workout und hängt die Route über
+  /// `HKWorkoutRouteBuilder` an.
+  var trackOffsetsMs: [Int64]? = nil
+  /// Breite und Länge in Grad · 10⁶, gleich lang wie [trackOffsetsMs].
+  var trackLatitudesE6: [Int64]? = nil
+  var trackLongitudesE6: [Int64]? = nil
+  /// Höhe in Dezimetern je Punkt, null für fehlende Höhe; null ohne jede Höhe.
+  var trackAltitudesDm: [Int64?]? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1148,6 +1165,10 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
     let energyKcal: Double? = nilOrValue(pigeonVar_list[9])
     let energyMethod: String? = nilOrValue(pigeonVar_list[10])
     let pauses: [Int64]? = nilOrValue(pigeonVar_list[11])
+    let trackOffsetsMs: [Int64]? = nilOrValue(pigeonVar_list[12])
+    let trackLatitudesE6: [Int64]? = nilOrValue(pigeonVar_list[13])
+    let trackLongitudesE6: [Int64]? = nilOrValue(pigeonVar_list[14])
+    let trackAltitudesDm: [Int64?]? = nilOrValue(pigeonVar_list[15])
 
     return PlatformCardioExport(
       accountId: accountId,
@@ -1161,7 +1182,11 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
       distanceKm: distanceKm,
       energyKcal: energyKcal,
       energyMethod: energyMethod,
-      pauses: pauses
+      pauses: pauses,
+      trackOffsetsMs: trackOffsetsMs,
+      trackLatitudesE6: trackLatitudesE6,
+      trackLongitudesE6: trackLongitudesE6,
+      trackAltitudesDm: trackAltitudesDm
     )
   }
   func toList() -> [Any?] {
@@ -1178,13 +1203,17 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
       energyKcal,
       energyMethod,
       pauses,
+      trackOffsetsMs,
+      trackLatitudesE6,
+      trackLongitudesE6,
+      trackAltitudesDm,
     ]
   }
   static func == (lhs: PlatformCardioExport, rhs: PlatformCardioExport) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.activityType, rhs.activityType) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.endedAtUtcEpochMilliseconds, rhs.endedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceKm, rhs.distanceKm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyKcal, rhs.energyKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyMethod, rhs.energyMethod) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pauses, rhs.pauses)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.accountId, rhs.accountId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.syncVersion, rhs.syncVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.activityType, rhs.activityType) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.endedAtUtcEpochMilliseconds, rhs.endedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sampleIntervalSeconds, rhs.sampleIntervalSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.heartRateBpm, rhs.heartRateBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceKm, rhs.distanceKm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyKcal, rhs.energyKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyMethod, rhs.energyMethod) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pauses, rhs.pauses) && MobilePlatformApiPigeonInternal.deepEquals(lhs.trackOffsetsMs, rhs.trackOffsetsMs) && MobilePlatformApiPigeonInternal.deepEquals(lhs.trackLatitudesE6, rhs.trackLatitudesE6) && MobilePlatformApiPigeonInternal.deepEquals(lhs.trackLongitudesE6, rhs.trackLongitudesE6) && MobilePlatformApiPigeonInternal.deepEquals(lhs.trackAltitudesDm, rhs.trackAltitudesDm)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1201,10 +1230,124 @@ struct PlatformCardioExport: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: energyKcal, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: energyMethod, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: pauses, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: trackOffsetsMs, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: trackLatitudesE6, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: trackLongitudesE6, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: trackAltitudesDm, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformCardioExport(accountId: \(String(describing: accountId)), sessionId: \(String(describing: sessionId)), syncVersion: \(String(describing: syncVersion)), activityType: \(String(describing: activityType)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), endedAtUtcEpochMilliseconds: \(String(describing: endedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)), distanceKm: \(String(describing: distanceKm)), energyKcal: \(String(describing: energyKcal)), energyMethod: \(String(describing: energyMethod)), pauses: \(String(describing: pauses)))"
+    return "PlatformCardioExport(accountId: \(String(describing: accountId)), sessionId: \(String(describing: sessionId)), syncVersion: \(String(describing: syncVersion)), activityType: \(String(describing: activityType)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), endedAtUtcEpochMilliseconds: \(String(describing: endedAtUtcEpochMilliseconds)), sampleIntervalSeconds: \(String(describing: sampleIntervalSeconds)), heartRateBpm: \(String(describing: heartRateBpm)), distanceKm: \(String(describing: distanceKm)), energyKcal: \(String(describing: energyKcal)), energyMethod: \(String(describing: energyMethod)), pauses: \(String(describing: pauses)), trackOffsetsMs: \(String(describing: trackOffsetsMs)), trackLatitudesE6: \(String(describing: trackLatitudesE6)), trackLongitudesE6: \(String(describing: trackLongitudesE6)), trackAltitudesDm: \(String(describing: trackAltitudesDm)))"
+  }
+}
+
+/// Stand der GPS-Aufzeichnung einer Outdoor-Einheit (#823) samt neuen Punkten.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformGpsTrackStatus: Hashable, CustomStringConvertible {
+  /// Einheit, die gerade aufzeichnet; null ohne Aufzeichnung.
+  var sessionId: String? = nil
+  /// One of `notDetermined`, `denied`, `restricted`, `whenInUse`, `always`.
+  var authorization: String
+  /// „Genauer Standort“ ist an (`accuracyAuthorization == .fullAccuracy`).
+  var preciseLocation: Bool
+  /// In der Pause speichert der Recorder keine Punkte.
+  var paused: Bool
+  /// Genauigkeit des letzten Orts (auch eines verworfenen); null ohne Ort.
+  var horizontalAccuracyMeters: Double? = nil
+  /// Geschwindigkeit des letzten Orts in m/s; null, wenn iOS keine gültige
+  /// liefert.
+  var speedMetersPerSecond: Double? = nil
+  /// Zeit des letzten Orts.
+  var latestAtUtcEpochMilliseconds: Int64? = nil
+  /// Gespeicherte Punkte insgesamt.
+  var pointCount: Int64
+  /// Index des ersten gelieferten Punkts (die Anfrage ab `fromIndex`).
+  var fromIndex: Int64
+  /// Millisekunden ab Start der Einheit (Wanduhr), streng steigend.
+  var offsetsMs: [Int64]
+  /// Grad · 10⁶, gerundet.
+  var latitudesE6: [Int64]
+  var longitudesE6: [Int64]
+  /// Meter · 10, gerundet; null bei Höhe ohne ausreichende Genauigkeit.
+  var altitudesDm: [Int64?]
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformGpsTrackStatus? {
+    let sessionId: String? = nilOrValue(pigeonVar_list[0])
+    let authorization = pigeonVar_list[1] as! String
+    let preciseLocation = pigeonVar_list[2] as! Bool
+    let paused = pigeonVar_list[3] as! Bool
+    let horizontalAccuracyMeters: Double? = nilOrValue(pigeonVar_list[4])
+    let speedMetersPerSecond: Double? = nilOrValue(pigeonVar_list[5])
+    let latestAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[6])
+    let pointCount = pigeonVar_list[7] as! Int64
+    let fromIndex = pigeonVar_list[8] as! Int64
+    let offsetsMs = pigeonVar_list[9] as! [Int64]
+    let latitudesE6 = pigeonVar_list[10] as! [Int64]
+    let longitudesE6 = pigeonVar_list[11] as! [Int64]
+    let altitudesDm = pigeonVar_list[12] as! [Int64?]
+
+    return PlatformGpsTrackStatus(
+      sessionId: sessionId,
+      authorization: authorization,
+      preciseLocation: preciseLocation,
+      paused: paused,
+      horizontalAccuracyMeters: horizontalAccuracyMeters,
+      speedMetersPerSecond: speedMetersPerSecond,
+      latestAtUtcEpochMilliseconds: latestAtUtcEpochMilliseconds,
+      pointCount: pointCount,
+      fromIndex: fromIndex,
+      offsetsMs: offsetsMs,
+      latitudesE6: latitudesE6,
+      longitudesE6: longitudesE6,
+      altitudesDm: altitudesDm
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      sessionId,
+      authorization,
+      preciseLocation,
+      paused,
+      horizontalAccuracyMeters,
+      speedMetersPerSecond,
+      latestAtUtcEpochMilliseconds,
+      pointCount,
+      fromIndex,
+      offsetsMs,
+      latitudesE6,
+      longitudesE6,
+      altitudesDm,
+    ]
+  }
+  static func == (lhs: PlatformGpsTrackStatus, rhs: PlatformGpsTrackStatus) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.authorization, rhs.authorization) && MobilePlatformApiPigeonInternal.deepEquals(lhs.preciseLocation, rhs.preciseLocation) && MobilePlatformApiPigeonInternal.deepEquals(lhs.paused, rhs.paused) && MobilePlatformApiPigeonInternal.deepEquals(lhs.horizontalAccuracyMeters, rhs.horizontalAccuracyMeters) && MobilePlatformApiPigeonInternal.deepEquals(lhs.speedMetersPerSecond, rhs.speedMetersPerSecond) && MobilePlatformApiPigeonInternal.deepEquals(lhs.latestAtUtcEpochMilliseconds, rhs.latestAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pointCount, rhs.pointCount) && MobilePlatformApiPigeonInternal.deepEquals(lhs.fromIndex, rhs.fromIndex) && MobilePlatformApiPigeonInternal.deepEquals(lhs.offsetsMs, rhs.offsetsMs) && MobilePlatformApiPigeonInternal.deepEquals(lhs.latitudesE6, rhs.latitudesE6) && MobilePlatformApiPigeonInternal.deepEquals(lhs.longitudesE6, rhs.longitudesE6) && MobilePlatformApiPigeonInternal.deepEquals(lhs.altitudesDm, rhs.altitudesDm)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformGpsTrackStatus")
+    MobilePlatformApiPigeonInternal.deepHash(value: sessionId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: authorization, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: preciseLocation, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: paused, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: horizontalAccuracyMeters, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: speedMetersPerSecond, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: latestAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: pointCount, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: fromIndex, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: offsetsMs, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: latitudesE6, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: longitudesE6, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: altitudesDm, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformGpsTrackStatus(sessionId: \(String(describing: sessionId)), authorization: \(String(describing: authorization)), preciseLocation: \(String(describing: preciseLocation)), paused: \(String(describing: paused)), horizontalAccuracyMeters: \(String(describing: horizontalAccuracyMeters)), speedMetersPerSecond: \(String(describing: speedMetersPerSecond)), latestAtUtcEpochMilliseconds: \(String(describing: latestAtUtcEpochMilliseconds)), pointCount: \(String(describing: pointCount)), fromIndex: \(String(describing: fromIndex)), offsetsMs: \(String(describing: offsetsMs)), latitudesE6: \(String(describing: latitudesE6)), longitudesE6: \(String(describing: longitudesE6)), altitudesDm: \(String(describing: altitudesDm)))"
   }
 }
 
@@ -1948,24 +2091,26 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
     case 147:
       return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 148:
-      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
+      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
     case 149:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
     case 150:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 151:
-      return PlatformDictationState.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
     case 152:
-      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
+      return PlatformDictationState.fromList(self.readValue() as! [Any?])
     case 153:
-      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
+      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
     case 154:
-      return PlatformWatchState.fromList(self.readValue() as! [Any?])
+      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
     case 155:
-      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
+      return PlatformWatchState.fromList(self.readValue() as! [Any?])
     case 156:
-      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
     case 157:
+      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+    case 158:
       return PlatformHeartRateVariability.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -2032,35 +2177,38 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformCardioExport {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCompletedWorkoutExport {
+    } else if let value = value as? PlatformGpsTrackStatus {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformCompletedWorkoutExport {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchAvailability {
+    } else if let value = value as? PlatformDictationState {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchZone {
+    } else if let value = value as? PlatformWatchAvailability {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchState {
+    } else if let value = value as? PlatformWatchZone {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchSetInput {
+    } else if let value = value as? PlatformWatchState {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchCommand {
+    } else if let value = value as? PlatformWatchSetInput {
       super.writeByte(156)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateVariability {
+    } else if let value = value as? PlatformWatchCommand {
       super.writeByte(157)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformHeartRateVariability {
+      super.writeByte(158)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2213,6 +2361,32 @@ protocol MobilePlatformApi {
   func updateWatchState(state: PlatformWatchState) async throws
   /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
   func takeWatchCommands() async throws -> [PlatformWatchCommand]
+  /// Fragt die Standortfreigabe „Beim Verwenden“ an (Dialog nur, solange iOS
+  /// noch nicht gefragt hat) und liefert danach den Stand wie
+  /// [locationAuthorization].
+  func requestLocationPermission() async throws -> String
+  /// Stand der Standortfreigabe ohne Dialog: `notDetermined`, `denied`,
+  /// `restricted`, `reducedAccuracy` (freigegeben ohne „Genauer Standort“),
+  /// `whenInUse` oder `always`.
+  func locationAuthorization() async throws -> String
+  /// Startet die GPS-Aufzeichnung der Einheit; [activityType] ist der
+  /// Wire-Name der Sportart. Gibt es schon einen Puffer derselben Einheit (Neustart
+  /// der App), zeichnet der Recorder mit dessen Punkten weiter. [paused]
+  /// startet in der Pause.
+  func startGpsTrack(sessionId: String, activityType: String, startedAtUtcEpochMilliseconds: Int64, paused: Bool) async throws
+  /// Ab jetzt keine Punkte, bis [resumeGpsTrack].
+  func pauseGpsTrack(sessionId: String) async throws
+  func resumeGpsTrack(sessionId: String) async throws
+  /// Beendet die Standortaktualisierung; der Puffer bleibt erhalten.
+  func stopGpsTrack(sessionId: String) async throws
+  /// Löscht den Puffer der Einheit.
+  func discardGpsTrack(sessionId: String) async throws
+  /// Stand der Aufzeichnung und die Punkte ab [fromIndex]. Für eine fremde
+  /// [sessionId] liefert der Recorder die Punkte ihres Puffers, falls vorhanden.
+  func readGpsTrack(sessionId: String, fromIndex: Int64) async throws -> PlatformGpsTrackStatus
+  /// Spricht [text] wie die Cardio-Sprachansagen (andere Audiowiedergabe wird
+  /// leiser), z. B. die Kilometeransage.
+  func speakCardioAnnouncement(text: String) async throws
   /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
   func readLatestHeartRateVariability(sinceUtcEpochMilliseconds: Int64) async throws -> PlatformHeartRateVariability?
 }
@@ -3390,6 +3564,176 @@ class MobilePlatformApiSetup {
       }
     } else {
       takeWatchCommandsChannel.setMessageHandler(nil)
+    }
+    /// Fragt die Standortfreigabe „Beim Verwenden“ an (Dialog nur, solange iOS
+    /// noch nicht gefragt hat) und liefert danach den Stand wie
+    /// [locationAuthorization].
+    let requestLocationPermissionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.requestLocationPermission\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      requestLocationPermissionChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.requestLocationPermission()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      requestLocationPermissionChannel.setMessageHandler(nil)
+    }
+    /// Stand der Standortfreigabe ohne Dialog: `notDetermined`, `denied`,
+    /// `restricted`, `reducedAccuracy` (freigegeben ohne „Genauer Standort“),
+    /// `whenInUse` oder `always`.
+    let locationAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.locationAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      locationAuthorizationChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.locationAuthorization()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      locationAuthorizationChannel.setMessageHandler(nil)
+    }
+    /// Startet die GPS-Aufzeichnung der Einheit; [activityType] ist der
+    /// Wire-Name der Sportart. Gibt es schon einen Puffer derselben Einheit (Neustart
+    /// der App), zeichnet der Recorder mit dessen Punkten weiter. [paused]
+    /// startet in der Pause.
+    let startGpsTrackChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.startGpsTrack\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      startGpsTrackChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sessionIdArg = args[0] as! String
+        let activityTypeArg = args[1] as! String
+        let startedAtUtcEpochMillisecondsArg = args[2] as! Int64
+        let pausedArg = args[3] as! Bool
+        Task { @MainActor in
+          do {
+            try await api.startGpsTrack(sessionId: sessionIdArg, activityType: activityTypeArg, startedAtUtcEpochMilliseconds: startedAtUtcEpochMillisecondsArg, paused: pausedArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      startGpsTrackChannel.setMessageHandler(nil)
+    }
+    /// Ab jetzt keine Punkte, bis [resumeGpsTrack].
+    let pauseGpsTrackChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.pauseGpsTrack\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      pauseGpsTrackChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sessionIdArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.pauseGpsTrack(sessionId: sessionIdArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      pauseGpsTrackChannel.setMessageHandler(nil)
+    }
+    let resumeGpsTrackChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.resumeGpsTrack\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      resumeGpsTrackChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sessionIdArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.resumeGpsTrack(sessionId: sessionIdArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      resumeGpsTrackChannel.setMessageHandler(nil)
+    }
+    /// Beendet die Standortaktualisierung; der Puffer bleibt erhalten.
+    let stopGpsTrackChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.stopGpsTrack\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      stopGpsTrackChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sessionIdArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.stopGpsTrack(sessionId: sessionIdArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      stopGpsTrackChannel.setMessageHandler(nil)
+    }
+    /// Löscht den Puffer der Einheit.
+    let discardGpsTrackChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.discardGpsTrack\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      discardGpsTrackChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sessionIdArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.discardGpsTrack(sessionId: sessionIdArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      discardGpsTrackChannel.setMessageHandler(nil)
+    }
+    /// Stand der Aufzeichnung und die Punkte ab [fromIndex]. Für eine fremde
+    /// [sessionId] liefert der Recorder die Punkte ihres Puffers, falls vorhanden.
+    let readGpsTrackChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readGpsTrack\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      readGpsTrackChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sessionIdArg = args[0] as! String
+        let fromIndexArg = args[1] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.readGpsTrack(sessionId: sessionIdArg, fromIndex: fromIndexArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      readGpsTrackChannel.setMessageHandler(nil)
+    }
+    /// Spricht [text] wie die Cardio-Sprachansagen (andere Audiowiedergabe wird
+    /// leiser), z. B. die Kilometeransage.
+    let speakCardioAnnouncementChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.speakCardioAnnouncement\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      speakCardioAnnouncementChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let textArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.speakCardioAnnouncement(text: textArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      speakCardioAnnouncementChannel.setMessageHandler(nil)
     }
     /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
     let readLatestHeartRateVariabilityChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readLatestHeartRateVariability\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)

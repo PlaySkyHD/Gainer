@@ -17,6 +17,8 @@ IconData cardioActivityIcon(CardioActivityType type) => switch (type) {
   CardioActivityType.indoorCycling => CupertinoIcons.speedometer,
   CardioActivityType.running => CupertinoIcons.hare_fill,
   CardioActivityType.walking => CupertinoIcons.tortoise_fill,
+  CardioActivityType.hiking => CupertinoIcons.tree,
+  CardioActivityType.outdoorCycling => CupertinoIcons.location_north_fill,
   CardioActivityType.rowing => CupertinoIcons.arrow_left_right,
   CardioActivityType.elliptical => CupertinoIcons.arrow_2_circlepath,
   CardioActivityType.skiErgometer => CupertinoIcons.snow,
@@ -247,3 +249,66 @@ String formatTemplatePhase(
 /// „30 min“, „1 h 5 min“.
 String formatTemplateTotal(int seconds) =>
     formatGermanSpan(Duration(seconds: seconds));
+
+// Strecke (#823): Distanz, Tempo und Geschwindigkeit.
+
+/// Distanz einer laufenden Strecke in km, auf 10 m abgeschnitten, damit ein
+/// Wert wie „5“ erst steht, wenn die 5 km voll sind: „4,21“.
+String formatTrackKm(double meters) =>
+    formatGermanNumber((meters / 10).floor() / 100, maxDecimals: 2);
+
+/// „4,21 Kilometer“ für VoiceOver.
+String spokenTrackKm(double meters) => '${formatTrackKm(meters)} Kilometer';
+
+/// Gespeicherte Distanz in km mit höchstens zwei Nachkommastellen: „5,03“.
+String formatDistanceKm(double km) => formatGermanNumber(km, maxDecimals: 2);
+
+/// Tempo in s/km als Uhr-Dauer ohne Einheit: „5:12“.
+String formatPace(double secondsPerKm) =>
+    formatClockDuration(Duration(seconds: secondsPerKm.round()));
+
+/// Tempo für VoiceOver: „5 Minuten 12 pro Kilometer“, volle Minuten ohne
+/// Sekunden („6 Minuten pro Kilometer“).
+String spokenPace(double secondsPerKm) {
+  final total = secondsPerKm.round();
+  final minutes = total ~/ 60;
+  final seconds = total % 60;
+  final unit = minutes == 1 ? 'Minute' : 'Minuten';
+  return seconds == 0
+      ? '$minutes $unit pro Kilometer'
+      : '$minutes $unit $seconds pro Kilometer';
+}
+
+/// Geschwindigkeit in km/h ohne Einheit, höchstens eine Nachkommastelle:
+/// „28,4“.
+String formatSpeed(double kmh) => formatGermanNumber(kmh);
+
+/// „28,4 Kilometer pro Stunde“ für VoiceOver.
+String spokenSpeed(double kmh) =>
+    '${formatGermanNumber(kmh)} Kilometer pro Stunde';
+
+/// Aktive Sekunden einer Distanz als Tempo (s/km) bzw. auf dem Rad als
+/// km/h; null ohne Distanz oder Zeit.
+double? trackTempoOf({
+  required double meters,
+  required double seconds,
+  required bool cycling,
+}) {
+  if (meters <= 0 || seconds <= 0) return null;
+  return cycling ? meters / seconds * 3.6 : seconds / (meters / 1000);
+}
+
+/// Tempo bzw. Geschwindigkeit ohne Einheit: zu Fuß „5:12“, Rad „28,4“.
+String formatTrackTempo(double value, {required bool cycling}) =>
+    cycling ? formatSpeed(value) : formatPace(value);
+
+/// Gesprochenes Tempo bzw. gesprochene Geschwindigkeit.
+String spokenTrackTempo(double value, {required bool cycling}) =>
+    cycling ? spokenSpeed(value) : spokenPace(value);
+
+/// Name einer Bestzeit-Distanz: „5 km“, „Halbmarathon“, „Marathon“.
+String formatBestEffortDistance(int meters) => switch (meters) {
+  21097 => 'Halbmarathon',
+  42195 => 'Marathon',
+  _ => '${formatGermanNumber(meters / 1000, maxDecimals: 3)} km',
+};

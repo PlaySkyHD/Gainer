@@ -774,6 +774,20 @@ Der Server MUST Bereich (0–20 000), Methode und das gemeinsame Setzen von Ener
 - **WHEN** die Migration läuft
 - **THEN** hat die erste Methode `imported` und die zweite `manual`
 
+### Requirement: Strecke der Einheit in Protokoll 18
+
+Cardio-Einheiten MUST Protokoll 18 verlangen, weil sie `trackRecorded`, `elevationGainM`, `elevationLossM`, `splits` und `bestEfforts` tragen. Pull, Registrierung und Push einer App mit älterem Protokoll für ein Konto mit Cardio-Einheiten MUST mit `upgrade_required` enden, ohne dass Änderungen verloren gehen. Ein Speichern ohne `trackRecorded` MUST die gespeicherten Streckenfelder behalten; einmal gespeicherte Streckenfelder sind unveränderlich.
+
+#### Scenario: App mit Protokoll 17
+- **GIVEN** ein Konto mit Cardio-Einheiten und eine App mit Protokoll 17
+- **WHEN** sie abruft oder eine Cardio-Änderung sendet
+- **THEN** antwortet der Server mit `upgrade_required`, und die Änderung bleibt in der Outbox
+
+#### Scenario: Notiz ändern behält Splits
+- **GIVEN** eine Einheit mit Strecke, Splits und Bestzeiten
+- **WHEN** eine Änderung nur der Notiz ohne `trackRecorded` ankommt
+- **THEN** behält der Server Splits, Höhe, Bestzeiten und `trackRecorded`
+
 ### Requirement: Nachgetragene Cardio-Einheiten in Protokoll 17
 
 Cardio-Einheiten MUST Protokoll 17 verlangen, weil sie die Herkunft `manual` und den Ø-Puls `averageHeartRateBpm` tragen können; eine ältere App hielte `manual` für eine eigene Aufzeichnung, exportierte sie nach Apple Health und verlöre beim Speichern den Ø-Puls. Pull, Registrierung und Push einer App mit älterem Protokoll für ein Konto mit Cardio-Einheiten MUST mit `upgrade_required` enden, ohne dass Änderungen verloren gehen. Die App MUST beide Felder beim Speichern erhalten.

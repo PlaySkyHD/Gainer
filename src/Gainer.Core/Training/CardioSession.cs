@@ -8,6 +8,8 @@ public static class CardioActivityTypes
     public const string IndoorCycling = "IndoorCycling";
     public const string Running = "Running";
     public const string Walking = "Walking";
+    public const string Hiking = "Hiking";
+    public const string OutdoorCycling = "OutdoorCycling";
     public const string Rowing = "Rowing";
     public const string Elliptical = "Elliptical";
     public const string SkiErgometer = "SkiErgometer";
@@ -15,17 +17,22 @@ public static class CardioActivityTypes
 
     private static readonly Dictionary<string, CardioActivityKind> Kinds = new(StringComparer.Ordinal)
     {
-        [IndoorCycling] = new("Rad-Ergometer", ShowsPower: true, Stationary: true),
-        [Running] = new("Laufen", ShowsPower: false, Stationary: false),
-        [Walking] = new("Gehen", ShowsPower: false, Stationary: false),
-        [Rowing] = new("Rudergerät", ShowsPower: true, Stationary: true),
-        [Elliptical] = new("Crosstrainer", ShowsPower: false, Stationary: true),
-        [SkiErgometer] = new("Ski-Ergometer", ShowsPower: true, Stationary: true),
-        [StairStepper] = new("Stepper", ShowsPower: false, Stationary: true),
+        [IndoorCycling] = new("Rad-Ergometer", ShowsPower: true, Stationary: true, Gps: false),
+        [Running] = new("Laufen", ShowsPower: false, Stationary: false, Gps: true),
+        [Walking] = new("Gehen", ShowsPower: false, Stationary: false, Gps: true),
+        [Hiking] = new("Wandern", ShowsPower: false, Stationary: false, Gps: true),
+        [OutdoorCycling] = new("Rad draußen", ShowsPower: false, Stationary: false, Gps: true),
+        [Rowing] = new("Rudergerät", ShowsPower: true, Stationary: true, Gps: false),
+        [Elliptical] = new("Crosstrainer", ShowsPower: false, Stationary: true, Gps: false),
+        [SkiErgometer] = new("Ski-Ergometer", ShowsPower: true, Stationary: true, Gps: false),
+        [StairStepper] = new("Stepper", ShowsPower: false, Stationary: true, Gps: false),
     };
 
+    private static readonly int[] RunningBestEffortDistances = [1_000, 5_000, 10_000, 21_097, 42_195];
+    private static readonly int[] CyclingBestEffortDistances = [10_000, 20_000, 40_000];
+
     public static IReadOnlyList<string> Known { get; } =
-        [IndoorCycling, Running, Walking, Rowing, Elliptical, SkiErgometer, StairStepper];
+        [IndoorCycling, Running, Walking, Hiking, OutdoorCycling, Rowing, Elliptical, SkiErgometer, StairStepper];
 
     public static bool IsKnown(string? value) => value is not null && Kinds.ContainsKey(value);
 
@@ -41,7 +48,22 @@ public static class CardioActivityTypes
     public static bool IsIndoor(string activityType) =>
         Kinds.TryGetValue(activityType, out CardioActivityKind? kind) && kind.Stationary;
 
-    private sealed record CardioActivityKind(string DisplayName, bool ShowsPower, bool Stationary);
+    /// <summary>True for activity types that may record a GPS track (running, walking, hiking, outdoor cycling).</summary>
+    public static bool SupportsGps(string activityType) =>
+        Kinds.TryGetValue(activityType, out CardioActivityKind? kind) && kind.Gps;
+
+    /// <summary>
+    /// Distances in metres for which a session with a GPS track keeps its best efforts: running 1 km to the marathon,
+    /// outdoor cycling 10, 20 and 40 km, none for the others (port of <c>GpsTrackAnalysis.bestEffortDistances</c>).
+    /// </summary>
+    public static IReadOnlyList<int> BestEffortDistances(string activityType) => activityType switch
+    {
+        Running => RunningBestEffortDistances,
+        OutdoorCycling => CyclingBestEffortDistances,
+        _ => [],
+    };
+
+    private sealed record CardioActivityKind(string DisplayName, bool ShowsPower, bool Stationary, bool Gps);
 }
 
 /// <summary>Where a cardio session came from; null means it was recorded in Gainer.</summary>
@@ -116,6 +138,22 @@ public sealed class CardioSession : UserOwnedEntity
     /// connected app that logged it.
     /// </summary>
     public string? SourceName { get; set; }
+
+    /// <summary>
+    /// True when the phone recorded a GPS track for the session; the track itself lives in <see cref="CardioTrack"/>
+    /// and may arrive later. Fixed after the first save, like the other track fields below.
+    /// </summary>
+    public bool TrackRecorded { get; set; }
+
+    /// <summary>Climb and descent of the GPS track in whole metres; null without altitudes or without a track.</summary>
+    public int? ElevationGainM { get; set; }
+    public int? ElevationLossM { get; set; }
+
+    /// <summary>Kilometre splits of the GPS track plus the rest; stored as jsonb. Null without a track.</summary>
+    public IReadOnlyList<CardioSplitValues>? Splits { get; set; }
+
+    /// <summary>Fastest stretches of the standard distances of the activity type; stored as jsonb. Null without any.</summary>
+    public IReadOnlyList<CardioBestEffortValues>? BestEfforts { get; set; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }

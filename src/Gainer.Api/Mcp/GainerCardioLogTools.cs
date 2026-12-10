@@ -39,8 +39,8 @@ public sealed class GainerCardioLogTools(
     [McpServerTool(Name = "log_cardio_session", Title = "Cardio-Einheit nachtragen", ReadOnly = false,
         Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Logs a finished cardio session afterwards that is missing in Gainer, for example because it did not " +
-        "come over from Apple Health: activity type (IndoorCycling, Running, Walking, Rowing, Elliptical, SkiErgometer or " +
-        "StairStepper), local day (today back to 30 days ago), start time and duration (1 to 1440 minutes; the end may " +
+        "come over from Apple Health: activity type (IndoorCycling, Running, Walking, Hiking, OutdoorCycling, Rowing, " +
+        "Elliptical, SkiErgometer or StairStepper; a logged session has no GPS track), local day (today back to 30 days ago), start time and duration (1 to 1440 minutes; the end may " +
         "not lie in the future), optionally distance in km (0 to 1000), energy in kcal (0 to 20000), average heart rate " +
         "in bpm (25 to 250) and a note (at most 2000 characters). The session gets source manual with the connected app " +
         "as sourceName and no heart rate series. Without energyKcal Gainer estimates the energy as in the app from " +

@@ -22,12 +22,31 @@ public sealed record CardioPauseValues(int StartOffsetSeconds, int EndOffsetSeco
 }
 
 /// <summary>
+/// One split of a session with a GPS track: a full kilometre (<see cref="DistanceM"/> 1,000) or the rest. Elevation is
+/// null without altitudes, the heart rate null without a signal in the split.
+/// </summary>
+public sealed record CardioSplitValues(
+    int Index,
+    int DistanceM,
+    int ActiveSeconds,
+    int? ElevationGainM = null,
+    int? ElevationLossM = null,
+    int? AverageHeartRateBpm = null);
+
+/// <summary>
+/// Fastest stretch of a standard distance within one session, in active seconds; it starts
+/// <see cref="StartOffsetSeconds"/> active seconds after the start.
+/// </summary>
+public sealed record CardioBestEffortValues(int DistanceM, int Seconds, int StartOffsetSeconds);
+
+/// <summary>
 /// Complete editable state of a cardio session; the client builds it and the server validates it. <see cref="Source"/>
 /// is null for a session recorded in Gainer and <see cref="CardioSessionSources.HealthKit"/> for one imported from Apple
 /// Health; a save without a source keeps the stored source and source name. Likewise a save without
 /// <see cref="Pauses"/> (null) keeps the stored pauses; an empty list means no pauses. <see cref="EnergyMethod"/>
 /// names where <see cref="EnergyKcal"/> comes from (#820). <see cref="AverageHeartRateBpm"/> is an average given
-/// without a series (#834).
+/// without a series (#834). <see cref="TrackRecorded"/> and the track fields after it (#823) are fixed after the first
+/// save; a save without <see cref="TrackRecorded"/> (null) keeps the stored ones.
 /// </summary>
 public sealed record CardioSessionValues(
     Guid SessionId,
@@ -52,7 +71,12 @@ public sealed record CardioSessionValues(
     IReadOnlyList<CardioPauseValues>? Pauses = null,
     string? EnergyMethod = null,
     string? EnergyAlgorithm = null,
-    int? AverageHeartRateBpm = null);
+    int? AverageHeartRateBpm = null,
+    bool? TrackRecorded = null,
+    int? ElevationGainM = null,
+    int? ElevationLossM = null,
+    IReadOnlyList<CardioSplitValues>? Splits = null,
+    IReadOnlyList<CardioBestEffortValues>? BestEfforts = null);
 
 public sealed record SaveCardioSessionMutation : ITypedMutation
 {
@@ -140,7 +164,12 @@ public sealed record CardioSessionSnapshot(
     IReadOnlyList<CardioPauseValues>? Pauses = null,
     string? EnergyMethod = null,
     string? EnergyAlgorithm = null,
-    int? AverageHeartRateBpm = null) : IResourceSnapshot
+    int? AverageHeartRateBpm = null,
+    bool TrackRecorded = false,
+    int? ElevationGainM = null,
+    int? ElevationLossM = null,
+    IReadOnlyList<CardioSplitValues>? Splits = null,
+    IReadOnlyList<CardioBestEffortValues>? BestEfforts = null) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.CardioSession, SessionId);
 }

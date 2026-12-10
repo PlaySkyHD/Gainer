@@ -92,11 +92,17 @@ class PlatformWorkoutExportResult {
     required this.status,
     required this.syncIdentifier,
     required this.syncVersion,
+    this.routeSaved,
   });
 
   final String status;
   final String syncIdentifier;
   final int syncVersion;
+
+  /// Nur bei einem Export mit Strecke: true, wenn Apple Health die Route
+  /// gespeichert hat; false ohne Route-Freigabe (Workout ohne Route). Null
+  /// ohne Strecke.
+  final bool? routeSaved;
 }
 
 class PlatformLiveActivityDetail {
@@ -355,6 +361,10 @@ class PlatformCardioExport {
     this.energyKcal,
     this.energyMethod,
     this.pauses,
+    this.trackOffsetsMs,
+    this.trackLatitudesE6,
+    this.trackLongitudesE6,
+    this.trackAltitudesDm,
   });
 
   final String accountId;
@@ -380,6 +390,75 @@ class PlatformCardioExport {
   /// Start; null oder leer ohne Pause. Der Export schreibt je Pause ein Pause-
   /// und ein Fortsetzen-Ereignis.
   final List<int>? pauses;
+
+  /// Strecke (#823): Millisekunden ab Start, je Punkt; null ohne Strecke. Mit
+  /// Strecke exportiert Swift ein Outdoor-Workout und hängt die Route über
+  /// `HKWorkoutRouteBuilder` an.
+  final List<int>? trackOffsetsMs;
+
+  /// Breite und Länge in Grad · 10⁶, gleich lang wie [trackOffsetsMs].
+  final List<int>? trackLatitudesE6;
+  final List<int>? trackLongitudesE6;
+
+  /// Höhe in Dezimetern je Punkt, null für fehlende Höhe; null ohne jede Höhe.
+  final List<int?>? trackAltitudesDm;
+}
+
+/// Stand der GPS-Aufzeichnung einer Outdoor-Einheit (#823) samt neuen Punkten.
+class PlatformGpsTrackStatus {
+  const PlatformGpsTrackStatus({
+    this.sessionId,
+    required this.authorization,
+    required this.preciseLocation,
+    required this.paused,
+    this.horizontalAccuracyMeters,
+    this.speedMetersPerSecond,
+    this.latestAtUtcEpochMilliseconds,
+    required this.pointCount,
+    required this.fromIndex,
+    required this.offsetsMs,
+    required this.latitudesE6,
+    required this.longitudesE6,
+    required this.altitudesDm,
+  });
+
+  /// Einheit, die gerade aufzeichnet; null ohne Aufzeichnung.
+  final String? sessionId;
+
+  /// One of `notDetermined`, `denied`, `restricted`, `whenInUse`, `always`.
+  final String authorization;
+
+  /// „Genauer Standort“ ist an (`accuracyAuthorization == .fullAccuracy`).
+  final bool preciseLocation;
+
+  /// In der Pause speichert der Recorder keine Punkte.
+  final bool paused;
+
+  /// Genauigkeit des letzten Orts (auch eines verworfenen); null ohne Ort.
+  final double? horizontalAccuracyMeters;
+
+  /// Geschwindigkeit des letzten Orts in m/s; null, wenn iOS keine gültige
+  /// liefert.
+  final double? speedMetersPerSecond;
+
+  /// Zeit des letzten Orts.
+  final int? latestAtUtcEpochMilliseconds;
+
+  /// Gespeicherte Punkte insgesamt.
+  final int pointCount;
+
+  /// Index des ersten gelieferten Punkts (die Anfrage ab `fromIndex`).
+  final int fromIndex;
+
+  /// Millisekunden ab Start der Einheit (Wanduhr), streng steigend.
+  final List<int> offsetsMs;
+
+  /// Grad · 10⁶, gerundet.
+  final List<int> latitudesE6;
+  final List<int> longitudesE6;
+
+  /// Meter · 10, gerundet; null bei Höhe ohne ausreichende Genauigkeit.
+  final List<int?> altitudesDm;
 }
 
 /// Beendetes Krafttraining für den Export nach Apple Health (#804).
@@ -770,6 +849,55 @@ abstract class MobilePlatformApi {
   /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
   @async
   List<PlatformWatchCommand> takeWatchCommands();
+
+  /// Fragt die Standortfreigabe „Beim Verwenden“ an (Dialog nur, solange iOS
+  /// noch nicht gefragt hat) und liefert danach den Stand wie
+  /// [locationAuthorization].
+  @async
+  String requestLocationPermission();
+
+  /// Stand der Standortfreigabe ohne Dialog: `notDetermined`, `denied`,
+  /// `restricted`, `reducedAccuracy` (freigegeben ohne „Genauer Standort“),
+  /// `whenInUse` oder `always`.
+  @async
+  String locationAuthorization();
+
+  /// Startet die GPS-Aufzeichnung der Einheit; [activityType] ist der
+  /// Wire-Name der Sportart. Gibt es schon einen Puffer derselben Einheit (Neustart
+  /// der App), zeichnet der Recorder mit dessen Punkten weiter. [paused]
+  /// startet in der Pause.
+  @async
+  void startGpsTrack(
+    String sessionId,
+    String activityType,
+    int startedAtUtcEpochMilliseconds,
+    bool paused,
+  );
+
+  /// Ab jetzt keine Punkte, bis [resumeGpsTrack].
+  @async
+  void pauseGpsTrack(String sessionId);
+
+  @async
+  void resumeGpsTrack(String sessionId);
+
+  /// Beendet die Standortaktualisierung; der Puffer bleibt erhalten.
+  @async
+  void stopGpsTrack(String sessionId);
+
+  /// Löscht den Puffer der Einheit.
+  @async
+  void discardGpsTrack(String sessionId);
+
+  /// Stand der Aufzeichnung und die Punkte ab [fromIndex]. Für eine fremde
+  /// [sessionId] liefert der Recorder die Punkte ihres Puffers, falls vorhanden.
+  @async
+  PlatformGpsTrackStatus readGpsTrack(String sessionId, int fromIndex);
+
+  /// Spricht [text] wie die Cardio-Sprachansagen (andere Audiowiedergabe wird
+  /// leiser), z. B. die Kilometeransage.
+  @async
+  void speakCardioAnnouncement(String text);
 
   /// Jüngster SDNN-Wert, der nach [sinceUtcEpochMilliseconds] endete.
   @async

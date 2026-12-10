@@ -52,5 +52,10 @@ internal static class TrainingSnapshots
         session.Pauses?.ToArray(),
         session.EnergyMethod,
         session.EnergyAlgorithm,
-        session.AverageHeartRateBpm);
+        session.AverageHeartRateBpm,
+        session.TrackRecorded,
+        session.ElevationGainM,
+        session.ElevationLossM,
+        session.Splits?.ToArray(),
+        session.BestEfforts?.ToArray());
 }

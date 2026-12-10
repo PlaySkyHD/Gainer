@@ -25,8 +25,9 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Cardio-Einheiten mit Pulsgurt über Bluetooth oder der Apple Watch als Pulsquelle, Zielzonen, Zonenalarm und Sprachansagen
 - Apple-Watch-App: zeigt Puls, Zone und Dauer einer laufenden Cardio-Einheit bzw. Übung, Satz, Vorwert und Pause im Training; Gewicht und Wiederholungen lassen sich mit der Digital Crown einstellen; „Satz erledigt“ und „Beenden“ steuern die Einheit auf dem iPhone; aktive Energie und Distanz der Uhr gehen live in die Einheit
 - Vorlagen mit Phasen und Aufwärmen, Live Activity während der Einheit
+- Outdoor-Einheiten (Laufen, Gehen, Wandern, Rad draußen) mit GPS-Strecke am iPhone: Live-Karte, Auto-Pause und Kilometeransage, danach Karte, Splits, Höhenprofil und Bestzeiten; Export mit Strecke nach Apple Health und Strava
 - HRV-Messung, Fortschrittsdiagramme und Export der Einheiten nach Apple Health
-- Automatischer Import von Lauf-, Geh- und Geräte-Workouts sowie Tagesschritten und aktiver Energie aus Apple Health
+- Automatischer Import von Lauf-, Geh-, Wander-, Rad- und Geräte-Workouts sowie Tagesschritten und aktiver Energie aus Apple Health
 - Strava-Export ist implementiert, aber nicht aktiv: Die Strava-API-App braucht ein kostenpflichtiges Strava-Abo
 
 ### Ernährung

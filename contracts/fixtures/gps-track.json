@@ -1,0 +1,312 @@
+{
+  "rules": [
+    "Punkte: offsetMs ab Start (Uhrzeit, ganze ms), latitudeE6/longitudeE6 Grad · 10⁶, altitudeDm Meter · 10 oder null; altitudesDm null ohne jede Höhe.",
+    "Segmente: Liegt eine Pause ganz oder teilweise zwischen zwei aufeinanderfolgenden Punkten (Pausenbeginn · 1000 < Offset des zweiten und Pausenende · 1000 > Offset des ersten), beginnt der zweite ein neues Segment; dazwischen zählt keine Distanz.",
+    "Aktive Zeit eines Punkts: Offset minus die davor liegenden Pausen; eine Pause, in der der Punkt liegt, zählt bis zum Punkt.",
+    "Distanz: Haversine mit R = 6371008,8 m über aufeinanderfolgende Punkte desselben Segments; distanceMeters = round(Summe).",
+    "Höhe: fehlende Höhen linear aus den nächsten vorhandenen Nachbarn (nach Index), am Rand der nächste Wert; gleitender Median über 5 Punkte (am Rand verkürzt, gerade Anzahl: Mittel der beiden mittleren). Anstieg/Abstieg: Anker erster Punkt; Änderung ≥ 3 m zählt und setzt den Anker.",
+    "Splits: je voller Kilometer der gerundeten Distanz plus Rest; Grenzzeit linear interpoliert (frühester Zeitpunkt, an dem die Distanz die Grenze erreicht), T0 = 0, T letzter = aktive Zeit des letzten Punkts, activeSeconds = round(T_i) - round(T_i-1). Höhe je Split: was an einem Punkt gezählt wird, gehört zum Split ceil(Distanz/1000) (mindestens 1, höchstens Anzahl). Puls: Mittel der Werte ≠ 0, deren Intervallbeginn k · Intervall (Uhrzeit) in [Uhrzeit(T_i-1), Uhrzeit(T_i)) und nicht in einer Pause liegt.", "Bestzeiten: Laufen 1000, 5000, 10000, 21097, 42195 m; Rad draußen 10000, 20000, 40000 m; sonst keine. Kürzeste aktive Zeit über ein zusammenhängendes Stück; Stücke, die an einem Punkt enden (Beginn: spätester Zeitpunkt bei der Startdistanz) oder beginnen (Ende: frühester Zeitpunkt bei der Zieldistanz).", "Live: zu Fuß aktive Zeit der letzten 200 m als s/km (ab 200 m); Rad Distanz der letzten 10 s aktiver Zeit als km/h (ab 10 s); null in der Pause oder wenn der letzte Punkt mehr als 10.000 ms vor nowOffsetMs liegt.", "Ausdünnen: höchstens maxPoints Punkte unverändert; sonst Ramer-Douglas-Peucker je Segment (Abstand zur Strecke zwischen Anfang und Ende in der lokalen Projektion um den ersten Punkt der Strecke: x = Δλ · cos(φ0) · R, y = Δφ · R, Winkel als e6 / 10⁶ · π / 180; bei Gleichstand der erste Punkt; geteilt nur bei Abstand > Toleranz) mit der kleinsten Toleranz 1 m, 2 m, 3 m …, bei der höchstens maxPoints bleiben; Anfang und Ende jedes Segments bleiben immer.", "Routenzusammenfassung: pointCount, startToFinishMeters = round(Haversine erster–letzter), maxDistanceFromStartMeters = round(größter Haversine-Abstand zum ersten), isLoop bei ungerundetem Start-Ziel-Abstand < 200 m; Grenzfälle unter „routes“.", "Gerundet wird halb von null weg (C#: MidpointRounding.AwayFromZero)."],
+  "cases": [
+    {
+      "name": "lauf-pause-punkt-in-pause-hoehe-puls",
+      "description": "Laufen: 20 x 45 m, 20 x 55 m, ein Punkt 1,2 s nach dem letzten vor der Pause (liegt in der Pause), 300 m Versatz während der Pause zählen nicht, danach 15 x 50 m. Höhen mit Lücken am Anfang, in der Mitte und am Ende; Puls mit Lücken (0).",
+      "activityType": "Running",
+      "pauses": [
+        {"startOffsetSeconds": 636, "endOffsetSeconds": 691}
+      ],
+      "sampleIntervalSeconds": 5,
+      "heartRateBpm": [128, 135, 142, 0, 156, 163, 130, 137, 144, 151, 158, 165, 132, 139, 146, 153, 160, 167, 134, 141, 0, 155, 162, 129, 136, 143, 150, 157, 164, 131, 138, 145, 152, 159, 166, 133, 140, 0, 154, 161, 128, 135, 142, 149, 156, 163, 130, 137, 144, 151, 158, 165, 132, 139, 0, 153, 160, 167, 134, 141, 148, 155, 162, 129, 136, 143, 150, 157, 164, 131, 138, 0, 152, 159, 166, 133, 140, 147, 154, 161, 128, 135, 142, 149, 156, 163, 130, 137, 0, 151, 158, 165, 132, 139, 146, 153, 160, 167, 134, 141, 148, 155, 162, 129, 136, 0, 150, 157, 164, 131, 138, 145, 152, 159, 166, 133, 140, 147, 154, 161, 128, 135, 0, 149, 156, 163, 130, 137, 144, 151, 158, 165, 132, 139, 146, 153, 160, 167, 134, 0, 148, 155, 162, 129, 136, 143, 150, 157, 164, 131, 138, 145, 152, 159, 166, 133, 0, 147, 154, 161, 128, 135, 142, 149, 156, 163, 130, 137, 144, 151, 158, 165, 132, 0, 146, 153, 160, 167, 134, 141, 148, 155, 162, 129, 136, 143, 150],
+      "track": {
+        "offsetsMs": [15000, 30300, 45900, 61800, 78000, 94500, 111300, 126450, 141900, 157650, 173700, 190050, 206700, 221700, 237000, 252600, 268500, 284700, 301200, 318000, 333000, 349530, 365720, 381570, 397080, 412250, 428950, 445310, 461330, 477010, 492350, 507350, 523880, 540070, 555920, 571430, 586600, 603300, 619660, 635680, 636880, 696880, 711880, 727510, 743770, 759190, 775240, 790450, 806290, 821290, 836920, 853180, 868600, 884650, 899860, 915700, 930700],
+        "latitudesE6": [52500405, 52500809, 52501214, 52501619, 52502023, 52502428, 52502833, 52503238, 52503642, 52504047, 52504452, 52504856, 52505261, 52505666, 52506070, 52506475, 52506880, 52507284, 52507689, 52508094, 52508589, 52509083, 52509578, 52510072, 52510567, 52511062, 52511556, 52512051, 52512546, 52513040, 52513535, 52514029, 52514524, 52515019, 52515513, 52516008, 52516503, 52516997, 52517492, 52517986, 52517995, 52520693, 52521143, 52521593, 52522042, 52522492, 52522942, 52523391, 52523841, 52524291, 52524740, 52525190, 52525640, 52526089, 52526539, 52526989, 52527438],
+        "longitudesE6": [13399956, 13400000, 13399956, 13400000, 13399956, 13400000, 13399956, 13400000, 13399956, 13400000, 13399956, 13400000, 13399956, 13400000, 13399956, 13400000, 13399956, 13400000, 13399956, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774, 13401774],
+        "altitudesDm": [null, 352, 364, 376, 388, 400, 412, null, 436, 448, 460, 472, 484, 496, 508, 520, 532, 544, 556, 568, 580, 571, 562, 553, null, null, null, 517, 508, 499, 490, 481, 472, 463, 454, 445, 436, 427, 418, 409, 400, 402, 402, 417, 432, 447, 402, 417, 432, 447, 402, 417, 432, 447, 402, 417, null]
+      },
+      "expected": {
+        "segmentStarts": [0, 40, 41],
+        "distanceMeters": 2707,
+        "elevationGainM": 22,
+        "elevationLossM": 14,
+        "splits": [
+          {"index": 1, "distanceM": 1000, "activeSeconds": 359, "elevationGainM": 22, "elevationLossM": 0, "averageHeartRateBpm": 147},
+          {"index": 2, "distanceM": 1000, "activeSeconds": 296, "elevationGainM": 0, "elevationLossM": 14, "averageHeartRateBpm": 148},
+          {"index": 3, "distanceM": 707, "activeSeconds": 221, "elevationGainM": 0, "elevationLossM": 0, "averageHeartRateBpm": 147}
+        ],
+        "bestEfforts": [
+          {"distanceM": 1000, "seconds": 288, "startOffsetSeconds": 318}
+        ],
+        "routeSummary": {"pointCount": 57, "isLoop": false, "startToFinishMeters": 3008, "maxDistanceFromStartMeters": 3008}
+      },
+      "live": [
+        {
+          "nowOffsetMs": 932700,
+          "paused": false,
+          "expected": {"paceSecondsPerKm": 310.6097779700218, "speedKmh": null}
+        },
+        {
+          "nowOffsetMs": 942700,
+          "paused": false,
+          "expected": {"paceSecondsPerKm": null, "speedKmh": null}
+        },
+        {
+          "nowOffsetMs": 932700,
+          "paused": true,
+          "expected": {"paceSecondsPerKm": null, "speedKmh": null}
+        }
+      ]
+    },
+    {
+      "name": "rad-draussen-ohne-hoehe-ohne-puls",
+      "description": "Rad draußen: 100 x 205 m, schneller von Punkt 30 bis 69 (Bestzeit 10 km liegt dort), dazu 15 m; ohne Höhe und Puls sind Anstieg, Abstieg und Split-Puls null.",
+      "activityType": "OutdoorCycling",
+      "pauses": [],
+      "sampleIntervalSeconds": 5,
+      "heartRateBpm": [],
+      "track": {
+        "offsetsMs": [26000, 56200, 85500, 113900, 141400, 168000, 198800, 228700, 257700, 285800, 313000, 339300, 369800, 399400, 428100, 455900, 482800, 508800, 539000, 568300, 596700, 624200, 650800, 681600, 711500, 740500, 768600, 795800, 822100, 852600, 876200, 898900, 920700, 941600, 961600, 985800, 1009100, 1031500, 1053000, 1073600, 1098400, 1122300, 1145300, 1167400, 1188600, 1208900, 1233400, 1257000, 1279700, 1301500, 1322400, 1342400, 1366600, 1389900, 1412300, 1433800, 1454400, 1479200, 1503100, 1526100, 1548200, 1569400, 1589700, 1614200, 1637800, 1660500, 1682300, 1703200, 1723200, 1747400, 1776700, 1805100, 1832600, 1859200, 1890000, 1919900, 1948900, 1977000, 2004200, 2030500, 2061000, 2090600, 2119300, 2147100, 2174000, 2200000, 2230200, 2259500, 2287900, 2315400, 2342000, 2372800, 2402700, 2431700, 2459800, 2487000, 2513300, 2543800, 2573400, 2602100, 2612100],
+        "latitudesE6": [52501844, 52503687, 52505531, 52507374, 52509218, 52511062, 52512905, 52514749, 52516592, 52518436, 52520280, 52522123, 52523967, 52525810, 52527654, 52529498, 52531341, 52533185, 52535029, 52536872, 52538716, 52540559, 52542403, 52544247, 52546090, 52547934, 52549777, 52551621, 52553465, 52555308, 52557152, 52558995, 52560839, 52562683, 52564526, 52566370, 52568213, 52570057, 52571901, 52573744, 52575588, 52577431, 52579275, 52581119, 52582962, 52584806, 52586650, 52588493, 52590337, 52592180, 52594024, 52595868, 52597711, 52599555, 52601398, 52603242, 52605086, 52606929, 52608773, 52610616, 52612460, 52614304, 52616147, 52617991, 52619834, 52621678, 52623522, 52625365, 52627209, 52629052, 52630896, 52632740, 52634583, 52636427, 52638271, 52640114, 52641958, 52643801, 52645645, 52647489, 52649332, 52651176, 52653019, 52654863, 52656707, 52658550, 52660394, 52662237, 52664081, 52665925, 52667768, 52669612, 52671455, 52673299, 52675143, 52676986, 52678830, 52680673, 52682517, 52684361, 52684496],
+        "longitudesE6": [13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000],
+        "altitudesDm": null
+      },
+      "expected": {
+        "segmentStarts": [0],
+        "distanceMeters": 20310,
+        "elevationGainM": null,
+        "elevationLossM": null,
+        "splits": [
+          {"index": 1, "distanceM": 1000, "activeSeconds": 165},
+          {"index": 2, "distanceM": 1000, "activeSeconds": 141},
+          {"index": 3, "distanceM": 1000, "activeSeconds": 140},
+          {"index": 4, "distanceM": 1000, "activeSeconds": 137},
+          {"index": 5, "distanceM": 1000, "activeSeconds": 140},
+          {"index": 6, "distanceM": 1000, "activeSeconds": 136},
+          {"index": 7, "distanceM": 1000, "activeSeconds": 106},
+          {"index": 8, "distanceM": 1000, "activeSeconds": 109},
+          {"index": 9, "distanceM": 1000, "activeSeconds": 113},
+          {"index": 10, "distanceM": 1000, "activeSeconds": 110},
+          {"index": 11, "distanceM": 1000, "activeSeconds": 108},
+          {"index": 12, "distanceM": 1000, "activeSeconds": 110},
+          {"index": 13, "distanceM": 1000, "activeSeconds": 109},
+          {"index": 14, "distanceM": 1000, "activeSeconds": 106},
+          {"index": 15, "distanceM": 1000, "activeSeconds": 134},
+          {"index": 16, "distanceM": 1000, "activeSeconds": 141},
+          {"index": 17, "distanceM": 1000, "activeSeconds": 140},
+          {"index": 18, "distanceM": 1000, "activeSeconds": 137},
+          {"index": 19, "distanceM": 1000, "activeSeconds": 141},
+          {"index": 20, "distanceM": 1000, "activeSeconds": 137},
+          {"index": 21, "distanceM": 310, "activeSeconds": 52}
+        ],
+        "bestEfforts": [
+          {"distanceM": 10000, "seconds": 1141, "startOffsetSeconds": 718},
+          {"distanceM": 20000, "seconds": 2533, "startOffsetSeconds": 69}
+        ],
+        "routeSummary": {"pointCount": 101, "isLoop": false, "startToFinishMeters": 20310, "maxDistanceFromStartMeters": 20310}
+      },
+      "live": [
+        {
+          "nowOffsetMs": 2613100,
+          "paused": false,
+          "expected": {"paceSecondsPerKm": null, "speedKmh": 5.4040808993279645}
+        },
+        {
+          "nowOffsetMs": 2622101,
+          "paused": false,
+          "expected": {"paceSecondsPerKm": null, "speedKmh": null}
+        }
+      ]
+    },
+    {
+      "name": "gehen-unter-einem-km-pause-zwischen-punkten",
+      "description": "Gehen: 6 x 50 m nach Norden, Pause ganz zwischen zwei Punkten (500 m Versatz zählen nicht), 5 x 50 m nach Osten; ein Split als Rest, keine Bestzeiten, nur eine Höhe ergibt Anstieg 0.",
+      "activityType": "Walking",
+      "pauses": [
+        {"startOffsetSeconds": 250, "endOffsetSeconds": 340}
+      ],
+      "sampleIntervalSeconds": 5,
+      "heartRateBpm": [0, 0, 0],
+      "track": {
+        "offsetsMs": [40000, 80000, 120000, 160000, 200000, 240000, 370000, 410000, 450000, 490000, 530000, 570000],
+        "latitudesE6": [52500450, 52500899, 52501349, 52501799, 52502248, 52502698, 52507195, 52507195, 52507195, 52507195, 52507195, 52507195],
+        "longitudesE6": [13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400739, 13401478, 13402216, 13402955, 13403694],
+        "altitudesDm": [null, null, 1200, null, null, null, null, null, null, null, null, null]
+      },
+      "expected": {
+        "segmentStarts": [0, 6],
+        "distanceMeters": 500,
+        "elevationGainM": 0,
+        "elevationLossM": 0,
+        "splits": [
+          {"index": 1, "distanceM": 500, "activeSeconds": 480, "elevationGainM": 0, "elevationLossM": 0}
+        ],
+        "bestEfforts": [],
+        "routeSummary": {"pointCount": 12, "isLoop": false, "startToFinishMeters": 791, "maxDistanceFromStartMeters": 791}
+      },
+      "live": [
+        {
+          "nowOffsetMs": 570500,
+          "paused": false,
+          "expected": {"paceSecondsPerKm": 800.0200600637853, "speedKmh": null}
+        }
+      ]
+    },
+    {
+      "name": "lauf-genau-zwei-km",
+      "description": "Laufen mit gerundet genau 2.000 m und stetig schnellerem Tempo: zwei volle Splits ohne Rest; der erste Split beginnt bei 0 (vor dem ersten Punkt), der letzte endet mit der aktiven Zeit des letzten Punkts; die Bestzeit liegt am Ende.",
+      "activityType": "Running",
+      "pauses": [],
+      "sampleIntervalSeconds": 5,
+      "heartRateBpm": [],
+      "track": {
+        "offsetsMs": [19000, 37900, 56700, 75400, 94000, 112500, 130900, 149200, 167400, 185500, 203500, 221400, 239200, 256900, 274500, 292000, 309400, 326700, 343900, 361000, 378000, 394900, 411700, 428400, 445000, 461500, 477900, 494200, 510400, 526500, 542500, 558400, 574200, 589900, 605500, 621000, 636400, 651700, 666900, 682000, 697000],
+        "latitudesE6": [52500450, 52500899, 52501349, 52501799, 52502248, 52502698, 52503148, 52503597, 52504047, 52504497, 52504946, 52505396, 52505846, 52506295, 52506745, 52507195, 52507644, 52508094, 52508544, 52508993, 52509443, 52509893, 52510342, 52510792, 52511242, 52511691, 52512141, 52512590, 52513040, 52513490, 52513939, 52514389, 52514839, 52515288, 52515738, 52516188, 52516637, 52517087, 52517537, 52517986, 52518434],
+        "longitudesE6": [13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000, 13400000],
+        "altitudesDm": null
+      },
+      "expected": {
+        "segmentStarts": [0],
+        "distanceMeters": 2000,
+        "elevationGainM": null,
+        "elevationLossM": null,
+        "splits": [
+          {"index": 1, "distanceM": 1000, "activeSeconds": 378},
+          {"index": 2, "distanceM": 1000, "activeSeconds": 319}
+        ],
+        "bestEfforts": [
+          {"distanceM": 1000, "seconds": 319, "startOffsetSeconds": 378}
+        ],
+        "routeSummary": {"pointCount": 41, "isLoop": false, "startToFinishMeters": 2000, "maxDistanceFromStartMeters": 2000}
+      },
+      "live": [
+        {
+          "nowOffsetMs": 697000,
+          "paused": false,
+          "expected": {"paceSecondsPerKm": 303.2813719689665, "speedKmh": null}
+        }
+      ]
+    },
+    {
+      "name": "ein-punkt",
+      "description": "Nur ein Punkt: Distanz 0, keine Splits, keine Bestzeiten, Rundkurs mit 0 m.",
+      "activityType": "Running",
+      "pauses": [],
+      "sampleIntervalSeconds": 5,
+      "heartRateBpm": [],
+      "track": {
+        "offsetsMs": [3000],
+        "latitudesE6": [52500000],
+        "longitudesE6": [13400000],
+        "altitudesDm": [455]
+      },
+      "expected": {
+        "segmentStarts": [0],
+        "distanceMeters": 0,
+        "elevationGainM": 0,
+        "elevationLossM": 0,
+        "splits": [],
+        "bestEfforts": [],
+        "routeSummary": {"pointCount": 1, "isLoop": true, "startToFinishMeters": 0, "maxDistanceFromStartMeters": 0}
+      },
+      "live": [
+        {
+          "nowOffsetMs": 4000,
+          "paused": false,
+          "expected": {"paceSecondsPerKm": null, "speedKmh": null}
+        }
+      ]
+    }
+  ],
+  "thin": [
+    {
+      "name": "unveraendert",
+      "description": "Höchstens maxPoints Punkte: alle bleiben.",
+      "pauses": [],
+      "maxPoints": 6,
+      "track": {
+        "offsetsMs": [10000, 20000, 30000, 40000, 50000, 60000],
+        "latitudesE6": [52500270, 52500540, 52500809, 52501079, 52501349, 52501619],
+        "longitudesE6": [13400006, 13400228, 13400228, 13400006, 13400006, 13400233],
+        "altitudesDm": null
+      },
+      "expectedIndices": [0, 1, 2, 3, 4, 5]
+    },
+    {
+      "name": "zickzack",
+      "description": "Zickzack mit 20 Punkten auf 8: kleinste ganze Toleranz, bei der höchstens 8 bleiben.",
+      "pauses": [],
+      "maxPoints": 8,
+      "track": {
+        "offsetsMs": [10000, 20000, 30000, 40000, 50000, 60000, 70000, 80000, 90000, 100000, 110000, 120000, 130000, 140000, 150000, 160000, 170000, 180000, 190000, 200000],
+        "latitudesE6": [52500270, 52500540, 52500809, 52501079, 52501349, 52501619, 52501889, 52502158, 52502428, 52502698, 52502968, 52503238, 52503507, 52503777, 52504047, 52504317, 52504587, 52504856, 52505126, 52505396],
+        "longitudesE6": [13400006, 13400228, 13400228, 13400006, 13400006, 13400233, 13400233, 13400012, 13400012, 13400233, 13400239, 13400018, 13400018, 13400239, 13400239, 13400024, 13400024, 13400245, 13400245, 13400024],
+        "altitudesDm": null
+      },
+      "expectedIndices": [0, 1, 4, 10, 12, 18, 19]
+    },
+    {
+      "name": "zwei-segmente",
+      "description": "Pause nach Punkt 9: Anfang und Ende beider Segmente bleiben.",
+      "pauses": [
+        {"startOffsetSeconds": 102, "endOffsetSeconds": 105}
+      ],
+      "maxPoints": 12,
+      "track": {
+        "offsetsMs": [10000, 20000, 30000, 40000, 50000, 60000, 70000, 80000, 90000, 100000, 110000, 120000, 130000, 140000, 150000, 160000, 170000, 180000, 190000, 200000],
+        "latitudesE6": [52500270, 52500540, 52500809, 52501079, 52501349, 52501619, 52501889, 52502158, 52502428, 52502698, 52502968, 52503238, 52503507, 52503777, 52504047, 52504317, 52504587, 52504856, 52505126, 52505396],
+        "longitudesE6": [13400006, 13400228, 13400228, 13400006, 13400006, 13400233, 13400233, 13400012, 13400012, 13400233, 13400239, 13400018, 13400018, 13400239, 13400239, 13400024, 13400024, 13400245, 13400245, 13400024],
+        "altitudesDm": null
+      },
+      "expectedIndices": [0, 1, 4, 5, 7, 9, 10, 12, 13, 16, 18, 19]
+    },
+    {
+      "name": "nur-segmentgrenzen",
+      "description": "maxPoints kleiner als die Segmentgrenzen: nur Anfang und Ende jedes Segments bleiben.",
+      "pauses": [
+        {"startOffsetSeconds": 52, "endOffsetSeconds": 54},
+        {"startOffsetSeconds": 132, "endOffsetSeconds": 134}
+      ],
+      "maxPoints": 3,
+      "track": {
+        "offsetsMs": [10000, 20000, 30000, 40000, 50000, 60000, 70000, 80000, 90000, 100000, 110000, 120000, 130000, 140000, 150000, 160000, 170000, 180000, 190000, 200000],
+        "latitudesE6": [52500270, 52500540, 52500809, 52501079, 52501349, 52501619, 52501889, 52502158, 52502428, 52502698, 52502968, 52503238, 52503507, 52503777, 52504047, 52504317, 52504587, 52504856, 52505126, 52505396],
+        "longitudesE6": [13400006, 13400228, 13400228, 13400006, 13400006, 13400233, 13400233, 13400012, 13400012, 13400233, 13400239, 13400018, 13400018, 13400239, 13400239, 13400024, 13400024, 13400245, 13400245, 13400024],
+        "altitudesDm": null
+      },
+      "expectedIndices": [0, 4, 5, 12, 13, 19]
+    }
+  ],
+  "routes": [
+    {
+      "name": "knapp-unter-200-m",
+      "description": "Start und Ziel 199,99997 m auseinander: gerundet 200 m, aber Rundkurs, weil der ungerundete Abstand zählt. Genau 200 m liegt auf dem E6-Raster nicht.",
+      "track": {
+        "offsetsMs": [0, 60000],
+        "latitudesE6": [52500000, 52501442],
+        "longitudesE6": [13400000, 13401766],
+        "altitudesDm": null
+      },
+      "expected": {"pointCount": 2, "isLoop": true, "startToFinishMeters": 200, "maxDistanceFromStartMeters": 200}
+    },
+    {
+      "name": "knapp-ueber-200-m",
+      "description": "Start und Ziel 200,00001 m auseinander: gerundet 200 m, kein Rundkurs.",
+      "track": {
+        "offsetsMs": [0, 60000],
+        "latitudesE6": [52500000, 52500036],
+        "longitudesE6": [13400000, 13402954],
+        "altitudesDm": null
+      },
+      "expected": {"pointCount": 2, "isLoop": false, "startToFinishMeters": 200, "maxDistanceFromStartMeters": 200}
+    },
+    {
+      "name": "um-halbe-meter",
+      "description": "Weitester Punkt 150,5000005 m vom Start (gerundet 151), Ziel 150,49994 m (gerundet 150): Rundung an der Hälfte auf beiden Seiten.",
+      "track": {
+        "offsetsMs": [0, 30000, 60000],
+        "latitudesE6": [52500000, 52501066, 52501310],
+        "longitudesE6": [13400000, 13401370, 13400559],
+        "altitudesDm": null
+      },
+      "expected": {"pointCount": 3, "isLoop": true, "startToFinishMeters": 150, "maxDistanceFromStartMeters": 151}
+    }
+  ]
+}

@@ -237,7 +237,14 @@ class LocalSyncStore {
         .toList(growable: false);
   }
 
-  Future<LocalMutation> commitMutation(MutationDraft draft) async {
+  /// Speichert den lokalen Stand und den Outbox-Eintrag in einer Transaktion.
+  /// [alsoInTransaction] schreibt zugehörige lokale Zeilen außerhalb der
+  /// Ressourcen (etwa die Strecke einer Cardio-Einheit, #823) in derselben
+  /// Transaktion; scheitert er, bleibt nichts gespeichert.
+  Future<LocalMutation> commitMutation(
+    MutationDraft draft, {
+    Future<void> Function()? alsoInTransaction,
+  }) async {
     final mutationId = draft.mutationId;
     final aggregateType = draft.aggregateType;
     final aggregateId = draft.aggregateId;
@@ -413,6 +420,7 @@ class LocalSyncStore {
               ),
             );
       }
+      if (alsoInTransaction != null) await alsoInTransaction();
       _requireMutationGuard(mutationGuard);
       return committedMutation;
     });

@@ -43,6 +43,7 @@ public sealed class CardioSessionMutationHandler(
             {
                 throw new CardioSessionConflictException("The cardio session changed since the supplied base version.");
             }
+            CardioSessionTrackValidation.EnsureUnchanged(session, values);
             Apply(session, values);
             session.UpdatedAtUtc = utcNow;
             session.Version++;
@@ -121,6 +122,15 @@ public sealed class CardioSessionMutationHandler(
         if (values.Pauses is not null)
         {
             session.Pauses = values.Pauses.Count > 0 ? values.Pauses.ToArray() : null;
+        }
+        // A save without trackRecorded (an outbox entry from before protocol 18) keeps the stored track fields.
+        if (values.TrackRecorded is { } trackRecorded)
+        {
+            session.TrackRecorded = trackRecorded;
+            session.ElevationGainM = values.ElevationGainM;
+            session.ElevationLossM = values.ElevationLossM;
+            session.Splits = values.Splits is { Count: > 0 } ? values.Splits.ToArray() : null;
+            session.BestEfforts = values.BestEfforts is { Count: > 0 } ? values.BestEfforts.ToArray() : null;
         }
         // Older apps re-save imported sessions without the source; that must not turn them into Gainer recordings.
         if (values.Source is not null || session.Source is null)

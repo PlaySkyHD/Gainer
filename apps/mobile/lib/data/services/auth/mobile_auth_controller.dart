@@ -1014,6 +1014,7 @@ class MobileAuthController extends ChangeNotifier
       store: store,
       personalData: personalData,
       energyPeople: energyPeople,
+      trackRemote: ApiCardioTrackRemote(api, accountId: session.userId),
     );
     final training = TrainingLogRepository(
       store: store,
@@ -1039,6 +1040,8 @@ class MobileAuthController extends ChangeNotifier
       trainingPreferences: training.preferences,
       watchPlatform: watch,
     )..openSettings = nativeFeatures.openSettings;
+    // Strecke für Cardio draußen (#823).
+    cardioSession.gpsPlatform = nativeFeatures.gpsTrack;
     final activeWorkout = ActiveWorkoutController(
       training,
       restSettings: restSettings,
@@ -1698,6 +1701,9 @@ class AccountScope {
     }.contains(report.state)) {
       // Gezogene Einheiten anderer Geräte: Listen wie das Tagebuch laden neu.
       if (report.pulledBatches > 0) cardio.notifyExternalChange();
+      // GPS-Strecken bestätigter Einheiten hochladen (#823); die Warteschlange
+      // liegt in der Datenbank und übersteht Neustarts.
+      unawaited(cardio.tracks.uploadPending());
       // Serverbestätigte, geänderte oder gelöschte Trainings nach Apple Health.
       if (report.pushed > 0 || report.pulledBatches > 0) {
         unawaited(healthWorkoutExport?.run());
@@ -1722,6 +1728,7 @@ class AccountScope {
     await healthWeight?.dispose();
     await cardioSession.close();
     cardioSession.dispose();
+    cardio.tracks.dispose();
     activeWorkout.dispose();
     await syncScheduler.dispose();
     // Eine angehängte Übernahme wartet selbst auf den Lauf davor.
