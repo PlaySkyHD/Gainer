@@ -12,6 +12,7 @@ import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/sync/local_sync_store.dart'
     show LocalResourceChangedException;
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/nutrition/caffeine_curve.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/nutrition_averages.dart'
@@ -1488,9 +1489,12 @@ class NutritionViewModel extends ChangeNotifier {
     _ => error.toString(),
   };
 
-  static const savedFoodLimitMessage =
-      'Du hast die Höchstzahl von 1.000 gespeicherten Lebensmitteln '
-      'erreicht. Entferne eines, um ein neues anzulegen.';
+  /// Meldung zur Grenze aktiver gespeicherter Lebensmittel aus #828.
+  static final savedFoodLimitMessage =
+      'Du hast die Höchstzahl von '
+      '${formatGermanNumber(SavedFoodLimits.maxActiveFoods, maxDecimals: 0)} '
+      'gespeicherten Lebensmitteln erreicht. Entferne eines, um ein neues '
+      'anzulegen.';
 
   /// Fehler von Kamera, Barcode-Scanner und Fotoauswahl verständlich.
   static String _captureMessage(PlatformException error) =>

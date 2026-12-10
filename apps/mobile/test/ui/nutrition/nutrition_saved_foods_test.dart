@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
@@ -913,6 +915,82 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('a late barcode hit starts the amount step fresh, and '
+        '„Zurück“ leads to the page of the previous pick', (tester) async {
+      final online = _PendingOnline();
+      await _pump(
+        tester,
+        seed: _seedThree,
+        online: online,
+        capture: _Capture()..barcode = '4000000000031',
+      );
+      // Solange die Abfrage läuft, dreht eine Ladeanzeige; pumpAndSettle
+      // käme nie zur Ruhe.
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      Future<void> tap(String key) async {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await settle();
+      }
+
+      await _openSheet(tester);
+      await _scrollTo(
+        tester,
+        find.byKey(const ValueKey('nutrition-mode-barcode')),
+      );
+      await tap('nutrition-mode-barcode');
+      // Die Abfrage läuft noch; der Nutzer wählt inzwischen ein gespeichertes.
+      await tap('nutrition-entry-options');
+      await tap('nutrition-mode-saved');
+      await tap('saved-food-Ayran');
+      await tester.enterText(
+        find.byKey(const ValueKey('nutrition-entry-amount')),
+        '250',
+      );
+      await settle();
+
+      online.result.complete(
+        const NutritionFood(
+          name: 'Hafermilch',
+          brand: null,
+          per100Grams: NutritionTotals(kilocalories: 46),
+          source: NutritionSource(
+            provider: 'Open Food Facts',
+            basisGrams: 100,
+            barcode: '4000000000031',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('nutrition-amount-food')))
+            .data,
+        'Hafermilch',
+      );
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: find.byKey(const ValueKey('nutrition-entry-amount')),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .controller
+            .text,
+        '100',
+      );
+      await tester.tap(find.byKey(const ValueKey('nutrition-entry-options')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('saved-food-Ayran')), findsOne);
+      expect(find.byKey(const ValueKey('nutrition-amount-food')), findsNothing);
+    });
+
     testWidgets('after „Bearbeiten“ „Zurück“ still leads to the list, and a '
         'scanned barcode stays on the entry', (tester) async {
       final handle = tester.ensureSemantics();
@@ -1752,6 +1830,18 @@ class _NoConnectionOnline implements NutritionOnlineProvider {
         'network_error',
         'Keine Verbindung.',
       );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
+/// Hält den Barcode-Abruf offen, bis der Test [result] abschließt.
+class _PendingOnline implements NutritionOnlineProvider {
+  final result = Completer<NutritionFood?>();
+
+  @override
+  Future<NutritionFood?> lookupBarcode(String barcode) => result.future;
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
