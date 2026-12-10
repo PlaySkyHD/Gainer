@@ -475,8 +475,8 @@ final class WatchStateProgressTests: XCTestCase {
     let recovery = try XCTUnwrap(
       NativeWatchConnectivity.watchState(
         from: PlatformWatchState(
-          kind: "recovery", sessionId: "c1", canCompleteSet: false, activeEnergyKcal: 212,
-          hasSets: true)))
+          kind: "recovery", sessionId: "c1", canCompleteSet: false, hasSets: true,
+          activeEnergyKcal: 212)))
     XCTAssertNil(recovery.activeEnergyKcal)
     XCTAssertNil(recovery.hasSets)
   }
