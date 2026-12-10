@@ -53,7 +53,7 @@
 - [x] 6.1 `deploy/Caddyfile`: „Geteilte Seiten“ nennt Woche und Monat.
 
   Prüfung: `caddy validate` (Image `caddy:2.11.9-alpine`); einen Test der Datenschutzseite gibt es nicht.
-- [ ] 6.2 Abschlussprüfungen:
+- [x] 6.2 Abschlussprüfungen:
   - `graphify update .`;
   - `dotnet format`, `flutter analyze`, `dart format` und der Komplexitätscheck;
   - die betroffenen Testordner;
