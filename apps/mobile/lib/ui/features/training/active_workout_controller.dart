@@ -18,6 +18,7 @@ class WorkoutScreenLink {
   const WorkoutScreenLink({
     required this.workoutId,
     required this.applyPreviousValues,
+    required this.applySetValues,
     required this.finish,
   });
 
@@ -25,6 +26,15 @@ class WorkoutScreenLink {
 
   /// Wie ein Tipp auf den Satzstatus: Vorwerte in die leeren Felder.
   final Future<bool> Function(String blockId, String setId) applyPreviousValues;
+
+  /// Werte von der Uhr (#832), siehe `WorkoutViewModel.applySetValues`.
+  final Future<bool> Function(
+    String blockId,
+    String setId,
+    ({double? weightKg, int? repetitions}) values, {
+    bool onlyEmpty,
+  })
+  applySetValues;
 
   /// Wie „Beenden“ im Screen: Fehlwerte-Dialog, dann Zusammenfassung. Schließt
   /// etwas den Dialog ohne Wahl, merkt der Screen „Beenden“ erneut vor

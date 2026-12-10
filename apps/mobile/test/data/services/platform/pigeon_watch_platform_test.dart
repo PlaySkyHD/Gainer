@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_watch_platform.dart';
 import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 void main() {
   test('Zustand geht mit Zeiten in UTC-Millisekunden an die Uhr', () {
@@ -208,5 +210,89 @@ void main() {
     expect(warmup.isWarmup, isTrue);
     expect(warmup.targetText, isNull);
     expect(warmup.allSetsDone, isFalse);
+  });
+
+  test('Werte-Eingabe geht mit Übungsart, Einheit und Zeit an die Uhr', () {
+    final changed = DateTime.utc(2026, 12, 10, 9, 15);
+    WatchState strength(WatchSetInput? input) => WatchState(
+      kind: WatchSessionKind.strength,
+      sessionId: 'workout-1',
+      set: WatchSetState(
+        exerciseName: 'Dips',
+        setLabel: 'Satz 1 von 3',
+        setId: 's1',
+        canComplete: true,
+        position: 1,
+        count: 3,
+        done: const [false, false, false],
+        input: input,
+      ),
+      hasSets: true,
+    );
+
+    final input = platformWatchState(
+      strength(
+        WatchSetInput(
+          exerciseKind: ExerciseKind.bodyweightLoaded,
+          weightUnit: WeightUnit.lbs,
+          weightKg: 10,
+          repetitions: 8,
+          previousText: '10 × 8',
+          valuesChangedAtUtc: changed,
+        ),
+      ),
+    ).setInput!;
+    expect(input.exerciseKind, 'bodyweightLoaded');
+    expect(input.weightUnit, 'lbs');
+    expect(input.weightKg, 10);
+    expect(input.repetitions, 8);
+    expect(input.previousText, '10 × 8');
+    expect(
+      input.valuesChangedAtUtcEpochMilliseconds,
+      changed.millisecondsSinceEpoch,
+    );
+
+    expect(platformWatchState(strength(null)).setInput, isNull);
+  });
+
+  test('„Satz erledigt“ trägt die Werte der Uhr, andere Befehle nicht', () {
+    final edited = DateTime.utc(2026, 12, 10, 9, 16);
+    final complete = watchCommandFrom(
+      PlatformWatchCommand(
+        type: 'completeSet',
+        sessionId: 'workout-1',
+        setId: 's1',
+        weightKg: 82.5,
+        repetitions: 7,
+        editedAtUtcEpochMilliseconds: edited.millisecondsSinceEpoch,
+      ),
+    )!;
+    expect(complete.values?.weightKg, 82.5);
+    expect(complete.values?.repetitions, 7);
+    expect(complete.values?.editedAtUtc, edited);
+
+    final unturned = watchCommandFrom(
+      PlatformWatchCommand(
+        type: 'completeSet',
+        sessionId: 'workout-1',
+        setId: 's1',
+        repetitions: 10,
+        editedAtUtcEpochMilliseconds: 0,
+      ),
+    )!;
+    expect(unturned.values?.weightKg, isNull);
+    expect(unturned.values?.repetitions, 10);
+    expect(unturned.values?.editedAtUtc, isNull);
+
+    // Ältere Uhr: „Satz erledigt“ ohne Werte.
+    final old = watchCommandFrom(
+      PlatformWatchCommand(type: 'completeSet', sessionId: 'workout-1'),
+    )!;
+    expect(old.values, isNull);
+
+    final end = watchCommandFrom(
+      PlatformWatchCommand(type: 'end', sessionId: 'workout-1', repetitions: 8),
+    )!;
+    expect(end.values, isNull);
   });
 }

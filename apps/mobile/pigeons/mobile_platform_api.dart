@@ -845,6 +845,7 @@ class PlatformWatchState {
     this.hasSets,
     this.activeEnergyKcal,
     this.distanceMeters,
+    this.setInput,
   });
 
   /// One of `idle`, `cardio`, `recovery`, `strength`, `measurement`.
@@ -904,6 +905,37 @@ class PlatformWatchState {
 
   /// Gemessene Distanz der Einheit in Metern, gerundet und gedrosselt.
   final double? distanceMeters;
+
+  /// Werte-Eingabe mit der Krone für den nächsten offenen Satz (#832).
+  final PlatformWatchSetInput? setInput;
+}
+
+/// Startwerte und Rahmen der Kronen-Eingabe für den nächsten offenen Satz.
+class PlatformWatchSetInput {
+  const PlatformWatchSetInput({
+    required this.exerciseKind,
+    required this.weightUnit,
+    this.weightKg,
+    this.repetitions,
+    this.previousText,
+    this.valuesChangedAtUtcEpochMilliseconds,
+  });
+
+  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted`.
+  final String exerciseKind;
+
+  /// `kg` oder `lbs`.
+  final String weightUnit;
+
+  /// Startwerte: Wert am iPhone, Vorwert oder letzter erfasster Satz.
+  final double? weightKg;
+  final int? repetitions;
+
+  /// Werte vom letzten Mal, etwa „80 × 8“; null ohne Vorwert.
+  final String? previousText;
+
+  /// Letzte Änderung von Gewicht oder Wiederholungen am iPhone; null ohne.
+  final int? valuesChangedAtUtcEpochMilliseconds;
 }
 
 /// Befehl der Uhr: `completeSet`, `end`, `pause`, `resume`, `adjustRest` oder
@@ -914,6 +946,9 @@ class PlatformWatchCommand {
     required this.sessionId,
     this.setId,
     this.deltaSeconds,
+    this.weightKg,
+    this.repetitions,
+    this.editedAtUtcEpochMilliseconds,
   });
 
   final String type;
@@ -922,6 +957,14 @@ class PlatformWatchCommand {
 
   /// Verschiebung des Pausentimers in Sekunden für `adjustRest`.
   final int? deltaSeconds;
+
+  /// Auf der Uhr gezeigte Werte für `completeSet` (#832); null bei einer Uhr
+  /// ohne Krone.
+  final double? weightKg;
+  final int? repetitions;
+
+  /// Zeitpunkt der letzten Drehung; null ohne Drehung.
+  final int? editedAtUtcEpochMilliseconds;
 }
 
 /// Jüngster HRV-Wert (SDNN) aus Apple Health.

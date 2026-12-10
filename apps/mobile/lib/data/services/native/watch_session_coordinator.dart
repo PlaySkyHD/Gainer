@@ -17,6 +17,7 @@ import '../../../ui/features/training/rest_timer_controller.dart';
 import '../../../ui/features/training/workout_view_model.dart';
 import '../platform/platform_ports.dart';
 import '../platform/watch_platform.dart';
+import 'watch_set_values.dart';
 import 'watch_value_throttle.dart';
 
 /// Wege in die App, die ein Befehl der Uhr öffnet: die Live-Ansicht der
@@ -83,6 +84,9 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
   RestTimerController? _timer;
   ValueListenable<double?>? _energy;
   late final _values = WatchValueThrottle(onDue: _request, clock: _clock);
+
+  /// Änderungszeiten der Sätze am iPhone für „Letzte Änderung gilt“ (#832).
+  late final _changes = WatchSetChangeTracker(_clock);
   int _requestSeq = 0;
   Future<void> _queue = Future<void>.value();
   WatchState? _sent;
@@ -267,6 +271,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
   }
 
   WatchState _strengthState(Workout workout) {
+    _changes.observe(workout);
     final set = _setState(workout);
     final hasSets = workout.exercises.any((block) => block.sets.isNotEmpty);
     final values = _values.values(workout.workoutId, (
@@ -314,6 +319,13 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
       isWarmup: open.set.setType == SetType.warmup,
       nextIsNewExercise:
           lastBlockId != null && lastBlockId != block.workoutExerciseId,
+      input: watchSetInput(
+        block: block,
+        index: open.position - 1,
+        previous: previous,
+        unit: training.preferences.weightUnit.value,
+        changedAt: _changes.changedAt(open.set.setId),
+      ),
     );
   }
 
@@ -528,6 +540,11 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
       return;
     }
     await _loadHistory(workout.workoutId);
+    final values = command.values;
+    if (values != null) {
+      await _completeSetWithValues(workout, command.setId, values);
+      return;
+    }
     final open = _openSet(workout);
     if (open == null || open.set.setId != command.setId || !open.completable) {
       return;
@@ -543,6 +560,58 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
       workout.workoutId,
       (model) => model.applyPreviousValues(blockId, setId),
     );
+  }
+
+  /// „Satz erledigt“ mit den Werten der Uhr (#832), geprüft wie eine Eingabe
+  /// am iPhone. Nächster offener Satz: Gelten die Werte der Uhr, ersetzen sie
+  /// beide Felder, sonst füllen sie nur leere. Schon erfasster Satz: nur eine
+  /// Drehung nach der letzten iPhone-Änderung ersetzt die Werte. Jeder andere
+  /// Satz wird verworfen.
+  Future<void> _completeSetWithValues(
+    Workout workout,
+    String? setId,
+    WatchSetValues values,
+  ) async {
+    final valid = validWatchValues(values);
+    if (valid == null || setId == null) return;
+    final target = _valuesTarget(workout, setId);
+    if (target == null) return;
+    _changes.observe(workout);
+    final wins = watchValuesWin(
+      editedAt: values.editedAtUtc,
+      changedAt: _changes.changedAt(setId),
+    );
+    if (target.recorded && (values.editedAtUtc == null || !wins)) return;
+    final blockId = target.blockId;
+    final screen = activeWorkout.screenFor(workout.workoutId);
+    if (screen != null) {
+      await screen.applySetValues(blockId, setId, valid, onlyEmpty: !wins);
+      return;
+    }
+    await _withViewModel(
+      workout.workoutId,
+      (model) => model.applySetValues(blockId, setId, valid, onlyEmpty: !wins),
+    );
+  }
+
+  /// Übung des Satzes [setId] und ob er schon erfasst ist; null, wenn er
+  /// weder der nächste offene noch erfasst ist.
+  ({String blockId, bool recorded})? _valuesTarget(
+    Workout workout,
+    String setId,
+  ) {
+    final open = nextOpenSet(workout, pendingSetId: activeWorkout.pendingSetId);
+    if (open != null && open.block.sets[open.position - 1].setId == setId) {
+      return (blockId: open.block.workoutExerciseId, recorded: false);
+    }
+    for (final block in workout.exercises) {
+      for (final set in block.sets) {
+        if (set.setId != setId) continue;
+        if (!isSetRecorded(set, block.exerciseTypeSnapshot)) return null;
+        return (blockId: block.workoutExerciseId, recorded: true);
+      }
+    }
+    return null;
   }
 
   /// „−15 s“/„+15 s“ wie die Tasten des Pausentimers; andere Verschiebungen

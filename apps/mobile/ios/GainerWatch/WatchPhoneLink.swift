@@ -52,6 +52,9 @@ final class WatchPhoneLink: ObservableObject {
   @Published private(set) var isReachable = false
   /// Befehl, der gesendet und vom iPhone noch nicht durch einen neuen Zustand beantwortet ist.
   @Published private(set) var pendingCommand: GainerWatchCommandType?
+  /// Werte-Eingabe der Krone für den nächsten offenen Satz (#832); nil ohne `setInput` des
+  /// iPhones. Nur im Arbeitsspeicher: Nach einem Neustart gelten die Werte des iPhones.
+  @Published private(set) var setDraft: GainerWatchSetDraft?
 
   private let bridge = WatchPhoneBridge()
   private var activated = false
@@ -106,7 +109,7 @@ final class WatchPhoneLink: ObservableObject {
   /// beendet nur die Sitzung der Uhr.
   func perform(_ action: GainerWatchScreen.Action) {
     switch action {
-    case .completeSet(let setId): sendCommand(.completeSet, setId: setId)
+    case .completeSet(let setId): completeSet(setId)
     case .adjustRest(let deltaSeconds): sendCommand(.adjustRest, deltaSeconds: deltaSeconds)
     case .endRest: sendCommand(.endRest)
     case .end: sendCommand(.end)
@@ -116,15 +119,47 @@ final class WatchPhoneLink: ObservableObject {
     }
   }
 
+  /// Wendet den Rohwert der Krone auf `field` an; die View setzt danach ggf. ihre Krone zurück.
+  func turn(_ field: GainerWatchSetDraft.Field, crown: Double) -> GainerWatchSetDraft.Turn {
+    updateDraft { $0.turn(field, crown: crown, at: Date()) }
+  }
+
+  /// Eine Stufe nach oben oder unten, etwa per VoiceOver.
+  func step(_ field: GainerWatchSetDraft.Field, by direction: Int) -> GainerWatchSetDraft.Turn {
+    updateDraft { $0.step(field, by: direction, at: Date()) }
+  }
+
+  private func updateDraft(
+    _ change: (inout GainerWatchSetDraft) -> GainerWatchSetDraft.Turn
+  ) -> GainerWatchSetDraft.Turn {
+    guard var draft = setDraft else { return GainerWatchSetDraft.Turn() }
+    let turn = change(&draft)
+    if draft != setDraft { setDraft = draft }
+    return turn
+  }
+
+  /// „Satz erledigt“: Bietet das iPhone die Werte-Eingabe an, sendet die Uhr die gezeigten
+  /// Werte und die Zeit der letzten Drehung, sonst wie bisher nur die Satz-ID.
+  private func completeSet(_ setId: String) {
+    guard state.setInput != nil, let draft = setDraft, draft.setId == setId else {
+      sendCommand(.completeSet, setId: setId)
+      return
+    }
+    guard draft.isComplete else { return }
+    sendCommand(.completeSet, setId: setId, values: draft.values)
+  }
+
   private func sendCommand(
-    _ type: GainerWatchCommandType, setId: String? = nil, deltaSeconds: Int? = nil
+    _ type: GainerWatchCommandType, setId: String? = nil, deltaSeconds: Int? = nil,
+    values: GainerWatchSetValues? = nil
   ) {
     // Ohne erreichbaren Weg nicht senden, sonst bliebe der Knopf 5 s gesperrt. Pulswerte
     // versucht `send` dagegen immer, damit die Spiegelung nach einem Abbruch wieder greift.
     guard pendingCommand == nil, isReachable, let sessionId = state.sessionId else { return }
     let metrics = WatchWorkoutManager.shared.currentMetrics()
     let message = GainerWatchMessage.command(
-      type, sessionId: sessionId, setId: setId, deltaSeconds: deltaSeconds, metrics: metrics)
+      type, sessionId: sessionId, setId: setId, deltaSeconds: deltaSeconds, values: values,
+      metrics: metrics)
     guard send(message) else { return }
     pendingCommand = type
     // Antwortet das iPhone nicht mit einem neuen Zustand, wird der Knopf wieder frei.
@@ -149,6 +184,8 @@ final class WatchPhoneLink: ObservableObject {
     let wasActive = state.kind != .idle
     if !next.matchesIgnoringWatchValues(state) { pendingCommand = nil }
     state = next
+    let draft = GainerWatchSetDraft.adopting(setDraft, state: next)
+    if draft != setDraft { setDraft = draft }
     WatchWorkoutManager.shared.phoneStateChanged(next)
     // Die Einheit auf dem iPhone ist vorbei: Sitzung beenden und Workout verwerfen.
     if wasActive, next.kind == .idle {
