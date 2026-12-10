@@ -11,6 +11,7 @@ import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/training/unit_energy.dart';
+import '../../../domain/models/training/watch_metrics.dart';
 
 /// Ergebnis von „Beenden“ auf der Apple Watch.
 enum CardioWatchEndResult {
@@ -470,6 +471,14 @@ class CardioSessionController extends ChangeNotifier {
     return energy.method == UnitEnergyMethod.heartRate ? energy : null;
   }
 
+  /// Gezählte Energie und Distanz der Apple Watch für die laufende Einheit
+  /// (#831); null, solange die Uhr keine Energie geliefert hat. In der Pause
+  /// zählt nichts dazu, der Wert bleibt stehen.
+  WatchMetrics? get liveWatchMetrics {
+    final metrics = _active?.watchMetrics;
+    return metrics?.energyKcal == null ? null : metrics;
+  }
+
   /// Ergebnis der letzten Suche.
   List<HeartRateSensor> get sensors => _sensors;
   bool get isScanning => _scanning;
@@ -737,6 +746,11 @@ class CardioSessionController extends ChangeNotifier {
       heartRateBpm: CardioBucketer.finish(current, endedAt),
       rrIntervalsMs: current.rrIntervalsMs,
       sensorName: current.sensorName ?? _status.sensorName,
+      distanceKm: _measuredDistanceKm(current),
+      energyKcal: current.watchMetrics?.roundedEnergyKcal,
+      energyMethod: current.watchMetrics?.roundedEnergyKcal == null
+          ? null
+          : UnitEnergyMethod.watch,
       createdAtUtc: endedAt,
       updatedAtUtc: endedAt,
     );
@@ -789,6 +803,27 @@ class CardioSessionController extends ChangeNotifier {
       // angelegt haben; er richtet sich nach dem Zustand danach.
       _syncTimer();
     }
+  }
+
+  /// Gemessene Distanz in km: die erste vorhandene Quelle in der Rangfolge.
+  /// Heute nur die Apple Watch; eine aufgezeichnete Strecke (#823) gehört
+  /// davor.
+  static double? _measuredDistanceKm(CardioDraft draft) =>
+      [draft.watchMetrics?.distanceKm].nonNulls.firstOrNull;
+
+  /// Zählt einen Stand der Uhr für diese Einheit (#831); fremde oder veraltete
+  /// Stände ändern nichts.
+  static CardioDraft _countWatch(
+    CardioDraft draft,
+    WatchMetricsReading? reading,
+  ) {
+    if (reading == null || reading.sessionId != draft.sessionId) return draft;
+    final previous = draft.watchMetrics;
+    final next = (previous ?? WatchMetrics.start(draft.startedAtUtc)).count(
+      reading,
+      activeShare: draft.activeShare,
+    );
+    return next == previous ? draft : draft.copyWith(watchMetrics: next);
   }
 
   /// Läuft im Hintergrund; ein Fehler (Apple Health) erreicht [finish] nicht.
@@ -1061,10 +1096,11 @@ class CardioSessionController extends ChangeNotifier {
       _status = status;
       _bluetoothException = null;
       _remember(status.samples);
+      final counted = _countWatch(current, status.watchMetrics);
       if (status.monitoringSessionId != current.sessionId) {
         // Native Überwachung weg (App beendet): mit dem Entwurf neu starten.
         // Sequenzen beginnen dort wieder bei 1.
-        _active = current.copyWith(lastSequence: 0);
+        _active = counted.copyWith(lastSequence: 0);
         // Der Neustart startet auch die Live Activity neu.
         _liveActivityCheckPending = false;
         await platform.startMonitoring(await _config(_active!));
@@ -1075,12 +1111,12 @@ class CardioSessionController extends ChangeNotifier {
       }
       if (status.lastSequence < sequence) {
         // Native Sequenz zurückgesetzt: neu ab 0 lesen.
-        _active = current.copyWith(lastSequence: 0);
+        _active = counted.copyWith(lastSequence: 0);
         _dirty = true;
         _afterUpdate();
         return;
       }
-      var next = CardioBucketer.fold(current, status.samples, nowUtc: _clock());
+      var next = CardioBucketer.fold(counted, status.samples, nowUtc: _clock());
       if (status.sensorName != null && status.sensorName != next.sensorName) {
         next = next.copyWith(
           sensorId: () => status.sensorId ?? next.sensorId,
@@ -1091,7 +1127,8 @@ class CardioSessionController extends ChangeNotifier {
           _dirty ||
           status.samples.isNotEmpty ||
           next.buckets.length != current.buckets.length ||
-          next.sensorName != current.sensorName;
+          next.sensorName != current.sensorName ||
+          next.watchMetrics != current.watchMetrics;
       _active = next;
       _afterUpdate();
       await _persist();

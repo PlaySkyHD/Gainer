@@ -740,7 +740,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// die Trainingszeit in `timer` (Mono); rechts die Gruppe Timer und „…“
   /// und die tonale Kopftaste „Beenden“. Ein beendetes Training zeigt X,
   /// Titel und Datum.
-  /// Laufzeit und, mit verbundener Pulsquelle, der aktuelle Puls.
+  /// Laufzeit und, mit verbundener Pulsquelle, der aktuelle Puls; mit
+  /// gezählter Energie der Apple Watch auch diese (#831).
   Widget _elapsedWithHeartRate(Workout workout) {
     final elapsed = WorkoutElapsedText(
       startedAtUtc: workout.startedAtUtc,
@@ -753,7 +754,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       children: [
         elapsed,
         const SizedBox(width: GainerSpacing.s),
-        WorkoutHeartRateText(platform: heartRate),
+        WorkoutHeartRateText(
+          platform: heartRate,
+          energyKcal: widget.activeWorkout.watchEnergyFor(workout.workoutId),
+        ),
       ],
     );
   }

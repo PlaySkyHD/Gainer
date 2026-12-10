@@ -74,9 +74,15 @@ enum GainerHealthTypes {
     checkInShare.union(cardioShare)
   }
 
-  /// Was die Watch-App liest: den Live-Puls ihrer Workout-Sitzung.
+  /// Was die Watch-App liest: Live-Puls, aktive Energie und Distanz (Gehen/Laufen, Rad) ihrer
+  /// Workout-Sitzung (#831). Ohne Lesefreigabe liefert die Sitzung diese Summen nicht.
   static var watchRead: Set<HKObjectType> {
-    [HKQuantityType(.heartRate)]
+    [
+      HKQuantityType(.heartRate),
+      HKQuantityType(.activeEnergyBurned),
+      HKQuantityType(.distanceWalkingRunning),
+      HKQuantityType(.distanceCycling),
+    ]
   }
 
   /// Was die Watch-App schreibt: das Workout ihrer Sitzung, das sie am Ende verwirft.

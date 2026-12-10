@@ -31,7 +31,7 @@
 		<string>workout-processing</string>
 	</array>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Gainer liest auf der Apple Watch deinen Puls, während auf dem iPhone eine Cardio-Einheit, ein Training oder eine Ruhemessung läuft, und zeigt ihn in der iPhone-App an.</string>
+	<string>Gainer liest auf der Apple Watch deinen Puls, deine aktive Energie und je nach Sportart die Distanz, während auf dem iPhone eine Cardio-Einheit, ein Training oder eine Ruhemessung läuft, und zeigt sie in der iPhone-App an.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Gainer startet auf der Apple Watch eine Workout-Sitzung, um deinen Puls live zu messen. Die Uhr speichert dabei kein eigenes Workout in Apple Health.</string>
 </dict>

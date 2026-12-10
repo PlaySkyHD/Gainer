@@ -109,7 +109,31 @@ enum GainerWatchCommandType: String, Codable {
   case resume
 }
 
-/// Nachricht der Uhr an das iPhone: ein Pulswert oder ein Befehl.
+/// Laufende Summen der Workout-Sitzung der Uhr für eine iPhone-Einheit (#831): aktive Energie
+/// und Distanz (Gehen/Laufen und Rad) seit Beginn der Einheit auf der Uhr. Nil, wenn die Uhr den
+/// Wert nicht misst.
+struct GainerWatchMetrics: Equatable {
+  /// Grenzen einer Einheit wie beim Speichern (20 000 kcal, 1 000 km).
+  static let maxEnergyKcal = 20_000.0
+  static let maxDistanceMeters = 1_000_000.0
+
+  let sessionId: String
+  let activeEnergyKcal: Double?
+  let distanceMeters: Double?
+  let at: Date
+
+  var isEmpty: Bool { activeEnergyKcal == nil && distanceMeters == nil }
+
+  /// Endlich, nicht negativ und höchstens [limit]; sonst nil.
+  static func plausible(_ value: Double?, limit: Double) -> Double? {
+    guard let value, value.isFinite, value >= 0, value <= limit else { return nil }
+    return value
+  }
+}
+
+/// Nachricht der Uhr an das iPhone: ein Pulswert, ein Befehl oder ein Stand der Messwerte.
+/// Befehle tragen den aktuellen Stand mit, damit das iPhone ihn vor dem Befehl kennt.
+/// Ältere Gegenstellen ignorieren die Messwert-Felder; das Schema bleibt 1.
 struct GainerWatchMessage: Codable, Equatable {
   var schemaVersion: Int = GainerWatchWire.schemaVersion
   var bpm: Int?
@@ -117,15 +141,37 @@ struct GainerWatchMessage: Codable, Equatable {
   var command: GainerWatchCommandType?
   var sessionId: String?
   var setId: String?
+  /// Aktive Energie der Einheit in kcal (#831).
+  var activeEnergyKcal: Double?
+  /// Distanz der Einheit in Metern (#831).
+  var distanceMeters: Double?
+  /// Zeitpunkt des Stands von Energie und Distanz.
+  var metricsAtMs: Int64?
 
   static func heartRate(_ bpm: Int, at date: Date) -> GainerWatchMessage {
     GainerWatchMessage(bpm: bpm, atMs: Int64(date.timeIntervalSince1970 * 1000))
   }
 
-  static func command(_ type: GainerWatchCommandType, sessionId: String, setId: String? = nil)
-    -> GainerWatchMessage
-  {
-    GainerWatchMessage(command: type, sessionId: sessionId, setId: setId)
+  static func command(
+    _ type: GainerWatchCommandType, sessionId: String, setId: String? = nil,
+    metrics: GainerWatchMetrics? = nil
+  ) -> GainerWatchMessage {
+    var message = GainerWatchMessage(command: type, sessionId: sessionId, setId: setId)
+    if let metrics, metrics.sessionId == sessionId { message.attach(metrics) }
+    return message
+  }
+
+  /// Ein Stand der Messwerte ohne Puls und Befehl.
+  static func metrics(_ metrics: GainerWatchMetrics) -> GainerWatchMessage {
+    var message = GainerWatchMessage(sessionId: metrics.sessionId)
+    message.attach(metrics)
+    return message
+  }
+
+  private mutating func attach(_ metrics: GainerWatchMetrics) {
+    activeEnergyKcal = metrics.activeEnergyKcal
+    distanceMeters = metrics.distanceMeters
+    metricsAtMs = Int64(metrics.at.timeIntervalSince1970 * 1000)
   }
 
   /// Plausibler Pulswert (25–250 bpm) oder nil.
@@ -134,5 +180,22 @@ struct GainerWatchMessage: Codable, Equatable {
       (25...250).contains(bpm), atMs > 0
     else { return nil }
     return (bpm, Date(timeIntervalSince1970: TimeInterval(atMs) / 1000))
+  }
+
+  /// Stand der Messwerte für die laufende Einheit [sessionId]; nil bei anderer Session, ohne
+  /// Zeitpunkt oder ohne einen gültigen Wert. Ein unplausibler Wert (nicht endlich, negativ, über
+  /// der Grenze der Einheit) fällt allein weg.
+  func validMetrics(for sessionId: String) -> GainerWatchMetrics? {
+    guard schemaVersion == GainerWatchWire.schemaVersion, self.sessionId == sessionId,
+      let metricsAtMs, metricsAtMs > 0
+    else { return nil }
+    let metrics = GainerWatchMetrics(
+      sessionId: sessionId,
+      activeEnergyKcal: GainerWatchMetrics.plausible(
+        activeEnergyKcal, limit: GainerWatchMetrics.maxEnergyKcal),
+      distanceMeters: GainerWatchMetrics.plausible(
+        distanceMeters, limit: GainerWatchMetrics.maxDistanceMeters),
+      at: Date(timeIntervalSince1970: TimeInterval(metricsAtMs) / 1000))
+    return metrics.isEmpty ? nil : metrics
   }
 }

@@ -17,6 +17,7 @@ import '../../../ui/features/progress/progress_view_model.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
 import '../../../ui/features/training/rest_timer_controller.dart';
 import '../../../ui/features/training/workout_heart_rate_recorder.dart';
+import '../../../ui/features/training/workout_watch_energy_recorder.dart';
 import '../../models/api/api_models.dart';
 import '../../models/api/feedback_api_models.dart';
 import '../../models/local/local_mutation.dart';
@@ -51,6 +52,7 @@ import '../../repositories/training/muscle_suggestion_service.dart';
 import '../../repositories/training/training_log_repository.dart';
 import '../../repositories/training/unit_energy_people.dart';
 import '../../repositories/training/workout_heart_rate_drafts.dart';
+import '../../repositories/training/workout_watch_metrics_drafts.dart';
 import '../../services/api/api_client.dart';
 import '../../services/api/api_session_service.dart';
 import '../../services/local/local_database.dart';
@@ -1054,6 +1056,12 @@ class MobileAuthController extends ChangeNotifier
         drafts: WorkoutHeartRateDrafts(store),
         preferences: cardio.preferences,
         monitorBusy: () => cardioSession.isBusy,
+      ),
+      // Energie der Apple Watch im Krafttraining (#831), unabhängig vom
+      // Pulsschalter.
+      watchEnergyRecorders: WorkoutWatchEnergyRecorderFactory(
+        platform: nativeFeatures,
+        drafts: WorkoutWatchMetricsDrafts(store),
       ),
     );
     // Eine gemeinsame Health-Anfrage je Konto für alle Auslöser; sie setzt

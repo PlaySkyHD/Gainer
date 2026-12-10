@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 
 import '../../../data/services/platform/platform_ports.dart';
 import '../../../data/services/platform/watch_platform.dart';
+import 'unit_energy_text.dart';
 
 /// Aktueller Puls im Kopf des laufenden Trainings, etwa „♥ 128 bpm“. Liest
 /// im Vordergrund jede Sekunde den Status der Pulsquelle (Apple Watch oder
@@ -12,11 +14,14 @@ import '../../../data/services/platform/watch_platform.dart';
 /// 60 s spät ankommen (#803, #804). Ein Gurt bleibt per Bluetooth verbunden,
 /// auch wenn er ohne Hautkontakt nichts misst; sein Wert zählt deshalb nur
 /// [maxAge] lang. Gespeichert wird hier nichts; die Aufzeichnung übernimmt
-/// `WorkoutHeartRateRecorder`. Der Stil kommt vom umgebenden
-/// `DefaultTextStyle`.
+/// `WorkoutHeartRateRecorder`. Mit gezählter Energie der Apple Watch (#831)
+/// steht sie dahinter („♥ 118 bpm · 164 kcal“), ohne verbundene Quelle allein.
+/// Der Stil kommt vom umgebenden `DefaultTextStyle`; der Kopf verkleinert
+/// zu breiten Inhalt.
 class WorkoutHeartRateText extends StatefulWidget {
   const WorkoutHeartRateText({
     required this.platform,
+    this.energyKcal,
     this.pollInterval = const Duration(seconds: 1),
     this.maxAge = const Duration(seconds: 10),
     this.now = _systemNow,
@@ -24,6 +29,9 @@ class WorkoutHeartRateText extends StatefulWidget {
   });
 
   final HeartRatePlatform platform;
+
+  /// Gezählte Energie der Uhr im Training; null ohne Zählung oder Wert.
+  final ValueListenable<double?>? energyKcal;
   final Duration pollInterval;
 
   /// Höchstes Alter eines Gurtwerts.
@@ -92,23 +100,45 @@ class _WorkoutHeartRateTextState extends State<WorkoutHeartRateText> {
 
   @override
   Widget build(BuildContext context) {
+    final energy = widget.energyKcal;
+    if (energy == null) return _readout(context, null);
+    return ValueListenableBuilder<double?>(
+      valueListenable: energy,
+      builder: (context, kcal, _) => _readout(context, kcal),
+    );
+  }
+
+  Widget _readout(BuildContext context, double? kcal) {
     final bpm = _bpm;
-    if (bpm == null) return const SizedBox.shrink();
+    final energy = kcal == null ? null : UnitEnergyText.number(kcal);
+    if (bpm == null && energy == null) return const SizedBox.shrink();
     final style = DefaultTextStyle.of(context).style;
     return Semantics(
-      label: 'Puls $bpm Schläge pro Minute',
+      label: [
+        if (bpm != null) 'Puls $bpm Schläge pro Minute',
+        if (energy != null) 'Energie $energy Kilokalorien',
+      ].join(', '),
       excludeSemantics: true,
       child: Row(
-        key: const ValueKey('workout-heart-rate'),
+        key: ValueKey(
+          bpm == null ? 'workout-watch-energy' : 'workout-heart-rate',
+        ),
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            CupertinoIcons.heart_fill,
-            size: (style.fontSize ?? 17) * 0.7,
-            color: style.color,
+          if (bpm != null) ...[
+            Icon(
+              CupertinoIcons.heart_fill,
+              size: (style.fontSize ?? 17) * 0.7,
+              color: style.color,
+            ),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            [
+              if (bpm != null) '$bpm bpm',
+              if (energy != null) '$energy kcal',
+            ].join(' · '),
           ),
-          const SizedBox(width: 4),
-          Text('$bpm bpm'),
         ],
       ),
     );

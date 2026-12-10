@@ -1007,6 +1007,16 @@ struct PlatformHeartRateStatus: Hashable, CustomStringConvertible {
   /// (erlaubt, aber keine Activity), `dismissed` (lief und wurde entfernt,
   /// nicht erneut starten); null ohne Überwachung mit Live Activity.
   var liveActivityState: String? = nil
+  /// Aktive Energie der Uhr in kcal seit Beginn der Einheit
+  /// [watchMetricsSessionId], kumulativ; null, wenn die Uhr keine liefert.
+  var watchActiveEnergyKcal: Double? = nil
+  /// Distanz der Uhr in Metern seit Beginn der Einheit, kumulativ; null, wenn
+  /// die Uhr keine liefert.
+  var watchDistanceMeters: Double? = nil
+  /// Einheit (Cardio oder Training), zu der der Stand der Uhr gehört.
+  var watchMetricsSessionId: String? = nil
+  /// Zeitpunkt des Stands der Uhr.
+  var watchMetricsAtUtcEpochMilliseconds: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1023,6 +1033,10 @@ struct PlatformHeartRateStatus: Hashable, CustomStringConvertible {
     let monitoringSessionId: String? = nilOrValue(pigeonVar_list[9])
     let zoneState: String? = nilOrValue(pigeonVar_list[10])
     let liveActivityState: String? = nilOrValue(pigeonVar_list[11])
+    let watchActiveEnergyKcal: Double? = nilOrValue(pigeonVar_list[12])
+    let watchDistanceMeters: Double? = nilOrValue(pigeonVar_list[13])
+    let watchMetricsSessionId: String? = nilOrValue(pigeonVar_list[14])
+    let watchMetricsAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[15])
 
     return PlatformHeartRateStatus(
       bluetoothState: bluetoothState,
@@ -1036,7 +1050,11 @@ struct PlatformHeartRateStatus: Hashable, CustomStringConvertible {
       latestAtUtcEpochMilliseconds: latestAtUtcEpochMilliseconds,
       monitoringSessionId: monitoringSessionId,
       zoneState: zoneState,
-      liveActivityState: liveActivityState
+      liveActivityState: liveActivityState,
+      watchActiveEnergyKcal: watchActiveEnergyKcal,
+      watchDistanceMeters: watchDistanceMeters,
+      watchMetricsSessionId: watchMetricsSessionId,
+      watchMetricsAtUtcEpochMilliseconds: watchMetricsAtUtcEpochMilliseconds
     )
   }
   func toList() -> [Any?] {
@@ -1053,13 +1071,17 @@ struct PlatformHeartRateStatus: Hashable, CustomStringConvertible {
       monitoringSessionId,
       zoneState,
       liveActivityState,
+      watchActiveEnergyKcal,
+      watchDistanceMeters,
+      watchMetricsSessionId,
+      watchMetricsAtUtcEpochMilliseconds,
     ]
   }
   static func == (lhs: PlatformHeartRateStatus, rhs: PlatformHeartRateStatus) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.bluetoothState, rhs.bluetoothState) && MobilePlatformApiPigeonInternal.deepEquals(lhs.connectionState, rhs.connectionState) && MobilePlatformApiPigeonInternal.deepEquals(lhs.lastSequence, rhs.lastSequence) && MobilePlatformApiPigeonInternal.deepEquals(lhs.samples, rhs.samples) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sensorId, rhs.sensorId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sensorName, rhs.sensorName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.batteryPercent, rhs.batteryPercent) && MobilePlatformApiPigeonInternal.deepEquals(lhs.latestBpm, rhs.latestBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.latestAtUtcEpochMilliseconds, rhs.latestAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.monitoringSessionId, rhs.monitoringSessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneState, rhs.zoneState) && MobilePlatformApiPigeonInternal.deepEquals(lhs.liveActivityState, rhs.liveActivityState)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.bluetoothState, rhs.bluetoothState) && MobilePlatformApiPigeonInternal.deepEquals(lhs.connectionState, rhs.connectionState) && MobilePlatformApiPigeonInternal.deepEquals(lhs.lastSequence, rhs.lastSequence) && MobilePlatformApiPigeonInternal.deepEquals(lhs.samples, rhs.samples) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sensorId, rhs.sensorId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sensorName, rhs.sensorName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.batteryPercent, rhs.batteryPercent) && MobilePlatformApiPigeonInternal.deepEquals(lhs.latestBpm, rhs.latestBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.latestAtUtcEpochMilliseconds, rhs.latestAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.monitoringSessionId, rhs.monitoringSessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneState, rhs.zoneState) && MobilePlatformApiPigeonInternal.deepEquals(lhs.liveActivityState, rhs.liveActivityState) && MobilePlatformApiPigeonInternal.deepEquals(lhs.watchActiveEnergyKcal, rhs.watchActiveEnergyKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.watchDistanceMeters, rhs.watchDistanceMeters) && MobilePlatformApiPigeonInternal.deepEquals(lhs.watchMetricsSessionId, rhs.watchMetricsSessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.watchMetricsAtUtcEpochMilliseconds, rhs.watchMetricsAtUtcEpochMilliseconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1076,10 +1098,14 @@ struct PlatformHeartRateStatus: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: monitoringSessionId, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: zoneState, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: liveActivityState, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: watchActiveEnergyKcal, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: watchDistanceMeters, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: watchMetricsSessionId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: watchMetricsAtUtcEpochMilliseconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformHeartRateStatus(bluetoothState: \(String(describing: bluetoothState)), connectionState: \(String(describing: connectionState)), lastSequence: \(String(describing: lastSequence)), samples: \(String(describing: samples)), sensorId: \(String(describing: sensorId)), sensorName: \(String(describing: sensorName)), batteryPercent: \(String(describing: batteryPercent)), latestBpm: \(String(describing: latestBpm)), latestAtUtcEpochMilliseconds: \(String(describing: latestAtUtcEpochMilliseconds)), monitoringSessionId: \(String(describing: monitoringSessionId)), zoneState: \(String(describing: zoneState)), liveActivityState: \(String(describing: liveActivityState)))"
+    return "PlatformHeartRateStatus(bluetoothState: \(String(describing: bluetoothState)), connectionState: \(String(describing: connectionState)), lastSequence: \(String(describing: lastSequence)), samples: \(String(describing: samples)), sensorId: \(String(describing: sensorId)), sensorName: \(String(describing: sensorName)), batteryPercent: \(String(describing: batteryPercent)), latestBpm: \(String(describing: latestBpm)), latestAtUtcEpochMilliseconds: \(String(describing: latestAtUtcEpochMilliseconds)), monitoringSessionId: \(String(describing: monitoringSessionId)), zoneState: \(String(describing: zoneState)), liveActivityState: \(String(describing: liveActivityState)), watchActiveEnergyKcal: \(String(describing: watchActiveEnergyKcal)), watchDistanceMeters: \(String(describing: watchDistanceMeters)), watchMetricsSessionId: \(String(describing: watchMetricsSessionId)), watchMetricsAtUtcEpochMilliseconds: \(String(describing: watchMetricsAtUtcEpochMilliseconds)))"
   }
 }
 
