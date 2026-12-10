@@ -130,11 +130,10 @@ final class NativeTimerSounds {
     guard let path = bundledPath(fileName: fileName) else {
       throw PigeonError(code: "timer_sound_unavailable", message: "The timer sound file is missing.", details: nil)
     }
-    var token: Int?
     do {
-      let activeToken = try session.activate()
-      token = activeToken
+      // Erst der Player: Scheitert er, darf die Session des laufenden Tons nicht enden.
       let next = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+      let activeToken = try session.activate()
       let delegate = TimerSoundPlayerDelegate(owner: self, token: activeToken)
       next.delegate = delegate
       player?.stop()
@@ -144,7 +143,6 @@ final class NativeTimerSounds {
       next.prepareToPlay()
       if !next.play() { session.release(activeToken) }
     } catch {
-      if let token { session.release(token) }
       throw PigeonError(code: "timer_sound_failed", message: "The timer sound could not be played.", details: "\(error)")
     }
   }

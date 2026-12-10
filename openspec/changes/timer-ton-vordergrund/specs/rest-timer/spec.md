@@ -42,7 +42,7 @@ Der Nutzer SHALL einen Ablaufton aus einer Liste wählen können; ein Tipp spiel
 
 ### Requirement: Timerton im Stummmodus und neben Musik
 
-Spielt die App einen Timerton selbst (Pausenende oder Probe), MUST er auch im Stummmodus hörbar sein. Laufende Wiedergabe anderer Apps MUST weiterlaufen und darf nur während des Tons leiser werden; danach SHALL die App die Audio-Wiedergabe wieder freigeben. Ausgenommen ist der iOS-Standardton „System“, der dem Stummschalter folgt.
+Spielt die App einen Timerton selbst (Pausenende oder Probe), MUST er auch im Stummmodus hörbar sein. Laufende Wiedergabe anderer Apps MUST weiterlaufen und darf nur während des Tons leiser werden; danach SHALL die App die Audio-Wiedergabe wieder freigeben. Ausgenommen ist der iOS-Standardton „System“, der dem Stummschalter folgt. Scheitert der gewählte Ton bei Pausenende, MUST die App ersatzweise den iOS-Standardton abspielen.
 
 #### Scenario: Stummmodus mit Musik
 - **GIVEN** das iPhone ist stumm geschaltet, Musik läuft und „Fahrradklingel“ ist gewählt
@@ -53,3 +53,8 @@ Spielt die App einen Timerton selbst (Pausenende oder Probe), MUST er auch im St
 - **GIVEN** das iPhone ist stumm geschaltet und die Liste „Timersound“ ist offen
 - **WHEN** der Nutzer „Gong“ antippt
 - **THEN** ertönt der Gong
+
+#### Scenario: Gewählter Ton scheitert
+- **GIVEN** die App ist geöffnet und kann den gewählten Ton nicht abspielen, etwa weil ein Anruf die Audio-Wiedergabe belegt
+- **WHEN** die Pause abläuft
+- **THEN** ertönt der iOS-Standardton und das Gerät gibt eine Haptik

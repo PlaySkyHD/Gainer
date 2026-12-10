@@ -234,6 +234,24 @@ void main() {
       },
     );
 
+    testWidgets(
+      'Ablauf im Vordergrund: scheitert der gewählte Ton, ertönt der Systemton',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          fixture.alerts.failing.add('digital_alarm');
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          await advanceRestTimer(tester, fixture.clock, 60);
+
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(fixture.alerts.played, ['digital_alarm', 'system']);
+          expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        });
+      },
+    );
+
     testWidgets('Ablauf löscht die geplante Benachrichtigung nicht', (tester) {
       return runRestTimerTest((fixture) async {
         final controller = fixture.controllerFor();

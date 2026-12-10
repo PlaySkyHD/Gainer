@@ -441,8 +441,20 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     unawaited(_persist(_state));
     if (!_foreground) return;
-    alerts.playSound(soundId).catchError((Object _) {});
+    unawaited(_playExpirySound());
     haptics.perform(HapticIntent.timerComplete).catchError((Object _) {});
+  }
+
+  /// Die Benachrichtigung kommt im Vordergrund ohne Ton. Scheitert der gewählte
+  /// Ton (etwa ohne Audio-Session während eines Anrufs), ertönt der iOS-Standardton.
+  Future<void> _playExpirySound() async {
+    final selected = soundId;
+    try {
+      await alerts.playSound(selected);
+    } catch (_) {
+      if (_ended || selected == RestTimerSound.systemId) return;
+      await alerts.playSound(RestTimerSound.systemId).catchError((Object _) {});
+    }
   }
 
   Future<void> _enqueueSchedule(RestTimerState timer) {

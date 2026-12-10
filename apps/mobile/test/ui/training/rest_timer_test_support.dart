@@ -197,10 +197,14 @@ class FakeRestTimerAlerts implements RestTimerAlertPort {
   int plays = 0;
   final played = <String>[];
 
+  /// Sound-Ids, deren Wiedergabe scheitert (etwa ohne Audio-Session).
+  final failing = <String>{};
+
   @override
   Future<void> playSound(String soundId) async {
     plays++;
     played.add(soundId);
+    if (failing.contains(soundId)) throw StateError('timer_sound_failed');
   }
 }
 
