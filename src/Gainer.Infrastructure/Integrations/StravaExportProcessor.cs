@@ -200,8 +200,9 @@ public sealed class StravaExportProcessor(
     /// Creates the activity of a logged session. Without a series there is no file; Strava creates it at once, but
     /// unlike an upload it has no duplicate check. The attempt is stored as Processing first, so neither a lost answer
     /// nor a crash before saving the ID creates a second activity: such an entry fails with
-    /// <see cref="StravaExportNames.UnconfirmedCode"/> and waits for the user. An error answer from Strava means
-    /// nothing was created and is handled as usual.
+    /// <see cref="StravaExportNames.UnconfirmedCode"/> and waits for the user. Only a refusal (4xx, including 401 and
+    /// 429) means nothing was created and is handled as usual; a server error (5xx, 408) may come after Strava stored
+    /// the activity, and an unreadable success answer means it did, so both end unconfirmed like a lost answer.
     /// </summary>
     private async Task CreateAsync(
         StravaExport export, StravaManualActivity activity, string accessToken, CancellationToken cancellationToken)
@@ -214,14 +215,15 @@ public sealed class StravaExportProcessor(
         {
             activityId = await strava.CreateActivityAsync(accessToken, activity, cancellationToken);
         }
-        catch (StravaApiException exception) when (exception.StatusCode is not null)
+        catch (StravaApiException exception) when (exception.StatusCode is not null && exception.Failure != StravaFailure.Transient)
         {
             export.Status = StravaExportStatus.Pending;
             throw;
         }
-        catch (StravaApiException exception) when (exception.Failure == StravaFailure.Transient)
+        catch (StravaApiException exception)
         {
-            logger.LogWarning(exception, "Strava did not confirm the activity of export {ExportId}.", export.Id);
+            logger.LogWarning(exception, "Strava did not confirm the activity of export {ExportId} (status {Status}).",
+                export.Id, exception.StatusCode);
             Fail(export, StravaExportNames.UnconfirmedCode);
             return;
         }

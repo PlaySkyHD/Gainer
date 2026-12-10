@@ -111,12 +111,55 @@ Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit
 - **THEN** ist `strava.status` zuerst `Pending`, dann `Processing` und danach `Completed` mit `activityId`
 
 #### Scenario: Fehlgeschlagener Export
-- **GIVEN** der Export einer Einheit von Nutzer A ist nach drei Versuchen mit `upload_failed` gescheitert
+- **GIVEN** Strava hat die Datei eines Exports von Nutzer A abgelehnt
 - **WHEN** die verbundene App `get_cardio_session` dafür aufruft
-- **THEN** ist `strava.status` `Failed` mit `errorCode` `upload_failed`
+- **THEN** ist `strava.status` `Failed` mit `errorCode` `strava_upload_error`
 - **AND** hat Strava das Anlegen einer nachgetragenen Einheit nicht bestätigt, lautet der `errorCode` `strava_unconfirmed`
 
 #### Scenario: Ohne Verbindung
 - **GIVEN** Nutzer B hat Strava nicht verbunden
 - **WHEN** die verbundene App von Nutzer B `get_cardio_session` für eine eigene Einheit aufruft
 - **THEN** ist `strava` null
+
+### Requirement: Einzeln an Strava senden über MCP
+
+Mit Schreibrecht SHALL `send_cardio_session_to_strava` eine eigene, aufgezeichnete oder nachgetragene Cardio-Einheit wie „An Strava senden“ der App anstoßen, unabhängig vom Schalter der Art. Der Versand MUST bestätigt werden („Bestätigung vor Ändern und Löschen“). Wie in der App MUST nur eine Einheit ohne Export oder mit fehlgeschlagenem gesendet werden, sonst endet der Aufruf als `Unchanged`. Fremde Einheiten MUST wie unbekannte gelten. Fehler MUST eigene Meldungen ohne Strava-Texte sein.
+
+#### Scenario: Senden mit Bestätigung
+- **GIVEN** Nutzer A hat Strava verbunden und eine in Gainer aufgezeichnete Cardio-Einheit ohne Export
+- **WHEN** die verbundene App mit Schreibrecht `send_cardio_session_to_strava` ohne Token aufruft
+- **THEN** liefert das Tool eine Vorschau mit Sportart, Tag, Uhrzeit und Dauer, dem Hinweis auf den Drittanbieter und einem Bestätigungstoken und legt keinen Export an
+- **AND** der Aufruf mit Token legt genau einen Export `Pending` an, und ein zweiter Aufruf mit demselben Token liefert `Unchanged` mit `Pending` und legt keinen zweiten an
+
+#### Scenario: Importierte Einheit
+- **GIVEN** Nutzer A hat eine aus Apple Health importierte Cardio-Einheit
+- **WHEN** die verbundene App `send_cardio_session_to_strava` dafür aufruft
+- **THEN** meldet das Tool, dass das aufzeichnende Gerät sie selbst an Strava sendet, ohne Token und ohne Export
+
+#### Scenario: Schon gesendet oder unterwegs
+- **GIVEN** der Export einer Einheit von Nutzer A ist `Pending`, `Processing` oder `Completed` mit Aktivitäts-ID
+- **WHEN** die verbundene App `send_cardio_session_to_strava` dafür aufruft
+- **THEN** liefert das Tool `Unchanged` mit dem Stand, bei `Completed` mit der Aktivitäts-ID, ohne Token und ohne weiteren Upload
+
+#### Scenario: Fehlgeschlagener Export
+- **GIVEN** der Export einer Einheit von Nutzer A ist `Failed`
+- **WHEN** die verbundene App `send_cardio_session_to_strava` dafür aufruft
+- **THEN** verlangt das Tool eine Bestätigung und ändert den Export nicht
+- **AND** der Aufruf mit Token setzt denselben Export wie die App auf `Pending` zurück, ohne einen zweiten anzulegen
+- **AND** hat Strava das Anlegen einer nachgetragenen Einheit nicht bestätigt (`strava_unconfirmed`), bittet die Vorschau, zuerst in Strava nachzusehen, ob die Aktivität schon da ist
+
+#### Scenario: Ohne Verbindung
+- **GIVEN** der Server ist für Strava eingerichtet, aber Nutzer A hat Strava nicht verbunden oder muss es neu verbinden
+- **WHEN** die verbundene App `send_cardio_session_to_strava` aufruft
+- **THEN** meldet das Tool, dass der Nutzer Strava in der Gainer-App verbindet, und legt keinen Export an
+
+#### Scenario: Strava auf dem Server nicht verfügbar
+- **GIVEN** der Server ist für Strava nicht eingerichtet, und Nutzer A hat Strava verbunden oder nicht
+- **WHEN** die verbundene App `send_cardio_session_to_strava` aufruft
+- **THEN** meldet das Tool, dass Strava gerade nicht verfügbar ist und der Nutzer es in der Gainer-App prüfen kann, und legt keinen Export an
+
+#### Scenario: Fremde Einheit und lesende Verbindung
+- **GIVEN** Nutzer B hat eine Cardio-Einheit
+- **WHEN** die verbundene App von Nutzer A `send_cardio_session_to_strava` mit dieser Einheit aufruft
+- **THEN** meldet das Tool, dass die Einheit nicht gefunden wurde, und für Nutzer B entsteht kein Export
+- **AND** eine nur lesend verbundene App findet das Tool nicht in `tools/list`

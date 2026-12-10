@@ -199,7 +199,8 @@ public sealed partial class StravaApiClient(
         request.Headers.Authorization = new AuthenticationHeaderValue(BearerScheme, accessToken);
         using HttpResponseMessage response = await SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response);
-        // Strava created the activity; retrying an unreadable answer would create a second one.
+        // Strava created the activity; retrying an unreadable answer would create a second one, so the export ends
+        // unconfirmed (StravaExportProcessor) and the user checks Strava first.
         long? id = await TryReadActivityIdAsync(response, cancellationToken);
         return id is > 0 ? id.Value : throw new StravaApiException(StravaFailure.Rejected, "Strava returned an unreadable activity.");
     }

@@ -23,7 +23,7 @@ Cardio-Einheiten mit `source` `healthKit` MUST NOT nach Strava exportiert werden
 
 ### Requirement: Nachgetragene Einheit als manuelle Aktivität senden
 
-Wird eine Einheit mit `source` `manual` einzeln gesendet, MUST der Worker sie über Stravas „Create an Activity“ (`POST /activities`) statt per TCX-Upload anlegen und die Aktivitäts-ID speichern. Da Strava dabei keine Dubletten erkennt, MUST er den Versuch vorher speichern und ohne Antwort von Strava nicht automatisch wiederholen; der Eintrag endet dann als `Failed` mit `strava_unconfirmed`. Ein Fehlerstatus von Strava gilt als nicht angelegt und wird wie bisher wiederholt.
+Wird eine Einheit mit `source` `manual` einzeln gesendet, MUST der Worker sie über „Create an Activity“ (`POST /activities`) statt per TCX-Upload anlegen und die Aktivitäts-ID speichern. Da Strava dabei keine Dubletten erkennt, MUST er den Versuch vorher speichern. Nur eine Ablehnung (4xx) gilt als nicht angelegt und wird wie bisher behandelt; ohne Antwort, bei 5xx, 408 oder unlesbarer Erfolgsantwort endet der Eintrag ohne Wiederholung als `Failed` mit `strava_unconfirmed`.
 
 #### Scenario: Nachgetragenen Lauf senden
 - **GIVEN** ein nachgetragener Lauf von gestern 18:00 über 30 min und 5 km mit Notiz „Locker“
@@ -32,8 +32,13 @@ Wird eine Einheit mit `source` `manual` einzeln gesendet, MUST der Worker sie ü
 - **AND** ein weiterer Lauf des Workers legt keine zweite an
 
 #### Scenario: Keine Antwort von Strava
-- **GIVEN** ein nachgetragener Lauf soll an Strava gehen, und Strava antwortet auf das Anlegen nicht innerhalb der Zeitgrenze
+- **GIVEN** ein nachgetragener Lauf soll an Strava gehen, und Strava antwortet auf das Anlegen nicht innerhalb der Zeitgrenze, mit 502 oder mit einer Erfolgsantwort ohne lesbare ID
 - **WHEN** der Worker läuft und später erneut läuft
-- **THEN** ist der Eintrag `Failed` mit `strava_unconfirmed`, es gab genau einen Versuch, und die Detailansicht zeigt „Strava hat nicht geantwortet. Prüfe in Strava, ob die Aktivität schon da ist, bevor du erneut sendest.“ mit „Erneut an Strava senden“
+- **THEN** ist der Eintrag `Failed` mit `strava_unconfirmed`, es gab genau einen Versuch, und die Detailansicht zeigt „Strava hat das Anlegen nicht bestätigt. Prüfe in Strava, ob die Aktivität schon da ist, bevor du erneut sendest.“ mit „Erneut an Strava senden“
 - **AND** ein Eintrag, der nach einem Absturz ohne Aktivitäts-ID in `Processing` steht, endet ebenso ohne neuen Versuch
 - **AND** sendet der Nutzer erneut, legt der Worker die Aktivität an
+
+#### Scenario: Strava lehnt ab
+- **GIVEN** ein nachgetragener Lauf soll an Strava gehen, und Strava antwortet auf das Anlegen mit 429
+- **WHEN** der Worker läuft und nach der Pause erneut läuft
+- **THEN** bleibt der Eintrag zunächst `Pending` und wird danach angelegt

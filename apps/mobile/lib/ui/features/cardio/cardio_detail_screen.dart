@@ -553,12 +553,12 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     ];
   }
 
-  /// Ohne Antwort von Strava kann die Aktivität schon dort sein; ein zweites
-  /// Senden legte sie doppelt an.
+  /// Ohne Bestätigung von Strava kann die Aktivität schon dort sein; ein
+  /// zweites Senden legte sie doppelt an.
   static String _stravaFailure(ApiStravaExport? export) =>
       export?.errorCode == stravaUnconfirmedCode
-      ? 'Strava hat nicht geantwortet. Prüfe in Strava, ob die Aktivität '
-            'schon da ist, bevor du erneut sendest.'
+      ? 'Strava hat das Anlegen nicht bestätigt. Prüfe in Strava, ob die '
+            'Aktivität schon da ist, bevor du erneut sendest.'
       : 'Strava hat die Einheit nicht angenommen. Versuche es erneut.';
 
   Widget _stravaSection() {

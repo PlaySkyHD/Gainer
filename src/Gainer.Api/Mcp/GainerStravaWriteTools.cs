@@ -37,7 +37,9 @@ public sealed class GainerStravaWriteTools(
         "upload failed. Strava must be connected in the app. Sessions imported from Apple Health (source healthKit) are " +
         "refused: their recording device sends them itself. A logged session (source manual) is never sent " +
         "automatically; sent here it becomes a manual Strava activity without a heart rate series. A session already on Strava or still being sent returns Unchanged with its " +
-        "state (activityId once on Strava); only a session without export or with a failed one can be sent. The " +
+        "state (activityId once on Strava); only a session without export or with a failed one can be sent. After " +
+        "errorCode strava_unconfirmed the activity may already be on Strava: the summary asks the user to check " +
+        "Strava first, so a confirmed resend does not create it twice. The " +
         "upload runs in the background; read its state afterwards with get_cardio_session (strava.status). Sending " +
         "passes the user's workout to Strava, a third party, so it needs the user's confirmation: the first call sends " +
         "nothing and returns a summary and a confirmationToken (unless the client asks the user itself); show the " +
@@ -83,7 +85,7 @@ public sealed class GainerStravaWriteTools(
         }
 
         if (confirmations.Check<CardioStravaResult>(request, UserId(), $"{session.SessionId}|{session.Version}",
-                Question(session), confirmationToken) is { } pending)
+                Question(session, current), confirmationToken) is { } pending)
         {
             return pending;
         }
@@ -98,8 +100,11 @@ public sealed class GainerStravaWriteTools(
         return new WriteResult<CardioStravaResult>(WriteStatus.Done, summary, Result: CardioStravaResult.From(requested));
     }
 
-    /// <summary>„Rad-Ergometer vom 08.12.2026 um 07:30 (30 min) an Strava senden? …“ in local time.</summary>
-    private static string Question(CardioSessionSnapshot session)
+    /// <summary>
+    /// „Rad-Ergometer vom 08.12.2026 um 07:30 (30 min) an Strava senden? …“ in local time; after an unconfirmed
+    /// attempt it asks the user to check Strava first, as the app does next to its button.
+    /// </summary>
+    private static string Question(CardioSessionSnapshot session, StravaExportState? current)
     {
         DateTime start = TimeZoneInfo.ConvertTimeFromUtc(
             DateTime.SpecifyKind(session.StartedAtUtc, DateTimeKind.Utc), McpDates.TimeZone);
@@ -107,7 +112,10 @@ public sealed class GainerStravaWriteTools(
             CardioPauses.ActiveDuration(session.StartedAtUtc, session.EndedAtUtc, session.Pauses));
         return $"{CardioActivityTypes.Label(session.ActivityType)} vom {McpWrites.Date(DateOnly.FromDateTime(start))} " +
             $"um {start.ToString("HH:mm", CultureInfo.InvariantCulture)} ({minutes} min) an Strava senden? " +
-            "Strava ist ein Drittanbieter.";
+            "Strava ist ein Drittanbieter." +
+            (current?.LastErrorCode == StravaExportNames.UnconfirmedCode
+                ? " Strava hat das letzte Anlegen nicht bestätigt: Prüfe zuerst in Strava, ob die Aktivität schon da ist."
+                : "");
     }
 
     /// <summary>The state of an export that was already requested before this call.</summary>

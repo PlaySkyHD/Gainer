@@ -156,7 +156,13 @@ void main() {
     final row = find.byKey(const ValueKey('cardio-strava-export'));
     await scrollIntoView(tester, row);
     expect(find.text('Erneut an Strava senden'), findsOneWidget);
-    expect(find.textContaining('Strava hat nicht geantwortet'), findsOneWidget);
+    expect(
+      find.text(
+        'Strava hat das Anlegen nicht bestätigt. Prüfe in Strava, ob die '
+        'Aktivität schon da ist, bevor du erneut sendest.',
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('nicht angenommen'), findsNothing);
     expect(tester.takeException(), isNull);
   });
