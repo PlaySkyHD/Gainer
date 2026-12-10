@@ -49,6 +49,17 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
     public static DateTime YesterdayAt(int hour, int minute = 0) =>
         LocalDays.StartOfDayUtc(Yesterday, LocalDays.Default).AddHours(hour).AddMinutes(minute);
 
+    /// <summary>Monday of last week in Berlin: a completed week.</summary>
+    public static DateOnly LastWeekMonday { get; } = SharePeriods.Monday(Yesterday.AddDays(1)).AddDays(-7);
+
+    /// <summary>The first day of last month in Berlin: a completed month.</summary>
+    public static DateOnly LastMonthFirst { get; } =
+        new DateOnly(Yesterday.AddDays(1).Year, Yesterday.AddDays(1).Month, 1).AddMonths(-1);
+
+    /// <summary>A local time of <paramref name="date" /> in Berlin as UTC.</summary>
+    public static DateTime LocalAt(DateOnly date, int hour, int minute = 0) =>
+        LocalDays.StartOfDayUtc(date, LocalDays.Default).AddHours(hour).AddMinutes(minute);
+
     public static async Task<ShareLinkTestHost> StartAsync(
         CancellationToken cancellationToken,
         Action<WebApplicationBuilder>? configure = null,
@@ -295,6 +306,17 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
         localDate = date,
         expiresInDays = 7,
         includeNotes = notes,
+        includeBodyWeight = bodyWeight,
+        includeMeals = meals,
+    };
+
+    /// <summary>A week (its Monday) or month (its first day); the notes switch is sent on and must come back off.</summary>
+    public static object PeriodLink(string kind, DateOnly date, bool meals = true, bool bodyWeight = false) => new
+    {
+        kind,
+        localDate = date,
+        expiresInDays = 7,
+        includeNotes = true,
         includeBodyWeight = bodyWeight,
         includeMeals = meals,
     };

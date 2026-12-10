@@ -8,6 +8,7 @@ import 'package:gainer_mobile/data/repositories/sharing/share_link_repository.da
 import 'package:gainer_mobile/data/repositories/sync/sync_status.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/sharing/share_link.dart';
+import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/sharing/share_link_feature.dart';
 import 'package:gainer_mobile/ui/features/sharing/share_link_sheet.dart';
@@ -164,11 +165,13 @@ final shareWorkout = Workout(
   previousValueSource: PreviousValueSource.exercise,
 );
 
-/// Öffnet das Teilen-Sheet eines Trainings bzw. Tags über eine Taste.
+/// Öffnet das Teilen-Sheet eines Trainings bzw. Tags über eine Taste; mit
+/// [kind] Woche ab 30. November oder Monat November 2026.
 Future<void> openShareSheet(
   WidgetTester tester,
   ShareLinkTestBed bed, {
   bool day = false,
+  ShareLinkKind? kind,
   double textScale = 1,
   Brightness brightness = Brightness.light,
   double height = 844,
@@ -182,17 +185,11 @@ Future<void> openShareSheet(
         builder: (context) => CupertinoPageScaffold(
           child: Center(
             child: CupertinoButton(
-              onPressed: () => day
-                  ? showDayShareLinkSheet(
-                      context,
-                      feature: bed.feature,
-                      localDate: '2026-12-08',
-                    )
-                  : showWorkoutShareLinkSheet(
-                      context,
-                      feature: bed.feature,
-                      workout: shareWorkout,
-                    ),
+              onPressed: () => _open(
+                context,
+                bed,
+                kind ?? (day ? ShareLinkKind.day : ShareLinkKind.workout),
+              ),
               child: const Text('Öffnen'),
             ),
           ),
@@ -203,6 +200,33 @@ Future<void> openShareSheet(
   await tester.tap(find.text('Öffnen'));
   await tester.pumpAndSettle();
 }
+
+Future<void> _open(
+  BuildContext context,
+  ShareLinkTestBed bed,
+  ShareLinkKind kind,
+) => switch (kind) {
+  ShareLinkKind.workout => showWorkoutShareLinkSheet(
+    context,
+    feature: bed.feature,
+    workout: shareWorkout,
+  ),
+  ShareLinkKind.day => showDayShareLinkSheet(
+    context,
+    feature: bed.feature,
+    localDate: '2026-12-08',
+  ),
+  ShareLinkKind.week => showWeekShareLinkSheet(
+    context,
+    feature: bed.feature,
+    monday: LocalDay(2026, 11, 30),
+  ),
+  ShareLinkKind.month => showMonthShareLinkSheet(
+    context,
+    feature: bed.feature,
+    month: LocalDay(2026, 11, 17),
+  ),
+};
 
 Future<void> openShareLinks(
   WidgetTester tester,

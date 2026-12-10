@@ -1,7 +1,8 @@
 import '../../../domain/models/sharing/share_link.dart';
 
 /// Body von `POST /api/v1/share-links`. Ein Training sendet immer
-/// `includeMeals: false`, weil es keine Mahlzeiten hat.
+/// `includeMeals: false`, weil es keine Mahlzeiten hat, Woche und Monat
+/// `includeNotes: false`, weil ihre Seiten keine Notizen zeigen.
 class ApiShareLinkRequest {
   const ApiShareLinkRequest(this.draft);
 
@@ -9,15 +10,16 @@ class ApiShareLinkRequest {
 
   Map<String, Object?> toJson() {
     final target = draft.target;
-    final isDay = target.kind == ShareLinkKind.day;
+    final kind = target.kind;
+    final isWorkout = kind == ShareLinkKind.workout;
     return {
-      'kind': target.kind.wire,
-      'workoutId': isDay ? null : target.workoutId,
-      'localDate': isDay ? target.localDate : null,
+      'kind': kind.wire,
+      'workoutId': isWorkout ? target.workoutId : null,
+      'localDate': isWorkout ? null : target.localDate,
       'expiresInDays': draft.expiry.days,
-      'includeNotes': draft.contents.notes,
+      'includeNotes': kind.hasNotes && draft.contents.notes,
       'includeBodyWeight': draft.contents.bodyWeight,
-      'includeMeals': isDay && draft.contents.meals,
+      'includeMeals': kind.mealsLabel != null && draft.contents.meals,
       'displayName': draft.normalizedDisplayName,
     };
   }

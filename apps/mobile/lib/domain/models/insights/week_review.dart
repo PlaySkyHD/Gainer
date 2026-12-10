@@ -271,6 +271,15 @@ final class WeekReview {
       cardio != null ||
       steps != null ||
       water != null;
+
+  /// Was ein Teilen-Link der Woche zeigt; Wasser allein ergibt keine Seite
+  /// (der Server meldet dann `share_link_period_empty`).
+  bool get hasShareableData =>
+      training != null ||
+      nutrition != null ||
+      weight != null ||
+      cardio != null ||
+      steps != null;
 }
 
 /// Wochenrückschau nach `week-review-v2`; eine reine Funktion. Der Server

@@ -1,13 +1,20 @@
 import 'package:flutter/foundation.dart';
 
-/// Art eines Teilen-Links: ein beendetes Training oder ein Tag.
+/// Art eines Teilen-Links: ein beendetes Training, ein Tag oder eine
+/// abgeschlossene Woche bzw. ein abgeschlossener Monat.
 enum ShareLinkKind {
   workout('workout', 'Krafttraining', _workoutContents),
   day(
     'day',
     'Tag',
     '$_workoutContents, Kalorien, Makros, Wasser, Koffein, Schritte',
-  );
+  ),
+  week(
+    'week',
+    'Woche',
+    'Training, Kalorien, Makros, Muskelübersicht, Einheiten',
+  ),
+  month('month', 'Monat', 'Kalender, Volumen, Grundübungen, Ernährung');
 
   const ShareLinkKind(this.wire, this.label, this.fixedContents);
 
@@ -21,6 +28,17 @@ enum ShareLinkKind {
   final String fixedContents;
 
   static const _workoutContents = 'Sätze, Gewichte, Muskelübersicht, Vergleich';
+
+  /// Woche und Monat zeigen keine Notizen.
+  bool get hasNotes => this == workout || this == day;
+
+  /// Schalter für den Mahlzeitenwert: „Mahlzeiten“ beim Tag, „Eiweißquellen“
+  /// bei Woche und Monat, null beim Training.
+  String? get mealsLabel => switch (this) {
+    workout => null,
+    day => 'Mahlzeiten',
+    week || month => 'Eiweißquellen',
+  };
 
   /// Null bei einer unbekannten Art.
   static ShareLinkKind? fromWire(Object? value) {
@@ -44,7 +62,7 @@ enum ShareLinkExpiry {
   final String label;
 }
 
-/// Was ein Link geteilt hat: ein Training oder ein Tag.
+/// Was ein Link geteilt hat: ein Training, ein Tag, eine Woche oder ein Monat.
 @immutable
 class ShareLinkTarget {
   const ShareLinkTarget.workout(String this.workoutId)
@@ -55,6 +73,18 @@ class ShareLinkTarget {
   const ShareLinkTarget.day(String this.localDate)
     : kind = ShareLinkKind.day,
       workoutId = null;
+
+  /// Eine abgeschlossene Woche ab ihrem Montag ([monday] `yyyy-MM-dd`).
+  const ShareLinkTarget.week(String monday)
+    : kind = ShareLinkKind.week,
+      workoutId = null,
+      localDate = monday;
+
+  /// Ein abgeschlossener Monat ab seinem Ersten ([first] `yyyy-MM-dd`).
+  const ShareLinkTarget.month(String first)
+    : kind = ShareLinkKind.month,
+      workoutId = null,
+      localDate = first;
 
   const ShareLinkTarget._(this.kind, this.workoutId, this.localDate);
 
@@ -83,7 +113,8 @@ class ShareLinkContents {
   final bool notes;
   final bool bodyWeight;
 
-  /// Gilt nur für einen Tag; ein Training hat keine Mahlzeiten.
+  /// Mahlzeiten eines Tages bzw. Eiweißquellen von Woche und Monat; ein
+  /// Training hat keine.
   final bool meals;
 
   ShareLinkContents copyWith({bool? notes, bool? bodyWeight, bool? meals}) =>
@@ -97,9 +128,9 @@ class ShareLinkContents {
   /// Muskelübersicht, Vergleich, Notizen“.
   String describe(ShareLinkKind kind) => [
     kind.fixedContents,
-    if (notes) 'Notizen',
+    if (notes && kind.hasNotes) 'Notizen',
     if (bodyWeight) 'Körpergewicht',
-    if (meals && kind == ShareLinkKind.day) 'Mahlzeiten',
+    if (kind.mealsLabel case final label? when meals) label,
   ].join(', ');
 }
 
@@ -190,6 +221,10 @@ enum ShareLinkFailure {
   /// `share_link_day_empty`: Der Tag hat weder Training noch Eintrag, Wasser
   /// oder Aktivität; ein neuer Versuch hilft nicht.
   emptyDay,
+
+  /// `share_link_period_empty`: Die Woche oder der Monat hat nichts zu
+  /// teilen; ein neuer Versuch hilft nicht.
+  emptyPeriod,
 
   /// `share_link_limit_reached`: 50 aktive Links.
   limitReached,

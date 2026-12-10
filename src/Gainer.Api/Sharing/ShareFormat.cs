@@ -17,6 +17,8 @@ internal static class ShareFormat
     private static readonly string[] ShortMonths =
         ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."];
 
+    private static readonly string[] ShortWeekdays = ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."];
+
     private static readonly string[] Weekdays = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
     /// <summary>The value rounded half away from zero to at most <paramref name="decimals" /> places.</summary>
@@ -28,7 +30,12 @@ internal static class ShareFormat
         return invariant.Replace(',', '\u0001').Replace('.', ',').Replace('\u0001', '.');
     }
 
-    public static string Signed(decimal value, int decimals = 1) => Sign(value) + Number(Math.Abs(value), decimals);
+    /// <summary>"+0,6", "−1,2"; a value that rounds to zero has no sign.</summary>
+    public static string Signed(decimal value, int decimals = 1)
+    {
+        decimal rounded = decimal.Round(value, decimals, MidpointRounding.AwayFromZero);
+        return Sign(rounded) + Number(Math.Abs(rounded), decimals);
+    }
 
     public static string Kg(decimal value) => Number(value) + " kg";
 
@@ -45,6 +52,20 @@ internal static class ShareFormat
 
     /// <summary>"8. Dez.".</summary>
     public static string ShortDate(DateOnly date) => $"{date.Day}. {ShortMonths[date.Month - 1]}";
+
+    /// <summary>"Mo., 30. Nov.".</summary>
+    public static string ShortWeekdayDate(DateOnly date) => $"{ShortWeekdays[(int)date.DayOfWeek]}, {ShortDate(date)}";
+
+    /// <summary>"30. November – 6. Dezember 2026"; the year only once when both days share it.</summary>
+    public static string Range(DateOnly from, DateOnly through) => from.Year == through.Year
+        ? $"{from.Day}. {Months[from.Month - 1]} – {Date(through)}"
+        : $"{Date(from)} – {Date(through)}";
+
+    /// <summary>"November 2026".</summary>
+    public static string Month(DateOnly date) => $"{Months[date.Month - 1]} {date.Year}";
+
+    /// <summary>"November".</summary>
+    public static string MonthName(DateOnly date) => Months[date.Month - 1];
 
     public static string Time(DateTime local) => local.ToString("HH:mm", CultureInfo.InvariantCulture);
 

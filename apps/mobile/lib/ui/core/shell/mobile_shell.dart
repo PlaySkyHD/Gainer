@@ -156,6 +156,7 @@ class MobileShell extends StatelessWidget {
                 cardio: _cardioOf(account),
                 onOpenCalendarDay: model.openCalendarDay,
                 weekReview: _weekReviewOf(account),
+                shareLinks: _shareLinksOf(controller, account),
               ),
               MobileArea.nutrition => NutritionScreen(
                 viewModel: account.nutritionViewModel,
@@ -215,6 +216,7 @@ class MobileShell extends StatelessWidget {
                 onOpenPersonalData: () =>
                     openPersonalData(context, account.personalData),
                 weekReview: _weekReviewOf(account),
+                shareLinks: _shareLinksOf(controller, account),
               ),
               MobileArea.more => _MoreScreen(
                 controller: controller,
@@ -236,7 +238,8 @@ WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
   cardio: account.cardio,
 );
 
-/// Teilen-Links des Kontos für Training, Ernährungstag und „Mehr“.
+/// Teilen-Links des Kontos für Training, Ernährungstag, Wochenrückschau,
+/// Monatsansicht und „Mehr“.
 ShareLinkFeature _shareLinksOf(
   MobileAuthController controller,
   AccountScope account,

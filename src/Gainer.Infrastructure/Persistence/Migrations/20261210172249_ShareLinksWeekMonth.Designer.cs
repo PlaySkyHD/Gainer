@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gainer.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261210173925_AddCardioTemplates")]
-    partial class AddCardioTemplates
+    [Migration("20261210172249_ShareLinksWeekMonth")]
+    partial class ShareLinksWeekMonth
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1596,11 +1596,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_share_links_expiry", "\"ExpiresAtUtc\" IS NULL OR \"ExpiresAtUtc\" > \"CreatedAtUtc\"");
 
-                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day')");
+                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month')");
 
-                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" = 'Day' OR NOT \"IncludeMeals\"");
+                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" <> 'Workout' OR NOT \"IncludeMeals\"");
 
-                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR (\"Kind\" = 'Day' AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
+                            t.HasCheckConstraint("CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeNotes\"");
+
+                            t.HasCheckConstraint("CK_share_links_period", "(\"Kind\" <> 'Week' OR extract(isodow FROM \"LocalDate\") = 1) AND (\"Kind\" <> 'Month' OR extract(day FROM \"LocalDate\") = 1)");
+
+                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR (\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
 
                             t.HasCheckConstraint("CK_share_links_title", "length(trim(\"Title\")) > 0 AND length(\"Title\") <= 120");
 
@@ -2011,46 +2015,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_cardio_sessions_source", "\"Source\" IS NULL OR \"Source\" IN ('healthKit', 'manual')");
 
                             t.HasCheckConstraint("CK_cardio_sessions_target_zone", "(\"TargetZoneLowBpm\" IS NULL AND \"TargetZoneHighBpm\" IS NULL) OR (\"TargetZoneLowBpm\" >= 40 AND \"TargetZoneHighBpm\" <= 230 AND \"TargetZoneLowBpm\" < \"TargetZoneHighBpm\")");
-                        });
-                });
-
-            modelBuilder.Entity("Gainer.Core.Training.CardioTemplate", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("Phases")
-                        .IsRequired()
-                        .HasColumnType("jsonb");
-
-                    b.Property<DateTime>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId", "CreatedAtUtc");
-
-                    b.ToTable("cardio_templates", "training", t =>
-                        {
-                            t.HasCheckConstraint("CK_cardio_templates_name", "length(trim(\"Name\")) > 0");
-
-                            t.HasCheckConstraint("CK_cardio_templates_version", "\"Version\" > 0");
                         });
                 });
 
@@ -26199,15 +26163,6 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gainer.Core.Training.CardioSession", b =>
-                {
-                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Gainer.Core.Training.CardioTemplate", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()

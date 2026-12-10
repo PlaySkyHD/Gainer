@@ -100,6 +100,43 @@ void main() {
       expect(created.expiresAt, isNull);
     });
 
+    test(
+      'sends a week and a month with their date and without notes',
+      () async {
+        for (final (target, wire, date) in const [
+          (ShareLinkTarget.week('2026-11-30'), 'week', '2026-11-30'),
+          (ShareLinkTarget.month('2026-11-01'), 'month', '2026-11-01'),
+        ]) {
+          server.respond(201, {
+            'id': _linkId,
+            'path': _path,
+            'title': 'KW 49',
+            'expiresAt': null,
+          });
+
+          await repository().create(
+            ShareLinkDraft(
+              target: target,
+              contents: const ShareLinkContents(notes: true, bodyWeight: true),
+            ),
+          );
+
+          // Woche und Monat zeigen keine Notizen; der Mahlzeitenschalter steht
+          // für die Eiweißquellen.
+          expect(server.requests.last.body, {
+            'kind': wire,
+            'workoutId': null,
+            'localDate': date,
+            'expiresInDays': 30,
+            'includeNotes': false,
+            'includeBodyWeight': true,
+            'includeMeals': true,
+            'displayName': null,
+          });
+        }
+      },
+    );
+
     test('sends seven days and null for a blank name', () async {
       server.respond(201, {
         'id': _linkId,
@@ -152,6 +189,7 @@ void main() {
         (400, 'share_link_too_large'): ShareLinkFailure.tooLarge,
         (404, 'share_link_not_found'): ShareLinkFailure.notFound,
         (404, 'share_link_day_empty'): ShareLinkFailure.emptyDay,
+        (404, 'share_link_period_empty'): ShareLinkFailure.emptyPeriod,
         (409, 'share_link_limit_reached'): ShareLinkFailure.limitReached,
         (429, 'rate_limited'): ShareLinkFailure.rateLimited,
         (429, null): ShareLinkFailure.rateLimited,

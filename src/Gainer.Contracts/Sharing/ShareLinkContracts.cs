@@ -1,17 +1,19 @@
 namespace Gainer.Contracts.Sharing;
 
 /// <summary>
-/// A request to publish a read-only snapshot under a public link. A workout link needs <see cref="WorkoutId" />, a day
-/// link <see cref="LocalDate" />; <see cref="IncludeMeals" /> is stored as false for workouts.
+/// A request to publish a read-only snapshot under a public link. A workout link needs <see cref="WorkoutId" />, a day,
+/// week or month link <see cref="LocalDate" /> (a week its Monday, a month its first day; both must be over).
+/// <see cref="IncludeMeals" /> is stored as false for workouts and means the protein sources on weeks and months;
+/// <see cref="IncludeNotes" /> is stored as false for weeks and months.
 /// </summary>
 public sealed record CreateShareLinkRequest
 {
-    /// <summary><c>workout</c> or <c>day</c>.</summary>
+    /// <summary><c>workout</c>, <c>day</c>, <c>week</c> or <c>month</c>.</summary>
     public string? Kind { get; init; }
 
     public Guid? WorkoutId { get; init; }
 
-    /// <summary>Local day (<c>yyyy-MM-dd</c>).</summary>
+    /// <summary>Local day (<c>yyyy-MM-dd</c>); the Monday of a week or the first day of a month.</summary>
     public DateOnly? LocalDate { get; init; }
 
     /// <summary>7, 30 or null (until revoked).</summary>
@@ -33,7 +35,7 @@ public sealed record ShareLinkResponse
 {
     public required Guid Id { get; init; }
 
-    /// <summary><c>workout</c> or <c>day</c>.</summary>
+    /// <summary><c>workout</c>, <c>day</c>, <c>week</c> or <c>month</c>.</summary>
     public required string Kind { get; init; }
 
     public Guid? WorkoutId { get; init; }
@@ -55,7 +57,7 @@ public sealed record ShareLinkListResponse(IReadOnlyList<ShareLinkResponse> Item
 /// <summary>A share link in the account export, without token, hash and snapshot.</summary>
 public sealed record ShareLinkExportResponse
 {
-    /// <summary><c>workout</c> or <c>day</c>.</summary>
+    /// <summary><c>workout</c>, <c>day</c>, <c>week</c> or <c>month</c>.</summary>
     public required string Kind { get; init; }
 
     public Guid? WorkoutId { get; init; }

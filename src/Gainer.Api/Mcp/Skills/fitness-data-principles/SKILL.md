@@ -106,7 +106,7 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | merge a duplicate own exercise | `merge_exercises` | yes |
 | keep a durable fact about themselves | `save_user_memory` | when replacing an entry |
 | forget a fact | `delete_user_memory` | yes |
-| share a finished workout or a day as a public read-only page | `create_share_link` (`kind` workout with `workoutId` from `list_workouts`, or day with `date`; body weight, notes and the day's meals only when switched on; give the address only from the result) | yes, always: show what becomes public first |
+| share a finished workout, a day, a completed week or month as a public read-only page | `create_share_link` (`kind` workout with `workoutId` from `list_workouts`, day with `date`, week with its Monday or month with its first day as `date`; body weight, notes and the day's meals only when switched on, on a week or month `includeMeals` shows the protein sources and notes never; give the address only from the result) | yes, always: show what becomes public first |
 | end a shared link | `revoke_share_link` (IDs from `list_share_links`, which never shows addresses) | yes |
 | report a bug, a wish or a question about Gainer (offer it when a tool fails) | `submit_feedback` (also without write permission; a short factual report without health values or names) | yes, always: show the exact text first |
 

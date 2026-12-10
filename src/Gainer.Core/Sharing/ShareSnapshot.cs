@@ -15,8 +15,12 @@ public sealed record ShareSnapshot
     public required DateTime CreatedAtUtc { get; init; }
     public required ShareLinkInclude Include { get; init; }
     public required string Headline { get; init; }
+    /// <summary>The workout of a workout link and the workouts of a day; empty for weeks and months.</summary>
     public required IReadOnlyList<SharedWorkout> Workouts { get; init; }
+
     public SharedDay? Day { get; init; }
+    public SharedWeek? Week { get; init; }
+    public SharedMonth? Month { get; init; }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -193,3 +197,223 @@ public sealed record SharedTargetComposition
 
 /// <summary>A cardio session of the day as a short line.</summary>
 public sealed record SharedCardio(string Activity, string Start, int DurationMinutes, decimal? DistanceKm);
+
+/// <summary>
+/// A completed week from Monday to Sunday as the page shows it. Sentences are built by the page from these values; a
+/// missing value is null, never zero.
+/// </summary>
+public sealed record SharedWeek
+{
+    /// <summary>The Monday.</summary>
+    public required DateOnly Start { get; init; }
+
+    /// <summary>The ISO week number.</summary>
+    public required int Number { get; init; }
+
+    public required int StrengthWorkouts { get; init; }
+    public required int StrengthMinutes { get; init; }
+
+    /// <summary>Working-set volume; without body weight exercises with a body weight share are left out.</summary>
+    public decimal? VolumeKg { get; init; }
+
+    public decimal? PreviousVolumeKg { get; init; }
+    public int? VolumeChangePercent { get; init; }
+    public bool VolumeWithoutBodyweight { get; init; }
+    public required SharedCardioTotals Cardio { get; init; }
+    public int? AverageSteps { get; init; }
+    public SharedPeriodNutrition? Nutrition { get; init; }
+    public required IReadOnlyList<SharedRecord> Records { get; init; }
+
+    /// <summary>Seven days, Monday to Sunday, also without data.</summary>
+    public required IReadOnlyList<SharedWeekDay> Days { get; init; }
+
+    /// <summary>The sentences of "Kurz erklärt"; null without nutrition.</summary>
+    public SharedWeekExplained? Explained { get; init; }
+
+    public required IReadOnlyList<SharedMuscle> Muscles { get; init; }
+
+    /// <summary>Only with the protein sources switch (stored as meals).</summary>
+    public SharedProteinSources? ProteinSources { get; init; }
+
+    public required IReadOnlyList<SharedUnit> Units { get; init; }
+}
+
+/// <summary>Cardio sessions of a period; <see cref="OnlyRunning" /> picks the word "Läufe".</summary>
+public sealed record SharedCardioTotals(int Sessions, int Minutes, decimal? DistanceKm, bool OnlyRunning);
+
+/// <summary>
+/// Nutrition over the logged days of a period. Averages count only logged days; <see cref="ProteinPerKg" /> only with
+/// body weight.
+/// </summary>
+public sealed record SharedPeriodNutrition
+{
+    public required int LoggedDays { get; init; }
+    public required int Days { get; init; }
+    public required SharedMacros Average { get; init; }
+
+    /// <summary>The average target of the logged days with a target.</summary>
+    public SharedMacros? AverageTarget { get; init; }
+
+    /// <summary>Logged days with at least 90 % of the protein target.</summary>
+    public required int ProteinHitDays { get; init; }
+
+    /// <summary>Logged days with a protein target.</summary>
+    public required int ProteinTargetDays { get; init; }
+
+    public decimal? ProteinPerKg { get; init; }
+}
+
+/// <summary>One day of the week with its values; <see cref="Status" /> is <c>within</c>, <c>below</c> or <c>above</c>.</summary>
+public sealed record SharedWeekDay
+{
+    public required DateOnly Date { get; init; }
+    public required int Workouts { get; init; }
+    public int? CardioMinutes { get; init; }
+
+    /// <summary>Totals of the logged entries; null without entries.</summary>
+    public SharedMacros? Intake { get; init; }
+
+    public SharedMacros? Target { get; init; }
+
+    /// <summary>Kcal within ±5 % of the target; null without entries or target.</summary>
+    public string? Status { get; init; }
+
+    /// <summary>At least 90 % of the protein target; null without entries or protein target.</summary>
+    public bool? ProteinHit { get; init; }
+
+    public int? Steps { get; init; }
+}
+
+/// <summary>The lines of "Kurz erklärt"; a line without data is null.</summary>
+public sealed record SharedWeekExplained
+{
+    public SharedCaloriesNote? Calories { get; init; }
+    public SharedProteinNote? Protein { get; init; }
+    public SharedCarbsNote? Carbs { get; init; }
+    public SharedFatNote? Fat { get; init; }
+    public SharedLoggedNote? Logged { get; init; }
+}
+
+/// <summary>
+/// Average kcal of the logged days; <see cref="DeviationKcal" /> sums intake minus target over the logged days with a
+/// target, <see cref="BodyFatGrams" /> is its absolute value at 7,700 kcal per kg, rounded to 10 g.
+/// </summary>
+public sealed record SharedCaloriesNote(decimal AverageKcal, decimal? AverageTargetKcal, decimal? DeviationKcal, int? BodyFatGrams);
+
+/// <summary>Average protein with the logged days below 90 % of their target.</summary>
+public sealed record SharedProteinNote(decimal AverageGrams, decimal? AverageTargetGrams, IReadOnlyList<SharedDayValue> MissedDays);
+
+/// <summary>Average carbohydrates with the day of the highest value and its workouts.</summary>
+public sealed record SharedCarbsNote(decimal AverageGrams, SharedDayValue Peak, IReadOnlyList<string> PeakWorkouts);
+
+public sealed record SharedFatNote(decimal AverageGrams, decimal? AverageTargetGrams);
+
+/// <summary>Logged days, average meals per logged day and the median first and last time of a logged day.</summary>
+public sealed record SharedLoggedNote(int Days, decimal AverageMeals, string FirstTime, string LastTime);
+
+public sealed record SharedDayValue(DateOnly Date, decimal Value);
+
+/// <summary>The largest protein sources of the period, the rest as other, and the total protein.</summary>
+public sealed record SharedProteinSources(
+    IReadOnlyList<SharedProteinSource> Items,
+    decimal OtherGrams,
+    int OtherMeals,
+    decimal TotalGrams);
+
+/// <summary>Protein of one food name over the period and the number of meals it was in.</summary>
+public sealed record SharedProteinSource(string Name, decimal Grams, int Meals);
+
+/// <summary>
+/// One strength workout or cardio session; <see cref="Kind" /> is <c>strength</c> or <c>cardio</c>,
+/// <see cref="EnergyMethod" /> one of the unit energy methods.
+/// </summary>
+public sealed record SharedUnit
+{
+    public required string Kind { get; init; }
+    public required DateOnly Date { get; init; }
+    public required string Start { get; init; }
+    public required string Name { get; init; }
+    public required int DurationMinutes { get; init; }
+    public decimal? VolumeKg { get; init; }
+    public bool VolumeWithoutBodyweight { get; init; }
+    public decimal? DistanceKm { get; init; }
+    public decimal? EnergyKcal { get; init; }
+    public string? EnergyMethod { get; init; }
+}
+
+/// <summary>A completed calendar month as the page shows it; a missing value is null, never zero.</summary>
+public sealed record SharedMonth
+{
+    /// <summary>The first day.</summary>
+    public required DateOnly Start { get; init; }
+
+    public required int Workouts { get; init; }
+    public decimal? VolumeKg { get; init; }
+    public bool VolumeWithoutBodyweight { get; init; }
+    public required SharedCardioTotals Cardio { get; init; }
+
+    /// <summary>Strength workouts and cardio sessions per week of the month, one decimal.</summary>
+    public required decimal UnitsPerWeek { get; init; }
+
+    /// <summary>Days with a workout or a cardio session.</summary>
+    public required IReadOnlyList<SharedCalendarDay> Calendar { get; init; }
+
+    /// <summary>Calendar weeks touching the month with the values of their days inside the month.</summary>
+    public required IReadOnlyList<SharedWeekVolume> Weeks { get; init; }
+
+    public required IReadOnlyList<SharedLift> Lifts { get; init; }
+
+    /// <summary>Only with body weight and at least one weigh-in in the month.</summary>
+    public SharedMonthWeight? Weight { get; init; }
+
+    public SharedPeriodNutrition? Nutrition { get; init; }
+
+    /// <summary>Only with the protein sources switch (stored as meals).</summary>
+    public SharedProteinSources? ProteinSources { get; init; }
+}
+
+/// <summary>
+/// A day of the month calendar: <see cref="Level" /> 1 to 4 for strength by volume (quartiles of the month), 0 without
+/// strength.
+/// </summary>
+public sealed record SharedCalendarDay(DateOnly Date, int Level, decimal? VolumeKg, bool Cardio, decimal? DistanceKm);
+
+/// <summary>A calendar week of the month: its Monday, ISO number, volume and distance inside the month.</summary>
+public sealed record SharedWeekVolume(DateOnly Start, int Number, decimal VolumeKg, decimal? DistanceKm);
+
+/// <summary>
+/// A main lift of the month: working sets and the estimated 1RM of the best set in the first and the last session;
+/// <see cref="ChangePercent" /> null with one session.
+/// </summary>
+public sealed record SharedLift(
+    string Exercise,
+    int WorkingSets,
+    int Sessions,
+    SharedDayValue First,
+    SharedDayValue Last,
+    int? ChangePercent);
+
+/// <summary>
+/// Weigh-ins of the month, the 7-day average at each weigh-in, its last value and its change over the month, and the
+/// goal active on the last day.
+/// </summary>
+public sealed record SharedMonthWeight
+{
+    public required IReadOnlyList<SharedDayValue> Points { get; init; }
+    public required IReadOnlyList<SharedDayValue> Average { get; init; }
+    public required decimal AverageKg { get; init; }
+    public required decimal ChangeKg { get; init; }
+    public SharedWeightGoal? Goal { get; init; }
+}
+
+/// <summary>
+/// The body goal of the month; <see cref="Kind" /> is <c>bulk</c>, <c>cut</c> or <c>maintain</c>, <see cref="Pace" />
+/// one of <c>onTrack</c>, <c>tooSlow</c>, <c>wrongDirection</c>, <c>reached</c>, <c>insufficientData</c>.
+/// </summary>
+public sealed record SharedWeightGoal(
+    string Kind,
+    DateOnly StartDate,
+    decimal StartKg,
+    decimal TargetKg,
+    DateOnly? TargetDate,
+    string Pace);

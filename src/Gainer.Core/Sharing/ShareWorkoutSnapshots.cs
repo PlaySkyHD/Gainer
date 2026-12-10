@@ -54,6 +54,16 @@ public interface IShareTrainingSource
         DateOnly date,
         TimeZoneInfo timeZone,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Completed, not deleted workouts that started on a local day from <paramref name="from" /> through
+    /// <paramref name="through" />, in the order of their start, with factors, muscles and check-in weights.
+    /// </summary>
+    Task<SharePeriodTraining> PeriodAsync(
+        DateOnly from,
+        DateOnly through,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -256,8 +266,20 @@ public static class ShareWorkoutSnapshots
                     block.Type,
                     block.Sets.Select(set => new TrainingSetInput(set.Type, set.WeightKg, set.Reps, set.Rir)).ToArray()))
                 .ToArray());
-        MuscleVolumeSnapshot snapshot = MuscleVolume.FromWorkouts(
-            [input], data.MuscleExercises, workout.StartedAtUtc, workout.StartedAtUtc.AddTicks(1), weeks: 1);
+        return Muscles([input], data.MuscleExercises, workout.StartedAtUtc, workout.StartedAtUtc.AddTicks(1));
+    }
+
+    /// <summary>
+    /// Trained muscles of the completed workouts that started in [<paramref name="fromUtc" />, <paramref name="toUtc" />)
+    /// with weighted sets (secondary muscles count half), level and exercises.
+    /// </summary>
+    public static List<SharedMuscle> Muscles(
+        IReadOnlyList<MuscleWorkoutInput> workouts,
+        IReadOnlyDictionary<Guid, MuscleExerciseInput> muscleExercises,
+        DateTime fromUtc,
+        DateTime toUtc)
+    {
+        MuscleVolumeSnapshot snapshot = MuscleVolume.FromWorkouts(workouts, muscleExercises, fromUtc, toUtc, weeks: 1);
         return snapshot.Muscles
             .Where(muscle => muscle.Sets > 0)
             .Select(muscle => new SharedMuscle(
