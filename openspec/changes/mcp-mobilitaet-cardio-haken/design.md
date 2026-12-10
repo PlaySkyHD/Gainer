@@ -48,7 +48,7 @@ Die Bindung `{workoutId}|{version}|{after}` und der Vergleich auf „unveränder
 
 ### Ergebnis
 
-Beide Tools bauen das Ergebnis mit `GainerMcpTools.Workout` aus echten Namen und Cardio-Tagen; `NoMobilityNames` und `NoCardioDays` entfallen. Die Zusammenfassung von `log_workout` nennt zusätzlich die Mobilitätseinträge und die abgehakten Blöcke.
+Beide Tools bauen das Ergebnis mit `GainerMcpTools.Workout` aus echten Namen und Cardio-Tagen; `NoMobilityNames` und `NoCardioDays` entfallen. Die Zusammenfassung von `log_workout` nennt zusätzlich die Mobilitätseinträge und alle Cardio-Blöcke, die erledigten mit „erledigt“.
 
 ## Risks / Trade-offs
 
