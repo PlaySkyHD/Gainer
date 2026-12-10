@@ -47,7 +47,8 @@ Alternative verworfen: Mindestprotokoll des Zielplans auf 16 anheben – ältere
 
 - Ziel-Editor: Der Schalter startet mit dem Wert der heute gültigen Version; Speichern schreibt ihn in die Version von heute.
 - Bedarfsrechner (App) und `apply_calculated_nutrition_targets` übernehmen den Wert der heute gültigen Version, damit eine Neuberechnung die Einstellung nicht still ausschaltet.
-- `set_nutrition_targets` ohne Angabe: aus (Issue AC 9). Die Tool-Beschreibung sagt, den Wert aus `get_nutrition_targets` mitzugeben, um ihn zu behalten.
+- `set_nutrition_targets` ohne Angabe: aus (Issue AC 9). Die Tool-Beschreibung sagt, den Wert aus `get_nutrition_targets` mitzugeben, um ihn zu behalten. Die Bestätigung nennt „Aktivitätsausgleich aus.“, wenn die laufende Version ihn an hat.
+- `set_nutrition_targets` mit denselben Werten wie das an diesem Tag gültige berechnete Ziel behält es wie der Ziel-Editor der App als berechnet (`NutritionTargetWrites.KeptCalculated`) und ändert nur den Schalter; Mindestprotokoll dann 8 (Herleitung), mit Ausgleich an 16.
 
 ### Oberfläche
 

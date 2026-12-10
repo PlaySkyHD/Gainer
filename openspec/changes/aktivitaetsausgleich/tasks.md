@@ -2,7 +2,7 @@
 
 ## 1. Regel und Fixture
 
-- [x] 1.1 Fixture `contracts/fixtures/activity-adjustment.json` mit allen Randfällen des Issues (aus, ohne Daten, 0 kcal, 6 von 7 Tagen, 0-Werte im Verlauf, 202,5 → 203, −382,5 → −250, +1.328 → +1.000, −135 → −34 g, Trainingstag gestern/Ruhetag heute, Version ohne Ruhetag-Ziel, geänderte Tagesart, D ohne Version) und dem Fall „im Mittel null“; Präzision und Rundung dokumentiert
+- [x] 1.1 Fixture `contracts/fixtures/activity-adjustment.json` mit allen Randfällen des Issues (aus, ohne Daten, 0 kcal, 6 von 7 Tagen, 0-Werte im Verlauf, 202,5 → 203, −382,5 → −250, +1.328 → +1.000, −135 → −34 g, Trainingstag gestern/Ruhetag heute, Version ohne Ruhetag-Ziel, geänderte Tagesart, D ohne Version, an beiden Grenzen knapp innerhalb, genau darauf und über die Rundung hinweg) und dem Fall „im Mittel null“; Präzision und Rundung dokumentiert
 - [x] 1.2 Dart `apps/mobile/lib/domain/models/nutrition/activity_adjustment.dart` mit Fixture-Test `test/domain/nutrition/activity_adjustment_fixture_test.dart` (grün)
 - [x] 1.3 C# `src/Gainer.Core/Nutrition/ActivityAdjustment.cs` mit Fixture-Test `tests/Gainer.UnitTests/ActivityAdjustmentFixtureTests.cs` (grün)
 
@@ -27,13 +27,13 @@
 ## 5. MCP
 
 - [x] 5.1 `get_nutrition_days` mit `AppliedTarget.ActivityAdjustment`, `get_nutrition_averages` und `get_week_review` mit Ausgleich, `get_nutrition_targets` mit `activityAdjustment`; `ConnectorFlowTests` mit zwei Nutzern und Gleichheit zur Fixture
-- [x] 5.2 `set_nutrition_targets` mit `activityAdjustment` und Protokollsperre 16, `apply_calculated_nutrition_targets` übernimmt den Wert; `ConnectorFlowTests` (Bestätigung, älteres Schreibgerät, ohne Feld aus)
+- [x] 5.2 `set_nutrition_targets` mit `activityAdjustment` und Protokollsperre 16, `apply_calculated_nutrition_targets` übernimmt den Wert, gleiche Werte eines berechneten Ziels bleiben berechnet, die Bestätigung nennt das Ausschalten; `ConnectorFlowTests` (Bestätigung, älteres Schreibgerät, ohne Feld aus, nur Schalter am berechneten Ziel)
 - [x] 5.3 Beschreibungen (`list_check_ins`, `get_nutrition_days`, `set_nutrition_targets`) und Skills `fitness-data-principles/SKILL.md`, `nutrition-energy-macros/SKILL.md`; `ConnectorFlowTests` der Skills grün
 
 ## 6. Abschluss
 
-- [ ] 6.1 `flutter analyze`, `dart format --set-exit-if-changed`, betroffene Testordner, `python3 scripts/check_dart_cognitive_complexity.py`, `dotnet build` ohne Warnungen, gefilterte `dotnet test`, `openspec validate aktivitaetsausgleich --strict`
-- [ ] 6.2 `graphify update .` nach den Codeänderungen
+- [x] 6.1 `flutter analyze`, `dart format --set-exit-if-changed`, betroffene Testordner, `python3 scripts/check_dart_cognitive_complexity.py`, `dotnet build` ohne Warnungen, gefilterte `dotnet test`, `openspec validate aktivitaetsausgleich --strict`
+- [x] 6.2 `graphify update .` nach den Codeänderungen
 
 ## Workflow follow-up
 

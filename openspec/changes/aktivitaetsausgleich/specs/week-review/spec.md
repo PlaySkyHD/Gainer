@@ -10,6 +10,6 @@ Ernährung MUST erfasste Tage von 7, Ø kcal, Ø Protein und die Tage mit getrof
 - **THEN** ist das Kalorienziel an 2 von 2 Tagen und das Proteinziel an 1 von 2 Tagen getroffen
 
 #### Scenario: Ausgleich in der Woche
-- **GIVEN** Ziel 2.000 kcal und 150 g Protein, Ausgleich an mit −200 kcal an einem Tag mit 1.600 kcal und 150 g
+- **GIVEN** Ziel 2.000 kcal und 150 g Protein, Ausgleich an mit −200 kcal an einem Tag mit 1.750 kcal und 150 g
 - **WHEN** die Wochenrückschau berechnet wird
 - **THEN** gilt an diesem Tag 1.800 kcal als Ziel, das Kalorienziel ist getroffen, und das Proteinziel bleibt 150 g
