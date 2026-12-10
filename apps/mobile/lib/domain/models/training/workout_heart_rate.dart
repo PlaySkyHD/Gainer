@@ -47,13 +47,14 @@ class WorkoutHeartRate {
   /// Dieselbe Reihe, wenn der Trainingsstart um [startDelta] wandert: Die
   /// Werte behalten ihre Uhrzeit, gerechnet in ganzen Intervallen. Ein
   /// späterer Start lässt die ersten Werte fallen, ein früherer stellt leere
-  /// voran. Geklemmt wie [sanitized]; null, wenn kein Wert mit Signal bleibt.
-  WorkoutHeartRate? withStartMovedBy(Duration startDelta) {
+  /// voran. Geklemmt wie [sanitized]; ob danach ein Wert mit Signal bleibt,
+  /// sagt [hasSignal].
+  WorkoutHeartRate withStartMovedBy(Duration startDelta) {
     final clean = sanitized();
     final values = clean.heartRateBpm;
     final interval = clean.sampleIntervalSeconds;
     final shift = startDelta.inMilliseconds ~/ (interval * 1000);
-    final series = WorkoutHeartRate(
+    return WorkoutHeartRate(
       sampleIntervalSeconds: interval,
       heartRateBpm: switch (shift) {
         0 => values,
@@ -63,7 +64,6 @@ class WorkoutHeartRate {
       },
       sensorName: clean.sensorName,
     ).sanitized();
-    return series.hasSignal ? series : null;
   }
 
   /// Klemmt die Reihe in die Grenzen des Servers: Intervall 1 bis 60 s,

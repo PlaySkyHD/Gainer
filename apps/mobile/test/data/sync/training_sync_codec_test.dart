@@ -309,6 +309,27 @@ void main() {
       );
     });
 
+    test('an empty series is sent so the server removes the stored one', () {
+      final body = {
+        ..._workoutBody(endedAt: '2026-10-17T09:00:00.000Z'),
+        'heartRate': {
+          'sampleIntervalSeconds': 5,
+          'heartRateBpm': <int>[],
+          'sensorName': null,
+        },
+      };
+      final payload = SyncPayloadCodec.serverPayload(
+        _mutation('workout', LocalMutationOperation.update, _workoutId, body),
+        body,
+        3,
+      ) as Map<String, dynamic>;
+      expect((payload['workout'] as Map<String, dynamic>)['heartRate'], {
+        'sampleIntervalSeconds': 5,
+        'heartRateBpm': <int>[],
+        'sensorName': null,
+      });
+    });
+
     test('delete workout sends its id and base version', () {
       expect(
         SyncPayloadCodec.serverPayload(

@@ -91,16 +91,24 @@ void main() {
       heartRateBpm: const [100, 110, 120],
       sensorName: 'Polar H10',
     );
-    List<int>? moved(int seconds) =>
-        series.withStartMovedBy(Duration(seconds: seconds))?.heartRateBpm;
+    List<int> moved(int seconds) =>
+        series.withStartMovedBy(Duration(seconds: seconds)).heartRateBpm;
 
     expect(moved(0), [100, 110, 120]);
     expect(moved(4), [100, 110, 120]);
     expect(moved(5), [110, 120]);
     expect(moved(-7), [0, 100, 110, 120]);
     expect(moved(-10), [0, 0, 100, 110, 120]);
-    expect(moved(15), isNull);
-    expect(series.withStartMovedBy(Duration.zero)!.sensorName, 'Polar H10');
+    expect(moved(15), isEmpty);
+    expect(
+      series.withStartMovedBy(const Duration(seconds: 10)).hasSignal,
+      isTrue,
+    );
+    expect(
+      series.withStartMovedBy(const Duration(seconds: 15)).hasSignal,
+      isFalse,
+    );
+    expect(series.withStartMovedBy(Duration.zero).sensorName, 'Polar H10');
   });
 }
 

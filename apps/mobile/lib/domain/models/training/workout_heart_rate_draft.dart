@@ -81,11 +81,12 @@ class WorkoutHeartRateDraft {
   WorkoutHeartRate? seriesFor(Workout finished) {
     final ended = finished.endedAtUtc;
     if (ended == null) return null;
-    return WorkoutHeartRate(
+    final series = WorkoutHeartRate(
       sampleIntervalSeconds: buckets.sampleIntervalSeconds,
       heartRateBpm: buckets.finish(ended.toUtc()),
       sensorName: sensorName,
     ).withStartMovedBy(finished.startedAtUtc.difference(buckets.startedAtUtc));
+    return series.hasSignal ? series : null;
   }
 
   Map<String, Object?> toJson() => {

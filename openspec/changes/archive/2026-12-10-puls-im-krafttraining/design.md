@@ -58,7 +58,7 @@ Eine reine Domänenfunktion (`stampSetCompletionTimes`) stempelt beim Übergang 
 - Live-Puls im Kopf: Die Uhr gilt mit ihrem Verbindungsstatus, weil ihre Werte bis zu 60 s spät ankommen. Ein Gurt bleibt ohne Hautkontakt per Bluetooth verbunden; sein Wert zählt deshalb nur 10 s.
 - Einschalten während einer fremden Überwachung (Cardio) setzt den Cursor ans Ende ihres Puffers, damit Werte von vor dem Einschalten nicht zählen.
 - Monitor-Belegung: Der Recorder startet keine eigene Überwachung, solange die Cardio-Einheit läuft, startet oder ihre Erholung misst (`CardioSessionController.isBusy`).
-- Live-Anzeige: `WorkoutHeartRateText` zeigt den Wert, solange `connectionState == connected`; die 10-s-Grenze gegen die Messzeit entfällt, weil das iPhone Uhrwerte bis 60 s alt annimmt (#803).
+- Live-Anzeige: `WorkoutHeartRateText` zeigt den Wert, solange `connectionState == connected`. Für die Uhr entfällt die 10-s-Grenze gegen die Messzeit, weil das iPhone Uhrwerte bis 60 s alt annimmt (#803); für den Gurt bleibt sie (siehe oben).
 
 ### Auswertung
 

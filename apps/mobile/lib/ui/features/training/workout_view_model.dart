@@ -12,6 +12,7 @@ import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/previous_values.dart';
 import '../../../domain/models/training/warmup.dart';
+import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/training/workout_heart_rate_analysis.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
@@ -564,14 +565,23 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<void> setStartedAt(DateTime startedAt) {
     final utc = startedAt.toUtc();
     if (validateStartedAt(utc) != null) return Future.value();
-    // Die Pulsreihe zählt ab dem Start; ihre Werte behalten die Uhrzeit.
     return edit(
       (w) => w.copyWith(
         startedAtUtc: utc,
-        heartRate: () =>
-            w.heartRate?.withStartMovedBy(utc.difference(w.startedAtUtc)),
+        heartRate: () => _heartRateFrom(w, utc),
       ),
     );
+  }
+
+  /// Die Pulsreihe zählt ab dem Start; ihre Werte behalten die Uhrzeit. Bleibt
+  /// kein Wert mit Signal, steht eine leere Reihe da: Ein fehlendes Feld ließe
+  /// den Server die alte Reihe am neuen Start behalten, eine leere löscht sie.
+  static WorkoutHeartRate? _heartRateFrom(Workout workout, DateTime startUtc) {
+    final moved = workout.heartRate?.withStartMovedBy(
+      startUtc.difference(workout.startedAtUtc),
+    );
+    if (moved == null || moved.hasSignal) return moved;
+    return WorkoutHeartRate(heartRateBpm: const []);
   }
 
   Future<void> setEndedAt(DateTime endedAt) {

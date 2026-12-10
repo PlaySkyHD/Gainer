@@ -64,6 +64,9 @@ class WorkoutHeartRateRecorder {
   bool _foreground = true;
   bool _ended = false;
   bool _dirty = false;
+
+  /// Einschalten wartet auf einen lesbaren Status (siehe [_beginNow]).
+  bool _beginPending = false;
   DateTime? _lastPersistAt;
   Future<void>? _pollInFlight;
 
@@ -154,21 +157,24 @@ class WorkoutHeartRateRecorder {
     await _persist(force: true);
   }
 
-  /// Einschalten im laufenden Training: Aufgezeichnet wird ab jetzt.
+  /// Einschalten im laufenden Training: Aufgezeichnet wird ab jetzt. Ohne
+  /// Status ist offen, ob ein fremder Puffer läuft; dann versucht es der
+  /// nächste Poll erneut, statt Werte von vor dem Einschalten zu übernehmen.
   Future<void> _beginNow() async {
-    HeartRateStatus? running;
+    final HeartRateStatus running;
     try {
       running = await platform.readStatus(_statusOnly);
     } on Object {
-      running = null;
+      _beginPending = true;
+      return;
     }
+    _beginPending = false;
     if (_ended ||
         _draft != null ||
         !preferences.recordsStrengthHeartRate.value) {
       return;
     }
     await _begin(running: running);
-    await poll();
   }
 
   Future<void> _discard() async {
@@ -185,7 +191,13 @@ class WorkoutHeartRateRecorder {
 
   Future<void> _pollOnce() async {
     final draft = _draft;
-    if (draft == null || _ended) return;
+    if (_ended) return;
+    if (draft == null) {
+      if (_beginPending && preferences.recordsStrengthHeartRate.value) {
+        await _beginNow();
+      }
+      return;
+    }
     try {
       final status = await platform.readStatus(draft.buckets.lastSequence);
       if (!identical(_draft, draft)) return;
@@ -282,7 +294,7 @@ class WorkoutHeartRateRecorder {
     final enabled = preferences.recordsStrengthHeartRate.value;
     if (enabled == (_draft != null)) return;
     if (enabled) {
-      unawaited(_beginNow());
+      unawaited(_beginNow().then((_) => poll()));
     } else {
       unawaited(_discard());
     }

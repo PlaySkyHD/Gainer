@@ -26,7 +26,7 @@
 - [x] 4.1 Gemeinsamer `HeartRateBuckets`-Kern, `CardioBucketer` darauf umgestellt; bestehende Cardio-Tests grün, neue Tests für den Kern.
 - [x] 4.2 Schalter in `CardioPreferences` unter eigenem Metadaten-Schlüssel (Standard an; `CardioPreferenceValues` wächst nicht) und Cardio-Einstellungen mit Fußtext; Tests für Standard, Speichern und Anzeige.
 - [x] 4.3 `WorkoutHeartRateRecorder` mit Entwurf in den Sync-Metadaten, Fabrik im `ActiveWorkoutController`, Beenden mit Reihe in `finishWorkout`, Verwerfen, Fortsetzen, Schalterwechsel und gleichzeitige Cardio-Einheit; Tests mit Fake-Plattform.
-- [x] 4.4 Live-Anzeige über `connectionState`; Widget-Test.
+- [x] 4.4 Live-Anzeige über `connectionState`, beim Gurt zusätzlich höchstens 10 s alter Wert; Widget-Tests.
 
 ## 5. App: Auswertung
 

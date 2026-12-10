@@ -10,7 +10,7 @@ Im Krafttraining zeigt Gainer den Puls nur live im Kopf des Trainingsscreens und
 - Jeder Satz merkt sich den Zeitpunkt, zu dem er im aktiven Training erfasst wurde (`completedAtUtc`), auch beim Abhaken auf der Uhr und unabhängig vom Schalter; Zurücknehmen leert ihn.
 - Aus Reihe und Satzzeiten leiten App und Server gleich (gemeinsame Fixture) Ø/Max-Puls, je Satz Start-, Spitzenpuls, Anstieg und Erholung nach 60 s sowie Mittelwerte je Übung ab.
 - Die Trainingsansicht eines beendeten Trainings zeigt einen Abschnitt „Puls“ (Kurve mit Satzmarken und Übungsbalken, Ø/Max/Ø-Erholung, Quelle), je Übung eine Kurzzeile und je Satz die Pulsangabe; ohne Daten fehlt alles davon.
-- Die Live-Anzeige im Kopf richtet sich nach dem Verbindungsstatus statt nach einer festen 10-s-Grenze.
+- Die Live-Anzeige im Kopf richtet sich bei der Uhr nach dem Verbindungsstatus statt nach einer festen 10-s-Grenze; ein Gurtwert zählt weiter höchstens 10 s.
 - `get_workout` und `get_workout_summary` liefern Reihe, Quelle, Kennzahlen und Satzwerte; MCP-Skills nennen sie.
 - Der Apple-Health-Export eines Krafttrainings hängt Pulsproben an, außer die Gainer-Watch-App hat im Zeitraum schon Pulsproben geschrieben; neu ist dafür `watchSamplesExist(type:start:end:scope:)` im nativen HealthKit-Teil.
 - **BREAKING (Sync):** Workout- und Satz-Payload erhalten neue Felder; `Workout` verlangt Sync-Protokoll 14 (13 hat #828 belegt). Ältere Apps erhalten `upgrade_required`.

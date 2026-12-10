@@ -28,19 +28,29 @@ class _Monitor implements HeartRatePlatform {
     _buffer.add(CardioSample(sequence: ++_sequence, atUtc: atUtc, bpm: bpm));
   }
 
+  /// So viele Statusabfragen scheitern als Nächstes.
+  int failingReads = 0;
+
   @override
-  Future<HeartRateStatus> readStatus(int afterSequence) async =>
-      HeartRateStatus(
-        connectionState: HeartRateConnectionState.connected,
-        sensorId: sensorId,
-        sensorName: sensorId == null ? null : 'Polar H10',
-        monitoringSessionId: sessionId,
-        lastSequence: _sequence,
-        samples: [
-          for (final sample in _buffer)
-            if (sample.sequence > afterSequence) sample,
-        ],
-      );
+  Future<HeartRateStatus> readStatus(int afterSequence) async {
+    if (failingReads > 0) {
+      failingReads--;
+      throw StateError('Bluetooth nicht bereit');
+    }
+    return _status(afterSequence);
+  }
+
+  HeartRateStatus _status(int afterSequence) => HeartRateStatus(
+    connectionState: HeartRateConnectionState.connected,
+    sensorId: sensorId,
+    sensorName: sensorId == null ? null : 'Polar H10',
+    monitoringSessionId: sessionId,
+    lastSequence: _sequence,
+    samples: [
+      for (final sample in _buffer)
+        if (sample.sequence > afterSequence) sample,
+    ],
+  );
 
   /// Hält den Start auf, bis der Test ihn freigibt.
   Completer<void>? startGate;
@@ -279,6 +289,37 @@ void main() {
       expect(monitor.started.map((config) => config.sessionId), ['cardio-1']);
     },
   );
+
+  test('scheitert der Status beim Einschalten, beginnt der nächste Poll '
+      'ab dann', () async {
+    await preferences.writeStrengthHeartRate(false);
+    await monitor.startMonitoring(
+      HeartRateMonitoringConfig(
+        sessionId: 'cardio-1',
+        title: 'Rad',
+        startedAtUtc: at(0),
+        soundId: 'tick',
+      ),
+    );
+    final recorder = recorderFor(workout);
+    await recorder.load();
+    monitor.emit(at(2), 130);
+    // Einschalten und der Poll direkt danach scheitern.
+    monitor.failingReads = 2;
+    await preferences.writeStrengthHeartRate(true);
+    await pumpEventQueue();
+    expect(recorder.draft, isNull);
+
+    monitor.emit(at(7), 135);
+    harness.now = at(10);
+    await recorder.poll();
+    expect(recorder.draft!.monitorSessionId, 'cardio-1');
+    monitor.emit(at(12), 140);
+    harness.now = at(20);
+    final finished = await finish(recorder);
+
+    expect(finished.heartRate!.heartRateBpm, [0, 0, 140, 0]);
+  });
 
   test('Ausschalten während des Starts beendet die eben gestartete '
       'Überwachung', () async {

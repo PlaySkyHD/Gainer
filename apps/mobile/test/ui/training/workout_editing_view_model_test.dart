@@ -362,6 +362,11 @@ void main() {
 
       await model.setStartedAt(DateTime.utc(2026, 10, 15, 18, 0, 5));
       expect(await stored(), [110, 120]);
+
+      // Hinter allen Werten: eine leere Reihe, damit der Server die alte
+      // löscht.
+      await model.setStartedAt(DateTime.utc(2026, 10, 15, 18, 0, 20));
+      expect(await stored(), isEmpty);
     },
   );
 
