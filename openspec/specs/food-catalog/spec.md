@@ -7,7 +7,7 @@ Lebensmittelquellen für das Ernährungstagebuch: mitgelieferter BLS-Auszug für
 
 ### Requirement: Barcode-Lookup mit manuellem Fallback
 
-Die App SHALL einen Barcode mit der nativen iPhone-Kamera erfassen oder manuell eingeben, zuerst in den eigenen aktiven gespeicherten Lebensmitteln suchen (auch offline) und erst ohne Treffer online über den Backend-Adapter nachschlagen. Der Scanner MUST mindestens EAN-8, EAN-13, UPC-A und UPC-E erkennen. Kamera-Zugriff MUST erst nach einer Nutzeraktion angefordert werden; eine verweigerte Berechtigung DARF die manuelle Eingabe nicht blockieren. Nach einem Treffer MUST der Scanner schließen.
+Die App SHALL einen Barcode mit der nativen iPhone-Kamera erfassen oder manuell eingeben und online über den Backend-Adapter nachschlagen können. Der Scanner MUST mindestens EAN-8, EAN-13, UPC-A und UPC-E erkennen. Kamera-Zugriff MUST erst nach einer Nutzeraktion angefordert werden; eine verweigerte Berechtigung DARF die manuelle Eingabe nicht blockieren. Nach einem Treffer MUST der Scanner schließen.
 
 #### Scenario: Bekannten Barcode scannen
 - **GIVEN** der Nutzer erlaubt den Kamerazugriff und Open Food Facts kennt den gescannten Barcode
@@ -20,14 +20,9 @@ Die App SHALL einen Barcode mit der nativen iPhone-Kamera erfassen oder manuell 
 - **THEN** bleiben manuelle Barcodeeingabe, Suche und manueller Lebensmitteleintrag verfügbar
 
 #### Scenario: Unbekannter Barcode
-- **GIVEN** weder die gespeicherten Lebensmittel noch Open Food Facts kennen den Barcode
+- **GIVEN** Open Food Facts liefert für den Barcode kein Produkt
 - **WHEN** der Lookup endet
-- **THEN** zeigt die App einen Nicht-gefunden-Zustand und bietet „Als eigenes Lebensmittel anlegen“ mit vorausgefülltem Barcode sowie einen manuellen Eintrag an, ohne den Barcode zu erfinden oder extern zu schreiben
-
-#### Scenario: Gespeicherter Barcode
-- **GIVEN** der Barcode gehört zum aktiven gespeicherten Lebensmittel „Skyr natur“
-- **WHEN** der Nutzer ihn online oder offline scannt
-- **THEN** öffnet direkt der Mengenschritt für „Skyr natur“, ohne Aufruf an Open Food Facts
+- **THEN** zeigt die App einen Nicht-gefunden-Zustand und bietet einen manuellen Eintrag an, ohne den Barcode zu erfinden oder extern zu schreiben
 
 ### Requirement: Bewusst ausgelöste Produktsuche
 
@@ -95,18 +90,13 @@ Der Backend-Adapter MUST Barcodeergebnisse und begrenzte Suchresultate mit angem
 
 ### Requirement: Quelle, Qualität und Lizenzhinweis
 
-Die UI MUST Open Food Facts als Quelle benennen, auf mögliche Unvollständigkeit beziehungsweise Fehler hinweisen und die für verwendete Daten und gegebenenfalls Bilder erforderliche Attribution bereitstellen. Gemerkte Katalog-Lebensmittel MUST ihre Quelle behalten und nach einer Änderung von Name, Marke oder Werten „von dir geändert“ zeigen. Die App SHALL keine Produktbilder übernehmen, solange deren CC-BY-SA-Darstellung und Caching nicht umgesetzt sind.
+Die UI MUST Open Food Facts als Quelle benennen, auf mögliche Unvollständigkeit beziehungsweise Fehler hinweisen und die für verwendete Daten und gegebenenfalls Bilder erforderliche Attribution bereitstellen. Die App SHALL keine Produktbilder übernehmen, solange deren CC-BY-SA-Darstellung und Caching nicht umgesetzt sind.
 
 #### Scenario: Externes Produkt anzeigen
 
 - **GIVEN** ein normalisierter Open-Food-Facts-Treffer wird angezeigt
 - **WHEN** der Nutzer dessen Details öffnet
 - **THEN** sieht er Quelle, Datenstand und einen Hinweis, Nährwerte bei Bedarf mit der Verpackung abzugleichen
-
-#### Scenario: Gemerktes Produkt bearbeiten
-- **GIVEN** der Nutzer hat ein Open-Food-Facts-Produkt gemerkt
-- **WHEN** er es in „Lebensmittel bearbeiten“ öffnet
-- **THEN** steht über den Feldern „Open Food Facts“ als Quelle, nach einer Änderung der Werte mit „von dir geändert“
 
 ### Requirement: Mitgelieferter BLS-Katalog
 
@@ -181,7 +171,7 @@ Die App SHALL an jedem BLS-Treffer die Herkunft „BLS 4.0“ anzeigen und im Ko
 
 ### Requirement: Nährwerttabelle per Foto lesen
 
-Der Server SHALL ein Foto einer Nährwerttabelle mit dem OpenAI-Bildmodell lesen und kcal, Eiweiß, Kohlenhydrate und Fett pro 100 g als Vorschlag zurückgeben. Das Modell MUST nur gedruckte Werte mit Textbeleg liefern. Die Umrechnung auf 100 g MUST der Server deterministisch vornehmen. Ein Scan MUST NOT etwas speichern; erst die Bestätigung in der App legt einen Eintrag an, im Formular „Eigenes Lebensmittel“ erst „Sichern“.
+Der Server SHALL ein Foto einer Nährwerttabelle mit dem OpenAI-Bildmodell lesen und kcal, Eiweiß, Kohlenhydrate und Fett pro 100 g als Vorschlag zurückgeben. Das Modell MUST nur gedruckte Werte mit Textbeleg liefern. Die Umrechnung auf 100 g MUST der Server deterministisch vornehmen. Ein Scan MUST NOT etwas speichern; erst die Bestätigung in der App legt einen Eintrag an.
 
 #### Scenario: Etikett pro 100 g
 - **GIVEN** ein Foto mit „Energie 1580 kJ / 377 kcal, Eiweiß 13,5 g“ pro 100 g
@@ -197,11 +187,6 @@ Der Server SHALL ein Foto einer Nährwerttabelle mit dem OpenAI-Bildmodell lesen
 - **GIVEN** ein Etikett nur mit Werten pro Portion und ohne Portionsgewicht
 - **WHEN** der Server das Etikett liest
 - **THEN** sind die Werte pro 100 g leer und `canConfirm` ist falsch
-
-#### Scenario: Etikett im Formular
-- **GIVEN** das Formular „Eigenes Lebensmittel“ ist offen
-- **WHEN** der Nutzer „Etikett scannen“ wählt und der Server 377 kcal und 13,5 g Eiweiß je 100 g liest
-- **THEN** stehen diese Werte in den Feldern, und gespeichert ist noch nichts, bis der Nutzer „Sichern“ tippt
 
 ### Requirement: Unplausible Werte und fehlende Tabelle
 
