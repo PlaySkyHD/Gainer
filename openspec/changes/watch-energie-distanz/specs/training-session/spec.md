@@ -2,7 +2,7 @@
 
 ### Requirement: Energie der Uhr im Krafttraining
 
-Liefert die Uhr in einem aktiven Krafttraining Energie, MUST die App sie nach der Zählregel aus `cardio` zählen, unabhängig von „Puls im Krafttraining aufzeichnen“. Der Kopf MUST dann „♥ N bpm · M kcal“ zeigen, ohne verbundene Uhr nur „M kcal“; mit Gurt oder ohne Pulsquelle bleibt er unverändert. Beim Beenden MUST das Training `energyMethod = watch` mit der gezählten Energie auf ganze kcal tragen, außer bei `manual`. Ein fortgesetztes Training MUST ab seiner Uhrenergie weiterzählen.
+Liefert die Uhr in einem aktiven Krafttraining Energie, MUST die App sie nach der Zählregel aus `cardio` zählen, unabhängig von „Puls im Krafttraining aufzeichnen“. Der Kopf MUST dann „♥ N bpm · M kcal“ zeigen, ohne verbundene Uhr nur „M kcal“; mit Gurt oder ohne Pulsquelle bleibt er unverändert. Beim Beenden MUST das Training `energyMethod = watch` mit der gezählten Energie auf ganze kcal tragen, außer bei `manual`.
 
 #### Scenario: Kopf mit Uhr
 - **GIVEN** ein aktives Training mit der Uhr als Quelle, Puls 118 und gezählten 164 kcal
@@ -29,6 +29,10 @@ Liefert die Uhr in einem aktiven Krafttraining Energie, MUST die App sie nach de
 - **WHEN** der Nutzer das Training beendet
 - **THEN** speichert die App keine Pulsreihe, aber 90 kcal mit Methode `watch`
 
+### Requirement: Uhrenergie im fortgesetzten Training
+
+Ein fortgesetztes Training MUST ab seiner Uhrenergie weiterzählen und dabei nur den Zuwachs der Uhr nach dem Fortsetzen zählen. Trug es vorher Energie, die nicht von der Uhr stammt, MUST sie beim Beenden bleiben; eine Schätzung gilt dann für die ganze Dauer.
+
 #### Scenario: Fortgesetztes Training
 - **GIVEN** ein beendetes Training mit 200 kcal Methode `watch`
 - **WHEN** der Nutzer es fortsetzt, die Uhr 40 kcal misst und er es erneut beendet
@@ -38,6 +42,11 @@ Liefert die Uhr in einem aktiven Krafttraining Energie, MUST die App sie nach de
 - **GIVEN** ein beendetes Training mit 200 kcal Methode `watch`, und der letzte Stand der Uhr vor dem Ende lautete 200 kcal
 - **WHEN** der Nutzer es fortsetzt, die Uhr ihre Sitzung weiterführt und 240 kcal meldet und er es erneut beendet
 - **THEN** zählt die App nur den Zuwachs von 40 kcal und speichert 240 kcal mit Methode `watch`
+
+#### Scenario: Fortgesetztes Training mit Schätzung
+- **GIVEN** ein beendetes Training mit geschätzter Energie (Methode `met`)
+- **WHEN** der Nutzer es fortsetzt, die Uhr 40 kcal misst und er es erneut beendet
+- **THEN** zeigt der Kopf 40 kcal, und die App speichert eine Schätzung über die ganze Dauer statt der 40 kcal der Uhr
 
 ## MODIFIED Requirements
 

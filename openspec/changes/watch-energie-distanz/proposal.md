@@ -28,7 +28,7 @@ Keine.
 ### Modified Capabilities
 
 - `cardio`: „Watch-App während Cardio“ (Uhr misst Energie und Distanz), „Pausen in Kennzahlen und Pulskurve“ (Uhrwerte ohne Pausen), „Energie in der Live-Ansicht“ (Schätzung nur ohne Uhrenergie); neu „Energie und Distanz der Uhr“ und „Messwerte der Uhr in der Live-Ansicht“.
-- `training-session`: „Apple Watch im Krafttraining“ (Uhr misst Energie); neu „Energie der Uhr im Krafttraining“ (Kopf und Speichern). „Puls im Trainingsscreen“ bleibt unverändert und wird durch die neue Anforderung ergänzt.
+- `training-session`: „Apple Watch im Krafttraining“ (Uhr misst Energie); neu „Energie der Uhr im Krafttraining“ (Kopf und Speichern) und „Uhrenergie im fortgesetzten Training“. „Puls im Trainingsscreen“ bleibt unverändert und wird durch die neue Anforderung ergänzt.
 
 ## Impact
 
