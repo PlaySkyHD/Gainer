@@ -9,6 +9,7 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
+    /// Protocol 19 adds cardio interval templates (own templates with phases, synchronized and written by assistants).
     /// Protocol 18 adds outdoor cardio with GPS (hiking, outdoor cycling, track flag, elevation, splits and best
     /// efforts); cardio sessions need it.
     /// Protocol 17 adds cardio sessions logged by a connected assistant (source <c>manual</c>) and their average heart
@@ -26,7 +27,7 @@ public static class SyncProtocol
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 18;
+    public const int CurrentVersion = 19;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -107,6 +108,12 @@ public static class SyncProtocol
     /// sessions or register for an account with them.
     /// </summary>
     public const int OutdoorCardioVersion = 18;
+
+    /// <summary>
+    /// Lowest protocol that knows cardio interval templates (#837); older apps must update before they pull or write them
+    /// or register for an account with them, and connected assistants write them only while the active writer speaks it.
+    /// </summary>
+    public const int CardioTemplatesVersion = 19;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

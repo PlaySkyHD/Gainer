@@ -69,6 +69,10 @@ public sealed class SyncMutationsController(ISyncMutationProcessor processor, IU
         {
             return SyncValidationProblem(exception.Message, exception.Errors);
         }
+        catch (CardioTemplateValidationException exception)
+        {
+            return SyncValidationProblem(exception.Message, exception.Errors);
+        }
         catch (TrainingPlanValidationException exception)
         {
             return SyncValidationProblem(exception.Message, exception.Errors);

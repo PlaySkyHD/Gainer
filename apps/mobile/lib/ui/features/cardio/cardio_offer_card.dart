@@ -40,6 +40,7 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
   void initState() {
     super.initState();
     _preferences.read().ignore();
+    _preferences.templates.load().ignore();
     // Gurtstatus für die Anzeige; ohne Bluetooth bleibt er „nicht verbunden“.
     widget.feature.session.refreshStatus().ignore();
   }
@@ -107,14 +108,20 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
   Widget build(BuildContext context) {
     final session = widget.feature.session;
     return ListenableBuilder(
-      listenable: Listenable.merge([session, _preferences.values]),
+      listenable: Listenable.merge([
+        session,
+        _preferences.values,
+        _preferences.templates.own,
+      ]),
       builder: (context, _) {
         final values = _preferences.values.value;
         if (_started || !values.offerAfterStrength || session.isBusy) {
           return const SizedBox.shrink();
         }
         final colors = GainerDesign.colorsOf(context);
-        final template = values.lastTemplate;
+        final template = _preferences.templates.templateById(
+          values.lastTemplateId,
+        );
         final missingZones =
             template != null && template.needsZones && values.zones.isEmpty;
         // Sportart zuerst, damit klar ist, womit „Starten“ beginnt.

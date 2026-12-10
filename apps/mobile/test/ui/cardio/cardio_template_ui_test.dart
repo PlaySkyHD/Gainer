@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
+import 'package:gainer_mobile/data/repositories/cardio/cardio_template_repository.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_live_screen.dart';
@@ -8,6 +9,7 @@ import 'package:gainer_mobile/ui/features/cardio/cardio_settings_screen.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_start_sheet.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_template_screens.dart';
 
+import '../../support/cardio_templates.dart';
 import '../../support/legacy_preferences.dart';
 import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
@@ -31,6 +33,18 @@ void main() {
 
   Future<CardioPreferenceValues> stored(WidgetTester tester) async =>
       (await tester.runAsync(harness.repository.preferences.read))!;
+
+  Future<List<CardioTemplate>> ownTemplates(WidgetTester tester) async =>
+      (await tester.runAsync(harness.repository.preferences.templates.load))!;
+
+  Future<void> seedTemplates(
+    WidgetTester tester,
+    List<CardioTemplate> templates,
+  ) async {
+    await tester.runAsync(
+      () => seedCardioTemplates(harness.repository.preferences, templates),
+    );
+  }
 
   Future<void> openFrom(
     WidgetTester tester,
@@ -466,11 +480,11 @@ void main() {
         await tester.tap(find.text('Duplizieren'));
         await pumpUi(tester);
 
-        final values = await stored(tester);
-        expect(values.templates, hasLength(1));
-        expect(values.templates.single.name, '4×4 (Norwegisch) Kopie');
-        expect(values.templates.single.builtIn, isFalse);
-        expect(values.templates.single.phases, hasLength(9));
+        final own = await ownTemplates(tester);
+        expect(own, hasLength(1));
+        expect(own.single.name, '4×4 (Norwegisch) Kopie');
+        expect(own.single.builtIn, isFalse);
+        expect(own.single.phases, hasLength(9));
         expect(find.text('4×4 (Norwegisch) Kopie'), findsOneWidget);
       },
     );
@@ -479,10 +493,10 @@ void main() {
       tester,
     ) async {
       final custom = CardioTemplate.zone2.copyWith(
-        id: 'tpl-1',
+        id: templateUuid(1),
         name: 'Meine Vorlage',
       );
-      await writePrefs(tester, CardioPreferenceValues(templates: [custom]));
+      await seedTemplates(tester, [custom]);
       await openList(tester);
       expect(find.text('Meine Vorlage'), findsOneWidget);
 
@@ -492,7 +506,33 @@ void main() {
       await pumpUi(tester);
 
       expect(find.text('Meine Vorlage'), findsNothing);
-      expect((await stored(tester)).templates, isEmpty);
+      expect(await ownTemplates(tester), isEmpty);
+    });
+
+    testWidgets('lädt beim Öffnen und nach jedem Sync neu', (tester) async {
+      // Ein anderer Zugang zum selben Konto, wie ein gezogener Stand.
+      final elsewhere = CardioPreferences(store: harness.store).templates;
+      await seedTemplates(tester, const []);
+      await tester.runAsync(
+        () => elsewhere.save(
+          CardioTemplate.zone2.copyWith(id: templateUuid(1), name: 'Gezogen'),
+        ),
+      );
+      await openList(tester);
+      expect(find.text('Gezogen'), findsOneWidget);
+
+      await tester.runAsync(
+        () => elsewhere.save(
+          CardioTemplate.zone2.copyWith(id: templateUuid(2), name: 'Später'),
+        ),
+      );
+      await tester.runAsync(
+        () => harness.repository.preferences.templates.onSyncFinished(
+          pullCompleted: false,
+        ),
+      );
+      await pumpUi(tester);
+      expect(find.text('Später'), findsOneWidget);
     });
 
     testWidgets('mitgelieferte Vorlagen lassen sich nicht wegwischen', (
@@ -506,10 +546,10 @@ void main() {
 
     testWidgets('Tippen bearbeitet, + legt neu an', (tester) async {
       final custom = CardioTemplate.zone2.copyWith(
-        id: 'tpl-1',
+        id: templateUuid(1),
         name: 'Meine Vorlage',
       );
-      await writePrefs(tester, CardioPreferenceValues(templates: [custom]));
+      await seedTemplates(tester, [custom]);
       await openList(tester);
 
       await tester.tap(find.text('Meine Vorlage'));
@@ -521,9 +561,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('cardio-template-save')));
       await pumpUi(tester);
-      var values = await stored(tester);
-      expect(values.templates.single.name, 'Umbenannt');
-      expect(values.templates.single.id, 'tpl-1');
+      var own = await ownTemplates(tester);
+      expect(own.single.name, 'Umbenannt');
+      expect(own.single.id, templateUuid(1));
 
       await tester.tap(find.bySemanticsLabel('Neue Vorlage'));
       await pumpUi(tester);
@@ -534,18 +574,23 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('cardio-template-save')));
       await pumpUi(tester);
-      values = await stored(tester);
-      expect(values.templates.map((t) => t.name), ['Umbenannt', 'Neu']);
+      own = await ownTemplates(tester);
+      expect(own.map((t) => t.name), ['Umbenannt', 'Neu']);
+      // Neue Vorlagen tragen eine UUID wie jede synchronisierte Ressource.
+      expect(own.last.id, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4')));
     });
 
     testWidgets('am Limit von 50 sind Neu und Duplizieren gesperrt', (
       tester,
     ) async {
       final full = [
-        for (var i = 0; i < CardioPreferenceValues.maxTemplates; i++)
-          CardioTemplate.zone2.copyWith(id: 'tpl-$i', name: 'Vorlage $i'),
+        for (var i = 0; i < CardioTemplateRepository.maxTemplates; i++)
+          CardioTemplate.zone2.copyWith(
+            id: templateUuid(i),
+            name: 'Vorlage $i',
+          ),
       ];
-      await writePrefs(tester, CardioPreferenceValues(templates: full));
+      await seedTemplates(tester, full);
       await openList(tester);
 
       final add = tester.widget<GainerToolbarButton>(
@@ -561,8 +606,8 @@ void main() {
       await tester.tap(find.text('Duplizieren'));
       await pumpUi(tester);
       expect(
-        (await stored(tester)).templates,
-        hasLength(CardioPreferenceValues.maxTemplates),
+        await ownTemplates(tester),
+        hasLength(CardioTemplateRepository.maxTemplates),
       );
     });
 
@@ -570,23 +615,23 @@ void main() {
       tester,
     ) async {
       final almost = [
-        for (var i = 0; i < CardioPreferenceValues.maxTemplates - 1; i++)
-          CardioTemplate.zone2.copyWith(id: 'tpl-$i', name: 'Vorlage $i'),
+        for (var i = 0; i < CardioTemplateRepository.maxTemplates - 1; i++)
+          CardioTemplate.zone2.copyWith(
+            id: templateUuid(i),
+            name: 'Vorlage $i',
+          ),
       ];
-      await writePrefs(tester, CardioPreferenceValues(templates: almost));
+      await seedTemplates(tester, almost);
       await openList(tester);
       await tester.tap(find.bySemanticsLabel('Neue Vorlage'));
       await pumpUi(tester);
 
       // Während der Editor offen ist, kommt die 50. Vorlage hinzu (etwa per
       // Sync).
-      await writePrefs(
-        tester,
-        CardioPreferenceValues(
-          templates: [
-            ...almost,
-            CardioTemplate.zone2.copyWith(id: 'tpl-last', name: 'Letzte'),
-          ],
+      // Über einen anderen Zugang zum Konto, wie ein gezogener Stand.
+      await tester.runAsync(
+        () => CardioPreferences(store: harness.store).templates.save(
+          CardioTemplate.zone2.copyWith(id: templateUuid(99), name: 'Letzte'),
         ),
       );
       await tester.enterText(
@@ -609,9 +654,9 @@ void main() {
             .message,
         contains('Höchstens 50 eigene'),
       );
-      final values = await stored(tester);
-      expect(values.templates, hasLength(CardioPreferenceValues.maxTemplates));
-      expect(values.templates.map((t) => t.name), isNot(contains('Neu')));
+      final own = await ownTemplates(tester);
+      expect(own, hasLength(CardioTemplateRepository.maxTemplates));
+      expect(own.map((t) => t.name), isNot(contains('Neu')));
     });
   });
 

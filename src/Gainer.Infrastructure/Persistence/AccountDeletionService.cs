@@ -78,6 +78,7 @@ public sealed partial class AccountDeletionService(
         Owned<SavedFoodBarcode>(),
         Owned<SavedFoodPortion>(),
         Owned<SavedFood>(),
+        Owned<CardioTemplate>(),
         Owned<NutritionTargetVersion>(),
         Owned<NutritionTargetSchedule>(),
         Owned<WaterIntakeDay>(),

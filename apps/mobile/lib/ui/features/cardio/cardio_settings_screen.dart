@@ -77,6 +77,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     });
     _preferences.readStrengthHeartRate().ignore();
     _preferences.readOutdoor().ignore();
+    _preferences.templates.load().ignore();
   }
 
   void _fill(CardioPreferenceValues values) {
@@ -113,9 +114,12 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     return GainerScaffold(
       title: 'Cardio',
       children: [
-        ValueListenableBuilder<CardioPreferenceValues>(
-          valueListenable: _preferences.values,
-          builder: (context, values, _) => _content(values),
+        ListenableBuilder(
+          listenable: Listenable.merge([
+            _preferences.values,
+            _preferences.templates.own,
+          ]),
+          builder: (context, _) => _content(_preferences.values.value),
         ),
       ],
     );
@@ -161,7 +165,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
             GainerListRow(
               key: const ValueKey('cardio-settings-templates'),
               title: 'Vorlagen',
-              value: '${values.allTemplates.length}',
+              value: '${_preferences.templates.allTemplates.length}',
               leadingIcon: CupertinoIcons.list_bullet,
               showChevron: true,
               onTap: () =>

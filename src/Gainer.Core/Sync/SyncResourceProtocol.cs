@@ -13,7 +13,8 @@ namespace Gainer.Core.Sync;
 /// <c>ForeignMergeVersion</c>, <c>TrainingMergeVersion</c>, <c>UserProfileVersion</c>, <c>CardioActivityTypesVersion</c>,
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
 /// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c>,
-/// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c>, <c>ManualCardioVersion</c>, <c>OutdoorCardioVersion</c>
+/// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c>, <c>ManualCardioVersion</c>, <c>OutdoorCardioVersion</c>,
+/// <c>CardioTemplatesVersion</c>
 /// and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
@@ -124,8 +125,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolEighteen = 18;
 
+    /// <summary>
+    /// Own cardio interval templates (#837). Protocol-18 apps do not know the resource and would stop pulling at it;
+    /// connector writes of templates need an active writer on this version.
+    /// </summary>
+    public const int ProtocolNineteen = 19;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolEighteen;
+    public const int CurrentVersion = ProtocolNineteen;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -145,6 +152,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.DailyActivityDay)] = ProtocolTen,
         [nameof(ResourceKind.TrainingRestSettings)] = ProtocolTwelve,
         [nameof(ResourceKind.SavedFood)] = ProtocolThirteen,
+        [nameof(ResourceKind.CardioTemplate)] = ProtocolNineteen,
     };
 
     /// <summary>Resource types with an entry in the table.</summary>
