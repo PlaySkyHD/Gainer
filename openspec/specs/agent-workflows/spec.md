@@ -2118,3 +2118,39 @@ Zeigt ein Entwurf im Refinement einen bestehenden Bildschirm oder ein bestehende
 - **GIVEN** ein bestehendes Sheet hat eine Zeile „Gerät“, die im Code die Sportart wählt
 - **WHEN** der Agent das Sheet im Entwurf zeigt
 - **THEN** zeigt die Zeile „Gerät“ die Auswahl, die sie im Code trifft, und keine erfundene Bedeutung wie eine Pulsquelle
+
+### Requirement: Vorlage für Uhr-Entwürfe
+Zeigt ein visueller Entwurf im Refinement Apple-Watch-Ansichten, SHALL der Agent die Vorlage `.agents/skills/apple-design/references/watch-draft.html` kopieren und ihre Farbtöne und Klassen verwenden, statt eigene zu erfinden. Die Vorlage SHALL ohne externe Dateien öffnen und am Dateianfang festhalten, wie ein PNG der ganzen Seite entsteht. `refinement-readiness.md` SHALL in der Pflicht zum visuellen Entwurf auf die Vorlage verweisen.
+
+#### Scenario: Neuer Uhr-Entwurf ohne früheres Scratchpad
+- **GIVEN** ein Issue führt neue Ansichten der Watch-App ein, und vom Entwurf eines früheren Uhr-Issues gibt es keine lokale Datei mehr
+- **WHEN** der Agent im Refinement den Entwurf erstellt
+- **THEN** kopiert er die Vorlage aus dem Repository, ergänzt seine Ansichten mit deren Klassen, und Uhrrahmen, Farbtöne und Knöpfe sehen aus wie in früheren Uhr-Entwürfen
+
+#### Scenario: PNG einer Seite, die höher ist als das Fenster
+- **GIVEN** der Uhr-Entwurf ist höher als die Fensterhöhe, mit der Chrome headless gestartet wird
+- **WHEN** der Agent nach dem Kommentar der Vorlage ein PNG rendert
+- **THEN** wählt er die Fensterhöhe so, dass sie die ganze Seite fasst, und das PNG zeigt auch die Hinweise am Seitenende
+
+#### Scenario: Entwurf nur mit iPhone-Bildschirmen
+- **GIVEN** ein Entwurf zeigt nur Bildschirme der iPhone-App
+- **WHEN** der Agent den Entwurf erstellt
+- **THEN** gilt die Pflicht zur Uhr-Vorlage nicht
+
+### Requirement: Quellen und Versatzprüfung für Rechenregeln im Refinement
+Übersetzt eine Rechenregel Messwerte in Ziele, Budgets oder Empfehlungen, SHALL das Refinement-Design je Regel und Konstante eine fachliche Quelle (Studie oder Review mit Jahr) oder die bestehende Spec-Anforderung nennen. Es SHALL prüfen, ob die Regel über viele Tage einen systematischen Versatz erzeugt, und einen gewollten Versatz mit Größe und Begründung festhalten. Die Regel SHALL in `refinement-readiness.md` direkt nach dem Punkt „Gewählte Lösung mit Begründung …“ stehen.
+
+#### Scenario: Einseitiger Bonus gegen den Median
+- **GIVEN** ein Refinement entwirft einen Aktivitätsbonus `max(0, aktive Energie − Median der Vortage) × 0,75` für das Kalorienziel
+- **WHEN** das Design die Regel festlegt
+- **THEN** nennt es eine Quelle für den Faktor 0,75 und die Basis, rechnet den Erwartungswert über viele Tage nach (bei σ = 200 kcal etwa +60 kcal pro Tag, verstärkt durch den Median unter dem Mittelwert), prüft das Zusammenspiel mit `tdee-observed-v1` und „Auslöser Rate verfehlt“ und ändert die Regel auf einen symmetrischen Ausgleich gegen den Mittelwert oder hält den gewollten Versatz mit Größe und Begründung fest
+
+#### Scenario: Konstante aus bestehender Spec
+- **GIVEN** eine neue Regel übernimmt die Energiedichte von 7.700 kcal/kg aus `tdee-observed-v1`
+- **WHEN** das Design die Konstanten belegt
+- **THEN** genügt für diese Konstante der Verweis auf die Anforderung „Beobachteter Gesamtumsatz“ in `nutrition-targets` statt einer Studie
+
+#### Scenario: Issue ohne Rechenregel
+- **GIVEN** ein Issue ändert nur Layout oder Texte eines Bildschirms
+- **WHEN** das Refinement das Design festlegt
+- **THEN** verlangt es keine Quelle und keine Versatzprüfung
