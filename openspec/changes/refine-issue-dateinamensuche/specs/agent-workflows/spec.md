@@ -17,3 +17,16 @@
 - **GIVEN** eine zentrale Datei des Designs ist `.agents/skills/refine-issue/SKILL.md`
 - **WHEN** refine-issue nach offenen Issues mit dieser Datei sucht
 - **THEN** sucht es nach `refine-issue/SKILL.md` statt nach `SKILL.md` allein
+
+### Requirement: Ergebnis der Dateinamensuche im Refinement
+`refine-issue` SHALL die gesuchten Dateien und das Ergebnis der Dateinamensuche unter Abhängigkeiten festhalten, auch ohne Treffer. Ein Suchfehler wie HTTP 403 oder 429 SHALL als gescheiterte Suche gelten, nicht als leeres Ergebnis.
+
+#### Scenario: Suche ohne Treffer
+- **GIVEN** die Dateinamensuche findet für keine zentrale Datei ein anderes offenes Issue
+- **WHEN** refine-issue das Issue veröffentlicht
+- **THEN** nennt der Abschnitt Abhängigkeiten die gesuchten Dateien mit dem Ergebnis „keine Treffer“
+
+#### Scenario: Suche scheitert
+- **GIVEN** die Dateinamensuche für eine zentrale Datei endet mit HTTP 403 oder 429
+- **WHEN** refine-issue das Ergebnis unter Abhängigkeiten festhält
+- **THEN** steht die Suche dort als gescheitert, nicht als Suche ohne Treffer

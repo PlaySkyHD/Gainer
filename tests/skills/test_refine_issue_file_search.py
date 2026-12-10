@@ -8,7 +8,7 @@ ENCODING = "utf-8"
 PARAGRAPH_START = "Prüfe den Vorschlag gegen den aktuellen Zielstand"
 FIRST_SENTENCE_END = "nicht nur die im Issue genannte Datei. "
 RULE_START = "Im schreibenden Refinement für die zentralen Dateien des Designs (höchstens fünf) nacheinander offene Issues"
-RULE_END = "sonst als empfohlene Reihenfolge mit Grund."
+RULE_END = "ein Suchfehler wie HTTP 403 ist kein leeres Ergebnis."
 
 
 class RefineIssueFileSearchTests(unittest.TestCase):
@@ -40,6 +40,15 @@ class RefineIssueFileSearchTests(unittest.TestCase):
         for needle in (
             "Ändert ein anderer Treffer dieselbe Datei oder dieselbe Spec-Anforderung, gehört er unter Abhängigkeiten",
             "als native harte Voraussetzung über link-issue-relations, wenn das Issue seine Leistung nutzt",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, rule)
+
+    def test_rule_records_the_result_and_search_errors(self):
+        rule = self.file_search_rule()
+        for needle in (
+            "sonst als empfohlene Reihenfolge mit Grund. Gesuchte Dateien und Ergebnis dort auch ohne Treffer festhalten",
+            "ein Suchfehler wie HTTP 403 ist kein leeres Ergebnis.",
         ):
             with self.subTest(needle=needle):
                 self.assertIn(needle, rule)
