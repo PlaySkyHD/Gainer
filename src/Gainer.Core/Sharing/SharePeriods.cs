@@ -178,10 +178,15 @@ public static class SharePeriods
     /// <summary>
     /// The unit with its stored energy and method, or marked as hidden for an estimate with body weight hidden (#930).
     /// </summary>
-    private static SharedUnit WithEnergy(SharedUnit unit, decimal? kcal, string? method, bool withBodyweight) =>
-        SharedEnergy.IsHidden(kcal, method, withBodyweight)
-            ? unit with { EnergyHidden = true }
-            : unit with { EnergyKcal = kcal, EnergyMethod = kcal is null ? null : method };
+    private static SharedUnit WithEnergy(SharedUnit unit, decimal? kcal, string? method, bool withBodyweight)
+    {
+        if (SharedEnergy.IsHidden(kcal, method, withBodyweight))
+        {
+            return unit with { EnergyHidden = true };
+        }
+
+        return unit with { EnergyKcal = kcal, EnergyMethod = kcal is null ? null : method };
+    }
 
     /// <summary>
     /// Averages over the logged days, the average target of the logged days with a target and the protein days at 90 %
