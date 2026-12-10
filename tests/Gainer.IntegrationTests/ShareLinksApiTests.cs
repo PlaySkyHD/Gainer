@@ -42,6 +42,7 @@ public sealed class ShareLinksApiTests
         Assert.AreEqual(workout, item.WorkoutId);
         Assert.IsNull(item.LocalDate);
         Assert.IsFalse(item.IncludeMeals);
+        Assert.IsFalse(item.IncludeHeartRate);
         Assert.AreEqual("Alex", item.DisplayName);
 
         // An account operator sees, ends and shares nothing of another account.
@@ -77,6 +78,29 @@ public sealed class ShareLinksApiTests
 
         using HttpResponseMessage gone = await anonymous.GetAsync(body.Path, TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.NotFound, gone.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task ListNamesHeartRateOnlyWhenThePageShowsIt()
+    {
+        await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
+        (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
+        (_, HttpClient other) = await host.SignedInAsync("other@example.test");
+        Guid measured = await host.SeedSimpleWorkoutAsync(owner, "Push A");
+        Guid plain = await host.SeedSimpleWorkoutAsync(owner, "Push B");
+        await using (Gainer.Infrastructure.Persistence.AppDbContext context = host.Context(owner))
+        {
+            await ShareLinkTestHost.AddHeartRateAsync(context, measured, [null, (600, 150), (730, 171)]);
+        }
+
+        (Guid on, _) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.HeartRateLink(measured, null, heartRate: true));
+        (Guid withoutSeries, _) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.HeartRateLink(plain, null, heartRate: true));
+
+        ShareLinkListResponse list = (await client.GetFromJsonAsync<ShareLinkListResponse>(ShareLinkTestHost.LinksPath, TestContext.CancellationToken))!;
+        Assert.IsTrue(list.Items.Single(item => item.Id == on).IncludeHeartRate);
+        Assert.IsFalse(list.Items.Single(item => item.Id == withoutSeries).IncludeHeartRate);
+        ShareLinkListResponse foreign = (await other.GetFromJsonAsync<ShareLinkListResponse>(ShareLinkTestHost.LinksPath, TestContext.CancellationToken))!;
+        Assert.IsEmpty(foreign.Items);
     }
 
     [TestMethod]

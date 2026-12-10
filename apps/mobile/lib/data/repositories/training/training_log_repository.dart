@@ -155,6 +155,11 @@ class TrainingLogRepository {
     return result;
   }
 
+  /// Nicht gelöschte Trainings, die am lokalen Tag [day] begonnen haben,
+  /// auch laufende.
+  Future<List<Workout>> readWorkoutsStartedOn(LocalDay day) =>
+      _workoutsStartedBetween(from: day, to: day);
+
   Future<Workout?> readWorkout(String workoutId) async {
     final row = await store.readAggregate(_workoutType, workoutId);
     if (row == null) return null;

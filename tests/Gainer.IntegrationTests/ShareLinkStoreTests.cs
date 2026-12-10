@@ -130,12 +130,13 @@ public sealed class ShareLinkStoreTests
     }
 
     [TestMethod]
-    public async Task DatabaseKeepsWeeksOnMondaysMonthsOnFirstDaysAndPeriodsWithoutNotes()
+    public async Task DatabaseKeepsWeeksOnMondaysMonthsOnFirstDaysAndPeriodsWithoutNotesOrHeartRate()
     {
         (string connectionString, Guid user, _) = await CreateDatabaseAsync();
         CancellationToken token = TestContext.CancellationToken;
         ShareLinkInclude meals = new(false, true, true);
         ShareLinkInclude notes = new(true, false, false);
+        ShareLinkInclude heartRate = new(false, false, false, HeartRate: true);
         (ShareLinkTarget Target, ShareLinkInclude Include)[] refused =
         [
             (new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(2026, 12, 1)), meals),
@@ -143,6 +144,8 @@ public sealed class ShareLinkStoreTests
             (new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(2026, 11, 30)), notes),
             (new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(2026, 11, 1)), notes),
             (new ShareLinkTarget(ShareLinkKind.Month, Guid.NewGuid(), new DateOnly(2026, 11, 1)), meals),
+            (new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(2026, 11, 30)), heartRate),
+            (new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(2026, 11, 1)), heartRate),
         ];
         foreach ((ShareLinkTarget target, ShareLinkInclude include) in refused)
         {
@@ -159,7 +162,11 @@ public sealed class ShareLinkStoreTests
             new ShareLinkTarget(ShareLinkKind.Week, null, new DateOnly(2026, 11, 30)), meals, 7, null), "KW 49", "{}"), token);
         await validStore.CreateAsync(new ShareLinkDraft(new ValidShareLinkRequest(
             new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(2026, 11, 1)), meals, 7, null), "November", "{}"), token);
-        Assert.AreEqual(2, await valid.ShareLinks.CountAsync(token));
+        CreatedShareLink day = await validStore.CreateAsync(new ShareLinkDraft(new ValidShareLinkRequest(
+            new ShareLinkTarget(ShareLinkKind.Day, null, new DateOnly(2026, 11, 29)), heartRate, 7, null), "Tag", "{}"), token);
+        Assert.AreEqual(3, await valid.ShareLinks.CountAsync(token));
+        Assert.AreEqual(heartRate, (await validStore.FindAsync(day.Id, token))!.Include);
+        Assert.IsTrue((await validStore.ListAsync(token)).Single(link => link.Id == day.Id).Include.HeartRate);
     }
 
     private static ShareLinkDraft Draft(string title, int? expiresInDays) => new(

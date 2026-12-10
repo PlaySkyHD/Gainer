@@ -189,14 +189,16 @@ public sealed class SharePeriodSnapshotsTests
     }
 
     [TestMethod]
-    public void RulesAcceptOnlyMondaysAndFirstDaysAndTurnNotesOffForPeriods()
+    public void RulesAcceptOnlyMondaysAndFirstDaysAndTurnNotesAndHeartRateOffForPeriods()
     {
-        ShareLinkInclude all = new(true, true, true);
+        ShareLinkInclude all = new(true, true, true, HeartRate: true);
         ValidShareLinkRequest week = ShareLinkRules.Validate(new ShareLinkRequest(ShareLinkKind.Week, null, Monday, 7, all, null));
         ValidShareLinkRequest month = ShareLinkRules.Validate(new ShareLinkRequest(ShareLinkKind.Month, null, November, 30, all, null));
+        ValidShareLinkRequest day = ShareLinkRules.Validate(new ShareLinkRequest(ShareLinkKind.Day, null, Monday, 7, all, null));
 
         Assert.AreEqual(new ShareLinkInclude(false, true, true), week.Include);
         Assert.AreEqual(new ShareLinkInclude(false, true, true), month.Include);
+        Assert.IsTrue(day.Include.HeartRate);
         Assert.AreEqual(new DateOnly(2026, 12, 6), ShareLinkRules.PeriodEnd(week.Target));
         Assert.AreEqual(new DateOnly(2026, 11, 30), ShareLinkRules.PeriodEnd(month.Target));
         Assert.AreEqual(new DateOnly(2027, 2, 28), ShareLinkRules.PeriodEnd(new ShareLinkTarget(ShareLinkKind.Month, null, new DateOnly(2027, 2, 1))));

@@ -88,6 +88,17 @@ public static partial class SharePage
         .band{fill:var(--raised)}
         .pt{fill:var(--l2)}
         polyline.curve{stroke-linecap:round}
+        .hl{fill:none;stroke:var(--f);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+        .hs{fill:var(--col)}
+        .hs.r{fill:var(--accent);fill-opacity:.28}
+        .ol{fill:none;stroke:var(--l1);stroke-width:1.5;stroke-linejoin:round}
+        .ol.hi{stroke:var(--f);stroke-width:3}
+        .mini{width:72px;height:24px;vertical-align:middle;margin-right:6px}
+        .mini .hl{stroke-width:1.5}
+        .hrc{font-size:.85rem}
+        .wrap li{flex-wrap:wrap;column-gap:12px;row-gap:2px}
+        .wrap span:first-child{min-width:0}
+        .rows.wrap span:last-child{white-space:normal}
         @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
         """;
 
@@ -226,8 +237,15 @@ public static partial class SharePage
         _ => "Monat",
     };
 
-    /// <summary>The fixed and the chosen content, and what the owner hid.</summary>
-    internal static (string Included, string Hidden) Contents(ShareLinkInclude include, ShareLinkKind kind)
+    /// <summary>
+    /// The fixed and the chosen content, and what the owner hid. „Puls“ is included when the page shows heart rate. It
+    /// is listed as hidden only when <paramref name="heartRateHidden" /> says so: the owner's summary before publishing
+    /// names it, the page does not, because the switch exists only with a series and would reveal a heart rate monitor.
+    /// </summary>
+    internal static (string Included, string Hidden) Contents(
+        ShareLinkInclude include,
+        ShareLinkKind kind,
+        bool heartRateHidden = false)
     {
         if (kind is ShareLinkKind.Week or ShareLinkKind.Month)
         {
@@ -235,12 +253,21 @@ public static partial class SharePage
         }
 
         bool isDay = kind == ShareLinkKind.Day;
-        var included = new List<string> { "Sätze", "Gewichte", "Muskelübersicht", "Vergleich" };
+        var included = new List<string> { "Sätze", "Gewichte", "Muskelübersicht", "Vergleich", "Energie" };
         if (isDay) included.AddRange(["Kalorien", "Makros", "Wasser", "Koffein", "Schritte"]);
         var hidden = new List<string>();
         (include.Notes ? included : hidden).Add("Notizen");
         (include.BodyWeight ? included : hidden).Add("Körpergewicht");
         if (isDay) (include.Meals ? included : hidden).Add("Mahlzeiten");
+        if (include.HeartRate)
+        {
+            included.Add("Puls");
+        }
+        else if (heartRateHidden)
+        {
+            hidden.Add("Puls");
+        }
+
         return (string.Join(", ", included), hidden.Count == 0 ? "nichts" : string.Join(", ", hidden));
     }
 

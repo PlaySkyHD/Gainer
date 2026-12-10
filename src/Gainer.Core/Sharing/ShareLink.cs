@@ -36,6 +36,10 @@ public sealed class ShareLink : UserOwnedEntity
     public bool IncludeNotes { get; init; }
     public bool IncludeBodyWeight { get; init; }
     public bool IncludeMeals { get; init; }
+
+    /// <summary>The page shows heart rate: switched on and a shared workout has a series (#843).</summary>
+    public bool IncludeHeartRate { get; init; }
+
     public string? DisplayName { get; init; }
     public string Snapshot { get; init; } = "{}";
     public DateTime CreatedAtUtc { get; init; }
@@ -50,9 +54,10 @@ public sealed record ShareLinkTarget(ShareLinkKind Kind, Guid? WorkoutId, DateOn
 
 /// <summary>
 /// The content switches of a link. A day without meals shows no foods and no meal names; on a week or month the meals
-/// switch stands for the protein sources. Weeks and months have no notes.
+/// switch stands for the protein sources. Weeks and months have no notes and no heart rate. Heart rate is off unless
+/// set: it is health data the owner chooses per link, and it is stored as on only when a shared workout has a series.
 /// </summary>
-public sealed record ShareLinkInclude(bool Notes, bool BodyWeight, bool Meals);
+public sealed record ShareLinkInclude(bool Notes, bool BodyWeight, bool Meals, bool HeartRate = false);
 
 /// <summary>A request to share, as the app or the assistant sends it; <see cref="ShareLinkRules.Validate" /> checks it.</summary>
 public sealed record ShareLinkRequest(
@@ -63,7 +68,10 @@ public sealed record ShareLinkRequest(
     ShareLinkInclude Include,
     string? DisplayName);
 
-/// <summary>A validated request: the meals switch is off for workouts and the display name is normalized.</summary>
+/// <summary>
+/// A validated request: the meals switch is off for workouts, notes and heart rate are off for weeks and months and the
+/// display name is normalized.
+/// </summary>
 public sealed record ValidShareLinkRequest(
     ShareLinkTarget Target,
     ShareLinkInclude Include,
@@ -201,8 +209,9 @@ public static class ShareLinkRules
 
     /// <summary>
     /// Checks reference, expiry and display name. A workout needs only its id; a day, week or month only its date,
-    /// a week the Monday and a month the first day. The meals switch is stored as false for workouts, the notes switch
-    /// as false for weeks and months. Whether the period is completed depends on today and is checked by the builder.
+    /// a week the Monday and a month the first day. The meals switch is stored as false for workouts, the notes and
+    /// heart rate switches as false for weeks and months. Whether the period is completed depends on today and is
+    /// checked by the builder, as is whether a workout has heart rate.
     /// </summary>
     public static ValidShareLinkRequest Validate(ShareLinkRequest request)
     {
@@ -227,7 +236,7 @@ public static class ShareLinkRules
         ShareLinkInclude include = target.Kind switch
         {
             ShareLinkKind.Workout => request.Include with { Meals = false },
-            ShareLinkKind.Week or ShareLinkKind.Month => request.Include with { Notes = false },
+            ShareLinkKind.Week or ShareLinkKind.Month => request.Include with { Notes = false, HeartRate = false },
             _ => request.Include,
         };
         return new ValidShareLinkRequest(target, include, request.ExpiresInDays, DisplayName(request.DisplayName));

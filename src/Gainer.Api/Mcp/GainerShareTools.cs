@@ -9,8 +9,8 @@ using ModelContextProtocol.Server;
 
 namespace Gainer.Api.Mcp;
 
-/// <summary>What a share link shows besides the fixed content.</summary>
-public sealed record ShareLinkIncludeResult(bool Notes, bool BodyWeight, bool Meals);
+/// <summary>What a share link shows besides the fixed content; heart rate only when the page shows it.</summary>
+public sealed record ShareLinkIncludeResult(bool Notes, bool BodyWeight, bool Meals, bool HeartRate);
 
 /// <summary>One active share link of the user, without its address.</summary>
 public sealed record ShareLinkResult(
@@ -63,7 +63,9 @@ public sealed class GainerShareTools(
         "itself); show the summary, and only after the user agrees call again with the same arguments and the token. " +
         "The result of that call holds the address; give the link only from it. Body weight, notes and the meals of a " +
         "day are shown only when switched on; on a week or month includeMeals shows the protein sources by food name " +
-        "and notes are never shown. A week or month must be over. At most 50 active links and 30 new links per hour.")]
+        "and notes are never shown. A workout or day shows the energy of each workout with its origin; heart rate " +
+        "(average, maximum, curve, per working set and recovery per exercise) only with includeHeartRate and a recorded " +
+        "series. A week or month must be over. At most 50 active links and 30 new links per hour.")]
     public async Task<WriteResult<ShareLinkCreatedResult>> CreateShareLink(
         RequestContext<CallToolRequestParams> request,
         [Description("workout, day, week or month.")] string kind,
@@ -74,6 +76,8 @@ public sealed class GainerShareTools(
         [Description("Show body weight, weight-related values and volume of bodyweight exercises. Default false.")]
         bool includeBodyWeight = false,
         [Description("Show the foods and meals of a day, or the protein sources by food name of a week or month; not for kind workout. Default true.")] bool includeMeals = true,
+        [Description("Show the heart rate of a workout or of the day's workouts when one was recorded; not for week or month. Default true.")]
+        bool includeHeartRate = true,
         [Description("Name shown on the page, at most 40 UTF-16 code units (an emoji usually counts two); omitted shows none.")] string? displayName = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
@@ -89,14 +93,14 @@ public sealed class GainerShareTools(
             workoutId,
             date,
             expiresInDays,
-            new ShareLinkInclude(includeNotes, includeBodyWeight, includeMeals),
+            new ShareLinkInclude(includeNotes, includeBodyWeight, includeMeals, includeHeartRate),
             displayName);
         ShareLinkPreview preview = await RunAsync(() => service.PreviewAsync(shareRequest, cancellationToken));
-        string question = Summary(preview);
+        string question = Summary(preview, heartRateHidden: !includeHeartRate);
         string operation = string.Join('|',
             ShareLinkRules.ToWire(parsed), workoutId, date?.ToString("O"), expiresInDays,
             preview.Request.Include.Notes, preview.Request.Include.BodyWeight, preview.Request.Include.Meals,
-            preview.Request.DisplayName, preview.Title);
+            preview.Request.Include.HeartRate, preview.Request.DisplayName, preview.Title);
         if (confirmations.Check<ShareLinkCreatedResult>(request, userId, operation, question, confirmationToken) is { } pending)
         {
             return pending;
@@ -138,12 +142,15 @@ public sealed class GainerShareTools(
         return new WriteResult<ShareLinkResult>(WriteStatus.Done, $"Link „{link.Title}“ beendet.", Result: ToResult(link));
     }
 
-    /// <summary>What becomes public: kind, title, contents, hidden parts and the expiry.</summary>
-    internal static string Summary(ShareLinkPreview preview)
+    /// <summary>
+    /// What becomes public: kind, title, contents, hidden parts and the expiry. <paramref name="heartRateHidden" />
+    /// names „Puls“ as hidden on a workout or day whose heart rate switch is off.
+    /// </summary>
+    internal static string Summary(ShareLinkPreview preview, bool heartRateHidden = false)
     {
         ArgumentNullException.ThrowIfNull(preview);
         ShareLinkKind kind = preview.Request.Target.Kind;
-        (string included, string hidden) = SharePage.Contents(preview.Request.Include, kind);
+        (string included, string hidden) = SharePage.Contents(preview.Request.Include, kind, heartRateHidden);
         string name = preview.Request.DisplayName is { } displayName ? $" Angezeigter Name: {displayName}." : string.Empty;
         return $"Öffentlichen Link erstellen? Art: {SharePage.KindName(kind)}. Titel: {preview.Title}. " +
             $"Enthalten: {included}. Ausgeblendet: {hidden}. Gültig {Until(preview.ExpiresAtUtc)}.{name} " +
@@ -160,7 +167,7 @@ public sealed class GainerShareTools(
         link.Target.WorkoutId,
         link.Target.LocalDate,
         link.Title,
-        new ShareLinkIncludeResult(link.Include.Notes, link.Include.BodyWeight, link.Include.Meals),
+        new ShareLinkIncludeResult(link.Include.Notes, link.Include.BodyWeight, link.Include.Meals, link.Include.HeartRate),
         link.DisplayName,
         link.CreatedAtUtc,
         link.ExpiresAtUtc);

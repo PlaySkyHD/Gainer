@@ -68,18 +68,24 @@ internal static class SharePageWorkout
         Stat(html, workout.WorkingSets.ToString(System.Globalization.CultureInfo.InvariantCulture),
             workout.WarmupSets > 0 ? $"Arbeitssätze, dazu {workout.WarmupSets} Aufwärmsätze" : "Arbeitssätze");
         Stat(html, workout.Records.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), "Bestwerte");
+        SharePageHeartRate.Stats(html, workout);
         html.Append("</ul>");
     }
 
-    /// <summary>The sections of one workout; on the day page they sit one heading level lower.</summary>
+    /// <summary>
+    /// The sections of one workout; on the day page they sit one heading level lower. Heart rate follows the muscle
+    /// overview, as an overview of the whole workout before the exercises.
+    /// </summary>
     public static void WriteSections(StringBuilder html, SharedWorkout workout, ShareLinkInclude include, int headingLevel)
     {
         string h = "h" + headingLevel;
         html.Append("<div class=\"grid\">");
         Muscles(html, workout, h);
+        SharePageHeartRate.Sections(html, workout, h);
+        int? interval = workout.HeartRate?.SampleIntervalSeconds;
         foreach (SharedExercise exercise in workout.Exercises)
         {
-            Exercise(html, exercise, h);
+            Exercise(html, exercise, h, interval);
         }
 
         Comparison(html, workout.Comparison, h);
@@ -130,20 +136,26 @@ internal static class SharePageWorkout
         $"{ShareBodyMap.Instance.Label(muscle.Key)}: {SetsText(muscle.Sets)}, Stufe {LevelText(muscle.Level)} · " +
         string.Join(", ", muscle.Exercises.Select(item => item.Name));
 
-    private static void Exercise(StringBuilder html, SharedExercise exercise, string h)
+    /// <summary>
+    /// An exercise card. With <paramref name="heartRateInterval" /> (the page shows heart rate) the table has the
+    /// column „Puls“.
+    /// </summary>
+    private static void Exercise(StringBuilder html, SharedExercise exercise, string h, int? heartRateInterval)
     {
         html.Append($"<section class=\"card wide\"><{h}>{SharePage.E(exercise.Name)}</{h}>");
         html.Append("<div class=\"scroll\"><table><thead><tr><th scope=\"col\">Satz</th><th scope=\"col\">kg × Wdh.</th>" +
             "<th scope=\"col\">RIR</th><th scope=\"col\">1RM ca.</th><th scope=\"col\">Vorher</th><th scope=\"col\">Änderung</th>" +
+            (heartRateInterval is null ? string.Empty : "<th scope=\"col\">Puls</th>") +
             "</tr></thead><tbody>");
         string[] labels = SetLabels(exercise.Sets);
         for (int index = 0; index < exercise.Sets.Count; index++)
         {
-            SetRow(html, exercise.Sets[index], labels[index]);
+            SetRow(html, exercise.Sets[index], labels[index], heartRateInterval);
         }
 
         html.Append("</tbody></table></div>");
         var notes = new List<string>();
+        if (SharePageHeartRate.SetSpacing(exercise) is { } spacing) notes.Add(spacing);
         if (exercise.VolumeKg is { } volume) notes.Add("Volumen " + ShareFormat.Kg(volume));
         if (exercise.WithoutBodyweight) notes.Add(BodyweightReason);
         if (exercise.Notes is { } note) notes.Add("Notiz: " + note);
@@ -152,7 +164,7 @@ internal static class SharePageWorkout
     }
 
     /// <summary>Working sets are numbered, warm-ups marked; drop sets keep their number with "Drop".</summary>
-    private static string[] SetLabels(IReadOnlyList<SharedSet> sets)
+    internal static string[] SetLabels(IReadOnlyList<SharedSet> sets)
     {
         int number = 0;
         return sets.Select(set => set.Type switch
@@ -163,7 +175,7 @@ internal static class SharePageWorkout
         }).ToArray();
     }
 
-    private static void SetRow(StringBuilder html, SharedSet set, string label)
+    private static void SetRow(StringBuilder html, SharedSet set, string label, int? heartRateInterval)
     {
         string record = set.Record ? " <span class=\"rec\">Bestwert</span>" : string.Empty;
         string rowClass = set.Type == "warmup" ? " class=\"w\"" : string.Empty;
@@ -172,10 +184,13 @@ internal static class SharePageWorkout
         string before = set.Previous is { } previous ? Load(previous.WeightKg, previous.Reps) : "–";
         html.Append($"<tr{rowClass}><td>{SharePage.E(label)}{record}</td><td>{SharePage.E(Load(set.WeightKg, set.Reps))}</td>" +
             $"<td>{SharePage.E(rir)}</td><td>{SharePage.E(oneRepMax)}</td><td>{SharePage.E(before)}</td>" +
-            $"<td>{SharePage.E(Change(set))}</td></tr>");
+            $"<td>{SharePage.E(Change(set))}</td>" +
+            (heartRateInterval is { } interval ? $"<td class=\"hrc\">{SharePageHeartRate.SetCell(set, interval)}</td>" : string.Empty) +
+            "</tr>");
         if (set.Notes is { } note)
         {
-            html.Append($"<tr><td colspan=\"6\"><small>Notiz: {SharePage.E(note)}</small></td></tr>");
+            string columns = heartRateInterval is null ? "6" : "7";
+            html.Append($"<tr><td colspan=\"{columns}\"><small>Notiz: {SharePage.E(note)}</small></td></tr>");
         }
     }
 

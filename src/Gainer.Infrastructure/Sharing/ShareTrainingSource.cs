@@ -59,6 +59,9 @@ public sealed class ShareTrainingSource(AppDbContext context, IUserContext userC
                 SourcePlanId = workout.SourcePlanId,
                 SourceWorkoutId = workout.SourceWorkoutId,
                 Exercises = exercises,
+                HeartRate = WorkoutSnapshots.HeartRate(workout),
+                EnergyKcal = workout.EnergyKcal,
+                EnergyMethod = workout.EnergyKcal is null ? null : workout.EnergyMethod,
             },
             History = history,
             PreviousSamePlan = previousSamePlan,
@@ -261,7 +264,12 @@ public sealed class ShareTrainingSource(AppDbContext context, IUserContext userC
                 withNotes ? block.Notes : null,
                 sets[block.Id]
                     .Select(set => new ShareSetInput(
-                        set.SetType, set.WeightKg, set.Repetitions, set.Rir, withNotes ? set.Notes : null))
+                        set.SetType,
+                        set.WeightKg,
+                        set.Repetitions,
+                        set.Rir,
+                        withNotes ? set.Notes : null,
+                        set.CompletedAtUtc is { } completedAt ? Utc(completedAt) : null))
                     .ToArray()));
     }
 

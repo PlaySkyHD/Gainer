@@ -97,10 +97,17 @@ class FakeExternalUrls implements ExternalUrlPlatform {
 }
 
 /// Teilen-Links mit Ersatz für Repository, Sync, Teilen und Browser.
+/// [heartRate] beantwortet die Frage nach einer Pulsreihe; null lässt sie
+/// weg wie eine Shell ohne Training.
 class ShareLinkTestBed {
-  ShareLinkTestBed({bool online = true, int pending = 0})
+  ShareLinkTestBed({bool online = true, int pending = 0, this.heartRate})
     : repository = FakeShareLinkRepository(online: online),
       status = ValueNotifier(SyncStatus(pendingCount: pending));
+
+  final bool? heartRate;
+
+  /// Ziele, für die das Sheet nach einer Pulsreihe gefragt hat.
+  final heartRateTargets = <ShareLinkTarget>[];
 
   final FakeShareLinkRepository repository;
   final ValueNotifier<SyncStatus> status;
@@ -114,6 +121,13 @@ class ShareLinkTestBed {
     syncStatus: status,
     share: share,
     externalUrls: externalUrls,
+    heartRateAvailable: switch (heartRate) {
+      null => null,
+      final available => (target) async {
+        heartRateTargets.add(target);
+        return available;
+      },
+    },
     clock: () => shareNow,
   );
 }
@@ -122,7 +136,10 @@ ShareLinkSummary shareSummary({
   required String id,
   required String title,
   ShareLinkTarget target = const ShareLinkTarget.workout(shareWorkoutId),
-  ShareLinkContents contents = const ShareLinkContents(meals: false),
+  ShareLinkContents contents = const ShareLinkContents(
+    meals: false,
+    heartRate: false,
+  ),
   DateTime? createdAt,
   DateTime? expiresAt,
   String? displayName,

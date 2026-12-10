@@ -324,6 +324,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                     "(\"Kind\" <> 'Month' OR extract(day FROM \"LocalDate\") = 1)");
                 table.HasCheckConstraint("CK_share_links_meals", "\"Kind\" <> 'Workout' OR NOT \"IncludeMeals\"");
                 table.HasCheckConstraint("CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeNotes\"");
+                table.HasCheckConstraint(
+                    "CK_share_links_heart_rate", "\"Kind\" IN ('Workout', 'Day') OR NOT \"IncludeHeartRate\"");
                 table.HasCheckConstraint("CK_share_links_token_hash", "octet_length(\"TokenHash\") = 32");
                 table.HasCheckConstraint(
                     "CK_share_links_title",

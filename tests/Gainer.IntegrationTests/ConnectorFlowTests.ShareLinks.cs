@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Gainer.Core.Sharing;
+using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -89,6 +91,106 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(1, await CountAsync<ShareLink>(owner));
         await ConfirmAndWriteAsync(mcp, RevokeShareLinkTool, revoke);
         Assert.AreEqual(0, await CountAsync<ShareLink>(owner));
+    }
+
+    [TestMethod]
+    public async Task ShareLinkNamesHeartRateAndSharesTheFiguresOfTheWorkoutSummary()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        (Guid exerciseId, string exerciseName) = await BaseStrengthExerciseAsync(owner);
+        Guid workout = await SeedStrengthWorkoutAsync(owner, "Push A", Started, null,
+            (exerciseId, exerciseName, [("warmup", 40m, 10), ("normal", 80m, 8), ("normal", 80m, 8), ("normal", 80m, 7)]));
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            await ShareLinkTestHost.AddHeartRateAsync(context, workout, [(300, 110), (600, 150), (730, 171), (760, 160)]);
+        }
+
+        (Guid otherExercise, string otherName) = await BaseStrengthExerciseAsync(other);
+        Guid foreign = await SeedStrengthWorkoutAsync(other, "Fremdtraining", Started, null,
+            (otherExercise, otherName, [("normal", 100m, 5)]));
+        await using McpClient mcp = await ConnectedAsync(app, "owner@example.test", allowWrite: true);
+
+        Dictionary<string, object?> withHeartRate = new() { ["kind"] = "workout", ["workoutId"] = workout };
+        string question = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, withHeartRate);
+        Assert.Contains("Enthalten: Sätze, Gewichte, Muskelübersicht, Vergleich, Energie, Puls.", question);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht.", question);
+
+        Dictionary<string, object?> withoutHeartRate = new(withHeartRate) { ["includeHeartRate"] = false };
+        string hiddenQuestion = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, withoutHeartRate);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Puls.", hiddenQuestion);
+        Assert.DoesNotContain("Energie, Puls", hiddenQuestion);
+
+        // A token confirmed for the summary with heart rate does not publish the one without.
+        string mismatchToken = await ConfirmationTokenAsync(mcp, CreateShareLinkTool, withHeartRate);
+        using (JsonDocument mismatch = await JsonAsync(mcp, CreateShareLinkTool, new(withoutHeartRate) { ["confirmationToken"] = mismatchToken }))
+        {
+            Assert.AreEqual("ConfirmationRequired", mismatch.RootElement.GetProperty("status").GetString());
+        }
+
+        Assert.AreEqual(0, await CountAsync<ShareLink>(owner));
+        string token = await ConfirmationTokenAsync(mcp, CreateShareLinkTool, withHeartRate);
+
+        Guid linkId;
+        using (JsonDocument created = await WriteAsync(mcp, CreateShareLinkTool, new(withHeartRate) { ["confirmationToken"] = token }))
+        {
+            linkId = created.RootElement.GetProperty("result").GetProperty("id").GetGuid();
+        }
+
+        using (JsonDocument listed = await JsonAsync(mcp, ListShareLinksTool, []))
+        {
+            JsonElement link = listed.RootElement.GetProperty("links").EnumerateArray().Single();
+            Assert.IsTrue(link.GetProperty("include").GetProperty("heartRate").GetBoolean());
+        }
+
+        string snapshot;
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            snapshot = await context.ShareLinks.Where(link => link.Id == linkId).Select(link => link.Snapshot).SingleAsync(TestContext.CancellationToken);
+        }
+
+        using JsonDocument shared = JsonDocument.Parse(snapshot);
+        JsonElement sharedWorkout = shared.RootElement.GetProperty("workouts")[0];
+        JsonElement heartRate = sharedWorkout.GetProperty("heartRate");
+        JsonElement sharedExercise = sharedWorkout.GetProperty("exercises")[0].GetProperty("heartRate");
+        using (JsonDocument summary = await JsonAsync(mcp, "get_workout_summary", new() { ["workoutId"] = workout }))
+        {
+            JsonElement root = summary.RootElement;
+            Assert.AreEqual(root.GetProperty("averageHeartRateBpm").GetInt32(), heartRate.GetProperty("averageBpm").GetInt32());
+            Assert.AreEqual(root.GetProperty("maxHeartRateBpm").GetInt32(), heartRate.GetProperty("maximumBpm").GetInt32());
+            JsonElement exercise = root.GetProperty("exerciseHeartRates").EnumerateArray().Single();
+            Assert.AreEqual(exercise.GetProperty("averagePeakHeartRateBpm").GetInt32(), sharedExercise.GetProperty("averagePeakBpm").GetInt32());
+            Assert.AreEqual(exercise.GetProperty("averageHeartRateRecovery60Bpm").GetInt32(), sharedExercise.GetProperty("averageRecovery60Bpm").GetInt32());
+            Assert.AreEqual(root.GetProperty("energyKcal").GetDecimal(), sharedWorkout.GetProperty("energy").GetProperty("kcal").GetDecimal());
+            Assert.AreEqual(root.GetProperty("energyMethod").GetString(), sharedWorkout.GetProperty("energy").GetProperty("method").GetString());
+        }
+
+        Assert.IsTrue(sharedWorkout.GetProperty("exercises")[0].GetProperty("sets")[2].GetProperty("heartRate").GetProperty("shortRest").GetBoolean(),
+            "the second working set was followed by the third after 30 s");
+
+        // Confirmed with the switch off, the link stores heart rate as off and its page shows none.
+        await ConfirmAndWriteAsync(mcp, CreateShareLinkTool, withoutHeartRate);
+        using (JsonDocument listed = await JsonAsync(mcp, ListShareLinksTool, []))
+        {
+            JsonElement[] links = listed.RootElement.GetProperty("links").EnumerateArray().ToArray();
+            Assert.HasCount(2, links);
+            Assert.IsFalse(links.Single(link => link.GetProperty("id").GetGuid() != linkId)
+                .GetProperty("include").GetProperty("heartRate").GetBoolean());
+        }
+
+        await using McpClient otherMcp = await ConnectedAsync(app, "other@example.test", allowWrite: true);
+        using (JsonDocument foreignList = await JsonAsync(otherMcp, ListShareLinksTool, []))
+        {
+            Assert.AreEqual(0, foreignList.RootElement.GetProperty("links").GetArrayLength());
+        }
+
+        CallToolResult foreignShare = await CallAsync(otherMcp, CreateShareLinkTool, withHeartRate);
+        Assert.IsTrue(foreignShare.IsError);
+        Assert.Contains(ShareLinkException.NotFound, Text(foreignShare));
+        Dictionary<string, object?> ownForeign = new() { ["kind"] = "workout", ["workoutId"] = foreign };
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht.", await ConfirmationQuestionAsync(otherMcp, CreateShareLinkTool, ownForeign),
+            "the other account's workout has no heart rate series, so the switch is not named");
     }
 
     [TestMethod]

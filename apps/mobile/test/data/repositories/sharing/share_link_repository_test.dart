@@ -52,7 +52,8 @@ void main() {
         final request = server.requests.single;
         expect(request.method, 'POST');
         expect(request.path, '/api/v1/share-links');
-        // Ein Training sendet keine Mahlzeiten, auch wenn der Standard an ist.
+        // Ein Training sendet keine Mahlzeiten, auch wenn der Standard an ist;
+        // Puls geht immer mit, damit ein fehlendes Feld nie „an“ heißt.
         expect(request.body, {
           'kind': 'workout',
           'workoutId': _workoutId,
@@ -61,6 +62,7 @@ void main() {
           'includeNotes': false,
           'includeBodyWeight': false,
           'includeMeals': false,
+          'includeHeartRate': true,
           'displayName': null,
         });
         expect(created.id, _linkId);
@@ -82,7 +84,11 @@ void main() {
         const ShareLinkDraft(
           target: ShareLinkTarget.day('2026-12-08'),
           expiry: ShareLinkExpiry.untilRevoked,
-          contents: ShareLinkContents(notes: true, bodyWeight: true),
+          contents: ShareLinkContents(
+            notes: true,
+            bodyWeight: true,
+            heartRate: false,
+          ),
           displayName: '  Testname ',
         ),
       );
@@ -95,6 +101,7 @@ void main() {
         'includeNotes': true,
         'includeBodyWeight': true,
         'includeMeals': true,
+        'includeHeartRate': false,
         'displayName': 'Testname',
       });
       expect(created.expiresAt, isNull);
@@ -121,8 +128,8 @@ void main() {
             ),
           );
 
-          // Woche und Monat zeigen keine Notizen; der Mahlzeitenschalter steht
-          // für die Eiweißquellen.
+          // Woche und Monat zeigen weder Notizen noch Puls; der
+          // Mahlzeitenschalter steht für die Eiweißquellen.
           expect(server.requests.last.body, {
             'kind': wire,
             'workoutId': null,
@@ -131,6 +138,7 @@ void main() {
             'includeNotes': false,
             'includeBodyWeight': true,
             'includeMeals': true,
+            'includeHeartRate': false,
             'displayName': null,
           });
         }
@@ -266,6 +274,7 @@ void main() {
           'includeNotes': true,
           'includeBodyWeight': false,
           'includeMeals': false,
+          'includeHeartRate': true,
           'displayName': 'Testname',
           'createdAt': '2026-12-08T18:00:00Z',
           'expiresAt': '2027-01-07T18:00:00Z',
@@ -297,6 +306,7 @@ void main() {
     expect(workout.kind, ShareLinkKind.workout);
     expect(workout.target.workoutId, _workoutId);
     expect(workout.contents.notes, isTrue);
+    expect(workout.contents.heartRate, isTrue);
     expect(workout.displayName, 'Testname');
     expect(workout.createdAt, DateTime.utc(2026, 12, 8, 18));
     expect(workout.expiresAt, DateTime.utc(2027, 1, 7, 18));
@@ -305,6 +315,11 @@ void main() {
     expect(day.target.localDate, '2026-12-01');
     expect(day.contents.bodyWeight, isTrue);
     expect(day.contents.meals, isTrue);
+    expect(
+      day.contents.heartRate,
+      isFalse,
+      reason: 'ein älterer Server ohne Feld zeigt keinen Puls',
+    );
     expect(day.expiresAt, isNull);
     expect(links.activeCount.value, 2);
   });

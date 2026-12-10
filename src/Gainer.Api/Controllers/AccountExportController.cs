@@ -69,6 +69,7 @@ public sealed class AccountExportController(IAccountDataExport export, TimeProvi
                 IncludeNotes = item.Include.Notes,
                 IncludeBodyWeight = item.Include.BodyWeight,
                 IncludeMeals = item.Include.Meals,
+                IncludeHeartRate = item.Include.HeartRate,
                 DisplayName = item.DisplayName,
                 CreatedAt = item.CreatedAtUtc,
                 ExpiresAt = item.ExpiresAtUtc,

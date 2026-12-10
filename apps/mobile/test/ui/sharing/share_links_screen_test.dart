@@ -16,6 +16,7 @@ List<ShareLinkSummary> twoLinks() => [
     id: _pushId,
     title: 'Push A',
     contents: const ShareLinkContents(notes: true, meals: false),
+
     createdAt: DateTime.utc(2026, 12, 8, 12),
     expiresAt: DateTime.utc(2027, 1, 9, 12),
     displayName: 'Testname',
@@ -24,7 +25,7 @@ List<ShareLinkSummary> twoLinks() => [
     id: _dayId,
     title: 'Tag · Mo., 7. Dez.',
     target: const ShareLinkTarget.day('2026-12-07'),
-    contents: const ShareLinkContents(),
+    contents: const ShareLinkContents(heartRate: false),
     createdAt: DateTime.utc(2026, 12, 7, 12),
   ),
 ];
@@ -178,7 +179,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ShareLinkDetailSheet), findsOneWidget);
     expect(
-      find.text('Sätze, Gewichte, Muskelübersicht, Vergleich, Notizen'),
+      find.text(
+        'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie, Notizen, Puls',
+      ),
       findsOneWidget,
     );
     expect(find.text('Testname'), findsOneWidget);
@@ -220,8 +223,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Sätze, Gewichte, Muskelübersicht, Vergleich, Kalorien, Makros, '
-        'Wasser, Koffein, Schritte, Mahlzeiten',
+        'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie, Kalorien, '
+        'Makros, Wasser, Koffein, Schritte, Mahlzeiten',
       ),
       findsOneWidget,
     );

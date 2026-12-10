@@ -27,10 +27,14 @@ enum ShareLinkKind {
   /// Was die Seite immer zeigt, unabhängig von den Schaltern.
   final String fixedContents;
 
-  static const _workoutContents = 'Sätze, Gewichte, Muskelübersicht, Vergleich';
+  static const _workoutContents =
+      'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie';
 
   /// Woche und Monat zeigen keine Notizen.
   bool get hasNotes => this == workout || this == day;
+
+  /// Puls zeigen nur Training und Tag, und nur mit einer Pulsreihe.
+  bool get hasHeartRate => this == workout || this == day;
 
   /// Schalter für den Mahlzeitenwert: „Mahlzeiten“ beim Tag, „Eiweißquellen“
   /// bei Woche und Monat, null beim Training.
@@ -101,13 +105,14 @@ class ShareLinkTarget {
 }
 
 /// Ein- und ausblendbare Inhalte. Standard: Notizen und Körpergewicht aus,
-/// Mahlzeiten an.
+/// Mahlzeiten und Puls an.
 @immutable
 class ShareLinkContents {
   const ShareLinkContents({
     this.notes = false,
     this.bodyWeight = false,
     this.meals = true,
+    this.heartRate = true,
   });
 
   final bool notes;
@@ -117,20 +122,30 @@ class ShareLinkContents {
   /// Training hat keine.
   final bool meals;
 
-  ShareLinkContents copyWith({bool? notes, bool? bodyWeight, bool? meals}) =>
-      ShareLinkContents(
-        notes: notes ?? this.notes,
-        bodyWeight: bodyWeight ?? this.bodyWeight,
-        meals: meals ?? this.meals,
-      );
+  /// Puls der geteilten Trainings (Training und Tag). Wirkt nur, wenn ein
+  /// Training eine Pulsreihe hat; in der Liste steht der wirksame Wert.
+  final bool heartRate;
+
+  ShareLinkContents copyWith({
+    bool? notes,
+    bool? bodyWeight,
+    bool? meals,
+    bool? heartRate,
+  }) => ShareLinkContents(
+    notes: notes ?? this.notes,
+    bodyWeight: bodyWeight ?? this.bodyWeight,
+    meals: meals ?? this.meals,
+    heartRate: heartRate ?? this.heartRate,
+  );
 
   /// Feste Inhalte der [kind] und die eingeschalteten, etwa „Sätze, Gewichte,
-  /// Muskelübersicht, Vergleich, Notizen“.
+  /// Muskelübersicht, Vergleich, Energie, Notizen, Puls“.
   String describe(ShareLinkKind kind) => [
     kind.fixedContents,
     if (notes && kind.hasNotes) 'Notizen',
     if (bodyWeight) 'Körpergewicht',
     if (kind.mealsLabel case final label? when meals) label,
+    if (heartRate && kind.hasHeartRate) 'Puls',
   ].join(', ');
 }
 

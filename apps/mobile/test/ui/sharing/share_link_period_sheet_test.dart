@@ -154,7 +154,22 @@ void main() {
     );
     expect(
       contents.describe(ShareLinkKind.day),
-      endsWith('Notizen, Körpergewicht, Mahlzeiten'),
+      endsWith(
+        'Energie, Kalorien, Makros, Wasser, Koffein, Schritte, '
+        'Notizen, Körpergewicht, Mahlzeiten, Puls',
+      ),
+    );
+    expect(
+      const ShareLinkContents(
+        meals: false,
+        heartRate: false,
+      ).describe(ShareLinkKind.workout),
+      'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie',
+    );
+    expect(
+      const ShareLinkContents().describe(ShareLinkKind.month),
+      isNot(contains('Puls')),
+      reason: 'Woche und Monat zeigen keinen Puls',
     );
     expect(ShareLinkKind.fromWire('week'), ShareLinkKind.week);
     expect(ShareLinkKind.fromWire('month'), ShareLinkKind.month);

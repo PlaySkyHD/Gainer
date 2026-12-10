@@ -5128,6 +5128,9 @@
           "includeMeals": {
             "type": "boolean"
           },
+          "includeHeartRate": {
+            "type": "boolean"
+          },
           "displayName": {
             "type": [
               "null",
@@ -8183,6 +8186,9 @@
           "includeMeals": {
             "type": "boolean"
           },
+          "includeHeartRate": {
+            "type": "boolean"
+          },
           "displayName": {
             "type": [
               "null",
@@ -8259,6 +8265,9 @@
             "type": "boolean"
           },
           "includeMeals": {
+            "type": "boolean"
+          },
+          "includeHeartRate": {
             "type": "boolean"
           },
           "displayName": {
