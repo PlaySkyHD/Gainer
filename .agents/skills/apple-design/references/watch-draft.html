@@ -6,9 +6,9 @@
   in strong beginnt. Die Beispielansichten zeigen nur den Stil; maßgeblich ist die Beschreibung im Issue.
   Bausteine ohne Beispielansicht: Wertfelder (.fields, .field, .focus), Knöpfe nebeneinander (.pair),
   Steuerseite (.ctrl, .btn.plain, .btn.end, .cap), gedämpfter Knopf (.btn.idle), Statuszeile (.banner)
-  und abgedunkelt (.aod zusätzlich auf .watch).
-  PNG: Chrome/Chromium headless mit
-    google-chrome --headless=new --screenshot=ENTWURF.png --window-size=1400,HÖHE file:///ABSOLUTER/PFAD/ENTWURF.html
+  und abgedunkelt (.aod zusätzlich auf .watch; Knöpfe, Satz- und Seitenpunkte im Markup weglassen).
+  PNG: Chrome/Chromium headless, CHROME ist der Befehl oder Pfad des Browsers auf dem Rechner:
+    CHROME --headless=new --screenshot=ENTWURF.png --window-size=1400,HÖHE file:///ABSOLUTER/PFAD/ENTWURF.html
   Chrome nimmt nur das Fenster auf, die Höhe muss die ganze Seite fassen. Lieber zu hoch wählen:
   zusätzliche Höhe hängt nur Seitenhintergrund an.
 -->
@@ -121,7 +121,7 @@
   .zrow .bpm { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .bpm .h { color: var(--w-heart); font-size: 16px; }
 
-  /* Abgedunkelt (Hand gesenkt): Werte gedimmt, keine Knöpfe, keine Seitenpunkte, keine Farbflächen */
+  /* Abgedunkelt (Hand gesenkt): Werte gedimmt, keine Farbflächen; Knöpfe, Satz- und Seitenpunkte im Markup weglassen */
   .aod .hero, .aod .zrow .bpm, .aod .zrow .z, .aod .field .val { color: #c9c9cf; font-weight: 500; }
   .aod .top .name { color: #9a9aa0; }
   .aod .field { background: transparent; border-color: transparent; padding-left: 0; }
