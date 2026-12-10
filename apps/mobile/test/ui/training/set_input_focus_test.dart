@@ -1,0 +1,417 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/domain/models/training/workout_rules.dart';
+import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/set_row.dart';
+
+import '../core/kennung_finder.dart';
+import 'rest_timer_test_support.dart';
+import 'training_test_support.dart';
+import 'workout_flow_test_support.dart';
+
+/// Bankdrücken mit [sets] Sätzen; die ersten [done] sind mit 95 kg × 8
+/// erfasst.
+WorkoutBlock _bench({required int sets, int done = 0}) => WorkoutBlock(
+  workoutExerciseId: 'bench',
+  sourceExerciseId: 'bench-source',
+  exerciseNameSnapshot: 'Bankdrücken',
+  exerciseTypeSnapshot: ExerciseKind.strength,
+  sets: [
+    for (var i = 0; i < sets; i++)
+      i < done
+          ? LoggedSet(setId: 'set-$i', weightKg: 95, repetitions: 8)
+          : LoggedSet(setId: 'set-$i'),
+  ],
+);
+
+/// Zahlenfeld [field] (0 = Kg, 1 = Wdh.) im Satz [set].
+Finder _field(int set, int field) => find
+    .descendant(
+      of: find.byKey(ValueKey('set-$set')),
+      matching: find.byType(CupertinoTextField),
+    )
+    .at(field);
+
+FocusNode _focusOf(WidgetTester tester, Finder field) => tester
+    .state<EditableTextState>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    )
+    .widget
+    .focusNode;
+
+/// Tastatur sichtbar und mit Eingabeverbindung. Der Fokus allein genügt
+/// nicht: Beim Neuaufbau des Feldes behält der Knoten ihn, die Verbindung
+/// ist aber zu (#816).
+void _expectKeyboardOpen(WidgetTester tester, Finder field) {
+  expect(_focusOf(tester, field).hasFocus, isTrue, reason: 'Fokus');
+  expect(tester.testTextInput.isVisible, isTrue, reason: 'Tastatur sichtbar');
+  expect(
+    tester.testTextInput.hasAnyClients,
+    isTrue,
+    reason: 'Eingabeverbindung',
+  );
+}
+
+/// Ob die Satzzeile [set] als erfasst erscheint (Haken und Tönung).
+bool _shownRecorded(WidgetTester tester, int set) =>
+    tester.widget<SetRow>(find.byKey(ValueKey('set-$set'))).recorded;
+
+/// Zeichnet Haptik über den Plattformkanal auf.
+class _Haptics {
+  _Haptics(WidgetTester tester) {
+    const codec = JSONMethodCodec();
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+      SystemChannels.platform.name,
+      (message) async {
+        final call = codec.decodeMethodCall(message);
+        if (call.method == 'HapticFeedback.vibrate') {
+          events.add(call.arguments as String);
+        }
+        return codec.encodeSuccessEnvelope(null);
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+        SystemChannels.platform.name,
+        null,
+      ),
+    );
+  }
+
+  final events = <String>[];
+
+  /// Leichte Haptik von „Satz erfasst“.
+  int get confirms =>
+      events.where((event) => event == 'HapticFeedbackType.lightImpact').length;
+}
+
+/// Ansagen „Satz … erfasst“ seit dem letzten Abruf.
+List<String> _recordedAnnouncements(WidgetTester tester) => [
+  for (final announcement in tester.takeAnnouncements())
+    if (announcement.message.endsWith('erfasst')) announcement.message,
+];
+
+void main() {
+  late TrainingHarness harness;
+  late RestTimerFixture fixture;
+  late ActiveWorkoutController active;
+  var disposed = false;
+
+  /// Gibt Training und Timer frei. Ein laufender Pausentimer tickt sonst
+  /// über das Testende hinaus.
+  void disposeActive() {
+    if (disposed) return;
+    disposed = true;
+    active.dispose();
+    fixture.disposeControllers();
+  }
+
+  setUp(() async {
+    harness = await TrainingHarness.create(personalData: true);
+    fixture = RestTimerFixture();
+    active = activeWorkoutWithTimers(harness, fixture);
+    disposed = false;
+  });
+
+  tearDown(() async {
+    disposeActive();
+    await harness.dispose();
+  });
+
+  /// Lässt Bestätigungen auslaufen und gibt die Timer frei.
+  Future<void> finish(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 2));
+    disposeActive();
+  }
+
+  Future<String> open(
+    WidgetTester tester,
+    List<WorkoutBlock> blocks, {
+    bool autoStart = false,
+    bool showRir = false,
+  }) async {
+    await tester.runAsync(
+      () => harness.repository.preferences.update(
+        (v) => v.copyWith(autoStartRestTimer: autoStart, showRir: showRir),
+      ),
+    );
+    final id = await startActiveWorkout(
+      tester,
+      harness,
+      active,
+      blocks: blocks,
+    );
+    await pumpWorkoutFromHost(tester, harness, active, id);
+    return id;
+  }
+
+  /// Tippt ins Feld und gibt [text] ein, ohne das Feld zu verlassen.
+  Future<void> type(WidgetTester tester, Finder field, String text) async {
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await settle(tester);
+    await tester.enterText(field, text);
+    await settle(tester);
+  }
+
+  /// Weitere Eingabe über die offene Verbindung, ohne das Feld neu zu
+  /// fokussieren (anders als [WidgetTester.enterText]).
+  Future<void> continueTyping(WidgetTester tester, String text) async {
+    tester.testTextInput.enterText(text);
+    await settle(tester);
+  }
+
+  /// Tippt eine Taste der Leiste über der Zahlentastatur.
+  Future<void> accessory(WidgetTester tester, String label) async {
+    final button = label == 'Fertig' ? find.text(label) : labelled(label);
+    await tester.tap(button);
+    await settle(tester);
+  }
+
+  /// Simuliert eine sichtbare Zahlentastatur, wie sie das Gerät über die
+  /// Insets meldet.
+  void showKeyboard(WidgetTester tester) {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+  }
+
+  group('Tastatur bleibt beim Vervollständigen', () {
+    testWidgets('A: letzter Satz der Übung, „1“ dann „2“ ergibt 12', (
+      tester,
+    ) async {
+      final id = await open(tester, [_bench(sets: 2, done: 1)]);
+
+      await type(tester, _field(1, 0), '50');
+      await type(tester, _field(1, 1), '1');
+
+      _expectKeyboardOpen(tester, _field(1, 1));
+      await continueTyping(tester, '12');
+      _expectKeyboardOpen(tester, _field(1, 1));
+      final stored = await storedWorkout(tester, harness, id);
+      expect(stored!.exercises.single.sets[1].repetitions, 12);
+      await finish(tester);
+    });
+
+    testWidgets('B: mit Autostart läuft nach „1“ noch keine Pause', (
+      tester,
+    ) async {
+      await open(tester, [_bench(sets: 3)], autoStart: true);
+
+      await type(tester, _field(0, 0), '50');
+      await type(tester, _field(0, 1), '1');
+
+      _expectKeyboardOpen(tester, _field(0, 1));
+      expect(active.restTimer!.phase, RestTimerPhase.ready);
+      await finish(tester);
+    });
+
+    testWidgets('abgelaufene Pause: nach „1“ bleibt die Tastatur offen', (
+      tester,
+    ) async {
+      await open(tester, [_bench(sets: 3, done: 1)]);
+      // Der Timer läuft im echten Takt (gestartet in runAsync); die Uhr des
+      // Fixtures springt über das Ende, der nächste Tick meldet den Ablauf.
+      await tester.runAsync(() async {
+        await active.restTimer!.startShortcut(60);
+        fixture.clock.now = fixture.clock.now.add(const Duration(seconds: 61));
+        await Future<void>.delayed(const Duration(milliseconds: 1100));
+      });
+      await settle(tester);
+      expect(active.restTimer!.phase, RestTimerPhase.expired);
+
+      await type(tester, _field(1, 0), '50');
+      await type(tester, _field(1, 1), '1');
+
+      _expectKeyboardOpen(tester, _field(1, 1));
+      expect(active.restTimer!.phase, RestTimerPhase.expired);
+
+      await accessory(tester, 'Weiter');
+      _expectKeyboardOpen(tester, _field(2, 0));
+      expect(active.restTimer!.phase, RestTimerPhase.ready);
+      await finish(tester);
+    });
+
+    testWidgets('Kg „1“ bis „12,5“ bei eingetragenen Wdh.', (tester) async {
+      final id = await open(tester, [_bench(sets: 2)]);
+
+      await type(tester, _field(0, 1), '12');
+      await type(tester, _field(0, 0), '1');
+      _expectKeyboardOpen(tester, _field(0, 0));
+      await continueTyping(tester, '12,');
+      await continueTyping(tester, '12,5');
+
+      _expectKeyboardOpen(tester, _field(0, 0));
+      final stored = await storedWorkout(tester, harness, id);
+      expect(stored!.exercises.single.sets[0].weightKg, 12.5);
+      await finish(tester);
+    });
+
+    testWidgets('mit Autostart und RIR: „weiter“ startet die Pause, die '
+        'Tastatur bleibt im RIR-Feld', (tester) async {
+      await open(tester, [_bench(sets: 2)], autoStart: true, showRir: true);
+
+      await type(tester, _field(0, 0), '80');
+      await type(tester, _field(0, 1), '12');
+      expect(active.restTimer!.phase, RestTimerPhase.ready);
+
+      await accessory(tester, 'Weiter');
+
+      expect(active.restTimer!.phase, RestTimerPhase.running);
+      _expectKeyboardOpen(tester, _field(0, 2));
+      await finish(tester);
+    });
+  });
+
+  group('Erfassung erst beim Abschluss der Eingabe', () {
+    testWidgets('„1“, „2“ und „weiter“: eine Rückmeldung mit 12, Haken '
+        'gleichzeitig, danach die Pause', (tester) async {
+      final haptics = _Haptics(tester);
+      final id = await open(tester, [_bench(sets: 3)], autoStart: true);
+      await type(tester, _field(0, 0), '80');
+      await type(tester, _field(0, 1), '1');
+      await continueTyping(tester, '12');
+      haptics.events.clear();
+
+      expect(_recordedAnnouncements(tester), isEmpty);
+      expect(_shownRecorded(tester, 0), isFalse);
+      expect(active.restTimer!.phase, RestTimerPhase.ready);
+
+      await accessory(tester, 'Weiter');
+
+      expect(haptics.confirms, 1);
+      expect(_recordedAnnouncements(tester), ['Bankdrücken: Satz 1 erfasst']);
+      expect(_shownRecorded(tester, 0), isTrue);
+      expect(active.restTimer!.phase, RestTimerPhase.running);
+      expect(active.restTimer!.remainingSeconds, defaultNormalRestSeconds);
+      final stored = await storedWorkout(tester, harness, id);
+      expect(stored!.exercises.single.sets[0].repetitions, 12);
+      // Das Verlassen von Satz 2 meldet nichts nach.
+      await accessory(tester, 'Fertig');
+      expect(haptics.confirms, 1);
+      expect(_recordedAnnouncements(tester), isEmpty);
+      await finish(tester);
+    });
+
+    testWidgets('während der Eingabe bleiben Kicker, Jetzt-Karte, Live '
+        'Activity und Uhr beim aktuellen Satz', (tester) async {
+      await open(tester, [_bench(sets: 3)]);
+      await type(tester, _field(0, 0), '80');
+      await type(tester, _field(0, 1), '8');
+
+      expect(findKennung('Satz 1 von 3'), findsOneWidget);
+      expect(active.pendingSetId, 'set-0');
+      final held = nextOpenSet(
+        active.active!,
+        pendingSetId: active.pendingSetId,
+      );
+      expect(held!.position, 1);
+      // Gespeichert ist der Satz schon vollständig.
+      expect(
+        isSetRecorded(
+          active.active!.exercises.single.sets[0],
+          ExerciseKind.strength,
+        ),
+        isTrue,
+      );
+
+      await accessory(tester, 'Weiter');
+
+      expect(findKennung('Satz 2 von 3'), findsOneWidget);
+      expect(active.pendingSetId, isNull);
+      expect(nextOpenSet(active.active!)!.position, 2);
+      await finish(tester);
+    });
+
+    testWidgets('letzter Satz: Übung bleibt Jetzt-Karte bis zum Verlassen', (
+      tester,
+    ) async {
+      await open(tester, [_bench(sets: 2, done: 1)]);
+      await type(tester, _field(1, 0), '80');
+      await type(tester, _field(1, 1), '8');
+
+      expect(findKennung('Satz 2 von 2'), findsOneWidget);
+
+      await accessory(tester, 'Fertig');
+      expect(findKennung('Satz 2 von 2'), findsNothing);
+      expect(_shownRecorded(tester, 1), isTrue);
+      await finish(tester);
+    });
+
+    testWidgets('Ziffer vor dem Verlassen gelöscht: keine Rückmeldung', (
+      tester,
+    ) async {
+      final haptics = _Haptics(tester);
+      await open(tester, [_bench(sets: 2)], autoStart: true);
+      await type(tester, _field(0, 0), '80');
+      await type(tester, _field(0, 1), '1');
+      await continueTyping(tester, '');
+      haptics.events.clear();
+      tester.takeAnnouncements();
+
+      await accessory(tester, 'Fertig');
+
+      expect(haptics.confirms, 0);
+      expect(_recordedAnnouncements(tester), isEmpty);
+      expect(_shownRecorded(tester, 0), isFalse);
+      expect(active.restTimer!.phase, RestTimerPhase.ready);
+      expect(active.pendingSetId, isNull);
+      await finish(tester);
+    });
+
+    testWidgets('App im Hintergrund: Satz erfasst, Pause läuft, Fokus '
+        'bleibt nach der Rückkehr', (tester) async {
+      await open(tester, [_bench(sets: 3)], autoStart: true);
+      showKeyboard(tester);
+      await type(tester, _field(0, 0), '80');
+      await type(tester, _field(0, 1), '12');
+      expect(active.restTimer!.phase, RestTimerPhase.ready);
+
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await settle(tester);
+      }
+
+      expect(_recordedAnnouncements(tester), ['Bankdrücken: Satz 1 erfasst']);
+      expect(active.restTimer!.phase, RestTimerPhase.running);
+      expect(_focusOf(tester, _field(0, 1)).hasFocus, isTrue);
+
+      for (final state in const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await settle(tester);
+      }
+
+      _expectKeyboardOpen(tester, _field(0, 1));
+      expect(_shownRecorded(tester, 0), isTrue);
+      await finish(tester);
+    });
+
+    testWidgets('Minimieren schließt die Eingabe mit Rückmeldung ab', (
+      tester,
+    ) async {
+      await open(tester, [_bench(sets: 3)]);
+      await type(tester, _field(0, 0), '80');
+      await type(tester, _field(0, 1), '8');
+      expect(_recordedAnnouncements(tester), isEmpty);
+
+      await tester.tap(labelled('Minimieren'));
+      await settle(tester);
+
+      expect(_recordedAnnouncements(tester), ['Bankdrücken: Satz 1 erfasst']);
+      expect(active.pendingSetId, isNull);
+      expect(active.restSuggestedFor(active.active!.workoutId), isTrue);
+      await finish(tester);
+    });
+  });
+}

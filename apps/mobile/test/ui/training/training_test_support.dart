@@ -149,6 +149,13 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Verlässt das fokussierte Satzfeld. Ein getippter Satz gilt erst damit als
+/// erfasst (Haken, Rückmeldung, Pausenautostart).
+Future<void> leaveSetField(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await settle(tester);
+}
+
 /// Lässt eine kurze Bestätigung (`showGainerConfirmation`) ablaufen, damit am
 /// Testende kein Timer offen bleibt.
 Future<void> finishConfirmation(WidgetTester tester) async {

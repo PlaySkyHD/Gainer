@@ -265,7 +265,9 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     bool completable,
   })?
   _openSet(Workout workout) {
-    final open = nextOpenSet(workout);
+    // Ein Satz mit laufender Eingabe auf dem iPhone bleibt offen, bis sie
+    // abgeschlossen ist (#816).
+    final open = nextOpenSet(workout, pendingSetId: activeWorkout.pendingSetId);
     if (open == null) return null;
     final index = open.position - 1;
     final set = open.block.sets[index];

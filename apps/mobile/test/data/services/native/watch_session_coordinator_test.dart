@@ -322,6 +322,27 @@ void main() {
       expect(watch.last?.set?.setLabel, 'Satz 2 von 3');
     });
 
+    test('Satz mit laufender Eingabe auf dem iPhone bleibt auf der Uhr, bis '
+        'sie abgeschlossen ist (#816)', () async {
+      final workout = await seedStrength(const [
+        LoggedSet(setId: 's1', weightKg: 80, repetitions: 12),
+        LoggedSet(setId: 's2'),
+        LoggedSet(setId: 's3'),
+      ]);
+      active.holdPendingSet(workout.workoutId, 's1');
+      coordinator.activate();
+      await flush();
+
+      expect(watch.last?.set?.setLabel, 'Satz 1 von 3');
+      expect(watch.last?.set?.setId, 's1');
+      expect(watch.last?.set?.canComplete, isTrue);
+
+      active.holdPendingSet(workout.workoutId, null);
+      await flush();
+
+      expect(watch.last?.set?.setLabel, 'Satz 2 von 3');
+    });
+
     test('Satz erledigt für einen anderen als den nächsten Satz wird '
         'verworfen', () async {
       final workout = await seedStrength(emptySets);

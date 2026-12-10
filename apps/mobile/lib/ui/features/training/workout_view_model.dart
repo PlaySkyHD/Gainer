@@ -67,8 +67,9 @@ class WorkoutViewModel extends ChangeNotifier {
   bool _hasUnsavedChanges = false;
   bool _disposed = false;
 
-  /// Wird gerufen, sobald ein Satz durch eine Eingabe vollständig wird. Die
-  /// Ansicht gibt darüber Haptik und VoiceOver-Ansage.
+  /// Wird gerufen, sobald ein Satz erfasst ist: sofort bei Statusfeld, Uhr
+  /// und Vorwerten, bei Tastatureingabe erst mit deren Abschluss
+  /// ([settleSet]). Die Ansicht gibt darüber Haptik und VoiceOver-Ansage.
   void Function(String blockId, String setId)? onSetRecorded;
 
   /// Wird vor jeder Änderung an einer Übung gerufen (Werte, Sätze, Notiz).
@@ -80,10 +81,19 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Speicher, für [wasJustRecorded].
   final Map<String, DateTime> _recordedAt = {};
 
+  /// Satz, den eine getippte Änderung vollständig gemacht hat, dessen
+  /// Eingabe aber noch läuft (#816). Nur im Speicher; nach einem Neustart
+  /// gilt ein vollständiger Satz wie jeder andere als erfasst.
+  ({String blockId, String setId})? _pending;
+
   /// Serialisiert Speichervorgänge, damit sich Schreibzugriffe nicht überholen.
   Future<void> _queue = Future.value();
 
   Workout? get workout => _workout;
+
+  /// Satz mit laufender Eingabe: vollständig gespeichert, aber bis zum
+  /// Abschluss der Eingabe noch nicht erfasst. null ohne laufende Eingabe.
+  String? get pendingSetId => _pending?.setId;
 
   bool get isActive => _workout?.isActive ?? false;
 
@@ -480,6 +490,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (current == null) return Future.value(false);
     _workout = change(current);
     _hasUnsavedChanges = true;
+    _dropVanishedPending();
     _notify();
     return _enqueueSave();
   }
@@ -658,18 +669,46 @@ class WorkoutViewModel extends ChangeNotifier {
 
   // Sätze
 
-  Future<void> setWeight(String blockId, String setId, double? kg) =>
-      _editSet(blockId, setId, (set) => set.copyWith(weightKg: () => kg));
+  /// Setzt das Gewicht. Mit [typing] stammt die Änderung aus einer noch
+  /// laufenden Tastatureingabe: Ein dadurch vollständiger Satz gilt erst mit
+  /// [settleSet] als erfasst. Ohne [typing] erfasst er sofort.
+  Future<void> setWeight(
+    String blockId,
+    String setId,
+    double? kg, {
+    bool typing = false,
+  }) => _editSet(
+    blockId,
+    setId,
+    (set) => set.copyWith(weightKg: () => kg),
+    typing: typing,
+  );
 
-  Future<void> setRepetitions(String blockId, String setId, int? repetitions) =>
-      _editSet(
-        blockId,
-        setId,
-        (set) => set.copyWith(repetitions: () => repetitions),
-      );
+  /// Setzt die Wiederholungen; [typing] wie bei [setWeight].
+  Future<void> setRepetitions(
+    String blockId,
+    String setId,
+    int? repetitions, {
+    bool typing = false,
+  }) => _editSet(
+    blockId,
+    setId,
+    (set) => set.copyWith(repetitions: () => repetitions),
+    typing: typing,
+  );
 
-  Future<void> setRir(String blockId, String setId, double? rir) =>
-      _editSet(blockId, setId, (set) => set.copyWith(rir: () => rir));
+  /// Setzt den RIR-Wert; [typing] wie bei [setWeight].
+  Future<void> setRir(
+    String blockId,
+    String setId,
+    double? rir, {
+    bool typing = false,
+  }) => _editSet(
+    blockId,
+    setId,
+    (set) => set.copyWith(rir: () => rir),
+    typing: typing,
+  );
 
   Future<void> setSetNotes(String blockId, String setId, String? notes) {
     final normalized = notes == null || notes.isEmpty ? null : notes;
@@ -684,10 +723,13 @@ class WorkoutViewModel extends ChangeNotifier {
       _editSet(blockId, setId, (set) => set.copyWith(setType: type));
 
   /// Übernimmt Vorwert-Gewicht und -Wiederholungen in die leeren Felder des
-  /// Satzes. Liefert true, wenn die Übernahme gespeichert ist.
+  /// Satzes. Liefert true, wenn die Übernahme gespeichert ist. Ein Satz mit
+  /// laufender Eingabe (etwa „Satz erledigt“ der Uhr) gilt danach als
+  /// erfasst.
   Future<bool> applyPreviousValues(String blockId, String setId) {
     final index = _setIndex(blockId, setId);
     if (index < 0) return Future.value(false);
+    settleSet(setId);
     final previous = _at(previousValues[blockId], index);
     if (previous == null) return Future.value(false);
     return _editSet(
@@ -791,15 +833,20 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<bool> _editSet(
     String blockId,
     String setId,
-    LoggedSet Function(LoggedSet set) change,
-  ) {
+    LoggedSet Function(LoggedSet set) change, {
+    bool typing = false,
+  }) {
     final index = _setIndex(blockId, setId);
     if (index < 0) return Future.value(false);
     final block = _blockById(blockId)!;
     final set = block.sets[index];
     final updated = change(set);
     if (updated == set) return Future.value(false);
-    final wasRecorded = isSetRecorded(set, block.exerciseTypeSnapshot);
+    final kind = block.exerciseTypeSnapshot;
+    final completes = !isSetRecorded(set, kind) && isSetRecorded(updated, kind);
+    // Vor dem Speichern merken, damit schon der nächste Aufbau den Satz als
+    // offen zeigt.
+    if (completes && typing) _hold(blockId, setId);
     final edited = _editBlock(
       blockId,
       (block) => block.copyWith(
@@ -809,16 +856,72 @@ class WorkoutViewModel extends ChangeNotifier {
         ],
       ),
     );
-    if (!wasRecorded && isSetRecorded(updated, block.exerciseTypeSnapshot)) {
-      _recordedAt[setId] = repository.nowUtc();
-      onSetRecorded?.call(blockId, setId);
-      // Ein abgelaufener Pausentimer kehrt erst zur Trainingszeit zurück, wenn
-      // ein Satz vollständig ist; Teileingaben tun das nicht.
-      _notifyRestTimer(
-        updated.setType == SetType.warmup ? RestKind.warmup : RestKind.normal,
-      );
+    if (completes && !typing) {
+      if (_pending?.setId == setId) _release();
+      _record(blockId, updated);
     }
     return edited;
+  }
+
+  /// Schließt die Eingabe im Satz [setId] ab (#816): Feld verlassen, App im
+  /// Hintergrund oder Screen geschlossen. War der Satz durch Tippen
+  /// vollständig geworden und ist es noch, gilt er jetzt als erfasst, mit
+  /// genau einer Rückmeldung und Pausenvorwahl. Ist er inzwischen wieder
+  /// unvollständig, passiert nichts weiter.
+  void settleSet(String setId) {
+    final pending = _pending;
+    if (pending == null || pending.setId != setId) return;
+    _release();
+    final block = _blockById(pending.blockId);
+    final index = _setIndex(pending.blockId, setId);
+    if (block != null &&
+        index >= 0 &&
+        isSetRecorded(block.sets[index], block.exerciseTypeSnapshot)) {
+      _record(pending.blockId, block.sets[index]);
+    }
+    _notify();
+  }
+
+  /// Schließt eine laufende Eingabe ab, falls es eine gibt.
+  void settlePending() {
+    final pending = _pending;
+    if (pending != null) settleSet(pending.setId);
+  }
+
+  /// Merkt den Satz als ausstehend und hält ihn für Live Activity und Uhr
+  /// offen. Ein anderer ausstehender Satz wird zuerst abgeschlossen.
+  void _hold(String blockId, String setId) {
+    final previous = _pending;
+    if (previous?.setId == setId) return;
+    if (previous != null) settleSet(previous.setId);
+    _pending = (blockId: blockId, setId: setId);
+    activeWorkout.holdPendingSet(workoutId, setId);
+  }
+
+  void _release() {
+    if (_pending == null) return;
+    _pending = null;
+    activeWorkout.holdPendingSet(workoutId, null);
+  }
+
+  /// Verschwindet der ausstehende Satz (Satz oder Übung gelöscht), endet
+  /// seine Eingabe ohne Rückmeldung.
+  void _dropVanishedPending() {
+    final pending = _pending;
+    if (pending != null && _setIndex(pending.blockId, pending.setId) < 0) {
+      _release();
+    }
+  }
+
+  /// Der Satz ist erfasst: Rückmeldung der Ansicht und Pausenvorwahl.
+  void _record(String blockId, LoggedSet set) {
+    _recordedAt[set.setId] = repository.nowUtc();
+    onSetRecorded?.call(blockId, set.setId);
+    // Ein abgelaufener Pausentimer kehrt erst zur Trainingszeit zurück, wenn
+    // ein Satz vollständig ist; Teileingaben tun das nicht.
+    _notifyRestTimer(
+      set.setType == SetType.warmup ? RestKind.warmup : RestKind.normal,
+    );
   }
 
   /// Meldet einen neu erfassten Satz der Art [kind] an den Pausentimer dieses
@@ -996,6 +1099,11 @@ class WorkoutViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // Schließt der Screen mit laufender Eingabe, gilt sie als abgeschlossen.
+    // Erst nach dem Abbau: Pausentimer und Controller benachrichtigen ihre
+    // Zuhörer, und der Baum ist währenddessen gesperrt.
+    final pending = _pending;
+    if (pending != null) scheduleMicrotask(() => settleSet(pending.setId));
     _preferences.weightUnit.removeListener(_onWeightUnit);
     repository.cardio?.changes.removeListener(_onCardioChanged);
     super.dispose();
