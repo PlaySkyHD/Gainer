@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gainer.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261210155806_ShareLinksWeekMonth")]
+    [Migration("20261210164424_ShareLinksWeekMonth")]
     partial class ShareLinksWeekMonth
     {
         /// <inheritdoc />
@@ -1881,6 +1881,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<int?>("AverageHeartRateBpm")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("AveragePowerWatts")
                         .HasPrecision(7, 2)
                         .HasColumnType("numeric(7,2)");
@@ -1980,6 +1983,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling', 'Running', 'Walking', 'Rowing', 'Elliptical', 'SkiErgometer', 'StairStepper')");
 
+                            t.HasCheckConstraint("CK_cardio_sessions_average_heart_rate", "\"AverageHeartRateBpm\" IS NULL OR \"AverageHeartRateBpm\" BETWEEN 25 AND 250");
+
                             t.HasCheckConstraint("CK_cardio_sessions_end_after_start", "\"EndedAtUtc\" > \"StartedAtUtc\"");
 
                             t.HasCheckConstraint("CK_cardio_sessions_energy_method", "\"EnergyMethod\" IS NULL OR \"EnergyMethod\" IN ('manual', 'watch', 'imported', 'power', 'heartRate', 'speed', 'met')");
@@ -1992,7 +1997,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_cardio_sessions_sample_interval", "\"SampleIntervalSeconds\" BETWEEN 1 AND 60");
 
-                            t.HasCheckConstraint("CK_cardio_sessions_source", "\"Source\" IS NULL OR \"Source\" IN ('healthKit')");
+                            t.HasCheckConstraint("CK_cardio_sessions_source", "\"Source\" IS NULL OR \"Source\" IN ('healthKit', 'manual')");
 
                             t.HasCheckConstraint("CK_cardio_sessions_target_zone", "(\"TargetZoneLowBpm\" IS NULL AND \"TargetZoneHighBpm\" IS NULL) OR (\"TargetZoneLowBpm\" >= 40 AND \"TargetZoneHighBpm\" <= 230 AND \"TargetZoneLowBpm\" < \"TargetZoneHighBpm\")");
                         });
