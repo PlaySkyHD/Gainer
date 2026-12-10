@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/previous_values.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 import 'training_fixtures.dart';
@@ -337,5 +338,34 @@ void main() {
       null,
       null,
     ]);
+  });
+
+  test('„zuletzt …“ wie in der Satzzeile, ohne Vorwert null', () {
+    const both = LoggedSet(setId: 'p', weightKg: 82.5, repetitions: 8);
+    expect(
+      previousSetText(both, ExerciseKind.strength, WeightUnit.kg),
+      '82,5 × 8',
+    );
+    expect(
+      previousSetText(both, ExerciseKind.bodyweightOnly, WeightUnit.kg),
+      '8 Wdh.',
+    );
+    expect(
+      previousSetText(
+        const LoggedSet(setId: 'p', weightKg: 20),
+        ExerciseKind.assisted,
+        WeightUnit.lbs,
+      ),
+      '44,09 lbs',
+    );
+    expect(previousSetText(null, ExerciseKind.strength, WeightUnit.kg), isNull);
+    expect(
+      previousSetText(
+        const LoggedSet(setId: 'p'),
+        ExerciseKind.strength,
+        WeightUnit.kg,
+      ),
+      isNull,
+    );
   });
 }

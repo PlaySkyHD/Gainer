@@ -103,7 +103,22 @@ PlatformWatchState platformWatchState(WatchState state) => PlatformWatchState(
   hasSets: state.hasSets,
   activeEnergyKcal: state.activeEnergyKcal,
   distanceMeters: state.distanceMeters,
+  setInput: _platformSetInput(state.set?.input),
 );
+
+PlatformWatchSetInput? _platformSetInput(WatchSetInput? input) {
+  if (input == null) return null;
+  return PlatformWatchSetInput(
+    exerciseKind: input.exerciseKind.wireValue,
+    weightUnit: input.weightUnit.name,
+    weightKg: input.weightKg,
+    repetitions: input.repetitions,
+    previousText: input.previousText,
+    valuesChangedAtUtcEpochMilliseconds: input.valuesChangedAtUtc
+        ?.toUtc()
+        .millisecondsSinceEpoch,
+  );
+}
 
 /// Befehl aus dem Pigeon-Format; null bei unbekannter Art, leerer ID oder
 /// einer Verschiebung des Pausentimers um etwas anderes als ±15 s.
@@ -122,5 +137,19 @@ WatchCommand? watchCommandFrom(PlatformWatchCommand command) {
     sessionId: command.sessionId,
     setId: command.setId,
     deltaSeconds: type == WatchCommandType.adjustRest ? delta : null,
+    values: type == WatchCommandType.completeSet ? _setValues(command) : null,
+  );
+}
+
+/// Werte von „Satz erledigt“; null, wenn die Uhr keine sendet.
+WatchSetValues? _setValues(PlatformWatchCommand command) {
+  final edited = command.editedAtUtcEpochMilliseconds;
+  if (command.weightKg == null && command.repetitions == null) return null;
+  return WatchSetValues(
+    weightKg: command.weightKg,
+    repetitions: command.repetitions,
+    editedAtUtc: edited == null || edited <= 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(edited, isUtc: true),
   );
 }

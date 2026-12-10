@@ -1,3 +1,4 @@
+import 'workout_input.dart';
 import 'workout_model.dart';
 import 'workout_rules.dart';
 
@@ -173,4 +174,23 @@ Workout? _firstWhereOrNull(
     if (matches(workout)) return workout;
   }
   return null;
+}
+
+/// Werte vom letzten Mal für „zuletzt 95 × 8“: Gewicht ohne Einheit und
+/// Wiederholungen wie die Felder; ohne Gewicht „8 Wdh.“, ohne
+/// Wiederholungen „95 kg“. Ohne Vorwert null.
+String? previousSetText(
+  LoggedSet? previous,
+  ExerciseKind kind,
+  WeightUnit unit,
+) {
+  if (previous == null) return null;
+  final weight = kind == ExerciseKind.bodyweightOnly ? null : previous.weightKg;
+  final repetitions = previous.repetitions;
+  return switch ((weight, repetitions)) {
+    (final kg?, final reps?) => '${formatWeight(kg, unit)} × $reps',
+    (null, final reps?) => '$reps Wdh.',
+    (final kg?, null) => '${formatWeight(kg, unit)} ${unit.label}',
+    (null, null) => null,
+  };
 }

@@ -7,8 +7,10 @@ import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_zones.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/watch_metrics.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/workout_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/workout_watch_energy_recorder.dart';
 
 import '../../../support/fake_health_platform.dart';
@@ -38,6 +40,14 @@ WorkoutBlock _squat(List<LoggedSet> sets) => WorkoutBlock(
   sourceExerciseId: 'source-squat',
   exerciseNameSnapshot: 'Kniebeuge',
   exerciseTypeSnapshot: ExerciseKind.strength,
+  sets: sets,
+);
+
+WorkoutBlock _pullUps(List<LoggedSet> sets) => WorkoutBlock(
+  workoutExerciseId: 'pull-${sets.first.setId}',
+  sourceExerciseId: 'source-pull',
+  exerciseNameSnapshot: 'Klimmzüge',
+  exerciseTypeSnapshot: ExerciseKind.bodyweightOnly,
   sets: sets,
 );
 
@@ -340,6 +350,13 @@ void main() {
           count: 3,
           done: [false, false, false],
           targetText: '80 kg × 8',
+          input: WatchSetInput(
+            exerciseKind: ExerciseKind.strength,
+            weightUnit: WeightUnit.kg,
+            weightKg: 80,
+            repetitions: 8,
+            previousText: '80 × 8',
+          ),
         ),
       );
       expect(state.hasSets, isTrue);
@@ -504,6 +521,7 @@ void main() {
         WorkoutScreenLink(
           workoutId: workout.workoutId,
           applyPreviousValues: (_, _) async => true,
+          applySetValues: (_, _, _, {onlyEmpty = false}) async => true,
           finish: () async => finishes++,
         ),
       );
@@ -781,6 +799,501 @@ void main() {
         await flush();
         expect(active.restTimer!.state, ready);
       });
+    });
+
+    group('Kronen-Eingabe (#832)', () {
+      /// „Satz erledigt“ der Uhr mit Werten.
+      WatchCommand complete(
+        Workout workout,
+        String setId, {
+        double? weightKg,
+        int? repetitions,
+        DateTime? editedAt,
+      }) => WatchCommand(
+        type: WatchCommandType.completeSet,
+        sessionId: workout.workoutId,
+        setId: setId,
+        values: WatchSetValues(
+          weightKg: weightKg,
+          repetitions: repetitions,
+          editedAtUtc: editedAt,
+        ),
+      );
+
+      /// Ändert einen Satz wie eine Eingabe am iPhone zur Zeit [at].
+      Future<void> editOnPhone(
+        String setId, {
+        required DateTime at,
+        double? weightKg,
+        int? repetitions,
+      }) async {
+        cardio.now = at;
+        final workout = await readActive();
+        await training.repository.saveWorkout(
+          workout.copyWith(
+            exercises: [
+              for (final block in workout.exercises)
+                block.copyWith(
+                  sets: [
+                    for (final set in block.sets)
+                      if (set.setId == setId)
+                        set.copyWith(
+                          weightKg: () => weightKg ?? set.weightKg,
+                          repetitions: () => repetitions ?? set.repetitions,
+                        )
+                      else
+                        set,
+                  ],
+                ),
+            ],
+          ),
+        );
+        await active.load();
+        await flush();
+      }
+
+      Future<LoggedSet> setById(String setId) async => (await readActive())
+          .exercises
+          .expand((block) => block.sets)
+          .singleWhere((set) => set.setId == setId);
+
+      Future<void> send(WatchCommand command) async {
+        watch.send(command);
+        await flush();
+      }
+
+      test('ohne Drehung trägt „Satz erledigt“ die Startwerte ein', () async {
+        final workout = await seedStrength(emptySets);
+        coordinator.activate();
+        await flush();
+
+        await send(complete(workout, 's1', weightKg: 80, repetitions: 8));
+
+        final set = await setById('s1');
+        expect((set.weightKg, set.repetitions), (80, 8));
+        expect(watch.last?.set?.setId, 's2');
+      });
+
+      test('eine Wiederholung weniger, RIR und Notiz bleiben', () async {
+        final workout = await seedStrength(const [
+          LoggedSet(setId: 's1', rir: 2, notes: 'eng gegriffen'),
+          LoggedSet(setId: 's2'),
+        ]);
+        coordinator.activate();
+        await flush();
+
+        await send(
+          complete(
+            workout,
+            's1',
+            weightKg: 80,
+            repetitions: 7,
+            editedAt: cardio.now,
+          ),
+        );
+
+        final set = await setById('s1');
+        expect((set.weightKg, set.repetitions), (80, 7));
+        expect((set.rir, set.notes), (2, 'eng gegriffen'));
+        expect(set.completedAtUtc, isNotNull);
+      });
+
+      test('ohne Vorwert bleiben die Felder leer, 40 × 10 von der Uhr gilt '
+          'genau', () async {
+        final workout = await training.seedWorkout(
+          title: 'Rücken',
+          start: DateTime.utc(2026, 10, 18, 9),
+          blocks: [_bench(emptySets)],
+        );
+        await active.load();
+        coordinator.activate();
+        await flush();
+
+        final input = watch.last!.set!.input!;
+        expect(input.weightKg, isNull);
+        expect(input.repetitions, isNull);
+        expect(input.previousText, isNull);
+        expect(watch.last?.set?.canComplete, isFalse);
+
+        await send(
+          complete(
+            workout,
+            's1',
+            weightKg: 40,
+            repetitions: 10,
+            editedAt: cardio.now,
+          ),
+        );
+        final set = await setById('s1');
+        expect((set.weightKg, set.repetitions), (40, 10));
+      });
+
+      test('Startwerte: Wert am iPhone, dann Vorwert, dann letzter erfasster '
+          'Satz desselben Satztyps', () async {
+        await training.seedWorkout(
+          title: 'Rücken',
+          start: DateTime.utc(2026, 10, 18, 9),
+          blocks: [
+            _bench(const [
+              LoggedSet(
+                setId: 'w1',
+                setType: SetType.warmup,
+                weightKg: 40,
+                repetitions: 10,
+              ),
+              LoggedSet(setId: 's1'),
+            ]),
+          ],
+        );
+        await active.load();
+        coordinator.activate();
+        await flush();
+        // Ein Aufwärmsatz belegt den Arbeitssatz nicht vor.
+        expect(watch.last?.set?.input?.weightKg, isNull);
+
+        final workout = await readActive();
+        final block = workout.exercises.single;
+        await training.repository.saveWorkout(
+          workout.copyWith(
+            exercises: [
+              block.copyWith(
+                sets: [
+                  ...block.sets,
+                  const LoggedSet(setId: 's2'),
+                ],
+              ),
+            ],
+          ),
+        );
+        await active.load();
+        await editOnPhone('s1', at: cardio.now, weightKg: 60, repetitions: 8);
+        expect(watch.last?.set?.setId, 's2');
+        var input = watch.last!.set!.input!;
+        expect((input.weightKg, input.repetitions), (60, 8));
+        expect(input.previousText, isNull);
+
+        await editOnPhone('s2', at: cardio.now, repetitions: 10);
+        input = watch.last!.set!.input!;
+        expect((input.weightKg, input.repetitions), (60, 10));
+
+        // Ohne Drehen trägt „Satz erledigt“ die Startwerte ein.
+        await send(complete(workout, 's2', weightKg: 60, repetitions: 10));
+        final set = await setById('s2');
+        expect((set.weightKg, set.repetitions), (60, 10));
+      });
+
+      test(
+        'Übungsart und Einheit gehen mit, ohne Gewicht kein Startgewicht',
+        () async {
+          await training.seedWorkout(
+            title: 'Klimmzüge',
+            start: DateTime.utc(2026, 10, 10, 8),
+            end: DateTime.utc(2026, 10, 10, 9),
+            blocks: [
+              _pullUps(const [
+                LoggedSet(setId: 'old-p1', weightKg: 5, repetitions: 10),
+              ]),
+            ],
+          );
+          await training.seedWorkout(
+            title: 'Rücken',
+            start: DateTime.utc(2026, 10, 18, 9),
+            blocks: [
+              _pullUps(const [LoggedSet(setId: 'p1')]),
+            ],
+          );
+          training.repository.preferences.weightUnit.value = WeightUnit.lbs;
+          await active.load();
+          coordinator.activate();
+          await flush();
+
+          final input = watch.last!.set!.input!;
+          expect(input.exerciseKind, ExerciseKind.bodyweightOnly);
+          expect(input.weightUnit, WeightUnit.lbs);
+          expect(input.weightKg, isNull);
+          expect(input.repetitions, 10);
+          expect(input.previousText, '10 Wdh.');
+
+          // Ein Gewicht der Uhr zählt bei Übungen ohne Gewicht nicht.
+          final workout = await readActive();
+          await send(
+            complete(
+              workout,
+              'p1',
+              weightKg: 20,
+              repetitions: 9,
+              editedAt: cardio.now,
+            ),
+          );
+          final set = await setById('p1');
+          expect((set.weightKg, set.repetitions), (null, 9));
+        },
+      );
+
+      test('ein Pfund-Konto speichert 176 lbs genau', () async {
+        final workout = await seedStrength(emptySets);
+        training.repository.preferences.weightUnit.value = WeightUnit.lbs;
+        coordinator.activate();
+        await flush();
+        expect(watch.last?.set?.input?.weightUnit, WeightUnit.lbs);
+
+        await send(
+          complete(
+            workout,
+            's1',
+            weightKg: 176 / poundsPerKilogram,
+            repetitions: 8,
+            editedAt: cardio.now,
+          ),
+        );
+        final set = await setById('s1');
+        expect(formatWeight(set.weightKg!, WeightUnit.lbs), '176');
+      });
+
+      test('ungültige Werte verwerfen den ganzen Befehl', () async {
+        final workout = await seedStrength(emptySets);
+        coordinator.activate();
+        await flush();
+
+        for (final (weightKg, repetitions) in [
+          (80.0, 0),
+          (80.0, 10001),
+          (80.0, null),
+          (-0.5, 8),
+          (10000.5, 8),
+          (double.nan, 8),
+          (double.infinity, 8),
+        ]) {
+          await send(
+            complete(
+              workout,
+              's1',
+              weightKg: weightKg,
+              repetitions: repetitions,
+              editedAt: cardio.now,
+            ),
+          );
+        }
+        final set = await setById('s1');
+        expect((set.weightKg, set.repetitions), (null, null));
+        expect(watch.last?.set?.setId, 's1');
+      });
+
+      test('eine iPhone-Änderung nach der Drehung gilt, die Uhr füllt nur '
+          'leere Felder', () async {
+        final workout = await seedStrength(emptySets);
+        coordinator.activate();
+        await flush();
+        final turned = cardio.now;
+        final changed = turned.add(const Duration(seconds: 5));
+
+        await editOnPhone('s1', at: changed, repetitions: 10);
+        expect(watch.last?.set?.input?.valuesChangedAtUtc, changed.toUtc());
+        expect(watch.last?.set?.input?.repetitions, 10);
+
+        await send(
+          complete(
+            workout,
+            's1',
+            weightKg: 82.5,
+            repetitions: 7,
+            editedAt: turned,
+          ),
+        );
+        final set = await setById('s1');
+        expect((set.weightKg, set.repetitions), (82.5, 10));
+      });
+
+      test('eine Drehung nach der iPhone-Änderung gilt, gleiche Zeit gilt '
+          'für das iPhone', () async {
+        final workout = await seedStrength(emptySets);
+        coordinator.activate();
+        await flush();
+        final changed = cardio.now.add(const Duration(seconds: 5));
+        await editOnPhone('s1', at: changed, weightKg: 70, repetitions: 10);
+        // s1 ist jetzt erfasst; s2 bekommt die iPhone-Änderung.
+        await editOnPhone('s2', at: changed, repetitions: 12);
+
+        await send(
+          complete(
+            workout,
+            's2',
+            weightKg: 82.5,
+            repetitions: 7,
+            editedAt: changed,
+          ),
+        );
+        // Gleiche Zeit: Die iPhone-Wiederholungen bleiben, nur das leere
+        // Gewicht kommt von der Uhr.
+        var set = await setById('s2');
+        expect((set.weightKg, set.repetitions), (82.5, 12));
+
+        await editOnPhone('s3', at: changed, repetitions: 12);
+        await send(
+          complete(
+            workout,
+            's3',
+            weightKg: 82.5,
+            repetitions: 7,
+            editedAt: changed.add(const Duration(seconds: 1)),
+          ),
+        );
+        set = await setById('s3');
+        expect((set.weightKg, set.repetitions), (82.5, 7));
+      });
+
+      test('ein erfasster Satz übernimmt nur eine neuere Drehung, seine '
+          'Satzzeit bleibt', () async {
+        final recordedAt = DateTime.utc(2026, 10, 18, 9, 5);
+        final workout = await seedStrength([
+          LoggedSet(
+            setId: 's1',
+            weightKg: 80,
+            repetitions: 8,
+            completedAtUtc: recordedAt,
+          ),
+          const LoggedSet(setId: 's2'),
+        ]);
+        coordinator.activate();
+        await flush();
+        final changed = cardio.now.add(const Duration(seconds: 5));
+        await editOnPhone('s1', at: changed, repetitions: 9);
+
+        for (final editedAt in [null, changed]) {
+          await send(
+            complete(
+              workout,
+              's1',
+              weightKg: 80,
+              repetitions: 6,
+              editedAt: editedAt,
+            ),
+          );
+          expect((await setById('s1')).repetitions, 9);
+        }
+
+        await send(
+          complete(
+            workout,
+            's1',
+            weightKg: 80,
+            repetitions: 6,
+            editedAt: changed.add(const Duration(seconds: 1)),
+          ),
+        );
+        final set = await setById('s1');
+        expect((set.weightKg, set.repetitions), (80, 6));
+        expect(set.completedAtUtc, recordedAt);
+        expect(watch.last?.set?.setId, 's2');
+      });
+
+      test('fremde Session und ein Satz, der weder offen noch erfasst ist, '
+          'ändern nichts', () async {
+        final workout = await seedStrength(emptySets);
+        coordinator.activate();
+        await flush();
+
+        await send(complete(workout, 's3', weightKg: 80, repetitions: 8));
+        watch.send(
+          const WatchCommand(
+            type: WatchCommandType.completeSet,
+            sessionId: 'other',
+            setId: 's1',
+            values: WatchSetValues(weightKg: 80, repetitions: 8),
+          ),
+        );
+        await flush();
+
+        final sets = (await readActive()).exercises.single.sets;
+        expect(sets.every((set) => set.repetitions == null), isTrue);
+      });
+
+      test('ein Satz mit laufender Eingabe am iPhone endet und speichert '
+          'nach „Letzte Änderung gilt“ (#816)', () async {
+        final workout = await seedStrength(emptySets);
+        final model = WorkoutViewModel(
+          repository: training.repository,
+          activeWorkout: active,
+          workoutId: workout.workoutId,
+        );
+        addTearDown(model.dispose);
+        await model.load();
+        active.attachScreen(
+          WorkoutScreenLink(
+            workoutId: workout.workoutId,
+            applyPreviousValues: model.applyPreviousValues,
+            applySetValues: model.applySetValues,
+            finish: () async {},
+          ),
+        );
+        coordinator.activate();
+        await flush();
+
+        final typed = cardio.now.add(const Duration(seconds: 5));
+        cardio.now = typed;
+        final blockId = workout.exercises.single.workoutExerciseId;
+        await model.setWeight(blockId, 's1', 80, typing: true);
+        await model.setRepetitions(blockId, 's1', 12, typing: true);
+        await flush();
+        expect(active.pendingSetId, 's1');
+        expect(watch.last?.set?.setId, 's1');
+        expect(watch.last?.set?.input?.valuesChangedAtUtc, typed.toUtc());
+        expect(watch.last?.set?.input?.repetitions, 12);
+
+        await send(
+          complete(
+            workout,
+            's1',
+            weightKg: 80,
+            repetitions: 7,
+            editedAt: typed.subtract(const Duration(seconds: 1)),
+          ),
+        );
+
+        final set = await setById('s1');
+        expect((set.weightKg, set.repetitions), (80, 12));
+        expect(active.pendingSetId, isNull);
+        expect(watch.last?.set?.setId, 's2');
+      });
+
+      test(
+        'mit offenem Trainingsscreen speichert der Screen die Werte',
+        () async {
+          final workout = await seedStrength(emptySets);
+          final calls = <(String, String, double?, int?, bool)>[];
+          active.attachScreen(
+            WorkoutScreenLink(
+              workoutId: workout.workoutId,
+              applyPreviousValues: (_, _) async => true,
+              applySetValues:
+                  (blockId, setId, values, {onlyEmpty = false}) async {
+                    calls.add((
+                      blockId,
+                      setId,
+                      values.weightKg,
+                      values.repetitions,
+                      onlyEmpty,
+                    ));
+                    return true;
+                  },
+              finish: () async {},
+            ),
+          );
+          coordinator.activate();
+          await flush();
+
+          await send(
+            complete(
+              workout,
+              's1',
+              weightKg: 80,
+              repetitions: 7,
+              editedAt: cardio.now,
+            ),
+          );
+          expect(calls, [('bench-s1', 's1', 80.0, 7, false)]);
+        },
+      );
     });
 
     test('Cardio hat Vorrang vor dem Training', () async {
