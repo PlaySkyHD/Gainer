@@ -104,8 +104,8 @@ class HealthActivityImportResult {
 /// Gelesen wird nach Zeitraum und Anker, deshalb kommen auch Proben an, die
 /// geschrieben wurden, während die App zu war. Automatische Läufe starten erst
 /// nach der gemeinsamen Health-Anfrage
-/// ([HealthAuthorization.activityImportRequested]) und fragen nie selbst. Aktive Energie wird nur gespeichert und
-/// synchronisiert, nie in einem Rechner oder Ziel verwendet.
+/// ([HealthAuthorization.activityImportRequested]) und fragen nie selbst. Aktive Energie wird gespeichert und
+/// synchronisiert; nur der eingeschaltete Aktivitätsausgleich verwendet sie, nie ein Rechner.
 class HealthActivityImporter {
   HealthActivityImporter({
     required this.platform,

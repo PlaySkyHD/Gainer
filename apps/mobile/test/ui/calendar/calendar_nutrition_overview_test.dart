@@ -192,6 +192,41 @@ void main() {
     );
   });
 
+  testWidgets('the target includes the activity adjustment with a note', (
+    tester,
+  ) async {
+    const adjusted = CalendarNutrition(
+      kilocalories: 1240,
+      proteinGrams: 82,
+      carbohydrateGrams: 120,
+      fatGrams: 41.6,
+      target: CalendarNutritionTarget(
+        kilocalories: 2595,
+        proteinGrams: 180,
+        carbohydrateGrams: 316,
+        fatGrams: 80,
+        kind: NutritionDayKind.rest,
+        activityAdjustmentKcal: -135,
+      ),
+    );
+    await _pumpCard(tester, adjusted);
+
+    expect(_figures(tester), contains('2.595'));
+    expect(find.text('inkl. −135 Aktivität'), findsOneWidget);
+    expect(
+      _label(tester),
+      startsWith(
+        'Ernährung: 1.240 kcal gegessen, 1.355 kcal übrig, Ziel 2.595 kcal, '
+        'inklusive minus 135 Kilokalorien Aktivität, Protein',
+      ),
+    );
+    await tester.pumpWidget(const SizedBox());
+
+    await _pumpCard(tester, _underTarget);
+    expect(find.textContaining('Aktivität'), findsNothing);
+    expect(_label(tester), isNot(contains('Aktivität')));
+  });
+
   testWidgets('die Übersicht nutzt die kompakte Zusammenfassung (Council '
       'R4 N5)', (tester) async {
     await _pumpCard(tester, _underTarget);

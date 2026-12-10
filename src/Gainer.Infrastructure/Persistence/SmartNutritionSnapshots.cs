@@ -71,8 +71,9 @@ internal static class SmartNutritionSnapshots
             schedule.Version);
     }
 
-    public static NutritionTargetVersionDraft TargetVersion(NutritionTargetVersion version) =>
-        NutritionTargetVersionDraft.Restore(
+    public static NutritionTargetVersionDraft TargetVersion(NutritionTargetVersion version)
+    {
+        NutritionTargetVersionDraft draft = NutritionTargetVersionDraft.Restore(
             new NutritionTargetPhase(
                 version.Id, version.Name, version.Category, version.EffectiveFrom, version.EffectiveUntil),
             version.InputMode,
@@ -88,6 +89,8 @@ internal static class SmartNutritionSnapshots
                 version.Origin, version.AlgorithmVersion, version.Reason, version.SaltGrams, version.FiberGrams,
                 version.BodyGoalId, Derivation(version.Derivation)),
             RestDay(version));
+        return draft with { ActivityAdjustment = version.ActivityAdjustment };
+    }
 
     private static JsonElement? Derivation(string? json) =>
         json is null ? null : JsonSerializer.Deserialize<JsonElement>(json);

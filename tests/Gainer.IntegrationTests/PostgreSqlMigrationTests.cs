@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
@@ -891,6 +892,44 @@ public sealed class PostgreSqlMigrationTests
             unknown.EnergyMethod = "guess";
             context.CardioSessions.Add(unknown);
             await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+        }
+    }
+
+    [TestMethod]
+    public async Task AddActivityAdjustmentLeavesStoredTargetVersionsOff()
+    {
+        const string previousMigration = "20261210065522_AddUnitEnergy";
+        Guid userId = Guid.NewGuid();
+        Guid scheduleId = Guid.NewGuid();
+        Guid versionId = Guid.NewGuid();
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await ((IInfrastructure<IServiceProvider>)previous).Instance.GetRequiredService<IMigrator>().MigrateAsync(previousMigration, TestContext.CancellationToken);
+        }
+        await using (NpgsqlConnection connection = new(ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await ExecuteAsync(connection, """
+                INSERT INTO "identity".users ("Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed", "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount", "IsActive", "SecurityStamp", "ConcurrencyStamp")
+                VALUES (@user, 'targets@example.test', 'TARGETS@EXAMPLE.TEST', 'targets@example.test', 'TARGETS@EXAMPLE.TEST', FALSE, FALSE, FALSE, FALSE, 0, TRUE, 'stamp', 'stamp');
+                INSERT INTO tracking.nutrition_target_schedules ("Id", "UserId", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES (@schedule, @user, '2026-12-01T08:00:00Z', '2026-12-01T08:00:00Z', 1);
+                INSERT INTO tracking.nutrition_target_versions ("Id", "UserId", "NutritionTargetScheduleId", "EffectiveFrom", "Kilocalories", "ProteinGrams", "CarbohydrateGrams", "FatGrams", "Origin")
+                VALUES (@version, @user, @schedule, '2026-12-01', 2600, 180, 290, 80, 'Manual');
+                """, ("user", userId), ("schedule", scheduleId), ("version", versionId));
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            NutritionTargetVersion stored = await context.NutritionTargetVersions.AsNoTracking()
+                .SingleAsync(item => item.Id == versionId, TestContext.CancellationToken);
+            Assert.IsFalse(stored.ActivityAdjustment);
+            Assert.AreEqual(2600m, stored.Kilocalories);
         }
     }
 

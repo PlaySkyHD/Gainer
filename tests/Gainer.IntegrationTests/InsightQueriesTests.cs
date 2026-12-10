@@ -329,6 +329,54 @@ public sealed class InsightQueriesTests
         Assert.AreEqual(0, isolated.Current.WeighIns);
     }
 
+    [TestMethod]
+    public async Task EnergyExpenditureIgnoresTheActivityAdjustment()
+    {
+        (string connectionString, Guid withAdjustment, Guid withoutAdjustment) = await CreateDatabaseAsync();
+        DateOnly through = new(2026, 11, 29);
+        DateOnly rest = through.AddDays(-1);
+        foreach ((Guid user, bool enabled) in new[] { (withAdjustment, true), (withoutAdjustment, false) })
+        {
+            await using AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, user);
+            NutritionTargetVersion version = Version(new DateOnly(2026, 10, 1), NutritionTargetOrigin.Manual, null);
+            version.ActivityAdjustment = enabled;
+            seed.NutritionTargetSchedules.Add(Schedule(version));
+            // 1100 kcal reach half of the rest-day target (2000). The very active previous day would add the maximum
+            // of +1000 kcal, and 1100 kcal would miss half of 3000; the complete days must not see it.
+            seed.NutritionDays.Add(Day(rest, NutritionDayKind.Rest, (MealType.Lunch, 600m), (MealType.Dinner, 500m)));
+            seed.DailyCheckIns.Add(Weighing(rest, 80m, null));
+            for (int back = 1; back <= ActivityAdjustmentRule.WindowDays; back++)
+            {
+                seed.DailyActivityDays.Add(ActiveEnergy(rest.AddDays(-1 - back), 500));
+            }
+            seed.DailyActivityDays.Add(ActiveEnergy(rest.AddDays(-1), 2500));
+            await seed.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using AppDbContext first = PostgreSqlTestFixture.CreateContext(connectionString, withAdjustment);
+        EnergyExpenditureEstimate adjusted = (await new InsightQueries(first, new TestUserContext(withAdjustment))
+            .EnergyExpenditureAsync(through, through.AddDays(1), Berlin, TestContext.CancellationToken)).Current;
+        await using AppDbContext second = PostgreSqlTestFixture.CreateContext(connectionString, withoutAdjustment);
+        EnergyExpenditureEstimate plain = (await new InsightQueries(second, new TestUserContext(withoutAdjustment))
+            .EnergyExpenditureAsync(through, through.AddDays(1), Berlin, TestContext.CancellationToken)).Current;
+
+        Assert.AreEqual(1, adjusted.CompleteDays);
+        Assert.AreEqual(1100m, adjusted.AvgIntakeKcal);
+        string[] noReasons = [];
+        Assert.AreEqual(plain with { Reasons = noReasons }, adjusted with { Reasons = noReasons });
+        Assert.AreSequenceEqual(plain.Reasons, adjusted.Reasons);
+    }
+
+    private static DailyActivityDay ActiveEnergy(DateOnly date, int kilocalories) => new()
+    {
+        Id = Guid.NewGuid(),
+        LocalDate = date,
+        ActiveEnergyKcal = kilocalories,
+        CreatedAtUtc = DateTime.UtcNow,
+        UpdatedAtUtc = DateTime.UtcNow,
+        Version = 1,
+    };
+
     private static NutritionTargetSchedule Schedule(NutritionTargetVersion version)
     {
         var schedule = new NutritionTargetSchedule

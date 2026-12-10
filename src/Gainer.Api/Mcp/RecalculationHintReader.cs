@@ -8,6 +8,9 @@ namespace Gainer.Api.Mcp;
 /// Why the app would suggest recalculating today's calculated target: the reason, the age of the target and the change
 /// that triggered it. The app can hide the hint for 14 days on the device; that is not part of this result.
 /// </summary>
+/// <param name="TargetEffectiveFrom">
+/// First day of the calculated target phase; a version that only switches the activity adjustment continues it.
+/// </param>
 public sealed record RecalculationHintResult(
     RecalculationReason Reason,
     DateOnly TargetEffectiveFrom,
@@ -42,9 +45,11 @@ public sealed class RecalculationHintReader(
             today.AddDays(1 - RecalculationHints.WeightWindowDays), today, cancellationToken);
         DailyCheckInSnapshot? latest = await bodyTracking.GetLatestCheckInAsync(today, cancellationToken);
         UserProfileValues profile = (await profiles.GetAsync(cancellationToken))?.Values ?? new UserProfileValues();
+        // Switching the activity adjustment continues the phase; the age counts from its first day, as in the app.
+        DateOnly since = RecalculationHints.CalculatedSince(schedule, target);
         var state = new RecalculationState(
             today,
-            new RecalculationTarget(target.EffectiveFrom, target.Origin, target.Derivation),
+            new RecalculationTarget(since, target.Origin, target.Derivation),
             new EnergyBodyGoalSnapshot(
                 goal.GoalId, goal.Kind, goal.StartWeightKg, goal.TargetWeightKg, goal.StartDate, goal.TargetDate),
             [.. recent.Concat(latest is null ? [] : [latest]).Select(Weight)],
@@ -53,7 +58,7 @@ public sealed class RecalculationHintReader(
         return RecalculationHints.Evaluate(state) is { } hint
             ? new RecalculationHintResult(
                 hint.Reason,
-                target.EffectiveFrom,
+                since,
                 hint.AgeDays,
                 hint.WeightChangeKg,
                 hint.ExpenditureChangeKcal,

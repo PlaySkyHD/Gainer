@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/health/daily_activity.dart';
 import 'package:gainer_mobile/domain/models/insights/week_review.dart';
+import 'package:gainer_mobile/domain/models/nutrition/day_target.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
@@ -145,8 +147,19 @@ WeekReviewInput _input(Map<String, Object?> testCase) {
     ],
     dailySteps: [
       for (final item in fixtureList(testCase['dailyActivity']))
-        _dayValue(item! as Map<String, Object?>, 'steps'),
+        if ((item! as Map<String, Object?>)['steps'] != null)
+          _dayValue(item as Map<String, Object?>, 'steps'),
     ],
+    activity: ActivityHistory.from(
+      activity: [
+        for (final item in fixtureList(testCase['dailyActivity']))
+          DailyActivityDay.fromJson(item! as Map<String, dynamic>),
+      ],
+      days: [
+        for (final item in fixtureList(testCase['nutritionDays']))
+          _day(item! as Map<String, Object?>),
+      ],
+    ),
     water: [
       for (final item in fixtureList(testCase['water']))
         _dayValue(item! as Map<String, Object?>, 'milliliters'),
@@ -305,6 +318,7 @@ NutritionTargetVersion _target(String id, Map<String, Object?> json) {
     proteinPercent: null,
     carbohydratePercent: null,
     fatPercent: null,
+    activityAdjustment: json['activityAdjustment'] == true,
     restDay: rest == null
         ? null
         : NutritionDayTarget(

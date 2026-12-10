@@ -12,7 +12,8 @@
     "Rundung: averageKilocalories, averageProteinGrams, averageSteps, averageMilliliters ganzzahlig, Hälfte weg von null. Übrige Zahlen werden auf 2 Nachkommastellen verglichen.",
     "Sätze (summary; Minus U+2212; Zahlen ohne Tausenderpunkt, Dezimalkomma, Gewicht ohne Nachkommanull, z. B. −1 kg): 1. Training: '{n} von {Ziel} Trainingstagen' (Ziel 1: 'Trainingstag'), ohne Ziel '{n} Trainingstage' (1: '1 Trainingstag'); dann ', Volumen +x %' / ', Volumen −x %' / ', Volumen wie Vorwoche' (nur mit Änderung); dann ', 1 neuer Rekord' / ', k neue Rekorde' (k ≥ 1); Punkt.",
     "2. Ernährung: 'Kalorienziel an x von y Tagen' (y ≥ 1), sonst '{n} von 7 Tagen erfasst'; dann ', Protein an x von y' (y ≥ 1); Punkt.",
-    "3. Gewicht: mit changeKg 'Gewicht {+v|−v} {Einheit} zur Vorwoche' mit v = |changeKg| in weightUnit (Einheit kg oder lbs; 1 kg = 2,2046226218 lbs) auf 0,1 gerundet (Hälfte weg von null), bei 0 'Gewicht unverändert zur Vorwoche'; mit goal ', {Statuswort}'; Punkt. Ohne changeKg, aber mit goal: 'Körperziel: {Statuswort}.' Statuswort: OnTrack 'auf Kurs' (maintain 'stabil'), TooSlow 'zu langsam' (ohne Zieldatum 'kaum Bewegung'), WrongDirection 'falsche Richtung' (maintain 'entfernt sich'), Reached 'Ziel erreicht', InsufficientData 'zu wenig Messungen'."
+    "3. Gewicht: mit changeKg 'Gewicht {+v|−v} {Einheit} zur Vorwoche' mit v = |changeKg| in weightUnit (Einheit kg oder lbs; 1 kg = 2,2046226218 lbs) auf 0,1 gerundet (Hälfte weg von null), bei 0 'Gewicht unverändert zur Vorwoche'; mit goal ', {Statuswort}'; Punkt. Ohne changeKg, aber mit goal: 'Körperziel: {Statuswort}.' Statuswort: OnTrack 'auf Kurs' (maintain 'stabil'), TooSlow 'zu langsam' (ohne Zieldatum 'kaum Bewegung'), WrongDirection 'falsche Richtung' (maintain 'entfernt sich'), Reached 'Ziel erreicht', InsufficientData 'zu wenig Messungen'.",
+    "Aktivitätsausgleich: Hat die an einem Tag gültige Version activityAdjustment true, kommt der Ausgleich nach activity-adjustment.json zum Kalorienziel des Tages (nicht zum Proteinziel). A(d) = dailyActivity.activeEnergyKcal, k(d) = die Tagesart, die das Ziel von d wählt; dailyActivity enthält dafür auch die 29 Tage vor dem Tag. Ohne activityAdjustment gilt aus."
   ],
   "cases": [
     {
@@ -2035,6 +2036,260 @@
             "proteinGrams": null,
             "calories": null,
             "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-25",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-26",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-27",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-28",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-29",
+            "workouts": 0,
+            "kilocalories": null,
+            "proteinGrams": null,
+            "calories": null,
+            "protein": null,
+            "steps": null,
+            "cardioMinutes": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "aktivitaetsausgleich",
+      "description": "Ziel mit Aktivitätsausgleich (Version ohne Ruhetag-Ziel, alle Tage eine Gruppe): Montag zählt Sonntag mit 900 kcal aktiver Energie gegen das Mittel 500 der 28 Tage davor, +300, Ziel 2.300; 2.250 kcal getroffen, ohne Ausgleich verfehlt. Dienstag zählt Montag mit 500 gegen das Mittel 514,29, −11, Ziel 1.989; 1.795 kcal getroffen, ohne Ausgleich verfehlt (|−205| > 200). Das Proteinziel bleibt 150 g.",
+      "timeZone": "Europe/Berlin",
+      "weekStart": "2026-11-23",
+      "weightUnit": "kg",
+      "weeklyGoal": null,
+      "exercises": [],
+      "workouts": [],
+      "nutritionTargets": [
+        {
+          "effectiveFrom": "2026-10-01",
+          "effectiveUntil": null,
+          "kilocalories": 2000,
+          "proteinGrams": 150,
+          "activityAdjustment": true
+        }
+      ],
+      "nutritionDays": [
+        {
+          "localDate": "2026-11-23",
+          "totals": {
+            "kilocalories": 2250,
+            "proteinGrams": 150
+          }
+        },
+        {
+          "localDate": "2026-11-24",
+          "totals": {
+            "kilocalories": 1795,
+            "proteinGrams": 150
+          }
+        }
+      ],
+      "checkIns": [],
+      "bodyGoals": [],
+      "cardioSessions": [],
+      "dailyActivity": [
+        {
+          "localDate": "2026-10-25",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-10-26",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-10-27",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-10-28",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-10-29",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-10-30",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-10-31",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-01",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-02",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-03",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-04",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-05",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-06",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-07",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-08",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-09",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-10",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-11",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-12",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-13",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-14",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-15",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-16",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-17",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-18",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-19",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-20",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-21",
+          "activeEnergyKcal": 500
+        },
+        {
+          "localDate": "2026-11-22",
+          "activeEnergyKcal": 900
+        },
+        {
+          "localDate": "2026-11-23",
+          "activeEnergyKcal": 500
+        }
+      ],
+      "water": [],
+      "expected": {
+        "weekEnd": "2026-11-29",
+        "hasData": true,
+        "training": null,
+        "nutrition": {
+          "loggedDays": 2,
+          "averageKilocalories": 2023,
+          "averageProteinGrams": 150,
+          "caloriesHitDays": 2,
+          "caloriesTargetDays": 2,
+          "proteinHitDays": 2,
+          "proteinTargetDays": 2
+        },
+        "weight": null,
+        "cardio": null,
+        "steps": null,
+        "water": null,
+        "summary": [
+          "Kalorienziel an 2 von 2 Tagen, Protein an 2 von 2."
+        ],
+        "days": [
+          {
+            "date": "2026-11-23",
+            "workouts": 0,
+            "kilocalories": 2250,
+            "proteinGrams": 150,
+            "calories": "hit",
+            "protein": "hit",
+            "steps": null,
+            "cardioMinutes": null
+          },
+          {
+            "date": "2026-11-24",
+            "workouts": 0,
+            "kilocalories": 1795,
+            "proteinGrams": 150,
+            "calories": "hit",
+            "protein": "hit",
             "steps": null,
             "cardioMinutes": null
           },

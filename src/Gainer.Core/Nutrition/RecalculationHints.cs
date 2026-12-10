@@ -75,6 +75,38 @@ public static class RecalculationHints
 
     private const string TrainingDayKcal = "trainingDayKcal";
 
+    /// <summary>
+    /// The first day of the calculated target phase <paramref name="target"/> belongs to. A calculated version that
+    /// only switches the activity adjustment of the calculated version the day before, with the same derivation,
+    /// continues its phase, so switching does not restart the age. A recalculation keeps the switch and starts a new
+    /// phase. The app does the same in recalculation_hint.dart (<c>phaseStart</c>).
+    /// </summary>
+    public static DateOnly CalculatedSince(NutritionTargetScheduleSnapshot schedule, NutritionTargetVersionDraft target)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(target);
+        NutritionTargetVersionDraft start = target;
+        for (int step = 0; step < schedule.Versions.Count; step++)
+        {
+            if (schedule.GetEffective(start.EffectiveFrom.AddDays(-1)) is not { } previous
+                || !ContinuesPhase(previous, start))
+            {
+                break;
+            }
+
+            start = previous;
+        }
+
+        return start.EffectiveFrom;
+    }
+
+    private static bool ContinuesPhase(NutritionTargetVersionDraft previous, NutritionTargetVersionDraft next) =>
+        previous.Origin == NutritionTargetOrigin.Calculated
+        && previous.ActivityAdjustment != next.ActivityAdjustment
+        && previous.Derivation is { } before
+        && next.Derivation is { } after
+        && JsonElement.DeepEquals(before, after);
+
     /// <summary>Null for a manual target, without an active body goal or without a readable derivation.</summary>
     public static RecalculationHint? Evaluate(RecalculationState state)
     {

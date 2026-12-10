@@ -10,7 +10,7 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 15];
+    private static readonly int[] ExpectedProtocolWindow = [2, 16];
 
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
@@ -183,6 +183,8 @@ public sealed class SyncContractTests
             SyncProtocol.CardioActivityTypesVersion, nameof(ResourceKind.CardioSession)));
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.TrainingMergeVersion, nameof(ResourceKind.UserProfile)));
         Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.UserProfileVersion, nameof(ResourceKind.UserProfile)));
+        // Protocol 16 adds only an optional field; no resource type needs it.
+        Assert.IsEmpty(SyncResourceProtocol.TypesNewerThan(SyncProtocol.ActivityAdjustmentVersion - 1));
         Assert.IsEmpty(SyncResourceProtocol.TypesNewerThan(SyncProtocol.CurrentVersion));
         Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.PreviousVersion, nameof(ResourceKind.NutritionDay)));
     }
@@ -215,7 +217,7 @@ public sealed class SyncContractTests
                 SyncProtocol.CardioActivityTypesVersion, SyncProtocol.DailyActivityVersion,
                 SyncProtocol.SequenceScheduleVersion, SyncProtocol.TrainingRestSettingsVersion,
                 SyncProtocol.SavedFoodsVersion, SyncProtocol.WorkoutHeartRateVersion,
-                SyncProtocol.UnitEnergyVersion, SyncProtocol.CurrentVersion,
+                SyncProtocol.UnitEnergyVersion, SyncProtocol.ActivityAdjustmentVersion, SyncProtocol.CurrentVersion,
             },
             new[]
             {
@@ -225,7 +227,7 @@ public sealed class SyncContractTests
                 SyncResourceProtocol.ProtocolNine, SyncResourceProtocol.ProtocolTen,
                 SyncResourceProtocol.ProtocolEleven, SyncResourceProtocol.ProtocolTwelve,
                 SyncResourceProtocol.ProtocolThirteen, SyncResourceProtocol.ProtocolFourteen,
-                SyncResourceProtocol.ProtocolFifteen, SyncResourceProtocol.CurrentVersion,
+                SyncResourceProtocol.ProtocolFifteen, SyncResourceProtocol.ProtocolSixteen, SyncResourceProtocol.CurrentVersion,
             });
     }
 

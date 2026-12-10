@@ -721,6 +721,7 @@ class NutritionTargetVersion {
     this.fiberGrams,
     this.bodyGoalId,
     this.derivation,
+    this.activityAdjustment = false,
   });
 
   /// Liest eine Zielphase aus dem lokalen oder dem Server-Stand. Unbekannte
@@ -760,6 +761,7 @@ class NutritionTargetVersion {
             : null,
         bodyGoalId: json['bodyGoalId'] as String?,
         derivation: json['derivation'] as Map<String, Object?>?,
+        activityAdjustment: json['activityAdjustment'] == true,
       );
 
   /// Vom Nutzer eingegebenes Ziel.
@@ -796,6 +798,11 @@ class NutritionTargetVersion {
 
   /// Stammt das Ziel aus dem Bedarfsrechner?
   bool get isCalculated => origin == calculatedOrigin;
+
+  /// Passt die Bewegung des Vortags das Tagesziel an
+  /// (`activity-adjustment-v1`)? Gehört zur Version, damit vergangene Tage
+  /// ihr Ziel behalten.
+  final bool activityAdjustment;
 
   /// Eigene Salzgrenze in Gramm; null bedeutet [defaultSaltGrams].
   final double? saltGrams;
@@ -852,6 +859,7 @@ class NutritionTargetVersion {
     bool clearFiberGrams = false,
     NutritionDayTarget? restDay,
     bool clearRestDay = false,
+    bool? activityAdjustment,
     bool asManual = false,
   }) {
     final training = trainingDay ?? this.trainingDay;
@@ -879,6 +887,7 @@ class NutritionTargetVersion {
       fiberGrams: clearFiberGrams ? null : fiberGrams ?? this.fiberGrams,
       bodyGoalId: asManual ? null : bodyGoalId,
       derivation: asManual ? null : derivation,
+      activityAdjustment: activityAdjustment ?? this.activityAdjustment,
     );
   }
 
@@ -907,6 +916,7 @@ class NutritionTargetVersion {
     if (fiberGrams != null) 'fiberGrams': fiberGrams,
     if (bodyGoalId != null) 'bodyGoalId': bodyGoalId,
     if (derivation != null) 'derivation': derivation,
+    if (activityAdjustment) 'activityAdjustment': true,
   };
 }
 

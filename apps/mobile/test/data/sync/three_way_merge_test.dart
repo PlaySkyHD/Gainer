@@ -426,6 +426,58 @@ void main() {
       expect((versions.last as Map)['targetVersionId'], 'b');
     });
 
+    test(
+      'der Aktivitätsausgleich geht mit einer eigenen Änderung zusammen',
+      () {
+        Map<String, Object?> schedule({num kcal = 2500, bool? adjustment}) => {
+          'versions': [
+            {
+              'targetVersionId': 'a',
+              'name': 'Ziele',
+              'category': 'Custom',
+              'effectiveFrom': '2026-12-01',
+              'effectiveUntil': null,
+              'inputMode': 'Grams',
+              'kilocalories': kcal,
+              'proteinGrams': 150,
+              'carbohydrateGrams': 300,
+              'fatGrams': 70,
+              'proteinPercent': null,
+              'carbohydratePercent': null,
+              'fatPercent': null,
+              'origin': 'Manual',
+              'algorithmVersion': null,
+              'reason': null,
+              'activityAdjustment': ?adjustment,
+            },
+          ],
+          'createdAtUtc': '2026-11-30T06:00:00Z',
+          'updatedAtUtc': '2026-11-30T08:00:00Z',
+        };
+
+        // Der Assistent schaltet ihn ein, die App ändert die kcal.
+        final merged = threeWayMerge(
+          base: schedule(adjustment: false),
+          ours: schedule(kcal: 2400),
+          theirs: schedule(adjustment: true),
+          aggregateType: 'nutrition-target-schedule',
+        );
+        final version = (merged!['versions']! as List).single as Map;
+        expect(version['kilocalories'], 2400);
+        expect(version['activityAdjustment'], isTrue);
+
+        // Server-Form (false) und App-Form (ohne Feld) sind derselbe Stand.
+        expect(
+          matchesForeignState(
+            merged: schedule(),
+            theirs: schedule(adjustment: false),
+            aggregateType: 'nutrition-target-schedule',
+          ),
+          isTrue,
+        );
+      },
+    );
+
     test('die Herleitung ist ein Wert', () {
       Map<String, Object?> schedule(
         Map<String, Object?> derivation, {

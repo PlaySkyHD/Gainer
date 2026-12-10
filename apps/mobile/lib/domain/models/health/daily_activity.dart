@@ -27,8 +27,8 @@ abstract final class DailyActivityLimits {
 }
 
 /// Schritte und aktive Energie eines lokalen Tages aus Apple Health. Null heißt
-/// „keine Daten“, nie 0. Aktive Energie wird nur gespeichert und
-/// synchronisiert; kein Rechner und kein Ziel nutzt sie.
+/// „keine Daten“, nie 0. Aktive Energie nutzt nur der Aktivitätsausgleich
+/// (`activity-adjustment-v1`, wenn eingeschaltet); kein Rechner nutzt sie.
 class DailyActivityDay {
   DailyActivityDay({
     required this.localDate,

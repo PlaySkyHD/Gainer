@@ -57,12 +57,18 @@ class RecalculationState {
     this.suggestion,
     this.person = const RecalculationPerson(),
     this.observed,
+    this.phaseStart,
   });
 
   final LocalDay today;
 
   /// Die heute gültige Zielphase.
   final NutritionTargetVersion? target;
+
+  /// Erste Version der berechneten Zielphase von [target]
+  /// ([RecalculationHints.phaseStart]): Ab ihrem Beginn zählt das Alter, und
+  /// das Ausblenden gilt für sie. Ohne gilt [target] selbst.
+  final NutritionTargetVersion? phaseStart;
 
   /// Das aktive Körperziel; ohne gibt es keinen Hinweis.
   final EnergyBodyGoalSnapshot? activeGoal;
@@ -113,6 +119,7 @@ class RecalculationHint {
   const RecalculationHint({
     required this.reason,
     required this.targetVersionId,
+    required this.phaseVersionId,
     required this.previousKcal,
     required this.ageDays,
     required this.goalKey,
@@ -124,6 +131,10 @@ class RecalculationHint {
 
   final RecalculationReason reason;
   final String targetVersionId;
+
+  /// Erste Version der Zielphase; das Ausblenden gilt für sie, damit
+  /// Umschalten des Aktivitätsausgleichs den Hinweis nicht zurückholt.
+  final String phaseVersionId;
 
   /// Hauptziel der Zielphase; Bezug der Begrenzung im Rechner.
   final double previousKcal;
@@ -153,6 +164,8 @@ class RecalculationHint {
 
 /// Ein ausgeblendeter Hinweis: gilt für ein Konto und eine Zielphase bis
 /// vor [until] (`yyyy-MM-dd`), solange das Körperziel gleich bleibt.
+/// [targetVersionId] ist die erste Version der Zielphase
+/// ([RecalculationHint.phaseVersionId]).
 class RecalculationSnooze {
   const RecalculationSnooze({
     required this.accountId,
@@ -212,6 +225,57 @@ abstract final class RecalculationHints {
   static const minExpenditureChangeKcal = 75;
   static const minExpenditureChangePercent = 3;
 
+  /// Erste Version der berechneten Zielphase, die an [today] gilt; null ohne
+  /// berechnetes Ziel. Ihr Beginn ist der erste Tag der Zielphase, ab dem das
+  /// Alter zählt. Eine berechnete Version, die gegenüber der berechneten
+  /// Version am Vortag mit derselben Herleitung nur den Aktivitätsausgleich
+  /// umschaltet, setzt deren Zielphase fort: Umschalten beginnt das Alter
+  /// nicht neu. Eine Neuberechnung behält den Schalter und beginnt eine neue
+  /// Zielphase. Der Server rechnet gleich
+  /// (`contracts/fixtures/calculated-since.json`).
+  static NutritionTargetVersion? phaseStart(
+    NutritionTargetSchedule schedule,
+    LocalDay today,
+  ) {
+    final target = schedule.targetOn(today.toIso());
+    if (target == null || !target.isCalculated) return null;
+    var start = target;
+    for (var step = 0; step < schedule.versions.length; step++) {
+      final from = _tryParseDay(start.effectiveFrom);
+      final previous = from == null
+          ? null
+          : schedule.targetOn(from.addDays(-1).toIso());
+      if (previous == null || !_continuesPhase(previous, start)) break;
+      start = previous;
+    }
+    return start;
+  }
+
+  static bool _continuesPhase(
+    NutritionTargetVersion previous,
+    NutritionTargetVersion next,
+  ) =>
+      previous.isCalculated &&
+      previous.activityAdjustment != next.activityAdjustment &&
+      previous.derivation != null &&
+      _sameDerivationValue(previous.derivation, next.derivation);
+
+  /// JSON-Gleichheit ohne Schlüsselreihenfolge; Zahlen nach Wert (80 == 80.0).
+  static bool _sameDerivationValue(Object? a, Object? b) => switch ((a, b)) {
+    (final Map<Object?, Object?> x, final Map<Object?, Object?> y) =>
+      x.length == y.length &&
+          x.entries.every(
+            (entry) =>
+                y.containsKey(entry.key) &&
+                _sameDerivationValue(entry.value, y[entry.key]),
+          ),
+    (final List<Object?> x, final List<Object?> y) =>
+      x.length == y.length &&
+          Iterable<int>.generate(x.length)
+              .every((i) => _sameDerivationValue(x[i], y[i])),
+    _ => a == b,
+  };
+
   /// Der Hinweis ohne Aufschieben, wie der Server ihn prüft. Null bei einem
   /// manuellen Ziel, ohne aktives Körperziel oder ohne lesbare Herleitung.
   static RecalculationHint? evaluate(RecalculationState state) {
@@ -219,7 +283,8 @@ abstract final class RecalculationHints {
     final goal = state.activeGoal;
     if (target == null || !target.isCalculated || goal == null) return null;
     final record = EnergyDerivationRecord.tryParse(target.derivation);
-    final start = _tryParseDay(target.effectiveFrom);
+    final phase = state.phaseStart ?? target;
+    final start = _tryParseDay(phase.effectiveFrom);
     if (record == null || start == null) return null;
     final context = _Context(
       state: state,
@@ -263,7 +328,7 @@ abstract final class RecalculationHints {
     if (snooze == null) return false;
     final until = _tryParseDay(snooze.until);
     return snooze.accountId == accountId &&
-        snooze.targetVersionId == hint.targetVersionId &&
+        snooze.targetVersionId == hint.phaseVersionId &&
         snooze.goalKey == hint.goalKey &&
         until != null &&
         today.isBefore(until);
@@ -276,7 +341,7 @@ abstract final class RecalculationHints {
     required LocalDay today,
   }) => RecalculationSnooze(
     accountId: accountId,
-    targetVersionId: hint.targetVersionId,
+    targetVersionId: hint.phaseVersionId,
     until: today.addDays(snoozeDays).toIso(),
     goalKey: hint.goalKey,
   );
@@ -582,6 +647,7 @@ class _Context {
   }) => RecalculationHint(
     reason: reason,
     targetVersionId: target.targetVersionId,
+    phaseVersionId: (state.phaseStart ?? target).targetVersionId,
     previousKcal: target.kilocalories,
     ageDays: ageDays,
     goalKey: goalKey,
