@@ -986,6 +986,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                     "CK_cardio_sessions_elevation",
                     $"(\"ElevationGainM\" IS NULL OR \"ElevationGainM\" BETWEEN 0 AND {CardioSessionTrackValidation.MaximumElevationM}) AND " +
                     $"(\"ElevationLossM\" IS NULL OR \"ElevationLossM\" BETWEEN 0 AND {CardioSessionTrackValidation.MaximumElevationM})");
+                table.HasCheckConstraint(
+                    "CK_cardio_sessions_average_heart_rate",
+                    "\"AverageHeartRateBpm\" IS NULL OR \"AverageHeartRateBpm\" BETWEEN 25 AND 250");
                 AddEnergyChecks(table, "cardio_sessions");
             });
             session.HasKey(item => item.Id);

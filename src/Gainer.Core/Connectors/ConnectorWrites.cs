@@ -154,6 +154,13 @@ public interface IConnectorWriteSession
     Task DeleteWorkoutAsync(Guid workoutId, long baseVersion, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Creates a cardio session logged afterwards. Throws <see cref="CardioSessionOverlapException"/> when one of the
+    /// user's sessions shares at least half of the shorter duration (<see cref="CardioSessionOverlap"/>), checked in the
+    /// same write, so a parallel import or log cannot slip in between.
+    /// </summary>
+    Task<CardioSessionSnapshot> CreateCardioSessionAsync(CardioSessionValues session, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Changes a stored cardio session; <paramref name="baseVersion"/> must be positive, so nothing is created. The
     /// values replace the stored ones, so the caller passes the unchanged fields from the stored session.
     /// </summary>

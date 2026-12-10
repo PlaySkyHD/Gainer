@@ -38,7 +38,7 @@ public sealed class GainerCardioWriteTools(
 
     [McpServerTool(Name = "update_cardio_session", Title = "Cardio-Einheit korrigieren", ReadOnly = false,
         Destructive = true, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Corrects a cardio session recorded in Gainer or imported from Apple Health (sessionId from " +
+    [Description("Corrects a cardio session recorded in Gainer, imported from Apple Health or logged afterwards (sessionId from " +
         "list_cardio_sessions), like the app's detail screen: distance in km (0 to 1000), average power in watts (0 to " +
         "3000; only IndoorCycling, Rowing and SkiErgometer have power), energy in kcal (0 to 20000) and the note (at " +
         "most 2000 characters). Omitted values stay; clear lists the values to empty (distanceKm, averagePowerWatts, " +
@@ -46,8 +46,9 @@ public sealed class GainerCardioWriteTools(
         "manual), except a value equal to the stored one, which keeps its method; clearing energyKcal restores " +
         "Gainer's estimate, which stays empty without a body weight. After every " +
         "change an estimated energy is calculated anew from the new values, as in the app; energy entered by hand, from " +
-        "the watch or imported stays. Activity, times, heart rate, phases and pauses cannot be changed, nor the distance " +
-        "of a session with a GPS track (hasTrack), which comes from the track. The result is " +
+        "the watch or imported stays. Activity, times, heart rate (also the average of a logged session), phases and " +
+        "pauses cannot be changed, nor the distance of a session with a GPS track (hasTrack), which comes from the " +
+        "track. The result is " +
         "the session as get_cardio_session returns it." + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<CardioSessionResult>> UpdateCardioSession(
         RequestContext<CallToolRequestParams> request,
@@ -188,7 +189,7 @@ public sealed class GainerCardioWriteTools(
     }
 
     /// <summary>The server's errors with the argument names of the tool (distanceKm instead of DistanceKm).</summary>
-    private static McpException Invalid(IReadOnlyDictionary<string, string> errors) =>
+    internal static McpException Invalid(IReadOnlyDictionary<string, string> errors) =>
         McpWrites.Invalid(errors.ToDictionary(
             error => JsonNamingPolicy.CamelCase.ConvertName(error.Key), error => error.Value, StringComparer.Ordinal));
 
@@ -281,7 +282,8 @@ public sealed class GainerCardioWriteTools(
         session.SourceName,
         session.Pauses,
         edit.EnergyValue.Method,
-        edit.EnergyValue.Algorithm);
+        edit.EnergyValue.Algorithm,
+        session.AverageHeartRateBpm);
 
     /// <summary>The server's rules before the question, so no token is issued for values the write would refuse.</summary>
     private static void Validate(CardioSessionValues values)

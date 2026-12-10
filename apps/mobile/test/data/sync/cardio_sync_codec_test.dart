@@ -70,6 +70,64 @@ void main() {
     expect(manual.energyAlgorithm, isNull);
   });
 
+  test('a logged session keeps its source and average heart rate', () {
+    final snapshot =
+        SyncPayloadCodec.normalizeSnapshot('CardioSession', {
+              'sessionId': _id,
+              'version': 1,
+              'activityType': 'Running',
+              'startedAtUtc': '2026-10-18T10:00:00Z',
+              'endedAtUtc': '2026-10-18T10:30:00Z',
+              'sampleIntervalSeconds': 5,
+              'heartRateBpm': <int>[],
+              'rrIntervalsMs': <int>[],
+              'distanceKm': 5,
+              'averageHeartRateBpm': 140,
+              'source': 'manual',
+              'sourceName': 'Claude',
+              'createdAtUtc': '2026-10-18T10:31:00Z',
+              'updatedAtUtc': '2026-10-18T10:31:00Z',
+            })!
+            as Map<String, dynamic>;
+    final session = CardioSession.fromJson(snapshot);
+    expect(session.source, CardioSessionSource.manual);
+    expect(session.isLoggedByAssistant, isTrue);
+    expect(session.isImportedFromHealth, isFalse);
+    expect(session.averageHeartRateBpm, 140);
+
+    // Eine Notiz in der App ändert Herkunft und Ø-Puls nicht.
+    final body = session.copyWith(notes: () => 'locker').toJson();
+    final sent =
+        (SyncPayloadCodec.serverPayload(
+                  _mutation(LocalMutationOperation.update, body),
+                  body,
+                  1,
+                )!
+                as Map<String, Object?>)['session']!
+            as Map<String, Object?>;
+    expect(sent['averageHeartRateBpm'], 140);
+    expect(sent['source'], 'manual');
+    expect(sent['sourceName'], 'Claude');
+    expect(sent['notes'], 'locker');
+
+    // Ohne Ø-Puls fehlt der Schlüssel.
+    final recorded = CardioSession.fromJson({
+      ...snapshot,
+      'averageHeartRateBpm': null,
+      'source': null,
+      'sourceName': null,
+    }).toJson();
+    final plain =
+        (SyncPayloadCodec.serverPayload(
+                  _mutation(LocalMutationOperation.update, recorded),
+                  recorded,
+                  1,
+                )!
+                as Map<String, Object?>)['session']!
+            as Map<String, Object?>;
+    expect(plain.containsKey('averageHeartRateBpm'), isFalse);
+  });
+
   test('maps the CardioSession resource', () {
     expect(
       SyncPayloadCodec.aggregateTypeForResource('CardioSession'),

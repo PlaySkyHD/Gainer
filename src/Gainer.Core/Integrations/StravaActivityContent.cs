@@ -14,6 +14,19 @@ public sealed record StravaUpload(
     byte[] TcxFile,
     string? SportTypeAfterUpload);
 
+/// <summary>
+/// A manual Strava activity without a file (<c>POST /activities</c>) for a session logged without a series (#834).
+/// <see cref="StartDateLocal"/> is the local wall time without offset (<c>yyyy-MM-ddTHH:mm:ss</c>).
+/// </summary>
+public sealed record StravaManualActivity(
+    string Name,
+    string SportType,
+    string StartDateLocal,
+    int ElapsedSeconds,
+    string? Description,
+    decimal? DistanceMeters,
+    bool Trainer);
+
 public sealed record StravaStrengthExercise(string Name, IReadOnlyList<StravaStrengthSet> Sets);
 
 public sealed record StravaStrengthSet(WorkoutSetType SetType, decimal? WeightKg, int? Repetitions);
@@ -25,6 +38,11 @@ public static class StravaActivityContent
 
     /// <summary>Strava <c>sport_type</c> of a strength workout, set after the upload.</summary>
     public const string StrengthSportType = "WeightTraining";
+
+    /// <summary>
+    /// Strava <c>sport_type</c> of indoor cycling without a file; an upload leaves it to what Strava derives.
+    /// </summary>
+    public const string RideSportType = "Ride";
     private const string TcxNamespace = "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2";
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
@@ -118,6 +136,30 @@ public static class StravaActivityContent
         index >= 0 && index < session.HeartRateBpm.Length && session.HeartRateBpm[index] > 0
             ? session.HeartRateBpm[index]
             : null;
+
+    /// <summary>
+    /// The manual activity of a session logged afterwards: name and type as for an upload (indoor cycling becomes a
+    /// trainer ride), the start as local time in <paramref name="timeZone"/>, the wall-clock duration, the distance and
+    /// a description with the note and the average heart rate.
+    /// </summary>
+    public static StravaManualActivity ForManualCardio(CardioSession session, TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(timeZone);
+        DateTime start = DateTime.SpecifyKind(session.StartedAtUtc, DateTimeKind.Utc);
+        DateTime end = DateTime.SpecifyKind(session.EndedAtUtc, DateTimeKind.Utc);
+        var description = new List<string>();
+        if (!string.IsNullOrWhiteSpace(session.Notes)) description.Add(session.Notes.Trim());
+        if (session.AverageHeartRateBpm is { } average) description.Add($"Ø {average} bpm");
+        return new StravaManualActivity(
+            string.IsNullOrWhiteSpace(session.TemplateName) ? ActivityName(session.ActivityType) : session.TemplateName.Trim(),
+            CardioSportType(session.ActivityType) ?? RideSportType,
+            TimeZoneInfo.ConvertTimeFromUtc(start, timeZone).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
+            (int)Math.Max(1, Math.Round((end - start).TotalSeconds)),
+            Description(description),
+            session.DistanceKm is { } km ? km * 1_000 : null,
+            Trainer: CardioActivityTypes.IsIndoor(session.ActivityType));
+    }
 
     public static StravaUpload ForStrength(Workout workout, IReadOnlyList<StravaStrengthExercise> exercises)
     {

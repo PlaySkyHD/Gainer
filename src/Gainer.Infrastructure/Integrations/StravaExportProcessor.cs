@@ -1,3 +1,4 @@
+using Gainer.Core.Insights;
 using Gainer.Core.Integrations;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
@@ -102,9 +103,10 @@ public sealed class StravaExportProcessor(
         if (connection.CardioExportSinceUtc is { } cardioSince)
         {
             // Imported sessions reach Strava from the recording watch or app; uploading them again would duplicate them.
+            // Sessions logged afterwards are sent only on request: the activity may already be on Strava.
             Guid[] ids = await context.CardioSessions
                 .Where(item => item.EndedAtUtc >= cardioSince && item.UpdatedAtUtc <= settledBefore)
-                .Where(item => item.Source != CardioSessionSources.HealthKit)
+                .Where(item => item.Source != CardioSessionSources.HealthKit && item.Source != CardioSessionSources.Manual)
                 .Where(item => !context.StravaExports.Any(export =>
                     export.Kind == StravaExportKind.Cardio && export.ResourceId == item.Id && export.AthleteId == athleteId))
                 .OrderBy(item => item.EndedAtUtc)
@@ -168,11 +170,23 @@ public sealed class StravaExportProcessor(
             }
             if (export.UploadId is not { } uploadId)
             {
+                // A logged session whose creation got no confirmation may be on Strava already; only the user retries.
+                if (await ManualCardioAsync(export, cancellationToken) is not null)
+                {
+                    Fail(export, StravaExportNames.UnconfirmedCode);
+                    return;
+                }
                 export.Status = StravaExportStatus.Pending;
                 return;
             }
             StravaUploadState state = await strava.GetUploadAsync(accessToken, uploadId, cancellationToken);
             await ApplyAsync(export, state, accessToken, cancellationToken);
+            return;
+        }
+
+        if (await ManualCardioAsync(export, cancellationToken) is { } manual)
+        {
+            await CreateAsync(export, manual, accessToken, cancellationToken);
             return;
         }
 
@@ -193,6 +207,40 @@ public sealed class StravaExportProcessor(
         StravaUploadState uploaded = await strava.UploadAsync(accessToken, upload, cancellationToken);
         export.Attempts = 0;
         await ApplyAsync(export, uploaded, accessToken, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates the activity of a logged session. Without a series there is no file; Strava creates it at once, but
+    /// unlike an upload it has no duplicate check. The attempt is stored as Processing first, so neither a lost answer
+    /// nor a crash before saving the ID creates a second activity: such an entry fails with
+    /// <see cref="StravaExportNames.UnconfirmedCode"/> and waits for the user. Only a refusal (4xx, including 401 and
+    /// 429) means nothing was created and is handled as usual; a server error (5xx, 408) may come after Strava stored
+    /// the activity, and an unreadable success answer means it did, so both end unconfirmed like a lost answer.
+    /// </summary>
+    private async Task CreateAsync(
+        StravaExport export, StravaManualActivity activity, string accessToken, CancellationToken cancellationToken)
+    {
+        export.Status = StravaExportStatus.Processing;
+        export.UpdatedAtUtc = Now();
+        await context.SaveChangesAsync(cancellationToken);
+        long activityId;
+        try
+        {
+            activityId = await strava.CreateActivityAsync(accessToken, activity, cancellationToken);
+        }
+        catch (StravaApiException exception) when (exception.StatusCode is not null && exception.Failure != StravaFailure.Transient)
+        {
+            export.Status = StravaExportStatus.Pending;
+            throw;
+        }
+        catch (StravaApiException exception)
+        {
+            logger.LogWarning(exception, "Strava did not confirm the activity of export {ExportId} (status {Status}).",
+                export.Id, exception.StatusCode);
+            Fail(export, StravaExportNames.UnconfirmedCode);
+            return;
+        }
+        Complete(export, activityId);
     }
 
     private async Task ApplyAsync(StravaExport export, StravaUploadState state, string accessToken, CancellationToken cancellationToken)
@@ -262,6 +310,16 @@ public sealed class StravaExportProcessor(
             .Select(item => item.ActivityType)
             .SingleOrDefaultAsync(cancellationToken);
         return activityType is null ? null : StravaActivityContent.CardioSportType(activityType);
+    }
+
+    /// <summary>The manual activity of a cardio session logged afterwards (#834); null for every other entry.</summary>
+    private async Task<StravaManualActivity?> ManualCardioAsync(StravaExport export, CancellationToken cancellationToken)
+    {
+        if (export.Kind != StravaExportKind.Cardio) return null;
+        CardioSession? session = await context.CardioSessions.AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.Id == export.ResourceId && item.Source == CardioSessionSources.Manual, cancellationToken);
+        return session is null ? null : StravaActivityContent.ForManualCardio(session, LocalDays.Default);
     }
 
     private async Task<StravaContent> BuildAsync(StravaExport export, CancellationToken cancellationToken) =>

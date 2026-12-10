@@ -22,7 +22,7 @@ public sealed class OutdoorCardioSyncTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public async Task GpsFieldsSyncOnlyToTheirOwnerUnderProtocolSeventeen()
+    public async Task GpsFieldsSyncOnlyToTheirOwnerUnderProtocolEighteen()
     {
         (string connectionString, Guid owner, Guid other) = await CreateDatabaseAsync();
         Guid writer = Guid.NewGuid();
@@ -62,13 +62,13 @@ public sealed class OutdoorCardioSyncTests
             Assert.IsTrue(listed.TrackRecorded);
             Assert.AreEqual(31, listed.ElevationGainM);
 
-            // A protocol-16 app does not know the fields and must update before it pulls.
-            SyncChangeFeedPage old = await new SyncChangeFeed(reader).GetAsync(0, 200, SyncProtocol.ActivityAdjustmentVersion, TestContext.CancellationToken);
+            // A protocol-17 app does not know the fields and must update before it pulls.
+            SyncChangeFeedPage old = await new SyncChangeFeed(reader).GetAsync(0, 200, SyncProtocol.OutdoorCardioVersion - 1, TestContext.CancellationToken);
             Assert.IsTrue(old.UpgradeRequired);
             Assert.IsEmpty(old.Batches);
         }
         await Assert.ThrowsAsync<SyncUpgradeRequiredException>(() => ProcessAsync(connectionString, owner,
-            Save(writer, 2, SyncProtocol.ActivityAdjustmentVersion, 1, Run(sessionId) with { Notes = "alt" })));
+            Save(writer, 2, SyncProtocol.OutdoorCardioVersion - 1, 1, Run(sessionId) with { Notes = "alt" })));
 
         await using AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, other);
         Assert.IsNull(await new CardioSessionQueries(foreign).GetAsync(sessionId, TestContext.CancellationToken));

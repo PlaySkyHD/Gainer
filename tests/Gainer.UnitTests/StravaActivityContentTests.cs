@@ -211,6 +211,41 @@ public sealed class StravaActivityContentTests
         Assert.IsNull(StravaActivityContent.SetSummary([]));
     }
 
+    [TestMethod]
+    public void LoggedRunBecomesManualActivityInLocalTime()
+    {
+        CardioSession session = Cardio();
+        session.ActivityType = CardioActivityTypes.Running;
+        session.TemplateName = null;
+        session.StartedAtUtc = Start;
+        session.EndedAtUtc = Start.AddMinutes(30);
+        session.HeartRateBpm = [];
+        session.AveragePowerWatts = null;
+        session.DistanceKm = 5m;
+        session.AverageHeartRateBpm = 140;
+        TimeZoneInfo berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+
+        StravaManualActivity activity = StravaActivityContent.ForManualCardio(session, berlin);
+
+        // 21 October 2026 is still summer time: 17:00 UTC is 19:00 in Berlin.
+        Assert.AreEqual(
+            new StravaManualActivity("Laufen", "Run", "2026-10-21T19:00:00", 1800, "Locker\nØ 140 bpm", 5000m, Trainer: false),
+            activity);
+    }
+
+    [TestMethod]
+    public void LoggedIndoorRideIsATrainerRideWithoutDescription()
+    {
+        CardioSession session = Cardio();
+        session.Notes = null;
+        session.DistanceKm = null;
+        session.EndedAtUtc = Start.AddMilliseconds(200);
+
+        StravaManualActivity activity = StravaActivityContent.ForManualCardio(session, TimeZoneInfo.Utc);
+
+        Assert.AreEqual(new StravaManualActivity("4×4", "Ride", "2026-10-21T17:00:00", 1, null, null, Trainer: true), activity);
+    }
+
     private static CardioSession Cardio() => new()
     {
         Id = Guid.NewGuid(),

@@ -539,6 +539,38 @@ void main() {
       },
     );
 
+    test(
+      'überspringt ein Workout, das ein Assistent nachgetragen hat',
+      () async {
+        final logged = cardio.newSessionId();
+        await cardio.saveFinished(
+          CardioSession(
+            sessionId: logged,
+            activityType: CardioActivityType.running,
+            startedAtUtc: DateTime.utc(2026, 11, 28, 7),
+            endedAtUtc: DateTime.utc(2026, 11, 28, 7, 30),
+            heartRateBpm: const [],
+            rrIntervalsMs: const [],
+            averageHeartRateBpm: 140,
+            source: CardioSessionSource.manual,
+            sourceName: 'Claude',
+            createdAtUtc: now,
+            updatedAtUtc: now,
+          ),
+        );
+        // Die Uhr liefert dieselbe Einheit eine Minute später.
+        health.workouts.add(
+          workout(1, start: DateTime.utc(2026, 11, 28, 7, 1)),
+        );
+
+        final result = await importer.run();
+
+        expect(result.skippedOverlap, 1);
+        expect(result.imported, 0);
+        expect(await cardio.hasSession(_hkUuid(1).toLowerCase()), isFalse);
+      },
+    );
+
     test('eine laufende Aufzeichnung geht vor', () async {
       await cardio.writeDraft(
         CardioDraft(

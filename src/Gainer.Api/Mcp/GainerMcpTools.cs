@@ -147,7 +147,8 @@ public sealed class GainerMcpTools(
         "entries counted twice. cardioBlocks are the cardio parts copied from the plan (placement before or after the " +
         "strength part, kind warmup, cooldown or standalone, activity, target minutes, intensity note) with done and " +
         "doneBy: cardioSession when a cardio session of the same activity started on the workout's local day " +
-        "(Europe/Berlin; recorded in Gainer or imported from Apple Health), else manual when the user ticked it off. " +
+        "(Europe/Berlin; recorded in Gainer, imported from Apple Health or logged with log_cardio_session), else " +
+        "manual when the user ticked the block off by hand (not a session with source manual). " +
         "These entries and blocks are no sets and never count in sets, volume or records. " +
         WorkoutHeartRateDescription + " " + WorkoutEnergyDescription)]
     public async Task<WorkoutResult> GetWorkout(

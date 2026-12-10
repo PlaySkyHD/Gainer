@@ -933,6 +933,63 @@ public sealed class PostgreSqlMigrationTests
         }
     }
 
+    [TestMethod]
+    public async Task AddManualCardioKeepsStoredSessionsAndAcceptsLoggedOnesWithinTheHeartRateRange()
+    {
+        const string previousMigration = "20261210144644_AddTrainingSuggestionSettings";
+        Guid userId = Guid.NewGuid();
+        Guid imported = Guid.NewGuid();
+        Guid recorded = Guid.NewGuid();
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await ((IInfrastructure<IServiceProvider>)previous).Instance.GetRequiredService<IMigrator>().MigrateAsync(previousMigration, TestContext.CancellationToken);
+        }
+        await using (NpgsqlConnection connection = new(ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await ExecuteAsync(connection, """
+                INSERT INTO "identity".users ("Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed", "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount", "IsActive", "SecurityStamp", "ConcurrencyStamp")
+                VALUES (@user, 'logged@example.test', 'LOGGED@EXAMPLE.TEST', 'logged@example.test', 'LOGGED@EXAMPLE.TEST', FALSE, FALSE, FALSE, FALSE, 0, TRUE, 'stamp', 'stamp');
+                INSERT INTO training.cardio_sessions ("Id", "UserId", "ActivityType", "StartedAtUtc", "EndedAtUtc", "SampleIntervalSeconds", "HeartRateBpm", "RrIntervalsMs", "Source", "SourceName", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES
+                    (@imported, @user, 'Running', '2026-12-01T08:00:00Z', '2026-12-01T08:30:00Z', 5, '{130}', '{}', 'healthKit', 'Apple Watch', '2026-12-01T08:00:00Z', '2026-12-01T08:00:00Z', 2),
+                    (@recorded, @user, 'IndoorCycling', '2026-12-02T08:00:00Z', '2026-12-02T08:30:00Z', 5, '{120}', '{}', NULL, NULL, '2026-12-02T08:00:00Z', '2026-12-02T08:00:00Z', 3);
+                """, ("user", userId), ("imported", imported), ("recorded", recorded));
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            Dictionary<Guid, CardioSession> stored = await context.CardioSessions.AsNoTracking()
+                .ToDictionaryAsync(item => item.Id, TestContext.CancellationToken);
+            Assert.AreEqual((CardioSessionSources.HealthKit, "Apple Watch", 2L), (stored[imported].Source, stored[imported].SourceName, stored[imported].Version));
+            Assert.AreEqual(((string?)null, 3L), (stored[recorded].Source, stored[recorded].Version));
+            Assert.IsTrue(stored.Values.All(item => item.AverageHeartRateBpm is null));
+
+            CardioSession lowest = CardioRow(Guid.NewGuid(), CardioActivityTypes.Running, new DateTime(2026, 12, 3, 8, 0, 0, DateTimeKind.Utc), null);
+            lowest.Source = CardioSessionSources.Manual;
+            lowest.AverageHeartRateBpm = 25;
+            CardioSession highest = CardioRow(Guid.NewGuid(), CardioActivityTypes.Walking, new DateTime(2026, 12, 4, 8, 0, 0, DateTimeKind.Utc), null);
+            highest.Source = CardioSessionSources.Manual;
+            highest.AverageHeartRateBpm = 250;
+            context.CardioSessions.AddRange(lowest, highest);
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        foreach ((string? source, int? average) in new (string?, int?)[] { (CardioSessionSources.Manual, 24), (CardioSessionSources.Manual, 251), ("strava", null) })
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId);
+            CardioSession invalid = CardioRow(Guid.NewGuid(), CardioActivityTypes.Running, new DateTime(2026, 12, 5, 8, 0, 0, DateTimeKind.Utc), null);
+            invalid.Source = source;
+            invalid.AverageHeartRateBpm = average;
+            context.CardioSessions.Add(invalid);
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken), $"{source} {average}");
+        }
+    }
+
     private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, params (string Name, Guid Value)[] parameters)
     {
         await using var command = new NpgsqlCommand(sql, connection);

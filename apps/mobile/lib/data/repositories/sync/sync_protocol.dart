@@ -21,10 +21,12 @@
 /// Trainings und Cardio-Einheiten verlangen sie. Version 16 kennt den
 /// Aktivitätsausgleich einer Zielversion (`activityAdjustment`); der
 /// Assistent schaltet ihn nur ein, wenn kein aktives Gerät älter ist.
-/// Version 17 kennt die Strecke einer Cardio-Einheit (`trackRecorded`,
-/// `elevationGainM`, `elevationLossM`, `splits`, `bestEfforts`, #823);
-/// Cardio-Einheiten verlangen sie. Ältere Versionen beantwortet
+/// Version 17 kennt nachgetragene Cardio-Einheiten (Herkunft `manual`,
+/// `averageHeartRateBpm`); Cardio-Einheiten verlangen sie. Version 18 kennt
+/// die Strecke einer Cardio-Einheit (`trackRecorded`, `elevationGainM`,
+/// `elevationLossM`, `splits`, `bestEfforts`, #823); Cardio-Einheiten
+/// verlangen sie. Ältere Versionen beantwortet
 /// der Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 17;
+const nativeSyncProtocolVersion = 18;

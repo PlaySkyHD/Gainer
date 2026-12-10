@@ -49,6 +49,7 @@ public static class CardioSessionValidation
 
         IReadOnlyList<int> heartRate = session.HeartRateBpm ?? [];
         ValidateHeartRate(session, heartRate, intervalValid, duration, errors);
+        ValidateAverageHeartRate(session.AverageHeartRateBpm, errors);
         IReadOnlyList<int> rr = session.RrIntervalsMs ?? [];
         ValidateRrIntervals(rr, errors);
 
@@ -120,6 +121,7 @@ public static class CardioSessionValidation
             session.Pauses?.ToArray(),
             energy.Method,
             energy.Algorithm,
+            session.AverageHeartRateBpm,
             session.TrackRecorded,
             session.ElevationGainM,
             session.ElevationLossM,
@@ -197,6 +199,15 @@ public static class CardioSessionValidation
                  heartRate.Count > Math.Ceiling(duration.TotalSeconds / session.SampleIntervalSeconds) + 1)
         {
             errors[nameof(CardioSessionValues.HeartRateBpm)] = "There are more heart rate values than the duration allows.";
+        }
+    }
+
+    private static void ValidateAverageHeartRate(int? averageHeartRateBpm, Dictionary<string, string> errors)
+    {
+        if (averageHeartRateBpm is < MinimumHeartRateBpm or > MaximumHeartRateBpm)
+        {
+            errors[nameof(CardioSessionValues.AverageHeartRateBpm)] =
+                $"The average heart rate must be between {MinimumHeartRateBpm} and {MaximumHeartRateBpm}.";
         }
     }
 

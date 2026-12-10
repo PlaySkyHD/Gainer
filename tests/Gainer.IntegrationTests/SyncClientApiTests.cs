@@ -255,9 +255,10 @@ public sealed class SyncClientApiTests
             Assert.AreEqual(HttpStatusCode.Conflict, old.StatusCode);
             Assert.AreEqual("upgrade_required", await ProblemCodeAsync(old));
         }
-        // Cardio sessions carry outdoor GPS fields since protocol 17 (#823); a protocol-16 app updates first.
+        // Cardio sessions carry the source manual since protocol 17 (#834) and outdoor GPS fields since protocol 18 (#823);
+        // a protocol-17 app updates first.
         using (HttpResponseMessage beforeOutdoor = await client.GetAsync(
-            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.ActivityAdjustmentVersion}", TestContext.CancellationToken))
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.OutdoorCardioVersion - 1}", TestContext.CancellationToken))
         {
             Assert.AreEqual(HttpStatusCode.Conflict, beforeOutdoor.StatusCode);
             Assert.AreEqual("upgrade_required", await ProblemCodeAsync(beforeOutdoor));

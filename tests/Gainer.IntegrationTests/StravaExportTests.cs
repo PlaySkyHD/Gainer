@@ -342,6 +342,149 @@ public sealed class StravaExportTests
     }
 
     [TestMethod]
+    public async Task SessionsLoggedAfterwardsAreSentOnlyOnRequestAsManualActivities()
+    {
+        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
+        await ConnectAsync(db, user);
+        Guid recorded = await AddCardioAsync(db, user, Connected.AddDays(1));
+        Guid run = await AddCardioAsync(db, user, Connected.AddDays(2), CardioActivityTypes.Running, CardioSessionSources.Manual,
+            session =>
+            {
+                session.HeartRateBpm = [];
+                session.SourceName = "Claude";
+                session.DistanceKm = 5m;
+                session.AverageHeartRateBpm = 140;
+                session.Notes = "Locker";
+            });
+        Guid bike = await AddCardioAsync(db, user, Connected.AddDays(3), CardioActivityTypes.IndoorCycling,
+            CardioSessionSources.Manual, session => session.HeartRateBpm = []);
+        strava.Upload = _ => new StravaUploadState(1, 55, null, null);
+
+        // The worker sends only the session recorded in Gainer: a logged one may already be on Strava.
+        await RunAsync(db, user);
+        Assert.AreEqual($"gainer-cardio-{recorded:N}", strava.Uploads.Single().ExternalId);
+        Assert.IsEmpty(strava.Created);
+        Assert.AreEqual(recorded, (await SingleExportAsync(db, user)).ResourceId);
+
+        // Sent on request, it becomes a manual activity without a file; a refusal such as the rate limit created
+        // nothing, so the entry waits for the pause like an upload.
+        await RequestCardioExportAsync(db, user, run);
+        strava.CreateActivity = _ => throw new StravaApiException(StravaFailure.RateLimited, "429", 429);
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        StravaExport waiting = await ExportOfAsync(db, user, run);
+        Assert.AreEqual((StravaExportStatus.Pending, 0), (waiting.Status, waiting.Attempts));
+
+        strava.CreateActivity = _ => 7001;
+        time.Advance(TimeSpan.FromMinutes(16));
+        await RunAsync(db, user);
+        DateTime start = Connected.AddDays(2).AddMinutes(-30);
+        string local = TimeZoneInfo.ConvertTimeFromUtc(start, Gainer.Core.Insights.LocalDays.Default)
+            .ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.AreEqual(
+            new StravaManualActivity("Laufen", "Run", local, 1800, "Locker\nØ 140 bpm", 5000m, Trainer: false),
+            strava.Created[^1]);
+        StravaExport sent = await ExportOfAsync(db, user, run);
+        Assert.AreEqual((StravaExportStatus.Completed, 7001L), (sent.Status, sent.ActivityId));
+        Assert.HasCount(1, strava.Uploads, "No file is uploaded for a logged session.");
+        Assert.IsEmpty(strava.SportTypes, "The type is part of the new activity.");
+
+        // Indoor cycling becomes a trainer ride; a completed entry is never sent again.
+        await RequestCardioExportAsync(db, user, bike);
+        strava.CreateActivity = _ => 7002;
+        time.Advance(TimeSpan.FromMinutes(10));
+        await RunAsync(db, user);
+        StravaManualActivity ride = strava.Created[^1];
+        Assert.AreEqual(("Rad-Ergometer", "Ride", true, null, null), (ride.Name, ride.SportType, ride.Trainer, ride.Description, ride.DistanceMeters));
+        time.Advance(TimeSpan.FromMinutes(10));
+        await RunAsync(db, user);
+        Assert.HasCount(3, strava.Created);
+        Assert.AreEqual(7002, (await ExportOfAsync(db, user, bike)).ActivityId);
+    }
+
+    [TestMethod]
+    public async Task LoggedSessionWithoutConfirmationFromStravaIsNeverCreatedTwice()
+    {
+        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
+        await ConnectAsync(db, user);
+        Guid run = await AddCardioAsync(db, user, Connected.AddDays(1), CardioActivityTypes.Running,
+            CardioSessionSources.Manual, session => session.HeartRateBpm = []);
+        Guid walk = await AddCardioAsync(db, user, Connected.AddDays(2), CardioActivityTypes.Walking,
+            CardioSessionSources.Manual, session => session.HeartRateBpm = []);
+        Guid row = await AddCardioAsync(db, user, Connected.AddDays(3), CardioActivityTypes.Rowing,
+            CardioSessionSources.Manual, session => session.HeartRateBpm = []);
+        Guid ride = await AddCardioAsync(db, user, Connected.AddDays(4), CardioActivityTypes.IndoorCycling,
+            CardioSessionSources.Manual, session => session.HeartRateBpm = []);
+
+        // Strava may have created the activity before the answer got lost: the worker does not try again.
+        await RequestCardioExportAsync(db, user, run);
+        strava.CreateActivity = _ => throw new StravaApiException(StravaFailure.Transient, "Strava timed out.");
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        StravaExport unconfirmed = await ExportOfAsync(db, user, run);
+        Assert.AreEqual((StravaExportStatus.Failed, StravaExportNames.UnconfirmedCode), (unconfirmed.Status, unconfirmed.LastErrorCode));
+        strava.CreateActivity = _ => 7101;
+        time.Advance(TimeSpan.FromHours(3));
+        await RunAsync(db, user);
+        Assert.HasCount(1, strava.Created);
+
+        // A crash after the attempt was stored, before the ID was saved, ends the same way.
+        await RequestCardioExportAsync(db, user, walk);
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user))
+        {
+            StravaExport pending = await context.StravaExports.SingleAsync(item => item.ResourceId == walk, TestContext.CancellationToken);
+            pending.Status = StravaExportStatus.Processing;
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        Assert.AreEqual(StravaExportNames.UnconfirmedCode, (await ExportOfAsync(db, user, walk)).LastErrorCode);
+        Assert.HasCount(1, strava.Created);
+
+        // A gateway or server error may come after Strava stored it, and an unreadable success answer means it did.
+        await RequestCardioExportAsync(db, user, row);
+        strava.CreateActivity = _ => throw new StravaApiException(StravaFailure.Transient, "502", 502);
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        await RequestCardioExportAsync(db, user, ride);
+        strava.CreateActivity = _ => throw new StravaApiException(StravaFailure.Rejected, "Strava returned an unreadable activity.");
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        strava.CreateActivity = _ => 7102;
+        time.Advance(TimeSpan.FromHours(3));
+        await RunAsync(db, user);
+        foreach (Guid unanswered in new[] { row, ride })
+        {
+            StravaExport export = await ExportOfAsync(db, user, unanswered);
+            Assert.AreEqual((StravaExportStatus.Failed, StravaExportNames.UnconfirmedCode), (export.Status, export.LastErrorCode));
+        }
+        Assert.HasCount(3, strava.Created, "One attempt each, none repeated.");
+
+        // Once the user found it missing on Strava, sending it again creates it.
+        await RequestCardioExportAsync(db, user, run);
+        time.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(db, user);
+        StravaExport sent = await ExportOfAsync(db, user, run);
+        Assert.AreEqual((StravaExportStatus.Completed, 7102L, (string?)null), (sent.Status, sent.ActivityId, sent.LastErrorCode));
+        Assert.HasCount(4, strava.Created);
+    }
+
+    private async Task RequestCardioExportAsync(string db, Guid user, Guid sessionId)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user);
+        StravaExportState state = await Service(context, user).RequestExportAsync(
+            StravaExportKind.Cardio, sessionId, TestContext.CancellationToken);
+        Assert.AreEqual(StravaExportStatus.Pending, state.Status);
+    }
+
+    private async Task<StravaExport> ExportOfAsync(string db, Guid user, Guid resourceId)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user);
+        return await context.StravaExports.AsNoTracking()
+            .SingleAsync(item => item.ResourceId == resourceId, TestContext.CancellationToken);
+    }
+
+    [TestMethod]
     public async Task CallbackStoresTheConnectionOfTheStateOwnerOnlyOnce()
     {
         (string db, Guid first, Guid second) = await CreateDatabaseAsync();
@@ -661,6 +804,7 @@ public sealed class StravaExportTests
         DateTime endedAtUtc,
         string activityType = CardioActivityTypes.IndoorCycling,
         string? source = null,
+        Action<CardioSession>? adjust = null,
         bool trackRecorded = false)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user);
@@ -680,6 +824,7 @@ public sealed class StravaExportTests
             UpdatedAtUtc = endedAtUtc,
             Version = 1,
         };
+        adjust?.Invoke(session);
         context.CardioSessions.Add(session);
         await context.SaveChangesAsync();
         return session.Id;
@@ -835,6 +980,18 @@ public sealed class StravaExportTests
             Task.FromResult(Poll(uploadId));
 
         public StravaApiException? SportTypeFailure { get; set; }
+
+        public Func<StravaManualActivity, long> CreateActivity { get; set; } =
+            _ => throw new InvalidOperationException("Unexpected manual activity.");
+
+        public List<StravaManualActivity> Created { get; } = [];
+
+        public Task<long> CreateActivityAsync(
+            string accessToken, StravaManualActivity activity, CancellationToken cancellationToken = default)
+        {
+            Created.Add(activity);
+            return Task.FromResult(CreateActivity(activity));
+        }
 
         public Task SetSportTypeAsync(string accessToken, long activityId, string sportType, CancellationToken cancellationToken = default)
         {

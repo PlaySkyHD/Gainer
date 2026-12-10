@@ -110,6 +110,7 @@ public sealed class CardioSessionMutationHandler(
         session.DistanceKm = values.DistanceKm;
         session.AveragePowerWatts = values.AveragePowerWatts;
         session.EnergyKcal = values.EnergyKcal;
+        session.AverageHeartRateBpm = values.AverageHeartRateBpm;
         session.EnergyMethod = values.EnergyMethod;
         session.EnergyAlgorithm = values.EnergyAlgorithm;
         session.Notes = values.Notes;
@@ -122,7 +123,7 @@ public sealed class CardioSessionMutationHandler(
         {
             session.Pauses = values.Pauses.Count > 0 ? values.Pauses.ToArray() : null;
         }
-        // A save without trackRecorded (an outbox entry from before protocol 17) keeps the stored track fields.
+        // A save without trackRecorded (an outbox entry from before protocol 18) keeps the stored track fields.
         if (values.TrackRecorded is { } trackRecorded)
         {
             session.TrackRecorded = trackRecorded;

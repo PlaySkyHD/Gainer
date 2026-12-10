@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -307,6 +308,8 @@ internal static class McpWrites
     /// <summary>Days after today a write may concern (planned meals, targets from next week).</summary>
     public const int MaximumDaysAhead = 7;
 
+    private static readonly string[] TimeFormats = ["H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss"];
+
     /// <summary>The local day of a write; default today, between 30 days ago and 7 days ahead.</summary>
     public static DateOnly Day(TimeProvider timeProvider, DateOnly? date)
     {
@@ -319,6 +322,27 @@ internal static class McpWrites
         }
 
         return day;
+    }
+
+    /// <summary>The start in UTC of a local Berlin time; a time skipped by the clock change is an error.</summary>
+    public static DateTime StartUtc(DateOnly day, string startTime)
+    {
+        if (!TimeOnly.TryParseExact(startTime?.Trim(), TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None,
+                out TimeOnly time))
+        {
+            throw new McpException("startTime must be a local time like 18:30.");
+        }
+
+        DateTime local = day.ToDateTime(time, DateTimeKind.Unspecified);
+        TimeZoneInfo zone = McpDates.TimeZone;
+        if (zone.IsInvalidTime(local))
+        {
+            throw new McpException("This time does not exist on that day because the clocks moved forward.");
+        }
+
+        // When the clocks go back, the earlier of both times is meant.
+        TimeSpan offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
+        return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
     }
 
     /// <summary>Runs a write and turns rejections into tool errors without echoing stored values.</summary>
@@ -389,11 +413,11 @@ internal static class McpWrites
 
     /// <summary>German number with up to two decimals, as the app shows it.</summary>
     public static string Number(decimal value) =>
-        value.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
+        value.ToString("#,##0.##", CultureInfo.GetCultureInfo("de-DE"));
 
     /// <summary>German date as the app shows it, e.g. „30.11.2026“.</summary>
     public static string Date(DateOnly date) =>
-        date.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
 }
 
 /// <summary>What the user answered to a confirmation question sent through MRTR.</summary>

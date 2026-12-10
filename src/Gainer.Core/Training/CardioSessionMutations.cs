@@ -44,8 +44,9 @@ public sealed record CardioBestEffortValues(int DistanceM, int Seconds, int Star
 /// is null for a session recorded in Gainer and <see cref="CardioSessionSources.HealthKit"/> for one imported from Apple
 /// Health; a save without a source keeps the stored source and source name. Likewise a save without
 /// <see cref="Pauses"/> (null) keeps the stored pauses; an empty list means no pauses. <see cref="EnergyMethod"/>
-/// names where <see cref="EnergyKcal"/> comes from (#820). <see cref="TrackRecorded"/> and the track fields after it
-/// (#823) are fixed after the first save; a save without <see cref="TrackRecorded"/> (null) keeps the stored ones.
+/// names where <see cref="EnergyKcal"/> comes from (#820). <see cref="AverageHeartRateBpm"/> is an average given
+/// without a series (#834). <see cref="TrackRecorded"/> and the track fields after it (#823) are fixed after the first
+/// save; a save without <see cref="TrackRecorded"/> (null) keeps the stored ones.
 /// </summary>
 public sealed record CardioSessionValues(
     Guid SessionId,
@@ -70,6 +71,7 @@ public sealed record CardioSessionValues(
     IReadOnlyList<CardioPauseValues>? Pauses = null,
     string? EnergyMethod = null,
     string? EnergyAlgorithm = null,
+    int? AverageHeartRateBpm = null,
     bool? TrackRecorded = null,
     int? ElevationGainM = null,
     int? ElevationLossM = null,
@@ -162,6 +164,7 @@ public sealed record CardioSessionSnapshot(
     IReadOnlyList<CardioPauseValues>? Pauses = null,
     string? EnergyMethod = null,
     string? EnergyAlgorithm = null,
+    int? AverageHeartRateBpm = null,
     bool TrackRecorded = false,
     int? ElevationGainM = null,
     int? ElevationLossM = null,
@@ -186,3 +189,13 @@ public sealed class CardioSessionValidationException(IReadOnlyDictionary<string,
 public sealed class CardioSessionConflictException(string message) : Exception(message);
 
 public sealed class CardioSessionNotFoundException : Exception;
+
+/// <summary>
+/// A new session would overlap an existing one by at least half of the shorter duration (the Apple Health import rule);
+/// <see cref="Existing"/> is the earliest such session.
+/// </summary>
+public sealed class CardioSessionOverlapException(CardioSessionSnapshot existing)
+    : Exception("The cardio session overlaps an existing one.")
+{
+    public CardioSessionSnapshot Existing { get; } = existing;
+}

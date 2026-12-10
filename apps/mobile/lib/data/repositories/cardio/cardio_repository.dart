@@ -226,6 +226,7 @@ class CardioRepository {
       energyKcal: energy.energyKcal,
       energyMethod: energy.method,
       energyAlgorithm: energy.algorithm,
+      averageHeartRateBpm: _heartRateOrNull(session.averageHeartRateBpm),
       notes: _trimmedOrNull(session.notes, 2000),
       recoveryStartBpm: _validRecovery(session)
           ? session.recoveryStartBpm
@@ -285,6 +286,10 @@ class CardioRepository {
           : null,
     );
   }
+
+  /// Ein Puls von 25 bis 250 bpm wie auf dem Server, sonst null.
+  static int? _heartRateOrNull(int? bpm) =>
+      bpm != null && bpm >= 25 && bpm <= 250 ? bpm : null;
 
   /// Ende nach Start und höchstens 24 h danach.
   static DateTime _clampedEnd(DateTime started, DateTime end) {

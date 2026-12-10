@@ -540,6 +540,10 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           ),
         ),
       const SizedBox(height: GainerSpacing.l),
+      if (session.isLoggedByAssistant) ...[
+        _loggedByAssistant(session),
+        const SizedBox(height: GainerSpacing.l),
+      ],
       _health(session),
       if (_stravaAvailable && !session.isImportedFromHealth) ...[
         const SizedBox(height: GainerSpacing.l),
@@ -686,6 +690,14 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     );
   }
 
+  /// Ohne Bestätigung von Strava kann die Aktivität schon dort sein; ein
+  /// zweites Senden legte sie doppelt an.
+  static String _stravaFailure(ApiStravaExport? export) =>
+      export?.errorCode == stravaUnconfirmedCode
+      ? 'Strava hat das Anlegen nicht bestätigt. Prüfe in Strava, ob die '
+            'Aktivität schon da ist, bevor du erneut sendest.'
+      : 'Strava hat die Einheit nicht angenommen. Versuche es erneut.';
+
   Widget _stravaSection() {
     final colors = GainerDesign.colorsOf(context);
     final export = _strava;
@@ -693,11 +705,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     final sending = _stravaRequesting || (export?.isSending ?? false);
     return GainerGroupedSection(
       header: 'Strava',
-      footer:
-          _stravaError ??
-          (failed
-              ? 'Strava hat die Einheit nicht angenommen. Versuche es erneut.'
-              : null),
+      footer: _stravaError ?? (failed ? _stravaFailure(export) : null),
       children: [
         if (export?.status == StravaExportStatus.completed)
           const GainerListRow(
@@ -726,7 +734,9 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   }
 
   Widget _metrics(CardioSession session, CardioAnalysis analysis) {
-    final average = analysis.averageBpm;
+    // Eine nachgetragene Einheit hat keine Reihe, nur den Ø-Puls.
+    final average =
+        analysis.averageBpm ?? session.averageHeartRateBpm?.toDouble();
     final max = analysis.maxBpm;
     final share = analysis.zoneShare;
     final hrv = analysis.rmssdMs;
@@ -776,6 +786,19 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       ],
     );
   }
+
+  /// Herkunft einer von einem Assistenten nachgetragenen Einheit; sie lässt
+  /// sich darunter wie eine eigene in Apple Health sichern.
+  Widget _loggedByAssistant(CardioSession session) => GainerGroupedSection(
+    children: [
+      GainerListRow(
+        key: const ValueKey('cardio-logged-by-assistant'),
+        title: 'Nachgetragen',
+        subtitle: session.sourceName,
+        leadingIcon: CupertinoIcons.pencil,
+      ),
+    ],
+  );
 
   Widget _health(CardioSession session) {
     // Importierte Einheiten stammen aus Apple Health und gehen nicht zurück.

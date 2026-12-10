@@ -9,7 +9,7 @@
 ## 2. Server
 
 - [x] 2.1 `CardioActivityTypes`, `EnergyActivityKinds`, `ActivitySuggestions`, MCP-Beschreibungen, `CalculatedTargetPlanner`, `TrainingWriteSupport` um die zwei Arten erweitern; Prüfung bestehende Tests der Listen und Energie-Fixture-Test in C#
-- [x] 2.2 `CardioSession` und Sync-Vertrag um `trackRecorded`, Höhe, Splits und Bestzeiten erweitern, Validierung (Splits, Bestzeiten, Distanz unveränderlich, Behalten ohne Feld), Protokoll 17; Prüfung Unit-Tests der Validierung und Integrationstests Sync (Speichern, Ablehnen, Behalten, `upgrade_required` für Protokoll 16)
+- [x] 2.2 `CardioSession` und Sync-Vertrag um `trackRecorded`, Höhe, Splits und Bestzeiten erweitern, Validierung (Splits, Bestzeiten, Distanz unveränderlich, Behalten ohne Feld), Protokoll 18; Prüfung Unit-Tests der Validierung und Integrationstests Sync (Speichern, Ablehnen, Behalten, `upgrade_required` für Protokoll 17)
 - [x] 2.3 Entität `CardioTrack`, Migration `AddCardioTracks`, `PUT`/`GET /api/v1/cardio-sessions/{id}/track`, Löschen mit der Einheit, Löschdienst, Datenexport `cardioTracks`; Prüfung Integrationstests mit zwei Nutzern (204, 204 gleich, 409 `track_immutable`, 404 fremd/unbekannt, 400 ungültig), `AccountDeletionCoverageTests`, Export-Test, OpenAPI erzeugt
 - [x] 2.4 Server-Ausdünnen und Routenzusammenfassung nach `gps-track.json`; Prüfung C#-Fixture-Test
 - [x] 2.5 MCP: `get_cardio_session` (Felder, `isPersonalBest`, `routeSummary`, `includeTrack`), `list_cardio_sessions` (`hasTrack`, `elevationGainM`), Beschreibungen, Guidance, Skill `fitness-data-principles`; Prüfung `ConnectorFlowTests.CardioTrack.cs` mit zwei Nutzern, Skill-Test
@@ -25,7 +25,7 @@
 
 ## 4. App: Daten und Ablauf
 
-- [x] 4.1 `CardioSession` um Streckenfelder (JSON, `copyWith`), Sync-Protokoll 17; Prüfung Modell-Tests (Rundreise, alter Stand ohne Felder)
+- [x] 4.1 `CardioSession` um Streckenfelder (JSON, `copyWith`), Sync-Protokoll 18; Prüfung Modell-Tests (Rundreise, alter Stand ohne Felder)
 - [x] 4.2 Lokale Tabelle `cardio_tracks` (Drift-Schema +1), Speichern mit der Einheit in einer Transaktion, Löschen mit der Einheit, Upload-Warteschlange mit Backoff nach bestätigtem Push, Abruf per `GET`; Prüfung Repository- und Upload-Tests (Neustart, 409, Netzfehler, fremde 404)
 - [x] 4.3 `GpsTrackPlatform`-Adapter, Controller: Start mit Strecke, Berechtigung, Polling auch im Hintergrund, Pause/Fortsetzen an den Recorder, Auto-Pause, Kilometeransage, Uhrdistanz aus GPS, Beenden mit Ausdünnen und Werten, Neustart; Prüfung Controller-Tests (Start, Pause ohne Punkte, Auto-Pause 8 s/3 s, Pause von Hand bleibt, Ansage einmal je km, Neustart, ohne Punkte ohne Strecke, Uhr zeigt GPS-Distanz)
 - [x] 4.4 Health-Exporter mit Strecke (laden, abrufen, 7-Tage-Regel, `routeSaved`), Health-Import `hiking`/`OutdoorCycling`; Prüfung Exporter- und Import-Tests

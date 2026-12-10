@@ -85,7 +85,7 @@ Server-Prüfung (`validation_failed`):
 - Anstieg/Abstieg 0–20.000.
 - Ein Speichern ohne `trackRecorded` (Feld fehlt) behält die gespeicherten Streckenfelder (wie bei den Pausen). `trackRecorded: false` für eine mit `true` gespeicherte Einheit und eine andere `distanceKm` als gespeichert bei `trackRecorded = true` lehnt der Server ab. Die Streckenfelder sind nach dem ersten Speichern unveränderlich (andere Werte → `validation_failed`).
 
-Protokoll: `SyncResourceProtocol` bekommt die nächste freie Nummer (heute 17) und `CardioSession` verlangt sie; `SyncContracts.CurrentVersion` und `nativeSyncProtocolVersion` steigen gleich. Ältere Apps bekommen `upgrade_required`. Beim Merge gilt die dann nächste freie Nummer.
+Protokoll: `SyncResourceProtocol` bekommt die nächste freie Nummer (heute 17) und `CardioSession` verlangt sie; `SyncContracts.CurrentVersion` und `nativeSyncProtocolVersion` steigen gleich. Ältere Apps bekommen `upgrade_required`. Beim Merge gilt die dann nächste freie Nummer: #834 hat 17 vergeben (nachgetragene Cardio-Einheiten), deshalb verlangt `CardioSession` hier 18.
 
 ### 6. Strecke auf dem Server
 
