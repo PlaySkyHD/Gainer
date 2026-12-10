@@ -195,6 +195,23 @@ public sealed partial class ConnectorWriter(
                 ArchiveReusableMealMutation.Create(Metadata(), reusableMealId, baseVersion),
                 cancellationToken);
 
+        public Task<SavedFoodSnapshot> SaveSavedFoodAsync(
+            Guid savedFoodId,
+            long baseVersion,
+            SavedFoodDraft food,
+            CancellationToken cancellationToken) =>
+            new SavedFoodMutationHandler(context, userContext, timeProvider, collector).SaveAsync(
+                SaveSavedFoodMutation.Create(Metadata(), savedFoodId, baseVersion, food),
+                cancellationToken);
+
+        public Task<SavedFoodSnapshot> ArchiveSavedFoodAsync(
+            Guid savedFoodId,
+            long baseVersion,
+            CancellationToken cancellationToken) =>
+            new SavedFoodMutationHandler(context, userContext, timeProvider, collector).ArchiveAsync(
+                ArchiveSavedFoodMutation.Create(Metadata(), savedFoodId, baseVersion),
+                cancellationToken);
+
         public Task<NutritionTargetScheduleSnapshot> SaveNutritionTargetScheduleAsync(
             Guid scheduleId,
             long baseVersion,

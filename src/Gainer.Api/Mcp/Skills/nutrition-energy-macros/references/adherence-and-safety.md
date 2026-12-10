@@ -20,7 +20,7 @@ Rigid control was linked with more disinhibition, higher BMI and more binge epis
 
 ISSN 2026: cooking at home and planning meals ahead "puts dieters in control"; interdisciplinary and social support are recommended (Aragon et al. 2026, J Int Soc Sports Nutr, https://doi.org/10.1080/15502783.2026.2740266). Limited.
 
-Practical tools in Gainer that support planning (on request only): saved meals (`save_saved_meal`), day templates (`save_day_template`, `apply_day_template`) and recent foods (`list_recent_foods`) make logging faster.
+Practical tools in Gainer that support planning (on request only): saved foods (`save_saved_food`), saved meals (`save_saved_meal`), day templates (`save_day_template`, `apply_day_template`) and recent foods (`list_recent_foods`) make logging faster.
 
 ## Satiety: protein, fibre, little processing
 

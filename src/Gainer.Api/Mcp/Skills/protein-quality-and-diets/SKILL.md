@@ -35,7 +35,7 @@ Gainer stores protein grams per food entry and per day, not amino acids.
 | What is my average protein? | `get_nutrition_averages` | name the period; compare with the target from `get_nutrition_targets` |
 | Per-kg values (per meal, per day) | `list_check_ins` | use the latest logged weight and say its date; without a weight, ask instead of guessing |
 | How much protein does this product have? | `search_foods`, `get_food_by_barcode` | protein per 100 g of the real product |
-| What do I usually eat? | `list_recent_foods`, `list_saved_meals` | find the main protein sources and protein-poor meals |
+| What do I usually eat? | `list_recent_foods`, `list_saved_meals`, `list_saved_foods` | find the main protein sources and protein-poor meals |
 | Diet form, allergies, dislikes | `get_user_memory` | read before advising; offer `save_user_memory` for new durable facts |
 
 - Never invent amino acid values for logged foods. For leucine or amino acid estimates, match each food to the reference tables in `references/reading-labels-and-meals.md` and say they are typical values (US database samples), not the values of the user's product.

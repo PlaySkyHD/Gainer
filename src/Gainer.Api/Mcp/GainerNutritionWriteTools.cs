@@ -3,6 +3,7 @@ using System.Globalization;
 using Gainer.Core.Connectors;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
+using Gainer.Core.Sync;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -33,6 +34,8 @@ public sealed class GainerNutritionWriteTools(
     [Description("Adds food to a meal of a local day (default today), behind the entries already there, like adding it " +
         "in the app. Give exactly one source: barcode (from search_foods or get_food_by_barcode), savedMealId (from " +
         "list_saved_meals; logs every component, scaled by portions, default the meal's standard portion), " +
+        "savedFoodId (from list_saved_foods or get_food_by_barcode; logs a snapshot of the saved food, pieces count its " +
+        "first portion, without an amount its defaultAmount), " +
         "recentEntryId (from list_recent_foods), or name with kcalPer100g and optionally macros per 100 g when the " +
         "user states the values or no product fits (caffeineMilligramsPer100Grams: caffeine in mg per 100 g, only " +
         "when known). Amount in grams or pieces; without an amount a recent food takes " +
@@ -48,6 +51,7 @@ public sealed class GainerNutritionWriteTools(
         [Description("Barcode of a catalog product.")] string? barcode = null,
         [Description("ID of a saved meal.")] Guid? savedMealId = null,
         [Description("Entry ID from list_recent_foods.")] Guid? recentEntryId = null,
+        [Description("ID of an active saved food from list_saved_foods.")] Guid? savedFoodId = null,
         [Description("Name of a food with stated values.")] string? name = null,
         [Description("Brand of a food with stated values.")] string? brand = null,
         [Description("kcal per 100 g, with name.")] decimal? kcalPer100g = null,
@@ -70,8 +74,10 @@ public sealed class GainerNutritionWriteTools(
             fatPer100g, fiberPer100g, saltPer100g)
         {
             CaffeineMilligramsPer100Grams = caffeineMilligramsPer100Grams,
+            SavedFoodId = savedFoodId,
         };
-        if (savedMealId is not null && (barcode is not null || recentEntryId is not null || name is not null))
+        if (savedMealId is not null &&
+            (barcode is not null || recentEntryId is not null || name is not null || savedFoodId is not null))
         {
             throw new McpException("Give exactly one food source.");
         }
@@ -81,8 +87,10 @@ public sealed class GainerNutritionWriteTools(
             ? await SavedMealAsync(mealId, portions, cancellationToken)
             : [await foods.ResolveAsync(food, grams, pieces, meal, cancellationToken)];
         string arguments = string.Join('|', Iso(day), meal, time, savedMealId, Invariant(portions), FoodSources.Describe(food, grams, pieces));
+        // A snapshot of a saved food needs a writer that knows saved foods, as every write of them.
+        int protocol = savedFoodId is null ? SyncResourceProtocol.ProtocolSix : SyncResourceProtocol.ProtocolThirteen;
         return await deduplicator.RunOnceAsync(request.User, "log_food", arguments, again, () => McpWrites.RunAsync(() =>
-            writer.WriteAsync(async (session, token) =>
+            writer.WriteAsync(protocol, async (session, token) =>
             {
                 NutritionDaySnapshot? current = await nutrition.GetDayAsync(day, token);
                 List<NutritionEntryInput> entries = Inputs(current);
