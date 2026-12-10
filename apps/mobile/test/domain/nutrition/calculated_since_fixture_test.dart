@@ -20,10 +20,10 @@ void main() {
       );
 
       expect(
-        RecalculationHints.calculatedSince(
+        RecalculationHints.phaseStart(
           schedule,
           LocalDay.parse(testCase['today']! as String),
-        ),
+        )?.effectiveFrom,
         testCase['expected'],
       );
     });

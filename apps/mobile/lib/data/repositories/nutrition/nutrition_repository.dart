@@ -1558,12 +1558,12 @@ class NutritionRepository {
   Future<NutritionTargetVersion?> currentTargets() async =>
       (await _readTargetSchedule())?.targetOn(_dateString(clock()));
 
-  /// Erster Tag der berechneten Zielphase von heute
-  /// ([RecalculationHints.calculatedSince]); null ohne berechnetes Ziel.
-  Future<String?> calculatedTargetSince() async {
+  /// Erste Version der berechneten Zielphase von heute
+  /// ([RecalculationHints.phaseStart]); null ohne berechnetes Ziel.
+  Future<NutritionTargetVersion?> calculatedPhaseStart() async {
     final schedule = await _readTargetSchedule();
     if (schedule == null) return null;
-    return RecalculationHints.calculatedSince(
+    return RecalculationHints.phaseStart(
       schedule,
       LocalDay.parse(_dateString(clock())),
     );

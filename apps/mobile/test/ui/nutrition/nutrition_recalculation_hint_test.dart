@@ -259,6 +259,29 @@ void main() {
     );
   });
 
+  testWidgets('„Ausblenden“ gilt nach dem Umschalten des Ausgleichs weiter', (
+    tester,
+  ) async {
+    final harness = await _pump(tester);
+    await tester.tap(_dismiss);
+    await tester.pump();
+    await finishConfirmation(tester);
+
+    // Umschalten legt eine neue Version an, setzt aber die Zielphase fort.
+    await harness.repository.saveTargets(
+      training: _training,
+      restDay: _rest,
+      saltGrams: null,
+      fiberGrams: null,
+      activityAdjustment: true,
+    );
+
+    expect(await harness.feature.readRecalculationHint(), isNull);
+    await harness.viewModel.load();
+    await tester.pumpAndSettle();
+    expect(_hint, findsNothing);
+  });
+
   testWidgets('ein manuelles Ziel zeigt keinen Hinweis', (tester) async {
     await _pump(tester, calculated: false);
 

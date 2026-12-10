@@ -79,7 +79,7 @@ public static class RecalculationHints
     /// The first day of the calculated target phase <paramref name="target"/> belongs to. A calculated version that
     /// only switches the activity adjustment of the calculated version the day before, with the same derivation,
     /// continues its phase, so switching does not restart the age. A recalculation keeps the switch and starts a new
-    /// phase. The app does the same in recalculation_hint.dart (<c>calculatedSince</c>).
+    /// phase. The app does the same in recalculation_hint.dart (<c>phaseStart</c>).
     /// </summary>
     public static DateOnly CalculatedSince(NutritionTargetScheduleSnapshot schedule, NutritionTargetVersionDraft target)
     {
