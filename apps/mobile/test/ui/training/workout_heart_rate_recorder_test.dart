@@ -382,6 +382,21 @@ void main() {
       expect(monitor.stopped, [workout.workoutId]);
     });
 
+    test('Verwerfen speichert nichts und beendet die Aufzeichnung', () async {
+      await controller.load();
+      await pumpEventQueue();
+      monitor.emit(at(2), 100);
+      harness.now = at(10);
+      await controller.heartRateForFinish(workout.workoutId);
+
+      await harness.repository.deleteWorkout(workout.workoutId);
+      await controller.load();
+      await pumpEventQueue();
+
+      expect(await drafts.read(), isNull);
+      expect(monitor.stopped, [workout.workoutId]);
+    });
+
     test(
       'ein Entwurf ohne aktives Training wird beim Laden verworfen',
       () async {
