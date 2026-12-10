@@ -283,6 +283,86 @@ void main() {
     expect(mutations.last['payload'], containsPair('baseVersion', 0));
   });
 
+  /// Hält den ersten gesendeten Eintrag als Barcode-Konflikt, erzwingt den
+  /// lokalen Stand und liefert die danach gesendeten Mutationen. [confirm]
+  /// ist der Stand, den der Server für den Ersatz bestätigt.
+  Future<List<Map<String, dynamic>>> forceAfterBarcodeConflict(
+    Map<String, dynamic> confirm,
+  ) async {
+    rejection = {
+      'title': 'Barcode taken',
+      'status': 409,
+      'code': 'saved_food_barcode_taken',
+      'savedFoodId': _id(0xabc),
+      'name': 'Skyr vom Assistenten',
+    };
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 10));
+    final conflict = (await sync.readConflicts()).single;
+    rejection = null;
+    final replacement = _id(0xdef);
+    await sync.forceLocalState(
+      conflictId: conflict.conflictId,
+      replacementMutationId: replacement,
+      createdAtUtc: DateTime.utc(2026, 12, 10, 11),
+    );
+    final sent = mutations.length;
+    pullBatches = [
+      ...pullBatches,
+      batch(confirm['version'] as int, confirm, origin: replacement),
+    ];
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 11));
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 12));
+    expect(await sync.readConflicts(), isEmpty);
+    return mutations.skip(sent).toList();
+  }
+
+  test('Erzwingen sendet wartende Änderungen vor dem Archivieren', () async {
+    final foodId = _id(0x777);
+    pullBatches = [batch(1, snapshot(foodId, 'Skyr', 1))];
+    await sync.synchronize(now: DateTime.utc(2026, 12, 10, 9));
+    // Offline umbenannt und danach archiviert: zwei wartende Einträge.
+    await nutrition.saveSavedFood(skyr('Skyr Natur'), id: foodId);
+    await nutrition.archiveSavedFood(foodId);
+    expect(await store.readOutbox(), hasLength(2));
+
+    final forced = await forceAfterBarcodeConflict(
+      snapshot(foodId, 'Skyr Natur', 2),
+    );
+
+    expect(
+      [for (final mutation in forced) mutation['operation']],
+      ['saveSavedFood', 'archiveSavedFood'],
+    );
+    expect(
+      forced.first['payload'],
+      allOf(containsPair('name', 'Skyr Natur'), containsPair('baseVersion', 1)),
+    );
+    expect(forced.last['payload'], {'savedFoodId': foodId, 'baseVersion': 2});
+  });
+
+  test('Erzwingen legt ein nie gesendetes archiviertes zuerst an', () async {
+    final foodId = await nutrition.saveSavedFood(skyr('Skyr'));
+    await nutrition.archiveSavedFood(foodId);
+    expect(await store.readOutbox(), hasLength(2));
+
+    final forced = await forceAfterBarcodeConflict({
+      ...snapshot(foodId, 'Skyr', 1),
+      'origin': 'Own',
+      'sourceProvider': null,
+      'sourceRetrievedAtUtc': null,
+    });
+
+    expect(
+      [for (final mutation in forced) mutation['operation']],
+      ['saveSavedFood', 'archiveSavedFood'],
+    );
+    expect(
+      forced.first['payload'],
+      allOf(containsPair('name', 'Skyr'), containsPair('baseVersion', 0)),
+    );
+    expect(forced.last['payload'], {'savedFoodId': foodId, 'baseVersion': 1});
+  });
+
   test('ein Stand vom Assistenten erscheint in der Liste', () async {
     final foodId = _id(0x777);
     pullBatches = [batch(1, snapshot(foodId, 'Skyr Natur', 1))];

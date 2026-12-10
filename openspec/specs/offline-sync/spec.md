@@ -690,7 +690,7 @@ Ab Protokoll 7 MUST die App die Cardio-Blöcke eines Plans oder Trainings beim Z
 
 ### Requirement: Gespeicherte Lebensmittel zusammenführen
 
-Für gespeicherte Lebensmittel MUST die App fremde Änderungen je Feld zusammenführen, die Werte je 100 g je Nährwert; Portionen und Barcodes gelten je als ein Wert. Archiviert die fremde Seite, während eigene Änderungen warten, MUST es ein Konflikt sein. Der wartende Stand MUST zusammengefasst werden, ohne ein Archivieren in ein wartendes Anlegen oder wartende Änderungen zu ziehen; abweichend von „Ein wartender Stand je Ressource“ warten dann zwei Einträge.
+Für gespeicherte Lebensmittel MUST die App fremde Änderungen je Feld zusammenführen, die Werte je 100 g je Nährwert; Portionen und Barcodes gelten je als ein Wert. Archiviert die fremde Seite, während eigene Änderungen warten, MUST es ein Konflikt sein. Der wartende Stand MUST zusammengefasst werden, ohne ein Archivieren in ein wartendes Anlegen oder wartende Änderungen zu ziehen; abweichend von „Ein wartender Stand je Ressource“ und „Lokalen Stand erzwingen“ warten dann zwei Einträge.
 
 #### Scenario: Verschiedene Felder
 - **GIVEN** das Telefon hat offline den Namen von „Skyr“ geändert, und der Assistent hat die Portionen ersetzt
@@ -701,6 +701,11 @@ Für gespeicherte Lebensmittel MUST die App fremde Änderungen je Feld zusammenf
 - **GIVEN** das Telefon hat offline die kcal von „Skyr“ geändert
 - **WHEN** der Nutzer „Skyr“ danach archiviert
 - **THEN** warten die Änderung und das Archivieren als zwei Einträge, und der Server erhält beide
+
+#### Scenario: Lokalen Stand erzwingen nach Archivieren
+- **GIVEN** die kcal-Änderung und das Archivieren von „Skyr“ warten, und die Änderung steht in der Konfliktliste
+- **WHEN** der Nutzer „Lokalen Stand erzwingen“ wählt
+- **THEN** erhält der Server erst die geänderten kcal und danach das Archivieren
 
 #### Scenario: Barcodes von beiden Seiten geändert
 - **GIVEN** das Telefon hat einen Barcode ergänzt, und der Assistent hat einen anderen ergänzt

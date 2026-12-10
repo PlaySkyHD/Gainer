@@ -19,7 +19,7 @@
 - [x] 3.2 App-Längen für Einträge (Name 200, Marke 160) und Gericht-Bestandteile (Name 200) an den Server angleichen (Test: `nutrition_test.dart`)
 - [x] 3.3 Codec (`saved-food`, Operationen, Payload, `normalizeSnapshot`), Drei-Wege-Merge, Konfliktwiederherstellung (`forceableAggregateTypes`, Titel, Servertyp), Coalescing-Schutz bei `status`, Typzuordnung in `sync_repository.dart`, `nativeSyncProtocolVersion = 13` (Test: `nutrition_payload_parity_test.dart`, `three_way_merge_test.dart`, `local_sync_store_coalescing_test.dart`, `saved_food_sync_test.dart`)
 - [x] 3.4 `SavedFoodRepository` und Durchreichungen in `NutritionRepository` (`watchSavedFoods`, `listSavedFoods`, `findSavedFoodByBarcode`, `saveSavedFood`, `archiveSavedFood`, `restoreSavedFood`, `defaultAmountFor`, `entryDraftFromSavedFood`) mit lokalen Grenz- und Barcodeprüfungen (Test: `saved_food_repository_test.dart`)
-- [x] 3.5 Outbox offline → online, Barcode-Konflikt bleibt erhalten und erzwingbar, Pull eines MCP-Stands erscheint in der Liste (Test: `saved_food_sync_test.dart`)
+- [x] 3.5 Outbox offline → online, Barcode-Konflikt bleibt erhalten und erzwingbar, Erzwingen eines archivierten sendet wartende Änderungen vorher, Pull eines MCP-Stands erscheint in der Liste (Test: `saved_food_sync_test.dart`)
 
 ## 4. MCP
 
