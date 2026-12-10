@@ -51,6 +51,7 @@ void main() {
     WidgetTester tester,
     String workoutId, {
     double textScale = 1,
+    DateTime? today,
   }) async {
     usePhoneSize(tester);
     await tester.pumpWidget(
@@ -59,6 +60,7 @@ void main() {
         home: WorkoutSummaryScreen(
           repository: harness.repository,
           workoutId: workoutId,
+          today: today,
         ),
       ),
     );
@@ -88,6 +90,25 @@ void main() {
     expect(find.bySemanticsLabel(RegExp(r'^Sätze, ')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Energie')), findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('das Datum der Unterzeile gilt vom übergebenen Tag aus', (
+    tester,
+  ) async {
+    final workout = await seed(tester);
+    await pumpSummary(
+      tester,
+      workout.workoutId,
+      today: DateTime(2026, 10, 17, 12),
+    );
+    expect(line('Heute · 58 min'), findsOneWidget);
+
+    await pumpSummary(
+      tester,
+      workout.workoutId,
+      today: DateTime(2027, 1, 4, 12),
+    );
+    expect(line('17. Okt. 2026 · 58 min'), findsOneWidget);
   });
 
   testWidgets('Energie der Uhr steht ohne „≈“ und ohne Erklärung', (

@@ -44,11 +44,16 @@ class WorkoutSummaryScreen extends StatefulWidget {
     required this.repository,
     required this.workoutId,
     this.cardio,
+    this.today,
     super.key,
   });
 
   final TrainingLogRepository repository;
   final String workoutId;
+
+  /// Bezugstag des Datums in der Unterzeile; ohne Angabe heute. Golden-Tests
+  /// setzen ihn fest, sonst ändert sich das Datum mit der echten Uhr.
+  final DateTime? today;
 
   /// Mit Cardio erscheint die Karte „Cardio anhängen“. Die Zusammenfassung
   /// öffnet nur nach dem Beenden eines aktiven Trainings, nie für historische.
@@ -341,7 +346,11 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
                 ),
               ),
               const SizedBox(height: GainerSpacing.xxs),
-              _SummaryLine(workout: workout, duration: summary.duration),
+              _SummaryLine(
+                workout: workout,
+                duration: summary.duration,
+                today: widget.today,
+              ),
               const SizedBox(height: GainerSpacing.m),
               _Metrics(
                 metrics: [
@@ -474,10 +483,15 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
 /// Unterzeile „Fr., 17. Okt. · 58 min · ≈ 200 kcal aktiv“ (#820); VoiceOver
 /// liest die Energie mit ihrer Herkunft.
 class _SummaryLine extends StatelessWidget {
-  const _SummaryLine({required this.workout, required this.duration});
+  const _SummaryLine({
+    required this.workout,
+    required this.duration,
+    this.today,
+  });
 
   final Workout workout;
   final Duration duration;
+  final DateTime? today;
 
   @override
   Widget build(BuildContext context) {
@@ -489,7 +503,7 @@ class _SummaryLine extends StatelessWidget {
         children: [
           TextSpan(
             text:
-                '${formatGermanRelativeDate(workout.startedAtUtc, weekday: true)} · '
+                '${formatGermanRelativeDate(workout.startedAtUtc, today: today, weekday: true)} · '
                 '${formatDurationMinutes(duration)}',
           ),
           if (kcal != null)
