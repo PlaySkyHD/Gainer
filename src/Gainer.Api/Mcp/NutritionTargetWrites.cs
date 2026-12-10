@@ -100,17 +100,11 @@ internal static class NutritionTargetWrites
 
     /// <summary>
     /// Whether keeping the calculated target changes nothing: <paramref name="kept"/> has the activity adjustment of
-    /// <paramref name="running"/>, which runs open-ended, and no target starts later. As in the app's editor nothing is
-    /// written then, so the calculated target keeps its start.
+    /// <paramref name="running"/>. As in the app's editor nothing is written then, also with a planned target after
+    /// it, so the calculated target keeps its start and planned targets stay.
     /// </summary>
-    public static bool Unchanged(
-        NutritionTargetScheduleSnapshot? schedule,
-        NutritionTargetVersionDraft? running,
-        NutritionTargetVersionDraft? kept) =>
-        kept is not null
-        && running is { EffectiveUntil: null }
-        && running.ActivityAdjustment == kept.ActivityAdjustment
-        && !(schedule?.Versions ?? []).Any(item => item.EffectiveFrom > kept.EffectiveFrom);
+    public static bool Unchanged(NutritionTargetVersionDraft? running, NutritionTargetVersionDraft? kept) =>
+        kept is not null && running?.ActivityAdjustment == kept.ActivityAdjustment;
 
     private static bool SameValues(NutritionTargetVersionDraft running, NutritionTargetVersionDraft requested) =>
         running.Kilocalories == requested.Kilocalories &&

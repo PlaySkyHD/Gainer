@@ -235,9 +235,27 @@ public sealed partial class ConnectorFlowTests
         }
 
         // The same values and switch again change nothing, as in the app's editor: nothing is written.
-        using JsonDocument unchanged = await JsonAsync(mcp, "set_nutrition_targets", switchedOn);
-        Assert.AreEqual("Unchanged", unchanged.RootElement.GetProperty("status").GetString());
+        using (JsonDocument unchanged = await JsonAsync(mcp, "set_nutrition_targets", switchedOn))
+        {
+            Assert.AreEqual("Unchanged", unchanged.RootElement.GetProperty("status").GetString());
+        }
+
         Assert.HasCount(2, (await TargetScheduleAsync(owner))!.Versions);
+
+        // Also with a planned target after it: nothing is written, and the planned target stays.
+        DateOnly planned = Today.AddDays(5);
+        await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", new(ManualTarget(2300m))
+        {
+            ["effectiveFrom"] = planned.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        });
+        using (JsonDocument unchanged = await JsonAsync(mcp, "set_nutrition_targets", switchedOn))
+        {
+            Assert.AreEqual("Unchanged", unchanged.RootElement.GetProperty("status").GetString());
+        }
+
+        IReadOnlyList<NutritionTargetVersionDraft> versions = (await TargetScheduleAsync(owner))!.Versions;
+        Assert.HasCount(3, versions);
+        Assert.AreEqual(planned, versions[^1].EffectiveFrom);
         Assert.HasCount(1, (await TargetScheduleAsync(other))!.Versions);
     }
 

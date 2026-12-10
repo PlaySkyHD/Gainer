@@ -241,8 +241,8 @@ public sealed class GainerNutritionLibraryWriteTools(
         "see get_nutrition_days); without it the new target has the adjustment off, so pass the value of the running " +
         "target from get_nutrition_targets to keep it. As in the app, a calculated target given again with the same " +
         "values (kcal, macros, rest day, fiber, salt) stays calculated with its name, reason and derivation, and only " +
-        "the activity adjustment changes; with the same adjustment too, nothing is saved (status Unchanged). Set " +
-        "targets only when the user asks for these numbers; do not invent them." + ConfirmHint)]
+        "the activity adjustment changes; with the same adjustment too, nothing is saved (status Unchanged) and planned " +
+        "targets stay. Set targets only when the user asks for these numbers; do not invent them." + ConfirmHint)]
     public async Task<WriteResult<NutritionTargetsResult>> SetNutritionTargets(
         RequestContext<CallToolRequestParams> request,
         [Description("kcal per day.")] decimal kcal,
@@ -276,7 +276,7 @@ public sealed class GainerNutritionLibraryWriteTools(
             schedule, target.From, timeProvider.GetUtcNow().UtcDateTime, NutritionTargetWrites.LaterStartAdvice);
         NutritionTargetVersionDraft? running = NutritionTargetWrites.VersionOn(schedule, target.From);
         NutritionTargetVersionDraft? kept = NutritionTargetWrites.KeptCalculated(running, NewVersion(target));
-        if (NutritionTargetWrites.Unchanged(schedule, running, kept))
+        if (NutritionTargetWrites.Unchanged(running, kept))
         {
             return new WriteResult<NutritionTargetsResult>(WriteStatus.Unchanged,
                 "Das berechnete Ziel gilt schon mit diesen Werten und diesem Aktivitätsausgleich.",
