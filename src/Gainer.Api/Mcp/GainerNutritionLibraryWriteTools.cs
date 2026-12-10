@@ -272,17 +272,18 @@ public sealed class GainerNutritionLibraryWriteTools(
             category,
             activityAdjustment ?? false);
         NutritionTargetScheduleSnapshot? schedule = await smartNutrition.GetNutritionTargetScheduleAsync(cancellationToken);
-        NutritionTargetWrites.RequireReplaceable(
-            schedule, target.From, timeProvider.GetUtcNow().UtcDateTime, NutritionTargetWrites.LaterStartAdvice);
         NutritionTargetVersionDraft? running = NutritionTargetWrites.VersionOn(schedule, target.From);
         NutritionTargetVersionDraft? kept = NutritionTargetWrites.KeptCalculated(running, NewVersion(target));
         if (NutritionTargetWrites.Unchanged(running, kept))
         {
+            // Before RequireReplaceable: nothing is written, so a planned target from tomorrow must not block it.
             return new WriteResult<NutritionTargetsResult>(WriteStatus.Unchanged,
                 "Das berechnete Ziel gilt schon mit diesen Werten und diesem Aktivitätsausgleich.",
                 Result: Targets(schedule!));
         }
 
+        NutritionTargetWrites.RequireReplaceable(
+            schedule, target.From, timeProvider.GetUtcNow().UtcDateTime, NutritionTargetWrites.LaterStartAdvice);
         bool keepsCalculated = kept is not null;
         if (confirmations.Check<NutritionTargetsResult>(
             request,

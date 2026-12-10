@@ -242,8 +242,9 @@ public sealed partial class ConnectorFlowTests
 
         Assert.HasCount(2, (await TargetScheduleAsync(owner))!.Versions);
 
-        // Also with a planned target after it: nothing is written, and the planned target stays.
-        DateOnly planned = Today.AddDays(5);
+        // Also with a planned target from tomorrow, which can no longer be removed: nothing is written,
+        // and the planned target stays.
+        DateOnly planned = Today.AddDays(1);
         await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", new(ManualTarget(2300m))
         {
             ["effectiveFrom"] = planned.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
