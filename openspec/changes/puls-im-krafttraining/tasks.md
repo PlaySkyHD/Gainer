@@ -35,13 +35,13 @@
 
 ## 6. Apple Health
 
-- [ ] 6.1 Pigeon `PlatformCompletedWorkoutExport` mit Pulsreihe, Dart und Swift neu generiert, Export im `HealthReviewCoordinator` mit Reihe; Dart-Tests.
-- [ ] 6.2 `exportCompletedWorkout` mit Pulsproben, gemeinsamem Aufräumen und `watchSamplesExist`; `deleteExportedWorkout` räumt Workout-Proben auf; XCTests für Herkunftsprüfung; `swiftc -parse`.
-- [ ] 6.3 Automatischer Export wartet bei Trainings mit Reihe auf die gemeinsame Anfrage; Test.
+- [x] 6.1 Pigeon `PlatformCompletedWorkoutExport` mit Pulsreihe, Dart und Swift neu generiert, Export im `HealthReviewCoordinator` mit Reihe; Dart-Tests.
+- [x] 6.2 `exportCompletedWorkout` mit Pulsproben, gemeinsamem Aufräumen und `watchSamplesExist`; `deleteExportedWorkout` räumt Workout-Proben auf; XCTests für Herkunftsprüfung; Syntax und Build belegt die macOS-CI (auf `clserver` gibt es kein `swiftc`).
+- [x] 6.3 Automatischer Export wartet bei Trainings mit Reihe auf die gemeinsame Anfrage; Test.
 
 ## 7. Abschluss
 
-- [ ] 7.1 Datenschutzerklärung in `deploy/Caddyfile` angepasst.
+- [x] 7.1 Datenschutzerklärung in `deploy/Caddyfile` angepasst.
 - [ ] 7.2 Lokale Prüfungen: betroffene `dotnet test`-Filter, `flutter analyze`, betroffene Flutter-Tests, `dart format`, Komplexitätscheck, `graphify update .`.
 
 ## Workflow follow-up

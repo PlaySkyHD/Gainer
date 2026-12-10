@@ -75,7 +75,7 @@ Eine reine Domänenfunktion (`stampSetCompletionTimes`) stempelt beim Übergang 
 ### Apple Health
 
 - Pigeon: `exportCompletedWorkout` nimmt ein Exportobjekt (`PlatformCompletedWorkoutExport`) mit Pulsreihe statt fünf Einzelwerten.
-- Swift: Pulsproben wie Cardio aus `heartRateWindows`, markiert mit Gainers Probenschlüssel (Kennung + Version); Speichern, Zuordnen und Aufräumen ersetzter Proben teilen sich Cardio und Krafttraining in einer Hilfsfunktion. `deleteExportedWorkout` räumt markierte Proben für beide Kennungsarten auf.
+- Swift: Pulsproben wie Cardio aus `heartRateWindows`, markiert mit Gainers Probenschlüssel (Kennung + Version; der Schlüsselname `GainerCardioSyncIdentifier` bleibt für vorhandene Proben); Speichern, Zuordnen und Aufräumen ersetzter Proben teilen sich Cardio und Krafttraining in einer Hilfsfunktion. `deleteExportedWorkout` räumt markierte Proben für beide Kennungsarten auf. Ein Lesefehler in `watchSamplesExist` zählt als „keine Uhrproben“: doppelter Puls ist besser als keiner.
 - `watchSamplesExist(type:start:end:scope:)` fragt Proben im Intervall und prüft die Herkunft über eine statische, getestete Funktion: `.gainerWatchApp` = Bundle-ID der Watch-App (`<App-Bundle>.watchkitapp`), `.anyAppleWatch` zusätzlich `device.model == "Watch"`. Liegen Proben der Gainer-Watch-App vor, entfallen die eigenen Pulsproben.
 - Die Exportversion bleibt die Server-Version; jede Änderung der Reihe erhöht sie.
 - Der automatische Export wartet bei Krafttrainings mit Reihe wie bei Cardio, bis die gemeinsame Anfrage beantwortet ist.

@@ -222,6 +222,43 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(NativeHealthKit.stableWorkoutSyncIdentifier(accountId: "account", workoutId: workoutId))
   }
 
+  func testWatchSampleOriginCountsOnlyTheGainerWatchAppUnlessAnyWatchIsAsked() {
+    func isWatch(_ source: String, model: String?, app: String? = "xyz.gainer", _ scope: NativeWatchSampleScope)
+      -> Bool
+    {
+      NativeHealthKit.isWatchSample(
+        sourceBundleIdentifier: source, deviceModel: model, appBundleIdentifier: app, scope: scope)
+    }
+    // Die Gainer-Watch-App schreibt Puls ihrer Sitzung selbst.
+    XCTAssertTrue(isWatch("xyz.gainer.watchkitapp", model: "Watch", .gainerWatchApp))
+    XCTAssertTrue(isWatch("xyz.gainer.watchkitapp", model: nil, .anyAppleWatch))
+    // Die ganztägige Messung der Uhr zählt nur bei `.anyAppleWatch`.
+    XCTAssertFalse(isWatch("com.apple.health.ABC", model: "Watch", .gainerWatchApp))
+    XCTAssertTrue(isWatch("com.apple.health.ABC", model: "Watch", .anyAppleWatch))
+    // Gainer selbst, fremde Apps und Gurte zählen nie.
+    XCTAssertFalse(isWatch("xyz.gainer", model: "iPhone", .anyAppleWatch))
+    XCTAssertFalse(isWatch("com.polar.flow", model: "H10", .anyAppleWatch))
+    XCTAssertFalse(isWatch("xyz.gainer.watchkitapp", model: nil, app: nil, .gainerWatchApp))
+    XCTAssertFalse(isWatch(".watchkitapp", model: nil, app: "", .gainerWatchApp))
+  }
+
+  func testStrengthSamplesCarryTheWorkoutIdentifierAndOnlyOtherVersionsAreStale() throws {
+    let identifier = try XCTUnwrap(
+      NativeHealthKit.stableWorkoutSyncIdentifier(
+        accountId: "a1111111-1111-4111-8111-111111111111",
+        workoutId: "c3333333-3333-4333-8333-333333333333"
+      )
+    )
+    let metadata = NativeHealthKit.cardioSampleMetadata(identifier: identifier, version: 2)
+    XCTAssertTrue(NativeHealthKit.validExportSyncIdentifier(identifier))
+    XCTAssertFalse(
+      NativeHealthKit.isStaleCardioSample(metadata: metadata, identifier: identifier, keepVersion: 2))
+    XCTAssertTrue(
+      NativeHealthKit.isStaleCardioSample(metadata: metadata, identifier: identifier, keepVersion: 3))
+    XCTAssertTrue(
+      NativeHealthKit.isStaleCardioSample(metadata: metadata, identifier: identifier, keepVersion: nil))
+  }
+
   func testCardioSamplesCarryGainersOwnKeyAndOnlyOtherVersionsAreStale() throws {
     let identifier = try XCTUnwrap(
       NativeHealthKit.stableCardioSyncIdentifier(

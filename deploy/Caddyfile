@@ -74,7 +74,7 @@
             <h2>Welche Daten Gainer speichert</h2>
             <ul>
             <li>Konto: E-Mail-Adresse, Passwort-Hash, Passkeys und Gerätesitzungen mit Gerätename und Zeitstempeln. Anmeldetokens zum Verlängern der Sitzung speichert der Server nur als Hash.</li>
-            <li>Training, Cardio, Ernährung mit Wasser sowie deine Vorlagen und Ziele.</li>
+            <li>Training einschließlich Herzfrequenz während des Krafttrainings, abschaltbar, Cardio, Ernährung mit Wasser sowie deine Vorlagen und Ziele.</li>
             <li>Check-ins: Gewicht, Körperfett, fettfreie Masse, Schlaf, Schritte, Ruhepuls, HRV, Kalorien und Makros.</li>
             <li>Aktivität aus Apple Health: Schritte und aktive Energie.</li>
             <li>Persönliche Daten: Geburtsdatum, Größe, Geschlecht, Maximal- und Ruhepuls.</li>
@@ -124,7 +124,7 @@
             <p>Gainer liest und schreibt Apple-Health-Daten nur, wenn du es in iOS erlaubst. Gainer nutzt deine Apple-Health-Daten für deine Trainings- und Gesundheitsübersicht. Sie werden nicht verkauft und nicht für Werbung genutzt. Wenn du einen KI-Assistenten über MCP verbindest, kann er auch aus Apple Health übernommene Werte abrufen. Deine gespeicherten Daten liegen außerdem auf dem Gainer-Server und in verschlüsselten Backups.</p>
             <ul>
             <li>Gelesen: Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf, Trainings, Herzfrequenz, Herzfrequenzvariabilität (HRV, nur für die Ruhemessung mit der Apple Watch), aktive Energie sowie Geh-, Lauf- und Raddistanz.</li>
-            <li>Geschrieben: Gewicht, Körperfett, fettfreie Masse, Schlaf, Krafttrainings sowie Cardio mit Herzfrequenz, Distanz und Energie.</li>
+            <li>Geschrieben: Gewicht, Körperfett, fettfreie Masse, Schlaf, Krafttrainings mit Herzfrequenz sowie Cardio mit Herzfrequenz, Distanz und Energie.</li>
             </ul>
 
             <h2>Apple Watch</h2>

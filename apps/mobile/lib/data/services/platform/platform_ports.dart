@@ -7,6 +7,7 @@ import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_pause.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
+import '../../../domain/models/training/workout_heart_rate.dart';
 import 'generated/mobile_platform_api.dart';
 
 abstract interface class CapturePlatform {
@@ -218,6 +219,7 @@ class CompletedWorkoutHealthExport {
     required int serverVersion,
     required DateTime startedAtUtc,
     required DateTime completedAtUtc,
+    WorkoutHeartRate? heartRate,
   }) {
     if (status != 'completed' || serverVersion <= 0) {
       throw ArgumentError(
@@ -233,6 +235,7 @@ class CompletedWorkoutHealthExport {
       serverVersion: serverVersion,
       startedAtUtc: startedAtUtc.toUtc(),
       completedAtUtc: completedAtUtc.toUtc(),
+      heartRate: heartRate?.sanitized(),
     );
   }
 
@@ -242,6 +245,7 @@ class CompletedWorkoutHealthExport {
     required this.serverVersion,
     required this.startedAtUtc,
     required this.completedAtUtc,
+    this.heartRate,
   });
 
   final String accountId;
@@ -249,6 +253,9 @@ class CompletedWorkoutHealthExport {
   final int serverVersion;
   final DateTime startedAtUtc;
   final DateTime completedAtUtc;
+
+  /// Pulsreihe des Trainings (#804); null ohne Reihe.
+  final WorkoutHeartRate? heartRate;
 }
 
 class WorkoutExportReceipt {

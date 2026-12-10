@@ -291,21 +291,19 @@ final class GainerMobilePlatform: MobilePlatformApi {
     }
   }
 
-  func exportCompletedWorkout(
-    accountId: String,
-    workoutId: String,
-    syncVersion: Int64,
-    startedAtUtcEpochMilliseconds: Int64,
-    completedAtUtcEpochMilliseconds: Int64
-  ) async throws -> PlatformWorkoutExportResult {
+  func exportCompletedWorkout(export: PlatformCompletedWorkoutExport) async throws -> PlatformWorkoutExportResult {
     let result = try await handleHealthKitErrors {
       try await health.exportCompletedWorkout(
-        accountId: accountId,
-        workoutId: workoutId,
-        syncVersion: syncVersion,
-        startedAt: Date(timeIntervalSince1970: Double(startedAtUtcEpochMilliseconds) / 1000),
-        completedAt: Date(timeIntervalSince1970: Double(completedAtUtcEpochMilliseconds) / 1000)
-      )
+        NativeCompletedWorkoutExport(
+          accountId: export.accountId,
+          workoutId: export.workoutId,
+          syncVersion: export.syncVersion,
+          startedAt: Date(timeIntervalSince1970: Double(export.startedAtUtcEpochMilliseconds) / 1000),
+          completedAt: Date(timeIntervalSince1970: Double(export.completedAtUtcEpochMilliseconds) / 1000),
+          // Ohne Reihe 0; der Export prüft das Intervall nur bei vorhandenen Werten.
+          sampleIntervalSeconds: Int(clamping: export.sampleIntervalSeconds ?? 0),
+          heartRateBpm: (export.heartRateBpm ?? []).map { Int(clamping: $0) }
+        ))
     }
     return PlatformWorkoutExportResult(
       status: result.status,
