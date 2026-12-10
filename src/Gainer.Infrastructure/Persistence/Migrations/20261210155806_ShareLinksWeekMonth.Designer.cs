@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gainer.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261210150545_ShareLinksWeekMonth")]
+    [Migration("20261210155806_ShareLinksWeekMonth")]
     partial class ShareLinksWeekMonth
     {
         /// <inheritdoc />
@@ -24841,6 +24841,16 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("NormalRestSeconds")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ShowSuggestionHint")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("SuggestionsAsPreviousValues")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
