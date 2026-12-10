@@ -230,6 +230,48 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
+    public async Task AssistantComparesSavedFoodValuesAsStored()
+    {
+        await using WebApplication app = await CreateApplicationAsync(
+            services => services.AddSingleton<IExternalFoodCatalog>(new UnroundedFoodCatalog()));
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        // The catalog states 10.666… g protein; the assistant repeats it as the stored 10.67 g, which edits nothing.
+        Guid skyr;
+        using (JsonDocument saved = await WriteAsync(mcp, "save_saved_food", new()
+        {
+            ["fromBarcode"] = FakeFoodCatalog.Barcode,
+            ["proteinPer100g"] = 10.67m,
+        }))
+        {
+            JsonElement food = saved.RootElement.GetProperty("result");
+            skyr = food.GetProperty("savedFoodId").GetGuid();
+            Assert.AreEqual(10.67m, food.GetProperty("per100Grams").GetProperty("proteinGrams").GetDecimal());
+            Assert.IsFalse(food.GetProperty("valuesEditedByUser").GetBoolean());
+        }
+
+        // 3.574 g fat and a 150.004 g portion are the stored 3.57 g and 150 g: nothing to confirm or write.
+        using (JsonDocument unchanged = await JsonAsync(mcp, "save_saved_food", new()
+        {
+            ["savedFoodId"] = skyr,
+            ["fatPer100g"] = 3.574m,
+            ["portions"] = new[] { new Dictionary<string, object?> { ["label"] = "1 Portion", ["grams"] = 150.004m } },
+        }))
+        {
+            Assert.AreEqual("Unchanged", unchanged.RootElement.GetProperty("status").GetString());
+        }
+
+        Assert.AreEqual(1, await ServerBatchesAsync(owner));
+    }
+
+    [TestMethod]
     public async Task SavedFoodWritesWaitForAnAppWithProtocolThirteen()
     {
         await using WebApplication app = await CreateApplicationAsync();
@@ -288,6 +330,24 @@ public sealed partial class ConnectorFlowTests
                 SavedFoodDraft.Create(new SavedFoodInput { Name = name, Category = category, KilocaloriesPer100Grams = 100m })),
             TestContext.CancellationToken);
         return id;
+    }
+
+    /// <summary>One product with values as Open Food Facts computes them, with more than two decimals.</summary>
+    private sealed class UnroundedFoodCatalog : IExternalFoodCatalog
+    {
+        private static readonly FoodCatalogProduct Skyr = new(
+            FakeFoodCatalog.Barcode, "Skyr Vanille", "Testmolkerei", 100m,
+            new NutritionPer100Grams(81.3333333m, 10.666666667m, 9.1m, 3.5714285m),
+            [], DateTime.UtcNow, false, ServingGrams: 150m);
+
+        public Task<FoodCatalogProduct> GetByBarcodeAsync(string barcode, CancellationToken cancellationToken = default) =>
+            barcode == FakeFoodCatalog.Barcode
+                ? Task.FromResult(Skyr)
+                : throw new FoodCatalogException("product_not_found", "Not found.", isTemporary: false);
+
+        public Task<FoodCatalogSearchResult> SearchAsync(
+            string query, int page, int pageSize, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new FoodCatalogSearchResult([], page, false));
     }
 
     /// <summary>The food catalog of <see cref="FakeFoodCatalog"/> that counts every call.</summary>

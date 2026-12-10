@@ -314,7 +314,7 @@ public sealed class GainerSavedFoodWriteTools(
         BarcodeText(input));
 
     private static string PortionText(SavedFoodInput input) => string.Join(
-        ';', (input.Portions ?? []).Select(portion => $"{portion.Label}={Invariant(portion.Grams)}"));
+        ';', (input.Portions ?? []).Select(portion => $"{portion.Label}={Invariant(SavedFoodRules.Hundredths(portion.Grams))}"));
 
     private static string BarcodeText(SavedFoodInput input) => string.Join(';', input.Barcodes ?? []);
 
@@ -368,14 +368,15 @@ public sealed class GainerSavedFoodWriteTools(
         decimal? Salt,
         decimal? Caffeine)
     {
+        /// <summary>The values as stored, rounded to hundredths, so 10.666… from the catalog equals a stated 10.67.</summary>
         public static NutrientValues Of(SavedFoodInput input) => new(
-            input.KilocaloriesPer100Grams,
-            input.ProteinGramsPer100Grams,
-            input.CarbohydrateGramsPer100Grams,
-            input.FatGramsPer100Grams,
-            input.FiberGramsPer100Grams,
-            input.SaltGramsPer100Grams,
-            input.CaffeineMilligramsPer100Grams);
+            SavedFoodRules.Hundredths(input.KilocaloriesPer100Grams),
+            SavedFoodRules.Hundredths(input.ProteinGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.CarbohydrateGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.FatGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.FiberGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.SaltGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.CaffeineMilligramsPer100Grams));
 
         public override string ToString() => string.Join(
             ';', Invariant(Kilocalories), Invariant(Protein), Invariant(Carbohydrates), Invariant(Fat), Invariant(Fiber),

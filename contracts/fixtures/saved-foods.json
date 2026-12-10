@@ -141,6 +141,24 @@
       "errors": ["proteinGramsPer100Grams"]
     },
     {
+      "name": "eiweiss-100-004-gerundet",
+      "kind": "validate",
+      "description": "Gerundet 100 g, also gültig.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 100.004, "carbohydrateGrams": 0, "fatGrams": 0, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "eiweiss-100-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet 100,01 g, also zu viel.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 100.005, "carbohydrateGrams": 0, "fatGrams": 0, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["proteinGramsPer100Grams"]
+    },
+    {
       "name": "kohlenhydrate-100-01",
       "kind": "validate",
       "description": "Knapp über 100 g.",
@@ -184,11 +202,65 @@
       "errors": ["macroSum"]
     },
     {
+      "name": "makrosumme-105-004-gerundet",
+      "kind": "validate",
+      "description": "Fett gerundet 5 g, Summe also genau 105 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 50, "carbohydrateGrams": 50, "fatGrams": 5.004, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "makrosumme-105-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: Fett gerundet 5,01 g, Summe also über 105 g.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 50, "carbohydrateGrams": 50, "fatGrams": 5.005, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["macroSum"]
+    },
+    {
       "name": "salz-100-01",
       "kind": "validate",
       "description": "Salz über der allgemeinen Grenze von 100 g.",
       "changes": {
         "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 100.01, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["saltGramsPer100Grams"]
+    },
+    {
+      "name": "salz-100-004-gerundet",
+      "kind": "validate",
+      "description": "Gerundet 100 g, also gültig.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 100.004, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "salz-100-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet 100,01 g, also zu viel.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 100.005, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": ["saltGramsPer100Grams"]
+    },
+    {
+      "name": "salz-minus-0-004-gerundet",
+      "kind": "validate",
+      "description": "Gerundet 0 g, also gültig.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": -0.004, "fiberGrams": null, "caffeineMilligrams": null}
+      },
+      "errors": []
+    },
+    {
+      "name": "salz-minus-0-005-gerundet",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet −0,01 g, also negativ.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": -0.005, "fiberGrams": null, "caffeineMilligrams": null}
       },
       "errors": ["saltGramsPer100Grams"]
     },
@@ -275,6 +347,24 @@
       "kind": "validate",
       "description": "Knapp darüber.",
       "changes": {"portions": [{"label": "Kiste", "grams": 5000.01}]},
+      "errors": ["portions"]
+    },
+    {
+      "name": "portion-5000-004-g",
+      "kind": "validate",
+      "description": "Gerundet 5.000 g, also gültig.",
+      "changes": {
+        "portions": [{"label": "Kiste", "grams": 5000.004}]
+      },
+      "errors": []
+    },
+    {
+      "name": "portion-5000-005-g",
+      "kind": "validate",
+      "description": "Genau auf der Rundungsgrenze: gerundet 5.000,01 g, also zu schwer.",
+      "changes": {
+        "portions": [{"label": "Kiste", "grams": 5000.005}]
+      },
       "errors": ["portions"]
     },
     {
@@ -407,6 +497,18 @@
       "expected": {
         "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": null, "fiberGrams": null, "caffeineMilligrams": null},
         "portions": [{"label": "Becher", "grams": 150}, {"label": "Löffel", "grams": 1.01}]
+      }
+    },
+    {
+      "name": "ballaststoffe-salz-koffein-gerundet",
+      "kind": "rounded",
+      "description": "Ballaststoffe und Salz genau auf der Rundungsgrenze, Koffein knapp darunter.",
+      "changes": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.125, "fiberGrams": 2.005, "caffeineMilligrams": 0.004}
+      },
+      "expected": {
+        "per100Grams": {"kilocalories": 63, "proteinGrams": 11, "carbohydrateGrams": 4, "fatGrams": 0.2, "saltGrams": 0.13, "fiberGrams": 2.01, "caffeineMilligrams": 0},
+        "portions": []
       }
     },
     {

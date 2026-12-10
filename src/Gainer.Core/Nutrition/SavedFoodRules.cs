@@ -23,6 +23,13 @@ public static class SavedFoodRules
     public const string EditedSuffix = " (von dir geändert)";
 
     /// <summary>
+    /// Rounds a value per 100 g or a portion weight as the numeric(…, 2) columns do. Every check and comparison of
+    /// saved foods uses it, so the stored food, the change feed, the app and the assistant hold the same values.
+    /// </summary>
+    public static decimal? Hundredths(decimal? value) =>
+        value is { } number ? decimal.Round(number, 2, MidpointRounding.AwayFromZero) : null;
+
+    /// <summary>
     /// The stored flag: false for an own food; otherwise true when the client sent true, the previous version had it,
     /// or the save changes name, brand or a value per 100 g of <paramref name="previous"/>. Category, portions,
     /// barcodes and status do not count.
@@ -152,13 +159,13 @@ internal static class SavedFoodValidation
         const decimal maxMacroSumGrams = 105m;
         if (input.KilocaloriesPer100Grams is null) errors["KilocaloriesPer100Grams"] = "KilocaloriesPer100Grams is required.";
         var values = new NutritionPer100Grams(
-            Hundredths(input.KilocaloriesPer100Grams) ?? 0m,
-            Hundredths(input.ProteinGramsPer100Grams),
-            Hundredths(input.CarbohydrateGramsPer100Grams),
-            Hundredths(input.FatGramsPer100Grams),
-            Hundredths(input.SaltGramsPer100Grams),
-            Hundredths(input.FiberGramsPer100Grams),
-            Hundredths(input.CaffeineMilligramsPer100Grams));
+            SavedFoodRules.Hundredths(input.KilocaloriesPer100Grams) ?? 0m,
+            SavedFoodRules.Hundredths(input.ProteinGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.CarbohydrateGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.FatGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.SaltGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.FiberGramsPer100Grams),
+            SavedFoodRules.Hundredths(input.CaffeineMilligramsPer100Grams));
         NutritionLimits.ValidatePer100Grams(values, errors);
         if (values.Kilocalories > NutritionLimits.MaxSavedFoodKilocaloriesPer100Grams)
         {
@@ -186,7 +193,7 @@ internal static class SavedFoodValidation
         Dictionary<string, string> errors)
     {
         SavedFoodPortionValue[] portions = (input ?? [])
-            .Select(item => new SavedFoodPortionValue(item?.Label?.Trim() ?? string.Empty, Hundredths(item?.Grams) ?? 0m))
+            .Select(item => new SavedFoodPortionValue(item?.Label?.Trim() ?? string.Empty, SavedFoodRules.Hundredths(item?.Grams) ?? 0m))
             .ToArray();
         if (portions.Length > NutritionLimits.MaxSavedFoodPortions)
             errors["Portions"] = $"A saved food can have at most {NutritionLimits.MaxSavedFoodPortions} portions.";
@@ -198,13 +205,6 @@ internal static class SavedFoodValidation
             errors["Portions"] = $"Each portion must weigh {NutritionLimits.MinAmountGrams} to {NutritionPortion.MaxPieceGrams} g.";
         return portions;
     }
-
-    /// <summary>
-    /// Rounds as the numeric(…, 2) columns do, before any check or comparison, so the stored food, the change feed and
-    /// the app hold the same values.
-    /// </summary>
-    private static decimal? Hundredths(decimal? value) =>
-        value is { } number ? decimal.Round(number, 2, MidpointRounding.AwayFromZero) : null;
 
     internal static IReadOnlyList<string> Barcodes(IReadOnlyList<string?>? input, Dictionary<string, string> errors)
     {
