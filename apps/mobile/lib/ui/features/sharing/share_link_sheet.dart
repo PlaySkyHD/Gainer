@@ -139,16 +139,42 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   bool get _online => widget.feature.repository.online;
   bool get _isDay => widget.target.kind == ShareLinkKind.day;
 
+  /// Lokale Änderungen, die der Server noch nicht hat. Solange es sie gibt,
+  /// kann ein Tag dort leer erscheinen, auf dem Gerät aber nicht.
+  bool get _pendingChanges {
+    final status = widget.feature.syncStatus.value;
+    return status.pendingCount + status.conflictCount > 0;
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.feature.syncStatus.addListener(_onSyncStatus);
     if (_online) _sync = _synchronize();
   }
 
   @override
+  void didUpdateWidget(covariant ShareLinkSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.feature.syncStatus != widget.feature.syncStatus) {
+      oldWidget.feature.syncStatus.removeListener(_onSyncStatus);
+      widget.feature.syncStatus.addListener(_onSyncStatus);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.feature.syncStatus.removeListener(_onSyncStatus);
     _name.dispose();
     super.dispose();
+  }
+
+  /// Ändert sich der Sync-Stand, kann der Server den Tag inzwischen kennen:
+  /// „Nichts zu teilen“ gilt dann nicht mehr, ein neuer Versuch ist möglich.
+  void _onSyncStatus() {
+    if (mounted && _failure == ShareLinkFailure.emptyDay) {
+      setState(() => _failure = null);
+    }
   }
 
   Future<void> _synchronize() async {
@@ -180,7 +206,13 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
       );
       if (mounted) setState(() => _created = created);
     } on ShareLinkException catch (error) {
-      if (mounted) setState(() => _failure = error.failure);
+      // Mit ungesendeten Änderungen ist der Tag nur beim Server leer: wie
+      // „noch nicht beim Server“ behandeln, ein neuer Versuch bleibt möglich.
+      final failure =
+          error.failure == ShareLinkFailure.emptyDay && _pendingChanges
+          ? ShareLinkFailure.notFound
+          : error.failure;
+      if (mounted) setState(() => _failure = failure);
     } catch (_) {
       if (mounted) setState(() => _failure = ShareLinkFailure.failed);
     } finally {
@@ -280,7 +312,8 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
       label: 'Link erstellen',
       isLoading: _busy,
       expand: true,
-      // Ein leerer Tag bleibt leer: kein Versuch, der nicht klappen kann.
+      // Ein leerer Tag ohne ungesendete Änderungen bleibt leer: kein Versuch,
+      // der nicht klappen kann, bis sich der Sync-Stand ändert.
       onPressed: _online && _failure != ShareLinkFailure.emptyDay
           ? _create
           : null,

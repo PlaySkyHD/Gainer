@@ -267,9 +267,14 @@ Ein beendetes Training SHALL unter „Weitere Aktionen“ „Als Link teilen“ 
 Ohne Verbindung MUST „Link erstellen“ deaktiviert sein mit „Ohne Verbindung nicht möglich.“. Das Sheet SHALL beim Öffnen den Sync anstoßen und bei offenen Änderungen „Noch nicht gesendete Änderungen fehlen im Link.“ zeigen; ist das Training noch nicht beim Server, „Das Training ist noch nicht beim Server. Bitte gleich noch einmal versuchen.“. 409 und 429 zeigen je einen Hinweis. Während der Anfrage MUST das Sheet nicht per Wischen schließbar sein.
 
 #### Scenario: Leerer Tag im Sheet
-- **GIVEN** der Server antwortet mit 404 `share_link_day_empty`
+- **GIVEN** der Server antwortet mit 404 `share_link_day_empty` und das Gerät hat keine ungesendeten Änderungen
 - **WHEN** der Nutzer „Link erstellen“ für einen Tag tippt
-- **THEN** zeigt das Sheet „An diesem Tag gibt es nichts zu teilen: kein Training, keine Einträge, kein Wasser und keine Aktivität.“ und „Link erstellen“ ist deaktiviert
+- **THEN** zeigt das Sheet „An diesem Tag gibt es nichts zu teilen: kein Training, keine Einträge, kein Wasser und keine Aktivität.“ und „Link erstellen“ ist deaktiviert, bis sich der Sync-Stand ändert
+
+#### Scenario: Leerer Tag mit ungesendeten Änderungen
+- **GIVEN** der Server antwortet mit 404 `share_link_day_empty`, auf dem Gerät liegen aber noch ungesendete Änderungen
+- **WHEN** der Nutzer „Link erstellen“ für einen Tag tippt
+- **THEN** zeigt das Sheet „Der Tag ist noch nicht beim Server. Bitte gleich noch einmal versuchen.“ und „Link erstellen“ bleibt aktiv
 
 #### Scenario: Zu viele Anfragen
 - **GIVEN** der Server antwortet mit 429

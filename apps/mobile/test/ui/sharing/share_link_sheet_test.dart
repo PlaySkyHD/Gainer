@@ -293,6 +293,42 @@ void main() {
       );
     });
 
+    testWidgets('leerer Tag mit ungesendeten Änderungen: neuer Versuch', (
+      tester,
+    ) async {
+      final bed = ShareLinkTestBed(pending: 1);
+      bed.repository.createFailure = ShareLinkFailure.emptyDay;
+      await openShareSheet(tester, bed, day: true);
+      await tapCreate(tester);
+
+      // Der Tag ist nur beim Server leer, der Eintrag liegt noch auf dem Gerät.
+      expect(find.text(ShareLinkTexts.dayMissing), findsOneWidget);
+      expect(find.text(ShareLinkTexts.dayEmpty), findsNothing);
+      expect(_createButton(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('leerer Tag: neuer Sync-Stand gibt die Taste wieder frei', (
+      tester,
+    ) async {
+      final bed = ShareLinkTestBed();
+      bed.repository.createFailure = ShareLinkFailure.emptyDay;
+      await openShareSheet(tester, bed, day: true);
+      await tapCreate(tester);
+      expect(find.text(ShareLinkTexts.dayEmpty), findsOneWidget);
+      expect(_createButton(tester).onPressed, isNull);
+
+      bed.status.value = const SyncStatus(pendingCount: 1);
+      await tester.pump();
+
+      expect(find.text(ShareLinkTexts.dayEmpty), findsNothing);
+      expect(find.byKey(const ValueKey('share-link-error')), findsNothing);
+      expect(_createButton(tester).onPressed, isNotNull);
+
+      bed.repository.createFailure = null;
+      await tapCreate(tester);
+      expect(find.text('Seite ansehen'), findsOneWidget);
+    });
+
     testWidgets('Obergrenze erreicht (409)', (tester) async {
       await expectFailure(
         tester,
