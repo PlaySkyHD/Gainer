@@ -130,6 +130,34 @@ bool isBlockComplete(WorkoutBlock block, {String? pendingSetId}) =>
   return null;
 }
 
+/// Übung ([WorkoutBlock.workoutExerciseId]) des zuletzt erledigten Satzes:
+/// der Satz mit der jüngsten Satzzeit, ohne Satzzeiten der letzte erfasste in
+/// Trainingsreihenfolge. Null, wenn noch kein Satz als erfasst zählt;
+/// [pendingSetId] wie bei [countsAsRecorded].
+String? lastRecordedBlockId(Workout workout, {String? pendingSetId}) {
+  String? latestBlockId;
+  DateTime? latestAt;
+  String? lastInOrder;
+  for (final block in workout.exercises) {
+    for (final set in block.sets) {
+      if (!countsAsRecorded(
+        set,
+        block.exerciseTypeSnapshot,
+        pendingSetId: pendingSetId,
+      )) {
+        continue;
+      }
+      lastInOrder = block.workoutExerciseId;
+      final at = set.completedAtUtc;
+      if (at != null && (latestAt == null || !at.isBefore(latestAt))) {
+        latestAt = at;
+        latestBlockId = block.workoutExerciseId;
+      }
+    }
+  }
+  return latestBlockId ?? lastInOrder;
+}
+
 /// Normale Sätze werden fortlaufend nummeriert, Aufwärmsätze tragen „W“, Dropsätze „D“.
 List<String> setLabels(List<LoggedSet> sets) {
   final labels = <String>[];

@@ -1,15 +1,20 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
+import 'package:gainer_mobile/data/repositories/training/workout_watch_metrics_drafts.dart';
 import 'package:gainer_mobile/data/services/native/watch_session_coordinator.dart';
 import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_zones.dart';
+import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/training/watch_metrics.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/workout_watch_energy_recorder.dart';
 
 import '../../../support/fake_health_platform.dart';
 import '../../../support/fake_watch_platform.dart';
 import '../../../ui/cardio/cardio_test_support.dart';
+import '../../../ui/training/rest_timer_test_support.dart';
 import '../../../ui/training/training_test_support.dart';
 
 const _zones = [
@@ -28,6 +33,14 @@ WorkoutBlock _bench(List<LoggedSet> sets) => WorkoutBlock(
   sets: sets,
 );
 
+WorkoutBlock _squat(List<LoggedSet> sets) => WorkoutBlock(
+  workoutExerciseId: 'squat-${sets.first.setId}',
+  sourceExerciseId: 'source-squat',
+  exerciseNameSnapshot: 'Kniebeuge',
+  exerciseTypeSnapshot: ExerciseKind.strength,
+  sets: sets,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   // Cardio und Training haben je eine eigene In-Memory-Datenbank.
@@ -42,6 +55,29 @@ void main() {
   var openedCardio = 0;
   final openedWorkouts = <String>[];
 
+  WatchSessionCoordinator coordinatorFor(ActiveWorkoutController active) =>
+      WatchSessionCoordinator(
+        platform: watch,
+        cardio: cardio.controller,
+        activeWorkout: active,
+        training: training.repository,
+        heartRate: cardio.platform,
+        authorization: HealthAuthorization(platform: access),
+        readZones: () async => _zones,
+        isSessionActive: () => true,
+        open: (cardio: () => openedCardio++, workout: openedWorkouts.add),
+        clock: () => cardio.now,
+      );
+
+  /// Ersetzt Training-Controller und Coordinator, etwa durch einen mit
+  /// Pausentimer.
+  Future<void> replaceActive(ActiveWorkoutController next) async {
+    await coordinator.dispose();
+    active.dispose();
+    active = next;
+    coordinator = coordinatorFor(next);
+  }
+
   setUp(() async {
     watch = FakeWatchPlatform();
     access = FakeHealthPlatform();
@@ -50,18 +86,7 @@ void main() {
     active = ActiveWorkoutController(training.repository);
     openedCardio = 0;
     openedWorkouts.clear();
-    coordinator = WatchSessionCoordinator(
-      platform: watch,
-      cardio: cardio.controller,
-      activeWorkout: active,
-      training: training.repository,
-      heartRate: cardio.platform,
-      authorization: HealthAuthorization(platform: access),
-      readZones: () async => _zones,
-      isSessionActive: () => true,
-      open: (cardio: () => openedCardio++, workout: openedWorkouts.add),
-      clock: () => cardio.now,
-    );
+    coordinator = coordinatorFor(active);
   });
 
   tearDown(() async {
@@ -117,6 +142,28 @@ void main() {
 
       expect(watch.last?.sessionId, draft.sessionId);
       expect(watch.starts, isEmpty);
+    });
+
+    test('trägt Energie und Distanz der Uhr gerundet (#821)', () async {
+      final draft = await cardio.controller.start();
+      coordinator.activate();
+      await flush();
+      expect(watch.last?.activeEnergyKcal, isNull);
+      expect(watch.last?.distanceMeters, isNull);
+
+      final at = draft.startedAtUtc.add(const Duration(minutes: 20));
+      cardio.now = at;
+      cardio.platform.watchMetrics = WatchMetricsReading(
+        sessionId: draft.sessionId,
+        atUtc: at,
+        activeEnergyKcal: 211.6,
+        distanceMeters: 3421.4,
+      );
+      await cardio.controller.poll();
+      await flush();
+
+      expect(watch.last?.activeEnergyKcal, 212);
+      expect(watch.last?.distanceMeters, 3421);
     });
 
     test('sendet einen unveränderten Zustand nicht erneut', () async {
@@ -289,9 +336,15 @@ void main() {
           setLabel: 'Satz 1 von 3',
           setId: 's1',
           canComplete: true,
+          position: 1,
+          count: 3,
+          done: [false, false, false],
           targetText: '80 kg × 8',
         ),
       );
+      expect(state.hasSets, isTrue);
+      expect(state.allSetsDone, isFalse);
+      expect(state.activeEnergyKcal, isNull);
       // Die gemerkte Quelle ist ein Gurt: kein Start der Watch-App.
       expect(watch.starts, isEmpty);
     });
@@ -467,6 +520,253 @@ void main() {
       expect(finishes, 1);
       active.deliverFinishRequest(workout.workoutId);
       expect(finishes, 1);
+    });
+
+    test('Satzpunkte folgen dem Abhaken am iPhone (#821)', () async {
+      final workout = await seedStrength(const [
+        LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
+        LoggedSet(setId: 's2', weightKg: 80, repetitions: 8),
+        LoggedSet(setId: 's3'),
+        LoggedSet(setId: 's4'),
+      ]);
+      coordinator.activate();
+      await flush();
+
+      expect(watch.last?.set?.position, 3);
+      expect(watch.last?.set?.count, 4);
+      expect(watch.last?.set?.done, [true, true, false, false]);
+      expect(watch.last?.set?.nextIsNewExercise, isFalse);
+
+      final block = workout.exercises.single;
+      await training.repository.saveWorkout(
+        workout.copyWith(
+          exercises: [
+            block.copyWith(
+              sets: [
+                ...block.sets.take(2),
+                block.sets[2].copyWith(
+                  weightKg: () => 80,
+                  repetitions: () => 8,
+                ),
+                block.sets[3],
+              ],
+            ),
+          ],
+        ),
+      );
+      await active.load();
+      await flush();
+
+      expect(watch.last?.set?.position, 4);
+      expect(watch.last?.set?.done, [true, true, true, false]);
+      expect(watch.last?.set?.setLabel, 'Satz 4 von 4');
+    });
+
+    test('ein Aufwärmsatz ist als solcher markiert', () async {
+      await seedStrength(const [
+        LoggedSet(setId: 'w1', setType: SetType.warmup),
+        LoggedSet(setId: 's1'),
+      ]);
+      coordinator.activate();
+      await flush();
+
+      expect(watch.last?.set?.isWarmup, isTrue);
+      expect(watch.last?.set?.setId, 'w1');
+    });
+
+    test(
+      'nach der letzten Bankdrücken-Serie kommt die nächste Übung',
+      () async {
+        await training.seedWorkout(
+          title: 'Beine',
+          start: DateTime.utc(2026, 10, 10, 8),
+          end: DateTime.utc(2026, 10, 10, 9),
+          blocks: [
+            _squat(const [
+              LoggedSet(setId: 'old-q1', weightKg: 100, repetitions: 5),
+            ]),
+          ],
+        );
+        await training.seedWorkout(
+          title: 'Ganzkörper',
+          start: DateTime.utc(2026, 10, 18, 9),
+          blocks: [
+            _bench(const [
+              LoggedSet(setId: 'b1', weightKg: 80, repetitions: 8),
+            ]),
+            _squat(const [LoggedSet(setId: 'q1')]),
+          ],
+        );
+        await active.load();
+        coordinator.activate();
+        await flush();
+
+        final set = watch.last!.set!;
+        expect(set.exerciseName, 'Kniebeuge');
+        expect(set.targetText, '100 kg × 5');
+        expect(set.nextIsNewExercise, isTrue);
+        expect(set.done, [false]);
+      },
+    );
+
+    test('alle Sätze erledigt und leeres Training', () async {
+      await seedStrength(const [
+        LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
+      ]);
+      coordinator.activate();
+      await flush();
+
+      expect(watch.last?.set, isNull);
+      expect(watch.last?.hasSets, isTrue);
+      expect(watch.last?.allSetsDone, isTrue);
+
+      final workout = (await training.repository.readActiveWorkout())!;
+      await training.repository.saveWorkout(workout.copyWith(exercises: []));
+      await active.load();
+      await flush();
+
+      expect(watch.last?.kind, WatchSessionKind.strength);
+      expect(watch.last?.set, isNull);
+      expect(watch.last?.hasSets, isFalse);
+      expect(watch.last?.allSetsDone, isFalse);
+    });
+
+    test('zeigt die gezählte Uhrenergie gerundet und höchstens alle 10 s '
+        'neu', () async {
+      final workout = await seedStrength(emptySets);
+      await replaceActive(
+        ActiveWorkoutController(
+          training.repository,
+          watchEnergyRecorders: WorkoutWatchEnergyRecorderFactory(
+            platform: cardio.platform,
+            drafts: WorkoutWatchMetricsDrafts(training.store),
+            autoPoll: false,
+            clock: () => training.now,
+          ),
+        ),
+      );
+      await active.load();
+      coordinator.activate();
+      await flush();
+      expect(watch.last?.activeEnergyKcal, isNull);
+
+      Future<void> watchReports(int minutes, double kcal) async {
+        final at = workout.startedAtUtc.add(Duration(minutes: minutes));
+        training.now = at;
+        cardio.platform.watchMetrics = WatchMetricsReading(
+          sessionId: workout.workoutId,
+          atUtc: at,
+          activeEnergyKcal: kcal,
+        );
+        await active.watchEnergyForFinish(workout.workoutId);
+        await flush();
+      }
+
+      cardio.now = cardio.now.add(const Duration(seconds: 30));
+      await watchReports(20, 164.4);
+      expect(watch.last?.activeEnergyKcal, 164);
+
+      cardio.now = cardio.now.add(const Duration(seconds: 4));
+      await watchReports(21, 166.2);
+      expect(watch.last?.activeEnergyKcal, 164);
+
+      cardio.now = cardio.now.add(const Duration(seconds: 6));
+      coordinator.resync();
+      await flush();
+      expect(watch.last?.activeEnergyKcal, 166);
+    });
+
+    group('Pausentimer von der Uhr', () {
+      late RestTimerFixture timers;
+
+      setUp(() async {
+        timers = RestTimerFixture();
+        await replaceActive(activeWorkoutWithTimers(training, timers));
+      });
+
+      Future<Workout> startRest() async {
+        final workout = await seedStrength(emptySets);
+        coordinator.activate();
+        await flush();
+        await active.restTimer!.start();
+        await flush();
+        return workout;
+      }
+
+      WatchCommand adjust(String sessionId, int delta) => WatchCommand(
+        type: WatchCommandType.adjustRest,
+        sessionId: sessionId,
+        deltaSeconds: delta,
+      );
+
+      test('„+15 s“ verlängert die laufende Pause', () async {
+        final workout = await startRest();
+        final before = active.restTimer!.remainingSeconds;
+        final endsAt = watch.last!.rest!.endsAtUtc!;
+
+        watch.send(adjust(workout.workoutId, 15));
+        await flush();
+
+        expect(active.restTimer!.remainingSeconds, before + 15);
+        expect(
+          watch.last?.rest?.endsAtUtc,
+          endsAt.add(const Duration(seconds: 15)),
+        );
+      });
+
+      test('„Pause beenden“ beendet den Timer wie ✕', () async {
+        final workout = await startRest();
+        expect(watch.last?.rest, isNotNull);
+
+        watch.send(
+          WatchCommand(
+            type: WatchCommandType.endRest,
+            sessionId: workout.workoutId,
+          ),
+        );
+        await flush();
+
+        expect(active.restTimer!.phase, RestTimerPhase.ready);
+        expect(watch.last?.rest, isNull);
+        expect(watch.last?.set?.canComplete, isTrue);
+      });
+
+      test('„−15 s“ kürzt einen angehaltenen Timer', () async {
+        final workout = await startRest();
+        await active.restTimer!.stop();
+        await flush();
+        final paused = watch.last!.rest!.pausedRemainingSeconds!;
+
+        watch.send(adjust(workout.workoutId, -15));
+        await flush();
+
+        expect(active.restTimer!.phase, RestTimerPhase.paused);
+        expect(watch.last?.rest?.pausedRemainingSeconds, paused - 15);
+      });
+
+      test('fremde Session-ID, falsche Verschiebung oder kein laufender '
+          'Timer ändern nichts', () async {
+        final workout = await startRest();
+        final running = active.restTimer!.state;
+
+        watch.send(adjust('other', 15));
+        watch.send(adjust(workout.workoutId, 60));
+        watch.send(
+          const WatchCommand(
+            type: WatchCommandType.endRest,
+            sessionId: 'other',
+          ),
+        );
+        await flush();
+        expect(active.restTimer!.state, running);
+
+        await active.restTimer!.close();
+        await flush();
+        final ready = active.restTimer!.state;
+        watch.send(adjust(workout.workoutId, 15));
+        await flush();
+        expect(active.restTimer!.state, ready);
+      });
     });
 
     test('Cardio hat Vorrang vor dem Training', () async {
