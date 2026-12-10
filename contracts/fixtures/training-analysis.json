@@ -1580,6 +1580,332 @@
       }
     },
     {
+      "name": "deload-knapp-unter-stufe",
+      "description": "Wie „rueckschritt-und-ermuedung“, letzte Einheit 136 kg: 90 % = 122,4 kg liegt knapp unter 122,5 und wird auf 120 kg abgerundet (nicht zur nächsten Stufe 122,5).",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "fourWeeks",
+      "exercises": [
+        {
+          "id": "deadlift",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "d0",
+          "title": "d0",
+          "startedAtUtc": "2026-11-03T17:00:00Z",
+          "endedAtUtc": "2026-11-03T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "d0-deadlift",
+              "sourceExerciseId": "deadlift",
+              "exerciseNameSnapshot": "Kreuzheben",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "d0-deadlift-0",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 6
+                },
+                {
+                  "setId": "d0-deadlift-1",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 6
+                },
+                {
+                  "setId": "d0-deadlift-2",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "d1",
+          "title": "d1",
+          "startedAtUtc": "2026-11-10T17:00:00Z",
+          "endedAtUtc": "2026-11-10T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "d1-deadlift",
+              "sourceExerciseId": "deadlift",
+              "exerciseNameSnapshot": "Kreuzheben",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "d1-deadlift-0",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 5,
+                  "rir": 1
+                },
+                {
+                  "setId": "d1-deadlift-1",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 5,
+                  "rir": 1
+                },
+                {
+                  "setId": "d1-deadlift-2",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 5,
+                  "rir": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "d2",
+          "title": "d2",
+          "startedAtUtc": "2026-11-17T17:00:00Z",
+          "endedAtUtc": "2026-11-17T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "d2-deadlift",
+              "sourceExerciseId": "deadlift",
+              "exerciseNameSnapshot": "Kreuzheben",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "d2-deadlift-0",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 4,
+                  "rir": 0
+                },
+                {
+                  "setId": "d2-deadlift-1",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 4,
+                  "rir": 0
+                },
+                {
+                  "setId": "d2-deadlift-2",
+                  "setType": "normal",
+                  "weightKg": 140,
+                  "repetitions": 4,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "d3",
+          "title": "d3",
+          "startedAtUtc": "2026-11-24T17:00:00Z",
+          "endedAtUtc": "2026-11-24T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "d3-deadlift",
+              "sourceExerciseId": "deadlift",
+              "exerciseNameSnapshot": "Kreuzheben",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "d3-deadlift-0",
+                  "setType": "normal",
+                  "weightKg": 136,
+                  "repetitions": 3,
+                  "rir": 0
+                },
+                {
+                  "setId": "d3-deadlift-1",
+                  "setType": "normal",
+                  "weightKg": 136,
+                  "repetitions": 3,
+                  "rir": 0
+                },
+                {
+                  "setId": "d3-deadlift-2",
+                  "setType": "normal",
+                  "weightKg": 136,
+                  "repetitions": 3,
+                  "rir": 0
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "algorithmVersion": "training-analysis-v2",
+        "start": "2026-11-02",
+        "exercises": [
+          {
+            "exerciseId": "deadlift",
+            "name": "Kreuzheben",
+            "exerciseType": "strength",
+            "status": "regressing",
+            "sessions": [
+              {
+                "workoutId": "d0",
+                "day": "2026-11-03",
+                "workingSets": 3,
+                "volumeKg": 2520,
+                "estimatedOneRepMaxKg": 168,
+                "topWeightKg": 140,
+                "topSetMinRepetitions": 6,
+                "topSetMaxRepetitions": 6,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "d1",
+                "day": "2026-11-10",
+                "workingSets": 3,
+                "volumeKg": 2100,
+                "estimatedOneRepMaxKg": 163.33,
+                "topWeightKg": 140,
+                "topSetMinRepetitions": 5,
+                "topSetMaxRepetitions": 5,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "d2",
+                "day": "2026-11-17",
+                "workingSets": 3,
+                "volumeKg": 1680,
+                "estimatedOneRepMaxKg": 158.67,
+                "topWeightKg": 140,
+                "topSetMinRepetitions": 4,
+                "topSetMaxRepetitions": 4,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "d3",
+                "day": "2026-11-24",
+                "workingSets": 3,
+                "volumeKg": 1224,
+                "estimatedOneRepMaxKg": 149.6,
+                "topWeightKg": 136,
+                "topSetMinRepetitions": 3,
+                "topSetMaxRepetitions": 3,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 168,
+            "sessionsSinceBest": 3,
+            "estimatedOneRepMaxFirstKg": 168,
+            "estimatedOneRepMaxLastKg": 149.6,
+            "estimatedOneRepMaxChangePercent": -10.95,
+            "topWeightChangePercent": -2.86,
+            "topRepetitionsChange": -3,
+            "volumeChangePercent": -51.43,
+            "volumePerWeekKg": 2194.5,
+            "workingSetsPerWeek": 3.5,
+            "fatigueSignals": [
+              {
+                "kind": "decliningRepetitions",
+                "sessions": 3,
+                "fromRepetitions": 5,
+                "toRepetitions": 3,
+                "weightKg": 136,
+                "zeroRirSets": null,
+                "ratedSets": null,
+                "volumeChangePercent": null,
+                "estimatedOneRepMaxChangePercent": null
+              },
+              {
+                "kind": "failureOnMostSets",
+                "sessions": 2,
+                "fromRepetitions": null,
+                "toRepetitions": null,
+                "weightKg": null,
+                "zeroRirSets": 3,
+                "ratedSets": 3,
+                "volumeChangePercent": null,
+                "estimatedOneRepMaxChangePercent": null
+              },
+              {
+                "kind": "volumeAndStrengthDrop",
+                "sessions": 4,
+                "fromRepetitions": null,
+                "toRepetitions": null,
+                "weightKg": null,
+                "zeroRirSets": null,
+                "ratedSets": null,
+                "volumeChangePercent": -41.71,
+                "estimatedOneRepMaxChangePercent": -8.41
+              }
+            ],
+            "recommendation": {
+              "kind": "deload",
+              "suggestedWeightKg": 120,
+              "suggestedRepetitions": null,
+              "repetitionRangeLow": null,
+              "repetitionRangeHigh": null,
+              "weightStepKg": 2.5,
+              "weightChangePercent": -11.76,
+              "sleepMinutes": null,
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 120 kg (−11,76 %) und nicht bis zum Muskelversagen.",
+              "alternatives": []
+            },
+            "causes": [
+              {
+                "kind": "overallFatigue",
+                "muscle": null,
+                "role": null,
+                "firstHalfSetsPerWeek": null,
+                "secondHalfSetsPerWeek": null,
+                "changePercent": null,
+                "otherExerciseId": null,
+                "otherExerciseName": null,
+                "exercisesWithFatigue": 1,
+                "eligibleExercises": 1
+              }
+            ]
+          }
+        ],
+        "overall": {
+          "weeks": [
+            {
+              "start": "2026-11-02",
+              "complete": true,
+              "volumeKg": 2520,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-11-09",
+              "complete": true,
+              "volumeKg": 2100,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-11-16",
+              "complete": true,
+              "volumeKg": 1680,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-11-23",
+              "complete": false,
+              "volumeKg": 1224,
+              "workingSets": 3
+            }
+          ],
+          "weeklyVolumeChangePercent": -33.33,
+          "exercisesWithFatigue": 1,
+          "eligibleExercises": 1,
+          "fatigued": true
+        }
+      }
+    },
+    {
       "name": "koerpergewicht-und-wenige-daten",
       "description": "Körpergewichtsübungen mit Check-in: Klimmzüge steigern Wiederholungen ohne Gewicht, Dips erhöhen um die kleinste genutzte Stufe (2 kg), assistierte Klimmzüge am oberen Ende wechseln den Reiz, Schulterdrücken unter dem Bereich hält das Gewicht.",
       "timeZone": "Europe/Berlin",

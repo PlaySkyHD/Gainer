@@ -174,3 +174,27 @@ Ab Textgröße 1,3 SHALL das laufende Training den ersten Satz nach oben rücken
 - **GIVEN** Kniebeuge mit einem Vorschlag und der Hinweiszeile auf 320 × 568 pt bei Textgröße 2,0
 - **WHEN** das Training angezeigt wird
 - **THEN** steht die Hinweiszeile mehrzeilig und vollständig über dem Aufwärmhinweis, und nichts läuft über
+
+### Requirement: Satz von der Uhr abhaken
+
+„Satz erledigt“ auf der Uhr MUST den nächsten offenen Satz auf dem iPhone abhaken wie ein Tipp auf seinen Satzstatus und dabei wie auf dem iPhone die Satzzeit setzen. Dabei kommen die Werte vom letzten Mal in die leeren Felder, die die Uhr zeigt, nie ein Vorschlag. Die Uhr MUST den Knopf nur anbieten, wenn das den Satz vollständig macht. Befehle für ein anderes Training oder einen anderen Satz MUST verworfen werden.
+
+#### Scenario: Satz von der Uhr abhaken
+- **GIVEN** ein aktives Training, nächster offener Satz „Bankdrücken Satz 2 von 4“ mit Vorwert 80 kg × 8
+- **WHEN** der Nutzer auf der Uhr „Satz erledigt“ tippt
+- **THEN** steht auf dem iPhone 80 kg × 8 in Satz 2, der Satz gilt als erfasst, und die Uhr zeigt Satz 3
+
+#### Scenario: Kein Vorwert
+- **GIVEN** der nächste offene Satz hat keinen Vorwert
+- **WHEN** die Uhr den Satz zeigt
+- **THEN** ist „Satz erledigt“ nicht verfügbar und die Uhr sagt, dass die Werte am iPhone eingetragen werden
+
+#### Scenario: Satzzeit von der Uhr
+- **GIVEN** ein aktives Training, nächster offener Satz mit Vorwert, die Puls-Aufzeichnung ist aus
+- **WHEN** der Nutzer um 18:05:30 auf der Uhr „Satz erledigt“ tippt
+- **THEN** trägt der Satz 18:05:30 als Satzzeit
+
+#### Scenario: Uhr bei aktivem Vorschlag
+- **GIVEN** das iPhone zeigt für Bankdrücken den Vorschlag 80 kg × 9, die letzte Einheit war 80 kg × 8, und die Uhr zeigt „80 kg × 8“
+- **WHEN** der Nutzer auf der Uhr „Satz erledigt“ tippt
+- **THEN** speichert Satz 1 80 kg × 8

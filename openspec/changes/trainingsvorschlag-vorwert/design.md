@@ -44,6 +44,7 @@ Im laufenden Training liefert `previousValuesFor` je Block und Satz den Vorwert.
    - Das Ergebnis wird je Verlauf, Check-ins und Starttag zwischengespeichert. Blockänderungen fragen nur die Empfehlung je `sourceExerciseId` neu ab, sodass eine hinzugefügte Übung sofort ihren Vorschlag bekommt.
    - Nur im aktiven Training.
 7. **Schalter im View-Model:** `ActiveWorkoutController` erhält die Quelle der Pausenvorgaben (`TrainingRestSettingsSource`, dieselbe Instanz wie der Timer). Das View-Model beobachtet `watch()` und speichert Umschaltungen über `save(...)`. Ohne Quelle (Tests) gelten die Standardwerte, beide an.
+8a. **Eine Wahrheit je Anzeige:** Abhaken, Satzlabel und „Als Nächstes“ in der Pausenleiste nutzen dieselben angezeigten Platzhalter (`placeholderValues`). Die Uhr zeigt keine Vorschläge; „Satz erledigt“ übernimmt deshalb die Werte vom letzten Mal (`applyPreviousValues(lastTime: true)`), damit nie ein Gewicht gespeichert wird, das der Nutzer nicht gesehen hat.
 8. **Sync ohne Protokollsprung:** `TrainingRestSettingsField` erhält `suggestionsAsPreviousValues` und `showSuggestionHint`; die Werte sind je Feld int oder bool.
    - Payload, Merge und Ersatz-Body nennen weiterhin nur geänderte Felder.
    - Der Server nimmt beide als optionale bool im Payload an. Fehlen sie, bleiben sie unverändert.

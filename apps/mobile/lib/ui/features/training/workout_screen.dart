@@ -148,7 +148,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   /// Befehle der Apple Watch für dieses Training.
   late final WorkoutScreenLink _screenLink = WorkoutScreenLink(
     workoutId: widget.workoutId,
-    applyPreviousValues: _viewModel.applyPreviousValues,
+    applyPreviousValues: (blockId, setId) =>
+        _viewModel.applyPreviousValues(blockId, setId, lastTime: true),
     finish: _finishFromWatch,
   );
 
@@ -990,7 +991,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 
   /// „Bankdrücken · Satz 3“ und „75 kg × 8“ für „ALS NÄCHSTES“: eingetragene
-  /// Werte oder sonst die Vorwerte; ohne beides nur der Name.
+  /// Werte oder sonst die angezeigten Platzhalter (Vorschlag oder Vorwert);
+  /// ohne beides nur der Name.
   RestTimerNextSet? _nextSetLabel(Workout workout) {
     final next = nextOpenSet(workout, pendingSetId: _viewModel.pendingSetId);
     if (next == null) return null;
@@ -998,7 +1000,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final index = next.position - 1;
     final set = block.sets[index];
     final previous =
-        _viewModel.previousValues[block.workoutExerciseId] ?? const [];
+        _viewModel.placeholderValues[block.workoutExerciseId] ?? const [];
     final before = index < previous.length ? previous[index] : null;
     final values = nextSetValues(
       weightKg: set.weightKg ?? before?.weightKg,

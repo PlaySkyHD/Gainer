@@ -23,7 +23,8 @@ class WorkoutScreenLink {
 
   final String workoutId;
 
-  /// Wie ein Tipp auf den Satzstatus: Vorwerte in die leeren Felder.
+  /// Wie ein Tipp auf den Satzstatus, aber mit den Werten vom letzten Mal,
+  /// die die Uhr zeigt (nie mit einem Vorschlag, #897).
   final Future<bool> Function(String blockId, String setId) applyPreviousValues;
 
   /// Wie „Beenden“ im Screen: Fehlwerte-Dialog, dann Zusammenfassung. Schließt

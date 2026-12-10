@@ -916,14 +916,21 @@ class WorkoutViewModel extends ChangeNotifier {
       _editSet(blockId, setId, (set) => set.copyWith(setType: type));
 
   /// Übernimmt die angezeigten Platzhalter ([placeholderValues]: Vorschlag
-  /// oder Vorwert) in die leeren Felder des Satzes. Liefert true, wenn die
-  /// Übernahme gespeichert ist. Ein Satz mit laufender Eingabe (etwa „Satz
-  /// erledigt“ der Uhr) gilt danach als erfasst.
-  Future<bool> applyPreviousValues(String blockId, String setId) {
+  /// oder Vorwert) in die leeren Felder des Satzes. Mit [lastTime] (Uhr, die
+  /// keine Vorschläge zeigt) sind es die Werte vom letzten Mal
+  /// ([previousValues]). Liefert true, wenn die Übernahme gespeichert ist.
+  /// Ein Satz mit laufender Eingabe (etwa „Satz erledigt“ der Uhr) gilt
+  /// danach als erfasst.
+  Future<bool> applyPreviousValues(
+    String blockId,
+    String setId, {
+    bool lastTime = false,
+  }) {
     final index = _setIndex(blockId, setId);
     if (index < 0) return Future.value(false);
     settleSet(setId);
-    final previous = _at(placeholderValues[blockId], index);
+    final source = lastTime ? previousValues : placeholderValues;
+    final previous = _at(source[blockId], index);
     if (previous == null) return Future.value(false);
     return _editSet(
       blockId,

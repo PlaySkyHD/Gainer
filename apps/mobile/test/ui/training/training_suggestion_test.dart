@@ -366,6 +366,33 @@ void main() {
     expect(_hint, findsNothing);
   });
 
+  testWidgets('„Als Nächstes“ in der Pausenleiste zeigt den Vorschlag', (
+    tester,
+  ) async {
+    final fixture = RestTimerFixture();
+    addTearDown(fixture.disposeControllers);
+    final created = await tester.runAsync(TrainingHarness.create);
+    harness = created!;
+    addTearDown(() => tester.runAsync(harness.dispose));
+    active = activeWorkoutWithTimers(harness, fixture);
+    addTearDown(active.dispose);
+    await _seedHistory(tester, harness);
+    final id = await startActiveWorkout(
+      tester,
+      harness,
+      active,
+      blocks: [_bench('now', empty.sublist(0, 2))],
+    );
+    await pumpWorkoutFromHost(tester, harness, active, id);
+
+    await tester.runAsync(() => active.restTimer!.startShortcut(60));
+    await settle(tester);
+
+    expect(find.text('Bankdrücken · Satz 1'), findsOneWidget);
+    expect(find.text('92,5 kg × 6'), findsOneWidget);
+    expect(find.text('90 kg × 12'), findsNothing);
+  });
+
   testWidgets('bei zu wenigen Daten bleibt alles beim letzten Mal', (
     tester,
   ) async {

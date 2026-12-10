@@ -380,11 +380,6 @@ class TrainingAnalysisOverall {
   final bool fatigued;
 }
 
-/// Trainingsanalyse eines Zeitraums. Die Regeln stehen in
-/// `contracts/fixtures/training-analysis.json`; der Server rechnet sie gleich
-/// (`get_training_analysis`). Prozentwerte werden vor jedem Vergleich mit
-/// einer Schwelle auf zwei Stellen gerundet, damit `double` und `decimal`
-/// gleich entscheiden.
 /// Version der Regeln der Trainingsanalyse; der Server meldet dieselbe.
 /// v2: Deload auf die Stufe abgerundet und Schlafbremse; v1 war das
 /// unversionierte Verhalten.
@@ -402,6 +397,11 @@ String formatSleepDuration(int minutes) {
   return rest == 0 ? '$hours h' : '$hours h $rest min';
 }
 
+/// Trainingsanalyse eines Zeitraums. Die Regeln stehen in
+/// `contracts/fixtures/training-analysis.json`; der Server rechnet sie gleich
+/// (`get_training_analysis`). Prozentwerte werden vor jedem Vergleich mit
+/// einer Schwelle auf zwei Stellen gerundet, damit `double` und `decimal`
+/// gleich entscheiden.
 class TrainingAnalysis {
   const TrainingAnalysis({
     required this.period,

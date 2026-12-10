@@ -33,4 +33,4 @@ Keine.
 - **Fixture:** `contracts/fixtures/training-analysis.json`.
 - **Sicherheit/Datenschutz:** Es gibt keine neue Datenkategorie und keinen neuen Empfänger. Schlaf wird schon erfasst, und die Auswertung läuft in der App und auf dem eigenen Server. Die Schalter sind Kontoeinstellungen und gelten nur für das eigene Konto (Nutzer aus der Sitzung).
 - **Phase:** private Kernjourney (Training).
-- **Non-Goals:** Satz- und RIR-Vorschläge, Zielwerte im Plan, Deload-Wochen, Speicherung von angenommen/verworfen, HRV/Ruhepuls (#887), Unsicherheitsangabe, Watch und Live-Aktivität, übrige Analysenregeln.
+- **Non-Goals:** Satz- und RIR-Vorschläge, Zielwerte im Plan, Deload-Wochen, Speicherung von angenommen/verworfen, HRV/Ruhepuls (#887), Unsicherheitsangabe, Vorschläge auf der Watch und in der Live-Aktivität (die Uhr zeigt und übernimmt weiter die Werte vom letzten Mal), übrige Analysenregeln.

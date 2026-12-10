@@ -483,7 +483,8 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     }
     await _withViewModel(
       workout.workoutId,
-      (model) => model.applyPreviousValues(blockId, setId),
+      // Die Uhr zeigt die Werte vom letzten Mal und übernimmt genau diese.
+      (model) => model.applyPreviousValues(blockId, setId, lastTime: true),
     );
   }
 

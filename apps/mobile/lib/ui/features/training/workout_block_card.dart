@@ -910,12 +910,6 @@ class _BlockActions extends StatelessWidget {
   }
 }
 
-/// Aufwärmhinweis über den Satzzeilen in `meta` mit Flammen-Symbol; ein Tipp
-/// bietet das Eintragen an. Bei großer Schrift (ab
-/// [WorkoutBlockCard.compactTextScale]) steht er einzeilig, wächst höchstens
-/// 1,5-fach wie die Satzzeilen und wird gekürzt: zuerst die wiederholte
-/// Einheit („Aufwärmen 47,5 · 75 kg“), dann das Wort („47,5 · 75 kg“), erst
-/// danach mit Auslassungszeichen. VoiceOver hört immer den ganzen Hinweis.
 /// Hinweiszeile zum Vorschlag der Trainingsanalyse (#897): „Vorschlag:
 /// 92,5 kg × 6“ fett, dahinter „ · “ und die Begründung; ohne Wert nur die
 /// Begründung. Gestaltet wie der Aufwärmhinweis, aber nicht tippbar. Bricht
@@ -964,6 +958,12 @@ class _SuggestionHintRow extends StatelessWidget {
   }
 }
 
+/// Aufwärmhinweis über den Satzzeilen in `meta` mit Flammen-Symbol; ein Tipp
+/// bietet das Eintragen an. Bei großer Schrift (ab
+/// [WorkoutBlockCard.compactTextScale]) steht er einzeilig, wächst höchstens
+/// 1,5-fach wie die Satzzeilen und wird gekürzt: zuerst die wiederholte
+/// Einheit („Aufwärmen 47,5 · 75 kg“), dann das Wort („47,5 · 75 kg“), erst
+/// danach mit Auslassungszeichen. VoiceOver hört immer den ganzen Hinweis.
 class _WarmupHintRow extends StatelessWidget {
   const _WarmupHintRow({
     required this.targets,
