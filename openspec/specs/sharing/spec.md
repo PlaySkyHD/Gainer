@@ -587,7 +587,7 @@ Die Momentaufnahme MUST NOT geografische Koordinaten enthalten. Punkte mit wenig
 
 ### Requirement: Ansicht Cardio
 
-Die Seite einer Cardio-Einheit SHALL Sportart, Datum und Uhrzeit, Distanz (mit Strecke „· GPS“), aktive Zeit, Tempo Ø (auf dem Rad km/h), Anstieg und Energie mit Herkunft zeigen. Mit Strecke folgen die Streckenlinie als SVG ohne Kartenhintergrund, nach Tempo gefärbt wie in der App mit Legende „Farbe der Linie: langsamer bis schneller“, die Splits mit hervorgehobenem schnellsten Kilometer, das Höhenprofil (höchstens 300 Punkte) und die Bestzeiten mit „Neue Bestzeit“.
+Die Seite einer Cardio-Einheit SHALL Sportart, Datum und Uhrzeit, Distanz (mit Strecke „· GPS“), aktive Zeit, Tempo Ø (auf dem Rad km/h), Anstieg und gemessene oder eingetragene Energie mit Herkunft zeigen. Mit Strecke folgen die Streckenlinie als SVG ohne Kartenhintergrund, nach Tempo gefärbt wie in der App mit Legende „Farbe der Linie: langsamer bis schneller“, die Splits mit hervorgehobenem schnellsten Kilometer, das Höhenprofil (höchstens 300 Punkte) und die Bestzeiten mit „Neue Bestzeit“.
 
 #### Scenario: Lauf mit Bestzeit
 - **GIVEN** ein Lauf über 10 km mit Strecke, Höhe und einer neuen Bestzeit über 5 km
@@ -601,7 +601,7 @@ Die Seite einer Cardio-Einheit SHALL Sportart, Datum und Uhrzeit, Distanz (mit S
 - **THEN** steht das Tempo als „28 km/h“ und die Splits zeigen km/h statt min/km
 
 #### Scenario: Einheit nur mit Distanz
-- **GIVEN** eine Einheit auf dem Rad-Ergometer mit 20 km Distanz und ohne Strecke
+- **GIVEN** eine Einheit auf dem Rad-Ergometer mit 20 km Distanz, ohne Strecke und mit Energie von der Apple Watch
 - **WHEN** die Seite abgerufen wird
 - **THEN** zeigt sie Kopf, Energie und, mit Puls, die Pulskarte, aber weder Streckenlinie noch Splits noch Höhenprofil
 

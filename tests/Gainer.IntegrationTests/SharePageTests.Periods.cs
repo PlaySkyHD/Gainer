@@ -37,6 +37,7 @@ public sealed partial class SharePageTests
         Assert.Contains("Skyr", html);
         Assert.Contains("420 kcal · Apple Watch", html);
         Assert.Contains("310 kcal · aus Dauer und Gewicht geschätzt", html);
+        Assert.DoesNotContain("geschätzte Energie, weil das Körpergewicht ausgeblendet ist", html);
         Assert.Contains("<td>keine Angabe</td>", html);
         Assert.Contains("Ausgeblendet: nichts", html);
         Assert.Contains("<meta property=\"og:description\" content=\"Woche · 30. November – 6. Dezember 2026\">", html);
@@ -56,6 +57,7 @@ public sealed partial class SharePageTests
         Assert.DoesNotContain("Notizen", html);
         Assert.Contains("420 kcal · Apple Watch", html);
         Assert.Contains("<td>ausgeblendet</td>", html);
+        Assert.Contains("<p class=\"note\">„ausgeblendet“: geschätzte Energie, weil das Körpergewicht ausgeblendet ist.</p>", html);
         Assert.DoesNotContain("310 kcal", html);
         Assert.DoesNotContain("730 kcal", html, "no energy sum with the hidden estimate");
     }
