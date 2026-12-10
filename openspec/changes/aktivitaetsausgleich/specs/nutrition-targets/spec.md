@@ -101,6 +101,20 @@ Der Ziel-Editor SHALL unter den kcal-Feldern den Schalter „Aktivitätsausgleic
 - **WHEN** der Nutzer im Ziel-Editor die kcal ändert oder ein berechnetes Ziel übernimmt
 - **THEN** bleibt der Ausgleich der neuen Version an
 
+### Requirement: Umschalten setzt eine berechnete Zielphase fort
+
+Eine berechnete Version, die gegenüber der berechneten Version am Vortag mit derselben Herleitung nur den Aktivitätsausgleich umschaltet, MUST deren Zielphase fortsetzen: Der Hinweis zur Neuberechnung zählt das Alter ab dem ersten Tag dieser Zielphase, in App und Server gleich (`contracts/fixtures/calculated-since.json`). Gleiche Herleitung mit gleichem Schalter ist eine Neuberechnung und beginnt eine neue Zielphase.
+
+#### Scenario: Umschalten zählt das Alter weiter
+- **GIVEN** ein berechnetes Ziel ohne Ausgleich gilt seit 01.10.
+- **WHEN** der Nutzer am 20.11. im Ziel-Editor nur den Ausgleich einschaltet und speichert
+- **THEN** gilt ab 20.11. eine berechnete Version mit derselben Herleitung, und der Hinweis zur Neuberechnung zählt ab 01.10., z. B. „Letzte Berechnung vor 7 Wochen.“
+
+#### Scenario: Neuberechnung mit gleichem Ergebnis
+- **GIVEN** ein berechnetes Ziel mit Ausgleich gilt seit 01.10.
+- **WHEN** der Nutzer am 20.11. neu berechnet und dieselbe Herleitung übernimmt
+- **THEN** beginnt die Zielphase am 20.11., und der Hinweis zählt ab dort
+
 ### Requirement: Aktivitätsausgleich in der Tageskarte
 
 Ist der Ausgleich an, SHALL die Tageskarte im Tab „Essen“ den Kalorienbalken mit dem Ziel einschließlich Ausgleich und darunter eine Zeile „Aktivitätsausgleich“ mit Wert und Grund zeigen; die Texte je Status nennen die Szenarien. Plus ist grün, Minus neutral; das Vorzeichen steht immer im Text, und kein Zustand MUST nur über Farbe erkennbar sein.

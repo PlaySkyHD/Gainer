@@ -34,12 +34,17 @@
 
 ### Requirement: Nur den Aktivitätsausgleich über MCP ändern
 
-Gibt `set_nutrition_targets` dieselben Werte (kcal, Makros, Ruhetag, Ballaststoffe, Salz) wie ein an diesem Tag gültiges berechnetes Ziel an, MUST das Ziel wie im Ziel-Editor der App berechnet bleiben, und nur der Schalter ändert sich. Die Bestätigung MUST nennen, wenn der Ausgleich der laufenden Version dadurch ausgeht.
+Gibt `set_nutrition_targets` dieselben Werte (kcal, Makros, Ruhetag, Ballaststoffe, Salz) wie ein an diesem Tag gültiges berechnetes Ziel an, MUST das Ziel wie im Ziel-Editor der App berechnet bleiben, und nur der Schalter ändert sich. Die Bestätigung MUST nennen, wenn der Ausgleich der laufenden Version dadurch ausgeht. Gleicht auch der Schalter, MUST das Tool nichts speichern und `Unchanged` melden.
 
 #### Scenario: Nur den Schalter eines berechneten Ziels ändern
 - **GIVEN** Nutzer A hat ab heute ein berechnetes Ziel mit Ausgleich an
 - **WHEN** die verbundene App `set_nutrition_targets` mit denselben Werten ohne `activityAdjustment` aufruft
 - **THEN** nennt die Bestätigung „Aktivitätsausgleich aus.“ und „Das berechnete Ziel bleibt berechnet.“, und nach Zustimmung gilt ab heute das berechnete Ziel mit Herleitung und Körperziel, aber ohne Ausgleich; mit einem geänderten Wert wird es ein manuelles Ziel
+
+#### Scenario: Schalter und Werte unverändert
+- **GIVEN** Nutzer A hat seit 20 Tagen ein berechnetes Ziel und hat heute über `set_nutrition_targets` mit denselben Werten den Ausgleich eingeschaltet
+- **WHEN** die verbundene App denselben Aufruf wiederholt
+- **THEN** meldet das Tool `Unchanged` ohne neue Version, `recalculationHint` nennt weiter 20 Tage ab dem ersten Tag der Berechnung, und das Ziel von Nutzer B bleibt unverändert
 
 ## MODIFIED Requirements
 

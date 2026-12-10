@@ -28,6 +28,7 @@
 
 - [x] 5.1 `get_nutrition_days` mit `AppliedTarget.ActivityAdjustment`, `get_nutrition_averages` und `get_week_review` mit Ausgleich, `get_nutrition_targets` mit `activityAdjustment`; `ConnectorFlowTests` mit zwei Nutzern und Gleichheit zur Fixture
 - [x] 5.2 `set_nutrition_targets` mit `activityAdjustment` und Protokollsperre 16, `apply_calculated_nutrition_targets` übernimmt den Wert, gleiche Werte eines berechneten Ziels bleiben berechnet, die Bestätigung nennt das Ausschalten; `ConnectorFlowTests` (Bestätigung, älteres Schreibgerät, ohne Feld aus, nur Schalter am berechneten Ziel)
+- [x] 5.4 Umschalten setzt die berechnete Zielphase fort: `calculatedSince` in App und Server mit gemeinsamer Fixture `calculated-since.json`, der Hinweis zur Neuberechnung zählt das Alter ab ihrem ersten Tag; `set_nutrition_targets` ohne Änderung meldet `Unchanged`; Tests (Fixture in App und Server, Widget-Test des Hinweises, `ConnectorFlowTests` mit zwei Nutzern)
 - [x] 5.3 Beschreibungen (`list_check_ins`, `get_nutrition_days`, `set_nutrition_targets`) und Skills `fitness-data-principles/SKILL.md`, `nutrition-energy-macros/SKILL.md`; `ConnectorFlowTests` der Skills grün
 
 ## 6. Abschluss
