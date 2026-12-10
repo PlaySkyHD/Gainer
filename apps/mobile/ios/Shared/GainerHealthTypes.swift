@@ -47,6 +47,11 @@ enum GainerHealthTypes {
   /// HRV (SDNN) der Apple Watch für die Ruhemessung; Gainer schreibt keine HRV.
   static var heartRateVariability: HKQuantityType { HKQuantityType(.heartRateVariabilitySDNN) }
 
+  /// Strecke einer Outdoor-Einheit (#823): schreiben für den Export, lesen, um Gainers eigene Route
+  /// einer ersetzten Version zu finden. Bewusst nicht in `cardioShare`: Ohne Route-Freigabe sichert
+  /// der Export ohne Strecke, statt als nicht freigegeben zu gelten.
+  static var workoutRoute: HKSeriesType { HKSeriesType.workoutRoute() }
+
   /// Krafttraining und Cardio sichern: Workout (alle Sportarten), Puls, Distanz (Rad,
   /// Gehen/Laufen) und aktive Energie schreiben. Auch der Status-Check des Cardio-Exports liest
   /// diese Menge, damit er genau das prüft, was der Export braucht.
@@ -66,12 +71,15 @@ enum GainerHealthTypes {
   static var phoneRead: Set<HKObjectType> {
     var types = checkInRead.union(activityImportRead)
     types.insert(heartRateVariability)
+    types.insert(workoutRoute)
     return types
   }
 
   /// Alles, was die iPhone-App schreibt.
   static var phoneShare: Set<HKSampleType> {
-    checkInShare.union(cardioShare)
+    var types = checkInShare.union(cardioShare)
+    types.insert(workoutRoute)
+    return types
   }
 
   /// Was die Watch-App liest: Live-Puls, aktive Energie und Distanz (Gehen/Laufen, Rad) ihrer

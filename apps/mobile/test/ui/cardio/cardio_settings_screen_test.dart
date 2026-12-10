@@ -317,6 +317,52 @@ void main() {
     expect((await stored(tester)).weeklyTargetMinutes, 240);
   });
 
+  testWidgets('„Draußen“ vor „Sprache“ mit Auto-Pause, Standard aus (#823)', (
+    tester,
+  ) async {
+    await openSettings(tester);
+    final toggle = find.byKey(const ValueKey('cardio-settings-auto-pause'));
+    await scrollIntoView(tester, toggle);
+
+    expect(find.text('Auto-Pause'), findsOneWidget);
+    expect(
+      find.text(
+        'Pausiert, wenn du draußen stehen bleibst, und setzt fort, sobald '
+        'du weiterläufst oder -fährst.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Draußen'), findsOneWidget);
+    final outdoorTop = tester.getTopLeft(find.text('Draußen')).dy;
+    final voiceTop = tester.getTopLeft(find.text('Sprachansagen')).dy;
+    expect(outdoorTop, lessThan(voiceTop));
+    expect(tester.widget<GainerSwitch>(toggle).value, isFalse);
+
+    await tester.tap(toggle);
+    await settle(tester);
+    expect(tester.widget<GainerSwitch>(toggle).value, isTrue);
+    final saved = await tester.runAsync(
+      () => CardioPreferences(store: harness.store).readOutdoor(),
+    );
+    expect(saved!.autoPauseEnabled, isTrue);
+  });
+
+  testWidgets('Fußnote unter „Sprache“ nennt die Kilometeransage', (
+    tester,
+  ) async {
+    await openSettings(tester);
+    final voice = find.byKey(const ValueKey('cardio-settings-voice'));
+    await scrollIntoView(tester, voice);
+    expect(find.textContaining('jedem vollen Kilometer'), findsOneWidget);
+
+    await tester.tap(voice);
+    await settle(tester);
+    expect(
+      find.textContaining('jeder volle Kilometer mit Tempo'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('HRV-Messung ist nur mit Check-in erreichbar', (tester) async {
     await openSettings(tester);
     expect(find.byKey(const ValueKey('cardio-settings-hrv')), findsNothing);

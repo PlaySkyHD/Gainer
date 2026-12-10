@@ -51,5 +51,10 @@ internal static class TrainingSnapshots
         session.SourceName,
         session.Pauses?.ToArray(),
         session.EnergyMethod,
-        session.EnergyAlgorithm);
+        session.EnergyAlgorithm,
+        session.TrackRecorded,
+        session.ElevationGainM,
+        session.ElevationLossM,
+        session.Splits?.ToArray(),
+        session.BestEfforts?.ToArray());
 }

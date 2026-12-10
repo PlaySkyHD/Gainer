@@ -15,6 +15,7 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 
 import '../../support/fake_health_platform.dart';
 
@@ -51,8 +52,9 @@ class _CardioHealth implements CardioHealthPlatform {
 
   @override
   Future<WorkoutExportReceipt> exportCardioSession(
-    CardioHealthExport export,
-  ) async {
+    CardioHealthExport export, {
+    GpsTrack? route,
+  }) async {
     if (exportError case final error?) throw error;
     onExport?.call();
     exports.add(export);

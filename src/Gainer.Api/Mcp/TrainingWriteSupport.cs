@@ -295,8 +295,8 @@ public sealed record PlanCardioBlockInput(
     [property: Description("warmup, cooldown or standalone; a new block defaults to cooldown when placed after, else " +
         "warmup.")] string? Kind = null,
     [property: Description("Activity or machine: IndoorCycling (Rad-Ergometer), Running (Laufen), Walking (Gehen), " +
-        "Rowing (Rudergerät), Elliptical (Crosstrainer), SkiErgometer (Ski-Ergometer) or StairStepper (Stepper); the " +
-        "German name works too. Required for a new block.")] string? Activity = null,
+        "Hiking (Wandern), OutdoorCycling (Rad draußen), Rowing (Rudergerät), Elliptical (Crosstrainer), SkiErgometer " +
+        "(Ski-Ergometer) or StairStepper (Stepper); the German name works too. Required for a new block.")] string? Activity = null,
     [property: Description("Target duration in minutes, 1 to 180. Required for a new block.")] int? TargetMinutes = null,
     [property: Description("Optional intensity note, e.g. \"locker, leichtes Anschwitzen\" (at most 200 characters); " +
         "an empty string clears it.")] string? Intensity = null);

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
-import 'package:gainer_mobile/domain/models/cardio/cardio_split.dart';
 import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 
 import '../../support/contract_fixture.dart';

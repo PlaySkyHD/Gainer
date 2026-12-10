@@ -120,3 +120,71 @@ class CardioBestEffort {
   String toString() =>
       'CardioBestEffort($distanceM m, $seconds s ab $startOffsetSeconds s)';
 }
+
+/// Aus der Strecke berechnete Werte einer Einheit mit `trackRecorded`
+/// (#823): Höhe, Splits und Bestzeiten. Nach dem ersten Speichern
+/// unveränderlich; eine Einheit ohne Strecke hat keine.
+class CardioTrackStats {
+  CardioTrackStats({
+    this.elevationGainM,
+    this.elevationLossM,
+    List<CardioSplit> splits = const [],
+    List<CardioBestEffort> bestEfforts = const [],
+  }) : splits = List.unmodifiable(splits),
+       bestEfforts = List.unmodifiable(bestEfforts);
+
+  /// Aus den Feldern einer Einheit im Sync-Format (camelCase).
+  factory CardioTrackStats.fromJson(Map<String, dynamic> json) =>
+      CardioTrackStats(
+        elevationGainM: (json['elevationGainM'] as num?)?.toInt(),
+        elevationLossM: (json['elevationLossM'] as num?)?.toInt(),
+        splits: [
+          for (final split in (json['splits'] as List?) ?? const [])
+            CardioSplit.fromJson(split as Map<String, dynamic>),
+        ],
+        bestEfforts: [
+          for (final effort in (json['bestEfforts'] as List?) ?? const [])
+            CardioBestEffort.fromJson(effort as Map<String, dynamic>),
+        ],
+      );
+
+  /// Null ohne Höhenwerte der Strecke.
+  final int? elevationGainM;
+  final int? elevationLossM;
+  final List<CardioSplit> splits;
+  final List<CardioBestEffort> bestEfforts;
+
+  /// Felder der Einheit im Sync-Format; leere Listen und fehlende Höhe
+  /// entfallen.
+  Map<String, Object?> toJson() => {
+    'elevationGainM': ?elevationGainM,
+    'elevationLossM': ?elevationLossM,
+    if (splits.isNotEmpty) 'splits': [for (final s in splits) s.toJson()],
+    if (bestEfforts.isNotEmpty)
+      'bestEfforts': [for (final e in bestEfforts) e.toJson()],
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is CardioTrackStats &&
+      other.elevationGainM == elevationGainM &&
+      other.elevationLossM == elevationLossM &&
+      _listEquals(other.splits, splits) &&
+      _listEquals(other.bestEfforts, bestEfforts);
+
+  @override
+  int get hashCode => Object.hash(
+    elevationGainM,
+    elevationLossM,
+    Object.hashAll(splits),
+    Object.hashAll(bestEfforts),
+  );
+}
+
+bool _listEquals<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}

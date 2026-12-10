@@ -19,7 +19,7 @@
 
 - [ ] 3.1 `GpsTrackRecorder.swift` (Filter, Pause, Puffer-Datei, Neustart, Aufräumen nach 48 h) samt Anbindung in `GainerMobilePlatform`, `speakCardioAnnouncement`; XCTest für Filter, Pause, Puffer und Neustart; Prüfung `swiftc -parse` und zeilenweises Review, CI-Jobs „iOS Simulator build“ und „iOS Simulator XCTest“
 - [ ] 3.2 Platform View `gainer/track-map` (`MKMapView`, Live-Linie, Detail mit `MKGradientPolylineRenderer`, Marken, Methodenkanal); Prüfung `swiftc -parse`, zeilenweises Review, CI-Job „iOS Simulator build“
-- [ ] 3.3 Health-Export mit `HKWorkoutBuilder` und Route, `routeSaved`, Löschen der alten Route, `workoutRoute` in `GainerHealthTypes`, `.hiking`/`.cycling` outdoor; Health-Import `.hiking`; Uhrzuordnung; XCTest für Sportartzuordnung und Route-Metadaten; CI-Jobs „iOS Simulator build“ und „iOS Simulator XCTest“
+- [ ] 3.3 Health-Export mit Route (`HKWorkoutRouteBuilder`), `routeSaved`, Löschen der alten Route, `workoutRoute` in `GainerHealthTypes`, `.hiking`/`.cycling` outdoor; Health-Import `.hiking`; Uhrzuordnung; XCTest für Sportartzuordnung und Route-Metadaten; CI-Jobs „iOS Simulator build“ und „iOS Simulator XCTest“
 - [ ] 3.4 `Info.plist` (Standorttext, `location`, Health-Text), Runner-`PrivacyInfo.xcprivacy` (Genauer Standort), neue Dateien in `project.pbxproj`; Prüfung `python3 scripts/check_ios_sources.py`, Plist-Test
 
 ## 4. App: Daten und Ablauf

@@ -31,7 +31,12 @@ public static class StravaActivityContent
     public static string ExternalId(StravaExportKind kind, Guid resourceId) =>
         $"gainer-{StravaExportNames.ToWire(kind)}-{resourceId:N}";
 
-    public static StravaUpload ForCardio(CardioSession session)
+    /// <summary>
+    /// Builds the upload of a cardio session. With a GPS <paramref name="track"/> every track point carries its
+    /// position, altitude, the distance along the track (none between segments) and the heart rate of its interval;
+    /// without one the points follow the heart rate series and the distance grows evenly.
+    /// </summary>
+    public static StravaUpload ForCardio(CardioSession session, CardioTrackValues? track = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         DateTime start = DateTime.SpecifyKind(session.StartedAtUtc, DateTimeKind.Utc);
@@ -40,15 +45,9 @@ public static class StravaActivityContent
         double? totalMeters = session.DistanceKm is { } km ? (double)km * 1_000 : null;
         int[] beats = session.HeartRateBpm.Where(value => value > 0).ToArray();
 
-        var points = new List<TrackPoint>();
-        for (int index = 0; index < session.HeartRateBpm.Length; index++)
-        {
-            double offset = (double)index * session.SampleIntervalSeconds;
-            if (offset >= totalSeconds) break;
-            int bpm = session.HeartRateBpm[index];
-            points.Add(new TrackPoint(start.AddSeconds(offset), Distance(offset), bpm > 0 ? bpm : null));
-        }
-        points.Add(new TrackPoint(end, totalMeters, null));
+        List<TrackPoint> points = track is { Count: > 0 }
+            ? GpsPoints(session, start, track)
+            : HeartRatePoints(session, start, end, totalSeconds, totalMeters);
 
         byte[] file = Tcx(
             TcxSport(session.ActivityType),
@@ -79,9 +78,46 @@ public static class StravaActivityContent
             Trainer: CardioActivityTypes.IsIndoor(session.ActivityType),
             file,
             SportTypeAfterUpload: CardioSportType(session.ActivityType));
-
-        double? Distance(double offset) => totalMeters is { } meters ? meters * offset / totalSeconds : null;
     }
+
+    private static List<TrackPoint> HeartRatePoints(
+        CardioSession session, DateTime start, DateTime end, double totalSeconds, double? totalMeters)
+    {
+        var points = new List<TrackPoint>();
+        for (int index = 0; index < session.HeartRateBpm.Length; index++)
+        {
+            double offset = (double)index * session.SampleIntervalSeconds;
+            if (offset >= totalSeconds) break;
+            double? distance = totalMeters is { } meters ? meters * offset / totalSeconds : null;
+            points.Add(new TrackPoint(start.AddSeconds(offset), distance, HeartRateAt(session, index)));
+        }
+        points.Add(new TrackPoint(end, totalMeters, null));
+        return points;
+    }
+
+    /// <summary>One point per GPS point; the heart rate comes from the interval the point lies in.</summary>
+    private static List<TrackPoint> GpsPoints(CardioSession session, DateTime start, CardioTrackValues track)
+    {
+        double[] meters = GpsTrack.CumulativeMeters(track, session.Pauses);
+        IReadOnlyList<int?> altitudes = track.Altitudes();
+        long intervalMs = Math.Max(1, session.SampleIntervalSeconds) * 1_000L;
+        var points = new List<TrackPoint>(track.Count);
+        for (int index = 0; index < track.Count; index++)
+        {
+            int offsetMs = track.OffsetsMs[index];
+            points.Add(new TrackPoint(
+                start.AddMilliseconds(offsetMs),
+                meters[index],
+                HeartRateAt(session, (int)(offsetMs / intervalMs)),
+                new TrackPosition(track.LatitudesE6[index], track.LongitudesE6[index], altitudes[index])));
+        }
+        return points;
+    }
+
+    private static int? HeartRateAt(CardioSession session, int index) =>
+        index >= 0 && index < session.HeartRateBpm.Length && session.HeartRateBpm[index] > 0
+            ? session.HeartRateBpm[index]
+            : null;
 
     public static StravaUpload ForStrength(Workout workout, IReadOnlyList<StravaStrengthExercise> exercises)
     {
@@ -149,7 +185,7 @@ public static class StravaActivityContent
     /// <summary>TCX knows only Biking, Running and Other; <see cref="CardioSportType"/> refines the type after the upload.</summary>
     private static string TcxSport(string activityType) => activityType switch
     {
-        CardioActivityTypes.IndoorCycling => "Biking",
+        CardioActivityTypes.IndoorCycling or CardioActivityTypes.OutdoorCycling => "Biking",
         CardioActivityTypes.Running => "Running",
         _ => "Other",
     };
@@ -159,6 +195,8 @@ public static class StravaActivityContent
     {
         CardioActivityTypes.Running => "Run",
         CardioActivityTypes.Walking => "Walk",
+        CardioActivityTypes.Hiking => "Hike",
+        CardioActivityTypes.OutdoorCycling => "Ride",
         CardioActivityTypes.Rowing => "Rowing",
         CardioActivityTypes.Elliptical => "Elliptical",
         CardioActivityTypes.SkiErgometer => "NordicSki",
@@ -210,6 +248,7 @@ public static class StravaActivityContent
             {
                 writer.WriteStartElement("Trackpoint", TcxNamespace);
                 writer.WriteElementString("Time", TcxNamespace, Time(point.At));
+                if (point.Position is { } position) WritePosition(writer, position);
                 if (point.DistanceMeters is { } meters)
                 {
                     writer.WriteElementString("DistanceMeters", TcxNamespace, Invariant(meters));
@@ -227,6 +266,22 @@ public static class StravaActivityContent
         return stream.ToArray();
     }
 
+    /// <summary>Garmin XSD order: <c>Position</c> and <c>AltitudeMeters</c> come after <c>Time</c>, before the distance.</summary>
+    private static void WritePosition(XmlWriter writer, TrackPosition position)
+    {
+        writer.WriteStartElement("Position", TcxNamespace);
+        writer.WriteElementString("LatitudeDegrees", TcxNamespace, Degrees(position.LatitudeE6));
+        writer.WriteElementString("LongitudeDegrees", TcxNamespace, Degrees(position.LongitudeE6));
+        writer.WriteEndElement();
+        if (position.AltitudeDm is { } altitude)
+        {
+            writer.WriteElementString(
+                "AltitudeMeters", TcxNamespace, (altitude / 10m).ToString("0.0", CultureInfo.InvariantCulture));
+        }
+    }
+
+    private static string Degrees(int e6) => (e6 / 1_000_000m).ToString("0.000000", CultureInfo.InvariantCulture);
+
     private static void WriteBpm(XmlWriter writer, string element, int bpm)
     {
         writer.WriteStartElement(element, TcxNamespace);
@@ -241,5 +296,7 @@ public static class StravaActivityContent
         int? AverageBpm,
         int? MaximumBpm);
 
-    private sealed record TrackPoint(DateTime At, double? DistanceMeters, int? Bpm);
+    private sealed record TrackPoint(DateTime At, double? DistanceMeters, int? Bpm, TrackPosition? Position = null);
+
+    private sealed record TrackPosition(int LatitudeE6, int LongitudeE6, int? AltitudeDm);
 }

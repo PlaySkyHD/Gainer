@@ -50,6 +50,12 @@ public sealed class AccountExportController(IAccountDataExport export, TimeProvi
                 FeedbackRules.ToWire(item.Source),
                 item.Text,
                 FeedbackRules.ToWire(item.Status),
-                item.CreatedAtUtc)).ToList()));
+                item.CreatedAtUtc)).ToList(),
+            data.CardioTracks.Select(item => new CardioTrackExportResponse(
+                item.SessionId,
+                item.OffsetsMs,
+                item.LatitudesE6,
+                item.LongitudesE6,
+                item.AltitudesDm)).ToList()));
     }
 }

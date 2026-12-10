@@ -11,8 +11,8 @@ namespace Gainer.Infrastructure.Persistence;
 /// <summary>
 /// Takes the newest change of every resource from the user-scoped change feed and drops
 /// tombstones. Ordering uses the batch revision, not the resource version, because a hard
-/// deleted resource recreated under the same id starts again at version 1. The user memory and the user's feedback are
-/// not part of the change feed and are read from their own tables.
+/// deleted resource recreated under the same id starts again at version 1. The user memory, the user's feedback and the
+/// GPS tracks of cardio sessions are not part of the change feed and are read from their own tables.
 /// </summary>
 public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataExport
 {
@@ -49,6 +49,12 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
             .Select(item => new FeedbackExportItem(
                 item.Category, item.Area, item.Source, item.Text, item.Status, item.CreatedAtUtc))
             .ToListAsync(cancellationToken);
+        // A track is deleted with its session, so only tracks of existing own sessions remain.
+        List<CardioTrackExportItem> cardioTracks = await context.CardioTracks.AsNoTracking()
+            .OrderBy(item => item.SessionId)
+            .Select(item => new CardioTrackExportItem(
+                item.SessionId, item.OffsetsMs, item.LatitudesE6, item.LongitudesE6, item.AltitudesDm))
+            .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new AccountDataExport(
             revision,
@@ -58,6 +64,7 @@ public sealed class AccountDataExportQuery(AppDbContext context) : IAccountDataE
                 item.ResourceVersion,
                 JsonDocument.Parse(item.SnapshotJson!).RootElement.Clone())).ToList(),
             userMemories,
-            feedback);
+            feedback,
+            cardioTracks);
     }
 }

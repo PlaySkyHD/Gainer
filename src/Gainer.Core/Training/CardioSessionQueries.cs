@@ -19,7 +19,9 @@ public sealed record CardioSessionSummary(
     string? Source = null,
     string? SourceName = null,
     IReadOnlyList<CardioPauseValues>? Pauses = null,
-    string? EnergyMethod = null);
+    string? EnergyMethod = null,
+    bool TrackRecorded = false,
+    int? ElevationGainM = null);
 
 /// <summary>
 /// Heart rate figures derived from a stored series; samples of 0 mean no signal and are skipped, as are samples whose
@@ -62,4 +64,28 @@ public interface ICardioSessionQueries
 
     /// <summary>One of the user's sessions with its full series; null for unknown or foreign IDs.</summary>
     Task<CardioSessionSnapshot?> GetAsync(Guid sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Best efforts of the user's sessions of <paramref name="activityType"/> that started before
+    /// <paramref name="startedBeforeUtc"/>, to tell whether a best effort is a new personal best.
+    /// </summary>
+    Task<IReadOnlyList<CardioBestEffortValues>> EarlierBestEffortsAsync(
+        string activityType,
+        DateTime startedBeforeUtc,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Personal bests across sessions (#823), as in <c>CardioBestEffort.isPersonalBest</c> of the app.</summary>
+public static class CardioPersonalBests
+{
+    /// <summary>
+    /// True when <paramref name="effort"/> is faster than every best effort of the same distance in
+    /// <paramref name="earlier"/>; without an earlier one it is new, an equal time is not.
+    /// </summary>
+    public static bool IsPersonalBest(CardioBestEffortValues effort, IEnumerable<CardioBestEffortValues> earlier)
+    {
+        ArgumentNullException.ThrowIfNull(effort);
+        ArgumentNullException.ThrowIfNull(earlier);
+        return earlier.Where(item => item.DistanceM == effort.DistanceM).All(item => effort.Seconds < item.Seconds);
+    }
 }

@@ -319,6 +319,8 @@ final class NativeWatchConnectivity {
     case "IndoorCycling": return .cycling
     case "Running": return .running
     case "Walking": return .walking
+    case "Hiking": return .hiking
+    case "OutdoorCycling": return .cycling
     case "Rowing": return .rowing
     case "Elliptical": return .elliptical
     case "SkiErgometer": return .crossCountrySkiing

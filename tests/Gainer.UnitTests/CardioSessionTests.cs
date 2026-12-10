@@ -10,6 +10,9 @@ public sealed class CardioSessionTests
     private static readonly int[] ExpectedHeartRates = new[] { 0, 25, 120, 250 };
     private static readonly int[] ExpectedRrIntervals = new[] { 200, 800, 3000 };
     private static readonly int[] ExpectedActiveHeartRates = new[] { 130, 125 };
+    private static readonly string[] GpsActivityTypes = ["Running", "Walking", "Hiking", "OutdoorCycling"];
+    private static readonly int[] RunningBestEfforts = [1000, 5000, 10000, 21097, 42195];
+    private static readonly int[] CyclingBestEfforts = [10000, 20000, 40000];
 
     [TestMethod]
     public void ValidSessionIsNormalizedAndKeepsSeries()
@@ -54,7 +57,7 @@ public sealed class CardioSessionTests
     public void EveryActivityTypeIsKnownWithLabel()
     {
         string[] expected =
-            ["IndoorCycling", "Running", "Walking", "Rowing", "Elliptical", "SkiErgometer", "StairStepper"];
+            ["IndoorCycling", "Running", "Walking", "Hiking", "OutdoorCycling", "Rowing", "Elliptical", "SkiErgometer", "StairStepper"];
         Assert.AreSequenceEqual(expected, CardioActivityTypes.Known.ToArray());
         foreach (string type in expected)
         {
@@ -64,6 +67,24 @@ public sealed class CardioSessionTests
         Assert.AreEqual("Rudergerät", CardioActivityTypes.Label(CardioActivityTypes.Rowing));
         Assert.IsTrue(CardioActivityTypes.IsIndoor(CardioActivityTypes.Elliptical));
         Assert.IsFalse(CardioActivityTypes.IsIndoor(CardioActivityTypes.Walking));
+        Assert.AreEqual("Wandern", CardioActivityTypes.Label(CardioActivityTypes.Hiking));
+        Assert.AreEqual("Rad draußen", CardioActivityTypes.Label(CardioActivityTypes.OutdoorCycling));
+        Assert.IsFalse(CardioActivityTypes.IsIndoor(CardioActivityTypes.Hiking));
+        Assert.IsFalse(CardioActivityTypes.IsIndoor(CardioActivityTypes.OutdoorCycling));
+    }
+
+    [TestMethod]
+    public void OnlyOutdoorActivitiesRecordAGpsTrack()
+    {
+        string[] gps = CardioActivityTypes.Known.Where(CardioActivityTypes.SupportsGps).ToArray();
+        Assert.AreSequenceEqual(GpsActivityTypes, gps);
+        Assert.IsFalse(CardioActivityTypes.SupportsGps("Swimming"));
+        Assert.AreSequenceEqual(
+            RunningBestEfforts, CardioActivityTypes.BestEffortDistances(CardioActivityTypes.Running).ToArray());
+        Assert.AreSequenceEqual(
+            CyclingBestEfforts, CardioActivityTypes.BestEffortDistances(CardioActivityTypes.OutdoorCycling).ToArray());
+        Assert.IsEmpty(CardioActivityTypes.BestEffortDistances(CardioActivityTypes.Hiking));
+        Assert.IsEmpty(CardioActivityTypes.BestEffortDistances(CardioActivityTypes.Walking));
     }
 
     [TestMethod]
@@ -72,6 +93,8 @@ public sealed class CardioSessionTests
     [DataRow(CardioActivityTypes.SkiErgometer, true)]
     [DataRow(CardioActivityTypes.Running, false)]
     [DataRow(CardioActivityTypes.Walking, false)]
+    [DataRow(CardioActivityTypes.Hiking, false)]
+    [DataRow(CardioActivityTypes.OutdoorCycling, false)]
     [DataRow(CardioActivityTypes.Elliptical, false)]
     [DataRow(CardioActivityTypes.StairStepper, false)]
     public void PowerIsAcceptedOnlyForActivitiesWithPower(string activityType, bool hasPower)

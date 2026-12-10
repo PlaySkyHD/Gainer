@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/cardio/gps_track.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../services/platform/platform_ports.dart';
 import '../cardio/cardio_repository.dart';
@@ -17,6 +18,7 @@ class CardioExportState {
     this.syncVersion,
     this.exportedAtUtc,
     this.failed = false,
+    this.routeSaved,
   });
 
   static const none = CardioExportState(exported: false);
@@ -30,6 +32,11 @@ class CardioExportState {
 
   /// Der letzte Versuch ist fehlgeschlagen; ein neuer Versuch ist möglich.
   final bool failed;
+
+  /// Einheit mit Strecke (#823): „In Apple Health gesichert (mit Strecke)“
+  /// bei true, „(ohne Strecke)“ bei false; null ohne Strecke oder bei
+  /// Exporten von vor #823.
+  final bool? routeSaved;
 }
 
 /// Exportiert beendete Cardio-Einheiten nach Apple Health und führt darüber
@@ -109,12 +116,31 @@ class CardioHealthExporter {
         failed: raw['lastAttemptFailed'] == true,
       );
     }
+    final exported = _isExported(raw);
     return CardioExportState(
-      exported: _isExported(raw),
+      exported: exported,
       syncVersion: raw['syncVersion'] as int?,
       exportedAtUtc: DateTime.tryParse(raw['recordedAtUtc'] as String? ?? '')
           ?.toUtc(),
+      routeSaved: exported ? raw['routeSaved'] as bool? : null,
     );
+  }
+
+  /// So lange nach dem Ende wartet der Export einer Einheit mit Strecke auf
+  /// die Strecke (#823); danach geht sie ohne Route nach Apple Health.
+  static const routeWait = Duration(days: 7);
+
+  /// Strecke für den Export: lokal, sonst vom Server. Fehlt sie bis
+  /// [routeWait] nach dem Ende, scheitert der Export und wird wiederholt;
+  /// danach null (ohne Route).
+  Future<GpsTrack?> _route(CardioSession session) async {
+    if (!session.trackRecorded) return null;
+    final track = await repository.tracks.load(session.sessionId);
+    if (track != null && !track.isEmpty) return track;
+    if (_clock().difference(session.endedAtUtc) < routeWait) {
+      throw StateError('Die Strecke der Einheit ist noch nicht verfügbar.');
+    }
+    return null;
   }
 
   static int _syncVersion(int? serverVersion, int optimisticVersion) {
@@ -266,6 +292,7 @@ class CardioHealthExporter {
     );
     try {
       if (requestAuthorization) await authorization.request();
+      final route = await _route(session);
       final receipt = await platform.exportCardioSession(
         CardioHealthExport(
           accountId: store.accountId,
@@ -281,6 +308,7 @@ class CardioHealthExporter {
           energyMethod: session.energyMethod,
           pauses: session.pauses,
         ),
+        route: route,
       );
       await store.writeSyncMetadata(ledgerKey(sessionId), {
         'accountId': store.accountId,
@@ -292,6 +320,7 @@ class CardioHealthExporter {
         // lokal, hat der Server nie von ihr erfahren (siehe Auto-Export).
         'serverConfirmed': (row.serverVersion ?? 0) > 0,
         'status': receipt.status.name,
+        'routeSaved': ?receipt.routeSaved,
         'recordedAtUtc': _clock().toUtc().toIso8601String(),
       });
       return receipt;

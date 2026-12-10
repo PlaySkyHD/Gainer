@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'cardio_session.dart';
-import 'cardio_split.dart';
 
 /// Mittlerer Erdradius (IUGG) in Metern für Distanz und Projektion.
 const double gpsEarthRadiusMeters = 6371008.8;
@@ -176,6 +175,10 @@ class GpsTrackTimeline {
   }
 
   List<GpsTrackPoint> get points => List.unmodifiable(_points);
+
+  /// Punkte ab Index [from]; kopiert nur diesen Rest (Karte live).
+  List<GpsTrackPoint> pointsFrom(int from) =>
+      List.unmodifiable(_points.sublist(from.clamp(0, _points.length)));
   int get length => _points.length;
   bool get isEmpty => _points.isEmpty;
 

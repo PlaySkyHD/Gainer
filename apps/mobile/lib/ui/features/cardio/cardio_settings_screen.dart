@@ -76,6 +76,7 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
       if (mounted) setState(() => _fill(values));
     });
     _preferences.readStrengthHeartRate().ignore();
+    _preferences.readOutdoor().ignore();
   }
 
   void _fill(CardioPreferenceValues values) {
@@ -235,6 +236,8 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
           ],
         ),
         const SizedBox(height: GainerSpacing.l),
+        _outdoorSection(),
+        const SizedBox(height: GainerSpacing.l),
         _voiceSection(values),
         const SizedBox(height: GainerSpacing.l),
         _zones(values),
@@ -315,16 +318,47 @@ class _CardioSettingsScreenState extends State<CardioSettingsScreen> {
     _update((current) => current.copyWith(weeklyTargetMinutes: value));
   }
 
+  /// „Draußen“ (#823): Auto-Pause für Einheiten mit Strecke, je Konto auf
+  /// dem Gerät.
+  Widget _outdoorSection() {
+    return GainerGroupedSection(
+      header: 'Draußen',
+      footer:
+          'Pausiert, wenn du draußen stehen bleibst, und setzt fort, sobald '
+          'du weiterläufst oder -fährst.',
+      children: [
+        ValueListenableBuilder<CardioOutdoorPreferences>(
+          valueListenable: _preferences.outdoor,
+          builder: (context, outdoor, _) => GainerListRow(
+            title: 'Auto-Pause',
+            trailing: GainerSwitch(
+              key: const ValueKey('cardio-settings-auto-pause'),
+              value: outdoor.autoPauseEnabled,
+              onChanged: (value) => _save(
+                () => _preferences.updateOutdoor(
+                  (current) => current.copyWith(autoPauseEnabled: value),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Sprachansagen und ihr Intervall; das Intervall ist ohne Ansagen
-  /// gedimmt und nicht bedienbar.
+  /// gedimmt und nicht bedienbar. Die Fußnote nennt die Kilometeransage
+  /// bei Einheiten mit Strecke (#823).
   Widget _voiceSection(CardioPreferenceValues values) {
     return GainerGroupedSection(
       header: 'Sprache',
       footer: values.voiceEnabled
           ? 'Alarme und Phasenwechsel werden angesagt, Musik wird dabei '
-                'leiser; die Mitteilung bleibt dann stumm.'
+                'leiser; die Mitteilung bleibt dann stumm. Mit Strecke '
+                'kommt jeder volle Kilometer mit Tempo dazu.'
           : 'Ansagen über Kopfhörer, auch bei gesperrtem Display; dann '
-                'auch regelmäßig mit Puls und Dauer.',
+                'auch regelmäßig mit Puls und Dauer und mit Strecke zu '
+                'jedem vollen Kilometer.',
       children: [
         GainerListRow(
           title: 'Sprachansagen',

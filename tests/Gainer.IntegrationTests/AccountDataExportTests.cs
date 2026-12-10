@@ -5,6 +5,7 @@ using Gainer.Contracts.Sync;
 using Gainer.Core.Feedback;
 using Gainer.Core.Memory;
 using Gainer.Core.Sync;
+using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -21,6 +22,10 @@ public sealed class AccountDataExportTests
 
     private static readonly string[] ExpectedUserMemoryCategories = ["equipment", "exercisePreference"];
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+    private static readonly int[] TrackOffsets = [0, 5_000];
+    private static readonly int[] TrackLatitudes = [52_520_000, 52_520_100];
+    private static readonly int[] TrackLongitudes = [13_405_000, 13_405_000];
+    private static readonly int?[] TrackAltitudes = [341, null];
 
     [TestMethod]
     public async Task ExportHoldsTheNewestStateOfEveryExistingResourceOfTheCurrentUserOnly()
@@ -79,6 +84,7 @@ public sealed class AccountDataExportTests
         Assert.AreEqual(0, export.AsOfRevision);
         Assert.IsEmpty(export.Resources);
         Assert.IsEmpty(export.UserMemories);
+        Assert.IsEmpty(export.CardioTracks);
     }
 
     [TestMethod]
@@ -105,7 +111,7 @@ public sealed class AccountDataExportTests
         };
         ActionResult<AccountExportResponse> action = await controller.Get(TestContext.CancellationToken);
         AccountExportResponse response = (AccountExportResponse)((OkObjectResult)action.Result!).Value!;
-        Assert.AreEqual(2, response.SchemaVersion);
+        Assert.AreEqual(3, response.SchemaVersion);
         Assert.AreSequenceEqual(
             ExpectedUserMemoryCategories, response.UserMemories!.Select(item => item.Category).ToArray());
         string json = JsonSerializer.Serialize(response, WebJson);
@@ -160,6 +166,51 @@ public sealed class AccountDataExportTests
         Assert.DoesNotContain("second-feedback", json);
         Assert.DoesNotContain("Claude", json);
         Assert.DoesNotContain("@example", json);
+    }
+
+    [TestMethod]
+    public async Task ExportHoldsTheGpsTracksOfTheCurrentUserOnlyWithoutDeletedSessions()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        DateTime started = new(2026, 11, 5, 7, 0, 0, DateTimeKind.Utc);
+        CardioSession run = TrackedRun(started);
+        CardioSession deletedRun = TrackedRun(started.AddDays(1));
+        CardioSession foreignRun = TrackedRun(started);
+        await AddTrackedRunAsync(connectionString, firstUser, run, TrackAltitudes);
+        await AddTrackedRunAsync(connectionString, firstUser, deletedRun, null);
+        await AddTrackedRunAsync(connectionString, secondUser, foreignRun, null);
+        await using (AppDbContext deleting = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            deleting.CardioSessions.Remove(await deleting.CardioSessions.SingleAsync(
+                item => item.Id == deletedRun.Id, TestContext.CancellationToken));
+            await deleting.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser);
+        var controller = new AccountExportController(new AccountDataExportQuery(context), TimeProvider.System)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+        ActionResult<AccountExportResponse> action = await controller.Get(TestContext.CancellationToken);
+        AccountExportResponse response = (AccountExportResponse)((OkObjectResult)action.Result!).Value!;
+
+        Assert.AreEqual(3, response.SchemaVersion);
+        CardioTrackExportResponse track = response.CardioTracks!.Single();
+        Assert.AreEqual(run.Id, track.SessionId);
+        Assert.AreSequenceEqual(TrackOffsets, track.OffsetsMs.ToArray());
+        Assert.AreSequenceEqual(TrackLatitudes, track.LatitudesE6.ToArray());
+        Assert.AreSequenceEqual(TrackLongitudes, track.LongitudesE6.ToArray());
+        Assert.AreSequenceEqual(TrackAltitudes, track.AltitudesDm!.ToArray());
+        string json = JsonSerializer.Serialize(response, WebJson);
+        Assert.Contains("\"cardioTracks\":[{\"sessionId\":", json);
+        Assert.DoesNotContain(foreignRun.Id.ToString(), json);
+        Assert.DoesNotContain(deletedRun.Id.ToString(), json);
+
+        await using AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);
+        AccountDataExport secondExport = await new AccountDataExportQuery(foreign).ExportAsync(TestContext.CancellationToken);
+        CardioTrackExportItem foreignTrack = secondExport.CardioTracks.Single();
+        Assert.AreEqual(foreignRun.Id, foreignTrack.SessionId);
+        Assert.IsNull(foreignTrack.AltitudesDm);
     }
 
     [TestMethod]
@@ -227,6 +278,37 @@ public sealed class AccountDataExportTests
         UpdatedAtUtc = createdAtUtc,
         Version = 1,
     };
+
+    private static CardioSession TrackedRun(DateTime startedAtUtc) => new()
+    {
+        Id = Guid.NewGuid(),
+        ActivityType = CardioActivityTypes.Running,
+        StartedAtUtc = startedAtUtc,
+        EndedAtUtc = startedAtUtc.AddMinutes(1),
+        SampleIntervalSeconds = 5,
+        HeartRateBpm = [120],
+        DistanceKm = 0.011m,
+        TrackRecorded = true,
+        CreatedAtUtc = startedAtUtc,
+        UpdatedAtUtc = startedAtUtc,
+        Version = 1,
+    };
+
+    private async Task AddTrackedRunAsync(string connectionString, Guid userId, CardioSession session, int?[]? altitudes)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        context.CardioSessions.Add(session);
+        context.CardioTracks.Add(new CardioTrack
+        {
+            SessionId = session.Id,
+            OffsetsMs = TrackOffsets,
+            LatitudesE6 = TrackLatitudes,
+            LongitudesE6 = TrackLongitudes,
+            AltitudesDm = altitudes,
+            CreatedAtUtc = session.EndedAtUtc,
+        });
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+    }
 
     private async Task AddFeedbackAsync(string connectionString, Guid userId, FeedbackEntry entry)
     {

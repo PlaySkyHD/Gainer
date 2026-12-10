@@ -64,6 +64,7 @@ public sealed partial class AccountDeletionService(
         Owned<TrainingPlan>(),
         Owned<TrainingRestSettings>(),
         Step<Exercise>(item => item.OwnerUserId),
+        Owned<CardioTrack>(),
         Owned<CardioSession>(),
 
         // Nutrition.

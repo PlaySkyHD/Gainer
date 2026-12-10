@@ -6,6 +6,7 @@ import '../../../domain/models/appearance/appearance_settings.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_pause.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
+import '../../../domain/models/cardio/gps_track.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/watch_metrics.dart';
@@ -271,11 +272,16 @@ class WorkoutExportReceipt {
     required this.status,
     required this.syncIdentifier,
     required this.syncVersion,
+    this.routeSaved,
   });
 
   final HealthExportStatus status;
   final String syncIdentifier;
   final int syncVersion;
+
+  /// Cardio mit Strecke (#823): Route in Apple Health gesichert (false ohne
+  /// Route-Freigabe); null ohne Strecke.
+  final bool? routeSaved;
 }
 
 /// Detailangaben der Live Activity. Nur bei ausdrücklicher Freigabe gesetzt.
@@ -665,7 +671,12 @@ class CardioHealthExport {
 }
 
 abstract interface class CardioHealthPlatform {
-  Future<WorkoutExportReceipt> exportCardioSession(CardioHealthExport export);
+  /// Sichert die Einheit in Apple Health; mit [route] (#823) als Workout
+  /// draußen mit Route.
+  Future<WorkoutExportReceipt> exportCardioSession(
+    CardioHealthExport export, {
+    GpsTrack? route,
+  });
 }
 
 /// Workout-Schreibrecht in Apple Health, ohne Dialog gelesen.

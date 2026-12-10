@@ -171,6 +171,7 @@ class RunnerTests: XCTestCase {
       HKQuantityType(.distanceWalkingRunning),
       HKQuantityType(.distanceCycling),
       HKQuantityType(.heartRateVariabilitySDNN),
+      HKSeriesType.workoutRoute(),
     ]
     let share: Set<HKSampleType> = [
       HKObjectType.workoutType(),
@@ -182,6 +183,7 @@ class RunnerTests: XCTestCase {
       HKQuantityType(.distanceWalkingRunning),
       HKQuantityType(.distanceCycling),
       HKQuantityType(.activeEnergyBurned),
+      HKSeriesType.workoutRoute(),
     ]
     XCTAssertEqual(GainerHealthTypes.phoneRead, read)
     XCTAssertEqual(GainerHealthTypes.phoneShare, share)

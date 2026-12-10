@@ -11,7 +11,7 @@ Wer draußen läuft, geht, wandert oder Rad fährt, zeichnet das heute mit einer
 - Sync: neue optionale Felder der Einheit (`trackRecorded`, `elevationGainM`, `elevationLossM`, `splits`, `bestEfforts`) mit Plausibilitätsprüfung; die GPS-Distanz ist nicht von Hand änderbar. **BREAKING** für alte App-Versionen: Das Sync-Protokoll steigt auf die beim Merge nächste freie Nummer, ältere Apps bekommen `upgrade_required`.
 - Strecke als eigene Server-Tabelle `cardio_tracks` mit `PUT`/`GET /api/v1/cardio-sessions/{id}/track`, eigener Upload-Warteschlange in der App, Abruf auf anderen Geräten, Löschung mit der Einheit und dem Konto, Datenexport `cardioTracks`.
 - Detail mit interaktiver MapKit-Karte (nach Tempo gefärbt, Kilometermarken), Splits, Höhenprofil, Bestzeiten.
-- Export nach Apple Health mit `HKWorkoutRoute` (über `HKWorkoutBuilder`), nach Strava mit Position und Höhe je Trackpoint; Import der neuen Arten aus Apple Health ohne Strecke.
+- Export nach Apple Health mit `HKWorkoutRoute` (über `HKWorkoutRouteBuilder`), nach Strava mit Position und Höhe je Trackpoint; Import der neuen Arten aus Apple Health ohne Strecke.
 - MCP: `get_cardio_session` liefert Splits, Höhe, Bestzeiten mit `isPersonalBest`, Zusammenfassung der Strecke und mit `includeTrack: true` höchstens 1.000 vereinfachte Punkte; `list_cardio_sessions` liefert `hasTrack` und `elevationGainM`; Guidance und Skill ziehen mit.
 - Datenschutz: Datenschutzerklärung (Standort, Apple Karten, Strava mit Strecke), Runner-`PrivacyInfo.xcprivacy` (Genauer Standort), `Info.plist` (Standorttext, Hintergrundmodus `location`, Health-Text).
 

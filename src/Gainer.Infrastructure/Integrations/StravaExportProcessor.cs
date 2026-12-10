@@ -26,6 +26,12 @@ public sealed class StravaExportProcessor(
     private const int QueuedPerPass = 20;
     private static readonly TimeSpan RateLimitPause = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan ProcessingCheckDelay = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a session recorded with GPS waits after its end for the phone to upload the track.</summary>
+    public static readonly TimeSpan TrackWaitLimit = TimeSpan.FromDays(7);
+
+    /// <summary>How often a waiting session checks for its track.</summary>
+    public static readonly TimeSpan TrackCheckDelay = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan[] RetryDelays =
         [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(60)];
 
@@ -170,8 +176,15 @@ public sealed class StravaExportProcessor(
             return;
         }
 
-        StravaUpload? upload = await BuildAsync(export, cancellationToken);
-        if (upload is null)
+        StravaContent content = await BuildAsync(export, cancellationToken);
+        if (content.WaitUntilUtc is { } waitUntil)
+        {
+            // The phone has not uploaded the GPS track yet; the entry waits without counting as an attempt.
+            export.NextAttemptAtUtc = waitUntil;
+            export.UpdatedAtUtc = Now();
+            return;
+        }
+        if (content.Upload is not { } upload)
         {
             // Deleted before it was sent.
             context.StravaExports.Remove(export);
@@ -251,18 +264,36 @@ public sealed class StravaExportProcessor(
         return activityType is null ? null : StravaActivityContent.CardioSportType(activityType);
     }
 
-    private async Task<StravaUpload?> BuildAsync(StravaExport export, CancellationToken cancellationToken)
-    {
-        if (export.Kind == StravaExportKind.Cardio)
-        {
-            CardioSession? session = await context.CardioSessions.AsNoTracking()
-                .SingleOrDefaultAsync(item => item.Id == export.ResourceId, cancellationToken);
-            // An entry queued before the session turned out to be imported is dropped like a deleted session.
-            return session is null || session.Source == CardioSessionSources.HealthKit
-                ? null
-                : StravaActivityContent.ForCardio(session);
-        }
+    private async Task<StravaContent> BuildAsync(StravaExport export, CancellationToken cancellationToken) =>
+        export.Kind == StravaExportKind.Cardio
+            ? await BuildCardioAsync(export, cancellationToken)
+            : new StravaContent(await BuildStrengthAsync(export, cancellationToken), null);
 
+    /// <summary>
+    /// A session recorded with GPS goes out with its track. Until the phone uploads it the entry waits, at most
+    /// <see cref="TrackWaitLimit"/> after the end of the session; then it goes out without GPS.
+    /// </summary>
+    private async Task<StravaContent> BuildCardioAsync(StravaExport export, CancellationToken cancellationToken)
+    {
+        CardioSession? session = await context.CardioSessions.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == export.ResourceId, cancellationToken);
+        // An entry queued before the session turned out to be imported is dropped like a deleted session.
+        if (session is null || session.Source == CardioSessionSources.HealthKit) return new StravaContent(null, null);
+        if (!session.TrackRecorded) return new StravaContent(StravaActivityContent.ForCardio(session), null);
+
+        CardioTrack? track = await context.CardioTracks.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.SessionId == session.Id, cancellationToken);
+        if (track is not null) return new StravaContent(StravaActivityContent.ForCardio(session, track.ToValues()), null);
+
+        DateTime deadline = DateTime.SpecifyKind(session.EndedAtUtc, DateTimeKind.Utc) + TrackWaitLimit;
+        DateTime utcNow = Now();
+        return utcNow < deadline
+            ? new StravaContent(null, utcNow + TrackCheckDelay < deadline ? utcNow + TrackCheckDelay : deadline)
+            : new StravaContent(StravaActivityContent.ForCardio(session), null);
+    }
+
+    private async Task<StravaUpload?> BuildStrengthAsync(StravaExport export, CancellationToken cancellationToken)
+    {
         Workout? workout = await context.Workouts.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == export.ResourceId && item.DeletedAtUtc == null && item.EndedAtUtc != null, cancellationToken);
         if (workout is null) return null;
@@ -331,4 +362,7 @@ public sealed class StravaExportProcessor(
     }
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
+
+    /// <summary>What to send; neither an upload nor a wait means the record is gone.</summary>
+    private sealed record StravaContent(StravaUpload? Upload, DateTime? WaitUntilUtc);
 }

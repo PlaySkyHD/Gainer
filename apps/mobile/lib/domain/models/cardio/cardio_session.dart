@@ -1,10 +1,12 @@
 import '../training/unit_energy.dart';
 import 'cardio_pause.dart';
+import 'cardio_split.dart';
 import 'cardio_template.dart';
 
 export '../training/unit_energy.dart'
     show UnitEnergyMethod, UnitEnergyPerson, UnitEnergyValue;
 export 'cardio_pause.dart';
+export 'cardio_split.dart';
 
 /// Sportart einer Cardio-Einheit. [wireName] ist der Wert im Sync-Vertrag.
 ///
@@ -159,6 +161,7 @@ class CardioSession {
     List<CardioPause> pauses = const [],
     this.source,
     this.sourceName,
+    this.trackStats,
     required this.createdAtUtc,
     required this.updatedAtUtc,
     this.deletedAtUtc,
@@ -217,6 +220,10 @@ class CardioSession {
       ],
       source: json['source'] as String?,
       sourceName: json['sourceName'] as String?,
+      // Ein Stand vor #823 hat kein `trackRecorded`: ohne Strecke.
+      trackStats: json['trackRecorded'] == true
+          ? CardioTrackStats.fromJson(json)
+          : null,
       createdAtUtc: DateTime.parse(json['createdAtUtc'] as String).toUtc(),
       updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String).toUtc(),
       deletedAtUtc: json['deletedAtUtc'] == null
@@ -268,6 +275,10 @@ class CardioSession {
   /// Name der Quelle in Apple Health (z. B. die Uhr oder App), höchstens
   /// [CardioSessionSource.maxNameLength] Zeichen.
   final String? sourceName;
+
+  /// Höhe, Splits und Bestzeiten aus der Strecke (#823); null ohne Strecke.
+  /// Nach dem ersten Speichern unveränderlich, deshalb nicht in [copyWith].
+  final CardioTrackStats? trackStats;
   final DateTime createdAtUtc;
   final DateTime updatedAtUtc;
 
@@ -287,6 +298,21 @@ class CardioSession {
   /// Aus Apple Health importiert; geht nie zurück nach Apple Health oder an
   /// Strava.
   bool get isImportedFromHealth => source == CardioSessionSource.healthKit;
+
+  /// Mit GPS aufgezeichnet (#823): Die Distanz kommt aus der Strecke und ist
+  /// nicht änderbar; die Punkte liegen in `cardio_tracks` bzw. auf dem
+  /// Server, nicht in der Einheit.
+  bool get trackRecorded => trackStats != null;
+
+  /// Anstieg und Abstieg in ganzen Metern; null ohne Strecke oder Höhe.
+  int? get elevationGainM => trackStats?.elevationGainM;
+  int? get elevationLossM => trackStats?.elevationLossM;
+
+  /// Ein Split je vollem Kilometer plus Rest; leer ohne Strecke.
+  List<CardioSplit> get splits => trackStats?.splits ?? const [];
+
+  /// Bestzeiten der Strecke (Laufen, Rad draußen); leer ohne Strecke.
+  List<CardioBestEffort> get bestEfforts => trackStats?.bestEfforts ?? const [];
 
   UnitEnergyValue get energy => UnitEnergyValue(
     energyKcal: energyKcal,
@@ -366,6 +392,7 @@ class CardioSession {
     pauses: pauses ?? this.pauses,
     source: source,
     sourceName: sourceName,
+    trackStats: trackStats,
     createdAtUtc: createdAtUtc,
     updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
     deletedAtUtc: deletedAtUtc == null ? this.deletedAtUtc : deletedAtUtc(),
@@ -395,6 +422,12 @@ class CardioSession {
     if (pauses.isNotEmpty) 'pauses': [for (final p in pauses) p.toJson()],
     'source': ?source,
     'sourceName': ?sourceName,
+    // Ohne Strecke entfällt `trackRecorded` ganz: Der Server behält dann,
+    // was er hat (#823).
+    if (trackStats case final stats?) ...{
+      'trackRecorded': true,
+      ...stats.toJson(),
+    },
     'createdAtUtc': createdAtUtc.toUtc().toIso8601String(),
     'updatedAtUtc': updatedAtUtc.toUtc().toIso8601String(),
     if (deletedAtUtc != null)

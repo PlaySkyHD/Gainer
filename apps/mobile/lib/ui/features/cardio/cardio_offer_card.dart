@@ -55,9 +55,7 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
       if (mounted) {
         setState(() {
           _starting = false;
-          _error = error is CardioTemplateResolutionException
-              ? error.message
-              : 'Die Einheit konnte nicht gestartet werden.';
+          _error = _startError(error);
         });
       }
       return;
@@ -71,6 +69,16 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
     });
     await openCardioLive(context, widget.feature);
   }
+
+  static String _startError(Object error) => switch (error) {
+    CardioTemplateResolutionException(:final message) => message,
+    // Strecke wie zuletzt gewählt, aber ohne Standortfreigabe (#823): Das
+    // Start-Sheet („Anpassen“) erklärt das und startet ohne Strecke.
+    CardioLocationPermissionException() =>
+      'Ohne Standortfreigabe zeichnet Gainer keine Strecke auf. Über '
+          '„Anpassen“ ohne Strecke starten.',
+    _ => 'Die Einheit konnte nicht gestartet werden.',
+  };
 
   Future<void> _adjust() async {
     final started = await showCardioStartSheet(context, widget.feature);

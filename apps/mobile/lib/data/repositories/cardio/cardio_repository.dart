@@ -5,12 +5,21 @@ import 'package:flutter/foundation.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
+import '../../../domain/models/cardio/gps_track.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../profile/personal_data.dart';
 import '../sync/local_sync_store.dart';
 import '../training/unit_energy_people.dart';
 import 'cardio_preferences.dart';
+import 'cardio_track_repository.dart';
+
+export 'cardio_track_repository.dart'
+    show
+        ApiCardioTrackRemote,
+        CardioTrackRemote,
+        CardioTrackRepository,
+        CardioTrackUploadState;
 
 const cardioSessionAggregateType = 'cardio-session';
 
@@ -45,11 +54,17 @@ class CardioRepository {
     DateTime Function()? clock,
     PersonalData? personalData,
     this.energyPeople,
+    CardioTrackRemote? trackRemote,
   }) : ids = ids ?? _newUuidV4,
        clock = clock ?? DateTime.now,
        preferences = CardioPreferences(
          store: store,
          personalData: personalData,
+       ),
+       tracks = CardioTrackRepository(
+         store: store,
+         remote: trackRemote,
+         clock: clock,
        );
 
   final LocalSyncStore store;
@@ -62,6 +77,10 @@ class CardioRepository {
   /// Körperwerte der Energieschätzung (#820); ohne Wert bleibt die Energie,
   /// wie sie übergeben wurde.
   final UnitEnergyPersonSource? energyPeople;
+
+  /// Strecken der Einheiten mit `trackRecorded` (#823): lokal, Upload und
+  /// Abruf.
+  final CardioTrackRepository tracks;
 
   final ValueNotifier<int> _revision = ValueNotifier(0);
 
@@ -112,7 +131,21 @@ class CardioRepository {
   /// Speichert eine beendete Einheit (Operation `create`). Erstellt-/
   /// Änderungszeit setzt das Repository. Pulswerte außerhalb 25–250 werden zu 0
   /// und RR-Werte außerhalb 200–3000 ms entfallen, weil der Server sie ablehnt.
-  Future<CardioSession> saveFinished(CardioSession session) async {
+  ///
+  /// [track] ist die Strecke einer Einheit mit `trackRecorded` (#823); sie
+  /// landet in derselben Transaktion in `cardio_tracks` und wartet dort auf
+  /// den Upload.
+  Future<CardioSession> saveFinished(
+    CardioSession session, {
+    GpsTrack? track,
+  }) async {
+    if (track != null && (track.isEmpty || !session.trackRecorded)) {
+      throw ArgumentError.value(
+        track,
+        'track',
+        'Eine Strecke gehört nur zu einer Einheit mit trackRecorded.',
+      );
+    }
     final now = _roundToSecond(clock());
     final saved = await _withEnergy(sanitize(session, now: now));
     if (await hasSession(saved.sessionId)) {
@@ -120,6 +153,9 @@ class CardioRepository {
     }
     final body = saved.toJson();
     await store.commitMutation(
+      alsoInTransaction: track == null
+          ? null
+          : () => tracks.writePendingInTransaction(saved.sessionId, track),
       MutationDraft(
         mutationId: ids(),
         aggregateType: cardioSessionAggregateType,
@@ -209,6 +245,7 @@ class CardioRepository {
         session.sourceName,
         CardioSessionSource.maxNameLength,
       ),
+      trackStats: session.trackStats,
       createdAtUtc: stamp,
       updatedAtUtc: stamp,
     );
@@ -288,6 +325,9 @@ class CardioRepository {
   /// seine Methode; eine Schätzung rechnet sich mit den neuen Werten neu. Eine
   /// andere Zahl ist eine Eingabe von Hand (`manual`), `null` stellt die
   /// Schätzung wieder her.
+  ///
+  /// Bei einer Einheit mit Strecke (#823) bleibt die per GPS gemessene
+  /// Distanz; [distanceKm] gilt dann nicht.
   Future<CardioSession> updateDetails(
     String id, {
     double? distanceKm,
@@ -327,7 +367,11 @@ class CardioRepository {
     }
     final updated = await _withEnergy(
       current.copyWith(
-        distanceKm: () => distanceKm,
+        // Mit Strecke bleibt die gemessene Distanz (#823); der Server lehnt
+        // eine andere ab.
+        distanceKm: current.trackRecorded
+            ? () => current.distanceKm
+            : () => distanceKm,
         averagePowerWatts: () => averagePowerWatts,
         energy: _editedEnergy(current, energyKcal),
         notes: () => note,
@@ -397,6 +441,7 @@ class CardioRepository {
   }
 
   /// Löscht die Einheit lokal sofort aus der Liste; der Server folgt über Sync.
+  /// Die lokale Strecke (#823) verschwindet in derselben Transaktion.
   Future<void> deleteSession(String id) async {
     final old = await _required(id);
     final current = CardioSession.fromJson(_map(old.workingCopy));
@@ -406,6 +451,7 @@ class CardioRepository {
         .copyWith(deletedAtUtc: () => now, updatedAtUtc: now)
         .toJson();
     await store.commitMutation(
+      alsoInTransaction: () => tracks.deleteInTransaction(id),
       MutationDraft(
         mutationId: ids(),
         aggregateType: cardioSessionAggregateType,

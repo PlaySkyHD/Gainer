@@ -44,6 +44,10 @@
 		F10000000000000000000083 /* NativeCardioAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000073 /* NativeCardioAlerts.swift */; };
 		F10000000000000000000084 /* NativeCardioLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000074 /* NativeCardioLiveActivity.swift */; };
 		F10000000000000000000086 /* NativeCardioVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000076 /* NativeCardioVoice.swift */; };
+		F80000000000000000000001 /* GpsTrackRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80000000000000000000011 /* GpsTrackRecorder.swift */; };
+		F80000000000000000000002 /* GainerTrackMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80000000000000000000012 /* GainerTrackMap.swift */; };
+		F80000000000000000000003 /* GpsTrackRecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80000000000000000000013 /* GpsTrackRecorderTests.swift */; };
+		F80000000000000000000004 /* OutdoorHealthExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80000000000000000000014 /* OutdoorHealthExportTests.swift */; };
 		F10000000000000000000087 /* NativePasskeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000088 /* NativePasskeys.swift */; };
 		F10000000000000000000099 /* NativeWebAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000009A /* NativeWebAuthentication.swift */; };
 		F10000000000000000000085 /* CardioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000075 /* CardioTests.swift */; };
@@ -174,6 +178,10 @@
 		F10000000000000000000073 /* NativeCardioAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCardioAlerts.swift; sourceTree = "<group>"; };
 		F10000000000000000000074 /* NativeCardioLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCardioLiveActivity.swift; sourceTree = "<group>"; };
 		F10000000000000000000076 /* NativeCardioVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCardioVoice.swift; sourceTree = "<group>"; };
+		F80000000000000000000011 /* GpsTrackRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsTrackRecorder.swift; sourceTree = "<group>"; };
+		F80000000000000000000012 /* GainerTrackMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerTrackMap.swift; sourceTree = "<group>"; };
+		F80000000000000000000013 /* GpsTrackRecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsTrackRecorderTests.swift; sourceTree = "<group>"; };
+		F80000000000000000000014 /* OutdoorHealthExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutdoorHealthExportTests.swift; sourceTree = "<group>"; };
 		F10000000000000000000088 /* NativePasskeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePasskeys.swift; sourceTree = "<group>"; };
 		F1000000000000000000009A /* NativeWebAuthentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeWebAuthentication.swift; sourceTree = "<group>"; };
 		F10000000000000000000075 /* CardioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardioTests.swift; sourceTree = "<group>"; };
@@ -220,6 +228,8 @@
 			children = (
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 				F10000000000000000000075 /* CardioTests.swift */,
+				F80000000000000000000013 /* GpsTrackRecorderTests.swift */,
+				F80000000000000000000014 /* OutdoorHealthExportTests.swift */,
 				F40000000000000000000005 /* WatchTests.swift */,
 				F40000000000000000000502 /* WatchScreenTests.swift */,
 			);
@@ -305,6 +315,8 @@
 				F10000000000000000000073 /* NativeCardioAlerts.swift */,
 				F10000000000000000000074 /* NativeCardioLiveActivity.swift */,
 				F10000000000000000000076 /* NativeCardioVoice.swift */,
+				F80000000000000000000011 /* GpsTrackRecorder.swift */,
+				F80000000000000000000012 /* GainerTrackMap.swift */,
 				F10000000000000000000088 /* NativePasskeys.swift */,
 				F1000000000000000000009A /* NativeWebAuthentication.swift */,
 				F40000000000000000000002 /* NativeWatchConnectivity.swift */,
@@ -553,6 +565,8 @@
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
 				F10000000000000000000085 /* CardioTests.swift in Sources */,
+				F80000000000000000000003 /* GpsTrackRecorderTests.swift in Sources */,
+				F80000000000000000000004 /* OutdoorHealthExportTests.swift in Sources */,
 				F40000000000000000000105 /* WatchTests.swift in Sources */,
 				F40000000000000000000513 /* WatchScreenTests.swift in Sources */,
 			);
@@ -583,6 +597,8 @@
 				F10000000000000000000083 /* NativeCardioAlerts.swift in Sources */,
 				F10000000000000000000084 /* NativeCardioLiveActivity.swift in Sources */,
 				F10000000000000000000086 /* NativeCardioVoice.swift in Sources */,
+				F80000000000000000000001 /* GpsTrackRecorder.swift in Sources */,
+				F80000000000000000000002 /* GainerTrackMap.swift in Sources */,
 				F10000000000000000000087 /* NativePasskeys.swift in Sources */,
 				F10000000000000000000099 /* NativeWebAuthentication.swift in Sources */,
 				F10000000000000000000014 /* GainerAppShortcuts.swift in Sources */,

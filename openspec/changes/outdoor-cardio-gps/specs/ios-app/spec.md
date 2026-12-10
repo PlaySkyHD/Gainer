@@ -13,7 +13,7 @@ Die iOS-App SHALL auf dem Home-Bildschirm „Gainer“ heißen; übrige Info.pli
 #### Scenario: Runner-Manifest deklariert Datenerhebung ohne Tracking
 - **WHEN** das Privacy Manifest des Runners gelesen wird
 - **THEN** ist `NSPrivacyTracking` false und `NSPrivacyTrackingDomains` leer
-- **AND** es nennt genau `EmailAddress`, `UserID`, `Health`, `Fitness`, `PreciseLocation`, `PhotosorVideos`, `OtherUserContent` und `OtherDataTypes`, jeweils mit `Linked` = true, `Tracking` = false und dem einzigen Zweck `NSPrivacyCollectedDataTypePurposeAppFunctionality`
+- **AND** es nennt genau `EmailAddress`, `UserID`, `Health`, `Fitness`, `PreciseLocation`, `PhotosorVideos`, `OtherUserContent`, `CustomerSupport` und `OtherDataTypes`, jeweils mit `Linked` = true, `Tracking` = false und dem einzigen Zweck `NSPrivacyCollectedDataTypePurposeAppFunctionality`
 - **AND** es nennt UserDefaults mit `CA92.1` und `1C8F.1` sowie Dateizeitstempel mit `C617.1`, weil die gebündelte SQLite kein eigenes Manifest mitbringt
 
 #### Scenario: Widget-Manifest ohne Tracking

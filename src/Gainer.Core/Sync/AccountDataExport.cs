@@ -11,15 +11,24 @@ public sealed record AccountExportResource(
     long Version,
     JsonElement Snapshot);
 
+/// <summary>The GPS track of one own cardio session in an account export, in the units it is stored in.</summary>
+public sealed record CardioTrackExportItem(
+    Guid SessionId,
+    IReadOnlyList<int> OffsetsMs,
+    IReadOnlyList<int> LatitudesE6,
+    IReadOnlyList<int> LongitudesE6,
+    IReadOnlyList<int?>? AltitudesDm);
+
 /// <summary>
-/// All existing resources of the current user as of one server revision, plus the user memory and the user's own
-/// feedback, which live outside the sync change feed.
+/// All existing resources of the current user as of one server revision, plus the user memory, the user's own
+/// feedback and the GPS tracks of cardio sessions, which live outside the sync change feed.
 /// </summary>
 public sealed record AccountDataExport(
     long AsOfRevision,
     IReadOnlyList<AccountExportResource> Resources,
     IReadOnlyList<UserMemoryItem> UserMemories,
-    IReadOnlyList<FeedbackExportItem> Feedback);
+    IReadOnlyList<FeedbackExportItem> Feedback,
+    IReadOnlyList<CardioTrackExportItem> CardioTracks);
 
 /// <summary>Builds the data export of the authenticated user from the sync change feed.</summary>
 public interface IAccountDataExport

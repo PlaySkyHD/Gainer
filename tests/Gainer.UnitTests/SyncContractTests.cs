@@ -10,7 +10,7 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 16];
+    private static readonly int[] ExpectedProtocolWindow = [2, 17];
 
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
@@ -165,7 +165,10 @@ public sealed class SyncContractTests
         Assert.IsFalse(SyncResourceProtocol.Supports(
             SyncProtocol.WorkoutHeartRateVersion, nameof(ResourceKind.CardioSession)));
         Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.UnitEnergyVersion, nameof(ResourceKind.Workout)));
-        Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.UnitEnergyVersion, nameof(ResourceKind.CardioSession)));
+        Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.UnitEnergyVersion, nameof(ResourceKind.CardioSession)));
+        Assert.IsFalse(SyncResourceProtocol.Supports(
+            SyncProtocol.ActivityAdjustmentVersion, nameof(ResourceKind.CardioSession)));
+        Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.OutdoorCardioVersion, nameof(ResourceKind.CardioSession)));
         Assert.IsFalse(SyncResourceProtocol.Supports(
             SyncProtocol.SequenceScheduleVersion, nameof(ResourceKind.TrainingRestSettings)));
         Assert.IsTrue(SyncResourceProtocol.Supports(
@@ -183,8 +186,13 @@ public sealed class SyncContractTests
             SyncProtocol.CardioActivityTypesVersion, nameof(ResourceKind.CardioSession)));
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.TrainingMergeVersion, nameof(ResourceKind.UserProfile)));
         Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.UserProfileVersion, nameof(ResourceKind.UserProfile)));
-        // Protocol 16 adds only an optional field; no resource type needs it.
-        Assert.IsEmpty(SyncResourceProtocol.TypesNewerThan(SyncProtocol.ActivityAdjustmentVersion - 1));
+        // Protocol 16 adds only an optional field; only cardio sessions, which need protocol 17, are newer.
+        Assert.AreSequenceEqual(
+            new[] { nameof(ResourceKind.CardioSession) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.ActivityAdjustmentVersion - 1).ToArray());
+        Assert.AreSequenceEqual(
+            new[] { nameof(ResourceKind.CardioSession) },
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.OutdoorCardioVersion - 1).ToArray());
         Assert.IsEmpty(SyncResourceProtocol.TypesNewerThan(SyncProtocol.CurrentVersion));
         Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.PreviousVersion, nameof(ResourceKind.NutritionDay)));
     }
@@ -217,7 +225,8 @@ public sealed class SyncContractTests
                 SyncProtocol.CardioActivityTypesVersion, SyncProtocol.DailyActivityVersion,
                 SyncProtocol.SequenceScheduleVersion, SyncProtocol.TrainingRestSettingsVersion,
                 SyncProtocol.SavedFoodsVersion, SyncProtocol.WorkoutHeartRateVersion,
-                SyncProtocol.UnitEnergyVersion, SyncProtocol.ActivityAdjustmentVersion, SyncProtocol.CurrentVersion,
+                SyncProtocol.UnitEnergyVersion, SyncProtocol.ActivityAdjustmentVersion,
+                SyncProtocol.OutdoorCardioVersion, SyncProtocol.CurrentVersion,
             },
             new[]
             {
@@ -227,7 +236,8 @@ public sealed class SyncContractTests
                 SyncResourceProtocol.ProtocolNine, SyncResourceProtocol.ProtocolTen,
                 SyncResourceProtocol.ProtocolEleven, SyncResourceProtocol.ProtocolTwelve,
                 SyncResourceProtocol.ProtocolThirteen, SyncResourceProtocol.ProtocolFourteen,
-                SyncResourceProtocol.ProtocolFifteen, SyncResourceProtocol.ProtocolSixteen, SyncResourceProtocol.CurrentVersion,
+                SyncResourceProtocol.ProtocolFifteen, SyncResourceProtocol.ProtocolSixteen,
+                SyncResourceProtocol.ProtocolSeventeen, SyncResourceProtocol.CurrentVersion,
             });
     }
 

@@ -64,6 +64,8 @@ public static class ActivitySuggestions
         [EnergyActivityKinds.IndoorCycling] = ("Rad-Ergometer-Einheit", "Rad-Ergometer-Einheiten"),
         [EnergyActivityKinds.Running] = ("Laufeinheit", "Laufeinheiten"),
         [EnergyActivityKinds.Walking] = ("Geheinheit", "Geheinheiten"),
+        [EnergyActivityKinds.Hiking] = ("Wanderung", "Wanderungen"),
+        [EnergyActivityKinds.OutdoorCycling] = ("Radtour", "Radtouren"),
         [EnergyActivityKinds.Rowing] = ("Rudereinheit", "Rudereinheiten"),
         [EnergyActivityKinds.Elliptical] = ("Crosstrainer-Einheit", "Crosstrainer-Einheiten"),
         [EnergyActivityKinds.SkiErgometer] = ("Skiergometer-Einheit", "Skiergometer-Einheiten"),

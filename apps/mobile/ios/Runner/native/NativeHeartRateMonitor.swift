@@ -325,6 +325,12 @@ final class NativeHeartRateMonitor {
     }
   }
 
+  /// Spricht eine Ansage aus Dart, etwa die Kilometeransage (#823), mit derselben Stimme wie die
+  /// Zonen- und Intervallansagen, damit sie sich nicht überlagern.
+  func speakAnnouncement(_ text: String) {
+    voice.speak(text)
+  }
+
   /// Beendet die Überwachung der Session; andere Session-IDs werden ignoriert.
   func stopMonitoring(sessionId: String) async {
     guard let current = monitoring, current.config.sessionId == sessionId else { return }
