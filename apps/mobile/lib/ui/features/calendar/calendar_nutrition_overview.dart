@@ -3,6 +3,8 @@ import 'package:flutter/cupertino.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../nutrition/activity_adjustment_view.dart'
+    show ActivityAdjustmentTexts;
 import '../nutrition/macro_remaining.dart';
 import '../nutrition/nutrition_day_kind.dart';
 import 'calendar_format.dart';
@@ -119,6 +121,10 @@ class CalendarNutritionOverview extends StatelessWidget {
       exceeded: summary.exceeded,
       progress: summary.progress,
       macros: macros,
+      targetNote: switch (nutrition.target?.activityAdjustmentKcal) {
+        null || 0 => null,
+        final kcal => 'inkl. ${ActivityAdjustmentTexts.signed(kcal)} Aktivität',
+      },
     );
   }
 
@@ -205,6 +211,13 @@ class _Summary {
   final double progress;
   final bool exceeded;
 
+  /// „inklusive plus 390 Kilokalorien Aktivität“; ohne Ausgleich nichts.
+  static String? _activitySpoken(int kcal) => switch (kcal) {
+    0 => null,
+    > 0 => 'inklusive plus ${formatGermanNumber(kcal)} Kilokalorien Aktivität',
+    _ => 'inklusive minus ${formatGermanNumber(-kcal)} Kilokalorien Aktivität',
+  };
+
   String semanticsLabel(CalendarNutrition nutrition) {
     final target = nutrition.targetKilocalories;
     String macro(
@@ -229,6 +242,7 @@ class _Summary {
       if (target != null) ...[
         '$left kcal ${exceeded ? 'über Ziel' : 'übrig'}',
         'Ziel ${calendarKcal(target, null)}',
+        ?_activitySpoken(nutrition.target?.activityAdjustmentKcal ?? 0),
       ],
       macro(
         'Protein',

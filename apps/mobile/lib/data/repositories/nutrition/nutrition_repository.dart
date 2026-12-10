@@ -252,8 +252,13 @@ class NutritionSnapshot {
     this.waterMl = 0,
     this.savedFoods = const [],
     this.savedFoodAmounts = const {},
+    this.activeEnergyKcal,
   });
   final NutritionDay day;
+
+  /// Aktive Energie des Tages aus Apple Health, bisher; null ohne Daten. Am
+  /// heutigen Tag zeigt sie die Vorschau des Aktivitätsausgleichs von morgen.
+  final int? activeEnergyKcal;
 
   /// Getrunkenes Wasser des Tages in ml; 0 ohne Eintrag.
   final int waterMl;
@@ -272,6 +277,7 @@ class NutritionSnapshot {
     waterMl: amountMl,
     savedFoods: savedFoods,
     savedFoodAmounts: savedFoodAmounts,
+    activeEnergyKcal: activeEnergyKcal,
   );
   final List<({String id, ReusableMeal value})> meals;
   final NutritionTargetSchedule? targetSchedule;
@@ -536,6 +542,7 @@ class NutritionRepository {
     // und die Standardmengen gespeicherter Lebensmittel.
     final history = await _allDays();
     final savedFoodList = await savedFoods.list(includeArchived: true);
+    final activity = await readActivityHistory(history);
     return NutritionSnapshot(
       day: day,
       meals: List.unmodifiable(meals),
@@ -549,11 +556,9 @@ class NutritionRepository {
         targets: schedule,
         manualKind: day.dayKind,
         projection: projection,
-        activity: ActivityHistory.from(
-          activity: await _dailyActivity.readAll(),
-          days: history,
-        ),
+        activity: activity,
       ),
+      activeEnergyKcal: activity.activeEnergyKcal[localDate],
       automaticDayKind: automatic,
       templates: templates,
       suggestedTemplate:

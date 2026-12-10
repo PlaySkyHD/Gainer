@@ -10,6 +10,8 @@ import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
 import '../../../ui/features/cardio/cardio_session_controller.dart';
 import '../../../ui/features/nutrition/energy_calculator_view_model.dart';
+import '../../../ui/features/nutrition/nutrition_targets_editor.dart'
+    show NutritionHealthAccess;
 import '../../../ui/features/nutrition/nutrition_view_model.dart';
 import '../../../ui/features/progress/progress_view_model.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
@@ -1103,6 +1105,12 @@ class MobileAuthController extends ChangeNotifier
       weightSync: healthWeight,
       energyCalculator: energyCalculator,
     );
+    final healthImport = _healthImporter(
+      store: store,
+      cardio: cardio,
+      authorization: healthAuthorization,
+      isActive: scopeActive,
+    );
     final nutritionViewModel = NutritionViewModel(
       repository: nutrition,
       aiConsent: aiConsent,
@@ -1110,6 +1118,15 @@ class MobileAuthController extends ChangeNotifier
       localDate: DateTime.now().toIso8601String().substring(0, 10),
       energyCalculator: energyCalculator,
       personalData: personalData,
+      healthAccess: healthImport == null
+          ? null
+          : NutritionHealthAccess(
+              requested: () => healthImport.accessRequested,
+              request: () async {
+                await healthImport.requestAccessAndRun();
+                return healthImport.accessRequested;
+              },
+            ),
     );
     final syncScheduler = SyncForegroundScheduler(
       synchronize: () => nextScope.synchronize(),
@@ -1136,12 +1153,6 @@ class MobileAuthController extends ChangeNotifier
     );
     final progressViewModel = ProgressViewModel(
       InsightsRepository(api, store: store),
-    );
-    final healthImport = _healthImporter(
-      store: store,
-      cardio: cardio,
-      authorization: healthAuthorization,
-      isActive: scopeActive,
     );
     final healthWorkoutExport = _healthWorkoutExporter(
       store: store,

@@ -22,6 +22,7 @@ import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
 import '../profile/caffeine_settings_section.dart';
 import '../training/training_schedule_sheet.dart';
+import 'activity_adjustment_view.dart';
 import 'caffeine_sheet.dart';
 import 'energy_calculator_labels.dart';
 import 'energy_calculator_sheet.dart';
@@ -549,6 +550,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
         onManage: _editTargets,
         onDayKind: () => _chooseDayKind(snapshot),
       ),
+      ?_activityAdjustmentRow(snapshot, showsToday: showsToday),
       ?_caffeineRow(vm),
       // Der Hinweis gehört zum heutigen Ziel und steht unter der Karte, nicht
       // in ihr: Die Karte gibt als Ganzes beim Drücken nach.
@@ -832,16 +834,20 @@ class _NutritionScreenState extends State<NutritionScreen> {
       onSetUpSchedule: training == null
           ? null
           : () => showTrainingScheduleSheet(context, repository: training),
-      onRecalculate: calculator == null
+      recalculation: calculator == null
           ? null
-          : () => unawaited(_recalculateTargets(calculator)),
-      hasBodyGoal: hasBodyGoal,
+          : (
+              run: () => unawaited(_recalculateTargets(calculator)),
+              hasBodyGoal: hasBodyGoal,
+            ),
+      healthAccess: vm.healthAccess,
       onSave: (input) async =>
           await vm.saveTargets(
             training: input.training,
             restDay: input.restDay,
             saltGrams: input.saltGrams,
             fiberGrams: input.fiberGrams,
+            activityAdjustment: input.activityAdjustment,
           )
           ? null
           : vm.failureMessage(),
@@ -913,6 +919,29 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// Zeile „Koffein“ unter dem Panel Tagesziel, wie die Hinweise unter der
   /// Karte statt in ihr: Die Karte gibt als Ganzes beim Drücken nach. Null,
   /// wenn weder der Tag noch der Vortag Koffein enthält.
+  /// Zeile „Aktivitätsausgleich“ unter der Karte, nicht im drückbaren Panel,
+  /// damit sich die Gesten nicht überlagern; ausgeschaltet keine Zeile.
+  Widget? _activityAdjustmentRow(
+    NutritionSnapshot snapshot, {
+    required bool showsToday,
+  }) {
+    final target = snapshot.dayTarget;
+    if (target == null || target.activityAdjustment.isOff) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: GainerSpacing.s),
+      child: NutritionActivityAdjustmentRow(
+        adjustment: target.activityAdjustment,
+        onTap: () => showActivityAdjustmentSheet(
+          context,
+          target: target,
+          isToday: showsToday,
+          todayActiveEnergyKcal: snapshot.activeEnergyKcal,
+          onOpenTargets: () => unawaited(_editTargets()),
+        ),
+      ),
+    );
+  }
+
   Widget? _caffeineRow(NutritionViewModel vm) {
     final curve = vm.caffeineCurve;
     if (curve == null || !curve.visible) return null;

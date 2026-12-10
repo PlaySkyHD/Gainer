@@ -10,7 +10,7 @@
 
 - [x] 2.1 App: `NutritionTargetVersion.activityAdjustment` (fromJson/toJson/copyWith), Sync-Codec sendet den Wert immer, `nativeSyncProtocolVersion` auf 16 mit Kommentar; Tests in `test/domain/nutrition/nutrition_test.dart`, `test/data/sync/sync_payload_codec_test.dart` und Zusammenführung
 - [x] 2.2 Server: Entity-Spalte, `AppDbContext`, Migration `AddActivityAdjustment`, Sync-Payload `bool?`, Draft, Snapshots, Handler (neu `?? false`, gespeichert bei `null` unverändert), `NutritionTargetVersionResponse`, OpenAPI; `SyncProtocol`/`SyncResourceProtocol` 16; Integrationstests für Mutation ohne und mit Feld, ältere App ohne Konflikt, Nutzerisolation, Migrationstest (`dotnet test` gefiltert)
-- [ ] 2.3 App: Ziel-Editor speichert den Schalter, Rechner-Übernahme behält den Wert der heutigen Version; Repository-Tests
+- [x] 2.3 App: Ziel-Editor speichert den Schalter, Rechner-Übernahme behält den Wert der heutigen Version; Repository-Tests
 
 ## 3. Tagesziel mit Ausgleich
 
@@ -19,10 +19,10 @@
 
 ## 4. Oberfläche
 
-- [ ] 4.1 Ziel-Editor: Schalter, Fußtext, deaktiviert ohne Health-Freigabe mit Grund und „Apple Health verbinden“; Widget-Tests (an/aus, ohne Freigabe, Ausschalten möglich, Textgröße 2)
-- [ ] 4.2 Tageskarte: Zeile „Aktivitätsausgleich“ für alle Status, Farbe nur bei Plus, Semantik, Stapeln ab Textgröße > 1,5; Widget-Tests bei 1,0, 1,3, 1,5 und 2,0; Golden mit positivem und negativem Ausgleich (fester Mittag)
-- [ ] 4.3 Sheet „Aktivitätsausgleich“ mit Basis, Gestern, Anrechnung, Vorschau, Fußtext und „In den Zielen einstellen“; Widget-Tests in allen Zuständen und Textgröße 2
-- [ ] 4.4 Übersicht: Zusatz „inkl. ±N Aktivität“ auf der Ernährungskarte; Widget-Test
+- [x] 4.1 Ziel-Editor: Schalter, Fußtext, deaktiviert ohne Health-Freigabe mit Grund und „Apple Health verbinden“; Widget-Tests (an/aus, ohne Freigabe, Ausschalten möglich, Textgröße 2)
+- [x] 4.2 Tageskarte: Zeile „Aktivitätsausgleich“ für alle Status, Farbe nur bei Plus, Semantik, Stapeln ab Textgröße > 1,5; Widget-Tests bei 1,0, 1,3, 1,5 und 2,0; Golden mit positivem und negativem Ausgleich (fester Mittag)
+- [x] 4.3 Sheet „Aktivitätsausgleich“ mit Basis, Gestern, Anrechnung, Vorschau, Fußtext und „In den Zielen einstellen“; Widget-Tests in allen Zuständen und Textgröße 2
+- [x] 4.4 Übersicht: Zusatz „inkl. ±N Aktivität“ auf der Ernährungskarte; Widget-Test
 
 ## 5. MCP
 
