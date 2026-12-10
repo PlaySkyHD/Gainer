@@ -10,7 +10,7 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 13];
+    private static readonly int[] ExpectedProtocolWindow = [2, 14];
 
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
