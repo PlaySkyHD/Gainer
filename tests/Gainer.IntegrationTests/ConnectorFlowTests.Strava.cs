@@ -117,9 +117,12 @@ public sealed partial class ConnectorFlowTests
         await AssertStravaRefusedAsync(mcp, session, "Strava is not connected; the user connects it in the Gainer app.");
         Assert.IsNull(await StravaStateAsync(mcp, session));
 
+        // The connection comes before the export's state: a failed export stays as it is until the user reconnects.
         await ConnectStravaAsync(app, owner, needsReconnect: true);
+        await SeedFailedStravaExportAsync(owner, session);
         await AssertStravaRefusedAsync(mcp, session, "Strava has to be connected again; the user reconnects it in the Gainer app.");
-        Assert.AreEqual(0, await CountStravaExportsAsync(owner));
+        Assert.AreEqual((StravaExportStatus.Failed, 3), await StravaExportStateAsync(owner));
+        Assert.AreEqual(1, await CountStravaExportsAsync(owner));
         Assert.IsEmpty(strava.Uploads);
     }
 

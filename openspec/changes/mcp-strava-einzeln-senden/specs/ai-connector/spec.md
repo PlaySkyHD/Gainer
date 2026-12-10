@@ -42,6 +42,15 @@ Mit Schreibrecht SHALL `send_cardio_session_to_strava` eine eigene, in Gainer au
 - **THEN** meldet das Tool, dass die Einheit nicht gefunden wurde, und für Nutzer B entsteht kein Export
 - **AND** eine nur lesend verbundene App findet das Tool nicht in `tools/list`
 
+### Requirement: Prüfreihenfolge beim Senden an Strava über MCP
+
+`send_cardio_session_to_strava` SHALL in dieser Reihenfolge prüfen: Strava auf dem Server eingerichtet, Strava verbunden, Verbindung gültig (keine Neuverbindung nötig), Einheit gefunden, nicht importiert, Stand des Exports. Das Tool MUST die erste nicht erfüllte Bedingung melden; jedes Szenario zum Senden setzt die davor geprüften Bedingungen als erfüllt voraus.
+
+#### Scenario: Neuverbindung vor Exportstand
+- **GIVEN** der Server ist für Strava eingerichtet, Nutzer A muss Strava neu verbinden, und seine Einheit hat einen fehlgeschlagenen Export
+- **WHEN** die verbundene App `send_cardio_session_to_strava` dafür aufruft
+- **THEN** meldet das Tool, dass der Nutzer Strava in der Gainer-App neu verbindet, ohne Token und ohne den Export zu ändern
+
 ### Requirement: Strava-Stand einer Cardio-Einheit über MCP
 
 `get_cardio_session` SHALL wie die Detailansicht der App den Strava-Stand der Einheit als `strava` mit `status` (`Pending`, `Processing`, `Completed`, `Failed`) und `activityId` liefern. Ohne Strava-Verbindung oder ohne angestoßenen Export MUST `strava` null sein. `list_cardio_sessions` liefert das Feld nicht. Exporte anderer Nutzer MUST NOT erscheinen.
