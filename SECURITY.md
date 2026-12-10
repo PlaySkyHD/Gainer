@@ -38,6 +38,6 @@ Nutze für Tests nur eigene Konten und eigene Daten. Greife nicht auf Daten ande
 - Weitergabe von Daten an Drittdienste (Open Food Facts, OpenAI, Apple Health)
 - Server-Backups: restic verschlüsselt Datenbank-Dump und Data-Protection-Keys vor dem Upload in den S3-Speicher (Backblaze B2); Schlüssel und Repository-Passwort liegen nur auf dem Server
 - Aus Apple Health übernommene Daten (Tagesschritte, aktive Energie, Workouts mit Puls), die nach Freigabe durch den Nutzer automatisch mit dem Server synchronisiert werden
-- Apple-Watch-App: Puls und Befehle („Satz erledigt“, „Beenden“) gehen über WatchConnectivity nur an das gekoppelte iPhone. Die App behandelt sie als Daten, prüft Session- und Satz-ID gegen die laufende Einheit und leitet das Konto immer aus der eigenen Sitzung ab. Die Uhr speichert keine Gainer-Daten und verwirft ihr eigenes Workout.
+- Apple-Watch-App: Puls, aktive Energie, Distanz und Befehle („Satz erledigt“, „Beenden“) gehen über WatchConnectivity nur an das gekoppelte iPhone. Die App behandelt sie als Daten, prüft Session- und Satz-ID gegen die laufende Einheit, verwirft unplausible Messwerte und leitet das Konto immer aus der eigenen Sitzung ab. Die Uhr speichert keine Gainer-Daten und verwirft ihr eigenes Workout.
 - Verbundene KI-Assistenten (MCP): Schreibrecht (Ausnahme `submit_feedback`), Bestätigungen und das Nutzergedächtnis, das Assistenten mit Zustimmung des Nutzers füllen
 - Secrets in Code, Logs oder Build-Artefakten

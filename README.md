@@ -23,7 +23,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 ### Cardio
 
 - Cardio-Einheiten mit Pulsgurt über Bluetooth oder der Apple Watch als Pulsquelle, Zielzonen, Zonenalarm und Sprachansagen
-- Apple-Watch-App: zeigt Puls, Zone und Dauer einer laufenden Cardio-Einheit bzw. Übung, Satz, Ziel und Pause im Training; „Satz erledigt“ und „Beenden“ steuern die Einheit auf dem iPhone
+- Apple-Watch-App: zeigt Puls, Zone und Dauer einer laufenden Cardio-Einheit bzw. Übung, Satz, Ziel und Pause im Training; „Satz erledigt“ und „Beenden“ steuern die Einheit auf dem iPhone; aktive Energie und Distanz der Uhr gehen live in die Einheit
 - Vorlagen mit Phasen und Aufwärmen, Live Activity während der Einheit
 - HRV-Messung, Fortschrittsdiagramme und Export der Einheiten nach Apple Health
 - Automatischer Import von Lauf-, Geh- und Geräte-Workouts sowie Tagesschritten und aktiver Energie aus Apple Health

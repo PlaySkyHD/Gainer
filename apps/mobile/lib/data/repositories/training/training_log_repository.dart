@@ -21,6 +21,7 @@ import 'muscle_suggestion_service.dart';
 import 'training_preferences.dart';
 import 'training_schedule_repository.dart';
 import 'unit_energy_people.dart';
+import 'workout_watch_metrics_drafts.dart';
 
 const _workoutType = 'workout';
 const _planType = 'training-plan';
@@ -336,10 +337,13 @@ class TrainingLogRepository {
 
   /// Beendet das Training mit der aktuellen Zeit. Mit [applyPreviousValues]
   /// werden leere Gewichts- und Wiederholungsfelder aus dem Vorwert gefüllt.
+  /// [watchEnergyKcal] ist die gezählte Energie der Apple Watch (#831); sie
+  /// ersetzt jede Energie außer einer eingegebenen (`manual`).
   Future<Workout> finishWorkout(
     String workoutId, {
     bool applyPreviousValues = false,
     WorkoutHeartRate? Function(Workout finished)? heartRate,
+    double? watchEnergyKcal,
   }) async {
     var workout = await _requireActiveWorkout(workoutId);
     if (applyPreviousValues) {
@@ -357,15 +361,30 @@ class TrainingLogRepository {
     // Aufzeichnung bleibt eine gespeicherte Reihe (#804).
     final series = heartRate?.call(workout);
     if (series != null) workout = workout.copyWith(heartRate: () => series);
+    if (watchEnergyKcal != null &&
+        workout.energy.method != UnitEnergyMethod.manual) {
+      workout = workout.copyWith(
+        energy: UnitEnergyValue(
+          energyKcal: watchEnergyKcal,
+          method: UnitEnergyMethod.watch,
+        ),
+      );
+    }
     return saveWorkout(workout);
   }
 
-  /// Setzt ein beendetes Training wieder auf aktiv.
+  /// Setzt ein beendetes Training wieder auf aktiv. Vorher sichert es den
+  /// Beginn für die Uhrenergie (#831): Nur hier ist die Energie vor dem
+  /// Fortsetzen bekannt, ein aktives Training verliert seine Schätzung. Die
+  /// Prüfung auf ein anderes aktives Training läuft davor, damit dessen
+  /// Zwischenstand nicht verloren geht.
   Future<Workout> resumeWorkout(String workoutId) async {
     final workout = await readWorkout(workoutId);
     if (workout == null || workout.endedAtUtc == null) {
       throw StateError('Das Training ist nicht beendet.');
     }
+    await _requireNoActiveWorkout(exceptId: workoutId);
+    await WorkoutWatchMetricsDrafts(store).startResumed(workout, _clock());
     return saveWorkout(workout.copyWith(endedAtUtc: () => null));
   }
 

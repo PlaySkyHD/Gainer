@@ -16,6 +16,7 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/training/watch_metrics.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
@@ -65,6 +66,9 @@ class FakeHeartRate implements HeartRatePlatform {
   int? latestBpm;
   DateTime? latestAt;
 
+  /// Jüngster Stand von Energie und Distanz der Uhr (#831).
+  WatchMetricsReading? watchMetrics;
+
   /// Zustand der Live Activity, solange eine Überwachung mit Live Activity läuft.
   CardioLiveActivityState liveActivity = CardioLiveActivityState.running;
 
@@ -95,6 +99,7 @@ class FakeHeartRate implements HeartRatePlatform {
         for (final sample in samples)
           if (sample.sequence > afterSequence) sample,
       ],
+      watchMetrics: watchMetrics,
     );
   }
 

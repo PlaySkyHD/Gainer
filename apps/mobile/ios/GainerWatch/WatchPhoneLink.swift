@@ -40,8 +40,9 @@ private final class WatchPhoneBridge: NSObject, WCSessionDelegate {
   }
 }
 
-/// Verbindung zum iPhone: empfängt den Zustand der laufenden Einheit und sendet Puls
-/// und Befehle. Befehle gelten nur für die Session-ID, die das iPhone zuletzt gemeldet hat.
+/// Verbindung zum iPhone: empfängt den Zustand der laufenden Einheit und sendet Puls,
+/// Energie und Distanz sowie Befehle. Befehle gelten nur für die Session-ID, die das iPhone
+/// zuletzt gemeldet hat, und tragen den aktuellen Stand von Energie und Distanz mit.
 @MainActor
 final class WatchPhoneLink: ObservableObject {
   static let shared = WatchPhoneLink()
@@ -69,9 +70,10 @@ final class WatchPhoneLink: ObservableObject {
     session.activate()
   }
 
-  /// Sendet Puls oder Befehl bevorzugt über die gespiegelte Workout-Sitzung, sonst über
-  /// WatchConnectivity, wenn das iPhone erreichbar ist; beides weckt die iPhone-App.
-  /// Ein verlorener Pulswert ist eine Lücke wie beim Gurt.
+  /// Sendet Puls, Messwerte oder Befehl bevorzugt über die gespiegelte Workout-Sitzung, sonst
+  /// über WatchConnectivity, wenn das iPhone erreichbar ist; beides weckt die iPhone-App.
+  /// Ein verlorener Pulswert ist eine Lücke wie beim Gurt; Energie und Distanz sind Summen, der
+  /// nächste Stand holt einen verlorenen nach.
   @discardableResult
   func send(_ message: GainerWatchMessage) -> Bool {
     guard let data = GainerWatchWire.encodeData(message) else { return false }
@@ -117,7 +119,8 @@ final class WatchPhoneLink: ObservableObject {
     // Ohne erreichbaren Weg nicht senden, sonst bliebe der Knopf 5 s gesperrt. Pulswerte
     // versucht `send` dagegen immer, damit die Spiegelung nach einem Abbruch wieder greift.
     guard pendingCommand == nil, isReachable, let sessionId = state.sessionId else { return }
-    guard send(.command(type, sessionId: sessionId, setId: setId)) else { return }
+    let metrics = WatchWorkoutManager.shared.currentMetrics()
+    guard send(.command(type, sessionId: sessionId, setId: setId, metrics: metrics)) else { return }
     pendingCommand = type
     // Antwortet das iPhone nicht mit einem neuen Zustand, wird der Knopf wieder frei.
     Task { [weak self] in
@@ -141,6 +144,7 @@ final class WatchPhoneLink: ObservableObject {
     let wasActive = state.kind != .idle
     if next != state { pendingCommand = nil }
     state = next
+    WatchWorkoutManager.shared.phoneStateChanged(next)
     // Die Einheit auf dem iPhone ist vorbei: Sitzung beenden und Workout verwerfen.
     if wasActive, next.kind == .idle {
       WatchWorkoutManager.shared.finish()
