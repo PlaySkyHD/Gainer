@@ -106,9 +106,14 @@ class SearchOutputDocumentationTests(unittest.TestCase):
         sentence = re.search(r"Die Ausgabe ist JSON:[^.]*\.", SKILL.read_text(encoding="utf-8"))
         self.assertIsNotNone(sentence, "search-issue/SKILL.md must describe the output form")
         self.assertIn("(nicht `items`)", sentence.group())
-        named = {name.removesuffix("[]") for name in re.findall(r"`([^`]+)`", sentence.group())} - {"items"}
+        names = re.findall(r"`([^`]+)`", sentence.group())
+        self.assertLessEqual({"searches[]", "issues[]"}, set(names))
+        searches, issues = names.index("searches[]"), names.index("issues[]")
+        top_level = {name.removesuffix("[]") for name in names[:searches] + [names[searches], names[issues]]}
         self.assertLessEqual(READ_KEYS, set(result))
-        self.assertEqual(READ_KEYS | set(result["searches"][0]) | set(result["issues"][0]), named)
+        self.assertEqual(READ_KEYS, top_level)
+        self.assertEqual(set(result["searches"][0]), set(names[searches + 1:issues]))
+        self.assertEqual(set(result["issues"][0]), set(names[issues + 1:]) - {"items"})
 
 
 if __name__ == "__main__":
