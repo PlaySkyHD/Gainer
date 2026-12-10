@@ -8,6 +8,7 @@ using Gainer.Core.Memory;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using Gainer.Core.Security;
+using Gainer.Core.Sharing;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Integrations;
@@ -87,6 +88,7 @@ public sealed partial class AccountDeletionService(
         Owned<UserProfile>(),
         Owned<UserMemoryEntry>(),
         Owned<FeedbackEntry>(),
+        Owned<ShareLink>(),
         Owned<AiConsent>(),
         Owned<HealthConsent>(),
         Owned<AccountDeletionRequest>(),

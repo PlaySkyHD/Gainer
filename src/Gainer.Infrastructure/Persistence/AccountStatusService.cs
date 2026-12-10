@@ -119,6 +119,10 @@ public sealed class AccountStatusService(
             // so the account's devices learn that it is locked and, later, that it was deleted.
             await deviceSessions.RevokeAllAsync(accountId, CancellationToken.None);
             await deviceSessions.RemoveExpiredSignalsAsync(CancellationToken.None);
+            // Deactivation, a deletion request and a withdrawn health consent end every public share link.
+            await database.Database.ExecuteSqlInterpolatedAsync(
+                $"""DELETE FROM tracking.share_links WHERE "UserId" = {accountId}""",
+                CancellationToken.None);
         }
 
         return AccountChangeResult.Changed;

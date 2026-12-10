@@ -699,6 +699,12 @@ abstract interface class FileSharePlatform {
   Future<void> shareFile(String path);
 }
 
+/// iOS-Teilen-Sheet für eine `https`-Adresse, etwa einen Teilen-Link; kehrt
+/// zurück, wenn es geschlossen ist. Wirft, wenn iOS die Adresse ablehnt.
+abstract interface class UrlSharePlatform {
+  Future<void> shareUrl(Uri url);
+}
+
 /// Zeigt eine `https`-Seite in einem Safari-View-Controller über der App.
 /// Wirft, wenn iOS die URL ablehnt oder nicht zeigen kann.
 abstract interface class ExternalUrlPlatform {

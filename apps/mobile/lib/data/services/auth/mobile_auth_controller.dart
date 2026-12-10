@@ -41,6 +41,7 @@ import '../../repositories/privacy/health_consent_repository.dart';
 import '../../repositories/profile/personal_data.dart';
 import '../../repositories/profile/profile_repository.dart';
 import '../../repositories/release_notes/release_notes_repository.dart';
+import '../../repositories/sharing/share_link_repository.dart';
 import '../../repositories/sync/local_sync_store.dart';
 import '../../repositories/sync/sync_repository.dart';
 import '../../repositories/sync/sync_status.dart';
@@ -1594,6 +1595,13 @@ class AccountScope {
 
   /// Automatische Übernahme des Gewichts aus Apple Health.
   final HealthWeightSync? healthWeight;
+
+  /// Öffentliche Teilen-Links dieses Kontos; nur online, nicht im Sync. Ein
+  /// gemeinsamer Stand, damit „Mehr“ die Zahl aktiver Links kennt.
+  late final ShareLinkRepository shareLinks = ApiShareLinkRepository(
+    api: api,
+    online: online,
+  );
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
   late final StreamSubscription<LocalMutation> _localCommitSubscription;
   late final SyncStatusTracker _syncStatusTracker;

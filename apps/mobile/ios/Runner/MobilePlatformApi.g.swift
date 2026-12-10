@@ -2144,6 +2144,10 @@ protocol MobilePlatformApi {
   /// Öffnet das Teilen-Sheet für die Datei unter [path], z. B. für den
   /// Datenexport. Kehrt zurück, sobald das Sheet geschlossen ist.
   func shareFile(path: String) async throws
+  /// Öffnet das Teilen-Sheet für die `https`-Adresse [url], z. B. einen
+  /// Teilen-Link. Kehrt zurück, sobald das Sheet geschlossen ist; andere
+  /// Schemata lehnt iOS mit `invalid_url` ab.
+  func shareUrl(url: String) async throws
   /// Zeigt die `https`-Seite [url] in einem Safari-View-Controller über der
   /// App, z. B. die Datenschutzerklärung. Andere Schemata lehnt iOS mit
   /// `invalid_url` ab.
@@ -2887,6 +2891,26 @@ class MobilePlatformApiSetup {
       }
     } else {
       shareFileChannel.setMessageHandler(nil)
+    }
+    /// Öffnet das Teilen-Sheet für die `https`-Adresse [url], z. B. einen
+    /// Teilen-Link. Kehrt zurück, sobald das Sheet geschlossen ist; andere
+    /// Schemata lehnt iOS mit `invalid_url` ab.
+    let shareUrlChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.shareUrl\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      shareUrlChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let urlArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.shareUrl(url: urlArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      shareUrlChannel.setMessageHandler(nil)
     }
     /// Zeigt die `https`-Seite [url] in einem Safari-View-Controller über der
     /// App, z. B. die Datenschutzerklärung. Andere Schemata lehnt iOS mit

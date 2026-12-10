@@ -33,8 +33,10 @@ context: |
   keine Cookie-Sessions und kein Antiforgery.
 
   Jeder Nutzer darf über die Anwendung ausschließlich seine eigenen Daten
-  sehen und verändern. Es gibt keine Betreiber-, Admin-, Coach-, Sharing- oder
-  Impersonation-Funktion für fremde Fitnessdaten. Der Betreiber kann als
+  sehen und verändern. Es gibt keine Betreiber-, Admin-, Coach- oder
+  Impersonation-Funktion für fremde Fitnessdaten. Teilen-Links sind die einzige
+  Ausnahme: Der Eigentümer veröffentlicht bewusst eine Nur-Lese-Momentaufnahme
+  eigener Daten (Capability `sharing`). Der Betreiber kann als
   Infrastruktur- und Datenbankadministrator technisch auf die Datenbank und
   Backups zugreifen. Ende-zu-Ende-Verschlüsselung und ein Zero-Knowledge-Modell
   sind ausdrücklich nicht Bestandteil des Projekts.
