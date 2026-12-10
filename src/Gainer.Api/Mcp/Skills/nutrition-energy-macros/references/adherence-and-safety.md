@@ -59,7 +59,7 @@ Do not quote the often-cited US floors of 1,200 kcal for women and 1,500 kcal fo
 - SCOFF is a validated five-question screening tool for eating disorders (Morgan, Reid & Lacey 1999, BMJ, https://doi.org/10.1136/bmj.319.7223.1467). Its cut-off was not verified; do not run it as a test or score the user.
 - Athletes should be referred to a registered dietitian for a personal plan (Thomas, Erdman & Burke 2016, Med Sci Sports Exerc, https://doi.org/10.1249/MSS.0000000000000852).
 
-Rule (Derivation): mention RED-S risk numerically only when exercise energy and a fat-free-mass estimate are available and energy availability falls below about 30 kcal/kg fat-free mass. Gainer usually has neither reliably, so use the warning signs instead:
+Rule (Derivation): mention RED-S risk numerically only when exercise energy and a fat-free-mass estimate are available and energy availability falls below about 30 kcal/kg fat-free mass. Gainer usually has neither reliably: the `energyKcal` of workouts and cardio sessions is mostly an estimate (see `energyMethod`), and a session without it is missing, not zero. Use the warning signs instead:
 
 - weight falling faster than planned or for a long time (`get_overview`, `list_check_ins`)
 - very low logged intake over many days (`get_nutrition_averages`, `get_nutrition_days`)

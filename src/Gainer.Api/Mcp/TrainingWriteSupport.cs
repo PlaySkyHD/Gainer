@@ -39,10 +39,10 @@ internal static class TrainingWrites
     public const int ScheduleProtocol = SyncResourceProtocol.ProtocolEleven;
 
     /// <summary>
-    /// An active writer below this protocol drops the heart rate series and set completion times when it saves a
-    /// workout; every write of a finished workout needs it.
+    /// An active writer below this protocol drops the heart rate series, set completion times and the energy (#820)
+    /// when it saves a workout; every write of a finished workout needs it.
     /// </summary>
-    public const int WorkoutProtocol = SyncResourceProtocol.ProtocolFourteen;
+    public const int WorkoutProtocol = SyncResourceProtocol.ProtocolFifteen;
 
     /// <summary>Runs a training write on protocol 7 and turns rejections into tool errors without echoing stored values.</summary>
     public static Task<T> RunAsync<T>(

@@ -179,15 +179,22 @@ abstract final class HealthWorkoutImport {
       distanceKm: distance == null || !distance.isFinite || distance <= 0
           ? null
           : (distance * 100).round() / 100,
-      energyKcal: energy == null || !energy.isFinite || energy <= 0
+      energyKcal: _validEnergy(energy),
+      // Energie aus Apple Health bleibt, wie sie kam (#820).
+      energyMethod: _validEnergy(energy) == null
           ? null
-          : energy.roundToDouble(),
+          : UnitEnergyMethod.imported,
       source: CardioSessionSource.healthKit,
       sourceName: _sourceName(workout.sourceName),
       createdAtUtc: now.toUtc(),
       updatedAtUtc: now.toUtc(),
     );
   }
+
+  static double? _validEnergy(double? energy) =>
+      energy == null || !energy.isFinite || energy <= 0
+      ? null
+      : energy.roundToDouble();
 
   static String? _sourceName(String raw) {
     final value = raw.trim();

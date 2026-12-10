@@ -12,6 +12,7 @@ import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
+import '../training/unit_energy_text.dart';
 import '../training/workout_text_sheet.dart';
 import 'cardio_feature.dart';
 import 'cardio_format.dart';
@@ -52,6 +53,9 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   CardioExportState _export = CardioExportState.none;
   bool _loaded = false;
   bool _exporting = false;
+
+  /// Ohne Energie und ohne Körpergewicht am Tag der Einheit (#820).
+  bool _weightMissing = false;
   String? _exportError;
   String? _error;
 
@@ -180,11 +184,13 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     try {
       final session = await _repository.readSession(widget.sessionId);
       final export = await widget.feature.health.exportState(widget.sessionId);
+      final weightMissing = await _isWeightMissing(session);
       if (!mounted) return;
       setState(() {
         _session = session;
         _analysis = session == null ? null : CardioAnalysis.of(session);
         _export = export;
+        _weightMissing = weightMissing;
         _loaded = true;
       });
     } on Object {
@@ -194,6 +200,20 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
           _error = 'Die Einheit konnte nicht geladen werden.';
         });
       }
+    }
+  }
+
+  /// Fehlt der Einheit die Energie, weil am Tag kein Körpergewicht bekannt
+  /// ist? Ohne Quelle der Körperwerte oder bei einem Lesefehler nein.
+  Future<bool> _isWeightMissing(CardioSession? session) async {
+    final people = _repository.energyPeople;
+    if (session == null || session.energyKcal != null || people == null) {
+      return false;
+    }
+    try {
+      return (await people.personAt(session.startedAtUtc)).weightKg == null;
+    } on Object {
+      return false;
     }
   }
 
@@ -252,11 +272,13 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
       // Geänderte Inhalte sind in Apple Health erst nach einem neuen Export
       // gesichert; ohne automatischen Lauf kommt kein Signal des Exporters.
       final export = await _readExportState();
+      final weightMissing = await _isWeightMissing(updated);
       if (mounted) {
         setState(() {
           _session = updated;
           _error = null;
           _export = export ?? _export;
+          _weightMissing = weightMissing;
         });
       }
       return null;
@@ -473,8 +495,10 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
               onTap: _editErgometer,
             ),
           GainerListRow(
+            key: const ValueKey('cardio-detail-energy'),
             title: 'Energie',
-            value: _valueOrDash(session.energyKcal, 'kcal'),
+            subtitle: _energyOrigin(session),
+            value: UnitEnergyText.kcal(session.energy) ?? '–',
             showChevron: true,
             onTap: _editErgometer,
           ),
@@ -670,6 +694,15 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
 
   String _valueOrDash(double? value, String unit) =>
       value == null ? '–' : '${formatGermanNumber(value)} $unit';
+
+  /// Herkunft unter der Energie; ohne Energie der fehlende Grund.
+  String? _energyOrigin(CardioSession session) {
+    final method = session.energyMethod;
+    if (session.energyKcal != null && method != null) {
+      return UnitEnergyText.origin(method);
+    }
+    return _weightMissing ? UnitEnergyText.missingWeight : null;
+  }
 }
 
 class _Ergometer {
@@ -743,11 +776,15 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
       if (!energy.$1) _errors['energy'] = 'Erlaubt sind 0 bis 20.000 kcal.';
     });
     if (_errors.isNotEmpty) return;
+    // Ein unverändertes Energiefeld ist keine Eingabe von Hand (#820): der
+    // gespeicherte Wert geht unverändert zurück, eine Schätzung rechnet neu.
+    final stored = widget.session.energyKcal;
+    final energyUnchanged = _energy.text.trim() == _editable(stored);
     Navigator.of(context).pop(
       _Ergometer(
         distanceKm: distance.$2,
         powerWatts: power.$2,
-        energyKcal: energy.$2,
+        energyKcal: energyUnchanged ? stored : energy.$2,
       ),
     );
   }

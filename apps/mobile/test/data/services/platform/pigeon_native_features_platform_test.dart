@@ -6,6 +6,7 @@ import 'package:gainer_mobile/data/services/platform/pigeon_native_features_plat
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_pause.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 import 'package:gainer_mobile/domain/models/training/workout_heart_rate.dart';
 
 class _FakeMobilePlatformApi extends MobilePlatformApi {
@@ -309,6 +310,51 @@ void main() {
 
     expect(api.cardioExports.first.pauses, isNull);
     expect(api.cardioExports.last.pauses, [600, 740, 800, 810]);
+  });
+
+  test('Exporte übergeben Energie und Herkunft (#820)', () async {
+    final api = _FakeMobilePlatformApi();
+    final platform = PigeonNativeFeaturesPlatform(api: api);
+    CardioHealthExport cardio({double? kcal, UnitEnergyMethod? method}) =>
+        CardioHealthExport(
+          accountId: 'account',
+          sessionId: 'cardio-1',
+          syncVersion: 1,
+          activityType: 'IndoorCycling',
+          startedAtUtc: DateTime.utc(2026, 12, 9, 18),
+          endedAtUtc: DateTime.utc(2026, 12, 9, 18, 25),
+          sampleIntervalSeconds: 5,
+          heartRateBpm: const [120],
+          energyKcal: kcal,
+          energyMethod: method,
+        );
+
+    await platform.exportCardioSession(
+      cardio(kcal: 366, method: UnitEnergyMethod.heartRate),
+    );
+    // Eine Methode ohne Energie geht nicht mit.
+    await platform.exportCardioSession(cardio(method: UnitEnergyMethod.watch));
+    await platform.exportCompletedWorkout(
+      CompletedWorkoutHealthExport(
+        accountId: 'account',
+        workoutId: 'workout-1',
+        status: 'completed',
+        serverVersion: 3,
+        startedAtUtc: DateTime.utc(2026, 12, 9, 17),
+        completedAtUtc: DateTime.utc(2026, 12, 9, 17, 58),
+        energy: const UnitEnergyValue(
+          energyKcal: 200,
+          method: UnitEnergyMethod.met,
+          algorithm: UnitEnergy.algorithmVersion,
+        ),
+      ),
+    );
+
+    expect(api.cardioExports.first.energyKcal, 366);
+    expect(api.cardioExports.first.energyMethod, 'heartRate');
+    expect(api.cardioExports.last.energyMethod, isNull);
+    expect(api.workoutExports.single.energyKcal, 200);
+    expect(api.workoutExports.single.energyMethod, 'met');
   });
 
   test('capture methods preserve barcode, bytes, and MIME type', () async {

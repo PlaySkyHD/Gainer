@@ -24,7 +24,6 @@ public static class CardioSessionValidation
     private const int MaximumPhaseNameLength = 60;
     private const decimal MaximumDistanceKm = 1_000m;
     private const decimal MaximumPowerWatts = 3_000m;
-    private const decimal MaximumEnergyKcal = 20_000m;
 
     public static CardioSessionValues Normalize(CardioSessionValues session)
     {
@@ -64,7 +63,11 @@ public static class CardioSessionValidation
         {
             errors[nameof(CardioSessionValues.AveragePowerWatts)] = "This activity type has no power.";
         }
-        ValidateRange(session.EnergyKcal, MaximumEnergyKcal, nameof(CardioSessionValues.EnergyKcal), errors);
+        // Energy without method only comes from an outbox entry saved before the update: like the migration (#820).
+        UnitEnergyValue energy = UnitEnergyValidation.Normalize(
+            new UnitEnergyValue(session.EnergyKcal, session.EnergyMethod, session.EnergyAlgorithm),
+            session.Source == CardioSessionSources.HealthKit ? UnitEnergyMethods.Imported : UnitEnergyMethods.Manual,
+            errors);
         string? notes = WorkoutValidation.NormalizeText(session.Notes);
         ValidateMaximumLength(
             notes, MaximumNotesLength, nameof(CardioSessionValues.Notes),
@@ -112,7 +115,9 @@ public static class CardioSessionValidation
             phases,
             session.Source,
             sourceName,
-            session.Pauses?.ToArray());
+            session.Pauses?.ToArray(),
+            energy.Method,
+            energy.Algorithm);
     }
 
     /// <summary>

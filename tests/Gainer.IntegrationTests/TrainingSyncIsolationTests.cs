@@ -429,11 +429,12 @@ public sealed class TrainingSyncIsolationTests
             Assert.AreEqual(0, await check.ChangeBatches.CountAsync(TestContext.CancellationToken));
         }
 
-        // A workout carries set times and its heart rate series since protocol 14, so older apps cannot write it.
+        // A workout carries its energy since protocol 15 (set times and heart rate series since 14), so older apps
+        // cannot write it.
         await Expect<SyncUpgradeRequiredException>(() =>
-            Process(connectionString, owner, ownerClient, WithProtocol(training, Gainer.Contracts.Sync.SyncProtocol.WorkoutHeartRateVersion - 1)));
+            Process(connectionString, owner, ownerClient, WithProtocol(training, Gainer.Contracts.Sync.SyncProtocol.UnitEnergyVersion - 1)));
         ProcessedSyncMutationResult accepted = await Process(connectionString, owner, ownerClient,
-            WithProtocol(training, Gainer.Contracts.Sync.SyncProtocol.WorkoutHeartRateVersion));
+            WithProtocol(training, Gainer.Contracts.Sync.SyncProtocol.UnitEnergyVersion));
         Assert.HasCount(1, accepted.Changes);
     }
 

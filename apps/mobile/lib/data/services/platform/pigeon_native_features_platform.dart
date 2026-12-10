@@ -288,6 +288,8 @@ class PigeonNativeFeaturesPlatform
             workout.completedAtUtc.millisecondsSinceEpoch,
         sampleIntervalSeconds: heartRate?.sampleIntervalSeconds,
         heartRateBpm: heartRate?.heartRateBpm,
+        energyKcal: workout.energy.energyKcal,
+        energyMethod: workout.energy.method?.wireName,
       ),
     );
     final status = switch (receipt.status) {
@@ -539,6 +541,9 @@ class PigeonNativeFeaturesPlatform
         heartRateBpm: export.heartRateBpm,
         distanceKm: export.distanceKm,
         energyKcal: export.energyKcal,
+        energyMethod: export.energyKcal == null
+            ? null
+            : export.energyMethod?.wireName,
         pauses: export.pauses.isEmpty
             ? null
             : [

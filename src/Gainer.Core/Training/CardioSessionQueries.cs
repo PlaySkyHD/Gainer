@@ -18,7 +18,8 @@ public sealed record CardioSessionSummary(
     string? Notes,
     string? Source = null,
     string? SourceName = null,
-    IReadOnlyList<CardioPauseValues>? Pauses = null);
+    IReadOnlyList<CardioPauseValues>? Pauses = null,
+    string? EnergyMethod = null);
 
 /// <summary>
 /// Heart rate figures derived from a stored series; samples of 0 mean no signal and are skipped, as are samples whose

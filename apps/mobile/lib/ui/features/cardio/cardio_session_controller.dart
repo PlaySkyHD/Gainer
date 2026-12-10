@@ -10,6 +10,7 @@ import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
+import '../../../domain/models/training/unit_energy.dart';
 
 /// Ergebnis von „Beenden“ auf der Apple Watch.
 enum CardioWatchEndResult {
@@ -443,6 +444,32 @@ class CardioSessionController extends ChangeNotifier {
   /// Ø, Max und Zeit im Zielbereich der laufenden Einheit (ohne HRV).
   CardioAnalysis? get currentAnalysis => _analysis;
 
+  /// Körperwerte am Starttag der laufenden Einheit (#820).
+  ({String sessionId, UnitEnergyPerson person})? _energyPerson;
+
+  /// Aus dem Puls geschätzte Energie der laufenden Einheit (#820); null ohne
+  /// Puls, ohne Körperwerte oder bei zu wenig Pulswerten. In der Pause steht
+  /// der Wert, weil aktive Zeit und Pulsreihe dort enden.
+  UnitEnergyValue? get liveEnergy {
+    final draft = _active;
+    final known = _energyPerson;
+    if (draft == null || known == null || known.sessionId != draft.sessionId) {
+      return null;
+    }
+    final (:series, :pauses) = _liveSeries(draft);
+    final energy = UnitEnergy.resolve(
+      kind: draft.activityType.wireName,
+      activeSeconds: elapsed.inMilliseconds / 1000,
+      person: known.person,
+      cardio: UnitEnergyCardio(
+        sampleIntervalSeconds: draft.sampleIntervalSeconds,
+        heartRateBpm: series,
+        pauses: pauses,
+      ),
+    );
+    return energy.method == UnitEnergyMethod.heartRate ? energy : null;
+  }
+
   /// Ergebnis der letzten Suche.
   List<HeartRateSensor> get sensors => _sensors;
   bool get isScanning => _scanning;
@@ -495,6 +522,7 @@ class CardioSessionController extends ChangeNotifier {
     _analysis = _analysisOf(draft);
     _liveActivityCheckPending = true;
     notifyListeners();
+    unawaited(_loadEnergyPerson(draft));
     await poll();
     final current = _active;
     if (current != null &&
@@ -564,6 +592,7 @@ class CardioSessionController extends ChangeNotifier {
     _lastPersistAt = _clock();
     _dirty = false;
     notifyListeners();
+    unawaited(_loadEnergyPerson(draft));
     await _askNotificationPermissionOnce();
     try {
       await platform.startMonitoring(await _config(draft));
@@ -1126,15 +1155,27 @@ class CardioSessionController extends ChangeNotifier {
   }
 
   CardioAnalysis _analysisOf(CardioDraft draft) {
-    final open = CardioBucketer.openBucketMean(draft);
-    final series = [...draft.buckets, ?open];
-    final pausedAt = draft.pausedAtUtc;
+    final (:series, :pauses) = _liveSeries(draft);
     return CardioAnalysis.fromSeries(
       heartRateBpm: series,
       sampleIntervalSeconds: draft.sampleIntervalSeconds,
       zone: draft.targetZone,
       phases: draft.phases,
-      // Die offene Pause reicht bis hinter das letzte Intervall.
+      pauses: pauses,
+      activeDuration: elapsed,
+    );
+  }
+
+  /// Pulsreihe mit offenem Intervall und Pausen der laufenden Einheit; die
+  /// offene Pause reicht bis hinter das letzte Intervall.
+  ({List<int> series, List<CardioPause> pauses}) _liveSeries(
+    CardioDraft draft,
+  ) {
+    final open = CardioBucketer.openBucketMean(draft);
+    final series = [...draft.buckets, ?open];
+    final pausedAt = draft.pausedAtUtc;
+    return (
+      series: series,
       pauses: [
         ...draft.pauses,
         if (pausedAt != null)
@@ -1145,8 +1186,22 @@ class CardioSessionController extends ChangeNotifier {
             endOffsetSeconds: (series.length + 1) * draft.sampleIntervalSeconds,
           ),
       ],
-      activeDuration: elapsed,
     );
+  }
+
+  /// Liest die Körperwerte am Starttag für die Live-Energie. Ohne Quelle oder
+  /// bei einem Lesefehler fehlt nur die Energie-Kachel.
+  Future<void> _loadEnergyPerson(CardioDraft draft) async {
+    final source = repository.energyPeople;
+    if (source == null) return;
+    try {
+      final person = await source.personAt(draft.startedAtUtc);
+      if (_disposed || _active?.sessionId != draft.sessionId) return;
+      _energyPerson = (sessionId: draft.sessionId, person: person);
+      notifyListeners();
+    } on Object {
+      // Ohne Körperwerte keine Live-Energie; Speichern schätzt erneut.
+    }
   }
 
   Future<HeartRateMonitoringConfig> _config(CardioDraft draft) async {
