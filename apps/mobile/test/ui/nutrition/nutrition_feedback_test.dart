@@ -39,23 +39,33 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
-  testWidgets('ohne Online-Anbindung sind Barcode, Schätzung und Etikett '
-      'gesperrt und nennen den Grund', (tester) async {
+  testWidgets('ohne Online-Anbindung sind Schätzung und Etikett gesperrt '
+      'und nennen den Grund; Barcode sucht in Gespeichert', (tester) async {
     await _pump(tester);
     await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
     await tester.pumpAndSettle();
 
-    for (final mode in ['barcode', 'estimate', 'label']) {
+    for (final mode in ['estimate', 'label']) {
       final tile = tester.widget<GainerPressable>(
         find.byKey(ValueKey('nutrition-mode-$mode'), skipOffstage: false),
       );
       expect(tile.onTap, isNull, reason: mode);
     }
+    // Der Barcode sucht offline in den gespeicherten Lebensmitteln.
+    expect(
+      tester
+          .widget<GainerPressable>(
+            find.byKey(
+              const ValueKey('nutrition-mode-barcode'),
+              skipOffstage: false,
+            ),
+          )
+          .onTap,
+      isNotNull,
+    );
     // Der Grund steht einmal unter den Kacheln.
     expect(
-      find.text(
-        'Barcode, KI-Schätzung und Etikett scannen: Nur mit Verbindung.',
-      ),
+      find.text('KI-Schätzung und Etikett scannen: Nur mit Verbindung.'),
       findsOneWidget,
     );
     final search = tester.widget<GainerPressable>(
@@ -363,7 +373,7 @@ void main() {
     final vm = await _pump(tester, entries: true, template: true);
     await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+    await tester.tap(find.text('Bibliothek'));
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('day-template-Frühstück'));
     await tester.scrollUntilVisible(
@@ -503,10 +513,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(haptics, ['HapticFeedbackType.warningNotification']);
-    expect(
-      find.text('Kein Produkt zu diesem Barcode gefunden.'),
-      findsOneWidget,
-    );
+    // Der Titel der Seite ersetzt den Hinweis.
+    expect(find.text('Produkt nicht gefunden'), findsOneWidget);
+    expect(find.text('Kein Produkt zu diesem Barcode gefunden.'), findsNothing);
     expect(
       find.byKey(const ValueKey('nutrition-barcode-retry')),
       findsOneWidget,

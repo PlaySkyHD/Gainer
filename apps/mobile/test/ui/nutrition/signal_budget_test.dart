@@ -121,6 +121,8 @@ void main() {
       200,
       scrollable: _verticalScrollable().last,
     );
+    await Scrollable.ensureVisible(tester.element(several), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(several);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(

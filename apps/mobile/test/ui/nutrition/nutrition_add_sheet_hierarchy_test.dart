@@ -1,4 +1,4 @@
-// Hierarchie im Hinzufügen-Sheet und in „Gerichte und Vorlagen“ (R5 E #1,
+// Hierarchie im Hinzufügen-Sheet und in der „Bibliothek“ (R5 E #1,
 // E #6): Abschnittsköpfe sind Sans-Titel, Speisen, Gerichte und Vorlagen
 // stehen als Inhaltszeilen in 600, Zeilenaktionen und Verweise in 500.
 import 'dart:io';
@@ -169,13 +169,11 @@ void main() {
     );
   });
 
-  testWidgets('Gerichte und Vorlagen: Inhalte in 600, Aktionen in 500', (
-    tester,
-  ) async {
+  testWidgets('Bibliothek: Inhalte in 600, Aktionen in 500', (tester) async {
     await _pump(tester, withTemplate: true);
     await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gerichte und Vorlagen verwalten'));
+    await tester.tap(find.text('Bibliothek'));
     await tester.pumpAndSettle();
 
     expect(
