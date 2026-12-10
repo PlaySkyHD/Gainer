@@ -12,7 +12,7 @@ Training und Tag SHALL den Schalter „Puls“ (`includeHeartRate`) kennen, Woch
 #### Scenario: Puls ausgeschaltet
 - **GIVEN** dasselbe Training mit Pulsreihe
 - **WHEN** die App einen Link mit `includeHeartRate = false` erstellt
-- **THEN** enthält die Momentaufnahme kein Feld `heartRate` und keinen bpm-Wert, die Seite keinen Pulsabschnitt und der Fuß kein „Puls“, und die übrigen Abschnitte sind dieselben wie mit Puls
+- **THEN** enthält die Momentaufnahme kein Pulsobjekt (`heartRate`) und keinen bpm-Wert, nur `include.heartRate = false`, die Seite keinen Pulsabschnitt und der Fuß kein „Puls“, und die übrigen Abschnitte sind dieselben wie mit Puls
 
 #### Scenario: Training ohne Pulsdaten
 - **GIVEN** ein beendetes Training ohne Pulsreihe
@@ -89,7 +89,7 @@ Die Seite eines Trainings SHALL Kopf (Art „Krafttraining“, Überschrift, Dat
 
 ### Requirement: Teilen aus Training und Ernährungstag
 
-Ein beendetes Training SHALL unter „Weitere Aktionen“ „Als Link teilen“ anbieten, ein laufendes MUST NOT. Der Ernährungstag SHALL „Tag als Link teilen“ anbieten. Beide öffnen das Teilen-Sheet mit Art und Titel, „Inhalte“ (feste Zeile, Schalter „Notizen“, „Körpergewicht“, beim Tag „Mahlzeiten“, mit Pulsdaten „Puls“), „Gültig“ mit „7 Tage“, „30 Tage“ (Standard) und „Bis beendet“, „Anzeigename (optional)“, Hinweis auf die Öffentlichkeit und „Link erstellen“.
+Ein beendetes Training SHALL unter „Weitere Aktionen“ „Als Link teilen“ anbieten, ein laufendes MUST NOT. Der Ernährungstag SHALL unter „Weitere Aktionen“ „Tag als Link teilen“ anbieten. Beide öffnen das Teilen-Sheet mit Art und Titel, „Inhalte“ (feste Zeile, Schalter „Notizen“, „Körpergewicht“, beim Tag „Mahlzeiten“, mit Pulsdaten „Puls“), „Gültig“ mit „7 Tage“, „30 Tage“ (Standard) und „Bis beendet“, „Anzeigename (optional)“, Hinweis auf die Öffentlichkeit und „Link erstellen“.
 
 #### Scenario: Laufendes Training
 - **GIVEN** ein Training läuft

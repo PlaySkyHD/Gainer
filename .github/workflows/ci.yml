@@ -260,6 +260,8 @@ jobs:
           grep -q 'Sie ist für Suchmaschinen gesperrt' /tmp/privacy.html
           grep -q 'die du beim Erstellen jedes Links gibst. Beendest du einen Link, widerrufst du sie' /tmp/privacy.html
           grep -q 'Messenger, in denen der Link geteilt wird' /tmp/privacy.html
+          grep -q 'sowie den Namen des Pulssensors. Das geschieht nur, solange du „Puls“ beim Erstellen eingeschaltet lässt.' /tmp/privacy.html
+          grep -q 'lässt sich daraus dein Körpergewicht ungefähr zurückrechnen' /tmp/privacy.html
           if grep -q 'ist geplant' /tmp/privacy.html; then exit 1; fi
           grep -q '7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.' /tmp/privacy.html
           # Outdoor-Cardio mit GPS (#823): Standortabschnitt nach Apple Watch, Strecken mit Rechtsgrundlage, Apple Karten.

@@ -44,9 +44,9 @@
 
 ## 6. Datenschutz und Abschluss
 
-- [x] 6.1 `deploy/Caddyfile`: „Geteilte Seiten“ nennt Energie, Satzabstand und Puls mit Schalter.
+- [x] 6.1 `deploy/Caddyfile`: „Geteilte Seiten“ nennt Energie, Satzabstand, Puls mit Sensorname und Schalter sowie den Rückschluss von geschätzter Energie auf das Körpergewicht.
 
-  Prüfung: `caddy validate` (Image `caddy:2.11.9-alpine`).
+  Prüfung: `caddy validate` (Image `caddy:2.11.9-alpine`); CI-Job „Container images“, Schritt „Smoke-test the API edge proxy“ (`/datenschutz`) mit `grep -q` auf den Puls-Satz samt Sensorname und den Rückschluss auf das Körpergewicht.
 - [x] 6.2 Community-Dateien: `README.md` (Teilen), `ACCESSIBILITY.md` (Pulsgrafiken mit Beschreibung und Text) und `SECURITY.md` (Puls nur mit Schalter) nennen den Puls auf geteilten Seiten.
 
   Prüfung: Abgleich mit `SharePageHeartRate` (`role="img"`, `aria-label`) und `SharePageTests.HeartRate`.

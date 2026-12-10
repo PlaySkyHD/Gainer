@@ -27,14 +27,14 @@ Die fachlichen Entscheidungen kommen aus Issue #843 (Abschnitte „Entscheidunge
 
 Alle neuen Felder sind optional; `schemaVersion` bleibt 1. Fehlen sie in alten Momentaufnahmen, zeigt die Seite die Abschnitte nicht.
 
-- `SharedWorkout.Energy` (`Kcal`, `Method`): aus `EnergyKcal`/`EnergyMethod` des Trainings, null ohne Energie. Unabhängig vom Körpergewicht-Schalter (Entscheidung „Energie und Körpergewicht“ des Issues).
+- `SharedWorkout.Energy` (`Kcal`, `Method`): aus `EnergyKcal`/`EnergyMethod` des Trainings, null ohne Energie. Unabhängig vom Körpergewicht-Schalter (Entscheidung „Energie und Körpergewicht“ des Issues). Bei Methode `met` lässt sich das Gewicht aus Energie und Dauer ungefähr zurückrechnen (ohne Profilangaben etwa auf 1 kg, Review-Runde 1). Die Energie bleibt wie entschieden sichtbar; die Datenschutzerklärung nennt den Rückschluss, wie es die Wochenseite aus #842 mit Dauer und Energie je Einheit schon nahelegt.
 - `SharedExercise.SetSpacingSeconds`: Arbeitssätze (kein Aufwärmsatz, erfasst wie bei `WorkingSets`) mit `CompletedAtUtc`, nach Zeit sortiert. Mittel der Abstände aufeinanderfolgender Zeitpunkte = (letzter − erster) / (Anzahl − 1), auf ganze Sekunden gerundet (half away from zero). Null bei weniger als zwei Zeitpunkten. Unabhängig vom Puls-Schalter: Satzzeiten sind kein Gesundheitsdatum. Der Abstand enthält die Satzdauer, darum heißt er „Satzabstand“ und nicht „Pause“.
 - Nur mit wirksamem Puls:
   - `SharedWorkout.HeartRate`: `AverageBpm`, `MaximumBpm`, `SensorName`, `SampleIntervalSeconds` und `Curve` (`IntervalSeconds`, `Bpm`). Die Kurve ist die Reihe ab Trainingsstart bis zum Ende, für die Grafik auf höchstens 720 Punkte verdichtet: je k = ⌈n / 720⌉ Werte der größte Wert über 0, sonst 0. Der größte Wert erhält die Spitzen der Sätze. Das ist Darstellung, keine Kennzahl; Zahlen auf der Seite kommen aus `Analyze`.
   - `SharedWorkout.HeartRate.Peak` (`Exercise`, `Set`: Indizes): der Arbeitssatz mit dem höchsten `PeakBpm`, bei Gleichstand der erste in Trainingsreihenfolge. Null ohne Spitzenwert.
   - `SharedSet.HeartRate` für Arbeitssätze mit `CompletedAtUtc`: `CompletedSecond` (Sekunden ab Trainingsstart), `StartBpm`, `PeakBpm`, `RiseBpm`, `Recovery60Bpm`, `ShortRest`, `Window` mit den Rohwerten der Reihe von `CompletedAtUtc − 40 s` bis `CompletedAtUtc + 90 s` (jedes Intervall, das das Fenster berührt) und `WindowOffsetSeconds` des ersten Werts relativ zum Abhaken (z. B. −40, bei Abhaken zwischen zwei Werten −42). Aufwärmsätze bekommen keine Pulswerte.
   - `SharedExercise.HeartRate`: `AveragePeakBpm` und `AverageRecovery60Bpm` aus `WorkoutExerciseHeartRate`, nur mit mindestens einem Wert. Das sind die Mittelwerte von `get_workout_summary`: über alle Sätze der Übung mit dem Wert, „zu kurze Pause“-Sätze haben keine Erholung und zählen dort nicht. Das Issue schreibt „der Arbeitssätze“; maßgeblich sind die Vorgaben „nur Server-Funktionen“ und „Zahlen wie `get_workout_summary`“. Aufwärmsätze haben nur dann einen Wert, wenn der Nutzer sie im laufenden Training abgehakt hat (#804).
-- Größe: Kurve höchstens 720 Werte, je Arbeitssatz bei 5-s-Werten 27 Werte. Ein Training mit 40 Arbeitssätzen bleibt unter 10 KB zusätzlich.
+- Größe: Kurve höchstens 720 Werte, je Arbeitssatz bei 5-s-Werten 27 Werte. Ein Training mit 40 Arbeitssätzen bleibt unter 16 KB zusätzlich (Kurve etwa 3 KB, je Satz etwa 270 Byte).
 
 ### Seite
 
@@ -57,8 +57,9 @@ Alle neuen Felder sind optional; `schemaVersion` bleibt 1. Fehlen sie in alten M
 
 ### Datenschutz und MCP-Skills
 
-- `deploy/Caddyfile`, „Geteilte Seiten“: beim Training und beim Tag Energie mit Herkunft und Satzabstand; Puls über das Training und je Satz nur, wenn das Training Pulsdaten hat und der Nutzer „Puls“ eingeschaltet lässt. Die Rechtsgrundlage (Einwilligung je Link, Art. 9) gilt schon. Privacy Manifeste unverändert: Die App erhebt keine neuen Daten, die Seite entsteht auf dem Server.
+- `deploy/Caddyfile`, „Geteilte Seiten“: beim Training und beim Tag Energie mit Herkunft und Satzabstand; Puls über das Training und je Satz samt Namen des Pulssensors (bei Gurten der Bluetooth-Name) nur, wenn das Training Pulsdaten hat und der Nutzer „Puls“ eingeschaltet lässt; dazu der mögliche Rückschluss von einer geschätzten Energie auf das Körpergewicht. Die CI prüft beide Sätze im Smoke-Test von `/datenschutz`. Die Rechtsgrundlage (Einwilligung je Link, Art. 9) gilt schon. Privacy Manifeste unverändert: Die App erhebt keine neuen Daten, die Seite entsteht auf dem Server.
 - MCP-Skills: `fitness-data-principles` nennt in der Tabelle die Schalter mit ihrem Standard („only when switched on“ für Körpergewicht, Notizen, Mahlzeiten). Puls ist standardmäßig an; die Tool-Beschreibung nennt den Schalter. Die Tabelle bleibt wie im Issue entschieden unverändert. Die übrigen Skills und `GainerMcpGuidance` sprechen nicht über Inhalte geteilter Seiten.
+- Satzabstand: nur auf der geteilten Seite, kein neues Feld in `get_workout_summary`. Die Parität gilt von der App zum MCP-Server, die App zeigt den Wert nicht, `get_workout` liefert die Abhakzeiten, und das Issue begrenzt MCP auf `includeHeartRate`.
 
 ## Risiken
 
