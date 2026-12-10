@@ -1092,7 +1092,7 @@ Mit Schreibrecht SHALL `save_saved_food` ohne `savedFoodId` ohne Rückfrage anle
 
 ### Requirement: Gespeicherte Lebensmittel als Quelle über MCP
 
-`get_food_by_barcode` MUST zuerst die eigenen aktiven gespeicherten Lebensmittel prüfen und bei einem Treffer ohne externen Aufruf mit `savedFoodId` und Quelle „Gespeichert“ antworten. `search_foods` SHALL zusätzlich `savedMatches` (bis 5) nach der Regel von `list_saved_foods` liefern, Katalogtreffer und Paging unverändert. `log_food` und `save_saved_meal` MUST `savedFoodId` als Quelle annehmen und Snapshots nach dem Vertrag erzeugen.
+`get_food_by_barcode` MUST, abweichend von „Lebensmittel über MCP“, zuerst die eigenen aktiven gespeicherten Lebensmittel prüfen und bei einem Treffer ohne externen Aufruf mit `savedFoodId` und Quelle „Gespeichert“ antworten. `search_foods` SHALL zusätzlich `savedMatches` (bis 5) nach der Regel von `list_saved_foods` liefern, Katalogtreffer und Paging unverändert. `log_food` und `save_saved_meal` MUST `savedFoodId` als Quelle annehmen und Snapshots nach dem Vertrag erzeugen.
 
 #### Scenario: Barcode aus dem eigenen Bestand
 - **GIVEN** Nutzer A hat „Skyr“ mit Barcode 4001234567890 gespeichert, und jeder Aufruf von Open Food Facts gilt als Fehler

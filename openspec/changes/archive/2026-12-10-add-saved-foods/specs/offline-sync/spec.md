@@ -21,7 +21,7 @@
 
 ### Requirement: Gespeicherte Lebensmittel zusammenführen
 
-Für gespeicherte Lebensmittel MUST die App fremde Änderungen je Feld zusammenführen, die Werte je 100 g je Nährwert; Portionen und Barcodes gelten je als ein Wert. Archiviert die fremde Seite, während eigene Änderungen warten, MUST es ein Konflikt sein. Der wartende Stand MUST zusammengefasst werden, ohne ein Archivieren in ein wartendes Anlegen oder wartende Änderungen zu ziehen.
+Für gespeicherte Lebensmittel MUST die App fremde Änderungen je Feld zusammenführen, die Werte je 100 g je Nährwert; Portionen und Barcodes gelten je als ein Wert. Archiviert die fremde Seite, während eigene Änderungen warten, MUST es ein Konflikt sein. Der wartende Stand MUST zusammengefasst werden, ohne ein Archivieren in ein wartendes Anlegen oder wartende Änderungen zu ziehen; abweichend von „Ein wartender Stand je Ressource“ warten dann zwei Einträge.
 
 #### Scenario: Verschiedene Felder
 - **GIVEN** das Telefon hat offline den Namen von „Skyr“ geändert, und der Assistent hat die Portionen ersetzt
