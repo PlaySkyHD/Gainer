@@ -71,7 +71,7 @@ internal static class SavedFoodSyncPayload
 
     private static SyncMutationValidationException Invalid(string message) => new(InvalidPayloadCode, message);
 
-    private sealed record SavePayload(Guid SavedFoodId, long BaseVersion, string? Origin, string? Name)
+    internal sealed record SavePayload(Guid SavedFoodId, long BaseVersion, string? Origin, string? Name)
     {
         public string? SourceProvider { get; init; }
         public string? SourceCode { get; init; }
@@ -84,7 +84,7 @@ internal static class SavedFoodSyncPayload
         public IReadOnlyList<string>? Barcodes { get; init; }
     }
 
-    private sealed record NutrientsPayload(
+    internal sealed record NutrientsPayload(
         decimal? Kilocalories,
         decimal? ProteinGrams,
         decimal? CarbohydrateGrams,

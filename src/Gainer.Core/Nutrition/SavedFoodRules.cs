@@ -100,16 +100,17 @@ public static class SavedFoodRules
     public static SavedFoodEntryFood EntryFood(SavedFoodSnapshot food, string? scannedBarcode = null)
     {
         ArgumentNullException.ThrowIfNull(food);
-        string provider = food.Origin == SavedFoodOrigin.Own
-            ? OwnFoodProvider
-            : (food.SourceProvider ?? string.Empty) + (food.ValuesEditedByUser ? EditedSuffix : string.Empty);
-        string? barcode = string.IsNullOrWhiteSpace(scannedBarcode) ? food.Barcodes.FirstOrDefault() : scannedBarcode.Trim();
+        string suffix = food.ValuesEditedByUser ? EditedSuffix : string.Empty;
+        string provider = food.Origin == SavedFoodOrigin.Own ? OwnFoodProvider : (food.SourceProvider ?? string.Empty) + suffix;
+        string? barcode = string.IsNullOrWhiteSpace(scannedBarcode) ? FirstOrNull(food.Barcodes) : scannedBarcode.Trim();
         return new SavedFoodEntryFood(
             food.Name,
             food.Brand,
             food.Per100Grams,
             new NutritionSourceSnapshot(provider, barcode, food.SourceRetrievedAtUtc, 100m));
     }
+
+    private static string? FirstOrNull(IReadOnlyList<string> items) => items.Count > 0 ? items[0] : null;
 
     /// <summary>Lower case with ä, ö, ü and ß written as ae, oe, ue and ss; the search compares these keys.</summary>
     public static string SearchKey(string? value) => (value ?? string.Empty)
@@ -192,17 +193,18 @@ internal static class SavedFoodValidation
         IReadOnlyList<SavedFoodPortionValue?>? input,
         Dictionary<string, string> errors)
     {
+        const string portionsKey = "Portions";
         SavedFoodPortionValue[] portions = (input ?? [])
             .Select(item => new SavedFoodPortionValue(item?.Label?.Trim() ?? string.Empty, SavedFoodRules.Hundredths(item?.Grams) ?? 0m))
             .ToArray();
         if (portions.Length > NutritionLimits.MaxSavedFoodPortions)
-            errors["Portions"] = $"A saved food can have at most {NutritionLimits.MaxSavedFoodPortions} portions.";
+            errors[portionsKey] = $"A saved food can have at most {NutritionLimits.MaxSavedFoodPortions} portions.";
         else if (portions.Any(item => item.Label.Length is 0 or > NutritionLimits.MaxSavedFoodPortionLabelLength))
-            errors["Portions"] = $"Each portion needs a label of 1 to {NutritionLimits.MaxSavedFoodPortionLabelLength} characters.";
+            errors[portionsKey] = $"Each portion needs a label of 1 to {NutritionLimits.MaxSavedFoodPortionLabelLength} characters.";
         else if (portions.Select(item => item.Label.ToLowerInvariant()).Distinct(StringComparer.Ordinal).Count() != portions.Length)
-            errors["Portions"] = "Portion labels must be unique.";
+            errors[portionsKey] = "Portion labels must be unique.";
         else if (portions.Any(item => item.Grams is < NutritionLimits.MinAmountGrams or > NutritionPortion.MaxPieceGrams))
-            errors["Portions"] = $"Each portion must weigh {NutritionLimits.MinAmountGrams} to {NutritionPortion.MaxPieceGrams} g.";
+            errors[portionsKey] = $"Each portion must weigh {NutritionLimits.MinAmountGrams} to {NutritionPortion.MaxPieceGrams} g.";
         return portions;
     }
 

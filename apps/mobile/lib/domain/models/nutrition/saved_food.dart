@@ -361,10 +361,10 @@ class SavedFood {
   /// Lebensmitteln, sonst die gemerkte Quelle, bei geänderten Werten mit
   /// Zusatz. Barcode ist [scannedBarcode], sonst der erste.
   SavedFoodEntryFood entryFood({String? scannedBarcode}) {
+    final suffix = valuesEditedByUser ? savedFoodEditedSuffix : '';
     final provider = origin == SavedFoodOrigin.own
         ? savedFoodOwnProvider
-        : '${sourceProvider ?? ''}'
-              '${valuesEditedByUser ? savedFoodEditedSuffix : ''}';
+        : '${sourceProvider ?? ''}$suffix';
     final scanned = scannedBarcode?.trim();
     return SavedFoodEntryFood(
       name: name,
