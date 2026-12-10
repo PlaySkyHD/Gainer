@@ -153,10 +153,10 @@ final nutritionScenarios = <ScreenshotScenario>[
     await d.tab('Essen');
     await d.tapKey('nutrition-more-menu');
   }),
-  ScreenshotScenario('nutrition-planning', 'Gerichte und Vorlagen', (d) async {
+  ScreenshotScenario('nutrition-planning', 'Bibliothek', (d) async {
     await d.tab('Essen');
     await d.tapKey('nutrition-more-menu');
-    await d.tapText('Gerichte und Vorlagen verwalten');
+    await d.tapText('Bibliothek');
   }),
   ScreenshotScenario(
     'nutrition-water-menu',
@@ -206,21 +206,21 @@ final nutritionScenarios = <ScreenshotScenario>[
   ),
   ScreenshotScenario(
     'nutrition-template-save',
-    'Heute als Vorlage speichern aus „Gerichte und Vorlagen“',
+    'Heute als Vorlage speichern aus „Bibliothek“',
     (d) async {
       await d.tab('Essen');
       await d.tapKey('nutrition-more-menu');
-      await d.tapText('Gerichte und Vorlagen verwalten');
+      await d.tapText('Bibliothek');
       await d.tapKey('day-template-save');
     },
   ),
   ScreenshotScenario(
     'nutrition-planning-templates',
-    'Gerichte und Vorlagen mit einer gespeicherten Tagesvorlage',
+    'Bibliothek mit einer gespeicherten Tagesvorlage',
     (d) async {
       await d.tab('Essen');
       await d.tapKey('nutrition-more-menu');
-      await d.tapText('Gerichte und Vorlagen verwalten');
+      await d.tapText('Bibliothek');
       await d.tapKey('day-template-save');
       await d.enterText(
         find.byKey(const ValueKey('template-name')),

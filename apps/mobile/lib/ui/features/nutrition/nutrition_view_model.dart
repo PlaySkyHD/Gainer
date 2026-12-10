@@ -119,8 +119,26 @@ class NutritionViewModel extends ChangeNotifier {
   NutritionFood? barcodeFood;
 
   /// Der letzte Scan fand kein Produkt; die Barcode-Seite bietet dann
-  /// „Erneut scannen“ und „Manuell erfassen“ an.
+  /// „Erneut scannen“, „Als eigenes Lebensmittel anlegen“ und „Manuell
+  /// erfassen“ an.
   bool barcodeMissed = false;
+
+  /// [barcodeMissed] ohne Verbindung: Gesucht wurde nur unter den
+  /// gespeicherten Lebensmitteln.
+  bool barcodeMissedOffline = false;
+
+  /// Gespeichertes Lebensmittel zum letzten Scan; es geht vor Open Food
+  /// Facts und braucht kein Netz.
+  StoredSavedFood? barcodeSavedFood;
+
+  /// Zuletzt gescannter Barcode; füllt „Als eigenes Lebensmittel anlegen“
+  /// vor.
+  String? scannedBarcode;
+
+  /// Abweisung des letzten Speicherns oder Wiederherstellens eines
+  /// gespeicherten Lebensmittels (vergebener Barcode, Höchstzahl); die
+  /// Meldung steht zusätzlich in [errorMessage].
+  SavedFoodRejectedException? savedFoodRejection;
 
   /// Tag oder Suche/Schätzung laden gerade.
   bool get isLoading => _dayLoading || _reading;
@@ -748,27 +766,111 @@ class NutritionViewModel extends ChangeNotifier {
   /// Liefert true, wenn ein gescannter Barcode ohne Fehler nachgeschlagen
   /// wurde; [barcodeFood] ist dann der Treffer oder null. Abgebrochener Scan,
   /// Fehler und abgewiesener zweiter Tipp liefern false.
+  ///
+  /// Gesucht wird zuerst unter den gespeicherten Lebensmitteln
+  /// ([barcodeSavedFood], auch offline), danach bei Open Food Facts
+  /// ([barcodeFood]); ohne Verbindung endet die Suche mit
+  /// [barcodeMissedOffline].
   Future<bool> lookupBarcode() async {
     var scanned = false;
     final succeeded = await _run(
       () async {
         isOnlineOperation = true;
-        barcodeMissed = false;
-        final barcode = await repository.scanBarcode();
-        if (barcode == null) return;
+        _forgetBarcode();
+        final barcode = (await repository.scanBarcode())?.trim();
+        if (barcode == null || barcode.isEmpty) return;
         scanned = true;
-        barcodeFood = await repository.lookupBarcode(barcode);
-        barcodeMissed = barcodeFood == null;
-        _status(
-          barcodeFood == null
-              ? 'Kein Produkt zu diesem Barcode gefunden.'
-              : 'Produkt gefunden: ${barcodeFood!.name}. Bitte Menge prüfen und eintragen.',
-        );
+        scannedBarcode = barcode;
+        await _findBarcode(barcode);
       },
       saving: false,
       operation: NutritionErrorOperation.barcode,
     );
     return succeeded && scanned;
+  }
+
+  Future<void> _findBarcode(String barcode) async {
+    final saved = await repository.findSavedFoodByBarcode(barcode);
+    if (saved != null) {
+      barcodeSavedFood = saved;
+      _status(
+        'Gespeichert: ${saved.value.name}. Bitte Menge prüfen und eintragen.',
+      );
+      return;
+    }
+    if (!canSearchOnline) {
+      barcodeMissed = true;
+      barcodeMissedOffline = true;
+      _status('Offline nicht gefunden.');
+      return;
+    }
+    barcodeFood = await repository.lookupBarcode(barcode);
+    barcodeMissed = barcodeFood == null;
+    _status(
+      barcodeFood == null
+          ? 'Kein Produkt zu diesem Barcode gefunden.'
+          : 'Produkt gefunden: ${barcodeFood!.name}. Bitte Menge prüfen und eintragen.',
+    );
+  }
+
+  void _forgetBarcode() {
+    barcodeFood = null;
+    barcodeSavedFood = null;
+    barcodeMissed = false;
+    barcodeMissedOffline = false;
+  }
+
+  /// Aktive gespeicherte Lebensmittel in Anzeige-Reihenfolge (Kategorie,
+  /// Name).
+  List<StoredSavedFood> get savedFoods =>
+      snapshot?.activeSavedFoods ?? const [];
+
+  /// Archivierte gespeicherte Lebensmittel.
+  List<StoredSavedFood> get archivedSavedFoods =>
+      snapshot?.archivedSavedFoods ?? const [];
+
+  /// Standardmenge eines aktiven gespeicherten Lebensmittels: gewohnte Menge
+  /// aus den Einträgen, sonst erste Portion, sonst 100 g.
+  SavedFoodAmount savedFoodAmount(String id) =>
+      snapshot?.savedFoodAmounts[id] ?? const SavedFoodAmount(grams: 100);
+
+  /// Legt ein gespeichertes Lebensmittel an oder ersetzt [id]; liefert die
+  /// ID oder null, wenn nichts gespeichert wurde. Eine Abweisung steht in
+  /// [savedFoodRejection]. Keine Erfolgsmeldung: Der Screen bestätigt mit
+  /// eigener Aktion.
+  Future<String?> saveSavedFood(SavedFood food, {String? id}) async {
+    String? saved;
+    await _changeSavedFood(() async {
+      saved = await repository.saveSavedFood(food, id: id);
+    });
+    return saved;
+  }
+
+  /// Entfernt ein gespeichertes Lebensmittel aus „Gespeichert“
+  /// (archiviert); Einträge und Gerichte bleiben unverändert.
+  Future<bool> archiveSavedFood(String id) =>
+      _changeSavedFood(() => repository.archiveSavedFood(id));
+
+  /// Holt ein archiviertes zurück; ein inzwischen vergebener Barcode weist
+  /// das ab ([savedFoodRejection]).
+  Future<bool> restoreSavedFood(String id) =>
+      _changeSavedFood(() => repository.restoreSavedFood(id));
+
+  Future<bool> _changeSavedFood(Future<void> Function() change) {
+    savedFoodRejection = null;
+    return _run(
+      () async {
+        try {
+          await change();
+        } on SavedFoodRejectedException catch (error) {
+          savedFoodRejection = error;
+          rethrow;
+        }
+        await _refresh();
+      },
+      saving: true,
+      operation: NutritionErrorOperation.savedFood,
+    );
   }
 
   /// [renewConsent] fragt erneut nach der KI-Zustimmung, wenn der Server
@@ -971,9 +1073,10 @@ class NutritionViewModel extends ChangeNotifier {
   /// Vergisst Treffer und „nicht gefunden“ des letzten Scans, etwa bevor die
   /// Kachel „Barcode“ neu scannt.
   void clearBarcode() {
-    if (barcodeFood == null && !barcodeMissed) return;
-    barcodeFood = null;
-    barcodeMissed = false;
+    if (barcodeFood == null && barcodeSavedFood == null && !barcodeMissed) {
+      return;
+    }
+    _forgetBarcode();
     _notify();
   }
 
@@ -983,8 +1086,7 @@ class NutritionViewModel extends ChangeNotifier {
     localResultsPartial = false;
     searchResults = const [];
     onlineSearchQuery = null;
-    barcodeFood = null;
-    barcodeMissed = false;
+    _forgetBarcode();
     searchSource = FoodSourceFilter.all;
     _notify();
   }
@@ -1124,6 +1226,17 @@ class NutritionViewModel extends ChangeNotifier {
     labelDraft = null;
     _status('Vorschlag verworfen.', NutritionStatusKind.removal);
     _notify();
+  }
+
+  /// Übernimmt den Etikettvorschlag still für das Formular „Eigenes
+  /// Lebensmittel“: Der Vorschlag füllt dort nur die Felder, gespeichert
+  /// wird erst mit „Sichern“.
+  NutritionLabelScanDraft? takeLabelDraft() {
+    final draft = labelDraft;
+    labelDraft = null;
+    _status(null);
+    _notify();
+    return draft;
   }
 
   void _status(
@@ -1344,8 +1457,15 @@ class NutritionViewModel extends ChangeNotifier {
           'Bitte versuche es noch einmal.',
     NutritionValidationException(:final fields) when fields.isNotEmpty =>
       fields.values.first,
+    SavedFoodRejectedException(:final otherName?) =>
+      'Dieser Barcode gehört schon zu „$otherName“',
+    SavedFoodRejectedException() => savedFoodLimitMessage,
     _ => error.toString(),
   };
+
+  static const savedFoodLimitMessage =
+      'Du hast die Höchstzahl von 1.000 gespeicherten Lebensmitteln '
+      'erreicht. Entferne eines, um ein neues anzulegen.';
 
   /// Fehler von Kamera, Barcode-Scanner und Fotoauswahl verständlich.
   static String _captureMessage(PlatformException error) =>
@@ -1415,6 +1535,9 @@ enum NutritionErrorOperation {
   barcode,
   estimate,
   label,
+
+  /// Gespeicherte Lebensmittel: Lesezeichen, Liste, Formular, Bibliothek.
+  savedFood,
 }
 
 /// Wie lange eine bewusst gewählte Mahlzeit gilt, bevor „+“ wieder nach

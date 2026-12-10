@@ -7,7 +7,6 @@ import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_screen.dart';
 import 'package:gainer_mobile/ui/features/nutrition/nutrition_view_model.dart';
 
@@ -264,7 +263,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the search field has a barcode button; offline it is off', (
+    testWidgets('the search field has a barcode button; offline it stays on', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -281,35 +280,20 @@ void main() {
       expect(button.center.dy, closeTo(field.center.dy, 1));
       expect(button.right, lessThanOrEqualTo(field.right + 0.5));
       expect(button.height, greaterThanOrEqualTo(44));
-      // Ohne Online-Anbindung wie die Kachel gesperrt.
+      // Offline sucht der Scan in den gespeicherten Lebensmitteln.
       expect(
         tester.getSemantics(barcode),
         isSemantics(
           label: 'Barcode scannen',
           isButton: true,
           hasEnabledState: true,
-          isEnabled: false,
+          isEnabled: true,
+          hasTapAction: true,
         ),
       );
-      // Die Kachel bleibt.
       final tile = find.byKey(const ValueKey('nutrition-mode-barcode'));
       expect(tile, findsOne);
-      // Gesperrtes ist blasser als Hinweise (disabledText).
-      final colors = GainerDesign.colorsOf(tester.element(barcode));
-      Color iconColor(Finder of) => tester
-          .widget<Icon>(find.descendant(of: of, matching: find.byType(Icon)))
-          .color!;
-      expect(iconColor(barcode), colors.disabledText);
-      expect(iconColor(tile), colors.disabledText);
-      expect(
-        tester
-            .widget<Text>(
-              find.descendant(of: tile, matching: find.byType(Text)),
-            )
-            .style!
-            .color,
-        colors.disabledText,
-      );
+      expect(tester.widget<GainerPressable>(tile).onTap, isNotNull);
       handle.dispose();
     });
   });
@@ -447,7 +431,7 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('nutrition-more-menu')));
         await tester.pumpAndSettle();
-        final planning = find.text('Gerichte und Vorlagen verwalten');
+        final planning = find.text('Bibliothek');
         await tester.ensureVisible(planning);
         await tester.pumpAndSettle();
         await tester.tap(planning);

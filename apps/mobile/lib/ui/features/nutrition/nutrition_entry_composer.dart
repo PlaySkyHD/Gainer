@@ -22,6 +22,12 @@ String _per100Subtitle({
   if (pieceGrams case final grams?) '1 Stück = ${_fmtGrams(grams)} g',
 ].join(' · ');
 
+/// BLS-Code eines Katalogtreffers und ID eines gespeicherten Lebensmittels,
+/// aus dem eine Auswahl stammt.
+typedef _ChoiceLink = ({String? catalogCode, String? savedFoodId});
+
+const _ChoiceLink _noLink = (catalogCode: null, savedFoodId: null);
+
 /// Im Mengenschritt gewähltes Lebensmittel: ein Treffer aus Suche oder
 /// Barcode oder ein zuletzt verwendetes, auch manuell erfasstes (ohne
 /// [source]). [preset] ist die gewohnte Menge, mit der der Schritt beginnt;
@@ -34,6 +40,7 @@ class _FoodChoice {
     required this.source,
     this.pieceGrams,
     this.preset,
+    this.link = _noLink,
   });
 
   factory _FoodChoice.food(NutritionFood food, {RecentPortion? preset}) =>
@@ -44,7 +51,32 @@ class _FoodChoice {
         source: food.source,
         pieceGrams: food.pieceGrams,
         preset: preset,
+        link: (catalogCode: food.catalogCode, savedFoodId: null),
       );
+
+  /// Ein gespeichertes Lebensmittel mit seiner Standardmenge als Snapshot;
+  /// [scannedBarcode] ist der Barcode des Scans, der es fand. Ohne
+  /// Stückgewicht der Standardmenge gilt die erste Portion als Stück.
+  factory _FoodChoice.saved(
+    StoredSavedFood saved,
+    SavedFoodAmount amount, {
+    String? scannedBarcode,
+  }) {
+    final entry = saved.value.entryFood(scannedBarcode: scannedBarcode);
+    return _FoodChoice(
+      name: entry.name,
+      brand: entry.brand,
+      per100Grams: entry.per100Grams,
+      source: entry.source,
+      pieceGrams: amount.pieceGrams ?? saved.value.portions.firstOrNull?.grams,
+      preset: RecentPortion(
+        grams: amount.grams,
+        pieces: amount.pieces,
+        recency: 0,
+      ),
+      link: (catalogCode: saved.value.sourceCode, savedFoodId: saved.id),
+    );
+  }
 
   /// Zuletzt verwendet mit der gewohnten Menge in [meal] (ohne Mahlzeit die
   /// jüngste überhaupt).
@@ -68,6 +100,16 @@ class _FoodChoice {
   final double? pieceGrams;
   final RecentPortion? preset;
 
+  /// Verbindung zu Katalog und gespeicherten Lebensmitteln.
+  final _ChoiceLink link;
+
+  /// BLS-Code eines lokalen Katalogtreffers; daran erkennt das Lesezeichen
+  /// ein gemerktes BLS-Lebensmittel.
+  String? get catalogCode => link.catalogCode;
+
+  /// Gesetzt, wenn die Auswahl aus „Gespeicherte Lebensmittel“ stammt.
+  String? get savedFoodId => link.savedFoodId;
+
   /// Als Treffer mit Quelle; null für manuell erfasste.
   NutritionFood? get food => switch (source) {
     final source? => NutritionFood(
@@ -76,6 +118,7 @@ class _FoodChoice {
       per100Grams: per100Grams,
       source: source,
       pieceGrams: pieceGrams,
+      catalogCode: catalogCode,
     ),
     null => null,
   };
@@ -239,7 +282,8 @@ String? _sourceName(NutritionSource source) {
 
 /// Suchfeld mit Hintergrund. Als Startfläche ([onTap]) öffnet es nur die
 /// Suche; die Eingabe geschieht auf der Suchseite. Mit [barcode] steht rechts
-/// im Feld ein Barcode-Knopf wie die Kachel; [onBarcode] null sperrt ihn.
+/// im Feld ein Barcode-Knopf wie die Kachel; dessen `onPressed` null sperrt
+/// ihn.
 class _FoodSearchField extends StatelessWidget {
   const _FoodSearchField({
     this.controller,
@@ -247,13 +291,16 @@ class _FoodSearchField extends StatelessWidget {
     this.onSubmitted,
     this.onTap,
     this.autofocus = false,
-    this.barcode = false,
-    this.onBarcode,
+    this.barcode,
+    this.hint = placeholder,
     super.key,
   });
 
   /// Kurz genug, dass er neben dem Barcode-Knopf ganz zu lesen ist.
   static const placeholder = 'Lebensmittel oder Marke';
+
+  /// Platzhalter im Feld, etwa „In Gespeichert suchen“.
+  final String hint;
 
   final TextEditingController? controller;
   final ValueChanged<String>? onChanged;
@@ -262,16 +309,15 @@ class _FoodSearchField extends StatelessWidget {
   /// Gesetzt: nur eine Fläche, die die Suche öffnet.
   final VoidCallback? onTap;
   final bool autofocus;
-  final bool barcode;
-  final VoidCallback? onBarcode;
+  final ({VoidCallback? onPressed})? barcode;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final withBarcode = barcode && onTap != null;
+    final withBarcode = barcode != null && onTap != null;
     final field = CupertinoSearchTextField(
       controller: controller,
-      placeholder: _largeText(context) ? 'Suchen' : placeholder,
+      placeholder: _largeText(context) ? 'Suchen' : hint,
       autofocus: autofocus,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
@@ -302,6 +348,7 @@ class _FoodSearchField extends StatelessWidget {
       child: IgnorePointer(child: ExcludeSemantics(child: field)),
     );
     if (!withBarcode) return launcher;
+    final onBarcode = barcode?.onPressed;
     final enabled = onBarcode != null;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     return Stack(
@@ -653,7 +700,9 @@ class _AmountStep extends StatelessWidget {
         if (source != null) ...[
           const SizedBox(height: GainerSpacing.m),
           Text(
-            'Quelle: $source',
+            food.savedFoodId == null
+                ? 'Quelle: $source'
+                : 'Gespeichert · $source',
             key: const ValueKey('nutrition-amount-source'),
             textAlign: TextAlign.center,
             style: GainerTypography.caption.copyWith(
