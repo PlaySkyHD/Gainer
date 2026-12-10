@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Gainer.Infrastructure.Persistence;
 
 /// <summary>
-/// Saves the user's rest presets, the one row per user. A change checks the base version and sets exactly the presets
-/// it names; a missing row is created from the defaults on base version 0. Sync pushes and connector writes lock the
+/// Saves the user's rest and training presets, the one row per user. A change checks the base version and sets exactly
+/// the presets and switches it names; a missing row is created from the defaults on base version 0. Sync pushes and connector writes lock the
 /// user's sync state first, so a write that loses a race reads the winner's row on its retry instead of replacing it.
 /// </summary>
 public sealed class TrainingRestSettingsMutationHandler(
@@ -45,6 +45,8 @@ public sealed class TrainingRestSettingsMutationHandler(
 
         if (change.WarmupRestSeconds is { } warmup) settings.WarmupRestSeconds = warmup;
         if (change.NormalRestSeconds is { } normal) settings.NormalRestSeconds = normal;
+        if (change.SuggestionsAsPreviousValues is { } suggestions) settings.SuggestionsAsPreviousValues = suggestions;
+        if (change.ShowSuggestionHint is { } hint) settings.ShowSuggestionHint = hint;
 
         try
         {

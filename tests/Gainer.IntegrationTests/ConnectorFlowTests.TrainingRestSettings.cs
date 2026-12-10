@@ -140,6 +140,52 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
+    public async Task AssistantReadsAndChangesTheTrainingPresetsOnlyForItsOwner()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        await SeedRestSettingsAsync(owner, 90, 180);
+        await SeedRestSettingsAsync(other, 60, 150);
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync("owner@example.test", Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        Guid phone = await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
+        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+
+        // Switching suggestions off needs the confirmation and keeps the presets and the hint switch.
+        Dictionary<string, object?> off = new() { ["suggestionsAsPreviousValues"] = false };
+        string question = await ConfirmationQuestionAsync(mcp, "set_training_rest_settings", off);
+        Assert.Contains("Vorschläge als Vorwerte an → aus", question);
+        await ConfirmAndWriteAsync(mcp, "set_training_rest_settings", off);
+        using (JsonDocument changed = await JsonAsync(mcp, "get_training_rest_settings", []))
+        {
+            AssertRestSettings(changed.RootElement, 90, 180, saved: true, version: 2, suggestions: false, hint: true);
+        }
+
+        // The phone, like an app before the switches, changes only a rest preset: the switch stays off.
+        await PushRestSettingsAsync(owner, phone, 1, 2, new { normalRestSeconds = 240 });
+        using (JsonDocument afterPhone = await JsonAsync(mcp, "get_training_rest_settings", []))
+        {
+            AssertRestSettings(afterPhone.RootElement, 90, 240, saved: true, version: 3, suggestions: false, hint: true);
+        }
+
+        // The same value again is unchanged.
+        using (JsonDocument same = await JsonAsync(mcp, "set_training_rest_settings", off))
+        {
+            Assert.AreEqual("Unchanged", same.RootElement.GetProperty("status").GetString());
+        }
+
+        await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
+        TrainingRestSettings foreign = await otherContext.TrainingRestSettings.SingleAsync(TestContext.CancellationToken);
+        Assert.IsTrue(foreign.SuggestionsAsPreviousValues);
+        Assert.IsTrue(foreign.ShowSuggestionHint);
+        Assert.AreEqual(1L, foreign.Version);
+    }
+
+    [TestMethod]
     public async Task ReadOnlyConnectionReadsTheRestPresetsButCannotChangeThem()
     {
         await using WebApplication app = await CreateApplicationAsync();
@@ -169,8 +215,11 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(200, (await context.TrainingRestSettings.SingleAsync(TestContext.CancellationToken)).NormalRestSeconds);
     }
 
-    private static void AssertRestSettings(JsonElement result, int warmup, int normal, bool saved, long version)
+    private static void AssertRestSettings(
+        JsonElement result, int warmup, int normal, bool saved, long version, bool suggestions = true, bool hint = true)
     {
+        Assert.AreEqual(suggestions, result.GetProperty("suggestionsAsPreviousValues").GetBoolean());
+        Assert.AreEqual(hint, result.GetProperty("showSuggestionHint").GetBoolean());
         Assert.AreEqual(warmup, result.GetProperty("warmupRestSeconds").GetInt32());
         Assert.AreEqual(normal, result.GetProperty("normalRestSeconds").GetInt32());
         Assert.AreEqual(saved, result.GetProperty("saved").GetBoolean());

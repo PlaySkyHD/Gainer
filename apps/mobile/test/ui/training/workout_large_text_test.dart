@@ -265,4 +265,43 @@ void main() {
     expect(word.map((box) => box.top).toSet(), hasLength(1));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('bei 2,0 auf 320 pt bricht der Vorschlag-Hinweis um, ohne '
+      'Überlauf und ohne Satzzeilen zu überdecken (#897)', (tester) async {
+    // Zwei frühere Einheiten zusätzlich: genug Daten für einen Vorschlag.
+    for (final day in [26, 3]) {
+      final start = day == 26
+          ? DateTime.utc(2026, 9, day, 8)
+          : DateTime.utc(2026, 10, day, 8);
+      await tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Früher',
+          start: start,
+          end: start.add(const Duration(hours: 1)),
+          blocks: [
+            _squat('old-$day', const [
+              LoggedSet(setId: 'p1', weightKg: 92.5, repetitions: 8),
+              LoggedSet(setId: 'p2', weightKg: 92.5, repetitions: 7),
+            ]),
+          ],
+        ),
+      );
+    }
+    await pumpWorkout(tester, size: const Size(320, 568), textScale: 2);
+
+    final hint = find.byKey(const ValueKey('suggestion-hint'));
+    expect(hint, findsOneWidget);
+    final text = find.descendant(of: hint, matching: find.byType(Text));
+    expect(tester.widget<Text>(text).maxLines, isNull);
+    // Mehrzeilig, jede Zeile höchstens 1,5-fach wie die Satzzeilen.
+    expect(
+      tester.getRect(text).height,
+      greaterThan(_lineHeight(GainerTypography.meta, 1.5) * 1.5),
+    );
+    expect(
+      tester.getRect(hint).bottom,
+      lessThanOrEqualTo(tester.getRect(_hint).top),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

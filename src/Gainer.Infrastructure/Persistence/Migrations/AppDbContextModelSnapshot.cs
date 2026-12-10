@@ -24840,6 +24840,16 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<int>("NormalRestSeconds")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("ShowSuggestionHint")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("SuggestionsAsPreviousValues")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 

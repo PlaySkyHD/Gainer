@@ -384,6 +384,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             });
             settings.HasKey(item => item.Id);
             settings.Property(item => item.Version).IsConcurrencyToken();
+            // Rows from before the training presets get both switches on, the default of an unsaved account. The
+            // sentinel true makes EF send an explicit false on insert instead of leaving it to the database default.
+            settings.Property(item => item.SuggestionsAsPreviousValues).HasDefaultValue(true).HasSentinel(true);
+            settings.Property(item => item.ShowSuggestionHint).HasDefaultValue(true).HasSentinel(true);
             settings.HasIndex(item => item.UserId).IsUnique();
             settings.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
         });
