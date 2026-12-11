@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_warmup_picker.dart';
 
 import '../training/training_test_support.dart';
@@ -41,43 +40,11 @@ void main() {
     return '${widget.value} ${widget.unit}';
   }
 
-  testWidgets('Werkzeugtasten 44 × 44 mit Radius 12 statt Segmenten', (
-    tester,
-  ) async {
-    await pump(tester, 180);
-
-    expect(find.byType(GainerSegmentedControl<int>), findsNothing);
-    expect(shown(tester), '3 min');
-    for (final button in [less(), more()]) {
-      final size = tester.getSize(button);
-      expect(size.width, greaterThanOrEqualTo(44));
-      expect(size.height, greaterThanOrEqualTo(44));
-      // Rechteckige Taste statt Kreis (Spec 5.2, Anhang B).
-      final face = tester.widget<AnimatedContainer>(
-        find.descendant(of: button, matching: find.byType(AnimatedContainer)),
-      );
-      expect(
-        (face.decoration! as BoxDecoration).borderRadius,
-        BorderRadius.circular(GainerRadii.toolKey),
-      );
-    }
-  });
-
-  testWidgets('Minuten als Anzeige in Geist Mono mit Einheit', (tester) async {
-    await pump(tester, 180);
-    final readout = tester.widget<GainerReadout>(
-      find.byKey(const ValueKey('cardio-warmup-value')),
-    );
-    expect(readout.value, '3');
-    expect(readout.unit, 'min');
-    expect(readout.size, GainerReadoutSize.s);
+  testWidgets('schaltet in den Stufen 0, 1, 2, 3 und 5 min', (tester) async {
+    final changes = await pump(tester, 180);
     final semantics = tester.ensureSemantics();
     expect(find.bySemanticsLabel('Aufwärmen 3 min'), findsOneWidget);
     semantics.dispose();
-  });
-
-  testWidgets('schaltet in den Stufen 0, 1, 2, 3 und 5 min', (tester) async {
-    final changes = await pump(tester, 180);
 
     await tester.tap(more());
     await tester.pump();

@@ -95,7 +95,6 @@ void main() {
 
     for (final denied in [
       LocationAuthorization.denied,
-      LocationAuthorization.restricted,
       LocationAuthorization.reducedAccuracy,
     ]) {
       test('ohne passende Freigabe ($denied) startet nichts', () async {

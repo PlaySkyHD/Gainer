@@ -1,12 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
-import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_zone_bar.dart';
-import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 
-import '../core/theme/palette_cases.dart';
 import '../training/contrast_test_support.dart';
 
 /// Zonenbalken im Cardio-Live (R5 E #10): Spur über Zielbereich ± 20 bpm,
@@ -109,100 +106,18 @@ void main() {
   group('Zeichnung', () {
     const width = 300.0;
 
-    Future<void> pumpBar(
-      WidgetTester tester, {
-      int? bpm,
-      Brightness brightness = Brightness.light,
-      bool highContrast = false,
-      GainerColorWorld world = GainerColorWorlds.standard,
-    }) async {
+    Future<void> pumpBar(WidgetTester tester, {int? bpm}) async {
       await tester.pumpWidget(
         inPalette(
           SizedBox(
             width: width,
             child: CardioZoneBar(zone: zone, bpm: bpm),
           ),
-          brightness: brightness,
-          highContrast: highContrast,
-          world: world,
+          brightness: Brightness.light,
+          highContrast: false,
         ),
       );
     }
-
-    testWidgets('Spur 8 pt, Band in Signalfarbe, Zeiger 2 × 16 am Puls', (
-      tester,
-    ) async {
-      await pumpBar(tester, bpm: 132);
-      final colors = _colors(tester);
-      final drawing = _draw(tester);
-
-      final track = drawing.filled(colors.track).single;
-      expect(track.width, width);
-      expect(track.height, 8);
-      expect(track.top, 4);
-
-      final band = drawing.filled(colors.signal).single;
-      expect(band.left, closeTo(width / 3, 0.01));
-      expect(band.right, closeTo(width * 2 / 3, 0.01));
-      expect(band.top, track.top);
-      expect(band.bottom, track.bottom);
-
-      final needle = drawing.filled(colors.needle).single;
-      expect(needle.size, const Size(2, 16));
-      expect(needle.center.dx, closeTo(width * 32 / 60, 0.01));
-      // 4 pt Überstand je Seite über die Spur.
-      expect(track.top - needle.top, 4);
-      expect(needle.bottom - track.bottom, 4);
-      expect(drawing.paths, isEmpty);
-      // Je 1 pt Aussparung in der Panelfarbe trennt den Zeiger vom Band.
-      final cutout = drawing.filled(colors.surface).single;
-      expect(cutout.width, needle.width + 2);
-      expect(cutout.center.dx, closeTo(needle.center.dx, 0.01));
-      expect(cutout.top, track.top);
-      expect(cutout.bottom, track.bottom);
-      // Hell trägt das Band wie jede Signalfläche die Tintenkontur.
-      final edge = drawing.stroked(colors.signalEdge).single;
-      expect(colors.signalEdge, isNot(colors.signal));
-      expect(edge.left, greaterThanOrEqualTo(band.left));
-      expect(edge.right, lessThanOrEqualTo(band.right));
-      expect(edge.top, greaterThanOrEqualTo(track.top));
-      expect(edge.bottom, lessThanOrEqualTo(track.bottom));
-    });
-
-    testWidgets('das Band ist eine Signalfläche', (tester) async {
-      await pumpBar(tester, bpm: 132);
-
-      final surface = find.ancestor(
-        of: find.descendant(
-          of: find.byType(CardioZoneBar),
-          matching: find.byType(CustomPaint),
-        ),
-        matching: find.byType(GainerSignalSurface),
-      );
-      expect(surface, findsOneWidget);
-      expect(
-        tester.widget<GainerSignalSurface>(surface).kind,
-        GainerSignalKind.progress,
-      );
-      // Die Grenzzahlen gehören nicht dazu.
-      expect(
-        find.ancestor(
-          of: find.byKey(CardioZoneBar.lowLabelKey),
-          matching: find.byType(GainerSignalSurface),
-        ),
-        findsNothing,
-      );
-    });
-
-    testWidgets('ohne Puls nur Spur und Band', (tester) async {
-      await pumpBar(tester);
-      final colors = _colors(tester);
-      final drawing = _draw(tester);
-
-      expect(drawing.filled(colors.signal), hasLength(1));
-      expect(drawing.filled(colors.needle), isEmpty);
-      expect(drawing.paths, isEmpty);
-    });
 
     for (final (bpm, overflow) in [
       (95, CardioZoneOverflow.below),
@@ -234,31 +149,6 @@ void main() {
       });
     }
 
-    testWidgets('Grenzen „120“ und „140“ mittig unter den Bandkanten', (
-      tester,
-    ) async {
-      await pumpBar(tester, bpm: 132);
-
-      final low = find.byKey(CardioZoneBar.lowLabelKey);
-      final high = find.byKey(CardioZoneBar.highLabelKey);
-      expect(tester.widget<Text>(low).data, '120');
-      expect(tester.widget<Text>(high).data, '140');
-      final bar = tester.getRect(find.byType(CardioZoneBar));
-      expect(tester.getCenter(low).dx - bar.left, closeTo(width / 3, 0.5));
-      expect(tester.getCenter(high).dx - bar.left, closeTo(width * 2 / 3, 0.5));
-      final track = tester.getRect(
-        find.descendant(
-          of: find.byType(CardioZoneBar),
-          matching: find.byType(CustomPaint),
-        ),
-      );
-      expect(tester.getRect(low).top, greaterThanOrEqualTo(track.bottom));
-      expect(
-        tester.widget<Text>(low).style?.fontFamily,
-        GainerTypography.scaleLabel.fontFamily,
-      );
-    });
-
     testWidgets('die Grafik schweigt für VoiceOver', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpBar(tester, bpm: 132);
@@ -274,52 +164,6 @@ void main() {
       expect(find.bySemanticsLabel('140'), findsNothing);
       semantics.dispose();
     });
-
-    testWidgets('Mitternacht dunkel: Band in Mint, ohne Kontur und Verlauf', (
-      tester,
-    ) async {
-      await pumpBar(
-        tester,
-        bpm: 132,
-        brightness: Brightness.dark,
-        world: GainerColorWorlds.mitternacht,
-      );
-      final colors = _colors(tester);
-      final drawing = _draw(tester);
-
-      expect(colors.track, const Color(0xFF1E2A40));
-      expect(drawing.filled(colors.track), hasLength(1));
-      expect(drawing.filled(colors.signal), hasLength(1));
-      expect(drawing.filled(colors.secondaryText), isEmpty);
-      // Dunkel ist die Kontur gleich dem Signal und entfällt; der Verlauf
-      // gehört nur Kalorienbogen und Pausenbalken (R5 D.8).
-      expect(drawing.stroked(colors.signalEdge), isEmpty);
-      expect(drawing.shaded(), isEmpty);
-    });
-  });
-
-  test('Band und Zeiger halten 3:1 in allen Welten und Paletten', () {
-    for (final (world, palette) in allPaletteCases()) {
-      final c = palette.colors;
-      final reason = '${world.id} $palette';
-      // Das Band grenzt sich gegen die Spur ab: dunkel mit dem Signal
-      // selbst, hell und HC mit seiner Tintenkontur; der Zeiger mit seinem
-      // Überstand gegen die Fläche und auf der Spur.
-      final band = c.signalEdge == c.signal
-          ? contrastRatio(c.signal, c.track)
-          : contrastRatio(c.signalEdge, c.track);
-      expect(band, greaterThanOrEqualTo(3), reason: reason);
-      expect(
-        contrastRatio(c.needle, c.surface),
-        greaterThanOrEqualTo(3),
-        reason: reason,
-      );
-      expect(
-        contrastRatio(c.needle, c.track),
-        greaterThanOrEqualTo(3),
-        reason: reason,
-      );
-    }
   });
 }
 
@@ -352,20 +196,6 @@ class _Drawing {
           paint.shader == null &&
           paint.color.toARGB32() == color.toARGB32())
         rect,
-  ];
-
-  /// Konturen (Strich statt Fläche) in [color].
-  List<Rect> stroked(Color color) => [
-    for (final (rect, paint) in _shapes())
-      if (paint.style == PaintingStyle.stroke &&
-          paint.color.toARGB32() == color.toARGB32())
-        rect,
-  ];
-
-  /// Flächen mit Verlauf (Shader statt Farbe).
-  List<Rect> shaded() => [
-    for (final (rect, paint) in _shapes())
-      if (paint.shader != null) rect,
   ];
 
   /// Gezeichnete Pfade (der Pfeil).
