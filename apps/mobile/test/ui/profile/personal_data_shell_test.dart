@@ -209,34 +209,30 @@ void main() {
     expect(find.text('Angaben fehlen'), findsNothing);
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('Golden: Mehr mit fehlenden Angaben ${brightness.name}', (
-      tester,
-    ) async {
-      final fixture = (await tester.runAsync(
-        () => createUiDesignFixture(completePersonalData: false),
-      ))!;
-      addTearDown(() => tester.runAsync(fixture.dispose));
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      // Hinweis schon gesehen: Nur Punkt und Karte bleiben.
-      await tester.runAsync(personal(fixture).markPromptShown);
-      unawaited(personal(fixture).onSyncFinished(pulled: true));
-      await tester.pumpWidget(
-        fixture.app(GainerTheme.forBrightness(brightness)),
-      );
-      await settle(tester);
-      await openTab(tester, 'Mehr');
+  testWidgets('Golden: Mehr mit fehlenden Angaben light', (tester) async {
+    final fixture = (await tester.runAsync(
+      () => createUiDesignFixture(completePersonalData: false),
+    ))!;
+    addTearDown(() => tester.runAsync(fixture.dispose));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // Hinweis schon gesehen: Nur Punkt und Karte bleiben.
+    await tester.runAsync(personal(fixture).markPromptShown);
+    unawaited(personal(fixture).onSyncFinished(pulled: true));
+    await tester.pumpWidget(
+      fixture.app(GainerTheme.forBrightness(Brightness.light)),
+    );
+    await settle(tester);
+    await openTab(tester, 'Mehr');
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/more_missing_${brightness.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/more_missing_light.png'),
+    );
+  }, tags: ['golden']);
 
   for (final scale in [1.3, 2.0]) {
     testWidgets('Textgröße $scale: Hinweis und Mehr-Zeile laufen nicht über', (

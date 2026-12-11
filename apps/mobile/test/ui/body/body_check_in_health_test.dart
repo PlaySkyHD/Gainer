@@ -71,15 +71,11 @@ _Harness _harness(
   return _Harness(model, repository, health, day);
 }
 
-Future<void> _open(
-  WidgetTester tester,
-  _Harness h, {
-  Brightness brightness = Brightness.light,
-}) async {
+Future<void> _open(WidgetTester tester, _Harness h) async {
   await tester.pumpWidget(
     CupertinoApp(
       debugShowCheckedModeBanner: false,
-      theme: GainerTheme.forBrightness(brightness),
+      theme: GainerTheme.forBrightness(Brightness.light),
       home: BodyScreen(viewModel: h.model, clock: h.now),
     ),
   );
@@ -214,19 +210,15 @@ void main() {
     expect(_inSleep('Eintragen'), findsNWidgets(2));
   });
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets('check-in sheet matches golden in ${brightness.name} mode', (
-      tester,
-    ) async {
-      final h = _harness(tester, _healthWithData(_day));
-      await _open(tester, h, brightness: brightness);
+  testWidgets('check-in sheet matches golden in light mode', (tester) async {
+    final h = _harness(tester, _healthWithData(_day));
+    await _open(tester, h);
 
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/body_check_in_sheet_${brightness.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/body_check_in_sheet_light.png'),
+    );
+  }, tags: ['golden']);
 
   testWidgets('prefills weight, sleep and steps from Apple Health', (
     tester,

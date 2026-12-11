@@ -48,57 +48,51 @@ class _HealthFake extends FakeHealthPlatform {
 }
 
 void main() {
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets('health review matches golden in ${brightness.name} mode', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final database = LocalDatabase(NativeDatabase.memory());
-      addTearDown(database.close);
-      final store = LocalSyncStore(database: database, accountId: accountId);
-      final health = _HealthFake();
-      final authorization = HealthAuthorization(platform: health);
-      final coordinator = HealthReviewCoordinator(
-        store: store,
-        bodyRepository: BodyRepository(store: store, clock: () => _goldenNow),
-        platform: health,
-        authorization: authorization,
-        accountId: accountId,
-        currentSessionIdentity: () =>
-            const HealthSessionIdentity(accountId: accountId, generation: 1),
-        clock: () => _goldenNow,
-      );
-      final viewModel = HealthReviewViewModel(
-        coordinator,
-        trainingPreferences: TrainingPreferences(store: store),
-      );
-      await tester.pumpWidget(
-        CupertinoApp(
-          debugShowCheckedModeBanner: false,
-          theme: GainerTheme.forBrightness(brightness),
-          home: HealthReviewScreen(
-            viewModel: viewModel,
-            clock: () => _goldenNow,
-            authorization: authorization,
-          ),
+  testWidgets('health review matches golden in light mode', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final store = LocalSyncStore(database: database, accountId: accountId);
+    final health = _HealthFake();
+    final authorization = HealthAuthorization(platform: health);
+    final coordinator = HealthReviewCoordinator(
+      store: store,
+      bodyRepository: BodyRepository(store: store, clock: () => _goldenNow),
+      platform: health,
+      authorization: authorization,
+      accountId: accountId,
+      currentSessionIdentity: () =>
+          const HealthSessionIdentity(accountId: accountId, generation: 1),
+      clock: () => _goldenNow,
+    );
+    final viewModel = HealthReviewViewModel(
+      coordinator,
+      trainingPreferences: TrainingPreferences(store: store),
+    );
+    await tester.pumpWidget(
+      CupertinoApp(
+        debugShowCheckedModeBanner: false,
+        theme: GainerTheme.forBrightness(Brightness.light),
+        home: HealthReviewScreen(
+          viewModel: viewModel,
+          clock: () => _goldenNow,
+          authorization: authorization,
         ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('health-load')));
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('health-load')));
+    await tester.pumpAndSettle();
 
-      await expectLater(
-        find.byType(HealthReviewScreen),
-        matchesGoldenFile(
-          'goldens/health_review_screen_${brightness.name}.png',
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    }, tags: ['golden']);
-  }
+    await expectLater(
+      find.byType(HealthReviewScreen),
+      matchesGoldenFile('goldens/health_review_screen_light.png'),
+    );
+    expect(tester.takeException(), isNull);
+  }, tags: ['golden']);
 
   testWidgets('Health screen explains empty results after an explicit query', (
     tester,

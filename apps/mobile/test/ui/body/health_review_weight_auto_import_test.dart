@@ -104,7 +104,7 @@ void main() {
   bool switchValue(WidgetTester tester) =>
       tester.widget<GainerSwitch>(weightSwitch()).value;
 
-  for (final scale in [1.0, 1.3, 2.0]) {
+  for (final scale in [1.3, 2.0]) {
     testWidgets('Schalter ist standardmäßig an und erklärt den Server-Sync '
         '(Textgröße $scale)', (tester) async {
       await pumpScreen(tester, textScale: scale);

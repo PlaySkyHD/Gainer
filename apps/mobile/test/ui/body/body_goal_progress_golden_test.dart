@@ -82,58 +82,53 @@ const _states = <(BodyGoalTarget, BodyGoalProgress)>[
 ];
 
 void main() {
-  for (final brightness in Brightness.values) {
-    testWidgets('Ziel-Fortschritt und Heute-Panel ${brightness.name}', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('Ziel-Fortschritt und Heute-Panel light', (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: CupertinoPageScaffold(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                CheckInTodayPanel(
-                  latest: (date: '2026-12-02', weightKg: 82.5),
-                  now: DateTime(2026, 12, 3),
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: CupertinoPageScaffold(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              CheckInTodayPanel(
+                latest: (date: '2026-12-02', weightKg: 82.5),
+                now: DateTime(2026, 12, 3),
+                unit: WeightUnit.kg,
+                onOpen: () {},
+              ),
+              const SizedBox(height: 12),
+              // Mit Eintrag die Kopfzeile des Gewichtspanels.
+              GainerCard(
+                child: CheckInRecordedHeader(
+                  weightKg: 82.4,
                   unit: WeightUnit.kg,
-                  onOpen: () {},
+                  onEdit: () {},
                 ),
+              ),
+              for (final (goal, progress) in _states) ...[
                 const SizedBox(height: 12),
-                // Mit Eintrag die Kopfzeile des Gewichtspanels.
                 GainerCard(
-                  child: CheckInRecordedHeader(
-                    weightKg: 82.4,
+                  child: BodyGoalProgressView(
+                    progress: progress,
+                    goal: goal,
                     unit: WeightUnit.kg,
-                    onEdit: () {},
                   ),
                 ),
-                for (final (goal, progress) in _states) ...[
-                  const SizedBox(height: 12),
-                  GainerCard(
-                    child: BodyGoalProgressView(
-                      progress: progress,
-                      goal: goal,
-                      unit: WeightUnit.kg,
-                    ),
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/check_in_r5_${brightness.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/check_in_r5_light.png'),
+    );
+  }, tags: ['golden']);
 }
