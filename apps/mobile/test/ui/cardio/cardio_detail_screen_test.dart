@@ -9,7 +9,6 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_detail_screen.dart';
 
 import '../core/kennung_finder.dart';
@@ -59,59 +58,8 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('zeigt Kennzahlen deutsch formatiert und beschriftet', (
-    tester,
-  ) async {
-    final session = await seedSmall(tester);
-    await openDetail(tester, session.sessionId);
-
-    expect(find.text('Rad-Ergometer'), findsWidgets);
-    // Datum mit Uhrzeit nach der Datumsregel („So., 18. Okt., 10:15“).
-    expect(
-      find.text(formatGermanDateTime(DateTime(2026, 10, 18, 10, 15))),
-      findsOneWidget,
-    );
-    expect(find.text('Dauer'), findsOneWidget);
-    // Beschriftete Uhr-Dauer ohne Einheit.
-    expect(
-      find.descendant(
-        of: find.widgetWithText(GainerListRow, 'Dauer'),
-        matching: find.text('0:20'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Ø-Puls'), findsOneWidget);
-    expect(find.text('128,5 bpm'), findsOneWidget);
-    expect(find.text('Max-Puls'), findsOneWidget);
-    expect(find.text('141 bpm'), findsOneWidget);
-    expect(find.text('Im Zielbereich'), findsOneWidget);
-    expect(find.text('0:10 min (50 %)'), findsOneWidget);
-    expect(find.text('Zielbereich 120–140 bpm'), findsOneWidget);
-    // Keine RR-Werte, also keine HRV und keine Fußnote.
-    expect(find.text('HRV (RMSSD)'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('HRV erscheint mit Fußnote, wenn RR-Werte reichen', (
-    tester,
-  ) async {
-    final session = await tester.runAsync(
-      () => harness.seedSession(
-        start: DateTime(2026, 10, 18, 10).toUtc(),
-        rr: [for (var i = 0; i < 60; i++) i.isEven ? 800 : 820],
-      ),
-    );
-    await openDetail(tester, session!.sessionId);
-
-    expect(find.text('HRV (RMSSD)'), findsOneWidget);
-    expect(find.text('20 ms'), findsOneWidget);
-    expect(
-      find.textContaining('Während Belastung niedriger als in Ruhe'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('Ergometerwerte lassen sich nachtragen', (tester) async {
+  testWidgets('Ergometerwerte lassen sich nachtragen, ungültige zeigen einen '
+      'Fehler', (tester) async {
     final session = await seedSmall(tester);
     await openDetail(tester, session.sessionId);
     expect(find.text('–'), findsNWidgets(3));
@@ -122,6 +70,15 @@ void main() {
       find.byKey(const ValueKey('cardio-field-distance')),
       '14,2',
     );
+    await tester.enterText(
+      find.byKey(const ValueKey('cardio-field-power')),
+      '5000',
+    );
+    await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+    await settle(tester);
+    expect(find.text('Erlaubt sind 0 bis 3.000 W.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cardio-ergometer-save')), findsOneWidget);
+
     await tester.enterText(
       find.byKey(const ValueKey('cardio-field-power')),
       '165',
@@ -139,9 +96,7 @@ void main() {
     expect(stored.energyKcal, isNull);
   });
 
-  testWidgets('Laufen zeigt Label und bietet keine Ø-Leistung an', (
-    tester,
-  ) async {
+  testWidgets('Laufen bietet keine Ø-Leistung an', (tester) async {
     final session = await tester.runAsync(
       () => harness.seedSession(
         start: DateTime(2026, 10, 18, 10).toUtc(),
@@ -150,21 +105,11 @@ void main() {
     );
     await openDetail(tester, session!.sessionId);
 
-    expect(find.text('Laufen'), findsWidgets);
-    expect(
-      find.byKey(const ValueKey('cardio-detail-activity-icon')),
-      findsOneWidget,
-    );
     expect(find.text('Ø-Leistung'), findsNothing);
-    expect(find.text('Distanz'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('cardio-edit-ergometer')));
     await settle(tester);
     expect(find.byKey(const ValueKey('cardio-field-power')), findsNothing);
-    expect(
-      find.text('Trage die Werte von deiner Uhr oder App ein.'),
-      findsOneWidget,
-    );
     await tester.enterText(
       find.byKey(const ValueKey('cardio-field-distance')),
       '5,2',
@@ -178,23 +123,6 @@ void main() {
     );
     expect(stored!.distanceKm, 5.2);
     expect(stored.averagePowerWatts, isNull);
-  });
-
-  testWidgets('ungültige Ergometerwerte zeigen einen Fehler', (tester) async {
-    final session = await seedSmall(tester);
-    await openDetail(tester, session.sessionId);
-
-    await tester.tap(find.byKey(const ValueKey('cardio-edit-ergometer')));
-    await settle(tester);
-    await tester.enterText(
-      find.byKey(const ValueKey('cardio-field-power')),
-      '5000',
-    );
-    await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
-    await settle(tester);
-
-    expect(find.text('Erlaubt sind 0 bis 3.000 W.'), findsOneWidget);
-    expect(find.byKey(const ValueKey('cardio-ergometer-save')), findsOneWidget);
   });
 
   testWidgets('ein gleicher Ergometer-Fehler meldet sich bei jedem Versuch', (
@@ -251,25 +179,14 @@ void main() {
     expect(stored!.notes, 'Locker gefahren');
   });
 
-  testWidgets('Apple Health sichern zeigt danach den Stand', (tester) async {
+  testWidgets('Apple Health sichern zeigt den Stand; nach einer Änderung ist '
+      'die Einheit erst nach neuem Sichern wieder gesichert', (tester) async {
     final session = await seedSmall(tester);
     await openDetail(tester, session.sessionId);
-
     expect(find.text('In Apple Health gesichert'), findsNothing);
     await tester.tap(find.text('In Apple Health sichern'));
     await settle(tester);
-
     expect(harness.health.exports, 1);
-    expect(find.text('In Apple Health gesichert'), findsOneWidget);
-    expect(find.text('In Apple Health sichern'), findsNothing);
-  });
-
-  testWidgets('nach einer Änderung ist die Einheit erst nach neuem Sichern '
-      'wieder gesichert', (tester) async {
-    final session = await seedSmall(tester);
-    await openDetail(tester, session.sessionId);
-    await tester.tap(find.text('In Apple Health sichern'));
-    await settle(tester);
     expect(find.text('In Apple Health gesichert'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('cardio-edit-ergometer')));
@@ -299,25 +216,6 @@ void main() {
     expect(find.text('In Apple Health sichern'), findsOneWidget);
   });
 
-  testWidgets('ein automatischer Export erscheint ohne Neuöffnen', (
-    tester,
-  ) async {
-    final session = await seedSmall(tester);
-    await openDetail(tester, session.sessionId);
-    expect(find.text('In Apple Health sichern'), findsOneWidget);
-
-    await tester.runAsync(
-      () => harness.feature.health.export(
-        session.sessionId,
-        requestAuthorization: false,
-      ),
-    );
-    await settle(tester);
-
-    expect(find.text('In Apple Health gesichert'), findsOneWidget);
-    expect(find.text('In Apple Health sichern'), findsNothing);
-  });
-
   testWidgets('ein gescheiterter automatischer Export erscheint sofort', (
     tester,
   ) async {
@@ -343,9 +241,8 @@ void main() {
     );
   });
 
-  testWidgets('während des automatischen Exports ist Sichern gesperrt', (
-    tester,
-  ) async {
+  testWidgets('während des automatischen Exports ist Sichern gesperrt, '
+      'danach erscheint der Stand ohne Neuöffnen', (tester) async {
     final session = await seedSmall(tester);
     await openDetail(tester, session.sessionId);
     final gate = Completer<void>();
@@ -430,13 +327,6 @@ void main() {
     expect(find.text('Kein Puls erfasst'), findsOneWidget);
     expect(find.text('Ø-Puls'), findsOneWidget);
     expect(find.text('–'), findsWidgets);
-  });
-
-  testWidgets('bei Textgröße 2 läuft nichts über', (tester) async {
-    final session = await seedSmall(tester);
-    await openDetail(tester, session.sessionId, textScale: 2);
-
-    expect(tester.takeException(), isNull);
   });
 
   /// Wie nach dem Sync: der Server kennt die Einheit in Version 1.

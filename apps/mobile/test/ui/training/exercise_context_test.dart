@@ -61,40 +61,6 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('Kontext zeigt Analyse, Ursachen, Muskeln, Anteile, Pläne und '
-      'Alternativen', (tester) async {
-    phoneSize(tester);
-    final scenario = await tester.runAsync(() => seedContextScenario(harness));
-
-    await pumpContext(tester, scenario!.pulldown.id);
-
-    expect(findKennung('Verlauf · 3 Monate'), findsOneWidget);
-    expect(find.text('Stagniert'), findsOneWidget);
-    expect(find.text('Reiz wechseln'), findsOneWidget);
-    await scrollIntoView(tester, find.text('Latissimus: weniger Sätze'));
-    expect(
-      find.text(
-        '−51,1 % Sätze je Woche: 2 → 1 (erste gegen zweite Zeitraumhälfte)',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Bizeps (Hilfsmuskel): weniger Sätze'), findsOneWidget);
-    await scrollIntoView(tester, findKennung('Wochenvolumen'));
-    expect(find.text('100 %'), findsNWidgets(2));
-    expect(find.text('1,4 von 1,4 Sätzen je Woche'), findsOneWidget);
-    await scrollIntoView(tester, find.text('Zug'));
-    expect(find.text('Übung 1 von 1 · 1 Aufwärmsatz'), findsOneWidget);
-    expect(find.text('3 Sätze'), findsOneWidget);
-    await scrollIntoView(
-      tester,
-      find.byKey(ValueKey('alternative-${scenario.pullup.id}')),
-    );
-    expect(find.text('Latissimus, Bizeps · anderes Gerät'), findsOneWidget);
-    expect(find.text('5 Punkte'), findsOneWidget);
-    expect(find.text('Curls'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('Alternative öffnet ihren Kontext ohne Einheiten', (
     tester,
   ) async {

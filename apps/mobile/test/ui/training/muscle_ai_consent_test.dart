@@ -69,9 +69,8 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('without consent the dialog comes before the sheet', (
-    tester,
-  ) async {
+  testWidgets('without consent the dialog comes before the sheet; '
+      '„Abbrechen“ opens no sheet and sends nothing', (tester) async {
     final service = _FakeService([_question]);
     final consent = fakeAiConsent();
     await openEditor(tester, service, consent.repository);
@@ -81,22 +80,17 @@ void main() {
     expect(find.text('Muskeln mit KI'), findsNothing);
     expect(service.calls, 0);
 
-    await tester.tap(find.text('Zustimmen'));
-    await settle(tester);
-    expect(find.text('Welcher Griff?'), findsOneWidget);
-    expect(service.calls, 1);
-  });
-
-  testWidgets('„Abbrechen“ opens no sheet and sends nothing', (tester) async {
-    final service = _FakeService([_question]);
-    final consent = fakeAiConsent();
-    await openEditor(tester, service, consent.repository);
-    await tapAi(tester);
-
     await tester.tap(find.text('Abbrechen'));
     await settle(tester);
     expect(find.text('Muskeln mit KI'), findsNothing);
     expect(service.calls, 0);
+
+    await tapAi(tester);
+    expect(find.text(aiConsentTitle), findsOneWidget);
+    await tester.tap(find.text('Zustimmen'));
+    await settle(tester);
+    expect(find.text('Welcher Griff?'), findsOneWidget);
+    expect(service.calls, 1);
   });
 
   testWidgets('a revoked consent asks again and retries exactly once', (

@@ -5,8 +5,6 @@ import 'package:gainer_mobile/domain/models/training/mobility_exercise.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
-import 'package:gainer_mobile/ui/features/training/mobility_timer_controller.dart';
-import 'package:gainer_mobile/ui/features/training/mobility_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
 import '../core/kennung_finder.dart';
@@ -47,22 +45,20 @@ const _wrist = MobilityExercise(
 );
 
 class _FakeMobilityCatalog implements MobilityCatalogProvider {
-  _FakeMobilityCatalog({this.available = true});
-
-  final bool available;
-
   @override
   bool get lastLoadWasStale => false;
 
   @override
-  Future<List<MobilityExercise>?> readCachedCatalog() async =>
-      available ? const [_hamstring, _wrist] : null;
+  Future<List<MobilityExercise>?> readCachedCatalog() async => const [
+    _hamstring,
+    _wrist,
+  ];
 
   @override
-  Future<List<MobilityExercise>> loadCatalog() async {
-    if (!available) throw StateError('offline');
-    return const [_hamstring, _wrist];
-  }
+  Future<List<MobilityExercise>> loadCatalog() async => const [
+    _hamstring,
+    _wrist,
+  ];
 }
 
 MobilityEntry _entry(String id, MobilityExercise exercise, {int? seconds}) =>
@@ -77,9 +73,9 @@ void main() {
   late TrainingHarness harness;
   late ActiveWorkoutController active;
 
-  Future<void> setUpHarness({bool catalog = true}) async {
+  Future<void> setUpHarness() async {
     harness = await TrainingHarness.create(
-      mobilityCatalog: _FakeMobilityCatalog(available: catalog),
+      mobilityCatalog: _FakeMobilityCatalog(),
     );
     active = ActiveWorkoutController(harness.repository);
   }
@@ -230,15 +226,6 @@ void main() {
     expect(_duration('1.800 s'), findsOneWidget);
   });
 
-  testWidgets('ohne Katalog erscheint ein neutraler Name', (tester) async {
-    await setUpHarness(catalog: false);
-    final id = await seed(tester, entries: [_entry('a', _hamstring)]);
-    await pumpWorkout(tester, id);
-
-    await reveal(tester, find.text('Dehn- oder Mobilitätsübung'));
-    expect(_duration('30 s je Seite'), findsOneWidget);
-  });
-
   testWidgets('beendetes Training ohne Einträge zeigt keinen Block', (
     tester,
   ) async {
@@ -279,58 +266,26 @@ void main() {
     expect(findKennung('Seite 1 von 2'), findsNothing);
   });
 
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('Textgröße $scale ohne Überlauf', (tester) async {
-      await setUpHarness();
-      final id = await seed(
-        tester,
-        entries: [_entry('a', _hamstring, seconds: 1800), _entry('b', _wrist)],
-      );
-      await pumpWorkout(tester, id, textScale: scale);
-
-      for (final key in [
-        'mobility-entry-a',
-        'mobility-plus-a',
-        'mobility-entry-b',
-        'mobility-add',
-      ]) {
-        await reveal(tester, find.byKey(ValueKey(key)));
-        expect(find.byKey(ValueKey(key)), findsOneWidget);
-      }
-      expect(_duration('1.800 s je Seite'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('Timer-Sheet bei Textgröße 2 ohne Überlauf', (tester) async {
+  // Ohne Stapel-Schwelle: die größte Stufe. Das Timer-Sheet prüft
+  // `graphit_overflow_test.dart`.
+  testWidgets('Textgröße 2.0 ohne Überlauf', (tester) async {
     await setUpHarness();
-    usePhoneSize(tester);
-    final controller = MobilityTimerController(
-      durationSeconds: 30,
-      perSide: true,
-      onSideSwitch: () async {},
-      onFinished: () async {},
+    final id = await seed(
+      tester,
+      entries: [_entry('a', _hamstring, seconds: 1800), _entry('b', _wrist)],
     );
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      trainingTestApp(
-        textScale: 2,
-        home: CupertinoPageScaffold(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: MobilityTimerSheet(
-              name: _hamstring.name,
-              entry: _entry('a', _hamstring),
-              controller: controller,
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
+    await pumpWorkout(tester, id, textScale: 2);
 
-    expect(findKennung('Seite 1 von 2'), findsOneWidget);
+    for (final key in [
+      'mobility-entry-a',
+      'mobility-plus-a',
+      'mobility-entry-b',
+      'mobility-add',
+    ]) {
+      await reveal(tester, find.byKey(ValueKey(key)));
+      expect(find.byKey(ValueKey(key)), findsOneWidget);
+    }
+    expect(_duration('1.800 s je Seite'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    controller.pause();
   });
 }

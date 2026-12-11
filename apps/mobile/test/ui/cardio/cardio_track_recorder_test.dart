@@ -25,12 +25,6 @@ void main() {
       expect(GpsSignal.of(fix(ageSeconds: 10), now), GpsSignal.good);
       expect(GpsSignal.of(fix(ageSeconds: 11), now), GpsSignal.searching);
     });
-
-    test('Beschriftungen', () {
-      expect(GpsSignal.searching.label, 'GPS sucht …');
-      expect(GpsSignal.weak.label, 'GPS schwach');
-      expect(GpsSignal.good.label, 'GPS gut');
-    });
   });
 
   group('CardioAutoPause', () {

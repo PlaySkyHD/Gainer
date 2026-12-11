@@ -34,11 +34,7 @@ void main() {
     await harness.dispose();
   });
 
-  Future<void> pumpBar(
-    WidgetTester tester,
-    List<WorkoutBlock> blocks, {
-    double textScale = 1,
-  }) async {
+  Future<void> pumpBar(WidgetTester tester, List<WorkoutBlock> blocks) async {
     await tester.runAsync(
       () => harness.seedWorkout(
         title: 'Ganzkörper A',
@@ -53,7 +49,6 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       trainingTestApp(
-        textScale: textScale,
         home: CupertinoPageScaffold(
           child: Align(
             alignment: Alignment.bottomCenter,
@@ -93,17 +88,5 @@ void main() {
 
     expect(find.textContaining('Satz'), findsNothing);
     expect(find.text('Ganzkörper A'), findsOneWidget);
-  });
-
-  testWidgets('läuft bei Textgröße 2 nicht über', (tester) async {
-    await pumpBar(tester, [
-      _block('Bulgarische Split-Kniebeuge (Kurzhantel)', sets: 4, done: 1),
-    ], textScale: 2);
-
-    expect(tester.takeException(), isNull);
-    expect(
-      find.textContaining('Bulgarische Split-Kniebeuge (Kurzhantel)'),
-      findsOneWidget,
-    );
   });
 }

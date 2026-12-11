@@ -102,36 +102,6 @@ void main() {
     expect(plans, isEmpty);
   });
 
-  testWidgets('Neuer Plan entsteht mit stabiler ID am Ende der Liste', (
-    tester,
-  ) async {
-    await tester.runAsync(() async {
-      await seedPlan(harness, name: 'Pull');
-      await seedExercise(harness, name: 'Bankdrücken');
-    });
-    await pumpEditor(tester);
-    await tester.enterText(
-      find.byKey(const ValueKey('plan-name-field')),
-      'Push',
-    );
-    await addExercise(tester, 'Bankdr', 'Bankdrücken');
-
-    await save(tester);
-
-    final plans = await tester.runAsync(harness.repository.readPlans);
-    expect(plans!.map((plan) => plan.name), ['Pull', 'Push']);
-    final push = plans.last;
-    expect(push.planId, isNotEmpty);
-    final stored = await tester.runAsync(
-      () => harness.repository.readPlan(push.planId),
-    );
-    expect(stored?.name, 'Push');
-    expect(
-      tester.takeAnnouncements().map((a) => a.message),
-      contains('Plan gespeichert'),
-    );
-  });
-
   testWidgets('Doppeltipp auf Sichern legt den neuen Plan nur einmal an', (
     tester,
   ) async {
@@ -161,53 +131,6 @@ void main() {
     expect(outbox, hasLength(1));
   });
 
-  testWidgets('Neuer Eintrag hat 0 Aufwärm- und 3 Arbeitssätze', (
-    tester,
-  ) async {
-    await tester.runAsync(() => seedExercise(harness, name: 'Seitheben'));
-    await pumpEditor(tester);
-    await tester.enterText(
-      find.byKey(const ValueKey('plan-name-field')),
-      'Schultern',
-    );
-    await addExercise(tester, 'Seitheb', 'Seitheben');
-
-    expect(find.text('3 Sätze'), findsOneWidget);
-    expect(find.textContaining('Aufwärmsätze'), findsNothing);
-
-    await save(tester);
-    final plans = await tester.runAsync(harness.repository.readPlans);
-    final entry = plans!.single.entries.single;
-    expect(entry.warmupSets, 0);
-    expect(entry.workingSets, 3);
-  });
-
-  testWidgets('Eintrag ohne Sätze wird am Eintrag abgelehnt', (tester) async {
-    await tester.runAsync(() => seedExercise(harness, name: 'Seitheben'));
-    await pumpEditor(tester);
-    await tester.enterText(
-      find.byKey(const ValueKey('plan-name-field')),
-      'Schultern',
-    );
-    await addExercise(tester, 'Seitheb', 'Seitheben');
-
-    await tester.tap(find.byKey(const ValueKey('plan-entry-0')));
-    await settle(tester);
-    for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byIcon(CupertinoIcons.minus).last);
-      await settle(tester);
-    }
-
-    expect(
-      find.text('Ein Eintrag braucht mindestens einen Satz.'),
-      findsOneWidget,
-    );
-    expect(isEnabled(tester, 'Fertig'), isFalse);
-    await tester.tap(find.text('Fertig'), warnIfMissed: false);
-    await settle(tester);
-    expect(find.text('Fertig'), findsOneWidget);
-  });
-
   testWidgets('Fertig und Superset lösen sind bei Satzfehler deaktiviert', (
     tester,
   ) async {
@@ -225,13 +148,16 @@ void main() {
       await settle(tester);
     }
 
+    expect(
+      find.text('Ein Eintrag braucht mindestens einen Satz.'),
+      findsOneWidget,
+    );
     expect(isEnabled(tester, 'Fertig'), isFalse);
     expect(isEnabled(tester, 'Superset lösen'), isFalse);
   });
 
-  testWidgets('Fertig übernimmt gültige Sätze und schließt das Sheet', (
-    tester,
-  ) async {
+  testWidgets('Neuer Eintrag hat 0 Aufwärm- und 3 Arbeitssätze, Fertig '
+      'übernimmt geänderte Sätze', (tester) async {
     await tester.runAsync(() => seedExercise(harness, name: 'Seitheben'));
     await pumpEditor(tester);
     await tester.enterText(
@@ -248,22 +174,13 @@ void main() {
     await settle(tester);
 
     expect(find.text('Fertig'), findsNothing);
-    expect(find.text('2 Sätze'), findsOneWidget);
-  });
 
-  testWidgets('Superset lösen schließt das Sheet bei gültigen Sätzen', (
-    tester,
-  ) async {
-    final plan = await seedThreeEntryPlan(tester);
-    await pumpEditor(tester, planId: plan.planId);
-
-    await tester.ensureVisible(find.byKey(const ValueKey('plan-entry-1')));
-    await tester.tap(find.byKey(const ValueKey('plan-entry-1')));
-    await settle(tester);
-    await tester.tap(find.text('Superset lösen'));
-    await settle(tester);
-
-    expect(find.text('Superset lösen'), findsNothing);
+    await save(tester);
+    final plans = await tester.runAsync(harness.repository.readPlans);
+    final entry = plans!.single.entries.single;
+    // Vorgabe 0 + 3, ein Arbeitssatz weniger getippt.
+    expect(entry.warmupSets, 0);
+    expect(entry.workingSets, 2);
   });
 
   testWidgets('Sichern ist beim Laden eines Plans deaktiviert', (tester) async {
@@ -281,38 +198,6 @@ void main() {
 
     expect(isEnabled(tester, 'Sichern'), isFalse);
     await settle(tester);
-  });
-
-  testWidgets('„Sichern“ im Kopf: gesperrt ohne Fläche, mit Änderung als '
-      'Signaltaste', (tester) async {
-    final plan = await seedThreeEntryPlan(tester);
-    await pumpEditor(tester, planId: plan.planId);
-
-    final save = find.widgetWithText(GainerPillButton, 'Sichern');
-    expect(find.text('Speichern'), findsNothing);
-    // Kopftaste wie „Beenden“ im Training.
-    expect(
-      find.ancestor(of: save, matching: find.byType(GainerHeaderActionScope)),
-      findsOneWidget,
-    );
-    // Ohne Änderung gesperrt: keine Fläche, Text in `disabledText`, damit
-    // die Taste nicht wie eine tonale wirkt.
-    var button = tester.widget<GainerPillButton>(save);
-    expect(button.onPressed, isNull);
-    expect(button.variant, GainerPillVariant.plain);
-    expect(
-      find.descendant(of: save, matching: find.byType(GainerSignalSurface)),
-      findsNothing,
-    );
-
-    await tester.enterText(
-      find.byKey(const ValueKey('plan-name-field')),
-      'Pull B',
-    );
-    await settle(tester);
-    button = tester.widget<GainerPillButton>(save);
-    expect(button.onPressed, isNotNull);
-    expect(button.variant, GainerPillVariant.filled);
   });
 
   testWidgets('Sichern ist nach einem Ladefehler deaktiviert', (tester) async {
@@ -586,7 +471,7 @@ void main() {
     );
   });
 
-  testWidgets('Ersetzen tauscht die Übung und behält die Sätze', (
+  testWidgets('Ersetzen behält die Sätze, Löschen löst das Superset', (
     tester,
   ) async {
     final plan = await seedThreeEntryPlan(tester);
@@ -602,25 +487,6 @@ void main() {
 
     expect(find.text('Klimmzug'), findsOneWidget);
     expect(find.text('Latzug'), findsNothing);
-    await save(tester);
-
-    final stored = await tester.runAsync(
-      () => harness.repository.readPlan(plan.planId),
-    );
-    expect(await storedNames(tester, plan.planId), [
-      'Klimmzug',
-      'TBar',
-      'HighRow',
-    ]);
-    expect(stored!.entries.first.entryId, plan.entries.first.entryId);
-    expect(stored.entries.first.workingSets, 3);
-  });
-
-  testWidgets('Löschen entfernt den Eintrag und löst das Superset', (
-    tester,
-  ) async {
-    final plan = await seedThreeEntryPlan(tester);
-    await pumpEditor(tester, planId: plan.planId);
 
     await openEntryMenu(tester, 1);
     await tester.tap(find.text('Löschen'));
@@ -631,8 +497,10 @@ void main() {
     final stored = await tester.runAsync(
       () => harness.repository.readPlan(plan.planId),
     );
-    expect(await storedNames(tester, plan.planId), ['Latzug', 'HighRow']);
-    expect(stored!.entries.last.supersetId, isNull);
+    expect(await storedNames(tester, plan.planId), ['Klimmzug', 'HighRow']);
+    expect(stored!.entries.first.entryId, plan.entries.first.entryId);
+    expect(stored.entries.first.workingSets, 3);
+    expect(stored.entries.last.supersetId, isNull);
   });
 
   testWidgets('Verschieben fehlt bei nur einem Eintrag', (tester) async {

@@ -48,31 +48,28 @@ void main() {
     ];
   }
 
-  for (final brightness in Brightness.values) {
-    testWidgets('jede Markierung hat eine eigene Form (${brightness.name})', (
-      tester,
-    ) async {
-      final shapes = {
-        for (final marker in CalendarMarker.values)
-          marker: await inkOf(tester, marker, brightness),
-      };
-      const markers = CalendarMarker.values;
-      for (var i = 0; i < markers.length; i++) {
-        for (var j = i + 1; j < markers.length; j++) {
-          final a = shapes[markers[i]]!;
-          final b = shapes[markers[j]]!;
-          var different = 0;
-          for (var k = 0; k < a.length; k++) {
-            if (a[k] != b[k]) different++;
-          }
-          // Mindestens ein Zehntel der Fläche unterscheidet sich.
-          expect(
-            different,
-            greaterThanOrEqualTo(a.length ~/ 10),
-            reason: '${markers[i].name} und ${markers[j].name}',
-          );
+  // Die Form hängt nicht vom Erscheinungsbild ab; Hell genügt.
+  testWidgets('jede Markierung hat eine eigene Form', (tester) async {
+    final shapes = {
+      for (final marker in CalendarMarker.values)
+        marker: await inkOf(tester, marker, Brightness.light),
+    };
+    const markers = CalendarMarker.values;
+    for (var i = 0; i < markers.length; i++) {
+      for (var j = i + 1; j < markers.length; j++) {
+        final a = shapes[markers[i]]!;
+        final b = shapes[markers[j]]!;
+        var different = 0;
+        for (var k = 0; k < a.length; k++) {
+          if (a[k] != b[k]) different++;
         }
+        // Mindestens ein Zehntel der Fläche unterscheidet sich.
+        expect(
+          different,
+          greaterThanOrEqualTo(a.length ~/ 10),
+          reason: '${markers[i].name} und ${markers[j].name}',
+        );
       }
-    });
-  }
+    }
+  });
 }

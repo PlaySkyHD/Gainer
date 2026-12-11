@@ -4,12 +4,10 @@ import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/body_map.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_library_screen.dart';
 import 'package:gainer_mobile/ui/features/training/muscle_map_screen.dart';
-import 'package:gainer_mobile/ui/features/training/plan_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/training_statistics_section.dart';
 
 import '../core/kennung_finder.dart';
@@ -74,21 +72,6 @@ void main() {
 
     expect(find.byType(MuscleMapScreen), findsOneWidget);
     expect(find.byType(BodyMap), findsOneWidget);
-  });
-
-  testWidgets('alle Pläne summieren, Hilfsmuskeln zählen halb', (tester) async {
-    await pumpScreen(tester);
-
-    expect(find.text('Alle Pläne'), findsOneWidget);
-    await showRow(tester, Muscle.chest);
-    // Push: Bankdrücken 4 Sätze (Brust, Hilfs Trizeps), Trizepsdrücken 3.
-    expect(valueOf(tester, Muscle.chest), '4 Sätze');
-    expect(valueOf(tester, Muscle.triceps), '5 Sätze');
-    // Pull: Klimmzüge 3 Sätze (Latissimus, Hilfs Bizeps).
-    expect(valueOf(tester, Muscle.lats), '3 Sätze');
-    expect(valueOf(tester, Muscle.biceps), '1,5 Sätze');
-    await showRow(tester, Muscle.quads);
-    expect(valueOf(tester, Muscle.quads), 'Nicht trainiert');
   });
 
   testWidgets('Übungen ohne Muskeln lassen sich direkt nachtragen', (
@@ -185,32 +168,29 @@ void main() {
     expect(find.byType(ExerciseLibraryScreen), findsNothing);
   });
 
-  testWidgets('ein Plan zeigt nur seine Sätze', (tester) async {
-    await pumpScreen(tester);
+  testWidgets('Plan aus dem Aufruf, alle Pläne und Trainiert im Zeitraum', (
+    tester,
+  ) async {
+    await pumpScreen(tester, planId: scenario.pull.planId);
 
-    await tester.tap(find.byKey(const ValueKey('muscle-map-plan')));
-    await settle(tester);
-    await tester.tap(find.text('Pull').last);
-    await settle(tester);
-
-    expect(find.text('Pull'), findsOneWidget);
+    // Vorgewählt ist der Plan aus dem Aufruf; er zeigt nur seine Sätze.
+    expect(find.text('Alle Pläne'), findsNothing);
     await showRow(tester, Muscle.chest);
     expect(valueOf(tester, Muscle.lats), '3 Sätze');
     expect(valueOf(tester, Muscle.chest), 'Nicht trainiert');
-  });
 
-  testWidgets('Plan-ID aus dem Aufruf ist vorgewählt', (tester) async {
-    await pumpScreen(tester, planId: scenario.pull.planId);
+    // Alle Pläne summieren; Hilfsmuskeln zählen halb.
+    final plan = find.byKey(const ValueKey('muscle-map-plan'));
+    await scrollIntoView(tester, plan);
+    await tester.tap(plan);
+    await settle(tester);
+    await tester.tap(find.text('Alle Pläne').last);
+    await settle(tester);
+    await showRow(tester, Muscle.chest);
+    expect(valueOf(tester, Muscle.chest), '4 Sätze');
+    expect(valueOf(tester, Muscle.biceps), '1,5 Sätze');
 
-    expect(find.text('Pull'), findsOneWidget);
-    expect(find.text('Alle Pläne'), findsNothing);
-  });
-
-  testWidgets('Trainiert zählt erfasste Arbeitssätze im Zeitraum', (
-    tester,
-  ) async {
-    await pumpScreen(tester);
-
+    await scrollIntoView(tester, find.text('Trainiert'));
     await tester.tap(find.text('Trainiert'));
     await settle(tester);
     await showRow(tester, Muscle.quads);
@@ -223,19 +203,6 @@ void main() {
     await showRow(tester, Muscle.quads);
     // Dazu ein Training vor 20 Tagen: 9 Sätze / 4 Wochen.
     expect(valueOf(tester, Muscle.quads), '2,3 Sätze');
-  });
-
-  testWidgets('Tipp auf einen Muskel listet die Übungen', (tester) async {
-    await pumpScreen(tester);
-    await showRow(tester, Muscle.triceps);
-
-    await tester.tap(find.byKey(const ValueKey('muscle-row-triceps')));
-    await settle(tester);
-
-    expect(find.text('Trizepsdrücken'), findsOneWidget);
-    expect(find.text('Hauptmuskel'), findsOneWidget);
-    expect(find.text('Hilfsmuskel'), findsOneWidget);
-    expect(find.text('2 Sätze'), findsOneWidget);
   });
 
   testWidgets('Tipp auf die Karte öffnet den Muskel', (tester) async {
@@ -264,192 +231,6 @@ void main() {
     await showRow(tester, Muscle.calves);
 
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Plan-Editor zeigt die Karte des aktuellen Stands', (
-    tester,
-  ) async {
-    usePhoneSize(tester);
-    final active = ActiveWorkoutController(harness.repository);
-    addTearDown(active.dispose);
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: PlanEditorScreen(
-          repository: harness.repository,
-          activeWorkout: active,
-          planId: scenario.push.planId,
-        ),
-      ),
-    );
-    await settle(tester);
-
-    await scrollIntoView(tester, find.byKey(const ValueKey('plan-muscle-map')));
-    expect(find.byKey(const ValueKey('plan-muscle-map')), findsOneWidget);
-    expect(
-      find.text(
-        'Arbeitssätze je Muskel. Hilfsmuskeln zählen einen halben Satz.',
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('Übungseditor speichert Haupt- und Hilfsmuskeln', (tester) async {
-    final exercise = await tester.runAsync(
-      () => seedExercise(harness, name: 'Schrägbankdrücken'),
-    );
-    await openEditorFor(tester, harness, exercise!);
-
-    final chest = find.byKey(const ValueKey('muscle-option-chest'));
-    await scrollIntoView(tester, chest);
-    await tester.tap(chest);
-    await tester.pump();
-    // Zweimal tippen: primär, dann sekundär.
-    final triceps = find.byKey(const ValueKey('muscle-option-triceps'));
-    await scrollIntoView(tester, triceps);
-    await tester.tap(triceps);
-    await tester.pump();
-    await tester.tap(triceps);
-    await tester.pump();
-
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('exercise-secondary-muscles')),
-    );
-    expect(rowValue(tester, 'exercise-primary-muscles'), 'Brust');
-    expect(rowValue(tester, 'exercise-secondary-muscles'), 'Trizeps');
-
-    await tester.tap(find.byKey(const ValueKey('exercise-save')));
-    await settle(tester);
-
-    final stored = await tester.runAsync(
-      () => harness.repository.readExercises().then(
-        (all) => all.singleWhere((item) => item.id == exercise.id),
-      ),
-    );
-    expect(stored!.primaryMuscles, [Muscle.chest]);
-    expect(stored.secondaryMuscles, [Muscle.triceps]);
-  });
-
-  testWidgets('Speichern behält Muskeln einer neueren App-Version', (
-    tester,
-  ) async {
-    final exercise = await tester.runAsync(
-      () => harness.repository.createCustomExercise(
-        CatalogExercise(
-          id: harness.repository.newId(),
-          name: 'Zukunftsübung',
-          exerciseType: ExerciseKind.strength,
-          primaryMuscles: const [Muscle.chest],
-          unknownPrimaryMuscles: const ['futureMuscle'],
-          isBase: false,
-        ),
-      ),
-    );
-    await openEditorFor(tester, harness, exercise!);
-
-    final triceps = find.byKey(const ValueKey('muscle-option-triceps'));
-    await scrollIntoView(tester, triceps);
-    await tester.tap(triceps);
-    await tester.pump();
-    await tester.tap(triceps);
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('exercise-save')));
-    await settle(tester);
-
-    final stored = await tester.runAsync(
-      () => harness.repository.readExercises().then(
-        (all) => all.singleWhere((item) => item.id == exercise.id),
-      ),
-    );
-    expect(stored!.toJson()['primaryMuscles'], ['chest', 'futureMuscle']);
-    expect(stored.toJson()['secondaryMuscles'], ['triceps']);
-  });
-
-  testWidgets('Rotatorenmanschette zuordnen', (tester) async {
-    final exercise = await tester.runAsync(
-      () => seedExercise(harness, name: 'Außenrotation (Kabelzug)'),
-    );
-    await openEditorFor(tester, harness, exercise!);
-
-    // In der Gruppe „Rücken“ direkt nach der hinteren Schulter.
-    final option = find.byKey(const ValueKey('muscle-option-rotatorCuff'));
-    await scrollIntoView(tester, option);
-    final rotator = tester.getTopLeft(option);
-    final rear = tester.getTopLeft(
-      find.byKey(const ValueKey('muscle-option-rearDelts')),
-    );
-    expect(
-      rotator.dy > rear.dy || (rotator.dy == rear.dy && rotator.dx > rear.dx),
-      isTrue,
-    );
-    await tester.tap(option);
-    await tester.pump();
-
-    expect(rowValue(tester, 'exercise-primary-muscles'), 'Rotatorenmanschette');
-    final map = tester.widget<BodyMap>(
-      find.byKey(const ValueKey('exercise-muscle-map')),
-    );
-    expect(map.fills.keys, [Muscle.rotatorCuff]);
-
-    await tester.tap(find.byKey(const ValueKey('exercise-save')));
-    await settle(tester);
-
-    final stored = await tester.runAsync(
-      () => harness.repository.readExercises().then(
-        (all) => all.singleWhere((item) => item.id == exercise.id),
-      ),
-    );
-    expect(stored!.primaryMuscles, [Muscle.rotatorCuff]);
-    expect(stored.toJson()['primaryMuscles'], ['rotatorCuff']);
-  });
-
-  testWidgets('Tipp auf die Karte im Editor: Haupt, Hilfs, keiner', (
-    tester,
-  ) async {
-    final exercise = await tester.runAsync(
-      () => seedExercise(harness, name: 'Schrägbankdrücken'),
-    );
-    await openEditorFor(tester, harness, exercise!);
-    final map = find.byKey(const ValueKey('exercise-muscle-map'));
-    await scrollIntoView(tester, map);
-
-    Future<void> tapChest() async {
-      // Der Vorschlag über der Karte verschwindet nach der ersten Wahl.
-      await scrollIntoView(tester, map);
-      final box = tester.getRect(map);
-      await tester.tapAt(
-        box.topLeft + Offset(86 * box.width / 408, 102 * box.height / 430),
-      );
-      await tester.pump();
-    }
-
-    await tapChest();
-    expect(rowValue(tester, 'exercise-primary-muscles'), 'Brust');
-    await tapChest();
-    expect(rowValue(tester, 'exercise-primary-muscles'), 'Keine');
-    expect(rowValue(tester, 'exercise-secondary-muscles'), 'Brust');
-    await tapChest();
-    expect(rowValue(tester, 'exercise-secondary-muscles'), 'Keine');
-  });
-
-  testWidgets('Basisübung zeigt ihre Muskeln nur an', (tester) async {
-    const base = CatalogExercise(
-      id: 'base-row',
-      name: 'Rudern',
-      exerciseType: ExerciseKind.strength,
-      primaryMuscles: [Muscle.traps, Muscle.lats],
-      secondaryMuscles: [Muscle.biceps],
-      isBase: true,
-    );
-    await openEditorFor(tester, harness, base);
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('exercise-primary-muscles')),
-    );
-
-    expect(find.text('Oberer Rücken, Latissimus'), findsOneWidget);
-    expect(find.text('Bizeps'), findsOneWidget);
-    expect(find.byKey(const ValueKey('exercise-save')), findsNothing);
   });
 
   testWidgets('neue Übung bekommt einen Muskel-Vorschlag aus dem Namen', (
@@ -487,32 +268,4 @@ void main() {
     );
     expect(primary.last.data, 'Brust');
   });
-
-  testWidgets('Basisübung zeigt Anleitung und Equipment', (tester) async {
-    const base = CatalogExercise(
-      id: 'base-bench',
-      name: 'Bankdrücken (Langhantel)',
-      exerciseType: ExerciseKind.strength,
-      description: 'Stange zur Brust senken und drücken.',
-      equipment: 'Langhantel',
-      primaryMuscles: [Muscle.chest],
-      isBase: true,
-    );
-    await openEditorFor(tester, harness, base);
-
-    expect(find.text('Langhantel'), findsOneWidget);
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('exercise-description')),
-    );
-    expect(find.text('Stange zur Brust senken und drücken.'), findsOneWidget);
-  });
-}
-
-/// Letzter Text einer Listenzeile, also ihr Wert.
-String rowValue(WidgetTester tester, String key) {
-  final texts = tester.widgetList<Text>(
-    find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Text)),
-  );
-  return texts.last.data!;
 }

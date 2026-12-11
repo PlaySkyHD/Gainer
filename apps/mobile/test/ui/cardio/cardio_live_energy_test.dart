@@ -94,22 +94,19 @@ void main() {
     );
   });
 
-  testWidgets('in der Pause bleibt der Wert stehen', (tester) async {
-    await rideTwelveMinutes(tester);
-    await tester.runAsync(harness.controller.pause);
-    await tester.runAsync(() async {
-      // Der Gurt misst in der Pause weiter; das zählt nicht.
-      beat(720, 900, 170);
-      harness.now = t0.add(const Duration(minutes: 15));
-      harness.platform.latestBpm = 170;
-      harness.platform.latestAt = harness.now;
-      await harness.controller.poll();
-    });
+  test('in der Pause bleibt der Wert stehen', () async {
+    await harness.controller.start();
+    beat(0, 720, 140);
+    harness.now = t0.add(const Duration(minutes: 12));
+    await harness.controller.poll();
+    await harness.controller.pause();
+    // Der Gurt misst in der Pause weiter; das zählt nicht.
+    beat(720, 900, 170);
+    harness.now = t0.add(const Duration(minutes: 15));
+    harness.platform.latestBpm = 170;
+    harness.platform.latestAt = harness.now;
+    await harness.controller.poll();
     expect(harness.controller.liveEnergy?.energyKcal, 147);
-
-    await openLive(tester);
-    await scrollIntoView(tester, tile);
-    expect(find.text('≈ 147 kcal'), findsOneWidget);
   });
 
   testWidgets('ohne Pulsquelle gibt es keine Energie-Kachel', (tester) async {
@@ -144,7 +141,8 @@ void main() {
     expect(harness.controller.liveEnergy, isNull);
   });
 
-  for (final scale in [1.0, 1.3, 2.0]) {
+  // Die laufenden Werte stapeln über 1,3 (bei 390 pt).
+  for (final scale in [1.3, 2.0]) {
     testWidgets('Kachel bei Textgröße $scale ohne Überlauf', (tester) async {
       await rideTwelveMinutes(tester);
       await openLive(tester, textScale: scale);

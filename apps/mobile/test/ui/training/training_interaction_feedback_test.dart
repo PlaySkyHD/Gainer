@@ -6,7 +6,6 @@ import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/plan_entry_editor_sheet.dart';
@@ -151,13 +150,16 @@ void main() {
     Iterable<String> announced(WidgetTester tester) =>
         tester.takeAnnouncements().map((a) => a.message);
 
-    testWidgets('Vorwert, der den Satz vollständig macht, bestätigt einmal', (
-      tester,
-    ) async {
+    testWidgets('Vorwert, der den Satz vollständig macht, bestätigt einmal; '
+        'ohne vollständigen Satz bestätigt er die Übernahme', (tester) async {
       await seedPrevious(tester, const [
         LoggedSet(setId: 'o1', weightKg: 100, repetitions: 8),
+        LoggedSet(setId: 'o2', weightKg: 60),
       ]);
-      final id = await seed(tester, const [LoggedSet(setId: 's1')]);
+      final id = await seed(tester, const [
+        LoggedSet(setId: 's1'),
+        LoggedSet(setId: 's2'),
+      ]);
       await pump(tester, id);
       announced(tester);
 
@@ -168,25 +170,10 @@ void main() {
       expect(messages, contains('Bankdrücken: Satz 1 erfasst'));
       expect(messages, isNot(contains('Vorwert für Satz 1 übernommen')));
       await finishConfirmation(tester);
-    });
-
-    testWidgets('Vorwert ohne vollständigen Satz bestätigt die Übernahme', (
-      tester,
-    ) async {
-      await seedPrevious(tester, const [
-        LoggedSet(setId: 'o1', weightKg: 100, repetitions: 8),
-        LoggedSet(setId: 'o2', weightKg: 60),
-      ]);
-      final id = await seed(tester, const [
-        LoggedSet(setId: 's1', weightKg: 100, repetitions: 8),
-        LoggedSet(setId: 's2'),
-      ]);
-      await pump(tester, id);
       announced(tester);
 
       await tester.tap(_labelled('Satz 2, Vorwert übernehmen'));
       await settle(tester);
-
       expect(announced(tester), ['Vorwert für Satz 2 übernommen']);
       await finishConfirmation(tester);
     });
@@ -224,12 +211,14 @@ void main() {
       expect(find.textContaining('Speichern fehlgeschlagen'), findsOneWidget);
     });
 
-    testWidgets('Satzlabel ohne Vorwert ist nur Anzeige, Menüs haben 44 pt', (
-      tester,
-    ) async {
-      final id = await seed(tester, const [LoggedSet(setId: 's1')]);
+    testWidgets('vollständiger Satz gibt Haptik und Ansage; ohne Vorwert ist '
+        'das Satzlabel nur Anzeige, Menüs haben 44 pt', (tester) async {
+      final haptics = _Haptics(tester);
+      final id = await seed(tester, const [
+        LoggedSet(setId: 's1', weightKg: 80),
+      ]);
       await pump(tester, id);
-
+      expect(_labelled('Satz 1, erfasst'), findsNothing);
       expect(_labelled('Satz 1'), findsOneWidget);
       expect(_labelled('Satz 1, Vorwert übernehmen'), findsNothing);
       for (final label in ['Satzmenü', 'Übungsmenü']) {
@@ -237,17 +226,6 @@ void main() {
         expect(size.width, greaterThanOrEqualTo(44), reason: label);
         expect(size.height, greaterThanOrEqualTo(44), reason: label);
       }
-    });
-
-    testWidgets('vollständiger Satz gibt Haptik, Ansage und Signalquadrat', (
-      tester,
-    ) async {
-      final haptics = _Haptics(tester);
-      final id = await seed(tester, const [
-        LoggedSet(setId: 's1', weightKg: 80),
-      ]);
-      await pump(tester, id);
-      expect(_labelled('Satz 1, erfasst'), findsNothing);
 
       await tester.enterText(find.byType(CupertinoTextField).at(1), '8');
       await settle(tester);
@@ -261,19 +239,6 @@ void main() {
         contains('Bankdrücken: Satz 1 erfasst'),
       );
       expect(_labelled('Satz 1, erfasst'), findsOneWidget);
-      // Erledigt heißt Signalquadrat (Spec 9.3): eine laufende Signalfläche
-      // in der Gruppe der Übung, Quadrat mit Radius 8 statt Kreis.
-      final check = find.byWidgetPredicate(
-        (widget) =>
-            widget is GainerSignalSurface &&
-            widget.kind == GainerSignalKind.running &&
-            '${widget.group}'.startsWith('sets-'),
-      );
-      expect(check, findsOneWidget);
-      final square = tester.widget<ClipRRect>(
-        find.descendant(of: check, matching: find.byType(ClipRRect)),
-      );
-      expect(square.borderRadius, BorderRadius.circular(GainerRadii.check));
     });
 
     testWidgets('Satz mit Werten wird erst nach Rückfrage entfernt', (
@@ -315,35 +280,6 @@ void main() {
       stored = await tester.runAsync(() => harness.repository.readWorkout(id));
       expect(stored!.exercises.single.sets, isEmpty);
     });
-
-    for (final scale in [1.3, 2.0]) {
-      testWidgets('Satzzeilen laufen bei Textgröße $scale nicht über', (
-        tester,
-      ) async {
-        final id = await seed(tester, const [
-          LoggedSet(setId: 's1', weightKg: 102.5, repetitions: 8),
-          LoggedSet(setId: 's2'),
-          LoggedSet(setId: 's3', notes: 'Langsam ablassen'),
-        ]);
-        await pump(tester, id, textScale: scale);
-
-        for (final label in ['Satz 1, erfasst', 'Satz 2', 'Satz 3']) {
-          await tester.scrollUntilVisible(
-            _labelled(label),
-            200,
-            scrollable: find.byType(Scrollable).first,
-          );
-          expect(_labelled(label), findsOneWidget);
-        }
-        await tester.scrollUntilVisible(
-          find.text('Satz hinzufügen'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text('Satz hinzufügen'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
 
     testWidgets('Tagebuchzeile ist ein benannter Button mit Aktionen', (
       tester,

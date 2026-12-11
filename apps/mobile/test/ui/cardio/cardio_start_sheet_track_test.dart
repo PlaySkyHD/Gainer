@@ -82,25 +82,9 @@ void main() {
       await lastType(tester, CardioActivityType.rowing);
       await openSheet(tester);
       expect(trackRow, findsNothing);
-      expect(
-        find.text(
-          'Für das Laufband ausschalten. Gainer merkt sich die Wahl je '
-          'Sportart.',
-        ),
-        findsNothing,
-      );
 
       await pickType(tester, 'Laufen');
       expect(trackRow, findsOneWidget);
-      expect(find.text('Strecke aufzeichnen'), findsOneWidget);
-      expect(find.text('GPS · nur während der Einheit'), findsOneWidget);
-      expect(
-        find.text(
-          'Für das Laufband ausschalten. Gainer merkt sich die Wahl je '
-          'Sportart.',
-        ),
-        findsOneWidget,
-      );
       expect(switchOf(tester).value, isTrue);
       expect(blocked, findsNothing);
       expect(startLabel(tester), 'Starten');
@@ -111,17 +95,6 @@ void main() {
       await lastType(tester, CardioActivityType.running);
       await openSheet(tester);
       expect(trackRow, findsNothing);
-    });
-
-    testWidgets('„Gerät“ bietet Wandern und Rad draußen an', (tester) async {
-      await openSheet(tester);
-      await tester.tap(find.byKey(const ValueKey('cardio-start-activity')));
-      await pumpUi(tester);
-      expect(find.text('Wandern'), findsOneWidget);
-      expect(find.text('Rad draußen'), findsOneWidget);
-      await tester.tap(find.text('Rad draußen'));
-      await pumpUi(tester);
-      expect(trackRow, findsOneWidget);
     });
 
     testWidgets('Laufband: aus gestartet, je Sportart gemerkt', (tester) async {
@@ -284,20 +257,16 @@ void main() {
       expect(startLabel(tester), 'Starten');
     });
 
-    for (final scale in [1.3, 2.0]) {
-      testWidgets('Hinweis bei Textgröße $scale läuft nicht über', (
-        tester,
-      ) async {
-        harness.controller.openSettings = () async {};
-        gps.authorization = LocationAuthorization.reducedAccuracy;
-        await lastType(tester, CardioActivityType.outdoorCycling);
-        await openSheet(tester, textScale: scale);
-        await tester.ensureVisible(blocked);
-        await tester.pump();
-        expect(blocked, findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
+    testWidgets('Hinweis bei Textgröße 2.0 läuft nicht über', (tester) async {
+      harness.controller.openSettings = () async {};
+      gps.authorization = LocationAuthorization.reducedAccuracy;
+      await lastType(tester, CardioActivityType.outdoorCycling);
+      await openSheet(tester, textScale: 2);
+      await tester.ensureVisible(blocked);
+      await tester.pump();
+      expect(blocked, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('Cardio-Angebot: ohne Freigabe öffnet „Starten“ das Sheet', (

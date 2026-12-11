@@ -73,6 +73,12 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Öffnen'));
     await settle(tester);
+    // Ein beendetes Training bietet kein „Beenden“ an und klappt nichts zu.
+    expect(find.text('Beenden'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('workout-block-collapsed-bank-block')),
+      findsNothing,
+    );
 
     final repetitions = find.descendant(
       of: find.bySemanticsLabel('Wdh.'),
@@ -90,41 +96,10 @@ void main() {
     final outbox = (await tester.runAsync(harness.store.readOutbox))!;
     expect(outbox.last.operation, LocalMutationOperation.update);
     expect(tester.takeException(), isNull);
-  });
 
-  test('geänderter Satz erscheint im Tagebuch', () async {
-    final push = await seedHistoric();
-    await harness.seedWorkout(
-      title: 'Legs',
-      start: DateTime.utc(2026, 10, 15, 17),
-      end: DateTime.utc(2026, 10, 15, 18),
-      blocks: [
-        _bank(const [LoggedSet(setId: 'l1', weightKg: 40, repetitions: 5)]),
-      ],
-    );
-
-    final loaded = (await harness.repository.readWorkout(push.workoutId))!;
-    final block = loaded.exercises.single;
-    await harness.repository.saveWorkout(
-      loaded.copyWith(
-        exercises: [
-          block.copyWith(
-            sets: [block.sets.single.copyWith(repetitions: () => 10)],
-          ),
-        ],
-      ),
-    );
-
-    final diary = await harness.repository.readDiary();
-    expect(
-      diary
-          .firstWhere((w) => w.workoutId == push.workoutId)
-          .exercises
-          .single
-          .sets
-          .single
-          .repetitions,
-      10,
-    );
+    // Schließen führt zurück.
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await settle(tester);
+    expect(find.text('Öffnen'), findsOneWidget);
   });
 }

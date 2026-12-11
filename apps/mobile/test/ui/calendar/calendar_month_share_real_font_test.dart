@@ -66,16 +66,9 @@ double _longestWord(WidgetTester tester, double textScale) {
 void main() {
   setUpAll(loadGainerFonts);
 
-  for (final (width, scale) in [
-    (320.0, 1.0),
-    (375.0, 1.0),
-    (393.0, 1.0),
-    (320.0, 1.3),
-    (375.0, 1.3),
-    (393.0, 1.3),
-    (320.0, 1.5),
-    (375.0, 2.0),
-  ]) {
+  // Der Kopf stellt „Heute“ ab `> 1.3` in eigene Zeile: 1,3 knapp darunter
+  // und 1,5 darüber auf der engsten Breite, dazu 2,0.
+  for (final (width, scale) in [(320.0, 1.3), (320.0, 1.5), (375.0, 2.0)]) {
     testWidgets('Teilen nimmt dem Monatstitel keinen Platz '
         '(${width.toInt()} pt, Textgröße $scale)', (tester) async {
       await _pumpPastMonth(

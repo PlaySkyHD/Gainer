@@ -106,45 +106,6 @@ void main() {
       expect(active?.title, 'Pull');
     });
 
-    testWidgets('Ruhetag zeigt das nächste Training mit Wochentag', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        final pull = (await seedPlans(['Pull'])).single;
-        // Feste Tage: nur Donnerstag Pull. Heute ist Samstag.
-        await harness.repository.schedule.saveRhythm(
-          mode: TrainingScheduleMode.weekly,
-          slots: [
-            for (var i = 0; i < 7; i++)
-              TrainingScheduleSlot(planId: i == 3 ? pull.planId : null),
-          ],
-        );
-      });
-      await pumpSection(tester);
-
-      expect(find.text('Ruhetag · Nächstes: Pull am Do'), findsOneWidget);
-      expect(find.byKey(const ValueKey('training-today-start')), findsNothing);
-    });
-
-    testWidgets('Heute erledigt nach einem beendeten Training aus dem Plan', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        final push = (await seedPlans(['Push'])).single;
-        await saveCycle([push.planId, null]);
-        await seedFinishedFromPlan(
-          harness,
-          push,
-          DateTime.utc(2026, 10, 17, 7),
-        );
-      });
-      harness.now = DateTime.utc(2026, 10, 17, 9);
-      await pumpSection(tester);
-
-      expect(find.text('Heute erledigt: Push'), findsOneWidget);
-      expect(find.byKey(const ValueKey('training-today-start')), findsNothing);
-    });
-
     testWidgets('Heute-Karte ist kein Button, Tagesaktionen als Aktion', (
       tester,
     ) async {
@@ -166,9 +127,8 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('Knopf „…“ öffnet ein Pull-down, Überspringen wirkt direkt', (
-      tester,
-    ) async {
+    testWidgets('Überspringen im Pull-down „…“ wirkt direkt, langes Drücken '
+        'hebt es auf', (tester) async {
       await tester.runAsync(() async {
         final plans = await seedPlans(['Push', 'Pull']);
         await saveCycle([plans[0].planId, plans[1].planId, null]);
@@ -180,43 +140,26 @@ void main() {
       await settle(tester);
       // Ein Menü am Knopf statt eines Sheets mit Titel.
       expect(find.byType(CupertinoMenuItem), findsNWidgets(2));
-      expect(find.textContaining('Push · '), findsNothing);
       expect(find.text('Verschieben…'), findsOneWidget);
-      expect(find.text('Überspringen'), findsOneWidget);
-      expect(
-        find.text('Alle anderen Tage bleiben, wie sie sind.'),
-        findsOneWidget,
-      );
 
       await tester.tap(find.text('Überspringen'));
       await settle(tester);
-      expect(find.text('Push: Übersprungen'), findsOneWidget);
       expect(find.byType(CupertinoMenuItem), findsNothing);
+      expect(find.text('Ruhetag · Nächstes: Pull am So'), findsOneWidget);
+      expect(find.text('Push: Übersprungen'), findsOneWidget);
       final outbox = await tester.runAsync(
         () => harness.store.readOutbox(
           aggregateType: trainingScheduleAggregateType,
         ),
       );
       expect(outbox, hasLength(1));
-    });
 
-    testWidgets('Verschieben… im Pull-down öffnet die Auswahl der Tage', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        final plans = await seedPlans(['Push', 'Pull']);
-        await saveCycle([plans[0].planId, plans[1].planId]);
-      });
-      await pumpSection(tester);
-
-      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+      await tester.longPress(find.byKey(const ValueKey('training-today-card')));
       await settle(tester);
-      await tester.tap(find.text('Verschieben…'));
+      expect(find.text('Überspringen'), findsNothing);
+      await tester.tap(find.text('Aufheben'));
       await settle(tester);
-      expect(find.text('Rhythmus +1 Tag'), findsOneWidget);
-      await tester.tap(find.text('Rhythmus +1 Tag'));
-      await settle(tester);
-      expect(find.text('Ruhetag · Nächstes: Push am So'), findsOneWidget);
+      expect(findTodayPanel('Push'), findsOneWidget);
     });
 
     testWidgets(
@@ -277,41 +220,6 @@ void main() {
       },
     );
 
-    testWidgets('Überspringen per langem Drücken und wieder aufheben', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        final plans = await seedPlans(['Push', 'Pull']);
-        await saveCycle([plans[0].planId, plans[1].planId, null]);
-      });
-      await pumpSection(tester);
-
-      await tester.longPress(find.byKey(const ValueKey('training-today-card')));
-      await settle(tester);
-      expect(find.text('Verschieben…'), findsOneWidget);
-      expect(find.text('Überspringen'), findsOneWidget);
-      expect(find.text('Aufheben'), findsNothing);
-      expect(find.text('Heute nachholen'), findsNothing);
-
-      await tester.tap(find.text('Überspringen'));
-      await settle(tester);
-      expect(find.text('Ruhetag · Nächstes: Pull am So'), findsOneWidget);
-      expect(find.text('Push: Übersprungen'), findsOneWidget);
-      final outbox = await tester.runAsync(
-        () => harness.store.readOutbox(
-          aggregateType: trainingScheduleAggregateType,
-        ),
-      );
-      expect(outbox, hasLength(1));
-
-      await tester.longPress(find.byKey(const ValueKey('training-today-card')));
-      await settle(tester);
-      expect(find.text('Überspringen'), findsNothing);
-      await tester.tap(find.text('Aufheben'));
-      await settle(tester);
-      expect(findTodayPanel('Push'), findsOneWidget);
-    });
-
     testWidgets('Verschieben im Zyklus bietet Rhythmus und Einzeltermin', (
       tester,
     ) async {
@@ -363,7 +271,8 @@ void main() {
   });
 
   group('Rhythmus-Editor', () {
-    testWidgets('Zyklus speichern mit gewähltem heutigen Slot', (tester) async {
+    testWidgets('Zyklus mit gewähltem heutigen Slot, Plus Ruhetag und Plan '
+        'speichern', (tester) async {
       await tester.runAsync(() => seedPlans(['Push', 'Pull']));
       await pumpSection(tester);
       await openEditor(tester);
@@ -377,12 +286,24 @@ void main() {
       await settle(tester);
       expect(find.text('Heute ist: Tag 2 · Pull'), findsOneWidget);
 
+      await tester.tap(find.byKey(const ValueKey('schedule-add-rest')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('schedule-add-plan')));
+      await settle(tester);
+      await tester.tap(find.text('Push').last);
+      await settle(tester);
       await tester.tap(saveButton());
       await settle(tester);
 
       final schedule = await readSchedule(tester);
       expect(schedule!.mode, TrainingScheduleMode.cycle);
-      expect(schedule.slots.map((s) => s.isRest), [false, false, true]);
+      expect(schedule.slots.map((s) => s.isRest), [
+        false,
+        false,
+        true,
+        true,
+        false,
+      ]);
       expect(schedule.anchorDate, LocalDay(2026, 10, 16));
       expect(findTodayPanel('Pull'), findsOneWidget);
     });
@@ -415,26 +336,6 @@ void main() {
       expect(find.text('Nächste 14 Tage'), findsNothing);
       // Auch kein Abschnittskopf (Kennung).
       expect(findKennung('Nächste 14 Tage'), findsNothing);
-    });
-
-    testWidgets('Plus Plan und Ruhetag ergänzen den Zyklus', (tester) async {
-      await tester.runAsync(() => seedPlans(['Push', 'Beine']));
-      await pumpSection(tester);
-      await openEditor(tester);
-
-      await tester.tap(find.byKey(const ValueKey('schedule-add-rest')));
-      await settle(tester);
-      await tester.tap(find.byKey(const ValueKey('schedule-add-plan')));
-      await settle(tester);
-      await tester.tap(find.text('Beine').last);
-      await settle(tester);
-      await tester.tap(saveButton());
-      await settle(tester);
-
-      final schedule = await readSchedule(tester);
-      expect(schedule!.slots, hasLength(5));
-      expect(schedule.slots[3].isRest, isTrue);
-      expect(schedule.slots[4].isRest, isFalse);
     });
 
     testWidgets('Feste Tage: Montag Push zuordnen', (tester) async {

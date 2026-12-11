@@ -115,18 +115,12 @@ void main() {
   /// Lauf über 3,4 km seit 8:30 mit Puls 151 im Band 140–160.
   Future<CardioHarness> runningLive(
     WidgetTester tester, {
-    CardioActivityType type = CardioActivityType.running,
     bool autoPaused = false,
   }) async {
     final harness = await harnessAt(tester, morning);
     final gps = FakeGps();
     harness.controller.gpsPlatform = gps;
-    final cycling = type.isCycling;
-    final points = loop(
-      count: cycling ? 90 : 170,
-      step: cycling ? 50 : 20,
-      seconds: cycling ? 6.4 : 6.2,
-    );
+    final points = loop(count: 170, step: 20, seconds: 6.2);
     gps.points.addAll(points);
     final last = morning.add(Duration(milliseconds: points.last.offsetMs));
     await tester.runAsync(() async {
@@ -136,7 +130,7 @@ void main() {
         );
       }
       await harness.controller.start(
-        activityType: type,
+        activityType: CardioActivityType.running,
         zone: const CardioTargetZone(lowBpm: 140, highBpm: 160),
         recordTrack: true,
       );
@@ -169,14 +163,12 @@ void main() {
     WidgetTester tester,
     CardioHarness harness, {
     Brightness brightness = Brightness.light,
-    double textScale = 1,
     double height = 1100,
   }) async {
     phoneSize(tester, height: height);
     await tester.pumpWidget(
       trainingTestApp(
         brightness: brightness,
-        textScale: textScale,
         home: CardioLiveScreen(feature: harness.feature),
       ),
     );
@@ -194,19 +186,6 @@ void main() {
       );
     }, tags: ['golden']);
   }
-
-  testWidgets('Live „Werte“ auf dem Rad', (tester) async {
-    final harness = await runningLive(
-      tester,
-      type: CardioActivityType.outdoorCycling,
-    );
-    await openLive(tester, harness);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioLiveScreen),
-      matchesGoldenFile('goldens/cardio_live_track_bike_light.png'),
-    );
-  }, tags: ['golden']);
 
   testWidgets('Live „Karte“ ohne Verbindung', (tester) async {
     final harness = await runningLive(tester);
@@ -230,30 +209,15 @@ void main() {
     );
   }, tags: ['golden']);
 
-  testWidgets('Live mit Strecke bei Textgröße 2', (tester) async {
-    final harness = await runningLive(tester);
-    await openLive(tester, harness, textScale: 2, height: 1600);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioLiveScreen),
-      matchesGoldenFile('goldens/cardio_live_track_scale2_light.png'),
-    );
-  }, tags: ['golden']);
-
   /// Gespeicherte Einheit mit Strecke vom Vormittag; ein früherer Lauf
   /// liefert die Bestzeiten zum Vergleich.
   Future<(CardioHarness, String)> savedTrack(
     WidgetTester tester, {
-    CardioActivityType type = CardioActivityType.running,
     bool withTrack = true,
   }) async {
     final harness = await harnessAt(tester, noon);
-    final cycling = type.isCycling;
-    final points = loop(
-      count: cycling ? 220 : 266,
-      step: cycling ? 100 : 20,
-      seconds: cycling ? 12.7 : 6,
-    );
+    const type = CardioActivityType.running;
+    final points = loop(count: 266, step: 20, seconds: 6);
     final track = GpsTrack(points);
     final analysis = GpsTrackAnalysis.of(
       track: track,
@@ -303,7 +267,7 @@ void main() {
           rrIntervalsMs: const [],
           sensorName: 'Brustgurt',
           distanceKm: analysis.distanceKm,
-          energyKcal: cycling ? 655 : 382,
+          energyKcal: 382,
           energyMethod: UnitEnergyMethod.watch,
           trackStats: CardioTrackStats(
             elevationGainM: analysis.elevationGainM,
@@ -327,14 +291,12 @@ void main() {
     CardioHarness harness,
     String sessionId, {
     Brightness brightness = Brightness.light,
-    double textScale = 1,
     double height = 2300,
   }) async {
     phoneSize(tester, height: height);
     await tester.pumpWidget(
       trainingTestApp(
         brightness: brightness,
-        textScale: textScale,
         home: CardioDetailScreen(
           feature: harness.feature,
           sessionId: sessionId,
@@ -356,19 +318,6 @@ void main() {
     }, tags: ['golden']);
   }
 
-  testWidgets('Detail Rad draußen', (tester) async {
-    final (harness, id) = await savedTrack(
-      tester,
-      type: CardioActivityType.outdoorCycling,
-    );
-    await openDetail(tester, harness, id, height: 2900);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioDetailScreen),
-      matchesGoldenFile('goldens/cardio_detail_track_bike_light.png'),
-    );
-  }, tags: ['golden']);
-
   testWidgets('Detail ohne abrufbare Strecke', (tester) async {
     final (harness, id) = await savedTrack(tester, withTrack: false);
     await openDetail(tester, harness, id, height: 2200);
@@ -376,16 +325,6 @@ void main() {
     await expectLater(
       find.byType(CardioDetailScreen),
       matchesGoldenFile('goldens/cardio_detail_track_unavailable_light.png'),
-    );
-  }, tags: ['golden']);
-
-  testWidgets('Detail mit Strecke bei Textgröße 2', (tester) async {
-    final (harness, id) = await savedTrack(tester);
-    await openDetail(tester, harness, id, textScale: 2, height: 3900);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioDetailScreen),
-      matchesGoldenFile('goldens/cardio_detail_track_scale2_light.png'),
     );
   }, tags: ['golden']);
 }

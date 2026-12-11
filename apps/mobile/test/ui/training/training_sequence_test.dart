@@ -115,29 +115,14 @@ void main() {
 
       expect(nextPanel('B'), findsOneWidget);
       expect(find.text('Ruhetag'), findsNothing);
+      // Ohne Wochenziel keine Zeile.
+      expect(find.textContaining('Diese Woche'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('training-today-start')));
       await settle(tester);
       final active = await tester.runAsync(
         harness.repository.readActiveWorkout,
       );
       expect(active?.title, 'B');
-    });
-
-    testWidgets('Heute erledigt nennt den nächsten Plan, ohne Taste', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        final plans = await seedSequence();
-        await seedFinishedFromPlan(
-          harness,
-          plans[1],
-          DateTime.utc(2026, 10, 17, 6),
-        );
-      });
-      await pumpSection(tester);
-
-      expect(find.text('Heute erledigt: B · Als Nächstes: C'), findsOneWidget);
-      expect(find.byKey(const ValueKey('training-today-start')), findsNothing);
     });
 
     testWidgets('Kein aktiver Plan: Rhythmus bearbeiten öffnet den Editor', (
@@ -155,48 +140,6 @@ void main() {
       );
       await settle(tester);
       expect(find.byType(TrainingScheduleEditor), findsOneWidget);
-    });
-
-    testWidgets('Wochenziel: Zeile mit identischem VoiceOver-Text', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await tester.runAsync(() async {
-        final plans = await seedSequence(weeklyGoal: 3);
-        // Donnerstag und zweimal Freitag: zwei Trainingstage.
-        await seedFinishedFromPlan(
-          harness,
-          plans[0],
-          DateTime.utc(2026, 10, 15, 16),
-        );
-        await seedFinishedFromPlan(
-          harness,
-          plans[1],
-          DateTime.utc(2026, 10, 16, 6),
-        );
-        await seedFinishedFromPlan(
-          harness,
-          plans[2],
-          DateTime.utc(2026, 10, 16, 16),
-        );
-        harness.now = DateTime.utc(2026, 10, 17, 9);
-      });
-      await pumpSection(tester);
-
-      expect(nextPanel('A'), findsOneWidget);
-      expect(find.text('Diese Woche: 2 von 3 Trainingstagen'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Diese Woche: 2 von 3 Trainingstagen'),
-        findsOneWidget,
-      );
-      semantics.dispose();
-    });
-
-    testWidgets('Ohne Wochenziel keine Zeile', (tester) async {
-      await tester.runAsync(seedSequence);
-      await pumpSection(tester);
-      expect(nextPanel('A'), findsOneWidget);
-      expect(find.textContaining('Diese Woche'), findsNothing);
     });
 
     testWidgets('Menü: Überspringen mit „Danach“ und Als Nächstes festlegen', (
@@ -259,9 +202,9 @@ void main() {
       expect(outbox, hasLength(1));
     });
 
-    testWidgets('Langes Drücken öffnet das Kontext-Sheet der Reihenfolge', (
-      tester,
-    ) async {
+    testWidgets('VoiceOver-Aktion „Tagesaktionen“ und langes Drücken öffnen '
+        'das Kontext-Sheet der Reihenfolge', (tester) async {
+      final semantics = tester.ensureSemantics();
       await tester.runAsync(() async {
         final plans = await seedSequence();
         await seedFinishedFromPlan(
@@ -274,7 +217,25 @@ void main() {
       await pumpSection(tester);
       expect(nextPanel('B'), findsOneWidget);
 
-      await tester.longPress(nextTitle('B'));
+      final node = tester.getSemantics(
+        find
+            .ancestor(
+              of: nextPanel('B'),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Semantics &&
+                    (widget.properties.customSemanticsActions?.keys.any(
+                          (action) => action.label == 'Tagesaktionen',
+                        ) ??
+                        false),
+              ),
+            )
+            .first,
+      );
+      final id = node.getSemanticsData().customSemanticsActionIds!.firstWhere(
+        (id) => CustomSemanticsAction.getAction(id)!.label == 'Tagesaktionen',
+      );
+      node.owner!.performAction(node.id, SemanticsAction.customAction, id);
       await settle(tester);
       expect(find.text('Überspringen'), findsOneWidget);
       expect(find.text('Danach: C'), findsOneWidget);
@@ -294,40 +255,6 @@ void main() {
       await tester.tap(find.text('A').last);
       await settle(tester);
       expect(nextPanel('A'), findsOneWidget);
-    });
-
-    testWidgets('VoiceOver-Aktion „Tagesaktionen“ öffnet das Kontext-Sheet', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await tester.runAsync(seedSequence);
-      await pumpSection(tester);
-      expect(nextPanel('A'), findsOneWidget);
-
-      final node = tester.getSemantics(
-        find
-            .ancestor(
-              of: nextPanel('A'),
-              matching: find.byWidgetPredicate(
-                (widget) =>
-                    widget is Semantics &&
-                    (widget.properties.customSemanticsActions?.keys.any(
-                          (action) => action.label == 'Tagesaktionen',
-                        ) ??
-                        false),
-              ),
-            )
-            .first,
-      );
-      final id = node.getSemanticsData().customSemanticsActionIds!.firstWhere(
-        (id) => CustomSemanticsAction.getAction(id)!.label == 'Tagesaktionen',
-      );
-      node.owner!.performAction(node.id, SemanticsAction.customAction, id);
-      await settle(tester);
-      expect(find.text('Überspringen'), findsOneWidget);
-      expect(find.text('Danach: C'), findsNothing);
-      expect(find.text('Danach: B'), findsOneWidget);
-      expect(find.text('Als Nächstes festlegen…'), findsOneWidget);
       semantics.dispose();
     });
 
@@ -371,7 +298,8 @@ void main() {
     });
   });
 
-  for (final scale in [1.3, 1.5, 2.0]) {
+  // Die Karte stapelt ab 1,5; 1,3 liegt knapp darunter.
+  for (final scale in [1.3, 2.0]) {
     testWidgets('Karte „Als Nächstes“ bei Textgröße $scale', (tester) async {
       await tester.runAsync(() => seedSequence(weeklyGoal: 3));
       await pumpSection(tester, textScale: scale);
@@ -393,12 +321,14 @@ void main() {
       await pumpSection(tester, textScale: scale);
       expect(find.text('Heute erledigt: A · Als Nächstes: B'), findsOneWidget);
       expect(find.byKey(const ValueKey('training-today-actions')), findsOne);
+      expect(find.byKey(const ValueKey('training-today-start')), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
 
   group('Rhythmus-Editor Reihenfolge', () {
-    testWidgets('Segment Reihenfolge, Hinweis und Sichern', (tester) async {
+    testWidgets('Segment Reihenfolge, Hinweis und Sichern; Als Nächstes '
+        'wählen speichert eine Festlegung', (tester) async {
       await tester.runAsync(() => seedPlans(['A', 'B', 'C']));
       await pumpSection(tester);
       await openEditor(tester);
@@ -436,11 +366,26 @@ void main() {
       expect(schedule.weeklyGoal, 3);
       expect(schedule.nextPlanId, isNull);
       expect(nextPanel('A'), findsOneWidget);
+
+      await openEditor(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('schedule-sequence-next')),
+        200,
+        scrollable: editorList(),
+      );
+      await tester.tap(find.byKey(const ValueKey('schedule-sequence-next')));
+      await settle(tester);
+      await tester.tap(find.text('C').last);
+      await settle(tester);
+      await tester.tap(saveButton());
+      await settle(tester);
+
+      expect((await readSchedule(tester))!.nextPlanId, isNotNull);
+      expect(nextPanel('C'), findsOneWidget);
     });
 
-    testWidgets('Plan entfernen, erneut hinzufügen, doppelt nicht wählbar', (
-      tester,
-    ) async {
+    testWidgets('Pläne entfernen, ohne Plan kein Sichern, erneut hinzufügen, '
+        'doppelt nicht wählbar', (tester) async {
       await tester.runAsync(() => seedPlans(['A', 'B']));
       await pumpSection(tester);
       await openEditor(tester);
@@ -451,18 +396,26 @@ void main() {
       // Alle Pläne stehen schon in der Liste: nichts mehr hinzuzufügen.
       expect(tester.widget<GainerPillButton>(addButton).onPressed, isNull);
 
-      final aRow = find.ancestor(
-        of: inEditor(find.text('A')).first,
-        matching: find.byType(Dismissible),
-      );
-      await tester.drag(aRow, const Offset(-600, 0));
-      await settle(tester);
-      expect(inEditor(find.text('A')), findsNothing);
+      for (final name in ['A', 'B']) {
+        final row = find.ancestor(
+          of: inEditor(find.text(name)).first,
+          matching: find.byType(Dismissible),
+        );
+        await tester.drag(row, const Offset(-600, 0));
+        await settle(tester);
+        expect(inEditor(find.text(name)), findsNothing);
+      }
+      expect(saveEnabled(tester), isFalse);
+      expect(find.text('Eine Reihenfolge hat 1 bis 28 Pläne.'), findsOneWidget);
 
+      final sheet = find.byWidgetPredicate((w) => w is GainerActionSheet);
+      await tester.tap(addButton);
+      await settle(tester);
+      await tester.tap(find.descendant(of: sheet, matching: find.text('B')));
+      await settle(tester);
       await tester.tap(addButton);
       await settle(tester);
       // Nur A steht zur Wahl, B ist schon in der Liste.
-      final sheet = find.byWidgetPredicate((w) => w is GainerActionSheet);
       expect(
         find.descendant(of: sheet, matching: find.text('B')),
         findsNothing,
@@ -478,69 +431,10 @@ void main() {
       expect([for (final s in schedule!.slots) names[s.planId]], ['B', 'A']);
     });
 
-    testWidgets('Ohne Plan ist Sichern deaktiviert', (tester) async {
-      await tester.runAsync(() => seedPlans(['A']));
-      await pumpSection(tester);
-      await openEditor(tester);
-      await tester.tap(find.text('Reihenfolge').first);
-      await settle(tester);
-
-      final aRow = find.ancestor(
-        of: inEditor(find.text('A')).first,
-        matching: find.byType(Dismissible),
-      );
-      await tester.drag(aRow, const Offset(-600, 0));
-      await settle(tester);
-      expect(saveEnabled(tester), isFalse);
-      expect(find.text('Eine Reihenfolge hat 1 bis 28 Pläne.'), findsOneWidget);
-    });
-
-    testWidgets('VoiceOver: Nach oben, Nach unten und Entfernen', (
+    testWidgets('Ziehen am Griff und VoiceOver-Aktionen ordnen die Pläne um', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await tester.runAsync(() => seedPlans(['A', 'B', 'C']));
-      await pumpSection(tester);
-      await openEditor(tester);
-      await tester.tap(find.text('Reihenfolge').first);
-      await settle(tester);
-
-      List<String> actionsOf(String name) {
-        final data = tester
-            .getSemantics(inEditor(find.text(name)).first)
-            .parent!
-            .getSemanticsData();
-        return [
-          for (final id in data.customSemanticsActionIds ?? const <int>[])
-            CustomSemanticsAction.getAction(id)!.label!,
-        ]..sort();
-      }
-
-      expect(actionsOf('A'), ['Entfernen', 'Nach unten']);
-      expect(actionsOf('B'), ['Entfernen', 'Nach oben', 'Nach unten']);
-      expect(actionsOf('C'), ['Entfernen', 'Nach oben']);
-
-      // Die Zeile liegt im Container von GainerSwipeToDelete mit den Aktionen.
-      final node = tester.getSemantics(inEditor(find.text('C')).first).parent!;
-      final up = node.getSemanticsData().customSemanticsActionIds!.firstWhere(
-        (id) => CustomSemanticsAction.getAction(id)!.label == 'Nach oben',
-      );
-      node.owner!.performAction(node.id, SemanticsAction.customAction, up);
-      await settle(tester);
-      await tester.tap(saveButton());
-      await settle(tester);
-
-      final schedule = await readSchedule(tester);
-      final plans = await tester.runAsync(harness.repository.readPlans);
-      final names = {for (final p in plans!) p.planId: p.name};
-      expect(
-        [for (final s in schedule!.slots) names[s.planId]],
-        ['A', 'C', 'B'],
-      );
-      semantics.dispose();
-    });
-
-    testWidgets('Ziehen am Griff ordnet die Pläne um', (tester) async {
       await tester.runAsync(() => seedPlans(['A', 'B', 'C']));
       await pumpSection(tester);
       await openEditor(tester);
@@ -567,6 +461,30 @@ void main() {
         tester.getTopLeft(inEditor(find.text('B')).first).dy,
         lessThan(tester.getTopLeft(inEditor(find.text('A')).first).dy),
       );
+
+      // Reihenfolge jetzt B, C, A. Die Zeile liegt im Container von
+      // GainerSwipeToDelete mit den Aktionen.
+      List<String> actionsOf(String name) {
+        final data = tester
+            .getSemantics(inEditor(find.text(name)).first)
+            .parent!
+            .getSemanticsData();
+        return [
+          for (final id in data.customSemanticsActionIds ?? const <int>[])
+            CustomSemanticsAction.getAction(id)!.label!,
+        ]..sort();
+      }
+
+      expect(actionsOf('B'), ['Entfernen', 'Nach unten']);
+      expect(actionsOf('C'), ['Entfernen', 'Nach oben', 'Nach unten']);
+      expect(actionsOf('A'), ['Entfernen', 'Nach oben']);
+
+      final node = tester.getSemantics(inEditor(find.text('A')).first).parent!;
+      final up = node.getSemanticsData().customSemanticsActionIds!.firstWhere(
+        (id) => CustomSemanticsAction.getAction(id)!.label == 'Nach oben',
+      );
+      node.owner!.performAction(node.id, SemanticsAction.customAction, up);
+      await settle(tester);
       await tester.tap(saveButton());
       await settle(tester);
 
@@ -575,35 +493,13 @@ void main() {
       final names = {for (final p in plans!) p.planId: p.name};
       expect(
         [for (final s in schedule!.slots) names[s.planId]],
-        ['B', 'C', 'A'],
+        ['B', 'A', 'C'],
       );
+      semantics.dispose();
     });
 
-    testWidgets('Als Nächstes wählen speichert eine Festlegung', (
-      tester,
-    ) async {
-      await tester.runAsync(seedSequence);
-      await pumpSection(tester);
-      await openEditor(tester);
-
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('schedule-sequence-next')),
-        200,
-        scrollable: editorList(),
-      );
-      await tester.tap(find.byKey(const ValueKey('schedule-sequence-next')));
-      await settle(tester);
-      await tester.tap(find.text('C').last);
-      await settle(tester);
-      await tester.tap(saveButton());
-      await settle(tester);
-
-      final schedule = await readSchedule(tester);
-      expect(schedule!.nextPlanId, isNotNull);
-      expect(nextPanel('C'), findsOneWidget);
-    });
-
-    for (final scale in [1.3, 1.5, 2.0]) {
+    // Die Zeilen stapeln ab 1,5; 1,3 liegt knapp darunter.
+    for (final scale in [1.3, 2.0]) {
       testWidgets('Textgröße $scale läuft nicht über', (tester) async {
         await tester.runAsync(() => seedSequence(weeklyGoal: 3));
         await pumpSection(tester, textScale: scale);

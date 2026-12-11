@@ -142,38 +142,8 @@ void main() {
     expect((await stored(tester, plan.planId)).entries, plan.entries);
   });
 
-  testWidgets('Block bearbeiten und über das Sheet entfernen', (tester) async {
-    const block = PlanCardioBlock(
-      cardioBlockId: 'cb-1',
-      placement: CardioBlockPlacement.before,
-      kind: CardioBlockKind.warmup,
-      activityType: CardioActivityType.elliptical,
-      targetMinutes: 5,
-    );
-    final plan = await seedPlanWith(tester, cardio: const [block]);
-    await pumpEditor(tester, plan.planId);
-
-    await reveal(tester, find.text('Crosstrainer · 5 min'));
-    await tester.tap(find.text('Crosstrainer · 5 min'));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('cardio-block-minutes-minus')));
-    await settle(tester);
-    await tapInSheet(tester, find.byKey(const ValueKey('cardio-block-done')));
-    await save(tester);
-    expect(
-      (await stored(tester, plan.planId)).cardioBlocks.single,
-      block.copyWith(targetMinutes: 4),
-    );
-
-    await tester.tap(find.text('Crosstrainer · 4 min'));
-    await settle(tester);
-    await tapInSheet(tester, find.byKey(const ValueKey('cardio-block-remove')));
-    expect(find.text('Crosstrainer · 4 min'), findsNothing);
-    await save(tester);
-    expect((await stored(tester, plan.planId)).cardioBlocks, isEmpty);
-  });
-
-  testWidgets('Zieldauer bleibt zwischen 1 und 180 Minuten', (tester) async {
+  testWidgets('Block bearbeiten ab 1 min Untergrenze und über das Sheet '
+      'entfernen', (tester) async {
     const block = PlanCardioBlock(
       cardioBlockId: 'cb-1',
       placement: CardioBlockPlacement.before,
@@ -187,12 +157,28 @@ void main() {
     await reveal(tester, find.text('Crosstrainer · 1 min'));
     await tester.tap(find.text('Crosstrainer · 1 min'));
     await settle(tester);
+    // Unter 1 Minute geht es nicht.
     await tester.tap(
       find.byKey(const ValueKey('cardio-block-minutes-minus')),
       warnIfMissed: false,
     );
     await settle(tester);
     expect(find.text('1 min'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cardio-block-minutes-plus')));
+    await settle(tester);
+    await tapInSheet(tester, find.byKey(const ValueKey('cardio-block-done')));
+    await save(tester);
+    expect(
+      (await stored(tester, plan.planId)).cardioBlocks.single,
+      block.copyWith(targetMinutes: 2),
+    );
+
+    await tester.tap(find.text('Crosstrainer · 2 min'));
+    await settle(tester);
+    await tapInSheet(tester, find.byKey(const ValueKey('cardio-block-remove')));
+    expect(find.text('Crosstrainer · 2 min'), findsNothing);
+    await save(tester);
+    expect((await stored(tester, plan.planId)).cardioBlocks, isEmpty);
   });
 
   testWidgets('ein gestarteter Plan bringt seine Blöcke ins Training', (

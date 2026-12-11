@@ -31,7 +31,7 @@ void main() {
   );
 
   // Die Zeilen stapeln den Wert ab `> 1.4`: 1,3 liegt darunter, 2 darüber.
-  for (final scale in [1.0, 1.3, 2.0]) {
+  for (final scale in [1.3, 2.0]) {
     testWidgets('Öffnen übernimmt Waagenwerte ohne Zutun und zeigt sie am Tag '
         '(Textgröße $scale)', (tester) async {
       usePhoneSize(tester);

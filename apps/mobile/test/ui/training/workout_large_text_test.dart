@@ -106,52 +106,42 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('bei Textgröße 1 bleibt der Aufwärmhinweis vollständig', (
+  // Ab der Schwelle (1,3) einzeilig und gekürzt; knapp darunter prüft der
+  // Test mit 1,29 unten.
+  testWidgets('Aufwärmhinweis einzeilig und gekürzt (320 pt, Textgröße 2.0)', (
     tester,
   ) async {
-    await pumpWorkout(tester, size: const Size(393, 852), textScale: 1);
+    await pumpWorkout(tester, size: const Size(320, 568), textScale: 2);
 
-    expect(tester.widget<Text>(_hintText).data, 'Aufwärmen 47,5 kg · 75 kg');
+    final text = tester.widget<Text>(_hintText);
+    expect(text.maxLines, 1);
+    // Eine Zeile, höchstens 1,5-fach wie die Satzzeilen.
+    expect(
+      tester.getRect(_hintText).height,
+      lessThanOrEqualTo(_lineHeight(GainerTypography.meta, 1.5) + 0.5),
+    );
+    // Gekürzt wird zuerst die Einheit, dann das Wort: Die Gewichte
+    // bleiben lesbar.
+    expect(text.data, endsWith('47,5 · 75 kg'));
+    // VoiceOver hört den vollständigen Hinweis.
+    expect(
+      tester.widget<Semantics>(_hint).properties.label,
+      'Aufwärmhinweis: Aufwärmen 47,5 kg · 75 kg',
+    );
+    expect(tester.takeException(), isNull);
   });
 
-  for (final (size, scale) in [
-    (const Size(393, 852), 1.3),
-    (const Size(393, 852), 2.0),
-    (const Size(320, 568), 1.3),
-    (const Size(320, 568), 2.0),
-  ]) {
-    final label = '${size.width.toInt()} pt, Textgröße $scale';
-    testWidgets('Aufwärmhinweis einzeilig und gekürzt ($label)', (
-      tester,
-    ) async {
-      await pumpWorkout(tester, size: size, textScale: scale);
-
-      final factor = scale > 1.5 ? 1.5 : scale;
-      final text = tester.widget<Text>(_hintText);
-      expect(text.maxLines, 1);
-      // Eine Zeile, höchstens 1,5-fach wie die Satzzeilen.
-      expect(
-        tester.getRect(_hintText).height,
-        lessThanOrEqualTo(_lineHeight(GainerTypography.meta, factor) + 0.5),
-      );
-      // Gekürzt wird zuerst die Einheit, dann das Wort: Die Gewichte
-      // bleiben lesbar.
-      expect(text.data, endsWith('47,5 · 75 kg'));
-      // VoiceOver hört den vollständigen Hinweis.
-      expect(
-        tester.widget<Semantics>(_hint).properties.label,
-        'Aufwärmhinweis: Aufwärmen 47,5 kg · 75 kg',
-      );
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('der Übungsname wächst höchstens 1,5-fach', (tester) async {
+  testWidgets('Übungsname und „zuletzt 95 × 8“ wachsen bei 2,0 höchstens '
+      '1,5-fach', (tester) async {
     await pumpWorkout(tester, size: const Size(393, 852), textScale: 2);
 
     expect(
       tester.getRect(find.text('Kniebeuge')).height,
       closeTo(_lineHeight(GainerTypography.titleLarge, 1.5), 0.5),
+    );
+    expect(
+      tester.getRect(find.text('zuletzt 95 × 8')).height,
+      closeTo(_lineHeight(GainerTypography.footnote, 1.5), 0.5),
     );
   });
 
@@ -211,17 +201,6 @@ void main() {
     expect(text.maxLines, isNull);
     expect(find.byKey(const ValueKey('set-note-s1')), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('„zuletzt 95 × 8“ wächst bei 2,0 bis zum 1,5-fachen', (
-    tester,
-  ) async {
-    await pumpWorkout(tester, size: const Size(393, 852), textScale: 2);
-
-    expect(
-      tester.getRect(find.text('zuletzt 95 × 8')).height,
-      closeTo(_lineHeight(GainerTypography.footnote, 1.5), 0.5),
-    );
   });
 
   testWidgets('der Titel der Zusammenfassung bricht bei 2,0 auf 320 pt '

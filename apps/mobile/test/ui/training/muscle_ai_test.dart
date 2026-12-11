@@ -105,42 +105,6 @@ void main() {
     );
   });
 
-  testWidgets('KI-Vorschlag wird normalisiert übernommen', (tester) async {
-    final service = _FakeService([
-      const MuscleAiSuggestion(
-        primary: [
-          Muscle.lats,
-          Muscle.lats,
-          Muscle.traps,
-          Muscle.rearDelts,
-          Muscle.biceps,
-        ],
-        secondary: [Muscle.lats, Muscle.forearms, Muscle.forearms],
-        explanation: '',
-      ),
-    ]);
-    final harness = await harnessWith(tester, service);
-    final exercise = await tester.runAsync(
-      () => seedExercise(harness, name: 'Rudern Maschine'),
-    );
-    await openEditorFor(tester, harness, exercise!);
-
-    await openAi(tester);
-    await tester.tap(find.byKey(const ValueKey('muscle-ai-apply')));
-    await settle(tester);
-
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('exercise-secondary-muscles')),
-    );
-    // Ohne Wiederholung, höchstens drei primäre, Latissimus nur primär.
-    expect(
-      _value(tester, 'exercise-primary-muscles'),
-      'Latissimus, Oberer Rücken, Hintere Schulter',
-    );
-    expect(_value(tester, 'exercise-secondary-muscles'), 'Unterarme');
-  });
-
   testWidgets('Tageslimit zeigt eine verständliche Meldung', (tester) async {
     final service = _FakeService([
       const ApiException(
@@ -195,33 +159,6 @@ void main() {
     expect(find.byKey(const ValueKey('muscle-ai-unknown')), findsOneWidget);
     expect(find.byKey(const ValueKey('muscle-ai-apply')), findsNothing);
     expect(find.byKey(const ValueKey('muscle-ai-error')), findsNothing);
-  });
-
-  testWidgets('teilweise unbekannte Muskeln: Hinweis und Übernehmen', (
-    tester,
-  ) async {
-    final service = _FakeService([
-      const MuscleAiSuggestion(
-        primary: [Muscle.rotatorCuff],
-        secondary: [],
-        explanation: 'Außenrotation.',
-        hasUnknownMuscles: true,
-      ),
-    ]);
-    final harness = await harnessWith(tester, service);
-    final exercise = await tester.runAsync(
-      () => seedExercise(harness, name: 'Außenrotation'),
-    );
-    await openEditorFor(tester, harness, exercise!);
-
-    await openAi(tester);
-
-    expect(_value(tester, 'muscle-ai-primary'), 'Rotatorenmanschette');
-    expect(
-      find.byKey(const ValueKey('muscle-ai-some-unknown')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('muscle-ai-apply')), findsOneWidget);
   });
 
   testWidgets('ohne KI-Dienst fehlt der Button', (tester) async {

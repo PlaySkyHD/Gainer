@@ -73,48 +73,13 @@ Future<void> _seedProgress(CardioHarness harness) async {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    final name = brightness.name;
-
-    testWidgets('Statistik Cardio-Bereich $name', (tester) async {
-      phoneSize(tester, height: 1000);
-      final harness = await tester.runAsync(CardioHarness.create);
-      addTearDown(() => tester.runAsync(harness!.dispose));
-      await tester.runAsync(() => _seedProgress(harness!));
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: CupertinoPageScaffold(
-            child: SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: CardioStatisticsArea(
-                  repository: harness!.repository,
-                  clock: () => _now,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await settle(tester);
-
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/cardio_stats_$name.png'),
-      );
-    }, tags: ['golden']);
-  }
-
-  testWidgets('Statistik Cardio-Bereich Textgröße 2', (tester) async {
-    phoneSize(tester, height: 1400);
+  testWidgets('Statistik Cardio-Bereich', (tester) async {
+    phoneSize(tester, height: 1000);
     final harness = await tester.runAsync(CardioHarness.create);
     addTearDown(() => tester.runAsync(harness!.dispose));
     await tester.runAsync(() => _seedProgress(harness!));
     await tester.pumpWidget(
       trainingTestApp(
-        textScale: 2,
         home: CupertinoPageScaffold(
           child: SafeArea(
             child: SingleChildScrollView(
@@ -133,7 +98,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(
       find.byType(CupertinoApp),
-      matchesGoldenFile('goldens/cardio_stats_scale2_light.png'),
+      matchesGoldenFile('goldens/cardio_stats_light.png'),
     );
   }, tags: ['golden']);
 
@@ -288,25 +253,13 @@ void main() {
       });
     }
 
-    for (final brightness in [Brightness.light, Brightness.dark]) {
-      testWidgets('Start ${brightness.name}', (tester) async {
-        await prepare(tester);
-        await openScreen(tester, brightness: brightness);
-        expect(tester.takeException(), isNull);
-        await expectLater(
-          find.byType(HrvMeasurementScreen),
-          matchesGoldenFile('goldens/hrv_idle_${brightness.name}.png'),
-        );
-      }, tags: ['golden']);
-    }
-
-    testWidgets('Start Textgröße 2', (tester) async {
+    testWidgets('Start', (tester) async {
       await prepare(tester);
-      await openScreen(tester, textScale: 2, height: 2400);
+      await openScreen(tester);
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(HrvMeasurementScreen),
-        matchesGoldenFile('goldens/hrv_idle_scale2_light.png'),
+        matchesGoldenFile('goldens/hrv_idle_light.png'),
       );
     }, tags: ['golden']);
 
@@ -359,42 +312,37 @@ void main() {
     }, tags: ['golden']);
   });
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets('Ruhepuls und HRV im Körper-Tab ${brightness.name}', (
-      tester,
-    ) async {
-      phoneSize(tester, height: 420);
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: CupertinoPageScaffold(
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: RestingHistoryCard(
-                  today: DateTime(2026, 10, 21),
-                  onMeasure: () {},
-                  entries: [
-                    for (var i = 0; i < 14; i++)
-                      RestingEntry(
-                        localDate:
-                            '2026-10-${(8 + i).toString().padLeft(2, '0')}',
-                        restingHeartRateBpm: 62 - i % 5,
-                        restingHrvMs: 40 + (i * 7) % 17,
-                      ),
-                  ],
-                ),
+  testWidgets('Ruhepuls und HRV im Körper-Tab', (tester) async {
+    phoneSize(tester, height: 420);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: CupertinoPageScaffold(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: RestingHistoryCard(
+                today: DateTime(2026, 10, 21),
+                onMeasure: () {},
+                entries: [
+                  for (var i = 0; i < 14; i++)
+                    RestingEntry(
+                      localDate:
+                          '2026-10-${(8 + i).toString().padLeft(2, '0')}',
+                      restingHeartRateBpm: 62 - i % 5,
+                      restingHrvMs: 40 + (i * 7) % 17,
+                    ),
+                ],
               ),
             ),
           ),
         ),
-      );
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/resting_history_${brightness.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+      ),
+    );
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/resting_history_light.png'),
+    );
+  }, tags: ['golden']);
 }
