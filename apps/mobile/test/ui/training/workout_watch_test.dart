@@ -80,13 +80,21 @@ void main() {
       );
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox.shrink());
-        await _settleDispose(tester, coordinator);
+        await _runWithFrames(
+          tester,
+          coordinator.dispose,
+          'Der Koordinator endet.',
+        );
         await tester.runAsync(fixture.dispose);
       });
       await tester.pumpWidget(fixture.app(GainerTheme.light));
       await settle(tester);
       coordinator.activate();
-      await tester.runAsync(coordinator.settle);
+      await _runWithFrames(
+        tester,
+        coordinator.settle,
+        'Der erste Abgleich mit der Uhr endet.',
+      );
     }
 
     Future<void> openWorkout(WidgetTester tester) async {
@@ -100,7 +108,11 @@ void main() {
       watch.queued.add(
         WatchCommand(type: WatchCommandType.end, sessionId: workout.workoutId),
       );
-      await tester.runAsync(coordinator.drainCommands);
+      await _runWithFrames(
+        tester,
+        coordinator.drainCommands,
+        'Die Befehle der Uhr sind ausgeführt.',
+      );
       await settle(tester);
     }
 
@@ -243,21 +255,29 @@ void main() {
   });
 }
 
-/// Beendet den Koordinator. Seine Warteschlange kann noch Arbeit aus der
-/// Fake-Zeit des Tests enthalten, die erst mit weiteren Frames fertig wird.
-Future<void> _settleDispose(
+/// Führt [action] des Koordinators aus und wartet begrenzt, bis sie endet.
+///
+/// Die Arbeit des Koordinators läuft in der Fake-Zeit des Tests.
+/// `tester.runAsync(action)` pumpt keine Frames und hängt bis zum
+/// Test-Timeout von 10 Minuten, sobald eine Fortsetzung erst in echter Zeit
+/// weiterläuft, etwa hinter der Sperre von Drift, während eine
+/// Datenbankoperation aus `runAsync` sie hält (#917). Die Schleife wechselt
+/// deshalb zwischen echter Zeit und Frames und scheitert nach höchstens
+/// 50 Runden (5 Sekunden Fake-Zeit) mit [reason].
+Future<void> _runWithFrames(
   WidgetTester tester,
-  WatchSessionCoordinator coordinator,
+  Future<void> Function() action,
+  String reason,
 ) async {
   var done = false;
-  unawaited(coordinator.dispose().whenComplete(() => done = true));
+  unawaited(action().whenComplete(() => done = true));
   for (var i = 0; i < 50 && !done; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pump(const Duration(milliseconds: 100));
   }
-  expect(done, isTrue, reason: 'Der Koordinator endet.');
+  expect(done, isTrue, reason: reason);
 }
 
 /// Wechselt den App-Zustand schrittweise, wie iOS es meldet.
