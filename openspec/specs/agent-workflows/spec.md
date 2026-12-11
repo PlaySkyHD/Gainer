@@ -1100,16 +1100,22 @@ Bereitschaft verhindern, statt einen stillen Hybrid-Fallback auszulösen.
 
 ### Requirement: Lokaler Codegraph vor Sessionarbeit
 
-Claude und Codex SHALL bei SessionStart und Wiederaufnahme synchron denselben
-Repository-Helfer ausführen. Der Helfer MUST einen fehlenden Graphen im aktuellen
-Worktree aufbauen und einen vorhandenen Graphen mit dem aktuellen Code abgleichen.
-Die Extraktion MUST Code-only und ohne semantische LLM-Verarbeitung erfolgen.
-Graph, Cache, Lock und Log MUST lokal und von Git ignoriert bleiben.
+Claude und Codex SHALL bei SessionStart und Wiederaufnahme denselben Helfer
+ausführen. Er MUST einen fehlenden Graphen Code-only aufbauen und einen vorhandenen
+mit dem Code abgleichen. Er wartet bis zu einem festen Budget; danach MUST der
+Aufbau im Hintergrund weiterlaufen und die Session „nicht als aktuell bestätigt“
+samt Warte-Einstieg erfahren. Graph, Cache, Status, Lock und Log MUST lokal und
+von Git ignoriert bleiben.
 
 #### Scenario: Frischer Worktree ohne Graph
 - **GIVEN** ein vertrauenswürdiges Projekt mit verfügbarem Python, Git und Graphify, aber ohne lokalen Graphen
 - **WHEN** Claude oder Codex eine Session startet
-- **THEN** baut der gemeinsame Helfer vor Modellarbeit den Code-only-Graphen auf und meldet das Ergebnis als Kontext, ohne Graphartefakte zu versionieren
+- **THEN** meldet der gemeinsame Helfer vor Modellarbeit den fertigen Code-only-Graphen oder nach Ablauf des Budgets den Hintergrundaufbau, ohne Graphartefakte zu versionieren
+
+#### Scenario: Budget überschritten
+- **GIVEN** der Aufbau dauert länger als das Zeitbudget
+- **WHEN** das Budget abläuft
+- **THEN** kehrt der Hook mit Exit 0 zurück, Kontext und Systemmeldung nennen den Hintergrundaufbau, das Log und `python3 .agents/hooks/graphify_session_start.py --wait`, und `--wait` liefert danach das Ergebnis dieses Laufs mit Exit 0 bei Erfolg und 1 bei Fehler oder Timeout
 
 #### Scenario: Wiederaufnahme nach Codeänderung
 - **GIVEN** ein vorhandener lokaler Graph und geänderte oder gelöschte Codequellen
@@ -1124,7 +1130,7 @@ Graph, Cache, Lock und Log MUST lokal und von Git ignoriert bleiben.
 #### Scenario: Gleichzeitige Sessions
 - **GIVEN** zwei Sessionstarts im selben Worktree
 - **WHEN** beide den Graphen aktualisieren
-- **THEN** werden ihre Extraktionen serialisiert und die Sessions erhalten erst nach ihrem Refresh dessen Ergebnis
+- **THEN** werden ihre Extraktionen serialisiert und jede Session erhält das Ergebnis ihrer eigenen Ausführung oder den Hintergrundhinweis
 
 #### Scenario: Graph wird versehentlich versioniert
 - **GIVEN** graphify-out/graph.json ist getrackt oder nicht von Git ignoriert
@@ -1134,7 +1140,7 @@ Graph, Cache, Lock und Log MUST lokal und von Git ignoriert bleiben.
 #### Scenario: Werkzeug fehlt oder Aufbau schlägt fehl
 - **GIVEN** Graphify fehlt, meldet einen Fehler oder überschreitet die begrenzte Laufzeit
 - **WHEN** der Session-Helfer den Graphen nicht erfolgreich aktualisieren kann
-- **THEN** erhält die Session eine Warnung und den ausdrücklichen Kontext, dass der Graph nicht als aktuell bestätigt ist und Quellen direkt zu lesen sind
+- **THEN** erhält die Session innerhalb des Budgets eine Warnung und den ausdrücklichen Kontext, dass der Graph nicht als aktuell bestätigt ist und Quellen direkt zu lesen sind, und `--wait` endet mit Exit 1
 
 #### Scenario: Neue Codex-Hookdefinition
 - **GIVEN** eine neue oder geänderte nicht verwaltete Codex-Hookdefinition
@@ -1793,34 +1799,39 @@ Der Abschnitt „Pflichtpfade“ des von `review_brief.py` erzeugten Briefs SHAL
 - **WHEN** der Agent den Brief mit `review_brief.py --base <basis> --head <head> --level low` erzeugt
 - **THEN** verlangt der Abschnitt „Pflichtpfade“ das Lesen jedes Pfads mit `cat <pfad>`, nennt, dass `code-review.instructions.md` nie automatisch geladen wird, und verlangt für einen als fehlend gemeldeten Pfad den Beleg `git ls-files <pfad>`
 
-### Requirement: AST-Cache aus Hauptcheckout im frischen Worktree
+### Requirement: AST-Cache aus aktuellstem Checkout im frischen Worktree
 
-Fehlt im aktuellen Worktree der AST-Cache des Codegraphen, MUST der
-SessionStart-Helfer vor dem Extract den AST-Cache des Hauptcheckouts desselben
-Repositorys übernehmen, sofern dieser vorhanden und nicht der aktuelle Worktree
-ist. Die Quelle MUST aus Git ermittelt werden. Übernommen wird nur der AST-Cache,
-nie der Graph selbst, und nur unter dem Lock des Extracts. Fehlt die Quelle oder
-scheitert die Übernahme, MUST der Helfer den Graphen kalt aufbauen.
+Fehlt im aktuellen Worktree der AST-Cache, MUST der SessionStart-Helfer vor dem
+Extract den AST-Cache des Checkouts desselben Repositorys mit dem jüngsten Graphen
+übernehmen; Kandidaten sind Hauptcheckout und verknüpfte Worktrees aus dem
+gemeinsamen Git-Verzeichnis, ohne den aktuellen. Die Übernahme erfolgt unter dem
+Lock des Extracts per Hardlink, bei Linkfehler per Kopie, nie für den Graphen.
+Fehlt die Quelle oder scheitert die Übernahme, MUST der Helfer kalt aufbauen.
 
 #### Scenario: Übernahme bei vorhandener Quelle
-- **GIVEN** ein verknüpfter Worktree ohne `graphify-out/` und ein Hauptcheckout mit gefülltem AST-Cache
+- **GIVEN** ein verknüpfter Worktree ohne `graphify-out/`, ein Hauptcheckout und zwei weitere Worktrees mit AST-Caches und Graphen unterschiedlichen Alters
 - **WHEN** eine Session im Worktree startet
-- **THEN** liegt der AST-Cache des Hauptcheckouts im Worktree vor, bevor der Extract beginnt, und der Graph des Hauptcheckouts wird nicht kopiert
+- **THEN** liegt vor dem Extract der AST-Cache des Checkouts mit dem jüngsten Graphen als Hardlinks vor, und kein Graph wird übernommen
+
+#### Scenario: Linkfehler führt zur Kopie
+- **GIVEN** ein Quell-Checkout mit AST-Cache, dessen Dateien sich nicht verlinken lassen
+- **WHEN** eine Session im Worktree startet
+- **THEN** kopiert der Helfer die Dateien, der Extract läuft und das Ergebnis ist Erfolg ohne Warnung
 
 #### Scenario: Kalter Aufbau ohne Quelle
-- **GIVEN** ein Worktree ohne AST-Cache und ein Hauptcheckout ohne AST-Cache
+- **GIVEN** ein Worktree ohne AST-Cache und kein anderer Checkout mit AST-Cache
 - **WHEN** eine Session startet
 - **THEN** baut der Helfer den Graphen kalt auf und meldet Erfolg ohne Warnung
 
 #### Scenario: Kopierfehler führt zum kalten Aufbau
-- **GIVEN** ein Hauptcheckout mit AST-Cache, dessen Übernahme mit einem Dateisystemfehler scheitert
+- **GIVEN** ein Quell-Checkout mit AST-Cache, dessen Übernahme beim Aufbau des Staging-Ordners mit einem Dateisystemfehler scheitert
 - **WHEN** eine Session im Worktree startet
-- **THEN** läuft der Extract trotzdem, das Ergebnis ist Erfolg ohne Warnung über den Graphzustand, und das Log nennt den Kopierfehler
+- **THEN** läuft der Extract trotzdem kalt, das Ergebnis ist Erfolg ohne Warnung über den Graphzustand, und das Log nennt den Fehler
 
 #### Scenario: Vorhandener Cache bleibt unberührt
 - **GIVEN** ein Worktree, der bereits einen AST-Cache hat
 - **WHEN** eine Session startet
-- **THEN** übernimmt der Helfer keinen Cache aus dem Hauptcheckout
+- **THEN** übernimmt der Helfer keinen Cache aus einem anderen Checkout
 
 ### Requirement: Visueller Entwurf im hybrid-Refinement
 Führt ein Issue neue sichtbare Elemente ein (Kacheln, Diagramme, neue Layouts), SHALL das Refinement im Klärungsmodus hybrid dem Nutzer vor der Veröffentlichung einen visuellen Entwurf als eigenständige HTML-Seite oder Bild zeigen, keine ASCII-Vorschau, und seine Bestätigung mit Datum unter den Entscheidungen festhalten. Agentic SHALL keinen Entwurf als Ersatz für eine fehlende Nutzerentscheidung erzeugen.
