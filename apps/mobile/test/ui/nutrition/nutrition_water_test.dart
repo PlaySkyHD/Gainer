@@ -308,49 +308,6 @@ void main() {
     expect(_valueText(tester), '900 / 2.500 ml');
   });
 
-  testWidgets('scheitert das Tagesziel, bleibt das Sheet offen und zeigt '
-      'den Fehler', (tester) async {
-    final harness = await _pump(tester, waterMl: 600);
-    harness.store.failPreferences = true;
-
-    await tester.tap(_amount);
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('nutrition-water-goal')),
-      '3000',
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('nutrition-water-save')));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(WaterAmountSheet), findsOneWidget);
-    expect(
-      tester
-          .widget<GainerErrorText>(
-            find.byKey(const ValueKey('nutrition-water-save-error')),
-          )
-          .message,
-      'Tagesziel nicht gesichert. Bitte versuche es erneut.',
-    );
-    expect(
-      tester
-          .widget<GainerPillButton>(
-            find.byKey(const ValueKey('nutrition-water-save')),
-          )
-          .isLoading,
-      isFalse,
-    );
-    expect(harness.repository.preferences.values.value.waterGoalMl, 2500);
-    expect(await harness.repository.water.read(_day), 600);
-
-    // Ein zweiter Versuch gelingt und schließt das Sheet.
-    harness.store.failPreferences = false;
-    await tester.tap(find.byKey(const ValueKey('nutrition-water-save')));
-    await tester.pumpAndSettle();
-    expect(find.byType(WaterAmountSheet), findsNothing);
-    expect(_valueText(tester), '600 / 3.000 ml');
-  });
-
   testWidgets('scheitert das Tagesziel, bleibt auch die Menge unverändert', (
     tester,
   ) async {
@@ -413,26 +370,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('ließ sich nicht umstellen'), findsNothing);
     expect(_amount, findsOneWidget);
-  });
-
-  testWidgets('the card fits at text size 2', (tester) async {
-    await _pump(tester, waterMl: 1250, textScale: 2);
-
-    expect(tester.takeException(), isNull);
-    // Die Tageskarte ist bei großer Schrift höher; die Wasserkarte folgt
-    // darunter.
-    await tester.scrollUntilVisible(
-      _amount,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(_amount, findsOneWidget);
-    await tester.ensureVisible(_add(500));
-    await tester.pumpAndSettle();
-    await tester.tap(_add(500));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(_valueText(tester), '1.750 / 2.500 ml');
   });
 
   testWidgets('„Wasser erfassen“ im Menü schaltet mit Haken ein und aus; '

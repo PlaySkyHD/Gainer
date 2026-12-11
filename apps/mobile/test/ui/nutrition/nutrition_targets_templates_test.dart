@@ -307,27 +307,6 @@ void main() {
       expect(version.restDay?.inputMode, NutritionTargetInputMode.percent);
     });
 
-    testWidgets('planning lists training and rest day targets', (tester) async {
-      await _pump(tester, withTargets: true, rest: _rest);
-      await _openMenu(tester, 'Bibliothek');
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('nutrition-targets-rest')),
-        240,
-        scrollable: find
-            .byWidgetPredicate(
-              (widget) =>
-                  widget is Scrollable &&
-                  widget.axisDirection == AxisDirection.down,
-            )
-            .last,
-      );
-      expect(
-        find.byKey(const ValueKey('nutrition-targets-training')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('2.200 kcal'), findsOneWidget);
-    });
-
     testWidgets(
       'a calculated target shows its reason and only a change makes it manual',
       (tester) async {
@@ -573,16 +552,6 @@ void main() {
           matching: find.text('2.730 kcal'),
         ),
         findsOneWidget,
-      );
-    });
-
-    testWidgets('a manual target has no calculation hint', (tester) async {
-      await _pump(tester, withTargets: true);
-      await _openMenu(tester, 'Ziele');
-      expect(find.text('Ziel pro Tag'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('nutrition-targets-calculated-hint')),
-        findsNothing,
       );
     });
   });

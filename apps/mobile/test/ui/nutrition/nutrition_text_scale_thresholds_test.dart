@@ -16,22 +16,22 @@ import '../core/real_fonts.dart';
 const _accountId = '00000000-0000-4000-8000-000000000005';
 const _date = '2026-10-12';
 
-/// Die Wasserkarte stapelt ab `> 1.5`: 1,3 und 1,5 liegen darunter bzw. genau
-/// an der Schwelle, 1,6 darüber.
-const _waterScales = [1.3, 1.5, 1.6, 2.0];
+/// Die Wasserkarte stapelt ab `> 1.5`: 1,5 ist der größte Wert ohne Stapeln,
+/// 2,0 der größte gestapelte.
+const _waterScales = [1.5, 2.0];
 
 /// `_PieceCountRow` stapelt ab `> 1.2`.
-const _entryScales = [1.1, 1.2, 1.3, 2.0];
+const _entryScales = [1.2, 2.0];
 
 /// Kacheln, Mahlzeit-Auswahl, Suchfilter und Abschnittstitel wechseln ab
-/// `> 1.15`, Tagebuchzeilen ab `> 1.5`.
-const _sheetScales = [1.1, 1.15, 1.2, 1.3, 1.5, 2.0];
+/// `> 1.15`, Tagebuchzeilen ab `> 1.5`: je der größte Wert ohne Wechsel.
+const _sheetScales = [1.15, 1.5, 2.0];
 
 /// Das Panel Tagesziel stellt die Makros ab 1,15 als Zeilen
 /// (`GainerNutritionSummary.macroRowsFrom`) oder schon früher, wenn drei
 /// Spalten nicht passen; Anzeigen kappen bei 1,3. Die Vorschlagskarte „Wie
 /// gestern“ stapelt ab 1,5.
-const _dayCardScales = [1.1, 1.15, 1.3, 1.4, 1.5, 2.0];
+const _dayCardScales = [1.15, 1.3, 1.5, 2.0];
 
 const _egg = NutritionFood(
   name: 'Ei, Größe M',

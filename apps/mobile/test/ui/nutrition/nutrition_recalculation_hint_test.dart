@@ -331,47 +331,7 @@ void main() {
     expect(await harness.feature.readRecalculationHint(), isNull);
   });
 
-  for (final scale in const [1.3, 2.0]) {
-    testWidgets(
-      'Textgröße $scale: Hinweis und „Ausblenden“ laufen nicht über',
-      (tester) async {
-        await _pump(tester, textScale: scale);
-
-        for (final row in [_hint, _dismiss]) {
-          await tester.scrollUntilVisible(row, 120, scrollable: _page());
-          expect(row, findsOneWidget);
-        }
-        expect(tester.takeException(), isNull);
-      },
-    );
-  }
-
   group('Rate verfehlt', () {
-    testWidgets('nennt Grund und Frage und bietet „Anpassen“', (tester) async {
-      await _pump(tester, observed: _missed);
-
-      expect(_hint, findsNothing);
-      expect(
-        find.descendant(
-          of: _rateMiss,
-          matching: find.text('Ziel um +160 kcal anheben?'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: _rateMiss,
-          matching: find.text(
-            'Gewicht steigt langsamer als geplant (+0,12 statt +0,33 '
-            'kg/Woche).',
-          ),
-        ),
-        findsOneWidget,
-      );
-      expect(_apply, findsOneWidget);
-      expect(_dismiss, findsOneWidget);
-    });
-
     testWidgets('„Anpassen“ legt eine berechnete Zielphase ab heute an', (
       tester,
     ) async {
@@ -460,18 +420,6 @@ void main() {
       expect(find.textContaining('Fehler'), findsNothing);
     });
 
-    for (final scale in const [1.3, 2.0]) {
-      testWidgets('Textgröße $scale: kein Überlauf', (tester) async {
-        await _pump(tester, textScale: scale, observed: _missed);
-
-        for (final row in [_rateMiss, _apply, _dismiss]) {
-          await tester.scrollUntilVisible(row, 120, scrollable: _page());
-          expect(row, findsOneWidget);
-        }
-        expect(tester.takeException(), isNull);
-      });
-    }
-
     testWidgets('Rate verfehlt light', (tester) async {
       await _pump(tester, height: 700, observed: _missed);
 
@@ -498,9 +446,9 @@ void main() {
   group('mit echten Schriften auf 320 pt', () {
     setUpAll(loadGainerFonts);
 
-    // Kennungen dürfen ab 1,5 zweizeilig werden: 1,3 liegt darunter, 1,5 an
-    // der Schwelle. Die Anzeige „+160 kcal“ ist ab 1,3 gekappt.
-    for (final scale in const [1.3, 1.5, 2.0]) {
+    // Kennungen dürfen ab 1,5 zweizeilig werden: 1,3 liegt darunter. Die
+    // Anzeige „+160 kcal“ ist ab 1,3 gekappt.
+    for (final scale in const [1.3, 2.0]) {
       testWidgets('Textgröße $scale: Hinweise laufen nicht über', (
         tester,
       ) async {

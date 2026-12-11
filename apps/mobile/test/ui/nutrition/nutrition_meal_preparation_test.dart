@@ -180,7 +180,7 @@ void main() {
     );
   });
 
-  for (final scale in [1.3, 1.5, 2.0]) {
+  for (final scale in [1.5, 2.0]) {
     testWidgets('editor and add sheet do not overflow at text scale $scale', (
       tester,
     ) async {

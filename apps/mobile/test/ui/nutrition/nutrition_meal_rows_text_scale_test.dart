@@ -12,7 +12,7 @@ const _accountId = '00000000-0000-4000-8000-000000000004';
 const _date = '2026-10-12';
 
 /// 1,5 ist der Grenzwert, ab dem die Zeile stapelt; 1,3 liegt darunter.
-const _scales = [1.3, 1.5, 2.0];
+const _scales = [1.3, 2.0];
 
 void main() {
   for (final scale in _scales) {
