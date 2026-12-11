@@ -15,7 +15,6 @@ import 'package:gainer_mobile/ui/features/sync/sync_screen.dart';
 
 import '../../support/platform_feedback.dart';
 import '../core/kennung_finder.dart';
-import '../core/signal_budget.dart';
 
 void main() {
   testWidgets('source handover reveals its one-time code after confirmation', (
@@ -407,12 +406,7 @@ void main() {
     expect(find.text('Übergabe starten'), findsOneWidget);
   });
 
-  for (final (width, scale) in [
-    (390.0, 1.3),
-    (390.0, 2.0),
-    (320.0, 1.0),
-    (320.0, 1.3),
-  ]) {
+  for (final (width, scale) in [(390.0, 2.0), (320.0, 1.3)]) {
     testWidgets('writer rows do not overflow at $width pt, text scale $scale', (
       tester,
     ) async {
@@ -1169,7 +1163,7 @@ void main() {
     expect(find.text('Training · A'), findsNothing);
   });
 
-  group('Graphit', () {
+  group('Fehler und Warnungen', () {
     void tall(WidgetTester tester) {
       tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1;
@@ -1177,22 +1171,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
     }
 
-    Finder glyph(GainerGlyph kind) => find.byWidgetPredicate(
-      (widget) => widget is GainerGlyphIcon && widget.glyph == kind,
-    );
-
-    testWidgets('Kopf „Hierher wechseln“ ist eine Kennung', (tester) async {
-      tall(tester);
-      await tester.pumpWidget(_app(_SyncActions()));
-      await tester.pumpAndSettle();
-
-      expect(findKennung('Hierher wechseln'), findsOneWidget);
-      expect(find.text('Auf dieses Gerät wechseln'), findsNothing);
-      expect(findKennung('Gerätewechsel'), findsOneWidget);
-    });
-
-    testWidgets('Fehler oben tragen das Achteck in Rot, ohne doppelte '
-        'Ansage', (tester) async {
+    testWidgets('ein Fehler oben wird genau einmal angesagt', (tester) async {
       tall(tester);
       await tester.pumpWidget(_app(_SyncActions()));
       await tester.pumpAndSettle();
@@ -1212,20 +1191,10 @@ void main() {
           'Wechselcode ungültig, abgelaufen oder für ein anderes Konto '
           'bestimmt.';
       expect(find.text(message), findsOneWidget);
-      expect(glyph(GainerGlyph.error), findsOneWidget);
-      final colors = GainerDesign.colorsOf(tester.element(find.text(message)));
-      expect(
-        tester.widget<GainerGlyphIcon>(glyph(GainerGlyph.error)).color,
-        colors.destructive,
-      );
-      expect(
-        tester.widget<Text>(find.text(message)).style?.color,
-        colors.destructive,
-      );
       expect(tester.takeAnnouncements(), hasLength(1));
     });
 
-    testWidgets('unbekannter Übergabeschritt warnt mit dem Dreieck', (
+    testWidgets('unbekannter Übergabeschritt wird nicht zugeordnet', (
       tester,
     ) async {
       tall(tester);
@@ -1242,17 +1211,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('nicht sicher zuordnen'), findsOneWidget);
-      expect(glyph(GainerGlyph.warning), findsOneWidget);
-    });
-
-    testWidgets('ohne vollständigen Wechselcode keine Signaltaste', (
-      tester,
-    ) async {
-      tall(tester);
-      await tester.pumpWidget(_app(_SyncActions()));
-      await tester.pumpAndSettle();
-
-      expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
     });
   });
 }

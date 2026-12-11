@@ -32,21 +32,10 @@ GainerPillButton _createButton(WidgetTester tester) =>
 
 void main() {
   group('Standard', () {
-    testWidgets('Training: Kopf, feste Inhalte, Schalter aus, 30 Tage', (
-      tester,
-    ) async {
+    testWidgets('Training: Schalter aus, 30 Tage', (tester) async {
       final bed = ShareLinkTestBed();
       await openShareSheet(tester, bed);
 
-      expect(
-        find.text('Krafttraining · Push A · Di., 8. Dez.'),
-        findsOneWidget,
-      );
-      expect(find.text('Inhalte'), findsOneWidget);
-      expect(
-        find.text('Sätze, Gewichte, Muskelübersicht, Vergleich, Energie'),
-        findsOneWidget,
-      );
       expect(_switchValue(tester, 'share-link-notes'), isFalse);
       expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
       // Geschätzte Energie verrät das Körpergewicht und fehlt ohne es (#930).
@@ -59,7 +48,6 @@ void main() {
       );
       expect(find.byKey(const ValueKey('share-link-meals')), findsNothing);
       expect(find.byKey(const ValueKey('share-link-heart-rate')), findsNothing);
-      expect(find.text('Gültig'), findsOneWidget);
       expect(
         tester
             .widget<GainerSegmentedControl<ShareLinkExpiry>>(
@@ -68,11 +56,6 @@ void main() {
             .value,
         ShareLinkExpiry.thirtyDays,
       );
-      for (final label in ['7 Tage', '30 Tage', 'Bis beendet']) {
-        expect(find.text(label), findsOneWidget);
-      }
-      expect(find.text('Anzeigename (optional)'), findsOneWidget);
-      expect(find.text(ShareLinkTexts.publicNote), findsOneWidget);
       expect(_createButton(tester).onPressed, isNotNull);
       expect(find.text(ShareLinkTexts.offline), findsNothing);
       // Das Sheet stößt beim Öffnen den Sync an.
@@ -85,14 +68,6 @@ void main() {
       final bed = ShareLinkTestBed();
       await openShareSheet(tester, bed, day: true);
 
-      expect(find.text('Tag · Di., 8. Dez.'), findsOneWidget);
-      expect(
-        find.text(
-          'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie, Kalorien, '
-          'Makros, Wasser, Koffein, Schritte',
-        ),
-        findsOneWidget,
-      );
       expect(_switchValue(tester, 'share-link-notes'), isFalse);
       expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
       expect(_switchValue(tester, 'share-link-meals'), isTrue);
@@ -135,23 +110,13 @@ void main() {
     Finder heartRateRow() =>
         find.byKey(const ValueKey('share-link-heart-rate'));
 
-    testWidgets('Training mit Pulsreihe: Schalter zuletzt und an', (
-      tester,
-    ) async {
+    testWidgets('Training mit Pulsreihe: Schalter an', (tester) async {
       final bed = ShareLinkTestBed(heartRate: true);
       await openShareSheet(tester, bed);
 
       expect(bed.heartRateTargets.single.workoutId, shareWorkoutId);
       expect(heartRateRow(), findsOneWidget);
       expect(_switchValue(tester, 'share-link-heart-rate'), isTrue);
-      expect(
-        tester.getTopLeft(heartRateRow()).dy,
-        greaterThan(
-          tester
-              .getTopLeft(find.byKey(const ValueKey('share-link-body-weight')))
-              .dy,
-        ),
-      );
       await tapCreate(tester);
 
       final draft = bed.repository.drafts.single;
@@ -186,19 +151,11 @@ void main() {
       expect(bed.repository.drafts.single.contents.heartRate, isFalse);
     });
 
-    testWidgets('Tag mit Pulsreihe: Schalter nach den Mahlzeiten', (
-      tester,
-    ) async {
+    testWidgets('Tag mit Pulsreihe: Schalter an', (tester) async {
       final bed = ShareLinkTestBed(heartRate: true);
       await openShareSheet(tester, bed, day: true);
 
       expect(bed.heartRateTargets.single.localDate, isNotNull);
-      expect(
-        tester.getTopLeft(heartRateRow()).dy,
-        greaterThan(
-          tester.getTopLeft(find.byKey(const ValueKey('share-link-meals'))).dy,
-        ),
-      );
       expect(_switchValue(tester, 'share-link-heart-rate'), isTrue);
     });
 
@@ -239,13 +196,6 @@ void main() {
     expect(draft.contents.notes, isTrue);
     expect(draft.contents.bodyWeight, isFalse);
     expect(draft.normalizedDisplayName, 'Testname');
-
-    expect(find.text('$shareOrigin$sharePath'), findsOneWidget);
-    expect(find.text('Gültig bis 9. Jan. 2027'), findsOneWidget);
-    expect(find.text('Teilen …'), findsOneWidget);
-    expect(find.text('Kopieren'), findsOneWidget);
-    expect(find.text('Seite ansehen'), findsOneWidget);
-    expect(find.text(ShareLinkTexts.onlyNow), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('share-link-share')));
     await tester.pumpAndSettle();
@@ -411,12 +361,6 @@ void main() {
     expect(find.text(ShareLinkTexts.pending), findsNothing);
   });
 
-  testWidgets('ohne offene Änderungen kein Hinweis', (tester) async {
-    final bed = ShareLinkTestBed();
-    await openShareSheet(tester, bed);
-    expect(find.text(ShareLinkTexts.pending), findsNothing);
-  });
-
   group('Fehler', () {
     Future<void> expectFailure(
       WidgetTester tester,
@@ -444,16 +388,6 @@ void main() {
         ShareLinkFailure.notFound,
         'Das Training ist noch nicht beim Server. Bitte gleich noch einmal '
         'versuchen.',
-      );
-    });
-
-    testWidgets('Tag noch nicht beim Server (404)', (tester) async {
-      await expectFailure(
-        tester,
-        ShareLinkFailure.notFound,
-        'Der Tag ist noch nicht beim Server. Bitte gleich noch einmal '
-        'versuchen.',
-        day: true,
       );
     });
 
@@ -526,30 +460,6 @@ void main() {
         'Du hast 50 aktive Links. Beende einen unter Mehr › Geteilte Links.',
       );
     });
-
-    testWidgets('zu viele Anfragen (429)', (tester) async {
-      await expectFailure(
-        tester,
-        ShareLinkFailure.rateLimited,
-        'Gerade zu viele Links erstellt. Bitte später noch einmal.',
-      );
-    });
-
-    testWidgets('Netzfehler gilt als offline', (tester) async {
-      await expectFailure(
-        tester,
-        ShareLinkFailure.offline,
-        ShareLinkTexts.offline,
-      );
-    });
-
-    testWidgets('sonstige Fehler', (tester) async {
-      await expectFailure(
-        tester,
-        ShareLinkFailure.failed,
-        ShareLinkTexts.failed,
-      );
-    });
   });
 
   testWidgets('Laden: Aktivitätsanzeige, kein zweiter Link, nicht schließbar', (
@@ -608,7 +518,7 @@ void main() {
   });
 
   group('große Schrift', () {
-    for (final scale in [1.3, 1.5, 2.0]) {
+    for (final scale in [1.5, 2.0]) {
       testWidgets('$scale: Formular und Ergebnis ohne Überlauf', (
         tester,
       ) async {

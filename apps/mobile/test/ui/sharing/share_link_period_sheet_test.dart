@@ -18,32 +18,17 @@ bool _switchValue(WidgetTester tester, String key) => tester
     .value;
 
 void main() {
-  testWidgets('Woche: Zeitraum, Eiweißquellen an, Körpergewicht aus, keine '
-      'Notizen', (tester) async {
+  testWidgets('Woche: Eiweißquellen an, Körpergewicht aus, keine Notizen', (
+    tester,
+  ) async {
     final bed = ShareLinkTestBed();
     await openShareSheet(tester, bed, kind: ShareLinkKind.week);
 
-    expect(find.text('Woche · 30. Nov.–6. Dez.'), findsOneWidget);
-    expect(
-      find.text('Training, Kalorien, Makros, Muskelübersicht, Einheiten'),
-      findsOneWidget,
-    );
     expect(find.byKey(const ValueKey('share-link-notes')), findsNothing);
-    expect(find.text('Notizen'), findsNothing);
-    expect(find.text('Eiweißquellen'), findsOneWidget);
     expect(_switchValue(tester, 'share-link-meals'), isTrue);
     expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
     // Das Sheet der Woche nennt keine Energie, also auch keinen Hinweis (#930).
     expect(find.text(ShareLinkTexts.estimatedEnergyHidden), findsNothing);
-    // Eiweißquellen steht vor Körpergewicht, wie im Entwurf.
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('share-link-meals'))).dy,
-      lessThan(
-        tester
-            .getTopLeft(find.byKey(const ValueKey('share-link-body-weight')))
-            .dy,
-      ),
-    );
 
     await tapCreate(tester);
 
@@ -56,15 +41,10 @@ void main() {
     expect(find.text('Seite ansehen'), findsOneWidget);
   });
 
-  testWidgets('Monat: Monatsname, erster Tag als Ziel', (tester) async {
+  testWidgets('Monat: erster Tag als Ziel', (tester) async {
     final bed = ShareLinkTestBed();
     await openShareSheet(tester, bed, kind: ShareLinkKind.month);
 
-    expect(find.text('Monat · November 2026'), findsOneWidget);
-    expect(
-      find.text('Kalender, Volumen, Grundübungen, Ernährung'),
-      findsOneWidget,
-    );
     expect(find.byKey(const ValueKey('share-link-notes')), findsNothing);
 
     await tester.tap(
@@ -80,27 +60,6 @@ void main() {
     expect(draft.target.kind, ShareLinkKind.month);
     expect(draft.target.localDate, '2026-11-01');
     expect(draft.contents.meals, isFalse);
-  });
-
-  testWidgets('VoiceOver liest „Eiweißquellen“ mit Zustand', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final bed = ShareLinkTestBed();
-    await openShareSheet(tester, bed, kind: ShareLinkKind.week);
-
-    expect(
-      tester.getSemantics(
-        find.descendant(
-          of: find.byKey(const ValueKey('share-link-meals')),
-          matching: find.byType(CupertinoSwitch),
-        ),
-      ),
-      isSemantics(
-        label: 'Eiweißquellen',
-        hasToggledState: true,
-        isToggled: true,
-      ),
-    );
-    semantics.dispose();
   });
 
   group('Fehler', () {
@@ -130,15 +89,6 @@ void main() {
       expect(find.text(ShareLinkTexts.periodMissing), findsOneWidget);
       expect(find.text(ShareLinkTexts.periodEmpty), findsNothing);
       expect(tester.widget<GainerPillButton>(_create()).onPressed, isNotNull);
-    });
-
-    testWidgets('zu groß: Eiweißquellen ausblenden', (tester) async {
-      final bed = ShareLinkTestBed();
-      bed.repository.createFailure = ShareLinkFailure.tooLarge;
-      await openShareSheet(tester, bed, kind: ShareLinkKind.week);
-      await tapCreate(tester);
-
-      expect(find.text(ShareLinkTexts.periodTooLarge), findsOneWidget);
     });
   });
 

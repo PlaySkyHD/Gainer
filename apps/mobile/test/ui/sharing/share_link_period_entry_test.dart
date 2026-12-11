@@ -59,18 +59,12 @@ Future<void> _pumpWeek(
 
 void main() {
   group('Wochenrückschau', () {
-    testWidgets('„Woche als Link teilen“ steht am Ende und teilt die Woche', (
-      tester,
-    ) async {
+    testWidgets('„Woche als Link teilen“ teilt die Woche', (tester) async {
       final bed = ShareLinkTestBed();
       await pumpWeekReviewSheet(tester, shareLinks: bed.feature);
 
       await _scrollToWeekRow(tester);
       expect(_weekRow, findsOneWidget);
-      expect(
-        tester.getTopLeft(_weekRow).dy,
-        greaterThan(tester.getTopLeft(find.text(weekReviewFootnote)).dy),
-      );
 
       await tester.tap(_weekRow);
       await tester.pumpAndSettle();

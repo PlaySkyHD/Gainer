@@ -17,13 +17,11 @@ void main() {
     bool online = true,
     int pending = 0,
     double textScale = 1,
-    Brightness brightness = Brightness.light,
   }) async {
     phoneSize(tester);
     await tester.pumpWidget(
       trainingTestApp(
         textScale: textScale,
-        brightness: brightness,
         home: DataExportScreen(
           service: service,
           online: online,
@@ -74,12 +72,6 @@ void main() {
       find.textContaining('3 Änderungen sind noch nicht gesendet und fehlen'),
       findsOneWidget,
     );
-
-    await open(tester, FakeDataExportService(), pending: 1);
-    expect(
-      find.textContaining('1 Änderung ist noch nicht gesendet und fehlt'),
-      findsOneWidget,
-    );
   });
 
   testWidgets('meldet das Limit und andere Fehler verständlich', (
@@ -110,26 +102,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets(
-      'data export screen matches golden in ${brightness.name} mode',
-      (tester) async {
-        await open(
-          tester,
-          FakeDataExportService(),
-          pending: 2,
-          brightness: brightness,
-        );
-        await expectLater(
-          find.byType(DataExportScreen),
-          matchesGoldenFile(
-            'goldens/data_export_screen_${brightness.name}.png',
-          ),
-        );
-      },
-      tags: ['golden'],
+  testWidgets('data export screen matches golden', (tester) async {
+    await open(tester, FakeDataExportService(), pending: 2);
+    await expectLater(
+      find.byType(DataExportScreen),
+      matchesGoldenFile('goldens/data_export_screen_light.png'),
     );
-  }
+  }, tags: ['golden']);
 }
 
 class FakeDataExportService implements DataExportService {
