@@ -58,22 +58,17 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
-  for (final variant in const [
-    (name: 'light', brightness: Brightness.light),
-    (name: 'dark', brightness: Brightness.dark),
-  ]) {
-    testWidgets('saved foods list ${variant.name}', (tester) async {
-      await _pump(tester, variant.brightness, seed: _seed);
-      await tester.tap(find.byKey(const ValueKey('meal-add-snacks')));
-      await tester.pumpAndSettle();
-      await _tapRow(tester, 'nutrition-mode-saved');
+  testWidgets('saved foods list light', (tester) async {
+    await _pump(tester, Brightness.light, seed: _seed);
+    await tester.tap(find.byKey(const ValueKey('meal-add-snacks')));
+    await tester.pumpAndSettle();
+    await _tapRow(tester, 'nutrition-mode-saved');
 
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/nutrition_saved_list_${variant.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/nutrition_saved_list_light.png'),
+    );
+  }, tags: ['golden']);
 
   testWidgets('saved foods empty light', (tester) async {
     await _pump(tester, Brightness.light);

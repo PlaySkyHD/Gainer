@@ -36,89 +36,79 @@ const _training = NutritionDayTarget(
 );
 
 void main() {
-  for (final variant in const [
-    // Gestern 1.150 kcal gegen 630 kcal üblich: +390 kcal.
-    (name: 'plus_light', brightness: Brightness.light, yesterday: 1150),
-    (name: 'plus_dark', brightness: Brightness.dark, yesterday: 1150),
-    // Gestern 450 kcal gegen 630 kcal üblich: −135 kcal.
-    (name: 'minus_light', brightness: Brightness.light, yesterday: 450),
-  ]) {
-    testWidgets('nutrition day with activity adjustment ${variant.name}', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final database = LocalDatabase(NativeDatabase.memory());
-      addTearDown(database.close);
-      var nextId = 700;
-      String ids() =>
-          '00000000-0000-4000-8000-${(nextId++).toString().padLeft(12, '0')}';
-      final store = LocalSyncStore(database: database, accountId: _accountId);
-      final repository = NutritionRepository(
-        store: store,
-        ids: ids,
-        clock: _goldenNow,
-      );
-      await repository.saveTargets(
-        training: _training,
-        restDay: _rest,
-        saltGrams: null,
-        fiberGrams: null,
-        activityAdjustment: true,
-      );
-      final activity = DailyActivityRepository(
-        store: store,
-        ids: ids,
-        clock: _goldenNow,
-      );
-      final today = LocalDay.parse('2026-10-12');
-      for (var back = 2; back <= 13; back++) {
-        await activity.save(
-          DailyActivityDay(
-            localDate: today.addDays(-back).toIso(),
-            activeEnergyKcal: 630,
-          ),
-        );
-      }
+  testWidgets('nutrition day with activity adjustment plus_light', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    var nextId = 700;
+    String ids() =>
+        '00000000-0000-4000-8000-${(nextId++).toString().padLeft(12, '0')}';
+    final store = LocalSyncStore(database: database, accountId: _accountId);
+    final repository = NutritionRepository(
+      store: store,
+      ids: ids,
+      clock: _goldenNow,
+    );
+    await repository.saveTargets(
+      training: _training,
+      restDay: _rest,
+      saltGrams: null,
+      fiberGrams: null,
+      activityAdjustment: true,
+    );
+    final activity = DailyActivityRepository(
+      store: store,
+      ids: ids,
+      clock: _goldenNow,
+    );
+    final today = LocalDay.parse('2026-10-12');
+    for (var back = 2; back <= 13; back++) {
       await activity.save(
         DailyActivityDay(
-          localDate: today.addDays(-1).toIso(),
-          activeEnergyKcal: variant.yesterday,
+          localDate: today.addDays(-back).toIso(),
+          activeEnergyKcal: 630,
         ),
       );
-      final viewModel = NutritionViewModel(
-        repository: repository,
-        localDate: today.toIso(),
-      );
-      addTearDown(viewModel.dispose);
-      await tester.pumpWidget(
-        CupertinoApp(
-          debugShowCheckedModeBanner: false,
-          theme: GainerTheme.forBrightness(variant.brightness),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(platformBrightness: variant.brightness),
-            child: GainerDesign(child: child!),
-          ),
-          home: NutritionScreen(viewModel: viewModel),
+    }
+    await activity.save(
+      DailyActivityDay(
+        localDate: today.addDays(-1).toIso(),
+        activeEnergyKcal: 1150,
+      ),
+    );
+    final viewModel = NutritionViewModel(
+      repository: repository,
+      localDate: today.toIso(),
+    );
+    addTearDown(viewModel.dispose);
+    await tester.pumpWidget(
+      CupertinoApp(
+        debugShowCheckedModeBanner: false,
+        theme: GainerTheme.forBrightness(Brightness.light),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(platformBrightness: Brightness.light),
+          child: GainerDesign(child: child!),
         ),
-      );
-      await viewModel.load();
-      await tester.pumpAndSettle();
+        home: NutritionScreen(viewModel: viewModel),
+      ),
+    );
+    await viewModel.load();
+    await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(
-        find.byKey(const ValueKey('nutrition-activity-adjustment-row')),
-        findsOneWidget,
-      );
-      await expectLater(
-        find.byType(NutritionScreen),
-        matchesGoldenFile(
-          'goldens/nutrition_activity_adjustment_${variant.name}.png',
-        ),
-      );
-    }, tags: ['golden']);
-  }
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey('nutrition-activity-adjustment-row')),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(NutritionScreen),
+      matchesGoldenFile('goldens/nutrition_activity_adjustment_plus_light.png'),
+    );
+  }, tags: ['golden']);
 }

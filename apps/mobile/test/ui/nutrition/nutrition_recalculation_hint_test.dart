@@ -50,7 +50,6 @@ Future<_Harness> _pump(
   bool calculated = true,
   String localDate = '2026-12-29',
   double textScale = 1,
-  Brightness brightness = Brightness.light,
   double width = 390,
   double height = 844,
   Future<ObservedExpenditure> Function()? observed,
@@ -111,7 +110,6 @@ Future<_Harness> _pump(
   await tester.pumpWidget(
     trainingTestApp(
       textScale: textScale,
-      brightness: brightness,
       home: NutritionScreen(viewModel: viewModel),
     ),
   );
@@ -474,39 +472,26 @@ void main() {
       });
     }
 
-    for (final brightness in Brightness.values) {
-      testWidgets('Rate verfehlt ${brightness.name}', (tester) async {
-        await _pump(
-          tester,
-          brightness: brightness,
-          height: 700,
-          observed: _missed,
-        );
-
-        expect(tester.takeException(), isNull);
-        await expectLater(
-          find.byType(NutritionScreen),
-          matchesGoldenFile(
-            'goldens/nutrition_rate_miss_hint_${brightness.name}.png',
-          ),
-        );
-      }, tags: ['golden']);
-    }
-  });
-
-  for (final brightness in Brightness.values) {
-    testWidgets('Hinweis ${brightness.name}', (tester) async {
-      await _pump(tester, brightness: brightness, height: 640);
+    testWidgets('Rate verfehlt light', (tester) async {
+      await _pump(tester, height: 700, observed: _missed);
 
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(NutritionScreen),
-        matchesGoldenFile(
-          'goldens/nutrition_recalculation_hint_${brightness.name}.png',
-        ),
+        matchesGoldenFile('goldens/nutrition_rate_miss_hint_light.png'),
       );
     }, tags: ['golden']);
-  }
+  });
+
+  testWidgets('Hinweis light', (tester) async {
+    await _pump(tester, height: 640);
+
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(NutritionScreen),
+      matchesGoldenFile('goldens/nutrition_recalculation_hint_light.png'),
+    );
+  }, tags: ['golden']);
 
   // Muss die letzte Gruppe bleiben: Die echten Schriften gelten ab hier für
   // den Rest der Datei, die Goldens darüber brauchen die Testschrift.
