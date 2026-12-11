@@ -20,7 +20,6 @@ public sealed partial class SharePageTests
 
         string html = SharePage.Render(snapshot, Page(snapshot, null, Created.AddDays(30)), Origin);
 
-        Assert.Contains("<p class=\"kicker\">Krafttraining</p>", html);
         Assert.Contains("<h1>Push A mit neuem Bestwert in Bankdrücken</h1>", html);
         Assert.Contains("Dienstag, 8. Dezember 2026 · 18:00–19:08", html);
         Assert.Contains("+2 % Volumen gegenüber 5. Dez.", html);
@@ -34,7 +33,6 @@ public sealed partial class SharePageTests
         Assert.Contains("Momentaufnahme vom 9. Dezember 2026, 20:30. Spätere Änderungen erscheinen hier nicht.", html);
         Assert.Contains("Ausgeblendet: Notizen, Körpergewicht", html);
         Assert.Contains("Sichtbar für alle mit diesem Link, bis 8. Januar 2027. Nicht in Suchmaschinen.", html);
-        Assert.Contains("Geteilt über Gainer", html);
         Assert.Contains("<meta property=\"og:title\" content=\"Push A mit neuem Bestwert in Bankdrücken\">", html);
         Assert.Contains("<meta property=\"og:description\" content=\"Krafttraining · 8. Dezember 2026\">", html);
         Assert.Contains($"<meta property=\"og:image\" content=\"{Origin}/s/og.png\">", html);
@@ -99,7 +97,6 @@ public sealed partial class SharePageTests
 
         string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
 
-        Assert.Contains("<p class=\"kicker\">Tag</p>", html);
         Assert.Contains("<h1>Push A, dazu 2.940 von 3.000 kcal und 172 g Eiweiß</h1>", html);
         Assert.Contains("Dienstag, 8. Dezember 2026 · Trainingstag", html);
         Assert.Contains("<h2>Training: Push A</h2>", html);

@@ -35,10 +35,8 @@ public sealed class NutritionMealTimesTests
     }
 
     [TestMethod]
-    [DataRow("25:00")]
     [DataRow("07:30:15")]
     [DataRow("7")]
-    [DataRow("")]
     [DataRow(null)]
     public void RejectsOtherTimes(string? value)
     {

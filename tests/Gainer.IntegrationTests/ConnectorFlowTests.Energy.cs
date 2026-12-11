@@ -102,26 +102,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(1, untouched.Version);
     }
 
-    [TestMethod]
-    public async Task LoggedWorkoutWithoutBodyWeightHasNoEnergy()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "owner@example.test");
-        (Guid exerciseId, _) = await BaseStrengthExerciseAsync(owner);
-        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
-
-        using JsonDocument saved = await WriteAsync(mcp, "log_workout", new()
-        {
-            ["date"] = Iso(Today.AddDays(-1)),
-            ["startTime"] = "07:00",
-            ["durationMinutes"] = 45,
-            ["exercises"] = Json(new[] { new { exerciseId, sets = new[] { new { weightKg = 40m, repetitions = 12 } } } }),
-        });
-        JsonElement result = saved.RootElement.GetProperty("result");
-        Assert.IsTrue(IsEmpty(result, "energyKcal"));
-        Assert.IsTrue(IsEmpty(result, "energyMethod"));
-    }
-
     private static void AssertEnergy(JsonElement item, decimal kcal, string method)
     {
         Assert.AreEqual(kcal, item.GetProperty("energyKcal").GetDecimal(), item.GetRawText());

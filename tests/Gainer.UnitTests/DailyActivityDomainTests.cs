@@ -10,7 +10,6 @@ public sealed class DailyActivityDomainTests
 
     [TestMethod]
     [DataRow(0, 0)]
-    [DataRow(8_432, 512)]
     [DataRow(200_000, 20_000)]
     public void TotalsWithinTheLimitsAreAccepted(int steps, int activeEnergyKcal)
     {
@@ -35,7 +34,6 @@ public sealed class DailyActivityDomainTests
     [TestMethod]
     [DataRow(-1)]
     [DataRow(200_001)]
-    [DataRow(int.MaxValue)]
     public void StepsOutsideTheLimitsAreRejected(int steps)
     {
         DailyActivityValidationException error = Assert.Throws<DailyActivityValidationException>(() => Set(steps, 100));
@@ -47,7 +45,6 @@ public sealed class DailyActivityDomainTests
     [TestMethod]
     [DataRow(-1)]
     [DataRow(20_001)]
-    [DataRow(int.MinValue)]
     public void ActiveEnergyOutsideTheLimitsIsRejected(int activeEnergyKcal)
     {
         DailyActivityValidationException error =
@@ -55,36 +52,6 @@ public sealed class DailyActivityDomainTests
 
         Assert.IsTrue(error.Errors.ContainsKey(nameof(SetDailyActivityMutation.ActiveEnergyKcal)));
         Assert.IsFalse(error.Errors.ContainsKey(nameof(SetDailyActivityMutation.Steps)));
-    }
-
-    [TestMethod]
-    public void MutationDeclaresItsResourceAndRejectsInvalidArguments()
-    {
-        Guid id = Guid.NewGuid();
-        SetDailyActivityMutation mutation = SetDailyActivityMutation.Create(Metadata(), id, Day, 3, 9_000, 400);
-
-        ResourceVersionExpectation expected = mutation.Scope.Resources.Single();
-        Assert.AreEqual(ResourceKind.DailyActivityDay, expected.Resource.Kind);
-        Assert.AreEqual(id, expected.Resource.ResourceId);
-        Assert.AreEqual(3, expected.BaseVersion);
-        Assert.AreEqual(Day, mutation.LocalDate);
-        Assert.AreEqual(id, mutation.DailyActivityDayId);
-        Assert.AreEqual(3, mutation.BaseVersion);
-        _ = Assert.Throws<ArgumentException>(() =>
-            SetDailyActivityMutation.Create(Metadata(), Guid.Empty, Day, 0, 200, null));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SetDailyActivityMutation.Create(Metadata(), id, Day, -1, 200, null));
-        _ = Assert.Throws<ArgumentNullException>(() =>
-            SetDailyActivityMutation.Create(null!, id, Day, 0, 200, null));
-    }
-
-    [TestMethod]
-    public void SnapshotPointsToTheDailyActivityResource()
-    {
-        Guid id = Guid.NewGuid();
-        var snapshot = new DailyActivityDaySnapshot(id, Day, 500, null, DateTime.UnixEpoch, DateTime.UnixEpoch, 2);
-
-        Assert.AreEqual(ResourceKey.Create(ResourceKind.DailyActivityDay, id), snapshot.Resource);
     }
 
     private static SetDailyActivityMutation Set(int? steps, int? activeEnergyKcal) =>

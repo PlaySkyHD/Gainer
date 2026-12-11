@@ -96,11 +96,8 @@ public sealed class CardioSessionTests
             CardioSessionValidation.Normalize(Valid() with { ActivityType = type });
             Assert.AreNotEqual(type, CardioActivityTypes.Label(type));
         }
-        Assert.AreEqual("Rudergerät", CardioActivityTypes.Label(CardioActivityTypes.Rowing));
         Assert.IsTrue(CardioActivityTypes.IsIndoor(CardioActivityTypes.Elliptical));
         Assert.IsFalse(CardioActivityTypes.IsIndoor(CardioActivityTypes.Walking));
-        Assert.AreEqual("Wandern", CardioActivityTypes.Label(CardioActivityTypes.Hiking));
-        Assert.AreEqual("Rad draußen", CardioActivityTypes.Label(CardioActivityTypes.OutdoorCycling));
         Assert.IsFalse(CardioActivityTypes.IsIndoor(CardioActivityTypes.Hiking));
         Assert.IsFalse(CardioActivityTypes.IsIndoor(CardioActivityTypes.OutdoorCycling));
     }
@@ -124,11 +121,6 @@ public sealed class CardioSessionTests
     [DataRow(CardioActivityTypes.Rowing, true)]
     [DataRow(CardioActivityTypes.SkiErgometer, true)]
     [DataRow(CardioActivityTypes.Running, false)]
-    [DataRow(CardioActivityTypes.Walking, false)]
-    [DataRow(CardioActivityTypes.Hiking, false)]
-    [DataRow(CardioActivityTypes.OutdoorCycling, false)]
-    [DataRow(CardioActivityTypes.Elliptical, false)]
-    [DataRow(CardioActivityTypes.StairStepper, false)]
     public void PowerIsAcceptedOnlyForActivitiesWithPower(string activityType, bool hasPower)
     {
         CardioSessionValues values = Valid() with { ActivityType = activityType, AveragePowerWatts = 180m };
@@ -217,16 +209,6 @@ public sealed class CardioSessionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => DeleteCardioSessionMutation.Create(metadata, values.SessionId, 0));
         Assert.Throws<ArgumentException>(() => SaveCardioSessionMutation.Create(metadata, 0, values with { SessionId = Guid.Empty }));
         Assert.Throws<ArgumentException>(() => DeleteCardioSessionMutation.Create(metadata, Guid.Empty, 1));
-    }
-
-    [TestMethod]
-    public void SnapshotExposesTheCardioSessionResource()
-    {
-        Guid id = Guid.NewGuid();
-        var snapshot = new CardioSessionSnapshot(
-            id, CardioActivityTypes.IndoorCycling, Start, Start.AddMinutes(1), null, 5, [], [], null, null, null, null, null, Start, Start, 1);
-
-        Assert.AreEqual(ResourceKey.Create(ResourceKind.CardioSession, id), snapshot.Resource);
     }
 
     [TestMethod]

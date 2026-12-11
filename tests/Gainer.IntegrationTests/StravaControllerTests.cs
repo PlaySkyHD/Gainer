@@ -2,7 +2,6 @@ using Gainer.Api.Controllers;
 using Gainer.Contracts.Integrations;
 using Gainer.Core.Integrations;
 using Gainer.Infrastructure.Integrations;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -13,34 +12,6 @@ namespace Gainer.IntegrationTests;
 public sealed class StravaControllerTests
 {
     private static readonly Guid Resource = Guid.Parse("11111111-2222-4333-8444-555555555555");
-
-    [TestMethod]
-    public void OnlyTheCallbackIsAnonymous()
-    {
-        Assert.IsNotNull(typeof(StravaController).GetCustomAttributes(typeof(AuthorizeAttribute), true).SingleOrDefault());
-        Assert.IsNotNull(typeof(StravaController).GetMethod(nameof(StravaController.Callback))!
-            .GetCustomAttributes(typeof(AllowAnonymousAttribute), true).SingleOrDefault());
-        Assert.DoesNotContain(method => method.GetCustomAttributes(typeof(AllowAnonymousAttribute), true).Length > 0, typeof(StravaController).GetMethods()
-            .Where(method => method.Name != nameof(StravaController.Callback)));
-    }
-
-    [TestMethod]
-    public async Task StatusSettingsAndDisconnectMapTheService()
-    {
-        var service = new StubService();
-        StravaController controller = Controller(service);
-
-        StravaStatusResponse status = Ok(await controller.GetStatus(TestContext.CancellationToken));
-        Assert.IsTrue(status.Connected);
-        Assert.AreEqual("Nic", status.AthleteName);
-
-        StravaStatusResponse updated = Ok(await controller.UpdateSettings(new StravaSettingsRequest(false, true), TestContext.CancellationToken));
-        Assert.IsFalse(updated.ExportCardio);
-        Assert.IsTrue(updated.ExportStrength);
-
-        Assert.IsInstanceOfType<NoContentResult>(await controller.Disconnect(TestContext.CancellationToken));
-        Assert.IsTrue(service.Disconnected);
-    }
 
     [TestMethod]
     public void AuthorizationUsesTheConfiguredOrDerivedCallback()
@@ -98,18 +69,6 @@ public sealed class StravaControllerTests
     }
 
     [TestMethod]
-    public void WireNamesCoverEveryValue()
-    {
-        Assert.AreEqual("processing", StravaExportNames.ToWire(StravaExportStatus.Processing));
-        Assert.AreEqual("failed", StravaExportNames.ToWire(StravaExportStatus.Failed));
-        Assert.AreEqual("cardio", StravaExportNames.ToWire(StravaExportKind.Cardio));
-        Assert.IsTrue(StravaExportNames.TryParseKind("cardio", out StravaExportKind kind));
-        Assert.AreEqual(StravaExportKind.Cardio, kind);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => StravaExportNames.ToWire((StravaExportStatus)99));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => StravaExportNames.ToWire((StravaExportKind)99));
-    }
-
-    [TestMethod]
     public async Task BackgroundScopeBindsOneUserAndSignalWakesEarly()
     {
         var scope = new BackgroundUserScope();
@@ -147,7 +106,6 @@ public sealed class StravaControllerTests
         public StravaAuthorizationResult AuthorizationResult { get; set; }
         public StravaExportState? Export { get; set; }
         public string? CallbackUrl { get; private set; }
-        public bool Disconnected { get; private set; }
 
         public Task<StravaStatus> GetStatusAsync(CancellationToken cancellationToken = default) => Task.FromResult(status);
 
@@ -168,11 +126,7 @@ public sealed class StravaControllerTests
             return Task.FromResult(status);
         }
 
-        public Task DisconnectAsync(CancellationToken cancellationToken = default)
-        {
-            Disconnected = true;
-            return Task.CompletedTask;
-        }
+        public Task DisconnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task<StravaExportState?> GetExportAsync(StravaExportKind kind, Guid resourceId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Export);

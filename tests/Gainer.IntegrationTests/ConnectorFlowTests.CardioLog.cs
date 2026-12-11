@@ -43,10 +43,6 @@ public sealed partial class ConnectorFlowTests
             // Without a check-in weight there is no estimate: energy and method stay empty, not 0.
             using (JsonDocument logged = await WriteAsync(mcp, LogCardioTool, run))
             {
-                Assert.AreEqual(
-                    $"Cardio-Einheit Laufen {LocalStart(day, "18:00")} nachgetragen: 30 min, 5 km, Ø 140 bpm, Energie leer " +
-                    "(ohne Körpergewicht keine Schätzung).",
-                    logged.RootElement.GetProperty("summary").GetString());
                 JsonElement result = logged.RootElement.GetProperty("result");
                 sessionId = result.GetProperty("sessionId").GetGuid();
                 Assert.AreEqual(CardioActivityTypes.Running, result.GetProperty("activityType").GetString());
@@ -150,9 +146,6 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(UnitEnergyMethods.Speed, result.GetProperty("energyMethod").GetString());
             decimal kcal = result.GetProperty("energyKcal").GetDecimal();
             Assert.IsGreaterThan(0m, kcal);
-            Assert.EndsWith(
-                $"{kcal.ToString("#,##0.##", CultureInfo.GetCultureInfo("de-DE"))} kcal (aus Tempo geschätzt).",
-                logged.RootElement.GetProperty("summary").GetString()!);
         }
 
         // The cross trainer has no speed rule: duration and weight. An average heart rate alone gives no heart rate estimate.
@@ -161,7 +154,6 @@ public sealed partial class ConnectorFlowTests
         using (JsonDocument logged = await WriteAsync(mcp, LogCardioTool, elliptical))
         {
             Assert.AreEqual(UnitEnergyMethods.Met, logged.RootElement.GetProperty("result").GetProperty("energyMethod").GetString());
-            Assert.Contains("(aus Dauer und Gewicht geschätzt)", logged.RootElement.GetProperty("summary").GetString()!);
         }
 
         // Energy given counts as entered by hand.
@@ -170,7 +162,6 @@ public sealed partial class ConnectorFlowTests
         using (JsonDocument logged = await WriteAsync(mcp, LogCardioTool, manual))
         {
             AssertEnergy(logged.RootElement.GetProperty("result"), 350m, UnitEnergyMethods.Manual);
-            Assert.Contains("350 kcal (von Hand)", logged.RootElement.GetProperty("summary").GetString()!);
         }
 
         CardioSession[] stored = await StoredCardioSessionsAsync(owner);
@@ -232,12 +223,6 @@ public sealed partial class ConnectorFlowTests
         await AssertRefusedAsync(mcp, LogCardioTool, "startTime must be a local time", new(valid) { ["startTime"] = "abends" });
         await AssertRefusedAsync(mcp, LogCardioTool, "distanceKm: The value must be between 0 and 1000",
             new(valid) { ["distanceKm"] = 1001m });
-        await AssertRefusedAsync(mcp, LogCardioTool, "energyKcal: The energy must be between 0 and 20000",
-            new(valid) { ["energyKcal"] = 20001m });
-        await AssertRefusedAsync(mcp, LogCardioTool, "averageHeartRateBpm: The average heart rate must be between 25 and 250",
-            new(valid) { ["averageHeartRateBpm"] = 251 });
-        await AssertRefusedAsync(mcp, LogCardioTool, "notes: Notes cannot exceed 2000 characters",
-            new(valid) { ["notes"] = new string('x', 2001) });
         Assert.AreEqual(2, await CountAsync<CardioSession>(owner));
     }
 

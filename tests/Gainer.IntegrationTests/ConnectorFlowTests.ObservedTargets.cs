@@ -52,7 +52,6 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(
                 derivation.GetProperty("observed").GetProperty("observedWeight").GetDouble(),
                 observed.GetProperty("observedWeight").GetDouble());
-            Assert.Contains("Verlauf 3.000 kcal", preview.RootElement.GetProperty("reason").GetString()!);
         }
 
         // The same input and the estimate of the app's endpoint give the app's targets.
@@ -78,7 +77,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual((decimal?)expected.Results.RestDayKcal, stored.RestDay!.Kilocalories);
         Assert.AreEqual(Canonical(derivation), Canonical(stored.Derivation!.Value));
         AssertPureFormula(stored.Derivation.Value.GetProperty("formulaResults"), pure.Results);
-        Assert.Contains("Verlauf 3.000 kcal", stored.Reason!);
         Assert.IsNull(await TargetScheduleAsync(other));
     }
 

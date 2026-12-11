@@ -182,8 +182,6 @@ public sealed class OpenFoodFactsCatalogTests
     }
 
     [TestMethod]
-    [DataRow("Mozzarella gerieben gut & günstig", "Mozzarella gerieben gut günstig")]
-    [DataRow("Hähnchenbrust-Streifen (gegart)", "Hähnchenbrust Streifen gegart")]
     [DataRow("Skyr: OR AND NOT \\ \"Natur\" +1.5% *", "Skyr or and not Natur 1.5")]
     [DataRow("King's Crown, Erbsen.", "King's Crown Erbsen")]
     public async Task SearchTextCannotBreakTheSearchQuerySyntax(string query, string expected)

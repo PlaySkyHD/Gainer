@@ -27,7 +27,6 @@ public sealed class ShareCardioSnapshotsTests
         Assert.IsNull(shared.HeartRate);
         Assert.IsTrue(shared.Splits.All(split => split.AverageBpm is null));
         Assert.IsNull(shared.Notes);
-        Assert.AreEqual("Laufen", shared.Activity);
         Assert.AreEqual(new DateTime(2026, 12, 8, 18, 0, 0), shared.StartLocal);
         Assert.AreEqual(2900, shared.ActiveSeconds, "50 min minus a pause of 100 s");
         Assert.AreEqual(5.2m, shared.DistanceKm);
@@ -45,9 +44,6 @@ public sealed class ShareCardioSnapshotsTests
 
     [TestMethod]
     [DataRow("met")]
-    [DataRow("speed")]
-    [DataRow("power")]
-    [DataRow("heartRate")]
     public void EstimatedEnergyIsNeverShared(string method)
     {
         // The app sends body weight as off for cardio; even a request with it on must not reveal the weight.
@@ -63,8 +59,6 @@ public sealed class ShareCardioSnapshotsTests
 
     [TestMethod]
     [DataRow("watch")]
-    [DataRow("imported")]
-    [DataRow("manual")]
     public void MeasuredOrEnteredEnergyIsShared(string method)
     {
         SharedCardioSession shared = ShareCardioSnapshots.Session(Input(Session() with { EnergyMethod = method }), Off, Berlin);

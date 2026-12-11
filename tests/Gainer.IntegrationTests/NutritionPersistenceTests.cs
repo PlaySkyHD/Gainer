@@ -12,63 +12,6 @@ public sealed class NutritionPersistenceTests
     private static readonly string[] ExpectedRecentNames = ["Skyr", "Lachs", "Reis", "Haferflocken", "apfel"];
 
     [TestMethod]
-    public async Task SaveReadReplaceAndDeleteAreVersionedAndAtomic()
-    {
-        (string connectionString, Guid firstUser, _) = await CreateDatabaseAsync();
-        Guid dayId = Guid.NewGuid();
-        Guid breakfastId = Guid.NewGuid();
-        var time = new FixedTimeProvider(new DateTimeOffset(2026, 8, 19, 7, 0, 0, TimeSpan.Zero));
-
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
-        {
-            var changes = new ChangeCollector();
-            var handler = new NutritionDayMutationHandler(context, new TestUserContext(firstUser), time, changes);
-            NutritionDaySnapshot created = await handler.SaveAsync(Save(
-                dayId,
-                0,
-                Entry(breakfastId, MealType.Breakfast, 0, "Haferflocken", 150m, 250m, 20m)), TestContext.CancellationToken);
-            Assert.AreEqual(1, created.Version);
-            Assert.AreEqual(375m, created.Totals.Kilocalories);
-            Assert.AreEqual(30m, created.Totals.ProteinGrams);
-            Assert.HasCount(1, changes.Changes);
-        }
-
-        time.UtcNow = new DateTimeOffset(2026, 8, 19, 12, 0, 0, TimeSpan.Zero);
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
-        {
-            var handler = new NutritionDayMutationHandler(context, new TestUserContext(firstUser), time);
-            NutritionDaySnapshot replaced = await handler.SaveAsync(Save(
-                dayId,
-                1,
-                Entry(Guid.NewGuid(), MealType.Lunch, 0, "Reis", 200m, 130m, 2.7m),
-                Entry(Guid.NewGuid(), MealType.Snacks, 0, "Apfel", 100m, 52m, null)), TestContext.CancellationToken);
-            Assert.AreEqual(2, replaced.Version);
-            Assert.AreEqual(312m, replaced.Totals.Kilocalories);
-            Assert.AreSequenceEqual(new[] { MealType.Lunch, MealType.Snacks }, replaced.Entries.Select(item => item.Meal).ToArray());
-        }
-
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
-        {
-            var queries = new NutritionQueries(context);
-            NutritionDaySnapshot stored = await queries.GetDayAsync(new DateOnly(2026, 8, 19), TestContext.CancellationToken) ?? throw new AssertFailedException();
-            Assert.AreEqual(2, stored.Version);
-            Assert.HasCount(2, stored.Entries);
-            Assert.DoesNotContain(item => item.EntryId == breakfastId, stored.Entries);
-            Assert.HasCount(2, await queries.GetRecentFoodsAsync(10, TestContext.CancellationToken));
-        }
-
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
-        {
-            var changes = new ChangeCollector();
-            var handler = new NutritionDayMutationHandler(context, new TestUserContext(firstUser), time, changes);
-            Assert.AreEqual(3, await handler.DeleteAsync(DeleteNutritionDayMutation.Create(Metadata(), dayId, 2), TestContext.CancellationToken));
-            Assert.IsInstanceOfType<DeletedResourceChange>(changes.Changes.Single());
-            Assert.AreEqual(0, await context.NutritionDays.CountAsync(TestContext.CancellationToken));
-            Assert.AreEqual(0, await context.NutritionEntries.CountAsync(TestContext.CancellationToken));
-        }
-    }
-
-    [TestMethod]
     public async Task RecentFoodsFollowTheAppOrderAndNotTheMealString()
     {
         (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();

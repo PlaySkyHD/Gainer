@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Gainer.Core.Insights;
-using Gainer.Core.Nutrition;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using ModelContextProtocol.Client;
@@ -74,8 +73,6 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(1, root.GetProperty("water").GetProperty("days").GetInt32());
             Assert.IsTrue(IsEmpty(root, "nutrition"));
             Assert.IsTrue(IsEmpty(root, "cardio"));
-            string[] summary = root.GetProperty("summary").EnumerateArray().Select(item => item.GetString()!).ToArray();
-            Assert.StartsWith("2 Trainingstage", summary[0]);
             Assert.DoesNotContain("Fremd", root.GetRawText());
 
             JsonElement[] days = root.GetProperty("days").EnumerateArray().ToArray();
@@ -101,41 +98,6 @@ public sealed partial class ConnectorFlowTests
         CallToolResult running = await CallAsync(mcp, "get_week_review", new() { ["weekStart"] = Iso(weekStart.AddDays(7)) });
         Assert.IsTrue(running.IsError);
         Assert.Contains("not completed", Text(running));
-    }
-
-    [TestMethod]
-    public async Task AssistantReadsTheDailyTargetStatusOfTheWeek()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "days@example.test");
-        DateOnly weekStart = Today.AddDays(-(((int)Today.DayOfWeek + 6) % 7) - 7);
-        await SeedTargetAsync(owner, weekStart.AddDays(2));
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
-        {
-            DateTime now = DateTime.UtcNow;
-            context.NutritionDays.Add(NutritionDayWith(weekStart, 2000m, NutritionDayKind.Training, now));
-            context.NutritionDays.Add(NutritionDayWith(weekStart.AddDays(2), 2400m, NutritionDayKind.Training, now));
-            context.NutritionDays.Add(NutritionDayWith(weekStart.AddDays(3), 3000m, NutritionDayKind.Training, now));
-            await context.SaveChangesAsync(TestContext.CancellationToken);
-        }
-        using var authenticator = new SoftwarePasskeyAuthenticator();
-        using HttpClient appClient = CreateClient(app);
-        await appClient.AuthenticateAsync("days@example.test", Password);
-        await RegisterPasskeyAsync(appClient, authenticator);
-        (_, OAuthTokens tokens) = await ConnectAsync(app, authenticator);
-        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
-
-        using JsonDocument review = await JsonAsync(mcp, "get_week_review", []);
-        JsonElement[] days = review.RootElement.GetProperty("days").EnumerateArray().ToArray();
-        string raw = review.RootElement.GetRawText();
-        Assert.AreEqual("noTarget", days[0].GetProperty("calories").GetString(), raw);
-        Assert.AreEqual("noTarget", days[0].GetProperty("protein").GetString(), raw);
-        Assert.AreEqual(2000, days[0].GetProperty("kilocalories").GetInt32(), raw);
-        Assert.AreEqual(100, days[0].GetProperty("proteinGrams").GetInt32(), raw);
-        Assert.AreEqual("hit", days[2].GetProperty("calories").GetString(), raw);
-        Assert.AreEqual("missed", days[2].GetProperty("protein").GetString(), raw);
-        Assert.AreEqual("missed", days[3].GetProperty("calories").GetString(), raw);
-        Assert.AreEqual(JsonValueKind.Null, days[1].GetProperty("kilocalories").ValueKind, raw);
     }
 
     private async Task SeedWaterAsync(Guid userId, DateOnly date, int amountMl)

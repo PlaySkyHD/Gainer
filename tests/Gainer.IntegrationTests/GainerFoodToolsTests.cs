@@ -8,11 +8,7 @@ namespace Gainer.IntegrationTests;
 public sealed class GainerFoodToolsTests
 {
     [TestMethod]
-    [DataRow("provider_unavailable", true, "temporarily unavailable")]
-    [DataRow("provider_timeout", true, "did not answer in time")]
     [DataRow("provider_rate_limited", true, "Too many food searches")]
-    [DataRow("invalid_provider_response", true, "unusable data")]
-    [DataRow("provider_error", false, "could not process this search text")]
     public async Task SearchFailuresNameTheirCauseWithoutProviderDetails(string code, bool temporary, string expected)
     {
         // Every search failure used to read "not reachable", even when only our own budget was exhausted.

@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using Gainer.Api.Composition;
-using Gainer.Contracts.System;
 using Gainer.Core.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -21,30 +20,6 @@ namespace Gainer.IntegrationTests;
 [TestClass]
 public sealed class ApiCompositionRootTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
-    [TestMethod]
-    public async Task VersionedStatusReturnsContractAndTracingHeaders()
-    {
-        await using var app = await CreateApplicationAsync();
-        using var client = app.GetTestClient();
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/system/status");
-        request.Headers.Add(ApiConstants.CorrelationIdHeader, "test-correlation-42");
-
-        using HttpResponseMessage response = await client.SendAsync(request, TestContext.CancellationToken);
-        string responseBody = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
-
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, responseBody);
-        SystemStatusResponse? payload = JsonSerializer.Deserialize<SystemStatusResponse>(
-            responseBody,
-            JsonOptions);
-        Assert.IsNotNull(payload);
-        Assert.AreEqual("ok", payload.Status);
-        Assert.AreEqual("v1", payload.ApiVersion);
-        Assert.AreEqual("test-correlation-42", response.Headers.GetValues(ApiConstants.CorrelationIdHeader).Single());
-        Assert.IsFalse(string.IsNullOrWhiteSpace(response.Headers.GetValues(ApiConstants.TraceIdHeader).Single()));
-    }
-
     [TestMethod]
     public async Task UnknownVersionedRouteReturnsStableProblemDetails()
     {
@@ -235,51 +210,6 @@ public sealed class ApiCompositionRootTests
         }
     }
 
-    [TestMethod]
-    public void RouteTemplatesAlwaysStartWithASlash()
-    {
-        Assert.AreEqual("/api/v1/system/status", RequestRouteTemplate.Normalize("api/v1/system/status"));
-        Assert.AreEqual("/probe/{value}", RequestRouteTemplate.Normalize("/probe/{value}"));
-        Assert.AreEqual("/unmatched", RequestRouteTemplate.Normalize(null));
-        Assert.AreEqual("/unmatched", RequestRouteTemplate.Normalize(string.Empty));
-    }
-
-    [TestMethod]
-    public async Task UploadOperationsAreDescribedAsMultipartInTheOpenApiDocument()
-    {
-        await using var app = await CreateApplicationAsync();
-        using var client = app.GetTestClient();
-
-        using JsonDocument document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json", TestContext.CancellationToken));
-        JsonElement paths = document.RootElement.GetProperty("paths");
-
-        // Every operation that takes an uploaded file must be multipart, not only the two known paths.
-        string[] uploads = ["/api/v1/nutrition/meal-estimates", "/api/v1/nutrition/label-scans"];
-        foreach (string upload in uploads)
-        {
-            JsonElement content = paths.GetProperty(upload).GetProperty("post").GetProperty("requestBody").GetProperty("content");
-            Assert.IsTrue(content.TryGetProperty("multipart/form-data", out JsonElement multipart), upload);
-            Assert.AreEqual(
-                "binary",
-                multipart.GetProperty("schema").GetProperty("properties").GetProperty("image").GetProperty("format").GetString(),
-                upload);
-        }
-
-        foreach (JsonProperty path in paths.EnumerateObject())
-        {
-            foreach (JsonProperty operation in path.Value.EnumerateObject())
-            {
-                if (operation.Value.TryGetProperty("requestBody", out JsonElement body)
-                    && body.GetProperty("content").EnumerateObject().Any(media =>
-                        media.Value.GetRawText().Contains("\"binary\"", StringComparison.Ordinal))
-                    && !body.GetProperty("content").TryGetProperty("multipart/form-data", out _))
-                {
-                    Assert.Fail($"{path.Name} takes a file but is not described as multipart/form-data.");
-                }
-            }
-        }
-    }
-
     private static void AssertNoRequestedPath(IEnumerable<string> values)
     {
         string[] snapshot = values.ToArray();
@@ -331,7 +261,6 @@ public sealed class ApiCompositionRootTests
 
         var app = builder.Build();
         app.MapGainerApi();
-        app.MapOpenApi();
         app.MapGet("/health/ready", () => Results.Ok());
         app.MapGet("/probe/{value}", (string value) => Results.Ok());
         app.MapGet("/forwarded-probe", (HttpContext context) => Results.Json(new

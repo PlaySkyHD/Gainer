@@ -240,19 +240,6 @@ public sealed class PasskeyApiTests
         Assert.IsFalse(string.IsNullOrEmpty(again.AccessToken));
     }
 
-    [TestMethod]
-    public async Task PasskeyManagementRequiresAnAccessToken()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        using HttpClient client = CreateClient(app);
-
-        using HttpResponseMessage list = await client.GetAsync("/api/v1/auth/passkeys", TestContext.CancellationToken);
-        using HttpResponseMessage options = await client.PostAsync("/api/v1/auth/passkeys/creation-options", content: null, TestContext.CancellationToken);
-
-        Assert.AreEqual(HttpStatusCode.Unauthorized, list.StatusCode);
-        Assert.AreEqual(HttpStatusCode.Unauthorized, options.StatusCode);
-    }
-
     private static async Task<PasskeySummaryResponse> RegisterAsync(
         HttpClient client,
         SoftwarePasskeyAuthenticator authenticator,

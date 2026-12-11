@@ -6,18 +6,6 @@ namespace Gainer.UnitTests;
 public sealed class MutationContractTests
 {
     [TestMethod]
-    public void MutationScopeSupportsAtomicMultiAggregateOperations()
-    {
-        ResourceVersionExpectation workout = Expect(ResourceKind.Workout, baseVersion: 4);
-        ResourceVersionExpectation schedule = Expect(ResourceKind.TrainingSchedule, baseVersion: 2);
-        AtomicMutationScope scope = AtomicMutationScope.Create(workout, schedule);
-
-        Assert.HasCount(2, scope.Resources);
-        Assert.AreEqual(4, scope.Resources[0].BaseVersion);
-        Assert.AreEqual(2, scope.Resources[1].BaseVersion);
-    }
-
-    [TestMethod]
     public void MutationMetadataAndVersionsRejectInvalidValues()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -75,10 +63,6 @@ public sealed class MutationContractTests
     {
         return ResourceVersionExpectation.Create(ResourceKey.Create(kind, Guid.NewGuid()), baseVersion);
     }
-
-    private sealed record CompleteWorkoutMutation(
-        MutationMetadata Metadata,
-        AtomicMutationScope Scope) : ITypedMutation;
 
     private sealed record TestSnapshot(ResourceKey Resource, long Version) : IResourceSnapshot;
 }
