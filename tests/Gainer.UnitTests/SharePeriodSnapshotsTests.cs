@@ -88,6 +88,32 @@ public sealed class SharePeriodSnapshotsTests
     }
 
     [TestMethod]
+    public void WeekWithoutBodyWeightLeavesOutEstimatedEnergyOfItsUnits()
+    {
+        // A run measured by the watch and a strength workout estimated from duration and body weight (#930).
+        ShareWeekInput input = WeekInput(Hidden);
+        SharePeriodWorkout[] workouts = input.Period.Training.Workouts
+            .Select((workout, index) => index == 0 ? workout with { EnergyKcal = 310m, EnergyMethod = "met" } : workout)
+            .ToArray();
+        input = input with { Period = input.Period with { Training = input.Period.Training with { Workouts = workouts } } };
+
+        SharedWeek hidden = ShareWeekSnapshots.Build(input);
+        SharedWeek shown = ShareWeekSnapshots.Build(input with { Period = input.Period with { Include = Everything } });
+
+        Assert.IsNull(hidden.Units[0].EnergyKcal);
+        Assert.IsNull(hidden.Units[0].EnergyMethod);
+        Assert.IsTrue(hidden.Units[0].EnergyHidden);
+        Assert.AreEqual(420m, hidden.Units[1].EnergyKcal);
+        Assert.AreEqual("watch", hidden.Units[1].EnergyMethod);
+        Assert.IsFalse(hidden.Units[1].EnergyHidden);
+        Assert.IsFalse(hidden.Units[2].EnergyHidden, "a unit without energy hides nothing");
+        Assert.DoesNotContain("310", JsonSerializer.Serialize(hidden.Units));
+        Assert.AreEqual(310m, shown.Units[0].EnergyKcal);
+        Assert.AreEqual("met", shown.Units[0].EnergyMethod);
+        Assert.IsFalse(shown.Units[0].EnergyHidden);
+    }
+
+    [TestMethod]
     public void WeekWithoutBodyWeightLeavesOutBodyweightVolumeOneRepMaxGramsPerKiloAndSources()
     {
         SharedWeek week = ShareWeekSnapshots.Build(WeekInput(Hidden));

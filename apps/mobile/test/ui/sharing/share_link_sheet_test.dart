@@ -49,6 +49,14 @@ void main() {
       );
       expect(_switchValue(tester, 'share-link-notes'), isFalse);
       expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
+      // Geschätzte Energie verrät das Körpergewicht und fehlt ohne es (#930).
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('share-link-body-weight')),
+          matching: find.text(ShareLinkTexts.estimatedEnergyHidden),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('share-link-meals')), findsNothing);
       expect(find.byKey(const ValueKey('share-link-heart-rate')), findsNothing);
       expect(find.text('Gültig'), findsOneWidget);
@@ -88,6 +96,7 @@ void main() {
       expect(_switchValue(tester, 'share-link-notes'), isFalse);
       expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
       expect(_switchValue(tester, 'share-link-meals'), isTrue);
+      expect(find.text(ShareLinkTexts.estimatedEnergyHidden), findsOneWidget);
     });
 
     testWidgets('VoiceOver liest jeden Schalter mit Beschriftung', (
@@ -99,7 +108,12 @@ void main() {
 
       for (final (key, label, on) in [
         ('share-link-notes', 'Notizen', false),
-        ('share-link-body-weight', 'Körpergewicht', false),
+        // Der Hinweis zur geschätzten Energie gehört zum Schalter (#930).
+        (
+          'share-link-body-weight',
+          'Körpergewicht\n${ShareLinkTexts.estimatedEnergyHidden}',
+          false,
+        ),
         ('share-link-meals', 'Mahlzeiten', true),
       ]) {
         expect(

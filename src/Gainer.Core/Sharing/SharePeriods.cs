@@ -138,7 +138,9 @@ public static class SharePeriods
             sessions.Count > 0 && sessions.All(item => item.ActivityType == RunningType));
     }
 
-    /// <summary>Strength workouts and cardio sessions in the order of their start.</summary>
+    /// <summary>
+    /// Strength workouts and cardio sessions in the order of their start; an estimated energy only with body weight.
+    /// </summary>
     public static IReadOnlyList<SharedUnit> Units(SharePeriodData data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -146,7 +148,7 @@ public static class SharePeriods
         IEnumerable<(DateTime Start, SharedUnit Unit)> strength = data.Training.Workouts.Select(workout =>
         {
             DateTime local = Local(workout.StartedAtUtc, data.TimeZone);
-            return (workout.StartedAtUtc, new SharedUnit
+            return (workout.StartedAtUtc, WithEnergy(new SharedUnit
             {
                 Kind = "strength",
                 Date = DateOnly.FromDateTime(local),
@@ -155,14 +157,12 @@ public static class SharePeriods
                 DurationMinutes = Minutes(workout),
                 VolumeKg = TrainingStatistics.RoundForOutput(VolumeOf(workout, data.Training, withBodyweight, data.TimeZone)),
                 VolumeWithoutBodyweight = LeavesOutBodyweight(workout, data.Training, withBodyweight),
-                EnergyKcal = workout.EnergyKcal,
-                EnergyMethod = workout.EnergyKcal is null ? null : workout.EnergyMethod,
-            });
+            }, workout.EnergyKcal, workout.EnergyMethod, withBodyweight));
         });
         IEnumerable<(DateTime Start, SharedUnit Unit)> cardio = data.Cardio.Select(session =>
         {
             DateTime local = Local(session.StartedAtUtc, data.TimeZone);
-            return (session.StartedAtUtc, new SharedUnit
+            return (session.StartedAtUtc, WithEnergy(new SharedUnit
             {
                 Kind = "cardio",
                 Date = DateOnly.FromDateTime(local),
@@ -170,11 +170,22 @@ public static class SharePeriods
                 Name = session.ActivityLabel,
                 DurationMinutes = session.DurationMinutes,
                 DistanceKm = session.DistanceKm is > 0 ? session.DistanceKm : null,
-                EnergyKcal = session.EnergyKcal,
-                EnergyMethod = session.EnergyKcal is null ? null : session.EnergyMethod,
-            });
+            }, session.EnergyKcal, session.EnergyMethod, withBodyweight));
         });
         return strength.Concat(cardio).OrderBy(item => item.Start).Select(item => item.Unit).ToArray();
+    }
+
+    /// <summary>
+    /// The unit with its stored energy and method, or marked as hidden for an estimate with body weight hidden (#930).
+    /// </summary>
+    private static SharedUnit WithEnergy(SharedUnit unit, decimal? kcal, string? method, bool withBodyweight)
+    {
+        if (SharedEnergy.IsHidden(kcal, method, withBodyweight))
+        {
+            return unit with { EnergyHidden = true };
+        }
+
+        return unit with { EnergyKcal = kcal, EnergyMethod = kcal is null ? null : method };
     }
 
     /// <summary>

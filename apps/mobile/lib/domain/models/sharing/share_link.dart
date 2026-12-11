@@ -44,6 +44,10 @@ enum ShareLinkKind {
   /// Eine Cardio-Seite zeigt kein Körpergewicht.
   bool get hasBodyWeight => this != cardio;
 
+  /// Training und Tag nennen „Energie“ in [fixedContents]; ohne Körpergewicht
+  /// fehlt dort geschätzte Energie (#930). Woche und Monat nennen keine.
+  bool get namesUnitEnergy => this == workout || this == day;
+
   /// Schalter für den Mahlzeitenwert: „Mahlzeiten“ beim Tag, „Eiweißquellen“
   /// bei Woche und Monat, null bei Training und Cardio.
   String? get mealsLabel => switch (this) {

@@ -67,9 +67,11 @@ public sealed class GainerShareTools(
         "itself); show the summary, and only after the user agrees call again with the same arguments and the token. " +
         "The result of that call holds the address; give the link only from it. Body weight, notes and the meals of a " +
         "day are shown only when switched on; on a week or month includeMeals shows the protein sources by food name " +
-        "and notes are never shown. A workout or day shows the energy of each workout with its origin; heart rate " +
+        "and notes are never shown. A workout, day or week shows the energy of each unit with its origin, an estimate " +
+        "only with includeBodyWeight because it reveals the body weight; heart rate " +
         "(average, maximum, curve, per working set and recovery per exercise) only with includeHeartRate and a recorded " +
-        "series. A cardio session shows its key figures, splits, elevation, best efforts and energy, and its route as a " +
+        "series. A cardio session shows its key figures, splits, elevation, best efforts and measured or entered energy " +
+        "(never an estimate), and its route as a " +
         "line without a map in which everything within 200 m of start and finish is left out; heart rate (curve, " +
         "target zone, per split) only with includeHeartRate. A week or month must be over. At most 50 active links and " +
         "30 new links per hour.")]
@@ -155,17 +157,19 @@ public sealed class GainerShareTools(
 
     /// <summary>
     /// What becomes public: kind, title, contents, hidden parts and the expiry. <paramref name="heartRateHidden" />
-    /// names „Puls“ as hidden on a workout, day or cardio session whose heart rate switch is off. A cardio session with a
-    /// route says that start and finish are hidden.
+    /// names „Puls“ as hidden on a workout, day or cardio session whose heart rate switch is off; a left-out estimated
+    /// energy is named as on the page (#930). A cardio session with a route says that start and finish are hidden.
     /// </summary>
     internal static string Summary(ShareLinkPreview preview, bool heartRateHidden = false)
     {
         ArgumentNullException.ThrowIfNull(preview);
         ShareLinkKind kind = preview.Request.Target.Kind;
-        SharedCardioSession? cardio = kind == ShareLinkKind.Cardio ? ShareSnapshot.Deserialize(preview.Snapshot).Cardio : null;
+        ShareSnapshot snapshot = ShareSnapshot.Deserialize(preview.Snapshot);
+        SharedCardioSession? cardio = snapshot.Cardio;
+        bool energyHidden = SharePage.EstimatedEnergyHidden(snapshot);
         (string included, string hidden) = cardio is null
-            ? SharePage.Contents(preview.Request.Include, kind, heartRateHidden)
-            : SharePage.CardioContents(preview.Request.Include, SharePage.CardioParts(cardio), heartRateHidden);
+            ? SharePage.Contents(preview.Request.Include, kind, heartRateHidden, energyHidden)
+            : SharePage.CardioContents(preview.Request.Include, SharePage.CardioParts(cardio), heartRateHidden, energyHidden);
         string route = cardio?.Route is null ? string.Empty : " " + CardioRouteHidden;
         string name = preview.Request.DisplayName is { } displayName ? $" Angezeigter Name: {displayName}." : string.Empty;
         return $"Öffentlichen Link erstellen? Art: {SharePage.KindName(kind)}. Titel: {preview.Title}. " +

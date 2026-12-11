@@ -261,7 +261,8 @@ jobs:
           grep -q 'die du beim Erstellen jedes Links gibst. Beendest du einen Link, widerrufst du sie' /tmp/privacy.html
           grep -q 'Messenger, in denen der Link geteilt wird' /tmp/privacy.html
           grep -q 'sowie den Namen des Pulssensors. Das geschieht nur, solange du „Puls“ beim Erstellen eingeschaltet lässt.' /tmp/privacy.html
-          grep -q 'lässt sich daraus dein Körpergewicht ungefähr zurückrechnen' /tmp/privacy.html
+          grep -q 'Geschätzte Energie erscheint nur zusammen mit dem Körpergewicht.' /tmp/privacy.html
+          if grep -q 'ungefähr zurückrechnen' /tmp/privacy.html; then exit 1; fi
           # Shared cardio sessions: route without 200 m around start and finish, no map service (#844).
           grep -q 'Alle Teile der Strecke bis 200 m um Start und Ziel fehlen immer' /tmp/privacy.html
           grep -q 'Für die Linie ruft Gainer keinen Kartendienst, und kein weiterer Empfänger erhält Daten.' /tmp/privacy.html

@@ -87,7 +87,7 @@ public interface IShareTrainingSource
 /// Maps a loaded workout to its part of the share snapshot: totals, records, muscles, set tables with previous values,
 /// the volume comparison with the same plan, the stored energy and the spacing of the working sets. Without body
 /// weight, exercises with a body weight share keep their entered values but lose volume, 1RM and weight records and
-/// leave the totals; the energy stays. With the heart rate switch and a recorded series the workout, its exercises and
+/// leave the totals, and an estimated energy is left out (#930). With the heart rate switch and a recorded series the workout, its exercises and
 /// working sets carry the values of <see cref="ShareWorkoutHeartRates" />.
 /// </summary>
 public static class ShareWorkoutSnapshots
@@ -137,9 +137,8 @@ public static class ShareWorkoutSnapshots
             Exercises = exercises,
             Comparison = Comparison(context),
             Notes = include.Notes ? Blank(workout.Notes) : null,
-            Energy = workout.EnergyKcal is { } kcal && workout.EnergyMethod is { } method
-                ? new SharedEnergy(kcal, method)
-                : null,
+            Energy = SharedEnergy.Visible(workout.EnergyKcal, workout.EnergyMethod, include.BodyWeight),
+            EnergyHidden = SharedEnergy.IsHidden(workout.EnergyKcal, workout.EnergyMethod, include.BodyWeight),
             HeartRate = heartRate?.Summary(exercises),
         };
     }

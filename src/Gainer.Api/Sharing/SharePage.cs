@@ -223,9 +223,10 @@ public static partial class SharePage
         string until = page.ExpiresAtUtc is { } expires
             ? "bis " + ShareFormat.Date(DateOnly.FromDateTime(Local(expires)))
             : "bis du ihn beendest";
+        bool energyHidden = EstimatedEnergyHidden(snapshot);
         (string included, string hidden) = snapshot.Cardio is { } cardio
-            ? CardioContents(snapshot.Include, CardioParts(cardio))
-            : Contents(snapshot.Include, KindOf(snapshot));
+            ? CardioContents(snapshot.Include, CardioParts(cardio), estimatedEnergyHidden: energyHidden)
+            : Contents(snapshot.Include, KindOf(snapshot), estimatedEnergyHidden: energyHidden);
         string sharedBy = page.DisplayName is { } name ? "Geteilt von " + name : "Geteilt über Gainer";
         html.Append($$"""
             <footer>
@@ -236,6 +237,15 @@ public static partial class SharePage
             <p>{{E(sharedBy)}}</p>
             </footer>
             """);
+    }
+
+    /// <summary>The snapshot leaves out an estimated energy because body weight is hidden (#930).</summary>
+    internal static bool EstimatedEnergyHidden(ShareSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Workouts.Any(workout => workout.EnergyHidden)
+            || snapshot.Week?.Units.Any(unit => unit.EnergyHidden) == true
+            || snapshot.Cardio?.EnergyHidden == true;
     }
 
     /// <summary>The kind of a stored snapshot by its parts.</summary>
@@ -274,17 +284,20 @@ public static partial class SharePage
 
     /// <summary>
     /// The contents of a cardio link: the fixed <paramref name="parts" />, then notes and heart rate. Heart rate is
-    /// listed as hidden only when <paramref name="heartRateHidden" /> says so, as for workouts.
+    /// listed as hidden only when <paramref name="heartRateHidden" /> says so, as for workouts; a left-out estimate
+    /// (<paramref name="estimatedEnergyHidden" />) follows the notes.
     /// </summary>
     internal static (string Included, string Hidden) CardioContents(
         ShareLinkInclude include,
         IReadOnlyList<string> parts,
-        bool heartRateHidden = false)
+        bool heartRateHidden = false,
+        bool estimatedEnergyHidden = false)
     {
         ArgumentNullException.ThrowIfNull(include);
         var included = new List<string>(parts);
         var hidden = new List<string>();
         (include.Notes ? included : hidden).Add("Notizen");
+        if (estimatedEnergyHidden) hidden.Add(EstimatedEnergy);
         if (include.HeartRate)
         {
             included.Add("Puls");
@@ -301,15 +314,17 @@ public static partial class SharePage
     /// The fixed and the chosen content, and what the owner hid. „Puls“ is included when the page shows heart rate. It
     /// is listed as hidden only when <paramref name="heartRateHidden" /> says so: the owner's summary before publishing
     /// names it, the page does not, because the switch exists only with a series and would reveal a heart rate monitor.
+    /// A left-out estimate (<paramref name="estimatedEnergyHidden" />) follows body weight, the reason for it (#930).
     /// </summary>
     internal static (string Included, string Hidden) Contents(
         ShareLinkInclude include,
         ShareLinkKind kind,
-        bool heartRateHidden = false)
+        bool heartRateHidden = false,
+        bool estimatedEnergyHidden = false)
     {
         if (kind is ShareLinkKind.Week or ShareLinkKind.Month)
         {
-            return PeriodContents(include, kind == ShareLinkKind.Week);
+            return PeriodContents(include, kind == ShareLinkKind.Week, estimatedEnergyHidden);
         }
 
         bool isDay = kind == ShareLinkKind.Day;
@@ -318,6 +333,7 @@ public static partial class SharePage
         var hidden = new List<string>();
         (include.Notes ? included : hidden).Add("Notizen");
         (include.BodyWeight ? included : hidden).Add("Körpergewicht");
+        if (estimatedEnergyHidden) hidden.Add(EstimatedEnergy);
         if (isDay) (include.Meals ? included : hidden).Add("Mahlzeiten");
         if (include.HeartRate)
         {
@@ -332,7 +348,7 @@ public static partial class SharePage
     }
 
     /// <summary>Weeks and months have no notes; the meals switch stands for the protein sources.</summary>
-    private static (string Included, string Hidden) PeriodContents(ShareLinkInclude include, bool isWeek)
+    private static (string Included, string Hidden) PeriodContents(ShareLinkInclude include, bool isWeek, bool estimatedEnergyHidden)
     {
         List<string> included = isWeek
             ? ["Training", "Kalorien", "Makros", "Muskelübersicht", "Einheiten"]
@@ -340,8 +356,12 @@ public static partial class SharePage
         var hidden = new List<string>();
         (include.Meals ? included : hidden).Add("Eiweißquellen");
         (include.BodyWeight ? included : hidden).Add("Körpergewicht");
+        if (estimatedEnergyHidden) hidden.Add(EstimatedEnergy);
         return (string.Join(", ", included), hidden.Count == 0 ? "nichts" : string.Join(", ", hidden));
     }
+
+    /// <summary>Listed as hidden when an estimated energy is left out because body weight is hidden (#930).</summary>
+    internal const string EstimatedEnergy = "geschätzte Energie";
 
     internal static DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(
         DateTime.SpecifyKind(utc, DateTimeKind.Utc), Gainer.Core.Insights.LocalDays.Default);

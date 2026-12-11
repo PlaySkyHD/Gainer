@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gainer.Core.Training;
 
 namespace Gainer.Core.Sharing;
 
@@ -59,15 +60,36 @@ public sealed record SharedWorkout
     public SharedComparison? Comparison { get; init; }
     public string? Notes { get; init; }
 
-    /// <summary>The stored energy of the workout (#820); null without energy. Shown also without body weight.</summary>
+    /// <summary>
+    /// The stored energy of the workout (#820); null without energy and for an estimate with body weight hidden, see
+    /// <see cref="SharedEnergy.Visible" />.
+    /// </summary>
     public SharedEnergy? Energy { get; init; }
+
+    /// <summary>An estimated energy is left out because body weight is hidden (#930).</summary>
+    public bool EnergyHidden { get; init; }
 
     /// <summary>Heart rate of the workout; null unless switched on and recorded (#843).</summary>
     public SharedWorkoutHeartRate? HeartRate { get; init; }
 }
 
 /// <summary>Active energy of a unit in kcal and its method, one of the unit energy methods.</summary>
-public sealed record SharedEnergy(decimal Kcal, string Method);
+public sealed record SharedEnergy(decimal Kcal, string Method)
+{
+    /// <summary>
+    /// The stored energy as a share page may show it: null without energy and, with body weight hidden, for an
+    /// estimate, because <see cref="UnitEnergy" /> estimates grow linearly with the body weight and would reveal it
+    /// (#930). Measured and entered energy stays.
+    /// </summary>
+    public static SharedEnergy? Visible(decimal? kcal, string? method, bool withBodyWeight) =>
+        kcal is { } value && method is { } name && !IsHidden(kcal, method, withBodyWeight)
+            ? new SharedEnergy(value, name)
+            : null;
+
+    /// <summary>The stored energy is an estimate that <see cref="Visible" /> leaves out.</summary>
+    public static bool IsHidden(decimal? kcal, string? method, bool withBodyWeight) =>
+        kcal is not null && !withBodyWeight && UnitEnergyMethods.IsEstimate(method);
+}
 
 /// <summary>
 /// Heart rate of a shared workout from <c>WorkoutHeartRate.Analyze</c>: mean and maximum as in get_workout_summary, the
@@ -413,6 +435,9 @@ public sealed record SharedUnit
     public decimal? DistanceKm { get; init; }
     public decimal? EnergyKcal { get; init; }
     public string? EnergyMethod { get; init; }
+
+    /// <summary>An estimated energy is left out because body weight is hidden (#930).</summary>
+    public bool EnergyHidden { get; init; }
 }
 
 /// <summary>A completed calendar month as the page shows it; a missing value is null, never zero.</summary>
@@ -517,7 +542,12 @@ public sealed record SharedCardioSession
 
     public int? ElevationGainM { get; init; }
     public int? ElevationLossM { get; init; }
+    /// <summary>Measured or entered energy; an estimate is never in it, as the page shows no body weight (#930).</summary>
     public SharedEnergy? Energy { get; init; }
+
+    /// <summary>The session has an estimated energy that is left out (#930).</summary>
+    public bool EnergyHidden { get; init; }
+
     public required IReadOnlyList<SharedSplit> Splits { get; init; }
 
     /// <summary>Smoothed altitude over the distance; null without a track with altitudes.</summary>

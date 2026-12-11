@@ -32,7 +32,8 @@ public sealed class ShareCardioSnapshotsTests
         Assert.AreEqual(2900, shared.ActiveSeconds, "50 min minus a pause of 100 s");
         Assert.AreEqual(5.2m, shared.DistanceKm);
         Assert.IsFalse(shared.DistanceFromGps);
-        Assert.AreEqual(new SharedEnergy(410m, "met"), shared.Energy);
+        Assert.IsNull(shared.Energy, "a cardio page never shows body weight, so never an estimate (#930)");
+        Assert.IsTrue(shared.EnergyHidden);
         Assert.AreSequenceEqual(FiveKilometresIsNew, shared.BestEfforts.Select(effort => effort.IsPersonalBest).ToArray(),
             "1 km was faster before, 5 km is new");
         Assert.IsNull(shared.Route);
@@ -40,6 +41,36 @@ public sealed class ShareCardioSnapshotsTests
         string json = JsonSerializer.Serialize(shared);
         Assert.DoesNotContain(Sensor, json);
         Assert.DoesNotContain("Locker", json);
+    }
+
+    [TestMethod]
+    [DataRow("met")]
+    [DataRow("speed")]
+    [DataRow("power")]
+    [DataRow("heartRate")]
+    public void EstimatedEnergyIsNeverShared(string method)
+    {
+        // The app sends body weight as off for cardio; even a request with it on must not reveal the weight.
+        foreach (ShareLinkInclude include in new[] { Off, On, On with { BodyWeight = true } })
+        {
+            SharedCardioSession shared = ShareCardioSnapshots.Session(Input(Session() with { EnergyMethod = method }), include, Berlin);
+
+            Assert.IsNull(shared.Energy);
+            Assert.IsTrue(shared.EnergyHidden);
+            Assert.DoesNotContain("410", JsonSerializer.Serialize(shared));
+        }
+    }
+
+    [TestMethod]
+    [DataRow("watch")]
+    [DataRow("imported")]
+    [DataRow("manual")]
+    public void MeasuredOrEnteredEnergyIsShared(string method)
+    {
+        SharedCardioSession shared = ShareCardioSnapshots.Session(Input(Session() with { EnergyMethod = method }), Off, Berlin);
+
+        Assert.AreEqual(new SharedEnergy(410m, method), shared.Energy);
+        Assert.IsFalse(shared.EnergyHidden);
     }
 
     [TestMethod]
