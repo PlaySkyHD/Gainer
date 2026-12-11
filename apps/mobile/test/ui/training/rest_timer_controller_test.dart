@@ -302,8 +302,9 @@ void main() {
 
           // iOS hält die App im Hintergrund an: kein Tick bis zur Rückkehr.
           controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+          // Rückkehr kurz nach dem Ende: die Mitteilung hat schon getönt.
           fixture.clock.now = fixture.clock.now.add(
-            const Duration(seconds: 120),
+            const Duration(seconds: 62),
           );
           // Der Speicher antwortet erst nach dem nächsten Tick.
           final gate = fixture.store.loadGate = Completer<void>();
@@ -318,6 +319,24 @@ void main() {
         });
       },
     );
+
+    testWidgets('Verspäteter Tick bei geöffneter App: Ton und Haptik bleiben', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startShortcut(60);
+
+        // Der Ticker ruckelt: der erste Tick nach dem Ende kommt 4 s später.
+        fixture.clock.now = fixture.clock.now.add(const Duration(seconds: 64));
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(controller.phase, RestTimerPhase.expired);
+        expect(fixture.alerts.played, ['digital_alarm']);
+        expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+      });
+    });
 
     testWidgets('Ablauf löscht die geplante Benachrichtigung nicht', (tester) {
       return runRestTimerTest((fixture) async {
@@ -460,8 +479,7 @@ void main() {
         final first = fixture.controllerFor();
         await first.load();
         await first.start();
-        await advanceRestTimer(tester, fixture.clock, 180);
-        await advanceRestTimer(tester, fixture.clock, 20);
+        await advanceRestTimer(tester, fixture.clock, 200);
         expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
         expect(fixture.alerts.plays, 1);
 

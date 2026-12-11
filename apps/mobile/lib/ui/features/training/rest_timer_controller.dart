@@ -61,9 +61,6 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   bool? _permissionGranted;
   bool _notificationsUnavailable = false;
   Timer? _ticker;
-
-  /// Der Ticker läuft sekündlich; ein später erkanntes Ende gilt als verpasst.
-  static const _missedExpiryAfter = Duration(seconds: 3);
   Future<void> _notificationQueue = Future<void>.value();
   StoredTrainingRestSettings _storedRestSettings =
       StoredTrainingRestSettings.unsaved;
@@ -295,6 +292,13 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_ended) return;
     if (state == AppLifecycleState.resumed) {
+      // Ein im Hintergrund erreichtes Ende hat die Benachrichtigung schon mit
+      // Ton gemeldet. Es gilt still als abgelaufen, bevor der nächste Tick die
+      // App als geöffnet sieht und den Ton ein zweites Mal spielt.
+      if (!_foreground && _state.phase == RestTimerPhase.running) {
+        final now = _clock();
+        if (_state.isExpiredAt(now)) _expire(now);
+      }
       _foreground = true;
       // Berechtigungen können in den Systemeinstellungen geändert worden sein.
       _permissionGranted = null;
@@ -441,15 +445,11 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   /// App spielt den gewählten Ton selbst, damit er auch im Stummmodus und bei
   /// vorgelesenen Mitteilungen zu hören ist, und gibt eine Haptik.
   void _expire(DateTime at) {
-    // Liegt das Ende länger zurück, war die App angehalten (Hintergrund); die
-    // Benachrichtigung hat den Ablauf dann schon mit Ton gemeldet.
-    final missed =
-        at.toUtc().difference(_state.targetAtUtc!) > _missedExpiryAfter;
     _state = _state.expire(now: at);
     _syncTicker();
     notifyListeners();
     unawaited(_persist(_state));
-    if (!_foreground || missed) return;
+    if (!_foreground) return;
     unawaited(_playExpirySound());
     unawaited(
       haptics.perform(HapticIntent.timerComplete).catchError((Object _) {}),
