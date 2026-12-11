@@ -64,9 +64,5 @@ public sealed class MutationContractTests
         return ResourceVersionExpectation.Create(ResourceKey.Create(kind, Guid.NewGuid()), baseVersion);
     }
 
-    private sealed record CompleteWorkoutMutation(
-        MutationMetadata Metadata,
-        AtomicMutationScope Scope) : ITypedMutation;
-
     private sealed record TestSnapshot(ResourceKey Resource, long Version) : IResourceSnapshot;
 }
