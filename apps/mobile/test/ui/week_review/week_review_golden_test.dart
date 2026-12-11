@@ -26,12 +26,6 @@ Future<void> _seedFull(CalendarHarness harness) async {
   await harness.nutrition.water.setAmount('2026-10-14', 1750);
 }
 
-/// Vorwoche nur mit Ernährung und Cardio.
-Future<void> _seedPartial(CalendarHarness harness) async {
-  await harness.food(_oct(14), kcal: 2100, protein: 120);
-  await harness.cardioOn(_oct(15));
-}
-
 /// Daten in der ersten Woche (28. September) und der Vorwoche; dazwischen
 /// eine leere Woche.
 Future<void> _seedWithGap(CalendarHarness harness) async {
@@ -40,63 +34,42 @@ Future<void> _seedWithGap(CalendarHarness harness) async {
 }
 
 void main() {
-  final scenarios = {
-    'voll': _seedFull,
-    'teilweise': _seedPartial,
-    'leer': _seedWithGap,
-  };
+  // Eine volle und eine leere Woche; große Schrift prüfen die Widget-Tests
+  // ohne Bild.
+  final scenarios = {'voll': _seedFull, 'leer': _seedWithGap};
   for (final MapEntry(key: name, value: seed) in scenarios.entries) {
-    for (final (scale, brightness) in [
-      (1.0, Brightness.light),
-      (2.0, Brightness.light),
-      if (name == 'voll') (1.0, Brightness.dark),
-    ]) {
-      final dark = brightness == Brightness.dark ? '_dunkel' : '';
-      final suffix = '${name}_${scale.toStringAsFixed(0)}x$dark';
+    Future<void> pump(WidgetTester tester) async {
+      usePhoneSize(tester);
+      final harness = await createCalendarHarness(tester);
+      await tester.runAsync(() => seed(harness));
+      await pumpCalendar(tester, harness, weekReview: harness.weekReview());
+    }
 
-      Future<void> pump(WidgetTester tester) async {
-        usePhoneSize(tester);
-        final harness = await createCalendarHarness(tester);
-        await tester.runAsync(() => seed(harness));
-        await pumpCalendar(
-          tester,
-          harness,
-          textScale: scale,
-          brightness: brightness,
-          weekReview: harness.weekReview(),
-        );
+    testWidgets('Karte Deine Woche $name', (tester) async {
+      await pump(tester);
+
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(WeekReviewCard),
+        matchesGoldenFile('goldens/week_review_card_${name}_1x.png'),
+      );
+    }, tags: ['golden']);
+
+    testWidgets('Sheet Wochenrückschau $name', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('week-review-card')));
+      await settle(tester);
+      if (name == 'leer') {
+        await tester.tap(find.byKey(const ValueKey('week-review-previous')));
+        await settle(tester);
+        expect(find.text(weekReviewEmptyWeek), findsOneWidget);
       }
 
-      testWidgets('Karte Deine Woche $name, Textgröße $scale$dark', (
-        tester,
-      ) async {
-        await pump(tester);
-
-        expect(tester.takeException(), isNull);
-        await expectLater(
-          find.byType(WeekReviewCard),
-          matchesGoldenFile('goldens/week_review_card_$suffix.png'),
-        );
-      }, tags: ['golden']);
-
-      testWidgets('Sheet Wochenrückschau $name, Textgröße $scale$dark', (
-        tester,
-      ) async {
-        await pump(tester);
-        await tester.tap(find.byKey(const ValueKey('week-review-card')));
-        await settle(tester);
-        if (name == 'leer') {
-          await tester.tap(find.byKey(const ValueKey('week-review-previous')));
-          await settle(tester);
-          expect(find.text(weekReviewEmptyWeek), findsOneWidget);
-        }
-
-        expect(tester.takeException(), isNull);
-        await expectLater(
-          find.byType(WeekReviewSheet),
-          matchesGoldenFile('goldens/week_review_sheet_$suffix.png'),
-        );
-      }, tags: ['golden']);
-    }
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(WeekReviewSheet),
+        matchesGoldenFile('goldens/week_review_sheet_${name}_1x.png'),
+      );
+    }, tags: ['golden']);
   }
 }

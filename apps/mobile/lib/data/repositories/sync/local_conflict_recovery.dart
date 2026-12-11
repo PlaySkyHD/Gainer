@@ -690,6 +690,11 @@ const trainingRestSettingsAggregateType = 'training-rest-settings';
 /// Erzwingen als zwei Einträge hinaus (siehe [replacementMutations]).
 const savedFoodAggregateType = 'saved-food';
 
+/// Lokaler Typ eigener Intervall-Vorlagen (Server: `CardioTemplate`, #837).
+/// Erzwingbar: Der Mutationsbody ist die Arbeitskopie; Löschen trägt die
+/// Löschmarke in der Arbeitskopie.
+const cardioTemplateAggregateType = 'cardio-template';
+
 /// Aggregattypen, deren Mutationsnutzlast der Arbeitskopie entspricht. Bei
 /// Körperzielen (erwartetes aktives Ziel) und wiederverwendbaren Mahlzeiten
 /// (Archivstatus im Body) fehlt diese Gleichheit. Zielpläne
@@ -711,6 +716,7 @@ const forceableAggregateTypes = {
   waterIntakeAggregateType,
   dailyActivityAggregateType,
   savedFoodAggregateType,
+  cardioTemplateAggregateType,
 };
 
 class ConflictResourceInfo {
@@ -808,6 +814,7 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   _nutritionDayType ||
   'reusable-meal' ||
   savedFoodAggregateType ||
+  cardioTemplateAggregateType ||
   'nutrition-target-schedule' ||
   nutritionDayTemplateType ||
   _cardioSessionType ||
@@ -873,6 +880,7 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   _nutritionDayType => 'NutritionDay',
   'reusable-meal' => 'ReusableMeal',
   savedFoodAggregateType => 'SavedFood',
+  cardioTemplateAggregateType => 'CardioTemplate',
   'nutrition-target-schedule' => 'NutritionTargetSchedule',
   nutritionDayTemplateType => 'NutritionDayTemplate',
   _cardioSessionType => 'CardioSession',

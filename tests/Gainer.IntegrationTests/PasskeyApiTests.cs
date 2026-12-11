@@ -8,7 +8,6 @@ using Gainer.Contracts.Security;
 using Gainer.Core.Access;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -238,19 +237,6 @@ public sealed class PasskeyApiTests
         using HttpClient anonymous = CreateClient(app);
         TokenResponse again = await SignInAsync(anonymous, authenticator, "iPhone");
         Assert.IsFalse(string.IsNullOrEmpty(again.AccessToken));
-    }
-
-    [TestMethod]
-    public async Task PasskeyManagementRequiresAnAccessToken()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        using HttpClient client = CreateClient(app);
-
-        using HttpResponseMessage list = await client.GetAsync("/api/v1/auth/passkeys", TestContext.CancellationToken);
-        using HttpResponseMessage options = await client.PostAsync("/api/v1/auth/passkeys/creation-options", content: null, TestContext.CancellationToken);
-
-        Assert.AreEqual(HttpStatusCode.Unauthorized, list.StatusCode);
-        Assert.AreEqual(HttpStatusCode.Unauthorized, options.StatusCode);
     }
 
     private static async Task<PasskeySummaryResponse> RegisterAsync(

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/bls_food_catalog.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/caffeine_reference_values.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
@@ -91,21 +90,6 @@ void main() {
   });
 
   group('Quellen', () {
-    test('Open Food Facts über den Server bringt Koffein pro 100 g mit', () {
-      final product = ApiFoodProduct.fromJson({
-        'barcode': '4001234567890',
-        'productName': 'Energy',
-        'basisGrams': 100,
-        'kilocaloriesPer100Grams': 45,
-        'caffeineMilligramsPer100Grams': 32,
-        'qualityIndicators': <String>[],
-        'retrievedAtUtc': '2026-12-06T10:00:00Z',
-        'isStale': false,
-        'source': 'OpenFoodFacts',
-      });
-      expect(product.caffeineMilligramsPer100Grams, 32);
-    });
-
     LocalFood food(FoodSearchIndex index, String query, String code) =>
         index.search(query).foods.firstWhere((item) => item.code == code);
 

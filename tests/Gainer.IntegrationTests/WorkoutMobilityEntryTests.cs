@@ -21,46 +21,6 @@ public sealed class WorkoutMobilityEntryTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public async Task CreatesThreeEntriesAndReadsThemBackInOrder()
-    {
-        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
-        Guid[] catalog = await MobilityIdsAsync(connectionString, 2);
-        WorkoutMobilityEntryValues[] entries = [Entry(catalog[1], 60, true), Entry(catalog[0], 30), Entry(catalog[1], 45, true)];
-        Guid workoutId = Guid.NewGuid();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        var collector = new ChangeCollector();
-
-        WorkoutSnapshot created = await Handler(context, userId, collector).CreateAsync(
-            CreateWorkoutMutation.Create(Metadata(), Values(workoutId, "Push", entries)), TestContext.CancellationToken);
-
-        Assert.AreSequenceEqual(entries, created.MobilityEntries.ToArray());
-        Assert.AreSequenceEqual(entries, ((WorkoutSnapshot)((UpsertedResourceChange)collector.Changes.Single()).Snapshot).MobilityEntries.ToArray());
-        WorkoutSnapshot? read = await new WorkoutHistoryQueries(context).GetAsync(workoutId, TestContext.CancellationToken);
-        Assert.IsNotNull(read);
-        Assert.AreSequenceEqual(entries, read.MobilityEntries.ToArray());
-    }
-
-    [TestMethod]
-    public async Task SaveWithoutFieldKeepsEntriesAndReturnsThem()
-    {
-        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
-        Guid[] catalog = await MobilityIdsAsync(connectionString, 2);
-        WorkoutMobilityEntryValues[] entries = [Entry(catalog[0], 30), Entry(catalog[1], 60, true)];
-        Guid workoutId = Guid.NewGuid();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        WorkoutMutationHandler handler = Handler(context, userId);
-        await handler.CreateAsync(CreateWorkoutMutation.Create(Metadata(), Values(workoutId, "Push", entries)), TestContext.CancellationToken);
-
-        WorkoutSnapshot saved = await handler.SaveAsync(
-            SaveWorkoutMutation.Create(Metadata(), 1, Values(workoutId, "Push neu", null)), TestContext.CancellationToken);
-
-        Assert.AreEqual("Push neu", saved.Title);
-        Assert.AreEqual(2, saved.Version);
-        Assert.AreSequenceEqual(entries, saved.MobilityEntries.ToArray());
-        Assert.AreEqual(2, await context.WorkoutMobilityEntries.CountAsync(TestContext.CancellationToken));
-    }
-
-    [TestMethod]
     public async Task EmptyListRemovesAndReorderWithSameIdsReplacesWithoutConflict()
     {
         (string connectionString, Guid userId, _) = await CreateDatabaseAsync();

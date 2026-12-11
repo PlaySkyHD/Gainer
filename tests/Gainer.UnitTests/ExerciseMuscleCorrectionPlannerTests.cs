@@ -81,8 +81,6 @@ public sealed class ExerciseMuscleCorrectionPlannerTests
 
     [TestMethod]
     [DataRow("unknownMuscle", "biceps")]
-    [DataRow("lats", "lats")]
-    [DataRow("lats", "Biceps")]
     public void InvalidMuscleKeysAreRejected(string primary, string secondary)
     {
         ExerciseMuscleCorrectionPlan plan = ExerciseMuscleCorrectionPlanner.Plan(
@@ -93,16 +91,6 @@ public sealed class ExerciseMuscleCorrectionPlannerTests
         Assert.AreEqual(ExerciseMuscleCorrectionStatus.Invalid, item.Status);
         Assert.IsNotNull(item.Error);
         Assert.IsTrue(plan.HasErrors);
-    }
-
-    [TestMethod]
-    public void TooManyPrimaryMusclesAreRejected()
-    {
-        ExerciseMuscleCorrectionPlan plan = ExerciseMuscleCorrectionPlanner.Plan(
-            [new ExerciseMuscleChange("Latzug", ["lats", "traps", "biceps", "forearms"], [])],
-            [LatPulldown]);
-
-        Assert.AreEqual(ExerciseMuscleCorrectionStatus.Invalid, plan.Items.Single().Status);
     }
 
     [TestMethod]

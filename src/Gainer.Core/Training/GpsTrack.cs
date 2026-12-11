@@ -113,9 +113,21 @@ public static class GpsTrackThinning
         CardioTrackValues track, IReadOnlyList<CardioPauseValues>? pauses, int maxPoints)
     {
         ArgumentNullException.ThrowIfNull(track);
+        return track.Count <= maxPoints
+            ? Enumerable.Range(0, track.Count).ToArray()
+            : KeptIndicesOfSegments(track, GpsTrack.SegmentStarts(track, pauses), maxPoints);
+    }
+
+    /// <summary>
+    /// Like <see cref="KeptIndices(CardioTrackValues, IReadOnlyList{CardioPauseValues}, int)" />, with the segments
+    /// given by the index of their first point (ascending, starting with 0) instead of the pauses.
+    /// </summary>
+    public static IReadOnlyList<int> KeptIndicesOfSegments(CardioTrackValues track, IReadOnlyList<int> starts, int maxPoints)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        ArgumentNullException.ThrowIfNull(starts);
         int length = track.Count;
         if (length <= maxPoints) return Enumerable.Range(0, length).ToArray();
-        IReadOnlyList<int> starts = GpsTrack.SegmentStarts(track, pauses);
         var ends = new HashSet<int>();
         for (int segment = 0; segment < starts.Count; segment++)
         {

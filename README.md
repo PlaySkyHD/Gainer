@@ -54,8 +54,9 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 ### Teilen
 
-- Teilen-Links für ein beendetes Krafttraining oder einen Tag: eine öffentliche Nur-Lese-Seite unter `/s/<token>` mit Muskelkarte, Übungen und Bestwerten bzw. Kalorienverlauf, Makros, Wasser und Aktivität
-- Inhalte wählbar (Notizen, Körpergewicht, Mahlzeiten), gültig 7 oder 30 Tage oder bis zum Beenden; Verwaltung unter „Mehr › Geteilte Links“ und per MCP (`create_share_link`, `list_share_links`, `revoke_share_link`)
+- Teilen-Links für ein beendetes Krafttraining, einen Tag, eine abgeschlossene Woche oder einen Monat: eine öffentliche Nur-Lese-Seite unter `/s/<token>` mit Muskelkarte, Übungen, Bestwerten, Energie und Puls bzw. Kalorienverlauf, Makros, Wasser und Aktivität
+- Teilen-Links für Cardio-Einheiten mit Strecke oder Distanz: Kopfwerte, Splits, Höhenprofil, Bestzeiten und die Streckenlinie nach Tempo gefärbt, ohne Karte und mit verdeckten 200 m um Start und Ziel
+- Inhalte wählbar (Notizen, Körpergewicht, Mahlzeiten, Puls bei Trainings und Cardio-Einheiten mit Pulsaufzeichnung), gültig 7 oder 30 Tage oder bis zum Beenden; Verwaltung unter „Mehr › Geteilte Links“ und per MCP (`create_share_link`, `list_share_links`, `revoke_share_link`)
 
 ### KI-Assistenten (MCP)
 
@@ -183,9 +184,10 @@ ASP.NET OpenAPI ist die einzige Vertragsquelle.
 
 | Workflow | Zweck |
 | --- | --- |
-| `ci.yml` | Backend: Build, Tests, Container, OpenAPI-Prüfung, Lizenzen |
-| `mobile.yml` | App: Analyse, Tests, Simulator-Build, auf Wunsch TestFlight-Upload |
-| `sonar-backend.yml`, `sonar-app.yml` | SonarCloud Quality Gates (u. a. 80 % Abdeckung neuer Zeilen) |
+| `ci.yml` | Einziger Workflow für Pull Requests und `main`: statische Analyse (`scripts/lint.sh`), OpenSpec, Backend-Build und -Tests, Container, Backup-Drill, App über `mobile.yml`, SonarCloud (u. a. 80 % Abdeckung neuer Zeilen). `scripts/ci_changes.py` wählt die Jobs nach den geänderten Pfaden; jeder Job endet in höchstens 12 Minuten |
+| `mobile.yml` | App: Analyse, Tests mit Goldens, iOS-Build und XCTest nur bei nativen Änderungen; manuell oder aus `release.yml` signierter Build und TestFlight-Upload |
+| `issue-linkage.yml` | Prüft, dass ein PR ein Issue schließt |
+| `mutation.yml` | Wöchentlich Stryker.NET über `Gainer.Core`: zeigt Tests, die keinen Fehler fangen |
 | `release.yml` | Release `vX.Y.Z`: Backend-Deploy und TestFlight-Upload vom selben Commit, danach Tag und GitHub-Release |
 | `deploy.yml` | Produktions-Deploy einer Revision aus `main` auf den VPS; auch Teil von `release.yml` |
 

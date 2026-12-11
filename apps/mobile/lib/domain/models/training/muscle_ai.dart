@@ -41,6 +41,3 @@ class MuscleAiSuggestion extends MuscleAiReply {
   /// Kein Muskel, den diese App-Version übernehmen kann.
   bool get hasNoKnownMuscles => primary.isEmpty && secondary.isEmpty;
 }
-
-/// Höchstzahl an Rückfragen, wie im Backend.
-const maxMuscleAiTurns = 2;

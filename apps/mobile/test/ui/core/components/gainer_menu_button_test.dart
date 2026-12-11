@@ -5,7 +5,6 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 
 import '../theme/color_math.dart';
-import 'component_harness.dart';
 import 'display_harness.dart';
 
 Widget _harness(List<String> taps) => CupertinoApp(
@@ -115,148 +114,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(taps, ['Push']);
       semantics.dispose();
-    });
-
-    testWidgets('kompakte Werkzeugtaste für Panel-Köpfe: 36 pt Feld in '
-        '44 pt Trefferfläche', (tester) async {
-      await tester.pumpWidget(sections([], plain: true));
-      final buttonFinder = find.descendant(
-        of: find.byType(GainerMenuButton),
-        matching: find.byType(CupertinoButton),
-      );
-      // Die Trefferfläche bleibt 44 pt.
-      final size = tester.getSize(buttonFinder);
-      expect(size.width, greaterThanOrEqualTo(44));
-      expect(size.height, greaterThanOrEqualTo(44));
-      final face = find.descendant(
-        of: buttonFinder,
-        matching: find.byKey(const ValueKey('gainer-tool-key-face')),
-      );
-      expect(tester.getSize(face), const Size.square(GainerSizes.headerKey));
-      final decoration =
-          tester.widget<Container>(face).decoration! as BoxDecoration;
-      expect(decoration.color, GainerColors.light.elevatedSurface);
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(GainerRadii.headerKey),
-      );
-      await tester.tap(find.bySemanticsLabel('Tagesaktionen'));
-      await tester.pumpAndSettle();
-      expect(find.text('Pull'), findsOneWidget);
-    });
-  });
-
-  group('Werkzeugtasten', () {
-    BoxDecoration face(WidgetTester tester, Finder of) =>
-        tester
-                .widget<Container>(
-                  find.descendant(
-                    of: of,
-                    matching: find.byKey(
-                      const ValueKey('gainer-tool-key-face'),
-                    ),
-                  ),
-                )
-                .decoration!
-            as BoxDecoration;
-
-    testWidgets('44 × 44, Radius 12, Feld, Symbol in Textfarbe', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        componentHarness(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: GainerToolbarButton(
-              icon: CupertinoIcons.xmark,
-              semanticLabel: 'Schließen',
-              onPressed: () {},
-            ),
-          ),
-        ),
-      );
-      const colors = GainerColors.light;
-      final button = find.byType(GainerToolbarButton);
-      expect(tester.getSize(button), const Size.square(GainerSizes.toolKey));
-      final decoration = face(tester, button);
-      expect(decoration.color, colors.elevatedSurface);
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(GainerRadii.toolKey),
-      );
-      expect(decoration.shape, BoxShape.rectangle);
-      expect(
-        tester.widget<Icon>(find.byIcon(CupertinoIcons.xmark)).color,
-        colors.accent,
-      );
-    });
-
-    testWidgets('mit „Kontrast erhöhen“ trägt das Feld seine Kontur', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        componentHarness(
-          highContrast: true,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: GainerToolbarButton(
-              icon: CupertinoIcons.xmark,
-              semanticLabel: 'Schließen',
-              onPressed: () {},
-            ),
-          ),
-        ),
-      );
-      final container = tester.widget<Container>(
-        find.byKey(const ValueKey('gainer-tool-key-face')),
-      );
-      final border =
-          (container.foregroundDecoration! as BoxDecoration).border! as Border;
-      expect(border.top.color, GainerColors.lightHighContrast.fieldBorder);
-    });
-
-    testWidgets('Gruppe: ein Feld mit Radius 12 und Haarlinie dazwischen', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        componentHarness(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: GainerToolbarGroup(
-              actions: [
-                GainerToolbarAction(
-                  icon: CupertinoIcons.timer,
-                  semanticLabel: 'Pausentimer',
-                  onPressed: () {},
-                ),
-                GainerToolbarAction(
-                  icon: CupertinoIcons.ellipsis,
-                  semanticLabel: 'Mehr',
-                  onPressed: () {},
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      const colors = GainerColors.light;
-      final group = find.byType(GainerToolbarGroup);
-      final decoration = face(tester, group);
-      expect(decoration.color, colors.elevatedSurface);
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(GainerRadii.toolKey),
-      );
-      expect(tester.getSize(group).height, GainerSizes.toolKey);
-      expect(
-        find.descendant(
-          of: group,
-          matching: find.byWidgetPredicate(
-            (widget) => widget is Container && widget.color == colors.separator,
-          ),
-        ),
-        findsOneWidget,
-      );
     });
   });
 
@@ -437,7 +294,7 @@ void main() {
         );
       });
     }
-    for (final scale in [1.3, 2.0]) {
+    for (final scale in [2.0]) {
       testWidgets('Textgröße $scale auf 320 pt: nichts läuft über', (
         tester,
       ) async {

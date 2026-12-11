@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Manually link issues through gh api and verify/publish PR linkage checks."""
+
 import argparse
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 from github_api import request as api
@@ -31,10 +32,13 @@ def validate_target(repo, number):
 def manual_links(repo, number):
     owner, name = repo.split("/")
     after = None
-    links = []
+    links: list[dict] = []
     while True:
-        result = api("POST", "graphql", {"query": QUERY, "variables": {
-            "owner": owner, "repo": name, "number": number, "after": after}})
+        result = api(
+            "POST",
+            "graphql",
+            {"query": QUERY, "variables": {"owner": owner, "repo": name, "number": number, "after": after}},
+        )
         connection = result["data"]["repository"]["pullRequest"]["closingIssuesReferences"]
         links.extend(n for n in connection["nodes"] if n["repository"]["nameWithOwner"].casefold() == repo.casefold())
         page = connection["pageInfo"]
@@ -55,18 +59,19 @@ def link(repo, number, issue_number):
     if pr["state"] != "open" or issue["state"] != "open" or "pull_request" in issue:
         raise ValueError("Link an open PR to an open issue, not another PR")
     if not any(n["number"] == issue_number for n in manual_links(repo, number)):
-        api("POST", "graphql", {"query": MUTATION, "variables": {
-            "issue": issue["node_id"], "prs": [pr["node_id"]]}})
+        api("POST", "graphql", {"query": MUTATION, "variables": {"issue": issue["node_id"], "prs": [pr["node_id"]]}})
     links = manual_links(repo, number)
     if not any(n["number"] == issue_number for n in links):
         raise ValueError("Manual Development linkage was not verified")
-    return {"repository": repo, "pr": number, "issue": issue_number,
-            "manualLinkVerified": True, "issues": links}
+    return {"repository": repo, "pr": number, "issue": issue_number, "manualLinkVerified": True, "issues": links}
 
 
 def dependabot_pr(pr, repo):
-    return (pr["user"]["login"] == "dependabot[bot]" and pr["user"]["type"] == "Bot"
-            and (pr["head"].get("repo") or {}).get("full_name", "").casefold() == repo.casefold())
+    return (
+        pr["user"]["login"] == "dependabot[bot]"
+        and pr["user"]["type"] == "Bot"
+        and (pr["head"].get("repo") or {}).get("full_name", "").casefold() == repo.casefold()
+    )
 
 
 def check(repo, number, publish=False):
@@ -91,9 +96,13 @@ def evaluate(repo, number, pr):
     if dependabot_pr(pr, repo):
         return {"ok": True, "issues": [], "message": "Verified same-repository Dependabot PR: issue exemption."}
     links = manual_links(repo, number)
-    return {"ok": bool(links), "issues": links,
-            "message": "Manual Development issue linkage verified: " + ", ".join(n["url"] for n in links) if links else
-            "No manually linked issue in this repository. Run issue_linkage.py link --repo OWNER/REPO --pr N --issue N."}
+    return {
+        "ok": bool(links),
+        "issues": links,
+        "message": "Manual Development issue linkage verified: " + ", ".join(n["url"] for n in links)
+        if links
+        else "No manually linked issue in this repository. Run issue_linkage.py link --repo OWNER/REPO --pr N --issue N.",
+    }
 
 
 def report_failure(repo, head, publish):
@@ -107,10 +116,17 @@ def report_failure(repo, head, publish):
 
 def finish(repo, head, ok, message):
     # Create only final check runs: cancellation cannot orphan an in-progress run.
-    api("POST", f"repos/{repo}/check-runs", {
-        "name": "Issue linkage", "head_sha": head,
-        "status": "completed", "conclusion": "success" if ok else "failure",
-        "output": {"title": "Issue linkage", "summary": message}})
+    api(
+        "POST",
+        f"repos/{repo}/check-runs",
+        {
+            "name": "Issue linkage",
+            "head_sha": head,
+            "status": "completed",
+            "conclusion": "success" if ok else "failure",
+            "output": {"title": "Issue linkage", "summary": message},
+        },
+    )
 
 
 def main():

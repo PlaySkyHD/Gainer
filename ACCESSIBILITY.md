@@ -87,7 +87,8 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 ## Geteilte Seiten im Browser
 
 - Die Seite eines Teilen-Links ist serverseitig erzeugtes HTML mit `lang="de"`, Überschriften und Tabellen für die Sätze. Sie folgt Hell- und Dunkelmodus des Systems und schaltet bei reduzierter Bewegung Übergänge ab. Ohne JavaScript bleibt alles lesbar; nur das Hervorheben in der Muskelkarte entfällt.
-- Diagramme (Muskelkarte, Kalorienverlauf) sind Grafiken mit `role="img"` und einer Beschreibung, die Screenreader vorlesen; die Muskelkarte nennt dabei jeden Muskel mit seinen Sätzen. Die Stufen der Karte stehen auch als Text (Legende in Sätzen, „Stufe …“ in der Muskelliste).
+- Diagramme (Muskelkarte, Kalorienverlauf, Pulsverlauf, Puls um den Satz) sind Grafiken mit `role="img"` und einer Beschreibung, die Screenreader vorlesen; die Muskelkarte nennt dabei jeden Muskel mit seinen Sätzen. Die Pulswerte je Satz stehen zusätzlich als Text in der Satztabelle, Spitzenpuls und Erholung je Übung in einer Liste. Die Stufen der Karte stehen auch als Text (Legende in Sätzen, „Stufe …“ in der Muskelliste).
+- Eine geteilte Cardio-Einheit zeigt Streckenlinie, Höhenprofil und Pulsverlauf als Grafiken mit `role="img"` und Beschreibung. Die Streckenlinie zeigt das Tempo nur über die Farbe; Tempo, Anstieg und Puls je Kilometer stehen zusätzlich als Text in der Splits-Tabelle, Anstieg und Abstieg unter dem Höhenprofil.
 - Die Muskelliste ist per Tastatur erreichbar. Fokus, Zeigen oder Tippen hebt den Muskel in der Karte hervor, und eine Live-Region liest ihn mit seinen Sätzen vor.
 
 Die verbindlichen Anforderungen stehen in den fachlichen Specs unter [`openspec/specs`](openspec/specs).

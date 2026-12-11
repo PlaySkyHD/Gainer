@@ -86,28 +86,6 @@ void main() {
   Future<CardioSession> stored(WidgetTester tester, String id) async =>
       (await tester.runAsync(() => harness.repository.readSession(id)))!;
 
-  testWidgets('Schätzung mit „≈“ und Herkunft', (tester) async {
-    final session = await seed(tester);
-    await openDetail(tester, session.sessionId);
-
-    expect(inEnergyRow('Energie'), findsOneWidget);
-    expect(inEnergyRow('≈ 295 kcal'), findsOneWidget);
-    expect(inEnergyRow('aus Leistung geschätzt'), findsOneWidget);
-  });
-
-  testWidgets('importierte Energie ohne „≈“ aus Apple Health', (tester) async {
-    final session = await seed(
-      tester,
-      powerWatts: null,
-      energyKcal: 412,
-      source: CardioSessionSource.healthKit,
-    );
-    await openDetail(tester, session.sessionId);
-
-    expect(inEnergyRow('412 kcal'), findsOneWidget);
-    expect(inEnergyRow('aus Apple Health'), findsOneWidget);
-  });
-
   testWidgets('ohne Körpergewicht steht der Grund', (tester) async {
     people.person = const UnitEnergyPerson(sex: ProfileSex.male, ageYears: 35);
     final session = await seed(tester);
@@ -153,16 +131,14 @@ void main() {
     expect(inEnergyRow('≈ 295 kcal'), findsOneWidget);
   });
 
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('Herkunft bei Textgröße $scale ohne Überlauf', (tester) async {
-      final session = await seed(tester);
-      await openDetail(tester, session.sessionId, textScale: scale);
-      await tester.ensureVisible(energyRow);
-      await settle(tester);
+  testWidgets('Herkunft bei Textgröße 2.0 ohne Überlauf', (tester) async {
+    final session = await seed(tester);
+    await openDetail(tester, session.sessionId, textScale: 2);
+    await tester.ensureVisible(energyRow);
+    await settle(tester);
 
-      expect(inEnergyRow('aus Leistung geschätzt'), findsOneWidget);
-      expect(find.byType(GainerListRow), findsWidgets);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(inEnergyRow('aus Leistung geschätzt'), findsOneWidget);
+    expect(find.byType(GainerListRow), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

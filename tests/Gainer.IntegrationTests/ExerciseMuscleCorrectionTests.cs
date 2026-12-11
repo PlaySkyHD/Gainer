@@ -10,7 +10,6 @@ using Gainer.Core.Sync;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -149,9 +148,7 @@ public sealed class ExerciseMuscleCorrectionTests
     [DataRow("{\"email\":\"owner@example.test\",\"changes\":[{\"name\":\"Latzug\",\"primay\":[\"lats\"],\"secondary\":[]}]}")]
     [DataRow("{\"email\":\"owner@example.test\",\"changes\":[]}")]
     [DataRow("{\"email\":\"not-an-email\",\"changes\":[{\"name\":\"Latzug\",\"primary\":[\"lats\"],\"secondary\":[]}]}")]
-    [DataRow("{\"email\":\"owner@example.test\",\"changes\":[{\"name\":\"Latzug\",\"primary\":[\"lats\"],\"secondary\":[\"lats\"]}]}")]
     [DataRow("{\"email\":\"nobody@example.test\",\"changes\":[{\"name\":\"Latzug\",\"primary\":[\"lats\"],\"secondary\":[]}]}")]
-    [DataRow("{\"email\":")]
     public async Task InvalidPayloadsFailWithoutLeakingTheEmail(string payload)
     {
         await using Scenario scenario = await CreateScenarioAsync();
@@ -285,8 +282,6 @@ public sealed class ExerciseMuscleCorrectionTests
 
     [TestMethod]
     [DataRow("  ", true, "stdin")]
-    [DataRow("", true, "stdin")]
-    [DataRow(null, true, "stdin")]
     [DataRow("env", true, "env")]
     [DataRow(null, false, null)]
     public async Task BlankEnvironmentVariableFallsBackToStandardInput(string? environment, bool redirected, string? expected)

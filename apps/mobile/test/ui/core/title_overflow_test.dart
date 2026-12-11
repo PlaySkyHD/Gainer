@@ -10,13 +10,10 @@ import 'package:gainer_mobile/ui/core/theme.dart';
 
 import 'real_fonts.dart';
 
-/// Längste Titel laut Spec 4.4: drei Seitentitel und ein Übungsname.
-const _titles = [
-  'Trainingsübersicht',
-  'Kalorienrechner',
-  'Persönliche Daten',
-  'Kurzhantel-Schrägbankdrücken',
-];
+/// Längste Titel laut Spec 4.4: das längste Einzelwort eines Seitentitels
+/// und der längste Übungsname mit Bindestrich. Kürzere Titel derselben Art
+/// („Kalorienrechner“, „Persönliche Daten“) brechen früher nicht um.
+const _titles = ['Trainingsübersicht', 'Kurzhantel-Schrägbankdrücken'];
 
 const _scales = [2.0, 1.3];
 

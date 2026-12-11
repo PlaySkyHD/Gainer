@@ -1,10 +1,8 @@
-using System.Net;
 using System.Text.Json;
 using Gainer.Api.Controllers;
 using Gainer.Contracts.Sharing;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Access;
-using Gainer.Core.Sharing;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -102,6 +100,7 @@ public sealed class ShareLinkAccountTests
         Assert.StartsWith("Export Push", exported.Title);
         Assert.IsTrue(exported.IncludeNotes);
         Assert.IsFalse(exported.IncludeMeals);
+        Assert.IsFalse(exported.IncludeHeartRate);
         Assert.AreEqual("Alex", exported.DisplayName);
         string json = JsonSerializer.Serialize(response, WebJson);
         Assert.Contains("\"shareLinks\":[", json);

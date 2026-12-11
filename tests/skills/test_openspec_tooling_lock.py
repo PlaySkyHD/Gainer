@@ -56,9 +56,7 @@ class OpenSpecToolingLockTest(unittest.TestCase):
 
     def test_nested_tar_7_fails(self) -> None:
         nested = "node_modules/skills/" + TAR
-        self.assertEqual(
-            check(_lock("7.5.24", nested)), [f"{nested}: tar 7.5.24 ist älter als 8.0.2"]
-        )
+        self.assertEqual(check(_lock("7.5.24", nested)), [f"{nested}: tar 7.5.24 ist älter als 8.0.2"])
 
     def test_invalid_version_fails(self) -> None:
         self.assertEqual(check(_lock("")), [f"{TAR}: keine gültige Version ('')"])

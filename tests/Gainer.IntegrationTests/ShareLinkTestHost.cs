@@ -12,7 +12,6 @@ using Gainer.Core.Sharing;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +47,17 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
     /// <summary>A local time of <see cref="Yesterday" /> in UTC.</summary>
     public static DateTime YesterdayAt(int hour, int minute = 0) =>
         LocalDays.StartOfDayUtc(Yesterday, LocalDays.Default).AddHours(hour).AddMinutes(minute);
+
+    /// <summary>Monday of last week in Berlin: a completed week.</summary>
+    public static DateOnly LastWeekMonday { get; } = SharePeriods.Monday(Yesterday.AddDays(1)).AddDays(-7);
+
+    /// <summary>The first day of last month in Berlin: a completed month.</summary>
+    public static DateOnly LastMonthFirst { get; } =
+        new DateOnly(Yesterday.AddDays(1).Year, Yesterday.AddDays(1).Month, 1).AddMonths(-1);
+
+    /// <summary>A local time of <paramref name="date" /> in Berlin as UTC.</summary>
+    public static DateTime LocalAt(DateOnly date, int hour, int minute = 0) =>
+        LocalDays.StartOfDayUtc(date, LocalDays.Default).AddHours(hour).AddMinutes(minute);
 
     public static async Task<ShareLinkTestHost> StartAsync(
         CancellationToken cancellationToken,
@@ -181,6 +191,47 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
             (exerciseId, name, null, [("warmup", 40m, 10, null), ("normal", 80m, 8, null), ("normal", 82.5m, 8, null)]));
     }
 
+    /// <summary>
+    /// Gives a stored workout a 5-s heart rate series from its start to its end, the completion times of its sets in
+    /// their order (exercise, then set; null leaves a set without time) and the energy. The series is 100 bpm, with the
+    /// 25 s before each completion at that set's peak.
+    /// </summary>
+    public static async Task AddHeartRateAsync(
+        AppDbContext context,
+        Guid workoutId,
+        (int Second, int Peak)?[] sets,
+        decimal? energyKcal = 295m,
+        string? energyMethod = "met")
+    {
+        Workout workout = await context.Workouts.SingleAsync(item => item.Id == workoutId);
+        int count = (int)Math.Ceiling((workout.EndedAtUtc!.Value - workout.StartedAtUtc).TotalSeconds / 5);
+        int[] bpm = Enumerable.Repeat(100, count).ToArray();
+        List<WorkoutSet> stored = await context.WorkoutSets
+            .Where(item => item.WorkoutId == workoutId)
+            .Join(context.WorkoutExercises, set => set.WorkoutExerciseId, exercise => exercise.Id, (set, exercise) => new { set, exercise.Position })
+            .OrderBy(item => item.Position)
+            .ThenBy(item => item.set.Position)
+            .Select(item => item.set)
+            .ToListAsync();
+        for (int index = 0; index < stored.Count && index < sets.Length; index++)
+        {
+            if (sets[index] is not { } set) continue;
+            stored[index].CompletedAtUtc = workout.StartedAtUtc.AddSeconds(set.Second);
+            for (int sample = Math.Max((set.Second - 25) / 5, 0); sample <= Math.Min(set.Second / 5, count - 1); sample++)
+            {
+                bpm[sample] = set.Peak;
+            }
+        }
+
+        workout.SampleIntervalSeconds = 5;
+        workout.HeartRateBpm = bpm;
+        workout.HeartRateSensorName = "Polar H10";
+        workout.EnergyKcal = energyKcal;
+        workout.EnergyMethod = energyKcal is null ? null : energyMethod;
+        workout.EnergyAlgorithm = energyKcal is not null && UnitEnergyMethods.IsEstimate(energyMethod) ? UnitEnergy.AlgorithmVersion : null;
+        await context.SaveChangesAsync();
+    }
+
     public async Task SeedNutritionAsync(
         Guid userId,
         DateOnly date,
@@ -210,6 +261,116 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
         }
 
         context.NutritionDays.Add(day);
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// A 5.2 km run of 50 min from <paramref name="startedAtUtc" /> with six splits, two best efforts, a 5-s heart rate
+    /// series (none with <paramref name="heartRate" /> off) and a note. With <paramref name="track" /> it stores a
+    /// made-up track of 520 points 10 m apart going north; <paramref name="configure" /> changes the session before it
+    /// is stored.
+    /// </summary>
+    public async Task<Guid> SeedRunAsync(
+        Guid userId,
+        DateTime startedAtUtc,
+        bool track,
+        bool heartRate = false,
+        Action<CardioSession>? configure = null)
+    {
+        await using AppDbContext context = Context(userId);
+        DateTime now = DateTime.UtcNow;
+        var session = new CardioSession
+        {
+            Id = Guid.NewGuid(),
+            ActivityType = CardioActivityTypes.Running,
+            StartedAtUtc = startedAtUtc,
+            EndedAtUtc = startedAtUtc.AddMinutes(50),
+            TargetZoneLowBpm = 140,
+            TargetZoneHighBpm = 165,
+            SampleIntervalSeconds = 5,
+            HeartRateBpm = heartRate ? Enumerable.Range(0, 600).Select(index => 140 + index % 25).ToArray() : [],
+            SensorName = heartRate ? "Brustgurt Test" : null,
+            DistanceKm = 5.2m,
+            EnergyKcal = 410m,
+            EnergyMethod = UnitEnergyMethods.Manual,
+            Notes = "Runde am Kanal",
+            TrackRecorded = track,
+            ElevationGainM = 42,
+            ElevationLossM = 40,
+            Splits = Enumerable.Range(1, 6)
+                .Select(index => new CardioSplitValues(index, index < 6 ? 1_000 : 200, index < 6 ? 300 : 60, 7, 6, heartRate ? 152 : null))
+                .ToArray(),
+            BestEfforts = [new CardioBestEffortValues(1_000, 290, 300), new CardioBestEffortValues(5_000, 1_500, 0)],
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+            Version = 1,
+        };
+        configure?.Invoke(session);
+        context.CardioSessions.Add(session);
+        if (track)
+        {
+            const int points = 520;
+            context.CardioTracks.Add(new CardioTrack
+            {
+                SessionId = session.Id,
+                OffsetsMs = Enumerable.Range(0, points).Select(index => index * 5_000).ToArray(),
+                LatitudesE6 = Enumerable.Range(0, points).Select(index => TrackLatitudeE6 + index * 90).ToArray(),
+                LongitudesE6 = Enumerable.Range(0, points).Select(index => TrackLongitudeE6 + index % 3 * 20).ToArray(),
+                AltitudesDm = Enumerable.Range(0, points).Select(index => (int?)(1_000 + index % 40)).ToArray(),
+                CreatedAtUtc = now,
+            });
+        }
+
+        await context.SaveChangesAsync();
+        return session.Id;
+    }
+
+    /// <summary>Latitude of the start of the made-up track, degrees · 10⁶.</summary>
+    public const int TrackLatitudeE6 = 47_100_000;
+
+    /// <summary>Longitude of the start of the made-up track, degrees · 10⁶.</summary>
+    public const int TrackLongitudeE6 = 9_300_000;
+
+    /// <summary>
+    /// One target schedule with the given versions, without rest day and activity adjustment; a calculated version
+    /// carries the calculator metadata and a derivation with basal and total expenditure.
+    /// </summary>
+    public async Task SeedTargetsAsync(
+        Guid userId,
+        params (DateOnly From, DateOnly? Until, NutritionTargetOrigin Origin, NutritionMacroTargets Macros)[] versions)
+    {
+        await using AppDbContext context = Context(userId);
+        var schedule = new NutritionTargetSchedule
+        {
+            Id = Guid.NewGuid(),
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow,
+            Version = 1,
+        };
+        foreach ((DateOnly from, DateOnly? until, NutritionTargetOrigin origin, NutritionMacroTargets macros) in versions)
+        {
+            bool calculated = origin == NutritionTargetOrigin.Calculated;
+            schedule.Versions.Add(new NutritionTargetVersion
+            {
+                Id = Guid.NewGuid(),
+                NutritionTargetScheduleId = schedule.Id,
+                EffectiveFrom = from,
+                EffectiveUntil = until,
+                Name = "Ziel",
+                Category = NutritionGoalCategory.Custom,
+                InputMode = NutritionTargetInputMode.Grams,
+                Kilocalories = macros.Kilocalories,
+                ProteinGrams = macros.ProteinGrams,
+                CarbohydrateGrams = macros.CarbohydrateGrams,
+                FatGrams = macros.FatGrams,
+                Origin = origin,
+                AlgorithmVersion = calculated ? EnergyCalculator.AlgorithmVersion : null,
+                Reason = calculated ? "Mifflin-St Jeor" : null,
+                Derivation = calculated ? """{"results":{"bmrKcal":1850,"tdeeKcal":2500}}""" : null,
+            });
+        }
+
+        context.NutritionTargetSchedules.Add(schedule);
         await context.SaveChangesAsync();
     }
 
@@ -289,12 +450,65 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
         displayName,
     };
 
+    /// <summary>A workout or day link with the heart rate switch as the app sends it.</summary>
+    public static object HeartRateLink(Guid? workoutId, DateOnly? date, bool heartRate) => new
+    {
+        kind = workoutId is null ? "day" : "workout",
+        workoutId,
+        localDate = date,
+        expiresInDays = 7,
+        includeNotes = false,
+        includeBodyWeight = false,
+        includeMeals = false,
+        includeHeartRate = heartRate,
+    };
+
+    /// <summary>
+    /// A cardio link as the app sends it; body weight and meals are sent on and must be stored off. Without
+    /// <paramref name="heartRate" /> the field is missing, as from an older client.
+    /// </summary>
+    public static object CardioLink(Guid sessionId, bool? heartRate = null, bool notes = false) => heartRate is { } on
+        ? new
+        {
+            kind = "cardio",
+            cardioSessionId = sessionId,
+            expiresInDays = 7,
+            includeNotes = notes,
+            includeBodyWeight = true,
+            includeMeals = true,
+            includeHeartRate = on,
+        }
+        : new
+        {
+            kind = "cardio",
+            cardioSessionId = sessionId,
+            expiresInDays = 7,
+            includeNotes = notes,
+            includeBodyWeight = true,
+            includeMeals = true,
+        };
+
     public static object DayLink(DateOnly date, bool meals = true, bool bodyWeight = false, bool notes = false) => new
     {
         kind = "day",
         localDate = date,
         expiresInDays = 7,
         includeNotes = notes,
+        includeBodyWeight = bodyWeight,
+        includeMeals = meals,
+    };
+
+    /// <summary>
+    /// A week (its Monday) or month (its first day); the notes and heart rate switches are sent on and must come back
+    /// off.
+    /// </summary>
+    public static object PeriodLink(string kind, DateOnly date, bool meals = true, bool bodyWeight = false) => new
+    {
+        kind,
+        localDate = date,
+        expiresInDays = 7,
+        includeNotes = true,
+        includeHeartRate = true,
         includeBodyWeight = bodyWeight,
         includeMeals = meals,
     };

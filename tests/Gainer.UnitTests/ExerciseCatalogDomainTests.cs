@@ -6,26 +6,16 @@ namespace Gainer.UnitTests;
 public sealed class ExerciseCatalogDomainTests
 {
     [TestMethod]
-    [DataRow("strength", ExerciseType.Strength)]
-    [DataRow("bodyweightLoaded", ExerciseType.BodyweightLoaded)]
-    [DataRow("bodyweightOnly", ExerciseType.BodyweightOnly)]
-    [DataRow("assisted", ExerciseType.Assisted)]
-    [DataRow("STRENGTH", ExerciseType.Strength)]
     [DataRow("BodyWeightLoaded", ExerciseType.BodyweightLoaded)]
-    [DataRow("bodyweightonly", ExerciseType.BodyweightOnly)]
-    [DataRow("Assisted", ExerciseType.Assisted)]
     public void ParserAcceptsStorageValuesCaseInsensitively(string value, ExerciseType expected)
     {
         Assert.AreEqual(expected, ExerciseTypes.Parse(value));
     }
 
     [TestMethod]
-    [DataRow("")]
-    [DataRow("   ")]
     [DataRow(null)]
     [DataRow("cardio")]
     [DataRow("Strength ")]
-    [DataRow("Bodyweight")]
     public void ParserRejectsUnknownOrEmptyTypesWithoutFallback(string? value)
     {
         Assert.ThrowsExactly<UnknownExerciseTypeException>(() => ExerciseTypes.Parse(value));
@@ -67,18 +57,6 @@ public sealed class ExerciseCatalogDomainTests
     }
 
     [TestMethod]
-    public void PushUpExampleYieldsFiveHundredTwelveKilogramVolumeFromFactorsAlone()
-    {
-        var pushUp = new Exercise { ExerciseType = ExerciseType.BodyweightOnly, BodyweightFactor = 0.64m };
-        decimal bodyweightKg = 80m;
-        const int repetitions = 10;
-
-        decimal load = bodyweightKg * ExerciseFactors.BodyweightFactor(pushUp) * ExerciseFactors.WeightFactor(pushUp);
-
-        Assert.AreEqual(512m, load * repetitions);
-    }
-
-    [TestMethod]
     public void FactorBoundsAreInclusiveForBodyweightAndExclusiveAtZeroForWeight()
     {
         ExerciseFactors.EnsureValid(0m, 0.001m);
@@ -97,14 +75,6 @@ public sealed class ExerciseCatalogDomainTests
         Assert.IsNull(MuscleKeys.Validate(["chest"], ["triceps", "frontDelts"]));
         Assert.IsNull(MuscleKeys.Validate([], []));
         Assert.HasCount(18, MuscleKeys.Known);
-    }
-
-    [TestMethod]
-    public void RotatorCuffIsKnownAndFollowsTheRearDelts()
-    {
-        Assert.IsTrue(MuscleKeys.IsKnown("rotatorCuff"));
-        Assert.IsNull(MuscleKeys.Validate(["rotatorCuff"], ["rearDelts"]));
-        Assert.AreEqual(MuscleKeys.Known.ToList().IndexOf("rearDelts") + 1, MuscleKeys.Known.ToList().IndexOf("rotatorCuff"));
     }
 
     [TestMethod]

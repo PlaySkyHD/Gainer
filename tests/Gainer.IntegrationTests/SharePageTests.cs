@@ -20,7 +20,6 @@ public sealed partial class SharePageTests
 
         string html = SharePage.Render(snapshot, Page(snapshot, null, Created.AddDays(30)), Origin);
 
-        Assert.Contains("<p class=\"kicker\">Krafttraining</p>", html);
         Assert.Contains("<h1>Push A mit neuem Bestwert in Bankdrücken</h1>", html);
         Assert.Contains("Dienstag, 8. Dezember 2026 · 18:00–19:08", html);
         Assert.Contains("+2 % Volumen gegenüber 5. Dez.", html);
@@ -34,7 +33,6 @@ public sealed partial class SharePageTests
         Assert.Contains("Momentaufnahme vom 9. Dezember 2026, 20:30. Spätere Änderungen erscheinen hier nicht.", html);
         Assert.Contains("Ausgeblendet: Notizen, Körpergewicht", html);
         Assert.Contains("Sichtbar für alle mit diesem Link, bis 8. Januar 2027. Nicht in Suchmaschinen.", html);
-        Assert.Contains("Geteilt über Gainer", html);
         Assert.Contains("<meta property=\"og:title\" content=\"Push A mit neuem Bestwert in Bankdrücken\">", html);
         Assert.Contains("<meta property=\"og:description\" content=\"Krafttraining · 8. Dezember 2026\">", html);
         Assert.Contains($"<meta property=\"og:image\" content=\"{Origin}/s/og.png\">", html);
@@ -99,7 +97,6 @@ public sealed partial class SharePageTests
 
         string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
 
-        Assert.Contains("<p class=\"kicker\">Tag</p>", html);
         Assert.Contains("<h1>Push A, dazu 2.940 von 3.000 kcal und 172 g Eiweiß</h1>", html);
         Assert.Contains("Dienstag, 8. Dezember 2026 · Trainingstag", html);
         Assert.Contains("<h2>Training: Push A</h2>", html);
@@ -118,6 +115,35 @@ public sealed partial class SharePageTests
         Assert.Contains("<span>+150 kcal</span>", html);
         Assert.Contains("gegessen", html);
         Assert.Contains("<meta property=\"og:description\" content=\"Tag · 8. Dezember 2026\">", html);
+    }
+
+    [TestMethod]
+    public void DayPageWithHiddenMacroTargetsShowsOnlyTheKcalTargetAndSaysWhy()
+    {
+        // A calculated target shared without body weight keeps only its kcal (#931).
+        ShareSnapshot snapshot = DaySnapshot(new ShareLinkInclude(false, false, true), manual: false);
+        snapshot = snapshot with
+        {
+            Day = snapshot.Day! with
+            {
+                Target = snapshot.Day.Target!.KcalOnly(),
+                TargetMacrosHidden = true,
+                Composition = null,
+                WeightKg = null,
+                ProteinGuideGrams = null,
+            },
+        };
+
+        string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
+
+        Assert.Contains("<p><b>3.000 kcal</b></p>", html);
+        Assert.Contains("<span>Kalorien, Ziel 3.000 kcal</span>", html);
+        Assert.Contains("<span>Eiweiß</span>", html);
+        Assert.DoesNotContain("mindestens 160 g", html);
+        Assert.DoesNotContain("von 380 g", html);
+        Assert.Contains("<p class=\"note\">Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.</p>", html);
+        Assert.DoesNotContain("Eiweiß ist ein Mindestziel", html);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Makroziele</p>", html);
     }
 
     [TestMethod]

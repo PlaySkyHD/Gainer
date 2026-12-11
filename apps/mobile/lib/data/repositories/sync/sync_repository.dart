@@ -1559,7 +1559,9 @@ class SyncRepository implements MobileSyncActions {
     if (!newer) return false;
     final key = _healGuardKey(rejected.aggregateType, rejected.aggregateId);
     final tried = await store.readSyncMetadata(key);
-    final codes = tried is List ? tried.whereType<String>().toList() : [];
+    final codes = tried is List
+        ? tried.whereType<String>().toList()
+        : <String>[];
     if (codes.contains(code)) return false;
     await store.writeSyncMetadata(key, [...codes, code]);
     try {
@@ -2064,6 +2066,7 @@ String _resourceTypeForAggregate(String aggregateType) =>
       'nutrition-day' => 'NutritionDay',
       'reusable-meal' => 'ReusableMeal',
       savedFoodAggregateType => 'SavedFood',
+      cardioTemplateAggregateType => 'CardioTemplate',
       'nutrition-target-schedule' => 'NutritionTargetSchedule',
       'nutrition-day-template' => 'NutritionDayTemplate',
       'cardio-session' => 'CardioSession',

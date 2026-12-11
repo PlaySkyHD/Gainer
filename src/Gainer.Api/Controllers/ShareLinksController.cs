@@ -30,7 +30,7 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
         ArgumentNullException.ThrowIfNull(request);
         if (!ShareLinkRules.TryParseKind(request.Kind, out ShareLinkKind kind))
         {
-            return Refused(StatusCodes.Status400BadRequest, ShareLinkException.Invalid, "kind must be workout or day.");
+            return Refused(StatusCodes.Status400BadRequest, ShareLinkException.Invalid, "kind must be workout, day, week, month or cardio.");
         }
 
         try
@@ -41,8 +41,10 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
                     request.WorkoutId,
                     request.LocalDate,
                     request.ExpiresInDays,
-                    new ShareLinkInclude(request.IncludeNotes, request.IncludeBodyWeight, request.IncludeMeals),
-                    request.DisplayName),
+                    new ShareLinkInclude(
+                        request.IncludeNotes, request.IncludeBodyWeight, request.IncludeMeals, request.IncludeHeartRate),
+                    request.DisplayName,
+                    request.CardioSessionId),
                 cancellationToken);
             return StatusCode(
                 StatusCodes.Status201Created,
@@ -72,7 +74,8 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
 
     internal static int StatusOf(string code) => code switch
     {
-        ShareLinkException.NotFound or ShareLinkException.EmptyDay => StatusCodes.Status404NotFound,
+        ShareLinkException.NotFound or ShareLinkException.EmptyDay or ShareLinkException.EmptyPeriod =>
+            StatusCodes.Status404NotFound,
         ShareLinkException.LimitReached => StatusCodes.Status409Conflict,
         ShareLinkCreateLimiter.RateLimited => StatusCodes.Status429TooManyRequests,
         _ => StatusCodes.Status400BadRequest,
@@ -84,10 +87,12 @@ public sealed class ShareLinksController(ShareLinkService service, IShareLinkSto
         Kind = ShareLinkRules.ToWire(link.Target.Kind),
         WorkoutId = link.Target.WorkoutId,
         LocalDate = link.Target.LocalDate,
+        CardioSessionId = link.Target.CardioSessionId,
         Title = link.Title,
         IncludeNotes = link.Include.Notes,
         IncludeBodyWeight = link.Include.BodyWeight,
         IncludeMeals = link.Include.Meals,
+        IncludeHeartRate = link.Include.HeartRate,
         DisplayName = link.DisplayName,
         CreatedAt = link.CreatedAtUtc,
         ExpiresAt = link.ExpiresAtUtc,

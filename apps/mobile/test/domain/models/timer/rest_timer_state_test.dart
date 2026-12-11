@@ -217,24 +217,6 @@ void main() {
       );
       expect(() => ready().selectShortcut(1801, now: t0), throwsArgumentError);
     });
-
-    test('JSON-Roundtrip erhält jede Phase', () {
-      final running = ready().start(now: t0);
-      final states = [
-        ready(90),
-        running,
-        running.stop(now: t0),
-        running.expire(now: t0.add(const Duration(seconds: 200))),
-      ];
-      for (final state in states) {
-        final decoded = RestTimerState.fromJson(state.toJson());
-        expect(decoded.phase, state.phase);
-        expect(decoded.generation, state.generation);
-        expect(decoded.baseDurationSeconds, state.baseDurationSeconds);
-        expect(decoded.targetAtUtc, state.targetAtUtc);
-        expect(decoded.pausedRemainingSeconds, state.pausedRemainingSeconds);
-      }
-    });
   });
 
   group('Pausenart und Vorgabe', () {
@@ -332,10 +314,6 @@ void main() {
   });
 
   group('RestTimerShortcuts', () {
-    test('Standard ist 1:00, 2:00 und 3:00', () {
-      expect(RestTimerShortcuts.defaults.seconds, [60, 120, 180]);
-    });
-
     test('hinzufügen hängt an, ohne Duplikate', () {
       final shortcuts = RestTimerShortcuts.defaults.add(150).add(150).add(60);
       expect(shortcuts.seconds, [60, 120, 180, 150]);

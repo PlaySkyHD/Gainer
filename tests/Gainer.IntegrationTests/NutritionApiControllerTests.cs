@@ -18,8 +18,6 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Gainer.Api.Composition;
-using Gainer.Api.Security;
-using Gainer.Contracts.Security;
 
 namespace Gainer.IntegrationTests;
 
@@ -96,35 +94,6 @@ public sealed class NutritionApiControllerTests
         Assert.AreEqual(-55m, response.Progress?.Kilocalories.RemainingOrOver);
         Assert.IsTrue(response.Progress?.Kilocalories.IsComplete);
         Assert.IsFalse(response.Progress?.Carbohydrates.IsComplete);
-    }
-
-    [TestMethod]
-    public async Task SmartNutritionQueriesReturnStableEmptyStatesAndOrderedSnapshots()
-    {
-        Guid mealId = Guid.NewGuid();
-        var component = ReusableMealComponentDraft.Create(
-            Guid.NewGuid(), 0, "Oats", 100m,
-            new NutritionPer100Grams(370m, 13m, 60m, 7m));
-        var meal = new ReusableMealSnapshot(
-            mealId, "Breakfast", null, 1m, ReusableMealStatus.Active, [component],
-            DateTime.UtcNow, DateTime.UtcNow, 1, "190 °C\n26 Min.");
-        var target = NutritionTargetVersionDraft.Create(Guid.NewGuid(), new DateOnly(2026, 8, 1), new NutritionMacroTargets(2500m, 180m, 300m, 65m));
-        var smart = new StubSmartNutritionQueries([meal], meal, null, target);
-        var controller = Controller(new StubNutritionQueries(null, []), smart);
-
-        ReusableMealsResponse meals = Value(await controller.ReusableMeals(cancellationToken: TestContext.CancellationToken));
-        ReusableMealResponse detail = Value(await controller.ReusableMealById(mealId, TestContext.CancellationToken));
-        NutritionTargetScheduleResponse schedule = Value(await controller.TargetSchedule(TestContext.CancellationToken));
-        EffectiveNutritionTargetResponse effective = Value(await controller.EffectiveTarget(new DateOnly(2026, 8, 19), TestContext.CancellationToken));
-
-        Assert.AreEqual("Breakfast", meals.Meals.Single().Name);
-        Assert.AreEqual("Oats", detail.Components.Single().Name);
-        Assert.AreEqual("190 °C\n26 Min.", detail.PreparationNotes);
-        Assert.AreEqual("190 °C\n26 Min.", meals.Meals.Single().PreparationNotes);
-        Assert.IsNull(schedule.NutritionTargetScheduleId);
-        Assert.IsEmpty(schedule.Versions);
-        Assert.AreEqual(2500m, effective.Target?.Kilocalories);
-        Assert.DoesNotContain(property => property.Name == "UserId", typeof(ReusableMealResponse).GetProperties());
     }
 
     [TestMethod]

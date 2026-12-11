@@ -94,6 +94,7 @@ class ApiShareLinkRepository implements ShareLinkRepository {
         (_, 'network_error') => ShareLinkFailure.offline,
         (_, 'share_link_not_found') => ShareLinkFailure.notFound,
         (_, 'share_link_day_empty') => ShareLinkFailure.emptyDay,
+        (_, 'share_link_period_empty') => ShareLinkFailure.emptyPeriod,
         (_, 'share_link_limit_reached') => ShareLinkFailure.limitReached,
         (_, 'share_link_too_large') => ShareLinkFailure.tooLarge,
         (_, 'share_link_invalid') => ShareLinkFailure.invalid,

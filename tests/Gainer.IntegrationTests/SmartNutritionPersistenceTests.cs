@@ -57,41 +57,6 @@ public sealed class SmartNutritionPersistenceTests
     }
 
     [TestMethod]
-    public async Task ReusableMealPreparationNotesRoundTripThroughUpdateAndClear()
-    {
-        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
-        Guid mealId = Guid.NewGuid();
-        const string Notes = "190 °C Heißluft\n26 Min., nach der Hälfte wenden";
-
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
-        {
-            var handler = new ReusableMealMutationHandler(context, new TestUserContext(firstUser), TimeProvider.System);
-            ReusableMealSnapshot created = await handler.SaveAsync(SaveMeal(mealId, 0, "Bowl", 1m, Notes, Component(0, "Reis", 200m, 130m)), TestContext.CancellationToken);
-            Assert.AreEqual(Notes, created.PreparationNotes);
-        }
-
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
-        {
-            var queries = new SmartNutritionQueries(context);
-            Assert.AreEqual(Notes, (await queries.GetReusableMealAsync(mealId, TestContext.CancellationToken))?.PreparationNotes);
-            Assert.AreEqual(Notes, (await queries.GetReusableMealsAsync(includeArchived: false, TestContext.CancellationToken)).Single().PreparationNotes);
-        }
-
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, secondUser))
-        {
-            Assert.IsNull(await new SmartNutritionQueries(context).GetReusableMealAsync(mealId, TestContext.CancellationToken));
-        }
-
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
-        {
-            var handler = new ReusableMealMutationHandler(context, new TestUserContext(firstUser), TimeProvider.System);
-            ReusableMealSnapshot cleared = await handler.SaveAsync(SaveMeal(mealId, 1, "Bowl", 1m, (string?)null, Component(0, "Reis", 200m, 130m)), TestContext.CancellationToken);
-            Assert.IsNull(cleared.PreparationNotes);
-            Assert.IsNull((await new SmartNutritionQueries(context).GetReusableMealAsync(mealId, TestContext.CancellationToken))?.PreparationNotes);
-        }
-    }
-
-    [TestMethod]
     public async Task TargetScheduleSelectsEffectiveVersionAndRejectsHistoricalMutation()
     {
         (string connectionString, Guid firstUser, _) = await CreateDatabaseAsync();

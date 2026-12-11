@@ -4,15 +4,16 @@ Reads archived OpenSpec changes added between the highest semver tag v* (merged 
 and the target, plus merged pull requests in that range whose merge commit adds no archived
 change. Fails with a non-zero exit instead of returning an empty list when anything is unreadable.
 """
+
 import argparse
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
-import github_api  # noqa: E402
+import github_api
 
 TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 PROPOSAL = re.compile(r"openspec/changes/archive/([^/]+)/proposal\.md")
@@ -28,7 +29,7 @@ class CollectError(Exception):
 
 
 def git(cwd, *args):
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=120)
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=120, check=False)
     if result.returncode != 0:
         raise CollectError(f"git {args[0]} failed: {result.stderr.strip()[:500]}")
     return result.stdout
@@ -36,8 +37,15 @@ def git(cwd, *args):
 
 def resolve_commit(cwd, target):
     """Resolve the user-supplied target over stdin, so it never becomes a git argument."""
-    result = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"], cwd=cwd,
-                            input=f"{target}^{{commit}}\n", capture_output=True, text=True, timeout=120)
+    result = subprocess.run(
+        ["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"],
+        cwd=cwd,
+        input=f"{target}^{{commit}}\n",
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
     fields = result.stdout.split()
     if result.returncode != 0 or len(fields) != 2 or fields[1] != "commit" or not SHA.fullmatch(fields[0]):
         raise CollectError(f"git rev-parse failed: unknown target {target!r}")
@@ -61,7 +69,7 @@ def last_tag(cwd, target_sha):
             versions[name] = tuple(int(part) for part in match.groups())
     if not versions:
         return None, None
-    name = max(versions, key=versions.get)
+    name = max(versions, key=lambda tag: versions[tag])
     return name, versions[name]
 
 
@@ -107,7 +115,8 @@ def describe_change(cwd, target_sha, proposal_path):
 
 
 def merged_pulls(request, repo):
-    pulls, page = [], 1
+    pulls: list[dict] = []
+    page = 1
     while True:
         batch = request("GET", f"repos/{repo}/pulls?state=closed&base=main&per_page=100&page={page}")
         if not isinstance(batch, list):

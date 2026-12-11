@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/timer/rest_timer_store.dart';
@@ -280,11 +279,6 @@ Future<void> advanceRestTimer(
 ) async {
   clock.now = clock.now.add(Duration(seconds: seconds));
   await tester.pump(Duration(seconds: seconds));
-}
-
-/// Hülle für Widget-Tests: Hintergrund in der gewünschten Helligkeit.
-Widget restTimerHost({required Widget child}) {
-  return Align(alignment: Alignment.bottomCenter, child: child);
 }
 
 /// Aktives Training mit Pausentimern aus dem Fixture, so wie der `AccountScope`

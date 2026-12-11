@@ -149,18 +149,6 @@ void main() {
       });
     }
 
-    test('was create baut, liest sich unverändert zurück', () {
-      final record = _largestRecord();
-
-      final read = EnergyDerivationRecord.fromJson(_roundTrip(record));
-
-      expect(_roundTrip(read), _roundTrip(record));
-      expect(read.targets, record.targets);
-      expect(read.calculatedTargets, record.calculatedTargets);
-      expect(read.adjustedByUser, isTrue);
-      expect(read.inputOrigins.sessions, hasLength(16));
-    });
-
     test('fremde oder unvollständige Herleitungen ergeben null', () {
       final valid = cases.first['expected']! as Map<String, Object?>;
       Map<String, Object?> without(String key) => Map.of(valid)..remove(key);

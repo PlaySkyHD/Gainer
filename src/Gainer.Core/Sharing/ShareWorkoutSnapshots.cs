@@ -15,6 +15,14 @@ public sealed record ShareWorkoutInput
     public Guid? SourcePlanId { get; init; }
     public Guid? SourceWorkoutId { get; init; }
     public required IReadOnlyList<ShareExerciseInput> Exercises { get; init; }
+
+    /// <summary>The recorded heart rate series (#804); null without one.</summary>
+    public WorkoutHeartRateValues? HeartRate { get; init; }
+
+    /// <summary>The stored energy (#820); null without energy.</summary>
+    public decimal? EnergyKcal { get; init; }
+
+    public string? EnergyMethod { get; init; }
 }
 
 /// <summary>One exercise block in the order of the workout.</summary>
@@ -26,8 +34,17 @@ public sealed record ShareExerciseInput(
     string? Notes,
     IReadOnlyList<ShareSetInput> Sets);
 
-/// <summary>One logged set in the order of its block.</summary>
-public sealed record ShareSetInput(WorkoutSetType Type, decimal? WeightKg, int? Reps, decimal? Rir, string? Notes);
+/// <summary>
+/// One logged set in the order of its block; <paramref name="CompletedAtUtc" /> is when it was ticked off in the active
+/// workout (#804), null otherwise.
+/// </summary>
+public sealed record ShareSetInput(
+    WorkoutSetType Type,
+    decimal? WeightKg,
+    int? Reps,
+    decimal? Rir,
+    string? Notes,
+    DateTime? CompletedAtUtc = null);
 
 /// <summary>
 /// The workout and its context, loaded by <see cref="IShareTrainingSource" /> for one user: the earlier workouts for
@@ -54,12 +71,24 @@ public interface IShareTrainingSource
         DateOnly date,
         TimeZoneInfo timeZone,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Completed, not deleted workouts that started on a local day from <paramref name="from" /> through
+    /// <paramref name="through" />, in the order of their start, with factors, muscles and check-in weights.
+    /// </summary>
+    Task<SharePeriodTraining> PeriodAsync(
+        DateOnly from,
+        DateOnly through,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Maps a loaded workout to its part of the share snapshot: totals, records, muscles, set tables with previous values
-/// and the volume comparison with the same plan. Without body weight, exercises with a body weight share keep their
-/// entered values but lose volume, 1RM and weight records and leave the totals.
+/// Maps a loaded workout to its part of the share snapshot: totals, records, muscles, set tables with previous values,
+/// the volume comparison with the same plan, the stored energy and the spacing of the working sets. Without body
+/// weight, exercises with a body weight share keep their entered values but lose volume, 1RM and weight records and
+/// leave the totals, and an estimated energy is left out (#930). With the heart rate switch and a recorded series the workout, its exercises and
+/// working sets carry the values of <see cref="ShareWorkoutHeartRates" />.
 /// </summary>
 public static class ShareWorkoutSnapshots
 {
@@ -81,8 +110,10 @@ public static class ShareWorkoutSnapshots
         IReadOnlyList<SharedRecord> records = Records(context, newRecords);
         IReadOnlyDictionary<Guid, IReadOnlyList<TrainingSetInput?>> previous =
             PreviousValues.For(PreviousKey(workout), data.History);
+        ShareWorkoutHeartRates? heartRate = include.HeartRate ? ShareWorkoutHeartRates.Of(workout) : null;
         SharedExercise[] exercises = workout.Exercises
-            .Select(block => Exercise(context, block, previous[block.WorkoutExerciseId], newRecords))
+            .Select((block, index) =>
+                Exercise(context, block, previous[block.WorkoutExerciseId], newRecords, (heartRate, index)))
             .ToArray();
         ShareExerciseInput[] counted = workout.Exercises.Where(block => !context.Excluded(block)).ToArray();
 
@@ -106,7 +137,27 @@ public static class ShareWorkoutSnapshots
             Exercises = exercises,
             Comparison = Comparison(context),
             Notes = include.Notes ? Blank(workout.Notes) : null,
+            Energy = SharedEnergy.Visible(workout.EnergyKcal, workout.EnergyMethod, include.BodyWeight),
+            EnergyHidden = SharedEnergy.IsHidden(workout.EnergyKcal, workout.EnergyMethod, include.BodyWeight),
+            HeartRate = heartRate?.Summary(exercises),
         };
+    }
+
+    /// <summary>
+    /// Mean time from one completed working set to the next: (last − first) / (count − 1) of the completion times, whole
+    /// seconds half away from zero; null with fewer than two times.
+    /// </summary>
+    public static int? SetSpacingSeconds(IEnumerable<DateTime> completedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(completedAtUtc);
+        DateTime[] times = completedAtUtc.Select(time => DateTime.SpecifyKind(time, DateTimeKind.Utc)).Order().ToArray();
+        if (times.Length < 2)
+        {
+            return null;
+        }
+
+        decimal seconds = (decimal)(times[^1] - times[0]).Ticks / TimeSpan.TicksPerSecond / (times.Length - 1);
+        return (int)Math.Round(seconds, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>
@@ -171,14 +222,19 @@ public static class ShareWorkoutSnapshots
         Context context,
         ShareExerciseInput block,
         IReadOnlyList<TrainingSetInput?> previous,
-        IReadOnlyList<NewRecord> newRecords)
+        IReadOnlyList<NewRecord> newRecords,
+        (ShareWorkoutHeartRates? Values, int Index) heartRate)
     {
         bool excluded = context.Excluded(block);
         int? recordIndex = RecordSetIndex(context, block, newRecords);
         var sets = new SharedSet[block.Sets.Count];
         for (int index = 0; index < block.Sets.Count; index++)
         {
-            sets[index] = Set(context, block, block.Sets[index], previous[index], index == recordIndex);
+            ShareSetInput set = block.Sets[index];
+            sets[index] = Set(context, block, set, previous[index], index == recordIndex) with
+            {
+                HeartRate = IsWorking(set, block.Type) ? heartRate.Values?.ForSet(heartRate.Index, index) : null,
+            };
         }
 
         return new SharedExercise
@@ -189,8 +245,17 @@ public static class ShareWorkoutSnapshots
             VolumeKg = excluded ? null : TrainingStatistics.RoundForOutput(context.VolumeOf(block)),
             Notes = context.Include.Notes ? Blank(block.Notes) : null,
             Sets = sets,
+            SetSpacingSeconds = SetSpacingSeconds(block.Sets
+                .Where(set => IsWorking(set, block.Type))
+                .Select(set => set.CompletedAtUtc)
+                .OfType<DateTime>()),
+            HeartRate = heartRate.Values?.ForExercise(heartRate.Index),
         };
     }
+
+    /// <summary>A working set as the totals count it: no warm-up and recorded.</summary>
+    private static bool IsWorking(ShareSetInput set, ExerciseType type) =>
+        set.Type != WorkoutSetType.Warmup && IsRecorded(set, type);
 
     private static SharedSet Set(
         Context context,
@@ -256,8 +321,20 @@ public static class ShareWorkoutSnapshots
                     block.Type,
                     block.Sets.Select(set => new TrainingSetInput(set.Type, set.WeightKg, set.Reps, set.Rir)).ToArray()))
                 .ToArray());
-        MuscleVolumeSnapshot snapshot = MuscleVolume.FromWorkouts(
-            [input], data.MuscleExercises, workout.StartedAtUtc, workout.StartedAtUtc.AddTicks(1), weeks: 1);
+        return Muscles([input], data.MuscleExercises, workout.StartedAtUtc, workout.StartedAtUtc.AddTicks(1));
+    }
+
+    /// <summary>
+    /// Trained muscles of the completed workouts that started in [<paramref name="fromUtc" />, <paramref name="toUtc" />)
+    /// with weighted sets (secondary muscles count half), level and exercises.
+    /// </summary>
+    public static List<SharedMuscle> Muscles(
+        IReadOnlyList<MuscleWorkoutInput> workouts,
+        IReadOnlyDictionary<Guid, MuscleExerciseInput> muscleExercises,
+        DateTime fromUtc,
+        DateTime toUtc)
+    {
+        MuscleVolumeSnapshot snapshot = MuscleVolume.FromWorkouts(workouts, muscleExercises, fromUtc, toUtc, weeks: 1);
         return snapshot.Muscles
             .Where(muscle => muscle.Sets > 0)
             .Select(muscle => new SharedMuscle(

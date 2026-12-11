@@ -3,9 +3,6 @@ namespace Gainer.Core.Values;
 /// <summary>Represents repetitions in reserve between zero and ten.</summary>
 public readonly record struct RepetitionsInReserve
 {
-    private const decimal Minimum = 0m;
-    private const decimal Maximum = 10m;
-
     private RepetitionsInReserve(decimal value)
     {
         Value = value;
@@ -25,7 +22,9 @@ public readonly record struct RepetitionsInReserve
     /// <summary>Attempts to create a valid RIR value.</summary>
     public static bool TryCreate(decimal value, out RepetitionsInReserve rir)
     {
-        bool isValid = value >= Minimum && value <= Maximum;
+        const decimal minimum = 0m;
+        const decimal maximum = 10m;
+        bool isValid = value >= minimum && value <= maximum;
         rir = isValid ? new RepetitionsInReserve(value) : default;
         return isValid;
     }

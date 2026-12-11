@@ -11,6 +11,7 @@ import '../../../data/repositories/sync/data_export_service.dart';
 import '../../../data/repositories/sync/sync_status.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../../data/services/platform/pigeon_url_share_platform.dart';
+import '../../../domain/models/sharing/share_link_heart_rate.dart';
 import '../../features/access/account_operator_screen.dart';
 import '../../features/access/connected_apps_screen.dart';
 import '../../features/access/logout_everywhere.dart';
@@ -153,9 +154,10 @@ class MobileShell extends StatelessWidget {
               MobileArea.training => TrainingHomeScreen(
                 repository: account.training,
                 activeWorkout: account.activeWorkout,
-                cardio: _cardioOf(account),
+                cardio: _cardioOf(account, _shareLinksOf(controller, account)),
                 onOpenCalendarDay: model.openCalendarDay,
                 weekReview: _weekReviewOf(account),
+                shareLinks: _shareLinksOf(controller, account),
               ),
               MobileArea.nutrition => NutritionScreen(
                 viewModel: account.nutritionViewModel,
@@ -167,7 +169,7 @@ class MobileShell extends StatelessWidget {
               ),
               MobileArea.body => BodyScreen(
                 viewModel: account.bodyViewModel,
-                cardio: _cardioOf(account),
+                cardio: _cardioOf(account, _shareLinksOf(controller, account)),
                 overview: account.progressViewModel,
                 visibility: model,
                 isVisible: () => model.selectedIndex == area.index,
@@ -177,7 +179,7 @@ class MobileShell extends StatelessWidget {
                 training: account.training,
                 activeWorkout: account.activeWorkout,
                 cardioSessions: account.cardio,
-                cardio: _cardioOf(account),
+                cardio: _cardioOf(account, _shareLinksOf(controller, account)),
                 nutrition: account.nutritionViewModel.repository,
                 overview: account.progressViewModel,
                 onOpenArea: (area) => model.selectTab(area.index),
@@ -215,6 +217,7 @@ class MobileShell extends StatelessWidget {
                 onOpenPersonalData: () =>
                     openPersonalData(context, account.personalData),
                 weekReview: _weekReviewOf(account),
+                shareLinks: _shareLinksOf(controller, account),
               ),
               MobileArea.more => _MoreScreen(
                 controller: controller,
@@ -236,7 +239,8 @@ WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
   cardio: account.cardio,
 );
 
-/// Teilen-Links des Kontos für Training, Ernährungstag und „Mehr“.
+/// Teilen-Links des Kontos für Training, Ernährungstag, Wochenrückschau,
+/// Monatsansicht und „Mehr“.
 ShareLinkFeature _shareLinksOf(
   MobileAuthController controller,
   AccountScope account,
@@ -248,15 +252,24 @@ ShareLinkFeature _shareLinksOf(
   syncStatus: account.syncStatus,
   share: PigeonUrlSharePlatform(),
   externalUrls: controller.externalUrls,
+  heartRateAvailable: (target) => shareLinkHeartRateAvailable(
+    target,
+    readWorkout: account.training.readWorkout,
+    readWorkoutsStartedOn: account.training.readWorkoutsStartedOn,
+    readCardioSession: account.cardio.readSession,
+  ),
 );
 
-CardioFeature _cardioOf(AccountScope account) => CardioFeature(
-  repository: account.cardio,
-  session: account.cardioSession,
-  health: account.cardioHealth,
-  body: account.bodyViewModel.repository,
-  strava: account.online ? ApiStravaService(api: account.api) : null,
-);
+/// Cardio des Kontos; [shareLinks] für „Teilen“ im Cardio-Detail.
+CardioFeature _cardioOf(AccountScope account, ShareLinkFeature shareLinks) =>
+    CardioFeature(
+      repository: account.cardio,
+      session: account.cardioSession,
+      health: account.cardioHealth,
+      body: account.bodyViewModel.repository,
+      strava: account.online ? ApiStravaService(api: account.api) : null,
+      shareLinks: shareLinks,
+    );
 
 /// Öffnet das aktive Training, wenn der Controller es nach einem Tab-Wechsel
 /// angefordert hat. Nur ein Training des aktuellen, noch aktiven Kontos.
@@ -283,7 +296,10 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
   @override
   void initState() {
     super.initState();
-    widget.account.activeWorkout.cardio = _cardioOf(widget.account);
+    widget.account.activeWorkout.cardio = _cardioOf(
+      widget.account,
+      widget.shareLinks,
+    );
     widget.account.activeWorkout.shareLinks = widget.shareLinks;
     widget.model.addListener(_handleRequest);
   }
@@ -293,7 +309,10 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.account, widget.account)) {
       oldWidget.account.activeWorkout.cardio = null;
-      widget.account.activeWorkout.cardio = _cardioOf(widget.account);
+      widget.account.activeWorkout.cardio = _cardioOf(
+        widget.account,
+        widget.shareLinks,
+      );
       oldWidget.account.activeWorkout.shareLinks = null;
     }
     widget.account.activeWorkout.shareLinks = widget.shareLinks;
@@ -322,7 +341,7 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
         if (!account.isSessionActive() || !account.cardioSession.isRunning) {
           return;
         }
-        openCardioLive(context, _cardioOf(account));
+        openCardioLive(context, _cardioOf(account, widget.shareLinks));
       });
       return;
     }
@@ -468,7 +487,7 @@ class _MoreScreen extends StatelessWidget {
           onTap: () => openCardioSettings(
             context,
             preferences: account.cardio.preferences,
-            feature: _cardioOf(account),
+            feature: _cardioOf(account, _shareLinksOf(controller, account)),
           ),
         ),
         GainerListRow(

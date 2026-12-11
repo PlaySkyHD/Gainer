@@ -28,7 +28,7 @@ void main() {
   setUpAll(loadGainerFonts);
 
   // 1,29 liegt knapp unter der Schwelle des Kalorienbogens (1,3).
-  for (final scale in [1.0, 1.29, 1.5, 2.0]) {
+  for (final scale in [1.29, 1.5, 2.0]) {
     testWidgets('320 pt, Textgröße $scale: Name in einer Zeile, „+“ rechts', (
       tester,
     ) async {

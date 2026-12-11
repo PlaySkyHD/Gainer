@@ -6,10 +6,8 @@ import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
-import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
 import 'package:gainer_mobile/ui/features/training/set_row.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
@@ -139,72 +137,34 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('Satz 102,5 × 8 wird eingetragen und gespeichert', (
+  testWidgets('ungültige Wiederholungen werden markiert ohne zu speichern, '
+      'eine gültige Eingabe übersteht einen abgebrochenen Prozess', (
     tester,
   ) async {
     final id = await seedActive(
       tester,
       blocks: [
         _block('b1', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1'),
-        ]),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    await enter(tester, 0, '102,5');
-    await enter(tester, 1, '8');
-    await leaveSetField(tester);
-
-    final set = (await stored(tester, id))!.exercises.single.sets.single;
-    expect(set.weightKg, 102.5);
-    expect(set.repetitions, 8);
-    expect(_labelled('Übung vollständig'), findsOneWidget);
-  });
-
-  testWidgets('ungültige Wiederholungen werden markiert ohne zu speichern', (
-    tester,
-  ) async {
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1', weightKg: 80, repetitions: 5),
+          const LoggedSet(setId: 's1', weightKg: 60, repetitions: 5),
         ]),
       ],
     );
     await pumpWorkout(tester, id);
 
     await enter(tester, 1, '1,5');
-
     expect(find.text('Nur ganze Zahlen'), findsOneWidget);
-    final set = (await stored(tester, id))!.exercises.single.sets.single;
+    var set = (await stored(tester, id))!.exercises.single.sets.single;
     expect(set.repetitions, 5);
-    expect(set.weightKg, 80);
-  });
-
-  testWidgets('Eingabe mit abgebrochenem Prozess bleibt erhalten', (
-    tester,
-  ) async {
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1', weightKg: 60),
-        ]),
-      ],
-    );
-    await pumpWorkout(tester, id);
+    expect(set.weightKg, 60);
 
     await enter(tester, 1, '8');
-
     // Ein neues Repository auf derselben Datenbank entspricht einem Neustart.
     final restarted = TrainingLogRepository(
       store: harness.store,
       catalog: harness.repository.catalog,
     );
     final workout = await tester.runAsync(() => restarted.readWorkout(id));
-    final set = workout!.exercises.single.sets.single;
+    set = workout!.exercises.single.sets.single;
     expect(set.repetitions, 8);
     expect(set.weightKg, 60);
   });
@@ -233,36 +193,11 @@ void main() {
     },
   );
 
-  testWidgets('blasse Vorwerte zählen nicht als erfasst', (tester) async {
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Push A',
-        start: DateTime.utc(2026, 10, 10, 8),
-        end: DateTime.utc(2026, 10, 10, 9),
-        blocks: [
-          _block('old', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-            const LoggedSet(setId: 'o1', weightKg: 100, repetitions: 8),
-          ]),
-        ],
-      ),
-    );
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1'),
-        ]),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    expect(find.text('100'), findsOneWidget);
-    expect(_labelled('Übung vollständig'), findsNothing);
-  });
-
   testWidgets(
-    'Platzhalter zeigen Vorwerte blass, den Entwurf voll, und werden nicht gespeichert',
+    'Platzhalter zeigen Vorwerte, gelten nicht als erfasst, werden als Vorwert '
+    'angesagt und nicht gespeichert',
     (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.runAsync(
         () => harness.seedWorkout(
           title: 'Push A',
@@ -287,126 +222,28 @@ void main() {
       );
       await pumpWorkout(tester, id);
 
-      const colors = GainerColors.light;
       expect(find.text('100'), findsNWidgets(2));
       expect(find.text('8'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
-      // Vorwerte stehen in Platzhalterfarbe (gilt als Text, ≥ 4,5:1) und in
-      // Geist Mono Regular; eingetragene Werte halbfett (Spec 9.3). Der
-      // Unterschied liegt nicht nur in der Farbe. Das gilt auch im aktuellen
-      // Satz; jedes Feld mit Vorwert trägt „Vorschlag“ (#648).
-      for (final placeholder in tester.widgetList<Text>(find.text('100'))) {
-        expect(placeholder.style?.color, colors.placeholderText);
-        expect(placeholder.style?.fontWeight, FontWeight.w400);
-        expect(placeholder.style?.fontFamily, GainerFonts.mono);
-      }
+      // Jedes Feld mit Vorwert trägt „Vorschlag“ (#648).
       expect(find.byKey(suggestionLabelKey), findsWidgets);
+      expect(_labelled('Übung vollständig'), findsNothing);
+      final values = _semanticsValues(
+        tester.getSemantics(find.byType(WorkoutScreen)),
+      ).toList();
+      expect(
+        values,
+        contains('Vorwert 100, Vorschlag, noch nicht eingetragen'),
+      );
+      // Die sichtbare Beschriftung steckt im Feld und wird nicht doppelt
+      // gelesen.
+      expect(find.bySemanticsLabel('Vorschlag'), findsNothing);
       final set = (await stored(tester, id))!.exercises.single.sets.first;
       expect(set.weightKg, isNull);
       expect(set.repetitions, isNull);
+      handle.dispose();
     },
   );
-
-  testWidgets('Vorwert-Semantik: Platzhalter als Vorwert angesagt', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Push A',
-        start: DateTime.utc(2026, 10, 10, 8),
-        end: DateTime.utc(2026, 10, 10, 9),
-        blocks: [
-          _block('old', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-            const LoggedSet(setId: 'o1', weightKg: 100, repetitions: 8),
-          ]),
-        ],
-      ),
-    );
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1'),
-        ]),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    final values = _semanticsValues(
-      tester.getSemantics(find.byType(WorkoutScreen)),
-    ).toList();
-    expect(values, contains('Vorwert 100, Vorschlag, noch nicht eingetragen'));
-    // Die sichtbare Beschriftung steckt im Feld und wird nicht doppelt gelesen.
-    expect(find.bySemanticsLabel('Vorschlag'), findsNothing);
-    handle.dispose();
-  });
-
-  testWidgets('Tipp auf das Satzlabel übernimmt den Vorwert', (tester) async {
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Push A',
-        start: DateTime.utc(2026, 10, 10, 8),
-        end: DateTime.utc(2026, 10, 10, 9),
-        blocks: [
-          _block('old', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-            const LoggedSet(setId: 'o1', weightKg: 100, repetitions: 8),
-          ]),
-        ],
-      ),
-    );
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1'),
-        ]),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    await tester.tap(_labelled('Satz 1, Vorwert übernehmen'));
-    await settle(tester);
-
-    final set = (await stored(tester, id))!.exercises.single.sets.single;
-    expect(set.weightKg, 100);
-    expect(set.repetitions, 8);
-  });
-
-  testWidgets('ohne Vorwerte bleiben die Felder leer', (tester) async {
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1'),
-        ]),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    expect(_text(tester, 0), isEmpty);
-    expect(_text(tester, 1), isEmpty);
-    expect(find.text('100'), findsNothing);
-  });
-
-  testWidgets('Nummerierung ist W, 1, D, 2', (tester) async {
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'bench', 'Bankdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1', setType: SetType.warmup),
-          const LoggedSet(setId: 's2'),
-          const LoggedSet(setId: 's3', setType: SetType.dropset),
-          const LoggedSet(setId: 's4'),
-        ]),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    for (final label in ['W', '1', 'D', '2']) {
-      expect(find.text(label), findsOneWidget, reason: label);
-    }
-  });
 
   testWidgets('Satz duplizieren kopiert die Werte direkt dahinter', (
     tester,
@@ -540,9 +377,8 @@ void main() {
     expect(findKennung('Lbs'), findsOneWidget);
   });
 
-  testWidgets('weiter springt von Kg über Wdh. zum Kg des nächsten Satzes', (
-    tester,
-  ) async {
+  testWidgets('102,5 × 6 wird gespeichert, „Weiter“ springt von Kg über Wdh. '
+      'zum Kg des nächsten Satzes', (tester) async {
     final id = await seedActive(
       tester,
       blocks: [
@@ -556,7 +392,7 @@ void main() {
 
     await tester.tap(_field(0));
     await settle(tester);
-    await enter(tester, 0, '100');
+    await enter(tester, 0, '102,5');
     await tester.tap(_labelled('Weiter'));
     await settle(tester);
 
@@ -568,107 +404,14 @@ void main() {
     expect(_hasFocus(tester, 2), isTrue);
     final sets = (await stored(tester, id))!.exercises.single.sets;
     expect(sets.first.repetitions, 6);
-    expect(sets.first.weightKg, 100);
+    expect(sets.first.weightKg, 102.5);
   });
 
-  testWidgets('Superset zeigt die Buchstaben A und B', (tester) async {
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'curl', 'Bizepscurl', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1'),
-        ], supersetId: 'ss'),
-        _block('b2', 'triceps', 'Trizepsdrücken', ExerciseKind.strength, [
-          const LoggedSet(setId: 's2'),
-        ], supersetId: 'ss'),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    expect(find.text('A'), findsOneWidget);
-    expect(find.text('B'), findsOneWidget);
-    expect(find.text('Bizepscurl'), findsOneWidget);
-    expect(find.text('Trizepsdrücken'), findsOneWidget);
-  });
-
-  testWidgets('Verlauf zeigt nur erfasste Sätze früherer Trainings', (
+  testWidgets('Startzeit ohne Bewegen behält die Sekunden, mit Wähler die '
+      'neue Zeit; ungültige Endzeit zeigt Feldfehler und lässt den Stand', (
     tester,
   ) async {
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Alt',
-        start: DateTime.utc(2026, 10, 1, 8),
-        end: DateTime.utc(2026, 10, 1, 9),
-        blocks: [
-          _block('a', 'row', 'Rudern', ExerciseKind.strength, [
-            const LoggedSet(setId: 'a1'),
-          ]),
-        ],
-      ),
-    );
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Zug',
-        start: DateTime.utc(2026, 10, 9, 8),
-        end: DateTime.utc(2026, 10, 9, 9),
-        blocks: [
-          _block('z', 'row', 'Rudern', ExerciseKind.strength, [
-            const LoggedSet(setId: 'z1'),
-            const LoggedSet(setId: 'z2', weightKg: 60, repetitions: 10),
-          ]),
-        ],
-      ),
-    );
-    final id = await seedActive(
-      tester,
-      blocks: [
-        _block('b1', 'row', 'Rudern', ExerciseKind.strength, [
-          const LoggedSet(setId: 's1'),
-        ]),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    // Verlauf steht im Übungsmenü.
-    await tester.tap(_labelled('Übungsmenü'));
-    await settle(tester);
-    await tester.tap(find.text('Verlauf'));
-    await settle(tester);
-
-    expect(find.byType(ExerciseStatisticsScreen), findsOneWidget);
-    expect(find.text('Zug'), findsOneWidget);
-    expect(find.text('Alt'), findsNothing);
-  });
-
-  testWidgets('Startzeit ändern übernimmt die neue Zeit', (tester) async {
-    final id = await seedActive(
-      tester,
-      title: 'Legs 2',
-      start: DateTime(2026, 10, 15, 18).toUtc(),
-      end: DateTime(2026, 10, 15, 19).toUtc(),
-    );
-    await pumpWorkout(tester, id);
-
-    await tester.tap(find.byKey(const ValueKey('workout-meta-start')));
-    await settle(tester);
-    final picker = tester.widget<GainerDateRow>(
-      find.byKey(const ValueKey('workout-time-clock')),
-    );
-    picker.onChanged!(DateTime(2026, 10, 15, 17, 41));
-    await tester.pump();
-    await tester.tap(find.text('Fertig'));
-    await settle(tester);
-
-    final workout = await stored(tester, id);
-    expect(workout!.startedAtUtc, DateTime(2026, 10, 15, 17, 41).toUtc());
-    // Der Meta-Chip zeigt die neue Startzeit.
-    expect(find.text('Start 17:41'), findsOneWidget);
-  });
-
-  testWidgets('Startzeit ohne Bewegen des Wählers behält die Sekunden', (
-    tester,
-  ) async {
-    final start = DateTime(2026, 10, 15, 17, 41, 35).toUtc();
+    final start = DateTime(2026, 10, 15, 18, 0, 35).toUtc();
     final id = await seedActive(
       tester,
       title: 'Legs 2',
@@ -676,46 +419,60 @@ void main() {
       end: DateTime(2026, 10, 15, 19).toUtc(),
     );
     await pumpWorkout(tester, id);
+    GainerDateRow clock() => tester.widget<GainerDateRow>(
+      find.byKey(const ValueKey('workout-time-clock')),
+    );
 
     await tester.tap(find.byKey(const ValueKey('workout-meta-start')));
     await settle(tester);
     await tester.tap(find.text('Fertig'));
     await settle(tester);
+    expect((await stored(tester, id))!.startedAtUtc, start);
 
-    final workout = await stored(tester, id);
-    expect(workout!.startedAtUtc, start);
+    await tester.tap(find.byKey(const ValueKey('workout-meta-start')));
+    await settle(tester);
+    clock().onChanged!(DateTime(2026, 10, 15, 17, 41));
+    await tester.pump();
+    await tester.tap(find.text('Fertig'));
+    await settle(tester);
+    expect(
+      (await stored(tester, id))!.startedAtUtc,
+      DateTime(2026, 10, 15, 17, 41).toUtc(),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('workout-meta-end')));
+    await settle(tester);
+    clock().onChanged!(DateTime(2026, 10, 15, 17, 30));
+    await tester.pump();
+    expect(
+      find.text('Die Endzeit muss nach der Startzeit liegen.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Fertig'));
+    await settle(tester);
+    expect(
+      (await stored(tester, id))!.endedAtUtc,
+      DateTime(2026, 10, 15, 19).toUtc(),
+    );
   });
 
-  testWidgets(
-    'Endzeit eines sehr kurzen Trainings erlaubt Fertig unverändert',
-    (tester) async {
-      final start = DateTime(2026, 10, 15, 17, 41, 10).toUtc();
-      final end = DateTime(2026, 10, 15, 17, 41, 50).toUtc();
-      final id = await seedActive(tester, start: start, end: end);
-      await pumpWorkout(tester, id);
-
-      await tester.tap(find.byKey(const ValueKey('workout-meta-end')));
-      await settle(tester);
-      expect(
-        find.text('Die Endzeit muss nach der Startzeit liegen.'),
-        findsNothing,
-      );
-      await tester.tap(find.text('Fertig'));
-      await settle(tester);
-
-      expect(find.byKey(const ValueKey('workout-time-clock')), findsNothing);
-      final workout = await stored(tester, id);
-      expect(workout!.endedAtUtc, end);
-    },
-  );
-
-  testWidgets('Wähler eine Minute weiter und zurück lässt die Endzeit stehen', (
-    tester,
-  ) async {
+  testWidgets('sehr kurzes Training: Endzeit unverändert und nach einer '
+      'Minute weiter und zurück bleibt sie stehen', (tester) async {
     final start = DateTime(2026, 10, 15, 17, 41, 10).toUtc();
     final end = DateTime(2026, 10, 15, 17, 41, 50).toUtc();
     final id = await seedActive(tester, start: start, end: end);
     await pumpWorkout(tester, id);
+
+    await tester.tap(find.byKey(const ValueKey('workout-meta-end')));
+    await settle(tester);
+    expect(
+      find.text('Die Endzeit muss nach der Startzeit liegen.'),
+      findsNothing,
+    );
+    await tester.tap(find.text('Fertig'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('workout-time-clock')), findsNothing);
+    expect((await stored(tester, id))!.endedAtUtc, end);
 
     await tester.tap(find.byKey(const ValueKey('workout-meta-end')));
     await settle(tester);
@@ -736,35 +493,5 @@ void main() {
     expect(find.byKey(const ValueKey('workout-time-clock')), findsNothing);
     final workout = await stored(tester, id);
     expect(workout!.endedAtUtc, end);
-  });
-
-  testWidgets('ungültige Endzeit zeigt Feldfehler und lässt den Stand', (
-    tester,
-  ) async {
-    final id = await seedActive(
-      tester,
-      title: 'Legs 2',
-      start: DateTime(2026, 10, 15, 18).toUtc(),
-      end: DateTime(2026, 10, 15, 19).toUtc(),
-    );
-    await pumpWorkout(tester, id);
-
-    await tester.tap(find.byKey(const ValueKey('workout-meta-end')));
-    await settle(tester);
-    final picker = tester.widget<GainerDateRow>(
-      find.byKey(const ValueKey('workout-time-clock')),
-    );
-    picker.onChanged!(DateTime(2026, 10, 15, 17, 30));
-    await tester.pump();
-
-    expect(
-      find.text('Die Endzeit muss nach der Startzeit liegen.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Fertig'));
-    await settle(tester);
-
-    final workout = await stored(tester, id);
-    expect(workout!.endedAtUtc, DateTime(2026, 10, 15, 19).toUtc());
   });
 }

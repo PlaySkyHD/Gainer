@@ -1,19 +1,19 @@
 """Offline checks for scripts/regenerate_migration.py with simulated git and dotnet commands."""
+
 import contextlib
-import importlib.util
 import io
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+from script_module import load_script
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("regenerate_migration", ROOT / "scripts/regenerate_migration.py")
-regen = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(regen)
+regen = load_script("regenerate_migration", ROOT / "scripts/regenerate_migration.py")
 
 NAME = "AddThing"
 UP_DOWN = "public partial class AddThing : Migration\n{\n    // Up and Down\n}\n"
@@ -41,7 +41,8 @@ class FakeCommands:
             directory = self.repo / regen.MIGRATIONS_DIR
             (directory / f"20261202090000_{NAME}.cs").write_text(self.new_up_down, encoding="utf-8")
             (directory / f"20261202090000_{NAME}.Designer.cs").write_text(
-                DESIGNER.format(stamp="20261202090000", model="new"), encoding="utf-8")
+                DESIGNER.format(stamp="20261202090000", model="new"), encoding="utf-8"
+            )
         return ""
 
 
@@ -52,14 +53,16 @@ class RegenerateMigrationTests(unittest.TestCase):
         self.directory = self.repo / regen.MIGRATIONS_DIR
         self.directory.mkdir(parents=True)
         make_temp = tempfile.mkdtemp
-        backups = patch.object(regen.tempfile, "mkdtemp",
-                               side_effect=lambda prefix: make_temp(prefix=prefix, dir=self.temp.name))
+        backups = patch.object(
+            regen.tempfile, "mkdtemp", side_effect=lambda prefix: make_temp(prefix=prefix, dir=self.temp.name)
+        )
         backups.start()
         self.addCleanup(backups.stop)
         (self.repo / regen.SNAPSHOT).write_text("// snapshot with own migration\n", encoding="utf-8")
         (self.directory / f"20261130080000_{NAME}.cs").write_text(UP_DOWN, encoding="utf-8")
         (self.directory / f"20261130080000_{NAME}.Designer.cs").write_text(
-            DESIGNER.format(stamp="20261130080000", model="old"), encoding="utf-8")
+            DESIGNER.format(stamp="20261130080000", model="old"), encoding="utf-8"
+        )
         (self.directory / "20261130070000_AddOtherThing.cs").write_text("other", encoding="utf-8")
 
     def tearDown(self):
@@ -70,8 +73,9 @@ class RegenerateMigrationTests(unittest.TestCase):
 
     def test_finds_only_the_named_pair_up_down_first(self):
         files = regen.migration_files(self.directory, NAME)
-        self.assertEqual([f"20261130080000_{NAME}.cs", f"20261130080000_{NAME}.Designer.cs"],
-                         [path.name for path in files])
+        self.assertEqual(
+            [f"20261130080000_{NAME}.cs", f"20261130080000_{NAME}.Designer.cs"], [path.name for path in files]
+        )
         self.assertEqual([], regen.migration_files(self.directory, "Thing"))
 
     def test_identical_migration_is_reported_and_old_pair_replaced(self):
@@ -85,10 +89,18 @@ class RegenerateMigrationTests(unittest.TestCase):
         self.assertEqual(BASE_SNAPSHOT, (self.repo / regen.SNAPSHOT).read_text(encoding="utf-8"))
         self.assertIn(["git", "show", f"origin/main:{regen.SNAPSHOT}"], commands.calls)
         self.assertIn(["dotnet", "tool", "restore"], commands.calls)
-        self.assertEqual(["dotnet", "format", regen.PROJECT_FILE, "--include",
-                          f"{regen.MIGRATIONS_DIR}/20261202090000_{NAME}.cs",
-                          f"{regen.MIGRATIONS_DIR}/20261202090000_{NAME}.Designer.cs", regen.SNAPSHOT],
-                         commands.calls[-1])
+        self.assertEqual(
+            [
+                "dotnet",
+                "format",
+                regen.PROJECT_FILE,
+                "--include",
+                f"{regen.MIGRATIONS_DIR}/20261202090000_{NAME}.cs",
+                f"{regen.MIGRATIONS_DIR}/20261202090000_{NAME}.Designer.cs",
+                regen.SNAPSHOT,
+            ],
+            commands.calls[-1],
+        )
         backup_line = next(line for line in out.getvalue().splitlines() if line.startswith("Backup"))
         backup_dir = Path(backup_line.split(": ", 1)[1])
         self.assertEqual(UP_DOWN, (backup_dir / f"20261130080000_{NAME}.cs").read_text(encoding="utf-8"))
@@ -144,6 +156,7 @@ class RegenerateMigrationTests(unittest.TestCase):
         def failing(_repo):
             def run(args):
                 raise subprocess.CalledProcessError(1, args, "out", "err")
+
             return run
 
         with contextlib.redirect_stderr(stderr):

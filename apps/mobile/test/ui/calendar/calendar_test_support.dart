@@ -24,6 +24,7 @@ import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
+import 'package:gainer_mobile/ui/features/sharing/share_link_feature.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 
 import '../training/training_plans_test_support.dart';
@@ -378,6 +379,7 @@ Future<void> pumpCalendar(
   DateTime Function()? clock,
   ActiveWorkoutController? activeWorkout,
   WeekReviewSource? weekReview,
+  ShareLinkFeature? shareLinks,
 }) async {
   final active = activeWorkout ?? ActiveWorkoutController(harness.repository);
   if (activeWorkout == null) addTearDown(active.dispose);
@@ -399,6 +401,7 @@ Future<void> pumpCalendar(
     takeRequestedDay: takeRequestedDay,
     refresh: refresh,
     weekReview: weekReview,
+    shareLinks: shareLinks,
     clock: clock,
   );
   await tester.pumpWidget(

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Read-only multi-query issue search, with explicit pagination and search limits."""
+
 import argparse
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
@@ -17,13 +18,13 @@ def build_query(repo, query, state, labels):
         raise ValueError("Expected repository owner/name")
     if state not in {"all", "open", "closed"}:
         raise ValueError("Expected state all, open or closed")
-    if not query.strip() or re.search(r'(?<![\w:])-?(?:repo|org|user|is|type|state|label):', query, re.I):
+    if not query.strip() or re.search(r"(?<![\w:])-?(?:repo|org|user|is|type|state|label):", query, re.IGNORECASE):
         raise ValueError("Use search terms; scope, state and labels belong in the explicit options")
     terms = [f"repo:{repo}", "is:issue", query]
     if state != "all":
         terms.append(f"is:{state}")
     for label in labels:
-        if not label or any(c in label for c in '\"\\\r\n'):
+        if not label or any(c in label for c in '"\\\r\n'):
             raise ValueError("Label must be nonempty and cannot contain quotes, backslashes or newlines")
         terms.append(f'label:"{label}"')
     return " ".join(terms)
@@ -43,7 +44,7 @@ def verify_page(data, previous_total):
 def search_variant(repo, query, state, labels, limit):
     scoped = build_query(repo, query, state, labels)
     page = 1
-    found = []
+    found: list[dict] = []
     fetched = 0
     total = None
     while True:
@@ -52,10 +53,14 @@ def search_variant(repo, query, state, labels, limit):
         total, batch = verify_page(data, total)
         if not batch and fetched < min(total, limit, 1000):
             raise ValueError("Search pagination ended before the reported total")
-        batch = batch[:limit - fetched]
+        batch = batch[: limit - fetched]
         fetched += len(batch)
-        found.extend(item for item in batch if "pull_request" not in item and
-                     item["repository_url"].casefold() == f"https://api.github.com/repos/{repo}".casefold())
+        found.extend(
+            item
+            for item in batch
+            if "pull_request" not in item
+            and item["repository_url"].casefold() == f"https://api.github.com/repos/{repo}".casefold()
+        )
         if fetched >= min(total, limit, 1000):
             return found, {"query": query, "total": total, "fetched": fetched, "complete": fetched >= total}
         page += 1
@@ -72,15 +77,26 @@ def search(repo, queries, state="all", labels=(), limit=100):
         for item in matches:
             key = item["number"]
             if key not in issues:
-                issues[key] = {"number": key, "url": item["html_url"], "title": item["title"],
-                               "body": item.get("body") or "", "state": item["state"],
-                               "updatedAt": item["updated_at"],
-                               "labels": [label["name"] for label in item.get("labels", [])],
-                               "matchedQueries": []}
+                issues[key] = {
+                    "number": key,
+                    "url": item["html_url"],
+                    "title": item["title"],
+                    "body": item.get("body") or "",
+                    "state": item["state"],
+                    "updatedAt": item["updated_at"],
+                    "labels": [label["name"] for label in item.get("labels", [])],
+                    "matchedQueries": [],
+                }
             issues[key]["matchedQueries"].append(query)
-    return {"repository": repo, "state": state, "labels": list(labels), "limitPerQuery": limit,
-            "complete": all(s["complete"] for s in summaries), "searches": summaries,
-            "issues": list(issues.values())}
+    return {
+        "repository": repo,
+        "state": state,
+        "labels": list(labels),
+        "limitPerQuery": limit,
+        "complete": all(s["complete"] for s in summaries),
+        "searches": summaries,
+        "issues": list(issues.values()),
+    }
 
 
 def main():
@@ -92,7 +108,9 @@ def main():
     parser.add_argument("--limit", type=int, default=100)
     args = parser.parse_args()
     try:
-        print(json.dumps(search(args.repo, args.query, args.state, args.label, args.limit), ensure_ascii=False, indent=2))
+        print(
+            json.dumps(search(args.repo, args.query, args.state, args.label, args.limit), ensure_ascii=False, indent=2)
+        )
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         print(f"Issue search failed: {error}", file=sys.stderr)
         return 1

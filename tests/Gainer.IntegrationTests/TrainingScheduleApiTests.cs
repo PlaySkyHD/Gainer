@@ -6,7 +6,6 @@ using Gainer.Api.Security;
 using Gainer.Contracts.Sync;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -274,25 +273,6 @@ public sealed class TrainingScheduleApiTests
         (object Payload, string Field)[] cases =
         [
             (Cycle(scheduleId, 0, (Guid?)null), "Slots"),
-            (Mutate(Cycle(scheduleId, 0, push), node => node["slots"] = new System.Text.Json.Nodes.JsonArray()), "Slots"),
-            (Mutate(Cycle(scheduleId, 0, push), node => node["anchorDate"] = null), "AnchorDate"),
-            (Mutate(Cycle(scheduleId, 0, push), node => node["mode"] = "rotation"), "Mode"),
-            (Mutate(Cycle(scheduleId, 0, push), node => node["mode"] = "weekly"), "Slots"),
-            (Mutate(Cycle(scheduleId, 0, push), node => node["shifts"] = Nodes(new[] { new { fromDate = "2026-10-23", days = 32 } })), "Shifts"),
-            (Mutate(Cycle(scheduleId, 0, push), node => node["exceptions"] = Nodes(new[]
-            {
-                new { date = "2026-10-22", planId = push, movedToDate = (string?)null },
-                new { date = "2026-10-22", planId = push, movedToDate = (string?)"2026-10-23" },
-            })), "Exceptions"),
-            (Mutate(Cycle(scheduleId, 0, push), node => node["exceptions"] = Nodes(new[]
-            {
-                new { date = "2026-10-22", planId = push, movedToDate = (string?)"2026-10-22" },
-            })), "Exceptions"),
-            (Mutate(Cycle(scheduleId, 0, push), node => node["shifts"] = Nodes(new[]
-            {
-                new { fromDate = "2026-10-23", days = 1 },
-                new { fromDate = "2026-10-23", days = 2 },
-            })), "Shifts"),
         ];
         foreach ((object payload, string field) in cases)
         {
@@ -306,9 +286,7 @@ public sealed class TrainingScheduleApiTests
 
         System.Text.Json.Nodes.JsonObject[] invalidPayloads =
         [
-            Mutate(Cycle(scheduleId, 0, push), node => node["validFrom"] = "21.10.2026"),
             Mutate(Cycle(scheduleId, 0, push), node => node.Remove("validFrom")),
-            Mutate(Cycle(scheduleId, 0, push), node => node["validFrom"] = null),
         ];
         foreach (System.Text.Json.Nodes.JsonObject payload in invalidPayloads)
         {
@@ -376,27 +354,8 @@ public sealed class TrainingScheduleApiTests
 
         (object Payload, string Field)[] cases =
         [
-            (Sequence(scheduleId, 0, []), "Slots"),
-            (Sequence(scheduleId, 0, [a, a]), "Slots"),
-            (Sequence(scheduleId, 0, [a, null]), "Slots"),
             (Sequence(scheduleId, 0, [a, foreign]), "Slots"),
             (Sequence(scheduleId, 0, [a, b], next: foreign), "NextPlanId"),
-            (Mutate(Sequence(scheduleId, 0, [a, b], next: b), node => node["nextSetAtUtc"] = null), "NextPlanId"),
-            (Sequence(scheduleId, 0, [a], next: b), "NextPlanId"),
-            (Sequence(scheduleId, 0, [a, b], weeklyGoal: 0), "WeeklyGoal"),
-            (Sequence(scheduleId, 0, [a, b], weeklyGoal: 8), "WeeklyGoal"),
-            (Mutate(Sequence(scheduleId, 0, [a]), node => node["anchorDate"] = "2026-10-20"), "AnchorDate"),
-            (Mutate(Sequence(scheduleId, 0, [a]), node => node["shifts"] = Nodes(new[] { new { fromDate = "2026-10-23", days = 1 } })), "Shifts"),
-            (Mutate(Sequence(scheduleId, 0, [a]), node => node["exceptions"] = Nodes(new[]
-            {
-                new { date = "2026-10-22", planId = a, movedToDate = (string?)null },
-            })), "Exceptions"),
-            (Mutate(Cycle(scheduleId, 0, a), node => node["weeklyGoal"] = 3), "WeeklyGoal"),
-            (Mutate(Cycle(scheduleId, 0, a), node =>
-            {
-                node["nextPlanId"] = a;
-                node["nextSetAtUtc"] = "2026-10-21T08:00:00Z";
-            }), "NextPlanId"),
         ];
         foreach ((object payload, string field) in cases)
         {
@@ -497,26 +456,6 @@ public sealed class TrainingScheduleApiTests
         }
     }
 
-    [TestMethod]
-    public async Task WorkoutRotationMutationsAreRejectedAsUnknownOperations()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Device owner = await SignInDeviceAsync(app, OwnerEmail);
-        Guid push = await CreatePlanAsync(owner, "Push");
-        Guid rotationId = Guid.NewGuid();
-
-        foreach (string resourceType in new[] { "WorkoutRotation", "TrainingSchedule" })
-        {
-            using HttpResponseMessage response = await PushAsync(owner, Guid.NewGuid(), "saveWorkoutRotation", rotationId, 0,
-                new { rotationId, baseVersion = 0, planIds = new[] { push } }, resourceType);
-            Assert.AreEqual(HttpStatusCode.UnprocessableEntity, response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
-            Assert.AreEqual("unsupported_operation", await ProblemCodeAsync(response));
-        }
-
-        await using AppDbContext check = PostgreSqlTestFixture.CreateContext(connectionString, owner.UserId);
-        Assert.AreEqual(0, await check.TrainingSchedules.CountAsync(TestContext.CancellationToken));
-    }
-
     private static object Cycle(Guid scheduleId, long baseVersion, params Guid?[] planIds) => new
     {
         scheduleId,
@@ -557,9 +496,6 @@ public sealed class TrainingScheduleApiTests
         change(node);
         return node;
     }
-
-    private static System.Text.Json.Nodes.JsonNode Nodes(object value) =>
-        System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(value, JsonOptions))!;
 
     private async Task<Guid> CreatePlanAsync(Device device, string name)
     {

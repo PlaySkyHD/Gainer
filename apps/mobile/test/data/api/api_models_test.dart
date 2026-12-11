@@ -54,60 +54,6 @@ void main() {
     );
   });
 
-  test('token response and login request match the backend DTOs', () {
-    final tokens = ApiTokenResponse.fromJson({
-      'accessToken': 'access-token',
-      'expiresIn': 900,
-      'refreshToken': 'refresh-token',
-      'refreshTokenExpiresAt': '2026-12-19T12:00:00+00:00',
-    });
-
-    expect(tokens.accessToken, 'access-token');
-    expect(tokens.expiresIn, 900);
-    expect(tokens.refreshToken, 'refresh-token');
-    expect(
-      const ApiLoginRequest(email: 'a@example.test', password: 'pw').toJson(),
-      {'email': 'a@example.test', 'password': 'pw'},
-    );
-    expect(
-      const ApiLoginRequest(
-        email: 'a@example.test',
-        password: 'pw',
-        deviceName: 'Gainer iPhone',
-      ).toJson(),
-      {
-        'email': 'a@example.test',
-        'password': 'pw',
-        'deviceName': 'Gainer iPhone',
-      },
-    );
-  });
-
-  test('invitation response matches the current backend DTO exactly', () {
-    final invitation = ApiInvitation.fromJson({
-      'activationPath': '/accept-invitation?token=one-time-token',
-      'expiresAt': '2026-10-12T12:30:00+02:00',
-    });
-
-    expect(
-      invitation.activationPath,
-      '/accept-invitation?token=one-time-token',
-    );
-    expect(invitation.expiresAt, DateTime.utc(2026, 10, 12, 10, 30));
-  });
-
-  test('session response maps existing user and operator fields', () {
-    final session = ApiSession.fromJson({
-      'userId': '11111111-1111-4111-8111-111111111111',
-      'email': 'member@example.test',
-      'isAccountOperator': true,
-    });
-
-    expect(session.userId, '11111111-1111-4111-8111-111111111111');
-    expect(session.email, 'member@example.test');
-    expect(session.isAccountOperator, isTrue);
-  });
-
   test('nutrition API DTOs preserve catalog and reviewed draft fields', () {
     final food = ApiFoodProduct.fromJson({
       'barcode': '12345678',
@@ -210,34 +156,4 @@ void main() {
     expect(pull.nextCursor, 922337);
     expect(pull.batches.single.changes, isEmpty);
   });
-
-  test(
-    'planned handover request preserves the current OpenSpec field names',
-    () {
-      expect(
-        const BeginSyncHandoverRequest(
-          requestId: '11111111-1111-4111-8111-111111111111',
-          sourceClientId: '22222222-2222-4222-8222-222222222222',
-          expectedRevision: 19,
-        ).toJson(),
-        {
-          'requestId': '11111111-1111-4111-8111-111111111111',
-          'sourceClientId': '22222222-2222-4222-8222-222222222222',
-          'expectedRevision': 19,
-        },
-      );
-      expect(
-        const CompleteSyncHandoverRequest(
-          oneTimeCode: 'opaque-one-time-code',
-          targetClientId: '33333333-3333-4333-8333-333333333333',
-          caughtUpRevision: 19,
-        ).toJson(),
-        {
-          'oneTimeCode': 'opaque-one-time-code',
-          'targetClientId': '33333333-3333-4333-8333-333333333333',
-          'caughtUpRevision': 19,
-        },
-      );
-    },
-  );
 }

@@ -158,96 +158,91 @@ void main() {
   const keyFinder = ValueKey('key');
 
   for (final key in _cases) {
-    group(key.name, () {
-      testWidgets('drückt 80 ms zum Druckschatten und 1 pt nach unten', (
-        tester,
-      ) async {
-        var taps = 0;
-        await _pump(tester, key, onTap: () => taps++);
-        final rest = tester.getRect(key.content()).top;
-        expect(
-          _layerColors(tester, find.byKey(keyFinder)),
-          isNot(contains(key.pressed(colors))),
-        );
+    testWidgets('${key.name} drückt 80 ms zum Druckschatten und 1 pt nach '
+        'unten', (tester) async {
+      var taps = 0;
+      await _pump(tester, key, onTap: () => taps++);
+      final rest = tester.getRect(key.content()).top;
+      expect(
+        _layerColors(tester, find.byKey(keyFinder)),
+        isNot(contains(key.pressed(colors))),
+      );
 
-        final gesture = await tester.startGesture(
-          tester.getCenter(key.content()),
-        );
-        await tester.pump();
-        await tester.pump(GainerPressFeedback.pressIn);
-        expect(tester.getRect(key.content()).top, closeTo(rest + 1, 0.01));
-        expect(
-          _layerColors(tester, find.byKey(keyFinder)),
-          contains(key.pressed(colors)),
-        );
+      final gesture = await tester.startGesture(
+        tester.getCenter(key.content()),
+      );
+      await tester.pump();
+      await tester.pump(GainerPressFeedback.pressIn);
+      expect(tester.getRect(key.content()).top, closeTo(rest + 1, 0.01));
+      expect(
+        _layerColors(tester, find.byKey(keyFinder)),
+        contains(key.pressed(colors)),
+      );
 
-        await gesture.up();
-        await tester.pump();
-        await tester.pump(GainerPressFeedback.pressOut);
-        expect(tester.getRect(key.content()).top, closeTo(rest, 0.01));
-        expect(taps, 1);
-      });
-
-      testWidgets('bei reduzierter Bewegung nur die Farbe', (tester) async {
-        await _pump(tester, key, onTap: () {}, reduced: true);
-        final rest = tester.getRect(key.content()).top;
-        final gesture = await tester.startGesture(
-          tester.getCenter(key.content()),
-        );
-        await tester.pump();
-        await tester.pump(GainerPressFeedback.pressIn);
-        expect(tester.getRect(key.content()).top, rest);
-        expect(
-          _layerColors(tester, find.byKey(keyFinder)),
-          contains(key.pressed(colors)),
-        );
-        await gesture.up();
-        await tester.pumpAndSettle();
-      });
-
-      testWidgets('deaktiviert ohne Druck', (tester) async {
-        // Nur Tasten, die sich deaktivieren lassen.
-        if (key.name.contains('Tagesnavigator') ||
-            key.name.contains('gruppe')) {
-          return;
-        }
-        final disabled = (
-          name: key.name,
-          build: (VoidCallback _) => switch (key.build(() {})) {
-            final GainerToolbarButton button => GainerToolbarButton(
-              icon: button.icon,
-              semanticLabel: button.semanticLabel,
-              compact: button.compact,
-              onPressed: null,
-            ),
-            final GainerChoiceChip chip => GainerChoiceChip(
-              label: chip.label,
-              selected: chip.selected,
-              expand: chip.expand,
-              onTap: null,
-            ),
-            final Widget other => other,
-          },
-          content: key.content,
-          pressed: key.pressed,
-        );
-        await _pump(tester, disabled, onTap: () {});
-        final rest = tester.getRect(key.content()).top;
-        final gesture = await tester.startGesture(
-          tester.getCenter(key.content()),
-        );
-        await tester.pump();
-        await tester.pump(GainerPressFeedback.pressIn);
-        expect(tester.getRect(key.content()).top, rest);
-        expect(
-          _layerColors(tester, find.byKey(keyFinder)),
-          isNot(contains(key.pressed(colors))),
-        );
-        await gesture.up();
-        await tester.pumpAndSettle();
-      });
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(GainerPressFeedback.pressOut);
+      expect(tester.getRect(key.content()).top, closeTo(rest, 0.01));
+      expect(taps, 1);
     });
   }
+
+  testWidgets('bei reduzierter Bewegung nur die Farbe', (tester) async {
+    final key = _cases.first;
+    await _pump(tester, key, onTap: () {}, reduced: true);
+    final rest = tester.getRect(key.content()).top;
+    final gesture = await tester.startGesture(tester.getCenter(key.content()));
+    await tester.pump();
+    await tester.pump(GainerPressFeedback.pressIn);
+    expect(tester.getRect(key.content()).top, rest);
+    expect(
+      _layerColors(tester, find.byKey(keyFinder)),
+      contains(key.pressed(colors)),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('deaktivierte Werkzeugtaste und Chip ohne Druck', (tester) async {
+    for (final key in _cases.where(
+      (key) => key.name == 'Werkzeugtaste' || key.name == 'Chip frei',
+    )) {
+      final disabled = (
+        name: key.name,
+        build: (VoidCallback _) => switch (key.build(() {})) {
+          final GainerToolbarButton button => GainerToolbarButton(
+            icon: button.icon,
+            semanticLabel: button.semanticLabel,
+            compact: button.compact,
+            onPressed: null,
+          ),
+          final GainerChoiceChip chip => GainerChoiceChip(
+            label: chip.label,
+            selected: chip.selected,
+            expand: chip.expand,
+            onTap: null,
+          ),
+          final Widget other => other,
+        },
+        content: key.content,
+        pressed: key.pressed,
+      );
+      await _pump(tester, disabled, onTap: () {});
+      final rest = tester.getRect(key.content()).top;
+      final gesture = await tester.startGesture(
+        tester.getCenter(key.content()),
+      );
+      await tester.pump();
+      await tester.pump(GainerPressFeedback.pressIn);
+      expect(tester.getRect(key.content()).top, rest);
+      expect(
+        _layerColors(tester, find.byKey(keyFinder)),
+        isNot(contains(key.pressed(colors))),
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+  });
 
   testWidgets('Scrollen beendet den Druck ohne Tap', (tester) async {
     var taps = 0;

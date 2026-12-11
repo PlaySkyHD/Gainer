@@ -410,7 +410,7 @@ Tools, die Bestehendes ändern oder löschen, MUST als `destructiveHint` markier
 
 ### Requirement: Keine Doppeleinträge durch Wiederholung
 
-Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit Zugabe, `log_workout`, `log_cardio_session`, `shift_training_schedule`, `save_training_plan` beim Anlegen, `save_saved_food` beim Anlegen, `submit_feedback`) SHALL bei einem gleichen Aufruf derselben verbundenen App innerhalb von 2 Minuten das vorhandene Ergebnis mit dem Status `AlreadyDone` liefern, ohne erneut zu schreiben. Mit `again` MUST es trotzdem schreiben, sofern das Tool `again` anbietet.
+Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit Zugabe, `log_workout`, `log_cardio_session`, `shift_training_schedule`, `save_training_plan`, `save_saved_food` und `save_cardio_template` beim Anlegen, `submit_feedback`) SHALL bei einem gleichen Aufruf derselben verbundenen App innerhalb von 2 Minuten das vorhandene Ergebnis mit dem Status `AlreadyDone` liefern, ohne erneut zu schreiben. Mit `again` MUST es trotzdem schreiben, sofern das Tool `again` anbietet.
 
 #### Scenario: Wiederholter Aufruf
 - **GIVEN** die verbundene App hat gerade `log_water` mit 250 ml für heute aufgerufen
@@ -442,6 +442,11 @@ Ein anhängendes Schreib-Tool (`log_food`, `apply_day_template`, `log_water` mit
 - **GIVEN** die verbundene App hat gerade das eigene Lebensmittel „Müsli“ mit `save_saved_food` angelegt
 - **WHEN** sie denselben Aufruf wiederholt
 - **THEN** gibt es „Müsli“ nur einmal und das Ergebnis trägt `AlreadyDone`
+
+#### Scenario: Vorlage doppelt angelegt
+- **GIVEN** die verbundene App hat gerade die Intervall-Vorlage „4×4 Rad“ mit `save_cardio_template` angelegt
+- **WHEN** sie denselben Aufruf wiederholt
+- **THEN** gibt es „4×4 Rad“ nur einmal und das Ergebnis trägt `AlreadyDone` mit derselben Vorlagen-ID
 
 ### Requirement: Lebensmittel über MCP
 
@@ -1453,6 +1458,20 @@ Mit Schreibrecht SHALL `update_cardio_session` Distanz, Ø-Leistung, Energie und
 - **WHEN** die verbundene App ihre Distanz mit `update_cardio_session` ändert und der Nutzer bestätigt
 - **THEN** bleibt die Energie bei 412 kcal mit Methode `watch`
 
+### Requirement: Teilen-Links für Woche und Monat über den Connector
+
+`create_share_link` SHALL neben `workout` und `day` die Arten `week` (mit `date` als Montag einer abgeschlossenen Woche) und `month` (mit `date` als Erstem eines abgeschlossenen Monats) annehmen, mit denselben Regeln und Fehlern wie die REST-API und der Bestätigung vor dem Veröffentlichen. Die Zusammenfassung MUST die Art „Woche“ bzw. „Monat“ nennen. Ein Zeitraum nur mit Daten eines anderen Kontos MUST als leer gelten.
+
+#### Scenario: Woche teilen mit Bestätigung
+- **GIVEN** Nutzer A ist mit Schreibrecht verbunden und hat in der Woche ab 30. November 2026 trainiert
+- **WHEN** der Assistent `create_share_link` mit `kind = week` und `date = 2026-11-30` zuerst ohne und dann mit dem Token aufruft
+- **THEN** nennt der erste Aufruf die Art „Woche“ und ein Token ohne Link, und erst der zweite erstellt den Link
+
+#### Scenario: Monat eines anderen Kontos
+- **GIVEN** nur Nutzer A hat im November 2026 Daten, Nutzer B ist verbunden
+- **WHEN** der Assistent von Nutzer B `create_share_link` mit `kind = month` und `date = 2026-11-01` aufruft
+- **THEN** entsteht kein Link und das Ergebnis meldet, dass der Zeitraum nichts zu teilen hat
+
 ### Requirement: Strecke über MCP
 
 `get_cardio_session` MUST `hasTrack`, `elevationGainM`, `elevationLossM`, `splits`, `bestEfforts` mit `isPersonalBest` und `routeSummary` (`pointCount`, `isLoop` bei Start-Ziel-Abstand unter 200 m, `startToFinishMeters`, `maxDistanceFromStartMeters`) liefern, `list_cardio_sessions` `hasTrack` und `elevationGainM`. Strecken und Splits anderer Nutzer MUST NOT erscheinen.
@@ -1540,3 +1559,148 @@ Mit `energyKcal` MUST die nachgetragene Einheit die Methode `manual` haben. Ohne
 - **GIVEN** Nutzer A hat keinen Check-in mit Gewicht
 - **WHEN** die App einen Lauf ohne Energie nachträgt
 - **THEN** sind `energyKcal` und `energyMethod` leer, nicht 0
+
+### Requirement: Intervall-Vorlagen lesen über MCP
+
+Der MCP-Server SHALL `list_cardio_templates` anbieten: lesend, nur eigene Vorlagen, mitgelieferte zuerst mit `builtIn = true` und fester ID, dann eigene in der App-Reihenfolge. Je Vorlage `templateId`, `name`, `builtIn`, `version` (nur eigene), `totalSeconds`, `needsZones` und Phasen mit `name`, `durationSeconds`, `target` (`None`, `Zone`, `Bpm`), `zone` bzw. `lowBpm`/`highBpm`; dazu `ownCount`, `maxOwn` und `zonesAvailable`. Zonen MUST Nummern bleiben, nie bpm.
+
+#### Scenario: Liste mit eigenen Vorlagen
+- **GIVEN** Nutzer A hat „B-Programm“ vor „A-Programm“ angelegt, Nutzer B hat „Fremd“
+- **WHEN** die verbundene App von Nutzer A `list_cardio_templates` aufruft
+- **THEN** liefert sie „Zone 2 – 30 min“ und „4×4 (Norwegisch)“ mit `builtIn = true` und denselben Phasen wie die App, danach „B-Programm“ und „A-Programm“ mit Version, `ownCount = 2`, `maxOwn = 50`, ohne „Fremd“
+
+#### Scenario: Zonen ohne Profilangaben
+- **GIVEN** Nutzer A hat weder Maximalpuls noch Geburtsdatum angegeben
+- **WHEN** die verbundene App `list_cardio_templates` aufruft
+- **THEN** ist `zonesAvailable = false`, und die Phase „Belastung“ von „4×4 (Norwegisch)“ hat `target = Zone` mit `zone = 4` ohne bpm
+- **AND** nach dem Speichern eines Geburtsdatums ist `zonesAvailable = true`
+
+### Requirement: Intervall-Vorlagen ändern über MCP
+
+Mit Schreibrecht SHALL `save_cardio_template` ohne `templateId` ohne Rückfrage anlegen und mit `templateId` Name und/oder Phasen ändern; `delete_cardio_template` löscht. Ändern und Löschen MUST die Bestätigung nach „Bestätigung vor Ändern und Löschen“ verlangen. Validierung und Grenze MUST vor jeder Rückfrage gelten; gleicher Inhalt endet als `Unchanged`. Mitgelieferte, unbekannte und fremde IDs MUST abgelehnt werden. Unter Protokoll 19 des Schreibgeräts MUST jedes Schreiben ablehnen.
+
+#### Scenario: Werkzeugliste Intervall-Vorlagen
+- **GIVEN** eine verbundene App mit Schreibrecht
+- **WHEN** sie `tools/list` abruft
+- **THEN** enthält die Liste `list_cardio_templates`, `save_cardio_template` und `delete_cardio_template`
+
+#### Scenario: Ohne Schreibrecht
+- **GIVEN** die verbundene App hat kein Schreibrecht
+- **WHEN** sie die Tools auflistet
+- **THEN** fehlen `save_cardio_template` und `delete_cardio_template`, und `list_cardio_templates` ist vorhanden
+
+#### Scenario: 4×4 anlegen
+- **GIVEN** Nutzer A hat keine eigene Vorlage
+- **WHEN** die verbundene App `save_cardio_template` mit Name „4×4 Rad“ und Phasen Aufwärmen 600 s Zone 2, Belastung 240 s Zone 4 und Erholung 180 s 110–130 bpm aufruft
+- **THEN** legt der Server die Vorlage ohne Rückfrage an, und das Telefon zeigt sie nach dem nächsten Sync in „Eigene“
+
+#### Scenario: Ändern mit Bestätigung
+- **GIVEN** Nutzer A hat „4×4 Rad“ in Version 1 und der Client unterstützt kein MRTR
+- **WHEN** die verbundene App den Namen in „4×4 Ergometer“ ändern will und danach mit dem gelieferten Token aufruft
+- **THEN** liefert der erste Aufruf eine Zusammenfassung mit `confirmationToken` und ändert nichts, und erst der zweite speichert Version 2 mit den bisherigen Phasen
+
+#### Scenario: Ungültig oder an der Grenze
+- **GIVEN** Nutzer A hat 50 eigene Vorlagen
+- **WHEN** die verbundene App eine weitere anlegen oder eine Phase mit 20 s Dauer speichern will
+- **THEN** meldet das Tool den Fehler ohne Rückfrage und schreibt nichts
+
+#### Scenario: Gleicher Inhalt
+- **GIVEN** Nutzer A hat „4×4 Rad“
+- **WHEN** die verbundene App sie mit demselben Namen und denselben Phasen speichert
+- **THEN** endet das Tool als `Unchanged` ohne Rückfrage und ohne neue Version
+
+#### Scenario: Stand geändert
+- **GIVEN** die verbundene App hat ein Token für die Umbenennung von „4×4 Rad“ erhalten, und danach hat das Telefon ihre Phasen geändert
+- **WHEN** sie mit dem Token erneut aufruft
+- **THEN** ändert das Tool nichts und meldet, dass sich der Stand geändert hat
+
+#### Scenario: Mitgelieferte und fremde Vorlage
+- **GIVEN** Nutzer B hat die Vorlage mit ID X
+- **WHEN** die verbundene App von Nutzer A `save_cardio_template` oder `delete_cardio_template` mit `builtin-4x4` oder mit X aufruft
+- **THEN** lehnt das Tool `builtin-4x4` mit dem Hinweis ab, die Vorlage unter neuem Namen zu kopieren, meldet für X, dass die Vorlage nicht gefunden wurde, und schreibt nichts
+
+#### Scenario: Löschen mit Bestätigung
+- **GIVEN** Nutzer A hat „4×4 Rad“ und eine damit aufgezeichnete Einheit
+- **WHEN** die verbundene App `delete_cardio_template` aufruft und danach mit dem Token
+- **THEN** löscht erst der zweite Aufruf die Vorlage, die Einheit bleibt unverändert, und das Telefon zeigt die Vorlage nach dem nächsten Sync nicht mehr
+
+#### Scenario: App mit Protokoll 18
+- **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 18 registriert
+- **WHEN** die verbundene App `save_cardio_template` aufruft
+- **THEN** meldet das Tool, dass die App aktualisiert werden muss, und der Änderungsfeed bleibt unverändert
+
+### Requirement: Puls beim Teilen über den Connector
+
+`create_share_link` SHALL den Schalter `includeHeartRate` mit denselben Regeln wie die REST-API annehmen; ohne Angabe gilt er bei Training und Tag als an, bei Cardio als aus. `list_share_links` MUST `include.heartRate` liefern. Die Zusammenfassung vor der Bestätigung MUST „Puls“ unter „Enthalten“ nennen, wenn die Seite Puls zeigt, und bei Training, Tag und Cardio unter „Ausgeblendet“, wenn der Schalter aus ist.
+
+#### Scenario: Training mit Puls teilen
+- **GIVEN** Nutzer A ist mit Schreibrecht verbunden und hat ein beendetes Training mit Pulsreihe, Nutzer B ist ebenfalls verbunden
+- **WHEN** der Assistent von A `create_share_link` für das Training ohne `includeHeartRate` und ohne Token aufruft, danach mit dem Token, und der Assistent von B `list_share_links` aufruft
+- **THEN** nennt die Zusammenfassung „Puls“ unter „Enthalten“, A sieht in `list_share_links` den Link mit `include.heartRate = true`, und B sieht keinen Link
+
+#### Scenario: Puls ausgeschaltet
+- **GIVEN** Nutzer A hat ein beendetes Training mit Pulsreihe
+- **WHEN** der Assistent `create_share_link` mit `includeHeartRate = false` ohne Token aufruft
+- **THEN** nennt die Zusammenfassung „Puls“ unter „Ausgeblendet“, und der bestätigte Link speichert `include.heartRate = false`
+
+#### Scenario: Cardio ohne Angabe
+- **GIVEN** Nutzer A hat einen Lauf mit Strecke und Pulsreihe
+- **WHEN** der Assistent `create_share_link` mit `kind = cardio` ohne `includeHeartRate` aufruft und danach mit dem Token bestätigt
+- **THEN** nennt die Zusammenfassung „Puls“ unter „Ausgeblendet“, und der Link speichert `include.heartRate = false`
+
+#### Scenario: Cardio mit Puls
+- **GIVEN** derselbe Lauf
+- **WHEN** der Assistent `create_share_link` mit `kind = cardio` und `includeHeartRate = true` aufruft
+- **THEN** nennt die Zusammenfassung „Puls“ unter „Enthalten“
+
+### Requirement: Teilen-Links für Cardio über den Connector
+
+`create_share_link` SHALL die Art `cardio` mit `cardioSessionId` (aus `list_cardio_sessions`) mit denselben Regeln und Fehlern wie die REST-API und der Bestätigung vor dem Veröffentlichen annehmen. Die Zusammenfassung MUST die Art „Cardio“ und bei einer Einheit mit Strecke „Start und Ziel sind auf 200 m verdeckt“ nennen. `list_share_links` MUST `cardioSessionId` liefern. Eine Einheit eines anderen Kontos MUST als nicht gefunden gelten.
+
+#### Scenario: Lauf teilen mit Bestätigung
+- **GIVEN** Nutzer A ist mit Schreibrecht verbunden und hat einen Lauf mit Strecke, Nutzer B ist ebenfalls verbunden
+- **WHEN** der Assistent von A `create_share_link` mit `kind = cardio` und der Id des Laufs zuerst ohne und dann mit dem Token aufruft, und der Assistent von B `list_share_links` aufruft
+- **THEN** nennt der erste Aufruf die Art „Cardio“, „Start und Ziel sind auf 200 m verdeckt“ und ein Token ohne Link, erst der zweite erstellt den Link, A sieht ihn mit `cardioSessionId`, und B sieht keinen Link
+
+#### Scenario: Einheit eines anderen Kontos
+- **GIVEN** Nutzer B kennt die Id eines Laufs von Nutzer A
+- **WHEN** der Assistent von B `create_share_link` mit `kind = cardio` und dieser Id aufruft
+- **THEN** entsteht kein Link und das Ergebnis meldet, dass die Einheit nicht gefunden wurde
+
+### Requirement: Geschätzte Energie beim Teilen über den Connector
+
+Die Zusammenfassung von `create_share_link` vor der Bestätigung MUST „geschätzte Energie“ unter „Ausgeblendet“ nennen, wenn die Seite deshalb eine Energie weglässt, an derselben Stelle wie der Fuß der Seite. Die Beschreibung des Tools MUST sagen, dass geschätzte Energie nur mit `includeBodyWeight` erscheint und eine Cardio-Einheit nur gemessene oder eingetragene Energie zeigt.
+
+#### Scenario: Training mit geschätzter Energie teilen
+- **GIVEN** Nutzer A ist mit Schreibrecht verbunden und hat ein beendetes Training mit geschätzter Energie (Methode `met`)
+- **WHEN** der Assistent `create_share_link` ohne `includeBodyWeight` und ohne Token aufruft, danach mit dem Token
+- **THEN** nennt die Zusammenfassung „Ausgeblendet: Notizen, Körpergewicht, geschätzte Energie“, und die Momentaufnahme des bestätigten Links enthält keine Energie
+
+#### Scenario: Mit Körpergewicht
+- **GIVEN** dasselbe Training
+- **WHEN** der Assistent `create_share_link` mit `includeBodyWeight = true` ohne Token aufruft
+- **THEN** nennt die Zusammenfassung „geschätzte Energie“ nicht
+
+#### Scenario: Regel in der Tool-Beschreibung
+- **GIVEN** ein mit dem Connector verbundener Assistent
+- **WHEN** er die Tools auflistet
+- **THEN** sagt die Beschreibung von `create_share_link`, dass eine Schätzung nur mit `includeBodyWeight` erscheint und eine Cardio-Einheit nur gemessene oder eingetragene Energie zeigt
+
+### Requirement: Makroziele beim Teilen über den Connector
+
+Die Zusammenfassung von `create_share_link` vor der Bestätigung MUST „Makroziele“ unter „Ausgeblendet“ nennen, wenn die Seite deshalb Makroziele weglässt, an derselben Stelle wie der Fuß der Seite. Die Beschreibung des Tools MUST sagen, dass die Makroziele eines berechneten Ziels nur mit `includeBodyWeight` erscheinen.
+
+#### Scenario: Tag mit berechnetem Ziel teilen
+- **GIVEN** Nutzer A ist mit Schreibrecht verbunden und hat einen Tag mit Einträgen und einem berechneten Ziel von 2.000 kcal mit 180 g Eiweiß
+- **WHEN** der Assistent `create_share_link` mit `kind = day` ohne `includeBodyWeight` und ohne Token aufruft, danach mit dem Token
+- **THEN** nennt die Zusammenfassung „Ausgeblendet: Notizen, Körpergewicht, Makroziele“, und die Momentaufnahme des bestätigten Links enthält das kcal-Ziel, aber kein Eiweißziel
+
+#### Scenario: Tag mit Körpergewicht
+- **GIVEN** derselbe Tag
+- **WHEN** der Assistent `create_share_link` mit `includeBodyWeight = true` ohne Token aufruft
+- **THEN** nennt die Zusammenfassung „Makroziele“ nicht
+
+#### Scenario: Regel in der Tool-Beschreibung
+- **GIVEN** ein mit dem Connector verbundener Assistent
+- **WHEN** er die Tools auflistet
+- **THEN** sagt die Beschreibung von `create_share_link`, dass die Makroziele eines berechneten Ziels nur mit `includeBodyWeight` erscheinen

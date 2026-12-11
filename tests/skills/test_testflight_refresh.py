@@ -1,20 +1,21 @@
 """TestFlight refresh script against a faked App Store Connect API (#635), offline."""
+
 import contextlib
-from datetime import datetime, timezone
 import io
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 import urllib.parse
+from datetime import UTC, datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import testflight_refresh as refresh  # noqa: E402
 
-NOW = datetime(2026, 12, 7, 5, 23, tzinfo=timezone.utc).timestamp()
+NOW = datetime(2026, 12, 7, 5, 23, tzinfo=UTC).timestamp()
 DAY = 86400
 TAGS = "a" * 40 + "\trefs/tags/v0.3.0\n" + "b" * 40 + "\trefs/tags/v0.10.1\n" + "c" * 40 + "\trefs/tags/vnext\n"
 
@@ -24,12 +25,20 @@ def fake_sign(_key, _message):
 
 
 def iso(timestamp):
-    return datetime.fromtimestamp(timestamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000+00:00")
+    return datetime.fromtimestamp(timestamp, UTC).strftime("%Y-%m-%dT%H:%M:%S.000+00:00")
 
 
 class FakeAsc:
-    def __init__(self, age_days=70, numbers=("3.1", "812.1"), groups=None, submit_status=201,
-                 existing_submission=False, pages=1, submit_code="ENTITY_UNPROCESSABLE.INVALID_QC_STATE"):
+    def __init__(
+        self,
+        age_days=70,
+        numbers=("3.1", "812.1"),
+        groups=None,
+        submit_status=201,
+        existing_submission=False,
+        pages=1,
+        submit_code="ENTITY_UNPROCESSABLE.INVALID_QC_STATE",
+    ):
         self.age_days = age_days
         self.numbers = list(numbers)
         self.groups = groups if groups is not None else {"Extern": False}
@@ -48,36 +57,56 @@ class FakeAsc:
         return self.route(method, parsed.path, params, payload)
 
     def route(self, method, path, params, payload):
-        if path == "/v1/apps":
-            return 200, self.json([{"id": "app1", "attributes": {"bundleId": params["filter[bundleId]"],
-                                                                 "primaryLocale": "de-DE"}}])
-        if path == "/v1/builds" and params.get("sort") == "-uploadedDate":
-            builds = [] if self.age_days is None else [
-                {"id": "old", "attributes": {"uploadedDate": iso(NOW - self.age_days * DAY - 60), "version": "5"}}]
-            return 200, self.json(builds)
-        if path == "/v1/builds" and "filter[version]" in params:
-            return 200, self.json([{"id": "new", "attributes": {"processingState": "VALID"}}])
         if path == "/v1/builds":
-            return self.number_page(params)
+            return self.builds(params)
+        if path == "/v1/betaAppReviewSubmissions" and method == "POST":
+            return self.submit()
+        return self.other(method, path, params, payload)
+
+    def builds(self, params):
+        if params.get("sort") == "-uploadedDate":
+            builds = (
+                []
+                if self.age_days is None
+                else [
+                    {"id": "old", "attributes": {"uploadedDate": iso(NOW - self.age_days * DAY - 60), "version": "5"}}
+                ]
+            )
+            return 200, self.json(builds)
+        if "filter[version]" in params:
+            return 200, self.json([{"id": "new", "attributes": {"processingState": "VALID"}}])
+        return self.number_page(params)
+
+    def submit(self):
+        if self.submit_status == 409:
+            return 409, json.dumps({"errors": [{"code": "ENTITY_ERROR", "detail": "conflict"}]}).encode()
+        if self.submit_status == 422:
+            return 422, json.dumps({"errors": [{"code": self.submit_code, "detail": "invalid state"}]}).encode()
+        return 201, self.json({"id": "sub1"})
+
+    def other(self, method, path, params, payload):
+        if path == "/v1/apps":
+            return 200, self.json(
+                [{"id": "app1", "attributes": {"bundleId": params["filter[bundleId]"], "primaryLocale": "de-DE"}}]
+            )
         if path == "/v1/betaGroups":
-            return 200, self.json([{"id": f"group-{name}", "attributes": {"name": name, "isInternalGroup": internal}}
-                                   for name, internal in self.groups.items()
-                                   if name.startswith(params["filter[name]"])])
+            return 200, self.json(
+                [
+                    {"id": f"group-{name}", "attributes": {"name": name, "isInternalGroup": internal}}
+                    for name, internal in self.groups.items()
+                    if name.startswith(params["filter[name]"])
+                ]
+            )
         if path.endswith("/betaBuildLocalizations") and method == "GET":
-            return 200, self.json([{"id": f"loc-{k}", "attributes": {"locale": k, "whatsNew": v}}
-                                   for k, v in self.localizations.items()])
+            return 200, self.json(
+                [{"id": f"loc-{k}", "attributes": {"locale": k, "whatsNew": v}} for k, v in self.localizations.items()]
+            )
         if path == "/v1/betaBuildLocalizations" and method == "POST":
             attributes = payload["data"]["attributes"]
             self.localizations[attributes["locale"]] = attributes["whatsNew"]
             return 201, self.json({"id": "loc-new"})
         if path.endswith("/relationships/builds") and method == "POST":
             return 204, b""
-        if path == "/v1/betaAppReviewSubmissions" and method == "POST":
-            if self.submit_status == 409:
-                return 409, json.dumps({"errors": [{"code": "ENTITY_ERROR", "detail": "conflict"}]}).encode()
-            if self.submit_status == 422:
-                return 422, json.dumps({"errors": [{"code": self.submit_code, "detail": "invalid state"}]}).encode()
-            return 201, self.json({"id": "sub1"})
         if path == "/v1/builds/new/betaAppReviewSubmission":
             return 200, self.json({"id": "sub0"} if self.existing_submission else None)
         raise AssertionError(f"unexpected {method} {path}")
@@ -85,8 +114,8 @@ class FakeAsc:
     def number_page(self, params):
         page = int(params.get("cursor", "0"))
         size = -(-len(self.numbers) // self.pages) if self.numbers else 0
-        chunk = self.numbers[page * size:(page + 1) * size] if size else []
-        body = {"data": [{"id": f"b{i}", "attributes": {"version": n}} for i, n in enumerate(chunk)]}
+        chunk = self.numbers[page * size : (page + 1) * size] if size else []
+        body: dict[str, object] = {"data": [{"id": f"b{i}", "attributes": {"version": n}} for i, n in enumerate(chunk)]}
         if page + 1 < self.pages:
             query = dict(params, cursor=str(page + 1))
             body["links"] = {"next": "https://api.appstoreconnect.apple.com/v1/builds?" + urllib.parse.urlencode(query)}
@@ -118,10 +147,15 @@ def fake_git(_command, **_kwargs):
 
 
 def env(tmp, **overrides):
-    values = {"APP_STORE_CONNECT_KEY_ID": "ABCDE12345", "APP_STORE_CONNECT_ISSUER_ID": "issuer",
-              "APP_STORE_CONNECT_PRIVATE_KEY": "-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----\n",
-              "IOS_BUNDLE_ID": "xyz.example.gainer", "TESTFLIGHT_EXTERNAL_GROUP": "Extern",
-              "GITHUB_OUTPUT": str(Path(tmp) / "output"), "GITHUB_STEP_SUMMARY": str(Path(tmp) / "summary")}
+    values = {
+        "APP_STORE_CONNECT_KEY_ID": "ABCDE12345",
+        "APP_STORE_CONNECT_ISSUER_ID": "issuer",
+        "APP_STORE_CONNECT_PRIVATE_KEY": "-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----\n",
+        "IOS_BUNDLE_ID": "xyz.example.gainer",
+        "TESTFLIGHT_EXTERNAL_GROUP": "Extern",
+        "GITHUB_OUTPUT": str(Path(tmp) / "output"),
+        "GITHUB_STEP_SUMMARY": str(Path(tmp) / "summary"),
+    }
     values.update(overrides)
     return values
 
@@ -132,8 +166,16 @@ class Run:
         self.clock = Clock()
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            self.code = refresh.main(argv, env=env(self.tmp.name, **overrides), transport=api, clock=self.clock,
-                                     monotonic=self.clock, sleep=self.clock.sleep, sign=fake_sign, run=fake_git)
+            self.code = refresh.main(
+                argv,
+                env=env(self.tmp.name, **overrides),
+                transport=api,
+                clock=self.clock,
+                monotonic=self.clock,
+                sleep=self.clock.sleep,
+                sign=fake_sign,
+                run=fake_git,
+            )
         self.out = out.getvalue()
         path = Path(self.tmp.name)
         self.outputs = dict(line.split("=", 1) for line in self.read(path / "output").splitlines())
@@ -161,13 +203,15 @@ class DecideTests(unittest.TestCase):
     def test_59_days_is_not_due(self):
         result = decide(FakeAsc(age_days=59))
         self.assertEqual(0, result.code, result.out)
-        self.assertEqual(("false", "false", "59"), (result.outputs["due"], result.outputs["upload"],
-                                                    result.outputs["age_days"]))
+        self.assertEqual(
+            ("false", "false", "59"), (result.outputs["due"], result.outputs["upload"], result.outputs["age_days"])
+        )
 
     def test_60_days_is_due(self):
         result = decide(FakeAsc(age_days=60))
-        self.assertEqual(("true", "true", "60"), (result.outputs["due"], result.outputs["upload"],
-                                                  result.outputs["age_days"]))
+        self.assertEqual(
+            ("true", "true", "60"), (result.outputs["due"], result.outputs["upload"], result.outputs["age_days"])
+        )
 
     def test_61_days_is_due(self):
         self.assertEqual("true", decide(FakeAsc(age_days=61)).outputs["upload"])
@@ -248,15 +292,23 @@ class DistributeTests(unittest.TestCase):
         api = FakeAsc()
         result = distribute(api)
         self.assertEqual(0, result.code, result.out)
-        self.assertEqual([("POST", "/v1/betaBuildLocalizations"),
-                          ("POST", "/v1/betaGroups/group-Extern/relationships/builds"),
-                          ("POST", "/v1/betaAppReviewSubmissions")], api.writes())
+        self.assertEqual(
+            [
+                ("POST", "/v1/betaBuildLocalizations"),
+                ("POST", "/v1/betaGroups/group-Extern/relationships/builds"),
+                ("POST", "/v1/betaAppReviewSubmissions"),
+            ],
+            api.writes(),
+        )
         self.assertEqual(refresh.WHATS_NEW, api.localizations["de-DE"])
         bodies = {path: payload for method, path, _, payload in api.calls if method == "POST"}
-        self.assertEqual({"data": [{"type": "builds", "id": "new"}]},
-                         bodies["/v1/betaGroups/group-Extern/relationships/builds"])
-        self.assertEqual({"data": {"type": "builds", "id": "new"}},
-                         bodies["/v1/betaAppReviewSubmissions"]["data"]["relationships"]["build"])
+        self.assertEqual(
+            {"data": [{"type": "builds", "id": "new"}]}, bodies["/v1/betaGroups/group-Extern/relationships/builds"]
+        )
+        self.assertEqual(
+            {"data": {"type": "builds", "id": "new"}},
+            bodies["/v1/betaAppReviewSubmissions"]["data"]["relationships"]["build"],
+        )
         self.assertIn("Beta review: submitted", result.summary)
 
     def test_without_group_only_sets_whats_new(self):
@@ -322,8 +374,10 @@ class AssignTests(unittest.TestCase):
         api = FakeAsc()
         result = assign(api)
         self.assertEqual(0, result.code, result.out)
-        self.assertEqual([("POST", "/v1/betaGroups/group-Extern/relationships/builds"),
-                          ("POST", "/v1/betaAppReviewSubmissions")], api.writes())
+        self.assertEqual(
+            [("POST", "/v1/betaGroups/group-Extern/relationships/builds"), ("POST", "/v1/betaAppReviewSubmissions")],
+            api.writes(),
+        )
         params = next(c[2] for c in api.calls if "filter[version]" in c[2])
         self.assertEqual("813", params["filter[version]"])
         self.assertEqual("0.10.1", params["filter[preReleaseVersion.version]"])
@@ -370,8 +424,14 @@ class AssignTests(unittest.TestCase):
             self.assertEqual(build_number, params["filter[version]"])
 
     def test_rejects_invalid_arguments(self):
-        for version, build_number in (("v1", "813"), ("0.10.1", "0"), ("0.10.1", "0.1"), ("0.10.1", "57.01"),
-                                      ("0.10.1", "57.1.2.3"), ("0.10.1", "10000")):
+        for version, build_number in (
+            ("v1", "813"),
+            ("0.10.1", "0"),
+            ("0.10.1", "0.1"),
+            ("0.10.1", "57.01"),
+            ("0.10.1", "57.1.2.3"),
+            ("0.10.1", "10000"),
+        ):
             api = FakeAsc()
             result = Run(api, ["assign", "--version", version, "--build-number", build_number])
             self.assertEqual(1, result.code, build_number)

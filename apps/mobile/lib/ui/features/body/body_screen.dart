@@ -1116,7 +1116,9 @@ class _BodyScreenState extends State<BodyScreen> {
   /// [_referenceMaxDays] alt; Vorwert für Platzhalter und Ausreißer.
   DailyCheckIn? _referenceCheckIn(BodyViewModel model) {
     final day = _dateOnly(_checkInDate);
-    for (final item in model.snapshot?.checkIns ?? const []) {
+    for (final item
+        in model.snapshot?.checkIns ??
+            const <({String id, DailyCheckIn value})>[]) {
       final entry = item.value;
       if (entry.localDate.compareTo(day) >= 0) continue;
       final age = WeightAge.fromDate(entry.localDate, _checkInDate);
@@ -1269,7 +1271,9 @@ class _BodyScreenState extends State<BodyScreen> {
         targetDate: targetDate == null ? null : _dateOnly(targetDate),
       ),
       weights: [
-        for (final item in widget.viewModel.snapshot?.checkIns ?? const [])
+        for (final item
+            in widget.viewModel.snapshot?.checkIns ??
+                const <({String id, DailyCheckIn value})>[])
           (date: item.value.localDate, weightKg: item.value.weightKg),
       ],
       today: _dateOnly(_now()),

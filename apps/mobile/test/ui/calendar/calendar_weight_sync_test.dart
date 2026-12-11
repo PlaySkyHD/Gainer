@@ -44,37 +44,8 @@ void main() {
         sourceName: 'Waage',
       );
 
-  FakeHealthPlatform scaleToday() =>
-      FakeHealthPlatform()..bodyMass = [scale('scale-1', 7, 80.4)];
-
-  testWidgets('Laden übernimmt das Gewicht von heute und zeigt es', (
-    tester,
-  ) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    final health = scaleToday();
-    final sync = syncFor(
-      harness,
-      health,
-      MemoryHealthImportAuthorizationFlag()..requested = true,
-    );
-    addTearDown(() => tester.runAsync(sync.dispose));
-    await tester.runAsync(() => markWeightPulled(sync, health));
-
-    await pumpCalendar(tester, harness, weightSync: sync);
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('calendar-checkin-card')),
-    );
-
-    expect(checkInValue('Gewicht'), findsOneWidget);
-    expect(checkInValue('80,4 kg'), findsOneWidget);
-    expect(health.healthAuthorizationRequests, 0);
-  });
-
-  testWidgets('eine Übernahme beim Öffnen der App lädt den Kalender neu', (
-    tester,
-  ) async {
+  testWidgets('Laden übernimmt das Gewicht von heute; eine Übernahme beim '
+      'Öffnen der App lädt den Kalender neu', (tester) async {
     usePhoneSize(tester);
     final harness = await createCalendarHarness(tester);
     final health = FakeHealthPlatform()..bodyMass = [scale('scale-1', 6, 80.6)];
@@ -90,7 +61,9 @@ void main() {
       tester,
       find.byKey(const ValueKey('calendar-checkin-card')),
     );
+    expect(checkInValue('Gewicht'), findsOneWidget);
     expect(checkInValue('80,6 kg'), findsOneWidget);
+    expect(health.healthAuthorizationRequests, 0);
 
     // Die Waage misst erneut; die Rückkehr in die App übernimmt die Messung.
     health.bodyMass = [scale('scale-1', 6, 80.6), scale('scale-2', 7, 80.1)];

@@ -9,8 +9,9 @@ so this check runs early on Linux:
 
 Exit 0 when every file is registered, 1 with the list of missing files otherwise.
 """
-from pathlib import Path
+
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 IOS = ROOT / "apps/mobile/ios"
@@ -22,8 +23,7 @@ ENTRY_SUFFIX = ".swift in Sources */"
 
 def swift_files(ios_root):
     return sorted(
-        path for path in ios_root.rglob("*.swift")
-        if not IGNORED.intersection(path.relative_to(ios_root).parts)
+        path for path in ios_root.rglob("*.swift") if not IGNORED.intersection(path.relative_to(ios_root).parts)
     )
 
 

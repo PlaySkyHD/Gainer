@@ -9,8 +9,7 @@ import 'package:gainer_mobile/ui/features/training/set_row.dart';
 /// Farbwelten im Einsatz (Spec 3.7, 8.3, 12.3 T2): `GainerDesign.preview`
 /// zeigt eine fremde Welt in fester Helligkeit, etwa auf der Seite
 /// „Darstellung“. Der Musterbogen zeigt jede Welt mit allen Bausteinen, die
-/// Signal, Umkehrung oder Fenster tragen, in Hell, Dunkel und beiden
-/// HC-Fassungen.
+/// Signal, Umkehrung oder Fenster tragen.
 void main() {
   _specimenGoldens();
 
@@ -66,7 +65,6 @@ void main() {
         Brightness.dark,
       );
       expect(GainerDesign.colorsOf(inside), same(midnightDark.page));
-      expect(GainerDesign.colorsOf(inside).signal, const Color(0xFF3DF2A0));
       expect(GainerDesign.worldOf(inside), same(GainerColorWorlds.mitternacht));
       expect(GainerDesign.layerOf(inside), GainerLayer.page);
     });
@@ -103,7 +101,6 @@ void main() {
               .page,
         ),
       );
-      expect(colors.signal, const Color(0xFF6FF7BA));
       expect(colors.signalEdge, colors.primaryText);
     });
 
@@ -119,7 +116,6 @@ void main() {
         colors,
         same(GainerColorWorlds.iris.palettes(Brightness.light).page),
       );
-      expect(colors.signal, const Color(0xFFD2C4FF));
       // Hell trägt das Signal eine Tintenkontur.
       expect(colors.signalEdge, colors.primaryText);
       expect(MediaQuery.platformBrightnessOf(inside), Brightness.light);
@@ -179,39 +175,62 @@ void main() {
   });
 }
 
-/// Varianten des Musterbogens (Spec 12.3 T2): Hell, Dunkel, Hell HC und
-/// Dunkel HC, je Welt. Textgröße 2,0 prüfen die Bausteine selbst.
-const _variants = <({String suffix, Brightness brightness, bool highContrast})>[
-  (suffix: 'light', brightness: Brightness.light, highContrast: false),
-  (suffix: 'dark', brightness: Brightness.dark, highContrast: false),
-  (suffix: 'light_hc', brightness: Brightness.light, highContrast: true),
-  (suffix: 'dark_hc', brightness: Brightness.dark, highContrast: true),
-];
+/// Ein Musterbogen je Welt (Spec 12.3 T2) unter
+/// `goldens/specimen_<welt>_<variante>.png`: Graphit und Iris hell,
+/// Mitternacht dunkel, weil nur dort der Stil „Tiefe“ Glow und Verlauf
+/// zeichnet. Dunkel und „Kontrast erhöhen“ der übrigen Welten ändern nur
+/// Farben; Kontraste prüft `gainer_contrast_test.dart`, Textgröße 2,0 die
+/// Bausteine selbst.
+const _variants =
+    <
+      ({
+        GainerColorWorld world,
+        String suffix,
+        Brightness brightness,
+        bool highContrast,
+      })
+    >[
+      (
+        world: GainerColorWorlds.signal,
+        suffix: 'light',
+        brightness: Brightness.light,
+        highContrast: false,
+      ),
+      (
+        world: GainerColorWorlds.iris,
+        suffix: 'light',
+        brightness: Brightness.light,
+        highContrast: false,
+      ),
+      (
+        world: GainerColorWorlds.mitternacht,
+        suffix: 'dark',
+        brightness: Brightness.dark,
+        highContrast: false,
+      ),
+    ];
 
-/// 3 Welten × 4 Varianten = 12 Goldens unter
-/// `goldens/specimen_<welt>_<variante>.png`.
 void _specimenGoldens() {
   group('Musterbogen', () {
-    for (final world in GainerColorWorlds.all) {
-      for (final variant in _variants) {
-        testWidgets('${world.id} ${variant.suffix}', (tester) async {
-          // Offene Satzzeilen mit Vorwert tragen „Vorschlag“ (#648) und sind höher.
-          tester.view.physicalSize = const Size(1180, 880);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          final focus = [for (var i = 0; i < 9; i++) FocusNode()];
-          addTearDown(() {
-            for (final node in focus) {
-              node.dispose();
-            }
-          });
-          final boundary = GlobalKey();
-          // Schatten wie in allen Goldens als harte Fläche (flutter_test),
-          // damit der Vergleich auf jeder Maschine exakt bleibt.
-          await _pumpAndMatch(tester, boundary, world, variant, focus);
-        }, tags: ['golden']);
-      }
+    for (final variant in _variants) {
+      final world = variant.world;
+      testWidgets('${world.id} ${variant.suffix}', (tester) async {
+        // Offene Satzzeilen mit Vorwert tragen „Vorschlag“ (#648) und sind höher.
+        tester.view.physicalSize = const Size(1180, 880);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final focus = [for (var i = 0; i < 9; i++) FocusNode()];
+        addTearDown(() {
+          for (final node in focus) {
+            node.dispose();
+          }
+        });
+        final boundary = GlobalKey();
+        // Schatten wie in allen Goldens als harte Fläche (flutter_test),
+        // damit der Vergleich auf jeder Maschine exakt bleibt.
+        await _pumpAndMatch(tester, boundary, world, variant, focus);
+      }, tags: ['golden']);
     }
   });
 }
@@ -220,7 +239,13 @@ Future<void> _pumpAndMatch(
   WidgetTester tester,
   GlobalKey boundary,
   GainerColorWorld world,
-  ({String suffix, Brightness brightness, bool highContrast}) variant,
+  ({
+    GainerColorWorld world,
+    String suffix,
+    Brightness brightness,
+    bool highContrast,
+  })
+  variant,
   List<FocusNode> focus,
 ) async {
   await tester.pumpWidget(

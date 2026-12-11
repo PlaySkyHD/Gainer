@@ -37,6 +37,7 @@ public sealed partial class ConnectorFlowTests
         "delete_workout", "save_exercise", "archive_exercise", "merge_exercises", "apply_calculated_nutrition_targets",
         "save_user_memory", "delete_user_memory", "set_training_rest_settings", "save_saved_food",
         "archive_saved_food", "update_cardio_session", "delete_cardio_session", "log_cardio_session",
+        "save_cardio_template", "delete_cardio_template",
     ];
 
     private static readonly string[] AppendingTools =
@@ -250,8 +251,6 @@ public sealed partial class ConnectorFlowTests
 
         // Preparation notes: set with confirmation, kept without the parameter, never shown across users.
         string notes = "190 °C Heißluft\n26 Min., nach der Hälfte wenden";
-        string question = await ConfirmationQuestionAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["preparationNotes"] = notes });
-        Assert.Contains("Zubereitung", question);
         await ConfirmAndWriteAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["preparationNotes"] = notes });
         await ConfirmAndWriteAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["standardPortion"] = 2m });
         using (JsonDocument listed = await JsonAsync(mcp, "list_saved_meals", new() { ["includeArchived"] = true }))

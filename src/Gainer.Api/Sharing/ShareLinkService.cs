@@ -5,7 +5,10 @@ using Gainer.Core.Sharing;
 
 namespace Gainer.Api.Sharing;
 
-/// <summary>A link as it would be published: what the confirmation shows before anything is stored.</summary>
+/// <summary>
+/// A link as it would be published: what the confirmation shows before anything is stored. The include of
+/// <see cref="Request" /> is the one of the snapshot, with heart rate on only when the page shows it.
+/// </summary>
 public sealed record ShareLinkPreview(ValidShareLinkRequest Request, string Title, string Snapshot, DateTime? ExpiresAtUtc);
 
 /// <summary>
@@ -37,7 +40,7 @@ public sealed class ShareLinkService(
 
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         return new ShareLinkPreview(
-            valid,
+            valid with { Include = snapshot.Include },
             ShareLinkRules.ClipTitle(snapshot.Headline),
             json,
             ShareLinkRules.ExpiresAt(now, valid.ExpiresInDays));

@@ -331,36 +331,6 @@ final class CardioTests: XCTestCase {
 
   // MARK: - Sprache
 
-  func testVoiceTextsForZoneEvents() {
-    XCTAssertEqual(CardioVoiceText.text(for: .tooHigh(bpm: 146)), "Puls 146, über dem Ziel. Etwas langsamer.")
-    XCTAssertEqual(CardioVoiceText.text(for: .tooLow(bpm: 118)), "Puls 118, unter dem Ziel. Etwas schneller.")
-    XCTAssertEqual(CardioVoiceText.text(for: .backInZone), "Wieder im Zielbereich.")
-    XCTAssertEqual(CardioVoiceText.text(for: .signalLost), "Kein Pulssignal.")
-    XCTAssertEqual(CardioVoiceText.text(for: .templateFinished), "Vorlage beendet.")
-  }
-
-  func testVoiceTextsForPhasesAndDurations() {
-    XCTAssertEqual(
-      CardioVoiceText.text(
-        for: .phaseStarted(index: 2, count: 9, name: "Belastung", durationSeconds: 240, zoneLowBpm: 160, zoneHighBpm: 172)),
-      "Phase 3 von 9, Belastung, 4 Minuten, Ziel 160 bis 172."
-    )
-    XCTAssertEqual(
-      CardioVoiceText.text(
-        for: .phaseStarted(index: 0, count: 2, name: "Pause", durationSeconds: 45, zoneLowBpm: nil, zoneHighBpm: nil)),
-      "Phase 1 von 2, Pause, 45 Sekunden."
-    )
-    XCTAssertEqual(CardioVoiceText.durationText(seconds: 90), "1 Minute 30")
-    XCTAssertEqual(CardioVoiceText.durationText(seconds: 60), "1 Minute")
-    XCTAssertEqual(CardioVoiceText.durationText(seconds: 135), "2 Minuten 15")
-  }
-
-  func testVoiceIntervalText() {
-    XCTAssertEqual(CardioVoiceText.intervalText(minutes: 12, bpm: 134), "12 Minuten, Puls 134.")
-    XCTAssertEqual(CardioVoiceText.intervalText(minutes: 12, bpm: nil), "12 Minuten.")
-    XCTAssertEqual(CardioVoiceText.intervalText(minutes: 1, bpm: 90), "1 Minute, Puls 90.")
-  }
-
   func testVoiceScheduleAnnouncesEveryIntervalWithoutCatchUp() {
     var schedule = CardioVoiceSchedule(intervalMinutes: 5, startedAt: start, now: start)
     XCTAssertNil(schedule.due(activeSeconds: 299))

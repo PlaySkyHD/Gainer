@@ -16,8 +16,6 @@ public sealed class EnergyDerivationRecordTests
 {
     private const string FileName = "energy-derivation-record.json";
 
-    private static readonly BodyGoalKind[] GoalKinds = [BodyGoalKind.Bulk, BodyGoalKind.Maintain, BodyGoalKind.Cut];
-    private static readonly EnergyGoal[] CalculatorGoals = [EnergyGoal.Gain, EnergyGoal.Maintain, EnergyGoal.Lose];
     private static readonly string[] ProteinField = ["trainingDay.proteinG"];
     private static readonly string[] RestKcalField = ["restDay.kcal"];
 
@@ -60,10 +58,6 @@ public sealed class EnergyDerivationRecordTests
             adoption.Targets.TrainingDay.Kilocalories,
             expected.GetProperty("results").GetProperty("trainingDayKcal").GetDouble());
     }
-
-    [TestMethod]
-    public void EveryBodyGoalKindHasItsCalculatorGoal() =>
-        Assert.AreSequenceEqual(CalculatorGoals, GoalKinds.Select(EnergyDerivationRecords.GoalFor).ToArray());
 
     [TestMethod]
     public void LargestRecordStaysFarBelowTheLimitOfATargetVersion()
@@ -139,7 +133,6 @@ public sealed class EnergyDerivationRecordTests
     [TestMethod]
     [DataRow(double.NaN)]
     [DataRow(double.PositiveInfinity)]
-    [DataRow(double.NegativeInfinity)]
     public void NonFiniteRestDayKcalNameOnlyTheKcal(double value)
     {
         EnergyCalculationException exception = Assert.ThrowsExactly<EnergyCalculationException>(

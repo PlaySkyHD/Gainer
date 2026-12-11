@@ -63,12 +63,17 @@ Die App MUST Home-Screen-Widgets (klein und mittel) für „Training öffnen“ 
 
 ### Requirement: Prüfung und Auslieferung
 
-Jeder Pull Request MUST in der CI Format, Analyse und Flutter-Tests auf Linux bestehen (Tests in UTC und Europe/Berlin, Goldens in Europe/Berlin) sowie Simulator-Build und XCTests auf macOS, mit festgelegter Flutter- und Xcode-Version; Screenshots sind in der CI ausgesetzt. Signierter Build und TestFlight-Upload MUST nur manuell oder durch die zeitgesteuerte TestFlight-Erneuerung laufen, jeweils nur von `main`; ein Dispatch anderswo MUST sofort fehlschlagen. Swift wird nur in der CI gebaut.
+Ein Pull Request mit App-Änderung MUST Format, Analyse und Flutter-Tests auf Linux bestehen (Europe/Berlin, mit Goldens), bei nativer Änderung auch Simulator-Build und XCTests auf macOS, mit festgelegter Flutter- und Xcode-Version; Screenshots sind ausgesetzt. Signierter Build und TestFlight-Upload MUST nur manuell oder durch die zeitgesteuerte Erneuerung von `main` laufen, jeweils nach Simulator-Build und XCTests; ein Dispatch anderswo MUST sofort fehlschlagen. Swift wird nur in der CI gebaut.
 
 #### Scenario: Pull Request
-- **GIVEN** ein Pull Request mit Änderungen unter `apps/mobile`
-- **WHEN** der Workflow „Mobile CI“ läuft
-- **THEN** laufen Flutter-Checks und Flutter-Tests auf Linux und Simulator-Build und XCTests auf macOS, aber kein Signieren und kein Upload
+- **GIVEN** ein Pull Request mit Änderungen nur unter `apps/mobile/lib`
+- **WHEN** `ci.yml` den Workflow „Mobile CI“ aufruft
+- **THEN** laufen Flutter-Checks und Flutter-Tests auf Linux, aber weder Simulator-Build noch XCTests, kein Signieren und kein Upload
+
+#### Scenario: Pull Request mit nativer Änderung
+- **GIVEN** ein Pull Request mit Änderungen unter `apps/mobile/ios`
+- **WHEN** `ci.yml` den Workflow „Mobile CI“ aufruft
+- **THEN** laufen zusätzlich Simulator-Build und XCTests auf macOS, aber kein Signieren und kein Upload
 
 #### Scenario: Testaufteilung vollständig
 - **GIVEN** die Flutter-Tests laufen auf mehrere Shards verteilt
@@ -103,16 +108,16 @@ Die CI MUST Dart-Pakete gesperrt aus `pubspec.lock` auflösen. Nur der Dependabo
 
 ### Requirement: Kein Web-Client
 
-Das Repository SHALL keinen Web-Client mehr enthalten. Die iOS-App MUST der einzige Client der API sein. Build, CI und Deploy MUST ohne Node.js und npm auskommen, ausgenommen der Workflow „OpenSpec“, der beides nur für die gepinnte OpenSpec-CLI in `tools/openspec` nutzt.
+Das Repository SHALL keinen Web-Client mehr enthalten. Die iOS-App MUST der einzige Client der API sein. Build, CI und Deploy MUST ohne Node.js und npm auskommen, ausgenommen der Job `lint` von `ci.yml`, der beides nur für die gepinnte OpenSpec-CLI in `tools/openspec` nutzt.
 
 #### Scenario: CI ohne Node
 - **GIVEN** ein Pull Request gegen `main`
 - **WHEN** der Workflow „CI“ läuft
-- **THEN** richtet kein Schritt Node.js ein und kein Schritt ruft `npm` oder `npx` auf
+- **THEN** richtet außer im Job `lint` kein Schritt Node.js ein und kein anderer Schritt ruft `npm` oder `npx` auf
 
 #### Scenario: Node nur für die Spec-Prüfung
 - **GIVEN** ein Pull Request, der `openspec/` ändert
-- **WHEN** der Workflow „OpenSpec“ läuft
+- **WHEN** der Job `lint` von `ci.yml` läuft
 - **THEN** richtet er Node.js ein und installiert die CLI aus `tools/openspec`, und keine andere Stufe nutzt npm
 
 #### Scenario: AppHost ohne Web-Ressource
@@ -456,3 +461,28 @@ Die Seite `/datenschutz` MUST Strecken von Outdoor-Einheiten als gespeicherte Da
 #### Scenario: Standortabschnitt
 - **WHEN** ein Browser `GET /datenschutz` aufruft
 - **THEN** enthält die Seite den Abschnitt „Standort“ nach „Apple Watch“, nennt „Strecken von Outdoor-Einheiten“ unter den gespeicherten Daten mit Art. 6 Abs. 1 lit. b und unter den Empfängern Apple (Karten) mit dem angezeigten Kartenausschnitt
+
+### Requirement: Datenschutzseite nennt Puls und Energie geteilter Trainings
+
+Der Abschnitt „Geteilte Seiten“ der Seite `/datenschutz` MUST nennen, dass die Seite eines Trainings oder Tages die Energie mit ihrer Herkunft und den Satzabstand zeigt, Puls über das Training und je Satz samt Namen des Pulssensors nur, wenn das Training Pulsdaten hat und der Nutzer „Puls“ eingeschaltet lässt, und dass geschätzte Energie nur zusammen mit dem Körpergewicht erscheint. Er MUST NOT mehr nennen, dass sich aus einer geschätzten Energie das Körpergewicht ungefähr zurückrechnen lässt.
+
+#### Scenario: Puls und Energie genannt
+- **WHEN** ein Browser `GET /datenschutz` aufruft
+- **THEN** nennt der Abschnitt „Geteilte Seiten“ Energie und Satzabstand, Puls und Sensorname nur mit dem Schalter „Puls“ sowie „Geschätzte Energie erscheint nur zusammen mit dem Körpergewicht.“
+- **AND** die Seite enthält „ungefähr zurückrechnen“ nicht
+
+### Requirement: Datenschutzseite nennt geteilte Cardio-Einheiten
+
+Der Abschnitt „Geteilte Seiten“ der Seite `/datenschutz` MUST nennen, dass eine geteilte Cardio-Einheit Kopfwerte, Splits, Höhenprofil, Bestzeiten und gemessene oder eingetragene Energie zeigt, mit Strecke deren Verlauf als Linie ohne Karte und ohne die Bereiche bis 200 m um Start und Ziel, Puls nur mit dem Schalter „Puls“, und dass dafür kein Kartendienst und kein neuer Empfänger Daten erhält.
+
+#### Scenario: Cardio genannt
+- **WHEN** ein Browser `GET /datenschutz` aufruft
+- **THEN** nennt der Abschnitt „Geteilte Seiten“ die geteilte Cardio-Einheit mit gemessener oder eingetragener Energie, die auf 200 m verdeckten Bereiche um Start und Ziel, Puls nur mit Schalter und dass kein Kartendienst beteiligt ist
+
+### Requirement: Datenschutzseite nennt geteilte Strecken nach dem Löschen
+
+Der Abschnitt „Standort“ der Seite `/datenschutz` MUST nennen, dass eine geteilte Seite die verdeckte Strecke einer Einheit auch nach deren Löschen zeigt, bis der Link beendet ist oder abläuft.
+
+#### Scenario: Gelöschte Einheit mit geteiltem Link
+- **WHEN** ein Browser `GET /datenschutz` aufruft
+- **THEN** nennt der Abschnitt „Standort“, dass die geteilte Seite die verdeckte Strecke auch nach dem Löschen der Einheit bis zum Beenden oder Ablauf des Links zeigt

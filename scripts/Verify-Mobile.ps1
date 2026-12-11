@@ -664,7 +664,9 @@ function Invoke-FlutterChecksPhase {
 }
 
 # Sonar S3776 (cognitive complexity at most 15) for all of apps/mobile/lib with the pinned
-# tool package tools/dart-complexity; Sonar stays the binding gate.
+# tool package tools/dart-complexity; Sonar stays the binding gate. lints.dart in the same
+# package checks the app conventions flutter analyze does not know (layer imports, Cupertino
+# only, clipboard and haptics, synced-table writes, Sonar S3358 and S107, unreachable files).
 function Invoke-DartComplexityCheck {
     $python = Get-Command 'python3', 'python' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($null -eq $python) {
@@ -678,6 +680,7 @@ function Invoke-DartComplexityCheck {
         Invoke-Checked $dartCommand @('pub', 'get', '--enforce-lockfile')
         Invoke-Checked $dartCommand @('test')
         Invoke-Checked $python.Source @((Join-Path $repositoryRoot 'scripts/check_dart_cognitive_complexity.py'), '--all')
+        Invoke-Checked $dartCommand @('lints.dart', $mobileRoot)
     }
     finally {
         $env:PATH = $originalPath
@@ -940,8 +943,10 @@ function Invoke-SimulatorReadyPhase {
         throw "Simulator boot did not complete (state '$($simulatorState.state)')."
     }
     Assert-OwnedSimulatorRecord $simulatorStatePath $runToken ([string]$simulatorState.simulatorId) ([string]$simulatorState.simulatorName) ([string]$simulatorState.runtimeIdentifier)
-    # One query, no second attempt: a hang here is a failure, not something to retry.
-    $ready = Get-VerifiedSimulatorInventoryEntry '/usr/bin/xcrun' ([string]$simulatorState.simulatorId) 60 'simctl readiness inventory' @() ([string]$simulatorState.runtimeIdentifier) ([string]$simulatorState.simulatorName) -RequireBooted
+    # One query, no second attempt: a hang here is a failure, not something to retry. A rerun of
+    # only the XCTest job reaches this shortly after the first boot, when `simctl list` answered
+    # only after up to 90 s.
+    $ready = Get-VerifiedSimulatorInventoryEntry '/usr/bin/xcrun' ([string]$simulatorState.simulatorId) 150 'simctl readiness inventory' @() ([string]$simulatorState.runtimeIdentifier) ([string]$simulatorState.simulatorName) -RequireBooted
     if (-not $ready) {
         throw "Simulator $($simulatorState.simulatorId) is missing from the simulator inventory."
     }

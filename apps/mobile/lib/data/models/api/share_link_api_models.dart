@@ -1,7 +1,11 @@
 import '../../../domain/models/sharing/share_link.dart';
 
-/// Body von `POST /api/v1/share-links`. Ein Training sendet immer
-/// `includeMeals: false`, weil es keine Mahlzeiten hat.
+/// Body von `POST /api/v1/share-links`. Training und Cardio senden immer
+/// `includeMeals: false`, weil sie keine Mahlzeiten haben, Cardio
+/// `includeBodyWeight: false`, Woche und Monat `includeNotes: false` und
+/// `includeHeartRate: false`, weil ihre Seiten weder Notizen noch Puls zeigen.
+/// `includeHeartRate` geht immer mit: Fehlt es, gilt Puls beim Server als
+/// aus.
 class ApiShareLinkRequest {
   const ApiShareLinkRequest(this.draft);
 
@@ -9,15 +13,20 @@ class ApiShareLinkRequest {
 
   Map<String, Object?> toJson() {
     final target = draft.target;
-    final isDay = target.kind == ShareLinkKind.day;
+    final kind = target.kind;
+    final isWorkout = kind == ShareLinkKind.workout;
+    final isCardio = kind == ShareLinkKind.cardio;
     return {
-      'kind': target.kind.wire,
-      'workoutId': isDay ? null : target.workoutId,
-      'localDate': isDay ? target.localDate : null,
+      'kind': kind.wire,
+      'workoutId': isWorkout ? target.workoutId : null,
+      'localDate': isWorkout || isCardio ? null : target.localDate,
+      // Nur bei Cardio, damit Training, Tag, Woche und Monat wie bisher senden.
+      if (isCardio) 'cardioSessionId': target.cardioSessionId,
       'expiresInDays': draft.expiry.days,
-      'includeNotes': draft.contents.notes,
-      'includeBodyWeight': draft.contents.bodyWeight,
-      'includeMeals': isDay && draft.contents.meals,
+      'includeNotes': kind.hasNotes && draft.contents.notes,
+      'includeBodyWeight': kind.hasBodyWeight && draft.contents.bodyWeight,
+      'includeMeals': kind.mealsLabel != null && draft.contents.meals,
+      'includeHeartRate': kind.hasHeartRate && draft.contents.heartRate,
       'displayName': draft.normalizedDisplayName,
     };
   }
@@ -83,12 +92,15 @@ class ApiShareLinkList {
         kind,
         workoutId: _optionalString(json, 'workoutId'),
         localDate: _optionalString(json, 'localDate'),
+        cardioSessionId: _optionalString(json, 'cardioSessionId'),
       ),
       title: _string(json, 'title'),
       contents: ShareLinkContents(
         notes: _bool(json, 'includeNotes'),
         bodyWeight: _bool(json, 'includeBodyWeight'),
         meals: _bool(json, 'includeMeals'),
+        // Ältere Server kennen das Feld nicht; ihre Seiten zeigen keinen Puls.
+        heartRate: _optionalBool(json, 'includeHeartRate') ?? false,
       ),
       displayName: _optionalString(json, 'displayName'),
       createdAt: _date(json, 'createdAt'),
@@ -116,6 +128,15 @@ String? _optionalString(Map<String, dynamic> json, String key) {
 
 bool _bool(Map<String, dynamic> json, String key) {
   final value = json[key];
+  if (value is! bool) {
+    throw FormatException('Invalid share link field "$key".');
+  }
+  return value;
+}
+
+bool? _optionalBool(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
   if (value is! bool) {
     throw FormatException('Invalid share link field "$key".');
   }

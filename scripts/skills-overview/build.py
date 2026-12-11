@@ -12,12 +12,13 @@ file, or look at them locally (fetch() does not work from file://):
 
 "new" and "changed" compare against --base (default: main), a branch, tag or commit name.
 """
+
 import argparse
 import json
 import re
 import subprocess
 import tempfile
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -73,19 +74,19 @@ def headings(text):
 
 
 def description(text):
-    match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
     if not match:
         return None, False
     for line in match.group(1).splitlines():
         if line.startswith("description:"):
-            raw = line[len("description:"):].strip()
+            raw = line[len("description:") :].strip()
             quoted = raw.startswith('"') and raw.endswith('"')
             return (json.loads(raw) if quoted else raw), quoted
     return None, False
 
 
 def references(folder, content):
-    refs = []
+    refs: list[dict] = []
     ref_dir = folder / "references"
     if not ref_dir.exists():
         return refs
@@ -118,7 +119,7 @@ def change_state(repo, rel_dir, base, base_skill):
 def not_for(desc, skills_dir, name):
     if not desc or "Not for" not in desc:
         return []
-    tail = desc[desc.index("Not for"):]
+    tail = desc[desc.index("Not for") :]
     return [p.name for p in skills_dir.iterdir() if p.is_dir() and p.name != name and p.name in tail]
 
 
@@ -149,22 +150,25 @@ def skill_entry(repo, skills_dir, folder, base, content):
 
 
 def collect(repo, skills_dir, base):
-    content = {}
-    skills = [skill_entry(repo, skills_dir, folder, base, content)
-              for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir())]
+    content: dict[str, str] = {}
+    skills = [
+        skill_entry(repo, skills_dir, folder, base, content)
+        for folder in sorted(p for p in skills_dir.iterdir() if p.is_dir())
+    ]
     return skills, content
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--base", default="main", type=checked_ref,
-                        help="branch, tag or commit to compare against (default: main)")
+    parser.add_argument(
+        "--base", default="main", type=checked_ref, help="branch, tag or commit to compare against (default: main)"
+    )
     args = parser.parse_args()
 
     repo = Path(run_git(HERE, "rev-parse", "--show-toplevel", check=True).strip())
     skills, content = collect(repo, repo / "src/Gainer.Api/Mcp/Skills", args.base)
     meta = {
-        "date": date.today().strftime("%d.%m.%Y"),
+        "date": datetime.now().astimezone().strftime("%d.%m.%Y"),
         "branch": (run_git(repo, "rev-parse", "--abbrev-ref", "HEAD") or "").strip(),
         "head": (run_git(repo, "rev-parse", "--short", "HEAD") or "").strip(),
         "base": args.base,

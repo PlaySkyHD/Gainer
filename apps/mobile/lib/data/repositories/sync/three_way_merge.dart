@@ -1,5 +1,6 @@
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/user_profile.dart';
+import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/health/daily_activity.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/saved_food.dart';
@@ -55,6 +56,7 @@ import '../../../domain/models/training/workout_validation.dart';
 ///   nie zusammen.
 /// - Pausenvorgaben: je Feld wie oben. Die eigene Seite enthält nur die
 ///   Felder, die wartende Änderungen nennen (`foreign_change_merge`).
+/// - Intervall-Vorlagen: Name je Feld, die Phasen als ein Wert.
 /// - Lehnt das Domänenmodell den Stand ab, ist es ein Konflikt.
 ///
 /// Gibt den zusammengeführten Arbeitsstand zurück oder `null` bei einem
@@ -276,6 +278,10 @@ final Map<String, _MergeSpec> _specs = {
   ),
   'training-rest-settings': const _MergeSpec(
     normalize: _normalizedRestSettings,
+  ),
+  // Name je Feld; die Phasen sind ohne ID-Regel ein Wert.
+  'cardio-template': _MergeSpec(
+    normalize: (json) => CardioTemplate.fromSyncJson(json).toSyncJson(),
   ),
 };
 
@@ -504,7 +510,11 @@ Object? _mergeValue(
   throw const _MergeConflict();
 }
 
-Map<String, dynamic> _mergeMaps(Map base, Map ours, Map theirs) {
+Map<String, dynamic> _mergeMaps(
+  Map<Object?, Object?> base,
+  Map<Object?, Object?> ours,
+  Map<Object?, Object?> theirs,
+) {
   final result = <String, dynamic>{};
   for (final key in _keys(base, ours, theirs)) {
     final value = _mergeValue(
@@ -583,8 +593,8 @@ List<String> _mergedOrder(
 
 /// Elemente nach ID in Listenreihenfolge. Fehlt eine ID oder ist sie doppelt,
 /// lässt sich die Liste nicht sicher zusammenführen.
-Map<String, Map> _byId(List<Object?> list, String idKey) {
-  final result = <String, Map>{};
+Map<String, Map<Object?, Object?>> _byId(List<Object?> list, String idKey) {
+  final result = <String, Map<Object?, Object?>>{};
   for (final element in list) {
     final id = element is Map ? element[idKey] : null;
     if (id is! String || id.isEmpty || result.containsKey(id)) {
@@ -622,11 +632,15 @@ int _counter(Object? base, Object? ours, Object? theirs) {
 
 /// Schlüssel aller drei Stände: eigene zuerst, dann fremde, dann die der
 /// Basis.
-Iterable<String> _keys(Map base, Map ours, Map theirs) => {
+Iterable<String> _keys(
+  Map<Object?, Object?> base,
+  Map<Object?, Object?> ours,
+  Map<Object?, Object?> theirs,
+) => {
   for (final key in [...ours.keys, ...theirs.keys, ...base.keys]) key as String,
 };
 
-Object? _valueOf(Map map, Object? key) =>
+Object? _valueOf(Map<Object?, Object?> map, Object? key) =>
     map.containsKey(key) ? map[key] : _absent;
 
 /// Strukturgleichheit von JSON-Werten, unabhängig von der

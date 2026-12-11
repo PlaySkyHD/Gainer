@@ -1532,6 +1532,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CardioSessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1543,6 +1546,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IncludeBodyWeight")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IncludeHeartRate")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IncludeMeals")
@@ -1589,15 +1595,23 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.ToTable("share_links", "tracking", t =>
                         {
+                            t.HasCheckConstraint("CK_share_links_body_weight", "\"Kind\" <> 'Cardio' OR NOT \"IncludeBodyWeight\"");
+
                             t.HasCheckConstraint("CK_share_links_display_name", "\"DisplayName\" IS NULL OR (length(trim(\"DisplayName\")) > 0 AND length(\"DisplayName\") <= 40)");
 
                             t.HasCheckConstraint("CK_share_links_expiry", "\"ExpiresAtUtc\" IS NULL OR \"ExpiresAtUtc\" > \"CreatedAtUtc\"");
 
-                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day')");
+                            t.HasCheckConstraint("CK_share_links_heart_rate", "\"Kind\" IN ('Workout', 'Day', 'Cardio') OR NOT \"IncludeHeartRate\"");
 
-                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" = 'Day' OR NOT \"IncludeMeals\"");
+                            t.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month', 'Cardio')");
 
-                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR (\"Kind\" = 'Day' AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
+                            t.HasCheckConstraint("CK_share_links_meals", "\"Kind\" NOT IN ('Workout', 'Cardio') OR NOT \"IncludeMeals\"");
+
+                            t.HasCheckConstraint("CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day', 'Cardio') OR NOT \"IncludeNotes\"");
+
+                            t.HasCheckConstraint("CK_share_links_period", "(\"Kind\" <> 'Week' OR extract(isodow FROM \"LocalDate\") = 1) AND (\"Kind\" <> 'Month' OR extract(day FROM \"LocalDate\") = 1)");
+
+                            t.HasCheckConstraint("CK_share_links_target", "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL AND \"CardioSessionId\" IS NULL) OR (\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL AND \"CardioSessionId\" IS NULL) OR (\"Kind\" = 'Cardio' AND \"CardioSessionId\" IS NOT NULL AND \"WorkoutId\" IS NULL AND \"LocalDate\" IS NULL)");
 
                             t.HasCheckConstraint("CK_share_links_title", "length(trim(\"Title\")) > 0 AND length(\"Title\") <= 120");
 
@@ -2008,6 +2022,46 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_cardio_sessions_source", "\"Source\" IS NULL OR \"Source\" IN ('healthKit', 'manual')");
 
                             t.HasCheckConstraint("CK_cardio_sessions_target_zone", "(\"TargetZoneLowBpm\" IS NULL AND \"TargetZoneHighBpm\" IS NULL) OR (\"TargetZoneLowBpm\" >= 40 AND \"TargetZoneHighBpm\" <= 230 AND \"TargetZoneLowBpm\" < \"TargetZoneHighBpm\")");
+                        });
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.CardioTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Phases")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("cardio_templates", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_cardio_templates_name", "length(trim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("CK_cardio_templates_version", "\"Version\" > 0");
                         });
                 });
 
@@ -26156,6 +26210,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gainer.Core.Training.CardioSession", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.CardioTemplate", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()

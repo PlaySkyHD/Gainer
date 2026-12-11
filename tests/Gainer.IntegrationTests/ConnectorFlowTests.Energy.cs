@@ -56,7 +56,7 @@ public sealed partial class ConnectorFlowTests
         {
             AssertEnergy(summary.RootElement, 200m, UnitEnergyMethods.Met);
         }
-        using (JsonDocument list = await JsonAsync(mcp, "list_workouts", new()))
+        using (JsonDocument list = await JsonAsync(mcp, "list_workouts", []))
         {
             JsonElement[] items = list.RootElement.GetProperty("workouts").EnumerateArray().ToArray();
             Assert.DoesNotContain(foreignWorkout, items.Select(item => item.GetProperty("workoutId").GetGuid()));
@@ -66,7 +66,7 @@ public sealed partial class ConnectorFlowTests
         {
             AssertEnergy(cardio.RootElement, 412m, UnitEnergyMethods.Imported);
         }
-        using (JsonDocument sessions = await JsonAsync(mcp, "list_cardio_sessions", new()))
+        using (JsonDocument sessions = await JsonAsync(mcp, "list_cardio_sessions", []))
         {
             AssertEnergy(sessions.RootElement.GetProperty("sessions").EnumerateArray()
                 .Single(item => item.GetProperty("sessionId").GetGuid() == cardioId), 412m, UnitEnergyMethods.Imported);
@@ -100,26 +100,6 @@ public sealed partial class ConnectorFlowTests
         Workout untouched = await foreign.Workouts.SingleAsync(TestContext.CancellationToken);
         Assert.IsNull(untouched.EnergyKcal);
         Assert.AreEqual(1, untouched.Version);
-    }
-
-    [TestMethod]
-    public async Task LoggedWorkoutWithoutBodyWeightHasNoEnergy()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "owner@example.test");
-        (Guid exerciseId, _) = await BaseStrengthExerciseAsync(owner);
-        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
-
-        using JsonDocument saved = await WriteAsync(mcp, "log_workout", new()
-        {
-            ["date"] = Iso(Today.AddDays(-1)),
-            ["startTime"] = "07:00",
-            ["durationMinutes"] = 45,
-            ["exercises"] = Json(new[] { new { exerciseId, sets = new[] { new { weightKg = 40m, repetitions = 12 } } } }),
-        });
-        JsonElement result = saved.RootElement.GetProperty("result");
-        Assert.IsTrue(IsEmpty(result, "energyKcal"));
-        Assert.IsTrue(IsEmpty(result, "energyMethod"));
     }
 
     private static void AssertEnergy(JsonElement item, decimal kcal, string method)

@@ -10,6 +10,8 @@ import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart' show formatGermanSpan;
 import '../../core/theme.dart';
+import '../sharing/share_link_feature.dart';
+import '../sharing/share_link_sheet.dart' show showWeekShareLinkSheet;
 import '../training/training_statistics_view_model.dart'
     show formatStatisticsWeight;
 import 'week_review_strip.dart';
@@ -36,15 +38,17 @@ final _openModels = Expando<bool>('weekReviewSheetOpen');
 
 /// Öffnet das Sheet „Wochenrückschau“ mit der Vorwoche. Es rechnet vorher
 /// aus den lokalen Daten neu und merkt die Vorwoche als gesehen. Ein zweiter
-/// Aufruf, solange das Sheet lädt oder offen ist, tut nichts.
+/// Aufruf, solange das Sheet lädt oder offen ist, tut nichts. Mit
+/// [shareLinks] endet jede Woche mit Daten mit „Woche als Link teilen“.
 Future<void> showWeekReviewSheet(
   BuildContext context,
-  WeekReviewViewModel model,
-) async {
+  WeekReviewViewModel model, {
+  ShareLinkFeature? shareLinks,
+}) async {
   if (_openModels[model] ?? false) return;
   _openModels[model] = true;
   try {
-    await _loadAndShow(context, model);
+    await _loadAndShow(context, model, shareLinks);
   } finally {
     _openModels[model] = null;
   }
@@ -53,6 +57,7 @@ Future<void> showWeekReviewSheet(
 Future<void> _loadAndShow(
   BuildContext context,
   WeekReviewViewModel model,
+  ShareLinkFeature? shareLinks,
 ) async {
   await model.load();
   if (!context.mounted || !model.hasWeeks) return;
@@ -60,17 +65,21 @@ Future<void> _loadAndShow(
   await showGainerSheet<void>(
     context: context,
     heightFactor: 0.9,
-    builder: (_) => WeekReviewSheet(model: model),
+    builder: (_) => WeekReviewSheet(model: model, shareLinks: shareLinks),
   );
 }
 
 /// Sheet „Wochenrückschau“: Kopf mit Zeitraum und ‹ ›, Tagesstreifen mit
 /// Tagesauswahl und die Abschnitte Training, Ernährung, Gewicht, Cardio,
-/// Schritte, Wasser mit Icon, Leitzahl und Skala.
+/// Schritte, Wasser mit Icon, Leitzahl und Skala. Die Rückschau zeigt nur
+/// abgeschlossene Wochen; mit [shareLinks] lässt sich jede davon teilen.
 class WeekReviewSheet extends StatefulWidget {
-  const WeekReviewSheet({required this.model, super.key});
+  const WeekReviewSheet({required this.model, this.shareLinks, super.key});
 
   final WeekReviewViewModel model;
+
+  /// Teilen-Links des Kontos; ohne Wert fehlt „Woche als Link teilen“.
+  final ShareLinkFeature? shareLinks;
 
   @override
   State<WeekReviewSheet> createState() => _WeekReviewSheetState();
@@ -141,12 +150,21 @@ class _WeekReviewSheetState extends State<WeekReviewSheet> {
               selectedDay: _selectedDay,
               onSelectDay: _selectDay,
               fillFromZero: !_paged,
+              onShare: _shareAction(),
             ),
           ),
         ),
       ],
     );
   }
+
+  /// Teilt die gezeigte Woche; ohne Teilen-Links null.
+  VoidCallback? _shareAction() => switch (widget.shareLinks) {
+    final feature? => () => unawaited(
+      showWeekShareLinkSheet(context, feature: feature, monday: _week),
+    ),
+    null => null,
+  };
 }
 
 /// Zeitraum mit ‹ und ›; eine deaktivierte Taste bleibt sichtbar.
@@ -211,6 +229,7 @@ class _WeekContent extends StatelessWidget {
     required this.selectedDay,
     required this.onSelectDay,
     required this.fillFromZero,
+    this.onShare,
   });
 
   final WeekReview review;
@@ -220,6 +239,10 @@ class _WeekContent extends StatelessWidget {
   final int? selectedDay;
   final ValueChanged<int> onSelectDay;
   final bool fillFromZero;
+
+  /// „Woche als Link teilen“ als letzte Gruppe; ohne Wert oder in einer
+  /// Woche nur mit Wasser fehlt sie.
+  final VoidCallback? onShare;
 
   static const _margin = EdgeInsets.symmetric(horizontal: GainerSpacing.m);
 
@@ -258,9 +281,30 @@ class _WeekContent extends StatelessWidget {
           padding: _margin,
           child: Text(weekReviewFootnote, style: secondary),
         ),
+        ..._share(),
       ],
     );
   }
+
+  List<Widget> _share() => switch (onShare) {
+    final share? when review.hasShareableData => [
+      const SizedBox(height: GainerSpacing.l),
+      Padding(
+        padding: _margin,
+        child: GainerGroupedSection(
+          children: [
+            GainerListRow(
+              key: const ValueKey('week-review-share-link'),
+              title: 'Woche als Link teilen',
+              leadingIcon: CupertinoIcons.link,
+              onTap: share,
+            ),
+          ],
+        ),
+      ),
+    ],
+    _ => const [],
+  };
 
   /// Streifen und Detailzeile; ohne Tageswerte nichts.
   List<Widget> _days() {

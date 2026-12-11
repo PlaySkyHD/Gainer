@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Gainer.Core.Security;
 using Gainer.Core.BodyTracking;
-using Gainer.Core.Training;
 
 namespace Gainer.IntegrationTests;
 
@@ -383,6 +382,7 @@ public sealed class SyncPersistenceTests
         [nameof(ResourceKind.DailyActivityDay)] = "setDailyActivity",
         [nameof(ResourceKind.TrainingRestSettings)] = "saveTrainingRestSettings",
         [nameof(ResourceKind.SavedFood)] = "saveSavedFood",
+        [nameof(ResourceKind.CardioTemplate)] = "saveCardioTemplate",
         [nameof(ResourceKind.Workout)] = "saveWorkout",
     };
 

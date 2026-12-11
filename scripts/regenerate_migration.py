@@ -12,14 +12,15 @@ The Designer file is not compared because it carries the whole model, including 
 newer migrations. Identical content prints MIGRATION IDENTICAL (exit 0); otherwise the diff
 is printed and the exit code is 1. Command failures exit with 2.
 """
+
 import argparse
 import difflib
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 PROJECT = "src/Gainer.Infrastructure"
 PROJECT_FILE = f"{PROJECT}/Gainer.Infrastructure.csproj"
@@ -108,12 +109,14 @@ def regenerate(repo, name, base_ref, run, out=None):
 def command_runner(repo):
     def run(args):
         return subprocess.run(args, cwd=repo, check=True, text=True, capture_output=True).stdout
+
     return run
 
 
 def repository_root():
-    return subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, text=True,
-                          capture_output=True).stdout.strip()
+    return subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], check=True, text=True, capture_output=True
+    ).stdout.strip()
 
 
 def main(argv=None, run_factory=command_runner, root=repository_root):

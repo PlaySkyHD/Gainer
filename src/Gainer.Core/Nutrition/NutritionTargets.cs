@@ -32,7 +32,7 @@ public sealed class NutritionTargetSchedule : UserOwnedEntity
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }
-    public ICollection<NutritionTargetVersion> Versions { get; } = new List<NutritionTargetVersion>();
+    public ICollection<NutritionTargetVersion> Versions { get; } = [];
 }
 
 public sealed class NutritionTargetVersion : UserOwnedEntity

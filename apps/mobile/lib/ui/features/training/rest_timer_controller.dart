@@ -444,7 +444,9 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_persist(_state));
     if (!_foreground) return;
     unawaited(_playExpirySound());
-    haptics.perform(HapticIntent.timerComplete).catchError((Object _) {});
+    unawaited(
+      haptics.perform(HapticIntent.timerComplete).catchError((Object _) {}),
+    );
   }
 
   /// Die Benachrichtigung kommt im Vordergrund ohne Ton. Scheitert der gewählte

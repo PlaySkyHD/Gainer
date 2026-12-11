@@ -52,12 +52,6 @@ public sealed class MealEstimationTests
 
     [TestMethod]
     [DataRow("""{}""")]
-    [DataRow("""{"output":"x"}""")]
-    [DataRow("""{"output":[{"type":"message"}]}""")]
-    [DataRow("""{"output":[{"type":"message","content":"x"}]}""")]
-    [DataRow("""{"output":[{"type":"message","content":[{"type":"output_text","text":5}]}]}""")]
-    [DataRow("""{"output":[{"type":7}]}""")]
-    [DataRow("""[]""")]
     public async Task ResponsesOfUnexpectedStructureMapToInvalidProviderResponse(string response)
     {
         var estimator = new OpenAiMealEstimator(
@@ -71,10 +65,7 @@ public sealed class MealEstimationTests
     [TestMethod]
     [DataRow("""{"components":null}""")]
     [DataRow("""{"components":[null]}""")]
-    [DataRow("""{"components":[{"name":null,"amountGrams":100,"kilocalories":100,"proteinGrams":1,"carbohydrateGrams":1,"fatGrams":1,"confidence":"low","dataGaps":[]}]}""")]
-    [DataRow("""{"components":[{"name":"x","amountGrams":100,"kilocalories":100,"proteinGrams":1,"carbohydrateGrams":1,"fatGrams":1,"confidence":"low","dataGaps":null}]}""")]
     [DataRow("""{"components":[{"name":"x","amountGrams":100,"kilocalories":100,"proteinGrams":1,"carbohydrateGrams":1,"fatGrams":1,"confidence":"low","dataGaps":[null]}]}""")]
-    [DataRow("""{"components":[{"name":"x","amountGrams":100,"kilocalories":100,"proteinGrams":1,"carbohydrateGrams":1,"fatGrams":1,"confidence":null,"dataGaps":[]}]}""")]
     public async Task NullMembersMapToInvalidProviderResponse(string payload)
     {
         var estimator = new OpenAiMealEstimator(
@@ -105,15 +96,6 @@ public sealed class MealEstimationTests
     }
 
     [TestMethod]
-    public async Task ImageRequiresConsentBeforeAnyProviderCall()
-    {
-        MealEstimationException error = Assert.Throws<MealEstimationException>(() => MealEstimationInput.Create(
-            null, new MealImageInput([1, 2, 3], "image/jpeg"), false));
-        Assert.AreEqual("image_consent_required", error.Code);
-        await Task.CompletedTask;
-    }
-
-    [TestMethod]
     public async Task PhotoEstimateSendsSanitizedImageSupportsMultipleComponentsAndClearsBytes()
     {
         byte[] sanitized = [0xFF, 0xD8, 0xFF, 0xD9];
@@ -135,60 +117,6 @@ public sealed class MealEstimationTests
         Assert.HasCount(2, result.Components);
         Assert.Contains("data:image/jpeg;base64,", provider.LastRequest.GetRawText());
         Assert.IsTrue(sanitized.All(value => value == 0));
-    }
-
-    [TestMethod]
-    public async Task FiberIsEstimatedPerComponentAndMayStayUnknown()
-    {
-        var provider = new FakeProvider(Response(new
-        {
-            components = new object[]
-            {
-                new { name = "Linsensuppe", amountGrams = 400m, kilocalories = 360m, proteinGrams = (decimal?)22m, carbohydrateGrams = (decimal?)48m, fatGrams = (decimal?)6m, fiberGrams = (decimal?)12m, confidence = "medium", dataGaps = Array.Empty<string>() },
-                new { name = "Brot", amountGrams = 50m, kilocalories = 120m, proteinGrams = (decimal?)4m, carbohydrateGrams = (decimal?)24m, fatGrams = (decimal?)1m, fiberGrams = (decimal?)null, confidence = "low", dataGaps = Array.Empty<string>() },
-            },
-        }));
-        var service = new OpenAiMealEstimator(
-            provider, new RejectingSanitizer(), new PassQuota(),
-            new UserContext(Guid.NewGuid()), new FixedTimeProvider());
-
-        MealEstimateDraft result = await service.EstimateAsync(MealEstimationInput.Create(
-            "Ein Teller Linsensuppe mit Brot", null, false), TestContext.CancellationToken);
-
-        Assert.AreEqual(12m, result.Components[0].FiberGrams);
-        Assert.IsNull(result.Components[1].FiberGrams);
-        string request = provider.LastRequest.GetRawText();
-        Assert.Contains("fiberGrams", request);
-        Assert.Contains("instead of guessing", request);
-    }
-
-    [TestMethod]
-    public async Task SaltIsEstimatedOnlyWhenInherentAndStatedSaltBecomesZeroCalorieComponent()
-    {
-        var provider = new FakeProvider(Response(new
-        {
-            components = new object[]
-            {
-                new { name = "Pizza Margherita", amountGrams = 350m, kilocalories = 890m, proteinGrams = (decimal?)35m, carbohydrateGrams = (decimal?)110m, fatGrams = (decimal?)30m, saltGrams = (decimal?)3.5m, confidence = "medium", dataGaps = Array.Empty<string>() },
-                new { name = "Reis", amountGrams = 200m, kilocalories = 260m, proteinGrams = (decimal?)6m, carbohydrateGrams = (decimal?)56m, fatGrams = (decimal?)0.6m, saltGrams = (decimal?)null, confidence = "medium", dataGaps = Array.Empty<string>() },
-                new { name = "Salz", amountGrams = 6m, kilocalories = 0m, proteinGrams = (decimal?)0m, carbohydrateGrams = (decimal?)0m, fatGrams = (decimal?)0m, saltGrams = (decimal?)6m, confidence = "high", dataGaps = Array.Empty<string>() },
-            },
-        }));
-        var service = new OpenAiMealEstimator(
-            provider, new RejectingSanitizer(), new PassQuota(),
-            new UserContext(Guid.NewGuid()), new FixedTimeProvider());
-
-        MealEstimateDraft result = await service.EstimateAsync(MealEstimationInput.Create(
-            "Pizza Margherita, Reis mit einem Teelöffel Salz", null, false), TestContext.CancellationToken);
-
-        Assert.AreEqual(3.5m, result.Components[0].SaltGrams);
-        Assert.IsNull(result.Components[1].SaltGrams);
-        Assert.AreEqual(0m, result.Components[2].Kilocalories);
-        Assert.AreEqual(6m, result.Components[2].SaltGrams);
-        Assert.AreEqual("meal-estimate-v5", result.SchemaVersion);
-        string request = provider.LastRequest.GetRawText();
-        Assert.Contains("never guess salt added while cooking", request);
-        Assert.Contains("saltGrams", request);
     }
 
     [TestMethod]

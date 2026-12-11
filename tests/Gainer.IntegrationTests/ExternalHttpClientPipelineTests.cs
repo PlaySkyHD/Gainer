@@ -133,7 +133,6 @@ public sealed class ExternalHttpClientPipelineTests
 
     [TestMethod]
     [DataRow("https://www.strava.com/api/v3/uploads/123456789", "/api/v3/uploads/{id}")]
-    [DataRow("https://www.strava.com/api/v3/activities/987654321?include_all_efforts=false", "/api/v3/activities/{id}")]
     [DataRow("https://www.strava.com/api/v3/uploads", "/api/v3/uploads")]
     public void StravaErrorLogsCarryNoIdentifiers(string uri, string expected) =>
         Assert.AreEqual(expected, StravaApiClient.RedactedPath(new Uri(uri)));

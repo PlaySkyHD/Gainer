@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
-import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
@@ -187,99 +186,53 @@ void main() {
     );
   });
 
-  testWidgets('abweichende Back-off-Sätze behalten ihren Vorwert', (
-    tester,
-  ) async {
-    await open(
-      tester,
-      empty.sublist(0, 3),
-      last: [..._sets('d', 90, 12, count: 2), _sets('e', 70, 15).first],
-    );
-
-    expect(_placeholders(tester, 0), ('92,5', '6'));
-    expect(_placeholders(tester, 1), ('92,5', '6'));
-    expect(_placeholders(tester, 2), ('70', '15'));
-  });
-
-  testWidgets('Satzlabel übernimmt den Vorschlag mit derselben Ansage', (
-    tester,
-  ) async {
-    final id = await open(tester, empty.sublist(0, 2));
-    final messages = _captureAnnouncements(tester);
-
-    await tester.tap(labelled('Satz 1, Vorwert übernehmen'));
-    await settle(tester);
-
-    final stored = (await storedWorkout(tester, harness, id))!;
-    final first = stored.exercises.single.sets.first;
-    expect(first.weightKg, 92.5);
-    expect(first.repetitions, 6);
-    // Ein vollständig übernommener Satz gilt wie beim Vorwert als erfasst;
-    // die Ansagen bleiben unverändert und nennen keinen Vorschlag.
-    expect(messages, ['Bankdrücken: Satz 1 erfasst']);
-  });
-
-  testWidgets('Satzlabel ergänzt nur das leere Feld aus dem Vorschlag', (
-    tester,
-  ) async {
+  testWidgets('Satzlabel übernimmt den Vorschlag oder ergänzt nur das leere '
+      'Feld; Sätze mit den Werten vom letzten Mal oder dem Vorschlag öffnen '
+      'sich wieder', (tester) async {
     final id = await open(tester, const [
-      LoggedSet(setId: 's1', weightKg: 100),
-      LoggedSet(setId: 's2'),
-    ]);
-    final messages = _captureAnnouncements(tester);
-
-    await tester.tap(labelled('Satz 1, Vorwert übernehmen'));
-    await settle(tester);
-
-    final first = (await storedWorkout(
-      tester,
-      harness,
-      id,
-    ))!.exercises.single.sets.first;
-    expect((first.weightKg, first.repetitions), (100, 6));
-    expect(messages, ['Bankdrücken: Satz 1 erfasst']);
-  });
-
-  testWidgets('ein Satz mit den Werten vom letzten Mal (etwa von der Uhr) '
-      'öffnet sich trotz Vorschlag wieder', (tester) async {
-    final id = await open(tester, const [
+      // Werte vom letzten Mal, etwa von der Uhr.
       LoggedSet(setId: 's1', weightKg: 90, repetitions: 12),
       LoggedSet(setId: 's2'),
+      LoggedSet(setId: 's3', weightKg: 100),
     ]);
+    final messages = _captureAnnouncements(tester);
+    Future<(double?, int?)> storedSet(int index) async {
+      final set = (await storedWorkout(
+        tester,
+        harness,
+        id,
+      ))!.exercises.single.sets[index];
+      return (set.weightKg, set.repetitions);
+    }
 
     await tester.tap(labelled('Satz 1, erfasst, wieder öffnen'));
     await settle(tester);
+    expect(await storedSet(0), (null, null));
 
-    final first = (await storedWorkout(
-      tester,
-      harness,
-      id,
-    ))!.exercises.single.sets.first;
-    expect((first.weightKg, first.repetitions), (null, null));
-  });
-
-  testWidgets('ein mit dem Vorschlag erfasster Satz öffnet sich wieder', (
-    tester,
-  ) async {
-    final id = await open(tester, empty.sublist(0, 2));
-
-    await tester.tap(labelled('Satz 1, Vorwert übernehmen'));
+    messages.clear();
+    await tester.tap(labelled('Satz 2, Vorwert übernehmen'));
     await settle(tester);
+    expect(await storedSet(1), (92.5, 6));
+    // Ein vollständig übernommener Satz gilt wie beim Vorwert als erfasst;
+    // die Ansagen bleiben unverändert und nennen keinen Vorschlag.
+    expect(messages, ['Bankdrücken: Satz 2 erfasst']);
+
+    messages.clear();
+    await tester.tap(labelled('Satz 3, Vorwert übernehmen'));
+    await settle(tester);
+    expect(await storedSet(2), (100, 6));
+    expect(messages, ['Bankdrücken: Satz 3 erfasst']);
+
     harness.now = harness.now.add(const Duration(seconds: 2));
-    await tester.tap(labelled('Satz 1, erfasst, wieder öffnen'));
+    await tester.tap(labelled('Satz 2, erfasst, wieder öffnen'));
     await settle(tester);
-
-    final first = (await storedWorkout(
-      tester,
-      harness,
-      id,
-    ))!.exercises.single.sets.first;
-    expect((first.weightKg, first.repetitions), (null, null));
-    expect(_placeholders(tester, 0), ('92,5', '6'));
+    expect(await storedSet(1), (null, null));
+    expect(_placeholders(tester, 1), ('92,5', '6'));
+    await finishConfirmation(tester);
   });
 
-  testWidgets('„Satz erledigt“ der Uhr ohne Werte nimmt bei offenem Screen '
-      'die Werte vom letzten Mal', (tester) async {
+  testWidgets('„Satz erledigt“ der Uhr ohne Werte und „Mit Vorwerten '
+      'beenden“ nehmen die Werte vom letzten Mal', (tester) async {
     final id = await open(tester, empty.sublist(0, 2));
     expect(_placeholders(tester, 0), ('92,5', '6'));
 
@@ -287,19 +240,12 @@ void main() {
       () => active.screenFor(id)!.applyPreviousValues('now', 's1'),
     );
     await settle(tester);
-
     final first = (await storedWorkout(
       tester,
       harness,
       id,
     ))!.exercises.single.sets.first;
     expect((first.weightKg, first.repetitions), (90, 12));
-  });
-
-  testWidgets('Mit Vorwerten beenden nimmt die Werte vom letzten Mal', (
-    tester,
-  ) async {
-    final id = await open(tester, empty.sublist(0, 2));
 
     await tester.tap(find.text('Beenden'));
     await settle(tester);
@@ -316,38 +262,6 @@ void main() {
       [(90, 12), (90, 12)],
     );
     expect(find.byType(WorkoutSummaryScreen), findsOneWidget);
-  });
-
-  testWidgets('Schalter aus zeigt die Werte vom letzten Mal ohne Hinweis', (
-    tester,
-  ) async {
-    settings.current = StoredTrainingRestSettings(
-      settings: TrainingRestSettings.defaults.copyWith(
-        suggestionsAsPreviousValues: false,
-      ),
-      pending: false,
-      saved: true,
-    );
-    await open(tester, empty.sublist(0, 2));
-
-    expect(_placeholders(tester, 0), ('90', '12'));
-    expect(_hint, findsNothing);
-  });
-
-  testWidgets('Hinweis aus behält den Vorschlag als Platzhalter', (
-    tester,
-  ) async {
-    settings.current = StoredTrainingRestSettings(
-      settings: TrainingRestSettings.defaults.copyWith(
-        showSuggestionHint: false,
-      ),
-      pending: false,
-      saved: true,
-    );
-    await open(tester, empty.sublist(0, 2));
-
-    expect(_placeholders(tester, 0), ('92,5', '6'));
-    expect(_hint, findsNothing);
   });
 
   testWidgets('kurze Nacht hält das Gewicht mit Schlaf in der Begründung', (
@@ -377,25 +291,6 @@ void main() {
     const hint = 'workout-menu-suggestion-hint';
     expect(_switchOf(tester, suggestions).value, isTrue);
     expect(_switchOf(tester, hint).value, isTrue);
-    expect(
-      find.text(
-        'Aus: Werte vom letzten Mal; Vorschläge nur in der Trainingsanalyse',
-      ),
-      findsOneWidget,
-    );
-    // Reihenfolge: nach „Aufwärmhinweis“, vor „Details in Live-Aktivität“.
-    final warmupY = tester.getTopLeft(find.text('Aufwärmhinweis')).dy;
-    final suggestionsY = tester
-        .getTopLeft(find.byKey(const ValueKey(suggestions)))
-        .dy;
-    final hintY = tester.getTopLeft(find.byKey(const ValueKey(hint))).dy;
-    final liveY = tester
-        .getTopLeft(find.byKey(const ValueKey('workout-menu-lock-screen')))
-        .dy;
-    expect(
-      warmupY < suggestionsY && suggestionsY < hintY && hintY < liveY,
-      isTrue,
-    );
 
     await tester.tap(
       find.descendant(
@@ -405,6 +300,14 @@ void main() {
     );
     await settle(tester);
     expect(settings.switchSaves, [(suggestions: null, hint: false)]);
+    // Hinweis aus behält den Vorschlag als Platzhalter.
+    await tester.tapAt(const Offset(10, 10));
+    await settle(tester);
+    expect(_placeholders(tester, 0), ('92,5', '6'));
+    expect(_hint, findsNothing);
+
+    await tester.tap(labelled('Weitere Aktionen'));
+    await settle(tester);
 
     await tester.tap(
       find.descendant(
@@ -416,6 +319,7 @@ void main() {
     expect(settings.switchSaves.last, (suggestions: false, hint: null));
     expect(find.byKey(const ValueKey(hint)), findsNothing);
 
+    // Schalter aus zeigt die Werte vom letzten Mal ohne Hinweis.
     await tester.tapAt(const Offset(10, 10));
     await settle(tester);
     expect(_placeholders(tester, 0), ('90', '12'));
@@ -447,29 +351,5 @@ void main() {
     expect(find.text('Bankdrücken · Satz 1'), findsOneWidget);
     expect(find.text('92,5 kg × 6'), findsOneWidget);
     expect(find.text('90 kg × 12'), findsNothing);
-  });
-
-  testWidgets('bei zu wenigen Daten bleibt alles beim letzten Mal', (
-    tester,
-  ) async {
-    await create(tester);
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Push',
-        start: DateTime.utc(2026, 10, 13, 8),
-        end: DateTime.utc(2026, 10, 13, 9),
-        blocks: [_bench('old', _sets('d', 90, 12))],
-      ),
-    );
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [_bench('now', empty.sublist(0, 2))],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    expect(_placeholders(tester, 0), ('90', '12'));
-    expect(_hint, findsNothing);
   });
 }

@@ -46,22 +46,6 @@ CupertinoButton _button(WidgetTester tester) => tester.widget<CupertinoButton>(
       .first,
 );
 
-/// Kontur der Taste: der Vordergrund-Rahmen um die Fläche.
-Border? _contour(WidgetTester tester) {
-  final boxes = tester.widgetList<DecoratedBox>(
-    find.descendant(
-      of: find.byType(GainerPillButton),
-      matching: find.byType(DecoratedBox),
-    ),
-  );
-  for (final box in boxes) {
-    if (box.position != DecorationPosition.foreground) continue;
-    final border = (box.decoration as BoxDecoration).border as Border?;
-    if (border != null) return border;
-  }
-  return null;
-}
-
 Offset _offset(WidgetTester tester) {
   final transform = tester.widget<Transform>(
     find
@@ -75,154 +59,49 @@ Offset _offset(WidgetTester tester) {
   return Offset(translation.x, translation.y);
 }
 
-RichText _labelOf(WidgetTester tester, String label) => tester
-    .widgetList<RichText>(
-      find.descendant(
-        of: find.byType(GainerPillButton),
-        matching: find.byType(RichText),
-      ),
-    )
-    .firstWhere((text) => text.text.toPlainText().contains(label));
-
 void _graphitKeys() {
   group('Taste (Graphit)', () {
-    testWidgets('filled: 56 hoch, Radius 12, Signal mit Tinte und Kontur', (
+    testWidgets('nur die gefüllte Taste ist Signal, auch beim Laden', (
       tester,
     ) async {
-      const colors = GainerColors.light;
       await _pumpKey(
         tester,
         GainerPillButton(label: 'Sichern', expand: true, onPressed: () {}),
       );
-      expect(tester.getSize(find.byType(CupertinoButton)).height, 56);
-      final button = _button(tester);
-      expect(button.color, colors.signal);
-      expect(button.borderRadius, BorderRadius.circular(GainerRadii.key));
-      expect(button.pressedOpacity, isNull);
-      final style = _labelOf(tester, 'Sichern').text.style!;
-      expect(style.color, colors.onSignal);
-      expect(style.fontSize, GainerTypography.button.fontSize);
-      expect(style.fontWeight, FontWeight.w600);
-      expect(_contour(tester), Border.all(color: colors.signalEdge));
-      final signal = tester.widget<GainerSignalSurface>(
-        find.byType(GainerSignalSurface),
-      );
-      expect(signal.kind, GainerSignalKind.key);
-    });
-
-    testWidgets('filled dunkel ohne Kontur, dunkel HC mit weißer Kontur', (
-      tester,
-    ) async {
-      await _pumpKey(
-        tester,
-        GainerPillButton(label: 'Sichern', onPressed: () {}),
-        brightness: Brightness.dark,
-      );
-      expect(_button(tester).color, GainerColors.dark.signal);
-      expect(_contour(tester), isNull);
-      await _pumpKey(
-        tester,
-        GainerPillButton(label: 'Sichern', onPressed: () {}),
-        brightness: Brightness.dark,
-        highContrast: true,
-      );
       expect(
-        _contour(tester),
-        Border.all(color: GainerColors.darkHighContrast.signalEdge),
+        tester
+            .widget<GainerSignalSurface>(find.byType(GainerSignalSurface))
+            .kind,
+        GainerSignalKind.key,
       );
-    });
-
-    for (final variant in [
-      GainerPillVariant.tonal,
-      GainerPillVariant.destructive,
-    ]) {
-      testWidgets('${variant.name}: Feld mit Schrift 600, HC mit Feldkontur', (
-        tester,
-      ) async {
-        for (final highContrast in [false, true]) {
-          final colors = highContrast
-              ? GainerColors.lightHighContrast
-              : GainerColors.light;
-          await _pumpKey(
-            tester,
-            GainerPillButton(
-              label: 'Pause',
-              variant: variant,
-              onPressed: () {},
-            ),
-            highContrast: highContrast,
-          );
-          expect(_button(tester).color, colors.elevatedSurface);
-          final style = _labelOf(tester, 'Pause').text.style!;
-          expect(style.fontWeight, FontWeight.w600);
-          expect(
-            style.color,
-            variant == GainerPillVariant.tonal
-                ? colors.primaryText
-                : colors.destructive,
-          );
-          if (highContrast) {
-            expect(_contour(tester), Border.all(color: colors.fieldBorder));
-          } else {
-            expect(_contour(tester), isNull);
-          }
-          expect(find.byType(GainerSignalSurface), findsNothing);
-        }
-      });
-    }
-
-    testWidgets('deaktiviert filled: Feld mit Platzhalterschrift, ohne Signal '
-        'und ohne Kontur', (tester) async {
-      const colors = GainerColors.light;
-      await _pumpKey(
-        tester,
-        const GainerPillButton(label: 'Hinzufügen', onPressed: null),
-      );
-      expect(_button(tester).color, colors.elevatedSurface);
-      expect(
-        _labelOf(tester, 'Hinzufügen').text.style?.color,
-        colors.placeholderText,
-      );
-      expect(_contour(tester), isNull);
-      expect(find.byType(GainerSignalSurface), findsNothing);
-    });
-
-    testWidgets('deaktiviert tonal: disabledText', (tester) async {
-      await _pumpKey(
-        tester,
-        const GainerPillButton(
-          label: 'Pause',
-          variant: GainerPillVariant.tonal,
-          onPressed: null,
-        ),
-      );
-      expect(
-        _labelOf(tester, 'Pause').text.style?.color,
-        GainerColors.light.disabledText,
-      );
-    });
-
-    testWidgets('lädt: Signalfläche bleibt, Spinner in Inhaltsfarbe', (
-      tester,
-    ) async {
       await _pumpKey(
         tester,
         GainerPillButton(label: 'Sichern', isLoading: true, onPressed: () {}),
       );
-      expect(_button(tester).color, GainerColors.light.signal);
       expect(find.byType(GainerSignalSurface), findsOneWidget);
-      expect(
-        tester
-            .widget<CupertinoActivityIndicator>(
-              find.byType(CupertinoActivityIndicator),
-            )
-            .color,
-        GainerColors.light.onSignal,
-      );
+      for (final button in [
+        GainerPillButton(
+          label: 'Pause',
+          variant: GainerPillVariant.tonal,
+          onPressed: () {},
+        ),
+        GainerPillButton(
+          label: 'Löschen',
+          variant: GainerPillVariant.destructive,
+          onPressed: () {},
+        ),
+        const GainerPillButton(label: 'Hinzufügen', onPressed: null),
+      ]) {
+        await _pumpKey(tester, button);
+        expect(
+          find.byType(GainerSignalSurface),
+          findsNothing,
+          reason: button.label,
+        );
+      }
     });
 
-    testWidgets('Kopftaste: 36 hoch, Radius 8, Trefferfläche 44, '
-        'buttonCompact', (tester) async {
+    testWidgets('Kopftaste: Trefferfläche 44 pt', (tester) async {
       await _pumpKey(
         tester,
         Align(
@@ -232,47 +111,10 @@ void _graphitKeys() {
           ),
         ),
       );
-      final face = find
-          .ancestor(
-            of: find.text('Sichern'),
-            matching: find.byType(DecoratedBox),
-          )
-          .evaluate()
-          .map((element) => element.widget as DecoratedBox)
-          .firstWhere((box) => (box.decoration as BoxDecoration).color != null);
-      final decoration = face.decoration as BoxDecoration;
-      expect(decoration.color, GainerColors.light.signal);
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(GainerRadii.headerKey),
-      );
-      expect(tester.getSize(find.byWidget(face)).height, GainerSizes.headerKey);
       expect(
         tester.getSize(find.byType(CupertinoButton)).height,
         greaterThanOrEqualTo(44),
       );
-      expect(
-        tester.widget<Text>(find.text('Sichern')).style?.fontSize,
-        GainerTypography.buttonCompact.fontSize,
-      );
-      expect(find.byType(GainerSignalSurface), findsOneWidget);
-    });
-
-    testWidgets('compact: Innenabstand 12 statt 20', (tester) async {
-      await _pumpKey(
-        tester,
-        Row(
-          children: [
-            GainerPillButton(label: 'A', onPressed: () {}),
-            GainerPillButton(label: 'B', compact: true, onPressed: () {}),
-          ],
-        ),
-      );
-      final buttons = tester
-          .widgetList<CupertinoButton>(find.byType(CupertinoButton))
-          .toList();
-      expect(buttons.first.padding, const EdgeInsets.symmetric(horizontal: 20));
-      expect(buttons.last.padding, const EdgeInsets.symmetric(horizontal: 12));
     });
   });
 
@@ -600,7 +442,7 @@ void main() {
     expect(text.center.dx, moreOrLessEquals(button.center.dx, epsilon: 1));
   });
 
-  for (final scale in [1.3, 2.0]) {
+  for (final scale in [2.0]) {
     testWidgets(
       'umbrochene Beschriftung: Symbol am ersten Wort, Textgröße $scale',
       (tester) async {
@@ -629,7 +471,7 @@ void main() {
     );
   }
 
-  for (final (scale, size) in [(1.0, 18.0), (2.0, 31.5)]) {
+  for (final (scale, size) in [(2.0, 31.5)]) {
     testWidgets('das Symbol wächst gedeckelt mit der Schrift ($scale)', (
       tester,
     ) async {

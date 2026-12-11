@@ -3,10 +3,11 @@
 Rule: .agents/instructions/repository.instructions.md, section "Workflows". Workflows are read
 as text without PyYAML, relying on the repository's 2/4/6-space indentation.
 """
-from fnmatch import fnmatchcase
-from pathlib import Path
+
 import re
 import unittest
+from fnmatch import fnmatchcase
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github/workflows"
@@ -16,7 +17,7 @@ CHECKOUT_STEP = "Check out repository"
 BUILD_JOB = "build"
 NEEDS = "{needs}"
 CHECK = "{check}"
-CHECKED_SOURCE = "git merge-base --is-ancestor \"$sha\" origin/main"
+CHECKED_SOURCE = 'git merge-base --is-ancestor "$sha" origin/main'
 MAIN_CACHE_TRIGGERS = {"workflow_dispatch", "schedule", "repository_dispatch", "workflow_call"}
 
 
@@ -79,7 +80,7 @@ def steps(job_body):
     match = re.search(r"(?m)^    steps:\n", job_body)
     if not match:
         return []
-    body = job_body[match.end():]
+    body = job_body[match.end() :]
     body = re.split(r"(?m)^    \S", body, maxsplit=1)[0]
     return ["        " + part for part in re.split(r"(?m)^      - ", body)[1:]]
 
@@ -143,8 +144,12 @@ def violations(source, workflow):
         return [f"{workflow}: {error}"]
     _, jobs_body = top_level_block(source, "jobs")
     jobs = {name: body for name, (_, body) in blocks(jobs_body, 2).items()}
-    checkouts = [(name, index, step) for name, body in jobs.items()
-                 for index, step in enumerate(steps(body)) if re.search(r"(?m)^        uses: actions/checkout@", step)]
+    checkouts = [
+        (name, index, step)
+        for name, body in jobs.items()
+        for index, step in enumerate(steps(body))
+        if re.search(r"(?m)^        uses: actions/checkout@", step)
+    ]
     if len(checkouts) != len(CHECKOUT.findall(source)):
         return [f"{workflow}: could not attribute every actions/checkout step to a job; check the indentation"]
     if not relevant:
@@ -155,17 +160,22 @@ def violations(source, workflow):
         if expression is None:
             continue
         if not expression:
-            found.append(f"{workflow}: job {name}, step {step_label(step)!r} has a ref that is not a plain "
-                         "${{ … }} expression in block form; write it as ref: ${{ <checked value> }}")
+            found.append(
+                f"{workflow}: job {name}, step {step_label(step)!r} has a ref that is not a plain "
+                "${{ … }} expression in block form; write it as ref: ${{ <checked value> }}"
+            )
             continue
         earlier = steps(jobs[name])[:index]
         if any(checks_main(previous, expression) for previous in earlier):
             continue
         if resolver_checks_main(jobs, jobs[name], expression):
             continue
-        found.append(f"{workflow}: job {name}, step {step_label(step)!r} checks out ${{{{ {expression} }}}} "
-                     "without a prior main check (compare/main... or merge-base --is-ancestor)")
+        found.append(
+            f"{workflow}: job {name}, step {step_label(step)!r} checks out ${{{{ {expression} }}}} "
+            "without a prior main check (compare/main... or merge-base --is-ancestor)"
+        )
     return found
+
 
 CHECK_SAME_JOB = """name: Same job
 on:
@@ -327,7 +337,7 @@ class ExampleWorkflowTests(unittest.TestCase):
         self.assertFails(CHECK_OTHER_VALUE, CHECKOUT_STEP)
 
     def test_resolver_job_without_main_check_fails(self):
-        source = RESOLVER_JOB.replace(CHECK, "sha=\"$(git rev-parse \"$REQUESTED_REF\")\"")
+        source = RESOLVER_JOB.replace(CHECK, 'sha="$(git rev-parse "$REQUESTED_REF")"')
         self.assertFails(source.replace(NEEDS, "resolve-ref"), BUILD_JOB, "Check out validated immutable revision")
 
     def test_resolver_job_not_in_needs_fails(self):
@@ -354,7 +364,9 @@ class ExampleWorkflowTests(unittest.TestCase):
     def test_push_ignoring_other_branches_counts(self):
         source = UNCHECKED_INPUT.replace("branches: [main]", "branches-ignore: [gh-pages]")
         self.assertFails(source, BUILD_JOB)
-        self.assertEqual([], violations(UNCHECKED_INPUT.replace("branches: [main]", "branches-ignore: [main]"), "x.yml"))
+        self.assertEqual(
+            [], violations(UNCHECKED_INPUT.replace("branches: [main]", "branches-ignore: [main]"), "x.yml")
+        )
 
     def test_push_with_glob_branch_filter_counts(self):
         for pattern in ("'**'", "'ma*'"):
@@ -364,9 +376,11 @@ class ExampleWorkflowTests(unittest.TestCase):
     def test_ref_that_is_not_a_plain_expression_fails(self):
         plain = "          # comment between keys\n          ref: ${{ inputs.ref }}\n"
         self.assertIn(plain, CHECK_SAME_JOB)
-        for replacement in ("          ref: refs/heads/${{ inputs.ref }}\n",
-                            "          ref: '${{ inputs.ref }}x'\n",
-                            "          ref: >-\n            ${{ inputs.ref }}\n"):
+        for replacement in (
+            "          ref: refs/heads/${{ inputs.ref }}\n",
+            "          ref: '${{ inputs.ref }}x'\n",
+            "          ref: >-\n            ${{ inputs.ref }}\n",
+        ):
             self.assertFails(CHECK_SAME_JOB.replace(plain, replacement), "not a plain")
         inline = CHECK_SAME_JOB.replace("        with:\n" + plain, "        with: { ref: '${{ inputs.ref }}' }\n")
         self.assertFails(inline, "not a plain")
@@ -378,8 +392,9 @@ class ExampleWorkflowTests(unittest.TestCase):
         self.assertFails(UNCHECKED_INPUT.replace("\non:\n", "\ntriggers:\n"), "no top-level on: block")
 
     def test_trailing_comments_do_not_hide_a_checkout(self):
-        commented = (UNCHECKED_INPUT.replace("\non:\n", "\non: # triggers\n")
-                     .replace("        with:\n", "        with: # pinned\n"))
+        commented = UNCHECKED_INPUT.replace("\non:\n", "\non: # triggers\n").replace(
+            "        with:\n", "        with: # pinned\n"
+        )
         self.assertFails(commented, CHECKOUT_STEP)
         block_list = UNCHECKED_INPUT.replace("branches: [main]", "branches: # only main\n      - main")
         self.assertFails(block_list, CHECKOUT_STEP)

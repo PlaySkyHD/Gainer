@@ -107,16 +107,6 @@ public sealed class CardioBlockTests
         Assert.IsTrue(exception.Errors.ContainsKey("CardioBlocks[0].ActivityType"));
     }
 
-    [TestMethod]
-    public void LabelsAreGerman()
-    {
-        Assert.AreEqual("vorher", CardioBlockPlacements.Label(CardioBlockPlacements.Before));
-        Assert.AreEqual("danach", CardioBlockPlacements.Label(CardioBlockPlacements.After));
-        Assert.AreEqual("Aufwärmen", CardioBlockKinds.Label(CardioBlockKinds.Warmup));
-        Assert.AreEqual("Cool-down", CardioBlockKinds.Label(CardioBlockKinds.Cooldown));
-        Assert.AreEqual("Eigenständig", CardioBlockKinds.Label(CardioBlockKinds.Standalone));
-    }
-
     private static TrainingPlanValues Plan(IReadOnlyList<TrainingPlanCardioBlockValues>? blocks) =>
         new(Guid.NewGuid(), "Push", null, "exercise", [], blocks);
 

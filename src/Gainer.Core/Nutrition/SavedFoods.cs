@@ -54,8 +54,8 @@ public sealed class SavedFood : UserOwnedEntity
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }
-    public ICollection<SavedFoodPortion> Portions { get; } = new List<SavedFoodPortion>();
-    public ICollection<SavedFoodBarcode> Barcodes { get; } = new List<SavedFoodBarcode>();
+    public ICollection<SavedFoodPortion> Portions { get; } = [];
+    public ICollection<SavedFoodBarcode> Barcodes { get; } = [];
 }
 
 /// <summary>A named portion of a saved food, such as „1 Becher“ with 150 g.</summary>

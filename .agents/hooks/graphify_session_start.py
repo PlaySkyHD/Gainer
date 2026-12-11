@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Refresh the worktree-local, ignored code graph before Claude/Codex sessions."""
 
-from contextlib import contextmanager
 import errno
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
+from pathlib import Path
 
 BUILD_TIMEOUT = 180
 LOCK_TIMEOUT = 180
@@ -20,16 +20,24 @@ AST_CACHE = Path("cache") / "ast"
 
 def git_root(cwd):
     result = subprocess.run(
-        [GIT, "rev-parse", "--show-toplevel"], cwd=cwd,
-        check=True, capture_output=True, text=True, timeout=10,
+        [GIT, "rev-parse", "--show-toplevel"],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=10,
     )
     return Path(result.stdout.strip()).resolve()
 
 
 def main_checkout(root):
     result = subprocess.run(
-        [GIT, "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root,
-        check=True, capture_output=True, text=True, timeout=10,
+        [GIT, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=10,
     )
     return Path(result.stdout.strip()).resolve().parent
 
@@ -70,22 +78,26 @@ def graphify_command():
 
 
 def try_lock(handle):
-    if os.name == "nt":
+    if sys.platform == "win32":
         import msvcrt
+
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
     else:
         import fcntl
+
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def unlock(handle):
-    if os.name == "nt":
+    if sys.platform == "win32":
         import msvcrt
+
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
     else:
         import fcntl
+
         fcntl.flock(handle, fcntl.LOCK_UN)
 
 
@@ -116,7 +128,9 @@ def refresh_lock(directory):
 def refresh(root):
     ignored = subprocess.run(
         [GIT, "check-ignore", "--quiet", f"{GRAPH_DIRECTORY}/graph.json"],
-        cwd=root, check=False, timeout=10,
+        cwd=root,
+        check=False,
+        timeout=10,
     )
     if ignored.returncode != 0:
         raise RuntimeError("graphify-out/graph.json muss unversioniert und durch Git ignoriert sein.")
@@ -129,8 +143,13 @@ def refresh(root):
             seeded = seed_ast_cache(root, directory, log)
             result = subprocess.run(
                 [executable, "extract", ".", "--code-only", "--no-cluster", "--max-workers", "2"],
-                cwd=root, env=environment, stdin=subprocess.DEVNULL,
-                stdout=log, stderr=subprocess.STDOUT, timeout=BUILD_TIMEOUT, check=False,
+                cwd=root,
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                timeout=BUILD_TIMEOUT,
+                check=False,
             )
         if result.returncode != 0:
             raise RuntimeError(f"Graphify meldet Exit {result.returncode}; siehe graphify-out/session-start.log.")

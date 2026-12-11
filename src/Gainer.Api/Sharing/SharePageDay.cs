@@ -14,7 +14,7 @@ internal static class SharePageDay
     {
         SharedDay day = snapshot.Day!;
         string sub = ShareFormat.LongDate(day.Date) + DayKindText(day.DayKind);
-        html.Append($$"""
+        html.Append(CultureInfo.InvariantCulture, $$"""
             <header>
             <p class="kicker">Tag</p>
             <h1>{{SharePage.E(snapshot.Headline)}}</h1>
@@ -83,8 +83,8 @@ internal static class SharePageDay
         {
             string time = ShareFormat.Time(workout.StartLocal) + "–" + ShareFormat.Time(workout.EndLocal) + " · " +
                 ShareFormat.Minutes(workout.DurationMinutes);
-            html.Append($"<section class=\"part\"><h2>{SharePage.E("Training: " + workout.Title)}</h2>");
-            html.Append($"<p class=\"sub\">{SharePage.E(time)}</p>{SharePageWorkout.Findings(workout)}");
+            html.Append(CultureInfo.InvariantCulture, $"<section class=\"part\"><h2>{SharePage.E("Training: " + workout.Title)}</h2>");
+            html.Append(CultureInfo.InvariantCulture, $"<p class=\"sub\">{SharePage.E(time)}</p>{SharePageWorkout.Findings(workout)}");
             SharePageWorkout.Stats(html, workout);
             SharePageWorkout.WriteSections(html, workout, snapshot.Include, headingLevel: 3);
             html.Append(SectionEnd);
@@ -100,7 +100,7 @@ internal static class SharePageDay
         {
             string details = ShareFormat.Minutes(session.DurationMinutes) +
                 (session.DistanceKm is { } km ? " · " + ShareFormat.Number(km, 2) + " km" : string.Empty);
-            html.Append($"<li><span>{SharePage.E(session.Activity)} · {SharePage.E(session.Start)}</span><span>{SharePage.E(details)}</span></li>");
+            html.Append(CultureInfo.InvariantCulture, $"<li><span>{SharePage.E(session.Activity)} · {SharePage.E(session.Start)}</span><span>{SharePage.E(details)}</span></li>");
         }
 
         html.Append("</ul><p class=\"note\">Details zu Cardio-Einheiten folgen in einer späteren Ansicht.</p></div></section>");
@@ -144,17 +144,19 @@ internal static class SharePageDay
         MacroBar(html, "Fett", totals.FatGrams, target?.FatGrams, "bf", "g");
         if (Shares(totals) is { } shares)
         {
-            html.Append($"<p class=\"note\">Anteil der Kalorien: {SharePage.E(shares)}</p>");
+            html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">Anteil der Kalorien: {SharePage.E(shares)}</p>");
         }
 
-        html.Append("<p class=\"note\">Eiweiß ist ein Mindestziel: mehr ist in Ordnung. Kalorien, Kohlenhydrate und Fett sind Zielwerte für den Tag.</p></section>");
+        html.Append(day.TargetMacrosHidden
+            ? "<p class=\"note\">Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.</p></section>"
+            : "<p class=\"note\">Eiweiß ist ein Mindestziel: mehr ist in Ordnung. Kalorien, Kohlenhydrate und Fett sind Zielwerte für den Tag.</p></section>");
     }
 
     private static void MacroBar(StringBuilder html, string label, decimal? value, decimal? target, string cssClass, string unit)
     {
         string text = value is { } amount ? ShareFormat.Number(amount, 0) + " " + unit : NoValue;
         if (target is { } goal) text += $" von {ShareFormat.Number(goal, 0)} {unit}";
-        html.Append($"<div class=\"barrow\"><div class=\"bl\"><span>{SharePage.E(label)}</span> <span>{SharePage.E(text)}</span></div>");
+        html.Append(CultureInfo.InvariantCulture, $"<div class=\"barrow\"><div class=\"bl\"><span>{SharePage.E(label)}</span> <span>{SharePage.E(text)}</span></div>");
         html.Append(SharePageSvg.Bar(value ?? 0m, target, cssClass, $"{label}: {text}"));
         html.Append("</div>");
     }
@@ -182,12 +184,12 @@ internal static class SharePageDay
 
         int reached = meals.Count(meal => meal.Totals.ProteinGrams >= guide);
         string heading = $"{reached} von {meals.Count} Mahlzeiten mit mindestens {ShareFormat.Grams(guide)} Eiweiß";
-        html.Append($"<section class=\"card\"><h3>{SharePage.E(heading)}</h3>");
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card\"><h3>{SharePage.E(heading)}</h3>");
         foreach (SharedMeal meal in meals)
         {
             string label = MealLabel(meal.Meal);
             string text = GramsOrNone(meal.Totals.ProteinGrams);
-            html.Append($"<div class=\"barrow\"><div class=\"bl\"><span>{SharePage.E(label)}</span> <span>{SharePage.E(text)}</span></div>");
+            html.Append(CultureInfo.InvariantCulture, $"<div class=\"barrow\"><div class=\"bl\"><span>{SharePage.E(label)}</span> <span>{SharePage.E(text)}</span></div>");
             html.Append(SharePageSvg.Bar(meal.Totals.ProteinGrams ?? 0m, guide, "bp", $"{label}: {text}"));
             html.Append("</div>");
         }
@@ -205,13 +207,13 @@ internal static class SharePageDay
         html.Append("<section class=\"card wide\"><h3>Mahlzeiten</h3>");
         foreach (SharedMeal meal in meals)
         {
-            html.Append($"<h4>{SharePage.E(MealLabel(meal.Meal) + " · " + meal.Time)}</h4><ul class=\"rows\">");
+            html.Append(CultureInfo.InvariantCulture, $"<h4>{SharePage.E(MealLabel(meal.Meal) + " · " + meal.Time)}</h4><ul class=\"rows\">");
             foreach (SharedFood food in meal.Foods)
             {
-                html.Append($"<li><span>{SharePage.E(food.Name)} <small>{SharePage.E(Amount(food))}</small></span><span>{SharePage.E(ShareFormat.Kcal(food.Kcal))}</span></li>");
+                html.Append(CultureInfo.InvariantCulture, $"<li><span>{SharePage.E(food.Name)} <small>{SharePage.E(Amount(food))}</small></span><span>{SharePage.E(ShareFormat.Kcal(food.Kcal))}</span></li>");
             }
 
-            html.Append($"</ul><p class=\"note\">{SharePage.E(MacroLine(meal.Totals))}</p>");
+            html.Append(CultureInfo.InvariantCulture, $"</ul><p class=\"note\">{SharePage.E(MacroLine(meal.Totals))}</p>");
         }
 
         html.Append(SectionEnd);
@@ -271,7 +273,7 @@ internal static class SharePageDay
             return;
         }
 
-        html.Append($"<p><b>{SharePage.E(ShareFormat.Kcal(target.Kcal))}</b>{SharePage.E(TargetMacros(target))}</p>");
+        html.Append(CultureInfo.InvariantCulture, $"<p><b>{SharePage.E(ShareFormat.Kcal(target.Kcal))}</b>{SharePage.E(TargetMacros(target))}</p>");
         switch (day.Composition)
         {
             case { Manual: true }:
@@ -283,7 +285,7 @@ internal static class SharePageDay
             default:
                 if (day.ActivityAdjustmentKcal is { } adjustment)
                 {
-                    html.Append($"<p class=\"note\">{SharePage.E($"Darin Ausgleich für Aktivität: {ShareFormat.Signed(adjustment, 0)} kcal")}</p>");
+                    html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">{SharePage.E($"Darin Ausgleich für Aktivität: {ShareFormat.Signed(adjustment, 0)} kcal")}</p>");
                 }
 
                 break;
@@ -326,7 +328,7 @@ internal static class SharePageDay
         html.Append("</div><ul class=\"rows\">");
         foreach ((string rowLabel, string note, int kcal, string cssClass) in rows)
         {
-            html.Append($"<li><span><svg class=\"sw\" viewBox=\"0 0 12 12\" aria-hidden=\"true\"><rect class=\"{cssClass}\" width=\"12\" height=\"12\" rx=\"3\"/></svg>{SharePage.E(rowLabel)}<br><small>{SharePage.E(note)}</small></span><span>{SharePage.E(Kcal(kcal, rowLabel))}</span></li>");
+            html.Append(CultureInfo.InvariantCulture, $"<li><span><svg class=\"sw\" viewBox=\"0 0 12 12\" aria-hidden=\"true\"><rect class=\"{cssClass}\" width=\"12\" height=\"12\" rx=\"3\"/></svg>{SharePage.E(rowLabel)}<br><small>{SharePage.E(note)}</small></span><span>{SharePage.E(Kcal(kcal, rowLabel))}</span></li>");
         }
 
         Row(html, "Ziel", ShareFormat.Kcal(target));
@@ -339,5 +341,5 @@ internal static class SharePageDay
         label is "Anpassung für das Ziel" or "Ausgleich" ? ShareFormat.Signed(kcal, 0) + " kcal" : ShareFormat.Kcal(kcal);
 
     private static void Row(StringBuilder html, string label, string value) =>
-        html.Append($"<li><span>{SharePage.E(label)}</span><span>{SharePage.E(value)}</span></li>");
+        html.Append(CultureInfo.InvariantCulture, $"<li><span>{SharePage.E(label)}</span><span>{SharePage.E(value)}</span></li>");
 }

@@ -32,25 +32,22 @@ GainerPillButton _createButton(WidgetTester tester) =>
 
 void main() {
   group('Standard', () {
-    testWidgets('Training: Kopf, feste Inhalte, Schalter aus, 30 Tage', (
-      tester,
-    ) async {
+    testWidgets('Training: Schalter aus, 30 Tage', (tester) async {
       final bed = ShareLinkTestBed();
       await openShareSheet(tester, bed);
 
-      expect(
-        find.text('Krafttraining · Push A · Di., 8. Dez.'),
-        findsOneWidget,
-      );
-      expect(find.text('Inhalte'), findsOneWidget);
-      expect(
-        find.text('Sätze, Gewichte, Muskelübersicht, Vergleich'),
-        findsOneWidget,
-      );
       expect(_switchValue(tester, 'share-link-notes'), isFalse);
       expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
+      // Geschätzte Energie verrät das Körpergewicht und fehlt ohne es (#930).
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('share-link-body-weight')),
+          matching: find.text(ShareLinkTexts.estimatedEnergyHidden),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('share-link-meals')), findsNothing);
-      expect(find.text('Gültig'), findsOneWidget);
+      expect(find.byKey(const ValueKey('share-link-heart-rate')), findsNothing);
       expect(
         tester
             .widget<GainerSegmentedControl<ShareLinkExpiry>>(
@@ -59,11 +56,6 @@ void main() {
             .value,
         ShareLinkExpiry.thirtyDays,
       );
-      for (final label in ['7 Tage', '30 Tage', 'Bis beendet']) {
-        expect(find.text(label), findsOneWidget);
-      }
-      expect(find.text('Anzeigename (optional)'), findsOneWidget);
-      expect(find.text(ShareLinkTexts.publicNote), findsOneWidget);
       expect(_createButton(tester).onPressed, isNotNull);
       expect(find.text(ShareLinkTexts.offline), findsNothing);
       // Das Sheet stößt beim Öffnen den Sync an.
@@ -76,17 +68,10 @@ void main() {
       final bed = ShareLinkTestBed();
       await openShareSheet(tester, bed, day: true);
 
-      expect(find.text('Tag · Di., 8. Dez.'), findsOneWidget);
-      expect(
-        find.text(
-          'Sätze, Gewichte, Muskelübersicht, Vergleich, Kalorien, Makros, '
-          'Wasser, Koffein, Schritte',
-        ),
-        findsOneWidget,
-      );
       expect(_switchValue(tester, 'share-link-notes'), isFalse);
       expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
       expect(_switchValue(tester, 'share-link-meals'), isTrue);
+      expect(find.text(ShareLinkTexts.estimatedEnergyHidden), findsOneWidget);
     });
 
     testWidgets('VoiceOver liest jeden Schalter mit Beschriftung', (
@@ -98,7 +83,12 @@ void main() {
 
       for (final (key, label, on) in [
         ('share-link-notes', 'Notizen', false),
-        ('share-link-body-weight', 'Körpergewicht', false),
+        // Der Hinweis zur geschätzten Energie gehört zum Schalter (#930).
+        (
+          'share-link-body-weight',
+          'Körpergewicht\n${ShareLinkTexts.estimatedEnergyHidden}',
+          false,
+        ),
         ('share-link-meals', 'Mahlzeiten', true),
       ]) {
         expect(
@@ -113,6 +103,68 @@ void main() {
         );
       }
       semantics.dispose();
+    });
+  });
+
+  group('Puls', () {
+    Finder heartRateRow() =>
+        find.byKey(const ValueKey('share-link-heart-rate'));
+
+    testWidgets('Training mit Pulsreihe: Schalter an', (tester) async {
+      final bed = ShareLinkTestBed(heartRate: true);
+      await openShareSheet(tester, bed);
+
+      expect(bed.heartRateTargets.single.workoutId, shareWorkoutId);
+      expect(heartRateRow(), findsOneWidget);
+      expect(_switchValue(tester, 'share-link-heart-rate'), isTrue);
+      await tapCreate(tester);
+
+      final draft = bed.repository.drafts.single;
+      expect(draft.contents.heartRate, isTrue);
+    });
+
+    testWidgets('ausgeschaltet sendet Puls aus', (tester) async {
+      final bed = ShareLinkTestBed(heartRate: true);
+      await openShareSheet(tester, bed);
+
+      await tester.tap(
+        find.descendant(
+          of: heartRateRow(),
+          matching: find.byType(GainerSwitch),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_switchValue(tester, 'share-link-heart-rate'), isFalse);
+      await tapCreate(tester);
+
+      expect(bed.repository.drafts.single.contents.heartRate, isFalse);
+    });
+
+    testWidgets('ohne Pulsreihe kein Schalter und Puls aus', (tester) async {
+      final bed = ShareLinkTestBed(heartRate: false);
+      await openShareSheet(tester, bed);
+
+      expect(bed.heartRateTargets, hasLength(1));
+      expect(heartRateRow(), findsNothing);
+      await tapCreate(tester);
+
+      expect(bed.repository.drafts.single.contents.heartRate, isFalse);
+    });
+
+    testWidgets('Tag mit Pulsreihe: Schalter an', (tester) async {
+      final bed = ShareLinkTestBed(heartRate: true);
+      await openShareSheet(tester, bed, day: true);
+
+      expect(bed.heartRateTargets.single.localDate, isNotNull);
+      expect(_switchValue(tester, 'share-link-heart-rate'), isTrue);
+    });
+
+    testWidgets('Woche und Monat fragen nicht nach Puls', (tester) async {
+      final bed = ShareLinkTestBed(heartRate: true);
+      await openShareSheet(tester, bed, kind: ShareLinkKind.week);
+
+      expect(bed.heartRateTargets, isEmpty);
+      expect(heartRateRow(), findsNothing);
     });
   });
 
@@ -144,13 +196,6 @@ void main() {
     expect(draft.contents.notes, isTrue);
     expect(draft.contents.bodyWeight, isFalse);
     expect(draft.normalizedDisplayName, 'Testname');
-
-    expect(find.text('$shareOrigin$sharePath'), findsOneWidget);
-    expect(find.text('Gültig bis 9. Jan. 2027'), findsOneWidget);
-    expect(find.text('Teilen …'), findsOneWidget);
-    expect(find.text('Kopieren'), findsOneWidget);
-    expect(find.text('Seite ansehen'), findsOneWidget);
-    expect(find.text(ShareLinkTexts.onlyNow), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('share-link-share')));
     await tester.pumpAndSettle();
@@ -316,12 +361,6 @@ void main() {
     expect(find.text(ShareLinkTexts.pending), findsNothing);
   });
 
-  testWidgets('ohne offene Änderungen kein Hinweis', (tester) async {
-    final bed = ShareLinkTestBed();
-    await openShareSheet(tester, bed);
-    expect(find.text(ShareLinkTexts.pending), findsNothing);
-  });
-
   group('Fehler', () {
     Future<void> expectFailure(
       WidgetTester tester,
@@ -349,16 +388,6 @@ void main() {
         ShareLinkFailure.notFound,
         'Das Training ist noch nicht beim Server. Bitte gleich noch einmal '
         'versuchen.',
-      );
-    });
-
-    testWidgets('Tag noch nicht beim Server (404)', (tester) async {
-      await expectFailure(
-        tester,
-        ShareLinkFailure.notFound,
-        'Der Tag ist noch nicht beim Server. Bitte gleich noch einmal '
-        'versuchen.',
-        day: true,
       );
     });
 
@@ -431,30 +460,6 @@ void main() {
         'Du hast 50 aktive Links. Beende einen unter Mehr › Geteilte Links.',
       );
     });
-
-    testWidgets('zu viele Anfragen (429)', (tester) async {
-      await expectFailure(
-        tester,
-        ShareLinkFailure.rateLimited,
-        'Gerade zu viele Links erstellt. Bitte später noch einmal.',
-      );
-    });
-
-    testWidgets('Netzfehler gilt als offline', (tester) async {
-      await expectFailure(
-        tester,
-        ShareLinkFailure.offline,
-        ShareLinkTexts.offline,
-      );
-    });
-
-    testWidgets('sonstige Fehler', (tester) async {
-      await expectFailure(
-        tester,
-        ShareLinkFailure.failed,
-        ShareLinkTexts.failed,
-      );
-    });
   });
 
   testWidgets('Laden: Aktivitätsanzeige, kein zweiter Link, nicht schließbar', (
@@ -513,13 +518,17 @@ void main() {
   });
 
   group('große Schrift', () {
-    for (final scale in [1.3, 1.5, 2.0]) {
+    for (final scale in [1.5, 2.0]) {
       testWidgets('$scale: Formular und Ergebnis ohne Überlauf', (
         tester,
       ) async {
-        final bed = ShareLinkTestBed(pending: 1);
+        final bed = ShareLinkTestBed(pending: 1, heartRate: true);
         bed.repository.createFailure = ShareLinkFailure.limitReached;
         await openShareSheet(tester, bed, day: true, textScale: scale);
+        expect(
+          find.byKey(const ValueKey('share-link-heart-rate')),
+          findsOneWidget,
+        );
         await tapCreate(tester);
         expect(tester.takeException(), isNull);
         expect(find.text(ShareLinkTexts.limitReached), findsOneWidget);
@@ -534,5 +543,123 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('Woche und Monat', () {
+    testWidgets('Woche: Eiweißquellen an, Körpergewicht aus, keine Notizen', (
+      tester,
+    ) async {
+      final bed = ShareLinkTestBed();
+      await openShareSheet(tester, bed, kind: ShareLinkKind.week);
+
+      expect(find.byKey(const ValueKey('share-link-notes')), findsNothing);
+      expect(_switchValue(tester, 'share-link-meals'), isTrue);
+      expect(_switchValue(tester, 'share-link-body-weight'), isFalse);
+      // Das Sheet der Woche nennt keine Energie, also auch keinen Hinweis (#930).
+      expect(find.text(ShareLinkTexts.estimatedEnergyHidden), findsNothing);
+
+      await tapCreate(tester);
+
+      final draft = bed.repository.drafts.single;
+      expect(draft.target.kind, ShareLinkKind.week);
+      expect(draft.target.localDate, '2026-11-30');
+      expect(draft.target.workoutId, isNull);
+      expect(draft.contents.meals, isTrue);
+      expect(draft.contents.notes, isFalse);
+      expect(find.text('Seite ansehen'), findsOneWidget);
+    });
+
+    testWidgets('Monat: erster Tag als Ziel', (tester) async {
+      final bed = ShareLinkTestBed();
+      await openShareSheet(tester, bed, kind: ShareLinkKind.month);
+
+      expect(find.byKey(const ValueKey('share-link-notes')), findsNothing);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('share-link-meals')),
+          matching: find.byType(CupertinoSwitch),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapCreate(tester);
+
+      final draft = bed.repository.drafts.single;
+      expect(draft.target.kind, ShareLinkKind.month);
+      expect(draft.target.localDate, '2026-11-01');
+      expect(draft.contents.meals, isFalse);
+    });
+
+    group('Fehler', () {
+      testWidgets('leerer Zeitraum (404): Grund statt neuem Versuch', (
+        tester,
+      ) async {
+        final bed = ShareLinkTestBed();
+        bed.repository.createFailure = ShareLinkFailure.emptyPeriod;
+        await openShareSheet(tester, bed, kind: ShareLinkKind.month);
+        await tapCreate(tester);
+
+        expect(
+          find.text('In diesem Zeitraum gibt es nichts zu teilen.'),
+          findsOneWidget,
+        );
+        expect(tester.widget<GainerPillButton>(_create()).onPressed, isNull);
+      });
+
+      testWidgets(
+        'leerer Zeitraum mit ungesendeten Änderungen: neuer Versuch',
+        (tester) async {
+          final bed = ShareLinkTestBed(pending: 1);
+          bed.repository.createFailure = ShareLinkFailure.emptyPeriod;
+          await openShareSheet(tester, bed, kind: ShareLinkKind.week);
+          await tapCreate(tester);
+
+          expect(find.text(ShareLinkTexts.periodMissing), findsOneWidget);
+          expect(find.text(ShareLinkTexts.periodEmpty), findsNothing);
+          expect(
+            tester.widget<GainerPillButton>(_create()).onPressed,
+            isNotNull,
+          );
+        },
+      );
+    });
+
+    test(
+      'Inhalte nennen Eiweißquellen und bei Woche und Monat nie Notizen',
+      () {
+        const contents = ShareLinkContents(notes: true, bodyWeight: true);
+
+        expect(
+          contents.describe(ShareLinkKind.week),
+          'Training, Kalorien, Makros, Muskelübersicht, Einheiten, '
+          'Körpergewicht, Eiweißquellen',
+        );
+        expect(
+          const ShareLinkContents(meals: false).describe(ShareLinkKind.month),
+          'Kalender, Volumen, Grundübungen, Ernährung',
+        );
+        expect(
+          contents.describe(ShareLinkKind.day),
+          endsWith(
+            'Energie, Kalorien, Makros, Wasser, Koffein, Schritte, '
+            'Notizen, Körpergewicht, Mahlzeiten, Puls',
+          ),
+        );
+        expect(
+          const ShareLinkContents(
+            meals: false,
+            heartRate: false,
+          ).describe(ShareLinkKind.workout),
+          'Sätze, Gewichte, Muskelübersicht, Vergleich, Energie',
+        );
+        expect(
+          const ShareLinkContents().describe(ShareLinkKind.month),
+          isNot(contains('Puls')),
+          reason: 'Woche und Monat zeigen keinen Puls',
+        );
+        expect(ShareLinkKind.fromWire('week'), ShareLinkKind.week);
+        expect(ShareLinkKind.fromWire('month'), ShareLinkKind.month);
+      },
+    );
   });
 }

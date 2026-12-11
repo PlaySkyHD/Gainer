@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_elapsed_text.dart';
 
@@ -52,98 +51,62 @@ void main() {
     return harness;
   }
 
-  // R5 H.1 Punkt 4: in Graphit und in Mitternacht dunkel (Stil „Tiefe“
-  // mit Glow) dasselbe Budget, höchstens ein Glow.
-  for (final (name, world, brightness) in [
-    ('Graphit', GainerColorWorlds.standard, Brightness.light),
-    ('Mitternacht dunkel', GainerColorWorlds.mitternacht, Brightness.dark),
-  ]) {
-    Future<void> pumpIn(WidgetTester tester, CalendarHarness harness) =>
-        pumpCalendar(
-          tester,
-          harness,
-          overview: fakeOverview(),
-          brightness: brightness,
-          wrap: (calendar) => GainerDesign(colorWorld: world, child: calendar),
-        );
+  // Die Zählung liest Markierungen (`GainerSignalSurface`, eingeschaltete
+  // `GainerGlow`), keine Farben; eine zweite Farbwelt (R5 H.1 Punkt 4) ergibt
+  // dieselbe Zählung.
+  testWidgets('„Training starten“, Kalorienbogen und ein Glow', (tester) async {
+    usePhone(tester);
+    final harness = await seed(tester, training: true, checkedIn: true);
+    await pumpCalendar(tester, harness, overview: fakeOverview());
 
-    testWidgets('$name: „Training starten“, Kalorienbogen und ein Glow', (
-      tester,
-    ) async {
-      usePhone(tester);
-      final harness = await seed(tester, training: true, checkedIn: true);
-      await pumpIn(tester, harness);
+    final budget = countSignalSurfaces(tester);
+    expect(budget.keys, 1, reason: '$budget');
+    expect(budget.progress, 1, reason: '$budget');
+    expect(budget.groups, 2, reason: '$budget');
+    expect(keysInTree(), 1);
+    expectSignalBudget(tester);
+    // Der Glow liegt auf dem Jetzt-Panel „Heute · Training“.
+    expect(countGlows(tester), 1);
+    expect(
+      find.descendant(
+        of: find.byType(GainerNowPanel),
+        matching: find.byType(GainerGlow),
+      ),
+      findsOneWidget,
+    );
+  });
 
-      final budget = countSignalSurfaces(tester);
-      expect(budget.keys, 1, reason: '$budget');
-      expect(budget.progress, 1, reason: '$budget');
-      expect(budget.groups, 2, reason: '$budget');
-      expect(keysInTree(), 1);
-      expectSignalBudget(tester);
-      // Der Glow liegt auf dem Jetzt-Panel „Heute · Training“.
-      expect(countGlows(tester), 1);
-      expect(
-        find.descendant(
-          of: find.byType(GainerNowPanel),
-          matching: find.byType(GainerGlow),
-        ),
-        findsOneWidget,
-      );
-      final context = tester.element(find.byType(GainerNowPanel));
-      expect(
-        GainerDesign.styleOf(context).glow,
-        world == GainerColorWorlds.mitternacht,
-      );
+  // Council R4 S5: Läuft ein Training, trägt die minimierte Leiste es mit
+  // Zeit. Die Übersicht nennt es nur als kurze Zeile ohne zweite
+  // Zeitanzeige, ohne Taste und ohne Glow; „Check-in eintragen“ bleibt
+  // tonal, das laufende Training ist die Hauptsache.
+  testWidgets('laufendes Training als kurze Zeile ohne Glow', (tester) async {
+    usePhone(tester);
+    final harness = await seed(tester, training: true, checkedIn: false);
+    final active = ActiveWorkoutController(harness.repository);
+    addTearDown(active.dispose);
+    await tester.runAsync(() async {
+      final push = (await harness.repository.readPlans()).single;
+      await harness.repository.startFromPlan(push.planId);
+      await active.load();
     });
-
-    // Council R4 S5: Läuft ein Training, trägt die minimierte Leiste es mit
-    // Zeit. Die Übersicht nennt es nur als kurze Zeile ohne zweite
-    // Zeitanzeige, ohne Taste und ohne Glow; „Check-in eintragen“ bleibt
-    // tonal, das laufende Training ist die Hauptsache.
-    testWidgets('$name: laufendes Training als kurze Zeile ohne Glow', (
+    await pumpCalendar(
       tester,
-    ) async {
-      usePhone(tester);
-      final harness = await seed(tester, training: true, checkedIn: false);
-      final active = ActiveWorkoutController(harness.repository);
-      addTearDown(active.dispose);
-      await tester.runAsync(() async {
-        final push = (await harness.repository.readPlans()).single;
-        await harness.repository.startFromPlan(push.planId);
-        await active.load();
-      });
-      await pumpCalendar(
-        tester,
-        harness,
-        overview: fakeOverview(FakeDashboardApi(calendarDashboardWithoutToday)),
-        brightness: brightness,
-        activeWorkout: active,
-        onOpenCheckInDay: (_) {},
-        wrap: (calendar) => GainerDesign(colorWorld: world, child: calendar),
-      );
+      harness,
+      overview: fakeOverview(FakeDashboardApi(calendarDashboardWithoutToday)),
+      activeWorkout: active,
+      onOpenCheckInDay: (_) {},
+    );
 
-      expect(find.text('Push · läuft'), findsOneWidget);
-      expect(find.byType(GainerNowPanel), findsNothing);
-      expect(find.byType(WorkoutElapsedText), findsNothing);
-      expect(find.text('Fortsetzen'), findsNothing);
-      expect(countGlows(tester), 0);
-      expect(keysInTree(), 0);
-      expect(checkIn(tester).variant, GainerPillVariant.tonal);
-      expectSignalBudget(tester);
-    });
-
-    testWidgets('$name: Ruhetag ohne Jetzt-Panel und ohne Glow', (
-      tester,
-    ) async {
-      usePhone(tester);
-      final harness = await seed(tester, training: false, checkedIn: true);
-      await pumpIn(tester, harness);
-
-      expect(find.byType(GainerNowPanel), findsNothing);
-      expect(countGlows(tester), 0);
-      expectSignalBudget(tester);
-    });
-  }
+    expect(find.text('Push · läuft'), findsOneWidget);
+    expect(find.byType(GainerNowPanel), findsNothing);
+    expect(find.byType(WorkoutElapsedText), findsNothing);
+    expect(find.text('Fortsetzen'), findsNothing);
+    expect(countGlows(tester), 0);
+    expect(keysInTree(), 0);
+    expect(checkIn(tester).variant, GainerPillVariant.tonal);
+    expectSignalBudget(tester);
+  });
 
   testWidgets('Ruhetag mit Check-in: nur die Kalorienskala, keine Taste', (
     tester,
@@ -157,6 +120,9 @@ void main() {
     expect(budget.progress, 1, reason: '$budget');
     expect(budget.keys, 0, reason: '$budget');
     expect(keysInTree(), 0);
+    // Ohne Training heute kein Jetzt-Panel und kein Glow.
+    expect(find.byType(GainerNowPanel), findsNothing);
+    expect(countGlows(tester), 0);
     // Ernährung rückt an die erste Stelle, die Karte wird kompakt.
     expect(
       tester

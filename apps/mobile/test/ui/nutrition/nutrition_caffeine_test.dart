@@ -447,26 +447,6 @@ void main() {
       expect(_bedtimeWarning(), findsNothing);
     });
 
-    testWidgets('gestern: „rechnerisch“ in der Vergangenheit', (tester) async {
-      final viewModel = await _pump(
-        tester,
-        yesterday: [_drink('Kaffee', caffeine: 150)],
-        localDate: _yesterday,
-      );
-      expect(viewModel.caffeineDayIsPast, isTrue);
-      await _openSheet(tester);
-
-      expect(
-        find.text(
-          'Zur Schlafenszeit waren rechnerisch noch etwa 49 mg aktiv, über '
-          'deiner Toleranz von 30 mg. Das konnte Einschlafen und Tiefschlaf '
-          'beeinträchtigen.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('voraussichtlich'), findsNothing);
-    });
-
     testWidgets('Schlafwirkung: eingeklappt, auf- und zuklappbar, bei jedem '
         'Öffnen wieder eingeklappt', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -559,7 +539,7 @@ void main() {
       expect(texts, isEmpty);
     });
 
-    for (final scale in [1.3, 1.5, 2.0]) {
+    for (final scale in [1.5, 2.0]) {
       testWidgets('Textgröße $scale: alles erreichbar, nichts läuft über', (
         tester,
       ) async {

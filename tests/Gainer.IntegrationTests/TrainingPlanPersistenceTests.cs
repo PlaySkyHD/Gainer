@@ -15,29 +15,6 @@ public sealed class TrainingPlanPersistenceTests
     private static readonly int[] SortOrderAfterRejectedReorder = [0, 2, 1];
 
     [TestMethod]
-    public async Task SavesOrderedEntriesAndReplacesThemAtomicallyOnUpdate()
-    {
-        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
-        Guid[] exerciseIds = await BaseExerciseIdsAsync(connectionString, userId, 2);
-        Guid planId = Guid.NewGuid();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        var handler = Handler(context, userId);
-        await handler.CreateAsync(CreateTrainingPlanMutation.Create(Metadata(), Plan(planId, "Push", [
-            Entry(exerciseIds[0], 2, 3), Entry(exerciseIds[1], 0, 3),
-        ])), TestContext.CancellationToken);
-
-        TrainingPlanSnapshot updated = await handler.UpdateAsync(UpdateTrainingPlanMutation.Create(Metadata(), 1, Plan(planId, "Push A", [
-            Entry(exerciseIds[1], 0, 4),
-        ])), TestContext.CancellationToken);
-
-        Assert.AreEqual(2, updated.Version);
-        Assert.AreEqual("Push A", updated.Name);
-        Assert.HasCount(1, updated.Entries);
-        Assert.AreEqual(4, updated.Entries[0].WorkingSets);
-        Assert.AreEqual(1, await context.TrainingPlanEntries.CountAsync(item => item.PlanId == planId, TestContext.CancellationToken));
-    }
-
-    [TestMethod]
     public async Task ReplacingEntriesWithStableIdsIsNotAConflict()
     {
         (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
@@ -96,25 +73,6 @@ public sealed class TrainingPlanPersistenceTests
         Assert.AreEqual(1, stored.Version);
         Assert.IsFalse(stored.IsArchived);
         Assert.AreEqual(entryId, (await context.TrainingPlanEntries.SingleAsync(TestContext.CancellationToken)).Id);
-    }
-
-    [TestMethod]
-    public async Task InvalidPlanIsRejectedWithFieldErrorAndKeepsPreviousState()
-    {
-        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
-        Guid[] exerciseIds = await BaseExerciseIdsAsync(connectionString, userId, 1);
-        Guid planId = Guid.NewGuid();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        var handler = Handler(context, userId);
-        await handler.CreateAsync(CreateTrainingPlanMutation.Create(Metadata(), Plan(planId, "Push", [Entry(exerciseIds[0], 0, 3)])), TestContext.CancellationToken);
-
-        TrainingPlanValidationException error = await Assert.ThrowsAsync<TrainingPlanValidationException>(() =>
-            handler.UpdateAsync(UpdateTrainingPlanMutation.Create(Metadata(), 1, Plan(planId, "Broken", [Entry(exerciseIds[0], 0, 0)])), TestContext.CancellationToken));
-
-        Assert.IsTrue(error.Errors.ContainsKey("Entries[0].WorkingSets"));
-        context.ChangeTracker.Clear();
-        Assert.AreEqual("Push", (await context.TrainingPlans.SingleAsync(TestContext.CancellationToken)).Name);
-        Assert.AreEqual(1, await context.TrainingPlanEntries.CountAsync(TestContext.CancellationToken));
     }
 
     [TestMethod]

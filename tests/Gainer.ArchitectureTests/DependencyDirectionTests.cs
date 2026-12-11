@@ -1,8 +1,13 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
 namespace Gainer.ArchitectureTests;
 
 [TestClass]
 public sealed class DependencyDirectionTests
 {
+    private static readonly string[] FrameworksCoreMustNotUse = ["Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "Npgsql"];
+
     [TestMethod]
     public void CoreDoesNotReferenceInfrastructure()
     {
@@ -12,6 +17,32 @@ public sealed class DependencyDirectionTests
             .Select(reference => reference.Name);
 
         Assert.DoesNotContain("Gainer.Infrastructure", referencedAssemblyNames.ToArray());
+    }
+
+    [TestMethod]
+    public void CoreDependsNeitherOnEntityFrameworkNorAspNetCoreNorNpgsql()
+    {
+        string[] used = SourceAssemblies.Core.GetReferencedAssemblies()
+            .Select(reference => reference.Name!)
+            .Concat(LockedPackages("Gainer.Core"))
+            .Where(name => FrameworksCoreMustNotUse.Any(framework =>
+                name == framework || name.StartsWith(framework + ".", StringComparison.Ordinal)))
+            .ToArray();
+
+        Assert.IsEmpty(used, "Core must not depend on: " + string.Join(", ", used));
+    }
+
+    [TestMethod]
+    public void ContractsUseNoPackageAndOnlyTheBaseRuntime()
+    {
+        string runtimeDirectory = RuntimeEnvironment.GetRuntimeDirectory();
+        string[] outsideRuntime = SourceAssemblies.Contracts.GetReferencedAssemblies()
+            .Select(reference => reference.Name!)
+            .Where(name => !File.Exists(Path.Combine(runtimeDirectory, name + ".dll")))
+            .ToArray();
+
+        Assert.IsEmpty(LockedPackages("Gainer.Contracts"), "Contracts must not reference packages.");
+        Assert.IsEmpty(outsideRuntime, "Contracts must use only the base runtime: " + string.Join(", ", outsideRuntime));
     }
 
     [TestMethod]
@@ -91,5 +122,17 @@ public sealed class DependencyDirectionTests
         Assert.DoesNotContain(type =>
             type.Namespace?.Contains("Insights", StringComparison.Ordinal) == true, dependencies);
         Assert.IsFalse(dependencies.Contains(typeof(Gainer.Infrastructure.Persistence.AppDbContext)));
+    }
+
+    // Every package the project restores, direct or transitive, from its committed lock file.
+    private static string[] LockedPackages(string project)
+    {
+        string lockFile = Path.Combine(RepositoryRoot.Path, "src", project, "packages.lock.json");
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(lockFile));
+        return document.RootElement.GetProperty("dependencies")
+            .EnumerateObject()
+            .SelectMany(framework => framework.Value.EnumerateObject())
+            .Select(package => package.Name)
+            .ToArray();
     }
 }

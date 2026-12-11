@@ -128,43 +128,11 @@ void main() {
     expect(fieldText(tester, 'cardio-zone-high'), '133');
   });
 
-  testWidgets('ohne Maximalpuls steht ein Hinweis statt der Chips', (
-    tester,
-  ) async {
-    await openSheet(tester);
-
-    expect(find.byKey(const ValueKey('cardio-zone-chip-1')), findsNothing);
-    expect(
-      find.text(
-        'Max. Herzfrequenz oder Geburtsdatum unter „Persönliche Daten“ '
-        'angeben, um Zonen vorzuschlagen',
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('ohne Gurt erklärt ein Hinweis, dass kein Puls erfasst wird', (
-    tester,
-  ) async {
+  testWidgets('ohne Gurt erklärt ein Hinweis den fehlenden Puls; Suche listet '
+      'Gurte und Tippen verbindet', (tester) async {
     harness.platform.hasSensor = false;
     await openSheet(tester);
-
-    expect(find.text('Gurt suchen'), findsOneWidget);
     expect(find.text('Ohne Gurt wird kein Puls erfasst.'), findsOneWidget);
-  });
-
-  testWidgets('gemerkter Gurt zeigt Zustand und Akku', (tester) async {
-    await openSheet(tester);
-
-    expect(find.text('Polar H10'), findsOneWidget);
-    expect(find.text('Verbunden · Akku 80\u00A0%'), findsOneWidget);
-    expect(find.text('Ohne Gurt wird kein Puls erfasst.'), findsNothing);
-    expect(find.text('Anderen Gurt suchen'), findsOneWidget);
-  });
-
-  testWidgets('Suche listet Gurte und Tippen verbindet', (tester) async {
-    harness.platform.hasSensor = false;
-    await openSheet(tester);
 
     await tester.tap(find.text('Gurt suchen'));
     await pumpUi(tester);
@@ -275,26 +243,25 @@ void main() {
     expect(stored!.lastActivityType, CardioActivityType.running);
   });
 
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('Sheet bei Textgröße $scale läuft nicht über', (tester) async {
-      harness.platform.hasSensor = false;
-      await tester.runAsync(
-        () => harness.repository.preferences.write(
-          const CardioPreferenceValues(
-            lastActivityType: CardioActivityType.skiErgometer,
-          ),
+  // Die Aufwärmzeile stapelt über 1,3 oder unter 360 pt Breite; 1,3 bei
+  // 390 pt ist der letzte Stand nebeneinander. Textgröße 2,0 und 320 pt
+  // prüft cardio_overflow_test.dart.
+  testWidgets('Sheet bei Textgröße 1.3 läuft nicht über', (tester) async {
+    harness.platform.hasSensor = false;
+    await tester.runAsync(
+      () => harness.repository.preferences.write(
+        const CardioPreferenceValues(
+          lastActivityType: CardioActivityType.skiErgometer,
         ),
-      );
-      await openSheet(tester, textScale: scale);
+      ),
+    );
+    await openSheet(tester, textScale: 1.3);
 
-      expect(find.text('Ski-Ergometer'), findsOneWidget);
-      // Die runden −/+-Knöpfe der Aufwärmzeit passen neben bzw. unter die
-      // Beschriftung (Schwelle > 1,3).
-      expect(
-        find.byKey(const ValueKey('cardio-warmup-more'), skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(find.text('Ski-Ergometer'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('cardio-warmup-more'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

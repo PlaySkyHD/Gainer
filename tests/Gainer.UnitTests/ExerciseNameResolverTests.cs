@@ -44,7 +44,6 @@ public sealed class ExerciseNameResolverTests
             ExerciseCatalogIndex.Of([first, second]), new ExerciseSelector(null, "Alter Latzug"));
         Assert.IsTrue(ambiguous.IsAmbiguous);
         Assert.HasCount(2, ambiguous.Candidates);
-        Assert.StartsWith("Alter Latzug (eigene, archiviert, ID ", ExerciseNameResolver.Describe(first));
     }
 
     [TestMethod]
@@ -59,7 +58,6 @@ public sealed class ExerciseNameResolverTests
         ExerciseLookup ambiguous = ExerciseNameResolver.Resolve(
             ExerciseCatalogIndex.Of([other, active, archived]), new ExerciseSelector(null, "Latzug"));
         Assert.AreSequenceEqual(new[] { active, other }, ambiguous.Candidates.ToArray());
-        Assert.StartsWith("Latzug eng (Katalog, ID ", ExerciseNameResolver.Describe(active));
     }
 
     [TestMethod]

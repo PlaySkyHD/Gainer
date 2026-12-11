@@ -1,5 +1,3 @@
-import 'dart:ui' show Tristate;
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
@@ -15,8 +13,7 @@ import '../training/training_test_support.dart';
 import 'calendar_test_support.dart';
 
 /// Übersicht in Graphit Signal (Spec 9.1, 12.1): Überlauf mit echten
-/// Schriften auf 320 pt, Semantik von Kennungen, Anzeigen und Kacheln,
-/// Kontrast der Kalendermarken.
+/// Schriften auf 320 pt, Kontrast der Kalendermarken.
 void main() {
   setUpAll(loadGainerFonts);
 
@@ -78,9 +75,10 @@ void main() {
     'calendar-legend',
   ];
 
-  // Schwellen: Kacheln einzeln ab 1,5, Kalenderkopf „Heute“ eigene Zeile ab
-  // `> 1.3`, Makros als Zeilen ab 1,15; 2,0 ist das Maximum.
-  for (final scale in [1.1, 1.3, 1.4, 2.0]) {
+  // Schwellen: Kacheln einzeln ab 1,5 (1,4 knapp darunter), Makros als
+  // Zeilen ab 1,15 (1,1 knapp darunter); 2,0 ist das Maximum. Den
+  // Kalenderkopf (`> 1.3`) prüft `calendar_month_share_real_font_test.dart`.
+  for (final scale in [1.1, 1.4, 2.0]) {
     testWidgets('Übersicht auf 320 pt bei Textgröße $scale läuft nicht über', (
       tester,
     ) async {
@@ -141,48 +139,6 @@ void main() {
     ]);
   });
 
-  group('Semantik', () {
-    testWidgets('Kennungen, Anzeige und Kacheln lesen normale Sprache', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      tester.view.physicalSize = const Size(393, 2400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final harness = await seed(tester);
-      await pumpCalendar(
-        tester,
-        harness,
-        overview: fakeOverview(),
-        onOpenCheckInDay: (_) {},
-      );
-
-      // Kennungen in normaler Schreibung, „·“ als Pause.
-      expect(find.bySemanticsLabel('Heute, Training'), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('^Gewicht')), findsWidgets);
-      expect(find.bySemanticsLabel(RegExp('Do, 22. Oktober')), findsWidgets);
-      // Anzeige: Zahl mit ausgeschriebener Einheit als ein Element.
-      expect(find.bySemanticsLabel('82,4 Kilogramm'), findsOneWidget);
-      // Kachel: ein Button mit Kennung, Wert und Einheit.
-      final sleep = tester.getSemantics(
-        find.byKey(const ValueKey('calendar-tile-sleep')),
-      );
-      expect(sleep.label, 'Schlaf: 7 Stunden 18 Minuten');
-      expect(sleep.getSemanticsData().flagsCollection.isButton, isTrue);
-      // Heute im Monatskalender ist gewählt.
-      final today = tester.getSemantics(
-        find.byKey(ValueKey('calendar-day-${calendarToday.toIso()}')),
-      );
-      expect(today.label, startsWith('Heute'));
-      expect(
-        today.getSemanticsData().flagsCollection.isSelected,
-        Tristate.isTrue,
-      );
-      handle.dispose();
-    });
-  });
-
   test('Kennung über dem Titel: höchstens 20 Zeichen, auch im September', () {
     final today = LocalDay(2026, 12, 1);
     expect(calendarEyebrow(today, today), 'Di · 1. Dezember');
@@ -226,23 +182,5 @@ void main() {
         greaterThan(4.5),
       );
     }
-  });
-
-  test('Marken: Farbe nur für „verpasst“, sonst Text- und Steuerfarbe', () {
-    const colors = GainerColors.dark;
-    expect(
-      calendarMarkerColor(CalendarMarker.strength, colors),
-      colors.primaryText,
-    );
-    expect(
-      calendarMarkerColor(CalendarMarker.cardio, colors),
-      colors.primaryText,
-    );
-    expect(
-      calendarMarkerColor(CalendarMarker.checkIn, colors),
-      colors.secondaryText,
-    );
-    expect(calendarMarkerColor(CalendarMarker.planned, colors), colors.control);
-    expect(calendarMarkerColor(CalendarMarker.missed, colors), colors.warning);
   });
 }

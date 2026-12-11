@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../integration_test/ui_design_fixture.dart';
 import '../../../integration_test/ui_design_flow.dart';
 
-/// Führt dieselben Abläufe wie der Simulator-Test auf dem Widget-Test-Binding
-/// aus, ohne Screenshots. Die Größe entspricht dem Preview-Test.
+/// Führt die programmatischen Tabwechsel des Simulator-Tests auf dem
+/// Widget-Test-Binding aus. Die Größe entspricht dem Preview-Test.
 void main() {
   testWidgets('programmatic tab changes run on the widget test binding', (
     tester,
@@ -14,16 +14,6 @@ void main() {
     final fixture = await _createFixture(tester);
     try {
       await runProgrammaticTabChecks(tester, fixture, fixture.app);
-    } finally {
-      await _disposeFixture(tester, fixture);
-    }
-  });
-
-  testWidgets('capture flow runs on the widget test binding', (tester) async {
-    _usePhoneView(tester);
-    final fixture = await _createFixture(tester);
-    try {
-      await runUiDesignCaptureFlow(tester, fixture, fixture.app, (_) async {});
     } finally {
       await _disposeFixture(tester, fixture);
     }

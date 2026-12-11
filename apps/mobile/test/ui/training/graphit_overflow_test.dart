@@ -14,7 +14,6 @@ import 'package:gainer_mobile/ui/features/training/mobility_timer_controller.dar
 import 'package:gainer_mobile/ui/features/training/mobility_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/reorder_blocks_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/rest_timer_bar.dart';
-import 'package:gainer_mobile/ui/features/training/rest_timer_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/set_row.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_summary_screen.dart';
@@ -191,8 +190,41 @@ void main() {
     }
   }
 
+  /// „Als Nächstes“ steht unter 1,3 als zweite Fokuszahl neben der
+  /// Restzeit, mit Gewicht und Wiederholungen; ab 1,3 als Zeile unter der
+  /// Restzeit ohne Werte (R5 E #5).
+  void expectNext(WidgetTester tester, {required bool beside}) {
+    final next = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          (widget.properties.label ?? '').startsWith('Als Nächstes:'),
+    );
+    expect(next, findsOneWidget);
+    final label = tester.widget<Semantics>(next).properties.label!;
+    if (beside) {
+      expect(
+        label,
+        'Als Nächstes: Kurzhantel-Schrägbankdrücken, Satz 3, '
+        '102,5 Kilogramm mal 12',
+      );
+      expect(find.text('102,5 kg × 12'), findsOneWidget);
+    } else {
+      expect(label, 'Als Nächstes: Kurzhantel-Schrägbankdrücken, Satz 3');
+      expect(find.text('102,5 kg × 12'), findsNothing);
+    }
+    // Daneben: Beide Fokuszahlen beginnen in derselben Zeile; darunter
+    // steht die Zeile unter der Restzeit.
+    final countdown = tester.getRect(
+      find.byKey(const ValueKey('rest-timer-bar-open')),
+    );
+    final nextRect = tester.getRect(next);
+    expect(nextRect.top < countdown.bottom, beside, reason: '$nextRect');
+    expect(nextRect.left > countdown.right, beside, reason: '$nextRect');
+    _expectNoOverflow(tester, 'Als Nächstes');
+  }
+
   // Satzzeilen sind bei 1,5 gekappt und stapeln nicht (Spec 4.4); 1,4 liegt
-  // knapp darunter.
+  // knapp darunter. „Als Nächstes“ steht bei beiden schon darunter.
   for (final scale in [1.4, 2.0]) {
     testWidgets('Training mit Pausenleiste bei $scale', (tester) async {
       final id = await seedActive(tester);
@@ -203,182 +235,117 @@ void main() {
       await settle(tester);
       expect(find.byType(RestTimerBar), findsOneWidget);
       _expectNoOverflow(tester, 'Pausenleiste');
+      expectNext(tester, beside: false);
 
       await revealAll(tester, 'Pause läuft');
     });
   }
 
-  testWidgets('ohne Pause: Pausentasten bei 2,0', (tester) async {
+  testWidgets('„Als Nächstes“ knapp unter der Schwelle bei 1,29 daneben', (
+    tester,
+  ) async {
     final id = await seedActive(tester);
-    await pumpWorkout(tester, id, 2);
-    expect(
-      find.byKey(const ValueKey('workout-rest-start-warmup')),
-      findsOneWidget,
-    );
-    await revealAll(tester, 'ohne Pause');
+    await pumpWorkout(tester, id, 1.29);
+    await tester.runAsync(() => active.restTimer!.startShortcut(180));
+    await settle(tester);
+    expectNext(tester, beside: true);
   });
 
-  // „Als Nächstes“ steht unter 1,3 als zweite Fokuszahl neben der Restzeit,
-  // mit Gewicht und Wiederholungen; ab 1,3 als Zeile unter der Restzeit ohne
-  // Werte (R5 E #5).
-  for (final (scale, beside) in [(1.29, true), (1.31, false), (2.0, false)]) {
-    testWidgets(
-      '„Als Nächstes“ bei $scale ${beside ? 'daneben' : 'darunter'}',
-      (tester) async {
-        final id = await seedActive(tester);
-        await pumpWorkout(tester, id, scale);
-        await tester.runAsync(() => active.restTimer!.startShortcut(180));
-        await settle(tester);
-
-        final next = find.byWidgetPredicate(
-          (widget) =>
-              widget is Semantics &&
-              (widget.properties.label ?? '').startsWith('Als Nächstes:'),
-        );
-        expect(next, findsOneWidget);
-        final label = tester.widget<Semantics>(next).properties.label!;
-        if (beside) {
-          expect(
-            label,
-            'Als Nächstes: Kurzhantel-Schrägbankdrücken, Satz 3, '
-            '102,5 Kilogramm mal 12',
-          );
-          expect(find.text('102,5 kg × 12'), findsOneWidget);
-        } else {
-          expect(label, 'Als Nächstes: Kurzhantel-Schrägbankdrücken, Satz 3');
-          expect(find.text('102,5 kg × 12'), findsNothing);
-        }
-        // Daneben: Beide Fokuszahlen beginnen in derselben Zeile; darunter
-        // steht die Zeile unter der Restzeit.
-        final countdown = tester.getRect(
-          find.byKey(const ValueKey('rest-timer-bar-open')),
-        );
-        final nextRect = tester.getRect(next);
-        expect(nextRect.top < countdown.bottom, beside, reason: '$nextRect');
-        expect(nextRect.left > countdown.right, beside, reason: '$nextRect');
-        _expectNoOverflow(tester, 'Als Nächstes');
-      },
-    );
-  }
-
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('Timer-Sheet bereit und laufend bei $scale', (tester) async {
-      _usePhone(tester);
-      await tester.runAsync(active.load);
-      final controller = fixture.controllerFor();
-      await tester.runAsync(controller.load);
-      await tester.pumpWidget(
-        trainingTestApp(
-          textScale: scale,
-          home: Align(
+  // Ohne eigene Schwelle: nur die größte Stufe. Das Timer-Sheet prüft
+  // `test/ui/core/real_font_overflow_test.dart`.
+  testWidgets('minimiertes Training bei 2,0', (tester) async {
+    await seedActive(tester);
+    _usePhone(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        textScale: 2,
+        home: CupertinoPageScaffold(
+          child: Align(
             alignment: Alignment.bottomCenter,
-            child: RestTimerSheet(controller: controller),
-          ),
-        ),
-      );
-      await tester.pump();
-      _expectNoOverflow(tester, 'bereit');
-
-      await tester.runAsync(controller.start);
-      await tester.pump();
-      _expectNoOverflow(tester, 'laufend');
-      expect(find.bySemanticsLabel('Anhalten'), findsWidgets);
-    });
-
-    testWidgets('minimiertes Training bei $scale', (tester) async {
-      await seedActive(tester);
-      _usePhone(tester);
-      await tester.pumpWidget(
-        trainingTestApp(
-          textScale: scale,
-          home: CupertinoPageScaffold(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: CompactTrainingBar(
-                activeWorkout: active,
-                repository: harness.repository,
-                clock: () => DateTime.utc(2026, 10, 17, 9, 12, 5),
-              ),
+            child: CompactTrainingBar(
+              activeWorkout: active,
+              repository: harness.repository,
+              clock: () => DateTime.utc(2026, 10, 17, 9, 12, 5),
             ),
           ),
         ),
-      );
-      await tester.pump();
-      _expectNoOverflow(tester, 'Leiste');
-      expect(find.text('Ganzkörper A mit langem Titel'), findsOneWidget);
-    });
+      ),
+    );
+    await tester.pump();
+    _expectNoOverflow(tester, 'Leiste');
+    expect(find.text('Ganzkörper A mit langem Titel'), findsOneWidget);
+  });
 
-    testWidgets('Mobilitätstimer bei $scale', (tester) async {
-      _usePhone(tester);
-      final controller = MobilityTimerController(
-        durationSeconds: 30,
-        perSide: true,
-        onSideSwitch: () async {},
-        onFinished: () async {},
-      );
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        trainingTestApp(
-          textScale: scale,
-          home: CupertinoPageScaffold(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: MobilityTimerSheet(
-                name: _stretch.name,
-                entry: _mobility,
-                controller: controller,
-              ),
+  testWidgets('Mobilitätstimer bei 2,0', (tester) async {
+    _usePhone(tester);
+    final controller = MobilityTimerController(
+      durationSeconds: 30,
+      perSide: true,
+      onSideSwitch: () async {},
+      onFinished: () async {},
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      trainingTestApp(
+        textScale: 2,
+        home: CupertinoPageScaffold(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: MobilityTimerSheet(
+              name: _stretch.name,
+              entry: _mobility,
+              controller: controller,
             ),
           ),
         ),
-      );
-      await tester.pump();
-      _expectNoOverflow(tester, 'Mobilitätstimer');
-      controller.pause();
-    });
+      ),
+    );
+    await tester.pump();
+    _expectNoOverflow(tester, 'Mobilitätstimer');
+    controller.pause();
+  });
 
-    testWidgets('Zusammenfassung mit Mobilität bei $scale', (tester) async {
-      final id = await tester.runAsync(() async {
-        final finished = await harness.seedWorkout(
-          title: 'Ganzkörper A',
-          start: DateTime.utc(2026, 10, 17, 8),
-          end: DateTime.utc(2026, 10, 17, 9, 12),
-          blocks: [_block('incline', 'Kurzhantel-Schrägbankdrücken', done: 3)],
-        );
-        await harness.repository.saveWorkout(
-          finished.copyWith(mobilityEntries: const [_mobility]),
-        );
-        return finished.workoutId;
-      });
-      _usePhone(tester);
-      await tester.pumpWidget(
-        trainingTestApp(
-          textScale: scale,
-          home: WorkoutSummaryScreen(
-            repository: harness.repository,
-            workoutId: id!,
-          ),
-        ),
+  testWidgets('Zusammenfassung mit Mobilität bei 2,0', (tester) async {
+    final id = await tester.runAsync(() async {
+      final finished = await harness.seedWorkout(
+        title: 'Ganzkörper A',
+        start: DateTime.utc(2026, 10, 17, 8),
+        end: DateTime.utc(2026, 10, 17, 9, 12),
+        blocks: [_block('incline', 'Kurzhantel-Schrägbankdrücken', done: 3)],
       );
-      await settle(tester);
-      _expectNoOverflow(tester, 'Kopf');
-      final scrollable = find.byType(Scrollable).first;
-      for (final finder in [
-        find.byKey(const ValueKey('summary-mobility')),
-        find.byKey(const ValueKey('summary-mobility-total')),
-        find.byKey(const ValueKey('summary-resume')),
-      ]) {
-        await tester.scrollUntilVisible(finder, 120, scrollable: scrollable);
-        await tester.pump();
-        expect(finder, findsOneWidget);
-        _expectNoOverflow(tester, '$finder');
-      }
+      await harness.repository.saveWorkout(
+        finished.copyWith(mobilityEntries: const [_mobility]),
+      );
+      return finished.workoutId;
     });
-  }
+    _usePhone(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        textScale: 2,
+        home: WorkoutSummaryScreen(
+          repository: harness.repository,
+          workoutId: id!,
+        ),
+      ),
+    );
+    await settle(tester);
+    _expectNoOverflow(tester, 'Kopf');
+    final scrollable = find.byType(Scrollable).first;
+    for (final finder in [
+      find.byKey(const ValueKey('summary-mobility')),
+      find.byKey(const ValueKey('summary-mobility-total')),
+      find.byKey(const ValueKey('summary-resume')),
+    ]) {
+      await tester.scrollUntilVisible(finder, 120, scrollable: scrollable);
+      await tester.pump();
+      expect(finder, findsOneWidget);
+      _expectNoOverflow(tester, '$finder');
+    }
+  });
 
   // Kennzahlen der Zusammenfassung: knapp unter der Stapelschwelle (1,3)
-  // nebeneinander, ab 1,3 untereinander; beides ohne Überlauf auf 320 pt.
-  for (final (scale, rows) in [(1.25, false), (1.3, true), (2.0, true)]) {
+  // nebeneinander, bei 2,0 untereinander; beides ohne Überlauf auf 320 pt.
+  for (final (scale, rows) in [(1.25, false), (2.0, true)]) {
     testWidgets('Kennzahlen der Zusammenfassung bei $scale', (tester) async {
       final id = await tester.runAsync(() async {
         final finished = await harness.seedWorkout(

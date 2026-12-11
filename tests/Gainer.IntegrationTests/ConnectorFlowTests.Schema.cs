@@ -4,7 +4,6 @@ using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
-using static Gainer.IntegrationTests.ConnectorOAuthEndpointTests;
 
 namespace Gainer.IntegrationTests;
 

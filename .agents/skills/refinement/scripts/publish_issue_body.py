@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Publish a refined issue body: refuse on foreign body changes, PATCH, then verify by an independent re-read."""
+
 import argparse
 import difflib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 from github_api import request
@@ -47,8 +48,9 @@ def read_issue(endpoint):
 
 
 def conflict_diff(base, current):
-    lines = difflib.unified_diff(base.rstrip().splitlines(), current.rstrip().splitlines(),
-                                 "base-body", "current-body", lineterm="")
+    lines = difflib.unified_diff(
+        base.rstrip().splitlines(), current.rstrip().splitlines(), "base-body", "current-body", lineterm=""
+    )
     return "\n".join(lines)
 
 

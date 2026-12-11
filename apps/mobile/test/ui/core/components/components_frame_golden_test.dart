@@ -1,6 +1,6 @@
-/// Goldens der Graphit-Bausteine aus Paket b1 (Spec 6.2 und 6.3): Flächen,
-/// Navigation und Auswahl in Hell, Dunkel, Hell HC, Dunkel HC und bei
-/// Textgröße 2,0. Die Testschrift zeichnet Zeichen als Blöcke; lesbare
+/// Goldens der Graphit-Bausteine aus Paket b1 (Spec 6.2): Flächen,
+/// Navigation und Auswahl, je Zustand ein Bild in Hell, dazu Textgröße 2,0
+/// ohne Bild. Die Testschrift zeichnet Zeichen als Blöcke; lesbare
 /// Vorschau: `tool/preview_goldens.sh test/ui/core/components`.
 library;
 
@@ -27,7 +27,7 @@ Widget _column(List<Widget> children) => SingleChildScrollView(
 
 void main() {
   // Pflichtfall: „Größe“ steht als „GRÖSSE“.
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_kennung',
     () => _column(const [
       GainerKennung('Größe'),
@@ -39,7 +39,7 @@ void main() {
     size: _short,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_panel',
     () => _column([
       GainerCard(
@@ -78,7 +78,7 @@ void main() {
     size: _wide,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_list_row_states',
     () => _column([
       GainerGroupedSection(
@@ -117,7 +117,7 @@ void main() {
     size: _wide,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_text_action',
     () => _column([
       GainerTextAction(
@@ -142,7 +142,7 @@ void main() {
   );
 
   // Pflichtfall: Chip gewählt und frei.
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_choice_chip',
     () => _column([
       Wrap(
@@ -190,7 +190,7 @@ void main() {
   );
 
   // Pflichtfall: Schalter an und aus.
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_switch',
     () => _column([
       GainerGroupedSection(
@@ -213,8 +213,7 @@ void main() {
     size: _short,
   );
 
-  // Pflichtfall: Segment hell HC mit freien Labels in Textfarbe.
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_segmented_control',
     () => _column([
       GainerSegmentedControl<int>(
@@ -232,7 +231,7 @@ void main() {
   );
 
   // Pflichtfall: Tableiste mit gewähltem Tab.
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_tab_bar',
     () => Align(
       alignment: Alignment.bottomCenter,
@@ -255,7 +254,7 @@ void main() {
   );
 
   // Pflichtfall: Kalender mit heute, gewählt und beidem.
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_calendar',
     () => _column([
       GainerCalendar(
@@ -272,7 +271,7 @@ void main() {
     size: const Size(390, 760),
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_tool_keys',
     () => _column([
       Row(
@@ -326,7 +325,7 @@ void main() {
     size: _short,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_sheet_frame',
     () => Align(
       alignment: Alignment.bottomCenter,
@@ -346,7 +345,7 @@ void main() {
     size: _short,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_sheet_window',
     () => const Align(
       alignment: Alignment.bottomCenter,
@@ -364,7 +363,7 @@ void main() {
     size: _short,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_time_picker',
     () => SingleChildScrollView(
       child: GainerTimeOfDayPicker(
@@ -376,7 +375,7 @@ void main() {
     size: _wide,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_action_sheet',
     () => const GainerActionSheet<String>(
       title: 'Bankdrücken',
@@ -411,7 +410,7 @@ void main() {
     size: _wide,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_stacked_dialog',
     () => const GainerStackedDialog<String>(
       title: 'Training beenden?',
@@ -433,7 +432,7 @@ void main() {
     size: _wide,
   );
 
-  expectGraphitGoldenVariants(
+  expectComponentGolden(
     'graphit_scaffold',
     () => GainerScaffold(
       title: 'Übersicht',

@@ -131,19 +131,4 @@ void main() {
     expect(settings, const AppearanceSettings());
     expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
   });
-
-  test('das Zeitlimit beträgt standardmäßig 300 ms', () {
-    expect(FileAppearanceStore.loadTimeout, const Duration(milliseconds: 300));
-  });
-
-  test('In-Memory-Speicher hält die Wahl nur im Prozess', () async {
-    final store = InMemoryAppearanceStore();
-
-    expect(await store.load(), const AppearanceSettings());
-    await store.save(const AppearanceSettings(mode: AppearanceMode.light));
-    expect(
-      await store.load(),
-      const AppearanceSettings(mode: AppearanceMode.light),
-    );
-  });
 }

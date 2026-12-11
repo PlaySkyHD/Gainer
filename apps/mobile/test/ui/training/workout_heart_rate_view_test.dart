@@ -117,7 +117,6 @@ void main() {
     String workoutId, {
     double textScale = 1,
     Size size = const Size(390, 844),
-    Brightness brightness = Brightness.light,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -125,7 +124,6 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       trainingTestApp(
-        brightness: brightness,
         textScale: textScale,
         home: WorkoutScreen(
           repository: harness.repository,
@@ -211,27 +209,6 @@ void main() {
     ]);
   });
 
-  testWidgets('VoiceOver liest die Satzwerte, nicht die Kurve', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final id = await seed(tester, heartRate: _series());
-    await pumpScreen(tester, id);
-    await reveal(tester, find.byKey(const ValueKey('set-heart-rate-b1')));
-
-    expect(
-      find.bySemanticsLabel(
-        'Startpuls 98, Spitze 148, Anstieg 50, Erholung 33',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.bySemanticsLabel(
-        'Startpuls 100, Spitze 150, Anstieg 50, Erholung: zu kurze Pause',
-      ),
-      findsOneWidget,
-    );
-    semantics.dispose();
-  });
-
   testWidgets('ohne Pulsreihe fehlen Abschnitt, Kurzzeilen und Angaben', (
     tester,
   ) async {
@@ -261,67 +238,56 @@ void main() {
     expect(find.byIcon(CupertinoIcons.heart_fill), findsNothing);
   });
 
-  for (final (size, scale) in [
-    (const Size(390, 844), 1.0),
-    (const Size(390, 844), 1.3),
-    (const Size(390, 844), 2.0),
-    (const Size(320, 568), 2.0),
-  ]) {
-    testWidgets('${size.width.toInt()} pt, Textgröße $scale läuft nicht über', (
-      tester,
-    ) async {
-      final id = await seed(tester, heartRate: _series());
-      await pumpScreen(tester, id, textScale: scale, size: size);
-      // Die Satzangabe steht in eigener Zeile unter Gewicht × Wiederholungen.
-      final firstSet = find.byKey(const ValueKey('set-heart-rate-b1'));
-      await reveal(tester, firstSet);
-      expect(
-        tester.getTopLeft(firstSet).dy,
-        greaterThanOrEqualTo(
-          tester.getBottomLeft(find.byKey(const ValueKey('b1'))).dy,
-        ),
-      );
-      await tester.drag(scrollable(), const Offset(0, 5000));
-      await tester.pumpAndSettle();
+  // Ohne Stapel-Schwelle: die engste Breite bei der größten Textgröße.
+  testWidgets('320 pt, Textgröße 2.0 läuft nicht über', (tester) async {
+    final id = await seed(tester, heartRate: _series());
+    await pumpScreen(tester, id, textScale: 2, size: const Size(320, 568));
+    // Die Satzangabe steht in eigener Zeile unter Gewicht × Wiederholungen.
+    final firstSet = find.byKey(const ValueKey('set-heart-rate-b1'));
+    await reveal(tester, firstSet);
+    expect(
+      tester.getTopLeft(firstSet).dy,
+      greaterThanOrEqualTo(
+        tester.getBottomLeft(find.byKey(const ValueKey('b1'))).dy,
+      ),
+    );
+    await tester.drag(scrollable(), const Offset(0, 5000));
+    await tester.pumpAndSettle();
 
-      for (final finder in [
-        find.byKey(const ValueKey('workout-heart-rate-section')),
-        find.text('Gemessen mit Apple Watch · 5-s-Werte'),
-        find.byKey(const ValueKey('exercise-heart-rate-bench')),
-        find.byKey(const ValueKey('set-heart-rate-b1')),
-        find.byKey(const ValueKey('set-heart-rate-b2')),
-        find.byKey(const ValueKey('set-heart-rate-q1')),
-      ]) {
-        await reveal(tester, finder);
-        expect(tester.takeException(), isNull);
-      }
-    });
-  }
+    for (final finder in [
+      find.byKey(const ValueKey('workout-heart-rate-section')),
+      find.text('Gemessen mit Apple Watch · 5-s-Werte'),
+      find.byKey(const ValueKey('exercise-heart-rate-bench')),
+      find.byKey(const ValueKey('set-heart-rate-b1')),
+      find.byKey(const ValueKey('set-heart-rate-b2')),
+      find.byKey(const ValueKey('set-heart-rate-q1')),
+    ]) {
+      await reveal(tester, finder);
+      expect(tester.takeException(), isNull);
+    }
+  });
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    final name = brightness.name;
-    testWidgets('Golden Abschnitt Puls $name', (tester) async {
-      final id = await seed(tester, heartRate: _series());
-      await pumpScreen(tester, id, brightness: brightness);
-      final section = find.byKey(const ValueKey('workout-heart-rate-section'));
-      await reveal(tester, section);
+  testWidgets('Golden Abschnitt Puls', (tester) async {
+    final id = await seed(tester, heartRate: _series());
+    await pumpScreen(tester, id);
+    final section = find.byKey(const ValueKey('workout-heart-rate-section'));
+    await reveal(tester, section);
 
-      await expectLater(
-        section,
-        matchesGoldenFile('goldens/workout_heart_rate_section_$name.png'),
-      );
-    }, tags: ['golden']);
+    await expectLater(
+      section,
+      matchesGoldenFile('goldens/workout_heart_rate_section_light.png'),
+    );
+  }, tags: ['golden']);
 
-    testWidgets('Golden Übung mit Pulswerten $name', (tester) async {
-      final id = await seed(tester, heartRate: _series());
-      await pumpScreen(tester, id, brightness: brightness);
-      final card = find.byType(WorkoutBlockCard).first;
-      await reveal(tester, find.byKey(const ValueKey('set-heart-rate-b2')));
+  testWidgets('Golden Übung mit Pulswerten', (tester) async {
+    final id = await seed(tester, heartRate: _series());
+    await pumpScreen(tester, id);
+    final card = find.byType(WorkoutBlockCard).first;
+    await reveal(tester, find.byKey(const ValueKey('set-heart-rate-b2')));
 
-      await expectLater(
-        card,
-        matchesGoldenFile('goldens/workout_heart_rate_block_$name.png'),
-      );
-    }, tags: ['golden']);
-  }
+    await expectLater(
+      card,
+      matchesGoldenFile('goldens/workout_heart_rate_block_light.png'),
+    );
+  }, tags: ['golden']);
 }

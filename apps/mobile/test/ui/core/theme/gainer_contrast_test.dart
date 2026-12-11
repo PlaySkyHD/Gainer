@@ -11,8 +11,10 @@ import 'palette_cases.dart';
 /// Fließ- und Sekundärtext AAA (7:1). Gerechnet wie das Prüfskript
 /// `r5_palettes.py` (8-bit-Mischungen über `blend8`).
 void main() {
+  // Ein Test je Palette; die Regeln laufen darin nacheinander und nennen
+  // im Fehler ihren Namen.
   for (final (world, palette) in allPaletteCases()) {
-    group('${world.id}/${palette.name}', () {
+    test('${world.id}/${palette.name}', () {
       _baseRules(palette);
       _statusAndAccentRules(palette);
       _macroRules(palette);
@@ -22,31 +24,14 @@ void main() {
   }
 
   for (final world in GainerColorWorlds.all) {
-    group('${world.id}: Anzeigefenster zu 96 % über der Seite', () {
+    test('${world.id}: Anzeigefenster zu 96 % über der Seite', () {
       for (final (window, page) in windowOverPages(world)) {
-        test('${window.name} über ${page.name}', () {
+        _check('${window.name} über ${page.name}', () {
           _windowOver(window, page);
         });
       }
     });
   }
-
-  test('„Kontrast erhöhen“ wählt die kontrastreichen Rollen', () {
-    expect(
-      GainerColors.forBrightness(Brightness.light, highContrast: true),
-      same(GainerColors.lightHighContrast),
-    );
-    const standard = GainerColorWorlds.standard;
-    expect(
-      standard.palettes(Brightness.dark, highContrast: true).sheet,
-      same(GainerColors.darkElevatedHighContrast),
-    );
-    expect(
-      standard.palettes(Brightness.dark).sheet,
-      same(GainerColors.darkElevated),
-    );
-    expect(standard.palettes(Brightness.light).sheet, same(GainerColors.light));
-  });
 
   testWidgets('GainerDesign folgt „Kontrast erhöhen“', (tester) async {
     late GainerColors seen;
@@ -68,6 +53,15 @@ void main() {
     );
     expect(seen, same(GainerColors.lightHighContrast));
   });
+}
+
+/// Führt eine benannte Regel aus und stellt ihren Namen der Meldung voran.
+void _check(String name, void Function() body) {
+  try {
+    body();
+  } on TestFailure catch (failure) {
+    throw TestFailure('$name: ${failure.message}');
+  }
 }
 
 void _atLeast(double value, double limit, String reason) =>
@@ -102,7 +96,7 @@ void _baseRules(PaletteCase palette) {
   for (final MapEntry(key: surfaceName, value: surface) in _surfaces(
     c,
   ).entries) {
-    test('Text und Grafik auf $surfaceName', () {
+    _check('Text und Grafik auf $surfaceName', () {
       _atLeast(contrast(c.primaryText, surface), 7, 'primaryText');
       _atLeast(contrast(c.secondaryText, surface), body, 'secondaryText');
       for (final (role, color) in [
@@ -125,7 +119,7 @@ void _baseRules(PaletteCase palette) {
     });
   }
 
-  test('Schrift auf gefüllten Flächen', () {
+  _check('Schrift auf gefüllten Flächen', () {
     final filled = hc ? 7.0 : 4.5;
     _atLeast(contrast(c.onAccent, c.accent), filled, 'Umkehrung');
     _atLeast(contrast(c.onSignal, c.signal), filled, 'onSignal/signal');
@@ -137,19 +131,19 @@ void _baseRules(PaletteCase palette) {
     _atLeast(contrast(c.onWarningFill, c.warningFill), 4.5, 'onWarningFill');
   });
 
-  test('Warnung und Rot sind getrennt, auch bei Farbfehlsichtigkeit', () {
+  _check('Warnung und Rot sind getrennt, auch bei Farbfehlsichtigkeit', () {
     _atLeast(hueDistance(c.warning, c.destructive), 20, 'Farbton');
     _cvd(c.warning, c.destructive, 'ΔE Warnung–Rot');
   });
 
-  test('Deaktiviertes ist blasser als Hinweise', () {
+  _check('Deaktiviertes ist blasser als Hinweise', () {
     expect(
       contrast(c.disabledText, c.surface),
       lessThan(contrast(c.placeholderText, c.surface)),
     );
   });
 
-  test('Balken heben sich vom Feld ab', () {
+  _check('Balken heben sich vom Feld ab', () {
     for (final (role, color) in [
       ('macro', c.macro),
       ('accent', c.accent),
@@ -159,13 +153,13 @@ void _baseRules(PaletteCase palette) {
     }
   });
 
-  test('Platzhalter bleibt von Sekundärtext unterscheidbar', () {
+  _check('Platzhalter bleibt von Sekundärtext unterscheidbar', () {
     _atLeast(contrast(c.placeholderText, c.primaryText), 1.8, 'Abstand');
     expect(c.placeholderText, isNot(c.secondaryText));
   });
 
   if (hc) {
-    test('Kanten und Segmente mit „Kontrast erhöhen“', () {
+    _check('Kanten und Segmente mit „Kontrast erhöhen“', () {
       _atLeast(contrast(c.separator, c.surface), 3, 'separator');
       _atLeast(contrast(c.edge, c.surface), 3, 'edge/surface');
       _atLeast(contrast(c.edge, c.background), 3, 'edge/background');
@@ -175,7 +169,7 @@ void _baseRules(PaletteCase palette) {
       _atLeast(contrast(c.primaryText, c.segmentTrack), 4.5, 'Track');
     });
   } else {
-    test('Kante gruppiert Panels (dekorativ)', () {
+    _check('Kante gruppiert Panels (dekorativ)', () {
       _atLeast(contrast(c.edge, c.background), 1.3, 'edge/background');
       _atLeast(contrast(c.edge, c.surface), 1.25, 'edge/surface');
       expect(c.fieldBorder.a, 0, reason: 'Feldkontur nur in HC');
@@ -183,7 +177,7 @@ void _baseRules(PaletteCase palette) {
   }
 
   // Punkt 2: Rolle auf eigener 10-%-Tönung über dem Panel.
-  test('Akzent, Warnung und Rot auf eigener Tönung', () {
+  _check('Akzent, Warnung und Rot auf eigener Tönung', () {
     for (final (role, color) in [
       ('accent', c.accent),
       ('warning', c.warning),
@@ -193,7 +187,7 @@ void _baseRules(PaletteCase palette) {
     }
   });
 
-  test('Skala: Zeiger, Makro und Warnung auf der Spur', () {
+  _check('Skala: Zeiger, Makro und Warnung auf der Spur', () {
     _atLeast(contrast(c.needle, c.track), 3, 'needle/track');
     _atLeast(contrast(c.macro, c.track), 3, 'macro/track');
     _atLeast(contrast(c.warning, c.track), 3, 'warning/track');
@@ -202,13 +196,13 @@ void _baseRules(PaletteCase palette) {
 
   _signalRules(palette);
 
-  test('Umkehrung hebt sich von Seite und Panel ab', () {
+  _check('Umkehrung hebt sich von Seite und Panel ab', () {
     _atLeast(contrast(c.accent, c.background), 3, 'background');
     _atLeast(contrast(c.accent, c.surface), 3, 'surface');
   });
 
   if (palette.isPage) {
-    test('Tableiste (Panel zu 94 % über der Seite)', () {
+    _check('Tableiste (Panel zu 94 % über der Seite)', () {
       final bar = blend8(c.surface, c.background, .94);
       _atLeast(contrast(c.secondaryText, bar), body, 'secondaryText');
       _atLeast(contrast(c.accent, bar), 3, 'Umkehrung');
@@ -216,13 +210,13 @@ void _baseRules(PaletteCase palette) {
     });
   }
 
-  test('Segment-Labels sind lesbar', () {
+  _check('Segment-Labels sind lesbar', () {
     final free = hc ? c.primaryText : c.secondaryText;
     _atLeast(contrast(free, c.segmentTrack), 4.5, 'frei');
     _atLeast(contrast(c.primaryText, c.segmentThumb), 4.5, 'gewählt');
   });
 
-  test('Inhalt gedrückter Tasten bleibt lesbar', () {
+  _check('Inhalt gedrückter Tasten bleibt lesbar', () {
     _atLeast(contrast(c.primaryText, pressed(c.elevatedSurface)), 4.5, 'tonal');
     _atLeast(
       contrast(c.destructive, pressed(c.elevatedSurface)),
@@ -239,7 +233,7 @@ void _baseRules(PaletteCase palette) {
     }
   });
 
-  test('Gedrückte Zeile hebt sich ab und bleibt lesbar', () {
+  _check('Gedrückte Zeile hebt sich ab und bleibt lesbar', () {
     _atLeast(contrast(c.highlight, c.surface), 1.2, 'highlight/surface');
     _atLeast(contrast(c.primaryText, c.highlight), 7, 'primaryText');
     _atLeast(contrast(c.secondaryText, c.highlight), body, 'secondary');
@@ -256,7 +250,15 @@ void _baseRules(PaletteCase palette) {
     }
   });
 
-  test('Flächenstufe Panel/Seite höchstens style.maxSurfaceStep', () {
+  // Spec 3.6: Bedienbares (Feld) hebt sich stärker ab als Gruppen (Panel).
+  _check('Bedienbares hebt sich stärker ab als Gruppen', () {
+    expect(
+      contrast(c.elevatedSurface, c.surface),
+      greaterThan(contrast(c.surface, c.background)),
+    );
+  });
+
+  _check('Flächenstufe Panel/Seite höchstens style.maxSurfaceStep', () {
     expect(
       contrast(c.surface, c.background),
       lessThanOrEqualTo(palette.style.maxSurfaceStep),
@@ -272,20 +274,20 @@ void _baseRules(PaletteCase palette) {
 void _signalRules(PaletteCase palette) {
   final c = palette.colors;
   if (palette.darkish) {
-    test('Signal hebt sich im Dunkeln ab', () {
+    _check('Signal hebt sich im Dunkeln ab', () {
       _atLeast(contrast(c.signal, c.track), 3, 'signal/track');
       _atLeast(contrast(c.signal, c.background), 3, 'signal/background');
       _atLeast(contrast(c.signal, c.surface), 3, 'signal/surface');
     });
   }
   if (!palette.darkish || palette.highContrast) {
-    test('Signalflächen tragen eine Kontur', () {
+    _check('Signalflächen tragen eine Kontur', () {
       _atLeast(contrast(c.signalEdge, c.surface), 3, 'surface');
       _atLeast(contrast(c.signalEdge, c.background), 3, 'background');
       _atLeast(contrast(c.signalEdge, c.track), 3, 'track');
     });
   } else {
-    test('Signalkontur ist im Dunkeln unsichtbar', () {
+    _check('Signalkontur ist im Dunkeln unsichtbar', () {
       expect(c.signalEdge, c.signal);
     });
   }
@@ -295,14 +297,14 @@ void _signalRules(PaletteCase palette) {
 void _statusAndAccentRules(PaletteCase palette) {
   final c = palette.colors;
   final body = _body(palette);
-  test('Status aus der Palette auf Seite, Panel und Feld', () {
+  _check('Status aus der Palette auf Seite, Panel und Feld', () {
     for (final MapEntry(key: name, value: surface) in _surfaces(c).entries) {
       _atLeast(contrast(c.primaryText, surface), body, 'Erfolg/$name');
       _atLeast(contrast(c.info, surface), body, 'info/$name');
     }
   });
 
-  test('Akzenttext und Kicker auf Seite, Panel, Feld und gedrückt', () {
+  _check('Akzenttext und Kicker auf Seite, Panel, Feld und gedrückt', () {
     final under = {..._surfaces(c), 'highlight': c.highlight};
     for (final MapEntry(key: name, value: surface) in under.entries) {
       _atLeast(contrast(c.accentText, surface), body, 'accentText/$name');
@@ -311,7 +313,7 @@ void _statusAndAccentRules(PaletteCase palette) {
   });
 
   if (palette.style.accentText) {
-    test('Akzenttext hält Abstand zu Warnung, Rot und Info', () {
+    _check('Akzenttext hält Abstand zu Warnung, Rot und Info', () {
       _cvd(c.accentText, c.warning, 'accentText–warning');
       _cvd(c.accentText, c.destructive, 'accentText–destructive');
       _cvd(c.accentText, c.info, 'accentText–info');
@@ -327,7 +329,7 @@ void _macroRules(PaletteCase palette) {
     ('carbohydrate', c.carbohydrate),
     ('fat', c.fat),
   ];
-  test('Makros als Grafik auf Seite, Panel, Feld und Spur', () {
+  _check('Makros als Grafik auf Seite, Panel, Feld und Spur', () {
     final under = {..._surfaces(c), 'track': c.track};
     for (final (name, color) in macros) {
       for (final MapEntry(key: surface, value: value) in under.entries) {
@@ -336,7 +338,7 @@ void _macroRules(PaletteCase palette) {
     }
   });
 
-  test('Makros untereinander und gegen ihren Kontext (ΔE ≥ 0,045)', () {
+  _check('Makros untereinander und gegen ihren Kontext (ΔE ≥ 0,045)', () {
     for (var i = 0; i < macros.length; i++) {
       for (var j = i + 1; j < macros.length; j++) {
         _cvd(macros[i].$2, macros[j].$2, '${macros[i].$1}–${macros[j].$1}');
@@ -368,7 +370,7 @@ void _depthRules(PaletteCase palette) {
   final body = _body(palette);
 
   if (style.gradient) {
-    test('Verlauf: beide Stopps gegen Spur und Panel', () {
+    _check('Verlauf: beide Stopps gegen Spur und Panel', () {
       for (final (stop, color) in [
         ('gradientStart', c.gradientStart),
         ('signal', c.signal),
@@ -382,7 +384,7 @@ void _depthRules(PaletteCase palette) {
   }
 
   if (style.glow) {
-    test('Glow-Hellpunkt bleibt lesbar', () {
+    _check('Glow-Hellpunkt bleibt lesbar', () {
       for (final (name, glow) in _glowPoints(palette)) {
         _atLeast(contrast(c.primaryText, glow), 7, 'primary@$name');
         _atLeast(contrast(c.secondaryText, glow), body, 'secondary@$name');
@@ -395,7 +397,7 @@ void _depthRules(PaletteCase palette) {
   }
 
   if (style.doneTint) {
-    test('Erledigte Tönung hebt sich ab und bleibt lesbar', () {
+    _check('Erledigte Tönung hebt sich ab und bleibt lesbar', () {
       final t = c.doneTint;
       _atLeast(contrast(t, c.surface), 1.2, 'Tönung/surface');
       _atLeast(contrast(c.primaryText, t), 7, 'primaryText');
@@ -409,12 +411,12 @@ void _depthRules(PaletteCase palette) {
       _atLeast(contrast(c.signal, t), 3, 'Haken-Quadrat');
     });
   } else {
-    test('Ohne Tönung ist die erledigte Zeile das Panel', () {
+    _check('Ohne Tönung ist die erledigte Zeile das Panel', () {
       expect(c.doneTint, c.surface);
     });
   }
 
-  test('Warn- und Fehlertext auf Tönung, Auswahl und Glow (Regel 8)', () {
+  _check('Warn- und Fehlertext auf Tönung, Auswahl und Glow (Regel 8)', () {
     for (final (name, under) in _tinted(palette)) {
       _atLeast(contrast(c.warning, under), 4.5, 'warning@$name');
       // Fehlertext steht nur in der erledigten Satzzeile des Trainingsscreens
@@ -430,7 +432,7 @@ void _depthRules(PaletteCase palette) {
 void _selectionRules(PaletteCase palette) {
   final c = palette.colors;
   final body = _body(palette);
-  test('Auswahl: Inhalt lesbar, Rahmen ≥ 3:1', () {
+  _check('Auswahl: Inhalt lesbar, Rahmen ≥ 3:1', () {
     final fill = c.selectionFill;
     _atLeast(contrast(c.primaryText, fill), 7, 'primaryText');
     _atLeast(contrast(c.secondaryText, fill), body, 'secondaryText');

@@ -5103,6 +5103,13 @@
             ],
             "format": "uuid"
           },
+          "cardioSessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "localDate": {
             "type": [
               "null",
@@ -5126,6 +5133,9 @@
             "type": "boolean"
           },
           "includeMeals": {
+            "type": "boolean"
+          },
+          "includeHeartRate": {
             "type": "boolean"
           },
           "displayName": {
@@ -8171,6 +8181,13 @@
             ],
             "format": "date"
           },
+          "cardioSessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "title": {
             "type": "string"
           },
@@ -8181,6 +8198,9 @@
             "type": "boolean"
           },
           "includeMeals": {
+            "type": "boolean"
+          },
+          "includeHeartRate": {
             "type": "boolean"
           },
           "displayName": {
@@ -8249,6 +8269,13 @@
             ],
             "format": "date"
           },
+          "cardioSessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "title": {
             "type": "string"
           },
@@ -8259,6 +8286,9 @@
             "type": "boolean"
           },
           "includeMeals": {
+            "type": "boolean"
+          },
+          "includeHeartRate": {
             "type": "boolean"
           },
           "displayName": {

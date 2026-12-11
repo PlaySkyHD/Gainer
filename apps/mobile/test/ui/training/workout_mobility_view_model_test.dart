@@ -93,7 +93,8 @@ void main() {
     },
   );
 
-  test('Stepper begrenzt auf 5 bis 1.800 s, Entfernen löscht', () async {
+  // Die Obergrenze 1.800 s prüft `clampMobilityDuration` im Domänentest.
+  test('Stepper begrenzt nach unten auf 5 s, Entfernen löscht', () async {
     await setUpWith(_Catalog());
     final model = await loaded();
     await model.addMobilityExercise(_hamstring);
@@ -105,10 +106,6 @@ void main() {
       await model.stepMobilityDuration(id, -mobilityDurationStepSeconds);
     }
     expect(model.workout!.mobilityEntries.single.durationSeconds, 5);
-    for (var i = 0; i < 130; i++) {
-      await model.stepMobilityDuration(id, mobilityDurationStepSeconds);
-    }
-    expect(model.workout!.mobilityEntries.single.durationSeconds, 1800);
 
     expect(await model.removeMobilityEntry(id), isTrue);
     final stored = await harness.repository.readWorkout(workoutId);

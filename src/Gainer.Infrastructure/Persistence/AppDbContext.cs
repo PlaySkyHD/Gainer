@@ -107,6 +107,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<CardioTrack> CardioTracks => Set<CardioTrack>();
 
+    /// <summary>Own cardio interval templates; built-in templates are not stored.</summary>
+    public DbSet<CardioTemplate> CardioTemplates => Set<CardioTemplate>();
+
     public DbSet<StravaConnection> StravaConnections => Set<StravaConnection>();
 
     public DbSet<StravaExport> StravaExports => Set<StravaExport>();
@@ -206,6 +209,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         ConfigureSavedFoods(builder);
         ConfigureTraining(builder);
         ConfigureTrainingRestSettings(builder);
+        ConfigureCardioTemplates(builder);
         ConfigureSync(builder);
         ConfigureIntegrations(builder);
         ConfigureMemory(builder);
@@ -309,12 +313,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         {
             link.ToTable("share_links", DatabaseSchemas.Tracking, table =>
             {
-                table.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day')");
+                table.HasCheckConstraint("CK_share_links_kind", "\"Kind\" IN ('Workout', 'Day', 'Week', 'Month', 'Cardio')");
                 table.HasCheckConstraint(
                     "CK_share_links_target",
-                    "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL) OR " +
-                    "(\"Kind\" = 'Day' AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL)");
-                table.HasCheckConstraint("CK_share_links_meals", "\"Kind\" = 'Day' OR NOT \"IncludeMeals\"");
+                    "(\"Kind\" = 'Workout' AND \"WorkoutId\" IS NOT NULL AND \"LocalDate\" IS NULL AND \"CardioSessionId\" IS NULL) OR " +
+                    "(\"Kind\" IN ('Day', 'Week', 'Month') AND \"LocalDate\" IS NOT NULL AND \"WorkoutId\" IS NULL AND \"CardioSessionId\" IS NULL) OR " +
+                    "(\"Kind\" = 'Cardio' AND \"CardioSessionId\" IS NOT NULL AND \"WorkoutId\" IS NULL AND \"LocalDate\" IS NULL)");
+                table.HasCheckConstraint(
+                    "CK_share_links_period",
+                    "(\"Kind\" <> 'Week' OR extract(isodow FROM \"LocalDate\") = 1) AND " +
+                    "(\"Kind\" <> 'Month' OR extract(day FROM \"LocalDate\") = 1)");
+                table.HasCheckConstraint("CK_share_links_meals", "\"Kind\" NOT IN ('Workout', 'Cardio') OR NOT \"IncludeMeals\"");
+                table.HasCheckConstraint("CK_share_links_body_weight", "\"Kind\" <> 'Cardio' OR NOT \"IncludeBodyWeight\"");
+                table.HasCheckConstraint(
+                    "CK_share_links_notes", "\"Kind\" IN ('Workout', 'Day', 'Cardio') OR NOT \"IncludeNotes\"");
+                table.HasCheckConstraint(
+                    "CK_share_links_heart_rate", "\"Kind\" IN ('Workout', 'Day', 'Cardio') OR NOT \"IncludeHeartRate\"");
                 table.HasCheckConstraint("CK_share_links_token_hash", "octet_length(\"TokenHash\") = 32");
                 table.HasCheckConstraint(
                     "CK_share_links_title",
@@ -393,6 +407,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             settings.Property(item => item.ShowSuggestionHint).HasDefaultValue(true).HasSentinel(true);
             settings.HasIndex(item => item.UserId).IsUnique();
             settings.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>
+    /// Own cardio interval templates. The phases are one value (jsonb) like the phases of a cardio session; the handler
+    /// validates them, the checks guard name and version.
+    /// </summary>
+    private static void ConfigureCardioTemplates(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CardioTemplate>(template =>
+        {
+            template.ToTable("cardio_templates", DatabaseSchemas.Training, table =>
+            {
+                table.HasCheckConstraint("CK_cardio_templates_name", NameNotBlankCheck);
+                table.HasCheckConstraint("CK_cardio_templates_version", "\"Version\" > 0");
+            });
+            template.HasKey(item => item.Id);
+            template.Property(item => item.Name).HasMaxLength(CardioTemplateLimits.MaxNameLength).IsRequired();
+            template.Property(item => item.Phases)
+                .HasColumnType(JsonbColumnType)
+                .HasConversion(
+                    phases => JsonSerializer.Serialize(phases, PhaseJsonOptions),
+                    json => JsonSerializer.Deserialize<CardioTemplatePhase[]>(json, PhaseJsonOptions) ?? Array.Empty<CardioTemplatePhase>(),
+                    new ValueComparer<IReadOnlyList<CardioTemplatePhase>>(
+                        (left, right) => left!.SequenceEqual(right!),
+                        phases => phases.Aggregate(0, (hash, phase) => HashCode.Combine(hash, phase)),
+                        phases => phases.ToArray()))
+                .IsRequired();
+            template.Property(item => item.Version).IsConcurrencyToken();
+            template.HasIndex(item => new { item.UserId, item.CreatedAtUtc });
+            template.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

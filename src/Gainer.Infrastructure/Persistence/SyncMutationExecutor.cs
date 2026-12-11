@@ -379,6 +379,24 @@ public sealed class SyncMutationExecutor(
                             Metadata(mutationId, content), savedFoodId, baseVersion), cancellationToken);
                     return Result(collector, snapshot);
                 }
+            case "saveCardioTemplate":
+                {
+                    (Guid templateId, long baseVersion, CardioTemplateDraft draft) = CardioTemplateSyncPayload.ParseSave(content.Payload);
+                    ValidateExpectation(content, ResourceKind.CardioTemplate, templateId, baseVersion);
+                    CardioTemplateSnapshot snapshot = await new CardioTemplateMutationHandler(context, userContext, timeProvider, collector)
+                        .SaveAsync(SaveCardioTemplateMutation.Create(
+                            Metadata(mutationId, content), templateId, baseVersion, draft), cancellationToken);
+                    return Result(collector, snapshot);
+                }
+            case "deleteCardioTemplate":
+                {
+                    (Guid templateId, long baseVersion) = CardioTemplateSyncPayload.ParseDelete(content.Payload);
+                    ValidateExpectation(content, ResourceKind.CardioTemplate, templateId, baseVersion);
+                    _ = await new CardioTemplateMutationHandler(context, userContext, timeProvider, collector)
+                        .DeleteAsync(DeleteCardioTemplateMutation.Create(
+                            Metadata(mutationId, content), templateId, baseVersion), cancellationToken);
+                    return Result(collector);
+                }
             default:
                 throw new SyncMutationValidationException("unsupported_operation", "The mutation operation is not supported.");
         }

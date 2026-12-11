@@ -25,8 +25,9 @@
 /// `averageHeartRateBpm`); Cardio-Einheiten verlangen sie. Version 18 kennt
 /// die Strecke einer Cardio-Einheit (`trackRecorded`, `elevationGainM`,
 /// `elevationLossM`, `splits`, `bestEfforts`, #823); Cardio-Einheiten
-/// verlangen sie. Ältere Versionen beantwortet
+/// verlangen sie. Version 19 kennt eigene Intervall-Vorlagen
+/// (`CardioTemplate`). Ältere Versionen beantwortet
 /// der Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 18;
+const nativeSyncProtocolVersion = 19;

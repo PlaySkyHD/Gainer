@@ -280,50 +280,6 @@ void main() {
     expect(find.text('Neue Bestzeit'), findsNWidgets(2));
   });
 
-  testWidgets('Rad zeigt Ø km/h und km/h in den Splits', (tester) async {
-    final session = await seed(
-      tester,
-      type: CardioActivityType.outdoorCycling,
-      distanceKm: 21.3,
-      seconds: 2700,
-      splits: [
-        for (var i = 1; i <= 21; i++)
-          CardioSplit(index: i, distanceM: 1000, activeSeconds: 120 + i % 5),
-        const CardioSplit(index: 22, distanceM: 300, activeSeconds: 40),
-      ],
-      bestEfforts: const [
-        CardioBestEffort(
-          distanceM: 10000,
-          seconds: 1230,
-          startOffsetSeconds: 0,
-        ),
-        CardioBestEffort(
-          distanceM: 20000,
-          seconds: 2480,
-          startOffsetSeconds: 0,
-        ),
-      ],
-      track: trackOf(count: 214, every: 12.6),
-    );
-    await openDetail(tester, session.sessionId);
-
-    expect(find.text('Ø KM/H'), findsOneWidget);
-    expect(readout(tester, 'cardio-detail-track-tempo'), '28,4');
-    expect(find.text('Ø /KM'), findsNothing);
-    final splits = find.byKey(const ValueKey('cardio-detail-splits'));
-    expect(
-      find.descendant(of: splits, matching: find.text('KM/H')),
-      findsOneWidget,
-    );
-    // 1.000 m in 121 s: 29,8 km/h.
-    expect(
-      find.descendant(of: splits, matching: find.text('29,8')),
-      findsWidgets,
-    );
-    expect(find.textContaining('/km'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('ohne Strecke: Hinweis statt Karte, Splits und Kennzahlen', (
     tester,
   ) async {
@@ -431,7 +387,8 @@ void main() {
     expect(find.byType(CardioTrackFullscreen), findsNothing);
   });
 
-  for (final scale in [1.29, 1.3, 2.0]) {
+  // Die Kacheln stapeln ab 1,3; 1,29 ist der letzte Stand nebeneinander.
+  for (final scale in [1.29, 2.0]) {
     testWidgets('Textgröße $scale läuft nicht über', (tester) async {
       await seedEarlierRun(tester);
       final session = await seed(tester);

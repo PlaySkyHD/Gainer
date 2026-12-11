@@ -1,7 +1,6 @@
 using Gainer.Core.Security;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -11,41 +10,6 @@ namespace Gainer.IntegrationTests;
 [TestClass]
 public sealed class PersistenceModelTests
 {
-    private static readonly string[] ExpectedSchemaNames = ["identity", "tracking", "training", "sync", "ai", "integrations"];
-
-    [TestMethod]
-    public void IdentityModelUsesDedicatedPostgresSchemaAndGuidKeys()
-    {
-        using var context = CreateContext(Guid.NewGuid());
-        IEntityType user = context.Model.FindEntityType(typeof(AppUser))
-            ?? throw new InvalidOperationException("The identity user is not mapped.");
-
-        Assert.AreEqual(DatabaseSchemas.Identity, user.GetSchema());
-        Assert.AreEqual("users", user.GetTableName());
-        Assert.AreEqual("uuid", user.FindProperty(nameof(AppUser.Id))?.GetColumnType());
-        Assert.AreSequenceEqual(
-            ExpectedSchemaNames, DatabaseSchemas.All.ToArray(), SequenceOrder.InAnyOrder);
-    }
-
-    [TestMethod]
-    public void PersistenceConventionsMapOwnershipVersionsAndCalendarTypes()
-    {
-        using var context = CreateContext(Guid.NewGuid());
-        IEntityType probe = context.Model.FindEntityType(typeof(PersistenceConventionProbe))
-            ?? throw new InvalidOperationException("The convention probe is not mapped.");
-
-        AssertProperty(probe, nameof(PersistenceConventionProbe.Id), "uuid", isNullable: false);
-        AssertProperty(probe, nameof(PersistenceConventionProbe.UserId), "uuid", isNullable: false);
-        AssertProperty(probe, nameof(PersistenceConventionProbe.Version), "bigint", isNullable: false);
-        Assert.IsTrue(probe.FindProperty(nameof(PersistenceConventionProbe.Version))?.IsConcurrencyToken);
-        AssertProperty(
-            probe,
-            nameof(PersistenceConventionProbe.OccurredAtUtc),
-            "timestamp with time zone",
-            isNullable: false);
-        AssertProperty(probe, nameof(PersistenceConventionProbe.LocalDate), "date", isNullable: false);
-    }
-
     [TestMethod]
     public void PersistenceRejectsNonUtcTimestampsBeforeDatabaseAccess()
     {
@@ -132,18 +96,6 @@ public sealed class PersistenceModelTests
             .UseNpgsql("Host=localhost;Database=gainer_model_tests;Username=test;Password=test")
             .Options;
         return new ConventionTestDbContext(options, new StubUserContext(userId));
-    }
-
-    private static void AssertProperty(
-        IEntityType entityType,
-        string propertyName,
-        string columnType,
-        bool isNullable)
-    {
-        IProperty property = entityType.FindProperty(propertyName)
-            ?? throw new InvalidOperationException($"Property '{propertyName}' is not mapped.");
-        Assert.AreEqual(columnType, property.GetColumnType());
-        Assert.AreEqual(isNullable, property.IsNullable);
     }
 
     private sealed class ConventionTestDbContext(

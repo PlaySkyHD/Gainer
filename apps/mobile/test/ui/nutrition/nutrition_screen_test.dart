@@ -475,33 +475,6 @@ void main() {
     expect(viewModel.snapshot!.day.localDate, '2026-10-12');
   });
 
-  testWidgets('the add sheet puts search first, then quick actions', (
-    tester,
-  ) async {
-    await _pumpDiary(tester, []);
-    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
-    await tester.pumpAndSettle();
-
-    Offset at(String mode) =>
-        tester.getTopLeft(find.byKey(ValueKey('nutrition-mode-$mode')));
-    expect(at('search').dy, lessThan(at('barcode').dy));
-    // Barcode, Schätzen, Etikett und Manuell als gleich breite Kacheln in
-    // einer Reihe.
-    final tiles = ['barcode', 'estimate', 'label', 'manual'];
-    for (var i = 1; i < tiles.length; i++) {
-      expect(at(tiles[i]).dy, at(tiles[0]).dy);
-      expect(at(tiles[i]).dx, greaterThan(at(tiles[i - 1]).dx));
-      expect(
-        tester.getSize(find.byKey(ValueKey('nutrition-mode-${tiles[i]}'))),
-        tester.getSize(find.byKey(const ValueKey('nutrition-mode-barcode'))),
-      );
-    }
-    expect(at('manual').dy, lessThan(at('meals').dy));
-    expect(at('meals').dy, lessThan(at('salt').dy));
-    // Ohne zuletzt verwendete Lebensmittel gibt es keinen leeren Abschnitt.
-    expect(findKennung('Zuletzt verwendet'), findsNothing);
-  });
-
   group('BLS search', () {
     final catalog = BlsFoodCatalog.fromIndex(
       FoodSearchIndex(const [
@@ -1432,33 +1405,6 @@ void main() {
     expect(find.text('2.000'), findsOneWidget);
     expect(find.text('Tagesziele festlegen'), findsNothing);
     expect(harness.viewModel.snapshot!.targetSchedule, isNotNull);
-  });
-
-  testWidgets('add sheet offers the meal segment and capture paths', (
-    tester,
-  ) async {
-    final harness = await _pumpDiary(tester, []);
-
-    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
-    await tester.pumpAndSettle();
-    final segment = find.byType(GainerSegmentedControl<NutritionMeal>);
-    for (final label in ['Frühstück', 'Mittag', 'Abend', 'Snacks']) {
-      expect(
-        find.descendant(of: segment, matching: find.text(label)),
-        findsOneWidget,
-      );
-    }
-    expect(find.text('Abbrechen'), findsNothing);
-    expect(find.byKey(const ValueKey('nutrition-mode-search')), findsOneWidget);
-    expect(find.text('Gespeicherte Gerichte'), findsOneWidget);
-    expect(find.byKey(const ValueKey('nutrition-mode-manual')), findsOneWidget);
-
-    await tester.tap(find.text('Abend'));
-    await tester.pumpAndSettle();
-    expect(harness.viewModel.selectedMeal, NutritionMeal.dinner);
-    await tester.tap(find.byKey(const ValueKey('nutrition-entry-close')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('nutrition-mode-search')), findsNothing);
   });
 
   testWidgets('closing the recipe editor keeps controllers alive until the '

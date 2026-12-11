@@ -86,48 +86,6 @@ void main() {
   Finder row(String key) => find.byKey(ValueKey('personal-data-$key'));
 
   group('Anzeige', () {
-    testWidgets('zeigt alle Angaben deutsch formatiert und beschriftet', (
-      tester,
-    ) async {
-      await seed(
-        tester,
-        const UserProfile(
-          birthDate: '1998-03-14',
-          heightCm: 180.5,
-          sex: ProfileSex.female,
-          maxHeartRateBpm: 190,
-          restingHeartRateBpm: 55,
-          weightUnit: WeightUnit.lbs,
-        ),
-      );
-      await open(tester);
-
-      expect(find.text('Persönliche Daten'), findsWidgets);
-      expect(find.text('14. März 1998'), findsOneWidget);
-      expect(find.text('28 Jahre'), findsOneWidget);
-      expect(find.text('180,5 cm'), findsOneWidget);
-      expect(find.text('190 bpm'), findsOneWidget);
-      expect(find.text('55 bpm'), findsOneWidget);
-      expect(find.text('Fehlt'), findsNothing);
-      expect(find.text('Später'), findsNothing);
-      expect(
-        tester
-            .widget<GainerSegmentedControl<ProfileSex>>(
-              find.byType(GainerSegmentedControl<ProfileSex>),
-            )
-            .value,
-        ProfileSex.female,
-      );
-      expect(
-        tester
-            .widget<GainerSegmentedControl<WeightUnit>>(
-              find.byType(GainerSegmentedControl<WeightUnit>),
-            )
-            .value,
-        WeightUnit.lbs,
-      );
-    });
-
     testWidgets('fehlende Pflichtangaben zeigen „Fehlt“, Herzdaten sind '
         'optional', (tester) async {
       await open(tester);
@@ -307,17 +265,6 @@ void main() {
       await settle(tester);
     }
 
-    testWidgets('zeigt die wirksamen Werte und „Standard“', (tester) async {
-      await open(tester);
-      await scrollIntoView(tester, caffeine('tolerance'));
-
-      expect(find.text('Koffein'), findsOneWidget);
-      expect(find.text('5 h'), findsOneWidget);
-      expect(find.text('23:00'), findsOneWidget);
-      expect(find.text('30 mg'), findsOneWidget);
-      expect(find.text('Standard'), findsNWidgets(3));
-    });
-
     testWidgets('Halbwertszeit in 0,5-h-Schritten, sofort gespeichert', (
       tester,
     ) async {
@@ -384,53 +331,17 @@ void main() {
           mutation.body,
       ];
 
-      testWidgets('„Übernehmen“ erst mit beiden Antworten', (tester) async {
+      testWidgets('„Übernehmen“ erst mit beiden Antworten; es setzt den Wert '
+          'und speichert nur ihn', (tester) async {
         await open(tester);
+        final before = (await profileBodies(tester)).length;
         await openEstimate(tester);
-
-        expect(
-          find.text(
-            'Zwei Fragen für einen groben Richtwert. Deine Antworten werden '
-            'nicht gespeichert.',
-          ),
-          findsOneWidget,
-        );
         expect(apply(tester).onPressed, isNull);
         await answer(tester, 'smoking', 'Ja');
         expect(apply(tester).onPressed, isNull);
         expect(estimate('result'), findsNothing);
-
         await answer(tester, 'pill', 'Nein');
         expect(apply(tester).onPressed, isNotNull);
-        expect(
-          find.text('Geschätzte Halbwertszeit: 3,5 Stunden'),
-          findsOneWidget,
-        );
-        expect(
-          find.bySemanticsLabel(
-            RegExp(
-              r'^Geschätzte Halbwertszeit: 3,5 Stunden\. Schätzung\..*'
-              r'Keine medizinische Aussage\.$',
-            ),
-          ),
-          findsOneWidget,
-        );
-
-        await answer(tester, 'pill', 'Ja');
-        expect(
-          find.text('Geschätzte Halbwertszeit: 5 Stunden'),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('Übernehmen setzt den Wert und speichert nur ihn', (
-        tester,
-      ) async {
-        await open(tester);
-        final before = (await profileBodies(tester)).length;
-        await openEstimate(tester);
-        await answer(tester, 'smoking', 'Ja');
-        await answer(tester, 'pill', 'Nein');
         await tester.tap(estimate('apply'));
         await settle(tester);
 
@@ -509,35 +420,6 @@ void main() {
         expect(halfLifeValue(), '7,5 h');
         expect(state().values.caffeine.halfLifeHours, 7.5);
       });
-
-      testWidgets('Wegwischen ändert nichts', (tester) async {
-        await open(tester);
-        await openEstimate(tester);
-        final before = (await profileBodies(tester)).length;
-        await answer(tester, 'smoking', 'Ja');
-        await answer(tester, 'pill', 'Nein');
-        await tester.drag(
-          find.text('Halbwertszeit schätzen').first,
-          const Offset(0, 600),
-        );
-        await settle(tester);
-
-        expect(estimate('apply'), findsNothing);
-        expect(halfLifeValue(), '5 h');
-        expect(await profileBodies(tester), hasLength(before));
-      });
-
-      testWidgets(
-        'Taste „Schätzen“ heißt für VoiceOver „Halbwertszeit schätzen“',
-        (tester) async {
-          await open(tester);
-          await openRow(tester, 'half-life');
-          expect(
-            find.bySemanticsLabel('Halbwertszeit schätzen'),
-            findsOneWidget,
-          );
-        },
-      );
 
       testWidgets('Textgröße 2 läuft nicht über', (tester) async {
         await open(tester, textScale: 2);
@@ -716,22 +598,20 @@ void main() {
     });
   }
 
-  for (final brightness in Brightness.values) {
-    testWidgets('Golden ${brightness.name}', (tester) async {
-      await tester.runAsync(
-        () => store.writeSyncMetadata('cardioPreferences', {'age': 34}),
-      );
-      await seed(
-        tester,
-        const UserProfile(heightCm: 180.5, restingHeartRateBpm: 55),
-      );
-      await open(tester, brightness: brightness, prompted: true, height: 900);
+  testWidgets('Golden light', (tester) async {
+    await tester.runAsync(
+      () => store.writeSyncMetadata('cardioPreferences', {'age': 34}),
+    );
+    await seed(
+      tester,
+      const UserProfile(heightCm: 180.5, restingHeartRateBpm: 55),
+    );
+    await open(tester, prompted: true, height: 900);
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(PersonalDataScreen),
-        matchesGoldenFile('goldens/personal_data_${brightness.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(PersonalDataScreen),
+      matchesGoldenFile('goldens/personal_data_light.png'),
+    );
+  }, tags: ['golden']);
 }

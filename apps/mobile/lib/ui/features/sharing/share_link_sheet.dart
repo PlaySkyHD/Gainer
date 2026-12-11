@@ -4,11 +4,16 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../../../data/repositories/sync/sync_status.dart';
+import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/sharing/share_link.dart';
+import '../../../domain/models/sharing/share_link_cardio.dart';
+import '../../../domain/models/sharing/share_link_heart_rate.dart';
+import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import '../week_review/week_review_view_model.dart' show formatWeekRange;
 import 'share_link_feature.dart';
 
 /// Texte des Teilen-Sheets, die Tests und andere Screens wiederfinden.
@@ -22,21 +27,35 @@ abstract final class ShareLinkTexts {
   static const onlyNow =
       'Gainer zeigt den Link nur jetzt. Beenden kannst du ihn unter Mehr › '
       'Daten & Sync › Geteilte Links.';
+  static const _retrySoon = 'Bitte gleich noch einmal versuchen.';
   static const workoutMissing =
-      'Das Training ist noch nicht beim Server. Bitte gleich noch einmal '
-      'versuchen.';
-  static const dayMissing =
-      'Der Tag ist noch nicht beim Server. Bitte gleich noch einmal '
-      'versuchen.';
+      'Das Training ist noch nicht beim Server. $_retrySoon';
+  static const dayMissing = 'Der Tag ist noch nicht beim Server. $_retrySoon';
   static const dayEmpty =
       'An diesem Tag gibt es nichts zu teilen: kein Training, keine '
       'Einträge, kein Wasser und keine Aktivität.';
+  static const periodMissing =
+      'Die Daten sind noch nicht beim Server. $_retrySoon';
+  static const cardioMissing =
+      'Die Einheit oder ihre Strecke ist noch nicht beim Server. $_retrySoon';
+  static const routeHidden =
+      'Start und Ziel sind auf der Strecke immer auf 200 m verdeckt.';
+
+  /// Unter „Körpergewicht“ bei Training und Tag, deren feste Zeile „Energie“
+  /// nennt: Eine Schätzung verrät das Gewicht und fehlt ohne es (#930).
+  static const estimatedEnergyHidden =
+      'Ohne Körpergewicht fehlt auch geschätzte Energie.';
+  static const periodEmpty = 'In diesem Zeitraum gibt es nichts zu teilen.';
   static const limitReached =
       'Du hast 50 aktive Links. Beende einen unter Mehr › Geteilte Links.';
   static const rateLimited =
       'Gerade zu viele Links erstellt. Bitte später noch einmal.';
   static const tooLarge =
       'Zu viele Inhalte für einen Link. Blende Notizen oder Mahlzeiten aus.';
+  static const periodTooLarge =
+      'Zu viele Inhalte für einen Link. Blende die Eiweißquellen aus.';
+  static const cardioTooLarge =
+      'Zu viele Inhalte für einen Link. Blende die Notizen aus.';
   static const failed = 'Der Link konnte nicht erstellt werden.';
   static const untilRevoked = 'Gültig bis du ihn beendest';
 }
@@ -80,6 +99,69 @@ Future<void> showDayShareLinkSheet(
   );
 }
 
+/// Teilen-Sheet einer abgeschlossenen Woche ab [monday], Kopf etwa
+/// „Woche · 30. Nov.–6. Dez.“.
+Future<void> showWeekShareLinkSheet(
+  BuildContext context, {
+  required ShareLinkFeature feature,
+  required LocalDay monday,
+}) {
+  final period = formatWeekRange(monday, today: LocalDay.of(feature.clock()));
+  return showShareLinkSheet(
+    context,
+    feature: feature,
+    target: ShareLinkTarget.week(monday.toIso()),
+    heading: '${ShareLinkKind.week.label} · $period',
+  );
+}
+
+/// Teilen-Sheet eines abgeschlossenen Monats, Kopf etwa
+/// „Monat · November 2026“; [month] ist ein beliebiger Tag des Monats.
+Future<void> showMonthShareLinkSheet(
+  BuildContext context, {
+  required ShareLinkFeature feature,
+  required LocalDay month,
+}) {
+  final first = LocalDay(month.year, month.month, 1);
+  return showShareLinkSheet(
+    context,
+    feature: feature,
+    target: ShareLinkTarget.month(first.toIso()),
+    heading:
+        '${ShareLinkKind.month.label} · '
+        '${formatGermanMonthYear(first.toDateTime())}',
+  );
+}
+
+/// Teilen-Sheet einer Cardio-Einheit mit Strecke oder Distanz (#844), Kopf
+/// etwa „Cardio · Laufen · Di., 8. Dez.“. Die feste Zeile nennt, was die
+/// Einheit hat (`cardioShareContents`); mit Strecke nennt ein Hinweis das
+/// Verdecken von Start und Ziel. Den Schalter „Puls“ gibt es nur mit
+/// Pulsdaten.
+Future<void> showCardioShareLinkSheet(
+  BuildContext context, {
+  required ShareLinkFeature feature,
+  required CardioSession session,
+}) {
+  final heading = [
+    ShareLinkKind.cardio.label,
+    session.activityType.label,
+    formatGermanWeekdayDate(session.startedAtUtc, today: feature.clock()),
+  ].join(' · ');
+  final route = session.trackRecorded;
+  return showShareLinkSheet(
+    context,
+    feature: feature,
+    target: ShareLinkTarget.cardio(session.sessionId),
+    heading: heading,
+    options: ShareLinkSheetOptions(
+      fixedContents: cardioShareContents(session),
+      hint: route ? ShareLinkTexts.routeHidden : null,
+      heartRateAvailable: cardioSessionHasHeartRate(session),
+    ),
+  );
+}
+
 /// Eigenes Sheet wie `showGainerSheet`, aber Wischen und Tippen auf den
 /// Hintergrund achten auf den `PopScope`: Während der Anfrage bleibt es
 /// offen.
@@ -88,6 +170,7 @@ Future<void> showShareLinkSheet(
   required ShareLinkFeature feature,
   required ShareLinkTarget target,
   required String heading,
+  ShareLinkSheetOptions options = const ShareLinkSheetOptions(),
 }) {
   return showCupertinoModalPopup<void>(
     context: context,
@@ -98,10 +181,31 @@ Future<void> showShareLinkSheet(
           feature: feature,
           target: target,
           heading: heading,
+          options: options,
         ),
       ),
     ),
   );
+}
+
+/// Was der Aufrufer über das Geteilte schon weiß.
+@immutable
+class ShareLinkSheetOptions {
+  const ShareLinkSheetOptions({
+    this.fixedContents,
+    this.hint,
+    this.heartRateAvailable,
+  });
+
+  /// Feste Zeile statt [ShareLinkKind.fixedContents].
+  final String? fixedContents;
+
+  /// Hinweis unter den Inhalten, etwa zum Verdecken der Strecke.
+  final String? hint;
+
+  /// Ob es Pulsdaten gibt; ohne Wert fragt das Sheet
+  /// [ShareLinkFeature.heartRateAvailable].
+  final bool? heartRateAvailable;
 }
 
 /// Inhalte und Gültigkeit wählen, Link erstellen und danach teilen,
@@ -111,12 +215,14 @@ class ShareLinkSheet extends StatefulWidget {
     required this.feature,
     required this.target,
     required this.heading,
+    this.options = const ShareLinkSheetOptions(),
     super.key,
   });
 
   final ShareLinkFeature feature;
   final ShareLinkTarget target;
   final String heading;
+  final ShareLinkSheetOptions options;
 
   @override
   State<ShareLinkSheet> createState() => _ShareLinkSheetState();
@@ -124,12 +230,16 @@ class ShareLinkSheet extends StatefulWidget {
 
 class _ShareLinkSheetState extends State<ShareLinkSheet> {
   final _name = TextEditingController();
-  ShareLinkContents _contents = const ShareLinkContents();
+  late ShareLinkContents _contents;
   ShareLinkExpiry _expiry = ShareLinkExpiry.thirtyDays;
 
   /// Sync beim Öffnen; „Link erstellen“ wartet darauf. Wirft nie.
   Future<void>? _sync;
   bool _synced = false;
+
+  /// Der Schalter „Puls“ erscheint erst, wenn das Gerät eine Pulsreihe
+  /// kennt; ohne ihn sendet das Sheet Puls aus.
+  bool _heartRateAvailable = false;
 
   /// Läuft die Anfrage, nimmt das Sheet keinen zweiten Tipp an und bleibt
   /// offen.
@@ -139,7 +249,15 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   String? _actionError;
 
   bool get _online => widget.feature.repository.online;
-  bool get _isDay => widget.target.kind == ShareLinkKind.day;
+  ShareLinkKind get _kind => widget.target.kind;
+
+  /// Der Server hat zum Tag bzw. Zeitraum nichts; ein neuer Versuch hilft
+  /// erst, wenn sich der Sync-Stand ändert.
+  bool get _empty => _isEmpty(_failure);
+
+  static bool _isEmpty(ShareLinkFailure? failure) =>
+      failure == ShareLinkFailure.emptyDay ||
+      failure == ShareLinkFailure.emptyPeriod;
 
   /// Lokale Änderungen, die der Server noch nicht hat. Solange es sie gibt,
   /// kann ein Tag dort leer erscheinen, auf dem Gerät aber nicht. Konflikte
@@ -149,8 +267,10 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   @override
   void initState() {
     super.initState();
+    _contents = _kind.defaultContents;
     widget.feature.syncStatus.addListener(_onSyncStatus);
     if (_online) _sync = _synchronize();
+    _loadHeartRate();
   }
 
   @override
@@ -172,9 +292,24 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
   /// Ändert sich der Sync-Stand, kann der Server den Tag inzwischen kennen:
   /// „Nichts zu teilen“ gilt dann nicht mehr, ein neuer Versuch ist möglich.
   void _onSyncStatus() {
-    if (mounted && _failure == ShareLinkFailure.emptyDay) {
-      setState(() => _failure = null);
+    if (mounted && _empty) setState(() => _failure = null);
+  }
+
+  Future<void> _loadHeartRate() async {
+    if (!_kind.hasHeartRate) return;
+    if (widget.options.heartRateAvailable case final known?) {
+      _heartRateAvailable = known;
+      return;
     }
+    final available = widget.feature.heartRateAvailable;
+    if (available == null) return;
+    var result = false;
+    try {
+      result = await available(widget.target);
+    } catch (_) {
+      // Ohne lesbare Pulsreihe bleibt der Schalter verborgen und Puls aus.
+    }
+    if (mounted && result) setState(() => _heartRateAvailable = true);
   }
 
   Future<void> _synchronize() async {
@@ -200,7 +335,9 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
         ShareLinkDraft(
           target: widget.target,
           expiry: _expiry,
-          contents: _contents,
+          contents: _contents.copyWith(
+            heartRate: _heartRateAvailable && _contents.heartRate,
+          ),
           displayName: _name.text,
         ),
       );
@@ -208,8 +345,7 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
     } on ShareLinkException catch (error) {
       // Mit ungesendeten Änderungen ist der Tag nur beim Server leer: wie
       // „noch nicht beim Server“ behandeln, ein neuer Versuch bleibt möglich.
-      final failure =
-          error.failure == ShareLinkFailure.emptyDay && _pendingChanges
+      final failure = _isEmpty(error.failure) && _pendingChanges
           ? ShareLinkFailure.notFound
           : error.failure;
       if (mounted) setState(() => _failure = failure);
@@ -314,52 +450,72 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
       expand: true,
       // Ein leerer Tag ohne ungesendete Änderungen bleibt leer: kein Versuch,
       // der nicht klappen kann, bis sich der Sync-Stand ändert.
-      onPressed: _online && _failure != ShareLinkFailure.emptyDay
-          ? _create
-          : null,
+      onPressed: _online && !_empty ? _create : null,
     ),
     ..._createStatus(),
   ];
 
   Widget _contentsSection() => GainerGroupedSection(
     header: 'Inhalte',
+    footer: widget.options.hint,
     children: [
       GainerListRow(
         key: const ValueKey('share-link-fixed'),
-        title: widget.target.kind.fixedContents,
+        title: widget.options.fixedContents ?? _kind.fixedContents,
         leadingIcon: CupertinoIcons.checkmark_alt,
       ),
-      _toggle(
-        'share-link-notes',
-        'Notizen',
-        _contents.notes,
-        (value) => _contents.copyWith(notes: value),
-      ),
-      _toggle(
-        'share-link-body-weight',
-        'Körpergewicht',
-        _contents.bodyWeight,
-        (value) => _contents.copyWith(bodyWeight: value),
-      ),
-      if (_isDay)
+      // Woche und Monat zeigen keine Notizen; ihr Mahlzeitenschalter heißt
+      // „Eiweißquellen“ und steht vorn, weil er an ist.
+      if (_kind.hasNotes)
         _toggle(
-          'share-link-meals',
-          'Mahlzeiten',
-          _contents.meals,
-          (value) => _contents.copyWith(meals: value),
+          'share-link-notes',
+          'Notizen',
+          _contents.notes,
+          (value) => _contents.copyWith(notes: value),
+        )
+      else
+        _mealsToggle(),
+      if (_kind.hasBodyWeight)
+        _toggle(
+          'share-link-body-weight',
+          'Körpergewicht',
+          _contents.bodyWeight,
+          (value) => _contents.copyWith(bodyWeight: value),
+          subtitle: _kind.namesUnitEnergy
+              ? ShareLinkTexts.estimatedEnergyHidden
+              : null,
+        ),
+      if (_kind == ShareLinkKind.day) _mealsToggle(),
+      if (_heartRateAvailable)
+        _toggle(
+          'share-link-heart-rate',
+          'Puls',
+          _contents.heartRate,
+          (value) => _contents.copyWith(heartRate: value),
         ),
     ],
   );
 
-  /// Zeile mit Schalter; VoiceOver liest Titel und Zustand als ein Element.
+  /// „Mahlzeiten“ beim Tag, „Eiweißquellen“ bei Woche und Monat.
+  Widget _mealsToggle() => _toggle(
+    'share-link-meals',
+    _kind.mealsLabel ?? 'Mahlzeiten',
+    _contents.meals,
+    (value) => _contents.copyWith(meals: value),
+  );
+
+  /// Zeile mit Schalter; VoiceOver liest Titel, Untertitel und Zustand als ein
+  /// Element.
   Widget _toggle(
     String key,
     String title,
     bool value,
-    ShareLinkContents Function(bool value) apply,
-  ) => GainerListRow(
+    ShareLinkContents Function(bool value) apply, {
+    String? subtitle,
+  }) => GainerListRow(
     key: ValueKey(key),
     title: title,
+    subtitle: subtitle,
     trailing: GainerSwitch(
       value: value,
       onChanged: _busy
@@ -425,12 +581,22 @@ class _ShareLinkSheetState extends State<ShareLinkSheet> {
 
   String _failureText(ShareLinkFailure failure) => switch (failure) {
     ShareLinkFailure.offline => ShareLinkTexts.offline,
-    ShareLinkFailure.notFound =>
-      _isDay ? ShareLinkTexts.dayMissing : ShareLinkTexts.workoutMissing,
+    ShareLinkFailure.notFound => switch (_kind) {
+      ShareLinkKind.workout => ShareLinkTexts.workoutMissing,
+      ShareLinkKind.day => ShareLinkTexts.dayMissing,
+      ShareLinkKind.week || ShareLinkKind.month => ShareLinkTexts.periodMissing,
+      ShareLinkKind.cardio => ShareLinkTexts.cardioMissing,
+    },
     ShareLinkFailure.emptyDay => ShareLinkTexts.dayEmpty,
+    ShareLinkFailure.emptyPeriod => ShareLinkTexts.periodEmpty,
     ShareLinkFailure.limitReached => ShareLinkTexts.limitReached,
     ShareLinkFailure.rateLimited => ShareLinkTexts.rateLimited,
-    ShareLinkFailure.tooLarge => ShareLinkTexts.tooLarge,
+    ShareLinkFailure.tooLarge => switch (_kind) {
+      ShareLinkKind.workout || ShareLinkKind.day => ShareLinkTexts.tooLarge,
+      ShareLinkKind.week ||
+      ShareLinkKind.month => ShareLinkTexts.periodTooLarge,
+      ShareLinkKind.cardio => ShareLinkTexts.cardioTooLarge,
+    },
     ShareLinkFailure.invalid ||
     ShareLinkFailure.failed => ShareLinkTexts.failed,
   };

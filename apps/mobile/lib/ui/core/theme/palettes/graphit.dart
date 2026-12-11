@@ -5,9 +5,8 @@
 /// Akzenttext. Iris nutzt dieselben Neutralen; `GainerColors.withSignal`
 /// tauscht das Signal und macht die Palette flach.
 ///
-/// Quelle aller Werte ist das Prüfskript `r5_palettes.py`;
-/// `color_worlds_expected_test.dart` gleicht jede Rolle 1:1 ab. Wer einen
-/// Wert ändert, ändert ihn zuerst im Skript und lässt es grün laufen.
+/// Quelle aller Werte ist das Prüfskript `r5_palettes.py`. Wer einen Wert
+/// ändert, ändert ihn zuerst im Skript und lässt es grün laufen.
 library;
 
 import 'package:flutter/cupertino.dart';

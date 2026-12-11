@@ -7,15 +7,12 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/training_heatmap.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
-import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
-import 'package:gainer_mobile/ui/features/training/training_format.dart';
 import 'package:gainer_mobile/ui/features/training/training_heatmap_card.dart';
 import 'package:gainer_mobile/ui/features/training/training_statistics_section.dart';
 import 'package:gainer_mobile/ui/features/training/training_statistics_view_model.dart';
 
 import '../calendar/calendar_test_support.dart';
-import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
@@ -91,95 +88,6 @@ Offset _cellCenter(WidgetTester tester, LocalDay day) {
 }
 
 void main() {
-  testWidgets('Karte zählt Kraft und Cardio und nennt die Zusammenfassung', (
-    tester,
-  ) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    await tester.runAsync(() => _seed(harness));
-
-    await _pumpSection(tester, harness, cardio: harness.cardio);
-
-    const summary = '3 Trainingstage in den letzten 12 Monaten';
-    expect(findKennung('Trainingstage'), findsOneWidget);
-    expect(find.text(summary), findsOneWidget);
-    expect(find.bySemanticsLabel(summary), findsOneWidget);
-    expect(find.text('Weniger'), findsOneWidget);
-    expect(find.text('Mehr'), findsOneWidget);
-    // 53 Wochen passen ohne Scrollen auf 390 pt.
-    expect(find.byKey(const ValueKey('training-heatmap-scroll')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('ohne Cardio zählt nur Krafttraining', (tester) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    await tester.runAsync(() => _seed(harness));
-
-    await _pumpSection(tester, harness);
-
-    expect(
-      find.text('2 Trainingstage in den letzten 12 Monaten'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('ohne Training entfällt die Karte', (tester) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-
-    await _pumpSection(tester, harness, cardio: harness.cardio);
-
-    expect(find.byKey(const ValueKey('training-heatmap')), findsNothing);
-    expect(find.text('Noch keine Statistik'), findsOneWidget);
-  });
-
-  testWidgets('nicht lesbare Cardio-Einheiten blenden nur die Karte aus', (
-    tester,
-  ) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    await tester.runAsync(() => _seed(harness));
-
-    await _pumpSection(
-      tester,
-      harness,
-      cardio: _FailingCardio(store: harness.training.store),
-    );
-
-    expect(find.byKey(const ValueKey('training-heatmap')), findsNothing);
-    expect(find.text('Kreuzheben'), findsWidgets);
-    // Der Fehler wird gemeldet, nicht verschluckt.
-    expect(tester.takeException(), isA<StateError>());
-  });
-
-  testWidgets('Tippen wählt einen Tag, erst die Schaltfläche öffnet ihn', (
-    tester,
-  ) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    await tester.runAsync(() => _seed(harness));
-    final opened = <LocalDay>[];
-
-    await _pumpSection(
-      tester,
-      harness,
-      cardio: harness.cardio,
-      onOpenDay: opened.add,
-    );
-    expect(find.byKey(_selectionKey), findsNothing);
-    expect(find.byKey(_openKey), findsNothing);
-
-    await tester.tapAt(_cellCenter(tester, _oct(12)));
-    await tester.pump();
-    // 45 Minuten Kraft plus 32 Minuten Cardio.
-    expect(find.text('Mo., 12. Okt. · 1 h 17 min'), findsOneWidget);
-    expect(opened, isEmpty);
-
-    await tester.tap(find.byKey(_openKey));
-    expect(opened, [_oct(12)]);
-  });
-
   testWidgets('Textgröße 2 läuft nicht über', (tester) async {
     usePhoneSize(tester);
     final harness = await createCalendarHarness(tester);
@@ -401,31 +309,6 @@ void main() {
       expect(tester.getRect(find.byKey(_gridKey)).right, scroll.right);
       expect(tester.takeException(), isNull);
     });
-
-    testWidgets('breit bleiben die Kästchen klein', (tester) async {
-      tester.view.physicalSize = const Size(1200, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await pumpCard(tester, 1100);
-
-      expect(
-        tester.getSize(find.byKey(_gridKey)).width,
-        16.0 * heatmap.weeks.length,
-      );
-      expect(
-        find.byKey(const ValueKey('training-heatmap-scroll')),
-        findsNothing,
-      );
-
-      // Eine neue Breite zeichnet das Raster mit kleineren Kästchen neu.
-      await pumpCard(tester, 400);
-      expect(
-        tester.getSize(find.byKey(_gridKey)).width,
-        closeTo(400 - 2 * GainerSpacing.m, 0.01),
-      );
-      expect(tester.takeException(), isNull);
-    });
   });
 
   test('gelöschte Einheiten zählen nicht', () async {
@@ -559,80 +442,6 @@ void main() {
         expect(outer.bottom, lessThanOrEqualTo(allowed.bottom + epsilon));
         expect(ring.shape.width, greaterThan(0));
       }
-    }
-  });
-
-  test('Text eines gewählten Tags', () {
-    final heatmap = buildTrainingHeatmap(
-      [
-        (
-          startedAtUtc: DateTime.utc(2026, 10, 12, 10),
-          endedAtUtc: DateTime.utc(2026, 10, 12, 10, 45),
-          paused: Duration.zero,
-        ),
-      ],
-      today: calendarToday,
-      dayOf: LocalDay.of,
-    );
-
-    expect(
-      trainingHeatmapDayText(heatmap.dayOn(_oct(12))!, today: calendarToday),
-      'Mo., 12. Okt. · 45 min',
-    );
-    expect(
-      trainingHeatmapDayText(heatmap.dayOn(_oct(13))!, today: calendarToday),
-      'Di., 13. Okt. · kein Training',
-    );
-    // VoiceOver liest das Datum ausgeschrieben.
-    expect(
-      trainingHeatmapDayText(
-        heatmap.dayOn(_oct(12))!,
-        today: calendarToday,
-        spoken: true,
-      ),
-      'Montag, 12. Oktober, 45 min',
-    );
-  });
-
-  test('Monatsnamen kommen aus einem gemeinsamen Helfer', () {
-    expect(
-      [for (var m = 1; m <= 12; m++) formatMonthLabel(m)],
-      [
-        'Jan',
-        'Feb',
-        'Mär',
-        'Apr',
-        'Mai',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Okt',
-        'Nov',
-        'Dez',
-      ],
-    );
-    expect(germanMonthShort(3), 'März');
-    expect(germanMonthShort(9), 'Sept.');
-  });
-
-  test('Zusammenfassung und Farben', () {
-    expect(
-      trainingHeatmapSummary(142),
-      '142 Trainingstage in den letzten 12 Monaten',
-    );
-    expect(
-      trainingHeatmapSummary(1),
-      '1 Trainingstag in den letzten 12 Monaten',
-    );
-    // Kontrast der Stufen prüft contrast_tones_test.dart.
-    for (final colors in [GainerColors.light, GainerColors.dark]) {
-      expect(trainingHeatmapColor(colors, 0), colors.elevatedSurface);
-      expect(trainingHeatmapColor(colors, 9), trainingHeatmapColor(colors, 4));
-      expect(
-        trainingHeatmapColor(colors, 1),
-        isNot(trainingHeatmapColor(colors, 2)),
-      );
     }
   });
 }

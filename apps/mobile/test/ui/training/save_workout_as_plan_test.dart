@@ -129,9 +129,8 @@ void main() {
     expect(plans.single.entries.single.workingSets, 3);
   });
 
-  testWidgets('Als neuen Plan speichern legt einen zweiten Plan an', (
-    tester,
-  ) async {
+  testWidgets('Abbrechen speichert nichts, Als neuen Plan speichern legt einen '
+      'zweiten Plan an', (tester) async {
     await tester.runAsync(() async {
       await harness.repository.createPlan(
         TrainingPlanModel(
@@ -146,34 +145,18 @@ void main() {
     ))!;
     await pumpHost(tester, workout);
 
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+    expect(find.text('„Push“ als Plan gespeichert'), findsNothing);
+    expect(await tester.runAsync(harness.repository.readPlans), hasLength(1));
+
+    await tester.tap(find.text('Als Plan speichern öffnen'));
+    await settle(tester);
     await tester.tap(find.text('Als neuen Plan speichern'));
     await settle(tester);
     await finishConfirmation(tester);
 
     final plans = await tester.runAsync(harness.repository.readPlans);
     expect(plans, hasLength(2));
-  });
-
-  testWidgets('Abbrechen speichert keinen Plan', (tester) async {
-    await tester.runAsync(() async {
-      await harness.repository.createPlan(
-        TrainingPlanModel(
-          planId: testId(500),
-          name: 'Push',
-          previousValueSource: PreviousValueSource.exercise,
-        ),
-      );
-    });
-    final workout = (await tester.runAsync(
-      () => seed('Push', _beinSets, 'Bankdrücken'),
-    ))!;
-    await pumpHost(tester, workout);
-
-    await tester.tap(find.text('Abbrechen'));
-    await settle(tester);
-
-    expect(find.text('„Push“ als Plan gespeichert'), findsNothing);
-    final plans = await tester.runAsync(harness.repository.readPlans);
-    expect(plans, hasLength(1));
   });
 }

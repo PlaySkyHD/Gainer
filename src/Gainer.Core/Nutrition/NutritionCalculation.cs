@@ -75,27 +75,6 @@ public static class NutritionCalculator
             SumOptional(items.Select(item => item.CaffeineMilligrams)));
     }
 
-    public static NutritionTotals Scale(NutritionTotals values, decimal factor)
-    {
-        ArgumentNullException.ThrowIfNull(values);
-        if (factor is < NutritionLimits.MinPortionFactor or > NutritionLimits.MaxPortionFactor)
-        {
-            throw new NutritionValidationException(new Dictionary<string, string>
-            {
-                [nameof(factor)] = "Portion factor is outside the allowed range.",
-            });
-        }
-
-        return new NutritionTotals(
-            Round(values.Kilocalories * factor),
-            Scale(values.ProteinGrams, factor),
-            Scale(values.CarbohydrateGrams, factor),
-            Scale(values.FatGrams, factor),
-            Scale(values.SaltGrams, factor),
-            Scale(values.FiberGrams, factor),
-            Scale(values.CaffeineMilligrams, factor));
-    }
-
     public static decimal CalculateMacroEnergy(
         decimal proteinGrams,
         decimal carbohydrateGrams,

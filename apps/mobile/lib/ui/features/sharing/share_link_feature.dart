@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/sharing/share_link_repository.dart';
 import '../../../data/repositories/sync/sync_status.dart';
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../domain/models/sharing/share_link.dart';
 
 /// Alles, was Teilen-Sheet und Verwaltung „Geteilte Links“ vom Konto
 /// brauchen. Die Shell baut es; ohne Wert bieten Training und Ernährungstag
@@ -15,6 +16,7 @@ class ShareLinkFeature {
     required this.syncStatus,
     required this.share,
     required this.externalUrls,
+    this.heartRateAvailable,
     this.clock = DateTime.now,
   });
 
@@ -32,6 +34,10 @@ class ShareLinkFeature {
 
   /// „Seite ansehen“ im Safari-View-Controller.
   final ExternalUrlPlatform externalUrls;
+
+  /// Ob das Training bzw. ein beendetes Training des Tages eine Pulsreihe
+  /// hat; nur dann zeigt das Sheet den Schalter „Puls“. Ohne Wert nie.
+  final Future<bool> Function(ShareLinkTarget target)? heartRateAvailable;
 
   /// Für Datumsangaben wie „Di., 8. Dez.“ und „bis 9. Jan.“.
   final DateTime Function() clock;

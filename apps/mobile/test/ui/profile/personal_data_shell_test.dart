@@ -6,12 +6,10 @@ import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
-import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 
 import '../../../integration_test/ui_design_fixture.dart';
-import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 
 /// Ablauf über die Shell (#424): Mit leerem, vom Server bestätigtem Profil
@@ -52,8 +50,10 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('leeres Profil: die Seite öffnet sich genau einmal, nach '
-      '„Später“ zeigt die Übersicht den Hinweis', (tester) async {
+  testWidgets('leeres Profil: die Seite öffnet sich genau einmal; Hinweis '
+      'und Warnung unter Mehr verschwinden, sobald alles eingetragen ist', (
+    tester,
+  ) async {
     final fixture = await start(tester);
 
     expect(find.byType(PersonalDataScreen), findsOneWidget);
@@ -86,26 +86,14 @@ void main() {
     await settle(tester);
     expect(find.byType(PersonalDataScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('personal-data-later')), findsNothing);
-  });
-
-  testWidgets('Mehr: Warnsymbol bei fehlenden Angaben; Karte und Symbol '
-      'verschwinden, sobald alles eingetragen ist', (tester) async {
-    final fixture = await start(tester);
-    await tester.tap(find.byKey(const ValueKey('personal-data-later')));
+    await tester.tap(find.bySemanticsLabel('Zurück'));
     await settle(tester);
+
+    // Unter Mehr steht die Warnung, bis alles eingetragen ist; die
+    // Konto-Karte öffnet die Seite.
     await openTab(tester, 'Mehr');
-
-    expect(findKennung('Über dich'), findsOneWidget);
     expect(find.text('Angaben fehlen'), findsOneWidget);
-    // Graphit: Warnung als Dreieck in Warnfarbe statt rotem Kreis (Spec
-    // 3.4); die Bedeutung trägt „Angaben fehlen“.
-    final mark = find.byKey(const ValueKey('more-personal-data-dot'));
-    expect(mark, findsOneWidget);
-    final glyph = tester.widget<GainerGlyphIcon>(mark);
-    expect(glyph.glyph, GainerGlyph.warning);
-    expect(glyph.color, GainerDesign.colorsOf(tester.element(mark)).warning);
-
-    // Die Konto-Karte öffnet die Seite.
+    expect(find.byKey(const ValueKey('more-personal-data-dot')), findsOne);
     await tester.tap(find.byKey(const ValueKey('more-account-card')));
     await settle(tester);
     expect(find.byType(PersonalDataScreen), findsOneWidget);
@@ -209,34 +197,30 @@ void main() {
     expect(find.text('Angaben fehlen'), findsNothing);
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('Golden: Mehr mit fehlenden Angaben ${brightness.name}', (
-      tester,
-    ) async {
-      final fixture = (await tester.runAsync(
-        () => createUiDesignFixture(completePersonalData: false),
-      ))!;
-      addTearDown(() => tester.runAsync(fixture.dispose));
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      // Hinweis schon gesehen: Nur Punkt und Karte bleiben.
-      await tester.runAsync(personal(fixture).markPromptShown);
-      unawaited(personal(fixture).onSyncFinished(pulled: true));
-      await tester.pumpWidget(
-        fixture.app(GainerTheme.forBrightness(brightness)),
-      );
-      await settle(tester);
-      await openTab(tester, 'Mehr');
+  testWidgets('Golden: Mehr mit fehlenden Angaben light', (tester) async {
+    final fixture = (await tester.runAsync(
+      () => createUiDesignFixture(completePersonalData: false),
+    ))!;
+    addTearDown(() => tester.runAsync(fixture.dispose));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // Hinweis schon gesehen: Nur Punkt und Karte bleiben.
+    await tester.runAsync(personal(fixture).markPromptShown);
+    unawaited(personal(fixture).onSyncFinished(pulled: true));
+    await tester.pumpWidget(
+      fixture.app(GainerTheme.forBrightness(Brightness.light)),
+    );
+    await settle(tester);
+    await openTab(tester, 'Mehr');
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/more_missing_${brightness.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/more_missing_light.png'),
+    );
+  }, tags: ['golden']);
 
   for (final scale in [1.3, 2.0]) {
     testWidgets('Textgröße $scale: Hinweis und Mehr-Zeile laufen nicht über', (

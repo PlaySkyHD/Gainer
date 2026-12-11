@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
+import 'package:gainer_mobile/data/repositories/cardio/cardio_template_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
 
+import '../../support/cardio_templates.dart';
 import '../../support/legacy_preferences.dart';
 import 'cardio_test_support.dart';
 
@@ -57,6 +60,81 @@ void main() {
     expect(values.lastTemplateId, CardioTemplate.norwegianId);
     expect(values.voiceEnabled, isTrue);
   });
+
+  test(
+    'eine vor der Übernahme gewählte Vorlage wird mit neuer ID gemerkt',
+    () async {
+      final preferences = harness.repository.preferences;
+      await prefs(const CardioPreferenceValues(maxHeartRate: 190));
+      const legacy = CardioTemplate(
+        id: 'tpl-1',
+        name: 'Schwelle',
+        phases: [
+          CardioTemplatePhase(
+            name: 'Block',
+            durationSeconds: 600,
+            target: CardioZoneTarget(4),
+          ),
+        ],
+      );
+      await seedLegacyCardioTemplates(preferences, [legacy]);
+      // Das Start-Sheet hält „Schwelle“ mit der alten ID, dann läuft die
+      // Übernahme.
+      await preferences.templates.migrateDeviceTemplates();
+      final adopted = preferences.templates.own.value.single.id;
+      expect(adopted, isNot('tpl-1'));
+
+      await controller.start(template: legacy);
+      await pumpEventQueue();
+
+      expect((await preferences.read()).lastTemplateId, adopted);
+    },
+  );
+
+  test(
+    'eine während der Übernahme gewählte Vorlage wird mit neuer ID gemerkt',
+    () async {
+      late _HookedStore store;
+      final hooked = await CardioHarness.create(
+        now: t0,
+        storeFor: (database) =>
+            store = _HookedStore(database: database, accountId: accountId),
+      );
+      addTearDown(hooked.dispose);
+      final preferences = hooked.repository.preferences;
+      await seedCardioPreferences(
+        preferences,
+        const CardioPreferenceValues(maxHeartRate: 190),
+      );
+      const legacy = CardioTemplate(
+        id: 'tpl-1',
+        name: 'Schwelle',
+        phases: [
+          CardioTemplatePhase(
+            name: 'Block',
+            durationSeconds: 600,
+            target: CardioZoneTarget(4),
+          ),
+        ],
+      );
+      await seedLegacyCardioTemplates(preferences, [legacy]);
+      await preferences.templates.load();
+      // „Starten“ fällt in die Übernahme: Das Merken wartet hinter dem
+      // Abschluss der Übernahme und läuft, bevor die Liste neu geladen ist.
+      store.beforeBatch = (values) async {
+        if (!values.containsKey(cardioTemplatesMigratedKey)) return;
+        store.beforeBatch = null;
+        await hooked.controller.start(template: legacy);
+      };
+
+      await preferences.templates.migrateDeviceTemplates();
+      await pumpEventQueue();
+
+      final adopted = preferences.templates.own.value.single.id;
+      expect(adopted, isNot('tpl-1'));
+      expect((await preferences.read()).lastTemplateId, adopted);
+    },
+  );
 
   test(
     'voice interval is off without voice and default has no phases',
@@ -210,34 +288,16 @@ void main() {
     );
   });
 
-  test('preferences round trip templates and new options', () async {
-    const custom = CardioTemplate(
-      id: 'tpl-1',
-      name: 'Eigene',
-      phases: [
-        CardioTemplatePhase(
-          name: 'A',
-          durationSeconds: 120,
-          target: CardioBpmTarget(120, 140),
-        ),
-      ],
+  test('start with last values uses a synced own template', () async {
+    final templates = harness.repository.preferences.templates;
+    final custom = await templates.save(
+      CardioTemplate.zone2.copyWith(id: templateUuid(1), name: 'Eigene'),
     );
     await prefs(
-      const CardioPreferenceValues(
-        templates: [custom],
-        lastTemplateId: 'tpl-1',
-        offerAfterStrength: false,
-        voiceEnabled: true,
-        voiceIntervalMinutes: 2,
-      ),
+      CardioPreferenceValues(maxHeartRate: 190, lastTemplateId: custom.id),
     );
-    final back = await harness.repository.preferences.read();
-    expect(back.templates, [custom]);
-    expect(back.lastTemplate, custom);
-    expect(back.offerAfterStrength, isFalse);
-    expect(back.voiceEnabled, isTrue);
-    expect(back.voiceIntervalMinutes, 2);
-    expect(back.allTemplates, hasLength(3));
+    final draft = await controller.startWithLastValues();
+    expect(draft.templateName, 'Eigene');
   });
 
   test('defaults and invalid stored templates', () async {
@@ -245,7 +305,8 @@ void main() {
     expect(defaults.offerAfterStrength, isTrue);
     expect(defaults.voiceEnabled, isFalse);
     expect(defaults.voiceIntervalMinutes, 0);
-    expect(defaults.allTemplates, CardioTemplate.builtIns);
+    final templates = harness.repository.preferences.templates;
+    expect(templates.allTemplates, CardioTemplate.builtIns);
 
     await harness.store.writeSyncMetadata('cardioPreferences', {
       'templates': [
@@ -257,7 +318,22 @@ void main() {
       'voiceIntervalMinutes': 3,
     });
     final back = await harness.repository.preferences.read();
-    expect(back.templates.map((t) => t.id), ['ok']);
     expect(back.voiceIntervalMinutes, 0);
+    // Vor der Übernahme gilt der alte Gerätespeicher; Ungültiges entfällt.
+    expect((await templates.load()).map((t) => t.id), ['ok']);
+    expect(templates.allTemplates, hasLength(3));
   });
+}
+
+/// Ruft vor jedem Metadaten-Batch [beforeBatch] auf.
+class _HookedStore extends LocalSyncStore {
+  _HookedStore({required super.database, required super.accountId});
+
+  Future<void> Function(Map<String, Object?> values)? beforeBatch;
+
+  @override
+  Future<void> writeSyncMetadataBatch(Map<String, Object?> values) async {
+    await beforeBatch?.call(values);
+    return super.writeSyncMetadataBatch(values);
+  }
 }

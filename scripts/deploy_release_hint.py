@@ -4,14 +4,15 @@ Prints a Markdown hint for the job summary on stdout and a workflow warning on s
 deployed commit differs from the release or the comparison fails. Always exits 0: the hint must
 never block a deploy.
 """
+
 import argparse
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import github_api  # noqa: E402
+import github_api
 
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -52,7 +53,10 @@ def latest_release(repo):
 def hint(repo, sha):
     """Return (summary markdown, warning or None)."""
     if not isinstance(repo, str) or not REPO.fullmatch(repo) or not isinstance(sha, str) or not SHA.fullmatch(sha):
-        return f"{UNAVAILABLE}: ungültiges Repository oder ungültige SHA.\n", f"{UNAVAILABLE}: invalid repository or SHA."
+        return (
+            f"{UNAVAILABLE}: ungültiges Repository oder ungültige SHA.\n",
+            f"{UNAVAILABLE}: invalid repository or SHA.",
+        )
     try:
         release = latest_release(repo)
     except (HintError, ValueError) as error:

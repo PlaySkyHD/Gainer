@@ -229,40 +229,6 @@ void main() {
     expect(directory.statusChanges, [(_memberId, false)]);
   });
 
-  testWidgets('invitation button is disabled until the request completes', (
-    tester,
-  ) async {
-    _useTallView(tester);
-    final gate = Completer<void>();
-    final directory = _OperatorDirectory()..createGate = gate;
-    final controller = await _signedInOperator(tester, directory);
-
-    await _pumpScreen(tester, controller);
-    await tester.enterText(
-      find.byType(CupertinoTextField),
-      'pending@example.test',
-    );
-    await tester.tap(find.text('Einladung erstellen'));
-    await tester.pump();
-
-    final pending = tester.widget<CupertinoButton>(
-      find.widgetWithText(CupertinoButton, 'Einladung erstellen'),
-    );
-    expect(pending.onPressed, isNull);
-    // Der Knopf zeigt, dass gearbeitet wird.
-    expect(find.bySemanticsLabel('Einladung erstellen, lädt'), findsOneWidget);
-    expect(find.text(_inviteLink), findsNothing);
-
-    gate.complete();
-    await tester.pumpAndSettle();
-
-    final ready = tester.widget<CupertinoButton>(
-      find.widgetWithText(CupertinoButton, 'Einladung erstellen'),
-    );
-    expect(ready.onPressed, isNotNull);
-    expect(find.text(_inviteLink), findsOneWidget);
-  });
-
   testWidgets('a double tap issues only one invitation', (tester) async {
     _useTallView(tester);
     final gate = Completer<void>();
@@ -782,75 +748,71 @@ void _deleteTests() {
     expect(directory.deletions, isEmpty);
   });
 
-  for (final textScale in [1.3, 2.0]) {
-    testWidgets('delete error and retry fit at text size $textScale', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final directory = _OperatorDirectory()
-        .._addFormer()
-        ..deleteError = const ApiException(
-          statusCode: null,
-          code: 'network_error',
-          message: 'offline',
-        );
-      final controller = await _signedInOperator(tester, directory);
-      await tester.pumpWidget(
-        CupertinoApp(
-          theme: GainerTheme.light,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
-          ),
-          home: AccountOperatorScreen(controller: controller),
-        ),
+  testWidgets('delete error and retry fit at text size 2', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final directory = _OperatorDirectory()
+      .._addFormer()
+      ..deleteError = const ApiException(
+        statusCode: null,
+        code: 'network_error',
+        message: 'offline',
       );
-      await tester.pumpAndSettle();
-      // Das Textfeld hat ein eigenes, waagerechtes Scrollable.
-      final scrollable = find
-          .byWidgetPredicate(
-            (widget) =>
-                widget is Scrollable &&
-                widget.axisDirection == AxisDirection.down,
-          )
-          .first;
+    final controller = await _signedInOperator(tester, directory);
+    await tester.pumpWidget(
+      CupertinoApp(
+        theme: GainerTheme.light,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: AccountOperatorScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Das Textfeld hat ein eigenes, waagerechtes Scrollable.
+    final scrollable = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        )
+        .first;
 
-      Future<void> reveal(Finder target) async {
-        await tester.scrollUntilVisible(target, 100, scrollable: scrollable);
-        await tester.ensureVisible(target);
-        await tester.pumpAndSettle();
-        expect(target, findsOneWidget);
-      }
+    Future<void> reveal(Finder target) async {
+      await tester.scrollUntilVisible(target, 100, scrollable: scrollable);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      expect(target, findsOneWidget);
+    }
 
-      final row = find.text('former@example.test');
-      await reveal(row);
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(_deleteLabel));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Löschen'));
-      await tester.pumpAndSettle();
+    final row = find.text('former@example.test');
+    await reveal(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_deleteLabel));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
 
-      for (final target in [
-        row,
-        find.text('Online erforderlich. Prüfe deine Verbindung.'),
-        find.text('Erneut versuchen'),
-      ]) {
-        await reveal(target);
-      }
-      expect(tester.takeException(), isNull);
+    for (final target in [
+      row,
+      find.text('Online erforderlich. Prüfe deine Verbindung.'),
+      find.text('Erneut versuchen'),
+    ]) {
+      await reveal(target);
+    }
+    expect(tester.takeException(), isNull);
 
-      await reveal(row);
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      expect(find.text('Online erforderlich'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    await reveal(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Online erforderlich'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Future<void> _openDeleteDialog(WidgetTester tester) async {

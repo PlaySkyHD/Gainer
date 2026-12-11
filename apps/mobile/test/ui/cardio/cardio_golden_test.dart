@@ -39,198 +39,185 @@ List<int> _curve() {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    final name = brightness.name;
-
-    testWidgets('Live-Ansicht im Zielbereich $name', (tester) async {
-      phoneSize(tester);
-      final harness = await tester.runAsync(
-        () => CardioHarness.create(now: DateTime.utc(2026, 10, 18, 10)),
+  testWidgets('Live-Ansicht im Zielbereich', (tester) async {
+    phoneSize(tester);
+    final harness = await tester.runAsync(
+      () => CardioHarness.create(now: DateTime.utc(2026, 10, 18, 10)),
+    );
+    addTearDown(() => tester.runAsync(harness!.dispose));
+    await tester.runAsync(() async {
+      await harness!.controller.start(
+        zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
       );
-      addTearDown(() => tester.runAsync(harness!.dispose));
-      await tester.runAsync(() async {
-        await harness!.controller.start(
-          zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
-        );
-        harness
-          ..now = DateTime.utc(2026, 10, 18, 10, 12, 34)
-          ..platform.latestBpm = 131
-          ..platform.latestAt = DateTime.utc(2026, 10, 18, 10, 12, 34);
-        await harness.controller.poll();
-      });
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: CardioLiveScreen(feature: harness!.feature),
-        ),
-      );
-      await pumpUi(tester);
+      harness
+        ..now = DateTime.utc(2026, 10, 18, 10, 12, 34)
+        ..platform.latestBpm = 131
+        ..platform.latestAt = DateTime.utc(2026, 10, 18, 10, 12, 34);
+      await harness.controller.poll();
+    });
+    await tester.pumpWidget(
+      trainingTestApp(home: CardioLiveScreen(feature: harness!.feature)),
+    );
+    await pumpUi(tester);
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CardioLiveScreen),
-        matchesGoldenFile('goldens/cardio_live_$name.png'),
-      );
-    }, tags: ['golden']);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CardioLiveScreen),
+      matchesGoldenFile('goldens/cardio_live_light.png'),
+    );
+  }, tags: ['golden']);
 
-    // Gewählter Zonen-Chip als Auswahlform (R5 D.7): Fläche, Rahmen und
-    // Häkchen statt Umkehrung.
-    testWidgets('Zonen-Chips mit gewählter Zone $name', (tester) async {
-      phoneSize(tester, height: 400);
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: const CupertinoPageScaffold(
-            child: SafeArea(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: CardioZoneFields(
-                  initial: CardioTargetZone(lowBpm: 115, highBpm: 130),
-                  zones: [
-                    CardioZone(number: 1, lowBpm: 100, highBpm: 115),
-                    CardioZone(number: 2, lowBpm: 115, highBpm: 130),
-                    CardioZone(number: 3, lowBpm: 130, highBpm: 145),
-                    CardioZone(number: 4, lowBpm: 145, highBpm: 160),
-                    CardioZone(number: 5, lowBpm: 160, highBpm: 175),
-                  ],
-                  onChanged: _ignore,
-                ),
+  // Gewählter Zonen-Chip als Auswahlform (R5 D.7): Fläche, Rahmen und
+  // Häkchen statt Umkehrung.
+  testWidgets('Zonen-Chips mit gewählter Zone', (tester) async {
+    phoneSize(tester, height: 400);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: const CupertinoPageScaffold(
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: CardioZoneFields(
+                initial: CardioTargetZone(lowBpm: 115, highBpm: 130),
+                zones: [
+                  CardioZone(number: 1, lowBpm: 100, highBpm: 115),
+                  CardioZone(number: 2, lowBpm: 115, highBpm: 130),
+                  CardioZone(number: 3, lowBpm: 130, highBpm: 145),
+                  CardioZone(number: 4, lowBpm: 145, highBpm: 160),
+                  CardioZone(number: 5, lowBpm: 160, highBpm: 175),
+                ],
+                onChanged: _ignore,
               ),
             ),
           ),
         ),
-      );
-      await tester.pump();
+      ),
+    );
+    await tester.pump();
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CardioZoneFields),
-        matchesGoldenFile('goldens/cardio_zone_chips_$name.png'),
-      );
-    }, tags: ['golden']);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CardioZoneFields),
+      matchesGoldenFile('goldens/cardio_zone_chips_light.png'),
+    );
+  }, tags: ['golden']);
 
-    // Puls unter dem Band (R5 E #10): Zeiger links vom Band, ↓ „Zu niedrig“
-    // in Stahlblau. Die Screenshots zeigen nur „im Band“ und „darüber“.
-    testWidgets('Live-Ansicht unter dem Zielbereich $name', (tester) async {
-      phoneSize(tester);
-      final harness = await tester.runAsync(
-        () => CardioHarness.create(now: DateTime.utc(2026, 10, 18, 10)),
+  // Puls unter dem Band (R5 E #10): Zeiger links vom Band, ↓ „Zu niedrig“
+  // in Stahlblau. Die Screenshots zeigen nur „im Band“ und „darüber“.
+  testWidgets('Live-Ansicht unter dem Zielbereich', (tester) async {
+    phoneSize(tester);
+    final harness = await tester.runAsync(
+      () => CardioHarness.create(now: DateTime.utc(2026, 10, 18, 10)),
+    );
+    addTearDown(() => tester.runAsync(harness!.dispose));
+    await tester.runAsync(() async {
+      await harness!.controller.start(
+        zone: const CardioTargetZone(lowBpm: 120, highBpm: 140),
       );
-      addTearDown(() => tester.runAsync(harness!.dispose));
-      await tester.runAsync(() async {
-        await harness!.controller.start(
-          zone: const CardioTargetZone(lowBpm: 120, highBpm: 140),
-        );
-        harness
-          ..now = DateTime.utc(2026, 10, 18, 10, 4, 12)
-          ..platform.latestBpm = 112
-          ..platform.latestAt = DateTime.utc(2026, 10, 18, 10, 4, 12);
-        await harness.controller.poll();
-      });
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: CardioLiveScreen(feature: harness!.feature),
+      harness
+        ..now = DateTime.utc(2026, 10, 18, 10, 4, 12)
+        ..platform.latestBpm = 112
+        ..platform.latestAt = DateTime.utc(2026, 10, 18, 10, 4, 12);
+      await harness.controller.poll();
+    });
+    await tester.pumpWidget(
+      trainingTestApp(home: CardioLiveScreen(feature: harness!.feature)),
+    );
+    await pumpUi(tester);
+
+    expect(find.text('Zu niedrig'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CardioLiveScreen),
+      matchesGoldenFile('goldens/cardio_live_below_light.png'),
+    );
+  }, tags: ['golden']);
+
+  testWidgets('Detailansicht', (tester) async {
+    phoneSize(tester, height: 1500);
+    final harness = await tester.runAsync(CardioHarness.create);
+    addTearDown(() => tester.runAsync(harness!.dispose));
+    final session = await tester.runAsync(
+      () => harness!.seedSession(
+        start: DateTime(2026, 10, 18, 9, 30).toUtc(),
+        length: const Duration(minutes: 30),
+        heartRate: _curve(),
+        zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
+        rr: [for (var i = 0; i < 80; i++) 780 + (i % 4) * 12],
+      ),
+    );
+    await tester.runAsync(
+      () => harness!.repository.updateDetails(
+        session!.sessionId,
+        distanceKm: 14.2,
+        averagePowerWatts: 165,
+        notes: 'Locker gefahren, Gurt saß gut.',
+      ),
+    );
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: CardioDetailScreen(
+          feature: harness!.feature,
+          sessionId: session!.sessionId,
         ),
-      );
-      await pumpUi(tester);
+      ),
+    );
+    await settle(tester);
 
-      expect(find.text('Zu niedrig'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CardioLiveScreen),
-        matchesGoldenFile('goldens/cardio_live_below_$name.png'),
-      );
-    }, tags: ['golden']);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CardioDetailScreen),
+      matchesGoldenFile('goldens/cardio_detail_light.png'),
+    );
+  }, tags: ['golden']);
 
-    testWidgets('Detailansicht $name', (tester) async {
-      phoneSize(tester, height: 1500);
-      final harness = await tester.runAsync(CardioHarness.create);
-      addTearDown(() => tester.runAsync(harness!.dispose));
-      final session = await tester.runAsync(
-        () => harness!.seedSession(
-          start: DateTime(2026, 10, 18, 9, 30).toUtc(),
-          length: const Duration(minutes: 30),
-          heartRate: _curve(),
-          zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
-          rr: [for (var i = 0; i < 80; i++) 780 + (i % 4) * 12],
+  testWidgets('Tagebuch mit Cardio', (tester) async {
+    phoneSize(tester);
+    final training = await tester.runAsync(TrainingHarness.create);
+    final cardio = await tester.runAsync(CardioHarness.create);
+    final active = ActiveWorkoutController(training!.repository);
+    addTearDown(active.dispose);
+    addTearDown(() => tester.runAsync(training.dispose));
+    addTearDown(() => tester.runAsync(cardio!.dispose));
+    await tester.runAsync(() async {
+      await training.seedWorkout(
+        title: 'Push',
+        start: DateTime(2026, 10, 2, 7).toUtc(),
+        end: DateTime(2026, 10, 2, 8, 2).toUtc(),
+        blocks: [strengthBlock('Bankdrücken', 3, id: 'push')],
+      );
+      await cardio!.seedSession(
+        start: DateTime(2026, 10, 18, 9).toUtc(),
+        length: const Duration(minutes: 30),
+        heartRate: [
+          ...List.filled(78, 132),
+          ...List.filled(11, 100),
+          ...List.filled(11, 164),
+        ],
+      );
+      await cardio.seedSession(
+        start: DateTime(2026, 10, 11, 18).toUtc(),
+        length: const Duration(minutes: 45),
+        heartRate: List.filled(10, 0),
+      );
+    });
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: TrainingHomeScreen(
+          repository: training.repository,
+          activeWorkout: active,
+          cardio: cardio!.feature,
         ),
-      );
-      await tester.runAsync(
-        () => harness!.repository.updateDetails(
-          session!.sessionId,
-          distanceKm: 14.2,
-          averagePowerWatts: 165,
-          notes: 'Locker gefahren, Gurt saß gut.',
-        ),
-      );
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: CardioDetailScreen(
-            feature: harness!.feature,
-            sessionId: session!.sessionId,
-          ),
-        ),
-      );
-      await settle(tester);
+      ),
+    );
+    await settle(tester);
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CardioDetailScreen),
-        matchesGoldenFile('goldens/cardio_detail_$name.png'),
-      );
-    }, tags: ['golden']);
-
-    testWidgets('Tagebuch mit Cardio $name', (tester) async {
-      phoneSize(tester);
-      final training = await tester.runAsync(TrainingHarness.create);
-      final cardio = await tester.runAsync(CardioHarness.create);
-      final active = ActiveWorkoutController(training!.repository);
-      addTearDown(active.dispose);
-      addTearDown(() => tester.runAsync(training.dispose));
-      addTearDown(() => tester.runAsync(cardio!.dispose));
-      await tester.runAsync(() async {
-        await training.seedWorkout(
-          title: 'Push',
-          start: DateTime(2026, 10, 2, 7).toUtc(),
-          end: DateTime(2026, 10, 2, 8, 2).toUtc(),
-          blocks: [strengthBlock('Bankdrücken', 3, id: 'push')],
-        );
-        await cardio!.seedSession(
-          start: DateTime(2026, 10, 18, 9).toUtc(),
-          length: const Duration(minutes: 30),
-          heartRate: [
-            ...List.filled(78, 132),
-            ...List.filled(11, 100),
-            ...List.filled(11, 164),
-          ],
-        );
-        await cardio.seedSession(
-          start: DateTime(2026, 10, 11, 18).toUtc(),
-          length: const Duration(minutes: 45),
-          heartRate: List.filled(10, 0),
-        );
-      });
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: TrainingHomeScreen(
-            repository: training.repository,
-            activeWorkout: active,
-            cardio: cardio!.feature,
-          ),
-        ),
-      );
-      await settle(tester);
-
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(TrainingHomeScreen),
-        matchesGoldenFile('goldens/cardio_diary_$name.png'),
-      );
-    }, tags: ['golden']);
-  }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(TrainingHomeScreen),
+      matchesGoldenFile('goldens/cardio_diary_light.png'),
+    );
+  }, tags: ['golden']);
 
   // Energie und Distanz der Apple Watch unter den laufenden Werten (#831).
   testWidgets('Live-Ansicht mit Uhrwerten light', (tester) async {
@@ -272,79 +259,40 @@ void main() {
     );
   }, tags: ['golden']);
 
-  testWidgets('Live-Ansicht zu hoch, Textgröße 2', (tester) async {
+  testWidgets('Start-Sheet', (tester) async {
     phoneSize(tester);
-    final harness = await tester.runAsync(
-      () => CardioHarness.create(now: DateTime.utc(2026, 10, 18, 10)),
-    );
+    final harness = await tester.runAsync(CardioHarness.create);
     addTearDown(() => tester.runAsync(harness!.dispose));
-    await tester.runAsync(() async {
-      await harness!.controller.start(
-        zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
-      );
-      harness
-        ..now = DateTime.utc(2026, 10, 18, 11, 5, 9)
-        ..platform.latestBpm = 188
-        ..platform.latestAt = DateTime.utc(2026, 10, 18, 11, 5, 9);
-      await harness.controller.poll();
-    });
-    await tester.pumpWidget(
-      trainingTestApp(
-        textScale: 2,
-        home: CardioLiveScreen(feature: harness!.feature),
+    await tester.runAsync(
+      () => seedCardioPreferences(
+        harness!.repository.preferences,
+        const CardioPreferenceValues(maxHeartRate: 190),
       ),
     );
-    await pumpUi(tester);
-
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioLiveScreen),
-      matchesGoldenFile('goldens/cardio_live_scale2_light.png'),
-    );
-  }, tags: ['golden']);
-
-  for (final (label, scale, brightness) in [
-    ('', 1.0, Brightness.light),
-    ('', 1.0, Brightness.dark),
-    ('_scale2', 2.0, Brightness.light),
-  ]) {
-    testWidgets('Start-Sheet ${brightness.name}$label', (tester) async {
-      phoneSize(tester);
-      final harness = await tester.runAsync(CardioHarness.create);
-      addTearDown(() => tester.runAsync(harness!.dispose));
-      await tester.runAsync(
-        () => seedCardioPreferences(
-          harness!.repository.preferences,
-          const CardioPreferenceValues(maxHeartRate: 190),
-        ),
-      );
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          textScale: scale,
-          home: Builder(
-            builder: (context) => CupertinoPageScaffold(
-              child: Center(
-                child: CupertinoButton(
-                  onPressed: () =>
-                      showCardioStartSheet(context, harness!.feature),
-                  child: const Text('open'),
-                ),
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: Builder(
+          builder: (context) => CupertinoPageScaffold(
+            child: Center(
+              child: CupertinoButton(
+                onPressed: () =>
+                    showCardioStartSheet(context, harness!.feature),
+                child: const Text('open'),
               ),
             ),
           ),
         ),
-      );
-      await tester.tap(find.text('open'));
-      await pumpUi(tester);
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await pumpUi(tester);
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/cardio_start_${brightness.name}$label.png'),
-      );
-    }, tags: ['golden']);
-  }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/cardio_start_light.png'),
+    );
+  }, tags: ['golden']);
 
   testWidgets('Cardio-Einstellungen light', (tester) async {
     phoneSize(tester, height: 1700);

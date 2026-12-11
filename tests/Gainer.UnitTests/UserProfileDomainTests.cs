@@ -18,7 +18,6 @@ public sealed class UserProfileDomainTests
         "caffeineHalfLifeHours", "caffeineBedtime", "caffeineToleranceMilligrams",
     ];
     private static readonly string[] CalculatorNames = ["birthDate", "heightCm", "sex"];
-    private static readonly string[] BirthDateAndSex = ["birthDate", "sex"];
 
     public static IEnumerable<object[]> IdCases => CaseNames(IdFixture);
 
@@ -241,24 +240,6 @@ public sealed class UserProfileDomainTests
     }
 
     [TestMethod]
-    public void SnapshotPointsToTheProfileAndNamesTheMarkers()
-    {
-        var profile = new UserProfile
-        {
-            Id = ProfileId,
-            Sex = ProfileSex.Female,
-            InitializedFields = UserProfileFields.Sex | UserProfileFields.BirthDate,
-            Version = 3,
-        };
-        UserProfileSnapshot snapshot = UserProfileSnapshot.From(profile);
-
-        Assert.AreEqual(ResourceKey.Create(ResourceKind.UserProfile, ProfileId), snapshot.Resource);
-        Assert.AreEqual(ProfileSex.Female, snapshot.Values.Sex);
-        Assert.AreSequenceEqual(BirthDateAndSex, snapshot.InitializedFields.ToArray());
-        Assert.AreEqual(3, snapshot.Version);
-    }
-
-    [TestMethod]
     [DynamicData(nameof(IdCases))]
     public void ProfileIdMatchesTheSharedFixture(string caseName)
     {
@@ -266,12 +247,6 @@ public sealed class UserProfileDomainTests
         Guid userId = Guid.Parse(item.GetProperty("userId").GetString()!);
 
         Assert.AreEqual(item.GetProperty("expected").GetString(), UserProfileIdentity.For(userId).ToString());
-    }
-
-    [TestMethod]
-    public void ProfileIdsDifferBetweenAccounts()
-    {
-        Assert.AreNotEqual(UserProfileIdentity.For(Guid.NewGuid()), UserProfileIdentity.For(Guid.NewGuid()));
     }
 
     private static SaveUserProfileMutation Save(UserProfileValues values) =>

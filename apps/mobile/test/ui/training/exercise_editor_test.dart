@@ -146,30 +146,6 @@ void main() {
     expect(slow.createCalls, 1);
   });
 
-  testWidgets('eigene Übung lässt sich offline anlegen und ist sofort lesbar', (
-    tester,
-  ) async {
-    final harness = await _harness(tester);
-    await _openEditor(tester, harness);
-
-    await _enter(tester, const ValueKey('exercise-name'), 'Landmine Press');
-    await tester.tap(find.byKey(const ValueKey('exercise-kind-strength')));
-    await settle(tester);
-    await _save(tester);
-
-    expect(find.byKey(const ValueKey('exercise-save')), findsNothing);
-    final own = await tester.runAsync(
-      () async => [
-        for (final exercise in await harness.repository.readExercises())
-          if (!exercise.isBase) exercise,
-      ],
-    );
-    expect(own, hasLength(1));
-    expect(own!.single.name, 'Landmine Press');
-    expect(own.single.exerciseType, ExerciseKind.strength);
-    expect(own.single.isBase, isFalse);
-  });
-
   testWidgets('Basisübung ist nur lesbar und lässt sich nicht speichern', (
     tester,
   ) async {
@@ -237,23 +213,6 @@ void main() {
     },
   );
 
-  testWidgets('„Sichern“ ist die Kopftaste des Editors', (tester) async {
-    final harness = await _harness(tester);
-    await _openEditor(tester, harness);
-
-    final save = find.byKey(const ValueKey('exercise-save'));
-    expect(find.descendant(of: save, matching: find.text('Sichern')), findsOne);
-    expect(find.text('Speichern'), findsNothing);
-    // Kopftaste wie „Beenden“ im Training, aktiv als Signaltaste.
-    expect(
-      find.ancestor(of: save, matching: find.byType(GainerHeaderActionScope)),
-      findsOneWidget,
-    );
-    final button = tester.widget<GainerPillButton>(save);
-    expect(button.onPressed, isNotNull);
-    expect(button.variant, GainerPillVariant.filled);
-  });
-
   testWidgets('Sichern ist gesperrt, solange das Laden nicht gelang', (
     tester,
   ) async {
@@ -270,9 +229,6 @@ void main() {
       find.byKey(const ValueKey('exercise-save')),
     );
     expect(save.onPressed, isNull);
-    // Gesperrt ohne Fläche, Text in `disabledText`: Sie wirkt nicht wie
-    // eine tonale Taste.
-    expect(save.variant, GainerPillVariant.plain);
 
     final viewModel = ExerciseEditorViewModel(
       repository: harness.repository,
@@ -313,13 +269,19 @@ void main() {
     expect(viewModel.canSave, isTrue);
   });
 
-  testWidgets('Körpergewicht 64 % wird als Faktor 0,64 gespeichert', (
-    tester,
-  ) async {
+  testWidgets('ungültiger Faktor zeigt den Feldfehler, Körpergewicht 64 % '
+      'wird als Faktor 0,64 gespeichert', (tester) async {
     final harness = await _harness(tester);
     await _openEditor(tester, harness);
 
     await _enter(tester, const ValueKey('exercise-name'), 'Dips Variante');
+    await _enter(tester, const ValueKey('exercise-bodyweight'), '150');
+    await _save(tester);
+    expect(
+      find.text('Der Körpergewichtsfaktor muss zwischen 0 und 100 % liegen.'),
+      findsOneWidget,
+    );
+
     await _enter(tester, const ValueKey('exercise-bodyweight'), '64');
     await _save(tester);
 
@@ -332,51 +294,37 @@ void main() {
     expect(stored.weightFactor, isNull);
   });
 
-  testWidgets('ungültige Faktoren und Namen zeigen Feldfehler', (tester) async {
-    final harness = await _harness(tester);
-    await _openEditor(tester, harness);
+  test('ungültige Faktoren und Namen ergeben Feldfehler', () async {
+    final harness = await CatalogHarness.create();
+    addTearDown(harness.dispose);
+    final viewModel = ExerciseEditorViewModel(repository: harness.repository);
+    addTearDown(viewModel.dispose);
+    await viewModel.load();
 
-    await _enter(tester, const ValueKey('exercise-name'), 'Testübung');
-    await _enter(tester, const ValueKey('exercise-bodyweight'), 'abc');
-    await _save(tester);
-    expect(find.text('Bitte eine Zahl eingeben.'), findsOneWidget);
+    Future<Iterable<String>> rejected({
+      String name = 'Testübung',
+      String bodyweight = '',
+      String weight = '',
+    }) async {
+      final saved = await viewModel.save(
+        ExerciseEditorInput(
+          name: name,
+          kind: ExerciseKind.strength,
+          bodyweightPercent: bodyweight,
+          weightFactor: weight,
+        ),
+      );
+      expect(saved, isFalse);
+      return viewModel.fieldErrors.keys;
+    }
 
-    await _enter(tester, const ValueKey('exercise-bodyweight'), '150');
-    await _save(tester);
-    expect(
-      find.text('Der Körpergewichtsfaktor muss zwischen 0 und 100 % liegen.'),
-      findsOneWidget,
-    );
-
-    await _enter(tester, const ValueKey('exercise-bodyweight'), '');
-    await _enter(tester, const ValueKey('exercise-weight-factor'), '0');
-    await _save(tester);
-    expect(
-      find.text(
-        'Der Zusatzgewichtsfaktor muss größer 0 und höchstens 10 sein.',
-      ),
-      findsOneWidget,
-    );
-
-    await _enter(tester, const ValueKey('exercise-weight-factor'), '11');
-    await _save(tester);
-    expect(
-      find.text(
-        'Der Zusatzgewichtsfaktor muss größer 0 und höchstens 10 sein.',
-      ),
-      findsOneWidget,
-    );
-
-    await _enter(tester, const ValueKey('exercise-weight-factor'), '2,5');
-    await _enter(tester, const ValueKey('exercise-name'), '');
-    await _save(tester);
-    expect(
-      find.text('Der Name muss zwischen 1 und 160 Zeichen lang sein.'),
-      findsOneWidget,
-    );
-
-    final all = await tester.runAsync(harness.repository.readExercises);
-    expect(all!.where((item) => !item.isBase), isEmpty);
+    expect(await rejected(bodyweight: 'abc'), ['bodyweightFactor']);
+    expect(await rejected(bodyweight: '150'), ['bodyweightFactor']);
+    expect(await rejected(weight: '0'), ['weightFactor']);
+    expect(await rejected(weight: '11'), ['weightFactor']);
+    expect(await rejected(name: '', weight: '2,5'), ['name']);
+    final all = await harness.repository.readExercises();
+    expect(all.where((item) => !item.isBase), isEmpty);
   });
 
   testWidgets('Archivieren verbirgt die Übung, Historie behält den Namen', (

@@ -1,45 +1,70 @@
 """Offline behavior checks for native Development linkage and published head checks."""
-import importlib.util
+
 import io
 import json
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+from script_module import load_script
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("issue_linkage", ROOT / ".agents/skills/create-pull-request/scripts/issue_linkage.py")
-linkage = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(linkage)
-import github_api
+linkage = load_script("issue_linkage", ROOT / ".agents/skills/create-pull-request/scripts/issue_linkage.py")
+import github_api  # noqa: E402 (found through the path set above)
 
 REPO = "acme/demo"
 
 
 def pr(head="a", login="human", kind="User", source=REPO):
-    return {"node_id": "PR_node", "state": "open", "body": "Fixes #7",
-            "user": {"login": login, "type": kind},
-            "head": {"sha": head, "repo": {"full_name": source}}}
+    return {
+        "node_id": "PR_node",
+        "state": "open",
+        "body": "Fixes #7",
+        "user": {"login": login, "type": kind},
+        "head": {"sha": head, "repo": {"full_name": source}},
+    }
 
 
 def page(numbers, next_cursor=None, repo=REPO):
-    return {"data": {"repository": {"pullRequest": {"closingIssuesReferences": {
-        "nodes": [{"number": n, "url": f"https://github.com/{repo}/issues/{n}",
-                   "repository": {"nameWithOwner": repo}} for n in numbers],
-        "pageInfo": {"hasNextPage": next_cursor is not None, "endCursor": next_cursor}}}}}}
+    return {
+        "data": {
+            "repository": {
+                "pullRequest": {
+                    "closingIssuesReferences": {
+                        "nodes": [
+                            {
+                                "number": n,
+                                "url": f"https://github.com/{repo}/issues/{n}",
+                                "repository": {"nameWithOwner": repo},
+                            }
+                            for n in numbers
+                        ],
+                        "pageInfo": {"hasNextPage": next_cursor is not None, "endCursor": next_cursor},
+                    }
+                }
+            }
+        }
+    }
 
 
 class LinkageTests(unittest.TestCase):
     def test_cli_returns_verifiable_result_and_failure_exit(self):
         args = ["issue_linkage.py", "check", "--repo", REPO, "--pr", "5"]
-        with patch.object(sys, "argv", args), patch.object(sys, "stdout", new_callable=io.StringIO) as out, \
-                patch.object(linkage, "api", side_effect=[pr(), page([7]), pr()]):
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+            patch.object(linkage, "api", side_effect=[pr(), page([7]), pr()]),
+        ):
             self.assertEqual(0, linkage.main())
             self.assertTrue(json.loads(out.getvalue())["ok"])
-        with patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err, \
-                patch.object(linkage, "api", side_effect=OSError("gh unavailable")):
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+            patch.object(linkage, "api", side_effect=OSError("gh unavailable")),
+        ):
             self.assertEqual(1, linkage.main())
             self.assertIn("gh unavailable", err.getvalue())
 
@@ -72,7 +97,9 @@ class LinkageTests(unittest.TestCase):
             self.assertFalse(any("mutation" in str(c) for c in api.call_args_list))
 
     def test_unverified_mutation_never_claims_success(self):
-        with patch.object(linkage, "api", side_effect=[pr(), {"node_id": "I", "state": "open"}, page([]), {}, page([])]):
+        with patch.object(
+            linkage, "api", side_effect=[pr(), {"node_id": "I", "state": "open"}, page([]), {}, page([])]
+        ):
             with self.assertRaisesRegex(ValueError, "not verified"):
                 linkage.link(REPO, 5, 7)
 
@@ -101,8 +128,12 @@ class LinkageTests(unittest.TestCase):
                 self.assertEqual("failure", api.call_args.args[2]["conclusion"])
 
     def test_publishing_failure_preserves_original_error(self):
-        with patch.object(linkage, "api", side_effect=[pr(), ValueError("original API failure"), OSError("cannot publish")]), \
-                patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+        with (
+            patch.object(
+                linkage, "api", side_effect=[pr(), ValueError("original API failure"), OSError("cannot publish")]
+            ),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+        ):
             with self.assertRaisesRegex(ValueError, "original API failure"):
                 linkage.check(REPO, 5, publish=True)
             self.assertIn("cannot publish", err.getvalue())
@@ -121,14 +152,17 @@ class LinkageTests(unittest.TestCase):
 class TransportTests(unittest.TestCase):
     def test_encoded_search_query_with_unreserved_tilde_reaches_github(self):
         endpoint = "search/issues?q=repo%3Aacme%2Fdemo+~%2F.claude+Pfad"
-        with patch.object(github_api.subprocess, "run", return_value=
-                          subprocess.CompletedProcess([], 0, stdout='{"items": []}')) as run:
+        with patch.object(
+            github_api.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout='{"items": []}')
+        ) as run:
             self.assertEqual({"items": []}, github_api.request("GET", endpoint))
         self.assertIn(endpoint, run.call_args.args[0])
 
     def test_payload_is_stdin_data_and_cli_failure_propagates(self):
         payload = {"query": "literal $(echo nope) `nope`"}
-        with patch.object(github_api.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout='{"data": {}}')) as run:
+        with patch.object(
+            github_api.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout='{"data": {}}')
+        ) as run:
             github_api.request("POST", "graphql", payload)
         self.assertEqual(payload, json.loads(run.call_args.kwargs["input"]))
         self.assertNotIn(payload["query"], run.call_args.args[0])
@@ -138,21 +172,33 @@ class TransportTests(unittest.TestCase):
                 github_api.request("GET", "repos/acme/demo")
 
     def test_api_diagnostics_reach_the_cli_without_tokens_or_payloads(self):
-        error = subprocess.CalledProcessError(1, "gh", stderr="gh: Requires GitHub App (HTTP 403); token=private-test-token")
+        error = subprocess.CalledProcessError(
+            1, "gh", stderr="gh: Requires GitHub App (HTTP 403); token=private-test-token"
+        )
         args = ["issue_linkage.py", "check", "--repo", REPO, "--pr", "5"]
-        with patch.dict("os.environ", {"GH_TOKEN": "private-test-token"}), \
-                patch.object(github_api.subprocess, "run", side_effect=error), \
-                patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+        with (
+            patch.dict("os.environ", {"GH_TOKEN": "private-test-token"}),
+            patch.object(github_api.subprocess, "run", side_effect=error),
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+        ):
             self.assertEqual(1, linkage.main())
         self.assertIn("Requires GitHub App (HTTP 403)", err.getvalue())
         self.assertNotIn("private-test-token", err.getvalue())
 
     def test_graphql_error_messages_remain_actionable_without_dumping_payloads(self):
-        response = {"errors": [{"message": "Permission denied for private-test-token"}],
-                    "data": {"private": "payload-must-not-be-logged"}}
-        with patch.dict("os.environ", {"GITHUB_TOKEN": "private-test-token"}), \
-                patch.object(github_api.subprocess, "run", return_value=
-                             subprocess.CompletedProcess([], 0, stdout=json.dumps(response))):
+        response = {
+            "errors": [{"message": "Permission denied for private-test-token"}],
+            "data": {"private": "payload-must-not-be-logged"},
+        }
+        with (
+            patch.dict("os.environ", {"GITHUB_TOKEN": "private-test-token"}),
+            patch.object(
+                github_api.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 0, stdout=json.dumps(response)),
+            ),
+        ):
             with self.assertRaisesRegex(ValueError, "Permission denied") as error:
                 github_api.request("POST", "graphql", {"private": "request-must-not-be-logged"})
         self.assertNotIn("private-test-token", str(error.exception))
@@ -164,7 +210,11 @@ class TransportTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     github_api.request("GET", endpoint)
                 run.assert_not_called()
-        with patch.object(github_api.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout='{"errors": [{"message": "denied"}]}')):
+        with patch.object(
+            github_api.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, stdout='{"errors": [{"message": "denied"}]}'),
+        ):
             with self.assertRaises(ValueError):
                 github_api.request("POST", "graphql", {})
 

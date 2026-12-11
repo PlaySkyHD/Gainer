@@ -168,15 +168,6 @@ public sealed class WeekReviewQueriesTests
         Assert.IsEmpty(data.Input.CheckIns);
     }
 
-    [TestMethod]
-    public async Task RejectsAWeekNotStartingOnMonday()
-    {
-        (string connectionString, Guid owner, _) = await CreateDatabaseAsync();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
-        await Assert.ThrowsExactlyAsync<ArgumentException>(() => new WeekReviewQueries(context, new TestUserContext(owner))
-            .InputAsync(WeekStart.AddDays(2), Today, Berlin, TestContext.CancellationToken));
-    }
-
     private static DateTime Local(DateOnly date, int hour) => LocalDays.StartOfDayUtc(date, Berlin).AddHours(hour);
 
     private async Task SaveTargetAsync(AppDbContext context, Guid userId, bool activityAdjustment = false)

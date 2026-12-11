@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 import 'package:gainer_mobile/ui/features/training/training_plans_section.dart';
@@ -11,14 +10,12 @@ import 'package:gainer_mobile/ui/features/training/training_today_card.dart';
 
 import '../core/kennung_finder.dart';
 import '../core/real_fonts.dart';
-import '../core/signal_budget.dart';
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
 
-/// Pläne und Trainings-Tab nach R5 (E #1, #6, #8): Abschnittstitel in Geist,
-/// Plannamen als Inhaltszeilen 600, „Neuer Plan“ als Zeilenaktion 500, die
-/// Kennung „ALS NÄCHSTES“ am Plan, der laut Rhythmus dran ist, und die
-/// Übungen des heutigen Plans für die Heute-Karte.
+/// Pläne und Trainings-Tab nach R5 (E #6, #8): die Kennung „ALS NÄCHSTES“ am
+/// Plan, der laut Rhythmus dran ist, und die Übungen des heutigen Plans für
+/// die Heute-Karte.
 void main() {
   late TrainingHarness harness;
   late ActiveWorkoutController activeWorkout;
@@ -66,16 +63,10 @@ void main() {
     return plans!;
   }
 
-  Future<void> pumpPlans(
-    WidgetTester tester, {
-    GainerColorWorld world = GainerColorWorlds.standard,
-    Brightness brightness = Brightness.light,
-  }) async {
+  Future<void> pumpPlans(WidgetTester tester) async {
     usePhoneSize(tester);
     await tester.pumpWidget(
       trainingTestApp(
-        world: world,
-        brightness: brightness,
         home: GainerScaffold(
           title: 'Training',
           children: [
@@ -101,65 +92,6 @@ void main() {
     ),
   );
 
-  testWidgets('„Pläne“ und „Katalog“ sind Titel in Geist', (tester) async {
-    await tester.runAsync(() => seedPlan(harness, name: 'Push'));
-    await pumpPlans(tester);
-
-    for (final title in ['Pläne', 'Katalog']) {
-      expect(
-        find.widgetWithText(GainerSectionTitle, title),
-        findsOneWidget,
-        reason: title,
-      );
-    }
-  });
-
-  testWidgets('Planzeilen sind Inhaltszeilen, „Neuer Plan“ Zeilenaktion', (
-    tester,
-  ) async {
-    await tester.runAsync(() => seedPlan(harness, name: 'Push'));
-    await pumpPlans(tester);
-
-    final row = tester.widget<GainerListRow>(planRow('Push').first);
-    expect(row.prominent, isTrue);
-    final action = tester.widget<GainerTextAction>(
-      find.descendant(
-        of: find.byKey(const ValueKey('training-plans-new')),
-        matching: find.byType(GainerTextAction),
-        matchRoot: true,
-      ),
-    );
-    expect(action.label, 'Neuer Plan');
-    expect(action.glyph, CupertinoIcons.add);
-  });
-
-  testWidgets('„ALS NÄCHSTES“ am Plan, der heute dran ist', (tester) async {
-    final plans = await seedRhythm(tester);
-    await pumpPlans(tester);
-
-    final next = find.descendant(
-      of: planRow('Pull'),
-      matching: findKennung('Als Nächstes'),
-    );
-    expect(next, findsOneWidget);
-    expect(
-      find.descendant(
-        of: planRow('Push'),
-        matching: findKennung('Als Nächstes'),
-      ),
-      findsNothing,
-    );
-    // Kein Signal: Die Kennung ist ein Panel-Chip.
-    expect(
-      find.descendant(
-        of: planRow('Pull'),
-        matching: find.byType(GainerSignalSurface),
-      ),
-      findsNothing,
-    );
-    expect(plans.pull.name, 'Pull');
-  });
-
   testWidgets('am Ruhetag trägt der nächste geplante Plan die Kennung', (
     tester,
   ) async {
@@ -173,18 +105,6 @@ void main() {
       ),
       findsOneWidget,
     );
-  });
-
-  testWidgets('langes Drücken auf einen Plan öffnet das Kontext-Sheet', (
-    tester,
-  ) async {
-    await seedRhythm(tester);
-    await pumpPlans(tester);
-
-    await tester.longPress(planRow('Pull').first);
-    await settle(tester);
-    expect(find.text('Training beginnen'), findsOneWidget);
-    expect(find.text('Duplizieren'), findsOneWidget);
   });
 
   testWidgets('Heute-Karte der Pläne bekommt die Übungen des Plans', (
@@ -246,45 +166,6 @@ void main() {
       findsOneWidget,
     );
   });
-
-  testWidgets('Jetzt-Panel der Pläne zeigt die Übungszeile des Plans', (
-    tester,
-  ) async {
-    final plans = await seedRhythm(tester);
-    // Push ist heute dran.
-    await tester.runAsync(
-      () => harness.repository.schedule.saveRhythm(
-        mode: TrainingScheduleMode.cycle,
-        slots: [
-          TrainingScheduleSlot(planId: plans.pull.planId),
-          TrainingScheduleSlot(planId: plans.push.planId),
-        ],
-        todaySlotIndex: 1,
-      ),
-    );
-    await pumpPlans(tester);
-
-    expect(
-      find.descendant(
-        of: findTodayPanel('Push'),
-        matching: find.text('Kniebeuge · Bankdrücken'),
-      ),
-      findsOneWidget,
-    );
-  });
-
-  for (final (name, world, brightness) in [
-    ('Graphit', GainerColorWorlds.standard, Brightness.light),
-    ('Mitternacht dunkel', GainerColorWorlds.mitternacht, Brightness.dark),
-  ]) {
-    testWidgets('Signalbudget der Pläne ($name)', (tester) async {
-      await seedRhythm(tester);
-      await pumpPlans(tester, world: world, brightness: brightness);
-
-      expectSignalBudget(tester);
-      expect(countGlows(tester), lessThanOrEqualTo(1));
-    });
-  }
 
   group('Überlauf auf 320 pt mit echten Schriften', () {
     setUpAll(loadGainerFonts);

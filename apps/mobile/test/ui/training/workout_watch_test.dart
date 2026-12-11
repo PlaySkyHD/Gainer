@@ -4,6 +4,8 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
+import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart'
+    show AccountScope;
 import 'package:gainer_mobile/data/services/native/watch_session_coordinator.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
@@ -42,7 +44,10 @@ void main() {
     late WatchSessionCoordinator coordinator;
     late Workout workout;
 
-    Future<void> setUpShell(WidgetTester tester) async {
+    Future<void> setUpShell(
+      WidgetTester tester, {
+      bool holdDatabaseLock = false,
+    }) async {
       phoneSize(tester);
       final created = await tester.runAsync(createUiDesignFixture);
       if (created == null) throw StateError('Fixture fehlt.');
@@ -80,13 +85,22 @@ void main() {
       );
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox.shrink());
-        await _settleDispose(tester, coordinator);
+        await _runWithFrames(
+          tester,
+          coordinator.dispose,
+          'Der Koordinator endet.',
+        );
         await tester.runAsync(fixture.dispose);
       });
       await tester.pumpWidget(fixture.app(GainerTheme.light));
       await settle(tester);
+      if (holdDatabaseLock) await _holdDatabaseLock(tester, account);
       coordinator.activate();
-      await tester.runAsync(coordinator.settle);
+      await _runWithFrames(
+        tester,
+        coordinator.settle,
+        'Der erste Abgleich mit der Uhr endet.',
+      );
     }
 
     Future<void> openWorkout(WidgetTester tester) async {
@@ -100,9 +114,23 @@ void main() {
       watch.queued.add(
         WatchCommand(type: WatchCommandType.end, sessionId: workout.workoutId),
       );
-      await tester.runAsync(coordinator.drainCommands);
+      await _runWithFrames(
+        tester,
+        coordinator.drainCommands,
+        'Die Befehle der Uhr sind ausgeführt.',
+      );
       await settle(tester);
     }
+
+    testWidgets('erster Abgleich endet, während eine Datenbankoperation aus '
+        'runAsync die Sperre hält', (tester) async {
+      // Wartete `setUpShell` den ersten Abgleich mit `tester.runAsync` ab,
+      // hing dieser Test bis zum Timeout von 10 Minuten (#917).
+      await setUpShell(tester, holdDatabaseLock: true);
+
+      expect(coordinator.sentState?.kind, WatchSessionKind.strength);
+      expect(coordinator.sentState?.sessionId, workout.workoutId);
+    });
 
     testWidgets('offener Screen mit Fehlwerten: die Rückfrage bleibt stehen '
         'und beendet', (tester) async {
@@ -124,7 +152,7 @@ void main() {
     });
 
     testWidgets('geschlossener Screen mit Fehlwerten: der Screen öffnet sich '
-        'und fragt', (tester) async {
+        'und fragt; Weitertrainieren merkt kein Beenden vor', (tester) async {
       await setUpShell(tester);
       expect(find.byType(WorkoutScreen), findsNothing);
 
@@ -139,6 +167,10 @@ void main() {
         fixture.account.training.readActiveWorkout,
       );
       expect(active, isNotNull);
+
+      fixture.controller.shell.requestOpenWorkout(workout.workoutId);
+      await settle(tester);
+      expect(find.text(_askTitle), findsNothing);
     });
 
     testWidgets('Rückkehr aus dem Hintergrund über die Live Activity verliert '
@@ -164,18 +196,6 @@ void main() {
 
       expect(find.byType(WorkoutScreen), findsOneWidget);
       expect(find.text(_askTitle), findsOneWidget);
-    });
-
-    testWidgets('Weitertrainieren merkt kein Beenden vor', (tester) async {
-      await setUpShell(tester);
-      await openWorkout(tester);
-      await endFromWatch(tester);
-      await tester.tap(find.text('Weitertrainieren'));
-      await settle(tester);
-
-      fixture.controller.shell.requestOpenWorkout(workout.workoutId);
-      await settle(tester);
-      expect(find.text(_askTitle), findsNothing);
     });
   });
 
@@ -243,22 +263,58 @@ void main() {
   });
 }
 
-/// Beendet den Koordinator. Seine Warteschlange kann noch Arbeit aus der
-/// Fake-Zeit des Tests enthalten, die erst mit weiteren Frames fertig wird.
-Future<void> _settleDispose(
+/// Führt [action] des Koordinators aus und wartet begrenzt, bis sie endet.
+///
+/// Die Arbeit des Koordinators läuft in der Fake-Zeit des Tests.
+/// `tester.runAsync(action)` pumpt keine Frames und hängt bis zum
+/// Test-Timeout von 10 Minuten, sobald eine Fortsetzung erst in echter Zeit
+/// weiterläuft, etwa hinter der Sperre von Drift, während eine
+/// Datenbankoperation aus `runAsync` sie hält (#917). Die Schleife wechselt
+/// deshalb zwischen echter Zeit und Frames und scheitert nach höchstens
+/// 50 Runden (5 Sekunden Fake-Zeit) mit [reason]. Ein Fehler von [action]
+/// erscheint danach als Fehler des Tests.
+Future<void> _runWithFrames(
   WidgetTester tester,
-  WatchSessionCoordinator coordinator,
+  Future<void> Function() action,
+  String reason,
 ) async {
   var done = false;
-  unawaited(coordinator.dispose().whenComplete(() => done = true));
+  Object? error;
+  StackTrace? stack;
+  unawaited(
+    Future<void>.sync(action)
+        .then<void>(
+          (_) {},
+          onError: (Object e, StackTrace s) {
+            error = e;
+            stack = s;
+          },
+        )
+        .whenComplete(() => done = true),
+  );
   for (var i = 0; i < 50 && !done; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pump(const Duration(milliseconds: 100));
   }
-  expect(done, isTrue, reason: 'Der Koordinator endet.');
+  final failure = error;
+  if (failure != null) Error.throwWithStackTrace(failure, stack!);
+  expect(done, isTrue, reason: reason);
 }
+
+/// Hält die Sperre von Drift 100 ms lang mit einer Transaktion in echter
+/// Zeit, wie Arbeit, die ein `runAsync` anstößt und die darüber hinaus
+/// läuft. Liest der Koordinator währenddessen in der Fake-Zeit, kommt sein
+/// Abgleich erst mit echter Zeit und Frames weiter.
+Future<void> _holdDatabaseLock(WidgetTester tester, AccountScope account) =>
+    tester.runAsync(() async {
+      unawaited(
+        account.database.transaction(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        ),
+      );
+    });
 
 /// Wechselt den App-Zustand schrittweise, wie iOS es meldet.
 void _moveLifecycle(WidgetTester tester, List<AppLifecycleState> states) {

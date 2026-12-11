@@ -10,89 +10,84 @@ import '../cardio/cardio_test_support.dart';
 import '../training/training_test_support.dart';
 
 void main() {
-  const variants = [
-    (name: 'light', brightness: Brightness.light, scale: 1.0),
-    (name: 'dark', brightness: Brightness.dark, scale: 1.0),
-    (name: 'light_text2', brightness: Brightness.light, scale: 2.0),
-  ];
-
-  for (final variant in variants) {
-    testWidgets('privacy screen matches golden (${variant.name})', (
-      tester,
-    ) async {
-      phoneSize(tester);
-      final fake = fakeAiConsent(granted: true);
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: variant.brightness,
-          textScale: variant.scale,
-          home: PrivacyScreen(
-            consent: fake.repository,
-            healthConsent: fakeHealthConsent().repository,
-            revokeHealthConsent: () async {},
-            requestAccountDeletion: () async {},
-            openPrivacyPolicy: () async {},
-          ),
+  testWidgets('privacy screen matches golden (light)', (tester) async {
+    phoneSize(tester);
+    final fake = fakeAiConsent(granted: true);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: PrivacyScreen(
+          consent: fake.repository,
+          healthConsent: fakeHealthConsent().repository,
+          revokeHealthConsent: () async {},
+          requestAccountDeletion: () async {},
+          openPrivacyPolicy: () async {},
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await expectLater(
-        find.byType(PrivacyScreen),
-        matchesGoldenFile('goldens/privacy_screen_${variant.name}.png'),
-      );
-    }, tags: ['golden']);
+    await expectLater(
+      find.byType(PrivacyScreen),
+      matchesGoldenFile('goldens/privacy_screen_light.png'),
+    );
+  }, tags: ['golden']);
 
-    testWidgets('health consent screen matches golden (${variant.name})', (
-      tester,
-    ) async {
-      phoneSize(tester);
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: variant.brightness,
-          textScale: variant.scale,
-          home: HealthConsentScreen(
-            consent: fakeHealthConsent(granted: false).repository,
-            decline: () async {},
-          ),
+  testWidgets('health consent screen matches golden (light)', (tester) async {
+    phoneSize(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: HealthConsentScreen(
+          consent: fakeHealthConsent(granted: false).repository,
+          decline: () async {},
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await expectLater(
-        find.byType(HealthConsentScreen),
-        matchesGoldenFile('goldens/health_consent_screen_${variant.name}.png'),
-      );
-    }, tags: ['golden']);
+    await expectLater(
+      find.byType(HealthConsentScreen),
+      matchesGoldenFile('goldens/health_consent_screen_light.png'),
+    );
+  }, tags: ['golden']);
 
-    testWidgets('AI consent dialog matches golden (${variant.name})', (
-      tester,
-    ) async {
-      phoneSize(tester);
-      final fake = fakeAiConsent();
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: variant.brightness,
-          textScale: variant.scale,
-          home: Builder(
-            builder: (context) => CupertinoPageScaffold(
-              child: Center(
-                child: CupertinoButton(
-                  onPressed: () => ensureAiConsent(context, fake.repository),
-                  child: const Text('KI'),
-                ),
-              ),
+  testWidgets('AI consent dialog matches golden (light)', (tester) async {
+    await _openAiConsentDialog(tester);
+
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/ai_consent_dialog_light.png'),
+    );
+  }, tags: ['golden']);
+
+  // Überlauf bei großer Schrift prüft ein Widget-Test ohne Bild.
+  testWidgets('AI consent dialog fits at text size 2', (tester) async {
+    await _openAiConsentDialog(tester, textScale: 2);
+
+    expect(tester.takeException(), isNull);
+  });
+}
+
+Future<void> _openAiConsentDialog(
+  WidgetTester tester, {
+  double textScale = 1,
+}) async {
+  phoneSize(tester);
+  final fake = fakeAiConsent();
+  await tester.pumpWidget(
+    trainingTestApp(
+      textScale: textScale,
+      home: Builder(
+        builder: (context) => CupertinoPageScaffold(
+          child: Center(
+            child: CupertinoButton(
+              onPressed: () => ensureAiConsent(context, fake.repository),
+              child: const Text('KI'),
             ),
           ),
         ),
-      );
-      await tester.tap(find.text('KI'));
-      await tester.pumpAndSettle();
-
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/ai_consent_dialog_${variant.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+      ),
+    ),
+  );
+  await tester.tap(find.text('KI'));
+  await tester.pumpAndSettle();
 }

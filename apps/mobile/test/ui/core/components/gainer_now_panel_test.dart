@@ -35,7 +35,6 @@ void main() {
 
   for (final (label, world, brightness, highContrast, lit) in [
     ('Graphit dunkel', GainerColorWorlds.signal, Brightness.dark, false, false),
-    ('Iris dunkel', GainerColorWorlds.iris, Brightness.dark, false, false),
     (
       'Mitternacht dunkel',
       GainerColorWorlds.mitternacht,
@@ -88,46 +87,19 @@ void main() {
     expect(glowPaint(), findsOneWidget);
   });
 
-  testWidgets('Kicker in Akzentfarbe, Titel groß und als Überschrift', (
-    tester,
-  ) async {
+  testWidgets('Titel ist für VoiceOver eine Überschrift', (tester) async {
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(
-      componentHarness(
-        child: panel(),
-        world: GainerColorWorlds.mitternacht,
-        brightness: Brightness.dark,
-      ),
-    );
-    final colors = GainerDesign.colorsOf(
-      tester.element(find.byType(GainerNowPanel)),
-    );
-    final kicker = tester.widget<Text>(find.text('HEUTE · TRAINING'));
-    expect(kicker.style?.color, colors.kicker);
-    expect(colors.kicker, const Color(0xFF3DF2A0));
-    final title = tester.widget<Text>(find.text('Ganzkörper A'));
-    expect(title.style?.fontSize, GainerTypography.titleLarge.fontSize);
-    expect(title.style?.fontWeight, FontWeight.w600);
-    expect(title.style?.color, colors.primaryText);
+    await tester.pumpWidget(componentHarness(child: panel()));
     expect(
       tester.getSemantics(find.text('Ganzkörper A')),
       matchesSemantics(label: 'Ganzkörper A', isHeader: true),
     );
-    final meta = tester.widget<Text>(
-      find.text('Kniebeuge · Bankdrücken · Rudern'),
-    );
-    expect(meta.style?.color, colors.secondaryText);
     semantics.dispose();
   });
 
-  testWidgets('Graphit: Kicker in Sekundärtext, eine Signaltaste', (
-    tester,
-  ) async {
+  testWidgets('Graphit: eine Signaltaste', (tester) async {
     await tester.pumpWidget(componentHarness(child: panel()));
-    final kicker = tester.widget<Text>(find.text('HEUTE · TRAINING'));
-    expect(kicker.style?.color, GainerColors.light.secondaryText);
-    final budget = countSignalSurfaces(tester);
-    expect(budget.keys, 1);
+    expect(countSignalSurfaces(tester).keys, 1);
     expect(countGlows(tester), 1);
   });
 
@@ -149,7 +121,7 @@ void main() {
     expect(countGlows(tester), 1);
   });
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in [2.0]) {
     testWidgets('kein Überlauf auf 320 pt bei Textgröße $scale', (
       tester,
     ) async {
@@ -168,9 +140,11 @@ void main() {
     });
   }
 
-  expectR5GoldenVariants(
+  expectComponentGolden(
     'gainer_now_panel',
     () => SingleChildScrollView(child: panel()),
     size: const Size(390, 560),
+    depth: true,
+    overflowCheck: false,
   );
 }

@@ -193,19 +193,11 @@ void main() {
       _expectKeyboardOpen(tester, _field(1, 1));
       final stored = await storedWorkout(tester, harness, id);
       expect(stored!.exercises.single.sets[1].repetitions, 12);
-      await finish(tester);
-    });
-
-    testWidgets('B: mit Autostart läuft nach „1“ noch keine Pause', (
-      tester,
-    ) async {
-      await open(tester, [_bench(sets: 3)], autoStart: true);
-
-      await type(tester, _field(0, 0), '50');
-      await type(tester, _field(0, 1), '1');
-
-      _expectKeyboardOpen(tester, _field(0, 1));
-      expect(active.restTimer!.phase, RestTimerPhase.ready);
+      // Letzter Satz: Die Übung bleibt Jetzt-Karte bis zum Verlassen.
+      expect(findKennung('Satz 2 von 2'), findsOneWidget);
+      await accessory(tester, 'Fertig');
+      expect(findKennung('Satz 2 von 2'), findsNothing);
+      expect(_shownRecorded(tester, 1), isTrue);
       await finish(tester);
     });
 
@@ -273,6 +265,9 @@ void main() {
       final id = await open(tester, [_bench(sets: 3)], autoStart: true);
       await type(tester, _field(0, 0), '80');
       await type(tester, _field(0, 1), '1');
+      // Mit Autostart läuft nach „1“ noch keine Pause, die Tastatur bleibt.
+      _expectKeyboardOpen(tester, _field(0, 1));
+      expect(active.restTimer!.phase, RestTimerPhase.ready);
       await continueTyping(tester, '12');
       haptics.events.clear();
 
@@ -323,21 +318,6 @@ void main() {
       expect(findKennung('Satz 2 von 3'), findsOneWidget);
       expect(active.pendingSetId, isNull);
       expect(nextOpenSet(active.active!)!.position, 2);
-      await finish(tester);
-    });
-
-    testWidgets('letzter Satz: Übung bleibt Jetzt-Karte bis zum Verlassen', (
-      tester,
-    ) async {
-      await open(tester, [_bench(sets: 2, done: 1)]);
-      await type(tester, _field(1, 0), '80');
-      await type(tester, _field(1, 1), '8');
-
-      expect(findKennung('Satz 2 von 2'), findsOneWidget);
-
-      await accessory(tester, 'Fertig');
-      expect(findKennung('Satz 2 von 2'), findsNothing);
-      expect(_shownRecorded(tester, 1), isTrue);
       await finish(tester);
     });
 

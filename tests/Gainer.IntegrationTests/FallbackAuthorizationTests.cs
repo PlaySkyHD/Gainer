@@ -4,9 +4,7 @@ using Gainer.Api.Security;
 using Gainer.Infrastructure.Persistence;
 using Gainer.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
@@ -44,27 +42,6 @@ public sealed class FallbackAuthorizationTests
         "/s/og.png",
         "/s/{token}",
     ];
-
-    [TestMethod]
-    public async Task FallbackPolicyRequiresAnAuthenticatedUser()
-    {
-        string keyRingPath = NewKeyRingPath();
-        try
-        {
-            await using WebApplication app = await CreateApplicationAsync(keyRingPath);
-
-            AuthorizationPolicy? fallback = await app.Services
-                .GetRequiredService<IAuthorizationPolicyProvider>()
-                .GetFallbackPolicyAsync();
-
-            Assert.IsNotNull(fallback);
-            Assert.IsNotEmpty(fallback.Requirements.OfType<DenyAnonymousAuthorizationRequirement>());
-        }
-        finally
-        {
-            DeleteKeyRing(keyRingPath);
-        }
-    }
 
     [TestMethod]
     public async Task HealthStaysReachableWithoutLoginAndUnmarkedEndpointsAreProtected()

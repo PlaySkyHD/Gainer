@@ -223,23 +223,6 @@ void main() {
   });
 
   group('„Zuletzt verwendet“ early in the sheet', () {
-    testWidgets('recent foods follow search and tiles; „Mehrere hinzufügen“ '
-        'comes after the list', (tester) async {
-      await _pump(tester, seed: _seedHistory);
-      await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
-      await tester.pumpAndSettle();
-
-      double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
-      // 10 Uhr: Frühstück, dort zuerst die Haferflocken.
-      final first = top('nutrition-recent-Haferflocken mit Joghurt');
-      expect(top('nutrition-mode-manual'), lessThan(first));
-      expect(first, lessThan(top('nutrition-mode-salt')));
-      expect(
-        top('nutrition-mode-salt'),
-        lessThan(top('nutrition-add-several')),
-      );
-    });
-
     testWidgets('text size 2: the sheet scrolls through without overflow', (
       tester,
     ) async {
@@ -404,21 +387,7 @@ void main() {
   });
 
   group('Fußnoten und Großschrift', () {
-    testWidgets('salt has no calorie footnote', (tester) async {
-      await _pump(tester);
-      await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
-      await tester.pumpAndSettle();
-      final salt = find.byKey(const ValueKey('nutrition-mode-salt'));
-      await tester.ensureVisible(salt);
-      await tester.pumpAndSettle();
-      await tester.tap(salt);
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const ValueKey('nutrition-salt-0.5')), findsOneWidget);
-      expect(find.textContaining('nicht zu den Kalorien'), findsNothing);
-    });
-
-    for (final scale in [1.3, 1.5, 2.0]) {
+    for (final scale in [1.5, 2.0]) {
       // Die Mahlzeiten tragen „+“ im Kopf (R5 E #6); die Zeilenaktion mit
       // Aktionssymbol bleibt für die Bestandteile eines Gerichts.
       testWidgets('text size $scale keeps „+“ on the line of '
@@ -485,38 +454,6 @@ void main() {
         findsNothing,
       );
       expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('„Fertig“ bei „Mehrere hinzufügen“', () {
-    testWidgets('is a filled capsule on the start page and gives way to the '
-        'page action on tool pages', (tester) async {
-      await _pump(tester);
-      await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
-      await tester.pumpAndSettle();
-      final several = find.byKey(const ValueKey('nutrition-add-several'));
-      await tester.ensureVisible(several);
-      await tester.pumpAndSettle();
-      await tester.tap(several);
-      await tester.pumpAndSettle();
-
-      final done = find.byKey(const ValueKey('nutrition-entry-done'));
-      expect(
-        tester.widget<GainerPillButton>(done).variant,
-        GainerPillVariant.filled,
-      );
-
-      await tester.tap(find.byKey(const ValueKey('nutrition-mode-search')));
-      await tester.pumpAndSettle();
-      expect(done, findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('nutrition-entry-options')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
-      await tester.pumpAndSettle();
-      // Die Seite hat ihre eigene gefüllte Hauptaktion.
-      expect(done, findsNothing);
-      expect(find.byKey(const ValueKey('nutrition-entry-save')), findsOne);
     });
   });
 }

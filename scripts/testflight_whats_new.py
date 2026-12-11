@@ -6,10 +6,10 @@ locale (PATCH an existing one, else POST; on 409 read again and PATCH) and reads
 Authentication is a fresh ES256 JWT per request, signed with openssl; no pip dependencies.
 Neither the private key nor a token is ever printed.
 """
+
 import base64
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
@@ -18,9 +18,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import release_app_notes  # noqa: E402
+import release_app_notes
 
 API = "https://api.appstoreconnect.apple.com"
 AUDIENCE = "appstoreconnect-v1"
@@ -30,8 +31,15 @@ RETRIES = 3
 POLL_INTERVAL = 60
 PROCESSING_TIMEOUT = 45 * 60
 LOCALIZATION = "betaBuildLocalizations"
-REQUIRED_ENV = ("APP_STORE_CONNECT_KEY_ID", "APP_STORE_CONNECT_ISSUER_ID", "APP_STORE_CONNECT_PRIVATE_KEY",
-                "IOS_BUNDLE_ID", "APP_MARKETING_VERSION", "APP_BUILD_NUMBER", "APP_NOTES")
+REQUIRED_ENV = (
+    "APP_STORE_CONNECT_KEY_ID",
+    "APP_STORE_CONNECT_ISSUER_ID",
+    "APP_STORE_CONNECT_PRIVATE_KEY",
+    "IOS_BUNDLE_ID",
+    "APP_MARKETING_VERSION",
+    "APP_BUILD_NUMBER",
+    "APP_NOTES",
+)
 
 
 class TestFlightError(Exception):
@@ -46,7 +54,7 @@ def _der_int(der, offset):
     if der[offset] != 0x02:
         raise TestFlightError("Unexpected ECDSA signature encoding.")
     length = der[offset + 1]
-    value = der[offset + 2:offset + 2 + length]
+    value = der[offset + 2 : offset + 2 + length]
     return value, offset + 2 + length
 
 
@@ -70,8 +78,13 @@ def sign_es256(private_key, message, run=subprocess.run):
         os.fchmod(handle, 0o600)
         with os.fdopen(handle, "w", encoding="utf-8") as key_file:
             key_file.write(private_key)
-        result = run(["openssl", "dgst", "-sha256", "-sign", path], input=message, capture_output=True,
-                     timeout=HTTP_TIMEOUT, check=False)
+        result = run(
+            ["openssl", "dgst", "-sha256", "-sign", path],
+            input=message,
+            capture_output=True,
+            timeout=HTTP_TIMEOUT,
+            check=False,
+        )
         if result.returncode != 0:
             raise TestFlightError("openssl could not sign the App Store Connect token; check the private key.")
         return der_to_jose(result.stdout)
@@ -87,7 +100,7 @@ def make_jwt(key_id, issuer, private_key, now, sign=sign_es256):
 
 
 def urllib_transport(method, url, headers, body):
-    request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310 (fixed https host)
     try:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:  # noqa: S310 (fixed https host)
             return response.status, response.read()
@@ -105,8 +118,16 @@ def api_errors(raw):
 
 
 class Client:
-    def __init__(self, key_id, issuer, private_key, transport=urllib_transport, clock=time.time,
-                 sleep=time.sleep, sign=sign_es256):
+    def __init__(
+        self,
+        key_id,
+        issuer,
+        private_key,
+        transport=urllib_transport,
+        clock=time.time,
+        sleep=time.sleep,
+        sign=sign_es256,
+    ):
         self._credentials = (key_id, issuer, private_key)
         self._transport, self._clock, self._sleep, self._sign = transport, clock, sleep, sign
 
@@ -119,7 +140,7 @@ class Client:
                 return status, json.loads(raw) if raw else {}
             if not self._retryable(status) or attempt == RETRIES:
                 break
-            self._sleep(2 ** attempt * 5)
+            self._sleep(2**attempt * 5)
         shown = "network error" if status is None else f"HTTP {status}"
         detail = api_errors(raw) if status is not None else ""
         raise TestFlightError(f"App Store Connect {method} {path.split('?', 1)[0]} failed: {shown} {detail}".strip())
@@ -144,7 +165,9 @@ def query(path, **params):
 
 
 def find_app(client, bundle_id):
-    _, data = client.call("GET", query("/v1/apps", **{"filter[bundleId]": bundle_id, "fields[apps]": "primaryLocale,bundleId"}))
+    _, data = client.call(
+        "GET", query("/v1/apps", **{"filter[bundleId]": bundle_id, "fields[apps]": "primaryLocale,bundleId"})
+    )
     apps = [a for a in data.get("data", []) if a.get("attributes", {}).get("bundleId") == bundle_id]
     if len(apps) != 1:
         raise TestFlightError(f"Expected exactly one app for the bundle ID, found {len(apps)}.")
@@ -155,9 +178,16 @@ def find_app(client, bundle_id):
 
 
 def build_state(client, app_id, marketing_version, build_number):
-    path = query("/v1/builds", **{"filter[app]": app_id, "filter[version]": build_number,
-                                  "filter[preReleaseVersion.version]": marketing_version,
-                                  "fields[builds]": "processingState,version", "limit": "2"})
+    path = query(
+        "/v1/builds",
+        **{
+            "filter[app]": app_id,
+            "filter[version]": build_number,
+            "filter[preReleaseVersion.version]": marketing_version,
+            "fields[builds]": "processingState,version",
+            "limit": "2",
+        },
+    )
     _, data = client.call("GET", path)
     builds = data.get("data", [])
     if len(builds) > 1:
@@ -167,8 +197,16 @@ def build_state(client, app_id, marketing_version, build_number):
     return builds[0]["id"], builds[0].get("attributes", {}).get("processingState")
 
 
-def wait_for_build(client, app_id, marketing_version, build_number, clock=time.monotonic, sleep=time.sleep,
-                   timeout=PROCESSING_TIMEOUT, interval=POLL_INTERVAL):
+def wait_for_build(
+    client,
+    app_id,
+    marketing_version,
+    build_number,
+    clock=time.monotonic,
+    sleep=time.sleep,
+    timeout=PROCESSING_TIMEOUT,
+    interval=POLL_INTERVAL,
+):
     deadline = clock() + timeout
     while True:
         build_id, state = build_state(client, app_id, marketing_version, build_number)
@@ -177,15 +215,18 @@ def wait_for_build(client, app_id, marketing_version, build_number, clock=time.m
         if state in ("FAILED", "INVALID"):
             raise TestFlightError(f"Build {marketing_version} ({build_number}) is {state} in App Store Connect.")
         if clock() >= deadline:
-            raise TestFlightError(f"Build {marketing_version} ({build_number}) was not VALID within "
-                                  f"{timeout // 60} minutes (last state: {state or 'not found'}).")
+            raise TestFlightError(
+                f"Build {marketing_version} ({build_number}) was not VALID within "
+                f"{timeout // 60} minutes (last state: {state or 'not found'})."
+            )
         print(f"Build {marketing_version} ({build_number}): {state or 'not found yet'}, waiting {interval} s.")
         sleep(interval)
 
 
 def localization(client, build_id, locale):
-    path = query(f"/v1/builds/{build_id}/{LOCALIZATION}", **{"fields[betaBuildLocalizations]": "locale,whatsNew",
-                                                             "limit": "200"})
+    path = query(
+        f"/v1/builds/{build_id}/{LOCALIZATION}", **{"fields[betaBuildLocalizations]": "locale,whatsNew", "limit": "200"}
+    )
     _, data = client.call("GET", path)
     return next((item for item in data.get("data", []) if item.get("attributes", {}).get("locale") == locale), None)
 
@@ -200,8 +241,13 @@ def write_whats_new(client, build_id, locale, text):
     if existing:
         patch(client, existing["id"], text)
         return "updated"
-    payload = {"data": {"type": LOCALIZATION, "attributes": {"locale": locale, "whatsNew": text},
-                        "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}}
+    payload = {
+        "data": {
+            "type": LOCALIZATION,
+            "attributes": {"locale": locale, "whatsNew": text},
+            "relationships": {"build": {"data": {"type": "builds", "id": build_id}}},
+        }
+    }
     status, _ = client.call("POST", f"/v1/{LOCALIZATION}", payload, accept=(201, 409))
     if status == 201:
         return "created"
@@ -234,15 +280,21 @@ def read_env(env):
     return notes
 
 
-def run(env, transport=urllib_transport, clock=time.time, monotonic=time.monotonic, sleep=time.sleep,
-        sign=sign_es256):
+def run(env, transport=urllib_transport, clock=time.time, monotonic=time.monotonic, sleep=time.sleep, sign=sign_es256):
     notes = read_env(env)
     text = release_app_notes.whats_new_text(notes)
     if not text:
         print("No user-facing notes; What to Test stays unchanged.")
         return
-    client = Client(env["APP_STORE_CONNECT_KEY_ID"], env["APP_STORE_CONNECT_ISSUER_ID"],
-                    env["APP_STORE_CONNECT_PRIVATE_KEY"], transport=transport, clock=clock, sleep=sleep, sign=sign)
+    client = Client(
+        env["APP_STORE_CONNECT_KEY_ID"],
+        env["APP_STORE_CONNECT_ISSUER_ID"],
+        env["APP_STORE_CONNECT_PRIVATE_KEY"],
+        transport=transport,
+        clock=clock,
+        sleep=sleep,
+        sign=sign,
+    )
     app_id, locale = find_app(client, env["IOS_BUNDLE_ID"])
     version, build = env["APP_MARKETING_VERSION"], env["APP_BUILD_NUMBER"]
     build_id = wait_for_build(client, app_id, version, build, clock=monotonic, sleep=sleep)

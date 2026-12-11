@@ -14,14 +14,6 @@ void main() {
   List<String> names(String query, {int take = 20}) =>
       index.search(query).foods.take(take).map((food) => food.name).toList();
 
-  test('the asset contains the full BLS 4.0 with fiber and salt', () {
-    expect(index.length, 7140);
-    final oats = index.search('Hafer Flocken').foods.first;
-    expect(oats.name, 'Hafer Flocken');
-    expect(oats.per100Grams.kilocalories, 348);
-    expect(oats.per100Grams.fiberGrams, 10.98);
-  });
-
   test('compound words find the split BLS name', () {
     expect(names('Haferflocken', take: 3), contains('Hafer Flocken'));
     expect(

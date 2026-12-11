@@ -20,7 +20,6 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 import 'package:gainer_mobile/domain/models/training/watch_metrics.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_feature.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
 
@@ -437,9 +436,12 @@ class CardioHarness {
     bool personalData = false,
     WatchPlatform? watch,
     UnitEnergyPersonSource? energyPeople,
+    LocalSyncStore Function(LocalDatabase database)? storeFor,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
-    final store = LocalSyncStore(database: database, accountId: accountId);
+    final store =
+        storeFor?.call(database) ??
+        LocalSyncStore(database: database, accountId: accountId);
     final clock = _Clock(now ?? DateTime.utc(2026, 10, 18, 10));
     var id = 100;
     final personal = personalData
@@ -540,23 +542,3 @@ void phoneSize(WidgetTester tester, {double height = 844}) {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
-
-/// Test-App wie `trainingTestApp`, aber mit wählbarer Farbwelt (R5 H.1
-/// Punkt 4: Cardio wird in Graphit und in Mitternacht dunkel geprüft).
-Widget cardioWorldApp({
-  required Widget home,
-  GainerColorWorld world = GainerColorWorlds.standard,
-  Brightness brightness = Brightness.light,
-  double textScale = 1,
-}) => CupertinoApp(
-  debugShowCheckedModeBanner: false,
-  theme: GainerTheme.forWorld(world, brightness),
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(
-      platformBrightness: brightness,
-      textScaler: TextScaler.linear(textScale),
-    ),
-    child: GainerDesign(colorWorld: world, child: child!),
-  ),
-  home: home,
-);

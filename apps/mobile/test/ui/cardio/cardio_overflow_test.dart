@@ -136,8 +136,9 @@ void main() {
     ],
   );
 
-  // Laufende Werte stapeln über 1,3, die Phasenkarte über 1,5.
-  for (final scale in [1.3, 1.5, 2.0]) {
+  // Auf 320 pt stehen die laufenden Werte immer untereinander; die
+  // Phasenkarte stapelt über 1,5.
+  for (final scale in [1.5, 2.0]) {
     testWidgets('Live-Ansicht mit Phase bei $scale', (tester) async {
       await startRunning(tester, template: template);
       await openFrom(
@@ -163,35 +164,33 @@ void main() {
 
   // Ein schmales Band (5 bpm) bei großer Schrift: Die Grenzzahlen rücken
   // auseinander, statt sich zu überlagern, und bleiben im Panel.
-  for (final scale in [1.29, 2.0]) {
-    testWidgets('Zonenbalken mit schmalem Band bei $scale', (tester) async {
-      await tester.runAsync(() async {
-        await harness.controller.start(
-          zone: const CardioTargetZone(lowBpm: 125, highBpm: 130),
-        );
-        harness.now = t0.add(const Duration(minutes: 3));
-        harness.platform.latestBpm = 128;
-        harness.platform.latestAt = harness.now;
-        await harness.controller.poll();
-      });
-      await openFrom(
-        tester,
-        scale,
-        (context) => openCardioLive(context, harness.feature),
+  testWidgets('Zonenbalken mit schmalem Band bei 2,0', (tester) async {
+    await tester.runAsync(() async {
+      await harness.controller.start(
+        zone: const CardioTargetZone(lowBpm: 125, highBpm: 130),
       );
-      final low = find.byKey(CardioZoneBar.lowLabelKey);
-      final high = find.byKey(CardioZoneBar.highLabelKey);
-      await expectRows(tester, [low, high]);
-
-      final bar = tester.getRect(find.byType(CardioZoneBar));
-      final lowRect = tester.getRect(low);
-      final highRect = tester.getRect(high);
-      expect(lowRect.right, lessThanOrEqualTo(highRect.left));
-      expect(lowRect.left, greaterThanOrEqualTo(bar.left));
-      expect(highRect.right, lessThanOrEqualTo(bar.right + 0.5));
-      expect(tester.takeException(), isNull);
+      harness.now = t0.add(const Duration(minutes: 3));
+      harness.platform.latestBpm = 128;
+      harness.platform.latestAt = harness.now;
+      await harness.controller.poll();
     });
-  }
+    await openFrom(
+      tester,
+      2,
+      (context) => openCardioLive(context, harness.feature),
+    );
+    final low = find.byKey(CardioZoneBar.lowLabelKey);
+    final high = find.byKey(CardioZoneBar.highLabelKey);
+    await expectRows(tester, [low, high]);
+
+    final bar = tester.getRect(find.byType(CardioZoneBar));
+    final lowRect = tester.getRect(low);
+    final highRect = tester.getRect(high);
+    expect(lowRect.right, lessThanOrEqualTo(highRect.left));
+    expect(lowRect.left, greaterThanOrEqualTo(bar.left));
+    expect(highRect.right, lessThanOrEqualTo(bar.right + 0.5));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Erholung bei 2,0', (tester) async {
     await startRunning(tester);
@@ -215,7 +214,11 @@ void main() {
       await tester.runAsync(
         () => seedCardioPreferences(
           harness.repository.preferences,
-          const CardioPreferenceValues(maxHeartRate: 190),
+          // Die längste Sportart.
+          const CardioPreferenceValues(
+            maxHeartRate: 190,
+            lastActivityType: CardioActivityType.skiErgometer,
+          ),
         ),
       );
       await openFrom(
@@ -226,6 +229,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('cardio-zone-chip-2')));
       await tester.pump();
       await expectRows(tester, [
+        find.byKey(const ValueKey('cardio-start-activity')),
         find.byKey(const ValueKey('cardio-start-warmup')),
         find.byKey(const ValueKey('cardio-warmup-value')),
         find.byKey(const ValueKey('cardio-zone-chip-5')),
@@ -242,10 +246,13 @@ void main() {
         CardioSettingsScreen(preferences: harness.repository.preferences),
       );
       await expectRows(tester, [
+        find.byKey(const ValueKey('cardio-settings-heart-data')),
         find.byKey(const ValueKey('cardio-settings-offer')),
+        find.byKey(const ValueKey('cardio-settings-weekly')),
         find.byKey(const ValueKey('cardio-settings-alerts')),
         find.byKey(const ValueKey('cardio-warmup-more')),
         find.byKey(const ValueKey('cardio-settings-voice')),
+        find.byKey(const ValueKey('cardio-settings-voice-interval')),
       ]);
     });
   }

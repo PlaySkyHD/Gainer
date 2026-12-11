@@ -1,42 +1,68 @@
 """Offline checks for scripts/agent-usage.py with small synthetic Claude and Codex transcripts."""
+
 import contextlib
-import importlib.util
 import io
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+
+from script_module import load_script
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("agent_usage", ROOT / "scripts/agent-usage.py")
-agent_usage = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(agent_usage)
+agent_usage = load_script("agent_usage", ROOT / "scripts/agent-usage.py")
 
 
 def claude_line(message_id, output, timestamp="2026-12-01T10:00:00Z", input_tokens=100):
-    return {"type": "assistant", "timestamp": timestamp, "uuid": message_id + "-u",
-            "message": {"id": message_id, "model": "claude-opus-test",
-                        "usage": {"input_tokens": input_tokens, "cache_read_input_tokens": 1000,
-                                  "cache_creation_input_tokens": 0, "output_tokens": output}}}
+    return {
+        "type": "assistant",
+        "timestamp": timestamp,
+        "uuid": message_id + "-u",
+        "message": {
+            "id": message_id,
+            "model": "claude-opus-test",
+            "usage": {
+                "input_tokens": input_tokens,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 0,
+                "output_tokens": output,
+            },
+        },
+    }
 
 
 def codex_usage(input_tokens, cached, output, reasoning=0):
-    return {"input_tokens": input_tokens, "cached_input_tokens": cached, "cache_write_input_tokens": 0,
-            "output_tokens": output, "reasoning_output_tokens": reasoning,
-            "total_tokens": input_tokens + output}
+    return {
+        "input_tokens": input_tokens,
+        "cached_input_tokens": cached,
+        "cache_write_input_tokens": 0,
+        "output_tokens": output,
+        "reasoning_output_tokens": reasoning,
+        "total_tokens": input_tokens + output,
+    }
 
 
 def codex_record(response_id, usage, thread_usage, timestamp="2026-12-01T11:00:00Z"):
-    return {"type": "token_usage_record", "timestamp": timestamp,
-            "payload": {"response_id": response_id, "usage": usage, "turn_token_usage": usage,
-                        "thread_token_usage": thread_usage}}
+    return {
+        "type": "token_usage_record",
+        "timestamp": timestamp,
+        "payload": {
+            "response_id": response_id,
+            "usage": usage,
+            "turn_token_usage": usage,
+            "thread_token_usage": thread_usage,
+        },
+    }
 
 
 def token_count(last, total, timestamp="2026-12-01T11:00:00Z"):
-    return {"type": "event_msg", "timestamp": timestamp,
-            "payload": {"type": "token_count", "info": {"last_token_usage": last, "total_token_usage": total}}}
+    return {
+        "type": "event_msg",
+        "timestamp": timestamp,
+        "payload": {"type": "token_count", "info": {"last_token_usage": last, "total_token_usage": total}},
+    }
 
 
 CODEX_HEAD = [
@@ -56,9 +82,10 @@ class AgentUsageTests(unittest.TestCase):
     def write(self, name, records):
         path = self.dir / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(
-            (record if isinstance(record, str) else json.dumps(record)) + "\n" for record in records),
-            encoding="utf-8")
+        path.write_text(
+            "".join((record if isinstance(record, str) else json.dumps(record)) + "\n" for record in records),
+            encoding="utf-8",
+        )
         return path
 
     def run_main(self, *args):
@@ -87,13 +114,17 @@ class AgentUsageTests(unittest.TestCase):
     def test_codex_records_counted_once_per_response(self):
         first = codex_usage(1000, 800, 100, reasoning=40)
         second = codex_usage(1500, 1000, 50)
-        path = self.write("c.jsonl", CODEX_HEAD + [
-            codex_record("r1", first, first),
-            codex_record("r1", first, first),
-            token_count(first, first),
-            codex_record("r2", second, codex_usage(2500, 1800, 150)),
-            token_count(second, codex_usage(2500, 1800, 150)),
-        ])
+        path = self.write(
+            "c.jsonl",
+            CODEX_HEAD
+            + [
+                codex_record("r1", first, first),
+                codex_record("r1", first, first),
+                token_count(first, first),
+                codex_record("r2", second, codex_usage(2500, 1800, 150)),
+                token_count(second, codex_usage(2500, 1800, 150)),
+            ],
+        )
         result = agent_usage.analyse(str(path))
         self.assertEqual(("codex", True, 2), (result["provider"], result["covered"], result["turns"]))
         # Uncached input + 0.1 * cached + 5 * output; reasoning is already inside output.
@@ -113,12 +144,16 @@ class AgentUsageTests(unittest.TestCase):
         second = codex_usage(2000, 1000, 100)
         total_1 = first
         total_2 = codex_usage(3000, 1000, 200)
-        path = self.write("c.jsonl", CODEX_HEAD + [
-            token_count(first, total_1),
-            token_count(first, total_1),
-            {"type": "event_msg", "payload": {"type": "token_count", "info": None}},
-            token_count(second, total_2),
-        ])
+        path = self.write(
+            "c.jsonl",
+            CODEX_HEAD
+            + [
+                token_count(first, total_1),
+                token_count(first, total_1),
+                {"type": "event_msg", "payload": {"type": "token_count", "info": None}},
+                token_count(second, total_2),
+            ],
+        )
         result = agent_usage.analyse(str(path))
         self.assertEqual(2, result["turns"])
         self.assertAlmostEqual((1000 + 500) + (1000 + 100 + 500), result["weight"])
@@ -161,13 +196,22 @@ class AgentUsageTests(unittest.TestCase):
 
     def test_codex_big_tool_output_counted(self):
         usage = codex_usage(10, 0, 1)
-        path = self.write("c.jsonl", CODEX_HEAD + [
-            {"type": "response_item", "payload": {"type": "function_call_output", "output": "x" * 20_001}},
-            {"type": "response_item", "payload": {"type": "custom_tool_call_output", "output": "short"}},
-            {"type": "response_item", "payload": {"type": "custom_tool_call_output",
-                                                  "output": [{"type": "input_text", "text": "y" * 20_001}]}},
-            codex_record("r1", usage, usage),
-        ])
+        path = self.write(
+            "c.jsonl",
+            CODEX_HEAD
+            + [
+                {"type": "response_item", "payload": {"type": "function_call_output", "output": "x" * 20_001}},
+                {"type": "response_item", "payload": {"type": "custom_tool_call_output", "output": "short"}},
+                {
+                    "type": "response_item",
+                    "payload": {
+                        "type": "custom_tool_call_output",
+                        "output": [{"type": "input_text", "text": "y" * 20_001}],
+                    },
+                },
+                codex_record("r1", usage, usage),
+            ],
+        )
         self.assertEqual(2, agent_usage.analyse(str(path))["big_results"])
 
     def test_missing_input_among_several_is_listed_as_missing_coverage(self):

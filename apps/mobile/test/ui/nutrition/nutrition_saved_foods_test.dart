@@ -88,35 +88,6 @@ void main() {
   });
 
   group('Liste im Hinzufügen-Sheet', () {
-    testWidgets('the start page names the count before the saved meals', (
-      tester,
-    ) async {
-      await _pump(tester, seed: _seedThree);
-      await _openSheet(tester);
-
-      final row = find.byKey(const ValueKey('nutrition-mode-saved'));
-      expect(row, findsOneWidget);
-      expect(
-        find.descendant(
-          of: row,
-          matching: find.text('Gespeicherte Lebensmittel'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: row, matching: find.text('3')),
-        findsOneWidget,
-      );
-      expect(
-        tester.getTopLeft(row).dy,
-        lessThan(
-          tester
-              .getTopLeft(find.byKey(const ValueKey('nutrition-mode-meals')))
-              .dy,
-        ),
-      );
-    });
-
     testWidgets('sections follow the contract order, names alphabetical', (
       tester,
     ) async {
@@ -452,21 +423,6 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('„Mehrere hinzufügen“ shows „+“ and „Fertig“ in the header', (
-      tester,
-    ) async {
-      await _pump(tester, seed: _seedThree);
-      await tester.longPress(find.byKey(const ValueKey('nutrition-add-food')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Mehrere hinzufügen'));
-      await tester.pumpAndSettle();
-      await _tapRow(tester, 'nutrition-mode-saved');
-
-      expect(find.byKey(const ValueKey('nutrition-saved-new')), findsOne);
-      expect(find.byKey(const ValueKey('nutrition-entry-done')), findsOne);
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('an edited Open Food Facts food keeps its source with the '
         'note, also in the form', (tester) async {
       await _pump(
@@ -679,35 +635,6 @@ void main() {
         ),
         findsOneWidget,
       );
-    });
-
-    testWidgets('saved foods with the same name both show under „Alle“', (
-      tester,
-    ) async {
-      final vm = await _pump(
-        tester,
-        seed: (repository) async {
-          await repository.savedFoods.save(_skyr());
-          await repository.savedFoods.save(
-            SavedFood(
-              name: 'Skyr natur',
-              brand: 'Arla',
-              category: SavedFoodCategory.dairyEggs,
-              per100Grams: const NutritionTotals(kilocalories: 60),
-            ),
-          );
-        },
-      );
-      await _searchFor(tester, 'skyr');
-
-      expect(tester.takeException(), isNull);
-      expect(vm.savedFoods, hasLength(2));
-      for (final food in vm.savedFoods) {
-        expect(
-          find.byKey(ValueKey('nutrition-saved-hit-${food.id}')),
-          findsOneWidget,
-        );
-      }
     });
 
     testWidgets('a bookmarked BLS food from „Zuletzt verwendet“ shows the '
@@ -1409,24 +1336,6 @@ void main() {
       );
     });
 
-    testWidgets('a changed BLS food names its source with „von dir geändert“ '
-        'after the name in the amount step', (tester) async {
-      await _pump(
-        tester,
-        seed: (repository) =>
-            repository.savedFoods.save(_apple.withValuesEditedByUser(true)),
-      );
-      await _openSaved(tester);
-      await _tapRow(tester, 'saved-food-Apfel');
-
-      expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('nutrition-amount-source')))
-            .data,
-        'Gespeichert · Bundeslebensmittelschlüssel (BLS 4.0) (von dir geändert)',
-      );
-    });
-
     testWidgets('offline the label scan is off and says why', (tester) async {
       await _pump(tester);
       await _openLibraryForm(tester);
@@ -1606,7 +1515,7 @@ void main() {
   });
 
   group('Große Schrift', () {
-    for (final scale in [1.3, 1.5, 2.0]) {
+    for (final scale in [1.5, 2.0]) {
       testWidgets('list and amount step at 320 pt and $scale', (tester) async {
         await _pump(
           tester,

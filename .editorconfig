@@ -30,7 +30,38 @@ dotnet_diagnostic.MSTEST0037.severity = warning
 dotnet_diagnostic.MSTEST0049.severity = warning
 dotnet_diagnostic.MSTEST0068.severity = warning
 
-# EF Core migrations are generated and excluded from Sonar (sonar-backend.yml).
+# Dead code and correctness. IDE0005 needs GenerateDocumentationFile (Directory.Build.props).
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+dotnet_diagnostic.IDE0059.severity = warning
+dotnet_diagnostic.IDE0060.severity = warning
+dotnet_diagnostic.CA2016.severity = warning
+dotnet_diagnostic.CA1852.severity = warning
+
+# Style suggestions reach Sonar through the build (EnforceCodeStyleInBuild) and fail its gate on new lines, so a
+# style rule is either a warning or off. The format check in ci.yml runs at severity info to catch new suggestions.
+dotnet_diagnostic.IDE0028.severity = warning
+dotnet_diagnostic.IDE0042.severity = warning
+dotnet_diagnostic.IDE0270.severity = warning
+dotnet_diagnostic.IDE0290.severity = warning
+dotnet_diagnostic.IDE0350.severity = warning
+# Collection expressions for existing arrays and ToList/ToArray calls: about 1,850 sites of pure style.
+dotnet_diagnostic.IDE0300.severity = none
+dotnet_diagnostic.IDE0305.severity = none
+# A using block sets the dispose point on purpose, for example a connection closed before the assertions.
+dotnet_diagnostic.IDE0063.severity = none
+
+# Exceptions to AnalysisLevel latest-recommended (Directory.Build.props).
+# CA1716 guards against Visual Basic keywords as parameter names; the code base is C# only.
+dotnet_diagnostic.CA1716.severity = none
+# CA1848 asks for LoggerMessage delegates for speed alone; the few log calls are on rare paths.
+dotnet_diagnostic.CA1848.severity = none
+
+# EF Core migrations are generated and excluded from Sonar (ci.yml, job backend).
 [src/Gainer.Infrastructure/Persistence/Migrations/*.cs]
 dotnet_diagnostic.CA1822.severity = none
 dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1825.severity = none
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.IDE0005.severity = none

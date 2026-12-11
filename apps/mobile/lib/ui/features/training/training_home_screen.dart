@@ -14,6 +14,7 @@ import '../cardio/cardio_feature.dart';
 import '../cardio/cardio_live_screen.dart';
 import '../cardio/cardio_running_card.dart';
 import '../cardio/cardio_start_sheet.dart';
+import '../sharing/share_link_feature.dart';
 import 'active_workout_controller.dart';
 import 'plan_start.dart';
 import 'schedule_day_actions.dart';
@@ -33,6 +34,7 @@ class TrainingHomeScreen extends StatefulWidget {
     this.cardio,
     this.onOpenCalendarDay,
     this.weekReview,
+    this.shareLinks,
     super.key,
   });
 
@@ -47,6 +49,10 @@ class TrainingHomeScreen extends StatefulWidget {
 
   /// Daten der Wochenrückschau für die Statistik; ohne Wert fehlt die Zeile.
   final WeekReviewSource? weekReview;
+
+  /// Teilen-Links des Kontos; ohne Wert fehlt „Woche als Link teilen“ in der
+  /// Wochenrückschau.
+  final ShareLinkFeature? shareLinks;
 
   @override
   State<TrainingHomeScreen> createState() => _TrainingHomeScreenState();
@@ -325,6 +331,7 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               cardio: widget.cardio?.repository,
               onOpenCalendarDay: widget.onOpenCalendarDay,
               weekReview: widget.weekReview,
+              shareLinks: widget.shareLinks,
             ),
           },
         ],

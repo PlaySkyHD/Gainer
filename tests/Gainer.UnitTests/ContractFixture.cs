@@ -115,7 +115,7 @@ internal static class ContractFixture
         ["otherPrimaryMuscles"] = Array(item.OtherPrimaryMuscles),
     };
 
-    public static JsonArray Array(IEnumerable<string> values) => new(values.Select(value => (JsonNode)value).ToArray());
+    public static JsonArray Array(IEnumerable<string> values) => [.. values.Select(value => (JsonNode)value)];
 
     private static string? OptionalString(JsonElement item, string name) =>
         item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
@@ -130,7 +130,7 @@ internal static class ContractFixture
             ? value.EnumerateArray().Select(entry => entry.GetString()!).ToArray()
             : [];
 
-    private static JsonElement[] Cases(string fileName)
+    public static JsonElement[] Cases(string fileName)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fileName);
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));

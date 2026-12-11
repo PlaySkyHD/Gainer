@@ -135,10 +135,10 @@ Der Nutzer SHALL Notizen, Körpergewicht und Mahlzeiten ein- oder ausblenden; St
 
 ### Requirement: Ansicht Krafttraining
 
-Die Seite eines Trainings SHALL Kopf (Art „Krafttraining“, Überschrift, Datum mit Start und Ende, bis zu drei Befunde), Kennzahlen (Dauer, Volumen, Arbeitssätze mit Aufwärmsätzen, Bestwerte), Muskelübersicht und je Übung eine Satztabelle zeigen. Überschrift: mit Bestwert „<Titel> mit neuem Bestwert in <Übung>“, sonst mit Vergleich „<Titel> mit <x> % mehr Volumen“ bzw. „weniger“, sonst „<Titel>“. Puls und Energie MUST fehlen.
+Die Seite eines Trainings SHALL Kopf (Art „Krafttraining“, Überschrift, Datum mit Start und Ende, bis zu drei Befunde), Kennzahlen (Dauer, Volumen, Arbeitssätze mit Aufwärmsätzen, Bestwerte, Energie, mit Puls „Puls Ø“), Muskelübersicht und je Übung eine Satztabelle zeigen. Überschrift: mit Bestwert „<Titel> mit neuem Bestwert in <Übung>“, sonst mit Vergleich „<Titel> mit <x> % mehr Volumen“ bzw. „weniger“, sonst „<Titel>“.
 
 #### Scenario: Überschrift mit Bestwert
-- **GIVEN** ein Training „Push A“ mit neuem 1RM-Bestwert im Bankdrücken
+- **GIVEN** ein Training „Push A“ mit neuem 1RM-Bestwert im Bankdrücken, ohne Energie und ohne Pulsreihe
 - **WHEN** die Seite gerendert wird
 - **THEN** lautet die Überschrift „Push A mit neuem Bestwert in Bankdrücken“ und es gibt keine Energie-Kachel und keinen Puls
 
@@ -257,7 +257,7 @@ Die Seite MUST die Körperkarte aus `src/Gainer.Api/Sharing/body-map.json` zeich
 
 ### Requirement: Teilen aus Training und Ernährungstag
 
-Ein beendetes Training SHALL unter „Weitere Aktionen“ „Als Link teilen“ anbieten, ein laufendes MUST NOT. Der Ernährungstag SHALL unter „Weitere Aktionen“ „Tag als Link teilen“ anbieten. Beide öffnen das Teilen-Sheet mit Art und Titel, Abschnitt „Inhalte“ (feste Zeile, Schalter „Notizen“, „Körpergewicht“ und beim Tag „Mahlzeiten“), Abschnitt „Gültig“ mit „7 Tage“, „30 Tage“ (Standard) und „Bis beendet“, Feld „Anzeigename (optional)“, dem Hinweis auf die Öffentlichkeit und „Link erstellen“.
+Ein beendetes Training SHALL unter „Weitere Aktionen“ „Als Link teilen“ anbieten, ein laufendes MUST NOT. Der Ernährungstag SHALL unter „Weitere Aktionen“ „Tag als Link teilen“ anbieten. Beide öffnen das Teilen-Sheet mit Art und Titel, „Inhalte“ (feste Zeile, Schalter „Notizen“, „Körpergewicht“, beim Tag „Mahlzeiten“, mit Pulsdaten „Puls“), „Gültig“ mit „7 Tage“, „30 Tage“ (Standard) und „Bis beendet“, „Anzeigename (optional)“, Hinweis auf die Öffentlichkeit und „Link erstellen“.
 
 #### Scenario: Laufendes Training
 - **GIVEN** ein Training läuft
@@ -267,6 +267,21 @@ Ein beendetes Training SHALL unter „Weitere Aktionen“ „Als Link teilen“ 
 #### Scenario: Standardwerte
 - **WHEN** der Nutzer das Teilen-Sheet eines Tages öffnet
 - **THEN** ist „30 Tage“ gewählt, „Notizen“ und „Körpergewicht“ sind aus und „Mahlzeiten“ ist an
+
+#### Scenario: Training mit Pulsdaten
+- **GIVEN** ein beendetes Training mit Pulsreihe
+- **WHEN** der Nutzer das Teilen-Sheet öffnet
+- **THEN** steht der Schalter „Puls“ eingeschaltet unter „Inhalte“, und „Link erstellen“ sendet `includeHeartRate = true`
+
+#### Scenario: Training ohne Pulsdaten
+- **GIVEN** ein beendetes Training ohne Pulsreihe
+- **WHEN** der Nutzer das Teilen-Sheet öffnet
+- **THEN** fehlt der Schalter „Puls“ und „Link erstellen“ sendet `includeHeartRate = false`
+
+#### Scenario: Tag mit Puls in einem Training
+- **GIVEN** an einem Tag hat ein beendetes Training eine Pulsreihe
+- **WHEN** der Nutzer das Teilen-Sheet des Tages öffnet
+- **THEN** steht der Schalter „Puls“ eingeschaltet unter „Inhalte“
 
 ### Requirement: Zustände des Teilen-Sheets
 
@@ -305,3 +320,427 @@ Nach dem Erstellen SHALL das Sheet den Link (Server-Adresse der App + `path`), �
 - **GIVEN** die App ist mit `https://api.gainer.example` konfiguriert
 - **WHEN** der Server `path = /s/abcdefghijklmnopqrstuv` liefert
 - **THEN** zeigt das Sheet `https://api.gainer.example/s/abcdefghijklmnopqrstuv` mit „Teilen …“, „Kopieren“ und „Seite ansehen“
+
+### Requirement: Teilen-Link für Woche und Monat
+
+`POST /api/v1/share-links` SHALL außerdem Links für eine abgeschlossene Woche (`kind = week`, `localDate` ist der Montag) und einen abgeschlossenen Monat (`kind = month`, `localDate` ist der Monatserste) des Nutzers der Sitzung erstellen. Ein anderes Datum oder ein nicht abgeschlossener Zeitraum MUST 400 `share_link_invalid` liefern, ein Zeitraum ohne Training, Cardio, Ernährungseintrag, Schritte und Gewicht 404 `share_link_period_empty`.
+
+#### Scenario: Abgeschlossene Woche
+- **GIVEN** heute ist Donnerstag, der 10. Dezember 2026, und Nutzer A hat in der Woche ab Montag, 30. November, trainiert
+- **WHEN** die App einen Link mit `kind = week` und `localDate = 2026-11-30` erstellt
+- **THEN** antwortet die API mit 201 und einem Pfad unter `/s/`
+
+#### Scenario: Laufende Woche
+- **GIVEN** heute ist Donnerstag, der 10. Dezember 2026
+- **WHEN** die App einen Link mit `kind = week` und `localDate = 2026-12-07` erstellen will
+- **THEN** antwortet die API mit 400 `share_link_invalid` und es entsteht kein Link
+
+#### Scenario: Kein Monatserster
+- **WHEN** die App einen Link mit `kind = month` und `localDate = 2026-11-15` erstellen will
+- **THEN** antwortet die API mit 400 `share_link_invalid`
+
+#### Scenario: Leerer Monat
+- **GIVEN** Nutzer A hat im Oktober 2026 keine Daten
+- **WHEN** die App einen Link für diesen Monat erstellen will
+- **THEN** antwortet die API mit 404 `share_link_period_empty` und es entsteht kein Link
+
+#### Scenario: Fremde Daten zählen nicht
+- **GIVEN** nur Nutzer B hat im November 2026 trainiert
+- **WHEN** Nutzer A einen Link für November erstellen will
+- **THEN** antwortet die API mit 404 `share_link_period_empty`
+
+### Requirement: Ansicht Woche
+
+Die Seite einer Woche SHALL zeigen: Kopf (Art „Woche“, Überschrift aus Krafttrainings, Cardio und Eiweiß-Tagen, Zeitraum, Befunde Bestwert und Volumen zur Vorwoche), Kennzahlen, „Die Woche Tag für Tag“ (Kalorien im Ziel bei ±5 %), „Makros je Tag“ mit Strich am Tagesziel, „Kurz erklärt“, „Muskeln der Woche“, „Eiweißquellen“ und „Einheiten“ mit Energie und ihrer Herkunft.
+
+#### Scenario: Überschrift der Woche
+- **GIVEN** eine Woche mit 4 Krafttrainings, 2 Läufen und Eiweiß im Ziel an 6 von 7 erfassten Tagen
+- **WHEN** die Seite gerendert wird
+- **THEN** lautet die Überschrift „KW 49: 4 Krafttrainings, 2 Läufe und Protein an 6 von 7 Tagen“
+
+#### Scenario: Tag knapp im Ziel
+- **GIVEN** ein Tag mit 3.140 kcal bei 3.000 kcal Ziel
+- **WHEN** die Seite gerendert wird
+- **THEN** steht bei diesem Tag „im Ziel“, bei 3.160 kcal „darüber“
+
+#### Scenario: Muskeln im Bereich
+- **GIVEN** eine Woche mit 9 trainierten Muskeln, davon 5 mit 10 bis 20 Sätzen
+- **WHEN** die Seite gerendert wird
+- **THEN** lautet die Überschrift von „Muskeln der Woche“ „5 von 9 Muskeln im Bereich von 10 bis 20 Sätzen“
+
+#### Scenario: Energie einer Einheit
+- **GIVEN** ein Lauf mit 420 kcal von der Apple Watch und ein Krafttraining ohne Energie
+- **WHEN** die Seite gerendert wird
+- **THEN** zeigt „Einheiten“ beim Lauf „420 kcal · Apple Watch“ und beim Krafttraining „keine Angabe“
+
+### Requirement: Kurz erklärt
+
+Der Abschnitt „Kurz erklärt“ SHALL je Thema einen Satz zeigen: Kalorien (Ø, Ziel, Summe der Abweichung, „rund x g Körperfett“ bei 7.700 kcal je kg), Eiweiß (Ø, Tage unter 90 % des Ziels), Kohlenhydrate (Ø, höchster Tag mit Training), Fett (Ø mit Ziel) und Erfasst (Tage, Ø Mahlzeiten, Median der ersten und letzten Uhrzeit). Ohne Daten MUST die Zeile fehlen; Tage ohne Eintrag MUST NOT als 0 zählen.
+
+#### Scenario: Kalorien unter dem Ziel
+- **GIVEN** fünf erfasste Tage mit je 300 kcal unter dem Ziel und zwei Tage ohne Eintrag
+- **WHEN** die Seite gerendert wird
+- **THEN** nennt die Zeile Kalorien 1.500 kcal unter dem Ziel und „rund 190 g Körperfett“, und der Ø rechnet nur über die fünf Tage
+
+#### Scenario: Woche ohne Ernährung
+- **GIVEN** eine Woche mit Training, aber ohne Ernährungseintrag
+- **WHEN** die Seite gerendert wird
+- **THEN** fehlt „Kurz erklärt“ ganz
+
+### Requirement: Ansicht Monat
+
+Die Seite eines Monats SHALL zeigen: Kopf (Art „Monat“, Überschrift aus Trainings, Cardio und mit Körpergewicht der Änderung, Befunde Kraftsteigerung, Gewichtstempo und Einheiten je Woche), Kennzahlen, Kalender Mo–So (Kraft als Fläche nach Volumen, Cardio als Punkt), „Volumen je Woche“, „Grundübungen“ (fünf mit den meisten Arbeitssätzen, 1RM ca. erste und letzte Einheit), „Gewicht“ mit 7-Tage-Schnitt und Zielkorridor, „Ernährung im Schnitt“ und mit dem Schalter die Eiweißquellen des Monats.
+
+#### Scenario: Überschrift des Monats
+- **GIVEN** ein November mit 15 Krafttrainings, 8 Läufen und einem 7-Tage-Schnitt von 81,2 kg am Anfang und 82,0 kg am Ende
+- **WHEN** Nutzer A einen Link mit Körpergewicht erstellt
+- **THEN** lautet die Überschrift „November: 15 Trainings, 8 Läufe, 0,8 kg zugelegt“, ohne Körpergewicht „November: 15 Trainings, 8 Läufe“
+
+#### Scenario: Grundübung gesteigert
+- **GIVEN** im November war Bankdrücken die Übung mit den meisten Arbeitssätzen, 1RM ca. in der ersten Einheit 100 kg und in der letzten 105 kg
+- **WHEN** die Seite gerendert wird
+- **THEN** zeigt „Grundübungen“ Bankdrücken mit 100 kg, 105 kg und „+5 %“, und ein Befund nennt die Steigerung
+
+#### Scenario: Ernährung teilweise erfasst
+- **GIVEN** ein November mit Einträgen an 24 von 30 Tagen
+- **WHEN** die Seite gerendert wird
+- **THEN** steht bei „Ernährung im Schnitt“ „an 24 von 30 Tagen erfasst“ und die Mittelwerte rechnen nur über diese 24 Tage
+
+### Requirement: Inhalte von Woche und Monat
+
+Woche und Monat SHALL nur die Schalter „Eiweißquellen“ (gespeichert als Mahlzeiten, Standard an) und „Körpergewicht“ (Standard aus) haben. Notizen MUST aus bleiben. Ohne Eiweißquellen MUST die Momentaufnahme keine Lebensmittelnamen enthalten. Ohne Körpergewicht MUST sie kein Gewicht, keine g/kg-Werte, keinen Gewichtsabschnitt, keine Gewichtsbefunde und kein Volumen von Übungen mit Körpergewichtsanteil enthalten.
+
+#### Scenario: Woche ohne Eiweißquellen
+- **GIVEN** eine Woche mit „Skyr“ als größter Eiweißquelle
+- **WHEN** Nutzer A einen Link ohne Eiweißquellen erstellt
+- **THEN** enthält die Momentaufnahme „Skyr“ nicht und die Seite zeigt keinen Abschnitt „Eiweißquellen“
+
+#### Scenario: Monat ohne Körpergewicht
+- **GIVEN** ein Monat mit Wiegungen und einem aktiven Körperziel
+- **WHEN** Nutzer A einen Link ohne Körpergewicht erstellt
+- **THEN** enthält die Momentaufnahme weder Gewichte noch Ziel, und Kopf, Kennzahlen und Befunde nennen kein Gewicht
+
+### Requirement: Teilen aus Wochenrückschau und Monatsansicht
+
+Die Wochenrückschau SHALL am Ende die Taste „Woche als Link teilen“ zeigen; in einer Woche, die der Server als leer ablehnt (etwa nur Wasser), MUST sie fehlen. Der Kopf der Monatsansicht SHALL für vergangene Monate ein Teilen-Symbol (VoiceOver „Monat als Link teilen“) zeigen, für den laufenden Monat MUST es fehlen. Das Symbol MUST NOT den Monatsnamen mitten im Wort umbrechen lassen.
+
+#### Scenario: Laufender Monat
+- **GIVEN** der Kalender zeigt den laufenden Monat
+- **WHEN** der Nutzer den Kopf der Monatsansicht ansieht
+- **THEN** fehlt das Teilen-Symbol, und für den Vormonat ist es da
+
+#### Scenario: Monatsname bleibt ganz
+- **GIVEN** der Kalender zeigt „September 2026“ auf 320 pt Breite oder mit Textgröße 1,3
+- **WHEN** das Teilen-Symbol im Kopf steht
+- **THEN** steht „Heute“ in eigener Zeile darunter und kein Wort des Monatsnamens bricht um
+
+#### Scenario: Woche nur mit Wasser
+- **GIVEN** in der Vorwoche wurde nur Wasser erfasst
+- **WHEN** der Nutzer die Wochenrückschau bis zum Ende ansieht
+- **THEN** fehlt „Woche als Link teilen“
+
+### Requirement: Teilen-Sheet für Woche und Monat
+
+Beide Einstiege SHALL das Teilen-Sheet mit Art „Woche“ bzw. „Monat“ und den Schaltern „Eiweißquellen“ und „Körpergewicht“ öffnen, ohne „Notizen“. Bei 404 `share_link_period_empty` MUST das Sheet „In diesem Zeitraum gibt es nichts zu teilen.“ zeigen.
+
+#### Scenario: Sheet einer Woche
+- **WHEN** der Nutzer „Woche als Link teilen“ tippt
+- **THEN** zeigt das Sheet die Art „Woche“ mit dem Zeitraum, „Eiweißquellen“ ist an, „Körpergewicht“ ist aus und „Notizen“ fehlt
+
+#### Scenario: Leerer Zeitraum im Sheet
+- **GIVEN** der Server antwortet beim Anlegen mit 404 `share_link_period_empty`
+- **WHEN** das Sheet den Fehler zeigt
+- **THEN** steht dort „In diesem Zeitraum gibt es nichts zu teilen.“ ohne Taste zum Wiederholen
+
+### Requirement: Schalter „Puls“
+
+Training, Tag und Cardio SHALL den Schalter „Puls“ (`includeHeartRate`) kennen, Woche und Monat MUST ihn als aus speichern. Gespeichert wird, was die Seite zeigt: an nur mit Schalter und Pulsdaten in einem geteilten Training bzw. der Einheit. Fehlt das Feld in der REST-Anfrage, MUST es als aus gelten. Ohne wirksamen Puls MUST Momentaufnahme und Seite keinen Pulswert enthalten. Der Fuß nennt „Puls“ unter „Enthalten“, wenn die Seite Puls zeigt, und nie unter „Ausgeblendet“.
+
+#### Scenario: Training mit Puls
+- **GIVEN** Nutzer A hat das beendete Training „Push A“ mit Pulsreihe
+- **WHEN** die App einen Link mit `includeHeartRate = true` erstellt
+- **THEN** zeigt die Liste `includeHeartRate = true` und der Fuß der Seite nennt „Puls“ unter „Enthalten“
+
+#### Scenario: Puls ausgeschaltet
+- **GIVEN** dasselbe Training mit Pulsreihe
+- **WHEN** die App einen Link mit `includeHeartRate = false` erstellt
+- **THEN** enthält die Momentaufnahme kein Pulsobjekt (`heartRate`) und keinen bpm-Wert, nur `include.heartRate = false`, die Seite keinen Pulsabschnitt und der Fuß kein „Puls“, und die übrigen Abschnitte sind dieselben wie mit Puls
+
+#### Scenario: Training ohne Pulsdaten
+- **GIVEN** ein beendetes Training ohne Pulsreihe
+- **WHEN** ein Link mit `includeHeartRate = true` entsteht
+- **THEN** speichert der Link `includeHeartRate = false` und die Seite zeigt keinen Puls
+
+#### Scenario: Ältere App ohne Feld
+- **GIVEN** ein Training mit Pulsreihe
+- **WHEN** eine App `POST /api/v1/share-links` ohne `includeHeartRate` sendet
+- **THEN** gilt der Schalter als aus und die Seite zeigt keinen Puls
+
+#### Scenario: Cardio ohne Pulsdaten
+- **GIVEN** ein Lauf ohne Pulsreihe und ohne Ø-Puls
+- **WHEN** ein Link mit `includeHeartRate = true` entsteht
+- **THEN** speichert der Link `includeHeartRate = false`
+
+### Requirement: Energie im geteilten Training
+
+Die Kennzahlen eines geteilten Trainings, auch im Trainingsteil eines Tages, SHALL die Kachel „Energie“ mit dem gespeicherten Wert aus #820 und seiner Herkunft wie in der App zeigen; eine Schätzung MUST „≈“ vor dem Wert tragen. Ohne Energie MUST die Kachel fehlen. Eine Schätzung erscheint nur mit eingeschaltetem Körpergewicht (Anforderung „Geschätzte Energie nur mit Körpergewicht“).
+
+#### Scenario: Geschätzte Energie
+- **GIVEN** ein Training mit 295 kcal, Methode `met`, und eingeschaltetem Körpergewicht
+- **WHEN** die Seite gerendert wird
+- **THEN** zeigt die Kachel „≈ 295 kcal“ mit „Energie, aus Dauer und Gewicht geschätzt“
+
+#### Scenario: Gemessene Energie
+- **GIVEN** ein Training mit 412 kcal, Methode `watch`, und ausgeblendetem Körpergewicht
+- **WHEN** die Seite gerendert wird
+- **THEN** zeigt die Kachel „412 kcal“ mit „Energie, Apple Watch“
+
+#### Scenario: Ohne Energie
+- **GIVEN** ein Training ohne Energie
+- **WHEN** die Seite gerendert wird
+- **THEN** fehlt die Kachel „Energie“
+
+### Requirement: Satzabstand je Übung
+
+Jede Übungskarte SHALL „Satzabstand Ø m:ss“ zeigen: (letzter − erster Abhak-Zeitpunkt) / (Anzahl − 1) der Arbeitssätze mit `CompletedAtUtc`, auf ganze Sekunden gerundet (half away from zero). Mit weniger als zwei Zeitpunkten MUST die Zeile fehlen. Der Satzabstand hängt nicht vom Schalter „Puls“ ab.
+
+#### Scenario: Drei Arbeitssätze
+- **GIVEN** Bankdrücken mit Arbeitssätzen, abgehakt um 18:10:00, 18:12:10 und 18:14:35, und einem Aufwärmsatz um 18:08:00
+- **WHEN** die Seite gerendert wird
+- **THEN** zeigt die Karte „Satzabstand Ø 2:18“ (275 s / 2 = 137,5 s, gerundet 138 s)
+
+#### Scenario: Ein Zeitpunkt
+- **GIVEN** eine Übung mit nur einem abgehakten Arbeitssatz
+- **WHEN** die Seite gerendert wird
+- **THEN** fehlt die Zeile „Satzabstand Ø“
+
+### Requirement: Puls im geteilten Training
+
+Mit wirksamem Puls SHALL die Seite, auch im Trainingsteil eines Tages, zeigen: Kachel „Puls Ø“ mit „max. …“, je Arbeitssatz eine Mini-Kurve von 40 s vor bis 90 s nach dem Abhaken, „Puls über das ganze Training“ mit Sätzen als Flächen, die Sätze der Übung mit dem höchsten Spitzenpuls übereinandergelegt und „Erholung je Übung“. Alle Werte MUST aus `WorkoutHeartRate.Analyze` stammen und mit `get_workout_summary` übereinstimmen.
+
+#### Scenario: Werte wie im Assistenten
+- **GIVEN** ein Training mit Pulsreihe, Ø 118 bpm, Max 164 bpm, Bankdrücken mit Ø Spitze 142 bpm und Ø Erholung 31 bpm
+- **WHEN** ein Link mit Puls entsteht und `get_workout_summary` für dasselbe Training gelesen wird
+- **THEN** zeigt die Seite „118 bpm“ mit „Puls Ø, max. 164 bpm“ und bei Bankdrücken „Spitze Ø 142 bpm · Abfall nach 60 s Ø 31 bpm“, und die Momentaufnahme enthält dieselben Zahlen wie `get_workout_summary`
+
+#### Scenario: Höchster Satz
+- **GIVEN** der zweite Arbeitssatz Kniebeugen hat mit 171 bpm den höchsten Spitzenpuls, Startpuls 104 bpm
+- **WHEN** die Seite gerendert wird
+- **THEN** steht „Satz 2 in Kniebeugen trieb den Puls am höchsten: 104 → 171 bpm“ über den übereinandergelegten Kurven der Kniebeugen-Arbeitssätze
+
+#### Scenario: Tag mit Training mit Puls
+- **GIVEN** ein Tag mit einem Training mit Pulsreihe und Energie
+- **WHEN** ein Link für den Tag mit Puls entsteht
+- **THEN** zeigt der Trainingsteil dieselben Puls- und Energieinhalte wie die Seite des Trainings
+
+### Requirement: Teilen-Link für eine Cardio-Einheit
+
+`POST /api/v1/share-links` SHALL Links für eine eigene Cardio-Einheit (`kind = cardio`, `cardioSessionId`) mit Strecke oder Distanz erstellen; Liste und Kontoexport MUST `cardioSessionId` liefern. Fremde, unbekannte oder gelöschte Einheiten und eine aufgezeichnete Strecke, die bis 7 Tage nach dem Ende noch nicht beim Server liegt, MUST 404 `share_link_not_found` liefern, eine Einheit ohne Strecke und ohne Distanz 400 `share_link_invalid`.
+
+#### Scenario: Lauf mit Strecke teilen
+- **GIVEN** Nutzer A hat einen Lauf über 10 km mit hochgeladener Strecke
+- **WHEN** die App `POST /api/v1/share-links` mit `kind = cardio` und der Id des Laufs sendet
+- **THEN** antwortet die API mit 201 und einem Pfad unter `/s/`, und die Liste zeigt den Link mit `kind = cardio` und derselben `cardioSessionId`
+
+#### Scenario: Fremde Einheit
+- **GIVEN** Nutzer B kennt die Id eines Laufs von Nutzer A
+- **WHEN** Nutzer B dafür einen Link erstellen will
+- **THEN** antwortet die API mit 404 `share_link_not_found` und es entsteht kein Link
+
+#### Scenario: Einheit ohne Strecke und ohne Distanz
+- **GIVEN** Nutzer A hat eine Einheit auf dem Crosstrainer ohne Distanz
+- **WHEN** die App dafür einen Link erstellen will
+- **THEN** antwortet die API mit 400 `share_link_invalid`
+
+#### Scenario: Strecke noch nicht beim Server
+- **GIVEN** ein Lauf von gestern mit aufgezeichneter Strecke, die noch nicht hochgeladen ist
+- **WHEN** die App dafür einen Link erstellen will
+- **THEN** antwortet die API mit 404 `share_link_not_found`, und nach dem Hochladen entsteht der Link mit Streckenlinie
+
+#### Scenario: Strecke nach 7 Tagen nicht da
+- **GIVEN** ein Lauf, der vor 8 Tagen endete, mit aufgezeichneter Strecke, die nie hochgeladen wurde, und 8,0 km Distanz
+- **WHEN** die App dafür einen Link erstellt
+- **THEN** antwortet die API mit 201, und die Seite zeigt Kopf und Splits ohne Streckenlinie und ohne Höhenprofil
+
+#### Scenario: Ungültige Bezüge
+- **WHEN** die App `kind = cardio` ohne `cardioSessionId` oder zusätzlich mit `workoutId` oder `localDate` sendet
+- **THEN** antwortet die API mit 400 `share_link_invalid`
+
+### Requirement: Verdeckte Strecke
+
+Die Momentaufnahme MUST NOT geografische Koordinaten enthalten. Punkte mit weniger als 200 m Luftlinie zu Start oder Ziel der Strecke MUST in Linie und Momentaufnahme fehlen, in allen Abschnitten; keine gezeichnete Verbindung MUST näher als 200 m an Start oder Ziel kommen. Der Rest SHALL auf höchstens 500 Punkte vereinfacht in Metern relativ zu seiner Bounding Box stehen, Kilometermarken nur außerhalb der verdeckten Bereiche. Distanz, Splits und Zeiten bleiben die der ganzen Einheit.
+
+#### Scenario: Runde ab der Haustür
+- **GIVEN** ein Rundlauf über 10 km, der an derselben Stelle beginnt und endet und nach 5 km noch einmal an ihr vorbeiführt
+- **WHEN** Nutzer A ihn teilt
+- **THEN** enthält die Momentaufnahme keinen Punkt, der näher als 200 m an Start oder Ziel liegt, auch nicht vom Durchgang nach 5 km, keine Breiten- oder Längengrade und höchstens 500 Punkte
+- **AND** die Seite zeigt 10 km und alle 10 Splits
+
+#### Scenario: Strecke ganz im verdeckten Bereich
+- **GIVEN** 30 Runden auf einer 400-m-Bahn, deren Punkte alle näher als 200 m an Start oder Ziel liegen
+- **WHEN** Nutzer A die Einheit teilt
+- **THEN** enthält die Momentaufnahme keinen Streckenpunkt, und die Seite zeigt statt der Linie „Die Strecke liegt ganz im verdeckten Bereich um Start und Ziel.“
+
+#### Scenario: Kein Kartendienst
+- **WHEN** ein Link für einen Lauf mit Strecke entsteht und seine Seite abgerufen wird
+- **THEN** ruft der Server keinen externen Dienst, und alle `src` und `href` der Seite sind relativ, `data:` oder Anker
+
+### Requirement: Ansicht Cardio
+
+Die Seite einer Cardio-Einheit SHALL Sportart, Datum und Uhrzeit, Distanz (mit Strecke „· GPS“), aktive Zeit, Tempo Ø (auf dem Rad km/h), Anstieg und gemessene oder eingetragene Energie mit Herkunft zeigen. Mit Strecke folgen die Streckenlinie als SVG ohne Kartenhintergrund, nach Tempo gefärbt wie in der App mit Legende „Farbe der Linie: langsamer bis schneller“, die Splits mit hervorgehobenem schnellsten Kilometer, das Höhenprofil (höchstens 300 Punkte) und die Bestzeiten mit „Neue Bestzeit“.
+
+#### Scenario: Lauf mit Bestzeit
+- **GIVEN** ein Lauf über 10 km mit Strecke, Höhe und einer neuen Bestzeit über 5 km
+- **WHEN** die Seite abgerufen wird
+- **THEN** lautet die Überschrift „Laufen über 10 km mit neuer Bestzeit über 5 km“, und die Seite zeigt Streckenlinie, 10 Splits, Höhenprofil mit Anstieg und Abstieg und „Neue Bestzeit“ bei 5 km
+- **AND** sie enthält weder die Id der Einheit noch Koordinaten
+
+#### Scenario: Radfahrt
+- **GIVEN** eine Fahrt „Rad draußen“ über 42,0 km in 1:30:00 aktiver Zeit
+- **WHEN** die Seite abgerufen wird
+- **THEN** steht das Tempo als „28 km/h“ und die Splits zeigen km/h statt min/km
+
+#### Scenario: Einheit nur mit Distanz
+- **GIVEN** eine Einheit auf dem Rad-Ergometer mit 20 km Distanz, ohne Strecke und mit Energie von der Apple Watch
+- **WHEN** die Seite abgerufen wird
+- **THEN** zeigt sie Kopf, Energie und, mit Puls, die Pulskarte, aber weder Streckenlinie noch Splits noch Höhenprofil
+
+### Requirement: Inhalte einer Cardio-Einheit
+
+Eine Cardio-Einheit SHALL die Schalter „Puls“ (Standard aus) und „Notizen“ (Standard aus) haben; Körpergewicht und Mahlzeiten MUST aus gespeichert werden. Der Fuß nennt unter „Enthalten“ Strecke, Splits, Höhe, Bestzeiten und Energie, soweit vorhanden. Ohne Notizen MUST die Momentaufnahme die Notiz der Einheit nicht enthalten.
+
+#### Scenario: Notiz ausgeblendet
+- **GIVEN** ein Lauf mit der Notiz „Knie zwickt“
+- **WHEN** Nutzer A ihn ohne Notizen teilt
+- **THEN** enthält die Momentaufnahme „Knie zwickt“ nicht, und der Fuß nennt „Notizen“ unter „Ausgeblendet“
+
+#### Scenario: Körpergewicht und Mahlzeiten gesendet
+- **WHEN** die App einen Cardio-Link mit `includeBodyWeight = true` und `includeMeals = true` erstellt
+- **THEN** speichert der Link beide als aus
+
+### Requirement: Puls in der geteilten Cardio-Einheit
+
+Mit wirksamem Schalter „Puls“ SHALL die Seite Ø- und Max-Puls im Kopf, eine Karte „Puls“ mit Kurve über die aktive Zeit (höchstens 300 Punkte), Zielbereich bzw. Phasen als Band und „Im Zielbereich“ mit Zeit und Anteil sowie die Spalte „Puls“ in den Splits zeigen. Ohne wirksamen Puls MUST die Momentaufnahme keinen bpm-Wert enthalten, auch nicht je Split. Eine Einheit nur mit Ø-Puls ohne Reihe zeigt nur den Ø-Puls.
+
+#### Scenario: Lauf mit Puls und Zielbereich
+- **GIVEN** ein Lauf mit Pulsreihe und Zielbereich 140–155 bpm
+- **WHEN** Nutzer A ihn mit Puls teilt
+- **THEN** zeigt die Seite die Pulskurve mit dem Band 140–155 und „Im Zielbereich“ mit Zeit und Anteil wie im Cardio-Detail der App
+
+#### Scenario: Lauf mit Puls, Schalter aus
+- **GIVEN** derselbe Lauf
+- **WHEN** Nutzer A ihn ohne Puls teilt
+- **THEN** enthält die Momentaufnahme keinen bpm-Wert und die Seite weder Pulskarte noch Pulsspalte
+
+### Requirement: Teilen aus dem Cardio-Detail
+
+Das Detail einer Cardio-Einheit mit Strecke oder Distanz SHALL in der Werkzeugleiste die Taste „Teilen“ zeigen, sonst MUST sie fehlen. Sie öffnet das Teilen-Sheet mit Art „Cardio“, Sportart und Datum, der festen Zeile der Inhalte, mit Strecke dem Hinweis „Start und Ziel sind auf der Strecke immer auf 200 m verdeckt.“, den Schaltern „Puls“ (nur mit Pulsdaten, aus) und „Notizen“ (aus), ohne „Körpergewicht“ und „Mahlzeiten“. „Geteilte Links“ nennt die Art „Cardio“.
+
+#### Scenario: Lauf mit Puls teilen
+- **GIVEN** ein Lauf mit Strecke und Pulsreihe
+- **WHEN** der Nutzer im Cardio-Detail „Teilen“ tippt
+- **THEN** zeigt das Sheet den Hinweis zum Verdecken, „Puls“ und „Notizen“ ausgeschaltet, und „Link erstellen“ sendet `kind = cardio` mit `includeHeartRate = false`
+
+#### Scenario: Einheit ohne Strecke und ohne Distanz
+- **GIVEN** eine Einheit auf dem Crosstrainer ohne Distanz
+- **WHEN** der Nutzer ihr Detail öffnet
+- **THEN** fehlt die Taste „Teilen“
+
+#### Scenario: Einheit noch nicht beim Server
+- **GIVEN** der Server antwortet beim Anlegen mit 404 `share_link_not_found`
+- **WHEN** der Nutzer „Link erstellen“ für eine Cardio-Einheit tippt
+- **THEN** zeigt das Sheet „Die Einheit oder ihre Strecke ist noch nicht beim Server. Bitte gleich noch einmal versuchen.“
+
+### Requirement: Geschätzte Energie nur mit Körpergewicht
+
+Zeigt eine Seite kein Körpergewicht (Schalter aus, bei Cardio immer), MUST ihre Momentaufnahme bei Training, Tag, Woche und Cardio keine geschätzte Energie (Methoden `power`, `heartRate`, `speed`, `met`) enthalten, weil sie linear vom Körpergewicht abhängt. Gemessene und eingetragene Energie (`watch`, `imported`, `manual`) SHALL bleiben. Eine Energiesumme, die eine ausgeblendete Schätzung enthielte, MUST ganz fehlen. In „Einheiten“ steht dann „ausgeblendet“.
+
+#### Scenario: Krafttraining mit Schätzung ohne Körpergewicht
+- **GIVEN** ein Krafttraining mit 295 kcal, Methode `met`
+- **WHEN** Nutzer A einen Link ohne Körpergewicht erstellt
+- **THEN** enthält die Momentaufnahme weder 295 kcal noch die Methode, und die Kachel „Energie“ fehlt
+
+#### Scenario: Krafttraining mit Schätzung und Körpergewicht
+- **GIVEN** dasselbe Training
+- **WHEN** Nutzer A einen Link mit Körpergewicht erstellt
+- **THEN** zeigt die Kachel „≈ 295 kcal“ mit „Energie, aus Dauer und Gewicht geschätzt“
+
+#### Scenario: Cardio mit Schätzung
+- **GIVEN** ein Lauf mit 410 kcal, Methode `speed`, und ein zweiter Lauf mit 820 kcal, Methode `watch`
+- **WHEN** Nutzer A beide teilt
+- **THEN** enthält die Momentaufnahme des ersten keine Energie, und die Seite des zweiten zeigt „820 kcal“ mit „Energie, Apple Watch“
+
+#### Scenario: Woche mit gemischten Methoden
+- **GIVEN** eine Woche mit einem Lauf mit 420 kcal von der Apple Watch und einem Krafttraining mit 310 kcal, Methode `met`
+- **WHEN** Nutzer A die Woche ohne Körpergewicht teilt
+- **THEN** zeigt „Einheiten“ beim Lauf „420 kcal · Apple Watch“ und beim Krafttraining „ausgeblendet“, die Momentaufnahme enthält 310 kcal nicht, und die Seite zeigt keine Energiesumme
+
+### Requirement: Hinweis auf ausgeblendete geschätzte Energie
+
+Fehlt auf einer Seite geschätzte Energie wegen des Körpergewichts, MUST der Fuß „geschätzte Energie“ unter „Ausgeblendet“ nennen, direkt nach „Körpergewicht“, bei Cardio nach „Notizen“. Fehlt keine, MUST der Eintrag fehlen. Das Teilen-Sheet von Training und Tag SHALL unter dem Schalter „Körpergewicht“ „Ohne Körpergewicht fehlt auch geschätzte Energie.“ zeigen. Die feste Zeile im Sheet einer Cardio-Einheit MUST „Energie“ nur bei gemessener oder eingetragener Energie nennen.
+
+#### Scenario: Fuß eines Trainings mit ausgeblendeter Schätzung
+- **GIVEN** ein Krafttraining mit 295 kcal, Methode `met`
+- **WHEN** Nutzer A es ohne Körpergewicht und ohne Notizen teilt und die Seite aufgerufen wird
+- **THEN** nennt der Fuß „Ausgeblendet: Notizen, Körpergewicht, geschätzte Energie“
+
+#### Scenario: Fuß ohne ausgeblendete Schätzung
+- **GIVEN** ein Krafttraining mit 412 kcal von der Apple Watch
+- **WHEN** Nutzer A es ohne Körpergewicht teilt
+- **THEN** nennt der Fuß „geschätzte Energie“ nicht
+
+#### Scenario: Hinweis im Teilen-Sheet
+- **WHEN** der Nutzer das Teilen-Sheet eines beendeten Trainings öffnet
+- **THEN** steht unter dem Schalter „Körpergewicht“ „Ohne Körpergewicht fehlt auch geschätzte Energie.“
+
+#### Scenario: Cardio-Sheet mit geschätzter Energie
+- **GIVEN** ein Lauf mit Strecke und 410 kcal, Methode `speed`
+- **WHEN** der Nutzer das Teilen-Sheet öffnet
+- **THEN** nennt die feste Zeile „Energie“ nicht
+
+### Requirement: Makroziele nur mit Körpergewicht
+
+Zeigt eine Seite kein Körpergewicht, MUST ihre Momentaufnahme bei Tag, Woche und Monat für jeden Tag, dessen Ziel nicht von Hand gesetzt ist, nur das kcal-Ziel enthalten, weil Eiweiß-, Kohlenhydrat- und Fettziel eines berechneten Ziels vom Körpergewicht abhängen. Ist die Herkunft unbekannt, gilt das Ziel als berechnet. Ein von Hand gesetztes Ziel SHALL seine Makroziele behalten. Gegessene Kalorien und Makros SHALL bleiben.
+
+#### Scenario: Berechnetes Ziel im Gewichtszweig des Fettziels
+- **GIVEN** ein Tag mit einem berechneten Ziel von 2.000 kcal mit 180 g Eiweiß, 158 g Kohlenhydraten und 72 g Fett, also 0,8 g Fett je kg bei 90 kg und mehr als 0,25 · 2.000 kcal / 9 kcal je g ≈ 56 g
+- **WHEN** Nutzer A einen Link ohne Körpergewicht erstellt
+- **THEN** enthält die Momentaufnahme das kcal-Ziel 2.000, aber kein Eiweiß-, Kohlenhydrat- oder Fettziel, und das Tagesziel der Seite lautet „2.000 kcal“ ohne Makros
+
+#### Scenario: Berechnetes Ziel mit Körpergewicht
+- **GIVEN** derselbe Tag
+- **WHEN** Nutzer A einen Link mit Körpergewicht erstellt
+- **THEN** lautet das Tagesziel der Seite „2.000 kcal · Eiweiß 180 g · Kohlenhydrate 158 g · Fett 72 g“
+
+#### Scenario: Von Hand gesetztes Ziel
+- **GIVEN** ein Tag mit einem von Hand gesetzten Ziel von 2.500 kcal mit 160 g Eiweiß
+- **WHEN** Nutzer A einen Link ohne Körpergewicht erstellt
+- **THEN** enthält die Momentaufnahme das Eiweißziel 160 g, und die Kennzahl Eiweiß nennt „Ziel mindestens 160 g“
+
+### Requirement: Makroziele im Zeitraum
+
+Bei Woche und Monat SHALL jeder Tag seinem eigenen Ziel folgen. Hat ein erfasster Tag ein ausgeblendetes Makroziel, MUST das mittlere Ziel nur kcal enthalten, und „Kurz erklärt“ MUST kein Eiweiß- oder Fettziel nennen. „Eiweiß erreicht“ (Überschrift, Tag für Tag, Tage unter 90 % in „Kurz erklärt“) MUST nur Tage mit sichtbarem Eiweißziel zählen. „Makros je Tag“ MUST den Strich am Ziel nur an Tagen mit sichtbarem Makroziel zeigen.
+
+#### Scenario: Woche mit gemischten Zielen
+- **GIVEN** eine Woche mit zwei erfassten Tagen: Montag mit einem von Hand gesetzten Ziel von 2.500 kcal mit 160 g Eiweiß, Dienstag mit einem berechneten Ziel von 2.000 kcal mit 180 g Eiweiß
+- **WHEN** Nutzer A die Woche ohne Körpergewicht teilt
+- **THEN** enthält der Montag sein Eiweißziel, der Dienstag nur 2.000 kcal, das mittlere Ziel nur 2.250 kcal, „Kurz erklärt“ nennt kein Eiweißziel, und „Makros je Tag“ zeigt den Strich nur am Montag
+
+#### Scenario: Monat mit berechnetem Ziel
+- **GIVEN** ein Monat, dessen erfasste Tage ein berechnetes Ziel von 2.000 kcal mit 180 g Eiweiß haben
+- **WHEN** Nutzer A den Monat ohne Körpergewicht teilt
+- **THEN** nennt „Ernährung im Schnitt“ das mittlere Ziel 2.000 kcal und kein Eiweißziel
+
+### Requirement: Hinweis auf ausgeblendete Makroziele
+
+Fehlen auf einer Seite Makroziele wegen des Körpergewichts, MUST der Fuß „Makroziele“ unter „Ausgeblendet“ nennen, nach „Körpergewicht“ und gegebenenfalls „geschätzte Energie“. Fehlen keine, MUST der Eintrag fehlen. Die Karte „Makros“ eines Tages mit Einträgen SHALL dann „Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.“ zeigen.
+
+#### Scenario: Fuß eines Tages mit berechnetem Ziel
+- **GIVEN** ein Tag mit einem berechneten Ziel
+- **WHEN** Nutzer A ihn ohne Körpergewicht und ohne Notizen teilt und die Seite aufgerufen wird
+- **THEN** nennt der Fuß „Ausgeblendet: Notizen, Körpergewicht, Makroziele“, und die Karte „Makros“ zeigt „Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.“
+
+#### Scenario: Fuß eines Tages mit von Hand gesetztem Ziel
+- **GIVEN** ein Tag mit einem von Hand gesetzten Ziel
+- **WHEN** Nutzer A ihn ohne Körpergewicht teilt
+- **THEN** nennt der Fuß „Makroziele“ nicht

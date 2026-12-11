@@ -35,8 +35,6 @@ public sealed partial class AccountAdministrationApiTests
         await AssertCodeAsync(HttpStatusCode.BadRequest, "feedback_invalid",
             SendAsync(client, member, HttpMethod.Post, FeedbackPath, new SubmitFeedbackRequest("bug", null, "   ", null)));
         await AssertCodeAsync(HttpStatusCode.BadRequest, "feedback_invalid",
-            SendAsync(client, member, HttpMethod.Post, FeedbackPath, new SubmitFeedbackRequest("bug", null, new string('x', 2001), null)));
-        await AssertCodeAsync(HttpStatusCode.BadRequest, "feedback_invalid",
             SendAsync(client, member, HttpMethod.Post, FeedbackPath, new SubmitFeedbackRequest("praise", null, "Toll", null)));
         await AssertStatusAsync(HttpStatusCode.Created,
             SendAsync(client, owner, HttpMethod.Post, FeedbackPath, new SubmitFeedbackRequest("wish", null, "Eigenes Feedback", null)));

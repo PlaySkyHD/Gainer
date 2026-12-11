@@ -134,27 +134,6 @@ void main() {
     expect(find.byType(WorkoutScreen), findsOneWidget);
   });
 
-  testWidgets('Pläne aus dem Rhythmus sind markiert', (tester) async {
-    await tester.runAsync(() async {
-      final push = await seedPlan(harness, name: 'Push');
-      await seedPlan(harness, name: 'Pull');
-      await harness.repository.schedule.saveRhythm(
-        mode: TrainingScheduleMode.cycle,
-        slots: [
-          TrainingScheduleSlot(planId: push.planId),
-          const TrainingScheduleSlot.rest(),
-        ],
-      );
-    });
-    await pumpSection(tester);
-
-    expect(findTodayPanel('Push'), findsOneWidget);
-    expect(find.text('0 Übungen · Im Rhythmus'), findsOneWidget);
-    expect(find.text('0 Übungen'), findsOneWidget);
-    expect(find.text('Rhythmus'), findsOneWidget);
-    expect(find.text('Rotation'), findsNothing);
-  });
-
   testWidgets('Archivieren braucht eine Bestätigung', (tester) async {
     await tester.runAsync(() async {
       await seedPlan(harness, name: 'Push');

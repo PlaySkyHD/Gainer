@@ -98,20 +98,6 @@ void main() {
       expect(find.byKey(watchRow), findsNothing);
       expect(find.text('Gurt suchen'), findsOneWidget);
     });
-
-    testWidgets('ohne Watch-Unterstützung bleibt die Gruppe „Gurt“', (
-      tester,
-    ) async {
-      final plain = await CardioHarness.create(now: t0);
-      addTearDown(plain.dispose);
-      await openSheet(tester, plain);
-
-      expect(find.text('Gurt'), findsOneWidget);
-      expect(find.text('Pulsquelle'), findsNothing);
-      expect(find.byKey(watchRow), findsNothing);
-      expect(find.text('Polar H10'), findsOneWidget);
-      expect(find.text('Anderen Gurt suchen'), findsOneWidget);
-    });
   });
 
   group('Werte der Uhr', () {
