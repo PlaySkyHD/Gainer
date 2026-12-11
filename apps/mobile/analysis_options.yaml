@@ -1,7 +1,11 @@
 analyzer:
+  # Only directories with Dart code of other packages (CocoaPods links plugin
+  # packages under ios/.symlinks). test/analysis_options.yaml inherits these
+  # patterns relative to test/, so a broader ios/** would hide test/ios.
   exclude:
     - build/**
-    - ios/**
+    - ios/.symlinks/**
+    - ios/Pods/**
   language:
     strict-casts: true
     strict-inference: true
