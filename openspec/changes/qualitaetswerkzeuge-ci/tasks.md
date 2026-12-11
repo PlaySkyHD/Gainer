@@ -25,6 +25,7 @@
 - [x] 4.2 `tools/dart-complexity/lints.dart` mit Schichtgrenzen, Cupertino, Kopieren, Haptik, synchronisierten Tabellen, S3358, S107-Baseline und Erreichbarkeit in `Verify-Mobile.ps1`. Prüfung: Werkzeugtests, bewusste Verstöße in `lib` rot, Mutation der Regeln rot; 0 Verstöße im aktuellen `lib`.
 - [x] 4.3 `unused.dart` als Bericht; vier ungenutzte Deklarationen gelöscht.
 - [x] 4.4 Durch Prüfungen erzwungene Sätze aus `mobile.instructions.md` entfernt.
+- [x] 4.5 App-UI-Tests entrümpelt (Ernährung, Körper, Profil, Privatsphäre, Wochenrückschau, Übersicht): 1321 → 1078 Tests, 115 → 51 Goldens; große Schrift prüft ein Widget-Test ohne Bild. Prüfung: Partition grün, `flutter analyze` ohne Befund.
 
 ## 5. Backend
 
