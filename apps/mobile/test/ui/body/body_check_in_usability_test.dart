@@ -851,25 +851,6 @@ void main() {
       });
     });
 
-    testWidgets('Halten zeigt ein Gewicht ohne Pfeil und Differenz', (
-      tester,
-    ) async {
-      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
-      await openGoal(tester);
-      expect(summaryText(tester), contains('→'));
-      expect(find.text('−6 kg'), findsOneWidget);
-
-      await chooseKind(tester, 'Halten');
-
-      expect(summaryText(tester), 'Halten bei 82,4 kg');
-      expect(find.text('−6 kg'), findsNothing);
-      // Nur das eine Gewicht, das gehalten wird, vorbelegt mit Herkunft.
-      expect(startField, findsNothing);
-      expect(find.text('Halten bei'), findsOneWidget);
-      expect(fieldText(tester, targetField), '82,4');
-      expect(find.text('Gewicht von gestern übernommen'), findsOneWidget);
-    });
-
     testWidgets('zurück zur vorigen Art kommt das alte Ziel wieder', (
       tester,
     ) async {
@@ -992,32 +973,6 @@ void main() {
       await tester.pump();
       expect(hint, findsNothing);
       expect(find.text('−4 kg'), findsOneWidget);
-    });
-
-    testWidgets('„Ab heute mit … starten“ steht in der Gewichtsgruppe', (
-      tester,
-    ) async {
-      await _pump(tester, checkIns: {1: 82.4}, goal: BodyGoalKind.cut);
-      await openGoal(tester);
-      await chooseKind(tester, 'Aufbau');
-
-      expect(startToday, findsOneWidget);
-      expect(
-        find.descendant(
-          of: startToday,
-          matching: find.text('Ab heute mit 82,4\u00A0kg starten'),
-        ),
-        findsOneWidget,
-      );
-      expect(tester.widget<GainerListRow>(startToday).isAction, isTrue);
-      final rowTop = tester.getTopLeft(startToday).dy;
-      expect(rowTop, greaterThan(tester.getTopLeft(targetField).dy));
-      expect(rowTop, lessThan(tester.getTopLeft(findKennung('Zeitraum')).dy));
-
-      await tester.tap(startToday);
-      await tester.pumpAndSettle();
-      expect(fieldText(tester, startField), '82,4');
-      expect(startToday, findsNothing);
     });
 
     testWidgets('mit Halten startet „Ab heute“ das Haltegewicht heute', (

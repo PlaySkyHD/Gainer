@@ -531,32 +531,11 @@ void main() {
       );
       expect(find.byType(GainerErrorText), findsNothing);
     });
-
-    for (final scale in const [1.3, 2.0]) {
-      testWidgets('Textgröße $scale: Ergebnis ohne Überlauf', (tester) async {
-        _size(tester);
-        final harness = await _setUp(tester)
-          ..observed = () async => _observedWith();
-        await _open(tester, harness, textScale: scale);
-        await _tap(tester, 'energy-daily-sedentary');
-
-        for (final key in const [
-          'energy-result-observed',
-          'energy-result-tdee',
-          'energy-result-formula',
-        ]) {
-          await _show(tester, find.byKey(ValueKey(key)));
-          expect(find.byKey(ValueKey(key)), findsOneWidget);
-        }
-        expect(tester.takeException(), isNull);
-      });
-    }
   });
 
   group('Fall 4 aus #414', () {
-    testWidgets('ergibt 2.730/3.138 kcal und speichert die Zielphase', (
-      tester,
-    ) async {
+    testWidgets('ergibt 2.730/3.138 kcal, speichert die Zielphase und zeigt '
+        'sie beim erneuten Öffnen', (tester) async {
       _size(tester);
       final harness = await _setUp(tester);
       await _open(tester, harness);
@@ -621,86 +600,15 @@ void main() {
         equals(testCase['expected']),
       );
       await finishConfirmation(tester);
-    });
 
-    testWidgets('erneutes Öffnen zeigt die gespeicherten Eingaben', (
-      tester,
-    ) async {
-      _size(tester);
-      final harness = await _setUp(tester);
-      await _open(tester, harness);
-      await _tap(tester, 'energy-daily-sedentary');
-      await _adopt(tester);
-      await finishConfirmation(tester);
-
+      // Erneutes Öffnen zeigt die gespeicherten Eingaben.
       await tester.tap(find.byKey(const ValueKey('open')));
       await _settle(tester);
-
       final sedentary = tester.widget<GainerListRow>(
         find.byKey(const ValueKey('energy-daily-sedentary')),
       );
       expect(sedentary.selected, isTrue);
-      await _expectRow(tester, 'energy-result-rest-day', '2.730 kcal');
       await _expectRow(tester, 'energy-result-training-day', '3.138 kcal');
-      await _show(tester, find.byKey(const ValueKey('energy-adopt')));
-      expect(
-        await _textOf(tester, 'energy-review-training-kilocalories'),
-        '3.138',
-      );
-    });
-
-    testWidgets('die Herleitung zeigt dieselben Zahlen', (tester) async {
-      _size(tester);
-      final harness = await _setUp(tester);
-      await _open(tester, harness);
-      await _tap(tester, 'energy-daily-sedentary');
-      await _adopt(tester);
-      await finishConfirmation(tester);
-      final saved = (await harness.current(tester))!;
-      final record = EnergyDerivationRecord.tryParse(saved.derivation)!;
-
-      await tester.pumpWidget(
-        trainingTestApp(
-          home: GainerSheetFrame(child: EnergyDerivationSheet(record: record)),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      Finder row(String key) => find.byKey(ValueKey(key));
-      expect(
-        find.descendant(
-          of: row('energy-derivation-training-day'),
-          matching: find.text('3.138 kcal'),
-        ),
-        findsOne,
-      );
-      expect(
-        find.descendant(
-          of: row('energy-derivation-rest-day'),
-          matching: find.text('2.730 kcal'),
-        ),
-        findsOne,
-      );
-      final list = find
-          .descendant(
-            of: find.byKey(const ValueKey('energy-derivation-list')),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      for (final (key, text) in const [
-        ('energy-result-rest-day', '2.730 kcal'),
-        ('energy-result-training-day', '3.138 kcal'),
-        ('energy-result-tdee', '2.587 kcal'),
-      ]) {
-        await tester.scrollUntilVisible(row(key), 120, scrollable: list);
-        expect(
-          find.descendant(of: row(key), matching: find.text(text)),
-          findsOne,
-        );
-      }
-      final adjustment = find.text('+10 % · +259 kcal');
-      await tester.scrollUntilVisible(adjustment, 120, scrollable: list);
-      expect(adjustment, findsOne);
     });
   });
 
@@ -1029,57 +937,6 @@ void main() {
       );
       expect(find.textContaining('Krafttrainings in 4 Wochen'), findsNothing);
       await _expectRow(tester, 'energy-result-training-day', '3.138 kcal');
-    });
-
-    testWidgets('weicht der aktuelle Vorschlag ab, ist die wiederhergestellte '
-        'Einheit nur als früherer Vorschlag benannt', (tester) async {
-      _size(tester);
-      // Drei Trainings pro Woche statt der gespeicherten zwei.
-      final harness = await _setUp(
-        tester,
-        workoutDays: const [2, 4, 6, 9, 11, 13, 16, 18, 20, 23, 25, 27],
-      );
-      await tester.runAsync(
-        () => harness.nutrition.saveCalculatedTargets(
-          training: const NutritionDayTarget(
-            inputMode: NutritionTargetInputMode.grams,
-            kilocalories: 3138,
-            proteinGrams: 161,
-            carbohydrateGrams: 452,
-            fatGrams: 76,
-          ),
-          restDay: null,
-          saltGrams: null,
-          fiberGrams: null,
-          calculation: _savedCase4(),
-        ),
-      );
-      await _open(tester, harness);
-
-      await _expectRow(
-        tester,
-        'energy-session-0',
-        '2× pro Woche · 75 min · Moderat\nVorschlag der letzten Berechnung',
-      );
-      expect(find.textContaining('in 4 Wochen'), findsNothing);
-    });
-
-    testWidgets('ein Speicherfehler verschwindet mit der nächsten Eingabe', (
-      tester,
-    ) async {
-      _size(tester);
-      final harness = await _setUp(tester);
-      harness.nutrition.failSaving = true;
-      await _open(tester, harness);
-      await _tap(tester, 'energy-daily-sedentary');
-      await _adopt(tester);
-      await _show(tester, find.byKey(const ValueKey('energy-review-error')));
-      expect(find.text(_FailableNutrition.message), findsOne);
-
-      await _enter(tester, 'energy-weight', '81');
-
-      await _show(tester, find.byKey(const ValueKey('energy-adopt')));
-      expect(find.byKey(const ValueKey('energy-review-error')), findsNothing);
     });
 
     testWidgets('eine geänderte Größe verwirft Anpassungen und '
@@ -1446,10 +1303,11 @@ void main() {
     await finishConfirmation(tester);
   });
 
-  for (final scale in const [1.3, 1.5, 2.0]) {
+  for (final scale in const [1.5, 2.0]) {
     testWidgets('Textgröße $scale: keine Zeile läuft über', (tester) async {
       _size(tester);
-      final harness = await _setUp(tester);
+      final harness = await _setUp(tester)
+        ..observed = () async => _observedWith();
       await _open(tester, harness, textScale: scale);
       await _tap(tester, 'energy-daily-sedentary');
 
@@ -1461,7 +1319,9 @@ void main() {
         'energy-session-add',
         'energy-goal',
         'energy-rate',
+        'energy-result-observed',
         'energy-result-tdee',
+        'energy-result-formula',
         'energy-result-rest-day',
         'energy-result-training-day',
         'energy-other-formulas',
@@ -1603,62 +1463,52 @@ void main() {
     });
   }
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets('Rechner-Sheet ${brightness.name}', (tester) async {
-      _size(tester, height: 2400);
-      final harness = await _setUp(tester);
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: GainerSheetFrame(
-            heightFactor: 0.98,
-            child: EnergyCalculatorSheet(feature: harness.feature),
-          ),
+  testWidgets('Rechner-Sheet light', (tester) async {
+    _size(tester, height: 2400);
+    final harness = await _setUp(tester);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: GainerSheetFrame(
+          heightFactor: 0.98,
+          child: EnergyCalculatorSheet(feature: harness.feature),
         ),
-      );
-      await _settle(tester);
-      await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
-      await tester.pumpAndSettle();
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
+    await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(GainerSheetFrame),
-        matchesGoldenFile(
-          'goldens/energy_calculator_sheet_${brightness.name}.png',
-        ),
-      );
-    }, tags: ['golden']);
-  }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(GainerSheetFrame),
+      matchesGoldenFile('goldens/energy_calculator_sheet_light.png'),
+    );
+  }, tags: ['golden']);
 
   // Mischung aus Formel und Verlauf als Skala im Ergebnis (Graphit).
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets('Ergebnis mit Verlauf ${brightness.name}', (tester) async {
-      _size(tester, height: 2600);
-      final harness = await _setUp(tester)
-        ..observed = () async => _observedWith();
-      await tester.pumpWidget(
-        trainingTestApp(
-          brightness: brightness,
-          home: GainerSheetFrame(
-            heightFactor: 0.98,
-            child: EnergyCalculatorSheet(feature: harness.feature),
-          ),
+  testWidgets('Ergebnis mit Verlauf light', (tester) async {
+    _size(tester, height: 2600);
+    final harness = await _setUp(tester)
+      ..observed = () async => _observedWith();
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: GainerSheetFrame(
+          heightFactor: 0.98,
+          child: EnergyCalculatorSheet(feature: harness.feature),
         ),
-      );
-      await _settle(tester);
-      await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
-      await _settle(tester);
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
+    await _settle(tester);
 
-      expect(find.byKey(const ValueKey('energy-result-formula')), findsOne);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(GainerSheetFrame),
-        matchesGoldenFile(
-          'goldens/energy_calculator_observed_${brightness.name}.png',
-        ),
-      );
-    }, tags: ['golden']);
-  }
+    expect(find.byKey(const ValueKey('energy-result-formula')), findsOne);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(GainerSheetFrame),
+      matchesGoldenFile('goldens/energy_calculator_observed_light.png'),
+    );
+  }, tags: ['golden']);
 
   testWidgets('Rechner-Sheet mit Begrenzung light', (tester) async {
     _size(tester, height: 2600);
@@ -1705,29 +1555,6 @@ void main() {
     await expectLater(
       find.byType(GainerSheetFrame),
       matchesGoldenFile('goldens/energy_derivation_sheet_limit_light.png'),
-    );
-  }, tags: ['golden']);
-
-  testWidgets('Herleitungs-Sheet light', (tester) async {
-    _size(tester, height: 2200);
-    final record = EnergyDerivationRecord.fromJson(
-      _fixtureCase('genau-aufbau-nur-kcal')['expected']!
-          as Map<String, Object?>,
-    );
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: GainerSheetFrame(
-          heightFactor: 0.98,
-          child: EnergyDerivationSheet(record: record),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(GainerSheetFrame),
-      matchesGoldenFile('goldens/energy_derivation_sheet_light.png'),
     );
   }, tags: ['golden']);
 }

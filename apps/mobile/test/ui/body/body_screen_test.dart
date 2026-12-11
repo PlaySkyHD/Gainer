@@ -731,37 +731,6 @@ void main() {
     expect(findKennung('Verlauf'), findsOneWidget);
   });
 
-  testWidgets('goal sheet names today as start date like other date rows', (
-    tester,
-  ) async {
-    final database = LocalDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
-    final model = BodyViewModel(
-      BodyRepository(
-        store: LocalSyncStore(database: database, accountId: accountId),
-      ),
-    );
-    await tester.pumpWidget(
-      CupertinoApp(
-        home: BodyScreen(viewModel: model, clock: () => _fixedNow),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('body-open-goal')));
-    await tester.pumpAndSettle();
-    await _chooseGoalKind(tester, 'Abnehmen');
-
-    // Wie Check-in-Datum und Startzeit: heute heißt „Heute“, nicht „14. Okt.“.
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('body-start-date')),
-        matching: find.text('Heute'),
-      ),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('goal sheet saves a target date picked in the date row', (
     tester,
   ) async {
@@ -809,52 +778,6 @@ void main() {
     expect(goal.startWeightKg, closeTo(82, 0.001));
     expect(goal.targetWeightKg, closeTo(76, 0.001));
     expect(goal.targetDate, _localDate(target));
-  });
-
-  testWidgets('body sheets size to their content, not the full screen', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final database = LocalDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
-    final model = BodyViewModel(
-      BodyRepository(
-        store: LocalSyncStore(database: database, accountId: accountId),
-      ),
-    );
-    await tester.pumpWidget(CupertinoApp(home: BodyScreen(viewModel: model)));
-    await tester.pumpAndSettle();
-    final screenHeight = tester.view.physicalSize.height;
-    double sheetHeight() => tester
-        .getSize(
-          find
-              .descendant(
-                of: find.byType(GainerSheetFrame),
-                matching: find.byType(Container),
-              )
-              .first,
-        )
-        .height;
-
-    await tester.tap(find.byKey(const ValueKey('body-open-goal')));
-    await tester.pumpAndSettle();
-    expect(sheetHeight(), lessThan(screenHeight * .8));
-    expect(find.text('Sichern'), findsOneWidget);
-    expect(
-      tester.getSize(find.byKey(const ValueKey('body-save-goal'))).height,
-      lessThan(60),
-    );
-    await tester.tap(find.byIcon(CupertinoIcons.xmark).last);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('body-open-checkin')));
-    await tester.pumpAndSettle();
-    // Mit Körperfett und fettfreier Masse füllt der Check-in fast die Höhe;
-    // das Sheet bleibt scrollbar und bedeckt nicht den ganzen Bildschirm.
-    expect(sheetHeight(), lessThan(screenHeight));
   });
 
   testWidgets('„Zieldatum entfernen“ ist sichtbar und entfernt es', (

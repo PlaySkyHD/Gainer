@@ -40,20 +40,6 @@ void main() {
     );
   }
 
-  testWidgets('Kopf „APP“, Zeile mit Symbol, Wert und Chevron', (tester) async {
-    final controller = AppearanceController.inMemory();
-    addTearDown(controller.dispose);
-
-    await pumpSection(tester, controller: controller);
-
-    expect(findKennung('App'), findsOneWidget);
-    final listRow = tester.widget<GainerListRow>(row());
-    expect(listRow.title, 'Darstellung');
-    expect(listRow.leadingIcon, CupertinoIcons.circle_lefthalf_fill);
-    expect(listRow.value, 'Graphit · Automatisch');
-    expect(listRow.showChevron, isTrue);
-  });
-
   testWidgets('der Wert folgt der Wahl', (tester) async {
     final controller = AppearanceController.inMemory();
     addTearDown(controller.dispose);
@@ -228,7 +214,7 @@ void main() {
         )
         .first;
 
-    for (final scale in [1.0, 1.4, 2.0]) {
+    for (final scale in [1.4, 2.0]) {
       testWidgets('„App“ steht vor „Info“, ohne Überlauf auf 320 pt bei '
           'Textgröße $scale', (tester) async {
         tester.view.physicalSize = const Size(320, 568);

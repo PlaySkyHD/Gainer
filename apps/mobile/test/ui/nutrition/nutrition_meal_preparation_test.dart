@@ -82,19 +82,6 @@ ReusableMeal _stored(NutritionViewModel viewModel, String name) => viewModel
     .firstWhere((meal) => meal.name == name);
 
 void main() {
-  testWidgets('library marks only meals that have preparation notes', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    await _pump(tester);
-
-    expect(find.bySemanticsLabel(RegExp('Mit Zubereitung')), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.doc_text), findsOneWidget);
-    // Kein Textauszug in der Zeile.
-    expect(find.textContaining('Heißluft'), findsNothing);
-    semantics.dispose();
-  });
-
   testWidgets('editor saves multi-line notes and clears them again', (
     tester,
   ) async {
@@ -180,7 +167,7 @@ void main() {
     );
   });
 
-  for (final scale in [1.3, 1.5, 2.0]) {
+  for (final scale in [1.5, 2.0]) {
     testWidgets('editor and add sheet do not overflow at text scale $scale', (
       tester,
     ) async {

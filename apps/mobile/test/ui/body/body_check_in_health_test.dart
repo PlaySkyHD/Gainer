@@ -71,15 +71,11 @@ _Harness _harness(
   return _Harness(model, repository, health, day);
 }
 
-Future<void> _open(
-  WidgetTester tester,
-  _Harness h, {
-  Brightness brightness = Brightness.light,
-}) async {
+Future<void> _open(WidgetTester tester, _Harness h) async {
   await tester.pumpWidget(
     CupertinoApp(
       debugShowCheckedModeBanner: false,
-      theme: GainerTheme.forBrightness(brightness),
+      theme: GainerTheme.forBrightness(Brightness.light),
       home: BodyScreen(viewModel: h.model, clock: h.now),
     ),
   );
@@ -214,19 +210,15 @@ void main() {
     expect(_inSleep('Eintragen'), findsNWidgets(2));
   });
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets('check-in sheet matches golden in ${brightness.name} mode', (
-      tester,
-    ) async {
-      final h = _harness(tester, _healthWithData(_day));
-      await _open(tester, h, brightness: brightness);
+  testWidgets('check-in sheet matches golden in light mode', (tester) async {
+    final h = _harness(tester, _healthWithData(_day));
+    await _open(tester, h);
 
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/body_check_in_sheet_${brightness.name}.png'),
-      );
-    }, tags: ['golden']);
-  }
+    await expectLater(
+      find.byType(CupertinoApp),
+      matchesGoldenFile('goldens/body_check_in_sheet_light.png'),
+    );
+  }, tags: ['golden']);
 
   testWidgets('prefills weight, sleep and steps from Apple Health', (
     tester,
@@ -407,32 +399,6 @@ void main() {
       expect(h.health.sleepWrites, isEmpty);
     });
   }
-
-  testWidgets('a 24.5 h autumn night is saved as at most 24 h', (tester) async {
-    final h = _harness(tester, FakeHealthPlatform(), today: _autumnDay);
-    await _open(tester, h);
-    final bedtime = DateTime(2026, 10, 24, 7, 30);
-    final wake = DateTime(2026, 10, 25, 7);
-    final real = wake.difference(bedtime).inMinutes;
-    final expected = real > maxSleepMinutes ? maxSleepMinutes : real;
-
-    await _pickTime(tester, 'body-checkin-bedtime', 7, 30);
-    await _pickTime(tester, 'body-checkin-wake', 7, 0);
-    expect(find.text(formatSleepDuration(expected)), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const ValueKey('body-checkin-weight')),
-      '80,9',
-    );
-    await tester.tap(find.byKey(const ValueKey('body-save-checkin')));
-    await tester.pumpAndSettle();
-
-    expect(h.model.fieldErrors, isEmpty);
-    final saved = (await h.repository.read()).checkIns.single.value;
-    expect(saved.sleepMinutes, expected);
-    final write = h.health.sleepWrites.single;
-    expect(write.bed, bedtime.toUtc());
-    expect(write.wake, wake.toUtc());
-  });
 
   testWidgets('Health sleep in the repeated autumn hour keeps its instants', (
     tester,

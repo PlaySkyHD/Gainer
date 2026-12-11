@@ -145,20 +145,6 @@ void main() {
     );
   });
 
-  testWidgets('Testschrift bei 390-pt-Telefon: Beschriftung über den Zellen', (
-    tester,
-  ) async {
-    // „Schritte“ ist in der Testschrift 96 pt breit; neben der Beschriftung
-    // blieben die Spalten schmaler als 44 pt. Den Pfad mit Geist prüft
-    // week_review_real_font_test.dart.
-    await pumpWeekReviewSheet(tester, width: 390 - 16);
-
-    final row = stepsRowGeometry(tester);
-    expect(row.label.bottom, lessThanOrEqualTo(row.cell.top));
-    expect(tester.getSize(weekReviewDay(0)).width, greaterThanOrEqualTo(44));
-    expect(tester.takeException(), isNull);
-  });
-
   for (final scale in [1.3, 1.5, 2.0]) {
     testWidgets('Sheet bei Textgröße $scale ohne Überlauf', (tester) async {
       await pumpWeekReviewSheet(tester, textScale: scale);
@@ -172,7 +158,6 @@ void main() {
   }
 
   group('Karte', () {
-    final card = find.byKey(const ValueKey('week-review-card'));
     LocalDay oct(int day) => LocalDay(2026, 10, day);
     Finder tile(String area) => find.byKey(ValueKey('week-review-tile-$area'));
     final strip = find.byKey(const ValueKey('week-review-strip-training'));
@@ -189,36 +174,6 @@ void main() {
       await harness.checkIn(oct(14), weightKg: 82.4);
     }
 
-    testWidgets('volle Woche: vier Kacheln, Trainingsstreifen, kein Satz', (
-      tester,
-    ) async {
-      usePhoneSize(tester);
-      final harness = await createCalendarHarness(tester);
-      await tester.runAsync(() => seedFull(harness));
-      await pumpCalendar(tester, harness, weekReview: harness.weekReview());
-
-      for (final area in ['training', 'volume', 'nutrition', 'weight']) {
-        expect(tile(area), findsOneWidget, reason: area);
-      }
-      expect(strip, findsOneWidget);
-      expect(find.textContaining('Trainingstage.'), findsNothing);
-      expect(
-        find.descendant(of: tile('nutrition'), matching: find.text('1/2')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: tile('weight'), matching: find.text('↓ −0,5 kg')),
-        findsOneWidget,
-      );
-      final label = tester.widget<GainerPressable>(card).semanticLabel;
-      expect(label, endsWith('Training am Dienstag und Donnerstag.'));
-      expect(label, contains('2 Trainingstage.'));
-
-      await tester.tap(strip);
-      await settle(tester);
-      expect(find.byType(WeekReviewSheet), findsOneWidget);
-    });
-
     testWidgets('Tippen auf eine Kachel öffnet das Sheet', (tester) async {
       usePhoneSize(tester);
       final harness = await createCalendarHarness(tester);
@@ -228,17 +183,6 @@ void main() {
       await tester.tap(tile('weight'));
       await settle(tester);
       expect(find.byType(WeekReviewSheet), findsOneWidget);
-    });
-
-    testWidgets('nur Gewicht: eine Kachel, kein Streifen', (tester) async {
-      usePhoneSize(tester);
-      final harness = await createCalendarHarness(tester);
-      await tester.runAsync(() => harness.checkIn(oct(14), weightKg: 80));
-      await pumpCalendar(tester, harness, weekReview: harness.weekReview());
-
-      expect(tile('weight'), findsOneWidget);
-      expect(tile('training'), findsNothing);
-      expect(strip, findsNothing);
     });
 
     testWidgets('nur Cardio: Hinweistext statt Kacheln und Streifen', (

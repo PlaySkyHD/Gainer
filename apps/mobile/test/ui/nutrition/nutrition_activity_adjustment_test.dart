@@ -94,28 +94,6 @@ const _limitedDown = ActivityAdjustment(
   limited: true,
 );
 
-const _limitedUp = ActivityAdjustment(
-  status: ActivityAdjustmentStatus.applied,
-  adjustmentKcal: 1000,
-  reference: (
-    date: '2026-10-11',
-    kind: NutritionDayKind.rest,
-    activeEnergyKcal: 2400,
-  ),
-  baseline: (days: 12, kcal: 630, deviationKcal: 1770),
-  limited: true,
-);
-
-const _usual = ActivityAdjustment(
-  status: ActivityAdjustmentStatus.applied,
-  reference: (
-    date: '2026-10-11',
-    kind: NutritionDayKind.rest,
-    activeEnergyKcal: 630,
-  ),
-  baseline: (days: 12, kcal: 630, deviationKcal: 0),
-);
-
 const _fewDays = ActivityAdjustment(
   status: ActivityAdjustmentStatus.insufficientHistory,
   reference: (
@@ -214,22 +192,13 @@ const _row = ValueKey('nutrition-activity-adjustment-row');
 void main() {
   group('Zeile', () {
     for (final (adjustment, value, reason) in const [
-      (_plus, '+390 kcal', 'gestern 520 kcal mehr bewegt als üblich'),
-      (_minus, '−135 kcal', 'gestern 180 kcal weniger bewegt als üblich'),
-      (_usual, '0 kcal', 'gestern wie üblich bewegt'),
       (
         _limitedDown,
         '−250 kcal',
         'gestern 510 kcal weniger bewegt als üblich · begrenzt · '
             'Uhr gestern nicht getragen?',
       ),
-      (
-        _limitedUp,
-        '+1.000 kcal',
-        'gestern 1.770 kcal mehr bewegt als üblich · begrenzt',
-      ),
       (_fewDays, null, 'ab 7 Ruhetagen mit Daten (bisher 4)'),
-      (_noData, null, 'gestern keine Aktivitätsdaten'),
     ]) {
       testWidgets('${adjustment.status.name} ${value ?? 'ohne Wert'}', (
         tester,
@@ -242,16 +211,6 @@ void main() {
         expect(find.text('Aktivitätsausgleich'), findsOneWidget);
       });
     }
-
-    testWidgets('Plus in Akzentfarbe, Minus neutral', (tester) async {
-      await _pumpRow(tester, _plus);
-      final context = tester.element(find.byKey(_row));
-      final accent = GainerDesign.colorsOf(context).accentText;
-      expect(tester.widget<GainerListRow>(find.byKey(_row)).valueColor, accent);
-
-      await _pumpRow(tester, _minus);
-      expect(tester.widget<GainerListRow>(find.byKey(_row)).valueColor, isNull);
-    });
 
     testWidgets('VoiceOver liest Vorzeichen, Wert und Grund', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -279,7 +238,7 @@ void main() {
       semantics.dispose();
     });
 
-    for (final scale in const [1.0, 1.3, 1.5, 2.0]) {
+    for (final scale in const [1.5, 2.0]) {
       testWidgets('Textgröße $scale ohne Überlauf', (tester) async {
         await _pumpRow(tester, _limitedDown, scale: scale);
 

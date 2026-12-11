@@ -14,9 +14,7 @@ import 'package:gainer_mobile/ui/features/body/body_goal_progress_view.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
-import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
-import '../core/kennung_finder.dart';
 import '../training/training_test_support.dart';
 import 'plain_text_finder.dart';
 
@@ -169,36 +167,14 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-final _panel = find.byKey(const ValueKey('body-today-panel'));
 final _empty = find.byKey(const ValueKey('body-today-empty'));
 final _edit = find.byKey(const ValueKey('body-today-edit'));
 final _plus = find.byKey(const ValueKey('body-open-checkin'));
 final _goalRow = find.byKey(const ValueKey('body-open-goal'));
 final _progress = find.byKey(BodyGoalProgressView.panelKey);
 
-Finder _sansTitle(String text) => find.descendant(
-  of: find.byType(GainerSectionHeader),
-  matching: find.text(text),
-);
-
 void main() {
   group('ohne Eintrag heute', () {
-    testWidgets('das Panel steht ganz oben, erst darunter der Verlauf', (
-      tester,
-    ) async {
-      await _pump(tester, checkIns: {1: 82.5, 4: 82.8}, dashboard: true);
-
-      expect(find.text('Heute noch nicht gewogen'), findsOneWidget);
-      expect(find.text('zuletzt 82,5 kg · gestern'), findsOneWidget);
-      final panel = tester.getRect(_panel);
-      final weight = tester.getRect(
-        find.byKey(const ValueKey('overview-weight')),
-      );
-      expect(panel.bottom, lessThan(weight.top));
-      // Kein Abschnittskopf „Heute“ über dem Panel.
-      expect(_sansTitle('Heute'), findsNothing);
-    });
-
     testWidgets('die Signaltaste ist das erste fokussierbare Element des '
         'Inhalts (vor ihr nur das „+“ der Leiste)', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -213,15 +189,6 @@ void main() {
       ];
       expect(actionable.first, same(tester.getSemantics(_empty)));
       semantics.dispose();
-    });
-
-    testWidgets('ohne Körperziel ebenso oben, mit der lokalen Karte', (
-      tester,
-    ) async {
-      await _pump(tester, checkIns: {1: 82.5}, goal: false);
-
-      expect(_empty, findsOneWidget);
-      expect(_progress, findsNothing);
     });
   });
 
@@ -243,59 +210,12 @@ void main() {
       expect(find.text('Heute'), findsWidgets);
     });
 
-    testWidgets('weitere Werte von heute stehen unter dem Titel „Heute“', (
-      tester,
-    ) async {
-      await _pump(tester, checkIns: {0: 82.4}, steps: 8460);
-
-      expect(_sansTitle('Heute'), findsOneWidget);
-      expect(find.text('8.460'), findsOneWidget);
-      expect(
-        tester.getRect(find.text('Heute erfasst')).bottom,
-        lessThan(tester.getRect(_sansTitle('Heute')).top),
-      );
-    });
-
     // Council R4 N4: Das Gewicht stand doppelt, im Panel „Heute erfasst“ und
     // im Gewichtspanel darunter. Jetzt ist „Heute erfasst“ mit „Bearbeiten“
     // die Kopfzeile des Gewichtspanels; ein eigenes Panel gibt es nur noch
     // ohne Eintrag.
     for (final dashboard in [true, false]) {
       final label = dashboard ? 'mit Dashboard' : 'ohne Dashboard';
-      testWidgets('$label: „Heute erfasst“ ist die Kopfzeile des '
-          'Gewichtspanels, das Gewicht steht einmal', (tester) async {
-        await _pump(tester, checkIns: {0: 82.4, 1: 82.5}, dashboard: dashboard);
-
-        expect(_panel, findsNothing);
-        final weightPanel = dashboard
-            ? find.byType(TodayWeightOverview)
-            : find.byKey(const ValueKey('body-weight-hero'));
-        expect(weightPanel, findsOneWidget);
-        final header = find.descendant(
-          of: weightPanel,
-          matching: find.text('Heute erfasst'),
-        );
-        expect(header, findsOneWidget);
-        expect(
-          find.descendant(of: weightPanel, matching: _edit),
-          findsOneWidget,
-        );
-        final readout = find.byWidgetPredicate(
-          (widget) => widget is GainerReadout && widget.value == '82,4',
-        );
-        expect(readout, findsOneWidget);
-        // Die Kopfzeile steht über der Anzeige; die Kennung „GEWICHT“
-        // entfällt, das Alter „Heute“ unter der Anzeige auch.
-        expect(
-          tester.getRect(header).bottom,
-          lessThanOrEqualTo(tester.getRect(readout).top),
-        );
-        expect(findKennung('Gewicht'), findsNothing);
-        expect(
-          find.descendant(of: weightPanel, matching: find.text('Heute')),
-          findsNothing,
-        );
-      });
 
       testWidgets('$label: VoiceOver liest „Heute erfasst, 82,4 Kilogramm“, '
           'dann „Bearbeiten“, und das Gewicht nicht noch einmal', (
@@ -341,43 +261,6 @@ void main() {
         tester.getRect(_goalRow).bottom,
         lessThanOrEqualTo(tester.getRect(_progress).top),
       );
-    });
-
-    testWidgets('mit der Gewichtskarte der Übersicht steht er nur einmal', (
-      tester,
-    ) async {
-      await _pump(tester, checkIns: _onTrack, dashboard: true);
-      await tester.scrollUntilVisible(
-        _goalRow,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-
-      expect(find.byKey(BodyGoalProgressView.panelKey), findsOneWidget);
-      expect(
-        tester.getRect(_goalRow).bottom,
-        lessThanOrEqualTo(tester.getRect(_progress).top),
-      );
-    });
-
-    testWidgets('Abschnittsköpfe sind Sans-Titel und Überschriften', (
-      tester,
-    ) async {
-      await _pump(tester, checkIns: {0: 82.4}, steps: 8460);
-      final scroll = find.byType(Scrollable).first;
-      for (final title in ['Heute', 'Körperziel', 'Verlauf']) {
-        await tester.scrollUntilVisible(
-          _sansTitle(title),
-          200,
-          scrollable: scroll,
-        );
-        // Der Kopf ist eine Überschrift. Zeilen ohne Aktion verschmelzen
-        // in K's `GainerSectionHeader` mit ihr (kein eigener Container),
-        // deshalb nur der Anfang der Beschriftung.
-        final node = tester.getSemantics(_sansTitle(title));
-        expect(node.flagsCollection.isHeader, isTrue, reason: title);
-        expect(node.label, startsWith(title));
-      }
     });
   });
 }

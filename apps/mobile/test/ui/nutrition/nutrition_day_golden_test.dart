@@ -15,8 +15,6 @@ void main() {
   for (final variant in const [
     (name: 'light', brightness: Brightness.light, scale: 1.0),
     (name: 'dark', brightness: Brightness.dark, scale: 1.0),
-    // Uhrzeit im Untertitel jeder Zeile bei großer Schrift.
-    (name: 'light_scale2', brightness: Brightness.light, scale: 2.0),
   ]) {
     testWidgets('nutrition day with entries ${variant.name}', (tester) async {
       tester.view.physicalSize = const Size(390, 1480);

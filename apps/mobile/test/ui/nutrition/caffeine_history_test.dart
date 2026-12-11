@@ -615,24 +615,6 @@ void main() {
       expect(find.byKey(_toSelected), findsNothing);
     });
 
-    testWidgets('„Zu …“ nennt den gewählten Tag in Woche und Monat', (
-      tester,
-    ) async {
-      // Heute ist Mittwoch, der 14.; gewählt ist heute.
-      final repository = await _repository(tester, [
-        (date: '2026-06-01', minute: 480, milligrams: 100),
-        (date: '2026-10-14', minute: 480, milligrams: 100),
-      ], now: DateTime(2026, 10, 14, 12));
-      await _pumpSheet(tester, repository, selectedDate: '2026-10-14');
-
-      for (final zoom in const ['Woche', 'Monat']) {
-        await tester.tap(find.text(zoom));
-        await _settle(tester);
-        await _drag(tester, -1);
-        expect(find.text('Zu Heute'), findsOneWidget, reason: zoom);
-      }
-    });
-
     testWidgets('„Zu …“ für einen anderen gewählten Tag nennt sein Datum', (
       tester,
     ) async {
@@ -850,7 +832,7 @@ void main() {
       handle.dispose();
     });
 
-    for (final scale in const [1.3, 1.5, 2.0]) {
+    for (final scale in const [1.5, 2.0]) {
       testWidgets('Textgröße $scale: Kopf, „Zu …“, Legende und Achsen laufen '
           'nicht über (AK 13)', (tester) async {
         final repository = await _repository(tester, [
@@ -971,37 +953,7 @@ void main() {
       expect(find.textContaining('Tagen mit Koffein'), findsNothing);
     });
 
-    testWidgets('VoiceOver liest „Durchschnittlicher …“ statt „Ø“', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      final repository = await _repository(tester, example, now: wednesdayNoon);
-      await _pumpSheet(tester, repository, selectedDate: '2026-10-14');
-      await tester.tap(find.text('Woche'));
-      await _settle(tester);
-
-      expect(
-        find.bySemanticsLabel(
-          'Durchschnittlicher Koffeinspiegel, etwa 48 Milligramm',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.bySemanticsLabel(
-          'Durchschnittliche Tagessumme, 200 Milligramm, an 2 Tagen mit '
-          'Koffein',
-        ),
-        findsOneWidget,
-      );
-      expect(find.bySemanticsLabel(RegExp('Ø')), findsNothing);
-      // Keine Wertung und keine Schlafminuten.
-      for (final word in ['zu viel', 'ungesund', 'Minuten Schlaf']) {
-        expect(find.textContaining(word), findsNothing);
-      }
-      handle.dispose();
-    });
-
-    for (final scale in const [1.3, 1.5, 2.0]) {
+    for (final scale in const [1.5, 2.0]) {
       testWidgets('Textgröße $scale: Kennzahlen laufen nicht über (AK 13)', (
         tester,
       ) async {

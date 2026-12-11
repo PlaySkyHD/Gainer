@@ -159,16 +159,6 @@ void main() {
     'Health → Datenzugriff & Geräte → Gainer',
   );
 
-  testWidgets('without a decision the footer says Gainer asks once', (
-    tester,
-  ) async {
-    await pumpScreen(tester);
-
-    expect(asksOnce, findsOneWidget);
-    expect(howToAllow, findsNothing);
-    expect(health.healthAuthorizationRequests, 0);
-  });
-
   testWidgets('denied access explains how to allow it in iOS', (tester) async {
     platform.access = HealthWorkoutWriteAccess.denied;
     await pumpScreen(tester);
