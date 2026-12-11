@@ -126,7 +126,8 @@ class MuscleVolume {
 
   double setsFor(Muscle muscle) {
     var total = 0.0;
-    for (final contribution in _contributions[muscle] ?? const []) {
+    for (final contribution
+        in _contributions[muscle] ?? const <MuscleContribution>[]) {
       total += contribution.sets;
     }
     return total;

@@ -1,5 +1,5 @@
 name: gainer_dart_complexity
-description: Local check of Sonar S3776 (cognitive complexity) for apps/mobile/lib.
+description: Local checks for apps/mobile (Sonar S3776, S3358, S107 and app conventions).
 publish_to: none
 
 environment:

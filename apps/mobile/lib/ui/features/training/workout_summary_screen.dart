@@ -166,7 +166,9 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
     if (provider == null || workout.mobilityEntries.isEmpty) return const {};
     try {
       List<MobilityExercise>? catalog = await provider.readCachedCatalog();
-      final known = {for (final item in catalog ?? const []) item.id};
+      final known = {
+        for (final item in catalog ?? const <MobilityExercise>[]) item.id,
+      };
       if (workout.mobilityEntries.any(
         (entry) => !known.contains(entry.mobilityExerciseId),
       )) {
@@ -180,7 +182,10 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           // Cache-Stand bleibt.
         }
       }
-      return {for (final item in catalog ?? const []) item.id: item.name};
+      return {
+        for (final item in catalog ?? const <MobilityExercise>[])
+          item.id: item.name,
+      };
     } catch (_) {
       return const {};
     }
