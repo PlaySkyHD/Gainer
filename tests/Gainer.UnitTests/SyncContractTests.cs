@@ -1,4 +1,3 @@
-using System.Reflection;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Mutations;
 using Gainer.Core.Sync;
