@@ -353,6 +353,116 @@ public sealed class ShareSnapshotTests
         Assert.Contains("Körpergewicht, geschätzte Energie", dayPage);
     }
 
+    [TestMethod]
+    public async Task DaySnapshotLeavesOutTheMacroTargetsOfACalculatedTargetWithoutBodyWeight()
+    {
+        // 72 g fat are 0.8 g per kg at 90 kg, above 0.25 · 2,000 kcal / 9 ≈ 56 g: the fat target gives the body weight to
+        // about 0.6 kg, and the carbohydrate target (2,000 − 4 · 180 − 9 · 72) / 4 = 158 g gives the fat (#931).
+        await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
+        (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
+        (Guid other, HttpClient otherClient) = await host.SignedInAsync("other@example.test");
+        DateOnly day = ShareLinkTestHost.Yesterday;
+        await host.SeedTargetsAsync(owner, (day.AddDays(-7), null, NutritionTargetOrigin.Calculated, new(2000m, 180m, 158m, 72m)));
+        await host.SeedNutritionAsync(owner, day, (MealType.Lunch, "Hähnchen Reis", 400m, 700m, 45m, new TimeOnly(12, 15)));
+        await host.SeedTargetsAsync(other, (day.AddDays(-7), null, NutritionTargetOrigin.Manual, new(2500m, 160m, 300m, 70m)));
+        await host.SeedNutritionAsync(other, day, (MealType.Lunch, "Nudeln", 300m, 900m, 30m, new TimeOnly(12, 0)));
+
+        (Guid hiddenId, string hiddenPath) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.DayLink(day));
+        (Guid shownId, string shownPath) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.DayLink(day, bodyWeight: true));
+        (Guid manualId, string manualPath) = await ShareLinkTestHost.CreatedLinkAsync(otherClient, ShareLinkTestHost.DayLink(day));
+
+        using (JsonDocument hidden = await host.SnapshotAsync(owner, hiddenId))
+        {
+            JsonElement hiddenDay = hidden.RootElement.GetProperty("day");
+            JsonElement target = hiddenDay.GetProperty("target");
+            Assert.AreEqual(2000m, target.GetProperty("kcal").GetDecimal());
+            Assert.IsFalse(target.TryGetProperty("proteinGrams", out _));
+            Assert.IsFalse(target.TryGetProperty("carbsGrams", out _));
+            Assert.IsFalse(target.TryGetProperty("fatGrams", out _));
+            Assert.IsTrue(hiddenDay.GetProperty("targetMacrosHidden").GetBoolean());
+            Assert.AreEqual(45m, hiddenDay.GetProperty("totals").GetProperty("proteinGrams").GetDecimal());
+        }
+
+        using (JsonDocument shown = await host.SnapshotAsync(owner, shownId))
+        {
+            JsonElement shownDay = shown.RootElement.GetProperty("day");
+            Assert.AreEqual(180m, shownDay.GetProperty("target").GetProperty("proteinGrams").GetDecimal());
+            Assert.AreEqual(158m, shownDay.GetProperty("target").GetProperty("carbsGrams").GetDecimal());
+            Assert.AreEqual(72m, shownDay.GetProperty("target").GetProperty("fatGrams").GetDecimal());
+            Assert.IsFalse(shownDay.GetProperty("targetMacrosHidden").GetBoolean());
+        }
+
+        using (JsonDocument manual = await host.SnapshotAsync(other, manualId))
+        {
+            JsonElement manualDay = manual.RootElement.GetProperty("day");
+            Assert.AreEqual(160m, manualDay.GetProperty("target").GetProperty("proteinGrams").GetDecimal());
+            Assert.AreEqual(70m, manualDay.GetProperty("target").GetProperty("fatGrams").GetDecimal());
+            Assert.IsFalse(manualDay.GetProperty("targetMacrosHidden").GetBoolean());
+        }
+
+        using HttpClient anonymous = host.Client();
+        string hiddenPage = await anonymous.GetStringAsync(hiddenPath, TestContext.CancellationToken);
+        Assert.Contains("<p><b>2.000 kcal</b></p>", hiddenPage);
+        Assert.DoesNotContain("180 g", hiddenPage);
+        Assert.DoesNotContain("158 g", hiddenPage);
+        Assert.DoesNotContain("72 g", hiddenPage);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Makroziele</p>", hiddenPage);
+        Assert.Contains("Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.", hiddenPage);
+        string shownPage = await anonymous.GetStringAsync(shownPath, TestContext.CancellationToken);
+        Assert.Contains("<p><b>2.000 kcal</b> · Eiweiß 180 g · Kohlenhydrate 158 g · Fett 72 g</p>", shownPage);
+        Assert.DoesNotContain("Makroziele", shownPage);
+        string manualPage = await anonymous.GetStringAsync(manualPath, TestContext.CancellationToken);
+        Assert.Contains("Eiweiß, Ziel mindestens 160 g", manualPage);
+        Assert.DoesNotContain("Makroziele", manualPage);
+    }
+
+    [TestMethod]
+    public async Task WeekSnapshotKeepsManualMacroTargetsAndAveragesOnlyKcalWithACalculatedDay()
+    {
+        // Monday has a manual target, Tuesday a calculated one; shared without body weight (#931).
+        await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
+        (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
+        DateOnly monday = ShareLinkTestHost.LastWeekMonday;
+        await host.SeedTargetsAsync(owner,
+            (monday.AddDays(-7), monday, NutritionTargetOrigin.Manual, new(2500m, 160m, 300m, 70m)),
+            (monday.AddDays(1), null, NutritionTargetOrigin.Calculated, new(2000m, 180m, 158m, 72m)));
+        await host.SeedNutritionAsync(owner, monday, (MealType.Lunch, "Nudeln", 300m, 2400m, 130m, new TimeOnly(12, 0)));
+        await host.SeedNutritionAsync(owner, monday.AddDays(1), (MealType.Lunch, "Reis", 300m, 2000m, 175m, new TimeOnly(12, 0)));
+
+        (Guid hiddenId, string hiddenPath) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.PeriodLink("week", monday));
+        (Guid shownId, _) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.PeriodLink("week", monday, bodyWeight: true));
+
+        using (JsonDocument hidden = await host.SnapshotAsync(owner, hiddenId))
+        {
+            JsonElement week = hidden.RootElement.GetProperty("week");
+            JsonElement[] days = week.GetProperty("days").EnumerateArray().ToArray();
+            Assert.AreEqual(160m, days[0].GetProperty("target").GetProperty("proteinGrams").GetDecimal());
+            Assert.IsFalse(days[0].GetProperty("proteinHit").GetBoolean(), "130 g are below 90 % of 160 g");
+            Assert.AreEqual(2000m, days[1].GetProperty("target").GetProperty("kcal").GetDecimal());
+            Assert.IsFalse(days[1].GetProperty("target").TryGetProperty("proteinGrams", out _));
+            Assert.IsFalse(days[1].TryGetProperty("proteinHit", out _));
+            JsonElement nutrition = week.GetProperty("nutrition");
+            Assert.AreEqual(2250m, nutrition.GetProperty("averageTarget").GetProperty("kcal").GetDecimal());
+            Assert.IsFalse(nutrition.GetProperty("averageTarget").TryGetProperty("proteinGrams", out _));
+            Assert.IsTrue(nutrition.GetProperty("targetMacrosHidden").GetBoolean());
+            Assert.AreEqual(1, nutrition.GetProperty("proteinTargetDays").GetInt32());
+            Assert.IsFalse(week.GetProperty("explained").GetProperty("protein").TryGetProperty("averageTargetGrams", out _));
+        }
+
+        using (JsonDocument shown = await host.SnapshotAsync(owner, shownId))
+        {
+            JsonElement nutrition = shown.RootElement.GetProperty("week").GetProperty("nutrition");
+            Assert.AreEqual(170m, nutrition.GetProperty("averageTarget").GetProperty("proteinGrams").GetDecimal());
+            Assert.IsFalse(nutrition.GetProperty("targetMacrosHidden").GetBoolean());
+            Assert.AreEqual(2, nutrition.GetProperty("proteinTargetDays").GetInt32());
+        }
+
+        using HttpClient anonymous = host.Client();
+        string page = await anonymous.GetStringAsync(hiddenPath, TestContext.CancellationToken);
+        Assert.Contains("Körpergewicht, Makroziele</p>", page);
+        Assert.Contains("Ohne sichtbare Makroziele kein Strich.", page);
+    }
+
     private static JsonElement Exercise(JsonElement workout, string name) => workout.GetProperty("exercises")
         .EnumerateArray()
         .Single(item => item.GetProperty("name").GetString() == name);

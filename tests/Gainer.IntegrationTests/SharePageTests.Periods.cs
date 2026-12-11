@@ -63,6 +63,60 @@ public sealed partial class SharePageTests
     }
 
     [TestMethod]
+    public void WeekPageWithAHiddenMacroTargetDrawsNoMarkThereAndNamesNoMacroTarget()
+    {
+        // Wednesday's calculated target is shared without body weight: only its kcal stay, the average has no macros (#931).
+        ShareSnapshot snapshot = WeekSnapshot(new ShareLinkInclude(false, false, false));
+        SharedWeek week = snapshot.Week!;
+        SharedWeekDay[] days = week.Days
+            .Select(day => day.Date == Monday.AddDays(2) ? day with { Target = day.Target!.KcalOnly(), ProteinHit = null } : day)
+            .ToArray();
+        snapshot = snapshot with
+        {
+            Week = week with
+            {
+                Days = days,
+                Nutrition = week.Nutrition! with { AverageTarget = week.Nutrition.AverageTarget!.KcalOnly(), TargetMacrosHidden = true },
+                Explained = week.Explained! with
+                {
+                    Protein = week.Explained.Protein! with { AverageTargetGrams = null, MissedDays = [] },
+                    Fat = week.Explained.Fat! with { AverageTargetGrams = null },
+                },
+            },
+        };
+
+        string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
+
+        Assert.Contains("2.500 / 3.000 kcal · darunter", html);
+        Assert.Contains("<span>Mi., 2. Dez. · E 170 g · K 330 g · F 85 g</span><span></span>", html);
+        Assert.Contains("<span>Di., 1. Dez. · E 170 g · K 330 g · F 85 g</span><span>Ziel 3.000 kcal</span>", html);
+        Assert.Contains("Ohne sichtbare Makroziele kein Strich.", html);
+        Assert.DoesNotContain("Ziel Ø 170 g", html);
+        Assert.DoesNotContain("bei Ø 90 g Ziel", html);
+        Assert.Contains("Ausgeblendet: Eiweißquellen, Körpergewicht, geschätzte Energie, Makroziele</p>", html);
+    }
+
+    [TestMethod]
+    public void MonthPageWithHiddenMacroTargetsNamesOnlyTheAverageKcalTarget()
+    {
+        ShareSnapshot snapshot = MonthSnapshot(withWeight: false);
+        SharedPeriodNutrition nutrition = snapshot.Month!.Nutrition!;
+        snapshot = snapshot with
+        {
+            Month = snapshot.Month with
+            {
+                Nutrition = nutrition with { AverageTarget = nutrition.AverageTarget!.KcalOnly(), TargetMacrosHidden = true },
+            },
+        };
+
+        string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
+
+        Assert.Contains("Ziel Ø 3.000 kcal", html);
+        Assert.DoesNotContain("Ziel Ø 170 g", html);
+        Assert.Contains("Ausgeblendet: Eiweißquellen, Körpergewicht, Makroziele</p>", html);
+    }
+
+    [TestMethod]
     public void WeekWithoutNutritionLeavesOutTheExplanation()
     {
         ShareSnapshot snapshot = WeekSnapshot(new ShareLinkInclude(false, false, false));

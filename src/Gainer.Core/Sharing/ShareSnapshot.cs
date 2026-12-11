@@ -220,7 +220,11 @@ public sealed record SharedDay
     /// <summary><c>training</c>, <c>rest</c> or null when the target has no rest day.</summary>
     public string? DayKind { get; init; }
 
+    /// <summary>The applied target; without body weight only its kcal unless it is manual (#931).</summary>
     public SharedMacros? Target { get; init; }
+
+    /// <summary>The macro targets are left out because body weight is hidden (#931).</summary>
+    public bool TargetMacrosHidden { get; init; }
 
     /// <summary>Kcal of the activity adjustment in the target; null when it is off.</summary>
     public int? ActivityAdjustmentKcal { get; init; }
@@ -251,7 +255,25 @@ public sealed record SharedDay
 }
 
 /// <summary>Kcal and macros in grams; a macro without value is null.</summary>
-public sealed record SharedMacros(decimal Kcal, decimal? ProteinGrams, decimal? CarbsGrams, decimal? FatGrams);
+public sealed record SharedMacros(decimal Kcal, decimal? ProteinGrams, decimal? CarbsGrams, decimal? FatGrams)
+{
+    /// <summary>
+    /// Without body weight the macro targets of a target that is not known to be manual are left out: those of a
+    /// calculated target follow the body weight (fat 0.8 g per kg in its weight branch) and would reveal it (#931). A
+    /// manual target has no body weight term.
+    /// </summary>
+    public static bool TargetMacrosHidden(bool manual, bool withBodyWeight) => !manual && !withBodyWeight;
+
+    /// <summary>The target as a share page may show it: only its kcal when <see cref="TargetMacrosHidden" /> says so.</summary>
+    public static SharedMacros VisibleTarget(SharedMacros target, bool manual, bool withBodyWeight)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return TargetMacrosHidden(manual, withBodyWeight) ? target.KcalOnly() : target;
+    }
+
+    /// <summary>The kcal without macros.</summary>
+    public SharedMacros KcalOnly() => this with { ProteinGrams = null, CarbsGrams = null, FatGrams = null };
+}
 
 /// <summary>The cumulative kcal after an entry at a local time; <see cref="Meal" /> only with meals.</summary>
 public sealed record SharedCurvePoint(string Time, decimal Kcal, string? Meal = null);
@@ -347,8 +369,11 @@ public sealed record SharedPeriodNutrition
     public required int Days { get; init; }
     public required SharedMacros Average { get; init; }
 
-    /// <summary>The average target of the logged days with a target.</summary>
+    /// <summary>The average target of the logged days with a target; only kcal with <see cref="TargetMacrosHidden" />.</summary>
     public SharedMacros? AverageTarget { get; init; }
+
+    /// <summary>The macro targets of at least one logged day are left out because body weight is hidden (#931).</summary>
+    public bool TargetMacrosHidden { get; init; }
 
     /// <summary>Logged days with at least 90 % of the protein target.</summary>
     public required int ProteinHitDays { get; init; }
