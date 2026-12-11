@@ -19,7 +19,14 @@
 - [x] 3.2 Wortlaut-Tests unter `tests/skills` und Wortlaut-Greps im Edge-Smoke gelöscht.
 - [x] 3.3 Instructions, Skills, READMEs und Runbook auf `ci.yml` umgestellt; Sonar-Regeln, die Ruff und complexipy prüfen, aus `agent-config.instructions.md` entfernt.
 
-## 4. Abschluss
+## 4. App
 
-- [ ] 4.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
-- [ ] 4.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.
+- [x] 4.1 Strengere Analyzer-Einstellungen für `lib` (`strict-casts`, `strict-inference`, `strict-raw-types`, `avoid_dynamic_calls`, `unawaited_futures` u. a.), Befunde behoben; für `test/` gelockert. Prüfung: `flutter analyze` ohne Befund.
+- [x] 4.2 `tools/dart-complexity/lints.dart` mit Schichtgrenzen, Cupertino, Kopieren, Haptik, synchronisierten Tabellen, S3358, S107-Baseline und Erreichbarkeit in `Verify-Mobile.ps1`. Prüfung: Werkzeugtests, bewusste Verstöße in `lib` rot, Mutation der Regeln rot; 0 Verstöße im aktuellen `lib`.
+- [x] 4.3 `unused.dart` als Bericht; vier ungenutzte Deklarationen gelöscht.
+- [x] 4.4 Durch Prüfungen erzwungene Sätze aus `mobile.instructions.md` entfernt.
+
+## 5. Abschluss
+
+- [ ] 5.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
+- [ ] 5.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.

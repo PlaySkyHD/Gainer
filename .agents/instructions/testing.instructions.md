@@ -30,7 +30,7 @@ Ein Test schützt Verhalten, das ein Nutzer, ein anderer Teil des Systems oder e
 - Integrationstests gegen Postgres für Backend, Sync und Nutzerisolation.
 - Gemeinsame Fixtures für Kennzahlen, die App und Server beide rechnen (differenzieller Test).
 - Property-Tests für Rechnungen, Rundung, Merge und Sync-Zusammenfassung (CsCheck im Backend, feste Seeds in Dart).
-- Architektur- und Lint-Prüfungen für Konventionen statt Review-Hinweisen (`tests/Gainer.ArchitectureTests`, `tools/dart-lints`, `ruff`).
+- Architektur- und Lint-Prüfungen für Konventionen statt Review-Hinweisen (`tests/Gainer.ArchitectureTests`, `tools/dart-complexity/lints.dart`, `scripts/lint.sh`).
 - Ein Bugfix-Test schlägt ohne den Fix fehl. Kann der Typ, ein Analyzer oder eine Architekturprüfung den Fehler verhindern, ist das der Fix statt eines Tests.
 
 ## Laufzeit

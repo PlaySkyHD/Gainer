@@ -53,6 +53,15 @@ and new), and `--all` checks all of `lib` like the FlutterChecks phase.
 Generated code is skipped as in Sonar. The check has no recursion increment
 and does not score standalone field lambdas, so Sonar stays the binding gate.
 
+`dart tools/dart-complexity/lints.dart apps/mobile` checks the conventions
+`flutter analyze` does not know: layer imports, Cupertino only, clipboard and
+haptics through their components, synced tables written only by the sync code,
+Sonar S3358 and S107 (with a baseline in `parameter_baseline.dart` that may only
+shrink) and files no entry point reaches. It parses without resolving, needs no
+`flutter pub get` and runs in the FlutterChecks phase. After `flutter pub get`,
+`dart tools/dart-complexity/unused.dart apps/mobile` lists public declarations
+that nothing or only tests use; it is a report, not a CI gate.
+
 `ci.yml` calls `mobile.yml` for pull requests and `main`. Format, analysis and
 the Flutter tests with goldens and coverage run for every app change; the iOS
 build and XCTest run only when native code, Pigeon definitions, plugins or the

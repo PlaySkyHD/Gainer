@@ -47,12 +47,12 @@ Das Repository SHALL mit `scripts/check_dart_cognitive_complexity.py` und dem ge
 - **THEN** prüft er alle nicht generierten Dart-Dateien unter `apps/mobile/lib`, und ein Verstoß oder Fehler bricht die Phase ab.
 
 ### Requirement: Sonar S107 in Backend- und Mobile-Instructions nennen
-`.agents/instructions/backend.instructions.md` und `.agents/instructions/mobile.instructions.md` SHALL Sonar S107 mit der Grenze von höchstens 7 Parametern für neue oder erweiterte Deklarationen nennen und fachliches Bündeln zusammengehöriger Werte als Abhilfe angeben. Der Backend-Text SHALL die S107-Ausnahmen für MCP und OAuth im Job `backend` von `ci.yml` als maßgeblich nennen; der Mobile-Text SHALL festhalten, dass der lokale S3776-Check keine Parameterzahl prüft.
+`.agents/instructions/backend.instructions.md` SHALL Sonar S107 mit der Grenze von höchstens 7 Parametern für neue oder erweiterte Deklarationen und fachliches Bündeln als Abhilfe nennen, dazu die Ausnahmen für MCP und OAuth im Job `backend` von `ci.yml` als maßgeblich. Für die App SHALL `tools/dart-complexity/lints.dart` S107 samt benannter und optionaler Parameter prüfen und Bündeln als Abhilfe melden; `mobile.instructions.md` SHALL darauf verweisen.
 
 #### Scenario: Neues optionales achtes Argument
 - **GIVEN** ein Agent will eine Backend-Fabrik oder eine Dart-Funktion mit bereits 7 Parametern um ein weiteres optionales Argument erweitern
-- **WHEN** er die Backend- bzw. Mobile-Instruction liest
-- **THEN** nennt sie S107 mit Grenze 7, zählt explizite private Record-Konstruktoren bzw. benannte und optionale Dart-Argumente mit und empfiehlt fachliches Bündeln (Backend auch eine `With…`-Methode) statt des achten Parameters
+- **WHEN** er die Backend-Instruction liest bzw. `lints.dart` läuft
+- **THEN** nennt die Instruction S107 mit Grenze 7, zählt explizite private Record-Konstruktoren mit und empfiehlt fachliches Bündeln oder eine `With…`-Methode; `lints.dart` zählt benannte und optionale Dart-Parameter mit und meldet `max_parameters` mit dem Hinweis auf Bündeln
 
 #### Scenario: Bestehende MCP-/OAuth-Ausnahme
 - **GIVEN** ein Agent ändert ein MCP-Tool unter `src/Gainer.Api/Mcp/**` oder `src/Gainer.Api/Controllers/OAuthController.cs` mit mehr als 7 Parametern
@@ -60,9 +60,9 @@ Das Repository SHALL mit `scripts/check_dart_cognitive_complexity.py` und dem ge
 - **THEN** verweist sie auf die S107-Ausnahmen im Job `backend` von `.github/workflows/ci.yml` als maßgeblich und verlangt kein Refactoring dieser Signaturen
 
 #### Scenario: Lokaler Dart-Check
-- **GIVEN** `python3 scripts/check_dart_cognitive_complexity.py` ist für eine Dart-Änderung grün
-- **WHEN** der Agent die Mobile-Instruction liest
-- **THEN** stellt sie klar, dass dieser Check nur S3776 prüft und für S107 Sonar verbindlich bleibt
+- **GIVEN** eine Dart-Funktion bekommt einen achten Parameter
+- **WHEN** `Verify-Mobile.ps1 -Phase FlutterChecks` läuft
+- **THEN** meldet `lints.dart` die Regel `max_parameters` mit Datei und Zeile, und Sonar bleibt verbindlich
 
 ### Requirement: Format der MCP-Skill-Eval-Fälle wird geprüft
 Ein MCP-Skill-Eval-Fall mit Ordner `files/` SHALL in `prompt.md` mit `Input files: <Dateien>` enden, wobei die Liste genau den Dateien unter `files/` entspricht, in `case.yaml` `scaffold_script: place-files.sh` setzen und ein ausführbares `place-files.sh` haben. Ein Fall ohne `files/` SHALL weder eine `Input files:`-Zeile noch `scaffold_script` enthalten. Ein Test im Job `lint` von `ci.yml` SHALL das für alle Fälle prüfen und bei Verstoß den Fallpfad melden.
@@ -179,3 +179,16 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **GIVEN** ein Workflow-Schritt setzt `${{ github.actor }}` direkt in ein `run`-Skript
 - **WHEN** `scripts/lint.sh` läuft
 - **THEN** meldet zizmor `template-injection`, und das Skript endet mit Exit 1
+
+### Requirement: App-Konventionen als Prüfung
+`tools/dart-complexity/lints.dart` SHALL in `apps/mobile/lib` Importgrenzen der Schichten, Material-Importe, direktes Kopieren und direkte Haptik, Schreibzugriffe auf synchronisierte Tabellen außerhalb des Sync-Codes, Sonar S3358, S107 mit Baseline und unerreichbare Dateien melden und mit Exit 1 enden. Ausnahmen SHALL begründet im Werkzeug stehen; eine unnötige Ausnahme SHALL scheitern. `Verify-Mobile.ps1 -Phase FlutterChecks` SHALL die Prüfung ausführen.
+
+#### Scenario: Domain importiert UI
+- **GIVEN** eine Datei unter `apps/mobile/lib/domain` importiert eine Datei aus `lib/ui`
+- **WHEN** `dart tools/dart-complexity/lints.dart apps/mobile` läuft
+- **THEN** meldet es `layer_import` mit Datei und Zeile und endet mit Exit 1
+
+#### Scenario: Neue Funktion mit acht Parametern
+- **GIVEN** eine neue Funktion in `lib` mit acht Parametern, die nicht in `parameter_baseline.dart` steht
+- **WHEN** die Prüfung läuft
+- **THEN** meldet sie `max_parameters`; ein Eintrag der Baseline, der schrumpft, verlangt eine kleinere Zahl
