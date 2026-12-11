@@ -1,5 +1,4 @@
 using Gainer.Core.Connectors;
-using Gainer.Core.Security;
 using Gainer.Core.Training;
 using Microsoft.EntityFrameworkCore;
 

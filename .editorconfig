@@ -30,7 +30,36 @@ dotnet_diagnostic.MSTEST0037.severity = warning
 dotnet_diagnostic.MSTEST0049.severity = warning
 dotnet_diagnostic.MSTEST0068.severity = warning
 
+# Dead code and correctness. IDE0005 needs GenerateDocumentationFile (Directory.Build.props).
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+dotnet_diagnostic.IDE0059.severity = warning
+dotnet_diagnostic.IDE0060.severity = warning
+dotnet_diagnostic.CA2016.severity = warning
+dotnet_diagnostic.CA1852.severity = warning
+
+# Exceptions to AnalysisLevel latest-recommended (Directory.Build.props).
+# CA1716 guards against Visual Basic keywords as parameter names; the code base is C# only.
+dotnet_diagnostic.CA1716.severity = none
+# CA1848 asks for LoggerMessage delegates for speed alone; the few log calls are on rare paths.
+dotnet_diagnostic.CA1848.severity = none
+
 # EF Core migrations are generated and excluded from Sonar (sonar-backend.yml).
 [src/Gainer.Infrastructure/Persistence/Migrations/*.cs]
 dotnet_diagnostic.CA1822.severity = none
 dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1825.severity = none
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.IDE0005.severity = none
+
+# Another change prunes these two test projects; until it lands they keep the rules below off.
+# Widen afterwards by deleting this section.
+[tests/Gainer.{UnitTests,IntegrationTests}/**.cs]
+dotnet_diagnostic.IDE0005.severity = none
+dotnet_diagnostic.IDE0051.severity = none
+dotnet_diagnostic.IDE0052.severity = none
+dotnet_diagnostic.IDE0060.severity = none
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA5350.severity = none
