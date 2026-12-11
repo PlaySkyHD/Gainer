@@ -8,8 +8,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import chdir, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -20,10 +22,12 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / ".agents/hooks/graphify_session_start.py"
 hook = load_script("graphify_session_start", SCRIPT)
 
-SEEDED = "AST-Cache aus Hauptcheckout übernommen"
+SEEDED = "AST-Cache aus aktuellstem Checkout übernommen"
+BACKGROUND = "läuft im Hintergrund weiter"
 WARNING_KEY = "systemMessage"
 EMPTY_JSON = "{}"
 GRAPH_JSON = "graphify-out/graph.json"
+REAL_START_WORKER = hook.start_worker
 
 FAKE_CLI = """#!/usr/bin/env python3
 import json, os, sys, time
@@ -36,7 +40,7 @@ seen = sorted(entry.name for entry in cache.iterdir()) if cache.is_dir() else []
 (out / 'seen-cache').write_text(','.join(seen))
 busy = out / 'building'
 busy.mkdir()
-time.sleep(0.1)
+time.sleep(float(Path('slow').read_text()) if Path('slow').exists() else 0.1)
 if Path('fail').exists():
     print('extraction failed')
     busy.rmdir()
@@ -57,7 +61,7 @@ class GraphifySessionStartTests(unittest.TestCase):
         self.repo = self.base / "repo with spaces"
         self.repo.mkdir()
         self.git("init", "-q")
-        (self.repo / ".gitignore").write_text("graphify-out/\n")
+        (self.repo / ".gitignore").write_text("graphify-out/\nslow\nfail\n")
         (self.repo / "sample.py").write_text("def before(): pass\n")
         (self.repo / "notes.md").write_text("not code")
         local_script = self.repo / ".agents/hooks/graphify_session_start.py"
@@ -69,20 +73,47 @@ class GraphifySessionStartTests(unittest.TestCase):
         executable.write_text(FAKE_CLI)
         executable.chmod(0o755)
         self.environment = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"])
+        environment = patch.dict(os.environ, self.environment)
+        environment.start()
+        self.addCleanup(environment.stop)
+        # Workers run as threads of the test process, so coverage measures them.
+        self.workers = []
+        self.addCleanup(self.join_workers)
+        in_process = patch.object(hook, "start_worker", side_effect=self.start_thread)
+        self.in_process = in_process.start()
+        self.addCleanup(in_process.stop)
 
-    def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True, text=True)
+    def start_thread(self, root, run_id):
+        thread = threading.Thread(target=hook.run_worker, args=(root, run_id))
+        thread.start()
+        self.workers.append(thread)
+
+    def join_workers(self):
+        for thread in self.workers:
+            thread.join(timeout=30)
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, check=True, capture_output=True, text=True)
 
     def start(self, cwd=None):
         cwd = cwd or self.repo
         event = io.StringIO(json.dumps({"cwd": str(cwd), "hook_event_name": "SessionStart"}))
         output = io.StringIO()
-        with patch.object(sys, "stdin", event), patch.dict(os.environ, self.environment), redirect_stdout(output):
-            self.assertEqual(0, hook.main())
+        with patch.object(sys, "stdin", event), redirect_stdout(output):
+            self.assertEqual(0, hook.main([]))
         return SimpleNamespace(stdout=output.getvalue())
+
+    def wait(self, cwd=None):
+        output = io.StringIO()
+        with chdir(cwd or self.repo), redirect_stdout(output):
+            code = hook.main(["--wait"])
+        return code, output.getvalue()
 
     def context(self, result):
         return json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+
+    def status(self, root=None):
+        return json.loads(((root or self.repo) / "graphify-out/session-start.status").read_text())
 
     def test_both_client_commands_work_from_subdirectory_with_spaces(self):
         subdir = self.repo / "nested"
@@ -99,11 +130,21 @@ class GraphifySessionStartTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 check=True,
-                timeout=20,
+                timeout=60,
             )
             self.assertIn("Code-only aktualisiert", self.context(result))
         self.assertTrue((self.repo / GRAPH_JSON).is_file())
         self.assertFalse((subdir / "graphify-out").exists())
+
+    def test_detached_worker_outlives_the_hook(self):
+        (self.repo / "slow").write_text("1")
+        with patch.object(hook, "start_worker", new=REAL_START_WORKER), patch.object(hook, "SYNC_BUDGET", 0.2):
+            result = self.start()
+        self.assertIn(BACKGROUND, self.context(result))
+        self.assertFalse((self.repo / GRAPH_JSON).exists())
+        code, output = self.wait()
+        self.assertEqual(0, code, output)
+        self.assertTrue((self.repo / GRAPH_JSON).is_file())
 
     def test_success_hint_separates_code_navigation_from_markdown(self):
         context = self.context(self.start())
@@ -142,7 +183,7 @@ class GraphifySessionStartTests(unittest.TestCase):
         self.git("add", "-f", GRAPH_JSON)
         self.assertIn("muss unversioniert", self.context(self.start()))
 
-    def test_cli_failure_warns_about_stale_graph_and_keeps_diagnostics(self):
+    def test_cli_failure_warns_about_stale_graph_and_wait_fails(self):
         self.start()
         before = (self.repo / GRAPH_JSON).read_bytes()
         (self.repo / "fail").touch()
@@ -151,19 +192,20 @@ class GraphifySessionStartTests(unittest.TestCase):
         self.assertIn("Exit 7", json.loads(result.stdout)[WARNING_KEY])
         self.assertEqual(before, (self.repo / GRAPH_JSON).read_bytes())
         self.assertIn("extraction failed", (self.repo / "graphify-out/session-start.log").read_text())
+        code, output = self.wait()
+        self.assertEqual(1, code)
+        self.assertIn("Exit 7", output)
 
-    def test_missing_cli_and_timeout_report_explicit_failure(self):
-        for error in [RuntimeError("Graphify fehlt"), subprocess.TimeoutExpired("graphify", 180)]:
+    def test_missing_cli_and_unexpected_error_report_explicit_failure(self):
+        for error in [RuntimeError("Graphify fehlt"), subprocess.TimeoutExpired("git", 10)]:
             with (
                 self.subTest(error=type(error).__name__),
-                patch.object(hook, "git_root", return_value=self.repo),
-                patch.object(hook, "refresh", side_effect=error),
-                patch.object(sys, "stdin") as stdin,
+                patch.object(hook, "session_start", side_effect=error),
+                patch.object(sys, "stdin", io.StringIO(EMPTY_JSON)),
                 patch.object(hook, "report") as report,
             ):
-                stdin.read.return_value = EMPTY_JSON
-                self.assertEqual(0, hook.main())
-                self.assertTrue(report.call_args.kwargs["warning"])
+                self.assertEqual(0, hook.main([]))
+                self.assertIsNotNone(report.call_args.args[1])
 
     def test_cli_fallback_and_missing_installation(self):
         home = self.base / "home"
@@ -175,30 +217,154 @@ class GraphifySessionStartTests(unittest.TestCase):
             local.touch()
             self.assertEqual(str(local), hook.graphify_command())
 
+    def test_slow_build_continues_in_background_and_wait_returns_it(self):
+        (self.repo / "slow").write_text("1.5")
+        began = time.monotonic()
+        with patch.object(hook, "SYNC_BUDGET", 0.3):
+            result = self.start()
+        self.assertLessEqual(time.monotonic() - began, 0.3 + 3)
+        self.assertIn(BACKGROUND, self.context(result))
+        self.assertIn("--wait", json.loads(result.stdout)[WARNING_KEY])
+        self.assertNotIn("aktualisiert", self.context(result))
+        code, output = self.wait()
+        self.assertEqual(0, code, output)
+        self.assertTrue((self.repo / GRAPH_JSON).is_file())
+        run_id = (self.repo / "graphify-out/session-start.run").read_text()
+        self.assertEqual({"run_id": run_id, "state": "done"}, {k: self.status()[k] for k in ("run_id", "state")})
+
+    def test_build_timeout_in_worker_fails_wait(self):
+        (self.repo / "slow").write_text("2")
+        with patch.object(hook, "BUILD_TIMEOUT", 0.3):
+            result = self.start()
+            code, output = self.wait()
+        self.assertIn("abgebrochen", json.loads(result.stdout)[WARNING_KEY])
+        self.assertEqual("failed", self.status()["state"])
+        self.assertEqual(1, code)
+        self.assertIn("abgebrochen", output)
+
     def test_parallel_sessions_do_not_overlap_extraction(self):
-        commands = [
-            subprocess.Popen(
-                [sys.executable, str(SCRIPT)],
-                cwd=self.repo,
-                env=self.environment,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            for _ in range(2)
-        ]
-        for process in commands:
-            assert process.stdin is not None
-            process.stdin.write(json.dumps({"cwd": str(self.repo)}))
-            process.stdin.close()
-            process.stdin = None
-        for process in commands:
-            output, error = process.communicate(timeout=20)
-            self.assertEqual(0, process.returncode, error)
-            self.assertNotIn(WARNING_KEY, json.loads(output))
+        (self.repo / "slow").write_text("0.3")
+        results = []
+        sessions = [threading.Thread(target=lambda: results.append(hook.session_start(self.repo))) for _ in range(2)]
+        for session in sessions:
+            session.start()
+        for session in sessions:
+            session.join(timeout=30)
+        self.join_workers()
+        self.assertEqual(2, len(results))
+        for context, warning in results:
+            self.assertIsNone(warning)
+            self.assertIn("Code-only aktualisiert", context)
+        # The older run skips its extract when the newer one already finished.
         calls = (self.repo / "graphify-out/calls").read_text().splitlines()
-        self.assertEqual(2, len(calls))
+        self.assertIn(len(calls), (1, 2))
+
+    def test_older_run_skips_extract_after_newer_run_finished(self):
+        directory = self.repo / "graphify-out"
+        directory.mkdir()
+        older, newer = "a" * 32, "b" * 32
+        (directory / "session-start.run").write_text(newer)
+        hook.publish(directory, newer, {"state": "done", "nodes": 1, "edges": 0})
+        hook.run_worker(self.repo, older)
+        self.assertFalse((directory / "calls").exists())
+        self.assertEqual(newer, self.status()["run_id"])
+        self.assertEqual(newer, hook.wait_for_run(directory, older, 0)["run_id"])
+        self.assertEqual(0, self.wait()[0])
+
+    def test_older_run_still_builds_after_newer_run_failed_to_start(self):
+        directory = self.repo / "graphify-out"
+        directory.mkdir()
+        older, newer = "a" * 32, "b" * 32
+        (directory / "session-start.run").write_text(newer)
+        hook.publish(directory, newer, {"state": "failed", "error": "Graphify fehlt"})
+        self.assertIsNone(hook.wait_for_run(directory, older, 0))
+        hook.run_worker(self.repo, older)
+        self.assertTrue((directory / "calls").exists())
+        self.assertEqual({"run_id": older, "state": "done"}, {k: self.status()[k] for k in ("run_id", "state")})
+
+    def test_missing_cli_replaces_older_success_for_wait(self):
+        self.start()
+        home = self.base / "empty home"
+        with patch.object(hook.shutil, "which", return_value=None), patch.object(hook.Path, "home", return_value=home):
+            result = self.start()
+        self.assertIn("Graphify fehlt", json.loads(result.stdout)[WARNING_KEY])
+        code, output = self.wait()
+        self.assertEqual(1, code)
+        self.assertIn("Graphify fehlt", output)
+
+    def test_start_failure_keeps_result_of_later_started_run(self):
+        newer = "b" * 32
+
+        def overtaken(root, run_id):
+            directory = root / "graphify-out"
+            (directory / "session-start.run").write_text(newer)
+            hook.publish(directory, newer, {"state": "done", "nodes": 1, "edges": 0})
+            raise OSError("spawn failed")
+
+        self.in_process.side_effect = overtaken
+        self.assertIn("spawn failed", json.loads(self.start().stdout)[WARNING_KEY])
+        self.assertEqual(newer, self.status()["run_id"])
+        self.assertEqual(0, self.wait()[0])
+
+    def test_status_replace_retries_while_a_reader_holds_the_file(self):
+        target = self.base / "status"
+        replace = os.replace
+        attempts = []
+
+        def busy_once(source, destination):
+            attempts.append(source)
+            if len(attempts) == 1:
+                raise PermissionError("in use")
+            replace(source, destination)
+
+        with patch.object(hook.os, "replace", side_effect=busy_once):
+            hook.write_atomic(target, "ok")
+        self.assertEqual("ok", target.read_text())
+        with (
+            patch.object(hook.os, "replace", side_effect=PermissionError("in use")),
+            patch.object(hook, "REPLACE_ATTEMPTS", 2),
+            self.assertRaises(PermissionError),
+        ):
+            hook.write_atomic(target, "lost")
+        self.assertEqual(["status"], [entry.name for entry in self.base.glob("status*")])
+
+    def test_wait_without_run_or_with_lost_worker_fails(self):
+        code, output = self.wait()
+        self.assertEqual(1, code)
+        self.assertIn("Kein Graphify-Sessionstart", output)
+        directory = self.repo / "graphify-out"
+        directory.mkdir()
+        (directory / "session-start.run").write_text("lost")
+        with patch.object(hook, "LOST_GRACE", 0.2):
+            code, output = self.wait()
+        self.assertEqual(1, code)
+        self.assertIn("ohne Ergebnis", output)
+
+    def test_wait_times_out_while_lock_is_held(self):
+        directory = self.repo / "graphify-out"
+        directory.mkdir()
+        (directory / "session-start.run").write_text("busy")
+        with (
+            hook.refresh_lock(directory),
+            patch.object(hook, "BUILD_TIMEOUT", 0.2),
+            patch.object(hook, "LOCK_TIMEOUT", 0),
+        ):
+            code, output = self.wait()
+        self.assertEqual(1, code)
+        self.assertIn("Kein Ergebnis", output)
+
+    def test_wait_outside_repository_fails(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        self.assertEqual(1, self.wait(outside)[0])
+
+    def test_worker_entrypoint_validates_run_id(self):
+        run_id = "0" * 32
+        with chdir(self.repo):
+            self.assertEqual(0, hook.main(["--worker", run_id]))
+        self.assertEqual(run_id, self.status()["run_id"])
+        with chdir(self.repo), self.assertRaises(ValueError):
+            hook.main(["--worker", "../escape"])
 
     def test_linked_worktree_gets_its_own_graph(self):
         linked = self.linked_worktree()
@@ -209,42 +375,99 @@ class GraphifySessionStartTests(unittest.TestCase):
         secondary = json.loads((linked / GRAPH_JSON).read_text())
         self.assertNotEqual(primary["nodes"], secondary["nodes"])
 
-    def linked_worktree(self):
-        self.git("add", ".")
-        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture")
-        linked = self.base / "linked worktree"
+    def linked_worktree(self, name="linked worktree"):
+        if subprocess.run(
+            ["git", "rev-parse", "-q", "--verify", "HEAD"], cwd=self.repo, capture_output=True, check=False
+        ).returncode:
+            self.git("add", ".")
+            self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture")
+        linked = self.base / name
         self.git("worktree", "add", "--detach", str(linked), "HEAD")
         return linked
 
-    def main_cache(self):
-        cache = self.repo / "graphify-out/cache/ast"
-        cache.mkdir(parents=True)
-        (cache / "entry.json").write_text(EMPTY_JSON)
+    def cache(self, root, entry, age=0):
+        cache = root / "graphify-out/cache/ast"
+        (cache / "nested").mkdir(parents=True)
+        (cache / entry).write_text(EMPTY_JSON)
+        (cache / "nested" / entry).write_text(EMPTY_JSON)
         (cache / "pending.tmp").write_text("{")
-        (self.repo / GRAPH_JSON).write_text('{"nodes": ["main only"], "edges": []}')
+        graph = root / GRAPH_JSON
+        graph.write_text('{"nodes": ["foreign"], "edges": []}')
+        stamp = time.time() - age
+        os.utime(graph, (stamp, stamp))
+        return cache
 
     def seen_cache(self, root):
         return (root / "graphify-out/seen-cache").read_text()
 
-    def test_fresh_worktree_takes_ast_cache_from_main_checkout_before_extract(self):
-        linked = self.linked_worktree()
-        self.main_cache()
-        result = self.start(linked)
-        self.assertEqual("entry.json", self.seen_cache(linked))
+    def test_fresh_worktree_links_cache_of_newest_checkout(self):
+        fresh = self.linked_worktree()
+        self.cache(self.repo, "main.json", age=10)
+        newest = self.cache(self.linked_worktree("newest"), "newest.json", age=1)
+        self.cache(self.linked_worktree("older"), "older.json", age=5)
+        result = self.start(fresh)
+        self.assertEqual("nested,newest.json", self.seen_cache(fresh))
         self.assertIn(SEEDED, self.context(result))
         self.assertNotIn(WARNING_KEY, json.loads(result.stdout))
-        graph = json.loads((linked / GRAPH_JSON).read_text())
-        self.assertNotIn("main only", graph["nodes"])
-        self.assertEqual(
-            "",
-            subprocess.run(
-                ["git", "status", "--short", "--untracked-files=all"],
-                cwd=linked,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout,
-        )
+        linked = fresh / "graphify-out/cache/ast/nested/newest.json"
+        self.assertEqual((newest / "nested/newest.json").stat().st_ino, linked.stat().st_ino)
+        self.assertNotIn("foreign", json.loads((fresh / GRAPH_JSON).read_text())["nodes"])
+        self.assertEqual("", self.git("status", "--short", "--untracked-files=all", cwd=fresh).stdout)
+
+    def test_link_error_copies_files(self):
+        fresh = self.linked_worktree()
+        source = self.cache(self.repo, "entry.json")
+        with patch.object(hook.os, "link", side_effect=OSError(18, "cross-device link")):
+            result = self.start(fresh)
+        self.assertEqual("entry.json,nested", self.seen_cache(fresh))
+        self.assertIn(SEEDED, self.context(result))
+        self.assertNotIn(WARNING_KEY, json.loads(result.stdout))
+        copied = fresh / "graphify-out/cache/ast/entry.json"
+        self.assertNotEqual((source / "entry.json").stat().st_ino, copied.stat().st_ino)
+
+    def test_vanished_entries_are_skipped(self):
+        target = self.base / "target"
+        for side_effect in [FileNotFoundError(), OSError(18, "cross-device link")]:
+            with (
+                patch.object(hook.os, "link", side_effect=side_effect),
+                patch.object(hook.shutil, "copy2", side_effect=FileNotFoundError()),
+            ):
+                hook.link_or_copy(self.repo / "missing", target)
+        self.assertFalse(target.exists())
+
+    def test_staging_error_falls_back_to_cold_extract_and_logs(self):
+        fresh = self.linked_worktree()
+        self.cache(self.repo, "entry.json")
+
+        def fail(source, staging):
+            staging.mkdir(parents=True)
+            (staging / "partial.json").write_text("{")
+            raise OSError("disk full")
+
+        with patch.object(hook, "link_tree", side_effect=fail):
+            result = self.start(fresh)
+        self.assertEqual("", self.seen_cache(fresh))
+        self.assertNotIn(WARNING_KEY, json.loads(result.stdout))
+        self.assertIn("Code-only aktualisiert", self.context(result))
+        log = (fresh / "graphify-out/session-start.log").read_text()
+        self.assertIn("AST-Cache nicht übernommen: disk full", log)
+        self.assertFalse((fresh / "graphify-out/cache/ast.seeding").exists())
+
+    def test_leftover_staging_and_unreachable_worktrees_are_ignored(self):
+        fresh = self.linked_worktree()
+        gone = self.linked_worktree("gone")
+        shutil.rmtree(gone)
+        garbled = self.repo / ".git/worktrees/garbled"
+        garbled.mkdir()
+        (garbled / "gitdir").write_bytes(b"\0/invalid\n")
+        self.cache(self.repo, "entry.json")
+        leftover = fresh / "graphify-out/cache/ast.seeding"
+        leftover.mkdir(parents=True)
+        (leftover / "partial.json").write_text("{")
+        result = self.start(fresh)
+        self.assertEqual("entry.json,nested", self.seen_cache(fresh))
+        self.assertIn(SEEDED, self.context(result))
+        self.assertFalse(leftover.exists())
 
     def test_without_source_cache_the_extract_runs_cold_without_warning(self):
         linked = self.linked_worktree()
@@ -255,44 +478,15 @@ class GraphifySessionStartTests(unittest.TestCase):
                 self.assertNotIn(WARNING_KEY, json.loads(result.stdout))
                 self.assertNotIn(SEEDED, self.context(result))
 
-    def test_main_checkout_does_not_copy_its_own_cache(self):
-        self.main_cache()
+    def test_main_checkout_does_not_link_its_own_cache(self):
+        self.cache(self.repo, "entry.json")
         result = self.start()
-        self.assertEqual("entry.json,pending.tmp", self.seen_cache(self.repo))
+        self.assertEqual("entry.json,nested,pending.tmp", self.seen_cache(self.repo))
         self.assertNotIn(SEEDED, self.context(result))
-
-    def test_copy_error_falls_back_to_cold_extract_and_logs(self):
-        linked = self.linked_worktree()
-        self.main_cache()
-
-        def fail(source, target, **_):
-            Path(target).mkdir(parents=True)
-            (Path(target) / "partial.json").write_text("{")
-            raise OSError("disk full")
-
-        with patch.object(hook.shutil, "copytree", side_effect=fail):
-            result = self.start(linked)
-        self.assertEqual("", self.seen_cache(linked))
-        self.assertNotIn(WARNING_KEY, json.loads(result.stdout))
-        self.assertIn("Code-only aktualisiert", self.context(result))
-        log = (linked / "graphify-out/session-start.log").read_text()
-        self.assertIn("AST-Cache aus Hauptcheckout nicht übernommen: disk full", log)
-        self.assertFalse((linked / "graphify-out/cache/ast.seeding").exists())
-
-    def test_leftover_staging_from_killed_copy_is_replaced(self):
-        linked = self.linked_worktree()
-        self.main_cache()
-        leftover = linked / "graphify-out/cache/ast.seeding"
-        leftover.mkdir(parents=True)
-        (leftover / "partial.json").write_text("{")
-        result = self.start(linked)
-        self.assertEqual("entry.json", self.seen_cache(linked))
-        self.assertIn(SEEDED, self.context(result))
-        self.assertFalse(leftover.exists())
 
     def test_existing_worktree_cache_is_not_replaced(self):
         linked = self.linked_worktree()
-        self.main_cache()
+        self.cache(self.repo, "main.json")
         own = linked / "graphify-out/cache/ast"
         own.mkdir(parents=True)
         (own / "own.json").write_text(EMPTY_JSON)
