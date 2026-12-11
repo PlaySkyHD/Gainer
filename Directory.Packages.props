@@ -19,6 +19,8 @@
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
     <PackageVersion Include="MessagePack" Version="2.5.307" />
+    <!-- Syntax trees for the source checks in Gainer.ArchitectureTests; same version EF Core Design brings. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <PackageVersion Include="MSTest" Version="4.5.3" />
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <PackageVersion Include="ModelContextProtocol.Extensions.Skills" Version="2.4.1" />
