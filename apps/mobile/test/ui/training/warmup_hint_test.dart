@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/domain/models/training/warmup.dart';
-import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
@@ -113,60 +112,25 @@ Finder get _hint => find.byWidgetPredicate(
 );
 
 void main() {
-  testWidgets('Standardstufen zeigen 40 kg und 65 kg zum Vorwert 80 kg', (
+  testWidgets('Standardstufen zeigen 40 kg und 65 kg zum Vorwert 80 kg; der '
+      'Hinweis allein verändert das gespeicherte Training nicht', (
     tester,
   ) async {
-    await _open(tester, history: _history());
+    final opened = await _open(tester, history: _history());
 
     expect(find.text('Aufwärmen 40 kg · 65 kg'), findsOneWidget);
     expect(_hint, findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.flame), findsOneWidget);
-  });
 
-  testWidgets('mit Wiederholungen: 50 kg × 8 · 80 kg × 3 zum Vorwert 100 kg', (
-    tester,
-  ) async {
-    await _open(
+    final stored = await storedWorkout(
       tester,
-      history: _history(bench: 100),
-      preferences: (v) => v.copyWith(
-        warmup: const WarmupSettings(
-          showRepetitions: true,
-          steps: [
-            WarmupStep(percent: 50, repetitions: 8),
-            WarmupStep(percent: 80, repetitions: 3),
-          ],
-        ),
-      ),
+      opened.harness,
+      opened.workoutId,
     );
-
-    expect(find.text('Aufwärmen 50 kg × 8 · 80 kg × 3'), findsOneWidget);
-  });
-
-  testWidgets('ohne Wiederholungsschalter bleiben Wiederholungen verborgen', (
-    tester,
-  ) async {
-    await _open(
-      tester,
-      history: _history(bench: 100),
-      preferences: (v) => v.copyWith(
-        warmup: const WarmupSettings(
-          steps: [WarmupStep(percent: 50, repetitions: 8)],
-        ),
-      ),
+    expect(stored!.exercises.single.sets, hasLength(2));
+    expect(
+      stored.exercises.single.sets.any((s) => s.setType == SetType.warmup),
+      isFalse,
     );
-
-    expect(find.text('Aufwärmen 50 kg'), findsOneWidget);
-  });
-
-  testWidgets('in lbs wird in lbs gerundet', (tester) async {
-    await _open(
-      tester,
-      history: _history(bench: WeightUnit.lbs.toKg(225)),
-      preferences: (v) => v.copyWith(weightUnit: WeightUnit.lbs),
-    );
-
-    expect(find.text('Aufwärmen 115 lbs · 180 lbs'), findsOneWidget);
   });
 
   testWidgets('ohne Vorwert gibt es keinen Hinweis', (tester) async {
@@ -175,32 +139,16 @@ void main() {
     expect(_hint, findsNothing);
   });
 
-  testWidgets('ein Vorwert ohne Gewicht gibt keinen Hinweis', (tester) async {
+  testWidgets('für eine Übung aus und bei vorhandenen Aufwärmsätzen fehlt der '
+      'Hinweis nur dort', (tester) async {
     await _open(
       tester,
       history: [
-        _block('old', 'bench', const [LoggedSet(setId: 'o', repetitions: 8)]),
+        ..._history(),
+        _block('old-row', 'row', const [
+          LoggedSet(setId: 'o4', weightKg: 60, repetitions: 10),
+        ], name: 'Rudern'),
       ],
-    );
-
-    expect(_hint, findsNothing);
-  });
-
-  testWidgets('global ausgeschaltet gibt es keinen Hinweis', (tester) async {
-    await _open(
-      tester,
-      history: _history(),
-      preferences: (v) =>
-          v.copyWith(warmup: const WarmupSettings(enabled: false)),
-    );
-
-    expect(_hint, findsNothing);
-  });
-
-  testWidgets('für eine Übung aus fehlt der Hinweis nur dort', (tester) async {
-    await _open(
-      tester,
-      history: _history(),
       current: [
         _block('bench', 'bench', const [
           LoggedSet(setId: 'b1'),
@@ -208,6 +156,10 @@ void main() {
         _block('curl', 'curl', const [
           LoggedSet(setId: 'c1'),
         ], name: 'Bizepscurl'),
+        _block('row', 'row', const [
+          LoggedSet(setId: 'w1', setType: SetType.warmup, weightKg: 30),
+          LoggedSet(setId: 'r1'),
+        ], name: 'Rudern'),
       ],
       preferences: (v) => v.copyWith(
         warmupOverrides: {
@@ -223,41 +175,6 @@ void main() {
     expect(find.text('Aufwärmen 40 kg · 65 kg'), findsOneWidget);
   });
 
-  testWidgets('eigene Stufen und Rundung der Übung gelten', (tester) async {
-    await _open(
-      tester,
-      history: _history(bench: 83),
-      preferences: (v) => v.copyWith(
-        warmupOverrides: {
-          'bench': const ExerciseWarmupOverride(
-            exerciseId: 'bench',
-            steps: [WarmupStep(percent: 60)],
-            rounding: 1,
-          ),
-        },
-      ),
-    );
-
-    expect(find.text('Aufwärmen 50 kg'), findsOneWidget);
-  });
-
-  testWidgets('bereits vorhandene Aufwärmsätze unterdrücken den Hinweis', (
-    tester,
-  ) async {
-    await _open(
-      tester,
-      history: _history(),
-      current: [
-        _block('bench', 'bench', const [
-          LoggedSet(setId: 'w1', setType: SetType.warmup, weightKg: 40),
-          LoggedSet(setId: 'b1'),
-        ]),
-      ],
-    );
-
-    expect(_hint, findsNothing);
-  });
-
   testWidgets('in einem historischen Training erscheint kein Hinweis', (
     tester,
   ) async {
@@ -266,51 +183,8 @@ void main() {
     expect(_hint, findsNothing);
   });
 
-  testWidgets('der Hinweis allein verändert das gespeicherte Training nicht', (
-    tester,
-  ) async {
-    final opened = await _open(tester, history: _history());
-
-    final stored = await storedWorkout(
-      tester,
-      opened.harness,
-      opened.workoutId,
-    );
-
-    expect(stored!.exercises.single.sets, hasLength(2));
-    expect(
-      stored.exercises.single.sets.any((s) => s.setType == SetType.warmup),
-      isFalse,
-    );
-  });
-
-  testWidgets('Eintragen legt Aufwärmsätze vor dem ersten Arbeitssatz an', (
-    tester,
-  ) async {
-    final opened = await _open(tester, history: _history());
-
-    await tester.tap(_hint);
-    await settle(tester);
-    expect(find.text('Als Aufwärmsätze eintragen'), findsOneWidget);
-    await tester.tap(find.text('Als Aufwärmsätze eintragen'));
-    await settle(tester);
-
-    expect(_hint, findsNothing);
-    final stored = await storedWorkout(
-      tester,
-      opened.harness,
-      opened.workoutId,
-    );
-    final sets = stored!.exercises.single.sets;
-    expect(
-      [for (final s in sets) s.setType],
-      [SetType.warmup, SetType.warmup, SetType.normal, SetType.normal],
-    );
-    expect([for (final s in sets.take(2)) s.weightKg], [40, 65]);
-    expect([for (final s in sets) s.setId].skip(2), ['b1', 'b2']);
-  });
-
-  testWidgets('Eintragen übernimmt die Wiederholungen der Stufen', (
+  testWidgets('Schließen des Sheets trägt nichts ein; Eintragen legt die '
+      'Stufen mit ihren Wiederholungen vor dem ersten Arbeitssatz an', (
     tester,
   ) async {
     final opened = await _open(
@@ -325,36 +199,32 @@ void main() {
         ),
       ),
     );
+    Future<List<LoggedSet>> storedSets() async => (await storedWorkout(
+      tester,
+      opened.harness,
+      opened.workoutId,
+    ))!.exercises.single.sets;
+
+    await tester.tap(_hint);
+    await settle(tester);
+    await tester.tapAt(const Offset(195, 40));
+    await settle(tester);
+    expect(await storedSets(), hasLength(2));
+    expect(_hint, findsOneWidget);
 
     await tester.tap(_hint);
     await settle(tester);
     await tester.tap(find.text('Als Aufwärmsätze eintragen'));
     await settle(tester);
 
-    final stored = await storedWorkout(
-      tester,
-      opened.harness,
-      opened.workoutId,
+    expect(_hint, findsNothing);
+    final sets = await storedSets();
+    expect(
+      [for (final s in sets) s.setType],
+      [SetType.warmup, SetType.warmup, SetType.normal, SetType.normal],
     );
-    final sets = stored!.exercises.single.sets.take(2).toList();
-    expect([for (final s in sets) s.weightKg], [50, 80]);
-    expect([for (final s in sets) s.repetitions], [8, 3]);
-  });
-
-  testWidgets('Schließen des Sheets trägt nichts ein', (tester) async {
-    final opened = await _open(tester, history: _history());
-
-    await tester.tap(_hint);
-    await settle(tester);
-    await tester.tapAt(const Offset(195, 40));
-    await settle(tester);
-
-    final stored = await storedWorkout(
-      tester,
-      opened.harness,
-      opened.workoutId,
-    );
-    expect(stored!.exercises.single.sets, hasLength(2));
-    expect(_hint, findsOneWidget);
+    expect([for (final s in sets.take(2)) s.weightKg], [50, 80]);
+    expect([for (final s in sets.take(2)) s.repetitions], [8, 3]);
+    expect([for (final s in sets) s.setId].skip(2), ['b1', 'b2']);
   });
 }

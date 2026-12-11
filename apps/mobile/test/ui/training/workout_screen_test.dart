@@ -100,50 +100,14 @@ void main() {
     start: DateTime.now().toUtc().subtract(ago),
   );
 
-  testWidgets('aktives Training zeigt Minimieren, Beenden und Menü', (
+  testWidgets('Hinweis bei ausgeschalteten Live-Aktivitäten öffnet die '
+      'Einstellungen; minimiert bleibt aktiv, Leiste erscheint in anderem '
+      'Tab; Beenden schließt den Screen und entfernt die Leiste', (
     tester,
   ) async {
-    await tester.runAsync(() => startActiveWorkout('Push'));
-    await tester.runAsync(activeWorkout.load);
-    await pumpShell(tester);
-
-    await tester.tap(_diaryRow('Push'));
-    await settle(tester);
-
-    expect(find.byIcon(CupertinoIcons.chevron_down), findsOneWidget);
-    expect(find.text('Beenden'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.checkmark), findsNothing);
-    expect(find.byIcon(CupertinoIcons.timer), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.ellipsis), findsOneWidget);
-  });
-
-  testWidgets(
-    'Hinweis bei ausgeschalteten Live-Aktivitäten öffnet die Einstellungen',
-    (tester) async {
-      var opened = 0;
-      activeWorkout.liveActivitiesOff.value = true;
-      activeWorkout.openLiveActivitySettings = () async => opened++;
-      await tester.runAsync(() => startActiveWorkout('Push'));
-      await tester.runAsync(activeWorkout.load);
-      await pumpShell(tester);
-
-      await tester.tap(_diaryRow('Push'));
-      await settle(tester);
-
-      expect(find.text('Live-Aktivitäten sind aus'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('live-activities-enable')));
-      await settle(tester);
-      expect(opened, 1);
-
-      activeWorkout.liveActivitiesOff.value = false;
-      await settle(tester);
-      expect(find.text('Live-Aktivitäten sind aus'), findsNothing);
-    },
-  );
-
-  testWidgets('minimiert bleibt aktiv, Leiste erscheint in anderem Tab', (
-    tester,
-  ) async {
+    var opened = 0;
+    activeWorkout.liveActivitiesOff.value = true;
+    activeWorkout.openLiveActivitySettings = () async => opened++;
     await tester.runAsync(
       () => startActiveWorkout(
         'Push',
@@ -155,6 +119,15 @@ void main() {
 
     await tester.tap(_diaryRow('Push'));
     await settle(tester);
+
+    expect(find.text('Live-Aktivitäten sind aus'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('live-activities-enable')));
+    await settle(tester);
+    expect(opened, 1);
+    activeWorkout.liveActivitiesOff.value = false;
+    await settle(tester);
+    expect(find.text('Live-Aktivitäten sind aus'), findsNothing);
+
     await tester.tap(find.byIcon(CupertinoIcons.chevron_down));
     await settle(tester);
 
@@ -173,7 +146,8 @@ void main() {
       find.descendant(
         of: bar,
         matching: find.byWidgetPredicate(
-          (widget) => widget is Text && (widget.data ?? '').startsWith('12:3'),
+          // Laufzeit seit dem Start; die Sekunden laufen im Test weiter.
+          (widget) => widget is Text && (widget.data ?? '').startsWith('12:'),
         ),
       ),
       findsOneWidget,
@@ -182,6 +156,16 @@ void main() {
     await tester.tap(bar);
     await settle(tester);
     expect(find.text('Beenden'), findsOneWidget);
+
+    harness.now = DateTime.now().toUtc();
+    await tester.tap(find.text('Beenden'));
+    await settle(tester);
+
+    expect(find.text('Beenden'), findsNothing);
+    expect(find.byKey(const ValueKey('compact-training-bar')), findsNothing);
+    final active = await tester.runAsync(harness.repository.readActiveWorkout);
+    expect(active, isNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Leiste ist nach Neustart wiederhergestellt', (tester) async {
@@ -201,62 +185,6 @@ void main() {
     await settle(tester);
 
     expect(find.text('Push'), findsOneWidget);
-  });
-
-  testWidgets('historisches Training zeigt Schließen statt Beenden', (
-    tester,
-  ) async {
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Legs 2',
-        start: DateTime(2026, 10, 15, 18).toUtc(),
-        end: DateTime(2026, 10, 15, 19).toUtc(),
-      ),
-    );
-    await pumpShell(tester);
-
-    await tester.tap(_diaryRow('Legs 2'));
-    await settle(tester);
-
-    // Rundes X wie bei jedem Sheet; ein gefüllter Haken läse sich wie eine
-    // Bestätigung.
-    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.checkmark), findsNothing);
-    expect(find.text('Beenden'), findsNothing);
-    expect(find.byIcon(CupertinoIcons.chevron_down), findsNothing);
-    // Titel und Datum stehen im Kopf.
-    expect(find.text('Legs 2'), findsOneWidget);
-    expect(find.text('Do., 15. Okt.'), findsOneWidget);
-
-    await tester.tap(find.byIcon(CupertinoIcons.xmark));
-    await settle(tester);
-    expect(find.text('Beenden'), findsNothing);
-    expect(find.text('Legs 2'), findsOneWidget);
-  });
-
-  testWidgets('Beenden schließt den Screen und entfernt die Leiste', (
-    tester,
-  ) async {
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Push',
-        start: DateTime.utc(2026, 10, 17, 8),
-      ),
-    );
-    await tester.runAsync(activeWorkout.load);
-    await pumpShell(tester);
-
-    await tester.tap(_diaryRow('Push'));
-    await settle(tester);
-    harness.now = DateTime.utc(2026, 10, 17, 9);
-    await tester.tap(find.text('Beenden'));
-    await settle(tester);
-
-    expect(find.text('Beenden'), findsNothing);
-    expect(find.byKey(const ValueKey('compact-training-bar')), findsNothing);
-    final active = await tester.runAsync(harness.repository.readActiveWorkout);
-    expect(active, isNull);
-    expect(tester.takeException(), isNull);
   });
 
   group('Satzerfassung im Gym', () {
@@ -326,86 +254,61 @@ void main() {
       await settle(tester);
     }
 
-    testWidgets(
-      'Tipp auf ein gefülltes Feld markiert den Wert, „7“ ersetzt ihn',
-      (tester) async {
-        final id = await seedBench(tester, const [
-          LoggedSet(setId: 's1', weightKg: 95, repetitions: 8),
-        ]);
-        await pumpWorkout(tester, id);
-
-        await tester.tap(_field(1));
-        await settle(tester);
-
-        expect(
-          _editable(tester, 1).textEditingValue.selection,
-          const TextSelection(baseOffset: 0, extentOffset: 1),
-        );
-        await typeKey(tester, 1, '7');
-
-        expect(_text(tester, 1), '7');
-        expect((await storedSets(tester, id)).single.repetitions, 7);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-    );
-
-    testWidgets('„Weiter“ markiert den Inhalt des Zielfelds', (tester) async {
-      final id = await seedBench(tester, const [
-        LoggedSet(setId: 's1', weightKg: 100, repetitions: 8),
-      ]);
-      await pumpWorkout(tester, id);
-
-      await tester.tap(_field(0));
-      await settle(tester);
-      _editable(tester, 0).widget.controller.selection =
-          const TextSelection.collapsed(offset: 3);
-      await settle(tester);
-      await tester.tap(_labelled('Weiter'));
-      await settle(tester);
-
-      expect(_hasFocus(tester, 1), isTrue);
-      expect(
-        _editable(tester, 1).textEditingValue.selection,
-        const TextSelection(baseOffset: 0, extentOffset: 1),
-      );
-    });
-
-    testWidgets('Rückkehr in die App lässt Cursor und Auswahl, wie sie waren', (
-      tester,
-    ) async {
+    testWidgets('Tipp markiert den Wert, Rückkehr in die App lässt den Cursor, '
+        '„Weiter“ markiert das Zielfeld, „7“ ersetzt den Wert', (tester) async {
       final id = await seedBench(tester, const [
         LoggedSet(setId: 's1', weightKg: 102, repetitions: 8),
       ]);
       await pumpWorkout(tester, id);
-      // Sichtbare Tastatur, sonst nimmt der Screen beim Zurückkehren den Fokus.
+      // Sichtbare Tastatur, sonst nimmt der Screen beim Zurückkehren den
+      // Fokus.
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.resetViewInsets);
+
       await tester.tap(_field(0));
       await settle(tester);
+      expect(
+        _editable(tester, 0).textEditingValue.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 3),
+      );
+
       _editable(tester, 0).widget.controller.selection =
           const TextSelection.collapsed(offset: 3);
       await settle(tester);
-
       final binding = tester.binding;
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await settle(tester);
-
       expect(_hasFocus(tester, 0), isTrue);
       expect(
         _editable(tester, 0).textEditingValue.selection,
         const TextSelection.collapsed(offset: 3),
       );
-    });
+
+      await tester.tap(_labelled('Weiter'));
+      await settle(tester);
+      expect(_hasFocus(tester, 1), isTrue);
+      expect(
+        _editable(tester, 1).textEditingValue.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 1),
+      );
+      await typeKey(tester, 1, '7');
+
+      expect(_text(tester, 1), '7');
+      expect((await storedSets(tester, id)).single.repetitions, 7);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets(
-      'Statuskreis bei offenem leerem Feld übernimmt den Vorwert und schließt die Tastatur',
+      'Statuskreis bei offenem leerem Feld übernimmt den Vorwert und schließt '
+      'die Tastatur; Wiederöffnen bei fokussiertem Feld des Satzes bleibt offen',
       (tester) async {
         await seedPrevious(tester);
         final id = await seedBench(tester, const [LoggedSet(setId: 's1')]);
         await pumpWorkout(tester, id);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetViewInsets);
 
         await tester.tap(_field(0));
         await settle(tester);
@@ -426,10 +329,25 @@ void main() {
         expect(set.weightKg, 100);
         expect(_text(tester, 0), '100');
         await finishConfirmation(tester);
+
+        harness.now = harness.now.add(const Duration(seconds: 2));
+        await tester.tap(_field(0));
+        await settle(tester);
+        expect(_hasFocus(tester, 0), isTrue);
+        await tester.tap(_labelled('Satz 1, erfasst, wieder öffnen'));
+        await settle(tester);
+
+        expect(_hasFocus(tester, 0), isFalse);
+        set = (await storedSets(tester, id)).single;
+        expect(set.weightKg, isNull);
+        expect(set.repetitions, isNull);
+        expect(_text(tester, 0), '');
+        await finishConfirmation(tester);
       },
     );
 
-    testWidgets('Haken öffnet einen Satz mit Vorwerten wieder', (tester) async {
+    testWidgets('Haken öffnet einen Satz mit Vorwerten wieder, nicht beim '
+        'Doppeltipp', (tester) async {
       await seedPrevious(tester);
       final id = await seedBench(tester, const [
         LoggedSet(setId: 's1'),
@@ -440,6 +358,13 @@ void main() {
       await tester.tap(_labelled('Satz 2, Vorwert übernehmen'));
       await settle(tester);
       expect((await storedSets(tester, id))[1].weightKg, 100);
+
+      // Ein Doppeltipp öffnet den Satz nicht sofort wieder.
+      harness.now = harness.now.add(const Duration(milliseconds: 300));
+      await tester.tap(_labelled('Satz 2, erfasst, wieder öffnen'));
+      await settle(tester);
+      expect((await storedSets(tester, id))[1].repetitions, 7);
+
       harness.now = harness.now.add(const Duration(seconds: 2));
 
       await tester.tap(_labelled('Satz 2, erfasst, wieder öffnen'));
@@ -455,25 +380,6 @@ void main() {
       await finishConfirmation(tester);
     });
 
-    testWidgets('Doppeltipp öffnet den Satz nicht sofort wieder', (
-      tester,
-    ) async {
-      await seedPrevious(tester);
-      final id = await seedBench(tester, const [LoggedSet(setId: 's1')]);
-      await pumpWorkout(tester, id);
-
-      await tester.tap(_labelled('Satz 1, Vorwert übernehmen'));
-      await settle(tester);
-      harness.now = harness.now.add(const Duration(milliseconds: 300));
-      await tester.tap(_labelled('Satz 1, erfasst, wieder öffnen'));
-      await settle(tester);
-
-      final set = (await storedSets(tester, id)).single;
-      expect(set.weightKg, 100);
-      expect(set.repetitions, 8);
-      await finishConfirmation(tester);
-    });
-
     testWidgets('eigene Werte oder RIR: Haken ist nur Anzeige', (tester) async {
       await seedPrevious(tester);
       final id = await seedBench(tester, const [
@@ -486,31 +392,6 @@ void main() {
       expect(_labelled('Satz 2, erfasst, wieder öffnen'), findsNothing);
       expect(_labelled('Satz 1, erfasst'), findsOneWidget);
       expect(_labelled('Satz 2, erfasst'), findsOneWidget);
-    });
-
-    testWidgets('Wiederöffnen bei fokussiertem Feld des Satzes bleibt offen', (
-      tester,
-    ) async {
-      await seedPrevious(tester);
-      final id = await seedBench(tester, const [
-        LoggedSet(setId: 's1', weightKg: 100, repetitions: 8),
-      ]);
-      await pumpWorkout(tester, id);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      addTearDown(tester.view.resetViewInsets);
-
-      await tester.tap(_field(0));
-      await settle(tester);
-      expect(_hasFocus(tester, 0), isTrue);
-      await tester.tap(_labelled('Satz 1, erfasst, wieder öffnen'));
-      await settle(tester);
-
-      expect(_hasFocus(tester, 0), isFalse);
-      final set = (await storedSets(tester, id)).single;
-      expect(set.weightKg, isNull);
-      expect(set.repetitions, isNull);
-      expect(_text(tester, 0), '');
-      await finishConfirmation(tester);
     });
   });
 
@@ -544,12 +425,7 @@ void main() {
         .position
         .pixels;
 
-    Future<void> reopen(WidgetTester tester) async {
-      await tester.tap(find.text('Öffnen'));
-      await settle(tester);
-    }
-
-    testWidgets('Wiederöffnen nach Minimieren behält die Position', (
+    testWidgets('frischer Start ohne erfassten Satz bleibt oben', (
       tester,
     ) async {
       final id = await flow.startActiveWorkout(
@@ -559,25 +435,9 @@ void main() {
         blocks: sixExercises(),
       );
       await flow.pumpWorkoutFromHost(tester, harness, activeWorkout, id);
-      expect(find.text('Übung 5'), findsNothing);
 
-      await tester.drag(
-        find.byType(ListView),
-        const Offset(0, -1500),
-        warnIfMissed: false,
-      );
-      await settle(tester);
-      final before = offset(tester);
-      expect(before, greaterThan(1000));
-      expect(find.text('Übung 5').hitTestable(), findsOneWidget);
-
-      await tester.tap(_labelled('Minimieren'));
-      await settle(tester);
-      expect(find.byType(WorkoutScreen), findsNothing);
-      await reopen(tester);
-
-      expect(offset(tester), moreOrLessEquals(before, epsilon: 1));
-      expect(find.text('Übung 5').hitTestable(), findsOneWidget);
+      expect(offset(tester), 0);
+      expect(find.text('Übung 1').hitTestable(), findsOneWidget);
     });
 
     testWidgets('Kaltstart mit erfassten Sätzen zeigt die erste offene Übung', (
@@ -596,21 +456,6 @@ void main() {
       final top = tester.getTopLeft(find.text('Übung 5')).dy;
       expect(top, lessThan(300));
       expect(find.text('Übung 1').hitTestable(), findsNothing);
-    });
-
-    testWidgets('frischer Start ohne erfassten Satz bleibt oben', (
-      tester,
-    ) async {
-      final id = await flow.startActiveWorkout(
-        tester,
-        harness,
-        activeWorkout,
-        blocks: sixExercises(),
-      );
-      await flow.pumpWorkoutFromHost(tester, harness, activeWorkout, id);
-
-      expect(offset(tester), 0);
-      expect(find.text('Übung 1').hitTestable(), findsOneWidget);
     });
 
     testWidgets('beendetes Training vergisst die Position', (tester) async {

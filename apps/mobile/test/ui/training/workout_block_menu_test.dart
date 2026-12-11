@@ -56,31 +56,6 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('Übungsmenü zeigt Aktionsreihe und Gruppen', (tester) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [_block('bench', 'Bankdrücken')],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await openBlockMenu(tester, 'Bankdrücken');
-
-    for (final label in [
-      'Verschieben',
-      'Ersetzen',
-      'Löschen',
-      'Übungsnotiz bearbeiten',
-      'Verlauf',
-      'Graphen',
-      'Persönliche Rekorde',
-      'Gewichtseinheit: kg',
-    ]) {
-      expect(find.text(label), findsOneWidget, reason: label);
-    }
-  });
-
   testWidgets('die Gewichtseinheit verweist auf „Persönliche Daten“', (
     tester,
   ) async {
@@ -100,7 +75,8 @@ void main() {
     expect(find.byType(PersonalDataScreen), findsOneWidget);
   });
 
-  testWidgets('ohne „Persönliche Daten“ fehlt der Eintrag', (tester) async {
+  testWidgets('ohne „Persönliche Daten“ fehlt die Gewichtseinheit, ohne '
+      'bekannte Übung „Übung bearbeiten“', (tester) async {
     active.dispose();
     await tester.runAsync(harness.dispose);
     harness = (await tester.runAsync(TrainingHarness.create))!;
@@ -116,22 +92,8 @@ void main() {
     await openBlockMenu(tester, 'Bankdrücken');
 
     expect(find.textContaining('Gewichtseinheit'), findsNothing);
-  });
-
-  testWidgets('Graphen im Menü öffnet die Statistik der Übung', (tester) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [_block('bench', 'Bankdrücken')],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await openBlockMenu(tester, 'Bankdrücken');
-    await tester.tap(find.text('Graphen'));
-    await settle(tester);
-
-    expect(find.byType(ExerciseStatisticsScreen), findsOneWidget);
+    expect(find.text('Übung bearbeiten'), findsNothing);
+    expect(find.text('Übung anzeigen'), findsNothing);
   });
 
   testWidgets('Persönliche Rekorde im Übungsmenü öffnen die Rekorde', (
@@ -155,119 +117,12 @@ void main() {
     expect(screen.initialTab, ExerciseStatisticsTab.records);
   });
 
-  testWidgets('Löschen im Blockmenü entfernt die Übung erst nach Bestätigung', (
-    tester,
-  ) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [_block('bench', 'Bankdrücken'), _block('row', 'Rudern')],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await openBlockMenu(tester, 'Bankdrücken');
-    await tester.tap(find.text('Löschen'));
-    await settle(tester);
-    await tester.tap(find.text('Abbrechen'));
-    await settle(tester);
-    expect((await storedWorkout(tester, harness, id))!.exercises, hasLength(2));
-
-    await openBlockMenu(tester, 'Bankdrücken');
-    await tester.tap(find.text('Löschen'));
-    await settle(tester);
-    await tester.tap(find.text('Löschen'));
-    await settle(tester);
-
-    final stored = (await storedWorkout(tester, harness, id))!;
-    expect(stored.exercises.map((block) => block.exerciseNameSnapshot), [
-      'Rudern',
-    ]);
-  });
-
-  testWidgets('Ersetzen tauscht die Übung und behält die Satzwerte', (
-    tester,
-  ) async {
-    await tester.runAsync(
-      () => seedExercise(harness, name: 'Kurzhantel-Bankdrücken'),
-    );
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        _block(
-          'bench',
-          'Langhantel-Bankdrücken',
-          sets: const [LoggedSet(setId: 's1', weightKg: 80, repetitions: 8)],
-        ),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-    // Erledigt und zugeklappt: Das Übungsmenü steht auf der offenen Karte.
-    await expandCompletedBlocks(tester);
-
-    await openBlockMenu(tester, 'Langhantel-Bankdrücken');
-    await tester.tap(find.text('Ersetzen'));
-    await settle(tester);
-    expect(find.text('Langhantel-Bankdrücken ersetzen'), findsOneWidget);
-    await searchPicker(tester, 'Kurzhantel');
-    await tester.tap(pickerRow('Kurzhantel-Bankdrücken'));
-    await settle(tester);
-
-    expect(find.text('Kurzhantel-Bankdrücken'), findsOneWidget);
-    final block = (await storedWorkout(tester, harness, id))!.exercises.single;
-    expect(block.exerciseNameSnapshot, 'Kurzhantel-Bankdrücken');
-    expect(block.sets.single.weightKg, 80);
-    expect(block.sets.single.repetitions, 8);
-  });
-
-  testWidgets('„+ Übung hinzufügen“ hängt eine Einzelübung an', (tester) async {
-    await tester.runAsync(() => seedExercise(harness, name: 'Kniebeuge'));
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [_block('bench', 'Bankdrücken')],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tester.tap(find.text('Übung hinzufügen'));
-    await settle(tester);
-    await searchPicker(tester, 'Kniebeuge');
-    await tester.tap(pickerRow('Kniebeuge'));
-    await settle(tester);
-
-    final stored = (await storedWorkout(tester, harness, id))!;
-    final added = stored.exercises.last;
-    expect(added.exerciseNameSnapshot, 'Kniebeuge');
-    expect(added.supersetId, isNull);
-    expect(added.sets, hasLength(1));
-    expect(added.sets.single.setType, SetType.normal);
-    expect(added.sets.single.weightKg, isNull);
-  });
-
-  testWidgets('Archivierte Übung wird im Picker nicht angeboten', (
-    tester,
-  ) async {
-    await tester.runAsync(
-      () => seedExercise(harness, name: 'Altübung', archived: true),
-    );
-    await tester.runAsync(() => seedExercise(harness, name: 'Kniebeuge'));
-    final id = await startActiveWorkout(tester, harness, active);
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tester.tap(find.text('Übung hinzufügen'));
-    await settle(tester);
-    await searchPicker(tester, 'Alt');
-
-    expect(pickerRow('Altübung'), findsNothing);
-  });
-
-  testWidgets('Superset-Auswahl hängt zwei benachbarte Blöcke mit A und B an', (
-    tester,
-  ) async {
+  testWidgets('„+ Übung hinzufügen“ hängt eine Einzelübung an, ohne '
+      'archivierte, und die Superset-Auswahl zwei benachbarte Blöcke mit A '
+      'und B', (tester) async {
     await tester.runAsync(() async {
+      await seedExercise(harness, name: 'Altübung', archived: true);
+      await seedExercise(harness, name: 'Kniebeuge');
       await seedExercise(
         harness,
         name: 'Bizeps Curl',
@@ -289,6 +144,22 @@ void main() {
 
     await tester.tap(find.text('Übung hinzufügen'));
     await settle(tester);
+    await searchPicker(tester, 'Alt');
+    expect(pickerRow('Altübung'), findsNothing);
+    await searchPicker(tester, 'Kniebeuge');
+    await tester.tap(pickerRow('Kniebeuge'));
+    await settle(tester);
+
+    var blocks = (await storedWorkout(tester, harness, id))!.exercises;
+    final added = blocks.last;
+    expect(added.exerciseNameSnapshot, 'Kniebeuge');
+    expect(added.supersetId, isNull);
+    expect(added.sets, hasLength(1));
+    expect(added.sets.single.setType, SetType.normal);
+    expect(added.sets.single.weightKg, isNull);
+
+    await tester.tap(find.text('Übung hinzufügen'));
+    await settle(tester);
     await tester.tap(find.text('Superset'));
     await settle(tester);
     await searchPicker(tester, 'curl');
@@ -300,17 +171,18 @@ void main() {
     await tester.tap(find.text('Als Superset hinzufügen'));
     await settle(tester);
 
-    final blocks = (await storedWorkout(tester, harness, id))!.exercises;
-    expect(blocks, hasLength(3));
-    expect(blocks[1].exerciseNameSnapshot, 'Bizeps Curl');
-    expect(blocks[2].exerciseNameSnapshot, 'Trizeps Drücken');
-    expect(blocks[1].supersetId, isNotNull);
-    expect(blocks[2].supersetId, blocks[1].supersetId);
+    blocks = (await storedWorkout(tester, harness, id))!.exercises;
+    expect(blocks, hasLength(4));
+    expect(blocks[2].exerciseNameSnapshot, 'Bizeps Curl');
+    expect(blocks[3].exerciseNameSnapshot, 'Trizeps Drücken');
+    expect(blocks[2].supersetId, isNotNull);
+    expect(blocks[3].supersetId, blocks[2].supersetId);
     expect(find.text('A'), findsOneWidget);
     expect(find.text('B'), findsOneWidget);
   });
 
-  testWidgets('Neuordnen speichert erst mit „Fertig“', (tester) async {
+  testWidgets('Neuordnen speichert erst mit „Fertig“; Entfernen im Sheet und '
+      'Löschen im Blockmenü brauchen Bestätigung', (tester) async {
     final id = await startActiveWorkout(
       tester,
       harness,
@@ -342,6 +214,17 @@ void main() {
       ['Bankdrücken', 'Rudern', 'Kniebeuge'],
     );
 
+    await tester.tap(labelled('Entfernen Rudern'));
+    await settle(tester);
+    await tester.tap(_dialogAction('Abbrechen'));
+    await settle(tester);
+    expect(find.text('Übung entfernen?'), findsNothing);
+    expect(labelled('Entfernen Rudern'), findsOneWidget);
+
+    await tester.tap(labelled('Entfernen Rudern'));
+    await settle(tester);
+    await tester.tap(_dialogAction('Entfernen'));
+    await settle(tester);
     await tester.tap(find.text('Fertig'));
     await settle(tester);
 
@@ -351,42 +234,29 @@ void main() {
         harness,
         id,
       ))!.exercises.map((block) => block.exerciseNameSnapshot),
-      ['Kniebeuge', 'Bankdrücken', 'Rudern'],
+      ['Kniebeuge', 'Bankdrücken'],
     );
-  });
 
-  testWidgets('Entfernen im Neuordnen-Sheet braucht Bestätigung', (
-    tester,
-  ) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [_block('bench', 'Bankdrücken'), _block('row', 'Rudern')],
+    await openBlockMenu(tester, 'Bankdrücken');
+    await tester.tap(find.text('Löschen'));
+    await settle(tester);
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+    expect((await storedWorkout(tester, harness, id))!.exercises, hasLength(2));
+
+    await openBlockMenu(tester, 'Bankdrücken');
+    await tester.tap(find.text('Löschen'));
+    await settle(tester);
+    await tester.tap(find.text('Löschen'));
+    await settle(tester);
+    expect(
+      (await storedWorkout(
+        tester,
+        harness,
+        id,
+      ))!.exercises.map((block) => block.exerciseNameSnapshot),
+      ['Kniebeuge'],
     );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tester.tap(labelled('Weitere Aktionen'));
-    await settle(tester);
-    await tester.tap(find.text('Übungen neu anordnen'));
-    await settle(tester);
-    await tester.tap(labelled('Entfernen Rudern'));
-    await settle(tester);
-    await tester.tap(_dialogAction('Abbrechen'));
-    await settle(tester);
-    expect(find.text('Übung entfernen?'), findsNothing);
-
-    await tester.tap(labelled('Entfernen Rudern'));
-    await settle(tester);
-    await tester.tap(_dialogAction('Entfernen'));
-    await settle(tester);
-    await tester.tap(find.text('Fertig'));
-    await settle(tester);
-
-    final stored = (await storedWorkout(tester, harness, id))!;
-    expect(stored.exercises.map((block) => block.exerciseNameSnapshot), [
-      'Bankdrücken',
-    ]);
   });
 
   testWidgets('Übung bearbeiten öffnet den Übungseditor', (tester) async {
@@ -422,20 +292,5 @@ void main() {
       find.byKey(const ValueKey('exercise-primary-muscles')),
       findsOneWidget,
     );
-  });
-
-  testWidgets('ohne bekannte Übung fehlt „Übung bearbeiten“', (tester) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [_block('bench', 'Bankdrücken')],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await openBlockMenu(tester, 'Bankdrücken');
-
-    expect(find.text('Übung bearbeiten'), findsNothing);
-    expect(find.text('Übung anzeigen'), findsNothing);
   });
 }

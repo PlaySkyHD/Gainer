@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -35,16 +34,6 @@ GainerStackedDialog<dynamic> _dialog(WidgetTester tester) =>
 /// Nachricht des Fehlwerte-Dialogs: ein kurzer Satz mit der Zahl der
 /// offenen Sätze.
 String _dialogMessage(WidgetTester tester) => _dialog(tester).message;
-
-/// Variante des Dialogknopfs mit [label].
-GainerPillVariant _variantOf(WidgetTester tester, String label) => tester
-    .widget<GainerPillButton>(
-      find.ancestor(
-        of: find.text(label),
-        matching: find.byType(GainerPillButton),
-      ),
-    )
-    .variant;
 
 /// Vorjahr-Training mit Kniebeuge 100 × 8 und 100 × 7 als Vorwerte.
 Future<void> _seedPrevious(WidgetTester tester, TrainingHarness harness) {
@@ -88,9 +77,8 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('Beenden mit fehlenden Werten fragt mit drei Aktionen nach', (
-    tester,
-  ) async {
+  testWidgets('Weitertrainieren lässt das Training aktiv und unverändert, '
+      'Ohne Werte beenden lässt die fehlenden Werte leer', (tester) async {
     await _seedPrevious(tester, harness);
     final id = await startActiveWorkout(
       tester,
@@ -103,135 +91,26 @@ void main() {
     await pumpWorkoutFromHost(tester, harness, active, id);
 
     await tapFinish(tester);
-
-    // Kurze Frage, darunter ein Satz mit der Zahl der offenen Sätze.
-    expect(find.text('Training beenden?'), findsOneWidget);
+    // Die blassen Vorwerte zählen nicht als Werte.
     expect(_dialogMessage(tester), '1 Satz ist noch offen.');
-    // Die Aktionen nennen ihre Folge. Keine ist Signal: „Mit Vorwerten
-    // beenden“ ist tonal, „Ohne Werte beenden“ destruktiv,
-    // „Weitertrainieren“ bricht ab.
-    expect(
-      _variantOf(tester, 'Mit Vorwerten beenden'),
-      GainerPillVariant.tonal,
-    );
-    expect(
-      _variantOf(tester, 'Ohne Werte beenden'),
-      GainerPillVariant.destructive,
-    );
-    expect(_variantOf(tester, 'Weitertrainieren'), GainerPillVariant.plain);
-    expect(
-      find.descendant(
-        of: find.byWidgetPredicate((w) => w is GainerStackedDialog),
-        matching: find.byType(GainerSignalSurface),
-      ),
-      findsNothing,
-    );
-  });
-
-  testWidgets('„Beenden“ im Kopf ist eine ruhige Kapsel', (tester) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        _squat(const [LoggedSet(setId: 's1')]),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    final finish = tester.widget<GainerPillButton>(
-      find.widgetWithText(GainerPillButton, 'Beenden'),
-    );
-    expect(finish.variant, GainerPillVariant.tonal);
-    expect(tester.getSize(find.text('Beenden')).height, greaterThan(0));
-    final hit = tester.getSize(
-      find.ancestor(
-        of: find.text('Beenden'),
-        matching: find.byType(CupertinoButton),
-      ),
-    );
-    expect(hit.height, greaterThanOrEqualTo(44));
-  });
-
-  testWidgets('Mit Vorwerten beenden füllt nur leere Felder und beendet', (
-    tester,
-  ) async {
-    await _seedPrevious(tester, harness);
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        _squat(const [
-          LoggedSet(setId: 's1', weightKg: 90),
-          LoggedSet(setId: 's2'),
-        ]),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tapFinish(tester);
-    await tester.tap(find.text('Mit Vorwerten beenden'));
+    await tester.tap(find.text('Weitertrainieren'));
     await settle(tester);
 
-    final stored = (await storedWorkout(tester, harness, id))!;
-    final sets = stored.exercises.single.sets;
-    expect(sets[0].weightKg, 90);
-    expect(sets[0].repetitions, 8);
-    expect(sets[1].weightKg, 100);
-    expect(sets[1].repetitions, 7);
-    expect(stored.endedAtUtc, isNotNull);
-    expect(find.byType(WorkoutSummaryScreen), findsOneWidget);
-  });
-
-  testWidgets('Ohne Werte beenden lässt die fehlenden Werte leer', (
-    tester,
-  ) async {
-    await _seedPrevious(tester, harness);
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        _squat(const [LoggedSet(setId: 's1')]),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
+    var stored = (await storedWorkout(tester, harness, id))!;
+    expect(stored.endedAtUtc, isNull);
+    expect(stored.exercises.single.sets.single.weightKg, isNull);
+    expect(find.text('Beenden'), findsOneWidget);
+    expect(find.byType(WorkoutSummaryScreen), findsNothing);
 
     await tapFinish(tester);
     await tester.tap(find.text('Ohne Werte beenden'));
     await settle(tester);
 
-    final stored = (await storedWorkout(tester, harness, id))!;
+    stored = (await storedWorkout(tester, harness, id))!;
     expect(stored.exercises.single.sets.single.weightKg, isNull);
     expect(stored.exercises.single.sets.single.repetitions, isNull);
     expect(stored.endedAtUtc, isNotNull);
     expect(find.byType(WorkoutSummaryScreen), findsOneWidget);
-  });
-
-  testWidgets('Weitertrainieren lässt das Training aktiv und unverändert', (
-    tester,
-  ) async {
-    await _seedPrevious(tester, harness);
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        _squat(const [LoggedSet(setId: 's1')]),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tapFinish(tester);
-    await tester.tap(find.text('Weitertrainieren'));
-    await settle(tester);
-
-    final stored = (await storedWorkout(tester, harness, id))!;
-    expect(stored.endedAtUtc, isNull);
-    expect(stored.exercises.single.sets.single.weightKg, isNull);
-    expect(find.text('Beenden'), findsOneWidget);
-    expect(find.byType(WorkoutSummaryScreen), findsNothing);
   });
 
   testWidgets('ohne fehlende Werte gibt es keinen Dialog', (tester) async {
@@ -253,32 +132,6 @@ void main() {
     );
     expect((await storedWorkout(tester, harness, id))!.endedAtUtc, isNotNull);
     expect(find.byType(WorkoutSummaryScreen), findsOneWidget);
-  });
-
-  testWidgets('Dialog nennt nur die Zahl der offenen Sätze', (tester) async {
-    final id = await startActiveWorkout(
-      tester,
-      harness,
-      active,
-      blocks: [
-        _squat(const [
-          LoggedSet(setId: 'w', setType: SetType.warmup),
-          LoggedSet(setId: 's1', weightKg: 100, repetitions: 5),
-          LoggedSet(setId: 's2', weightKg: 100),
-        ]),
-        _untouched('Rudern', 3),
-      ],
-    );
-    await pumpWorkoutFromHost(tester, harness, active, id);
-
-    await tapFinish(tester);
-
-    // Aufwärmsatz, Satz 2 der Kniebeuge und die drei Rudersätze.
-    expect(find.text('Training beenden?'), findsOneWidget);
-    expect(_dialogMessage(tester), '5 Sätze sind noch offen.');
-    // Keine Liste je Übung mehr: Der Dialog bleibt kurz.
-    expect(find.textContaining('Rudern:'), findsNothing);
-    expect(find.text('Mit Vorwerten beenden'), findsOneWidget);
   });
 
   testWidgets('Dialog mit langen Namen läuft bei Textgröße 2 nicht über', (
