@@ -31,27 +31,6 @@ Ein Pull Request mit App-Änderung MUST Format, Analyse und Flutter-Tests auf Li
 - **THEN** läuft der Signier-Job mit den bestehenden Main- und Ancestor-Prüfungen und lädt nach TestFlight hoch
 - **AND** Läufe aus `push` und `pull_request` signieren und laden weiterhin nicht hoch
 
-### Requirement: Keine doppelten Builds und Prüfungen in der iOS-CI
-
-Der Job „iOS Simulator build“ MUST App, Erweiterungen und Testbundle einmal bauen. Der Job „iOS Simulator XCTest“ MUST erst nach erfolgreichem Build starten, den Simulator auf einem eigenen Runner booten und die gebauten Produkte ohne erneuten Build ausführen. Der signierte Build MUST auf beide Jobs, Flutter-Checks und Flutter-Tests desselben Commits warten und MUST deren Prüfungen nicht wiederholen.
-
-#### Scenario: XCTests ohne zweiten Build
-- **GIVEN** der Job „iOS Simulator build“ hat App, Erweiterungen und Testbundle gebaut und hochgeladen
-- **WHEN** die XCTests auf dem gebooteten Simulator laufen
-- **THEN** nutzen sie die gebauten Produkte mit `test-without-building`
-- **AND** fehlt das Testbundle, scheitert der Schritt mit dem Hinweis, zuerst den Build auszuführen
-
-#### Scenario: Gescheiterter Build startet keinen XCTest-Job
-- **GIVEN** ein Lauf mit Simulator-Build und XCTests
-- **WHEN** der Job „iOS Simulator build“ fehlschlägt oder abgebrochen wird
-- **THEN** startet der Job „iOS Simulator XCTest“ nicht und bootet keinen Simulator
-
-#### Scenario: Signierter Build ohne wiederholte Prüfungen
-- **GIVEN** ein Upload nach TestFlight von `main`
-- **WHEN** Flutter-Checks, Flutter-Tests, Simulator-Build und XCTest desselben Commits erfolgreich waren
-- **THEN** löst der Signier-Job nur die gesperrten Pakete auf, baut, signiert und lädt hoch, ohne Format, Analyse oder Tests erneut auszuführen
-- **AND** scheitert einer dieser Jobs, startet der Signier-Job nicht
-
 ### Requirement: Kein Web-Client
 
 Das Repository SHALL keinen Web-Client mehr enthalten. Die iOS-App MUST der einzige Client der API sein. Build, CI und Deploy MUST ohne Node.js und npm auskommen, ausgenommen der Job `lint` von `ci.yml`, der beides nur für die gepinnte OpenSpec-CLI in `tools/openspec` nutzt.

@@ -404,7 +404,7 @@ Der Signier-Job MUST ein drittes Provisioning-Profil aus `IOS_WATCH_PROVISIONING
 
 ### Requirement: Keine doppelten Builds und Prüfungen in der iOS-CI
 
-Der Job „iOS Simulator build“ MUST App, Erweiterungen und Testbundle einmal bauen. Der Job „iOS Simulator XCTest“ MUST erst nach erfolgreichem Build starten, den Simulator auf einem eigenen Runner booten und die gebauten Produkte ohne erneuten Build ausführen. Der signierte Build MUST auf beide Jobs, Flutter-Checks und Flutter-Tests desselben Commits warten und MUST deren Prüfungen nicht wiederholen.
+Der Job „iOS Simulator build“ MUST App, Erweiterungen und Testbundle einmal bauen. Der Job „iOS Simulator XCTest“ MUST den Simulator auf einem eigenen Runner booten, während gebaut wird, und die gebauten Produkte ohne erneuten Build ausführen. Der signierte Build MUST auf beide Jobs, Flutter-Checks und Flutter-Tests desselben Commits warten und MUST deren Prüfungen nicht wiederholen.
 
 #### Scenario: XCTests ohne zweiten Build
 - **GIVEN** der Job „iOS Simulator build“ hat App, Erweiterungen und Testbundle gebaut und hochgeladen
@@ -412,10 +412,10 @@ Der Job „iOS Simulator build“ MUST App, Erweiterungen und Testbundle einmal 
 - **THEN** nutzen sie die gebauten Produkte mit `test-without-building`
 - **AND** fehlt das Testbundle, scheitert der Schritt mit dem Hinweis, zuerst den Build auszuführen
 
-#### Scenario: Gescheiterter Build startet keinen XCTest-Job
-- **GIVEN** ein Lauf mit Simulator-Build und XCTests
+#### Scenario: Gescheiterter Build beendet den XCTest-Job
+- **GIVEN** der Job „iOS Simulator XCTest“ wartet auf den Build desselben Laufs
 - **WHEN** der Job „iOS Simulator build“ fehlschlägt oder abgebrochen wird
-- **THEN** startet der Job „iOS Simulator XCTest“ nicht und bootet keinen Simulator
+- **THEN** scheitert der XCTest-Job sofort, ohne bis zum Timeout zu warten
 
 #### Scenario: Signierter Build ohne wiederholte Prüfungen
 - **GIVEN** ein Upload nach TestFlight von `main`

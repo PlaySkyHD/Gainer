@@ -272,8 +272,7 @@ jobs:
   # The phase stays in the script so it can come back as its own job.
   # Build and XCTest run on two runners. A newly created simulator keeps a 3-core runner busy for
   # several minutes after its first boot: next to it the app build took 13 instead of 6 minutes,
-  # and the Flutter SDK unzip 6 instead of 1. ios-simulator starts after ios-build, so each job
-  # stays within 12 minutes; booting during the build made the XCTest job build plus tests long.
+  # and the Flutter SDK unzip 6 instead of 1. ios-simulator boots while ios-build builds.
   ios-build:
     name: iOS Simulator build
     if: ${{ !inputs.skip_native }}
@@ -461,9 +460,8 @@ jobs:
     name: iOS Simulator XCTest
     if: ${{ !inputs.skip_native }}
     runs-on: xcode-27
-    needs: ios-build
-    # Boot and tests take about 6 to 10 minutes. Release and TestFlight calls keep the earlier limit, because a
-    # timeout there blocks the release (test_ci_budget.py).
+    # As ios-build: the job waits for the build, so a slow macOS runner can pass 12 minutes; a pull request then
+    # reruns, a release must not fail.
     timeout-minutes: ${{ (inputs.build_signed_ipa || inputs.upload_testflight) && 60 || 12 }}
     permissions:
       contents: read
@@ -514,11 +512,61 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks
 
-      # The boot needs only Xcode, so it runs on this runner and never slows the app build.
+      # The boot needs only Xcode. A newly created simulator keeps this 3-core runner busy for
+      # several minutes after its first boot; that time passes while ios-build builds elsewhere.
       - name: Boot iOS 17+ Simulator
         timeout-minutes: 5
         shell: pwsh
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot
+
+      # Waits for ios-build of the latest attempt and fails as soon as it fails, so a broken build
+      # never waits for the timeout. Inside release and testflight-refresh the job name carries the
+      # caller's prefix.
+      - name: Wait for the iOS Simulator build
+        timeout-minutes: 45
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_JOB: iOS Simulator build
+        run: |
+          set -euo pipefail
+          query='[.jobs[] | select(.name == env.BUILD_JOB or (.name | endswith(" / " + env.BUILD_JOB)))]
+            | if length == 1 then "\(.[0].status) \(.[0].conclusion)" else "missing \(length)" end'
+          misses=0
+          errors=0
+          while true; do
+            if ! state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" --jq "$query")"; then
+              errors=$((errors + 1))
+              if (( errors >= 5 )); then
+                echo '::error::Could not read the jobs of this run five times in a row.'
+                exit 1
+              fi
+              sleep 10
+              continue
+            fi
+            errors=0
+            case "$state" in
+              'completed success')
+                echo 'The iOS Simulator build succeeded.'
+                break
+                ;;
+              completed\ *)
+                echo "::error::The iOS Simulator build ended with '${state#completed }'; the XCTests do not run."
+                exit 1
+                ;;
+              missing\ *)
+                misses=$((misses + 1))
+                if (( misses >= 30 )); then
+                  echo "::error::Found no unique job '$BUILD_JOB' in this run ($state)."
+                  exit 1
+                fi
+                ;;
+              *)
+                # queued, waiting or in_progress: keep waiting.
+                ;;
+            esac
+            sleep 10
+          done
 
       - name: Download the built app and tests
         timeout-minutes: 10
@@ -537,10 +585,9 @@ jobs:
           mkdir -p artifacts/mobile/ios-derived-data/Build
           tar -xf "$download/ios-test-products.tar" -C artifacts/mobile/ios-derived-data/Build
 
-      # Checks the booted simulator in the inventory; right after a first boot CoreSimulator can take
-      # 90 seconds to answer.
+      # Checks the booted simulator in the inventory once CoreSimulator has settled after the boot.
       - name: Verify the iOS Simulator is ready
-        timeout-minutes: 4
+        timeout-minutes: 3
         shell: pwsh
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorReady
 
