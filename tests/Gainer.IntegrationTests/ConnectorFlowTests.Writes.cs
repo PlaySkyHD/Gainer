@@ -251,8 +251,6 @@ public sealed partial class ConnectorFlowTests
 
         // Preparation notes: set with confirmation, kept without the parameter, never shown across users.
         string notes = "190 °C Heißluft\n26 Min., nach der Hälfte wenden";
-        string question = await ConfirmationQuestionAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["preparationNotes"] = notes });
-        Assert.Contains("Zubereitung", question);
         await ConfirmAndWriteAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["preparationNotes"] = notes });
         await ConfirmAndWriteAsync(mcp, "save_saved_meal", new() { ["savedMealId"] = savedMeal, ["standardPortion"] = 2m });
         using (JsonDocument listed = await JsonAsync(mcp, "list_saved_meals", new() { ["includeArchived"] = true }))

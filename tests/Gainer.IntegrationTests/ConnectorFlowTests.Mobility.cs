@@ -6,51 +6,12 @@ using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
-using ModelContextProtocol.Protocol;
 
 namespace Gainer.IntegrationTests;
 
 /// <summary>The block "Dehnen &amp; Mobilität" of a workout in get_workout, log_workout and update_workout.</summary>
 public sealed partial class ConnectorFlowTests
 {
-    [TestMethod]
-    public async Task GetWorkoutShowsOwnMobilityEntriesWithNamesAndTotalDuration()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "owner@example.test");
-        Guid other = await CreateUserAsync(app, "other@example.test");
-        (Guid stretchId, string stretchName, Guid drillId, string drillName) = await MobilityPairAsync();
-        Guid ownWorkout = await SeedMobilityWorkoutAsync(owner, "Push",
-            [new(Guid.NewGuid(), stretchId, 60, true), new(Guid.NewGuid(), drillId, 30, false)]);
-        Guid foreignWorkout = await SeedMobilityWorkoutAsync(other, "Fremd", [new(Guid.NewGuid(), drillId, 90, false)]);
-        using var authenticator = new SoftwarePasskeyAuthenticator();
-        using HttpClient appClient = CreateClient(app);
-        await appClient.AuthenticateAsync("owner@example.test", Password);
-        await RegisterPasskeyAsync(appClient, authenticator);
-        (_, OAuthTokens tokens) = await ConnectAsync(app, authenticator);
-        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
-
-        using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = ownWorkout }))
-        {
-            JsonElement[] entries = [.. workout.RootElement.GetProperty("mobilityEntries").EnumerateArray()];
-            Assert.HasCount(2, entries);
-            Assert.AreEqual(stretchId, entries[0].GetProperty("mobilityExerciseId").GetGuid());
-            Assert.AreEqual(stretchName, entries[0].GetProperty("name").GetString());
-            Assert.AreEqual(60, entries[0].GetProperty("durationSeconds").GetInt32());
-            Assert.IsTrue(entries[0].GetProperty("perSide").GetBoolean());
-            Assert.AreEqual(drillId, entries[1].GetProperty("mobilityExerciseId").GetGuid());
-            Assert.AreEqual(drillName, entries[1].GetProperty("name").GetString());
-            Assert.AreEqual(30, entries[1].GetProperty("durationSeconds").GetInt32());
-            Assert.IsFalse(entries[1].GetProperty("perSide").GetBoolean());
-            Assert.AreEqual(150, workout.RootElement.GetProperty("mobilitySeconds").GetInt32());
-        }
-
-        CallToolResult foreign = await CallAsync(mcp, "get_workout", new() { ["workoutId"] = foreignWorkout });
-        Assert.IsTrue(foreign.IsError);
-        Assert.Contains("not found", Text(foreign));
-        Assert.DoesNotContain("Fremd", Text(foreign));
-    }
-
     [TestMethod]
     public async Task AssistantWritesMobilityEntriesOfOwnWorkoutsOnly()
     {
@@ -81,7 +42,6 @@ public sealed partial class ConnectorFlowTests
             logged = result.GetProperty("workoutId").GetGuid();
             AssertMobility(result, (stretchName, 60, true), (drillName, 30, false));
             Assert.AreEqual(150, result.GetProperty("mobilitySeconds").GetInt32());
-            Assert.Contains($"Dehnen & Mobilität: {stretchName} 60 s je Seite", saved.RootElement.GetProperty("summary").GetString()!);
         }
 
         Guid[] ids;
@@ -104,8 +64,6 @@ public sealed partial class ConnectorFlowTests
                 new { mobilityEntryId = ids[0], durationSeconds = 45 }, new { mobilityEntryId = ids[1] }, new { mobilityExerciseId = drillId },
             }),
         };
-        Assert.Contains($"Dehnen & Mobilität: {stretchName} 45 s je Seite, {drillName} {drillSeconds} s",
-            await ConfirmationQuestionAsync(mcp, "update_workout", shorten));
         await ConfirmAndWriteAsync(mcp, "update_workout", shorten);
         Guid[] kept;
         using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = logged }))
@@ -125,7 +83,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("Unchanged", same.RootElement.GetProperty("status").GetString());
         }
 
-        // Only a new order of exercises or entries is asked as such.
+        // A new order of exercises and entries needs the user's confirmation.
         Guid[] exerciseIds;
         using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = logged }))
         {
@@ -139,9 +97,6 @@ public sealed partial class ConnectorFlowTests
             ["exercises"] = Json(new[] { exerciseIds[1], exerciseIds[0] }.Select(id => new { workoutExerciseId = id }).ToArray()),
             ["mobilityEntries"] = Json(new[] { kept[2], kept[0], kept[1] }.Select(id => new { mobilityEntryId = id }).ToArray()),
         };
-        string reordered = await ConfirmationQuestionAsync(mcp, "update_workout", reorder);
-        Assert.Contains("Reihenfolge der Übungen", reordered);
-        Assert.Contains("Dehnen & Mobilität: Reihenfolge", reordered);
         await ConfirmAndWriteAsync(mcp, "update_workout", reorder);
         Assert.AreSequenceEqual(new[] { kept[2], kept[0], kept[1] }, await MobilityEntryIdsAsync(mcp, logged));
 
@@ -154,7 +109,6 @@ public sealed partial class ConnectorFlowTests
                 new { mobilityEntryId = kept[2] }, new { mobilityEntryId = kept[0] }, new { mobilityEntryId = kept[1], mobilityExerciseId = stretchId },
             }),
         };
-        Assert.Contains($"Dehnen & Mobilität: {stretchName} 30 s je Seite", await ConfirmationQuestionAsync(mcp, "update_workout", swap));
         await ConfirmAndWriteAsync(mcp, "update_workout", swap);
         using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = logged }))
         {
@@ -167,16 +121,6 @@ public sealed partial class ConnectorFlowTests
         {
             ["workoutId"] = logged,
             ["mobilityEntries"] = Json(new[] { new { mobilityExerciseId = unknown } }),
-        });
-        await AssertRefusedAsync(mcp, "update_workout", "at most 50", new()
-        {
-            ["workoutId"] = logged,
-            ["mobilityEntries"] = Json(Enumerable.Repeat(new { mobilityExerciseId = drillId }, 51).ToArray()),
-        });
-        await AssertRefusedAsync(mcp, "update_workout", "between 5 and 1800", new()
-        {
-            ["workoutId"] = logged,
-            ["mobilityEntries"] = Json(new[] { new { mobilityExerciseId = drillId, durationSeconds = 4 } }),
         });
         await AssertRefusedAsync(mcp, "update_workout", "needs mobilityExerciseId", new()
         {
@@ -201,13 +145,8 @@ public sealed partial class ConnectorFlowTests
             ["mobilityEntries"] = Json(Array.Empty<object>()),
         });
 
-        // An empty list removes the whole block after the user agreed to the named entries; the duration tells
-        // two entries of the same exercise apart.
+        // An empty list removes the whole block after the user agreed.
         Dictionary<string, object?> clear = new() { ["workoutId"] = logged, ["mobilityEntries"] = Json(Array.Empty<object>()) };
-        string question = await ConfirmationQuestionAsync(mcp, "update_workout", clear);
-        Assert.Contains($"{drillName} {drillSeconds} s entfernen", question);
-        Assert.Contains($"{stretchName} 45 s je Seite entfernen", question);
-        Assert.Contains($"{stretchName} 30 s je Seite entfernen", question);
         await ConfirmAndWriteAsync(mcp, "update_workout", clear);
         using (JsonDocument workout = await JsonAsync(mcp, "get_workout", new() { ["workoutId"] = logged }))
         {

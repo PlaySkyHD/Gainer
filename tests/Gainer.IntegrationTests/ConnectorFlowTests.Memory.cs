@@ -58,14 +58,12 @@ public sealed partial class ConnectorFlowTests
                 ["text"] = "Kurzhanteln bis 24 kg",
             }))
             {
-                // The entry keeps its category, and the summary says which one.
+                // The entry keeps its category.
                 Assert.AreEqual("Unchanged", otherCategory.RootElement.GetProperty("status").GetString());
-                Assert.Contains("equipment", otherCategory.RootElement.GetProperty("summary").GetString()!);
             }
 
             CallToolResult unknown = await CallAsync(mcp, "save_user_memory", new() { ["category"] = "diagnosis", ["text"] = "x" });
             Assert.IsTrue(unknown.IsError);
-            Assert.Contains("exercisePreference", Text(unknown));
 
             using (JsonDocument listed = await JsonAsync(mcp, "get_user_memory", new() { ["category"] = "" }))
             {

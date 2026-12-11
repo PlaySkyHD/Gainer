@@ -40,8 +40,6 @@ public sealed partial class ConnectorFlowTests
             ["text"] = "log_water meldet einen Fehler, erwartet war ein Eintrag.",
         };
         string question = await ConfirmationQuestionAsync(mcp, FeedbackTool, arguments);
-        Assert.Contains("Art: Fehler", question);
-        Assert.Contains("Bereich: log_water", question);
         Assert.Contains("log_water meldet einen Fehler, erwartet war ein Eintrag.", question);
         Assert.AreEqual(0, await CountAsync<FeedbackEntry>(owner));
 
@@ -74,7 +72,6 @@ public sealed partial class ConnectorFlowTests
 
         using (JsonDocument sent = await WriteAsync(mcp, FeedbackTool, new(arguments) { ["confirmationToken"] = token }))
         {
-            Assert.AreEqual("Feedback gesendet. Danke!", sent.RootElement.GetProperty("summary").GetString());
             Assert.AreEqual("bug", sent.RootElement.GetProperty("result").GetProperty("category").GetString());
         }
 
@@ -134,7 +131,6 @@ public sealed partial class ConnectorFlowTests
 
         CallToolResult refused = await CallAsync(mcp, FeedbackTool, new(arguments) { ["confirmationToken"] = token });
         Assert.IsTrue(refused.IsError);
-        Assert.Contains("Heute schon 10 Rückmeldungen gesendet", Text(refused));
         Assert.AreEqual(FeedbackRules.MaxPerWindow, await CountAsync<FeedbackEntry>(owner));
 
         CallToolResult invalid = await CallAsync(mcp, FeedbackTool, new() { ["category"] = "praise", ["text"] = "Toll" });

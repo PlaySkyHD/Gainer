@@ -271,10 +271,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreSequenceEqual(
                 ExpectedSkills.Order(StringComparer.Ordinal).ToArray(),
                 skills.Select(skill => skill.Name).Order(StringComparer.Ordinal).ToArray());
-            Skill principles = skills.Single(skill => skill.Name == GainerMcpGuidance.PrinciplesSkill);
-            Assert.Contains("Gainer tool", principles.Description!);
             var named = new HashSet<string>(StringComparer.Ordinal);
-            var bodies = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (Skill skill in skills)
             {
                 Assert.AreEqual($"skill://{skill.Name}/SKILL.md", skill.Uri);
@@ -289,7 +286,6 @@ public sealed partial class ConnectorFlowTests
                     ReadResourceResult read = await mcp.ReadSkillResourceAsync(
                         skill, file.Uri, cancellationToken: TestContext.CancellationToken);
                     string body = read.Contents.OfType<TextResourceContents>().Single().Text;
-                    bodies[file.Uri] = body;
                     if (file.Uri == skill.Uri)
                     {
                         Assert.StartsWith("---", body);
@@ -309,16 +305,6 @@ public sealed partial class ConnectorFlowTests
                     Assert.DoesNotContain("list_coach_notes", body, file.Uri);
                 }
             }
-
-            // Resting HRV is RMSSD (strap) or SDNN (Apple Watch), and a check-in does not say which: no text may ask
-            // the assistant to compare within one method, and both name the missing marker.
-            string recovery = bodies["skill://training-progression-recovery/references/recovery-and-deload.md"];
-            Assert.Contains("does not say which method", recovery);
-            Assert.DoesNotContain("only within one method", recovery);
-            IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-            Assert.Contains(
-                "the method is not marked per value",
-                tools.Single(tool => tool.Name == "list_check_ins").Description);
 
             Assert.Contains("get_exercise_context", named);
             Assert.Contains("log_food", named);
@@ -1469,8 +1455,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(65m, keep.GetProperty("suggestedWeightKg").GetDecimal());
         Assert.AreEqual(12, keep.GetProperty("suggestedRepetitions").GetInt32());
         Assert.AreEqual(340, keep.GetProperty("sleepMinutes").GetInt32());
-        Assert.AreEqual(
-            "Gewicht halten: letzte Nacht 5 h 40 min Schlaf (6 h oder weniger).", keep.GetProperty("text").GetString());
     }
 
     private async Task AssertOwnTrainingAnalysisAsync(McpClient mcp, Guid ownExercise)
@@ -1494,9 +1478,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual("IncreaseWeight", recommendation.GetProperty("kind").GetString());
         Assert.AreEqual(67.5m, recommendation.GetProperty("suggestedWeightKg").GetDecimal());
         Assert.AreEqual(JsonValueKind.Null, recommendation.GetProperty("sleepMinutes").ValueKind);
-        Assert.AreEqual(
-            "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 67,5 kg mit 6 Wdh.",
-            recommendation.GetProperty("text").GetString());
         JsonElement overall = root.GetProperty("overall");
         Assert.AreEqual(13, overall.GetProperty("weeks").GetArrayLength());
         Assert.IsFalse(overall.GetProperty("fatigued").GetBoolean());

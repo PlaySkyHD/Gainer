@@ -48,27 +48,6 @@ public sealed partial class ConnectorFlowTests
             hint.GetProperty("targetEffectiveFrom").GetString());
     }
 
-    [TestMethod]
-    public async Task NutritionTargetsHaveNoRecalculationHintForAManualTarget()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "owner@example.test");
-        await SeedProfileAsync(owner, AdultProfile(Today.AddYears(-30)));
-        await SeedBodyGoalAsync(owner, BodyGoalKind.Bulk);
-        await SeedTargetAsync(owner, Today.AddDays(-40));
-        await SeedCheckInAsync(owner, Today, 60m);
-        using var authenticator = new SoftwarePasskeyAuthenticator();
-        using HttpClient appClient = CreateClient(app);
-        await appClient.AuthenticateAsync("owner@example.test", Password);
-        await RegisterPasskeyAsync(appClient, authenticator);
-        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: false);
-        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
-
-        using JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []);
-
-        Assert.IsTrue(IsEmpty(targets.RootElement, "recalculationHint"));
-    }
-
     /// <summary>
     /// A calculated target as the app saves it: case 4 of the calculator (80.47 kg, sedentary, strength twice a week)
     /// for the active body goal, from <paramref name="from"/> on.

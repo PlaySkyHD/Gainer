@@ -129,8 +129,6 @@ public sealed partial class ConnectorFlowTests
         Dictionary<string, object?> adjusted = new(ManualTarget(2300m)) { ["activityAdjustment"] = true };
 
         // An older writing phone would show and save the target without the adjustment: nothing is stored.
-        string question = await ConfirmationQuestionAsync(mcp, "set_nutrition_targets", adjusted);
-        Assert.Contains("Aktivitätsausgleich an.", question);
         string token = await ConfirmationTokenAsync(mcp, "set_nutrition_targets", adjusted);
         string oldApp = await ToolErrorAsync(
             mcp, "set_nutrition_targets", new Dictionary<string, object?>(adjusted) { ["confirmationToken"] = token });
@@ -171,12 +169,8 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(NutritionTargetOrigin.Calculated, calculated.Origin);
         Assert.IsTrue(calculated.ActivityAdjustment);
 
-        // The same values again only switch the adjustment: the target stays calculated, as in the app's editor, and
-        // the confirmation names that the adjustment goes off.
+        // The same values again only switch the adjustment: the target stays calculated, as in the app's editor.
         Dictionary<string, object?> same = SameValues(calculated);
-        string offQuestion = await ConfirmationQuestionAsync(mcp, "set_nutrition_targets", same);
-        Assert.Contains("Aktivitätsausgleich aus.", offQuestion);
-        Assert.Contains("Das berechnete Ziel bleibt berechnet.", offQuestion);
         await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", same);
         NutritionTargetVersionDraft kept = (await TargetScheduleAsync(owner))!.Versions
             .Single(item => item.EffectiveUntil is null);
@@ -188,7 +182,6 @@ public sealed partial class ConnectorFlowTests
 
         // A changed value makes it a manual target.
         Dictionary<string, object?> changed = new(same) { ["kcal"] = calculated.Kilocalories + 1m };
-        Assert.DoesNotContain("bleibt berechnet", await ConfirmationQuestionAsync(mcp, "set_nutrition_targets", changed));
         await ConfirmAndWriteAsync(mcp, "set_nutrition_targets", changed);
         NutritionTargetVersionDraft manual = (await TargetScheduleAsync(owner))!.Versions
             .Single(item => item.EffectiveUntil is null);

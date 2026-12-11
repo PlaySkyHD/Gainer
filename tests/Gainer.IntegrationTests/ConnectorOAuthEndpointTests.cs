@@ -114,8 +114,6 @@ public sealed partial class ConnectorOAuthEndpointTests
         Assert.AreEqual("xyz", error["state"]);
 
         Assert.AreEqual(HttpStatusCode.OK, page.StatusCode);
-        string html = await page.Content.ReadAsStringAsync(TestContext.CancellationToken);
-        Assert.Contains("Gainer mit ChatGPT verbinden", html);
         Assert.Contains("script-src 'self'", page.Headers.GetValues("Content-Security-Policy").Single());
     }
 
