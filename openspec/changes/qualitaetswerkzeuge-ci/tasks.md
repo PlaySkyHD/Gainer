@@ -1,0 +1,25 @@
+# Tasks
+
+## 1. CI
+
+- [x] 1.1 `ci.yml` mit `changes`, `lint`, `backend` (Sonar), `checks`, `images`, `backup`, `mobile`; `scripts/ci_changes.py`. Prüfung: `test_ci_changes` (Sonar-Abdeckung, Dart, Swift, Skill-Text, CI-Definition).
+- [x] 1.2 `mobile.yml` als aufgerufener Workflow mit `skip_native` und `sonar`, Flutter-Tests einmal mit Goldens und Coverage, `app-analysis`. Prüfung: actionlint, `test_release_workflow`, `test_workflow_checkout_refs`.
+- [x] 1.3 Workflows `openspec`, `skills`, `sonar-backend`, `sonar-app`, `backup-drill`, `ios-signing-diagnostics` gelöscht; Schutzfunktionen in design.md.
+- [x] 1.4 `timeout-minutes` ≤ 12 je PR-Job. Prüfung: `test_ci_budget`, gegenprobiert mit 60 Minuten.
+- [x] 1.5 `pr_wait.py`: `PULL_REQUEST_WORKFLOWS`, Sonar über Jobs. Prüfung: `test_pr_wait`.
+
+## 2. Statische Analyse
+
+- [x] 2.1 `pyproject.toml`, `tools/lint/requirements.*`, `scripts/lint.sh`, Ruff-Format im Commit-Hook, Dependabot `pip`. Prüfung: `scripts/lint.sh` ohne Befund.
+- [x] 2.2 zizmor-Befunde: `persist-credentials`, `secrets: inherit`, Bot-Bedingung, Template-Injection.
+
+## 3. Tests und Regeln
+
+- [x] 3.1 Testrichtlinie `.agents/instructions/testing.instructions.md`.
+- [x] 3.2 Wortlaut-Tests unter `tests/skills` und Wortlaut-Greps im Edge-Smoke gelöscht.
+- [x] 3.3 Instructions, Skills, READMEs und Runbook auf `ci.yml` umgestellt; Sonar-Regeln, die Ruff und complexipy prüfen, aus `agent-config.instructions.md` entfernt.
+
+## 4. Abschluss
+
+- [ ] 4.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
+- [ ] 4.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.
