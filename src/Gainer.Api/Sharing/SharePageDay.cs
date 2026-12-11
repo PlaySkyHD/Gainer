@@ -147,7 +147,9 @@ internal static class SharePageDay
             html.Append($"<p class=\"note\">Anteil der Kalorien: {SharePage.E(shares)}</p>");
         }
 
-        html.Append("<p class=\"note\">Eiweiß ist ein Mindestziel: mehr ist in Ordnung. Kalorien, Kohlenhydrate und Fett sind Zielwerte für den Tag.</p></section>");
+        html.Append(day.TargetMacrosHidden
+            ? "<p class=\"note\">Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.</p></section>"
+            : "<p class=\"note\">Eiweiß ist ein Mindestziel: mehr ist in Ordnung. Kalorien, Kohlenhydrate und Fett sind Zielwerte für den Tag.</p></section>");
     }
 
     private static void MacroBar(StringBuilder html, string label, decimal? value, decimal? target, string cssClass, string unit)

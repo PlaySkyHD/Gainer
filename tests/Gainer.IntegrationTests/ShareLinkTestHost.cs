@@ -332,6 +332,49 @@ internal sealed class ShareLinkTestHost : IAsyncDisposable
     /// <summary>Longitude of the start of the made-up track, degrees · 10⁶.</summary>
     public const int TrackLongitudeE6 = 9_300_000;
 
+    /// <summary>
+    /// One target schedule with the given versions, without rest day and activity adjustment; a calculated version
+    /// carries the calculator metadata and a derivation with basal and total expenditure.
+    /// </summary>
+    public async Task SeedTargetsAsync(
+        Guid userId,
+        params (DateOnly From, DateOnly? Until, NutritionTargetOrigin Origin, NutritionMacroTargets Macros)[] versions)
+    {
+        await using AppDbContext context = Context(userId);
+        var schedule = new NutritionTargetSchedule
+        {
+            Id = Guid.NewGuid(),
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow,
+            Version = 1,
+        };
+        foreach ((DateOnly from, DateOnly? until, NutritionTargetOrigin origin, NutritionMacroTargets macros) in versions)
+        {
+            bool calculated = origin == NutritionTargetOrigin.Calculated;
+            schedule.Versions.Add(new NutritionTargetVersion
+            {
+                Id = Guid.NewGuid(),
+                NutritionTargetScheduleId = schedule.Id,
+                EffectiveFrom = from,
+                EffectiveUntil = until,
+                Name = "Ziel",
+                Category = NutritionGoalCategory.Custom,
+                InputMode = NutritionTargetInputMode.Grams,
+                Kilocalories = macros.Kilocalories,
+                ProteinGrams = macros.ProteinGrams,
+                CarbohydrateGrams = macros.CarbohydrateGrams,
+                FatGrams = macros.FatGrams,
+                Origin = origin,
+                AlgorithmVersion = calculated ? EnergyCalculator.AlgorithmVersion : null,
+                Reason = calculated ? "Mifflin-St Jeor" : null,
+                Derivation = calculated ? """{"results":{"bmrKcal":1850,"tdeeKcal":2500}}""" : null,
+            });
+        }
+
+        context.NutritionTargetSchedules.Add(schedule);
+        await context.SaveChangesAsync();
+    }
+
     public async Task SeedCheckInAsync(Guid userId, DateOnly date, decimal weightKg, int? steps)
     {
         await using AppDbContext context = Context(userId);

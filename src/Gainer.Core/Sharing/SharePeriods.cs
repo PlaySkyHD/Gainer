@@ -30,12 +30,16 @@ public sealed record SharePeriodTraining
     public required IReadOnlyDictionary<Guid, MuscleExerciseInput> MuscleExercises { get; init; }
 }
 
-/// <summary>A logged day of the period: totals, the applied target (with activity adjustment) and the entries.</summary>
+/// <summary>
+/// A logged day of the period: totals, the applied target (with activity adjustment) as the page may show it and the
+/// entries. <see cref="TargetMacrosHidden" /> says the target's macros are left out (#931).
+/// </summary>
 public sealed record SharePeriodNutritionDay(
     DateOnly Date,
     SharedMacros Totals,
     SharedMacros? Target,
-    IReadOnlyList<SharePeriodFood> Entries);
+    IReadOnlyList<SharePeriodFood> Entries,
+    bool TargetMacrosHidden = false);
 
 /// <summary>A logged food; <see cref="Time" /> is the local time or the default time of its meal.</summary>
 public sealed record SharePeriodFood(string Product, MealType Meal, string Time, decimal? ProteinGrams);
@@ -205,13 +209,25 @@ public static class SharePeriods
             LoggedDays = days.Count,
             Days = periodDays,
             Average = average,
-            AverageTarget = Average(days.Select(day => day.Target).OfType<SharedMacros>().ToArray()),
+            AverageTarget = AverageTarget(days),
+            TargetMacrosHidden = days.Any(day => day.TargetMacrosHidden),
             ProteinHitDays = proteinDays.Count(ProteinHit),
             ProteinTargetDays = proteinDays.Length,
             ProteinPerKg = weightKg is > 0 && average.ProteinGrams is { } protein
                 ? decimal.Round(protein / weightKg.Value, 1, MidpointRounding.AwayFromZero)
                 : null,
         };
+    }
+
+    /// <summary>
+    /// The average target of the logged days with a target; only its kcal when a day's macro targets are left out
+    /// (#931), because macros averaged over the other days would not belong to the average kcal.
+    /// </summary>
+    public static SharedMacros? AverageTarget(IReadOnlyList<SharePeriodNutritionDay> days)
+    {
+        ArgumentNullException.ThrowIfNull(days);
+        SharedMacros? average = Average(days.Select(day => day.Target).OfType<SharedMacros>().ToArray());
+        return days.Any(day => day.TargetMacrosHidden) ? average?.KcalOnly() : average;
     }
 
     /// <summary>At least 90 % of the protein target, as the week review counts it; null without protein target.</summary>
