@@ -251,7 +251,7 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
             ServingGrams: ServingGrams(product));
     }
 
-    private const decimal KilojoulesPerKilocalorie = 4.184m;
+    private static readonly decimal KilojoulesPerKilocalorie = 4.184m;
 
     /// <summary>
     /// True when both energy values are given and the kilocalories differ from the kilojoules by more than 10 % and
@@ -302,9 +302,10 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
     /// <summary>Salt per 100 g; derived from sodium (× 2.5) when only sodium is listed.</summary>
     private static decimal? Salt(JsonElement nutrients)
     {
+        const decimal saltPerSodium = 2.5m;
         decimal? salt = NonNegative(Decimal(nutrients, "salt_100g"));
         if (salt is null && NonNegative(Decimal(nutrients, "sodium_100g")) is { } sodium)
-            salt = decimal.Round(sodium * SaltPerSodium, 2, MidpointRounding.AwayFromZero);
+            salt = decimal.Round(sodium * saltPerSodium, 2, MidpointRounding.AwayFromZero);
         return salt <= NutritionLimits.MaxSaltGramsPer100Grams ? salt : null;
     }
 
@@ -320,8 +321,6 @@ public sealed partial class OpenFoodFactsCatalog : IExternalFoodCatalog
             ? decimal.Round(milligrams, 2, MidpointRounding.AwayFromZero)
             : null;
     }
-
-    private const decimal SaltPerSodium = 2.5m;
 
     private static string ValidateBarcode(string barcode)
     {

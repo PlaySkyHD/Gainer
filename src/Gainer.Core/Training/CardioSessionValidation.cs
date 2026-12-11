@@ -22,8 +22,6 @@ public static class CardioSessionValidation
     private const int MaximumPhaseSeconds = 3_600;
     private const int MaximumPlannedSeconds = 4 * 3_600;
     private const int MaximumPhaseNameLength = 60;
-    private const decimal MaximumDistanceKm = 1_000m;
-    private const decimal MaximumPowerWatts = 3_000m;
 
     public static CardioSessionValues Normalize(CardioSessionValues session)
     {
@@ -57,8 +55,10 @@ public static class CardioSessionValidation
         ValidateMaximumLength(
             sensorName, MaximumSensorNameLength, nameof(CardioSessionValues.SensorName),
             $"The sensor name cannot exceed {MaximumSensorNameLength} characters.", errors);
-        ValidateRange(session.DistanceKm, MaximumDistanceKm, nameof(CardioSessionValues.DistanceKm), errors);
-        ValidateRange(session.AveragePowerWatts, MaximumPowerWatts, nameof(CardioSessionValues.AveragePowerWatts), errors);
+        const decimal maximumDistanceKm = 1_000m;
+        const decimal maximumPowerWatts = 3_000m;
+        ValidateRange(session.DistanceKm, maximumDistanceKm, nameof(CardioSessionValues.DistanceKm), errors);
+        ValidateRange(session.AveragePowerWatts, maximumPowerWatts, nameof(CardioSessionValues.AveragePowerWatts), errors);
         if (session.AveragePowerWatts is not null && CardioActivityTypes.IsKnown(session.ActivityType) &&
             !CardioActivityTypes.HasPower(session.ActivityType))
         {

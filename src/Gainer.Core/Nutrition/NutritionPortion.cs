@@ -8,7 +8,6 @@ public sealed record NutritionPortion(decimal PieceGrams, decimal? PieceCount)
 {
     public const decimal MaxPieceGrams = 5_000m;
     public const decimal MaxPieceCount = 1_000m;
-    private const decimal AmountTolerance = 0.01m;
 
     /// <summary>Returns null when neither value is set; a count without a piece weight is invalid.</summary>
     public static NutritionPortion? From(decimal? pieceGrams, decimal? pieceCount)
@@ -31,11 +30,12 @@ public sealed record NutritionPortion(decimal PieceGrams, decimal? PieceCount)
     public void Validate(decimal amountGrams, Dictionary<string, string> errors)
     {
         ArgumentNullException.ThrowIfNull(errors);
+        const decimal amountTolerance = 0.01m;
         if (PieceGrams is < NutritionLimits.MinAmountGrams or > MaxPieceGrams)
             errors[nameof(PieceGrams)] = "PieceGrams is outside the allowed range.";
         if (PieceCount is <= 0m or > MaxPieceCount)
             errors[nameof(PieceCount)] = "PieceCount is outside the allowed range.";
-        if (AmountGrams is { } expected && decimal.Abs(expected - amountGrams) > AmountTolerance)
+        if (AmountGrams is { } expected && decimal.Abs(expected - amountGrams) > amountTolerance)
             errors["AmountGrams"] = "AmountGrams must equal PieceCount × PieceGrams.";
     }
 }

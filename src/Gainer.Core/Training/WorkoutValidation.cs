@@ -11,9 +11,7 @@ public static class WorkoutValidation
 
     private const int MaximumTitleLength = 160;
     private const int MaximumNotesLength = 2_000;
-    private const decimal MaximumWeightKg = 10_000m;
     private const int MaximumRepetitions = 10_000;
-    private const decimal MaximumRir = 10m;
 
     public static WorkoutValues Normalize(WorkoutValues workout)
     {
@@ -173,11 +171,13 @@ public static class WorkoutValidation
         HashSet<Guid> setIds,
         Dictionary<string, string> errors)
     {
+        const decimal maximumWeightKg = 10_000m;
+        const decimal maximumRir = 10m;
         if (set.SetId == Guid.Empty || !setIds.Add(set.SetId))
         {
             errors[$"{setPrefix}.SetId"] = "Set identifiers must be non-empty and unique.";
         }
-        if (set.WeightKg is { } weight && (weight < 0 || weight > MaximumWeightKg))
+        if (set.WeightKg is { } weight && (weight < 0 || weight > maximumWeightKg))
         {
             errors[$"{setPrefix}.WeightKg"] = "Weight must be between 0 and 10000 kg.";
         }
@@ -185,7 +185,7 @@ public static class WorkoutValidation
         {
             errors[$"{setPrefix}.Repetitions"] = "Repetitions must be between 0 and 10000.";
         }
-        if (set.Rir is { } rir && (rir < 0 || rir > MaximumRir))
+        if (set.Rir is { } rir && (rir < 0 || rir > maximumRir))
         {
             errors[$"{setPrefix}.Rir"] = "RIR must be between 0 and 10.";
         }
