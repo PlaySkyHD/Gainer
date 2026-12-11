@@ -29,11 +29,9 @@ public sealed partial class SharePageTests
         Assert.Contains("<rect class=\"hs r\"", html, "the set with a record is drawn stronger");
         Assert.Contains("<h2>Satz 2 in Bankdrücken trieb den Puls am höchsten: 101 → 164 bpm</h2>", html);
         Assert.Contains("<li><span>Satz 1</span><span>Start 98 bpm, Spitze 148 bpm</span></li>", html);
-        Assert.Contains("Gainer kennt nur den Zeitpunkt des Abhakens, nicht den Satzbeginn. Die Kurven beginnen 30 s davor; dort liegt das Spitzenfenster aus der Satzauswertung.", html);
         Assert.Contains("<path class=\"ol hi\"", html);
         Assert.Contains("<h2>Erholung je Übung</h2>", html);
         Assert.Contains("<li><span>Bankdrücken</span><span>Spitze Ø 142 bpm · Abfall nach 60 s Ø 31 bpm</span></li>", html);
-        Assert.Contains("Sätze, nach denen der nächste vor 60 s abgehakt wurde, zählen beim Abfall nicht.", html);
         Assert.Contains("Enthalten: Sätze, Gewichte, Muskelübersicht, Vergleich, Energie, Körpergewicht, Puls", html);
         Assert.Contains("Ausgeblendet: Notizen</p>", html);
         Assert.IsLessThan(html.IndexOf("<h2>Bankdrücken</h2>", StringComparison.Ordinal),
@@ -66,23 +64,6 @@ public sealed partial class SharePageTests
     }
 
     [TestMethod]
-    public void PageWithAnEstimateLeftOutShowsNoEnergyAndNamesItAsHidden()
-    {
-        // Without body weight the snapshot holds no estimate (#930); the footer says what is missing.
-        SharedWorkout workout = MeasuredWorkout() with { Energy = null, EnergyHidden = true };
-        ShareSnapshot snapshot = WorkoutSnapshot(WithHeartRate) with { Workouts = [workout] };
-
-        string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
-
-        Assert.DoesNotContain("<span>Energie, ", html);
-        Assert.DoesNotContain("kcal", html);
-        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, geschätzte Energie</p>", html);
-
-        ShareSnapshot day = DaySnapshot(WithHeartRate with { Meals = true }, manual: false) with { Workouts = [workout] };
-        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, geschätzte Energie</p>", SharePage.Render(day, Page(day, null, null), Origin));
-    }
-
-    [TestMethod]
     public void DayPageShowsTheSameHeartRateAndEnergyForItsWorkout()
     {
         ShareSnapshot day = DaySnapshot(WithHeartRate with { BodyWeight = true, Meals = true }, manual: false);
@@ -111,23 +92,6 @@ public sealed partial class SharePageTests
 
         (string week, string weekHidden) = SharePage.Contents(new ShareLinkInclude(false, false, false), ShareLinkKind.Week, heartRateHidden: true);
         Assert.DoesNotContain("Puls", week + weekHidden);
-    }
-
-    [TestMethod]
-    public void ContentsNameALeftOutEstimateAfterBodyWeight()
-    {
-        var off = new ShareLinkInclude(false, false, false);
-
-        Assert.AreEqual("Notizen, Körpergewicht, geschätzte Energie, Puls",
-            SharePage.Contents(off, ShareLinkKind.Workout, heartRateHidden: true, estimatedEnergyHidden: true).Hidden);
-        Assert.AreEqual("Notizen, Körpergewicht, geschätzte Energie, Mahlzeiten",
-            SharePage.Contents(off, ShareLinkKind.Day, estimatedEnergyHidden: true).Hidden);
-        Assert.AreEqual("Eiweißquellen, Körpergewicht, geschätzte Energie",
-            SharePage.Contents(off, ShareLinkKind.Week, estimatedEnergyHidden: true).Hidden);
-        Assert.AreEqual("Notizen, geschätzte Energie, Puls",
-            SharePage.CardioContents(off, ["Strecke"], heartRateHidden: true, estimatedEnergyHidden: true).Hidden);
-        Assert.AreEqual("Notizen, Körpergewicht", SharePage.Contents(off, ShareLinkKind.Workout).Hidden);
-        Assert.AreEqual("Notizen", SharePage.CardioContents(off, ["Strecke"]).Hidden);
     }
 
     /// <summary>

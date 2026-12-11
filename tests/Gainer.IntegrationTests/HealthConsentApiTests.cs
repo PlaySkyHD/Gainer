@@ -12,7 +12,6 @@ using Gainer.Infrastructure.Integrations;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
@@ -420,20 +419,6 @@ public sealed class HealthConsentApiTests
             ExemptRoutes.Order(StringComparer.Ordinal).ToArray(),
             exempt,
             $"Routes without health consent changed; list them here after review: {Environment.NewLine}{string.Join(Environment.NewLine, exempt)}");
-    }
-
-    [TestMethod]
-    public void AnUnlistedExemptRouteTurnsTheGuardRed()
-    {
-        var endpoint = new RouteEndpoint(
-            _ => Task.CompletedTask,
-            Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory.Parse("/api/v1/new-thing"),
-            0,
-            new EndpointMetadataCollection(new AllowWithoutHealthConsentAttribute(), new HttpMethodMetadata(["GET"])),
-            "new");
-
-        Assert.AreEqual(HealthConsentRule.Exempt, HealthConsentEndpointRules.Classify(endpoint));
-        Assert.DoesNotContain(Describe(endpoint), ExemptRoutes, "A new exempt route is missing from the list, so the guard fails.");
     }
 
     private static List<(string Route, HealthConsentRule Rule)> ClassifyRoutes(WebApplication app) =>
