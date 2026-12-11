@@ -18,8 +18,6 @@ namespace Gainer.IntegrationTests;
 [TestClass]
 public sealed class ShareLinksCardioTests
 {
-    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
-
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]

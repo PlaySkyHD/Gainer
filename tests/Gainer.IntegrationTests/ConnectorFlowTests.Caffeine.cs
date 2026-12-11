@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Nutrition;
-using Gainer.Core.Profile;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;

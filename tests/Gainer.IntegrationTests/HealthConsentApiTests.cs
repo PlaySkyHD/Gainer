@@ -11,7 +11,6 @@ using Gainer.Core.Access;
 using Gainer.Infrastructure.Integrations;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;

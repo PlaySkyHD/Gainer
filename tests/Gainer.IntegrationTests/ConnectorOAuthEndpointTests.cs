@@ -8,7 +8,6 @@ using Gainer.Api.Composition;
 using Gainer.Api.Security;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;

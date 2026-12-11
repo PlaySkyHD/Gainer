@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
@@ -1000,7 +1001,7 @@ public sealed class PostgreSqlMigrationTests
     private static async Task<long> ScalarAsync(NpgsqlConnection connection, string sql)
     {
         await using var command = new NpgsqlCommand(sql, connection);
-        return Convert.ToInt64(await command.ExecuteScalarAsync());
+        return Convert.ToInt64(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
     }
 
     private async Task<string[]> ReadSchemasAsync()

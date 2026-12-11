@@ -81,25 +81,6 @@ public sealed class SmartNutritionDomainTests
     }
 
     [TestMethod]
-    [DataRow("0.5", "100", "15", "20", "5")]
-    public void ScaleTotalsUsesDeterministicAwayFromZeroRounding(
-        string factorText,
-        string kcalText,
-        string proteinText,
-        string carbsText,
-        string fatText)
-    {
-        decimal factor = decimal.Parse(factorText, System.Globalization.CultureInfo.InvariantCulture);
-        NutritionTotals result = NutritionCalculator.Scale(
-            new NutritionTotals(200m, 30m, 40m, 10m), factor);
-
-        Assert.AreEqual(decimal.Parse(kcalText, System.Globalization.CultureInfo.InvariantCulture), result.Kilocalories);
-        Assert.AreEqual(decimal.Parse(proteinText, System.Globalization.CultureInfo.InvariantCulture), result.ProteinGrams);
-        Assert.AreEqual(decimal.Parse(carbsText, System.Globalization.CultureInfo.InvariantCulture), result.CarbohydrateGrams);
-        Assert.AreEqual(decimal.Parse(fatText, System.Globalization.CultureInfo.InvariantCulture), result.FatGrams);
-    }
-
-    [TestMethod]
     public void MacroEnergyAndMismatchFollowFourFourNineRule()
     {
         decimal energy = NutritionCalculator.CalculateMacroEnergy(180m, 250m, 80m);

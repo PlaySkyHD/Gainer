@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Gainer.Core.Nutrition;
-using Gainer.Core.Security;
 using Gainer.Core.Sync;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;

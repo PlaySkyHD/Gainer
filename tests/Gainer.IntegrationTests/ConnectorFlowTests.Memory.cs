@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
-using static Gainer.IntegrationTests.ConnectorOAuthEndpointTests;
 
 namespace Gainer.IntegrationTests;
 

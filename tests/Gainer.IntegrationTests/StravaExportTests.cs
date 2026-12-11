@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-public sealed class StravaExportTests
+public sealed class StravaExportTests : IDisposable
 {
     private const long Athlete = 4242;
     private static readonly DateTime Connected = DateTime.UtcNow.AddDays(-10);
@@ -23,8 +23,7 @@ public sealed class StravaExportTests
     private readonly IDataProtectionProvider dataProtection = new EphemeralDataProtectionProvider();
     private readonly MemoryCache usedStates = new(new MemoryCacheOptions());
 
-    [TestCleanup]
-    public void DisposeCache() => usedStates.Dispose();
+    public void Dispose() => usedStates.Dispose();
 
     [TestMethod]
     public async Task CardioIsUploadedOnceAndCompletedAfterProcessing()

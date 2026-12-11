@@ -3,16 +3,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Gainer.Api.Composition;
 using Gainer.Api.Security;
-using Gainer.Contracts.Security;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Profile;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 

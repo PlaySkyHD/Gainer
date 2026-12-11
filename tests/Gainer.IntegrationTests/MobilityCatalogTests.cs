@@ -92,7 +92,9 @@ public sealed class MobilityCatalogTests
     {
         byte[] namespaceBytes = new Guid("6ba7b811-9dad-11d1-80b4-00c04fd430c8").ToByteArray(bigEndian: true);
         byte[] name = Encoding.UTF8.GetBytes("https://github.com/hasaneyldrm/exercises-dataset#" + datasetId);
+#pragma warning disable CA5350 // UUID v5 (RFC 4122) is defined over SHA-1; the hash only derives an id.
         byte[] hash = SHA1.HashData([.. namespaceBytes, .. name]);
+#pragma warning restore CA5350
         hash[6] = (byte)((hash[6] & 0x0F) | 0x50);
         hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
         return new Guid(hash.AsSpan(0, 16), bigEndian: true);

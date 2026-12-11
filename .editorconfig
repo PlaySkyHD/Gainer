@@ -53,13 +53,3 @@ dotnet_diagnostic.CA1825.severity = none
 dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.IDE0005.severity = none
 
-# Another change prunes these two test projects; until it lands they keep the rules below off.
-# Widen afterwards by deleting this section.
-[tests/Gainer.{UnitTests,IntegrationTests}/**.cs]
-dotnet_diagnostic.IDE0005.severity = none
-dotnet_diagnostic.IDE0051.severity = none
-dotnet_diagnostic.IDE0052.severity = none
-dotnet_diagnostic.IDE0060.severity = none
-dotnet_diagnostic.CA1001.severity = none
-dotnet_diagnostic.CA1305.severity = none
-dotnet_diagnostic.CA5350.severity = none

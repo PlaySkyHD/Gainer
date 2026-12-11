@@ -1,5 +1,4 @@
 using Gainer.Core.Insights;
-using Gainer.Core.Training;
 
 namespace Gainer.UnitTests;
 

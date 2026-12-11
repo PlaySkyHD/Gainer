@@ -1,6 +1,5 @@
 using Gainer.Core.Memory;
 using Gainer.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Gainer.IntegrationTests;

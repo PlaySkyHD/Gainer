@@ -2,7 +2,6 @@ using System.Globalization;
 using Gainer.Core.Mutations;
 using Microsoft.AspNetCore.Builder;
 using ModelContextProtocol.Client;
-using static Gainer.IntegrationTests.ConnectorOAuthEndpointTests;
 
 namespace Gainer.IntegrationTests;
 

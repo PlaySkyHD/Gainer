@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Sharing;
@@ -31,7 +32,7 @@ public sealed partial class ConnectorFlowTests
         CallToolResult emptyDay = await CallAsync(mcp, CreateShareLinkTool, new()
         {
             ["kind"] = "day",
-            ["date"] = DateOnly.FromDateTime(Started).AddDays(-30).ToString("O"),
+            ["date"] = DateOnly.FromDateTime(Started).AddDays(-30).ToString("O", CultureInfo.InvariantCulture),
         });
         Assert.IsTrue(emptyDay.IsError);
         Assert.Contains(ShareLinkException.EmptyDay, Text(emptyDay));
@@ -102,7 +103,7 @@ public sealed partial class ConnectorFlowTests
         await SeedTargetDayAsync(other, day, NutritionTargetOrigin.Manual);
         await using McpClient mcp = await ConnectedAsync(app, "owner@example.test", allowWrite: true);
 
-        Dictionary<string, object?> arguments = new() { ["kind"] = "day", ["date"] = day.ToString("O") };
+        Dictionary<string, object?> arguments = new() { ["kind"] = "day", ["date"] = day.ToString("O", CultureInfo.InvariantCulture) };
         string question = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, arguments);
         Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Makroziele.", question);
         string withBodyWeight = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, new(arguments) { ["includeBodyWeight"] = true });
@@ -291,7 +292,7 @@ public sealed partial class ConnectorFlowTests
         CallToolResult foreign = await CallAsync(mcp, CreateShareLinkTool, new()
         {
             ["kind"] = "month",
-            ["date"] = foreignMonth.ToString("O"),
+            ["date"] = foreignMonth.ToString("O", CultureInfo.InvariantCulture),
         });
         Assert.IsTrue(foreign.IsError);
         Assert.Contains(ShareLinkException.EmptyPeriod, Text(foreign));
@@ -299,7 +300,7 @@ public sealed partial class ConnectorFlowTests
         CallToolResult running = await CallAsync(mcp, CreateShareLinkTool, new()
         {
             ["kind"] = "week",
-            ["date"] = monday.AddDays(7).ToString("O"),
+            ["date"] = monday.AddDays(7).ToString("O", CultureInfo.InvariantCulture),
         });
         Assert.IsTrue(running.IsError);
         Assert.Contains(ShareLinkException.Invalid, Text(running));
@@ -307,7 +308,7 @@ public sealed partial class ConnectorFlowTests
         Dictionary<string, object?> week = new()
         {
             ["kind"] = "week",
-            ["date"] = monday.ToString("O"),
+            ["date"] = monday.ToString("O", CultureInfo.InvariantCulture),
             ["includeNotes"] = true,
             ["includeMeals"] = false,
         };
@@ -326,12 +327,12 @@ public sealed partial class ConnectorFlowTests
         {
             JsonElement link = listed.RootElement.GetProperty("links").EnumerateArray().Single();
             Assert.AreEqual("week", link.GetProperty("kind").GetString());
-            Assert.AreEqual(monday.ToString("O"), link.GetProperty("date").GetString());
+            Assert.AreEqual(monday.ToString("O", CultureInfo.InvariantCulture), link.GetProperty("date").GetString());
             Assert.IsFalse(link.GetProperty("include").GetProperty("notes").GetBoolean());
             Assert.IsFalse(link.GetProperty("include").GetProperty("meals").GetBoolean());
         }
 
-        Dictionary<string, object?> month = new() { ["kind"] = "month", ["date"] = lastMonth.ToString("O") };
+        Dictionary<string, object?> month = new() { ["kind"] = "month", ["date"] = lastMonth.ToString("O", CultureInfo.InvariantCulture) };
         string monthQuestion = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, month);
         Assert.Contains("Eiweißquellen", monthQuestion);
         await ConfirmAndWriteAsync(mcp, CreateShareLinkTool, month);

@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Gainer.Core.Security;
 using Gainer.Core.BodyTracking;
-using Gainer.Core.Training;
 
 namespace Gainer.IntegrationTests;
 

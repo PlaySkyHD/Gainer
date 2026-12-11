@@ -32,6 +32,8 @@
 - [x] 5.2 Architekturtests für sealed, S107, S3218, `const decimal`, `UserId`-Setter und Query-Filter, Schichtabhängigkeiten, `NoStore`, Integrationstest-Regeln. Prüfung: je Prüfung ein bewusster Verstoß rot (12 rot, 8 grün), danach zurückgesetzt.
 - [x] 5.3 Stryker.NET im Tool-Manifest, `tests/mutation/stryker-config.json`, `mutation.yml` wöchentlich und manuell. Prüfung: Probelauf über zwei Core-Dateien, Score 68,97 %.
 - [x] 5.4 Durch Analyzer und Architekturtests erzwungene Sätze aus `backend.instructions.md` entfernt.
+- [x] 5.5 Backend-Tests entrümpelt (Records, Spiegel, Wortlaut, Doppelungen, lange Tabellen): Unit 1136 → 1075, Integration 843 → 762 Läufe, Integration 170 s → 108 s; Property-Tests mit CsCheck für Energierechner, Hasher, Ernährungssummen, Cardio-Überlappung, GPS-Spur, Trainingsrhythmus und geteilte Strecke. Prüfung: fünf eingebaute Fehler im Produktionscode von den Property-Tests erkannt.
+- [x] 5.6 Testprojekte unter denselben Analyzer-Regeln wie `src` (Ausnahme in `.editorconfig` gelöscht); ungenutztes `NutritionCalculator.Scale` entfernt. Prüfung: Build ohne Warnung, betroffene Integrationstests grün.
 
 ## 6. Formale Prüfung
 

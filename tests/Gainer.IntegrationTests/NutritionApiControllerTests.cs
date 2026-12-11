@@ -18,8 +18,6 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Gainer.Api.Composition;
-using Gainer.Api.Security;
-using Gainer.Contracts.Security;
 
 namespace Gainer.IntegrationTests;
 

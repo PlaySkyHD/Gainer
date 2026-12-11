@@ -9,7 +9,6 @@ using Gainer.Infrastructure.Nutrition;
 using Gainer.Infrastructure.Persistence;
 using Gainer.Infrastructure.Training;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;

@@ -27,40 +27,40 @@ public sealed class TrainingSyncIsolationTests
         Guid setId = Guid.NewGuid();
         DateTime started = new(2026, 8, 18, 17, 0, 0, DateTimeKind.Utc);
 
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 1, "createTrainingPlan", "TrainingPlan", planId, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 1, "createTrainingPlan", "TrainingPlan", planId, 0,
             new { plan = Plan(planId, entryId, baseExercises[0]) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", workoutId, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", workoutId, 0,
             new { workout = Workout(workoutId, started, null, baseExercises[0], workoutExerciseId, setId) }));
 
         // Foreign workout: save and delete look like an unknown workout.
         Guid unknownWorkout = Guid.NewGuid();
-        SyncMutationConflictException foreignSave = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException foreignSave = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 1, "saveWorkout", "Workout", workoutId, 1,
                 new { baseVersion = 1, workout = Workout(workoutId, started, started.AddHours(1), baseExercises[0], workoutExerciseId, setId) })));
-        SyncMutationConflictException unknownSave = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException unknownSave = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 2, "saveWorkout", "Workout", unknownWorkout, 1,
                 new { baseVersion = 1, workout = Workout(unknownWorkout, started, started.AddHours(1), baseExercises[0], workoutExerciseId, setId) })));
         Assert.AreEqual("resource_not_found", foreignSave.Code);
         Assert.AreEqual(unknownSave.Code, foreignSave.Code);
         Assert.AreEqual(unknownSave.Message, foreignSave.Message);
 
-        SyncMutationConflictException foreignDelete = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException foreignDelete = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 3, "deleteWorkout", "Workout", workoutId, 1, new { workoutId, baseVersion = 1 })));
         Assert.AreEqual("resource_not_found", foreignDelete.Code);
 
         // Foreign source plan and source workout: validation fields, same message as unknown identifiers.
         Guid newWorkout4 = Guid.NewGuid();
         Guid newWorkout5 = Guid.NewGuid();
-        WorkoutValidationException foreignPlan = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder, intruderClient,
+        WorkoutValidationException foreignPlan = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 4, "createWorkout", "Workout", newWorkout4, 0,
                 new { workout = WithSource(Workout(newWorkout4, started, null, baseExercises[0], Guid.NewGuid(), Guid.NewGuid()), planId: planId) })));
-        WorkoutValidationException unknownPlan = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder, intruderClient,
+        WorkoutValidationException unknownPlan = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 5, "createWorkout", "Workout", newWorkout5, 0,
                 new { workout = WithSource(Workout(newWorkout5, started, null, baseExercises[0], Guid.NewGuid(), Guid.NewGuid()), planId: Guid.NewGuid()) })));
         Assert.AreEqual(unknownPlan.Errors["SourcePlanId"], foreignPlan.Errors["SourcePlanId"]);
 
         Guid newWorkout6 = Guid.NewGuid();
-        WorkoutValidationException foreignSource = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder, intruderClient,
+        WorkoutValidationException foreignSource = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 6, "createWorkout", "Workout", newWorkout6, 0,
                 new { workout = WithSource(Workout(newWorkout6, started, null, baseExercises[0], Guid.NewGuid(), Guid.NewGuid()), sourceWorkoutId: workoutId) })));
         Assert.IsTrue(foreignSource.Errors.ContainsKey("SourceWorkoutId"));
@@ -69,10 +69,10 @@ public sealed class TrainingSyncIsolationTests
         Guid ownerCustom = await CreateCustomExerciseAsync(connectionString, owner, "Owner only");
         Guid newWorkout7 = Guid.NewGuid();
         Guid newWorkout8 = Guid.NewGuid();
-        WorkoutValidationException foreignExercise = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder, intruderClient,
+        WorkoutValidationException foreignExercise = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 7, "createWorkout", "Workout", newWorkout7, 0,
                 new { workout = Workout(newWorkout7, started, null, ownerCustom, Guid.NewGuid(), Guid.NewGuid()) })));
-        WorkoutValidationException unknownExercise = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder, intruderClient,
+        WorkoutValidationException unknownExercise = await Expect<WorkoutValidationException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 8, "createWorkout", "Workout", newWorkout8, 0,
                 new { workout = Workout(newWorkout8, started, null, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()) })));
         Assert.AreEqual(unknownExercise.Errors["Exercises.SourceExerciseId"], foreignExercise.Errors["Exercises.SourceExerciseId"]);
@@ -91,43 +91,43 @@ public sealed class TrainingSyncIsolationTests
         Guid planId = Guid.NewGuid();
         Guid scheduleId = Guid.NewGuid();
         Guid foreignScheduleId = Guid.NewGuid();
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 1, "createTrainingPlan", "TrainingPlan", planId, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 1, "createTrainingPlan", "TrainingPlan", planId, 0,
             new { plan = Plan(planId, Guid.NewGuid(), baseExercises[0]) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 2, "saveTrainingSchedule", "TrainingSchedule", scheduleId, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 2, "saveTrainingSchedule", "TrainingSchedule", scheduleId, 0,
             Schedule(scheduleId, 0, planId)));
 
-        SyncMutationConflictException foreignUpdate = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException foreignUpdate = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 1, "updateTrainingPlan", "TrainingPlan", planId, 1,
                 new { baseVersion = 1, plan = Plan(planId, Guid.NewGuid(), baseExercises[0]) })));
         Guid unknownPlanId = Guid.NewGuid();
-        SyncMutationConflictException unknownUpdate = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException unknownUpdate = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 2, "updateTrainingPlan", "TrainingPlan", unknownPlanId, 1,
                 new { baseVersion = 1, plan = Plan(unknownPlanId, Guid.NewGuid(), baseExercises[0]) })));
         Assert.AreEqual("resource_not_found", foreignUpdate.Code);
         Assert.AreEqual(unknownUpdate.Code, foreignUpdate.Code);
 
-        SyncMutationConflictException foreignArchive = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException foreignArchive = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 3, "archiveTrainingPlan", "TrainingPlan", planId, 1, new { planId, baseVersion = 1 })));
         Assert.AreEqual("resource_not_found", foreignArchive.Code);
 
-        SyncMutationConflictException foreignReorder = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException foreignReorder = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 4, "reorderTrainingPlans", "TrainingPlan", planId, 1,
                 new { plans = new[] { new { planId, baseVersion = 1 } } })));
         Assert.AreEqual("resource_not_found", foreignReorder.Code);
 
         Guid intruderPlanId = Guid.NewGuid();
-        await Run(connectionString, intruder, intruderClient, Command(Guid.NewGuid(), intruderClient, 5, "createTrainingPlan", "TrainingPlan", intruderPlanId, 0,
+        await Run(connectionString, intruder, Command(Guid.NewGuid(), intruderClient, 5, "createTrainingPlan", "TrainingPlan", intruderPlanId, 0,
             new { plan = Plan(intruderPlanId, Guid.NewGuid(), baseExercises[0]) }));
-        SyncMutationConflictException foreignSchedule = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException foreignSchedule = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 6, "saveTrainingSchedule", "TrainingSchedule", scheduleId, 1,
                 Schedule(scheduleId, 1, intruderPlanId))));
         Assert.AreEqual("resource_not_found", foreignSchedule.Code);
-        SyncMutationConflictException foreignScheduleDelete = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder, intruderClient,
+        SyncMutationConflictException foreignScheduleDelete = await Expect<SyncMutationConflictException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 7, "deleteTrainingSchedule", "TrainingSchedule", scheduleId, 1,
                 new { scheduleId, baseVersion = 1 })));
         Assert.AreEqual("resource_not_found", foreignScheduleDelete.Code);
 
-        TrainingScheduleValidationException intruderSchedule = await Expect<TrainingScheduleValidationException>(() => Run(connectionString, intruder, intruderClient,
+        TrainingScheduleValidationException intruderSchedule = await Expect<TrainingScheduleValidationException>(() => Run(connectionString, intruder,
             Command(Guid.NewGuid(), intruderClient, 8, "saveTrainingSchedule", "TrainingSchedule", foreignScheduleId, 0,
                 Schedule(foreignScheduleId, 0, planId))));
         Assert.IsTrue(intruderSchedule.Errors.ContainsKey("Slots"));
@@ -147,10 +147,10 @@ public sealed class TrainingSyncIsolationTests
         DateTime started = new(2026, 8, 18, 17, 0, 0, DateTimeKind.Utc);
         Guid first = Guid.NewGuid();
         Guid second = Guid.NewGuid();
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 1, "createWorkout", "Workout", first, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 1, "createWorkout", "Workout", first, 0,
             new { workout = Workout(first, started, null, baseExercises[0], Guid.NewGuid(), Guid.NewGuid()) }));
 
-        SyncMutationConflictException conflict = await Expect<SyncMutationConflictException>(() => Run(connectionString, owner, ownerClient,
+        SyncMutationConflictException conflict = await Expect<SyncMutationConflictException>(() => Run(connectionString, owner,
             Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", second, 0,
                 new { workout = Workout(second, started.AddHours(20), null, baseExercises[0], Guid.NewGuid(), Guid.NewGuid()) })));
         Assert.AreEqual("active_workout_exists", conflict.Code);
@@ -164,14 +164,14 @@ public sealed class TrainingSyncIsolationTests
         Guid sourceId = Guid.NewGuid();
         Guid planId = Guid.NewGuid();
         DateTime started = new(2026, 8, 18, 17, 0, 0, DateTimeKind.Utc);
-        await Run(connectionString, owner, ownerClient, CreateExerciseCommand(ownerClient, 1, sourceId, "Bankdrücken LH"));
+        await Run(connectionString, owner, CreateExerciseCommand(ownerClient, 1, sourceId, "Bankdrücken LH"));
         Guid firstWorkout = Guid.NewGuid();
         Guid secondWorkout = Guid.NewGuid();
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", firstWorkout, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", firstWorkout, 0,
             new { workout = Workout(firstWorkout, started, started.AddHours(1), sourceId, Guid.NewGuid(), Guid.NewGuid()) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 3, "createWorkout", "Workout", secondWorkout, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 3, "createWorkout", "Workout", secondWorkout, 0,
             new { workout = Workout(secondWorkout, started.AddDays(1), started.AddDays(1).AddHours(1), sourceId, Guid.NewGuid(), Guid.NewGuid()) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 4, "createTrainingPlan", "TrainingPlan", planId, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 4, "createTrainingPlan", "TrainingPlan", planId, 0,
             new { plan = Plan(planId, Guid.NewGuid(), sourceId) }));
 
         ProcessedSyncMutationResult merged = await Process(connectionString, owner, ownerClient,
@@ -204,8 +204,8 @@ public sealed class TrainingSyncIsolationTests
         Guid sourceId = Guid.NewGuid();
         Guid workoutId = Guid.NewGuid();
         DateTime started = new(2026, 8, 18, 17, 0, 0, DateTimeKind.Utc);
-        await Run(connectionString, owner, ownerClient, CreateExerciseCommand(ownerClient, 1, sourceId, "Bankdrücken LH"));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", workoutId, 0,
+        await Run(connectionString, owner, CreateExerciseCommand(ownerClient, 1, sourceId, "Bankdrücken LH"));
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", workoutId, 0,
             new { workout = Workout(workoutId, started, started.AddHours(1), sourceId, Guid.NewGuid(), Guid.NewGuid()) }));
 
         Guid mutationId = Guid.NewGuid();
@@ -229,8 +229,8 @@ public sealed class TrainingSyncIsolationTests
         Guid targetId = (await BaseExerciseIdsAsync(connectionString, owner, 1))[0];
         Guid ownerSource = Guid.NewGuid();
         Guid intruderSource = Guid.NewGuid();
-        await Run(connectionString, owner, ownerClient, CreateExerciseCommand(ownerClient, 1, ownerSource, "Owner only"));
-        await Run(connectionString, intruder, intruderClient, CreateExerciseCommand(intruderClient, 1, intruderSource, "Intruder only"));
+        await Run(connectionString, owner, CreateExerciseCommand(ownerClient, 1, ownerSource, "Owner only"));
+        await Run(connectionString, intruder, CreateExerciseCommand(intruderClient, 1, intruderSource, "Intruder only"));
 
         SyncMutationConflictException foreignTarget = await Expect<SyncMutationConflictException>(() => Process(connectionString, intruder, intruderClient,
             MergeCommand(Guid.NewGuid(), intruderClient, 2, intruderSource, 1, ownerSource, targetVersion: 1)));
@@ -264,8 +264,8 @@ public sealed class TrainingSyncIsolationTests
         (string connectionString, Guid owner, _, Guid ownerClient, _) = await SetupAsync();
         Guid sourceId = Guid.NewGuid();
         Guid targetId = Guid.NewGuid();
-        await Run(connectionString, owner, ownerClient, CreateExerciseCommand(ownerClient, 1, sourceId, "Bankdrücken LH"));
-        await Run(connectionString, owner, ownerClient, CreateExerciseCommand(ownerClient, 2, targetId, "Bankdrücken"));
+        await Run(connectionString, owner, CreateExerciseCommand(ownerClient, 1, sourceId, "Bankdrücken LH"));
+        await Run(connectionString, owner, CreateExerciseCommand(ownerClient, 2, targetId, "Bankdrücken"));
 
         SyncMutationConflictException staleTarget = await Expect<SyncMutationConflictException>(() => Process(connectionString, owner, ownerClient,
             MergeCommand(Guid.NewGuid(), ownerClient, 3, sourceId, 1, targetId, targetVersion: 5)));
@@ -291,13 +291,13 @@ public sealed class TrainingSyncIsolationTests
         Guid intruderWorkout = Guid.NewGuid();
         Guid intruderPlan = Guid.NewGuid();
         DateTime started = new(2026, 8, 18, 17, 0, 0, DateTimeKind.Utc);
-        await Run(connectionString, owner, ownerClient, CreateExerciseCommand(ownerClient, 1, sourceId, "Bankdrücken LH"));
+        await Run(connectionString, owner, CreateExerciseCommand(ownerClient, 1, sourceId, "Bankdrücken LH"));
         Guid ownerWorkout = Guid.NewGuid();
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", ownerWorkout, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", ownerWorkout, 0,
             new { workout = Workout(ownerWorkout, started, started.AddHours(1), sourceId, Guid.NewGuid(), Guid.NewGuid()) }));
-        await Run(connectionString, intruder, intruderClient, Command(Guid.NewGuid(), intruderClient, 1, "createWorkout", "Workout", intruderWorkout, 0,
+        await Run(connectionString, intruder, Command(Guid.NewGuid(), intruderClient, 1, "createWorkout", "Workout", intruderWorkout, 0,
             new { workout = Workout(intruderWorkout, started, started.AddHours(1), targetId, Guid.NewGuid(), Guid.NewGuid()) }));
-        await Run(connectionString, intruder, intruderClient, Command(Guid.NewGuid(), intruderClient, 2, "createTrainingPlan", "TrainingPlan", intruderPlan, 0,
+        await Run(connectionString, intruder, Command(Guid.NewGuid(), intruderClient, 2, "createTrainingPlan", "TrainingPlan", intruderPlan, 0,
             new { plan = Plan(intruderPlan, Guid.NewGuid(), targetId) }));
 
         await Process(connectionString, owner, ownerClient,
@@ -322,18 +322,18 @@ public sealed class TrainingSyncIsolationTests
         Guid scheduleId = Guid.NewGuid();
         Guid superset = Guid.NewGuid();
         DateTime started = new(2026, 8, 18, 17, 0, 0, DateTimeKind.Utc);
-        await Run(connectionString, intruder, intruderClient, CreateExerciseCommand(intruderClient, 1, Guid.NewGuid(), "Intruder only"));
+        await Run(connectionString, intruder, CreateExerciseCommand(intruderClient, 1, Guid.NewGuid(), "Intruder only"));
 
-        await Run(connectionString, owner, ownerClient, CreateExerciseCommand(ownerClient, 1, ownCustom, "Eigene Übung"));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", workoutId, 0,
+        await Run(connectionString, owner, CreateExerciseCommand(ownerClient, 1, ownCustom, "Eigene Übung"));
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 2, "createWorkout", "Workout", workoutId, 0,
             new { workout = SupersetWorkout(workoutId, started, baseExercises[0], ownCustom, superset) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 3, "createWorkout", "Workout", deletedWorkoutId, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 3, "createWorkout", "Workout", deletedWorkoutId, 0,
             new { workout = Workout(deletedWorkoutId, started.AddDays(1), started.AddDays(1).AddHours(1), baseExercises[0], Guid.NewGuid(), Guid.NewGuid()) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 4, "createTrainingPlan", "TrainingPlan", planId, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 4, "createTrainingPlan", "TrainingPlan", planId, 0,
             new { plan = Plan(planId, Guid.NewGuid(), baseExercises[1]) }));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 5, "saveTrainingSchedule", "TrainingSchedule", scheduleId, 0,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 5, "saveTrainingSchedule", "TrainingSchedule", scheduleId, 0,
             Schedule(scheduleId, 0, planId)));
-        await Run(connectionString, owner, ownerClient, Command(Guid.NewGuid(), ownerClient, 6, "deleteWorkout", "Workout", deletedWorkoutId, 1,
+        await Run(connectionString, owner, Command(Guid.NewGuid(), ownerClient, 6, "deleteWorkout", "Workout", deletedWorkoutId, 1,
             new { workoutId = deletedWorkoutId, baseVersion = 1 }));
 
         await using AppDbContext ownerContext = PostgreSqlTestFixture.CreateContext(connectionString, owner);
@@ -528,7 +528,7 @@ public sealed class TrainingSyncIsolationTests
         return await processor.ProcessAsync(command);
     }
 
-    private static async Task Run(string connectionString, Guid userId, Guid clientId, ProcessSyncMutationCommand command)
+    private static async Task Run(string connectionString, Guid userId, ProcessSyncMutationCommand command)
     {
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
         var user = new CurrentUser(userId);
