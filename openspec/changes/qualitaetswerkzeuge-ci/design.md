@@ -39,6 +39,14 @@ Dart-Code erreicht die XCTests nicht; `flutter analyze` und die Dart-Tests prüf
 
 Die Signier- und App-Store-Connect-Secrets sind Secrets der Environment `ios-beta`, die VPS-Secrets der Environment `production`; Jobs mit Environment lesen sie direkt. `secrets: inherit` reichte nur `SONAR_TOKEN` weiter und entfällt. `mobile.yml` deklariert alle gelesenen Secret-Namen, damit actionlint Tippfehler findet.
 
+### Backend-Analyzer und Architekturtests
+
+`latest-recommended` statt einzelner Regeln, weil neue SDK-Regeln so ohne Pflegeaufwand dazukommen; jede Ausnahme steht mit Grund in `.editorconfig`. `GenerateDocumentationFile` braucht IDE0005 im Build; ein Target in `Gainer.Api.csproj` hält die XML-Kommentare aus dem OpenAPI-Dokument heraus. Architekturtests lesen Reflection, das EF-Modell ohne Datenbank und Roslyn-Syntax der Integrationstests; sie laufen in Sekunden im Job `backend`.
+
+### Mutationstests wöchentlich
+
+Ein voller Core-Lauf dauert 20 bis 40 Minuten und passt nicht ins PR-Budget. Er läuft wöchentlich; die Konfiguration liegt unter `tests/mutation`, weil Stryker neben `Gainer.slnx` in den Lösungsmodus wechselt und die Integrationstests mit Docker einbezieht.
+
 ### Gelöschte Workflows und ihre Schutzfunktionen
 
 - `openspec.yml`, `skills.yml`: Concurrency-Gruppe; die Prüfungen laufen im Job `lint`. Das Artefakt `skill-graph` entfällt, `check_skill_layers.py` prüft die eingecheckte `docs/skill-graph.html`.
@@ -51,3 +59,4 @@ Die Signier- und App-Store-Connect-Secrets sind Secrets der Environment `ios-bet
 - Eine Dart-Änderung, die nur den iOS-Build bricht (etwa ein Plugin ohne `pubspec`-Änderung), fällt erst im wöchentlichen Lauf oder beim Release auf → selten, und ein Release baut iOS immer vor dem Upload.
 - Datums-Fehler, die nur in UTC auftreten, fängt kein eigener Lauf mehr → Tests mit Zonenbezug setzen ihre Zone.
 - Der Python-Coverage-Bericht kommt aus einem anderen Job → `backend` wartet bis 3 Minuten darauf und scheitert dann sichtbar.
+- `latest-recommended` folgt dem SDK: ein .NET-Update kann neue Regeln bringen → der Build zeigt sie im Update-PR, Ausnahmen mit Grund in `.editorconfig`.

@@ -12,6 +12,7 @@ Ein Pull Request startete bis zu sieben Workflows: CI, Mobile CI, OpenSpec, Skil
 - Jeder Job, der für Pull Requests laufen kann, endet in höchstens 12 Minuten (`test_ci_budget`).
 - `scripts/lint.sh`: Ruff, Mypy, complexipy, shellcheck, actionlint, zizmor und die Skill-Schichten, lokal und im Job `lint`; Werkzeuge mit Hashes gepinnt, Dependabot aktualisiert sie. zizmor-Befunde in den Workflows sind behoben.
 - `pr_wait.py` erwartet nur noch `ci.yml` und `issue-linkage.yml` und erkennt Sonar an den Jobs von `ci.yml`.
+- Backend: `AnalysisLevel latest-recommended` mit Code-Style im Build, Architekturtests für Konventionen und Nutzerisolation im EF-Modell, wöchentliche Mutationstests mit Stryker.NET (`mutation.yml`).
 - Testrichtlinie `.agents/instructions/testing.instructions.md`; Tests mit wenig Wert sind gelöscht, Regeln aus Instructions, die ein Werkzeug prüft, sind durch den Verweis auf die Prüfung ersetzt.
 
 ## Capabilities
@@ -22,12 +23,13 @@ Keine.
 
 ### Modified Capabilities
 
-- `agent-workflows`: ein CI-Workflow mit Laufzeitbudget und statischer Analyse; Sonar-Abdeckung über `ci_changes.py`; `pr_wait` erwartet `ci.yml` und `issue-linkage.yml`.
+- `agent-workflows`: ein CI-Workflow mit Laufzeitbudget und statischer Analyse; Backend- und App-Konventionen als Prüfung; wöchentliche Mutationstests; Sonar-Abdeckung über `ci_changes.py`; `pr_wait` erwartet `ci.yml` und `issue-linkage.yml`.
 - `operations`: Backup-Drill als Job von `ci.yml`.
 - `ios-app`: iOS-Build und XCTest nur bei nativen Änderungen; Node nur im Job `lint`.
 
 ## Impact
 
+- `Directory.Build.props`, `.editorconfig`, `tests/Gainer.ArchitectureTests`, `tests/mutation/`, CA1305-Korrekturen in der Teilen-Seite (Ausgabe unverändert, da das Image invariant formatiert).
 - `.github/workflows/*`, `scripts/ci_changes.py`, `scripts/lint.sh`, `scripts/pr_wait.py`, `pyproject.toml`, `tools/lint/`, `.githooks/check-format.sh`, Tests unter `tests/skills/`.
 - Instructions, Skills (`create-pull-request`, `read-sonar-issues`), `README.md`, `apps/mobile/README.md`, `deploy/RUNBOOK.md`.
 - Kein Einfluss auf App, API, Sync-Protokoll oder Datenbank. Release, Deploy und TestFlight-Erneuerung behalten ihre Schutzfunktionen.

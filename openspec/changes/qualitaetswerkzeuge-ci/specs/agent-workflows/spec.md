@@ -47,17 +47,17 @@ Das Repository SHALL mit `scripts/check_dart_cognitive_complexity.py` und dem ge
 - **THEN** prüft er alle nicht generierten Dart-Dateien unter `apps/mobile/lib`, und ein Verstoß oder Fehler bricht die Phase ab.
 
 ### Requirement: Sonar S107 in Backend- und Mobile-Instructions nennen
-`.agents/instructions/backend.instructions.md` SHALL Sonar S107 mit der Grenze von höchstens 7 Parametern für neue oder erweiterte Deklarationen und fachliches Bündeln als Abhilfe nennen, dazu die Ausnahmen für MCP und OAuth im Job `backend` von `ci.yml` als maßgeblich. Für die App SHALL `tools/dart-complexity/lints.dart` S107 samt benannter und optionaler Parameter prüfen und Bündeln als Abhilfe melden; `mobile.instructions.md` SHALL darauf verweisen.
+Für das Backend SHALL `tests/Gainer.ArchitectureTests` S107 prüfen: höchstens 7 Parameter, explizite Record-Konstruktoren zählen, positionale Records nicht; die Ausnahmen für MCP und OAuth SHALL denen im Job `backend` von `ci.yml` entsprechen. Für die App SHALL `tools/dart-complexity/lints.dart` S107 samt benannter und optionaler Parameter prüfen. `backend.instructions.md` SHALL Bündeln oder eine `With…`-Methode als Abhilfe nennen, `mobile.instructions.md` auf `lints.dart` verweisen.
 
 #### Scenario: Neues optionales achtes Argument
-- **GIVEN** ein Agent will eine Backend-Fabrik oder eine Dart-Funktion mit bereits 7 Parametern um ein weiteres optionales Argument erweitern
-- **WHEN** er die Backend-Instruction liest bzw. `lints.dart` läuft
-- **THEN** nennt die Instruction S107 mit Grenze 7, zählt explizite private Record-Konstruktoren mit und empfiehlt fachliches Bündeln oder eine `With…`-Methode; `lints.dart` zählt benannte und optionale Dart-Parameter mit und meldet `max_parameters` mit dem Hinweis auf Bündeln
+- **GIVEN** ein Agent erweitert eine Backend-Fabrik oder eine Dart-Funktion mit bereits 7 Parametern um ein weiteres optionales Argument
+- **WHEN** die Architekturtests bzw. `lints.dart` laufen
+- **THEN** meldet der Architekturtest die Methode mit ihrer Parameterzahl, auch bei einem expliziten privaten Record-Konstruktor, `lints.dart` meldet `max_parameters`, und die Backend-Instruction empfiehlt fachliches Bündeln oder eine `With…`-Methode
 
 #### Scenario: Bestehende MCP-/OAuth-Ausnahme
 - **GIVEN** ein Agent ändert ein MCP-Tool unter `src/Gainer.Api/Mcp/**` oder `src/Gainer.Api/Controllers/OAuthController.cs` mit mehr als 7 Parametern
-- **WHEN** er die Backend-Instruction liest
-- **THEN** verweist sie auf die S107-Ausnahmen im Job `backend` von `.github/workflows/ci.yml` als maßgeblich und verlangt kein Refactoring dieser Signaturen
+- **WHEN** die Architekturtests laufen
+- **THEN** akzeptieren sie die Signatur wie die S107-Ausnahmen im Job `backend` von `.github/workflows/ci.yml`, und kein Refactoring wird verlangt
 
 #### Scenario: Lokaler Dart-Check
 - **GIVEN** eine Dart-Funktion bekommt einen achten Parameter
@@ -192,3 +192,25 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **GIVEN** eine neue Funktion in `lib` mit acht Parametern, die nicht in `parameter_baseline.dart` steht
 - **WHEN** die Prüfung läuft
 - **THEN** meldet sie `max_parameters`; ein Eintrag der Baseline, der schrumpft, verlangt eine kleinere Zahl
+
+### Requirement: Backend-Konventionen als Prüfung
+Das Backend SHALL mit `AnalysisLevel latest-recommended` und Code-Style im Build bauen; Warnungen SHALL den Build abbrechen, Ausnahmen SHALL mit Grund in `.editorconfig` stehen. `tests/Gainer.ArchitectureTests` SHALL versiegelte Klassen, S3218, nicht öffentliche `const decimal`-Felder, den privaten Setter und Query-Filter von `UserId`, Schichtabhängigkeiten, `NoStore` an Controllern und Regeln für Integrationstests prüfen und jeden Verstoß mit Typ oder Datei melden.
+
+#### Scenario: Nutzerbezogene Entität ohne Query-Filter
+- **GIVEN** eine Entität mit `UserId` ist im EF-Modell nicht durch einen Query-Filter auf `UserId` isoliert
+- **WHEN** `dotnet test tests/Gainer.ArchitectureTests` läuft
+- **THEN** schlägt ein Test fehl und nennt die Entität
+
+#### Scenario: Ungenutzte Using-Direktive
+- **GIVEN** eine Datei unter `src/` außerhalb der Migrationen enthält eine ungenutzte `using`-Direktive
+- **WHEN** `dotnet build Gainer.slnx` läuft
+- **THEN** bricht der Build mit IDE0005 ab, und `dotnet format style --diagnostics IDE0005` entfernt sie
+
+### Requirement: Wöchentliche Mutationstests
+`.github/workflows/mutation.yml` SHALL wöchentlich und manuell Stryker.NET mit der Konfiguration aus `tests/mutation/stryker-config.json` über `Gainer.Core` mit den Unit-Tests ausführen, den Bericht in die Job-Zusammenfassung schreiben und als Artefakt hochladen. Der Workflow SHALL keinen Pull Request blockieren.
+
+#### Scenario: Überlebende Mutanten
+- **GIVEN** der wöchentliche Lauf endet mit überlebenden Mutanten
+- **WHEN** ein Mitwirkender die Job-Zusammenfassung liest
+- **THEN** sieht er Datei, Zeile und Mutation jedes Überlebenden und schärft oder löscht den betroffenen Test
+

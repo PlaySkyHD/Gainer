@@ -26,7 +26,14 @@
 - [x] 4.3 `unused.dart` als Bericht; vier ungenutzte Deklarationen gelöscht.
 - [x] 4.4 Durch Prüfungen erzwungene Sätze aus `mobile.instructions.md` entfernt.
 
-## 5. Abschluss
+## 5. Backend
 
-- [ ] 5.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
-- [ ] 5.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.
+- [x] 5.1 `AnalysisLevel latest-recommended`, Code-Style im Build, IDE0005/0051/0052/0059/0060, CA2016, CA1852 als Warnung; CA1305 und CA1001 behoben. Prüfung: `dotnet build` ohne Warnung, OpenAPI-Datei unverändert.
+- [x] 5.2 Architekturtests für sealed, S107, S3218, `const decimal`, `UserId`-Setter und Query-Filter, Schichtabhängigkeiten, `NoStore`, Integrationstest-Regeln. Prüfung: je Prüfung ein bewusster Verstoß rot (12 rot, 8 grün), danach zurückgesetzt.
+- [x] 5.3 Stryker.NET im Tool-Manifest, `tests/mutation/stryker-config.json`, `mutation.yml` wöchentlich und manuell. Prüfung: Probelauf über zwei Core-Dateien, Score 68,97 %.
+- [x] 5.4 Durch Analyzer und Architekturtests erzwungene Sätze aus `backend.instructions.md` entfernt.
+
+## 6. Abschluss
+
+- [ ] 6.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
+- [ ] 6.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.

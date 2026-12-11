@@ -6,23 +6,28 @@
 # Fixes: ruff check --fix, ruff format. Configuration: pyproject.toml, .github/actionlint.yaml.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
+# No tool reads input; actionlint waits forever on an open socket as stdin.
+exec </dev/null
 
 mapfile -t python < <(git ls-files '*.py')
 mapfile -t shell < <(git ls-files '*.sh' '.githooks/*')
 failed=()
+# check <label> <command...>: the label stands in for the file lists, which would fill the log.
 check() {
-  echo "== $*"
-  "$@" || failed+=("$1")
+  local label="$1"
+  shift
+  echo "== $label"
+  "$@" || failed+=("$label")
 }
 
-check ruff check --force-exclude "${python[@]}"
-check ruff format --check --force-exclude "${python[@]}"
-check mypy "${python[@]}"
-check complexipy --failed "${python[@]}"
-check shellcheck "${shell[@]}"
-check actionlint
-check zizmor --quiet --offline --min-severity medium .github/workflows
-check python3 scripts/check_skill_layers.py
+check ruff-check ruff check --force-exclude "${python[@]}"
+check ruff-format ruff format --check --force-exclude "${python[@]}"
+check mypy mypy "${python[@]}"
+check complexipy complexipy --failed "${python[@]}"
+check shellcheck shellcheck "${shell[@]}"
+check actionlint actionlint
+check zizmor zizmor --quiet --offline --min-severity medium .github/workflows
+check skill-layers python3 scripts/check_skill_layers.py
 
 if ((${#failed[@]})); then
   echo "Failed: ${failed[*]}" >&2
