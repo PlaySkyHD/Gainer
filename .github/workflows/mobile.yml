@@ -585,9 +585,10 @@ jobs:
           mkdir -p artifacts/mobile/ios-derived-data/Build
           tar -xf "$download/ios-test-products.tar" -C artifacts/mobile/ios-derived-data/Build
 
-      # Checks the booted simulator in the inventory once CoreSimulator has settled after the boot.
+      # Checks the booted simulator in the inventory. A rerun of only this job does not wait for the
+      # build, and right after a first boot CoreSimulator can take 90 seconds to answer.
       - name: Verify the iOS Simulator is ready
-        timeout-minutes: 3
+        timeout-minutes: 4
         shell: pwsh
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorReady
 

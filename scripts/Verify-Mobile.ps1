@@ -943,8 +943,10 @@ function Invoke-SimulatorReadyPhase {
         throw "Simulator boot did not complete (state '$($simulatorState.state)')."
     }
     Assert-OwnedSimulatorRecord $simulatorStatePath $runToken ([string]$simulatorState.simulatorId) ([string]$simulatorState.simulatorName) ([string]$simulatorState.runtimeIdentifier)
-    # One query, no second attempt: a hang here is a failure, not something to retry.
-    $ready = Get-VerifiedSimulatorInventoryEntry '/usr/bin/xcrun' ([string]$simulatorState.simulatorId) 60 'simctl readiness inventory' @() ([string]$simulatorState.runtimeIdentifier) ([string]$simulatorState.simulatorName) -RequireBooted
+    # One query, no second attempt: a hang here is a failure, not something to retry. A rerun of
+    # only the XCTest job reaches this shortly after the first boot, when `simctl list` answered
+    # only after up to 90 s.
+    $ready = Get-VerifiedSimulatorInventoryEntry '/usr/bin/xcrun' ([string]$simulatorState.simulatorId) 150 'simctl readiness inventory' @() ([string]$simulatorState.runtimeIdentifier) ([string]$simulatorState.simulatorName) -RequireBooted
     if (-not $ready) {
         throw "Simulator $($simulatorState.simulatorId) is missing from the simulator inventory."
     }
