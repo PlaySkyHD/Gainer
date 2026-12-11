@@ -592,6 +592,12 @@ void main() {
         code: 'http_503',
         message: 'unavailable',
       ),
+      // A rate limit is its own branch, not part of the 5xx range.
+      '429 on refresh': const ApiException(
+        statusCode: 429,
+        code: 'http_429',
+        message: 'rate limited',
+      ),
       'non-JSON body': const FormatException('Expected a JSON object.'),
     };
     for (final entry in transient.entries) {

@@ -2375,7 +2375,7 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 Das Backend SHALL mit `AnalysisLevel latest-recommended` und Code-Style im Build bauen; Warnungen SHALL den Build abbrechen, Ausnahmen SHALL mit Grund in `.editorconfig` stehen. `tests/Gainer.ArchitectureTests` SHALL versiegelte Klassen, S3218, nicht öffentliche `const decimal`-Felder, den privaten Setter und Query-Filter von `UserId`, Schichtabhängigkeiten, `NoStore` an Controllern und Regeln für Integrationstests prüfen und jeden Verstoß mit Typ oder Datei melden.
 
 #### Scenario: Nutzerbezogene Entität ohne Query-Filter
-- **GIVEN** eine Entität mit `UserId` ist im EF-Modell nicht durch einen Query-Filter auf `UserId` isoliert
+- **GIVEN** eine Entität mit `UserId` ist im EF-Modell nicht durch einen Query-Filter auf `UserId` isoliert, etwa weil sie `IUserOwnedEntity` nicht implementiert, und steht nicht auf der Ausnahmeliste der Anmeldung und Kontoverwaltung
 - **WHEN** `dotnet test tests/Gainer.ArchitectureTests` läuft
 - **THEN** schlägt ein Test fehl und nennt die Entität
 

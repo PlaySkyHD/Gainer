@@ -86,7 +86,7 @@ Die Schranken (`MaxEdits…`, `MaxForeign`, `MaxLost`, `MaxLate`, `MaxHandovers`
 | `Push` | `SyncRepository._pushAsActiveWriter`, `_oldestReadyPerAggregate`, `_pushOne`, `_awaitsReference`, `_unconfirmedCreates`, `LocalSyncStore.claimMutationForSending` |
 | verlorene Antwort in `Push` | `ApiClient` (DioException wird `ApiException` ohne Statuscode), `_handlePushError`, `_scheduleRetry` |
 | `ClientOutcome` | `_pushClaimed`, `_handlePushError`, `_blockingOutcome`, `_recordVersionConflict` |
-| `HealOrConflict` | `_tryAutoHeal`, `_rebaseOnServerVersion`, `discardLocalResource`, Warten auf Referenz (Zweig `validation_failed`), `_requeueIfNewer` |
+| `HealOrConflict` | `_tryAutoHeal`, `_rebaseOnServerVersion`, `discardLocalResource`, `_requeueIfNewer`; den Zweig `validation_failed` (Warten auf Referenz) erreicht das Modell nicht, weil `Push` bei unbestätigter Referenz nicht sendet |
 | `Requeue` | `LocalConflictRecovery._requeueLocalState` |
 | `Pull`, `PullTomb`, `PullUpsert` | `_pullAll`, `_applyBatch`, `_isOwnMutation`, `_waitingRows`, `_applyTombstone`, `_applyUpsert`, `_conflictOnForeignChange`, `_flagForeignChange` |
 | Merge in `PullUpsert` | `mergeForeignChange`, `_replaceWaiting`, `_dropWaiting` (`foreign_change_merge.dart`) |
@@ -150,7 +150,7 @@ App-Dateien liegen unter `apps/mobile/lib/data/repositories/sync/`, Server-Datei
 Zwei Abläufe verletzen eine strenge Fassung der Eigenschaften. Sie sind im Code vorhanden und hier nicht behoben.
 
 - Die Schalter `OwnTombstoneIsOwn` und `OwnBatchAdoptsServer` beschreiben eine mögliche Korrektur. Stehen beide auf `TRUE`, halten `NoSpuriousConflictStrict` und `ConvergedWhenCaughtUpStrict` in allen fünf Konfigurationen.
-- Das Skript erwartet die Verletzungen (`befund-…`). Wird ein Befund behoben, schlägt dieser Lauf fehl. Dann den Schalter in den Konfigurationen auf `TRUE` setzen und die Ausnahme aus der Invariante entfernen.
+- Das Skript erwartet die Verletzungen (`befund-…`). TLC liest keinen Code: Wer einen Befund im Code behebt, setzt im selben PR den Schalter in den Konfigurationen auf `TRUE` und entfernt die Ausnahme aus der Invariante; die erwartete Verletzung entfällt dann aus dem Skript.
 
 Zeilen beziehen sich auf Commit `e9b84c25`.
 

@@ -33,7 +33,7 @@ Europe/Berlin hat Zeitumstellungen und deckt damit die Fehler ab, die UTC nie ze
 
 ### iOS nur bei nativen Änderungen
 
-Dart-Code erreicht die XCTests nicht; `flutter analyze` und die Dart-Tests prüfen ihn. Native Pfade, ein signierter Build (immer über `mobile.yml` mit `skip_native` false) und der wöchentliche Lauf von `ci.yml` bauen und testen iOS. Hosted Runner werden nach dem Job verworfen, das Löschen des eigenen Simulators sparte nichts. Für Pull Requests gelten 12 Minuten je iOS-Job; Release- und TestFlight-Aufrufe behalten 45 und 60 Minuten, weil ein Abbruch dort den Release blockiert.
+Dart-Code erreicht die XCTests nicht; `flutter analyze` und die Dart-Tests prüfen ihn. Native Pfade, ein signierter Build (immer über `mobile.yml` mit `skip_native` false) und der wöchentliche Lauf von `ci.yml` bauen und testen iOS. Hosted Runner werden nach dem Job verworfen, das Löschen des eigenen Simulators sparte nichts. Der XCTest-Job startet erst nach dem Build und bootet dann auf eigenem Runner: Bootete er während des Builds, dauerte er Build plus Tests und lag in etwa jedem fünften Lauf über 12 Minuten. So braucht er 6 bis 10 Minuten, ein nativer PR insgesamt etwa 3 Minuten länger. Für Pull Requests gelten 12 Minuten je iOS-Job; Release- und TestFlight-Aufrufe behalten 45 und 60 Minuten, weil ein Abbruch dort den Release blockiert.
 
 ### Secrets und Rechte
 
@@ -61,7 +61,8 @@ Formale Methoden lohnen dort, wo Nebenläufigkeit, verlorene Antworten und mehre
 ## Risks / Trade-offs
 
 - Eine Dart-Änderung, die nur den iOS-Build bricht (etwa ein Plugin ohne `pubspec`-Änderung), fällt erst im wöchentlichen Lauf oder beim Release auf → selten, und ein Release baut iOS immer vor dem Upload.
-- Der Simulator-Start braucht in einzelnen Läufen über 3 Minuten; etwa jeder fünfte frühere XCTest-Lauf lag über 12 Minuten → im PR den Job wiederholen, Release-Läufe haben mehr Zeit.
+- Ein nativer PR wartet nacheinander auf Build (5 bis 7 Minuten) und XCTests (6 bis 10 Minuten) → selten, und kein einzelner Job reißt das Budget.
+- Direkt nach dem ersten Boot antwortete `simctl list` erst nach bis zu 90 Sekunden → die Bereitschaftsabfrage wartet bis 150 Sekunden.
 - Datums-Fehler, die nur in UTC auftreten, fängt kein eigener Lauf mehr → Tests mit Zonenbezug setzen ihre Zone.
 - Der Python-Coverage-Bericht kommt aus einem anderen Job → `backend` wartet bis 3 Minuten darauf und scheitert dann sichtbar.
 - `latest-recommended` folgt dem SDK: ein .NET-Update kann neue Regeln bringen → der Build zeigt sie im Update-PR, Ausnahmen mit Grund in `.editorconfig`.

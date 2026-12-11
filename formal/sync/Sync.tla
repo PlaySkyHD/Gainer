@@ -302,11 +302,6 @@ HealOrConflict(c, r, e, o) ==
          [] canHeal /\ deleted /\ L.sv = 0 /\ ~o.named ->
               /\ DiscardLocal(c, r)
               /\ UNCHANGED <<rbg, hlg, cnt>>
-         [] canHeal /\ o.code = "ref" /\ AwaitReferences
-                    /\ Parent(r) # NoRes /\ Unconfirmed(c, Parent(r)) ->
-              \* Verweis auf unbestätigte Anlage: warten, kein Konflikt
-              /\ ob' = [ob EXCEPT ![c][r][1].claimed = TRUE]
-              /\ UNCHANGED <<loc, cfl, rbg, hlg, discarded, cnt>>
          [] canHeal /\ o.code # "stale" /\ newer /\ <<r, o.code>> \notin hlg[c] ->
               \* _requeueIfNewer
               /\ Requeue(c, r, L.sv, {}, 0)

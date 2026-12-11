@@ -21,13 +21,40 @@ public sealed class UserIsolationModelTests
         Assert.IsTrue(setter.IsPrivate, "UserOwnedEntity.UserId must keep a private setter.");
     }
 
+    // Sign-in and account management read these before a user context exists (refresh token, invitation token,
+    // Identity); they hold no fitness data (security.instructions.md).
+    private static readonly string[] AccountEntities =
+    [
+        "AccountInvitation",
+        "DeviceSession",
+        "IdentityUserClaim<Guid>",
+        "IdentityUserLogin<Guid>",
+        "IdentityUserPasskey<Guid>",
+        "IdentityUserRole<Guid>",
+        "IdentityUserToken<Guid>",
+    ];
+
+    [TestMethod]
+    public void EveryEntityWithAUserIdIsUserOwnedOrAnAccountEntity()
+    {
+        using AppDbContext context = CreateContext();
+
+        string[] unowned = context.Model.GetEntityTypes()
+            .Where(entity => entity.FindProperty(nameof(IUserOwnedEntity.UserId)) is not null
+                && !typeof(IUserOwnedEntity).IsAssignableFrom(entity.ClrType))
+            .Select(entity => entity.DisplayName())
+            .ToArray();
+
+        string[] notOwned = [.. unowned.Except(AccountEntities, StringComparer.Ordinal)];
+        Assert.IsEmpty(notOwned, $"Implement {nameof(IUserOwnedEntity)} for: {string.Join(", ", notOwned)}.");
+        string[] stale = [.. AccountEntities.Except(unowned, StringComparer.Ordinal)];
+        Assert.IsEmpty(stale, $"Remove from {nameof(AccountEntities)}: {string.Join(", ", stale)}.");
+    }
+
     [TestMethod]
     public void EveryUserOwnedEntityIsMappedWithItsOwnerAndFilteredByTheCurrentUser()
     {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql("Host=localhost;Database=architecture_tests")
-            .Options;
-        using var context = new AppDbContext(options, new NoUser());
+        using AppDbContext context = CreateContext();
 
         IEntityType[] owned = context.Model.GetEntityTypes()
             .Where(entity => typeof(IUserOwnedEntity).IsAssignableFrom(entity.ClrType))
@@ -51,6 +78,9 @@ public sealed class UserIsolationModelTests
 
         Assert.IsEmpty(violations, string.Join(Environment.NewLine, violations));
     }
+
+    private static AppDbContext CreateContext() =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql("Host=localhost;Database=architecture_tests").Options, new NoUser());
 
     private static bool FiltersByOwner(LambdaExpression? filter) =>
         filter is not null && new OwnerAccessFinder(filter.Parameters[0]).Finds(filter.Body);

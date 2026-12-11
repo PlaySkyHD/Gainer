@@ -400,6 +400,26 @@ void main() {
       },
     );
 
+    testWidgets('Wischen löscht eine eigene Vorlage nach Bestätigung', (
+      tester,
+    ) async {
+      final custom = CardioTemplate.zone2.copyWith(
+        id: templateUuid(1),
+        name: 'Meine Vorlage',
+      );
+      await seedTemplates(tester, [custom]);
+      await openList(tester);
+      expect(find.text('Meine Vorlage'), findsOneWidget);
+
+      await tester.drag(find.text('Meine Vorlage'), const Offset(-500, 0));
+      await pumpUi(tester);
+      await tester.tap(inDialog('Löschen'));
+      await pumpUi(tester);
+
+      expect(find.text('Meine Vorlage'), findsNothing);
+      expect(await ownTemplates(tester), isEmpty);
+    });
+
     testWidgets('lädt beim Öffnen und nach jedem Sync neu', (tester) async {
       // Ein anderer Zugang zum selben Konto, wie ein gezogener Stand.
       final elsewhere = CardioPreferences(store: harness.store).templates;

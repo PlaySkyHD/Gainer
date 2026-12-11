@@ -463,9 +463,9 @@ function Invoke-CiSimulatorBootStatus {
     else {
         Invoke-BootstatusRetry $boot
     }
-    # The exact Booted inventory check runs in the SimulatorReady phase after the app build. Right after
-    # the first boot of a new simulator CoreSimulator answered `simctl list` only after up to 90 s; three
-    # minutes later in under 1 s (measured on macos-15).
+    # The exact Booted inventory check runs in the SimulatorReady phase. Right after the first boot of a
+    # new simulator CoreSimulator answered `simctl list` only after up to 90 s; three minutes later in
+    # under 1 s (measured on macos-15). CI runs that phase shortly after this one.
     Write-Information "SIMULATOR BOOTSTATUS COMPLETED utc=$([DateTime]::UtcNow.ToString('o')) udid=$SimulatorId" -InformationAction Continue
 }
 
@@ -765,9 +765,8 @@ function Invoke-IosBuildPhase {
         # ID even with the watch companion app.
         Invoke-Checked $flutterCommand @('build', 'ios', '--simulator', '--debug', '--config-only')
         # One build for app, widget and watch extensions and the test bundle; NativeTests runs
-        # them with test-without-building. The generic destination does not wait for a
-        # simulator, so the build can run while CI still boots one; arm64 is the runner's and
-        # the simulator's architecture.
+        # them with test-without-building. The generic destination needs no simulator, so CI
+        # builds on a runner without one; arm64 is the runner's and the simulator's architecture.
         Invoke-Checked '/usr/bin/xcodebuild' @(
             '-workspace', 'ios/Runner.xcworkspace',
             '-scheme', 'Runner',
@@ -943,8 +942,9 @@ function Invoke-SimulatorReadyPhase {
         throw "Simulator boot did not complete (state '$($simulatorState.state)')."
     }
     Assert-OwnedSimulatorRecord $simulatorStatePath $runToken ([string]$simulatorState.simulatorId) ([string]$simulatorState.simulatorName) ([string]$simulatorState.runtimeIdentifier)
-    # One query, no second attempt: a hang here is a failure, not something to retry.
-    $ready = Get-VerifiedSimulatorInventoryEntry '/usr/bin/xcrun' ([string]$simulatorState.simulatorId) 60 'simctl readiness inventory' @() ([string]$simulatorState.runtimeIdentifier) ([string]$simulatorState.simulatorName) -RequireBooted
+    # One query, no second attempt: a hang here is a failure, not something to retry. CI runs this
+    # shortly after the first boot, when `simctl list` answered only after up to 90 s.
+    $ready = Get-VerifiedSimulatorInventoryEntry '/usr/bin/xcrun' ([string]$simulatorState.simulatorId) 150 'simctl readiness inventory' @() ([string]$simulatorState.runtimeIdentifier) ([string]$simulatorState.simulatorName) -RequireBooted
     if (-not $ready) {
         throw "Simulator $($simulatorState.simulatorId) is missing from the simulator inventory."
     }
@@ -954,8 +954,8 @@ function Invoke-SimulatorReadyPhase {
     Write-Information "SIMULATOR READY utc=$([DateTime]::UtcNow.ToString('o')) name=$($simulatorState.simulatorName) runtime=$($simulatorState.runtimeIdentifier) udid=$($simulatorState.simulatorId) state=Booted" -InformationAction Continue
 }
 
-# Needs only Xcode and the products of IosBuild, so CI runs it on a second runner that booted the
-# simulator while the first one built.
+# Needs only Xcode and the products of IosBuild, so CI runs it on a second runner that boots the
+# simulator after the first one built.
 function Invoke-NativeTestsPhase {
     Assert-PinnedXcode
     if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
