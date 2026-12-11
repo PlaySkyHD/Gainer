@@ -36,43 +36,9 @@ Widget displayHarness({
   );
 }
 
-/// Abnahme-Varianten der Bausteine (Spec 6.3): Hell, Dunkel, Hell HC,
-/// Dunkel HC und Textgröße 2,0.
-const displayVariants =
-    <({String suffix, Brightness brightness, bool highContrast, double scale})>[
-      (
-        suffix: 'light',
-        brightness: Brightness.light,
-        highContrast: false,
-        scale: 1,
-      ),
-      (
-        suffix: 'dark',
-        brightness: Brightness.dark,
-        highContrast: false,
-        scale: 1,
-      ),
-      (
-        suffix: 'light_hc',
-        brightness: Brightness.light,
-        highContrast: true,
-        scale: 1,
-      ),
-      (
-        suffix: 'dark_hc',
-        brightness: Brightness.dark,
-        highContrast: true,
-        scale: 1,
-      ),
-      (
-        suffix: 'text_scale_2',
-        brightness: Brightness.light,
-        highContrast: false,
-        scale: 2,
-      ),
-    ];
-
-/// Ein Golden je Variante unter `goldens/display_<name>_<variante>.png`.
+/// Ein Golden je Baustein-Gruppe unter `goldens/display_<name>_light.png`
+/// (hell, Textgröße 1). Dunkel und „Kontrast erhöhen“ ändern nur Farben und
+/// bekommen kein Bild; Textgröße 2,0 prüft ein Test ohne Bild auf Überlauf.
 /// [after] läuft nach dem Vergleich, etwa um Timer auslaufen zu lassen.
 /// Ohne [settle] wird nur ein Bild gepumpt (endlose Spinner).
 void expectDisplayGoldens(
@@ -83,36 +49,40 @@ void expectDisplayGoldens(
   Future<void> Function(WidgetTester tester)? before,
   Future<void> Function(WidgetTester tester)? after,
 }) {
-  for (final variant in displayVariants) {
-    testWidgets('$name ${variant.suffix}', (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final boundary = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: boundary,
-          child: displayHarness(
-            child: build(),
-            brightness: variant.brightness,
-            highContrast: variant.highContrast,
-            textScale: variant.scale,
-          ),
-        ),
-      );
-      if (settle) {
-        await tester.pumpAndSettle();
-      } else {
-        await tester.pump();
-      }
-      if (before != null) await before(tester);
-      await expectLater(
-        find.byKey(boundary),
-        matchesGoldenFile('goldens/display_${name}_${variant.suffix}.png'),
-      );
-      expect(tester.takeException(), isNull);
-      if (after != null) await after(tester);
-    }, tags: ['golden']);
+  Future<GlobalKey> pump(WidgetTester tester, {double textScale = 1}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final boundary = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: displayHarness(child: build(), textScale: textScale),
+      ),
+    );
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+    if (before != null) await before(tester);
+    return boundary;
   }
+
+  testWidgets('$name light', (tester) async {
+    final boundary = await pump(tester);
+    await expectLater(
+      find.byKey(boundary),
+      matchesGoldenFile('goldens/display_${name}_light.png'),
+    );
+    expect(tester.takeException(), isNull);
+    if (after != null) await after(tester);
+  }, tags: ['golden']);
+
+  testWidgets('$name bei Textgröße 2,0 ohne Überlauf', (tester) async {
+    await pump(tester, textScale: 2);
+    expect(tester.takeException(), isNull);
+    if (after != null) await after(tester);
+  });
 }

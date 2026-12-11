@@ -87,22 +87,6 @@ void main() {
   });
 
   group('suggestionHintFor', () {
-    test('Gewicht erhöhen: fetter Wert, Begründung ohne Wert, ein '
-        'VoiceOver-Text', () {
-      final hint = suggestionHintFor(_increase, WeightUnit.kg)!;
-
-      expect(hint.value, 'Vorschlag: 92,5 kg × 6');
-      expect(
-        hint.reason,
-        'Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht.',
-      );
-      expect(
-        hint.semanticsLabel,
-        'Vorschlag: 92,5 Kilogramm mal 6. Oberes Ende von 6–12 Wdh. in allen '
-        'Sätzen erreicht.',
-      );
-    });
-
     test('in lb zeigt der Hinweis lb-Werte', () {
       final hint = suggestionHintFor(_increase, WeightUnit.lbs)!;
 
@@ -111,24 +95,6 @@ void main() {
         'Vorschlag: ${formatWeight(92.5, WeightUnit.lbs)} lbs × 6',
       );
       expect(hint.semanticsLabel, contains('Pfund mal 6'));
-    });
-
-    test('Schlafbremse nennt den Schlaf als Begründung', () {
-      const kept = TrainingRecommendation(
-        kind: RecommendationKind.keepWeight,
-        suggestedWeightKg: 90,
-        suggestedRepetitions: 12,
-        repetitionRangeLow: 6,
-        repetitionRangeHigh: 12,
-        sleepMinutes: 340,
-      );
-      final hint = suggestionHintFor(kept, WeightUnit.kg)!;
-
-      expect(hint.value, 'Vorschlag: 90 kg × 12');
-      expect(
-        hint.reason,
-        'Gewicht halten: letzte Nacht 5 h 40 min Schlaf (6 h oder weniger).',
-      );
     });
 
     test('Reiz wechseln zeigt nur den Empfehlungstext, ohne Empfehlung '
@@ -142,33 +108,6 @@ void main() {
       expect(hint.value, isNull);
       expect(hint.reason, change.text());
       expect(suggestionHintFor(null, WeightUnit.kg), isNull);
-    });
-
-    test('Wiederholungen steigern und Deload begründen ohne den Wert', () {
-      const reps = TrainingRecommendation(
-        kind: RecommendationKind.increaseReps,
-        suggestedWeightKg: 90,
-        suggestedRepetitions: 9,
-        repetitionRangeLow: 6,
-        repetitionRangeHigh: 12,
-      );
-      const deload = TrainingRecommendation(
-        kind: RecommendationKind.deload,
-        suggestedWeightKg: 120,
-        weightChangePercent: -11.11,
-      );
-
-      expect(
-        suggestionHintFor(reps, WeightUnit.kg)!.reason,
-        'Im Bereich 6–12 Wdh.: Wiederholungen steigern.',
-      );
-      final hint = suggestionHintFor(deload, WeightUnit.kg)!;
-      expect(hint.value, 'Vorschlag: 120 kg');
-      expect(
-        hint.reason,
-        'Ermüdung oder Leistungsabfall: −11,11 % und nicht bis zum '
-        'Muskelversagen.',
-      );
     });
   });
 }

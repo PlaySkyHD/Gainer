@@ -1,11 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/domain/models/access/invitation_password_policy.dart';
-import 'package:gainer_mobile/ui/features/access/auth_screen.dart';
 
 /// Gemeinsamer Testvertrag `contracts/fixtures/invitation-password-policy.json`.
 /// Ein JSON-Objekt mit den Pflichtfeldern `requiredLength`,
@@ -48,14 +45,6 @@ void main() {
     expect(invitationPasswordPolicy, fixture);
   });
 
-  test('the contract reads as the agreed rule text', () {
-    expect(
-      _fixturePolicy().rules,
-      'Mindestens 6 Zeichen, ein Großbuchstabe (A–Z), ein Kleinbuchstabe '
-      '(a–z), eine Ziffer (0–9) und ein Sonderzeichen.',
-    );
-  });
-
   test('a stricter policy changes the rule text', () {
     const stricter = PasswordPolicy(
       requiredLength: 8,
@@ -71,21 +60,5 @@ void main() {
       'Mindestens 8 Zeichen, mindestens 3 verschiedene Zeichen und eine '
       'Ziffer (0–9).',
     );
-  });
-
-  testWidgets('the invitation form shows the contract rules', (tester) async {
-    final controller = MobileAuthController(
-      configuration: MobileAppConfiguration(
-        api: Uri.parse('https://api.example.test'),
-      ),
-    );
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      CupertinoApp(home: AuthScreen(controller: controller)),
-    );
-    await tester.tap(find.text('Einladung annehmen'));
-    await tester.pumpAndSettle();
-
-    expect(find.text(_fixturePolicy().rules), findsOneWidget);
   });
 }

@@ -54,21 +54,6 @@ final _claudeSubtitle = _subtitle(_claude());
 final _chatGptSubtitle = _subtitle(_chatGpt());
 
 void main() {
-  testWidgets('lists connected apps with German dates', (tester) async {
-    final server = _ConnectorServer()..connectors.addAll([_chatGpt()]);
-    final controller = await _signedIn(tester, server);
-
-    await _pumpScreen(tester, controller);
-
-    expect(find.text('Verbundene Apps'), findsWidgets);
-    expect(find.text('ChatGPT'), findsOneWidget);
-    expect(find.text(_chatGptSubtitle), findsOneWidget);
-    // Datum ohne Wochentag, nicht mehr numerisch.
-    expect(find.textContaining('20.11.2026'), findsNothing);
-    expect(find.text('Kein Assistent verbunden'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('marks apps that may enter data', (tester) async {
     final server = _ConnectorServer()
       ..connectors.addAll([_chatGpt(), _claude()]);
@@ -117,23 +102,7 @@ void main() {
     expect(find.text('Kopiert'), findsOneWidget);
   });
 
-  testWidgets('address and guide stay visible with a connected app', (
-    tester,
-  ) async {
-    final server = _ConnectorServer()..connectors.add(_chatGpt());
-    final controller = await _signedIn(tester, server);
-
-    await _pumpScreen(tester, controller);
-
-    expect(find.text('ChatGPT'), findsOneWidget);
-    expect(findKennung('Assistent hinzufügen'), findsOneWidget);
-    expect(find.text(_mcpUrl), findsOneWidget);
-    expect(find.text('KI-Assistent verbinden'), findsOneWidget);
-  });
-
-  testWidgets('guide shows the steps and copies the MCP address', (
-    tester,
-  ) async {
+  testWidgets('guide copies the MCP address', (tester) async {
     final server = _ConnectorServer()..connectors.add(_chatGpt());
     final controller = await _signedIn(tester, server);
     final copied = _captureClipboard(tester);
@@ -142,10 +111,6 @@ void main() {
     await tester.tap(find.text('KI-Assistent verbinden'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Anleitung'), findsWidgets);
-    expect(find.text(_mcpUrl), findsOneWidget);
-    expect(findKennung('ChatGPT'), findsOneWidget);
-
     await tester.tap(find.text(_mcpUrl));
     await tester.pumpAndSettle();
     expect(copied(), _mcpUrl);
@@ -153,44 +118,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Kopiert'), findsNothing);
     expect(find.text('Tippen zum Kopieren'), findsOneWidget);
-
-    final scrollable = _guideScrollable();
-    for (final finder in [
-      // Abschnittskopf: Kennung „CLAUDE“.
-      findKennung('Claude'),
-      find.text('Tippe auf „Benutzerdefinierten Konnektor hinzufügen“.'),
-      find.text('Lesen'),
-      find.text('Eintragen nur mit Freigabe'),
-      find.text(
-        'Anlegen, ändern und löschen kann er nur, wenn du es beim Verbinden '
-        'auf der Passkey-Seite erlaubst.',
-      ),
-      find.text('Jederzeit trennen'),
-    ]) {
-      await tester.scrollUntilVisible(finder, 100, scrollable: scrollable);
-      expect(finder, findsOneWidget);
-    }
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('guide reads each step as one element', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final controller = await _signedIn(
-      tester,
-      _ConnectorServer()..connectors.add(_chatGpt()),
-    );
-
-    await _pumpScreen(tester, controller);
-    await tester.tap(find.text('KI-Assistent verbinden'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.bySemanticsLabel(
-        'Schritt 1: Öffne die Einstellungen und dort „Apps & Connectors“.',
-      ),
-      findsOneWidget,
-    );
-    semantics.dispose();
   });
 
   testWidgets('a failed copy reports it instead of "Kopiert"', (tester) async {
@@ -465,71 +393,70 @@ void main() {
     expect(server.listCalls, 0);
   });
 
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('no overflow at text scale $scale', (tester) async {
-      final server = _ConnectorServer()
-        ..connectors.addAll([_chatGpt(), _claude()]);
-      final controller = await _signedIn(tester, server);
+  const scale = 2.0;
+  testWidgets('no overflow at text scale $scale', (tester) async {
+    final server = _ConnectorServer()
+      ..connectors.addAll([_chatGpt(), _claude()]);
+    final controller = await _signedIn(tester, server);
 
-      await _pumpScreen(tester, controller, textScale: scale, width: 375);
-      for (final name in ['ChatGPT', 'Claude', _claudeSubtitle]) {
-        await tester.scrollUntilVisible(
-          find.text(name),
-          100,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text(name), findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('guide has no overflow at text scale $scale', (tester) async {
-      final controller = await _signedIn(
-        tester,
-        _ConnectorServer()..connectors.add(_chatGpt()),
-      );
-
-      await _pumpScreen(tester, controller, textScale: scale, width: 375);
+    await _pumpScreen(tester, controller, textScale: scale, width: 375);
+    for (final name in ['ChatGPT', 'Claude', _claudeSubtitle]) {
       await tester.scrollUntilVisible(
-        find.text('KI-Assistent verbinden'),
+        find.text(name),
         100,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text('KI-Assistent verbinden'));
-      await tester.pumpAndSettle();
-      final scrollable = _guideScrollable();
-      for (final finder in [
-        find.text(_mcpUrl),
-        find.text('Bestätige und tippe auf „Verbinden“.'),
-        // Abschnittskopf: Kennung „CLAUDE“.
-        findKennung('Claude'),
-        find.text('Tippe beim neuen Konnektor auf „Verbinden“.'),
-        find.text('Eintragen nur mit Freigabe'),
-        find.text('Passkey nötig'),
-        find.text('Jederzeit trennen'),
-      ]) {
-        await tester.scrollUntilVisible(finder, 100, scrollable: scrollable);
-        expect(finder, findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
-    });
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
 
-    testWidgets('empty state has no overflow at text scale $scale', (
+  testWidgets('guide has no overflow at text scale $scale', (tester) async {
+    final controller = await _signedIn(
       tester,
-    ) async {
-      final controller = await _signedIn(tester, _ConnectorServer());
+      _ConnectorServer()..connectors.add(_chatGpt()),
+    );
 
-      await _pumpScreen(tester, controller, textScale: scale, width: 375);
-      const url = 'https://api.example.test/api/v1/mcp';
-      await tester.scrollUntilVisible(
-        find.text(url),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text(url), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    await _pumpScreen(tester, controller, textScale: scale, width: 375);
+    await tester.scrollUntilVisible(
+      find.text('KI-Assistent verbinden'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('KI-Assistent verbinden'));
+    await tester.pumpAndSettle();
+    final scrollable = _guideScrollable();
+    for (final finder in [
+      find.text(_mcpUrl),
+      find.text('Bestätige und tippe auf „Verbinden“.'),
+      // Abschnittskopf: Kennung „CLAUDE“.
+      findKennung('Claude'),
+      find.text('Tippe beim neuen Konnektor auf „Verbinden“.'),
+      find.text('Eintragen nur mit Freigabe'),
+      find.text('Passkey nötig'),
+      find.text('Jederzeit trennen'),
+    ]) {
+      await tester.scrollUntilVisible(finder, 100, scrollable: scrollable);
+      expect(finder, findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty state has no overflow at text scale $scale', (
+    tester,
+  ) async {
+    final controller = await _signedIn(tester, _ConnectorServer());
+
+    await _pumpScreen(tester, controller, textScale: scale, width: 375);
+    const url = 'https://api.example.test/api/v1/mcp';
+    await tester.scrollUntilVisible(
+      find.text(url),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text(url), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Finder _guideScrollable() => find

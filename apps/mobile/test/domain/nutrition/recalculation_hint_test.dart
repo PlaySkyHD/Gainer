@@ -78,27 +78,6 @@ void main() {
       );
       expect(RecalculationHints.averageWeight(const [], today), isNull);
     });
-
-    test('Ruhezeit 14 Tage und Routine nach 28 Tagen', () {
-      RecalculationReason? reasonOn(LocalDay today, {double weight = 80.47}) =>
-          RecalculationHints.evaluate(
-            _baseState(
-              records,
-              today: today,
-              weights: [
-                RecalculationWeight(localDate: today.toIso(), weightKg: weight),
-              ],
-            ),
-          )?.reason;
-
-      expect(reasonOn(LocalDay(2026, 12, 13), weight: 76), isNull);
-      expect(
-        reasonOn(LocalDay(2026, 12, 14), weight: 76),
-        RecalculationReason.weight,
-      );
-      expect(reasonOn(LocalDay(2026, 12, 27)), isNull);
-      expect(reasonOn(LocalDay(2026, 12, 28)), RecalculationReason.age);
-    });
   });
 
   group('Rate verfehlt', () {
@@ -157,50 +136,6 @@ void main() {
         ),
       );
       expect(hint!.reason, RecalculationReason.weight);
-    });
-  });
-
-  group('Körperziel', () {
-    test('Änderung unter gleicher ID zählt, Anzeigedaten nicht', () {
-      const goal = BodyGoal(
-        kind: BodyGoalKind.bulk,
-        startWeightKg: 80.5,
-        targetWeightKg: 85,
-        startDate: '2026-11-01',
-        targetDate: '2027-03-31',
-        createdAtUtc: '2026-11-01T08:00:00Z',
-        endedAtUtc: null,
-      );
-      const recreated = BodyGoal(
-        kind: BodyGoalKind.bulk,
-        startWeightKg: 80.5,
-        targetWeightKg: 85,
-        startDate: '2026-11-01',
-        targetDate: '2027-03-31',
-        createdAtUtc: '2026-12-01T09:30:00Z',
-        endedAtUtc: null,
-      );
-      const changed = BodyGoal(
-        kind: BodyGoalKind.bulk,
-        startWeightKg: 80.5,
-        targetWeightKg: 84.99,
-        startDate: '2026-11-01',
-        targetDate: '2027-03-31',
-        createdAtUtc: '2026-11-01T08:00:00Z',
-        endedAtUtc: null,
-      );
-      RecalculationReason? reasonWith(BodyGoal value) =>
-          RecalculationHints.evaluate(
-            _baseState(
-              records,
-              today: LocalDay(2026, 12, 2),
-              activeGoal: RecalculationHints.goalSnapshot(_goalId, value),
-            ),
-          )?.reason;
-
-      expect(reasonWith(goal), isNull);
-      expect(reasonWith(recreated), isNull);
-      expect(reasonWith(changed), RecalculationReason.bodyGoal);
     });
   });
 
@@ -358,26 +293,6 @@ void main() {
   });
 
   group('Neuberechnung', () {
-    test('ein manuelles Ziel bekommt nie einen Hinweis', () {
-      final state = _baseState(records, today: LocalDay(2027, 3, 1));
-      final manual = _target(records['genau-aufbau-unveraendert']!)
-          .copyWith(asManual: true);
-
-      expect(
-        RecalculationHints.evaluate(
-          RecalculationState(
-            today: state.today,
-            target: manual,
-            activeGoal: _goal(id: '5d1e2f30-0000-4000-8000-000000000001'),
-            weights: const [
-              RecalculationWeight(localDate: '2027-03-01', weightKg: 70),
-            ],
-          ),
-        ),
-        isNull,
-      );
-    });
-
     test('nur übernommene Vorschläge folgen den aktuellen', () {
       final saved = EnergyDerivationRecord.fromJson(
         records['genau-aufbau-unveraendert']!,

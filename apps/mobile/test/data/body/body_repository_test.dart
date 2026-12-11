@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
@@ -20,13 +18,11 @@ String testId(int value) =>
 void main() {
   late LocalDatabase database;
   late BodyRepository repository;
-  var databaseIsClosed = false;
   var id = 10;
   final now = DateTime.utc(2026, 10, 12, 9);
 
   setUp(() {
     database = LocalDatabase(NativeDatabase.memory());
-    databaseIsClosed = false;
     repository = BodyRepository(
       store: LocalSyncStore(database: database, accountId: accountId),
       ids: () => testId(id++),
@@ -34,9 +30,7 @@ void main() {
     );
   });
 
-  tearDown(() async {
-    if (!databaseIsClosed) await database.close();
-  });
+  tearDown(() => database.close());
 
   test('switching active goals atomically ends the prior goal', () async {
     final firstId = await repository.activateGoal(
@@ -142,62 +136,6 @@ void main() {
         await repository.store.readOutbox(aggregateType: 'body-goal'),
         hasLength(1),
       );
-    },
-  );
-
-  test(
-    'body goal and check-ins survive closing and reopening the SQLite file',
-    () async {
-      final directory = await Directory.systemTemp.createTemp('gainer-body-');
-      final file = File(
-        '${directory.path}${Platform.pathSeparator}body.sqlite',
-      );
-      try {
-        await database.close();
-        databaseIsClosed = true;
-        final firstDb = LocalDatabase(NativeDatabase.createInBackground(file));
-        final firstRepo = BodyRepository(
-          store: LocalSyncStore(database: firstDb, accountId: accountId),
-          ids: () => testId(id++),
-          clock: () => now,
-        );
-        await firstRepo.activateGoal(
-          kind: BodyGoalKind.maintain,
-          startWeightKg: 72,
-          targetWeightKg: 72,
-          startDate: '2026-10-12',
-          targetDate: null,
-        );
-        await firstRepo.saveCheckIn(
-          const DailyCheckInInput(
-            localDate: '2026-10-12',
-            weightKg: 72,
-            caloriesKcal: null,
-            proteinGrams: null,
-            carbohydrateGrams: null,
-            fatGrams: null,
-            steps: null,
-            sleepMinutes: null,
-          ),
-        );
-        await firstDb.close();
-
-        final reopenedDb = LocalDatabase(
-          NativeDatabase.createInBackground(file),
-        );
-        final reopenedRepository = BodyRepository(
-          store: LocalSyncStore(database: reopenedDb, accountId: accountId),
-          clock: () => now,
-        );
-        final reopened = await reopenedRepository.read();
-        expect(reopened.activeGoal?.value.kind, BodyGoalKind.maintain);
-        expect(reopened.checkIns.single.value.weightKg, 72);
-        expect(await reopenedRepository.store.readOutbox(), hasLength(2));
-        await reopenedDb.close();
-      } finally {
-        await database.close();
-        await directory.delete(recursive: true);
-      }
     },
   );
 

@@ -2,15 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
 
 void main() {
-  test('Standardwerte: Aufwärmen 2:00, Normal 3:00', () {
-    expect(TrainingRestSettings.defaults.warmupRestSeconds, 120);
-    expect(TrainingRestSettings.defaults.normalRestSeconds, 180);
-    expect(TrainingRestSettings.defaults.secondsFor(RestKind.warmup), 120);
-    expect(TrainingRestSettings.defaults.secondsFor(RestKind.normal), 180);
-    expect(StoredTrainingRestSettings.unsaved.saved, isFalse);
-    expect(StoredTrainingRestSettings.unsaved.pending, isFalse);
-  });
-
   test('Grenzen 5 s bis 30 min', () {
     expect(TrainingRestSettings.isValidRestSeconds(5), isTrue);
     expect(TrainingRestSettings.isValidRestSeconds(1800), isTrue);

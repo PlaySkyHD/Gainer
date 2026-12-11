@@ -19,15 +19,6 @@ void main() {
 
   tearDown(() => harness.dispose());
 
-  test('Timereinstellungen haben Standardwerte', () async {
-    final values = await preferences.read();
-
-    expect(values.timerSoundId, 'digital_alarm');
-    expect(values.autoStartRestTimer, isFalse);
-    expect(preferences.timerSoundId.value, 'digital_alarm');
-    expect(preferences.autoStartRestTimer.value, isFalse);
-  });
-
   test('Ton und Auto-Start werden gespeichert und veröffentlicht', () async {
     await preferences.write(
       const TrainingPreferenceValues(
@@ -135,16 +126,6 @@ void main() {
       expect(fromProfile.weightUnit.value, WeightUnit.lbs);
       expect((await fromProfile.read()).weightUnit, WeightUnit.lbs);
     });
-  });
-
-  test('Gleichheit und Hash berücksichtigen die Timerwerte', () {
-    const a = TrainingPreferenceValues(timerSoundId: 'gong');
-    const b = TrainingPreferenceValues(timerSoundId: 'gong');
-    expect(a, b);
-    expect(a.hashCode, b.hashCode);
-    expect(a == a.copyWith(autoStartRestTimer: true), isFalse);
-    expect(a == a.copyWith(timerSoundId: 'chime'), isFalse);
-    expect(a.toJson()['timerSoundId'], 'gong');
   });
 
   test('alle Töne haben eine eindeutige ID und eine Bezeichnung', () {

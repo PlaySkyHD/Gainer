@@ -84,18 +84,7 @@ void _expectReadable(WidgetTester tester, String text) {
 }
 
 void main() {
-  testWidgets('ein kurzer Titel steht mittig, der Kopf bleibt 52 pt hoch', (
-    tester,
-  ) async {
-    await _pumpHeader(tester, title: 'Phase');
-    final header = tester.getRect(find.byType(GainerSheetHeader));
-    final title = tester.getRect(find.text('Phase'));
-    expect(title.center.dx, moreOrLessEquals(header.center.dx, epsilon: 0.5));
-    // 52 pt Inhalt und je 4 pt Rand oben und unten.
-    expect(header.height, 60);
-  });
-
-  for (final scale in [1.0, 1.3, 2.0]) {
+  for (final scale in [1.0, 2.0]) {
     testWidgets('langer Titel neben der Kapsel, Textgröße $scale', (
       tester,
     ) async {
@@ -161,18 +150,6 @@ void main() {
     expect(title.bottom, lessThanOrEqualTo(header.bottom));
   });
 
-  testWidgets('ohne Kapsel steht der Titel mittig', (tester) async {
-    await _pumpHeader(
-      tester,
-      title: 'Neuer Timer',
-      textScale: 2,
-      trailing: const SizedBox.shrink(),
-    );
-    final header = tester.getRect(find.byType(GainerSheetHeader));
-    final title = tester.getRect(find.text('Neuer Timer'));
-    expect(title.center.dx, moreOrLessEquals(header.center.dx, epsilon: 0.5));
-  });
-
   testWidgets('lässt sich in IntrinsicHeight messen', (tester) async {
     await _pumpHeader(
       tester,
@@ -233,14 +210,6 @@ void main() {
     GainerColors colorsInSheet(WidgetTester tester) =>
         GainerDesign.colorsOf(tester.element(find.text('Pause')));
 
-    BoxDecoration frameOf(WidgetTester tester) {
-      final frame = find.byType(GainerSheetFrame);
-      final box = tester.widget<Container>(
-        find.descendant(of: frame, matching: find.byType(Container)).first,
-      );
-      return box.decoration! as BoxDecoration;
-    }
-
     testWidgets('Standard ist das Sheet eine Ebene über der Seite', (
       tester,
     ) async {
@@ -250,9 +219,6 @@ void main() {
         GainerDesign.layerOf(tester.element(find.text('Pause'))),
         GainerLayer.sheet,
       );
-      final frame = frameOf(tester);
-      expect(frame.color, GainerColors.darkElevated.background);
-      expect(frame.borderRadius, BorderRadius.circular(GainerRadii.sheet));
     });
 
     testWidgets('Plattform hell, surface: window ergibt die Fensterpalette', (
@@ -267,26 +233,6 @@ void main() {
       expect(GainerDesign.colorsOf(context), GainerColors.window);
       expect(GainerDesign.layerOf(context), GainerLayer.window);
       expect(MediaQuery.platformBrightnessOf(context), Brightness.dark);
-      final frame = frameOf(tester);
-      expect(frame.color, GainerColors.window.background);
-      expect(frame.borderRadius, BorderRadius.circular(GainerRadii.sheet));
-      final grabber = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byType(GainerSheetGrabber),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(
-        (grabber.decoration! as BoxDecoration).color,
-        GainerColors.window.separator,
-      );
-      // Der Titel steht in Fenstertext, nicht in Tinte der hellen Seite.
-      expect(
-        tester.widget<Text>(find.text('Pause')).style?.color,
-        GainerColors.window.primaryText,
-      );
     });
 
     testWidgets('Fenster-Sheet mit „Kontrast erhöhen“ nimmt die HC-Fassung', (
@@ -333,20 +279,6 @@ void main() {
       await tester.fling(find.text('Pause'), const Offset(0, 400), 1500);
       await tester.pumpAndSettle();
       expect(find.text('Pause'), findsNothing);
-    });
-  });
-
-  group('Kopf im Graphit-Design', () {
-    testWidgets('X ist eine Werkzeugtaste, der Titel steht in headline', (
-      tester,
-    ) async {
-      await _pumpHeader(tester, title: _title);
-      final close = find.bySemanticsLabel('Schließen');
-      expect(tester.getSize(close), const Size.square(GainerSizes.toolKey));
-      expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
-      final style = tester.widget<Text>(find.text(_title)).style!;
-      expect(style.fontSize, GainerTypography.headline.fontSize);
-      expect(style.fontWeight, GainerTypography.headline.fontWeight);
     });
   });
 

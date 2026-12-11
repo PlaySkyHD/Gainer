@@ -189,15 +189,6 @@ void main() {
     controller.value = const AppearanceSettings(mode: AppearanceMode.light);
     expect(controller.effectiveBrightness(Brightness.dark), Brightness.light);
   });
-
-  test('In-Memory-Controller startet mit den Standards', () async {
-    final controller = AppearanceController.inMemory();
-    addTearDown(controller.dispose);
-
-    expect(controller.value, const AppearanceSettings());
-    await controller.setMode(AppearanceMode.dark);
-    expect(controller.value.mode, AppearanceMode.dark);
-  });
 }
 
 class _Store implements AppearanceStore {

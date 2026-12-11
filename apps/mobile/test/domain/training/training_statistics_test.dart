@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_statistics.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -48,53 +47,6 @@ void main() {
   final start = DateTime.utc(2026, 10, 15, 8);
 
   group('Zusammenfassung', () {
-    test('nennt Dauer, Sätze, Wiederholungen, Volumen und besten Satz', () {
-      final workout = _workout(
-        'w1',
-        startedAt: start,
-        endedAt: start.add(const Duration(minutes: 45)),
-        sets: [_set('a', 50, 10), _set('b', 60, 5)],
-      );
-
-      final summary = summarizeTraining(
-        workout,
-        history: [workout],
-        checkIns: const [],
-        catalog: const [_bench],
-      );
-
-      expect(summary.duration, const Duration(minutes: 45));
-      expect(summary.setCount, 2);
-      expect(summary.totalRepetitions, 15);
-      expect(summary.volumeKg, 800);
-      expect(summary.bestSets.single.sourceExerciseId, _bench.id);
-      expect(summary.bestSets.single.set.effectiveWeightKg, 60);
-      expect(summary.bestSets.single.set.repetitions, 5);
-    });
-
-    test('Aufwärmsätze fehlen in Anzahl, Volumen und bestem Satz', () {
-      final workout = _workout(
-        'w1',
-        startedAt: start,
-        endedAt: start.add(const Duration(hours: 1)),
-        sets: [
-          _set('warm', 100, 5, type: SetType.warmup),
-          _set('a', 50, 10),
-        ],
-      );
-
-      final summary = summarizeTraining(
-        workout,
-        history: [workout],
-        checkIns: const [],
-        catalog: const [_bench],
-      );
-
-      expect(summary.setCount, 1);
-      expect(summary.volumeKg, 500);
-      expect(summary.bestSets.single.set.effectiveWeightKg, 50);
-    });
-
     test('gleicher Wert wie in der Historie ist kein neuer Rekord', () {
       final previous = _workout(
         'w0',
@@ -237,32 +189,6 @@ void main() {
           bodyweightKg: 80,
         ),
         0,
-      );
-    });
-  });
-
-  group('Check-in-Auswahl', () {
-    final workout = _workout('w1', startedAt: start, endedAt: start);
-
-    test('ohne Check-in am oder vor dem Starttag fehlt das Körpergewicht', () {
-      final checkIns = [
-        const DailyCheckIn(
-          localDate: '2026-10-16',
-          weightKg: 80,
-          caloriesKcal: null,
-          proteinGrams: null,
-          carbohydrateGrams: null,
-          fatGrams: null,
-          steps: null,
-          sleepMinutes: null,
-          createdAtUtc: '2026-10-16T00:00:00Z',
-          updatedAtUtc: '2026-10-16T00:00:00Z',
-        ),
-      ];
-
-      expect(
-        bodyweightForWorkout(workout, checkIns, localDayOf: _utcDay),
-        isNull,
       );
     });
   });

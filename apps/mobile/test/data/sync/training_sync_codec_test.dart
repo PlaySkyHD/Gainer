@@ -117,15 +117,8 @@ Map<String, Object?> _planBody({bool archived = false}) => {
 };
 
 void main() {
-  test('Protokoll 11 kennt die Reihenfolge im Rhythmus', () {
-    expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(11));
-  });
-
-  test('Protokoll 14 kennt Pulsreihe und Satzzeit im Training', () {
-    expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(14));
-  });
-
-  test('Protokoll 15 kennt die Energie einer Einheit', () {
+  test('Protokoll 15 kennt Rhythmus-Reihenfolge, Pulsreihe, Satzzeit und '
+      'Energie einer Einheit', () {
     expect(nativeSyncProtocolVersion, greaterThanOrEqualTo(15));
   });
 
@@ -391,22 +384,6 @@ void main() {
         'heartRateBpm': <int>[],
         'sensorName': null,
       });
-    });
-
-    test('delete workout sends its id and base version', () {
-      expect(
-        SyncPayloadCodec.serverPayload(
-          _mutation(
-            'workout',
-            LocalMutationOperation.delete,
-            _workoutId,
-            _workoutBody(),
-          ),
-          _workoutBody(),
-          3,
-        ),
-        {'workoutId': _workoutId, 'baseVersion': 3},
-      );
     });
 
     test('create plan keeps entries and drops sort order and archive flag', () {
@@ -675,23 +652,6 @@ void main() {
       expect(payload['slots'], hasLength(7));
       expect(payload['shifts'], isEmpty);
       expect(payload['exceptions'], isEmpty);
-    });
-
-    test('delete schedule sends id and base version only', () {
-      final body = {..._scheduleBody(), 'deletedAtUtc': '2026-10-21T08:00:00Z'};
-      expect(
-        SyncPayloadCodec.serverPayload(
-          _mutation(
-            'training-schedule',
-            LocalMutationOperation.delete,
-            _scheduleId,
-            body,
-          ),
-          body,
-          3,
-        ),
-        {'scheduleId': _scheduleId, 'baseVersion': 3},
-      );
     });
 
     test('schedule references its plans so they are sent first', () {

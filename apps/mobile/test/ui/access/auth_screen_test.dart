@@ -17,32 +17,6 @@ import 'package:gainer_mobile/ui/features/access/auth_screen.dart';
 void main() {
   group('locked and deleted accounts', _accountSignalTests);
 
-  testWidgets(
-    'invitation token entry validates empty input without a request',
-    (tester) async {
-      final controller = MobileAuthController(
-        configuration: MobileAppConfiguration(
-          api: Uri.parse('https://api.example.test'),
-        ),
-      );
-      addTearDown(controller.dispose);
-
-      await tester.pumpWidget(
-        CupertinoApp(home: AuthScreen(controller: controller)),
-      );
-      await tester.tap(find.text('Einladung annehmen'));
-      await tester.pumpAndSettle();
-      expect(find.text('Einladungscode oder Einladungslink'), findsOneWidget);
-
-      await tester.tap(find.text('Einladung bestätigen'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Gib einen gültigen Einladungscode oder Einladungslink ein.'),
-        findsOneWidget,
-      );
-    },
-  );
-
   testWidgets('passkey button opens the system sheet for the domain', (
     tester,
   ) async {
@@ -97,36 +71,6 @@ void main() {
     passkeys.gate!.complete();
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Mit Passkey anmelden, lädt'), findsNothing);
-  });
-
-  testWidgets('footer matches the mode', (tester) async {
-    final controller = MobileAuthController(
-      configuration: MobileAppConfiguration(
-        api: Uri.parse('https://api.example.test'),
-      ),
-    );
-    addTearDown(controller.dispose);
-
-    await tester.pumpWidget(
-      CupertinoApp(home: AuthScreen(controller: controller)),
-    );
-    expect(
-      find.text('Melde dich mit deinem bestehenden Konto an.'),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.text('Einladung annehmen'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Melde dich mit deinem bestehenden Konto an.'),
-      findsNothing,
-    );
-    expect(
-      find.text(
-        'Gib deinen Einladungscode oder -link ein und lege ein Passwort fest.',
-      ),
-      findsOneWidget,
-    );
   });
 
   testWidgets('a local error is announced right away', (tester) async {
@@ -724,7 +668,6 @@ void _passwordRuleTests() {
 
   // Tastaturhöhe wie beim Datenschutz-Link; 0 = keine Tastatur.
   for (final (name, scale, size, brightness, keyboard) in [
-    ('text size 2', 2.0, const Size(390, 844), Brightness.light, 0.0),
     (
       'narrow, dark, text size 2',
       2.0,

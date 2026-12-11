@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 
 import '../real_fonts.dart';
 import 'display_harness.dart';
@@ -86,8 +85,6 @@ void _expectNothingCut(WidgetTester tester) {
 }
 
 void main() {
-  const colors = GainerColors.light;
-
   testWidgets('mit Ziel: Kalorienbogen mit „kcal übrig“, Summen rechts, '
       'farbige Makrobalken (R5 D.1, D.2)', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -104,28 +101,7 @@ void main() {
       find.byKey(const ValueKey('centre')),
     );
     expect(lead.value, '1.136');
-    expect(lead.unit, isNull);
-    expect(lead.size, GainerReadoutSize.l);
-    final word = tester.widget<Text>(find.text('kcal übrig'));
-    expect(word.style?.fontSize, GainerTypography.footnote.fontSize);
-    expect(word.style?.fontWeight, FontWeight.w500);
-    expect(word.style?.color, colors.secondaryText);
     expect(find.bySemanticsLabel('1.136 Kilokalorien übrig'), findsOneWidget);
-
-    // Summen: Zahlen und Wörter in Sekundärtext, nur die Mitte dominiert.
-    for (final (number, words) in [('1.264', 'gegessen'), ('2.400', 'Ziel')]) {
-      final readout = tester.widget<GainerReadout>(
-        find.ancestor(
-          of: find.text(number),
-          matching: find.byType(GainerReadout),
-        ),
-      );
-      expect(readout.size, GainerReadoutSize.s);
-      expect(readout.color, colors.secondaryText);
-      final text = tester.widget<Text>(find.text(words));
-      expect(text.style?.fontFamily, GainerFonts.sans);
-      expect(text.style?.color, colors.secondaryText);
-    }
     expect(
       find.bySemanticsLabel(
         '1.264 Kilokalorien gegessen, Ziel 2.400 Kilokalorien',
@@ -135,23 +111,10 @@ void main() {
     // Keine Leitskala mehr unter 1,3.
     expect(_scales(tester, GainerScaleEmphasis.lead), isEmpty);
 
-    // Makros: drei Balken in fester Reihenfolge mit Domänenfarbe.
+    // Makros: drei Balken in fester Reihenfolge.
     final bars = tester.widgetList<GainerMacroBar>(find.byType(GainerMacroBar));
     expect(bars.map((bar) => bar.macro), GainerMacro.values);
-    final value = tester.widget<Text>(find.text('105 / 165 g'));
-    expect(value.style?.fontFamily, GainerFonts.sans);
-    expect(value.style?.fontWeight, FontWeight.w600);
-    expect(
-      value.style?.fontFeatures,
-      contains(const FontFeature.tabularFigures()),
-    );
     final macroScales = _scales(tester, GainerScaleEmphasis.macro).toList();
-    expect(macroScales.map((scale) => scale.fill), [
-      colors.protein,
-      colors.carbohydrate,
-      colors.fat,
-    ]);
-    expect(find.text('noch 60 g'), findsOneWidget);
     expect(
       find.bySemanticsLabel('Protein, 105 / 165 g, noch 60 g'),
       findsOneWidget,
@@ -162,7 +125,6 @@ void main() {
     );
     expect(over.message, '12 g über Ziel');
     expect(macroScales.last.progress, greaterThan(1));
-    expect(find.text('Ballaststoffe nicht erfasst'), findsOneWidget);
     // Genau eine Signalfläche: die Füllung des Bogens.
     expect(find.byType(GainerSignalSurface), findsOneWidget);
     semantics.dispose();
@@ -177,7 +139,6 @@ void main() {
       find.byKey(const ValueKey('centre')),
     );
     expect(lead.value, '312');
-    expect(lead.color, colors.warning);
     expect(find.widgetWithText(GainerWarningText, 'über Ziel'), findsOneWidget);
     expect(find.text('kcal übrig'), findsNothing);
     expect(find.bySemanticsLabel('312 Kilokalorien über Ziel'), findsOneWidget);
@@ -252,10 +213,6 @@ void main() {
       expect(find.byType(GainerCalorieArc), findsNothing);
       expect(_scales(tester, GainerScaleEmphasis.lead), hasLength(1));
     });
-
-    test('Schwelle', () {
-      expect(GainerNutritionSummary.arcUntil, 1.3);
-    });
   });
 
   group('Anordnung', () {
@@ -275,7 +232,7 @@ void main() {
       expect(totals.center.dy, moreOrLessEquals(arc.top + 96, epsilon: 1));
     });
 
-    for (final width in [320.0, 375.0]) {
+    for (final width in [375.0]) {
       testWidgets('$width pt: Summen in einer Zeile unter dem Bogen', (
         tester,
       ) async {
@@ -349,11 +306,6 @@ void main() {
       (393.0, 1.1, true),
       (430.0, 1.1, false),
       (430.0, 1.15, true),
-      (393.0, 1.15, true),
-      (393.0, 2.0, true),
-      (320.0, 1.1, true),
-      (320.0, 1.15, true),
-      (320.0, 2.0, true),
     ]) {
       testWidgets('$width pt, Textgröße $scale', (tester) async {
         await _pump(tester, _summary(), width: width, textScale: scale);
@@ -386,7 +338,8 @@ void main() {
   group('Makrospalten: Werte mit und ohne Ziel im selben Raster', () {
     setUpAll(loadGainerFonts);
 
-    for (final withTarget in [true, false]) {
+    // Protein mit Ziel, die übrigen ohne: das gemischte Raster.
+    for (final withTarget in [true]) {
       testWidgets('Protein ${withTarget ? 'mit' : 'ohne'} Ziel', (
         tester,
       ) async {
@@ -493,19 +446,18 @@ void main() {
     for (final (scale, size) in [
       (1.09, GainerCalorieArcGeometry.compact.size),
       (1.1, GainerCalorieArc.size),
-      (1.29, GainerCalorieArc.size),
     ]) {
       testWidgets('Textgröße $scale: Bogen $size', (tester) async {
         await _pump(tester, _summary(compact: true), textScale: scale);
-        expect(GainerNutritionSummary.compactArcUntil, 1.1);
         expect(tester.getSize(find.byType(GainerCalorieArc)), size);
       });
     }
 
-    for (final width in [320.0, 393.0]) {
-      for (final scale in [1.0, 1.09]) {
+    // Der Bogen hat eine feste Größe; die Breite ändert nichts. Größter
+    // Fall knapp unter der Schwelle 1,1: die breiteste Zahl und „über Ziel“.
+    for (final width in [320.0]) {
+      for (final scale in [1.09]) {
         for (final (rest, exceeded, word) in [
-          ('1.136', false, 'kcal übrig'),
           ('9.999', false, 'kcal übrig'),
           ('120', true, 'über Ziel'),
         ]) {

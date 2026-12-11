@@ -25,7 +25,6 @@ const clientId = 'd1234567-1234-4234-8234-123456789abc';
 const foreignMutationId = 'e9234567-1234-4234-8234-123456789abc';
 
 void main() {
-  late Directory directory;
   late HttpServer server;
   late List<HttpRequest> received;
   late bool activeWriter;
@@ -67,7 +66,6 @@ void main() {
   Completer<void>? sessionEntered;
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('gainer-sync-');
     received = [];
     activeWriter = true;
     registrationStatus = 200;
@@ -354,19 +352,13 @@ void main() {
     });
   });
 
-  tearDown(() async {
-    if (await directory.exists()) await directory.delete(recursive: true);
-  });
-
   Future<(LocalSyncStore, LocalDatabase, ApiClient, SyncRepository)> fixture({
     PendingHandoverSecretStore? handoverSecrets,
   }) async {
     if (handoverSecrets is _MemoryPendingHandoverSecretStore) {
       activeHandoverSecretStore = handoverSecrets;
     }
-    final database = LocalDatabase(
-      NativeDatabase(File('${directory.path}/account.sqlite')),
-    );
+    final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(database: database, accountId: accountId);
     final identity = InstallationIdentityStore(database);
     // Use a controlled stable identity for contract assertions.

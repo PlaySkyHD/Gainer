@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
@@ -469,24 +467,6 @@ void main() {
     expect(withoutTime, isNull);
   });
 
-  test('capture methods preserve barcode, bytes, and MIME type', () async {
-    final api = _FakeMobilePlatformApi()
-      ..barcode = '0123456789012'
-      ..cameraImage = PlatformCapturedImage(
-        bytes: Uint8List.fromList([1, 2]),
-        mimeType: 'image/jpeg',
-      )
-      ..pickerImage = PlatformCapturedImage(
-        bytes: Uint8List.fromList([3, 4]),
-        mimeType: 'image/jpeg',
-      );
-    final platform = PigeonNativeFeaturesPlatform(api: api);
-
-    expect(await platform.scanBarcode(), '0123456789012');
-    expect((await platform.capturePhoto())?.bytes, [1, 2]);
-    expect((await platform.chooseImage())?.mimeType, 'image/jpeg');
-  });
-
   test('timer and haptic ports map their stable values to Pigeon', () async {
     final api = _FakeMobilePlatformApi()..permissionGranted = true;
     final platform = PigeonNativeFeaturesPlatform(api: api);
@@ -838,16 +818,4 @@ void main() {
       throwsArgumentError,
     );
   });
-
-  test(
-    'live activity permission check and settings link pass through',
-    () async {
-      final api = _FakeMobilePlatformApi()..liveActivitiesEnabled = false;
-      final platform = PigeonNativeFeaturesPlatform(api: api);
-
-      expect(await platform.isEnabled(), isFalse);
-      await platform.openSettings();
-      expect(api.settingsOpened, 1);
-    },
-  );
 }

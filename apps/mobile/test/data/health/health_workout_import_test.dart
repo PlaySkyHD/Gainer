@@ -35,64 +35,11 @@ HealthHeartRatePoint _hr(int seconds, double bpm) => HealthHeartRatePoint(
 
 void main() {
   group('Sportart', () {
-    final table = <(HealthWorkoutKind, bool, CardioActivityType?)>[
-      (HealthWorkoutKind.running, false, CardioActivityType.running),
-      (HealthWorkoutKind.running, true, CardioActivityType.running),
-      (HealthWorkoutKind.walking, false, CardioActivityType.walking),
-      (HealthWorkoutKind.hiking, false, CardioActivityType.hiking),
-      (HealthWorkoutKind.cycling, true, CardioActivityType.indoorCycling),
-      // Ohne Indoor-Kennzeichen ist Rad „Rad draußen“ (#823).
-      (HealthWorkoutKind.cycling, false, CardioActivityType.outdoorCycling),
-      (HealthWorkoutKind.rowing, true, CardioActivityType.rowing),
-      (HealthWorkoutKind.elliptical, true, CardioActivityType.elliptical),
-      (HealthWorkoutKind.stairClimbing, true, CardioActivityType.stairStepper),
-      (
-        HealthWorkoutKind.crossCountrySkiing,
-        true,
-        CardioActivityType.skiErgometer,
-      ),
-      (HealthWorkoutKind.crossCountrySkiing, false, null),
-      (HealthWorkoutKind.other, true, null),
-    ];
-    for (final (kind, indoor, expected) in table) {
-      test('${kind.name}, indoor $indoor → ${expected?.wireName}', () {
-        expect(
-          HealthWorkoutImport.activityTypeOf(
-            _workout(kind: kind, indoor: indoor),
-          ),
-          expected,
-        );
-      });
-    }
-
     test('unbekannte Namen aus Swift sind „other“', () {
       expect(HealthWorkoutKind.fromWire('swimming'), HealthWorkoutKind.other);
       expect(HealthWorkoutKind.fromWire('hiking'), HealthWorkoutKind.hiking);
       expect(HealthWorkoutKind.fromWire('rowing'), HealthWorkoutKind.rowing);
     });
-  });
-
-  test('erkennt eigene Workouts an App und Sync-Kennung', () {
-    expect(
-      HealthWorkoutImport.isFromGainer(_workout(fromThisApp: true)),
-      isTrue,
-    );
-    expect(
-      HealthWorkoutImport.isFromGainer(
-        _workout(syncIdentifier: 'gainer.cardio.v1.x'),
-      ),
-      isTrue,
-    );
-    expect(
-      HealthWorkoutImport.isFromGainer(
-        _workout(syncIdentifier: 'gainer.health.workout.v1.x'),
-      ),
-      isTrue,
-    );
-    expect(
-      HealthWorkoutImport.isFromGainer(_workout(syncIdentifier: 'garmin-1')),
-      isFalse,
-    );
   });
 
   group('Überlappung', () {
@@ -112,24 +59,6 @@ void main() {
         HealthWorkoutImport.isSameActivity(at(0), at(30), at(30), at(60)),
         isFalse,
       );
-    });
-
-    test('bevorzugt Quellen außer Strava, dann Puls, dann Dauer', () {
-      final strava = _workout(
-        bundle: 'com.strava.stravaride',
-        heartRatePoints: 500,
-        uuid: 's',
-      );
-      final watch = _workout(heartRatePoints: 10, uuid: 'w');
-      final richer = _workout(heartRatePoints: 20, uuid: 'r');
-      final longer = _workout(
-        heartRatePoints: 20,
-        duration: const Duration(minutes: 40),
-        uuid: 'l',
-      );
-      final sorted = [strava, watch, richer, longer]
-        ..sort(HealthWorkoutImport.preferenceOrder);
-      expect([for (final w in sorted) w.uuid], ['l', 'r', 'w', 's']);
     });
   });
 

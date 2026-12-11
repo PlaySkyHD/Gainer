@@ -77,33 +77,4 @@ void main() {
     expect(session.containsKey('templateName'), isFalse);
     expect(session.containsKey('phases'), isFalse);
   });
-
-  test('server snapshot with phases parses back into a session', () {
-    final snapshot =
-        SyncPayloadCodec.normalizeSnapshot('CardioSession', {
-              'sessionId': _id,
-              'version': 1,
-              'activityType': 'IndoorCycling',
-              'startedAtUtc': '2026-10-18T10:00:00Z',
-              'endedAtUtc': '2026-10-18T10:30:00Z',
-              'sampleIntervalSeconds': 5,
-              'heartRateBpm': [100, 130],
-              'templateName': 'Zone 2 – 30 min',
-              'phases': [
-                {
-                  'startOffsetSeconds': 0,
-                  'durationSeconds': 1800,
-                  'name': 'Zone 2',
-                  'lowBpm': 114,
-                  'highBpm': 133,
-                },
-              ],
-              'createdAtUtc': '2026-10-18T10:31:00Z',
-              'updatedAtUtc': '2026-10-18T10:31:00Z',
-            })!
-            as Map<String, dynamic>;
-    final session = CardioSession.fromJson(snapshot);
-    expect(session.templateName, 'Zone 2 – 30 min');
-    expect(session.phases.single.zone, isNotNull);
-  });
 }

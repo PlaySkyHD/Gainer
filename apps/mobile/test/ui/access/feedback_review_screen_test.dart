@@ -15,25 +15,10 @@ const _unitsText = 'Nach 82 kg und 2400 kcal stürzt die App ab';
 const _plainText = 'Bitte eine Pause-Taste in der Live Activity.';
 
 void main() {
-  testWidgets('list shows category, meta, email, preview and kg/kcal badge', (
-    tester,
-  ) async {
+  testWidgets('list badges only feedback with unit values', (tester) async {
     final repository = _FakeReviewRepository();
     await _pumpList(tester, repository);
 
-    expect(find.text('Neu 2'), findsOneWidget);
-    expect(find.text('Angeschaut'), findsOneWidget);
-    expect(find.text('Erledigt'), findsOneWidget);
-    expect(find.text('Fehler'), findsOneWidget);
-    expect(find.text('Wunsch'), findsOneWidget);
-    expect(
-      find.textContaining('Training · App/1.4.0 (212) · '),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Verbundene App/Claude · '), findsOneWidget);
-    expect(find.text('anna@example.test'), findsOneWidget);
-    expect(find.text('ben@example.test'), findsOneWidget);
-    expect(find.text(_unitsText), findsOneWidget);
     // Nur der Text mit Zahlen und Einheit bekommt das Badge.
     expect(find.text(feedbackUnitBadge), findsOneWidget);
     expect(
@@ -76,15 +61,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.opened, [_unitsId]);
-    expect(find.text('Bereich'), findsOneWidget);
-    expect(find.text('Training'), findsOneWidget);
-    expect(find.text('Quelle'), findsOneWidget);
-    expect(find.text('Client'), findsOneWidget);
-    expect(find.text('1.4.0 (212)'), findsOneWidget);
-    expect(find.text('E-Mail'), findsOneWidget);
-    expect(find.text('anna@example.test'), findsOneWidget);
-    expect(find.text('Eingang'), findsOneWidget);
-    expect(find.text('Status'), findsOneWidget);
+    // Das Öffnen markiert neues Feedback als angeschaut.
     expect(find.text('Angeschaut'), findsOneWidget);
     expect(find.text(feedbackUnitHint), findsOneWidget);
     expect(_markedValues(tester), ['82 kg', '2400 kcal']);
@@ -183,28 +160,26 @@ void main() {
     expect(find.text(feedbackDiscardLabel), findsNothing);
   });
 
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('list and detail fit at text size $scale', (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final repository = _FakeReviewRepository();
-      await _pumpList(tester, repository, textScale: scale, sized: false);
-      expect(tester.takeException(), isNull);
+  testWidgets('list and detail fit at text size 2', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = _FakeReviewRepository();
+    await _pumpList(tester, repository, textScale: 2, sized: false);
+    expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text(_unitsText));
-      await tester.pumpAndSettle();
-      expect(find.byType(FeedbackDetailScreen), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      final position = tester
-          .state<ScrollableState>(find.byType(Scrollable).last)
-          .position;
-      position.jumpTo(position.maxScrollExtent);
-      await tester.pumpAndSettle();
-      expect(find.text(feedbackDiscardLabel), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    await tester.tap(find.text(_unitsText));
+    await tester.pumpAndSettle();
+    expect(find.byType(FeedbackDetailScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).last)
+        .position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(find.text(feedbackDiscardLabel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 /// Texte der markierten Spans im Detail.

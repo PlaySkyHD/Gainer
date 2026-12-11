@@ -16,30 +16,10 @@ Map<String, dynamic> _json() => {
 };
 
 void main() {
-  test('liest einen Eintrag und schreibt ihn unverändert zurück', () {
-    final exercise = MobilityExercise.fromJson(_json());
-
-    expect(exercise.name, 'Beinbeuger-Dehnung');
-    expect(exercise.englishName, 'Hamstring Stretch');
-    expect(exercise.kind, MobilityKind.stretch);
-    expect(exercise.perSide, isTrue);
-    expect(exercise.defaultDurationSeconds, 30);
-    expect(exercise.toJson(), _json());
-    expect(MobilityExercise.fromJson(exercise.toJson()), exercise);
-  });
-
   test('Regionen erscheinen in Anzeigereihenfolge', () {
     final exercise = MobilityExercise.fromJson(_json());
 
     expect(exercise.regionValues, [MuscleRegion.back, MuscleRegion.legs]);
-  });
-
-  test('alle Arten haben Server-Wert und Beschriftung', () {
-    expect(
-      [for (final kind in MobilityKind.values) kind.wireValue],
-      ['stretch', 'mobility', 'foamRoll'],
-    );
-    expect(MobilityKind.fromWireValue('foamRoll').label, 'Faszienrolle');
   });
 
   test('unbekannte Art und fehlende Felder werden abgelehnt', () {

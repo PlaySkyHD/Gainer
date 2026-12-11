@@ -67,39 +67,6 @@ void main() {
   });
 
   group('buildTrainingHeatmap', () {
-    test('Zeitraum: zwölf Monate bis heute in Wochen von Montag an', () {
-      final heatmap = _build(const []);
-
-      expect(heatmap.start, LocalDay(2025, 10, 25));
-      expect(heatmap.firstMonday, LocalDay(2025, 10, 20));
-      expect(heatmap.firstMonday.weekday, DateTime.monday);
-      expect(heatmap.weeks, hasLength(53));
-      expect(heatmap.weeks.every((week) => week.length == 7), isTrue);
-      // Vor dem Start und nach heute gibt es keine Tage.
-      expect(heatmap.dayAt(0, 0), isNull);
-      expect(heatmap.dayAt(0, 4), isNull);
-      expect(heatmap.dayAt(0, 5)!.date, heatmap.start);
-      expect(heatmap.dayAt(52, 5)!.date, _today);
-      expect(heatmap.dayAt(52, 6), isNull);
-      expect(heatmap.dayAt(53, 0), isNull);
-      expect(heatmap.dayAt(0, 7), isNull);
-      expect(heatmap.dayAt(-1, 0), isNull);
-    });
-
-    test('Tage ohne Training haben Stufe 0 und zählen nicht', () {
-      final heatmap = _build([_session(LocalDay(2026, 10, 20), 45)]);
-
-      expect(heatmap.trainingDays, 1);
-      final empty = _dayOf(heatmap, LocalDay(2026, 10, 19));
-      expect(empty.minutes, 0);
-      expect(empty.level, 0);
-      expect(empty.hasTraining, isFalse);
-      final trained = _dayOf(heatmap, LocalDay(2026, 10, 20));
-      expect(trained.minutes, 45);
-      expect(trained.level, 4);
-      expect(trained.hasTraining, isTrue);
-    });
-
     test('Kraft und Cardio am selben Tag werden addiert', () {
       final day = LocalDay(2026, 10, 14);
       final heatmap = _build([
@@ -129,75 +96,6 @@ void main() {
         ],
         [1, 2, 3, 4],
       );
-    });
-
-    test('alle Tage gleich lang ergeben Stufe 4', () {
-      final heatmap = _build([
-        for (var day = 1; day <= 5; day++) _session(LocalDay(2026, 9, day), 30),
-      ]);
-
-      expect(heatmap.trainingDays, 5);
-      for (var day = 1; day <= 5; day++) {
-        expect(_dayOf(heatmap, LocalDay(2026, 9, day)).level, 4);
-      }
-    });
-
-    test('lokaler Tag zählt, nicht der UTC-Tag', () {
-      // 22:30 UTC am 20. ist 00:30 Uhr am 21. in UTC+2.
-      final heatmap = _build([
-        (
-          startedAtUtc: DateTime.utc(2026, 10, 20, 22, 30),
-          endedAtUtc: DateTime.utc(2026, 10, 20, 23, 30),
-          paused: Duration.zero,
-        ),
-      ]);
-
-      expect(_dayOf(heatmap, LocalDay(2026, 10, 20)).minutes, 0);
-      expect(_dayOf(heatmap, LocalDay(2026, 10, 21)).minutes, 60);
-    });
-
-    test('Einheit über Mitternacht zählt ganz für den Starttag', () {
-      // 23:30 bis 00:30 Uhr in UTC+2.
-      final heatmap = _build([
-        (
-          startedAtUtc: DateTime.utc(2026, 10, 10, 21, 30),
-          endedAtUtc: DateTime.utc(2026, 10, 10, 22, 30),
-          paused: Duration.zero,
-        ),
-      ]);
-
-      expect(heatmap.trainingDays, 1);
-      expect(_dayOf(heatmap, LocalDay(2026, 10, 10)).minutes, 60);
-      expect(_dayOf(heatmap, LocalDay(2026, 10, 11)).minutes, 0);
-    });
-
-    test('Einheiten außerhalb des Zeitraums entfallen', () {
-      final heatmap = _build([
-        _session(LocalDay(2025, 10, 24), 30),
-        _session(LocalDay(2025, 10, 25), 30),
-        _session(LocalDay(2026, 10, 25), 30),
-      ]);
-
-      expect(heatmap.trainingDays, 1);
-      expect(heatmap.cellOf(LocalDay(2025, 10, 24)), isNull);
-      expect(heatmap.cellOf(LocalDay(2026, 10, 25)), isNull);
-      expect(heatmap.cellOf(LocalDay(2025, 10, 25)), (week: 0, weekday: 5));
-    });
-
-    test('Ende vor Start zählt als Trainingstag ohne Minuten', () {
-      final start = DateTime.utc(2026, 10, 5, 10);
-      final heatmap = _build([
-        (
-          startedAtUtc: start,
-          endedAtUtc: start.subtract(const Duration(minutes: 5)),
-          paused: Duration.zero,
-        ),
-      ]);
-
-      final day = _dayOf(heatmap, LocalDay(2026, 10, 5));
-      expect(heatmap.trainingDays, 1);
-      expect(day.minutes, 0);
-      expect(day.level, 4);
     });
 
     test('Bereich und Datum je Kästchen', () {

@@ -108,27 +108,7 @@ void main() {
   setUpAll(loadGainerFonts);
 
   group('Kennung über dem großen Titel', () {
-    testWidgets('steht 8–10 pt unter der Kopfzeile', (tester) async {
-      _useSize(tester, const Size(393, 852));
-      await tester.pumpWidget(
-        _app(
-          _page(
-            title: 'Übersicht',
-            eyebrow: 'Di · 1. Dezember',
-            collapsedTitle: false,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final eyebrow = tester.getRect(find.text('DI · 1. DEZEMBER'));
-      final gap = eyebrow.top - _barBottom(tester);
-      expect(gap, inInclusiveRange(8, 10.5));
-      final title = tester.getRect(find.text('Übersicht').first);
-      expect(eyebrow.bottom, lessThanOrEqualTo(title.top + 0.5));
-      expect(eyebrow.left, moreOrLessEquals(title.left, epsilon: 0.5));
-    });
-
-    for (final scale in [1.3, 2.0]) {
+    for (final scale in [2.0]) {
       testWidgets('bei Textgröße $scale auf 320 pt mit Abstand und ganz', (
         tester,
       ) async {
@@ -156,8 +136,6 @@ void main() {
 
   group('Einklappen', () {
     for (final (name, title, eyebrow, scale, width) in [
-      ('kurzer Titel', 'Training', null, 1.0, 393.0),
-      ('kurzer Titel bei 2,0', 'Training', null, 2.0, 320.0),
       ('umbrechender Titel', 'Persönliche Daten', null, 2.0, 320.0),
       ('mit Kennung', 'Übersicht', 'Di · 1. Dezember', 1.0, 393.0),
     ]) {

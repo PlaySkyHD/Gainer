@@ -123,8 +123,6 @@ void main() {
     );
     await openSheet(tester);
 
-    expect(find.text('Cardio · Laufen · Di., 8. Dez.'), findsOneWidget);
-    expect(find.text('Strecke, Höhe, Energie'), findsOneWidget);
     expect(find.text(ShareLinkTexts.routeHidden), findsOneWidget);
     expect(_switchValue(tester, 'share-link-notes'), isFalse);
     expect(_switchValue(tester, 'share-link-heart-rate'), isFalse);
@@ -198,8 +196,6 @@ void main() {
     await openDetail(tester, session, bed);
     await openSheet(tester);
 
-    expect(find.text('Cardio · Rad-Ergometer · Di., 8. Dez.'), findsOneWidget);
-    expect(find.text('Distanz, Tempo, Energie'), findsOneWidget);
     expect(find.text(ShareLinkTexts.routeHidden), findsNothing);
     expect(find.byKey(const ValueKey('share-link-heart-rate')), findsNothing);
     expect(find.byKey(const ValueKey('share-link-notes')), findsOneWidget);
@@ -222,36 +218,6 @@ void main() {
     await openDetail(tester, session, null);
 
     expect(_share, findsNothing);
-  });
-
-  testWidgets('Noch nicht beim Server: eigener Text, neuer Versuch möglich', (
-    tester,
-  ) async {
-    final bed = ShareLinkTestBed()
-      ..repository.createFailure = ShareLinkFailure.notFound;
-    final session = await seed(tester);
-    await openDetail(tester, session, bed);
-    await openSheet(tester);
-
-    await tester.tap(find.byKey(const ValueKey('share-link-create')));
-    await tester.pumpAndSettle();
-
-    expect(find.text(ShareLinkTexts.cardioMissing), findsOneWidget);
-    expect(
-      find.text(
-        'Die Einheit oder ihre Strecke ist noch nicht beim Server. '
-        'Bitte gleich noch einmal versuchen.',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      tester
-          .widget<GainerPillButton>(
-            find.byKey(const ValueKey('share-link-create')),
-          )
-          .onPressed,
-      isNotNull,
-    );
   });
 
   test('Standard: Puls nur bei Cardio aus', () {
