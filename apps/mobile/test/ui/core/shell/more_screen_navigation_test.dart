@@ -8,16 +8,19 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/shell/mobile_shell.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/feedback/feedback_screen.dart';
+import 'package:gainer_mobile/ui/features/sharing/share_links_screen.dart';
 import 'package:gainer_mobile/ui/features/sync/data_export_screen.dart';
 
 import '../../../../integration_test/ui_design_fixture.dart'
     show UiDesignFixture, createUiDesignFixture;
 
-/// Wege aus „Mehr“ in einer App-Instanz: Daten exportieren, Feedback und
-/// Datenschutzerklärung (#634), auch wenn iOS die URL ablehnt.
+/// Wege aus „Mehr“ in einer App-Instanz: Daten exportieren, Feedback,
+/// geteilte Links und Datenschutzerklärung (#634), auch wenn iOS die URL
+/// ablehnt. Das Konto der Vorlage ist ohne Verbindung.
 void main() {
-  testWidgets('Mehr öffnet Export, Feedback und Datenschutzerklärung; eine '
-      'abgelehnte URL zeigt einen Hinweis statt abzustürzen', (tester) async {
+  testWidgets('Mehr öffnet Export, Feedback, geteilte Links und '
+      'Datenschutzerklärung; eine abgelehnte URL zeigt einen Hinweis statt '
+      'abzustürzen', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -40,14 +43,18 @@ void main() {
     await tester.tap(find.text('Mehr').last);
     await tester.pumpAndSettle();
 
-    Future<void> openRow(String key) async {
+    Future<Finder> showRow(String key) async {
       final row = find.byKey(ValueKey(key));
       await tester.scrollUntilVisible(row, 200);
       // Mittig scrollen, damit die schwebende Tab-Leiste die Zeile nicht
       // verdeckt.
       await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
       await tester.pumpAndSettle();
-      await tester.tap(row);
+      return row;
+    }
+
+    Future<void> openRow(String key) async {
+      await tester.tap(await showRow(key));
       await tester.pumpAndSettle();
     }
 
@@ -63,6 +70,14 @@ void main() {
       find.textContaining('2 Änderungen sind noch nicht gesendet'),
       findsOneWidget,
     );
+    await back();
+
+    // Die Zahl aktiver Links ist erst nach dem Laden der Liste bekannt.
+    final shareLinks = await showRow('account-share-links');
+    expect(tester.widget<GainerListRow>(shareLinks).value, isNull);
+    await openRow('account-share-links');
+    expect(find.byType(ShareLinksScreen), findsOneWidget);
+    expect(find.text(ShareLinksTexts.offline), findsOneWidget);
     await back();
 
     await openRow('account-feedback');
