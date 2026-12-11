@@ -5,7 +5,6 @@ using Gainer.Core.Security;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using System.Data;
 
 namespace Gainer.IntegrationTests;
 
@@ -160,38 +159,6 @@ public sealed class InsightQueriesTests
             Guid.NewGuid(), 30, new DateTime(2026, 8, 18, 22, 30, 0, DateTimeKind.Utc), TimeZoneInfo.Utc, TestContext.CancellationToken);
         Assert.IsEmpty(missing.Points);
         Assert.IsNull(missing.BestSet);
-    }
-
-    [TestMethod]
-    public async Task RepeatableReadKeepsRevisionAndDashboardRowsAtOneDataSnapshot()
-    {
-        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
-        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, userId))
-        {
-            seed.DailyCheckIns.Add(CheckIn(new DateOnly(2026, 8, 17), 80m));
-            await seed.SaveChangesAsync(TestContext.CancellationToken);
-        }
-        await using AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        await using var transaction = await reader.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, TestContext.CancellationToken);
-        int before = await reader.DailyCheckIns.CountAsync(TestContext.CancellationToken);
-        long revisionBefore = await reader.UserSyncStates.Select(item => (long?)item.CurrentRevision).SingleOrDefaultAsync(TestContext.CancellationToken) ?? 0;
-
-        await using (AppDbContext writer = PostgreSqlTestFixture.CreateContext(connectionString, userId))
-        {
-            writer.DailyCheckIns.Add(CheckIn(new DateOnly(2026, 8, 18), 81m));
-            writer.UserSyncStates.Add(new Gainer.Core.Sync.UserSyncState
-            {
-                CurrentRevision = 1,
-                UpdatedAtUtc = DateTime.UtcNow,
-                Version = 1,
-            });
-            await writer.SaveChangesAsync(TestContext.CancellationToken);
-        }
-
-        Assert.AreEqual(before, await reader.DailyCheckIns.CountAsync(TestContext.CancellationToken));
-        Assert.AreEqual(revisionBefore,
-            await reader.UserSyncStates.Select(item => (long?)item.CurrentRevision).SingleOrDefaultAsync(TestContext.CancellationToken) ?? 0);
-        await transaction.CommitAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]

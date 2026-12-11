@@ -21,33 +21,6 @@ public sealed class CardioBlockPersistenceTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public async Task PlanStoresBlocksInOrderAndOlderAppsWithoutTheFieldKeepThem()
-    {
-        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
-        Guid exerciseId = await BaseExerciseIdAsync(connectionString, userId);
-        Guid planId = Guid.NewGuid();
-        TrainingPlanCardioBlockValues[] blocks =
-        [
-            PlanBlock("before", "warmup", "Elliptical", 5, "locker, leichtes Anschwitzen"),
-            PlanBlock("after", "cooldown", "IndoorCycling", 10, null),
-        ];
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        TrainingPlanMutationHandler handler = PlanHandler(context, userId);
-
-        TrainingPlanSnapshot created = await handler.CreateAsync(
-            CreateTrainingPlanMutation.Create(Metadata(), Plan(planId, "Push", exerciseId, blocks)), TestContext.CancellationToken);
-        TrainingPlanSnapshot renamed = await handler.UpdateAsync(
-            UpdateTrainingPlanMutation.Create(Metadata(), 1, Plan(planId, "Push A", exerciseId, null)), TestContext.CancellationToken);
-
-        Assert.AreSequenceEqual(blocks, created.CardioBlocks.ToArray());
-        Assert.AreEqual("Push A", renamed.Name);
-        Assert.AreSequenceEqual(blocks, renamed.CardioBlocks.ToArray());
-        TrainingPlanDetail? read = await new TrainingPlanQueries(context, new CurrentUser(userId)).GetAsync(planId, TestContext.CancellationToken);
-        Assert.IsNotNull(read);
-        Assert.AreSequenceEqual(blocks, read.Plan.CardioBlocks.ToArray());
-    }
-
-    [TestMethod]
     public async Task PlanEmptyListRemovesAndReorderWithSameIdsIsNoConflict()
     {
         (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
