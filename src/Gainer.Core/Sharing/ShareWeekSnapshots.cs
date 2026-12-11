@@ -154,7 +154,7 @@ public static class ShareWeekSnapshots
             return null;
         }
 
-        SharedMacros? target = SharePeriods.Average(days.Select(day => day.Target).OfType<SharedMacros>().ToArray());
+        SharedMacros? target = SharePeriods.AverageTarget(days);
         return new SharedWeekExplained
         {
             Calories = Calories(days, average, target),

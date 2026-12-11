@@ -137,7 +137,10 @@ internal static class SharePageWeek
         };
     }
 
-    /// <summary>Protein, carbohydrates and fat per logged day as kcal, with a mark at the day's target.</summary>
+    /// <summary>
+    /// Protein, carbohydrates and fat per logged day as kcal, with a mark at the day's target only where its macro
+    /// targets are shown (#931).
+    /// </summary>
     private static void Macros(StringBuilder html, SharedWeek week)
     {
         SharedWeekDay[] logged = week.Days.Where(day => day.Intake is not null).ToArray();
@@ -146,12 +149,15 @@ internal static class SharePageWeek
         html.Append("<ul class=\"legend\"><li><svg class=\"sw\" viewBox=\"0 0 12 12\" aria-hidden=\"true\"><rect class=\"bp\" width=\"12\" height=\"12\" rx=\"3\"/></svg>Eiweiß</li>" +
             "<li><svg class=\"sw\" viewBox=\"0 0 12 12\" aria-hidden=\"true\"><rect class=\"bc\" width=\"12\" height=\"12\" rx=\"3\"/></svg>Kohlenhydrate</li>" +
             "<li><svg class=\"sw\" viewBox=\"0 0 12 12\" aria-hidden=\"true\"><rect class=\"bf\" width=\"12\" height=\"12\" rx=\"3\"/></svg>Fett</li></ul>");
+        bool markLeftOut = false;
         foreach (SharedWeekDay day in logged)
         {
             SharedMacros intake = day.Intake!;
             string text = $"{ShareFormat.ShortWeekdayDate(day.Date)} · E {Grams(intake.ProteinGrams)} · " +
                 $"K {Grams(intake.CarbsGrams)} · F {Grams(intake.FatGrams)}";
-            string goal = day.Target is { } target ? "Ziel " + ShareFormat.Kcal(target.Kcal) : string.Empty;
+            SharedMacros? target = day.Target is { ProteinGrams: not null } withMacros ? withMacros : null;
+            markLeftOut |= day.Target is not null && target is null;
+            string goal = target is null ? string.Empty : "Ziel " + ShareFormat.Kcal(target.Kcal);
             (decimal, string)[] parts =
             [
                 ((intake.ProteinGrams ?? 0m) * 4m, "bp"),
@@ -159,11 +165,12 @@ internal static class SharePageWeek
                 ((intake.FatGrams ?? 0m) * 9m, "bf"),
             ];
             html.Append($"<div class=\"barrow\"><div class=\"bl\"><span>{SharePage.E(text)}</span><span>{SharePage.E(goal)}</span></div>" +
-                SharePageSvg.Stack(parts, day.Target?.Kcal, null, $"{text} {goal}".Trim()) + "</div>");
+                SharePageSvg.Stack(parts, target?.Kcal, null, $"{text} {goal}".Trim()) + "</div>");
         }
 
         html.Append("<p class=\"note\">Balken in kcal (Eiweiß und Kohlenhydrate 4 kcal je g, Fett 9 kcal je g), " +
-            "Strich am Kalorienziel des Tages je nach Tagesart.</p></section>");
+            "Strich am Kalorienziel des Tages je nach Tagesart." +
+            (markLeftOut ? " Ohne sichtbare Makroziele kein Strich." : string.Empty) + "</p></section>");
     }
 
     private static string Grams(decimal? grams) => grams is { } value ? ShareFormat.Grams(value) : "–";

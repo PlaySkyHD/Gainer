@@ -19,6 +19,7 @@ public sealed class SharePeriodSnapshotsTests
     private static readonly ShareLinkInclude Everything = new(Notes: false, BodyWeight: true, Meals: true);
     private static readonly ShareLinkInclude Hidden = new(Notes: false, BodyWeight: false, Meals: false);
     private static readonly DateOnly[] MissedProteinDays = [new(2026, 12, 2), new(2026, 12, 4)];
+    private static readonly DateOnly[] MissedVisibleProteinDays = [new(2026, 12, 2)];
     private static readonly string[] PushOnly = ["Push A"];
     private static readonly DateOnly[] CalendarDays = [new(2026, 11, 3), new(2026, 11, 5), new(2026, 11, 10), new(2026, 11, 24)];
 
@@ -111,6 +112,65 @@ public sealed class SharePeriodSnapshotsTests
         Assert.AreEqual(310m, shown.Units[0].EnergyKcal);
         Assert.AreEqual("met", shown.Units[0].EnergyMethod);
         Assert.IsFalse(shown.Units[0].EnergyHidden);
+    }
+
+    [TestMethod]
+    public void MacroTargetsStayOnlyWithBodyWeightOrAManualTarget()
+    {
+        // A calculated target's fat of 72 g is 0.8 g per kg at 90 kg and would reveal the body weight (#931).
+        var target = new SharedMacros(2000m, 180m, 158m, 72m);
+
+        Assert.AreEqual(new SharedMacros(2000m, null, null, null), SharedMacros.VisibleTarget(target, manual: false, withBodyWeight: false));
+        Assert.IsTrue(SharedMacros.TargetMacrosHidden(manual: false, withBodyWeight: false));
+        Assert.AreEqual(target, SharedMacros.VisibleTarget(target, manual: false, withBodyWeight: true));
+        Assert.IsFalse(SharedMacros.TargetMacrosHidden(manual: false, withBodyWeight: true));
+        Assert.AreEqual(target, SharedMacros.VisibleTarget(target, manual: true, withBodyWeight: false));
+        Assert.IsFalse(SharedMacros.TargetMacrosHidden(manual: true, withBodyWeight: false));
+    }
+
+    [TestMethod]
+    public void WeekWithAHiddenMacroTargetAveragesOnlyKcalAndCountsProteinOnVisibleTargets()
+    {
+        // Monday to Wednesday have a manual target, Thursday and Friday a calculated one without body weight (#931).
+        ShareWeekInput input = WeekInput(Hidden);
+        SharePeriodNutritionDay[] nutrition = input.Period.Nutrition
+            .Select((day, index) => index < 3 ? day : HiddenTarget(day))
+            .ToArray();
+
+        SharedWeek week = ShareWeekSnapshots.Build(input with { Period = input.Period with { Nutrition = nutrition } });
+
+        Assert.AreEqual(new SharedMacros(3000m, 170m, 360m, 90m), week.Days[0].Target);
+        Assert.AreEqual(new SharedMacros(3000m, null, null, null), week.Days[3].Target);
+        Assert.IsNull(week.Days[3].ProteinHit);
+        Assert.IsFalse(week.Days[2].ProteinHit);
+        SharedPeriodNutrition summary = week.Nutrition!;
+        Assert.IsTrue(summary.TargetMacrosHidden);
+        Assert.AreEqual(new SharedMacros(3000m, null, null, null), summary.AverageTarget);
+        Assert.AreEqual(3, summary.ProteinTargetDays);
+        Assert.AreEqual(2, summary.ProteinHitDays);
+        SharedWeekExplained explained = week.Explained!;
+        Assert.AreEqual(3000m, explained.Calories!.AverageTargetKcal);
+        Assert.AreEqual(-700m, explained.Calories.DeviationKcal);
+        Assert.IsNull(explained.Protein!.AverageTargetGrams);
+        Assert.AreSequenceEqual(MissedVisibleProteinDays, explained.Protein.MissedDays.Select(day => day.Date).ToArray());
+        Assert.IsNull(explained.Fat!.AverageTargetGrams);
+
+        SharedWeek shown = ShareWeekSnapshots.Build(input);
+        Assert.IsFalse(shown.Nutrition!.TargetMacrosHidden);
+        Assert.AreEqual(170m, shown.Nutrition.AverageTarget!.ProteinGrams);
+    }
+
+    [TestMethod]
+    public void MonthWithHiddenMacroTargetsNamesOnlyTheAverageKcalTarget()
+    {
+        ShareMonthInput input = MonthInput(Hidden);
+        SharePeriodNutritionDay[] nutrition = input.Period.Nutrition.Select(HiddenTarget).ToArray();
+
+        SharedMonth month = ShareMonthSnapshots.Build(input with { Period = input.Period with { Nutrition = nutrition } });
+
+        Assert.AreEqual(new SharedMacros(3000m, null, null, null), month.Nutrition!.AverageTarget);
+        Assert.IsTrue(month.Nutrition.TargetMacrosHidden);
+        Assert.AreEqual(0, month.Nutrition.ProteinTargetDays);
     }
 
     [TestMethod]
@@ -347,6 +407,13 @@ public sealed class SharePeriodSnapshotsTests
     }
 
     private static SharedMacros Macros(decimal kcal, decimal protein) => new(kcal, protein, null, null);
+
+    /// <summary>The day as the share sources hand over a calculated target without body weight (#931).</summary>
+    private static SharePeriodNutritionDay HiddenTarget(SharePeriodNutritionDay day) => day with
+    {
+        Target = SharedMacros.VisibleTarget(day.Target!, manual: false, withBodyWeight: false),
+        TargetMacrosHidden = true,
+    };
 
     private static ShareExerciseInput Block(Guid exercise, string name, decimal weight, int reps, int sets) => new(
         Guid.NewGuid(),

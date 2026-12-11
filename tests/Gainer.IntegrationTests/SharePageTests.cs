@@ -121,6 +121,35 @@ public sealed partial class SharePageTests
     }
 
     [TestMethod]
+    public void DayPageWithHiddenMacroTargetsShowsOnlyTheKcalTargetAndSaysWhy()
+    {
+        // A calculated target shared without body weight keeps only its kcal (#931).
+        ShareSnapshot snapshot = DaySnapshot(new ShareLinkInclude(false, false, true), manual: false);
+        snapshot = snapshot with
+        {
+            Day = snapshot.Day! with
+            {
+                Target = snapshot.Day.Target!.KcalOnly(),
+                TargetMacrosHidden = true,
+                Composition = null,
+                WeightKg = null,
+                ProteinGuideGrams = null,
+            },
+        };
+
+        string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
+
+        Assert.Contains("<p><b>3.000 kcal</b></p>", html);
+        Assert.Contains("<span>Kalorien, Ziel 3.000 kcal</span>", html);
+        Assert.Contains("<span>Eiweiß</span>", html);
+        Assert.DoesNotContain("mindestens 160 g", html);
+        Assert.DoesNotContain("von 380 g", html);
+        Assert.Contains("<p class=\"note\">Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.</p>", html);
+        Assert.DoesNotContain("Eiweiß ist ein Mindestziel", html);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Makroziele</p>", html);
+    }
+
+    [TestMethod]
     public void DayPageWithHiddenMealsAndAManualTargetSaysOnlyWhatIsShared()
     {
         ShareSnapshot snapshot = DaySnapshot(new ShareLinkInclude(false, true, false), manual: true) with { };

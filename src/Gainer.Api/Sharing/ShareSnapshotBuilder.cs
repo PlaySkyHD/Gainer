@@ -200,13 +200,13 @@ public sealed class ShareDaySources(
         decimal? weight = checkIns.Where(item => item.WeightKg is not null).MaxBy(item => item.Date)?.WeightKg;
         IReadOnlyList<NutritionEntryResult> entries = nutritionDay.Entries;
         AppliedTargetResult? applied = nutritionDay.AppliedTarget;
+        bool manual = IsManual(nutritionDay);
         return new SharedDay
         {
             Date = date,
             DayKind = DayKindName(applied?.DayKind ?? nutritionDay.DayKind ?? nutritionDay.AutomaticDayKind),
-            Target = applied is null
-                ? null
-                : new SharedMacros(applied.Kilocalories, applied.ProteinGrams, applied.CarbohydrateGrams, applied.FatGrams),
+            Target = applied is null ? null : SharedMacros.VisibleTarget(AppliedMacros(applied), manual, include.BodyWeight),
+            TargetMacrosHidden = applied is not null && SharedMacros.TargetMacrosHidden(manual, include.BodyWeight),
             ActivityAdjustmentKcal = applied?.ActivityAdjustment?.AdjustmentKcal,
             Totals = entries.Count == 0 ? null : Macros(nutritionDay.Totals),
             Curve = ShareDayParts.Curve(entries, include.Meals),
@@ -233,6 +233,16 @@ public sealed class ShareDaySources(
 
     private static SharedMacros Macros(NutritionTotals totals) =>
         new(totals.Kilocalories, totals.ProteinGrams, totals.CarbohydrateGrams, totals.FatGrams);
+
+    /// <summary>Kcal and macros of the applied target.</summary>
+    internal static SharedMacros AppliedMacros(AppliedTargetResult applied) =>
+        new(applied.Kilocalories, applied.ProteinGrams, applied.CarbohydrateGrams, applied.FatGrams);
+
+    /// <summary>
+    /// The day's target version was set by hand. Without a version the origin is unknown and the target counts as
+    /// calculated (#931).
+    /// </summary>
+    internal static bool IsManual(NutritionDayResult day) => day.Target is { Origin: NutritionTargetOrigin.Manual };
 
     private static string? DayKindName(NutritionDayKind? kind) => kind switch
     {

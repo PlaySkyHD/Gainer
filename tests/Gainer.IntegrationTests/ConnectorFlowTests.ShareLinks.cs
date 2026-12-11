@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gainer.Core.Nutrition;
 using Gainer.Core.Sharing;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
@@ -91,6 +92,80 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(1, await CountAsync<ShareLink>(owner));
         await ConfirmAndWriteAsync(mcp, RevokeShareLinkTool, revoke);
         Assert.AreEqual(0, await CountAsync<ShareLink>(owner));
+    }
+
+    [TestMethod]
+    public async Task ShareLinkOfADayNamesMacroTargetsHiddenWithoutBodyWeight()
+    {
+        // A calculated target's macro targets follow the body weight and stay out without it; a manual one keeps them (#931).
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        DateOnly day = DateOnly.FromDateTime(Started);
+        await SeedTargetDayAsync(owner, day, NutritionTargetOrigin.Calculated);
+        await SeedTargetDayAsync(other, day, NutritionTargetOrigin.Manual);
+        await using McpClient mcp = await ConnectedAsync(app, "owner@example.test", allowWrite: true);
+
+        Dictionary<string, object?> arguments = new() { ["kind"] = "day", ["date"] = day.ToString("O") };
+        string question = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, arguments);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Makroziele.", question);
+        string withBodyWeight = await ConfirmationQuestionAsync(mcp, CreateShareLinkTool, new(arguments) { ["includeBodyWeight"] = true });
+        Assert.DoesNotContain("Makroziele", withBodyWeight);
+        string description = (await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken))
+            .Single(tool => tool.Name == CreateShareLinkTool).Description;
+        Assert.Contains("the macro targets of a calculated target only with includeBodyWeight", description);
+
+        await ConfirmAndWriteAsync(mcp, CreateShareLinkTool, arguments);
+        string snapshot;
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            snapshot = await context.ShareLinks.Select(link => link.Snapshot).SingleAsync(TestContext.CancellationToken);
+        }
+
+        using (JsonDocument shared = JsonDocument.Parse(snapshot))
+        {
+            JsonElement target = shared.RootElement.GetProperty("day").GetProperty("target");
+            Assert.AreEqual(2000m, target.GetProperty("kcal").GetDecimal());
+            Assert.IsFalse(target.TryGetProperty("proteinGrams", out _));
+            Assert.IsFalse(target.TryGetProperty("fatGrams", out _));
+        }
+
+        await using McpClient otherMcp = await ConnectedAsync(app, "other@example.test", allowWrite: true);
+        string otherQuestion = await ConfirmationQuestionAsync(otherMcp, CreateShareLinkTool, arguments);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht.", otherQuestion);
+        using (JsonDocument foreignList = await JsonAsync(otherMcp, ListShareLinksTool, []))
+        {
+            Assert.AreEqual(0, foreignList.RootElement.GetProperty("links").GetArrayLength());
+        }
+    }
+
+    /// <summary>A target of 2,000 kcal with 180 g protein, 158 g carbohydrates and 72 g fat, and one entry on the day.</summary>
+    private async Task SeedTargetDayAsync(Guid userId, DateOnly day, NutritionTargetOrigin origin)
+    {
+        DateTime now = DateTime.UtcNow;
+        bool calculated = origin == NutritionTargetOrigin.Calculated;
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        var schedule = new NutritionTargetSchedule { Id = Guid.NewGuid(), CreatedAtUtc = now, UpdatedAtUtc = now, Version = 1 };
+        schedule.Versions.Add(new NutritionTargetVersion
+        {
+            Id = Guid.NewGuid(),
+            NutritionTargetScheduleId = schedule.Id,
+            EffectiveFrom = day.AddDays(-7),
+            Name = "Ziel",
+            Category = NutritionGoalCategory.Custom,
+            InputMode = NutritionTargetInputMode.Grams,
+            Kilocalories = 2000m,
+            ProteinGrams = 180m,
+            CarbohydrateGrams = 158m,
+            FatGrams = 72m,
+            Origin = origin,
+            AlgorithmVersion = calculated ? EnergyCalculator.AlgorithmVersion : null,
+            Reason = calculated ? "Mifflin-St Jeor" : null,
+            Derivation = calculated ? """{"results":{"bmrKcal":1850,"tdeeKcal":2500}}""" : null,
+        });
+        context.NutritionTargetSchedules.Add(schedule);
+        context.NutritionDays.Add(NutritionDayWith(day, 1800m, null, now));
+        await context.SaveChangesAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
