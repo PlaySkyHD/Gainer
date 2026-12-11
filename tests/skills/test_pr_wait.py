@@ -702,6 +702,29 @@ class ReadTests(unittest.TestCase):
         self.assertEqual(["playskyhd_gainer_app", "playskyhd_gainer_backend"], pr_wait.expected_sonar(checks))
         self.assertEqual([], pr_wait.expected_sonar([check("Backend build and test", conclusion="skipped")]))
 
+    def test_sonar_job_and_step_names_match_the_workflows(self):
+        workflows = ROOT / ".github/workflows"
+        ci = (workflows / "ci.yml").read_text(encoding="utf-8")
+        mobile = (workflows / "mobile.yml").read_text(encoding="utf-8")
+        self.assertIn(f"name: {pr_wait.SONAR_JOBS['playskyhd_gainer_backend']}\n", ci)
+        self.assertIn(f"name: {pr_wait.SONAR_JOBS['playskyhd_gainer_app'].removeprefix('Mobile / ')}\n", mobile)
+        self.assertIn(f"- name: {pr_wait.SONAR_BEGIN_STEP}\n        if: env.SONAR == 'true'\n", ci)
+
+    def test_backend_job_without_the_sonar_token_expects_no_analysis(self):
+        backend = [check("Backend build and test", check_id=5)]
+        skipped = [{"name": pr_wait.SONAR_BEGIN_STEP, "status": "completed", "conclusion": "skipped"}]
+        with patch.object(pr_wait, "gh_items", return_value=skipped) as steps:
+            self.assertEqual([], pr_wait.expected_sonar(backend, lambda job: pr_wait.skips_sonar("o/r", job)))
+        steps.assert_called_once_with("repos/o/r/actions/jobs/5", ".steps[]? | tojson")
+        undecided = [{"name": pr_wait.SONAR_BEGIN_STEP, "status": "queued", "conclusion": None}]
+        with patch.object(pr_wait, "gh_items", return_value=undecided):
+            self.assertFalse(pr_wait.skips_sonar("o/r", backend[0]))
+        with (
+            patch.object(pr_wait, "gh_items", side_effect=OSError("down")),
+            patch.object(sys, "stderr", io.StringIO()),
+        ):
+            self.assertFalse(pr_wait.skips_sonar("o/r", backend[0]))
+
     def test_base_drift(self):
         with patch.object(pr_wait, "gh_text", return_value="0"):
             self.assertEqual((0, []), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
@@ -751,7 +774,7 @@ class ReadTests(unittest.TestCase):
                 return [{"path": ".github/workflows/ci.yml", "conclusion": "success"}]
             if "/check-runs" in path:
                 return [check("Mobile / App analysis")]
-            if "/check-suites" in path:
+            if "/check-suites" in path or "/actions/jobs/" in path:
                 return []
             return [path]
 

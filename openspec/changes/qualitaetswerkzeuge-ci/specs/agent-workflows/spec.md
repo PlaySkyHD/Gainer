@@ -153,6 +153,15 @@ Für Pull Requests gegen `main` und Pushes auf `main` SHALL neben `issue-linkage
 - **GIVEN** ein PR aus einem Fork oder von Dependabot, der keine Repository-Secrets erhält
 - **WHEN** `ci.yml` läuft
 - **THEN** laufen Build und Tests ohne Sonar-Schritte, und der Job „Mobile / App analysis“ ist übersprungen
+- **AND** `pr_wait.py` erwartet keine Sonar-Analyse, weil der Schritt „Begin SonarQube Cloud analysis“ übersprungen ist
+
+### Requirement: Kein ungeprüfter Push auf main
+Nur ein neuer Push auf denselben Pull Request SHALL einen Lauf von `ci.yml` abbrechen. Läufe auf `main` SHALL weder abgebrochen noch ersetzt werden, auch nicht ihre Aufrufe von `mobile.yml`, weil der Job `changes` nur den eigenen Push vergleicht.
+
+#### Scenario: Zwei Pushes auf main kurz nacheinander
+- **GIVEN** Push A ändert Backend-Code, Push B nur Markdown, während der Lauf von A noch läuft
+- **WHEN** der Lauf von B startet
+- **THEN** läuft der Lauf von A mit Backend-Jobs zu Ende, und der Lauf von B prüft nur die Änderungen von B
 
 ### Requirement: Laufzeitbudget je CI-Job
 Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pull Request laufen kann, SHALL `timeout-minutes` von höchstens 12 setzen. Ausgenommen SHALL nur die Jobs von `mobile.yml` sein, die ausschließlich bei `workflow_dispatch` oder `schedule` auf `main` laufen (`dispatch-guard`, `signed-ipa`, `testflight-external`). `tests/skills/test_ci_budget.py` SHALL das prüfen.

@@ -20,8 +20,10 @@ env:
   OPENFOODFACTS_CONTACT_EMAIL: ci@example.invalid
   Parameters__openfoodfacts-contact-email: ci@example.invalid
 
+# A newer push to a pull request supersedes its run. Every other run keeps its own group: the job changes of a push
+# to main diffs only that push, so a cancelled or replaced run would leave its changes untested.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

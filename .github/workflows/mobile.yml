@@ -108,8 +108,10 @@ on:
 permissions:
   contents: read
 
+# Called from ci.yml, the run keeps its own group: ci.yml cancels superseded pull request runs itself and never cancels
+# runs on main (see there). Signed builds and other callers stay one at a time per ref.
 concurrency:
-  group: mobile-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && 'signed' || 'verify' }}
+  group: mobile-${{ github.workflow }}-${{ github.workflow == 'CI' && github.run_id || github.ref }}-${{ github.event_name == 'workflow_dispatch' && (inputs.build_signed_ipa || inputs.upload_testflight) && 'signed' || 'verify' }}
   cancel-in-progress: true
 
 jobs:

@@ -57,6 +57,9 @@ SONAR_JOBS = {
     "playskyhd_gainer_app": "Mobile / App analysis",
 }
 SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
+# ci.yml, job backend: the job also runs without the Sonar token (fork and Dependabot pull requests) and then skips
+# this step, so a running job alone does not mean an analysis will come.
+SONAR_BEGIN_STEP = "Begin SonarQube Cloud analysis"
 ISSUE_LINKAGE_WORKFLOW = ".github/workflows/issue-linkage.yml"
 ISSUE_LINKAGE_CHECK = "Issue linkage"
 # Workflows whose pull_request trigger has no paths filter: each PR head against main gets one run of every one
@@ -256,10 +259,26 @@ def read_sonar(key, number, head):
     return SonarState(analysis, gate["projectStatus"], issues, hotspots)
 
 
-def expected_sonar(checks):
-    """Sonar projects that analyse this head: their CI job runs or ran, or their check exists."""
-    names = {check["name"] for check in checks if check.get("conclusion") != "skipped"}
-    return sorted(key for key, job in SONAR_JOBS.items() if job in names or SONAR_CHECK.format(key=key) in names)
+def expected_sonar(checks, sonar_skipped=None):
+    """Sonar projects that analyse this head: their check exists, or their CI job runs or ran without skipping
+    its Sonar step (sonar_skipped(check), see skips_sonar)."""
+    ran = {check["name"]: check for check in latest_checks(checks) if check.get("conclusion") != "skipped"}
+    return sorted(
+        key
+        for key, job in SONAR_JOBS.items()
+        if SONAR_CHECK.format(key=key) in ran or (job in ran and not (sonar_skipped and sonar_skipped(ran[job])))
+    )
+
+
+def skips_sonar(repo, check):
+    """The CI job behind this check skipped its Sonar step. Undecided or unreadable counts as not skipped, so the
+    PR waits for the analysis rather than passing without it."""
+    try:
+        steps = gh_items(f"repos/{repo}/actions/jobs/{check['id']}", ".steps[]? | tojson")
+    except READ_FAILURES as error:
+        log(f"could not read the steps of {check['name']}: {error}")
+        return False
+    return any(step.get("name") == SONAR_BEGIN_STEP and step.get("conclusion") == "skipped" for step in steps)
 
 
 def read_base_drift(repo, number, head, base):
@@ -306,7 +325,8 @@ def fetch_snapshot(repo, number, since=None):
     snapshot.viewer = gh_text("user", ".login")
     snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
     snapshot.runs = read_runs(base, head)
-    snapshot.sonar = {key: read_sonar(key, number, head) for key in expected_sonar(snapshot.checks)}
+    expected = expected_sonar(snapshot.checks, lambda check: skips_sonar(repo, check))
+    snapshot.sonar = {key: read_sonar(key, number, head) for key in expected}
     snapshot.behind, snapshot.overlap = read_base_drift(repo, number, head, snapshot.base)
     return snapshot
 
