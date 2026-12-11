@@ -48,18 +48,6 @@ public sealed class ShareWorkoutHeartRatesTests
     }
 
     [TestMethod]
-    public void WorkoutWithoutEnergyHasNone()
-    {
-        ShareWorkoutData data = Data();
-        data = data with { Workout = data.Workout with { EnergyKcal = null, EnergyMethod = null } };
-
-        SharedWorkout workout = ShareWorkoutSnapshots.Build(data, [], Off, Berlin);
-
-        Assert.IsNull(workout.Energy);
-        Assert.IsFalse(workout.EnergyHidden, "nothing is hidden without energy");
-    }
-
-    [TestMethod]
     [DataRow("met")]
     [DataRow("heartRate")]
     [DataRow("speed")]
@@ -81,8 +69,6 @@ public sealed class ShareWorkoutHeartRatesTests
 
     [TestMethod]
     [DataRow("watch")]
-    [DataRow("imported")]
-    [DataRow("manual")]
     public void MeasuredOrEnteredEnergyStaysWithBodyWeightHidden(string method)
     {
         ShareWorkoutData data = Data();

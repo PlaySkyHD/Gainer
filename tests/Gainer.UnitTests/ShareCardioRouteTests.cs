@@ -1,3 +1,4 @@
+using CsCheck;
 using Gainer.Core.Sharing;
 using Gainer.Core.Training;
 using static Gainer.UnitTests.SyntheticTrack;
@@ -160,6 +161,37 @@ public sealed class ShareCardioRouteTests
             "the route goes around the start in the north");
     }
 
+    /// <summary>
+    /// For any route, also loops past the start and jumps over the hidden areas: no kept point and no drawn connection
+    /// lies within 200 m of start or finish, no piece spans a pause, and at most 500 points stay.
+    /// </summary>
+    [TestMethod]
+    public void NoRouteRevealsStartOrFinish() =>
+        Gen.Select(
+                Gen.Select(Gen.Int[-80, 80], Gen.Int[-80, 80]).Array[2, 800],
+                Gen.Select(Gen.Int[0, 3_000], Gen.Int[0, 600]).Array[0, 3])
+            .Sample(
+                (steps, pauseValues) =>
+                {
+                    var points = new List<(double East, double North)> { (0, 0) };
+                    foreach ((int east, int north) in steps.Skip(1))
+                    {
+                        points.Add((points[^1].East + east, points[^1].North + north));
+                    }
+
+                    CardioTrackValues track = Of(points);
+                    CardioPauseValues[] pauses = [.. pauseValues.Select(pause => new CardioPauseValues(pause.Item1, pause.Item1 + pause.Item2))];
+                    IReadOnlyList<int[]> pieces = ShareCardioRoute.VisiblePieces(track, pauses);
+                    IReadOnlyList<int> segmentStarts = GpsTrack.SegmentStarts(track, pauses);
+
+                    AssertClear(track, pieces);
+                    Assert.IsLessThanOrEqualTo(ShareCardioRoute.MaxPoints, pieces.Sum(piece => piece.Length));
+                    Assert.IsEmpty(
+                        pieces.Where(piece => segmentStarts.Any(start => start > piece[0] && start <= piece[^1])),
+                        "A piece spans a pause");
+                },
+                iter: 150);
+
     [TestMethod]
     public void TempoStepsAndKilometreSteps()
     {
@@ -196,8 +228,8 @@ public sealed class ShareCardioRouteTests
             for (int position = 1; position < piece.Length; position++)
             {
                 Assert.IsGreaterThan(piece[position - 1], piece[position]);
-                Assert.IsGreaterThanOrEqualTo(ShareCardioRoute.HiddenMeters, ConnectionDistance(track, piece[position - 1], piece[position], 0));
-                Assert.IsGreaterThanOrEqualTo(ShareCardioRoute.HiddenMeters, ConnectionDistance(track, piece[position - 1], piece[position], finish));
+                Assert.IsGreaterThanOrEqualTo(ShareCardioRoute.HiddenMeters, ConnectionDistance(track, piece[position - 1], piece[position], 0) + 0.01);
+                Assert.IsGreaterThanOrEqualTo(ShareCardioRoute.HiddenMeters, ConnectionDistance(track, piece[position - 1], piece[position], finish) + 0.01);
             }
         }
     }

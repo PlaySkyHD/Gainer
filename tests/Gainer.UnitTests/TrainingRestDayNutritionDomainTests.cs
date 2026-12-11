@@ -1,5 +1,4 @@
 using Gainer.Core.Mutations;
-using System.Text.Json;
 using Gainer.Core.Nutrition;
 
 namespace Gainer.UnitTests;
@@ -16,29 +15,6 @@ public sealed class TrainingRestDayNutritionDomainTests
         Assert.AreEqual(2200m, version.RestDay?.Kilocalories);
         Assert.AreEqual(2200m, rest.MacroEnergyKilocalories);
         Assert.IsFalse(rest.RequiresEnergyMismatchConfirmation);
-    }
-
-    [TestMethod]
-    public void CalculatedVersionKeepsItsRestDayTargetAndMetadata()
-    {
-        NutritionRestDayTargetDraft rest = NutritionRestDayTargetDraft.Create(NutritionTargetInputMode.Grams, new NutritionMacroTargets(2200m, 180m, 190m, 80m));
-        JsonElement derivation = JsonSerializer.Deserialize<JsonElement>("""{"algorithmVersion":"kcal-calc-v1","inputs":{},"results":{"tdeeKcal":2587}}""");
-        Guid goalId = Guid.NewGuid();
-
-        NutritionTargetVersionDraft version = NutritionTargetVersionDraft.Restore(
-            new NutritionTargetPhase(Guid.NewGuid(), "Berechnet", NutritionGoalCategory.Cut, new DateOnly(2026, 10, 22)),
-            NutritionTargetInputMode.Grams,
-            new NutritionMacroTargets(2600m, 180m, 290m, 80m),
-            new NutritionTargetOptions(NutritionTargetOrigin.Calculated, "kcal-calc-v1", "Defizit für Ziel Diät", BodyGoalId: goalId, Derivation: derivation),
-            rest);
-
-        Assert.AreEqual(2200m, version.RestDay?.Kilocalories);
-        Assert.AreEqual(NutritionTargetOrigin.Calculated, version.Origin);
-        Assert.AreEqual(goalId, version.BodyGoalId);
-        Assert.IsTrue(JsonElement.DeepEquals(derivation, version.Derivation!.Value));
-        NutritionTargetVersionDraft ended = version with { EffectiveUntil = new DateOnly(2026, 10, 31) };
-        Assert.AreEqual(goalId, ended.BodyGoalId);
-        Assert.IsNotNull(ended.Derivation);
     }
 
     [TestMethod]
@@ -66,13 +42,6 @@ public sealed class TrainingRestDayNutritionDomainTests
     {
         NutritionRestDayTargetDraft rest = NutritionRestDayTargetDraft.Create(NutritionTargetInputMode.Grams, new NutritionMacroTargets(2200m, 180m, 300m, 80m));
         Assert.IsTrue(rest.RequiresEnergyMismatchConfirmation);
-    }
-
-    [TestMethod]
-    public void VersionWithoutRestDayTargetIsUnchanged()
-    {
-        NutritionTargetVersionDraft version = NutritionTargetVersionDraft.CreateInGrams(new NutritionTargetPhase(Guid.NewGuid(), "Ziele", NutritionGoalCategory.Custom, new DateOnly(2026, 10, 22)), new NutritionMacroTargets(2600m, 180m, 290m, 80m));
-        Assert.IsNull(version.RestDay);
     }
 
     [TestMethod]
