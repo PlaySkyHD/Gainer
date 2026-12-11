@@ -292,6 +292,20 @@ class GraphifySessionStartTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("Graphify fehlt", output)
 
+    def test_start_failure_keeps_result_of_later_started_run(self):
+        newer = "b" * 32
+
+        def overtaken(root, run_id):
+            directory = root / "graphify-out"
+            (directory / "session-start.run").write_text(newer)
+            hook.publish(directory, newer, {"state": "done", "nodes": 1, "edges": 0})
+            raise OSError("spawn failed")
+
+        self.in_process.side_effect = overtaken
+        self.assertIn("spawn failed", json.loads(self.start().stdout)[WARNING_KEY])
+        self.assertEqual(newer, self.status()["run_id"])
+        self.assertEqual(0, self.wait()[0])
+
     def test_status_replace_retries_while_a_reader_holds_the_file(self):
         target = self.base / "status"
         replace = os.replace
@@ -443,6 +457,9 @@ class GraphifySessionStartTests(unittest.TestCase):
         fresh = self.linked_worktree()
         gone = self.linked_worktree("gone")
         shutil.rmtree(gone)
+        garbled = self.repo / ".git/worktrees/garbled"
+        garbled.mkdir()
+        (garbled / "gitdir").write_bytes(b"\0/invalid\n")
         self.cache(self.repo, "entry.json")
         leftover = fresh / "graphify-out/cache/ast.seeding"
         leftover.mkdir(parents=True)

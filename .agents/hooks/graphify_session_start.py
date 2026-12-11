@@ -67,8 +67,8 @@ def checkout_candidates(root):
     candidates = [common.parent]
     for gitdir in sorted((common / "worktrees").glob("*/gitdir")):
         try:
-            candidates.append(Path(gitdir.read_text(encoding="utf-8").strip()).parent.resolve())
-        except OSError:
+            candidates.append(Path(os.fsdecode(gitdir.read_bytes().strip())).parent.resolve())
+        except (OSError, ValueError):
             continue
     return [candidate for candidate in candidates if candidate != root]
 
@@ -374,8 +374,10 @@ def session_start(root):
         graphify_command()
         start_worker(root, run_id)
     except (OSError, RuntimeError) as error:
-        # Record the failure so --wait does not confirm an older run's graph.
-        publish(directory, run_id, {"state": "failed", "error": str(error)})
+        # Record the failure so --wait does not confirm an older run's graph,
+        # unless a later started run already took over.
+        if read_run(directory) == run_id:
+            publish(directory, run_id, {"state": "failed", "error": str(error)})
         raise
     status = wait_for_run(directory, run_id, SYNC_BUDGET)
     if status is None:
