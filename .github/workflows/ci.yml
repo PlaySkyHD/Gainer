@@ -54,11 +54,11 @@ jobs:
           case "$GITHUB_EVENT_NAME" in
             pull_request)
               # The checkout is the merge commit; its first parent is the current main.
-              git diff --name-only HEAD^1 HEAD | python3 scripts/ci_changes.py ;;
+              git diff --name-only --no-renames HEAD^1 HEAD | python3 scripts/ci_changes.py ;;
             push)
               # A new branch or a rewritten history has no usable base: run everything.
               if git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
-                git diff --name-only "$PUSH_BEFORE" HEAD | python3 scripts/ci_changes.py
+                git diff --name-only --no-renames "$PUSH_BEFORE" HEAD | python3 scripts/ci_changes.py
               else
                 python3 scripts/ci_changes.py --all
               fi ;;
@@ -115,6 +115,12 @@ jobs:
           path: ${{ runner.temp }}/python-coverage.xml
           if-no-files-found: ignore
           retention-days: 1
+
+      # Media, RAG dependencies and log calls anywhere in the repository, so it runs for every change.
+      - name: Reject unapproved media, RAG dependencies, and personal values in log calls
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./scripts/Test-ReleaseSafety.ps1 -CheckRepositoryPolicy
 
       # A change is archived in the same pull request that implements it, so that openspec/specs
       # always describes what is on main.
@@ -361,10 +367,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: dotnet publish src/Gainer.Api/Gainer.Api.csproj --no-restore --configuration Release --output artifacts/api
 
-      - name: Reject secrets, fixtures, unapproved media, and RAG dependencies
+      - name: Reject secrets and fixtures in the API artifact
         if: ${{ !cancelled() }}
         shell: pwsh
-        run: ./scripts/Test-ReleaseSafety.ps1 -ArtifactPaths artifacts/api -CheckRepositoryPolicy
+        run: ./scripts/Test-ReleaseSafety.ps1 -ArtifactPaths artifacts/api
 
       - name: Publish Aspire Docker Compose model
         if: ${{ !cancelled() }}

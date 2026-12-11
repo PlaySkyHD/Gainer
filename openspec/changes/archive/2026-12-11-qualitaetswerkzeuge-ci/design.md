@@ -7,7 +7,7 @@ Gemessen am letzten grünen Lauf auf `main` (Dezember 2026): CI 4:20 (Build und 
 ## Goals / Non-Goals
 
 **Goals:**
-- Ein Workflow je PR, jeder Test einmal, jeder Job höchstens 12 Minuten.
+- Ein Workflow je PR, jeder Test einmal, jeder Job eines PRs höchstens 12 Minuten.
 - macOS nur, wenn Swift, Pigeon, Plugins oder die Toolchain sich ändern oder ein signierter Build entsteht.
 - Prüfungen statt Regeltext, wo ein Werkzeug entscheiden kann.
 
@@ -19,7 +19,7 @@ Gemessen am letzten grünen Lauf auf `main` (Dezember 2026): CI 4:20 (Build und 
 
 ### Ein Workflow, Jobs nach Pfaden
 
-`ci.yml` startet zuerst `changes`. Das Skript `ci_changes.py` liest `git diff --name-only` (PR: erster Elternteil des Merge-Commits; Push: `github.event.before`) und gibt `backend`, `mobile`, `native` und `backup` aus. Unbekannte Pfade zählen als Backend, sodass neue Verzeichnisse geprüft werden, bis eine Regel sie ausnimmt. Ein Schritt mit `secrets.SONAR_TOKEN` setzt `sonar`; Forks und Dependabot erhalten kein Token und laufen ohne Analyse. Übersprungene Jobs gelten für GitHub als erfolgreich.
+`ci.yml` startet zuerst `changes`. Das Skript `ci_changes.py` liest `git diff --name-only --no-renames` (PR: erster Elternteil des Merge-Commits; Push: `github.event.before`), damit auch der alte Pfad einer Umbenennung zählt, und gibt `backend`, `mobile`, `native`, `backup` und `formal` aus. Unbekannte Pfade zählen als Backend, sodass neue Verzeichnisse geprüft werden, bis eine Regel sie ausnimmt. Prüfungen über das ganze Repository (Medien, RAG-Abhängigkeiten, Log-Aufrufe) laufen im Job `lint`, der immer startet. Ein Schritt mit `secrets.SONAR_TOKEN` setzt `sonar`; Forks und Dependabot erhalten kein Token und laufen ohne Analyse. Übersprungene Jobs gelten für GitHub als erfolgreich.
 
 Verworfen: `paths`-Filter je Workflow. Sie erzeugen die vielen Einträge im Actions-Verlauf, und ein übersprungener Workflow ist für `pr_wait` nicht von einem fehlenden zu unterscheiden.
 
@@ -33,7 +33,7 @@ Europe/Berlin hat Zeitumstellungen und deckt damit die Fehler ab, die UTC nie ze
 
 ### iOS nur bei nativen Änderungen
 
-Dart-Code erreicht die XCTests nicht; `flutter analyze` und die Dart-Tests prüfen ihn. Native Pfade, ein signierter Build (immer über `mobile.yml` mit `skip_native` false) und der wöchentliche Lauf von `ci.yml` bauen und testen iOS. Hosted Runner werden nach dem Job verworfen, das Löschen des eigenen Simulators sparte nichts.
+Dart-Code erreicht die XCTests nicht; `flutter analyze` und die Dart-Tests prüfen ihn. Native Pfade, ein signierter Build (immer über `mobile.yml` mit `skip_native` false) und der wöchentliche Lauf von `ci.yml` bauen und testen iOS. Hosted Runner werden nach dem Job verworfen, das Löschen des eigenen Simulators sparte nichts. Für Pull Requests gelten 12 Minuten je iOS-Job; Release- und TestFlight-Aufrufe behalten 45 und 60 Minuten, weil ein Abbruch dort den Release blockiert.
 
 ### Secrets und Rechte
 
@@ -61,6 +61,7 @@ Formale Methoden lohnen dort, wo Nebenläufigkeit, verlorene Antworten und mehre
 ## Risks / Trade-offs
 
 - Eine Dart-Änderung, die nur den iOS-Build bricht (etwa ein Plugin ohne `pubspec`-Änderung), fällt erst im wöchentlichen Lauf oder beim Release auf → selten, und ein Release baut iOS immer vor dem Upload.
+- Der Simulator-Start braucht in einzelnen Läufen über 3 Minuten; etwa jeder fünfte frühere XCTest-Lauf lag über 12 Minuten → im PR den Job wiederholen, Release-Läufe haben mehr Zeit.
 - Datums-Fehler, die nur in UTC auftreten, fängt kein eigener Lauf mehr → Tests mit Zonenbezug setzen ihre Zone.
 - Der Python-Coverage-Bericht kommt aus einem anderen Job → `backend` wartet bis 3 Minuten darauf und scheitert dann sichtbar.
 - `latest-recommended` folgt dem SDK: ein .NET-Update kann neue Regeln bringen → der Build zeigt sie im Update-PR, Ausnahmen mit Grund in `.editorconfig`.

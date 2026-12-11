@@ -9,6 +9,12 @@ BUDGET_MINUTES = 12
 # Jobs of mobile.yml that run only for a dispatch or schedule on main (signing and TestFlight).
 RELEASE_ONLY = {"dispatch-guard", "signed-ipa", "testflight-external"}
 JOB = re.compile(r"^  ([a-z0-9-]+):\n((?:    .*\n|\n)*)", re.MULTILINE)
+# A job that release and TestFlight calls share may give them more time; the value after || is the CI one.
+SIGNED = "(inputs.build_signed_ipa || inputs.upload_testflight)"
+SIGNED_INPUTS = ("build_signed_ipa", "upload_testflight")
+TIMEOUT = re.compile(
+    r"^    timeout-minutes: (?:(\d+)|\$\{\{ " + re.escape(SIGNED) + r" && \d+ \|\| (\d+) \}\})$", re.MULTILINE
+)
 
 
 def jobs(workflow):
@@ -32,10 +38,17 @@ class CiBudgetTests(unittest.TestCase):
             for name, body in jobs(workflow).items():
                 if name in RELEASE_ONLY or re.search(r"^    uses: ", body, re.MULTILINE):
                     continue
-                timeout = re.search(r"^    timeout-minutes: (\d+)$", body, re.MULTILINE)
-                if not timeout or int(timeout.group(1)) > BUDGET_MINUTES:
+                timeout = TIMEOUT.search(body)
+                if not timeout or int(timeout.group(1) or timeout.group(2)) > BUDGET_MINUTES:
                     over.append(f"{workflow}:{name}")
         self.assertEqual([], over)
+
+    def test_ci_never_takes_the_release_timeouts(self):
+        calls = [body for body in jobs("ci.yml").values() if re.search(r"^    uses: ", body, re.MULTILINE)]
+        self.assertTrue(calls)
+        for body in calls:
+            for name in SIGNED_INPUTS:
+                self.assertNotRegex(body, rf"(?m)^      {name}:", name)
 
     def test_release_only_jobs_never_run_for_pull_requests(self):
         mobile = jobs("mobile.yml")

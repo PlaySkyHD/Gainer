@@ -2328,7 +2328,7 @@ Nur ein neuer Push auf denselben Pull Request SHALL einen Lauf von `ci.yml` abbr
 - **THEN** läuft der Lauf von A mit Backend-Jobs zu Ende, und der Lauf von B prüft nur die Änderungen von B
 
 ### Requirement: Laufzeitbudget je CI-Job
-Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pull Request laufen kann, SHALL `timeout-minutes` von höchstens 12 setzen. Ausgenommen SHALL nur die Jobs von `mobile.yml` sein, die ausschließlich bei `workflow_dispatch` oder `schedule` auf `main` laufen (`dispatch-guard`, `signed-ipa`, `testflight-external`). `tests/skills/test_ci_budget.py` SHALL das prüfen.
+Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pull Request laufen kann, SHALL `timeout-minutes` von höchstens 12 setzen. Aufrufe mit `build_signed_ipa` oder `upload_testflight`, die `ci.yml` nie setzt, SHALL mehr Zeit erhalten dürfen. Ausgenommen SHALL die Jobs von `mobile.yml` sein, die nur bei `workflow_dispatch` oder `schedule` auf `main` laufen (`dispatch-guard`, `signed-ipa`, `testflight-external`). `tests/skills/test_ci_budget.py` SHALL das prüfen.
 
 #### Scenario: Job ohne Grenze
 - **GIVEN** ein neuer Job in `ci.yml` ohne `timeout-minutes` oder mit 20
@@ -2339,6 +2339,11 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **GIVEN** `signed-ipa` in `mobile.yml` mit `timeout-minutes: 60`
 - **WHEN** die Python-Tests laufen
 - **THEN** bleibt `test_ci_budget` grün, solange seine Bedingung `workflow_dispatch` verlangt
+
+#### Scenario: iOS-Job im Release
+- **GIVEN** `ios-simulator` in `mobile.yml` mit `${{ (inputs.build_signed_ipa || inputs.upload_testflight) && 60 || 12 }}`
+- **WHEN** die Python-Tests laufen
+- **THEN** bleibt `test_ci_budget` grün, solange `ci.yml` keinen der beiden Inputs setzt
 
 ### Requirement: Statische Analyse für Python, Shell und Workflows
 `scripts/lint.sh` SHALL die versionierten Python-Dateien mit Ruff, Mypy und complexipy (kognitive Komplexität höchstens 15), die Shell-Skripte mit shellcheck, die Workflows mit actionlint und zizmor und die Skill-Schichten prüfen, jede Prüfung ausführen und scheitern, wenn eine scheitert. Die Werkzeuge SHALL mit Hashes in `tools/lint/requirements.txt` gepinnt sein; der Job `lint` von `ci.yml` SHALL das Skript ausführen.

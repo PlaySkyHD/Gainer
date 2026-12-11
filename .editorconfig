@@ -65,4 +65,3 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1825.severity = none
 dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.IDE0005.severity = none
-

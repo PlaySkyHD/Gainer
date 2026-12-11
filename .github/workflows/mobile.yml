@@ -277,7 +277,9 @@ jobs:
     name: iOS Simulator build
     if: ${{ !inputs.skip_native }}
     runs-on: xcode-27
-    timeout-minutes: 12
+    # Pull requests stay within the CI budget of 12 minutes; release and TestFlight calls keep the earlier limits,
+    # because a timeout there blocks the release (test_ci_budget.py).
+    timeout-minutes: ${{ (inputs.build_signed_ipa || inputs.upload_testflight) && 45 || 12 }}
     steps:
       - name: Require the requested commit on main
         if: ${{ inputs.ref != '' }}
@@ -396,7 +398,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-simulator-${{ hashFiles('apps/mobile/pubspec.lock') }}
 
       - name: Toolchain and Flutter doctor
-        timeout-minutes: 3
+        timeout-minutes: 8
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
@@ -411,7 +413,7 @@ jobs:
       # Builds app, extensions and the XCTest bundle once for a generic simulator; ios-simulator
       # runs them without building again.
       - name: iOS Simulator app build
-        timeout-minutes: 8
+        timeout-minutes: 20
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
@@ -458,7 +460,9 @@ jobs:
     name: iOS Simulator XCTest
     if: ${{ !inputs.skip_native }}
     runs-on: xcode-27
-    timeout-minutes: 12
+    # As ios-build: the job waits for the build, so a slow macOS runner can pass 12 minutes; a pull request then
+    # reruns, a release must not fail.
+    timeout-minutes: ${{ (inputs.build_signed_ipa || inputs.upload_testflight) && 60 || 12 }}
     permissions:
       contents: read
       actions: read
@@ -519,7 +523,7 @@ jobs:
       # never waits for the timeout. Inside release and testflight-refresh the job name carries the
       # caller's prefix.
       - name: Wait for the iOS Simulator build
-        timeout-minutes: 8
+        timeout-minutes: 45
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -565,7 +569,7 @@ jobs:
           done
 
       - name: Download the built app and tests
-        timeout-minutes: 3
+        timeout-minutes: 10
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -588,7 +592,7 @@ jobs:
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorReady
 
       - name: Run complete native XCTest suite
-        timeout-minutes: 6
+        timeout-minutes: 20
         shell: pwsh
         run: ./scripts/Verify-Mobile.ps1 -Phase NativeTests
 
