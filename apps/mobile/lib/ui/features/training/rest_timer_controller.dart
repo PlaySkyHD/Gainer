@@ -292,10 +292,11 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_ended) return;
     if (state == AppLifecycleState.resumed) {
-      // Ein im Hintergrund erreichtes Ende hat die Benachrichtigung schon mit
-      // Ton gemeldet. Es gilt still als abgelaufen, bevor der nächste Tick die
-      // App als geöffnet sieht und den Ton ein zweites Mal spielt.
-      if (!_foreground && _state.phase == RestTimerPhase.running) {
+      // Ein bis jetzt erreichtes Ende gilt vor dem Neuladen als abgelaufen;
+      // sonst übernähme der gespeicherte Zustand es ohne Signal. Aus dem
+      // Hintergrund bleibt es still, die Benachrichtigung hat schon getönt;
+      // aus `inactive` war die App geöffnet und signalisiert selbst.
+      if (_state.phase == RestTimerPhase.running) {
         final now = _clock();
         if (_state.isExpiredAt(now)) _expire(now);
       }
