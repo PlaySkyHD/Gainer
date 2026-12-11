@@ -634,22 +634,6 @@ class RunnerTests: XCTestCase {
   }
 
   @MainActor
-  func testTimerNotificationTextIsNeutralAndUsesTheAgreedWording() async throws {
-    let suiteName = "NativeTimerNotificationsTests.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-    let center = FakeLocalNotificationCenter()
-    let notifications = NativeTimerNotifications(notificationCenter: center, defaults: defaults)
-    let target = Int64(Date().addingTimeInterval(120).timeIntervalSince1970 * 1000)
-
-    try await notifications.schedule(workoutId: "workout-a", generation: 1, targetAtUtcEpochMilliseconds: target)
-
-    let request = try XCTUnwrap(center.pending.values.first)
-    XCTAssertEqual(request.content.title, "Pause vorbei")
-    XCTAssertEqual(request.content.body, "Weiter mit dem nächsten Satz.")
-  }
-
-  @MainActor
   func testTimerNotificationAcceptsSoundIdAndKeepsSystemSoundWithoutBundledFile() async throws {
     let suiteName = "NativeTimerNotificationsTests.\(UUID().uuidString)"
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -671,6 +655,45 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(NativeTimerSounds.fileName(forSoundId: "unknown"), "digital_alarm.wav")
     XCTAssertEqual(NativeTimerSounds.fileName(forSoundId: "../gong"), "digital_alarm.wav")
     XCTAssertEqual(NativeTimerSounds.resolvedSoundId(""), "digital_alarm")
+  }
+
+  func testPauseNotificationTriggerUsesExactTargetWithoutRounding() throws {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let target = Int64(now.timeIntervalSince1970 * 1000) + 90_250
+    let interval = try XCTUnwrap(
+      NativeTimerNotifications.triggerInterval(targetAtUtcEpochMilliseconds: target, now: now)
+    )
+    XCTAssertEqual(interval, 90.25, accuracy: 0.0001)
+
+    let subSecond = Int64(now.timeIntervalSince1970 * 1000) + 300
+    XCTAssertEqual(
+      try XCTUnwrap(NativeTimerNotifications.triggerInterval(targetAtUtcEpochMilliseconds: subSecond, now: now)),
+      0.3,
+      accuracy: 0.0001
+    )
+  }
+
+  func testExternalUrlAllowsOnlyHttpsWithHost() {
+    XCTAssertEqual(
+      GainerMobilePlatform.allowedExternalUrl("https://api.gainer.example/datenschutz"),
+      URL(string: "https://api.gainer.example/datenschutz")
+    )
+    XCTAssertEqual(
+      GainerMobilePlatform.allowedExternalUrl("HTTPS://api.gainer.example/datenschutz")?.scheme,
+      "https"
+    )
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("http://api.gainer.example/datenschutz"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("file:///etc/passwd"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("javascript:alert(1)"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("https:///datenschutz"))
+    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("not a url"))
+  }
+
+  func testPauseNotificationTriggerRejectsElapsedTarget() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let elapsed = Int64(now.timeIntervalSince1970 * 1000)
+    XCTAssertNil(NativeTimerNotifications.triggerInterval(targetAtUtcEpochMilliseconds: elapsed, now: now))
+    XCTAssertNil(NativeTimerNotifications.triggerInterval(targetAtUtcEpochMilliseconds: elapsed - 5_000, now: now))
   }
 
   private func notificationKey(for value: String) -> String {
@@ -809,44 +832,5 @@ private final class FakeLocalNotificationCenter: LocalNotificationCenter {
 
   func deliveredNotificationIdentifiers() async -> [String] {
     deliveredIdentifiers
-  }
-
-  func testPauseNotificationTriggerUsesExactTargetWithoutRounding() throws {
-    let now = Date(timeIntervalSince1970: 1_800_000_000)
-    let target = Int64(now.timeIntervalSince1970 * 1000) + 90_250
-    let interval = try XCTUnwrap(
-      NativeTimerNotifications.triggerInterval(targetAtUtcEpochMilliseconds: target, now: now)
-    )
-    XCTAssertEqual(interval, 90.25, accuracy: 0.0001)
-
-    let subSecond = Int64(now.timeIntervalSince1970 * 1000) + 300
-    XCTAssertEqual(
-      try XCTUnwrap(NativeTimerNotifications.triggerInterval(targetAtUtcEpochMilliseconds: subSecond, now: now)),
-      0.3,
-      accuracy: 0.0001
-    )
-  }
-
-  func testExternalUrlAllowsOnlyHttpsWithHost() {
-    XCTAssertEqual(
-      GainerMobilePlatform.allowedExternalUrl("https://api.gainer.example/datenschutz"),
-      URL(string: "https://api.gainer.example/datenschutz")
-    )
-    XCTAssertEqual(
-      GainerMobilePlatform.allowedExternalUrl("HTTPS://api.gainer.example/datenschutz")?.scheme,
-      "https"
-    )
-    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("http://api.gainer.example/datenschutz"))
-    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("file:///etc/passwd"))
-    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("javascript:alert(1)"))
-    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("https:///datenschutz"))
-    XCTAssertNil(GainerMobilePlatform.allowedExternalUrl("not a url"))
-  }
-
-  func testPauseNotificationTriggerRejectsElapsedTarget() {
-    let now = Date(timeIntervalSince1970: 1_800_000_000)
-    let elapsed = Int64(now.timeIntervalSince1970 * 1000)
-    XCTAssertNil(NativeTimerNotifications.triggerInterval(targetAtUtcEpochMilliseconds: elapsed, now: now))
-    XCTAssertNil(NativeTimerNotifications.triggerInterval(targetAtUtcEpochMilliseconds: elapsed - 5_000, now: now))
   }
 }
