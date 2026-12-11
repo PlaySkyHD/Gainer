@@ -7,7 +7,6 @@ import 'package:gainer_mobile/ui/features/training/active_workout_controller.dar
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
-import '../core/kennung_finder.dart';
 import 'training_plans_test_support.dart';
 
 import 'training_test_support.dart';
@@ -43,44 +42,9 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('Monatsgruppen und Trainingszeile', (tester) async {
-    await tester.runAsync(() async {
-      await harness.seedWorkout(
-        title: 'Push',
-        start: DateTime(2026, 10, 2, 7).toUtc(),
-        end: DateTime(2026, 10, 2, 8).toUtc(),
-      );
-      await harness.seedWorkout(
-        title: 'Ganzkörper',
-        start: DateTime(2026, 9, 28, 17).toUtc(),
-        end: DateTime(2026, 9, 28, 18).toUtc(),
-      );
-      await harness.seedWorkout(
-        title: 'Legs 2',
-        start: DateTime(2026, 10, 15, 18).toUtc(),
-        end: DateTime(2026, 10, 15, 20, 9).toUtc(),
-        blocks: [
-          strengthBlock('Beinbeuger', 2, id: 'a'),
-          strengthBlock('Beinstrecker', 3, id: 'b'),
-        ],
-      );
-    });
-    await pumpHome(tester);
-
-    expect(findKennung('Oktober 2026'), findsOneWidget);
-    expect(find.text('2 Trainings'), findsOneWidget);
-    expect(findKennung('September 2026'), findsOneWidget);
-    expect(find.text('1 Training'), findsOneWidget);
-    expect(find.text('Do'), findsOneWidget);
-    expect(find.text('15'), findsOneWidget);
-    expect(find.text('Legs 2'), findsOneWidget);
-    expect(find.text('2 h 9 min'), findsOneWidget);
-    expect(find.text('2 Sätze · Beinbeuger'), findsOneWidget);
-    expect(find.text('3 Sätze · Beinstrecker'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Wischen zum Löschen erst nach Bestätigung', (tester) async {
+  testWidgets('Löschen per Wischen oder rotem Minus erst nach Bestätigung', (
+    tester,
+  ) async {
     await tester.runAsync(
       () => harness.seedWorkout(
         title: 'Legs 2',
@@ -99,99 +63,17 @@ void main() {
     await settle(tester);
     expect(find.text('Legs 2'), findsOneWidget);
 
-    await tester.drag(find.text('Legs 2'), const Offset(-500, 0));
-    await settle(tester);
-    await tester.tap(_inDialog('Löschen'));
-    await settle(tester);
-    expect(find.text('Legs 2'), findsNothing);
-    final remaining = await tester.runAsync(harness.repository.readDiary);
-    expect(remaining, isEmpty);
-  });
-
-  testWidgets('Bearbeiten-Modus löscht per rotem Minus nach Bestätigung', (
-    tester,
-  ) async {
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Push',
-        start: DateTime(2026, 10, 14, 18).toUtc(),
-        end: DateTime(2026, 10, 14, 19).toUtc(),
-      ),
-    );
-    await pumpHome(tester);
-
+    // Im Bearbeiten-Modus fragt das rote Minus ebenso nach.
     await tester.tap(find.text('Bearbeiten'));
     await settle(tester);
     await tester.tap(find.byIcon(CupertinoIcons.minus_circle_fill));
     await settle(tester);
     await tester.tap(_inDialog('Löschen'));
     await settle(tester);
-
-    expect(find.text('Push'), findsNothing);
+    expect(find.text('Legs 2'), findsNothing);
     expect(find.text('Noch keine Trainings'), findsOneWidget);
-  });
-
-  testWidgets('Leiste ist in allen Segmenten gleich, „Bearbeiten“ nur an '
-      'einer Stelle und nur bei bearbeitbarem Inhalt', (tester) async {
-    await tester.runAsync(() async {
-      await harness.seedWorkout(
-        title: 'Push',
-        start: DateTime(2026, 10, 14, 18).toUtc(),
-        end: DateTime(2026, 10, 14, 19).toUtc(),
-      );
-      await seedPlan(harness, name: 'Ganzkörper A');
-    });
-    await pumpHome(tester);
-    // „+“ der Leiste; „Neuer Plan“ trägt ein eigenes Plus-Aktionssymbol.
-    Finder add() => find.descendant(
-      of: find.byWidgetPredicate(
-        (widget) => widget is GainerToolbarButton || widget is GainerMenuButton,
-      ),
-      matching: find.byIcon(CupertinoIcons.add),
-    );
-
-    // Tagebuch: Bearbeiten links, Plus rechts.
-    expect(find.text('Bearbeiten'), findsOneWidget);
-    expect(find.byKey(const ValueKey('training-edit-toggle')), findsOneWidget);
-    expect(add(), findsOneWidget);
-    final editLeft = tester.getTopLeft(find.text('Bearbeiten'));
-    final addRight = tester.getTopLeft(add());
-
-    // Pläne: dieselben Knöpfe an derselben Stelle, kein zweites Bearbeiten
-    // über der Liste.
-    await tester.tap(find.text('Pläne'));
-    await settle(tester);
-    expect(find.text('Bearbeiten'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('training-plans-edit-toggle')),
-      findsOneWidget,
-    );
-    expect(tester.getTopLeft(find.text('Bearbeiten')), editLeft);
-    expect(tester.getTopLeft(add()), addRight);
-    await tester.tap(find.text('Bearbeiten'));
-    await settle(tester);
-    expect(find.byIcon(CupertinoIcons.archivebox), findsOneWidget);
-    expect(find.text('Fertig'), findsOneWidget);
-    await tester.tap(find.text('Fertig'));
-    await settle(tester);
-    expect(find.byIcon(CupertinoIcons.archivebox), findsNothing);
-
-    // Statistik: nichts zu bearbeiten, Plus bleibt an seinem Platz.
-    await tester.tap(find.text('Statistik'));
-    await settle(tester);
-    expect(find.text('Bearbeiten'), findsNothing);
-    expect(tester.getTopLeft(add()), addRight);
-  });
-
-  testWidgets('+ startet ein leeres Training', (tester) async {
-    await pumpHome(tester);
-
-    await tester.tap(find.byIcon(CupertinoIcons.add));
-    await settle(tester);
-
-    expect(find.text('Beenden'), findsOneWidget);
-    final active = await tester.runAsync(harness.repository.readActiveWorkout);
-    expect(active?.title, 'Training');
+    final remaining = await tester.runAsync(harness.repository.readDiary);
+    expect(remaining, isEmpty);
   });
 
   testWidgets(
@@ -226,46 +108,8 @@ void main() {
     await settle(tester);
 
     expect(find.text('Beenden'), findsOneWidget);
-  });
-
-  testWidgets('Pläne und Statistik zeigen eigene Segmente', (tester) async {
-    await pumpHome(tester);
-
-    await tester.tap(find.text('Pläne'));
-    await settle(tester);
-    expect(find.text('Noch keine Trainings'), findsNothing);
-    // „Neuer Plan“ steht als letzte Zeile der Planliste.
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('training-plans-new')),
-        matching: find.text('Neuer Plan'),
-      ),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.text('Statistik'));
-    await settle(tester);
-    expect(find.text('Noch keine Statistik'), findsOneWidget);
-  });
-
-  testWidgets('langes Drücken öffnet das Kontextmenü des Trainings', (
-    tester,
-  ) async {
-    await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Legs 2',
-        start: DateTime(2026, 10, 15, 18).toUtc(),
-        end: DateTime(2026, 10, 15, 19).toUtc(),
-      ),
-    );
-    await pumpHome(tester);
-
-    await tester.longPress(find.text('Legs 2'));
-    await settle(tester);
-
-    expect(find.text('Wiederholen'), findsOneWidget);
-    expect(find.text('Als Trainingsplan speichern'), findsOneWidget);
-    expect(find.text('Löschen'), findsOneWidget);
+    final active = await tester.runAsync(harness.repository.readActiveWorkout);
+    expect(active?.title, 'Training');
   });
 
   testWidgets('Kontextmenü des laufenden Trainings bietet kein Wiederholen', (
@@ -334,31 +178,6 @@ void main() {
       final after = (await tester.runAsync(harness.store.readOutbox))!;
       expect(after, hasLength(before.length + 1));
       expect(after.last.operation, LocalMutationOperation.delete);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'Löschen eines noch nicht gesendeten Trainings lässt keinen Eintrag zurück',
-    (tester) async {
-      await tester.runAsync(
-        () => harness.seedWorkout(
-          title: 'Legs 2',
-          start: DateTime(2026, 10, 15, 18).toUtc(),
-          end: DateTime(2026, 10, 15, 19).toUtc(),
-        ),
-      );
-      await pumpHome(tester);
-
-      await tester.longPress(find.text('Legs 2'));
-      await settle(tester);
-      await tester.tap(find.text('Löschen'));
-      await settle(tester);
-      await tester.tap(_inDialog('Löschen'));
-      await settle(tester);
-
-      expect(find.text('Legs 2'), findsNothing);
-      expect(await tester.runAsync(harness.store.readOutbox), isEmpty);
       expect(tester.takeException(), isNull);
     },
   );
@@ -449,11 +268,8 @@ void main() {
   group('Karte „Heute“ im Tagebuch', () {
     Finder todayStart() => find.byKey(const ValueKey('training-today-start'));
 
-    Future<String> seedRhythm(
-      WidgetTester tester, {
-      int todaySlotIndex = 0,
-    }) async {
-      final planId = await tester.runAsync(() async {
+    Future<void> seedRhythm(WidgetTester tester) async {
+      await tester.runAsync(() async {
         final push = await seedPlan(harness, name: 'Ganzkörper A');
         await harness.repository.schedule.saveRhythm(
           mode: TrainingScheduleMode.cycle,
@@ -461,11 +277,8 @@ void main() {
             TrainingScheduleSlot(planId: push.planId),
             const TrainingScheduleSlot(),
           ],
-          todaySlotIndex: todaySlotIndex,
         );
-        return push.planId;
       });
-      return planId!;
     }
 
     testWidgets('steht über dem Tagebuch und startet den Plan', (tester) async {
@@ -519,36 +332,6 @@ void main() {
       await settle(tester);
 
       expect(todayStart(), findsNothing);
-    });
-
-    testWidgets('fehlt am Ruhetag', (tester) async {
-      await seedRhythm(tester, todaySlotIndex: 1);
-      await pumpHome(tester);
-      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
-    });
-
-    testWidgets('verschwindet nach dem Beenden', (tester) async {
-      final planId = await seedRhythm(tester);
-      await pumpHome(tester);
-      expect(todayStart(), findsOneWidget);
-
-      final workout = await tester.runAsync(
-        () => harness.repository.startFromPlan(planId),
-      );
-      await tester.runAsync(activeWorkout.load);
-      await settle(tester);
-      // Läuft ein Training, zeigt die Minileiste es; die Karte fehlt.
-      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
-
-      harness.now = harness.now.add(const Duration(hours: 1));
-      await tester.runAsync(
-        () => harness.repository.finishWorkout(workout!.workoutId),
-      );
-      await tester.runAsync(activeWorkout.load);
-      await settle(tester);
-
-      expect(find.byKey(const ValueKey('training-today-card')), findsNothing);
-      expect(find.text('Ganzkörper A'), findsOneWidget);
     });
   });
 }

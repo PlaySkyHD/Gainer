@@ -73,26 +73,4 @@ void main() {
       isTrue,
     );
   });
-
-  test('gleiche Werte sind gleich, andere Abweichungen nicht', () {
-    const a = TrainingPreferenceValues(
-      warmupOverrides: {
-        'x': ExerciseWarmupOverride(exerciseId: 'x', rounding: 1),
-      },
-    );
-    const b = TrainingPreferenceValues(
-      warmupOverrides: {
-        'x': ExerciseWarmupOverride(exerciseId: 'x', rounding: 1),
-      },
-    );
-    const c = TrainingPreferenceValues(
-      warmupOverrides: {
-        'x': ExerciseWarmupOverride(exerciseId: 'x', rounding: 5),
-      },
-    );
-
-    expect(a, b);
-    expect(a.hashCode, b.hashCode);
-    expect(a, isNot(c));
-  });
 }

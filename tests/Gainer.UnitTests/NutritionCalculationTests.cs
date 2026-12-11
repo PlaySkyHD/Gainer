@@ -1,3 +1,4 @@
+using CsCheck;
 using Gainer.Core.Nutrition;
 
 namespace Gainer.UnitTests;
@@ -20,72 +21,66 @@ public sealed class NutritionCalculationTests
         Assert.AreEqual(1.02m, result.FatGrams);
     }
 
+    /// <summary>
+    /// A day total does not depend on the order of the entries, and an entry without a value of an optional nutrient
+    /// (salt, fiber, caffeine, a macro) leaves that total as it is: missing stays missing, it never counts as 0.
+    /// </summary>
     [TestMethod]
-    public void SaltIsScaledSummedAndStaysMissingWithoutValues()
-    {
-        NutritionTotals bread = NutritionCalculator.Calculate(50m, new NutritionPer100Grams(250m, 8m, 45m, 2m, 1.25m));
-        NutritionTotals apple = NutritionCalculator.Calculate(150m, new NutritionPer100Grams(52m, null, 14m, null));
-        Assert.AreEqual(0.63m, bread.SaltGrams);
-        Assert.IsNull(apple.SaltGrams);
+    public void DayTotalsIgnoreOrderAndEntriesWithoutAValue() =>
+        Gen.Select(Totals.Array[0, 6], Gen.Int).Sample(
+            (entries, order) =>
+            {
+                NutritionTotals day = NutritionCalculator.Sum(entries);
+                NutritionTotals[] shuffled = [.. entries.OrderBy(_ => new Random(order).Next())];
+                NutritionTotals withoutValues = NutritionCalculator.Sum([.. entries, new NutritionTotals(0m, null, null, null)]);
 
-        NutritionTotals day = NutritionCalculator.Sum([bread, apple, bread]);
-        Assert.AreEqual(1.26m, day.SaltGrams);
-        Assert.IsNull(NutritionCalculator.Sum([apple]).SaltGrams);
-        Assert.AreEqual(1.26m, NutritionCalculator.Scale(bread, 2m).SaltGrams);
+                Assert.AreEqual(day, NutritionCalculator.Sum(shuffled));
+                Assert.AreEqual(day, withoutValues);
+                Assert.AreEqual(entries.All(entry => entry.SaltGrams is null), day.SaltGrams is null);
+                Assert.AreEqual(entries.All(entry => entry.FiberGrams is null), day.FiberGrams is null);
+                Assert.AreEqual(entries.All(entry => entry.CaffeineMilligrams is null), day.CaffeineMilligrams is null);
+            },
+            iter: 200);
 
-        NutritionValidationException error = Assert.Throws<NutritionValidationException>(() =>
-            NutritionCalculator.Calculate(100m, new NutritionPer100Grams(100m, null, null, null, 101m)));
-        Assert.IsTrue(error.Errors.ContainsKey("SaltGramsPer100Grams"));
-    }
+    /// <summary>Splitting a portion into two entries changes no total by more than one rounding step (0.01).</summary>
+    [TestMethod]
+    public void SplittingAPortionChangesTotalsByAtMostOneHundredth() =>
+        Gen.Select(Per100Grams, Gen.Int[1, 100_000], Gen.Int[1, 100_000]).Sample(
+            (values, firstHundredths, secondHundredths) =>
+            {
+                decimal first = firstHundredths / 100m;
+                decimal second = secondHundredths / 100m;
+                NutritionTotals whole = NutritionCalculator.Calculate(first + second, values);
+                NutritionTotals split = NutritionCalculator.Sum(
+                    [NutritionCalculator.Calculate(first, values), NutritionCalculator.Calculate(second, values)]);
+
+                AssertClose(whole.Kilocalories, split.Kilocalories);
+                AssertClose(whole.ProteinGrams, split.ProteinGrams);
+                AssertClose(whole.CarbohydrateGrams, split.CarbohydrateGrams);
+                AssertClose(whole.FatGrams, split.FatGrams);
+                AssertClose(whole.SaltGrams, split.SaltGrams);
+                AssertClose(whole.FiberGrams, split.FiberGrams);
+                AssertClose(whole.CaffeineMilligrams, split.CaffeineMilligrams);
+            },
+            iter: 200);
 
     [TestMethod]
-    public void FiberIsScaledSummedAndStaysMissingWithoutValues()
+    public void OptionalNutrientsAcceptTheirLimitAndRejectValuesBeyondIt()
     {
-        NutritionTotals oats = NutritionCalculator.Calculate(80m, new NutritionPer100Grams(370m, 13m, 59m, 7m, FiberGrams: 10m));
-        NutritionTotals apple = NutritionCalculator.Calculate(150m, new NutritionPer100Grams(52m, null, 14m, null));
-        Assert.AreEqual(8m, oats.FiberGrams);
-        Assert.IsNull(apple.FiberGrams);
+        NutritionTotals atLimits = NutritionCalculator.Calculate(
+            100m, new NutritionPer100Grams(0m, null, null, null, SaltGrams: 100m, FiberGrams: 100m, CaffeineMilligrams: 100_000m));
+        Assert.AreEqual(100_000m, atLimits.CaffeineMilligrams);
+        AssertRejected(new NutritionPer100Grams(100m, null, null, null, SaltGrams: 100.01m), "SaltGramsPer100Grams");
+        AssertRejected(new NutritionPer100Grams(100m, null, null, null, FiberGrams: 100.01m), "FiberGramsPer100Grams");
+        AssertRejected(new NutritionPer100Grams(100m, null, null, null, FiberGrams: -0.01m), "FiberGramsPer100Grams");
+        AssertRejected(new NutritionPer100Grams(100m, null, null, null, CaffeineMilligrams: 100_000.01m), "CaffeineMilligramsPer100Grams");
+        AssertRejected(new NutritionPer100Grams(100m, null, null, null, CaffeineMilligrams: -0.01m), "CaffeineMilligramsPer100Grams");
 
-        NutritionTotals day = NutritionCalculator.Sum([oats, apple]);
-        Assert.AreEqual(8m, day.FiberGrams);
-        Assert.IsNull(NutritionCalculator.Sum([apple]).FiberGrams);
-        Assert.AreEqual(16m, NutritionCalculator.Scale(oats, 2m).FiberGrams);
-
-        foreach (decimal invalid in new[] { -1m, 101m })
-        {
-            NutritionValidationException error = Assert.Throws<NutritionValidationException>(() =>
-                NutritionCalculator.Calculate(100m, new NutritionPer100Grams(100m, null, null, null, FiberGrams: invalid)));
-            Assert.IsTrue(error.Errors.ContainsKey("FiberGramsPer100Grams"));
-        }
-    }
-
-    [TestMethod]
-    public void CaffeineIsScaledSummedAndStaysMissingWithoutValues()
-    {
-        NutritionTotals espresso = NutritionCalculator.Calculate(60m, new NutritionPer100Grams(2m, null, null, null, CaffeineMilligrams: 133m));
-        NutritionTotals water = NutritionCalculator.Calculate(250m, new NutritionPer100Grams(0m, null, null, null));
-        Assert.AreEqual(79.8m, espresso.CaffeineMilligrams);
-        Assert.IsNull(water.CaffeineMilligrams);
-
-        NutritionTotals cola = NutritionCalculator.Calculate(80m, new NutritionPer100Grams(42m, null, null, null, CaffeineMilligrams: 10m));
-        Assert.AreEqual(8m, NutritionCalculator.Sum([cola, water]).CaffeineMilligrams);
-        Assert.IsNull(NutritionCalculator.Sum([water]).CaffeineMilligrams);
-        Assert.AreEqual(159.6m, NutritionCalculator.Scale(espresso, 2m).CaffeineMilligrams);
-        Assert.AreEqual(
-            100_000m,
-            NutritionCalculator.Calculate(100m, new NutritionPer100Grams(0m, null, null, null, CaffeineMilligrams: 100_000m)).CaffeineMilligrams);
-
-        foreach (decimal invalid in new[] { -1m, 100_001m })
-        {
-            NutritionValidationException error = Assert.Throws<NutritionValidationException>(() =>
-                NutritionCalculator.Calculate(100m, new NutritionPer100Grams(100m, null, null, null, CaffeineMilligrams: invalid)));
-            Assert.IsTrue(error.Errors.ContainsKey("CaffeineMilligramsPer100Grams"));
-            NutritionValidationException entryError = Assert.Throws<NutritionValidationException>(() =>
-                NutritionEntryInput.Create(
-                    Guid.NewGuid(), MealType.Snacks, 0, "Kaffee", 100m,
-                    new NutritionPer100Grams(2m, null, null, null, CaffeineMilligrams: invalid), new NutritionItemDetails()));
-            Assert.IsTrue(entryError.Errors.ContainsKey("CaffeineMilligramsPer100Grams"));
-        }
+        NutritionValidationException entryError = Assert.Throws<NutritionValidationException>(() =>
+            NutritionEntryInput.Create(
+                Guid.NewGuid(), MealType.Snacks, 0, "Kaffee", 100m,
+                new NutritionPer100Grams(2m, null, null, null, CaffeineMilligrams: 100_000.01m), new NutritionItemDetails()));
+        Assert.IsTrue(entryError.Errors.ContainsKey("CaffeineMilligramsPer100Grams"));
     }
 
     [TestMethod]
@@ -231,5 +226,37 @@ public sealed class NutritionCalculationTests
         Assert.AreSequenceEqual(
             ExpectedEntryErrorFields,
             exception.Errors.Keys.ToArray(), SequenceOrder.InAnyOrder);
+    }
+
+    private static readonly Gen<decimal> Hundredths = Gen.Int[0, 1_000_000].Select(value => value / 100m);
+
+    private static readonly Gen<decimal?> OptionalHundredths = Gen.Int[0, 10_000].Select(value => value / 100m).Nullable(0.3);
+
+    private static readonly Gen<NutritionTotals> Totals = Gen.Select(
+        Hundredths, OptionalHundredths, OptionalHundredths, OptionalHundredths, OptionalHundredths, OptionalHundredths, OptionalHundredths,
+        (kilocalories, protein, carbohydrates, fat, salt, fiber, caffeine) =>
+            new NutritionTotals(kilocalories, protein, carbohydrates, fat, salt, fiber, caffeine));
+
+    private static readonly Gen<NutritionPer100Grams> Per100Grams = Gen.Select(
+        Gen.Int[0, 90_000].Select(value => value / 100m),
+        OptionalHundredths,
+        OptionalHundredths,
+        OptionalHundredths,
+        OptionalHundredths,
+        OptionalHundredths,
+        Gen.Int[0, 10_000_000].Select(value => value / 100m).Nullable(0.3),
+        (kilocalories, protein, carbohydrates, fat, salt, fiber, caffeine) =>
+            new NutritionPer100Grams(kilocalories, protein, carbohydrates, fat, salt, fiber, caffeine));
+
+    private static void AssertClose(decimal? expected, decimal? actual)
+    {
+        Assert.AreEqual(expected is null, actual is null);
+        if (expected is { } value) Assert.IsLessThanOrEqualTo(0.01m, Math.Abs(value - actual!.Value));
+    }
+
+    private static void AssertRejected(NutritionPer100Grams values, string field)
+    {
+        NutritionValidationException error = Assert.Throws<NutritionValidationException>(() => NutritionCalculator.Calculate(100m, values));
+        Assert.IsTrue(error.Errors.ContainsKey(field));
     }
 }

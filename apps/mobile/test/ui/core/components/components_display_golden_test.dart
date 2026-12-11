@@ -6,8 +6,8 @@ import 'display_harness.dart';
 
 /// Abnahme der b2-Bausteine (Spec 6.3): Tasten, Anzeigen, Skalen,
 /// Anzeigefenster, Bestätigung, Fehler und Warnung, Felder und die
-/// Ernährungs-Zusammenfassung, je Hell, Dunkel, Hell HC, Dunkel HC und
-/// Textgröße 2,0.
+/// Ernährungs-Zusammenfassung, je ein Bild in Hell und Textgröße 2,0 ohne
+/// Bild.
 void main() {
   expectDisplayGoldens(
     'keys',

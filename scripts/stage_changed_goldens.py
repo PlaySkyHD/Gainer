@@ -7,12 +7,13 @@ apps/mobile/, so the staging directory can be unpacked onto apps/mobile/. Prints
 line and exits 0, also when nothing changed (the target then stays empty). Used by goldens.yml.
 The target must lie below the working directory, the system temp directory or $RUNNER_TEMP.
 """
+
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 APP = Path("apps/mobile")
 PATHSPEC = ":(glob)apps/mobile/test/**/goldens/*.png"
@@ -32,7 +33,9 @@ def changed_goldens(root):
     """Paths (relative to root) of new or modified goldens that still exist."""
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--modified", "--others", "--exclude-standard", "--", PATHSPEC],
-        cwd=root, check=True, capture_output=True,
+        cwd=root,
+        check=True,
+        capture_output=True,
     ).stdout.decode()
     paths = sorted({Path(entry) for entry in listed.split("\0") if entry})
     return [path for path in paths if (root / path).is_file()]

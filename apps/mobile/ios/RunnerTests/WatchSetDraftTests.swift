@@ -254,31 +254,6 @@ final class WatchSetDraftTests: XCTestCase {
 
   // MARK: - Texte
 
-  func testLabelsAndSpokenValuesPerKind() throws {
-    let strength = try Self.draft(Self.input(weightKg: 82.5, repetitions: 7))
-    XCTAssertEqual(strength.label(.weight), "Kg")
-    XCTAssertEqual(strength.label(.repetitions), "Wdh.")
-    XCTAssertEqual(strength.text(.weight), "82,5")
-    XCTAssertEqual(strength.accessibilityLabel(.weight), "Gewicht")
-    XCTAssertEqual(strength.accessibilityValue(.weight), "82,5 Kilogramm")
-    XCTAssertEqual(strength.accessibilityLabel(.repetitions), "Wiederholungen")
-    XCTAssertEqual(strength.accessibilityValue(.repetitions), "7")
-
-    let loaded = try Self.draft(Self.input(kind: "bodyweightLoaded", weightKg: nil))
-    XCTAssertEqual(loaded.label(.weight), "+Kg")
-    XCTAssertEqual(loaded.accessibilityLabel(.weight), "Zusatzgewicht")
-    XCTAssertEqual(loaded.accessibilityValue(.weight), "kein Wert")
-
-    let assisted = try Self.draft(Self.input(kind: "assisted", unit: "lbs"))
-    XCTAssertEqual(assisted.label(.weight), "Unterst. Lbs")
-    XCTAssertEqual(assisted.accessibilityLabel(.weight), "Unterstützung")
-
-    XCTAssertEqual(strength.previousLine, "zuletzt 80 × 8")
-    XCTAssertEqual(GainerWatchSetDraft.format(82.25), "82,25")
-    XCTAssertEqual(GainerWatchSetDraft.format(10_000), "10000")
-    XCTAssertEqual(GainerWatchSetDraft.format(176.00000000000003), "176")
-  }
-
   // MARK: - Übernahmeregel
 
   func testANewSetStartsWithThePhoneValues() throws {

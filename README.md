@@ -184,9 +184,10 @@ ASP.NET OpenAPI ist die einzige Vertragsquelle.
 
 | Workflow | Zweck |
 | --- | --- |
-| `ci.yml` | Backend: Build, Tests, Container, OpenAPI-Prüfung, Lizenzen |
-| `mobile.yml` | App: Analyse, Tests, Simulator-Build, auf Wunsch TestFlight-Upload |
-| `sonar-backend.yml`, `sonar-app.yml` | SonarCloud Quality Gates (u. a. 80 % Abdeckung neuer Zeilen) |
+| `ci.yml` | Einziger Workflow für Pull Requests und `main`: statische Analyse (`scripts/lint.sh`), OpenSpec, Backend-Build und -Tests, Container, Backup-Drill, App über `mobile.yml`, SonarCloud (u. a. 80 % Abdeckung neuer Zeilen). `scripts/ci_changes.py` wählt die Jobs nach den geänderten Pfaden; jeder Job endet in höchstens 12 Minuten |
+| `mobile.yml` | App: Analyse, Tests mit Goldens, iOS-Build und XCTest nur bei nativen Änderungen; manuell oder aus `release.yml` signierter Build und TestFlight-Upload |
+| `issue-linkage.yml` | Prüft, dass ein PR ein Issue schließt |
+| `mutation.yml` | Wöchentlich Stryker.NET über `Gainer.Core`: zeigt Tests, die keinen Fehler fangen |
 | `release.yml` | Release `vX.Y.Z`: Backend-Deploy und TestFlight-Upload vom selben Commit, danach Tag und GitHub-Release |
 | `deploy.yml` | Produktions-Deploy einer Revision aus `main` auf den VPS; auch Teil von `release.yml` |
 

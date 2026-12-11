@@ -1,20 +1,19 @@
 """Offline tests for the refinement publish-issue-body helper; the GitHub transport is faked."""
-import importlib.util
+
 import io
 import json
 import os
 import subprocess
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+from script_module import load_script
+
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location(
-    "publish_issue_body", ROOT / ".agents/skills/refinement/scripts/publish_issue_body.py")
-helper = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(helper)
+helper = load_script("publish_issue_body", ROOT / ".agents/skills/refinement/scripts/publish_issue_body.py")
 
 ENDPOINT = "repos/acme/demo/issues/7"
 BASE = "## Ziel\n\nalt\n"
@@ -36,11 +35,24 @@ def main_exit(replies, body=DRAFT, base=BASE):
         body_file, base_file = Path(tmp, "body.md"), Path(tmp, "base.md")
         body_file.write_text(body, encoding="utf-8")
         base_file.write_text(base, encoding="utf-8")
-        argv = ["publish_issue_body.py", "--repo", "acme/demo", "--issue", "7",
-                "--body-file", str(body_file), "--base-body-file", str(base_file)]
+        argv = [
+            "publish_issue_body.py",
+            "--repo",
+            "acme/demo",
+            "--issue",
+            "7",
+            "--body-file",
+            str(body_file),
+            "--base-body-file",
+            str(base_file),
+        ]
         out, err = io.StringIO(), io.StringIO()
-        with patch.object(sys, "argv", argv), patch.object(helper, "request", side_effect=list(replies)) as api, \
-                patch("sys.stdout", out), patch("sys.stderr", err):
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(helper, "request", side_effect=list(replies)) as api,
+            patch("sys.stdout", out),
+            patch("sys.stderr", err),
+        ):
             code = helper.main()
     return code, out.getvalue(), err.getvalue(), api
 
@@ -48,9 +60,16 @@ def main_exit(replies, body=DRAFT, base=BASE):
 class PublishIssueBodyTests(unittest.TestCase):
     def test_writes_draft_and_verifies_by_rereading(self):
         result, api = run(issue(BASE), None, issue(DRAFT, "2026-01-02T00:00:00Z"))
-        self.assertEqual(result, {"repository": "acme/demo", "issue": 7, "result": "updated",
-                                  "updatedAtBefore": "2026-01-01T00:00:00Z",
-                                  "updatedAtAfter": "2026-01-02T00:00:00Z"})
+        self.assertEqual(
+            result,
+            {
+                "repository": "acme/demo",
+                "issue": 7,
+                "result": "updated",
+                "updatedAtBefore": "2026-01-01T00:00:00Z",
+                "updatedAtAfter": "2026-01-02T00:00:00Z",
+            },
+        )
         self.assertEqual(api.call_args_list[1].args, ("PATCH", ENDPOINT, {"body": DRAFT}))
         self.assertEqual(api.call_count, 3)
 
@@ -87,9 +106,8 @@ class PublishIssueBodyTests(unittest.TestCase):
         self.assertEqual(result["result"], "updated")
 
     def test_invalid_repository_is_rejected_before_any_request(self):
-        with patch.object(helper, "request") as api:
-            with self.assertRaisesRegex(ValueError, "owner/name"):
-                helper.publish_issue_body("acme/demo/x", 7, DRAFT, BASE)
+        with patch.object(helper, "request") as api, self.assertRaisesRegex(ValueError, "owner/name"):
+            helper.publish_issue_body("acme/demo/x", 7, DRAFT, BASE)
         api.assert_not_called()
 
     def test_api_error_exits_one_with_message(self):
@@ -103,14 +121,27 @@ class PublishIssueBodyTests(unittest.TestCase):
         self.assertIn("Publishing the issue body failed", err)
 
     def test_file_outside_working_and_temp_directories_is_rejected(self):
-        argv = ["publish_issue_body.py", "--repo", "acme/demo", "--issue", "7",
-                "--body-file", __file__, "--base-body-file", __file__]
+        argv = [
+            "publish_issue_body.py",
+            "--repo",
+            "acme/demo",
+            "--issue",
+            "7",
+            "--body-file",
+            __file__,
+            "--base-body-file",
+            __file__,
+        ]
         err = io.StringIO()
-        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as tmp, \
-                patch.object(sys, "argv", argv), \
-                patch.object(helper.os, "getcwd", return_value=cwd), \
-                patch.object(helper.tempfile, "gettempdir", return_value=tmp), \
-                patch.object(helper, "request") as api, patch("sys.stderr", err):
+        with (
+            tempfile.TemporaryDirectory() as cwd,
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(sys, "argv", argv),
+            patch.object(helper.os, "getcwd", return_value=cwd),
+            patch.object(helper.tempfile, "gettempdir", return_value=tmp),
+            patch.object(helper, "request") as api,
+            patch("sys.stderr", err),
+        ):
             code = helper.main()
         self.assertEqual(code, 1)
         message = err.getvalue()

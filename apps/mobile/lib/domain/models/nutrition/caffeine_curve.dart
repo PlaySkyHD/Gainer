@@ -27,7 +27,7 @@ class CaffeineTimeline {
     required this.settings,
     required this.now,
   }) : _doses = List.unmodifiable(
-         [...doses]..sort((a, b) => a.minute.compareTo(b.minute)),
+         <CaffeineDose>[...doses]..sort((a, b) => a.minute.compareTo(b.minute)),
        );
 
   /// Zeitachse aus lokalen Tagen; Einträge ohne Koffeinwert zählen nicht,

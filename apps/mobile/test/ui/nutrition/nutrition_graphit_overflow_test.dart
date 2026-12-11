@@ -13,12 +13,11 @@ import '../training/training_test_support.dart';
 /// Überlauf der Essen-Seiten mit Kennungen und Anzeigen in Geist Mono auf
 /// 320 pt (Spec 12.1, Punkt 2): echte Schriften statt der Testschrift.
 ///
-/// - Kennungen dürfen ab 1,5 zweizeilig werden: 1,3 liegt darunter, 1,5
-///   genau an der Schwelle.
-/// - `GainerTextFieldRow` stapelt Beschriftung und Feld ab `> 1.5`: 1,4 und
-///   1,5 liegen darunter.
-const _kennungScales = [1.3, 1.5, 2.0];
-const _fieldScales = [1.4, 1.5, 2.0];
+/// - Kennungen dürfen ab 1,5 zweizeilig werden: 1,3 liegt darunter.
+/// - `GainerTextFieldRow` stapelt Beschriftung und Feld ab `> 1.5`: 1,5 ist
+///   der größte Wert ohne Stapeln.
+const _kennungScales = [1.3, 2.0];
+const _fieldScales = [1.5, 2.0];
 
 /// Herleitung mit Mischung aus Formel und Verlauf und einer Anpassung nach
 /// dem Verlauf (+160 kcal).

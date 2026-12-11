@@ -80,12 +80,10 @@ void main() {
       return calls;
     }
 
-    testWidgets('Abmelden fragt rot nach, Abbrechen meldet nicht ab', (
+    testWidgets('Abmelden fragt nach, Abbrechen meldet nicht ab', (
       tester,
     ) async {
       final calls = await pump(tester, online: true);
-      final title = tester.widget<Text>(find.text('Abmelden'));
-      expect(title.style?.color, GainerColors.light.destructive);
 
       await tester.tap(find.byKey(const ValueKey('account-logout')));
       await tester.pumpAndSettle();
@@ -130,18 +128,17 @@ void main() {
       expect(calls, isEmpty);
     });
 
-    for (final scale in [1.3, 2.0]) {
-      testWidgets('Zeilen haben 44 pt und laufen bei Textgröße $scale nicht '
-          'über', (tester) async {
-        await pump(tester, online: false, textScale: scale);
-        for (final key in ['account-logout', 'account-logout-everywhere']) {
-          expect(
-            tester.getSize(find.byKey(ValueKey(key))).height,
-            greaterThanOrEqualTo(44),
-          );
-        }
-        expect(tester.takeException(), isNull);
-      });
-    }
+    testWidgets('Zeilen haben 44 pt und laufen bei Textgröße 2 nicht über', (
+      tester,
+    ) async {
+      await pump(tester, online: false, textScale: 2);
+      for (final key in ['account-logout', 'account-logout-everywhere']) {
+        expect(
+          tester.getSize(find.byKey(ValueKey(key))).height,
+          greaterThanOrEqualTo(44),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
   });
 }

@@ -1,7 +1,6 @@
 using Gainer.Api.Controllers;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Security;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Gainer.Api.Security;

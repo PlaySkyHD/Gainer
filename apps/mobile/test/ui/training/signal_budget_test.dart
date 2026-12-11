@@ -31,11 +31,10 @@ WorkoutBlock _bench({required int sets, required int done}) => WorkoutBlock(
   ],
 );
 
-/// Graphit hell und Mitternacht dunkel (R5 H.1 Punkt 4).
-const _worlds = [
-  ('Graphit', GainerColorWorlds.standard, Brightness.light),
-  ('Mitternacht dunkel', GainerColorWorlds.mitternacht, Brightness.dark),
-];
+/// Graphit hell (R5 H.1 Punkt 4). Die Zählung liest Markierungen
+/// (`GainerSignalSurface`, eingeschaltete `GainerGlow`), keine Farben; eine
+/// zweite Farbwelt ergibt dieselbe Zählung.
+const _worlds = [('Graphit', GainerColorWorlds.standard, Brightness.light)];
 
 /// Signal-Zählung im Training (Spec 1, 9.3, 12.1 Punkt 4; R5 E #4): höchstens
 /// vier Signalgruppen und eine Signaltaste, im laufenden Training höchstens
@@ -175,8 +174,8 @@ void main() {
     });
   }
 
-  // Weitere Screens des Trainings in Graphit und Mitternacht dunkel
-  // (R5 H.1 Punkt 4): Signalbudget und höchstens ein Glow.
+  // Weitere Screens des Trainings (R5 H.1 Punkt 4): Signalbudget und
+  // höchstens ein Glow.
   for (final (name, world, brightness) in _worlds) {
     group('$name:', () {
       testWidgets('Trainings-Tab: Tagebuch ohne Signalfläche', (tester) async {

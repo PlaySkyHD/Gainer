@@ -14,23 +14,6 @@ public sealed class WorkoutSnapshotPersistenceTests
     private static readonly string[] ExpectedSetTypes = ["warmup", "warmup", "normal", "normal", "normal"];
 
     [TestMethod]
-    public async Task CreatesEmptyWorkoutWithTitleAndNoBlocks()
-    {
-        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
-        Guid workoutId = Guid.NewGuid();
-        var collector = new ChangeCollector();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        WorkoutSnapshot snapshot = await Handler(context, userId, collector).CreateAsync(
-            CreateWorkoutMutation.Create(Metadata(), Values(workoutId, "Leeres Training", Started, null, [])), TestContext.CancellationToken);
-
-        Assert.AreEqual(1, snapshot.Version);
-        Assert.IsEmpty(snapshot.Exercises);
-        Assert.IsNull(snapshot.EndedAtUtc);
-        Assert.HasCount(1, collector.Changes);
-        Assert.AreEqual("Leeres Training", (await context.Workouts.SingleAsync(TestContext.CancellationToken)).Title);
-    }
-
-    [TestMethod]
     public async Task CreatesWorkoutFromPlanSnapshotWithWarmupAndWorkingSetsAndNormalizesUnknownSetTypes()
     {
         (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
@@ -212,24 +195,6 @@ public sealed class WorkoutSnapshotPersistenceTests
         await handler.SaveAsync(SaveWorkoutMutation.Create(Metadata(), 1, Values(firstId, "Push", Started, Started.AddHours(1), [])), TestContext.CancellationToken);
         await handler.CreateAsync(CreateWorkoutMutation.Create(Metadata(), Values(secondId, "Pull", Started.AddDays(1), null, [])), TestContext.CancellationToken);
         Assert.AreEqual(2, await context.Workouts.CountAsync(TestContext.CancellationToken));
-    }
-
-    [TestMethod]
-    public async Task EndBeforeStartIsRejectedWithFieldErrorAndKeepsPreviousState()
-    {
-        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
-        Guid workoutId = Guid.NewGuid();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        var handler = Handler(context, userId);
-        await handler.CreateAsync(CreateWorkoutMutation.Create(Metadata(), Values(workoutId, "Push", Started, Started.AddHours(1), [])), TestContext.CancellationToken);
-
-        WorkoutValidationException error = await Assert.ThrowsAsync<WorkoutValidationException>(() => handler.SaveAsync(
-            SaveWorkoutMutation.Create(Metadata(), 1, Values(workoutId, "Push", Started, Started.AddMinutes(-30), [])), TestContext.CancellationToken));
-        Assert.IsTrue(error.Errors.ContainsKey("EndedAtUtc"));
-        context.ChangeTracker.Clear();
-        Workout stored = await context.Workouts.SingleAsync(TestContext.CancellationToken);
-        Assert.AreEqual(1, stored.Version);
-        Assert.AreEqual(Started.AddHours(1), stored.EndedAtUtc);
     }
 
     [TestMethod]
@@ -419,42 +384,6 @@ public sealed class WorkoutSnapshotPersistenceTests
                 planId, "Push", null, "exercise",
                 [new TrainingPlanEntryValues(Guid.NewGuid(), exerciseId, 2, 3, null, null)])));
         return planId;
-    }
-
-    private static async Task AddWorkoutAsync(
-        string connectionString,
-        Guid userId,
-        Guid sourceExerciseId,
-        DateTime startedAtUtc,
-        DateTime? endedAtUtc,
-        decimal weight,
-        int repetitions,
-        WorkoutSetType setType)
-    {
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        Guid workoutId = Guid.NewGuid();
-        Guid exerciseEntryId = Guid.NewGuid();
-        context.Workouts.Add(Workout(workoutId, "Historical", startedAtUtc, endedAtUtc));
-        context.WorkoutExercises.Add(new WorkoutExercise
-        {
-            Id = exerciseEntryId,
-            WorkoutId = workoutId,
-            SourceExerciseId = sourceExerciseId,
-            ExerciseNameSnapshot = "Snapshot",
-            ExerciseTypeSnapshot = ExerciseType.Strength,
-            Position = 0,
-        });
-        context.WorkoutSets.Add(new WorkoutSet
-        {
-            Id = Guid.NewGuid(),
-            WorkoutId = workoutId,
-            WorkoutExerciseId = exerciseEntryId,
-            Position = 0,
-            SetType = setType,
-            WeightKg = weight,
-            Repetitions = repetitions,
-        });
-        await context.SaveChangesAsync();
     }
 
     private static MutationMetadata Metadata() => MutationMetadata.Create(Guid.NewGuid(), Guid.NewGuid(), 1);

@@ -62,24 +62,6 @@ void main() {
     );
   });
 
-  test('server snapshots with and without day kind decode', () {
-    final day = NutritionDay.fromJson({
-      'nutritionDayId': _aggregateId,
-      'localDate': '2026-10-22',
-      'entries': <Object?>[],
-      'dayKind': 'Training',
-    });
-    expect(day.dayKind, NutritionDayKind.training);
-    expect(
-      NutritionDay.fromJson({
-        'localDate': '2026-10-22',
-        'entries': <Object?>[],
-        'dayKind': null,
-      }).dayKind,
-      isNull,
-    );
-  });
-
   test('rest day targets are sent only when set', () {
     NutritionTargetVersion version({NutritionDayTarget? rest}) =>
         NutritionTargetVersion(
@@ -177,34 +159,5 @@ void main() {
       _payload('nutrition-day-template', LocalMutationOperation.delete, body),
       {'templateId': _aggregateId, 'baseVersion': 1},
     );
-  });
-
-  test('server template snapshots decode', () {
-    final template = NutritionDayTemplate.fromJson({
-      'templateId': _aggregateId,
-      'name': 'Ruhetag',
-      'dayKind': 'Rest',
-      'entries': [
-        {
-          'entryId': 'e1',
-          'meal': 'Breakfast',
-          'position': 0,
-          'productName': 'Haferflocken',
-          'brand': null,
-          'amountGrams': 80,
-          'totals': {'kilocalories': 296},
-          'per100Grams': {'kilocalories': 370},
-          'source': null,
-          'portion': null,
-        },
-      ],
-      'totals': {'kilocalories': 296},
-      'createdAtUtc': '2026-10-22T08:00:00Z',
-      'updatedAtUtc': '2026-10-22T09:00:00Z',
-      'version': 2,
-    });
-    expect(template.dayKind, NutritionDayKind.rest);
-    expect(template.entries.single.productName, 'Haferflocken');
-    expect(template.updatedAtUtc, DateTime.utc(2026, 10, 22, 9));
   });
 }

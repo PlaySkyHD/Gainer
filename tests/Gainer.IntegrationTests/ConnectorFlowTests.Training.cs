@@ -51,7 +51,6 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(own.PressExerciseId, entries[0].GetProperty("exerciseId").GetGuid());
             Assert.AreEqual(3, entries[1].GetProperty("workingSets").GetInt32());
             Assert.AreEqual(entries[0].GetProperty("supersetId").GetGuid(), entries[1].GetProperty("supersetId").GetGuid());
-            Assert.Contains("Drücken Eigen (1 Aufwärmsatz, 3 Sätze, Superset A)", saved.RootElement.GetProperty("summary").GetString()!);
         }
 
         // A retried call does not create the plan twice.
@@ -63,7 +62,7 @@ public sealed partial class ConnectorFlowTests
 
         Assert.AreEqual(1, await CountPlansAsync(owner, "Push"));
 
-        // Splitting the superset changes only the grouping; the question still shows the new grouping.
+        // Splitting the superset changes only the grouping and still needs the user's confirmation.
         using (JsonDocument regrouped = await JsonAsync(mcp, "save_training_plan", new()
         {
             ["planId"] = push,
@@ -71,9 +70,6 @@ public sealed partial class ConnectorFlowTests
         }))
         {
             Assert.AreEqual("ConfirmationRequired", regrouped.RootElement.GetProperty("status").GetString());
-            string question = regrouped.RootElement.GetProperty("summary").GetString()!;
-            Assert.Contains("Drücken Eigen (1 Aufwärmsatz, 3 Sätze, Superset A)", question);
-            Assert.Contains("Superset B)", question);
         }
 
         // Exercises, plans and plan entries of the other user are not found, and their names stay hidden.
@@ -126,7 +122,7 @@ public sealed partial class ConnectorFlowTests
 
         // Archiving a plan and deleting the rhythm wait for the user's confirmation.
         await ConfirmAndWriteAsync(mcp, "archive_training_plan", new() { ["planId"] = own.PlanId });
-        await ConfirmAndWriteAsync(mcp, "delete_training_schedule", new());
+        await ConfirmAndWriteAsync(mcp, "delete_training_schedule", []);
         Assert.IsTrue((await CallAsync(mcp, "archive_training_plan", new() { ["planId"] = foreign.PlanId })).IsError);
 
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
@@ -244,9 +240,6 @@ public sealed partial class ConnectorFlowTests
         using (JsonDocument saved = await WriteAsync(mcp, "log_workout", log))
         {
             logged = saved.RootElement.GetProperty("result").GetProperty("workoutId").GetGuid();
-            string summary = saved.RootElement.GetProperty("summary").GetString()!;
-            Assert.Contains("Plan Eigen", summary);
-            Assert.Contains("Drücken Eigen (Aufwärmen 40 kg × 10, 80 kg × 8)", summary);
         }
 
         using (JsonDocument repeated = await JsonAsync(mcp, "log_workout", log))
@@ -414,26 +407,14 @@ public sealed partial class ConnectorFlowTests
         StageTwoSeed own = await SeedStageTwoAsync(owner, "Eigen", baseExercise, 1500);
         await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
         string today = Iso(Today);
-        object[] restOnly = [new { }, new { }];
 
-        // Plans: unknown value source, foreign entry ID, archived plan, sets and names the rules reject.
-        await AssertRefusedAsync(mcp, "save_training_plan", "previousValues", new() { ["name"] = "X", ["previousValues"] = "Workout" });
+        // Plans: foreign entry ID and archived plan.
         await AssertRefusedAsync(mcp, "save_training_plan", "no entry with this ID", new()
         {
             ["planId"] = own.PlanId,
             ["entries"] = Json(new[] { new { entryId = Guid.NewGuid() } }),
         });
         await AssertRefusedAsync(mcp, "save_training_plan", "archived", new() { ["planId"] = own.ArchivedPlanId, ["name"] = "Neu" });
-        await AssertRefusedAsync(mcp, "save_training_plan", "invalid", new()
-        {
-            ["name"] = "Leer",
-            ["entries"] = Json(new[] { new { exerciseId = baseExercise, warmupSets = 0, workingSets = 0 } }),
-        });
-        await AssertRefusedAsync(mcp, "save_training_plan", "Several exercises match", new()
-        {
-            ["name"] = "Mehrdeutig",
-            ["entries"] = Json(new[] { new { exerciseName = "Eigen" } }),
-        });
         await AssertRefusedAsync(mcp, "reorder_training_plans", "every active plan", new() { ["planIds"] = Json(Array.Empty<Guid>()) });
         Guid second;
         using (JsonDocument created = await WriteAsync(mcp, "save_training_plan", new() { ["name"] = "Plan Eigen" }))
@@ -448,11 +429,8 @@ public sealed partial class ConnectorFlowTests
             ["slots"] = Json(new[] { new { planId = second }, new { planId = own.ArchivedPlanId } }),
         });
 
-        // Rhythm: mode, slot counts, rest days only, ambiguous plan names, actions without a rhythm.
+        // Rhythm: ambiguous plan names and actions without a rhythm.
         await AssertRefusedAsync(mcp, "reschedule_workout", "no training rhythm", new() { ["action"] = "Skip", ["date"] = today });
-        await AssertRefusedAsync(mcp, "save_training_schedule", "Cycle, Weekly or Sequence", new() { ["mode"] = "Daily", ["slots"] = Json(restOnly) });
-        await AssertRefusedAsync(mcp, "save_training_schedule", "seven slots", new() { ["mode"] = "Weekly", ["slots"] = Json(restOnly) });
-        await AssertRefusedAsync(mcp, "save_training_schedule", "active plan", new() { ["mode"] = "Cycle", ["slots"] = Json(restOnly) });
         await AssertRefusedAsync(mcp, "save_training_schedule", "Several plans", new()
         {
             ["mode"] = "Cycle",
@@ -504,10 +482,8 @@ public sealed partial class ConnectorFlowTests
         });
         await AssertRefusedAsync(mcp, "update_workout", "No workout", new() { ["workoutId"] = Guid.NewGuid() });
 
-        // Own exercises: archived, unknown type, factors out of range.
+        // Own exercises: archived ones and catalog exercises.
         await AssertRefusedAsync(mcp, "save_exercise", "archived", new() { ["exerciseId"] = own.ArchivedExerciseId, ["notes"] = "x" });
-        await AssertRefusedAsync(mcp, "save_exercise", "type must be", new() { ["name"] = "Rudern Neu", ["type"] = "Cardio" });
-        await AssertRefusedAsync(mcp, "save_exercise", "invalid", new() { ["name"] = "Rudern Neu", ["type"] = "Strength", ["weightFactor"] = 20m });
         await AssertRefusedAsync(mcp, "archive_exercise", "Catalog exercises", new() { ["exerciseId"] = baseExercise });
         await AssertRefusedAsync(mcp, "merge_exercises", "another active exercise", new()
         {

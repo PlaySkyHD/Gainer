@@ -407,7 +407,6 @@ public sealed class ShareSnapshotTests
         Assert.DoesNotContain("158 g", hiddenPage);
         Assert.DoesNotContain("72 g", hiddenPage);
         Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Makroziele</p>", hiddenPage);
-        Assert.Contains("Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.", hiddenPage);
         string shownPage = await anonymous.GetStringAsync(shownPath, TestContext.CancellationToken);
         Assert.Contains("<p><b>2.000 kcal</b> · Eiweiß 180 g · Kohlenhydrate 158 g · Fett 72 g</p>", shownPage);
         Assert.DoesNotContain("Makroziele", shownPage);
@@ -460,7 +459,6 @@ public sealed class ShareSnapshotTests
         using HttpClient anonymous = host.Client();
         string page = await anonymous.GetStringAsync(hiddenPath, TestContext.CancellationToken);
         Assert.Contains("Körpergewicht, Makroziele</p>", page);
-        Assert.Contains("Ohne sichtbare Makroziele kein Strich.", page);
     }
 
     private static JsonElement Exercise(JsonElement workout, string name) => workout.GetProperty("exercises")

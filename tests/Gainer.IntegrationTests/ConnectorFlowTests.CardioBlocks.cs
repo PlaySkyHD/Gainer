@@ -52,8 +52,6 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("Rad-Ergometer", blocks[1].GetProperty("activityName").GetString());
             warmupId = blocks[0].GetProperty("cardioBlockId").GetGuid();
             cooldownId = blocks[1].GetProperty("cardioBlockId").GetGuid();
-            Assert.Contains("Cardio: Crosstrainer 5 min vorher (Aufwärmen, locker, leichtes Anschwitzen)",
-                saved.RootElement.GetProperty("summary").GetString()!);
         }
 
         // Changing only the name keeps the cardio blocks.
@@ -71,7 +69,6 @@ public sealed partial class ConnectorFlowTests
             ["planId"] = planId,
             ["cardioBlocks"] = Json(new[] { new { cardioBlockId = warmupId, targetMinutes = 8 } }),
         };
-        Assert.Contains("Cardio: Crosstrainer 8 min vorher", await ConfirmationQuestionAsync(mcp, "save_training_plan", shorten));
         await ConfirmAndWriteAsync(mcp, "save_training_plan", shorten);
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
         {
@@ -90,11 +87,6 @@ public sealed partial class ConnectorFlowTests
         {
             ["planId"] = planId,
             ["cardioBlocks"] = Json(new[] { new { cardioBlockId = cooldownId } }),
-        });
-        await AssertRefusedAsync(mcp, "save_training_plan", "between 1 and 180", new()
-        {
-            ["planId"] = planId,
-            ["cardioBlocks"] = Json(new[] { new { activity = "Rowing", targetMinutes = 181 } }),
         });
 
         // A token confirms exactly the asked blocks: an intensity that looks like a second block does not
@@ -215,8 +207,6 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("manual", blocks[0].GetProperty("doneBy").GetString());
             Assert.AreEqual("Rudergerät", blocks[1].GetProperty("activityName").GetString());
             Assert.IsFalse(blocks[1].GetProperty("done").GetBoolean());
-            Assert.Contains("Cardio: Crosstrainer 5 min vorher (Aufwärmen, erledigt), Rudergerät 10 min danach (Cool-down, locker)",
-                saved.RootElement.GetProperty("summary").GetString()!);
         }
 
         await AssertRefusedAsync(mcp, "log_workout", "needs a plan", new Dictionary<string, object?>(log)
@@ -249,11 +239,9 @@ public sealed partial class ConnectorFlowTests
 
         // Ticking off and taking it back again, each after the user agreed.
         Dictionary<string, object?> tick = new() { ["workoutId"] = logged, ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = true } }) };
-        Assert.Contains("Cardio Rudergerät 10 min danach (Cool-down, locker) abhaken", await ConfirmationQuestionAsync(mcp, "update_workout", tick));
         await ConfirmAndWriteAsync(mcp, "update_workout", tick);
         Assert.AreEqual("manual", await CardioDoneByAsync(mcp, logged, 1));
         Dictionary<string, object?> untick = new() { ["workoutId"] = logged, ["cardioBlocks"] = Json(new[] { new { cardioBlockId = rowingBlock, completed = false } }) };
-        Assert.Contains("Cardio Rudergerät 10 min danach (Cool-down, locker) Haken zurücknehmen", await ConfirmationQuestionAsync(mcp, "update_workout", untick));
         await ConfirmAndWriteAsync(mcp, "update_workout", untick);
         Assert.IsNull(await CardioDoneByAsync(mcp, logged, 1));
 

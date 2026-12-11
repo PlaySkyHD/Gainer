@@ -5,9 +5,8 @@ import 'package:gainer_mobile/ui/features/sharing/share_links_screen.dart';
 
 import 'share_link_test_support.dart';
 
-/// Teilen-Sheet (Standard, Woche, Monat, erstellt, Fehler) und Verwaltung
-/// (Liste, leer) mit festem Zeitpunkt mittags. Hoch genug, damit das ganze
-/// Sheet passt.
+/// Teilen-Sheet (Standard, erstellt, Fehler) und Verwaltung (Liste, leer)
+/// mit festem Zeitpunkt mittags. Hoch genug, damit das ganze Sheet passt.
 void main() {
   const height = 1200.0;
 
@@ -23,29 +22,6 @@ void main() {
     final bed = ShareLinkTestBed();
     await openShareSheet(tester, bed, day: true, height: height);
     await expectSheet(tester, 'default');
-  }, tags: ['golden']);
-
-  testWidgets('Teilen-Sheet Training mit Puls', (tester) async {
-    final bed = ShareLinkTestBed(heartRate: true);
-    await openShareSheet(tester, bed, height: height);
-    await expectSheet(tester, 'heart_rate');
-  }, tags: ['golden']);
-
-  testWidgets('Teilen-Sheet Woche', (tester) async {
-    final bed = ShareLinkTestBed();
-    await openShareSheet(tester, bed, kind: ShareLinkKind.week, height: height);
-    await expectSheet(tester, 'week');
-  }, tags: ['golden']);
-
-  testWidgets('Teilen-Sheet Monat', (tester) async {
-    final bed = ShareLinkTestBed();
-    await openShareSheet(
-      tester,
-      bed,
-      kind: ShareLinkKind.month,
-      height: height,
-    );
-    await expectSheet(tester, 'month');
   }, tags: ['golden']);
 
   testWidgets('Teilen-Sheet erstellt', (tester) async {

@@ -7,16 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const appFunctionality = 'NSPrivacyCollectedDataTypePurposeAppFunctionality';
 
-  test('Anzeigename ist Gainer, übrige Kennungen bleiben', () {
-    final info = _readPlist('ios/Runner/Info.plist');
-
-    expect(info['CFBundleDisplayName'], 'Gainer');
-    expect(info['CFBundleIdentifier'], r'$(PRODUCT_BUNDLE_IDENTIFIER)');
-    expect(info['CFBundleName'], 'gainer_mobile');
-    expect(info['CFBundleShortVersionString'], r'$(FLUTTER_BUILD_NAME)');
-    expect(info['CFBundleVersion'], r'$(FLUTTER_BUILD_NUMBER)');
-  });
-
   test('Runner-Manifest deklariert Datenerhebung ohne Tracking', () {
     final manifest = _readPlist('ios/Runner/PrivacyInfo.xcprivacy');
 

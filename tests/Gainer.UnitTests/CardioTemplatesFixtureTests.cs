@@ -110,12 +110,12 @@ public sealed class CardioTemplatesFixtureTests
     private static void VerifyBuiltIn(string caseName, JsonElement item)
     {
         string id = item.GetProperty("templateId").GetString()!;
-        (string Id, string Name, IReadOnlyList<CardioTemplatePhase> Phases) builtIn =
+        (_, string builtInName, IReadOnlyList<CardioTemplatePhase> builtInPhases) =
             CardioTemplateBuiltIns.All.Single(template => template.Id == id);
         (string? name, IReadOnlyList<CardioTemplatePhase?>? phases) = Template(item);
-        Assert.AreEqual(name, builtIn.Name, caseName);
-        Assert.AreSequenceEqual(phases!.ToArray(), builtIn.Phases.ToArray(), caseName);
-        Assert.IsEmpty(CardioTemplateRules.Validate(builtIn.Name, builtIn.Phases), caseName);
+        Assert.AreEqual(name, builtInName, caseName);
+        Assert.AreSequenceEqual(phases!.ToArray(), builtInPhases.ToArray(), caseName);
+        Assert.IsEmpty(CardioTemplateRules.Validate(builtInName, builtInPhases), caseName);
     }
 
     private static (string? Name, IReadOnlyList<CardioTemplatePhase?>? Phases) Template(JsonElement template) => (

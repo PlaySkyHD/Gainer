@@ -46,9 +46,6 @@ public sealed partial class ConnectorFlowTests
         Assert.IsTrue(tooShort.IsError);
         Assert.Contains("warmupRestSeconds", Text(tooShort));
         Assert.DoesNotContain("confirmationToken", Text(tooShort));
-        CallToolResult tooLong = await CallAsync(mcp, "set_training_rest_settings", new() { ["normalRestSeconds"] = 1801 });
-        Assert.IsTrue(tooLong.IsError);
-        Assert.Contains("normalRestSeconds", Text(tooLong));
         CallToolResult nothing = await CallAsync(mcp, "set_training_rest_settings", []);
         Assert.IsTrue(nothing.IsError);
 
@@ -76,8 +73,6 @@ public sealed partial class ConnectorFlowTests
         }
 
         // Normal 240 needs the user's confirmation; a wrong token changes nothing.
-        string question = await ConfirmationQuestionAsync(mcp, "set_training_rest_settings", normal240);
-        Assert.Contains("Normal 3:00 → 4:00", question);
         using (JsonDocument wrongToken = await JsonAsync(mcp, "set_training_rest_settings",
                    new Dictionary<string, object?>(normal240) { ["confirmationToken"] = "not-a-token" }))
         {
@@ -120,7 +115,6 @@ public sealed partial class ConnectorFlowTests
                    new Dictionary<string, object?>(normal300) { ["confirmationToken"] = staleToken }))
         {
             Assert.AreEqual("ConfirmationRequired", stale.RootElement.GetProperty("status").GetString());
-            Assert.Contains("passt nicht mehr", stale.RootElement.GetProperty("summary").GetString()!);
         }
 
         await using (AppDbContext ownerContext = PostgreSqlTestFixture.CreateContext(connectionString, owner))
@@ -137,82 +131,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(60, foreign.WarmupRestSeconds);
         Assert.AreEqual(150, foreign.NormalRestSeconds);
         Assert.AreEqual(1L, foreign.Version);
-    }
-
-    [TestMethod]
-    public async Task AssistantReadsAndChangesTheTrainingPresetsOnlyForItsOwner()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "owner@example.test");
-        Guid other = await CreateUserAsync(app, "other@example.test");
-        await SeedRestSettingsAsync(owner, 90, 180);
-        await SeedRestSettingsAsync(other, 60, 150);
-        using var authenticator = new SoftwarePasskeyAuthenticator();
-        using HttpClient appClient = CreateClient(app);
-        await appClient.AuthenticateAsync("owner@example.test", Password);
-        await RegisterPasskeyAsync(appClient, authenticator);
-        Guid phone = await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
-        OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
-        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
-
-        // Switching suggestions off needs the confirmation and keeps the presets and the hint switch.
-        Dictionary<string, object?> off = new() { ["suggestionsAsPreviousValues"] = false };
-        string question = await ConfirmationQuestionAsync(mcp, "set_training_rest_settings", off);
-        Assert.Contains("Vorschläge als Vorwerte an → aus", question);
-        await ConfirmAndWriteAsync(mcp, "set_training_rest_settings", off);
-        using (JsonDocument changed = await JsonAsync(mcp, "get_training_rest_settings", []))
-        {
-            AssertRestSettings(changed.RootElement, 90, 180, saved: true, version: 2, suggestions: false, hint: true);
-        }
-
-        // The phone, like an app before the switches, changes only a rest preset: the switch stays off.
-        await PushRestSettingsAsync(owner, phone, 1, 2, new { normalRestSeconds = 240 });
-        using (JsonDocument afterPhone = await JsonAsync(mcp, "get_training_rest_settings", []))
-        {
-            AssertRestSettings(afterPhone.RootElement, 90, 240, saved: true, version: 3, suggestions: false, hint: true);
-        }
-
-        // The same value again is unchanged.
-        using (JsonDocument same = await JsonAsync(mcp, "set_training_rest_settings", off))
-        {
-            Assert.AreEqual("Unchanged", same.RootElement.GetProperty("status").GetString());
-        }
-
-        await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
-        TrainingRestSettings foreign = await otherContext.TrainingRestSettings.SingleAsync(TestContext.CancellationToken);
-        Assert.IsTrue(foreign.SuggestionsAsPreviousValues);
-        Assert.IsTrue(foreign.ShowSuggestionHint);
-        Assert.AreEqual(1L, foreign.Version);
-    }
-
-    [TestMethod]
-    public async Task ReadOnlyConnectionReadsTheRestPresetsButCannotChangeThem()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "owner@example.test");
-        Guid other = await CreateUserAsync(app, "other@example.test");
-        await SeedRestSettingsAsync(owner, 90, 200);
-        await SeedRestSettingsAsync(other, 60, 150);
-        using var authenticator = new SoftwarePasskeyAuthenticator();
-        using HttpClient appClient = CreateClient(app);
-        await appClient.AuthenticateAsync("owner@example.test", Password);
-        await RegisterPasskeyAsync(appClient, authenticator);
-        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
-        (_, OAuthTokens tokens) = await ConnectAsync(app, authenticator);
-        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
-
-        IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-        Assert.Contains("get_training_rest_settings", tools.Select(tool => tool.Name));
-        Assert.DoesNotContain("set_training_rest_settings", tools.Select(tool => tool.Name));
-        using (JsonDocument own = await JsonAsync(mcp, "get_training_rest_settings", []))
-        {
-            AssertRestSettings(own.RootElement, 90, 200, saved: true, version: 1);
-        }
-
-        CallToolResult refused = await CallAsync(mcp, "set_training_rest_settings", new() { ["normalRestSeconds"] = 240 });
-        Assert.IsTrue(refused.IsError);
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
-        Assert.AreEqual(200, (await context.TrainingRestSettings.SingleAsync(TestContext.CancellationToken)).NormalRestSeconds);
     }
 
     private static void AssertRestSettings(

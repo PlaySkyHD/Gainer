@@ -308,7 +308,7 @@ class CaffeineHistoryViewModel extends ChangeNotifier {
     } on Object {
       _failed.add(block);
     } finally {
-      _loading.remove(block);
+      unawaited(_loading.remove(block));
       _notify();
     }
   }

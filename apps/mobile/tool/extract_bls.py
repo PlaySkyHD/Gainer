@@ -59,34 +59,42 @@ def _number(raw: str | None) -> float | None:
     return int(value) if value == int(value) else value
 
 
+def _check_header(cells: dict) -> None:
+    for column, prefix in HEADERS.items():
+        if not cells.get(column, "").startswith(prefix):
+            raise ValueError(f"Unerwarteter Kopf in Spalte {column}: {cells.get(column)!r}")
+
+
+def _food(cells: dict) -> list | None:
+    values = [_number(cells.get(column)) for column in NUTRIENT_COLUMNS]
+    if values[0] is None:
+        return None
+    return [cells["A"].strip(), cells["B"].strip(), *values]
+
+
 def extract(archive: Path) -> dict:
     with zipfile.ZipFile(archive) as outer:
         workbook = outer.read(WORKBOOK)
     with zipfile.ZipFile(io.BytesIO(workbook)) as inner:
-        strings = [
-            "".join(item.itertext())
-            for item in ET.fromstring(inner.read("xl/sharedStrings.xml"))
-        ]
+        strings = ["".join(item.itertext()) for item in ET.fromstring(inner.read("xl/sharedStrings.xml"))]  # noqa: S314 (official BLS workbook)
         sheet = inner.read("xl/worksheets/sheet1.xml")
 
     foods: list[list] = []
     rows = 0
     skipped = 0
-    for _, row in ET.iterparse(io.BytesIO(sheet), events=("end",)):
+    for _, row in ET.iterparse(io.BytesIO(sheet), events=("end",)):  # noqa: S314 (official BLS workbook)
         if row.tag != f"{{{NS['m']}}}row":
             continue
         cells = _cells(row, strings)
         if row.attrib["r"] == "1":
-            for column, prefix in HEADERS.items():
-                if not cells.get(column, "").startswith(prefix):
-                    raise ValueError(f"Unerwarteter Kopf in Spalte {column}: {cells.get(column)!r}")
+            _check_header(cells)
         else:
             rows += 1
-            values = [_number(cells.get(column)) for column in NUTRIENT_COLUMNS]
-            if values[0] is None:
+            food = _food(cells)
+            if food is None:
                 skipped += 1
             else:
-                foods.append([cells["A"].strip(), cells["B"].strip(), *values])
+                foods.append(food)
         row.clear()
 
     if rows != EXPECTED_ROWS:

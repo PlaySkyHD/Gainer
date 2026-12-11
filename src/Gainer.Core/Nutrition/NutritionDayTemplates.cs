@@ -14,7 +14,7 @@ public sealed class NutritionDayTemplate : UserOwnedEntity
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }
-    public ICollection<NutritionDayTemplateEntry> Entries { get; } = new List<NutritionDayTemplateEntry>();
+    public ICollection<NutritionDayTemplateEntry> Entries { get; } = [];
 }
 
 /// <summary>Entry of a day template; holds the same values as a diary entry.</summary>

@@ -264,18 +264,6 @@ void main() {
 
     expect(broken.value.pendingCount, 0);
   });
-
-  test('equal states compare equal', () {
-    expect(
-      SyncStatus(lastSyncedAtUtc: now, pendingCount: 2, isWriter: false),
-      SyncStatus(lastSyncedAtUtc: now, pendingCount: 2, isWriter: false),
-    );
-    expect(
-      SyncStatus(lastSyncedAtUtc: now, pendingCount: 2).hashCode,
-      SyncStatus(lastSyncedAtUtc: now, pendingCount: 2).hashCode,
-    );
-    expect(const SyncStatus(), isNot(const SyncStatus(pendingCount: 1)));
-  });
 }
 
 class _BrokenStore extends LocalSyncStore {

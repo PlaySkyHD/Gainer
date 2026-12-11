@@ -88,7 +88,7 @@ internal static class SharePagePeriod
         {
             leftOut |= unit.VolumeWithoutBodyweight;
             energyHidden |= unit.EnergyHidden;
-            html.Append($"<tr><td>{SharePage.E(ShareFormat.ShortWeekdayDate(unit.Date) + " " + unit.Start)}</td>" +
+            html.Append(CultureInfo.InvariantCulture, $"<tr><td>{SharePage.E(ShareFormat.ShortWeekdayDate(unit.Date) + " " + unit.Start)}</td>" +
                 $"<td>{SharePage.E(unit.Name)}</td><td>{SharePage.E(ShareFormat.Minutes(unit.DurationMinutes))}</td>" +
                 $"<td>{SharePage.E(Work(unit))}</td><td>{SharePage.E(Energy(unit))}</td></tr>");
         }
@@ -112,7 +112,7 @@ internal static class SharePagePeriod
     public static void NutritionAverages(StringBuilder html, SharedPeriodNutrition? nutrition, string heading, string h)
     {
         if (nutrition is null) return;
-        html.Append($"<section class=\"card\"><{h}>{SharePage.E(heading)}</{h}>");
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card\"><{h}>{SharePage.E(heading)}</{h}>");
         SharedMacros average = nutrition.Average;
         SharedMacros? target = nutrition.AverageTarget;
         AverageBar(html, "Kalorien", average.Kcal, target?.Kcal, "bk", " kcal");
@@ -121,7 +121,7 @@ internal static class SharePagePeriod
         AverageBar(html, "Fett", average.FatGrams, target?.FatGrams, "bf", " g");
         string logged = $"Schnitt der Tage mit Einträgen, an {nutrition.LoggedDays} von {nutrition.Days} Tagen erfasst. " +
             "Tage ohne Eintrag zählen nicht mit.";
-        html.Append($"<p class=\"note\">{SharePage.E(logged)}</p></section>");
+        html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">{SharePage.E(logged)}</p></section>");
     }
 
     private static void AverageBar(StringBuilder html, string label, decimal? value, decimal? target, string cssClass, string unit)
@@ -129,7 +129,7 @@ internal static class SharePagePeriod
         if (value is not { } amount) return;
         string text = ShareFormat.Number(amount, 0) + unit;
         string goal = target is { } t ? "Ziel Ø " + ShareFormat.Number(t, 0) + unit : string.Empty;
-        html.Append($"<div class=\"barrow\"><div class=\"bl\"><span>{SharePage.E(label + " Ø " + text)}</span>" +
+        html.Append(CultureInfo.InvariantCulture, $"<div class=\"barrow\"><div class=\"bl\"><span>{SharePage.E(label + " Ø " + text)}</span>" +
             $"<span>{SharePage.E(goal)}</span></div>{SharePageSvg.Bar(amount, target, cssClass, $"{label} Ø {text} {goal}".Trim())}</div>");
     }
 
@@ -144,7 +144,7 @@ internal static class SharePagePeriod
     public static void ProteinSources(StringBuilder html, SharedProteinSources? sources, string period, string h)
     {
         if (sources is null) return;
-        html.Append($"<section class=\"card wide\"><{h}>{SharePage.E(ProteinSourcesHeading(sources))}</{h}>");
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide\"><{h}>{SharePage.E(ProteinSourcesHeading(sources))}</{h}>");
         decimal largest = sources.Items.Count == 0 ? 1m : sources.Items[0].Grams;
         foreach (SharedProteinSource source in sources.Items)
         {
@@ -152,7 +152,7 @@ internal static class SharePagePeriod
         }
 
         if (sources.OtherGrams > 0) SourceRow(html, "Sonstiges", sources.OtherGrams, sources.OtherMeals, largest);
-        html.Append($"<p class=\"note\">Eiweiß je Lebensmittel {SharePage.E(period)}, zusammen {SharePage.E(ShareFormat.Grams(sources.TotalGrams))}.</p></section>");
+        html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">Eiweiß je Lebensmittel {SharePage.E(period)}, zusammen {SharePage.E(ShareFormat.Grams(sources.TotalGrams))}.</p></section>");
     }
 
     /// <summary>"62 % des Eiweißes kamen aus drei Lebensmitteln"; with fewer than three foods "Eiweißquellen".</summary>

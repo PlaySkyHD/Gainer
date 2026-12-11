@@ -1,14 +1,13 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Gainer.Api.Composition;
 using Gainer.Api.Security;
-using Gainer.Contracts.Security;
 using Gainer.Contracts.Sync;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -499,7 +498,7 @@ public sealed class SyncHandoverApiTests
     [TestMethod]
     public async Task HandoverIsAccountBoundExpiresAfterFifteenMinutesAndAllowsCompletedRetryAfterExpiry()
     {
-        TestTimeProvider clock = new(DateTimeOffset.Parse("2026-10-12T10:00:00Z"));
+        TestTimeProvider clock = new(DateTimeOffset.Parse("2026-10-12T10:00:00Z", CultureInfo.InvariantCulture));
         await using WebApplication app = await CreateApplicationAsync(clock);
         await CreateUserAsync(app, UserAEmail);
         await CreateUserAsync(app, UserBEmail);

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Gainer.Api.Connectors;
 using Gainer.Api.Sharing;
 using Gainer.Core.Security;
@@ -113,7 +114,7 @@ public sealed class GainerShareTools(
         ShareLinkPreview preview = await RunAsync(parsed, () => service.PreviewAsync(shareRequest, cancellationToken));
         string question = Summary(preview, heartRateHidden: !heartRate);
         string operation = string.Join('|',
-            ShareLinkRules.ToWire(parsed), workoutId, cardioSessionId, date?.ToString("O"), expiresInDays,
+            ShareLinkRules.ToWire(parsed), workoutId, cardioSessionId, date?.ToString("O", CultureInfo.InvariantCulture), expiresInDays,
             preview.Request.Include.Notes, preview.Request.Include.BodyWeight, preview.Request.Include.Meals,
             preview.Request.Include.HeartRate, preview.Request.DisplayName, preview.Title);
         if (confirmations.Check<ShareLinkCreatedResult>(request, userId, operation, question, confirmationToken) is { } pending)

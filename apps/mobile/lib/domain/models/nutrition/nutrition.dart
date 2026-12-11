@@ -608,7 +608,8 @@ class ReusableMeal {
            ? null
            : preparationNotes?.trim(),
        components = List.unmodifiable(
-         [...components]..sort((a, b) => a.position.compareTo(b.position)),
+         <ReusableMealComponent>[...components]
+           ..sort((a, b) => a.position.compareTo(b.position)),
        ) {
     if (this.name.isEmpty || this.name.length > 120) {
       throw const NutritionValidationException({
@@ -1013,7 +1014,7 @@ String? _entered(double? value) => value?.toStringAsFixed(2);
 class NutritionTargetSchedule {
   NutritionTargetSchedule({required List<NutritionTargetVersion> versions})
     : versions = List.unmodifiable(
-        [...versions]
+        <NutritionTargetVersion>[...versions]
           ..sort((a, b) => a.effectiveFrom.compareTo(b.effectiveFrom)),
       ) {
     validateTargetSchedule(this.versions);

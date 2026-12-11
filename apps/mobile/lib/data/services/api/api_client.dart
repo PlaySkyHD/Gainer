@@ -13,7 +13,6 @@ import '../../models/api/strava_api_models.dart';
 import '../../models/api/sync_api_models.dart';
 
 const accountIdentityHeaderName = 'X-Gainer-Account-Id';
-const syncProtocolVersion = 3;
 
 /// Keychain checkpoint format. Version 1 held cookies, version 2 a refresh token.
 const secureCheckpointSchemaVersion = 2;

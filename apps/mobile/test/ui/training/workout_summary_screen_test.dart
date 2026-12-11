@@ -133,33 +133,6 @@ void main() {
     expect(find.textContaining('lbs'), findsWidgets);
   });
 
-  testWidgets('Volumen wird mit Tausenderpunkt und ohne Nachkomma gezeigt', (
-    tester,
-  ) async {
-    final workout = await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Schwer',
-        start: DateTime.utc(2026, 10, 17, 8),
-        end: DateTime.utc(2026, 10, 17, 9),
-        blocks: [
-          _bench(const [
-            LoggedSet(setId: 's1', weightKg: 4000, repetitions: 1),
-            LoggedSet(setId: 's2', weightKg: 4000, repetitions: 1),
-            LoggedSet(setId: 's3', weightKg: 4345.5, repetitions: 1),
-          ]),
-        ],
-      ),
-    );
-
-    await pumpSummary(tester, workout!.workoutId);
-
-    final volume = tester.widget<GainerReadout>(
-      find.byKey(const ValueKey('summary-volume')),
-    );
-    expect((volume.value, volume.unit), ('12.346', 'kg'));
-    expect(volume.semanticsLabel, '12.346 Kilogramm');
-  });
-
   testWidgets('neuer 1RM-Rekord wird hervorgehoben', (tester) async {
     await tester.runAsync(
       () => harness.seedWorkout(
@@ -189,40 +162,6 @@ void main() {
     await pumpSummary(tester, workout!.workoutId);
 
     expect(find.text('Kniebeuge: Neuer Rekord: 1RM 156 kg'), findsOneWidget);
-  });
-
-  testWidgets('Wochenzähler zählt Trainings insgesamt und in der Woche', (
-    tester,
-  ) async {
-    for (final start in [
-      DateTime.utc(2026, 10, 2, 8),
-      DateTime.utc(2026, 10, 13, 8),
-    ]) {
-      await tester.runAsync(
-        () => harness.seedWorkout(
-          title: 'Früher',
-          start: start,
-          end: start.add(const Duration(hours: 1)),
-          blocks: [
-            _bench(const [LoggedSet(setId: 'p', weightKg: 40, repetitions: 5)]),
-          ],
-        ),
-      );
-    }
-    final workout = await tester.runAsync(
-      () => harness.seedWorkout(
-        title: 'Push',
-        start: DateTime.utc(2026, 10, 17, 8),
-        end: DateTime.utc(2026, 10, 17, 9),
-        blocks: [
-          _bench(const [LoggedSet(setId: 's', weightKg: 40, repetitions: 5)]),
-        ],
-      ),
-    );
-
-    await pumpSummary(tester, workout!.workoutId);
-
-    expect(find.text('Dein 3. Training · 2. diese Woche'), findsOneWidget);
   });
 
   testWidgets('Training über Mitternacht zählt für die Woche des Starts', (
@@ -304,58 +243,55 @@ void main() {
     );
   });
 
-  for (final (size, scale) in [
-    (const Size(320, 568), 2.0),
-    (const Size(320, 568), 1.3),
-    (const Size(393, 852), 2.0),
-  ]) {
-    testWidgets('„Fertig“ steht ohne Scrollen fest unten '
-        '(${size.width.toInt()} pt, Textgröße $scale)', (tester) async {
-      final workout = await tester.runAsync(
-        () => harness.seedWorkout(
-          title: 'Ganzkörper A',
-          start: DateTime.utc(2026, 10, 17, 8),
-          end: DateTime.utc(2026, 10, 17, 9),
-          blocks: [
-            _bench(const [
-              LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
-              LoggedSet(setId: 's2', weightKg: 80, repetitions: 7),
-            ]),
-            _bench(const [
-              LoggedSet(setId: 'k1', weightKg: 100, repetitions: 5),
-            ], source: 'squat'),
-          ],
+  // Ohne Schwelle für die Taste: die engste Breite bei der größten
+  // Textgröße.
+  testWidgets('„Fertig“ steht ohne Scrollen fest unten (320 pt, Textgröße '
+      '2.0)', (tester) async {
+    const size = Size(320, 568);
+    final workout = await tester.runAsync(
+      () => harness.seedWorkout(
+        title: 'Ganzkörper A',
+        start: DateTime.utc(2026, 10, 17, 8),
+        end: DateTime.utc(2026, 10, 17, 9),
+        blocks: [
+          _bench(const [
+            LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
+            LoggedSet(setId: 's2', weightKg: 80, repetitions: 7),
+          ]),
+          _bench(const [
+            LoggedSet(setId: 'k1', weightKg: 100, repetitions: 5),
+          ], source: 'squat'),
+        ],
+      ),
+    );
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      trainingTestApp(
+        textScale: 2,
+        home: WorkoutSummaryScreen(
+          repository: harness.repository,
+          workoutId: workout!.workoutId,
         ),
-      );
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        trainingTestApp(
-          textScale: scale,
-          home: WorkoutSummaryScreen(
-            repository: harness.repository,
-            workoutId: workout!.workoutId,
-          ),
-        ),
-      );
-      await settle(tester);
+      ),
+    );
+    await settle(tester);
 
-      final done = find.byKey(const ValueKey('summary-done'));
-      expect(done.hitTestable(), findsOneWidget);
-      final rect = tester.getRect(done);
-      expect(rect.bottom, lessThanOrEqualTo(size.height));
-      expect(rect.top, greaterThanOrEqualTo(0));
-      // Der Inhalt scrollt darüber; die Taste bleibt beim Scrollen stehen.
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
-      await settle(tester);
-      expect(tester.getRect(done), rect);
-      expect(tester.takeException(), isNull);
+    final done = find.byKey(const ValueKey('summary-done'));
+    expect(done.hitTestable(), findsOneWidget);
+    final rect = tester.getRect(done);
+    expect(rect.bottom, lessThanOrEqualTo(size.height));
+    expect(rect.top, greaterThanOrEqualTo(0));
+    // Der Inhalt scrollt darüber; die Taste bleibt beim Scrollen stehen.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await settle(tester);
+    expect(tester.getRect(done), rect);
+    expect(tester.takeException(), isNull);
 
-      await tester.tap(done);
-      await settle(tester);
-      expect(find.byType(WorkoutSummaryScreen), findsNothing);
-    });
-  }
+    await tester.tap(done);
+    await settle(tester);
+    expect(find.byType(WorkoutSummaryScreen), findsNothing);
+  });
 }

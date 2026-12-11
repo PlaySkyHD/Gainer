@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -150,7 +151,7 @@ internal sealed class DatabaseSchemaReadinessHealthCheck(IConfiguration configur
             await connection.OpenAsync(cancellationToken);
             await using var command = new NpgsqlCommand(CountAppliedQuery, connection);
             command.Parameters.AddWithValue("ids", expected);
-            var applied = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
+            var applied = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
 
             return applied == expected.Length
                 ? HealthCheckResult.Healthy()

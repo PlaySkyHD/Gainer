@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Gainer.Core.Sharing;
 
@@ -14,7 +15,7 @@ internal static class SharePageWorkout
         SharedWorkout workout = snapshot.Workouts[0];
         string date = ShareFormat.LongDate(DateOnly.FromDateTime(workout.StartLocal)) + " · " +
             ShareFormat.Time(workout.StartLocal) + "–" + ShareFormat.Time(workout.EndLocal);
-        html.Append($$"""
+        html.Append(CultureInfo.InvariantCulture, $$"""
             <header>
             <p class="kicker">Krafttraining</p>
             <h1>{{SharePage.E(snapshot.Headline)}}</h1>
@@ -91,7 +92,7 @@ internal static class SharePageWorkout
         Comparison(html, workout.Comparison, h);
         if (include.Notes && workout.Notes is { } notes)
         {
-            html.Append($"<section class=\"card wide\"><{h}>Notiz zum Training</{h}><p>{SharePage.E(notes)}</p></section>");
+            html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide\"><{h}>Notiz zum Training</{h}><p>{SharePage.E(notes)}</p></section>");
         }
 
         html.Append("</div>");
@@ -103,7 +104,7 @@ internal static class SharePageWorkout
     /// <summary>The interactive body map with the muscle list; the week reuses it with its own heading.</summary>
     internal static void MuscleSection(StringBuilder html, IReadOnlyList<SharedMuscle> muscles, string heading, string h)
     {
-        html.Append($"<section class=\"card wide mm\"><{h}>{SharePage.E(heading)}</{h}>");
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide mm\"><{h}>{SharePage.E(heading)}</{h}>");
         html.Append(SharePageSvg.BodyMap(muscles));
         html.Append(SharePageSvg.Legend());
         html.Append("<p class=\"pick\" aria-live=\"polite\"></p>");
@@ -119,7 +120,7 @@ internal static class SharePageWorkout
                 string text = MuscleText(muscle);
                 string exercises = string.Join(", ", muscle.Exercises.Select(item =>
                     $"{item.Name} {ShareFormat.Number(item.Sets)}{(item.Role == "secondary" ? " (Hilfsmuskel, halb)" : string.Empty)}"));
-                html.Append($"<li tabindex=\"0\" data-m=\"{SharePage.E(muscle.Key)}\" data-t=\"{SharePage.E(text)}\">" +
+                html.Append(CultureInfo.InvariantCulture, $"<li tabindex=\"0\" data-m=\"{SharePage.E(muscle.Key)}\" data-t=\"{SharePage.E(text)}\">" +
                     $"<b>{SharePage.E(ShareBodyMap.Instance.Label(muscle.Key))}</b> " +
                     $"{SharePage.E(SetsText(muscle.Sets))} · Stufe {SharePage.E(LevelText(muscle.Level))}" +
                     $"<br><small>{SharePage.E(exercises)}</small></li>");
@@ -142,7 +143,7 @@ internal static class SharePageWorkout
     /// </summary>
     private static void Exercise(StringBuilder html, SharedExercise exercise, string h, int? heartRateInterval)
     {
-        html.Append($"<section class=\"card wide\"><{h}>{SharePage.E(exercise.Name)}</{h}>");
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide\"><{h}>{SharePage.E(exercise.Name)}</{h}>");
         html.Append("<div class=\"scroll\"><table><thead><tr><th scope=\"col\">Satz</th><th scope=\"col\">kg × Wdh.</th>" +
             "<th scope=\"col\">RIR</th><th scope=\"col\">1RM ca.</th><th scope=\"col\">Vorher</th><th scope=\"col\">Änderung</th>" +
             (heartRateInterval is null ? string.Empty : "<th scope=\"col\">Puls</th>") +
@@ -190,7 +191,7 @@ internal static class SharePageWorkout
         if (set.Notes is { } note)
         {
             string columns = heartRateInterval is null ? "6" : "7";
-            html.Append($"<tr><td colspan=\"{columns}\"><small>Notiz: {SharePage.E(note)}</small></td></tr>");
+            html.Append(CultureInfo.InvariantCulture, $"<tr><td colspan=\"{columns}\"><small>Notiz: {SharePage.E(note)}</small></td></tr>");
         }
     }
 
@@ -243,12 +244,12 @@ internal static class SharePageWorkout
         string change = ShareWorkoutSnapshots.ChangePercent(before, today) is { } percent
             ? ShareFormat.Percent(percent)
             : "–";
-        html.Append($"<tr><td>{SharePage.E(name)}</td><td>{SharePage.E(before is { } b ? ShareFormat.Kg(b) : "–")}</td>" +
+        html.Append(CultureInfo.InvariantCulture, $"<tr><td>{SharePage.E(name)}</td><td>{SharePage.E(before is { } b ? ShareFormat.Kg(b) : "–")}</td>" +
             $"<td>{SharePage.E(today is { } t ? ShareFormat.Kg(t) : "–")}</td><td>{SharePage.E(change)}</td></tr>");
     }
 
     internal static void Stat(StringBuilder html, string value, string label) =>
-        html.Append($"<li><b>{SharePage.E(value)}</b><span>{SharePage.E(label)}</span></li>");
+        html.Append(CultureInfo.InvariantCulture, $"<li><b>{SharePage.E(value)}</b><span>{SharePage.E(label)}</span></li>");
 
     internal static string SetsText(decimal sets) => ShareFormat.Number(sets) + (sets == 1m ? " Satz" : " Sätze");
 

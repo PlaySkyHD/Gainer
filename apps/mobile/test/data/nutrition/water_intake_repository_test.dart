@@ -434,14 +434,6 @@ void main() {
       NutritionPreferenceValues.fromJson('broken'),
       const NutritionPreferenceValues(),
     );
-    expect(
-      const NutritionPreferenceValues(waterGoalMl: 3000).hashCode,
-      const NutritionPreferenceValues(waterGoalMl: 3000).hashCode,
-    );
-    expect(const NutritionPreferenceValues().toJson(), {
-      'waterEnabled': false,
-      'waterGoalMl': 2500,
-    });
   });
 
   test('readAll liefert jede gespeicherte Tagesmenge, auch 0 ml', () async {

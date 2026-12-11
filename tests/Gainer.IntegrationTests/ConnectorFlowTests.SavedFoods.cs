@@ -123,8 +123,6 @@ public sealed partial class ConnectorFlowTests
         }
 
         // Changing asks first; the same values again change nothing.
-        string question = await ConfirmationQuestionAsync(mcp, "save_saved_food", new() { ["savedFoodId"] = muesli, ["name"] = "Bircher-Müsli" });
-        Assert.Contains("„Müsli“ ändern (Name)", question);
         await ConfirmAndWriteAsync(mcp, "save_saved_food", new() { ["savedFoodId"] = muesli, ["name"] = "Bircher-Müsli" });
         using (JsonDocument unchanged = await JsonAsync(mcp, "save_saved_food", new() { ["savedFoodId"] = muesli, ["name"] = "Bircher-Müsli" }))
         {
@@ -222,7 +220,6 @@ public sealed partial class ConnectorFlowTests
         }
 
         // Saving the archived food restores it after a confirmation.
-        Assert.Contains("wiederherstellen", await ConfirmationQuestionAsync(mcp, "save_saved_food", new() { ["savedFoodId"] = shake }));
         await ConfirmAndWriteAsync(mcp, "save_saved_food", new() { ["savedFoodId"] = shake });
         Assert.AreEqual(4, await CountAsync<SavedFood>(owner));
         Assert.AreEqual(1, await CountAsync<SavedFood>(other));

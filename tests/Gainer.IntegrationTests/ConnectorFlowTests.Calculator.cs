@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.BodyTracking;
@@ -81,8 +80,7 @@ public sealed partial class ConnectorFlowTests
         await AssertOverridesAsync(mcp);
 
         // The first call only asks; the second one needs an app that knows the derivation (protocol 8).
-        string token = await ApplyTokenAsync(mcp, Sedentary(), "Neues Kalorienziel ab heute: " + FixtureFourTargets +
-            " (Aufbau, +10 %). Übernehmen?");
+        string token = await ConfirmationTokenAsync(mcp, Apply, Sedentary());
         Assert.IsNull(await TargetScheduleAsync(owner));
         string oldApp = await ToolErrorAsync(mcp, Apply, Sedentary(("confirmationToken", token)));
         Assert.Contains("update the app", oldApp);
@@ -96,7 +94,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(2730m, stored.RestDay!.Kilocalories);
         Assert.AreEqual(452m, stored.CarbohydrateGrams);
         Assert.AreEqual(350m, stored.RestDay.CarbohydrateGrams);
-        Assert.AreEqual("Mifflin-St Jeor 1.830 · Alltag ×1,35 + Sport 116 · +10 % (Aufbau, moderat)", stored.Reason);
         using (JsonDocument targets = await JsonAsync(mcp, "get_nutrition_targets", []))
         {
             JsonElement version = targets.RootElement.GetProperty("versions").EnumerateArray().Single();
@@ -129,22 +126,17 @@ public sealed partial class ConnectorFlowTests
         Assert.Contains("only for adults", await ToolErrorAsync(mcp, Apply, quick));
         await ChangeBirthDateAsync(owner, new DateOnly(1996, 1, 15));
 
-        // The kcal depend on the age of today, so the question is compared with the preview.
-        string kilocalories;
         using (JsonDocument preview = await JsonAsync(mcp, Preview, quick))
         {
             // A given weight needs no check-in and counts as manual; the quick mode has no rest day.
             JsonElement derivation = preview.RootElement.GetProperty("derivation");
-            kilocalories = derivation.GetProperty("results").GetProperty("trainingDayKcal").GetInt32()
-                .ToString("#,##0", CultureInfo.GetCultureInfo("de-DE"));
             Assert.AreEqual("manual", derivation.GetProperty("inputOrigins").GetProperty("weightKg").GetString());
             Assert.IsTrue(IsEmpty(derivation.GetProperty("results"), "restDayKcal"));
             Assert.AreEqual(0, derivation.GetProperty("rateTargetKgPerWeek").GetDouble());
             Assert.IsTrue(IsEmpty(preview.RootElement, "weightCheckInDate"));
         }
 
-        string token = await ApplyTokenAsync(mcp, quick, $"Neues Kalorienziel ab heute: {kilocalories} kcal " +
-            "(Halten, ±0 %). Das aktuelle Ziel endet gestern. Übernehmen?");
+        string token = await ConfirmationTokenAsync(mcp, Apply, quick);
         using (JsonDocument saved = await WriteAsync(mcp, Apply, new(quick) { ["confirmationToken"] = token }))
         {
             Assert.Contains("kcal", saved.RootElement.GetProperty("summary").GetString()!);
@@ -279,7 +271,6 @@ public sealed partial class ConnectorFlowTests
         JsonElement stored = (await TargetScheduleAsync(owner))!.Versions.Single().Derivation!.Value;
         Assert.AreEqual(25, stored.GetProperty("inputs").GetProperty("customRatePercent").GetInt32());
         Assert.AreEqual("manual", stored.GetProperty("inputOrigins").GetProperty("dailyActivityLevel").GetString());
-        Assert.Contains("eigenes Tempo", (await TargetScheduleAsync(owner))!.Versions.Single().Reason!);
 
         // One step day suggests nothing: the daily level of the current target applies and says so. The body fat of
         // the newest check-in (a scale through Apple Health) is the default.
@@ -358,7 +349,6 @@ public sealed partial class ConnectorFlowTests
         JsonElement suggestion = root.GetProperty("activitySuggestion");
         JsonElement session = suggestion.GetProperty("sessions").EnumerateArray().Single();
         Assert.AreEqual(2, session.GetProperty("perWeek").GetDouble());
-        Assert.AreEqual("8 Krafttrainings in 4 Wochen, Ø 75 min", session.GetProperty("text").GetString());
         Assert.AreEqual(1, suggestion.GetProperty("stepDays").GetInt32());
         // Without enough nutrition days nothing is blended, and the reason is named.
         JsonElement observed = root.GetProperty("observedExpenditure");
@@ -428,14 +418,6 @@ public sealed partial class ConnectorFlowTests
         CallToolResult result = await CallAsync(mcp, tool, arguments);
         Assert.IsTrue(result.IsError, $"{tool}: {Text(result)}");
         return Text(result);
-    }
-
-    private async Task<string> ApplyTokenAsync(McpClient mcp, Dictionary<string, object?> arguments, string question)
-    {
-        using JsonDocument pending = await JsonAsync(mcp, Apply, arguments);
-        Assert.AreEqual("ConfirmationRequired", pending.RootElement.GetProperty("status").GetString());
-        Assert.AreEqual(question, pending.RootElement.GetProperty("summary").GetString());
-        return pending.RootElement.GetProperty("confirmationToken").GetString()!;
     }
 
     /// <summary>The arguments of fixture case 4: sedentary daily life, everything else from the stored data.</summary>

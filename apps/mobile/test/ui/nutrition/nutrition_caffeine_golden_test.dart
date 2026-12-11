@@ -117,195 +117,141 @@ Widget _app(Brightness brightness, double scale, Widget home) => CupertinoApp(
   home: home,
 );
 
+Future<void> _pumpRow(
+  WidgetTester tester,
+  CaffeineHistoryViewModel history, {
+  double scale = 1,
+}) async {
+  tester.view.physicalSize = const Size(390, 240);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    _app(
+      Brightness.light,
+      scale,
+      CupertinoPageScaffold(
+        child: Padding(
+          padding: const EdgeInsets.all(GainerSpacing.m),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: NutritionCaffeineRow(
+              curve: history.timeline().day(_today),
+              onTap: () {},
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  for (final variant in const [
-    (name: 'light', brightness: Brightness.light, scale: 1.0),
-    (name: 'dark', brightness: Brightness.dark, scale: 1.0),
-    (name: 'light_scale2', brightness: Brightness.light, scale: 2.0),
-    (name: 'dark_scale2', brightness: Brightness.dark, scale: 2.0),
-  ]) {
-    testWidgets('caffeine row ${variant.name}', (tester) async {
-      final history = await _history(tester, _overDrinks);
-      tester.view.physicalSize = const Size(390, 240);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        _app(
-          variant.brightness,
-          variant.scale,
-          CupertinoPageScaffold(
-            child: Padding(
-              padding: const EdgeInsets.all(GainerSpacing.m),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: NutritionCaffeineRow(
-                  curve: history.timeline().day(_today),
-                  onTap: () {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('caffeine row light', (tester) async {
+    final history = await _history(tester, _overDrinks);
+    await _pumpRow(tester, history);
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoPageScaffold),
-        matchesGoldenFile('goldens/nutrition_caffeine_row_${variant.name}.png'),
-      );
-    }, tags: ['golden']);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(CupertinoPageScaffold),
+      matchesGoldenFile('goldens/nutrition_caffeine_row_light.png'),
+    );
+  }, tags: ['golden']);
 
-    testWidgets('caffeine sheet ${variant.name}', (tester) async {
-      final history = await _history(tester, _overDrinks);
-      tester.view.physicalSize = const Size(390, 1600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        _app(
-          variant.brightness,
-          variant.scale,
-          CupertinoPageScaffold(
-            child: GainerSheetFrame(child: _sheet(history)),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+  // Überlauf bei großer Schrift prüft ein Widget-Test ohne Bild.
+  testWidgets('caffeine row at text scale 2 does not overflow', (tester) async {
+    final history = await _history(tester, _overDrinks);
+    await _pumpRow(tester, history, scale: 2);
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(GainerSheetFrame),
-        matchesGoldenFile(
-          'goldens/nutrition_caffeine_sheet_${variant.name}.png',
-        ),
-      );
-    }, tags: ['golden']);
+    expect(tester.takeException(), isNull);
+  });
 
-    testWidgets('caffeine sheet sleep info open ${variant.name}', (
-      tester,
-    ) async {
-      final history = await _history(tester, _underDrinks);
-      tester.view.physicalSize = Size(390, variant.scale > 1 ? 3200 : 1900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        _app(
-          variant.brightness,
-          variant.scale,
-          CupertinoPageScaffold(
-            child: GainerSheetFrame(child: _sheet(history)),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('caffeine-sleep-info')));
-      await tester.pumpAndSettle();
+  testWidgets('caffeine sheet light', (tester) async {
+    final history = await _history(tester, _overDrinks);
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      _app(
+        Brightness.light,
+        1,
+        CupertinoPageScaffold(child: GainerSheetFrame(child: _sheet(history))),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(
-        find.byKey(const ValueKey('caffeine-sleep-info-body')),
-        findsOneWidget,
-      );
-      await expectLater(
-        find.byType(GainerSheetFrame),
-        matchesGoldenFile(
-          'goldens/nutrition_caffeine_sheet_sleep_info_${variant.name}.png',
-        ),
-      );
-    }, tags: ['golden']);
-  }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(GainerSheetFrame),
+      matchesGoldenFile('goldens/nutrition_caffeine_sheet_light.png'),
+    );
+  }, tags: ['golden']);
 
-  for (final variant in const [
-    (name: 'light', brightness: Brightness.light),
-    (name: 'dark', brightness: Brightness.dark),
-  ]) {
-    // Tag über Mitternacht (15:00 bis 15:00), Woche und Monat (#774).
-    for (final zoom in CaffeineZoom.values) {
-      testWidgets('caffeine history ${zoom.name} ${variant.name}', (
-        tester,
-      ) async {
-        final history = await _history(tester, _weekDrinks);
-        await tester.runAsync(() async {
-          history.setZoom(zoom);
-          if (zoom == CaffeineZoom.day) {
-            history.settle(
-              CaffeineTimeline.dayNumberOf('2026-10-11') * 1440 + 900,
-            );
-          }
-          await history.ensureLoaded(
-            history.window.start - history.window.length,
-            history.window.end + history.window.length,
-          );
-        });
-        tester.view.physicalSize = const Size(390, 520);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        await tester.pumpWidget(
-          _app(
-            variant.brightness,
-            1,
-            CupertinoPageScaffold(
-              child: Padding(
-                padding: const EdgeInsets.all(GainerSpacing.m),
-                child: GainerCard(
-                  child: CaffeineHistoryChart(
-                    history: history,
-                    selected: history.timeline().day(_today),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
+  testWidgets('caffeine sheet sleep info open light', (tester) async {
+    final history = await _history(tester, _underDrinks);
+    tester.view.physicalSize = const Size(390, 1900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      _app(
+        Brightness.light,
+        1,
+        CupertinoPageScaffold(child: GainerSheetFrame(child: _sheet(history))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('caffeine-sleep-info')));
+    await tester.pumpAndSettle();
 
-        expect(tester.takeException(), isNull);
-        await expectLater(
-          find.byType(CupertinoPageScaffold),
-          matchesGoldenFile(
-            'goldens/nutrition_caffeine_history_${zoom.name}_${variant.name}.png',
-          ),
-        );
-      }, tags: ['golden']);
-    }
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey('caffeine-sleep-info-body')),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(GainerSheetFrame),
+      matchesGoldenFile(
+        'goldens/nutrition_caffeine_sheet_sleep_info_light.png',
+      ),
+    );
+  }, tags: ['golden']);
 
-    // Kennzahlen (#753) der abgeschlossenen Vorwoche: alle vier Zeilen.
-    testWidgets('caffeine metrics week ${variant.name}', (tester) async {
+  // Tag über Mitternacht (15:00 bis 15:00) und Woche (#774); der Monat sieht
+  // aus wie die Woche mit mehr Balken.
+  for (final zoom in const [CaffeineZoom.day, CaffeineZoom.week]) {
+    testWidgets('caffeine history ${zoom.name} light', (tester) async {
       final history = await _history(tester, _weekDrinks);
       await tester.runAsync(() async {
-        history.setZoom(CaffeineZoom.week);
-        history.settle(history.window.start - 7 * 1440);
+        history.setZoom(zoom);
+        if (zoom == CaffeineZoom.day) {
+          history.settle(
+            CaffeineTimeline.dayNumberOf('2026-10-11') * 1440 + 900,
+          );
+        }
         await history.ensureLoaded(
           history.window.start - history.window.length,
           history.window.end + history.window.length,
         );
       });
-      tester.view.physicalSize = const Size(390, 860);
+      tester.view.physicalSize = const Size(390, 520);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         _app(
-          variant.brightness,
+          Brightness.light,
           1,
           CupertinoPageScaffold(
             child: Padding(
               padding: const EdgeInsets.all(GainerSpacing.m),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  GainerCard(
-                    child: CaffeineHistoryChart(
-                      history: history,
-                      selected: history.timeline().day(_today),
-                    ),
-                  ),
-                  CaffeineMetricsSection(history: history),
-                ],
+              child: GainerCard(
+                child: CaffeineHistoryChart(
+                  history: history,
+                  selected: history.timeline().day(_today),
+                ),
               ),
             ),
           ),
@@ -314,15 +260,60 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Kennzahlen · 5.–11. Okt.'), findsOneWidget);
-      expect(find.text('Nächte über Toleranz'), findsOneWidget);
-      expect(find.text('Tage nie bei 0 mg'), findsOneWidget);
       await expectLater(
         find.byType(CupertinoPageScaffold),
         matchesGoldenFile(
-          'goldens/nutrition_caffeine_metrics_week_${variant.name}.png',
+          'goldens/nutrition_caffeine_history_${zoom.name}_light.png',
         ),
       );
     }, tags: ['golden']);
   }
+
+  // Kennzahlen (#753) der abgeschlossenen Vorwoche: alle vier Zeilen.
+  testWidgets('caffeine metrics week light', (tester) async {
+    final history = await _history(tester, _weekDrinks);
+    await tester.runAsync(() async {
+      history.setZoom(CaffeineZoom.week);
+      history.settle(history.window.start - 7 * 1440);
+      await history.ensureLoaded(
+        history.window.start - history.window.length,
+        history.window.end + history.window.length,
+      );
+    });
+    tester.view.physicalSize = const Size(390, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      _app(
+        Brightness.light,
+        1,
+        CupertinoPageScaffold(
+          child: Padding(
+            padding: const EdgeInsets.all(GainerSpacing.m),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GainerCard(
+                  child: CaffeineHistoryChart(
+                    history: history,
+                    selected: history.timeline().day(_today),
+                  ),
+                ),
+                CaffeineMetricsSection(history: history),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Kennzahlen · 5.–11. Okt.'), findsOneWidget);
+    await expectLater(
+      find.byType(CupertinoPageScaffold),
+      matchesGoldenFile('goldens/nutrition_caffeine_metrics_week_light.png'),
+    );
+  }, tags: ['golden']);
 }

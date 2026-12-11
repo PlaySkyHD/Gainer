@@ -9,8 +9,7 @@ import 'palettes/mitternacht.dart';
 /// Kontrasttests und braucht eine Freigabe des Besitzers. Ids werden
 /// gespeichert und nie umbenannt; ersetzte Welten stehen in [legacyIds].
 ///
-/// Die Werte stammen aus dem Prüfskript `r5_palettes.py`;
-/// `color_worlds_expected_test.dart` gleicht sie 1:1 ab.
+/// Die Werte stammen aus dem Prüfskript `r5_palettes.py`.
 abstract final class GainerColorWorlds {
   /// Graphit mit Limette, der Standard. Die Id bleibt `signal`.
   static const signal = GainerColorWorld(

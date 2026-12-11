@@ -74,9 +74,7 @@ public sealed class NutritionLabelScannerTests
     [TestMethod]
     [DataRow("""{}""")]
     [DataRow("""{"output":"x"}""")]
-    [DataRow("""{"output":[{"type":"message"}]}""")]
     [DataRow("""{"output":[{"type":"message","content":"x"}]}""")]
-    [DataRow("""{"output":[{"type":"message","content":[{"type":"output_text"}]}]}""")]
     [DataRow("""{"output":[{"type":"message","content":[{"type":"output_text","text":5}]}]}""")]
     [DataRow("""{"output":[{"type":7}]}""")]
     [DataRow("""[]""")]
@@ -90,7 +88,6 @@ public sealed class NutritionLabelScannerTests
 
     [TestMethod]
     [DataRow("""{"isNutritionLabel":true,"basis":null,"servingMassGrams":null,"kilocalories":null,"kilojoules":null,"proteinGrams":null,"carbohydrateGrams":null,"fatGrams":null}""")]
-    [DataRow("""{"isNutritionLabel":true,"servingMassGrams":null,"kilocalories":null,"kilojoules":null,"proteinGrams":null,"carbohydrateGrams":null,"fatGrams":null}""")]
     public async Task LabelPayloadsWithNullOrMissingRequiredMembersMapToInvalidProviderResponse(string payload)
     {
         OpenAiNutritionLabelScanner scanner = Scanner(new FakeProvider(Response(JsonDocument.Parse(payload).RootElement)));

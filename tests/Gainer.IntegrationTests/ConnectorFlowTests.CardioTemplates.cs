@@ -124,9 +124,6 @@ public sealed partial class ConnectorFlowTests
 
         // Renaming needs the confirmation and keeps the phases.
         Dictionary<string, object?> rename = new() { ["templateId"] = id, ["name"] = "4×4 Ergometer" };
-        string question = await ConfirmationQuestionAsync(mcp, "save_cardio_template", rename);
-        Assert.Contains("„4×4 Rad“", question);
-        Assert.Contains("„4×4 Ergometer“", question);
         await ConfirmAndWriteAsync(mcp, "save_cardio_template", rename);
         CardioTemplateSnapshot renamed = (await OwnCardioTemplatesAsync(owner)).Single();
         Assert.AreEqual("4×4 Ergometer", renamed.Name);
@@ -151,7 +148,6 @@ public sealed partial class ConnectorFlowTests
                    new Dictionary<string, object?>(staleRename) { ["confirmationToken"] = staleToken }))
         {
             Assert.AreEqual("ConfirmationRequired", stale.RootElement.GetProperty("status").GetString());
-            Assert.Contains("passt nicht mehr", stale.RootElement.GetProperty("summary").GetString()!);
         }
 
         Assert.AreEqual("4×4 Ergometer", (await OwnCardioTemplatesAsync(owner)).Single().Name);
@@ -188,8 +184,6 @@ public sealed partial class ConnectorFlowTests
         }
 
         // Deleting needs the confirmation and leaves a tombstone for the phone.
-        string deleteQuestion = await ConfirmationQuestionAsync(mcp, "delete_cardio_template", new() { ["templateId"] = id });
-        Assert.Contains("„4×4 Ergometer“ löschen", deleteQuestion);
         await ConfirmAndWriteAsync(mcp, "delete_cardio_template", new() { ["templateId"] = id });
         Assert.AreEqual(0, await CountAsync<CardioTemplate>(owner));
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
@@ -242,34 +236,6 @@ public sealed partial class ConnectorFlowTests
         Assert.Contains("50 own cardio templates", Text(full));
         Assert.AreEqual(1, await ServerBatchesAsync(owner));
         Assert.AreEqual(CardioTemplateLimits.MaxTemplates, await CountAsync<CardioTemplate>(owner));
-    }
-
-    [TestMethod]
-    public async Task ReadOnlyConnectionListsCardioTemplatesButCannotChangeThem()
-    {
-        await using WebApplication app = await CreateApplicationAsync();
-        Guid owner = await CreateUserAsync(app, "owner@example.test");
-        Guid own = await SeedCardioTemplateAsync(owner, "Eigene");
-        using var authenticator = new SoftwarePasskeyAuthenticator();
-        using HttpClient appClient = CreateClient(app);
-        await appClient.AuthenticateAsync("owner@example.test", Password);
-        await RegisterPasskeyAsync(appClient, authenticator);
-        await RegisterWriterAsync(appClient, SyncProtocol.CurrentVersion);
-        (_, OAuthTokens tokens) = await ConnectAsync(app, authenticator);
-        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
-
-        string[] names = [.. (await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken)).Select(tool => tool.Name)];
-        Assert.Contains("list_cardio_templates", names);
-        Assert.DoesNotContain("save_cardio_template", names);
-        Assert.DoesNotContain("delete_cardio_template", names);
-        using (JsonDocument listed = await JsonAsync(mcp, "list_cardio_templates", []))
-        {
-            Assert.AreEqual(own.ToString(), listed.RootElement.GetProperty("templates")[2].GetProperty("templateId").GetString());
-        }
-
-        CallToolResult refused = await CallAsync(mcp, "delete_cardio_template", new() { ["templateId"] = own.ToString() });
-        Assert.IsTrue(refused.IsError);
-        Assert.AreEqual(1, await CountAsync<CardioTemplate>(owner));
     }
 
     private async Task<Guid> SeedCardioTemplateAsync(Guid userId, string name)

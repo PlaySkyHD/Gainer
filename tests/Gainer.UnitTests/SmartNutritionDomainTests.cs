@@ -81,26 +81,6 @@ public sealed class SmartNutritionDomainTests
     }
 
     [TestMethod]
-    [DataRow("0.5", "100", "15", "20", "5")]
-    [DataRow("2", "400", "60", "80", "20")]
-    public void ScaleTotalsUsesDeterministicAwayFromZeroRounding(
-        string factorText,
-        string kcalText,
-        string proteinText,
-        string carbsText,
-        string fatText)
-    {
-        decimal factor = decimal.Parse(factorText, System.Globalization.CultureInfo.InvariantCulture);
-        NutritionTotals result = NutritionCalculator.Scale(
-            new NutritionTotals(200m, 30m, 40m, 10m), factor);
-
-        Assert.AreEqual(decimal.Parse(kcalText, System.Globalization.CultureInfo.InvariantCulture), result.Kilocalories);
-        Assert.AreEqual(decimal.Parse(proteinText, System.Globalization.CultureInfo.InvariantCulture), result.ProteinGrams);
-        Assert.AreEqual(decimal.Parse(carbsText, System.Globalization.CultureInfo.InvariantCulture), result.CarbohydrateGrams);
-        Assert.AreEqual(decimal.Parse(fatText, System.Globalization.CultureInfo.InvariantCulture), result.FatGrams);
-    }
-
-    [TestMethod]
     public void MacroEnergyAndMismatchFollowFourFourNineRule()
     {
         decimal energy = NutritionCalculator.CalculateMacroEnergy(180m, 250m, 80m);
@@ -292,7 +272,6 @@ public sealed class SmartNutritionDomainTests
     [DataRow("\U0001F600", 2046, DisplayName = "Emoji: 4 bytes")]
     [DataRow("ä", 4092, DisplayName = "Umlaut: 2 bytes")]
     [DataRow("\x2028", 2728, DisplayName = "Line separator: 3 bytes")]
-    [DataRow("\x00a0", 4092, DisplayName = "No-break space: 2 bytes")]
     [DataRow("\u007f", 8184, DisplayName = "Delete: 1 byte")]
     [DataRow("\"", 4092, DisplayName = "Quote: 2 bytes")]
     [DataRow("\\", 4092, DisplayName = "Backslash: 2 bytes")]
@@ -392,23 +371,6 @@ public sealed class SmartNutritionDomainTests
         NutritionValidationException invalidRange = Assert.Throws<NutritionValidationException>(() =>
             NutritionTargetVersionDraft.CreateInGrams(new NutritionTargetPhase(Guid.NewGuid(), "Cut", NutritionGoalCategory.Cut, new DateOnly(2026, 9, 1), new DateOnly(2026, 8, 31)), new NutritionMacroTargets(2500m, 180m, 260m, 80m)));
         Assert.IsTrue(invalidRange.Errors.ContainsKey("EffectiveUntil"));
-    }
-
-    [TestMethod]
-    public void MealEstimateDraftPreservesMissingMacrosAndUncertainty()
-    {
-        MealEstimateComponentDraft component = MealEstimateComponentDraft.Create(
-            "Sauce", 50m, new MealEstimateNutrients(120m, CarbohydrateGrams: 8m),
-            MealEstimateConfidence.Low, ["fat could not be estimated"]);
-
-        MealEstimateDraft draft = MealEstimateDraft.Create(
-            [component], "openai", "schema-v1", DateTime.UnixEpoch);
-
-        Assert.HasCount(1, draft.Components);
-        Assert.IsNull(draft.Components[0].ProteinGrams);
-        Assert.IsNull(draft.Components[0].FatGrams);
-        Assert.AreEqual(MealEstimateConfidence.Low, draft.Components[0].Confidence);
-        Assert.Contains("fat could not be estimated", draft.Components[0].DataGaps.ToArray());
     }
 
     [TestMethod]

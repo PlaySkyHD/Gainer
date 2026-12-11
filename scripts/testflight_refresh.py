@@ -8,17 +8,18 @@ is VALID, sets What to Test, adds the build to the external group and submits it
 `assign` does the same without What to Test, for release.yml and manual mobile.yml uploads.
 The client and its helpers come from testflight_whats_new.py; no pip dependencies.
 """
+
 import argparse
-from datetime import datetime
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import time
+from datetime import datetime
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import testflight_whats_new as asc  # noqa: E402
+import testflight_whats_new as asc
 
 AGE_THRESHOLD_DAYS = 60
 MAX_BUILD_MAJOR = 9999
@@ -57,8 +58,10 @@ def parse_time(value):
 
 def latest_build_age_days(client, app_id, now):
     """Whole days since the newest build of the app was uploaded, or None without any build."""
-    path = asc.query("/v1/builds", **{"filter[app]": app_id, "sort": "-uploadedDate",
-                                      "fields[builds]": "uploadedDate,version", "limit": "1"})
+    path = asc.query(
+        "/v1/builds",
+        **{"filter[app]": app_id, "sort": "-uploadedDate", "fields[builds]": "uploadedDate,version", "limit": "1"},
+    )
     _, data = client.call(GET, path)
     builds = data.get("data", [])
     if not builds:
@@ -74,8 +77,15 @@ def is_due(age_days):
 
 
 def build_numbers(client, app_id, version):
-    path = asc.query("/v1/builds", **{"filter[app]": app_id, "filter[preReleaseVersion.version]": version,
-                                      "fields[builds]": "version", "limit": str(PAGE_LIMIT)})
+    path = asc.query(
+        "/v1/builds",
+        **{
+            "filter[app]": app_id,
+            "filter[preReleaseVersion.version]": version,
+            "fields[builds]": "version",
+            "limit": str(PAGE_LIMIT),
+        },
+    )
     numbers = []
     for _ in range(MAX_PAGES):
         _, data = client.call(GET, path)
@@ -85,7 +95,7 @@ def build_numbers(client, app_id, version):
             return numbers
         if not following.startswith(asc.API + "/"):
             raise asc.TestFlightError("Unexpected pagination link from App Store Connect.")
-        path = following[len(asc.API):]
+        path = following[len(asc.API) :]
     raise asc.TestFlightError(f"More than {MAX_PAGES} pages of builds for version {version}.")
 
 
@@ -99,15 +109,21 @@ def next_build_number(numbers):
         majors.append(int(first))
     candidate = max(majors, default=0) + 1
     if candidate > MAX_BUILD_MAJOR:
-        raise asc.TestFlightError(f"The next build number {candidate} exceeds {MAX_BUILD_MAJOR}; "
-                                  "release a new marketing version before the next TestFlight refresh.")
+        raise asc.TestFlightError(
+            f"The next build number {candidate} exceeds {MAX_BUILD_MAJOR}; "
+            "release a new marketing version before the next TestFlight refresh."
+        )
     return str(candidate)
 
 
 def marketing_version(tags_output, pubspec_text):
     """Highest v* tag, else the pubspec.yaml version (same order as mobile.yml without input)."""
-    found = [tuple(map(int, m.groups())) for line in tags_output.splitlines()
-             for m in [VERSION_TAG.fullmatch(line.rstrip("\r"))] if m]
+    found = [
+        tuple(map(int, m.groups()))
+        for line in tags_output.splitlines()
+        for m in [VERSION_TAG.fullmatch(line.rstrip("\r"))]
+        if m
+    ]
     if found:
         return ".".join(map(str, max(found)))
     match = PUBSPEC_VERSION.search(pubspec_text)
@@ -117,8 +133,14 @@ def marketing_version(tags_output, pubspec_text):
 
 
 def read_marketing_version(root=REPO_ROOT, run=subprocess.run):
-    result = run(["git", "ls-remote", "--tags", "--refs", "origin", "refs/tags/v*"], cwd=root,
-                 capture_output=True, text=True, timeout=asc.HTTP_TIMEOUT, check=False)
+    result = run(
+        ["git", "ls-remote", "--tags", "--refs", "origin", "refs/tags/v*"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=asc.HTTP_TIMEOUT,
+        check=False,
+    )
     if result.returncode != 0:
         raise asc.TestFlightError("git ls-remote could not list the v* tags.")
     pubspec = (Path(root) / "apps/mobile/pubspec.yaml").read_text(encoding="utf-8")
@@ -127,15 +149,23 @@ def read_marketing_version(root=REPO_ROOT, run=subprocess.run):
 
 def find_group(client, app_id, name):
     """The external beta group with exactly this name; internal or missing groups are errors."""
-    path = asc.query("/v1/betaGroups", **{"filter[app]": app_id, "filter[name]": name,
-                                          "fields[betaGroups]": "name,isInternalGroup", "limit": str(PAGE_LIMIT)})
+    path = asc.query(
+        "/v1/betaGroups",
+        **{
+            "filter[app]": app_id,
+            "filter[name]": name,
+            "fields[betaGroups]": "name,isInternalGroup",
+            "limit": str(PAGE_LIMIT),
+        },
+    )
     _, data = client.call(GET, path)
     groups = [g for g in data.get("data", []) if attributes(g).get("name") == name]
     if len(groups) != 1:
         raise asc.TestFlightError(f"Expected exactly one beta group named {name!r}, found {len(groups)}.")
     if attributes(groups[0]).get("isInternalGroup"):
-        raise asc.TestFlightError(f"Beta group {name!r} is an internal group; "
-                                  "TESTFLIGHT_EXTERNAL_GROUP must name an external group.")
+        raise asc.TestFlightError(
+            f"Beta group {name!r} is an internal group; TESTFLIGHT_EXTERNAL_GROUP must name an external group."
+        )
     return groups[0]["id"]
 
 
@@ -145,8 +175,12 @@ def add_to_group(client, group_id, build_id):
 
 
 def submit_for_review(client, build_id):
-    payload = {"data": {"type": "betaAppReviewSubmissions",
-                        "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}}
+    payload = {
+        "data": {
+            "type": "betaAppReviewSubmissions",
+            "relationships": {"build": {"data": {"type": "builds", "id": build_id}}},
+        }
+    }
     status, data = client.call("POST", "/v1/betaAppReviewSubmissions", payload, accept=(201, 409, 422))
     if status == 201:
         return "submitted"
@@ -159,8 +193,10 @@ def submit_for_review(client, build_id):
     status, data = client.call(GET, f"/v1/builds/{build_id}/betaAppReviewSubmission", accept=(200, 404))
     if status == 200 and data.get("data"):
         return "already submitted"
-    raise asc.TestFlightError(f"App Store Connect rejected the beta review submission ({shown}) and the build "
-                              "has no submission; check the beta app description and review information.")
+    raise asc.TestFlightError(
+        f"App Store Connect rejected the beta review submission ({shown}) and the build "
+        "has no submission; check the beta app description and review information."
+    )
 
 
 def write_lines(path, lines):
@@ -180,18 +216,27 @@ def decide(env, mode, transport, clock, sleep, sign, run=subprocess.run, root=RE
     if group:
         find_group(client, app_id, group)
     upload = {"schedule": due, "manual": True, "dry-run": False}[mode]
-    outputs = {"due": str(due).lower(), "upload": str(upload).lower(), "build_number": build,
-               "age_days": "" if age is None else str(age), "version": version, "group": group}
+    outputs = {
+        "due": str(due).lower(),
+        "upload": str(upload).lower(),
+        "build_number": build,
+        "age_days": "" if age is None else str(age),
+        "version": version,
+        "group": group,
+    }
     write_lines(env.get("GITHUB_OUTPUT"), [f"{key}={value}" for key, value in outputs.items()])
     age_text = "no build yet" if age is None else f"{age} days"
-    summary = ["## TestFlight refresh: decision", "",
-               f"- Mode: {mode}",
-               f"- Newest build age: {age_text} (threshold {AGE_THRESHOLD_DAYS} days)",
-               f"- Due: {'yes' if due else 'no'}",
-               f"- Upload in this run: {'yes' if upload else 'no'}",
-               f"- Target version: {version}",
-               f"- Next build number: {build}",
-               f"- External group: {group or 'not set (TESTFLIGHT_EXTERNAL_GROUP); no assignment or review submission'}"]
+    summary = [
+        "## TestFlight refresh: decision",
+        "",
+        f"- Mode: {mode}",
+        f"- Newest build age: {age_text} (threshold {AGE_THRESHOLD_DAYS} days)",
+        f"- Due: {'yes' if due else 'no'}",
+        f"- Upload in this run: {'yes' if upload else 'no'}",
+        f"- Target version: {version}",
+        f"- Next build number: {build}",
+        f"- External group: {group or 'not set (TESTFLIGHT_EXTERNAL_GROUP); no assignment or review submission'}",
+    ]
     write_lines(env.get("GITHUB_STEP_SUMMARY"), summary)
     print("\n".join(summary[2:]))
     return outputs
@@ -224,15 +269,23 @@ def distribute(env, version, build_number, transport, clock, monotonic, sleep, s
     build_id = asc.wait_for_build(client, app_id, version, build_number, clock=monotonic, sleep=sleep)
     action = asc.write_whats_new(client, build_id, locale, WHATS_NEW)
     asc.verify(client, build_id, locale, WHATS_NEW)
-    lines = ["## TestFlight refresh: distribution", "", f"- Build: {version} ({build_number})",
-             f"- What to Test {action} in {locale}"]
+    lines = [
+        "## TestFlight refresh: distribution",
+        "",
+        f"- Build: {version} ({build_number})",
+        f"- What to Test {action} in {locale}",
+    ]
     report(env, lines + assign_external_group(client, env, app_id, build_id))
 
 
 def assign(env, version, build_number, transport, clock, monotonic, sleep, sign):
     """Release and manual uploads: external group and beta review only; What to Test stays as it is."""
-    check_build_args(version, build_number, UPLOADED_BUILD_NUMBER,
-                     "a CFBundleVersion like 57.1 (major 1-9999, up to two more components 0-99)")
+    check_build_args(
+        version,
+        build_number,
+        UPLOADED_BUILD_NUMBER,
+        "a CFBundleVersion like 57.1 (major 1-9999, up to two more components 0-99)",
+    )
     client = client_from(env, transport, clock, sleep, sign)
     app_id, _ = asc.find_app(client, env[BUNDLE_ENV])
     build_id = asc.wait_for_build(client, app_id, version, build_number, clock=monotonic, sleep=sleep)
@@ -252,8 +305,16 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
-def main(argv=None, env=None, transport=asc.urllib_transport, clock=time.time, monotonic=time.monotonic,
-         sleep=time.sleep, sign=asc.sign_es256, run=subprocess.run):
+def main(
+    argv=None,
+    env=None,
+    transport=asc.urllib_transport,
+    clock=time.time,
+    monotonic=time.monotonic,
+    sleep=time.sleep,
+    sign=asc.sign_es256,
+    run=subprocess.run,
+):
     args = parse_args(argv)
     env = os.environ if env is None else env
     try:

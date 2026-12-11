@@ -7,13 +7,14 @@ parts of the brief from code-review/SKILL.md, steps 4 and 6. Copies paths only, 
 No network and no `gh`. Exit 1 with a message on stderr for an unknown revision, a forbidden
 `--prior` path or a git error.
 """
+
 import argparse
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 SHA = re.compile(r"[0-9a-f]{40}")
 INSTRUCTIONS_DIR = ".agents/instructions"
@@ -22,11 +23,13 @@ ENTRY_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md")
 OPENSPEC_CLI = "tools/openspec/node_modules/.bin/openspec"
 SUMMARY_LIMITS = {"medium": "höchstens 5 Befunde", "low": "höchstens 3 Befunde", "high": "ohne eigene Grenze"}
 MISSING = "fehlt (geprüft)"
-RULES_INTRO = ("Lies jeden Pfad selbst, etwa mit `cat <pfad>`, auch wenn Regeln bereits automatisch geladen sind. "
-               f"`code-review.instructions.md` wird nie automatisch geladen. Alle Pfade ohne den Vermerk „{MISSING}“ "
-               "existieren im Repository, aus dem dieser Brief erzeugt wurde; meldest du einen als fehlend, belege "
-               "das mit `git ls-files <pfad>`. Bestätige im Bericht je Pfad einzeln, dass du die Datei gelesen und "
-               "ihre Regeln auf den Review-Scope angewendet hast; ein pauschales „Regeln berücksichtigt“ genügt nicht.")
+RULES_INTRO = (
+    "Lies jeden Pfad selbst, etwa mit `cat <pfad>`, auch wenn Regeln bereits automatisch geladen sind. "
+    f"`code-review.instructions.md` wird nie automatisch geladen. Alle Pfade ohne den Vermerk „{MISSING}“ "
+    "existieren im Repository, aus dem dieser Brief erzeugt wurde; meldest du einen als fehlend, belege "
+    "das mit `git ls-files <pfad>`. Bestätige im Bericht je Pfad einzeln, dass du die Datei gelesen und "
+    "ihre Regeln auf den Review-Scope angewendet hast; ein pauschales „Regeln berücksichtigt“ genügt nicht."
+)
 LIST_ITEM = re.compile(r"\s*-\s+(\S.*)")
 KEY = re.compile(r"[A-Za-z_][\w-]*:")
 
@@ -36,7 +39,7 @@ class BriefError(Exception):
 
 
 def git(cwd, *args):
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=120)
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=120, check=False)
     if result.returncode != 0:
         raise BriefError(f"git {args[0]} failed: {result.stderr.strip()[:500]}")
     return result.stdout
@@ -44,8 +47,15 @@ def git(cwd, *args):
 
 def resolve_commit(cwd, revision):
     """Resolve the user-supplied revision over stdin, so it never becomes a git argument."""
-    result = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"], cwd=cwd,
-                            input=f"{revision}^{{commit}}\n", capture_output=True, text=True, timeout=120)
+    result = subprocess.run(
+        ["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"],
+        cwd=cwd,
+        input=f"{revision}^{{commit}}\n",
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
     fields = result.stdout.split()
     if result.returncode != 0 or len(fields) != 2 or fields[1] != "commit" or not SHA.fullmatch(fields[0]):
         raise BriefError(f"unknown revision {revision!r}")
@@ -94,7 +104,7 @@ def frontmatter_block(text):
 
 def frontmatter_paths(text):
     """Return the `paths:` globs of the frontmatter, or None when the key is missing."""
-    globs = None
+    globs: list[str] | None = None
     for line in frontmatter_block(text):
         if globs is None:
             if line.strip() == "paths:":
@@ -120,23 +130,31 @@ def required_instructions(root, changed):
 
 
 def goal_section(args, base, head):
-    lines = ["# Review-Brief", "", "## Ziel", "",
-             f"- Basis: `{base}`", f"- Head: `{head}`"]
+    lines = ["# Review-Brief", "", "## Ziel", "", f"- Basis: `{base}`", f"- Head: `{head}`"]
     if args.issue:
         lines.append(f"- Issue: #{args.issue}")
-    lines.append(f"- Level: {args.level}, in der Zusammenfassung {SUMMARY_LIMITS[args.level]}. Die Grenze gilt "
-                 "nur für die Zusammenfassung, nie für Diff-Abdeckung oder weitere Merge-Blocker.")
+    lines.append(
+        f"- Level: {args.level}, in der Zusammenfassung {SUMMARY_LIMITS[args.level]}. Die Grenze gilt "
+        "nur für die Zusammenfassung, nie für Diff-Abdeckung oder weitere Merge-Blocker."
+    )
     return lines
 
 
 def scope_section(base, head, changed, deleted):
-    lines = ["", "## Review-Scope", "",
-             f"Lies den vollständigen Diff `git diff {base} {head}`, auch in Folgerunden; Befunde nur im Review-Scope.",
-             f"Lies jede Datei der Dateiliste am Head `{head}`, auch wenn sie seit einer Vorrunde unverändert ist. "
-             "Ein Schwerpunkt oder die Abdeckung einer Vorrunde an einem anderen Head ersetzt das nicht.",
-             "", "Dateiliste:", ""]
-    lines.extend(f"- `{path}` (am Head gelöscht, nur im Diff prüfen)" if path in deleted else f"- `{path}`"
-                 for path in changed)
+    lines = [
+        "",
+        "## Review-Scope",
+        "",
+        f"Lies den vollständigen Diff `git diff {base} {head}`, auch in Folgerunden; Befunde nur im Review-Scope.",
+        f"Lies jede Datei der Dateiliste am Head `{head}`, auch wenn sie seit einer Vorrunde unverändert ist. "
+        "Ein Schwerpunkt oder die Abdeckung einer Vorrunde an einem anderen Head ersetzt das nicht.",
+        "",
+        "Dateiliste:",
+        "",
+    ]
+    lines.extend(
+        f"- `{path}` (am Head gelöscht, nur im Diff prüfen)" if path in deleted else f"- `{path}`" for path in changed
+    )
     return lines
 
 
@@ -150,23 +168,31 @@ def rules_section(root, required):
 
 
 def tooling_section():
-    return ["", "## Werkzeuge", "",
-            f"- OpenSpec: einmal pro Worktree `npm ci --ignore-scripts --prefix tools/openspec`, dann `{OPENSPEC_CLI}` "
-            "statt `openspec`. „Nicht verfügbar“ ist kein Grund, die Spec-Prüfung auszulassen.",
-            "- graphify: Fehlt `graphify-out/graph.json`, zuerst `graphify update .`; danach `graphify query "
-            "\"<frage>\"` vor grep oder dem Lesen von Quelldateien. Reine Markdown-Fragen (Instructions, Skills, "
-            "Specs) gehen ohne `graphify query` direkt per `git grep`, weil der Graph code-only ist."]
+    return [
+        "",
+        "## Werkzeuge",
+        "",
+        f"- OpenSpec: einmal pro Worktree `npm ci --ignore-scripts --prefix tools/openspec`, dann `{OPENSPEC_CLI}` "
+        "statt `openspec`. „Nicht verfügbar“ ist kein Grund, die Spec-Prüfung auszulassen.",
+        "- graphify: Fehlt `graphify-out/graph.json`, zuerst `graphify update .`; danach `graphify query "
+        '"<frage>"` vor grep oder dem Lesen von Quelldateien. Reine Markdown-Fragen (Instructions, Skills, '
+        "Specs) gehen ohne `graphify query` direkt per `git grep`, weil der Graph code-only ist.",
+    ]
 
 
 def report_section(head):
-    return ["", "## Berichtsformat", "",
-            "- Provider und Modell, Task- oder Subagent-ID",
-            f"- Geprüfte Head-SHA (`{head}`)",
-            f"- Diff-Abdeckung: je Datei der Dateiliste „gelesen am Head `{head}`“ oder die Lücke",
-            "- Je Pflichtpfad: gelesen und angewendet, oder die Lücke",
-            "- Verbleibende Lücken",
-            "- Priorisierte bestätigte Befunde mit Datei, Zeile und Auslöser",
-            "- Keine Codeänderungen und keine öffentlichen Kommentare"]
+    return [
+        "",
+        "## Berichtsformat",
+        "",
+        "- Provider und Modell, Task- oder Subagent-ID",
+        f"- Geprüfte Head-SHA (`{head}`)",
+        f"- Diff-Abdeckung: je Datei der Dateiliste „gelesen am Head `{head}`“ oder die Lücke",
+        "- Je Pflichtpfad: gelesen und angewendet, oder die Lücke",
+        "- Verbleibende Lücken",
+        "- Priorisierte bestätigte Befunde mit Datei, Zeile und Auslöser",
+        "- Keine Codeänderungen und keine öffentlichen Kommentare",
+    ]
 
 
 def build_brief(args, root, base, head, changed, prior, deleted=()):

@@ -42,6 +42,7 @@ jobs:
       - name: Check out trusted main history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 0
 
@@ -87,7 +88,6 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       ref: ${{ needs.validate.outputs.sha }}
-    secrets: inherit
 
   ios:
     name: Upload app to TestFlight
@@ -103,7 +103,6 @@ jobs:
       marketing_version: ${{ needs.validate.outputs.marketing_version }}
       ref: ${{ needs.validate.outputs.sha }}
       release_notes: ${{ needs.validate.outputs.app_notes }}
-    secrets: inherit
 
   # Not a dependency of publish: the upload is done, a failure here leaves the run red but the
   # release is still published. The text is then entered by hand (deploy/RUNBOOK.md, "Release").
@@ -120,6 +119,7 @@ jobs:
       - name: Check out trusted main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 1
 
@@ -151,6 +151,7 @@ jobs:
       - name: Check out trusted main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 1
 
@@ -177,6 +178,7 @@ jobs:
       - name: Check out trusted main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 1
 

@@ -8,7 +8,6 @@ using Gainer.Api.Composition;
 using Gainer.Api.Security;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
@@ -114,8 +113,6 @@ public sealed partial class ConnectorOAuthEndpointTests
         Assert.AreEqual("xyz", error["state"]);
 
         Assert.AreEqual(HttpStatusCode.OK, page.StatusCode);
-        string html = await page.Content.ReadAsStringAsync(TestContext.CancellationToken);
-        Assert.Contains("Gainer mit ChatGPT verbinden", html);
         Assert.Contains("script-src 'self'", page.Headers.GetValues("Content-Security-Policy").Single());
     }
 

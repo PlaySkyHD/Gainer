@@ -1,10 +1,8 @@
-using System.Text.Json;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
 using Gainer.Core.Security;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Gainer.IntegrationTests;
 

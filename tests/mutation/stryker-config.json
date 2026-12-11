@@ -1,0 +1,22 @@
+{
+  "stryker-config": {
+    "project": "Gainer.Core.csproj",
+    "test-projects": [
+      "../Gainer.UnitTests/Gainer.UnitTests.csproj"
+    ],
+    "test-runner": "vstest",
+    "coverage-analysis": "perTest",
+    "mutation-level": "Standard",
+    "reporters": [
+      "progress",
+      "html",
+      "json",
+      "markdown"
+    ],
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 0
+    }
+  }
+}

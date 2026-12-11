@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
 """Validate direct calls from skill headers; generate the registry or call graph."""
+
 import argparse
 import json
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 
 def read_metadata(name, text):
-    match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
     if not match:
         raise ValueError(f"{name}: missing YAML frontmatter")
-    blocks = re.findall(r"^metadata:\s*\n((?:[ \t]+[^\n]*\n|\n)*)", match[1] + "\n", re.M)
+    blocks = re.findall(r"^metadata:\s*\n((?:[ \t]+[^\n]*\n|\n)*)", match[1] + "\n", re.MULTILINE)
     if len(blocks) != 1:
         raise ValueError(f"{name}: expected exactly one metadata mapping")
     block = blocks[0]
-    layers = re.findall(r'^ {2}layer: ["\x27]?([1-5])["\x27]?\s*$', block, re.M)
+    layers = re.findall(r'^ {2}layer: ["\x27]?([1-5])["\x27]?\s*$', block, re.MULTILINE)
     if len(layers) != 1:
         raise ValueError(f"{name}: metadata.layer must be an integer from 1 to 5")
-    spec = {"layer": int(layers[0])}
+    spec: dict[str, object] = {"layer": int(layers[0])}
     for field, key in [("direct_skills", "calls"), ("direct_scripts", "scripts")]:
-        values = re.findall(r"^ {2}" + field + r":([^\n]*(?:\n(?! {2}\w+:)[^\n]*)*)", block, re.M)
+        values = re.findall(r"^ {2}" + field + r":([^\n]*(?:\n(?! {2}\w+:)[^\n]*)*)", block, re.MULTILINE)
         if len(values) != 1:
             raise ValueError(f"{name}: expected exactly one metadata.{field}")
         try:
@@ -39,16 +40,20 @@ def validate_scripts(name, scripts, root):
     errors = []
     for script in scripts:
         path = Path(script)
-        if (not re.fullmatch(r"[A-Za-z0-9_./-]+", script) or path.is_absolute()
-                or path.as_posix() != script or any(p in ("..", ".") for p in script.split("/"))
-                or not (root / path).resolve().is_relative_to(root)
-                or not (root / path).is_file()):
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_./-]+", script)
+            or path.is_absolute()
+            or path.as_posix() != script
+            or any(p in ("..", ".") for p in script.split("/"))
+            or not (root / path).resolve().is_relative_to(root)
+            or not (root / path).is_file()
+        ):
             errors.append(f"{name}: invalid/missing repository script {script}")
     return errors
 
 
 def validate_alias_sources(aliases, discovered):
-    errors = []
+    errors: list[str] = []
     if not aliases.is_dir():
         return errors
     for alias in aliases.iterdir():
@@ -71,22 +76,22 @@ def validate_dependencies(name, layer, calls, registry):
 
 
 def validate_frontmatter(name, layer, text):
-    match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
     if not match:
         return [f"{name}: missing YAML frontmatter"]
     frontmatter = match[1]
     errors = []
-    if not re.search(r"^name: " + re.escape(name) + r"\s*$", frontmatter, re.M):
+    if not re.search(r"^name: " + re.escape(name) + r"\s*$", frontmatter, re.MULTILINE):
         errors.append(f"{name}: folder and frontmatter name disagree")
-    if not re.search(r'^ {2}layer: ["\x27]?' + str(layer) + r'["\x27]?\s*$', frontmatter, re.M):
+    if not re.search(r'^ {2}layer: ["\x27]?' + str(layer) + r'["\x27]?\s*$', frontmatter, re.MULTILINE):
         errors.append(f"{name}: metadata.layer disagrees with registry")
     return errors
 
 
 def validate_links(name, path, text, calls):
     errors = []
-    for link in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):
-        link = link.split("#", 1)[0]
+    for raw_link in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):
+        link = raw_link.split("#", 1)[0]
         if "://" in link or not link.endswith("SKILL.md"):
             continue
         target = (path.parent / link).resolve()
@@ -152,25 +157,33 @@ def validate(root, check_registry=True, check_html=False):
         for name in sorted(set(actual.get("skills", {})) - set(expected["skills"])):
             errors.append(f"{name}: registered skill has no SKILL.md")
         if actual != expected:
-            errors.append("layers.json differs from skill metadata; run python3 scripts/check_skill_layers.py --write-registry")
+            errors.append(
+                "layers.json differs from skill metadata; run python3 scripts/check_skill_layers.py --write-registry"
+            )
     if check_html:
         snapshot = Path(root) / "docs/skill-graph.html"
         if not snapshot.is_file() or snapshot.read_text(encoding="utf-8") != render_html(call_graph(expected)):
-            errors.append("docs/skill-graph.html differs from skill metadata/template; run python3 scripts/check_skill_layers.py --write-registry")
+            errors.append(
+                "docs/skill-graph.html differs from skill metadata/template; run python3 scripts/check_skill_layers.py --write-registry"
+            )
     return errors
 
 
 def call_graph(registry):
     skills = registry["skills"]
     scripts = sorted({script for spec in skills.values() for script in spec["scripts"]})
-    nodes = [{"id": "skill:" + name, "kind": "skill", "name": name, "layer": spec["layer"]}
-             for name, spec in sorted(skills.items())]
+    nodes = [
+        {"id": "skill:" + name, "kind": "skill", "name": name, "layer": spec["layer"]}
+        for name, spec in sorted(skills.items())
+    ]
     nodes.extend({"id": "script:" + path, "kind": "script", "path": path} for path in scripts)
-    edges = []
+    edges: list[dict] = []
     for name, spec in sorted(skills.items()):
         for kind, field in [("skill", "calls"), ("script", "scripts")]:
-            edges.extend({"source": "skill:" + name, "target": kind + ":" + target, "kind": kind}
-                         for target in sorted(spec[field]))
+            edges.extend(
+                {"source": "skill:" + name, "target": kind + ":" + target, "kind": kind}
+                for target in sorted(spec[field])
+            )
     return {"version": 1, "nodes": nodes, "edges": edges}
 
 
@@ -189,7 +202,7 @@ def mermaid(graph):
             lines.append(f'    {ids[node["id"]]}["{node["path"]}"]')
     lines.append("  end")
     for edge in graph["edges"]:
-        lines.append(f'  {ids[edge["source"]]} -->|{edge["kind"]}| {ids[edge["target"]]}')
+        lines.append(f"  {ids[edge['source']]} -->|{edge['kind']}| {ids[edge['target']]}")
     return "\n".join(lines) + "\n"
 
 
@@ -199,8 +212,13 @@ def render_html(graph):
     if template.count("__SKILL_GRAPH_DATA__") != 1:
         raise ValueError("skill_graph.html must contain exactly one graph data placeholder")
     data = json.dumps(graph, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    for character, escaped in [("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"),
-                               ("\u2028", "\\u2028"), ("\u2029", "\\u2029")]:
+    for character, escaped in [
+        ("<", "\\u003c"),
+        (">", "\\u003e"),
+        ("&", "\\u0026"),
+        ("\u2028", "\\u2028"),
+        ("\u2029", "\\u2029"),
+    ]:
         data = data.replace(character, escaped)
     return template.replace("__SKILL_GRAPH_DATA__", data)
 
@@ -208,7 +226,11 @@ def render_html(graph):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--write-registry", action="store_true", help="Regenerate layers.json and docs/skill-graph.html from valid skill headers")
+    action.add_argument(
+        "--write-registry",
+        action="store_true",
+        help="Regenerate layers.json and docs/skill-graph.html from valid skill headers",
+    )
     action.add_argument("--format", choices=["json", "mermaid", "html"], help="Export validated direct calls to stdout")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
@@ -218,7 +240,9 @@ def main():
             registry, _ = load_registry(root)
             if args.write_registry:
                 html = render_html(call_graph(registry))
-                (root / ".agents/skills/layers.json").write_text(json.dumps(registry, indent=2, ensure_ascii=False) + "\n")
+                (root / ".agents/skills/layers.json").write_text(
+                    json.dumps(registry, indent=2, ensure_ascii=False) + "\n"
+                )
                 snapshot = root / "docs/skill-graph.html"
                 snapshot.parent.mkdir(exist_ok=True)
                 snapshot.write_text(html, encoding="utf-8")
@@ -227,7 +251,10 @@ def main():
                 if args.format == "html":
                     print(render_html(graph), end="")
                     return 0
-                print(json.dumps(graph, indent=2, ensure_ascii=False) if args.format == "json" else mermaid(graph), end="\n" if args.format == "json" else "")
+                print(
+                    json.dumps(graph, indent=2, ensure_ascii=False) if args.format == "json" else mermaid(graph),
+                    end="\n" if args.format == "json" else "",
+                )
                 return 0
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"Skill validation failed: {error}", file=sys.stderr)

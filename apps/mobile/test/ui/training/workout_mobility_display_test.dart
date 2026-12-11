@@ -214,28 +214,23 @@ void main() {
     expect(find.byKey(const ValueKey('summary-mobility')), findsNothing);
   });
 
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('Textgröße $scale: Tagebuch und Zusammenfassung', (
+  // Die Zusammenfassung stapelt ab 1,3; knapp darunter und 2,0 auf 320 pt
+  // prüft `graphit_overflow_test.dart`. Hier 2,0 mit dem Tagebuch.
+  testWidgets('Textgröße 2.0: Tagebuch und Zusammenfassung', (tester) async {
+    final id = await seedFinished(
       tester,
-    ) async {
-      final id = await seedFinished(
-        tester,
-        title: 'Push',
-        start: DateTime(2026, 10, 15, 18).toUtc(),
-        entries: _sixEntries,
-      );
-      await pumpHome(tester, textScale: scale);
-      expect(
-        find.text('Dehnen & Mobilität · 6 Übungen · 7 min'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
+      title: 'Push',
+      start: DateTime(2026, 10, 15, 18).toUtc(),
+      entries: _sixEntries,
+    );
+    await pumpHome(tester, textScale: 2);
+    expect(find.text('Dehnen & Mobilität · 6 Übungen · 7 min'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
-      await pumpSummary(tester, id, textScale: scale);
-      final total = find.text('Gesamt');
-      await tester.scrollUntilVisible(total, 200);
-      expect(total, findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    await pumpSummary(tester, id, textScale: 2);
+    final total = find.text('Gesamt');
+    await tester.scrollUntilVisible(total, 200);
+    expect(total, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

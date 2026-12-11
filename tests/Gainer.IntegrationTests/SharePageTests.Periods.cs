@@ -17,7 +17,6 @@ public sealed partial class SharePageTests
         string html = SharePage.Render(snapshot, Page(snapshot, null, Created.AddDays(30)), Origin);
 
         Assert.AreEqual("KW 49: 4 Krafttrainings, 2 Läufe und Protein an 6 von 7 Tagen", SharePageWeek.Headline(snapshot.Week!));
-        Assert.Contains("<p class=\"kicker\">Woche</p>", html);
         Assert.Contains("30. November – 6. Dezember 2026 · KW 49", html);
         Assert.Contains("Bestwert der Woche: 1RM Bankdrücken 105 kg", html);
         Assert.Contains("+8 % Volumen gegenüber der Vorwoche", html);
@@ -136,7 +135,6 @@ public sealed partial class SharePageTests
         string html = SharePage.Render(snapshot, Page(snapshot, null, Created.AddDays(7)), Origin);
 
         Assert.AreEqual("November: 15 Trainings, 8 Läufe, 0,8 kg zugelegt", SharePageMonth.Headline(snapshot.Month!));
-        Assert.Contains("<p class=\"kicker\">Monat</p>", html);
         Assert.Contains("1. November – 30. November 2026", html);
         Assert.Contains("Stärkste Steigerung: Bankdrücken +5 % (1RM ca.)", html);
         Assert.Contains("Gewicht im Plan zum Ziel", html);

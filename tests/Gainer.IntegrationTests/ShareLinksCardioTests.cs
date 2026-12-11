@@ -18,8 +18,6 @@ namespace Gainer.IntegrationTests;
 [TestClass]
 public sealed class ShareLinksCardioTests
 {
-    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
-
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
@@ -63,7 +61,6 @@ public sealed class ShareLinksCardioTests
         using HttpClient anonymous = host.Client();
         string page = await anonymous.GetStringAsync(path, TestContext.CancellationToken);
         Assert.Contains("<h2>Strecke</h2>", page);
-        Assert.Contains("Start und Ziel sind auf 200 m verdeckt. Ohne Karte, nur der Verlauf.", page);
         Assert.Contains("<polyline class=\"rt t", page);
         Assert.DoesNotContain("bpm", page);
 

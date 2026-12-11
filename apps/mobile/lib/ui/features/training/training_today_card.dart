@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 
@@ -923,7 +925,7 @@ class _SequenceToday extends StatelessWidget {
     ValueChanged<SequenceAction> handler,
   ) {
     Future<void> openActions() async {
-      GainerHaptics.confirm();
+      unawaited(GainerHaptics.confirm());
       final action = await chooseSequenceAction(context, projection);
       if (action != null) handler(action);
     }

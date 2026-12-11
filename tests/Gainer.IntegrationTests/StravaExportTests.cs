@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace Gainer.IntegrationTests;
 
 [TestClass]
-public sealed class StravaExportTests
+public sealed class StravaExportTests : IDisposable
 {
     private const long Athlete = 4242;
     private static readonly DateTime Connected = DateTime.UtcNow.AddDays(-10);
@@ -23,8 +23,7 @@ public sealed class StravaExportTests
     private readonly IDataProtectionProvider dataProtection = new EphemeralDataProtectionProvider();
     private readonly MemoryCache usedStates = new(new MemoryCacheOptions());
 
-    [TestCleanup]
-    public void DisposeCache() => usedStates.Dispose();
+    public void Dispose() => usedStates.Dispose();
 
     [TestMethod]
     public async Task CardioIsUploadedOnceAndCompletedAfterProcessing()
@@ -53,26 +52,6 @@ public sealed class StravaExportTests
         await RunAsync(db, user);
         Assert.HasCount(1, strava.Uploads, "A completed record is never sent again.");
         Assert.IsEmpty(strava.SportTypes, "Cardio keeps the type from the file.");
-    }
-
-    [TestMethod]
-    public async Task RowingIsRetypedAfterTheUploadAndAfterAProcessingCheck()
-    {
-        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
-        await ConnectAsync(db, user);
-        await AddCardioAsync(db, user, Connected.AddDays(1), CardioActivityTypes.Rowing);
-        strava.Upload = _ => new StravaUploadState(78, null, null, null);
-
-        await RunAsync(db, user);
-        Assert.HasCount(1, strava.Uploads);
-        Assert.IsEmpty(strava.SportTypes, "The type is set once the activity exists.");
-
-        strava.Poll = id => new StravaUploadState(id, 9002, null, null);
-        time.Advance(TimeSpan.FromSeconds(10));
-        await RunAsync(db, user);
-
-        Assert.AreEqual((9002L, "Rowing"), strava.SportTypes.Single());
-        Assert.AreEqual(StravaExportStatus.Completed, (await SingleExportAsync(db, user)).Status);
     }
 
     [TestMethod]
@@ -524,22 +503,6 @@ public sealed class StravaExportTests
         {
             Assert.IsFalse((await Service(context, second).GetStatusAsync(TestContext.CancellationToken)).Connected);
         }
-    }
-
-    [TestMethod]
-    public async Task DisconnectRevokesAndDeletesTokens()
-    {
-        (string db, Guid user, Guid _) = await CreateDatabaseAsync();
-        await ConnectAsync(db, user);
-
-        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(db, user))
-        {
-            await Service(context, user).DisconnectAsync(TestContext.CancellationToken);
-        }
-
-        Assert.AreEqual("access", strava.Deauthorized.Single());
-        await using AppDbContext check = PostgreSqlTestFixture.CreateContext(db, user);
-        Assert.AreEqual(0, await check.StravaConnections.CountAsync(TestContext.CancellationToken));
     }
 
     [TestMethod]

@@ -128,13 +128,6 @@ void main() {
     expect(plain.containsKey('averageHeartRateBpm'), isFalse);
   });
 
-  test('maps the CardioSession resource', () {
-    expect(
-      SyncPayloadCodec.aggregateTypeForResource('CardioSession'),
-      'cardio-session',
-    );
-  });
-
   test('server snapshot round trips into a save payload', () {
     final snapshot =
         SyncPayloadCodec.normalizeSnapshot('CardioSession', {

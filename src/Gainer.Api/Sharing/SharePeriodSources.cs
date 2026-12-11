@@ -1,7 +1,6 @@
 using Gainer.Api.Mcp;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
-using Gainer.Core.Nutrition;
 using Gainer.Core.Sharing;
 
 namespace Gainer.Api.Sharing;

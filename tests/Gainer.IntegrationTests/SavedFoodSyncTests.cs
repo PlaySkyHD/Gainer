@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Gainer.Contracts.Sync;
-using Gainer.Core.Mutations;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;

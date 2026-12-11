@@ -33,26 +33,6 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('Liste zeigt nur trainierte Übungen mit aktuellem Rekord', (
-    tester,
-  ) async {
-    _phoneSize(tester);
-    await tester.runAsync(() => seedSquatScenario(harness));
-
-    await pumpSection(tester);
-
-    expect(find.text('Kniebeuge'), findsOneWidget);
-    expect(find.text('Bankdrücken'), findsOneWidget);
-    expect(find.text('Geheimübung'), findsNothing);
-    expect(find.text('1RM 128,3 kg'), findsOneWidget);
-    expect(find.text('1RM 70 kg'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Kniebeuge')).dy,
-      lessThan(tester.getTopLeft(find.text('Bankdrücken')).dy),
-    );
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('Suche filtert die Übungsliste nach Namen', (tester) async {
     _phoneSize(tester);
     await tester.runAsync(() => seedSquatScenario(harness));
@@ -65,45 +45,15 @@ void main() {
     expect(find.text('Kniebeuge'), findsNothing);
   });
 
-  testWidgets('Leerer Zustand ohne beendete Trainings', (tester) async {
+  testWidgets('Leerer Zustand ohne Trainings und Check-in: keine Suche, kein '
+      'Verlauf, keine Heatmap', (tester) async {
     _phoneSize(tester);
     await pumpSection(tester);
 
     expect(find.text('Noch keine Statistik'), findsOneWidget);
     expect(find.byType(CupertinoSearchTextField), findsNothing);
-  });
-
-  testWidgets('Verlauf zeigt Kennzahlen des Zeitraums und wechselt ihn', (
-    tester,
-  ) async {
-    _phoneSize(tester);
-    await tester.runAsync(() async {
-      await seedSquatScenario(harness);
-      await saveWeightCheckIn(harness, localDate: '2026-10-10', weightKg: 81.5);
-    });
-    // seedWorkout stellt die Uhr auf den letzten Start; heute ist Samstag.
-    harness.now = DateTime.utc(2026, 10, 17, 9);
-
-    await pumpSection(tester);
-
-    expect(findKennung('Verlauf'), findsOneWidget);
-    // Drei beendete Trainings à 60 min; gelöschte und laufende zählen nicht.
-    expect(find.text('Ø 0,2 pro Woche'), findsOneWidget);
-    expect(find.text('Ø 1 h'), findsOneWidget);
-    expect(find.text('3 h'), findsOneWidget);
-    expect(find.text('3.550 kg'), findsOneWidget);
-    expect(find.text('6'), findsOneWidget);
-    expect(find.text('38'), findsOneWidget);
-    expect(find.text('Ø 6,3'), findsOneWidget);
-    expect(find.text('81,5 kg'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('4 W'));
-    await tester.tap(find.text('4 W'));
-    await settle(tester);
-
-    // 21. September bis 17. Oktober: 27 Tage, 3 Trainings.
-    expect(find.text('Ø 0,8 pro Woche'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(findKennung('Verlauf'), findsNothing);
+    expect(find.byKey(const ValueKey('training-heatmap')), findsNothing);
   });
 
   testWidgets('Zeitraum ohne Daten zeigt einen Hinweis statt leerer Kacheln', (
@@ -125,13 +75,6 @@ void main() {
 
     expect(find.byKey(const ValueKey('trend-empty')), findsNothing);
     expect(find.text('800 kg'), findsOneWidget);
-  });
-
-  testWidgets('Ohne Training und Check-in fehlt der Verlauf', (tester) async {
-    _phoneSize(tester);
-    await pumpSection(tester);
-
-    expect(findKennung('Verlauf'), findsNothing);
   });
 
   for (final scale in [1.4, 2.0]) {

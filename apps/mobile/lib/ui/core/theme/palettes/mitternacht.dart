@@ -6,8 +6,7 @@
 /// Mischungen des Signals zu 12 % über `surface` (R5 C.4), hier als `const`
 /// hinterlegt und nicht zur Laufzeit gemischt.
 ///
-/// Quelle aller Werte ist das Prüfskript `r5_palettes.py`;
-/// `color_worlds_expected_test.dart` gleicht jede Rolle 1:1 ab. Nicht über
+/// Quelle aller Werte ist das Prüfskript `r5_palettes.py`. Nicht über
 /// `theme.dart` exportiert: Widgets lesen Rollen über `GainerDesign`.
 library;
 

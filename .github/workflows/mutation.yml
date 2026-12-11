@@ -1,0 +1,62 @@
+name: Mutation tests
+
+# Weekly Stryker.NET run over Gainer.Core with the unit tests. Surviving mutants point at tests that
+# catch no fault: sharpen or delete them (.agents/instructions/testing.instructions.md). Too slow for
+# pull requests, so it never gates one.
+on:
+  schedule:
+    - cron: "41 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stryker:
+    name: Stryker.NET on Gainer.Core
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Restore tools and dependencies
+        run: |
+          dotnet tool restore
+          dotnet restore Gainer.slnx --locked-mode
+
+      # The config lives in tests/mutation: next to Gainer.slnx, Stryker switches to solution mode and
+      # would also mutate against the integration tests, which need Docker.
+      - name: Run Stryker
+        working-directory: tests/mutation
+        run: dotnet stryker --concurrency 4 --skip-version-check --output ../../artifacts/stryker
+
+      - name: Write the report to the job summary
+        if: ${{ !cancelled() }}
+        run: |
+          report=artifacts/stryker/reports/mutation-report.md
+          if [[ -f "$report" ]]; then
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload mutation report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: artifacts/stryker/reports
+          if-no-files-found: ignore
+          retention-days: 30

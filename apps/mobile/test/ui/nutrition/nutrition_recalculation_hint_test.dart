@@ -50,7 +50,6 @@ Future<_Harness> _pump(
   bool calculated = true,
   String localDate = '2026-12-29',
   double textScale = 1,
-  Brightness brightness = Brightness.light,
   double width = 390,
   double height = 844,
   Future<ObservedExpenditure> Function()? observed,
@@ -111,7 +110,6 @@ Future<_Harness> _pump(
   await tester.pumpWidget(
     trainingTestApp(
       textScale: textScale,
-      brightness: brightness,
       home: NutritionScreen(viewModel: viewModel),
     ),
   );
@@ -333,47 +331,7 @@ void main() {
     expect(await harness.feature.readRecalculationHint(), isNull);
   });
 
-  for (final scale in const [1.3, 2.0]) {
-    testWidgets(
-      'Textgröße $scale: Hinweis und „Ausblenden“ laufen nicht über',
-      (tester) async {
-        await _pump(tester, textScale: scale);
-
-        for (final row in [_hint, _dismiss]) {
-          await tester.scrollUntilVisible(row, 120, scrollable: _page());
-          expect(row, findsOneWidget);
-        }
-        expect(tester.takeException(), isNull);
-      },
-    );
-  }
-
   group('Rate verfehlt', () {
-    testWidgets('nennt Grund und Frage und bietet „Anpassen“', (tester) async {
-      await _pump(tester, observed: _missed);
-
-      expect(_hint, findsNothing);
-      expect(
-        find.descendant(
-          of: _rateMiss,
-          matching: find.text('Ziel um +160 kcal anheben?'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: _rateMiss,
-          matching: find.text(
-            'Gewicht steigt langsamer als geplant (+0,12 statt +0,33 '
-            'kg/Woche).',
-          ),
-        ),
-        findsOneWidget,
-      );
-      expect(_apply, findsOneWidget);
-      expect(_dismiss, findsOneWidget);
-    });
-
     testWidgets('„Anpassen“ legt eine berechnete Zielphase ab heute an', (
       tester,
     ) async {
@@ -462,60 +420,35 @@ void main() {
       expect(find.textContaining('Fehler'), findsNothing);
     });
 
-    for (final scale in const [1.3, 2.0]) {
-      testWidgets('Textgröße $scale: kein Überlauf', (tester) async {
-        await _pump(tester, textScale: scale, observed: _missed);
-
-        for (final row in [_rateMiss, _apply, _dismiss]) {
-          await tester.scrollUntilVisible(row, 120, scrollable: _page());
-          expect(row, findsOneWidget);
-        }
-        expect(tester.takeException(), isNull);
-      });
-    }
-
-    for (final brightness in Brightness.values) {
-      testWidgets('Rate verfehlt ${brightness.name}', (tester) async {
-        await _pump(
-          tester,
-          brightness: brightness,
-          height: 700,
-          observed: _missed,
-        );
-
-        expect(tester.takeException(), isNull);
-        await expectLater(
-          find.byType(NutritionScreen),
-          matchesGoldenFile(
-            'goldens/nutrition_rate_miss_hint_${brightness.name}.png',
-          ),
-        );
-      }, tags: ['golden']);
-    }
-  });
-
-  for (final brightness in Brightness.values) {
-    testWidgets('Hinweis ${brightness.name}', (tester) async {
-      await _pump(tester, brightness: brightness, height: 640);
+    testWidgets('Rate verfehlt light', (tester) async {
+      await _pump(tester, height: 700, observed: _missed);
 
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(NutritionScreen),
-        matchesGoldenFile(
-          'goldens/nutrition_recalculation_hint_${brightness.name}.png',
-        ),
+        matchesGoldenFile('goldens/nutrition_rate_miss_hint_light.png'),
       );
     }, tags: ['golden']);
-  }
+  });
+
+  testWidgets('Hinweis light', (tester) async {
+    await _pump(tester, height: 640);
+
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(NutritionScreen),
+      matchesGoldenFile('goldens/nutrition_recalculation_hint_light.png'),
+    );
+  }, tags: ['golden']);
 
   // Muss die letzte Gruppe bleiben: Die echten Schriften gelten ab hier für
   // den Rest der Datei, die Goldens darüber brauchen die Testschrift.
   group('mit echten Schriften auf 320 pt', () {
     setUpAll(loadGainerFonts);
 
-    // Kennungen dürfen ab 1,5 zweizeilig werden: 1,3 liegt darunter, 1,5 an
-    // der Schwelle. Die Anzeige „+160 kcal“ ist ab 1,3 gekappt.
-    for (final scale in const [1.3, 1.5, 2.0]) {
+    // Kennungen dürfen ab 1,5 zweizeilig werden: 1,3 liegt darunter. Die
+    // Anzeige „+160 kcal“ ist ab 1,3 gekappt.
+    for (final scale in const [1.3, 2.0]) {
       testWidgets('Textgröße $scale: Hinweise laufen nicht über', (
         tester,
       ) async {

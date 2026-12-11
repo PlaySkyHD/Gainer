@@ -1,10 +1,8 @@
-using System.Net;
 using System.Text.Json;
 using Gainer.Api.Controllers;
 using Gainer.Contracts.Sharing;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Access;
-using Gainer.Core.Sharing;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

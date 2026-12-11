@@ -1,8 +1,9 @@
 """App and TestFlight notes derived from the draft release body (AC 1 and 2 of #596)."""
+
 import json
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -40,13 +41,16 @@ class AppNotesTests(unittest.TestCase):
     def test_keeps_only_user_sections_in_fixed_order(self):
         notes = release_app_notes.app_notes(BODY, "v0.3.0")
         self.assertEqual("0.3.0", notes["version"])
-        self.assertEqual(["Neu und verbessert", "Fehlerbehebungen", "KI-Assistenten"],
-                         [s["title"] for s in notes["sections"]])
+        self.assertEqual(
+            ["Neu und verbessert", "Fehlerbehebungen", "KI-Assistenten"], [s["title"] for s in notes["sections"]]
+        )
 
     def test_strips_markup_and_joins_continuation_lines(self):
         notes = release_app_notes.app_notes(BODY, "v0.3.0")
-        self.assertEqual(["Neue Heatmap im Fortschritt. Mit Wochenansicht.", "Zweiter Punkt mit Betonung."],
-                         notes["sections"][0]["items"])
+        self.assertEqual(
+            ["Neue Heatmap im Fortschritt. Mit Wochenansicht.", "Zweiter Punkt mit Betonung."],
+            notes["sections"][0]["items"],
+        )
         self.assertEqual(["Der Timer läuft weiter."], notes["sections"][1]["items"])
         self.assertEqual(["Aktualisiere den Gainer-Connector."], notes["sections"][2]["items"])
 
@@ -61,9 +65,10 @@ class AppNotesTests(unittest.TestCase):
 
     def test_only_ai_assistants_section_gives_app_notes(self):
         body = f"{MARKER}\n\n## KI-Assistenten\n\n- Connector aktualisieren.\n\n## Intern\n\n- Weg.\n"
-        self.assertEqual({"version": "0.3.0",
-                          "sections": [{"title": "KI-Assistenten", "items": ["Connector aktualisieren."]}]},
-                         release_app_notes.app_notes(body, "v0.3.0"))
+        self.assertEqual(
+            {"version": "0.3.0", "sections": [{"title": "KI-Assistenten", "items": ["Connector aktualisieren."]}]},
+            release_app_notes.app_notes(body, "v0.3.0"),
+        )
 
     def test_empty_section_is_omitted(self):
         body = f"{MARKER}\n\n## Neu und verbessert\n\n- Neu.\n\n## Fehlerbehebungen\n\n"
@@ -72,8 +77,10 @@ class AppNotesTests(unittest.TestCase):
 
     def test_sub_heading_keeps_section(self):
         body = f"{MARKER}\n\n## Neu und verbessert\n\n### Training\n\n- Neu.\n\n## Intern\n\n- Weg.\n"
-        self.assertEqual([{"title": "Neu und verbessert", "items": ["Neu."]}],
-                         release_app_notes.app_notes(body, "v0.3.0")["sections"])
+        self.assertEqual(
+            [{"title": "Neu und verbessert", "items": ["Neu."]}],
+            release_app_notes.app_notes(body, "v0.3.0")["sections"],
+        )
 
     def test_empty_body(self):
         self.assertEqual({"version": "0.3.0", "sections": []}, release_app_notes.app_notes(None, "v0.3.0"))
@@ -87,16 +94,21 @@ class AppNotesTests(unittest.TestCase):
 
 
 def notes_with(items):
-    return {"version": "0.3.0", "sections": [{"title": "Neu und verbessert", "items": items},
-                                             {"title": "Fehlerbehebungen", "items": ["Fix."]}]}
+    return {
+        "version": "0.3.0",
+        "sections": [{"title": "Neu und verbessert", "items": items}, {"title": "Fehlerbehebungen", "items": ["Fix."]}],
+    }
 
 
 class WhatsNewTextTests(unittest.TestCase):
     def test_plain_text_format(self):
         text = release_app_notes.whats_new_text(release_app_notes.app_notes(BODY, "v0.3.0"))
-        self.assertEqual("Neu und verbessert:\n• Neue Heatmap im Fortschritt. Mit Wochenansicht.\n"
-                         "• Zweiter Punkt mit Betonung.\n\nFehlerbehebungen:\n• Der Timer läuft weiter.\n\n"
-                         "KI-Assistenten:\n• Aktualisiere den Gainer-Connector.", text)
+        self.assertEqual(
+            "Neu und verbessert:\n• Neue Heatmap im Fortschritt. Mit Wochenansicht.\n"
+            "• Zweiter Punkt mit Betonung.\n\nFehlerbehebungen:\n• Der Timer läuft weiter.\n\n"
+            "KI-Assistenten:\n• Aktualisiere den Gainer-Connector.",
+            text,
+        )
 
     def test_empty_sections_give_empty_text(self):
         self.assertEqual("", release_app_notes.whats_new_text({"version": "0.3.0", "sections": []}))

@@ -1,6 +1,6 @@
 """Prüft das Format der MCP-Skill-Eval-Fälle unter tests/mcp-skill-evals.
 
-Ohne PyYAML, weil skills.yml keine Abhängigkeiten installiert: `case.yaml` und
+Ohne PyYAML, weil der CI-Job lint nur tools/lint/requirements.txt installiert: `case.yaml` und
 `prompt.md` werden als Text gelesen. Hat ein Fall `files/`, endet `prompt.md`
 mit `Input files: <Dateien>` (genau die Dateien unter `files/`), `case.yaml`
 setzt unter `context:` `scaffold_script: place-files.sh`, und `place-files.sh` ist ausführbar.
@@ -22,11 +22,7 @@ def _cases() -> list[Path]:
 
 
 def _fixture_files(files_dir: Path) -> set[str]:
-    return {
-        path.relative_to(files_dir).as_posix()
-        for path in files_dir.rglob("*")
-        if path.is_file()
-    }
+    return {path.relative_to(files_dir).as_posix() for path in files_dir.rglob("*") if path.is_file()}
 
 
 def _problems_without_files(prompt_lines: list[str], case_lines: list[str]) -> list[str]:
@@ -43,7 +39,7 @@ def _input_files_problem(prompt_lines: list[str], files_dir: Path) -> str | None
     last = non_empty[-1] if non_empty else ""
     if not last.startswith(INPUT_PREFIX):
         return "letzte nichtleere Zeile von prompt.md beginnt nicht mit `Input files:`"
-    listed = {name.strip() for name in last[len(INPUT_PREFIX):].split(",") if name.strip()}
+    listed = {name.strip() for name in last[len(INPUT_PREFIX) :].split(",") if name.strip()}
     present = _fixture_files(files_dir)
     if listed != present:
         return f"`Input files:` nennt {sorted(listed)}, unter files/ liegen {sorted(present)}"

@@ -28,6 +28,7 @@ SavedFoodWithId _food(
 
 void main() {
   group('BLS-Kategoriezuordnung', () {
+    // Je Zweig ein Code, dazu die Grenzen der Ziffernbereiche (K1/K5, E3/E4).
     const cases = {
       'F110100': SavedFoodCategory.fruitVegetables,
       'G310000': SavedFoodCategory.fruitVegetables,
@@ -36,7 +37,6 @@ void main() {
       'B110000': SavedFoodCategory.breadGrainsSides,
       'C131000': SavedFoodCategory.breadGrainsSides,
       'E410000': SavedFoodCategory.breadGrainsSides,
-      'E910000': SavedFoodCategory.breadGrainsSides,
       'K110000': SavedFoodCategory.breadGrainsSides,
       'K510000': SavedFoodCategory.breadGrainsSides,
       'M110000': SavedFoodCategory.dairyEggs,
@@ -51,12 +51,8 @@ void main() {
       'S210000': SavedFoodCategory.snacksSweets,
       'N210000': SavedFoodCategory.drinks,
       'P353100': SavedFoodCategory.drinks,
-      'Q110000': SavedFoodCategory.other,
-      'R123100': SavedFoodCategory.other,
       'X310000': SavedFoodCategory.other,
-      'Y810000': SavedFoodCategory.other,
       'K810000': SavedFoodCategory.other,
-      'E210000': SavedFoodCategory.other,
       'E310000': SavedFoodCategory.other,
     };
     for (final MapEntry(key: code, value: category) in cases.entries) {

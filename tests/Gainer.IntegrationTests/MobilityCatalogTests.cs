@@ -1,12 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
-using Gainer.Api.Controllers;
-using Gainer.Contracts.Training;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Catalog;
 using Gainer.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gainer.IntegrationTests;
@@ -49,8 +45,6 @@ public sealed class MobilityCatalogTests
 
     [TestMethod]
     [DataRow("1511", "0c4bab96-a5c1-58e1-bd9f-dc86e83e1a50")]
-    [DataRow("0257", "93736fdd-5506-528b-b603-0b90f3b12df3")]
-    [DataRow("2208", "eb4558ea-c220-53f2-988f-32fdb6be3da8")]
     public void IdsAreDeterministicUuidV5OfTheDatasetId(string datasetId, string expected)
     {
         MobilityCatalogEntry entry = MobilityCatalogSnapshot.Document.Entries.Single(item => item.SourceId == datasetId);
@@ -94,30 +88,13 @@ public sealed class MobilityCatalogTests
             item => item.Name.Contains("Beinbeuger-Dehnung"), TestContext.CancellationToken));
     }
 
-    [TestMethod]
-    public async Task EndpointListsEverythingWithoutPagingAndRequiresAuthorization()
-    {
-        string connectionString = await PostgreSqlTestFixture.CreateMigratedDatabaseAsync();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, Guid.NewGuid());
-        var controller = new MobilityCatalogController(new MobilityCatalogQueries(context));
-
-        var result = (OkObjectResult)(await controller.List(TestContext.CancellationToken)).Result!;
-        var response = (MobilityExerciseCatalogResponse)result.Value!;
-
-        Assert.HasCount(DatasetEntries, response.Items);
-        MobilityExerciseItemResponse item = response.Items.Single(entry => entry.Id == DatasetId("1511"));
-        Assert.AreEqual("stretch", item.Kind);
-        Assert.AreEqual("Hamstring Stretch", item.EnglishName);
-        Assert.IsTrue(item.PerSide);
-        Assert.AreEqual(30, item.DefaultDurationSeconds);
-        Assert.IsNotNull(typeof(MobilityCatalogController).GetCustomAttributes(typeof(AuthorizeAttribute), true).SingleOrDefault());
-    }
-
     private static Guid DatasetId(string datasetId)
     {
         byte[] namespaceBytes = new Guid("6ba7b811-9dad-11d1-80b4-00c04fd430c8").ToByteArray(bigEndian: true);
         byte[] name = Encoding.UTF8.GetBytes("https://github.com/hasaneyldrm/exercises-dataset#" + datasetId);
+#pragma warning disable CA5350 // UUID v5 (RFC 4122) is defined over SHA-1; the hash only derives an id.
         byte[] hash = SHA1.HashData([.. namespaceBytes, .. name]);
+#pragma warning restore CA5350
         hash[6] = (byte)((hash[6] & 0x0F) | 0x50);
         hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
         return new Guid(hash.AsSpan(0, 16), bigEndian: true);

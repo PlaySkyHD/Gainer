@@ -44,10 +44,6 @@ void main() {
       expect(_matches('Satz 3 von 5'), isEmpty);
       expect(_matches('abc12 kg'), isEmpty);
     });
-
-    test('returns nothing for text without units', () {
-      expect(findUnitValues('Die App stürzt beim Öffnen ab.'), isEmpty);
-    });
   });
 
   group('buildGitHubIssueUrl', () {

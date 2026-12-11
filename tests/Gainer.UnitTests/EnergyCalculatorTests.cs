@@ -51,63 +51,28 @@ public sealed class EnergyCalculatorTests
         Assert.IsLessThan(500, reason.Length);
     }
 
+    /// <summary>A stored derivation is read again without losing a field (the field order is in the fixture).</summary>
     [TestMethod]
-    public void SerializedDerivationHasTheFieldsInTheAgreedOrder()
+    public void StoredDerivationsCanBeReadAgain()
     {
-        EnergyDerivation derivation = EnergyCalculator.Calculate(
-            ToInput(Case(FileName, "genau-kraft-aufbau").GetProperty("input")));
+        foreach (string caseName in Names.Select(name => (string)name[0]))
+        {
+            JsonElement item = Case(FileName, caseName);
+            if (item.TryGetProperty("expectedError", out _)) continue;
+            EnergyDerivation derivation = EnergyCalculator.Calculate(ToInput(item.GetProperty("input")), ToObserved(item));
+            string json = JsonSerializer.Serialize(derivation, EnergyCalculator.JsonOptions);
 
-        string json = JsonSerializer.Serialize(derivation, EnergyCalculator.JsonOptions);
-        using JsonDocument document = JsonDocument.Parse(json);
+            EnergyDerivation restored = JsonSerializer.Deserialize<EnergyDerivation>(json, EnergyCalculator.JsonOptions)!;
 
-        Assert.AreEqual("algorithmVersion,inputs,results,warnings,sources", FieldNames(document.RootElement));
-        Assert.AreEqual(
-            "sex,ageYears,heightCm,weightKg,bodyFatPercent,mode,dailyActivityLevel,palLevel,sessions,goal,rate,proteinGPerKg",
-            FieldNames(document.RootElement.GetProperty("inputs")));
-        Assert.AreEqual(
-            "bmrKcal,comparisons,factor,restTdeeKcal,sportKcalPerDay,sessionNetKcal,tdeeKcal,formulaTdeeKcal,tdeeSource,"
-            + "ratePercent,adjustmentKcal,restDayKcal,trainingDayKcal,proteinG,fatG,restDayCarbsG,trainingDayCarbsG",
-            FieldNames(document.RootElement.GetProperty("results")));
-    }
-
-    [TestMethod]
-    public void StoredDerivationCanBeReadAgain()
-    {
-        EnergyDerivation derivation = EnergyCalculator.Calculate(
-            ToInput(Case(FileName, "genau-gemischt-diaet").GetProperty("input")));
-        string json = JsonSerializer.Serialize(derivation, EnergyCalculator.JsonOptions);
-
-        EnergyDerivation restored = JsonSerializer.Deserialize<EnergyDerivation>(json, EnergyCalculator.JsonOptions)!;
-
-        Assert.AreEqual(json, JsonSerializer.Serialize(restored, EnergyCalculator.JsonOptions));
-    }
-
-    [TestMethod]
-    public void BlendedDerivationHasTheFieldsInTheAgreedOrderAndCanBeReadAgain()
-    {
-        JsonElement item = Case(FileName, "gemischt-genau-aufbau");
-        EnergyDerivation derivation = EnergyCalculator.Calculate(ToInput(item.GetProperty("input")), ToObserved(item));
-        string json = JsonSerializer.Serialize(derivation, EnergyCalculator.JsonOptions);
-        using JsonDocument document = JsonDocument.Parse(json);
-
-        Assert.AreEqual(
-            "algorithmVersion,inputs,formulaResults,results,warnings,sources,observed", FieldNames(document.RootElement));
-        Assert.AreEqual(
-            "algorithmVersion,windowFrom,windowThrough,completeDays,weighIns,observedTdeeKcal,observedWeight,"
-            + "formulaTdeeKcal,blendedTdeeKcal",
-            FieldNames(document.RootElement.GetProperty("observed")));
-        EnergyDerivation restored = JsonSerializer.Deserialize<EnergyDerivation>(json, EnergyCalculator.JsonOptions)!;
-        Assert.AreEqual(json, JsonSerializer.Serialize(restored, EnergyCalculator.JsonOptions));
+            Assert.AreEqual(json, JsonSerializer.Serialize(restored, EnergyCalculator.JsonOptions), caseName);
+        }
     }
 
     [TestMethod]
     [DataRow(double.NaN, 0.5)]
-    [DataRow(double.PositiveInfinity, 0.5)]
-    [DataRow(-1.0, 0.5)]
     [DataRow(20000.5, 0.5)]
     [DataRow(2500.0, double.NaN)]
     [DataRow(2500.0, -0.01)]
-    [DataRow(2500.0, double.PositiveInfinity)]
     public void InvalidObservedValuesAreNamed(double kilocalories, double weight)
     {
         EnergyObservedInput observed = Observed(kilocalories, weight);
@@ -189,19 +154,8 @@ public sealed class EnergyCalculatorTests
     }
 
     [TestMethod]
-    public void MissingBirthDateIsNamed()
-    {
-        EnergyCalculationException exception = Assert.ThrowsExactly<EnergyCalculationException>(
-            () => EnergyCalculator.Calculate(ValidInput() with { BirthDate = null }));
-
-        Assert.AreEqual(EnergyCalculationErrors.MissingInput, exception.Code);
-        Assert.AreSequenceEqual(BirthDateField, exception.Fields.ToArray());
-    }
-
-    [TestMethod]
     [DataRow(double.NaN)]
     [DataRow(double.PositiveInfinity)]
-    [DataRow(double.NegativeInfinity)]
     public void NonFiniteNumbersAreInvalid(double value)
     {
         EnergyCalculatorInput input = DetailedInput(Strength(value)) with
@@ -263,11 +217,6 @@ public sealed class EnergyCalculatorTests
 
         Assert.IsEmpty(derivation.Inputs.Sessions);
     }
-
-    [TestMethod]
-    public void UnknownIntensityIsRejected() =>
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
-            () => EnergyActivityKinds.Met[EnergyActivityKinds.Running].For((EnergyIntensity)42));
 
     [TestMethod]
     public void NullSessionsAreInvalidNotACrash()

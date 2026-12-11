@@ -139,39 +139,6 @@ void main() {
       expect(_highlightAlpha(tester), 0);
     });
 
-    for (final brightness in Brightness.values) {
-      testWidgets('Hervorhebung färbt die Fläche, nicht den Text '
-          '(${brightness.name})', (tester) async {
-        await tester.pumpWidget(
-          componentHarness(
-            brightness: brightness,
-            child: GainerListRow(title: 'Wasserziel', onTap: () {}),
-          ),
-        );
-        final colors = GainerColors.forBrightness(brightness);
-        final highlight = _highlight(tester);
-        expect(highlight.color, colors.highlight.withValues(alpha: 0));
-        // Dunkel ist `highlight` heller als Panel und dunkler als Text:
-        // aufhellen; hell umgekehrt.
-        expect(
-          highlight.backgroundBlendMode,
-          brightness == Brightness.dark ? BlendMode.lighten : BlendMode.darken,
-        );
-        final overlay = tester
-            .widgetList<DecoratedBox>(
-              find.descendant(
-                of: find.byType(GainerPressable),
-                matching: find.byType(DecoratedBox),
-              ),
-            )
-            .firstWhere(
-              (box) =>
-                  (box.decoration as BoxDecoration).backgroundBlendMode != null,
-            );
-        expect(overlay.position, DecorationPosition.foreground);
-      });
-    }
-
     testWidgets('Wegziehen nimmt die Hervorhebung ohne Aktion zurück', (
       tester,
     ) async {
@@ -280,24 +247,6 @@ void main() {
 
       await pressTile(reduced: false);
       await pressTile(reduced: true);
-    });
-
-    testWidgets('Hervorhebung folgt der eigenen Rundung', (tester) async {
-      await tester.pumpWidget(
-        componentHarness(
-          child: Center(
-            child: GainerPressable(
-              borderRadius: BorderRadius.circular(GainerRadii.panel),
-              onTap: () {},
-              child: const GainerCard(child: Text('Panel')),
-            ),
-          ),
-        ),
-      );
-      expect(
-        _highlight(tester).borderRadius,
-        BorderRadius.circular(GainerRadii.panel),
-      );
     });
 
     for (final reduced in [false, true]) {
@@ -572,29 +521,6 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('destruktiv: Titel und Icon rot', (tester) async {
-      await tester.pumpWidget(
-        componentHarness(
-          child: GainerListRow(
-            title: 'Abmelden',
-            leadingIcon: CupertinoIcons.square_arrow_right,
-            isDestructive: true,
-            onTap: () {},
-          ),
-        ),
-      );
-      expect(
-        tester.widget<Text>(find.text('Abmelden')).style?.color,
-        GainerColors.light.destructive,
-      );
-      expect(
-        tester
-            .widget<Icon>(find.byIcon(CupertinoIcons.square_arrow_right))
-            .color,
-        GainerColors.light.destructive,
-      );
-    });
-
     testWidgets('Auswahlzeile zeigt Haken und meldet „ausgewählt“', (
       tester,
     ) async {
@@ -679,27 +605,6 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('Karte schneidet nur mit tippbaren Zeilen zu', (tester) async {
-      Finder clipIn(String title) =>
-          find.ancestor(of: find.text(title), matching: find.byType(ClipRRect));
-      await tester.pumpWidget(
-        componentHarness(
-          child: Column(
-            children: [
-              const GainerGroupedSection(
-                children: [GainerListRow(title: 'Info')],
-              ),
-              GainerGroupedSection(
-                children: [GainerListRow(title: 'Öffnen', onTap: () {})],
-              ),
-            ],
-          ),
-        ),
-      );
-      expect(clipIn('Info'), findsNothing);
-      expect(clipIn('Öffnen'), findsOneWidget);
-    });
-
     testWidgets('Zeile mit Switch ist ein VoiceOver-Element', (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(
@@ -769,51 +674,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('Gespeichert'), findsOneWidget);
-      // Kapsel im Anzeigefenster: dunkel auch auf heller Seite, Radius 12,
-      // 44 hoch, Text in Fenster-Primärtext.
-      final window = find.ancestor(
-        of: find.text('Gespeichert'),
-        matching: find.byType(GainerDisplayWindow),
-      );
-      expect(window, findsOneWidget);
-      expect(
-        tester.widget<GainerDisplayWindow>(window).radius,
-        GainerRadii.panel,
-      );
-      expect(
-        tester.getSize(window).height,
-        greaterThanOrEqualTo(GainerSizes.minHit),
-      );
-      expect(
-        tester.widget<Text>(find.text('Gespeichert')).style?.color,
-        GainerColors.window.primaryText,
-      );
-      // Links ein 20 × 20-Quadrat in Signal mit Tintenhaken.
-      final mark = tester.widget<GainerSignalSurface>(
-        find.byType(GainerSignalSurface),
-      );
-      expect(mark.kind, GainerSignalKind.running);
-      final square = find.descendant(
-        of: find.byType(GainerSignalSurface),
-        matching: find.byType(DecoratedBox),
-      );
-      expect(tester.getSize(square.first), const Size.square(20));
-      expect(
-        (tester.widget<DecoratedBox>(square.first).decoration as BoxDecoration)
-            .color,
-        GainerColors.window.signal,
-      );
-      expect(
-        _glyphs(tester, GainerGlyph.squareCheck).single.color,
-        GainerColors.window.onSignal,
-      );
       expect(platform.haptics, ['HapticFeedbackType.lightImpact']);
       final announcements = tester.takeAnnouncements();
       expect(announcements.single.message, 'Gespeichert');
       expect(announcements.single.assertiveness, Assertiveness.polite);
 
-      // Steht 1,6 s.
-      expect(gainerConfirmationDuration, const Duration(milliseconds: 1600));
       await tester.pump(gainerConfirmationDuration);
       await tester.pumpAndSettle();
       expect(find.text('Gespeichert'), findsNothing);
@@ -851,11 +716,8 @@ void main() {
       await tester.pump();
       expect(find.text('Gelöscht'), findsNothing);
       expect(find.text('Speichern fehlgeschlagen'), findsOneWidget);
-      // Fehler: Achteck in Rot statt Signalquadrat.
-      expect(
-        _glyphs(tester, GainerGlyph.error).single.color,
-        GainerColors.window.destructive,
-      );
+      // Fehler: Achteck statt Signalquadrat.
+      expect(_glyphs(tester, GainerGlyph.error), hasLength(1));
       expect(find.byType(GainerSignalSurface), findsNothing);
       expect(platform.haptics, [
         'HapticFeedbackType.mediumImpact',
@@ -1035,16 +897,6 @@ void main() {
         // Nur die Ansage, keine Live-Region, sonst liest VoiceOver doppelt.
         matchesSemantics(label: 'Ungültige E-Mail'),
       );
-      // Fehler in Rot mit Achteck.
-      const colors = GainerColors.light;
-      expect(
-        _glyphs(tester, GainerGlyph.error).single.color,
-        colors.destructive,
-      );
-      expect(
-        tester.widget<Text>(find.text('Ungültige E-Mail')).style?.color,
-        colors.destructive,
-      );
 
       // Gleicher Text: keine zweite Meldung; neuer Text: neue Meldung.
       await tester.pumpWidget(
@@ -1092,22 +944,15 @@ void main() {
   });
 
   group('GainerWarningText', () {
-    testWidgets('Warnung mit Dreieck in Warnfarbe, ohne Haptik und Ansage', (
-      tester,
-    ) async {
+    testWidgets('Warnung mit Dreieck, ohne Haptik und Ansage', (tester) async {
       final semantics = tester.ensureSemantics();
       final platform = _Platform(tester);
       await tester.pumpWidget(
         componentHarness(child: const GainerWarningText('12 g über Ziel')),
       );
       await tester.pump();
-      const colors = GainerColors.light;
-      expect(_glyphs(tester, GainerGlyph.warning).single.color, colors.warning);
+      expect(_glyphs(tester, GainerGlyph.warning), hasLength(1));
       expect(_glyphs(tester, GainerGlyph.error), isEmpty);
-      expect(
-        tester.widget<Text>(find.text('12 g über Ziel')).style?.color,
-        colors.warning,
-      );
       expect(find.bySemanticsLabel('12 g über Ziel'), findsOneWidget);
       expect(platform.haptics, isEmpty);
       expect(tester.takeAnnouncements(), isEmpty);

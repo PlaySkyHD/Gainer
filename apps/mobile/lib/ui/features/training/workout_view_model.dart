@@ -225,7 +225,8 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Bei zu wenigen Daten (`insufficientData`) gibt es keinen Vorschlag.
   TrainingRecommendation? recommendationFor(WorkoutBlock block) {
     if (!isActive || !suggestionsAsPreviousValues) return null;
-    for (final item in _currentAnalysis()?.exercises ?? const []) {
+    for (final item
+        in _currentAnalysis()?.exercises ?? const <ExerciseAnalysis>[]) {
       if (item.exerciseId != block.sourceExerciseId) continue;
       // Zu wenige Daten: keine Änderung und keine Hinweiszeile (#897).
       return item.status == ExerciseProgressStatus.insufficientData

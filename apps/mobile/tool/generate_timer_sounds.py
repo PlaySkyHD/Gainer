@@ -4,6 +4,7 @@
 Nur Standardbibliothek, deterministisch: gleicher Aufruf, gleiche Dateien.
 Aufruf: python3 tool/generate_timer_sounds.py
 """
+
 import math
 import struct
 import wave
@@ -24,10 +25,7 @@ def tone(freq, seconds, partials=((1.0, 1.0),), decay=None, attack=0.003):
     out = []
     for i in range(count):
         t = i / RATE
-        value = sum(
-            level * math.sin(2 * math.pi * freq * factor * t)
-            for factor, level in partials
-        )
+        value = sum(level * math.sin(2 * math.pi * freq * factor * t) for factor, level in partials)
         env = min(1.0, t / attack) if attack else 1.0
         if decay:
             env *= math.exp(-t * decay)

@@ -399,19 +399,6 @@ void main() {
       },
     );
 
-    testWidgets('Ende der Messung gibt Erfolgs-Haptik', (tester) async {
-      final haptics = recordHaptics(tester);
-      await open(tester);
-      await tester.tap(find.byKey(const ValueKey('hrv-start')));
-      await pumpUi(tester);
-      harness.platform.samples.addAll(samples(seconds: 160));
-      harness.now = t0.toUtc().add(const Duration(seconds: 160));
-      await tester.runAsync(controller.poll);
-      await pumpUi(tester);
-      expect(findKennung('Ergebnis'), findsOneWidget);
-      expect(haptics, [hapticSuccess]);
-    });
-
     testWidgets(
       'Wiederholen verwirft ein ungesichertes Ergebnis nur nach Rückfrage',
       (tester) async {
@@ -440,9 +427,9 @@ void main() {
       },
     );
 
-    testWidgets('Ergebnis speichern zeigt „wartet auf Check-in“', (
-      tester,
-    ) async {
+    testWidgets('Ende der Messung gibt Erfolgs-Haptik; Ergebnis speichern '
+        'zeigt „wartet auf Check-in“', (tester) async {
+      final haptics = recordHaptics(tester);
       await open(tester);
       await tester.tap(find.byKey(const ValueKey('hrv-start')));
       await pumpUi(tester);
@@ -452,6 +439,7 @@ void main() {
       await tester.pump();
 
       expect(findKennung('Ergebnis'), findsOneWidget);
+      expect(haptics, [hapticSuccess]);
       expect(find.text('58 bpm'), findsOneWidget);
       expect(find.text('20 ms'), findsOneWidget);
       expect(find.text('0 %'), findsOneWidget);
@@ -461,9 +449,8 @@ void main() {
       expect(find.textContaining('wartet auf deinen Check-in'), findsOneWidget);
     });
 
-    testWidgets('unruhige Messung fragt nach: Trotzdem speichern', (
-      tester,
-    ) async {
+    testWidgets('unruhige Messung fragt nach: Wiederholen startet neu, '
+        'Trotzdem speichern sichert', (tester) async {
       await open(tester);
       await tester.tap(find.byKey(const ValueKey('hrv-start')));
       await pumpUi(tester);
@@ -473,28 +460,24 @@ void main() {
       await pumpUi(tester);
 
       expect(find.text('Messung unruhig – wiederholen?'), findsOneWidget);
-      expect(inDialog('Wiederholen'), findsOneWidget);
-      await tester.tap(inDialog('Trotzdem speichern'));
-      await pumpUi(tester);
-      expect(controller.saved, isNotNull);
-      expect(find.byKey(const ValueKey('hrv-saved')), findsOneWidget);
-    });
-
-    testWidgets('unruhige Messung: Wiederholen startet neu', (tester) async {
-      await open(tester);
-      await tester.tap(find.byKey(const ValueKey('hrv-start')));
-      await pumpUi(tester);
-      harness.platform.samples.addAll(samples(seconds: 160, noisyEvery: 4));
-      harness.now = t0.toUtc().add(const Duration(seconds: 160));
-      await tester.runAsync(controller.poll);
-      await pumpUi(tester);
-
       await tester.tap(inDialog('Wiederholen'));
       await pumpUi(tester);
       expect(controller.phase, HrvPhase.settling);
       expect(harness.platform.started, hasLength(2));
       expect(await tester.runAsync(body.read), isNotNull);
       expect((await tester.runAsync(body.read))!.pendingResting, isEmpty);
+
+      // Die zweite Messung ist wieder unruhig; jetzt trotzdem speichern.
+      harness.platform.samples.addAll(
+        samples(from: 161, seconds: 320, noisyEvery: 4),
+      );
+      harness.now = t0.toUtc().add(const Duration(seconds: 320));
+      await tester.runAsync(controller.poll);
+      await pumpUi(tester);
+      await tester.tap(inDialog('Trotzdem speichern'));
+      await pumpUi(tester);
+      expect(controller.saved, isNotNull);
+      expect(find.byKey(const ValueKey('hrv-saved')), findsOneWidget);
     });
 
     testWidgets('Ruhepuls übernehmen setzt den Wert für die Zonen', (
@@ -548,14 +531,6 @@ void main() {
         find.textContaining('Nach der ersten gespeicherten Messung'),
         findsOneWidget,
       );
-    });
-
-    testWidgets('Textgröße 2 läuft nicht über', (tester) async {
-      await open(tester, textScale: 2);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.byKey(const ValueKey('hrv-start')));
-      await pumpUi(tester);
-      expect(tester.takeException(), isNull);
     });
   });
 
@@ -691,34 +666,6 @@ void main() {
       expect(controller.canStart, isTrue);
       expect(link.ended, ['hrv-1']);
       expect(harness.platform.stopped, ['hrv-1']);
-    });
-
-    testWidgets('Ergebnis nennt SDNN der Apple Watch mit Hinweis', (
-      tester,
-    ) async {
-      link.sdnnMs = 48;
-      phoneSize(tester, height: 1400);
-      await tester.pumpWidget(
-        trainingTestApp(
-          home: HrvMeasurementScreen(
-            feature: feature(),
-            controller: controller,
-          ),
-        ),
-      );
-      await settle(tester);
-      await tester.tap(find.byKey(const ValueKey('hrv-start')));
-      await pumpUi(tester);
-      harness.platform.samples.addAll(watchSamples(160));
-      harness.now = t0.toUtc().add(const Duration(seconds: 160));
-      await tester.runAsync(controller.poll);
-      await pumpUi(tester);
-
-      expect(find.text('HRV (SDNN, Apple Watch)'), findsOneWidget);
-      expect(find.text('48 ms'), findsOneWidget);
-      expect(find.text('HRV (RMSSD)'), findsNothing);
-      expect(find.textContaining('nicht direkt vergleichbar'), findsOneWidget);
-      expect(tester.takeException(), isNull);
     });
   });
 }

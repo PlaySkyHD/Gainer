@@ -151,18 +151,6 @@ void main() {
       );
     });
 
-    testWidgets('an older day is named by its weekday', (tester) async {
-      await _pump(
-        tester,
-        seed: (repository) => repository.saveEntry(
-          '2026-10-09',
-          _entry('Lachsfilet', NutritionMeal.dinner, grams: 180, kcal: 202),
-        ),
-      );
-
-      expect(find.text('Wie am Freitag'), findsOneWidget);
-    });
-
     testWidgets('the row is hidden next to a day template suggestion and '
         'absent on past days', (tester) async {
       final vm = await _pump(

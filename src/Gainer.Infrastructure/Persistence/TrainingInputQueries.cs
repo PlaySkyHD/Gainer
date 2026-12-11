@@ -66,7 +66,7 @@ internal static class TrainingInputQueries
             .Select(block => block.SourceExerciseId)
             .Distinct()
             .ToArray();
-        if (exerciseIds.Length == 0) return new Dictionary<Guid, ExerciseFactorInput>();
+        if (exerciseIds.Length == 0) return [];
         List<ExerciseFactorInput> rows = await context.Exercises.AsNoTracking()
             .Where(item => exerciseIds.Contains(item.Id) && (item.OwnerUserId == null || item.OwnerUserId == userId))
             .Select(item => new ExerciseFactorInput(item.Id, item.BodyweightFactor, item.WeightFactor))

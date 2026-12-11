@@ -7,7 +7,6 @@ using Gainer.Core.Nutrition;
 using Gainer.Core.Profile;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;

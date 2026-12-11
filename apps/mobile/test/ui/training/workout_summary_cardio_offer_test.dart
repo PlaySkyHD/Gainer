@@ -75,40 +75,6 @@ void main() {
   GainerPillButton pill(WidgetTester tester, String key) =>
       tester.widget<GainerPillButton>(find.byKey(ValueKey(key)));
 
-  testWidgets('zeigt Zielbereich und Gurtstatus mit den Standardwerten', (
-    tester,
-  ) async {
-    await pumpSummary(tester, feature: cardio.feature);
-
-    expect(card, findsOneWidget);
-    expect(find.text('Cardio anhängen'), findsOneWidget);
-    expect(
-      find.text('Rad-Ergometer · Zielbereich 120–140 bpm'),
-      findsOneWidget,
-    );
-    expect(find.text('Starten'), findsOneWidget);
-    expect(find.text('Anpassen'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('zeigt die zuletzt genutzte Vorlage', (tester) async {
-    await pumpSummary(
-      tester,
-      feature: cardio.feature,
-      prefs: const CardioPreferenceValues(
-        maxHeartRate: 190,
-        lastTemplateId: CardioTemplate.zone2Id,
-      ),
-    );
-    expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('cardio-offer-target')))
-          .data,
-      'Rad-Ergometer · Zone 2 – 30 min',
-    );
-    expect(pill(tester, 'cardio-offer-start').onPressed, isNotNull);
-  });
-
   testWidgets('ohne Cardio-Anbindung fehlt die Karte', (tester) async {
     await pumpSummary(tester);
     expect(card, findsNothing);

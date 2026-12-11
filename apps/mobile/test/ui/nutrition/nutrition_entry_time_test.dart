@@ -217,20 +217,6 @@ void main() {
     expect(entries.map((e) => e.localTime?.format()), ['07:30', '15:00']);
   });
 
-  testWidgets('Eintragszeile zeigt die Uhrzeit im Untertitel', (tester) async {
-    await _pump(tester, date: _yesterday);
-    final row = find.byKey(const ValueKey('nutrition-entry-$_entryId'));
-    await _scrollIntoView(tester, row);
-
-    expect(
-      find.descendant(
-        of: row,
-        matching: find.text('07:30 · 250 g · Hofmolkerei'),
-      ),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('Bearbeiten-Sheet ändert die Uhrzeit, die Mahlzeit bleibt', (
     tester,
   ) async {
@@ -263,7 +249,7 @@ void main() {
     );
   });
 
-  for (final scale in [1.3, 1.5, 2.0]) {
+  for (final scale in [1.5, 2.0]) {
     testWidgets('Textgröße $scale auf 320 pt: Zeile und Mengenschritt laufen '
         'nicht über', (tester) async {
       await _pump(

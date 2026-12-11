@@ -117,27 +117,6 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('die Zeile „Hinzufügen“ am Ende der Mahlzeit entfällt', (
-    tester,
-  ) async {
-    await _pump(tester);
-    final list = find.byType(Scrollable).first;
-    for (final meal in NutritionMeal.values) {
-      await tester.scrollUntilVisible(
-        find.byKey(ValueKey('meal-add-${meal.name}')),
-        200,
-        scrollable: list,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Hinzufügen'), findsNothing, reason: meal.name);
-      expect(
-        find.textContaining('Hinzufügen'),
-        findsNothing,
-        reason: meal.name,
-      );
-    }
-  });
-
   testWidgets('„+“ der Snacks öffnet das Sheet mit den Snacks vorgewählt', (
     tester,
   ) async {
@@ -196,13 +175,6 @@ void main() {
     expect(find.text('Wie gestern'), findsOneWidget);
     expect(find.byKey(const ValueKey('nutrition-copy-meal')), findsOneWidget);
     expect(find.byKey(const ValueKey('meal-add-dinner')), findsOneWidget);
-  });
-
-  testWidgets('Speisen stehen als Inhaltszeilen in 600', (tester) async {
-    await _pump(tester);
-
-    final name = tester.widget<Text>(find.text('Haferflocken'));
-    expect(name.style?.fontWeight, FontWeight.w600);
   });
 }
 

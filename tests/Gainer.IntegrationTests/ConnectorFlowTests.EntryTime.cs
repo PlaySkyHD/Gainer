@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Nutrition;
@@ -29,7 +30,7 @@ public sealed partial class ConnectorFlowTests
         TimeOnly before = NowInBerlin();
         Guid soup = await LogAsync(mcp, new() { ["meal"] = "Dinner", ["name"] = "Suppe", ["kcalPer100g"] = 40m, ["grams"] = 300m }, null);
         TimeOnly soupTime = (await DayAsync(owner, Today)).Entries.Single(entry => entry.EntryId == soup).LocalTime!.Value;
-        Assert.IsTrue(soupTime >= new TimeOnly(before.Hour, before.Minute) && soupTime <= NowInBerlin(), soupTime.ToString());
+        Assert.IsTrue(soupTime >= new TimeOnly(before.Hour, before.Minute) && soupTime <= NowInBerlin(), soupTime.ToString(CultureInfo.InvariantCulture));
         _ = await LogAsync(mcp, new() { ["meal"] = "Dinner", ["date"] = Iso(Today.AddDays(-1)), ["name"] = "Reis", ["kcalPer100g"] = 130m, ["grams"] = 200m }, "19:00");
 
         CallToolResult invalid = await CallAsync(mcp, "log_food", new() { ["meal"] = "Snacks", ["name"] = "Apfel", ["kcalPer100g"] = 52m, ["grams"] = 150m, ["time"] = "25:00" });

@@ -34,7 +34,7 @@ def _read_line(merged, current, line: str, origin: str):
     if line.startswith(SOURCE_FILE):
         if current is not None:
             raise LcovError(f"{origin}: SF before end_of_record")
-        return merged.setdefault(line[len(SOURCE_FILE):], {})
+        return merged.setdefault(line[len(SOURCE_FILE) :], {})
     if line == END_OF_RECORD:
         if current is None:
             raise LcovError(f"{origin}: end_of_record without SF")
@@ -42,7 +42,7 @@ def _read_line(merged, current, line: str, origin: str):
     if current is None:
         raise LcovError(f"{origin}: record outside a source file: '{line}'")
     if line.startswith(LINE_DATA):
-        _add_line(current, line[len(LINE_DATA):], origin)
+        _add_line(current, line[len(LINE_DATA) :], origin)
     elif not line.startswith(LINE_SUMMARIES):
         raise LcovError(f"{origin}: unsupported record '{line}'")
     return current

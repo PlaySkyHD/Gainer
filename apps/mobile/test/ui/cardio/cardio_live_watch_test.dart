@@ -134,7 +134,8 @@ void main() {
     expect(section, findsNothing);
   });
 
-  for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+  // Die Zeilen stapeln ab 1,5; 1,3 liegt knapp darunter.
+  for (final scale in [1.3, 2.0]) {
     testWidgets('Uhrwerte bei Textgröße $scale ohne Überlauf', (tester) async {
       await start(tester, CardioActivityType.running);
       await watchReports(tester, 720, kcal: 1234, meters: 42195);

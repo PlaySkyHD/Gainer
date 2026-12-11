@@ -34,6 +34,7 @@ Beispiel (gekürzt):
     Gewicht  Anteil  Turns  Ø-Ktx  Max-Ktx  Neuaufb.  Große  Provider Modell   Transkript
       25.2M  40.6%    415   434k     717k        12      5  claude   opus     agent-a32a1bcb4007545a2
 """
+
 import collections
 import glob
 import json
@@ -62,8 +63,7 @@ def weight(usage):
 
 def context_size(usage):
     return sum(
-        usage.get(key) or 0
-        for key in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+        usage.get(key) or 0 for key in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
     )
 
 
@@ -72,8 +72,9 @@ def text_length(content):
     if isinstance(content, str):
         return len(content)
     if isinstance(content, list):
-        return sum(len(part.get("text") or "") for part in content
-                   if isinstance(part, dict) and part.get("type") in TEXT_PARTS)
+        return sum(
+            len(part.get("text") or "") for part in content if isinstance(part, dict) and part.get("type") in TEXT_PARTS
+        )
     return 0
 
 
@@ -207,8 +208,8 @@ def analyse(path):
         messages, big_results = {}, 0
 
     contexts = []
-    per_hour = collections.Counter()
-    models = collections.Counter()
+    per_hour: collections.Counter[str] = collections.Counter()
+    models: collections.Counter[str] = collections.Counter()
     total_weight = 0.0
     rebuilds = 0
     for usage, timestamp, model in messages.values():
@@ -284,9 +285,9 @@ def print_table(covered, total):
 
 
 def print_shares(covered, total):
-    per_hour = collections.Counter()
-    per_model = collections.Counter()
-    per_provider = collections.Counter()
+    per_hour: collections.Counter[str] = collections.Counter()
+    per_model: collections.Counter[str] = collections.Counter()
+    per_provider: collections.Counter[str] = collections.Counter()
     for _, result in covered:
         per_hour.update(result["per_hour"])
         per_model.update(result["models"])
@@ -321,8 +322,10 @@ def main(argv=None):
         return 1
 
     total = sum(result["weight"] for _, result in covered) or 1.0
-    print(f"Gewicht gesamt {total / 1e6:.1f}M (Näherung, keine Abrechnung), "
-          f"{len(results)} Transkripte, {len(covered)} mit Nutzungsdaten")
+    print(
+        f"Gewicht gesamt {total / 1e6:.1f}M (Näherung, keine Abrechnung), "
+        f"{len(results)} Transkripte, {len(covered)} mit Nutzungsdaten"
+    )
     print_table(covered, total)
     print_missing(missing, len(results))
     print_shares(covered, total)

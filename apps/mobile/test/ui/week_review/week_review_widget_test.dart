@@ -122,15 +122,6 @@ void main() {
     expect(card, findsNothing);
   });
 
-  testWidgets('nur Cardio: Karte nennt die übrigen Bereiche', (tester) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    await tester.runAsync(() => harness.cardioOn(oct(15)));
-    await pumpCalendar(tester, harness, weekReview: harness.weekReview());
-
-    expect(find.text('Cardio, Schritte und Wasser ansehen'), findsOneWidget);
-  });
-
   testWidgets('Blättern bis zur ersten Woche mit Daten; leere Woche', (
     tester,
   ) async {

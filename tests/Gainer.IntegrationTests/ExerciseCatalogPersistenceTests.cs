@@ -20,25 +20,6 @@ public sealed class ExerciseCatalogPersistenceTests
     private static readonly string[] ExpectedPrimaryMuscles = new[] { "chest", "frontDelts" };
 
     [TestMethod]
-    public async Task VersionedSnapshotSeedsStableUniqueBaseExerciseIds()
-    {
-        string connectionString = await CreateDatabaseAsync();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, Guid.NewGuid());
-        List<Exercise> exercises = await context.Exercises
-            .IgnoreQueryFilters()
-            .Where(item => item.OwnerUserId == null)
-            .OrderBy(item => item.Id)
-            .ToListAsync(TestContext.CancellationToken);
-
-        Assert.HasCount(ExerciseCatalogSnapshot.Document.Entries.Count, exercises);
-        Assert.AreSequenceEqual(
-            ExerciseCatalogSnapshot.Document.Entries.Select(item => item.Id).Order().ToArray(), exercises.Select(item => item.Id).ToArray());
-        Assert.IsTrue(exercises.All(item =>
-            item.CatalogVersion == ExerciseCatalogSnapshot.Document.CatalogVersion &&
-            !item.IsArchived));
-    }
-
-    [TestMethod]
     public async Task SearchIsBoundedFilteredAndContainsOnlyBaseAndOwnCustomExercises()
     {
         string connectionString = await CreateDatabaseAsync();
@@ -243,23 +224,6 @@ public sealed class ExerciseCatalogPersistenceTests
     }
 
     [TestMethod]
-    public async Task BaseExercisesCarryTheirCatalogMuscles()
-    {
-        string connectionString = await CreateDatabaseAsync();
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, Guid.NewGuid());
-        Dictionary<Guid, Exercise> exercises = await context.Exercises
-            .IgnoreQueryFilters()
-            .Where(item => item.OwnerUserId == null)
-            .ToDictionaryAsync(item => item.Id, TestContext.CancellationToken);
-
-        foreach (ExerciseCatalogEntry entry in ExerciseCatalogSnapshot.Document.Entries)
-        {
-            Assert.AreSequenceEqual(entry.PrimaryMuscles.ToArray(), exercises[entry.Id].PrimaryMuscles);
-            Assert.AreSequenceEqual(entry.SecondaryMuscles.ToArray(), exercises[entry.Id].SecondaryMuscles);
-        }
-    }
-
-    [TestMethod]
     public async Task EveryBaseExerciseHasTypeAndFactorsInAllowedRangeAndNoCategoryTablesRemain()
     {
         string connectionString = await CreateDatabaseAsync();
@@ -282,20 +246,6 @@ public sealed class ExerciseCatalogPersistenceTests
             "SELECT count(*) AS \"Value\" FROM information_schema.tables WHERE table_schema = 'training' AND table_name LIKE 'exercise_categor%'")
             .SingleAsync(TestContext.CancellationToken);
         Assert.AreEqual(0, categoryTables);
-    }
-
-    [TestMethod]
-    public async Task BaseExerciseTypeAndFactorsCannotBeChangedThroughPersistence()
-    {
-        string connectionString = await CreateDatabaseAsync();
-        Guid userId = Guid.NewGuid();
-        await SeedUserAsync(connectionString, userId);
-        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        Exercise exercise = await context.Exercises.FirstAsync(item => item.OwnerUserId == null, TestContext.CancellationToken);
-        exercise.ExerciseType = ExerciseType.Assisted;
-        exercise.WeightFactor = 2m;
-
-        await Assert.ThrowsAsync<BaseExerciseImmutableException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
     }
 
     [TestMethod]

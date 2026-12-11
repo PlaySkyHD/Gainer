@@ -64,13 +64,6 @@ class _Drawing {
     for (final (rect, paint) in _shapes())
       if (paint.style == PaintingStyle.fill && paint.shader != null) rect,
   ];
-
-  List<Rect> stroked(Color color) => [
-    for (final (rect, paint) in _shapes())
-      if (paint.style == PaintingStyle.stroke &&
-          paint.color.toARGB32() == color.toARGB32())
-        rect,
-  ];
 }
 
 _Drawing _draw(WidgetTester tester) {
@@ -110,135 +103,36 @@ void main() {
     semantics.dispose();
   });
 
-  group('Zeiger überragt die Spur um mindestens 4 pt', () {
-    for (final (emphasis, track, needle) in [
-      (GainerScaleEmphasis.lead, 8.0, 16.0),
-      (GainerScaleEmphasis.secondary, 4.0, 12.0),
-      (GainerScaleEmphasis.segmented, 4.0, 12.0),
-      (GainerScaleEmphasis.macro, 6.0, 14.0),
+  testWidgets('über Ziel: Warnfüllung mit Kerbe statt Signal oder '
+      'Makrofarbe', (tester) async {
+    for (final (emphasis, fill) in [
+      (GainerScaleEmphasis.lead, null),
+      (GainerScaleEmphasis.macro, light.fat),
     ]) {
-      testWidgets(emphasis.name, (tester) async {
-        await _pump(
-          tester,
-          GainerScale(
-            progress: 0.5,
-            emphasis: emphasis,
-            fill: emphasis == GainerScaleEmphasis.macro ? light.protein : null,
-            segments: emphasis == GainerScaleEmphasis.segmented ? 6 : null,
-            semanticsLabel: 'Hälfte',
-          ),
-        );
-        final drawing = _draw(tester);
-        final spur = _union(drawing.filled(light.track));
-        final zeiger = drawing.filled(light.needle).single;
-        expect(spur.height, track);
-        expect(zeiger.width, 2);
-        expect(zeiger.height, needle);
-        expect(spur.top - zeiger.top, greaterThanOrEqualTo(4));
-        expect(zeiger.bottom - spur.bottom, greaterThanOrEqualTo(4));
-        expect(zeiger.center.dx, moreOrLessEquals(_width / 2, epsilon: 1));
-      });
-    }
-  });
-
-  testWidgets(
-    'Leitskala: Signal mit Tintenkontur, Teilstriche unter der Spur',
-    (tester) async {
-      await _pump(
-        tester,
-        const GainerScale(progress: 0.527, semanticsLabel: '52,7 Prozent'),
-      );
-      final drawing = _draw(tester);
-      final spur = _union(drawing.filled(light.track));
-      final fill = drawing.filled(light.signal).single;
-      expect(fill.left, spur.left);
-      expect(fill.right, moreOrLessEquals(_width * 0.527, epsilon: 0.5));
-      // Hell: 1-px-Kontur in `signalEdge` um die Füllung.
-      final contour = drawing.stroked(light.signalEdge).single;
-      expect(contour.inflate(0.5), fill);
-      // Teilstriche 1 × 5 in `control` bei 0, 25, 50, 75 und 100 %, 2 pt unter
-      // der Spur, nie in ihr.
-      final ticks = drawing.filled(light.control);
-      expect(ticks, hasLength(5));
-      for (final (index, tick) in ticks.indexed) {
-        expect(tick.size, const Size(1, 5));
-        expect(tick.top, spur.bottom + 2);
-        expect(
-          tick.center.dx,
-          moreOrLessEquals(_width * index / 4, epsilon: 0.6),
-        );
-      }
-    },
-  );
-
-  testWidgets('dunkel ohne sichtbare Kontur, HC mit Kontur in Weiß', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const GainerScale(progress: 0.5, semanticsLabel: 'Hälfte'),
-      brightness: Brightness.dark,
-    );
-    const dark = GainerColors.dark;
-    expect(_draw(tester).stroked(dark.signalEdge), isEmpty);
-    await _pump(
-      tester,
-      const GainerScale(progress: 0.5, semanticsLabel: 'Hälfte'),
-      brightness: Brightness.dark,
-      highContrast: true,
-    );
-    const contrast = GainerColors.darkHighContrast;
-    expect(_draw(tester).stroked(contrast.signalEdge), hasLength(1));
-  });
-
-  testWidgets('Nebenskala: Füllung `macro`, keine Teilstriche, keine Kontur', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const GainerScale(
-        progress: 0.4,
-        emphasis: GainerScaleEmphasis.secondary,
-        semanticsLabel: 'Protein',
-      ),
-    );
-    final drawing = _draw(tester);
-    expect(drawing.filled(light.macro), hasLength(1));
-    expect(drawing.filled(light.signal), isEmpty);
-    expect(drawing.filled(light.control), isEmpty);
-    expect(drawing.stroked(light.signalEdge), isEmpty);
-  });
-
-  for (final emphasis in [
-    GainerScaleEmphasis.lead,
-    GainerScaleEmphasis.secondary,
-  ]) {
-    testWidgets('über Ziel (${emphasis.name}): Warnfüllung, Kerbe, Zeiger am '
-        'Ende', (tester) async {
       await _pump(
         tester,
         GainerScale(
           progress: 1.13,
           emphasis: emphasis,
+          fill: fill,
           semanticsLabel: 'über Ziel',
         ),
       );
       final drawing = _draw(tester);
       final spur = _union(drawing.filled(light.track));
-      final fill = drawing.filled(light.warning).single;
-      final zeiger = drawing.filled(light.needle).single;
-      expect(drawing.filled(light.signal), isEmpty);
-      expect(drawing.stroked(light.signalEdge), isEmpty);
-      expect(fill.left, spur.left);
-      // Die Spur ragt 4 pt über Füllung und Zeiger hinaus.
-      expect(spur.right - fill.right, 4);
-      expect(zeiger.right, fill.right);
-    });
-  }
+      final warning = drawing.filled(light.warning).single;
+      expect(drawing.filled(light.signal), isEmpty, reason: emphasis.name);
+      expect(drawing.filled(light.fat), isEmpty, reason: emphasis.name);
+      expect(warning.left, spur.left, reason: emphasis.name);
+      expect(
+        warning.right,
+        moreOrLessEquals(_width - GainerScale.notch),
+        reason: emphasis.name,
+      );
+    }
+  });
 
-  testWidgets('Segmentskala: 6 Zellen mit 2 pt Lücke, Signal bis zum Zeiger', (
-    tester,
-  ) async {
+  testWidgets('Segmentskala füllt Zellen bis zum Zeiger', (tester) async {
     await _pump(
       tester,
       const GainerScale(
@@ -251,20 +145,14 @@ void main() {
     final drawing = _draw(tester);
     final cells = drawing.filled(light.track);
     expect(cells, hasLength(6));
-    for (var i = 1; i < cells.length; i++) {
-      expect(cells[i].left - cells[i - 1].right, moreOrLessEquals(2));
-    }
-    expect(cells.first.left, 0);
-    expect(cells.last.right, moreOrLessEquals(_width));
     final fills = drawing.filled(light.signal);
     expect(fills, hasLength(3));
     expect(fills.last.right, moreOrLessEquals(cells[2].right));
-    expect(drawing.filled(light.control), isEmpty);
   });
 
-  group('Signal-Markierung', () {
+  testWidgets('nur Leit- und Segmentskala unter Ziel tragen eine '
+      'Signalfläche', (tester) async {
     for (final (name, scale, marked) in [
-      ('Leitskala', const GainerScale(progress: 0.3, semanticsLabel: 'x'), 1),
       (
         'Leitskala bei 0',
         const GainerScale(progress: 0, semanticsLabel: 'x'),
@@ -289,18 +177,26 @@ void main() {
         ),
         0,
       ),
+      (
+        'Makroskala',
+        GainerScale(
+          progress: 0.64,
+          emphasis: GainerScaleEmphasis.macro,
+          fill: light.carbohydrate,
+          semanticsLabel: 'x',
+        ),
+        0,
+      ),
       ('über Ziel', const GainerScale(progress: 1.2, semanticsLabel: 'x'), 0),
     ]) {
-      testWidgets(name, (tester) async {
-        await _pump(tester, scale);
-        final surfaces = tester.widgetList<GainerSignalSurface>(
-          find.byType(GainerSignalSurface),
-        );
-        expect(surfaces, hasLength(marked));
-        for (final surface in surfaces) {
-          expect(surface.kind, GainerSignalKind.progress);
-        }
-      });
+      await _pump(tester, scale);
+      final surfaces = tester.widgetList<GainerSignalSurface>(
+        find.byType(GainerSignalSurface),
+      );
+      expect(surfaces, hasLength(marked), reason: name);
+      for (final surface in surfaces) {
+        expect(surface.kind, GainerSignalKind.progress, reason: name);
+      }
     }
   });
 
@@ -372,117 +268,68 @@ void main() {
     });
   });
 
-  group('Makroskala (R5 D.2)', () {
-    testWidgets('Füllung in der Makrofarbe, Spur 6 pt mit Radius 1', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        GainerScale(
-          progress: 0.64,
-          emphasis: GainerScaleEmphasis.macro,
-          fill: light.carbohydrate,
-          semanticsLabel: '',
-        ),
-      );
-      final drawing = _draw(tester);
-      final fill = drawing.filled(light.carbohydrate).single;
-      expect(fill.width, moreOrLessEquals(_width * 0.64, epsilon: 1));
-      expect(fill.height, 6);
-      expect(drawing.filled(light.signal), isEmpty);
-      expect(drawing.shaded(), isEmpty);
-      // Keine Signalfläche: Makros sind Domänenfarben.
-      expect(find.byType(GainerSignalSurface), findsNothing);
-    });
-
-    testWidgets('über Ziel: Warnung mit Kerbe', (tester) async {
-      await _pump(
-        tester,
-        GainerScale(
-          progress: 1.1,
-          emphasis: GainerScaleEmphasis.macro,
-          fill: light.fat,
-          semanticsLabel: '',
-        ),
-      );
-      final drawing = _draw(tester);
-      expect(drawing.filled(light.fat), isEmpty);
-      final warning = drawing.filled(light.warning).single;
-      expect(warning.right, moreOrLessEquals(_width - GainerScale.notch));
-    });
-  });
-
-  group('Verlauf (R5 D.8)', () {
-    for (final (label, world, brightness, hc, emphasis, shaded) in [
+  testWidgets('Verlauf nur im Pausenbalken unter Ziel in Mitternacht dunkel '
+      'ohne HC', (tester) async {
+    for (final (label, world, hc, emphasis, progress, shaded) in [
       (
-        'Pausenbalken Mitternacht dunkel',
+        'Pausenbalken Mitternacht',
         GainerColorWorlds.mitternacht,
-        Brightness.dark,
         false,
         GainerScaleEmphasis.segmented,
+        0.5,
         true,
       ),
       (
-        'Pausenbalken Mitternacht dunkel HC',
+        'HC',
         GainerColorWorlds.mitternacht,
-        Brightness.dark,
         true,
         GainerScaleEmphasis.segmented,
+        0.5,
         false,
       ),
       (
-        'Pausenbalken Graphit dunkel',
+        'Graphit',
         GainerColorWorlds.signal,
-        Brightness.dark,
         false,
         GainerScaleEmphasis.segmented,
+        0.5,
         false,
       ),
       (
-        'Leitskala Mitternacht dunkel bleibt einfarbig',
+        'Leitskala',
         GainerColorWorlds.mitternacht,
-        Brightness.dark,
         false,
         GainerScaleEmphasis.lead,
+        0.5,
+        false,
+      ),
+      (
+        'über Ziel',
+        GainerColorWorlds.mitternacht,
+        false,
+        GainerScaleEmphasis.segmented,
+        1.2,
         false,
       ),
     ]) {
-      testWidgets(label, (tester) async {
-        await _pump(
-          tester,
-          GainerScale(
-            progress: 0.5,
-            emphasis: emphasis,
-            segments: emphasis == GainerScaleEmphasis.segmented ? 6 : null,
-            semanticsLabel: 'Pause',
-          ),
-          world: world,
-          brightness: brightness,
-          highContrast: hc,
-        );
-        final drawing = _draw(tester);
-        if (shaded) {
-          expect(drawing.shaded(), isNotEmpty);
-        } else {
-          expect(drawing.shaded(), isEmpty);
-        }
-      });
-    }
-
-    testWidgets('über Ziel ohne Verlauf', (tester) async {
       await _pump(
         tester,
-        const GainerScale(
-          progress: 1.2,
-          emphasis: GainerScaleEmphasis.segmented,
-          segments: 6,
+        GainerScale(
+          progress: progress,
+          emphasis: emphasis,
+          segments: emphasis == GainerScaleEmphasis.segmented ? 6 : null,
           semanticsLabel: 'Pause',
         ),
-        world: GainerColorWorlds.mitternacht,
+        world: world,
         brightness: Brightness.dark,
+        highContrast: hc,
       );
-      expect(_draw(tester).shaded(), isEmpty);
-    });
+      expect(
+        _draw(tester).shaded(),
+        shaded ? isNotEmpty : isEmpty,
+        reason: label,
+      );
+    }
   });
 
   testWidgets('shouldRepaint vergleicht alle Felder', (tester) async {

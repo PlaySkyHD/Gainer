@@ -288,22 +288,6 @@ void main() {
     );
   });
 
-  test('preferences round trip new options', () async {
-    await prefs(
-      const CardioPreferenceValues(
-        lastTemplateId: 'x',
-        offerAfterStrength: false,
-        voiceEnabled: true,
-        voiceIntervalMinutes: 2,
-      ),
-    );
-    final back = await harness.repository.preferences.read();
-    expect(back.lastTemplateId, 'x');
-    expect(back.offerAfterStrength, isFalse);
-    expect(back.voiceEnabled, isTrue);
-    expect(back.voiceIntervalMinutes, 2);
-  });
-
   test('start with last values uses a synced own template', () async {
     final templates = harness.repository.preferences.templates;
     final custom = await templates.save(

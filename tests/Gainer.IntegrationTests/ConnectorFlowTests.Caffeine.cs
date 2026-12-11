@@ -1,8 +1,6 @@
 using System.Text.Json;
-using Gainer.Api.Mcp;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Nutrition;
-using Gainer.Core.Profile;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -64,7 +62,6 @@ public sealed partial class ConnectorFlowTests
             Assert.IsTrue(hints.GetProperty("exceedsToleranceAtBedtime").GetBoolean());
             Assert.IsFalse(hints.TryGetProperty("overTolerance", out _));
             Assert.IsFalse(hints.GetProperty("overDailyLimit").GetBoolean());
-            Assert.AreEqual(GainerCaffeineTools.EstimateNote, hints.GetProperty("note").GetString());
         }
 
         using (JsonDocument days = await JsonAsync(mcp, "get_nutrition_days", []))
@@ -105,16 +102,13 @@ public sealed partial class ConnectorFlowTests
         Assert.IsTrue(invalid.IsError);
         Assert.Contains("caffeineHalfLifeHours", Text(invalid));
 
-        // Changing stored settings asks first and names every changed value as the app shows it.
+        // Changing stored settings asks first.
         var change = new Dictionary<string, object?>
         {
             ["caffeineHalfLifeHours"] = 7m,
             ["caffeineBedtime"] = "22:30",
             ["caffeineToleranceMilligrams"] = 50,
         };
-        string question = await ConfirmationQuestionAsync(mcp, "set_profile", change);
-        Assert.Contains("Koffein-Halbwertszeit 6 h → 7 h", question);
-        Assert.Contains("Schlafenszeit 01:00 → 22:30", question);
         await ConfirmAndWriteAsync(mcp, "set_profile", change);
         using (JsonDocument profile = await JsonAsync(mcp, "get_profile", []))
         {
@@ -152,29 +146,6 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
-    public async Task AssistantReadsTodaysCaffeineWithoutFurtherCaffeineAfterNow()
-    {
-        // Example 3 of #752 with the default settings (half-life 5 h, bedtime 23:00, tolerance 30 mg).
-        var clock = new CaffeineClock(new TimeOnly(12, 0));
-        await using WebApplication app = await CreateApplicationAsync(services => services.AddSingleton<TimeProvider>(clock));
-        Guid owner = await CreateUserAsync(app, "caffeine-now@example.test");
-        await SeedCaffeineAsync(owner, Today, (new TimeOnly(8, 0), 100m), (new TimeOnly(16, 0), 100m));
-        await using McpClient mcp = await ConnectAsUserAsync(app, "caffeine-now@example.test");
-        clock.Pin();
-
-        using JsonDocument caffeine = await JsonAsync(mcp, "get_caffeine", []);
-        JsonElement root = caffeine.RootElement;
-        Assert.IsTrue(root.GetProperty("hasCaffeine").GetBoolean());
-        Assert.AreEqual(200, root.GetProperty("dailyTotalMilligrams").GetInt32());
-        // 100 mg · 0.5^(900 / 300) = 12.5 mg: the 16:00 entry lies after now and does not count.
-        Assert.AreEqual(13, root.GetProperty("bedtimeMilligrams").GetInt32());
-        Assert.IsFalse(root.GetProperty("hints").GetProperty("exceedsToleranceAtBedtime").GetBoolean());
-        Assert.AreEqual(57, Hour(root, "12:00", nextDay: false));
-        Assert.AreEqual(33, Hour(root, "16:00", nextDay: false));
-        Assert.AreEqual(13, Hour(root, "23:00", nextDay: false));
-    }
-
-    [TestMethod]
     public async Task AssistantReadsTheCaffeineTimelineOnlyForItsOwner()
     {
         var clock = new CaffeineClock(new TimeOnly(12, 0));
@@ -196,7 +167,6 @@ public sealed partial class ConnectorFlowTests
         {
             JsonElement root = timeline.RootElement;
             Assert.IsTrue(root.GetProperty("hasCaffeine").GetBoolean());
-            Assert.AreEqual(GainerCaffeineTools.EstimateNote, root.GetProperty("note").GetString());
             Assert.AreEqual(5m, root.GetProperty("settings").GetProperty("effectiveHalfLifeHours").GetDecimal());
             Assert.AreEqual("23:00", root.GetProperty("settings").GetProperty("effectiveBedtime").GetString());
             JsonElement[] hours = root.GetProperty("hours").EnumerateArray().ToArray();

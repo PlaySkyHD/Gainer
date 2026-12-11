@@ -27,7 +27,7 @@ public sealed class NutritionDay : UserOwnedEntity
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }
-    public ICollection<NutritionEntry> Entries { get; } = new List<NutritionEntry>();
+    public ICollection<NutritionEntry> Entries { get; } = [];
 }
 
 /// <summary>Values of a logged food, shared by diary entries and day template entries.</summary>

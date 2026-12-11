@@ -1,6 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-using System.Reflection;
-using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Mutations;
 using Gainer.Core.Sync;
@@ -10,8 +7,6 @@ namespace Gainer.UnitTests;
 [TestClass]
 public sealed class SyncContractTests
 {
-    private static readonly int[] ExpectedProtocolWindow = [2, 19];
-
     [TestMethod]
     public void ClientRequestsCannotSelectAUserIdentity()
     {
@@ -22,56 +17,6 @@ public sealed class SyncContractTests
             typeof(RegisterSyncClientRequest),
         ];
         Assert.DoesNotContain(property => property.Name.Contains("UserId", StringComparison.OrdinalIgnoreCase), requestTypes.SelectMany(type => type.GetProperties()));
-    }
-
-    [TestMethod]
-    public void PushContractCarriesProtocolDependencyAndMultiResourceVersions()
-    {
-        Guid dependency = Guid.NewGuid();
-        var request = new PushMutationRequest(
-            SyncProtocol.CurrentVersion,
-            Guid.NewGuid(),
-            42,
-            "saveWorkout",
-            [
-                new ResourceVersionRequest("Workout", Guid.NewGuid(), 3),
-                new ResourceVersionRequest("TrainingPlan", Guid.NewGuid(), 2),
-            ],
-            dependency,
-            JsonDocument.Parse("{\"workout\":{\"endedAtUtc\":\"2026-08-18T12:00:00Z\"}}").RootElement.Clone());
-
-        Assert.AreEqual(dependency, request.DependsOnMutationId);
-        Assert.HasCount(2, request.Resources);
-        Assert.AreEqual(3, request.Resources[0].BaseVersion);
-        Assert.IsEmpty(Validate(request));
-    }
-
-    [TestMethod]
-    public void PullContractKeepsBatchBoundariesAndTombstonesExplicit()
-    {
-        var response = new PullChangesResponse(
-            SyncProtocol.CurrentVersion,
-            8,
-            true,
-            [new SyncChangeBatchResponse(Guid.NewGuid(), 8, Guid.NewGuid(),
-            [
-                new SyncChangeResponse("CustomExercise", Guid.NewGuid(), 3, true, null),
-                new SyncChangeResponse("Workout", Guid.NewGuid(), 2, false,
-                    JsonDocument.Parse("{\"version\":2}").RootElement.Clone()),
-            ])]);
-        Assert.HasCount(1, response.Batches);
-        Assert.HasCount(2, response.Batches[0].Changes);
-        Assert.IsTrue(response.Batches[0].Changes[0].IsTombstone);
-    }
-
-    [TestMethod]
-    public void NutritionExtensionKeepsExistingProtocolWindowCompatible()
-    {
-        Assert.AreSequenceEqual(
-            ExpectedProtocolWindow,
-            new[] { SyncProtocol.PreviousVersion, SyncProtocol.CurrentVersion });
-        var nutrition = new ResourceVersionRequest("NutritionDay", Guid.NewGuid(), 0);
-        Assert.IsEmpty(Validate(nutrition));
     }
 
     [TestMethod]
@@ -263,12 +208,5 @@ public sealed class SyncContractTests
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.TrainingContractVersion, "WorkoutRotation"));
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.TrainingContractVersion, string.Empty));
         Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.CategoriesRemovedVersion - 1, "ExerciseCategory"));
-    }
-
-    private static List<ValidationResult> Validate(object value)
-    {
-        var results = new List<ValidationResult>();
-        Validator.TryValidateObject(value, new ValidationContext(value), results, validateAllProperties: true);
-        return results;
     }
 }

@@ -1,0 +1,5 @@
+# Ausgaben von TLC und der Toolbox bei Läufen direkt in diesem Ordner
+states/
+*.toolbox/
+*_TTrace_*.tla
+*_TTrace_*.bin

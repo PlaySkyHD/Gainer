@@ -1,25 +1,26 @@
 """Offline tests for the set-issue-status helper; the GitHub transport is faked."""
-import importlib.util
+
 import io
 import json
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+from script_module import load_script
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import github_api  # noqa: E402
 
-spec = importlib.util.spec_from_file_location(
-    "set_issue_status", ROOT / ".agents/skills/set-issue-status/scripts/set_issue_status.py")
-helper = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(helper)
+helper = load_script("set_issue_status", ROOT / ".agents/skills/set-issue-status/scripts/set_issue_status.py")
 
 STATUSES = [
-    ("S1", "Backlog", "backlog", "OPEN"), ("S2", "Todo", "planned", "OPEN"),
-    ("S3", "In progress", "started", "OPEN"), ("S4", "In review", "started", "OPEN"),
+    ("S1", "Backlog", "backlog", "OPEN"),
+    ("S2", "Todo", "planned", "OPEN"),
+    ("S3", "In progress", "started", "OPEN"),
+    ("S4", "In review", "started", "OPEN"),
     ("S5", "Done", "completed", "CLOSED"),
 ]
 
@@ -33,11 +34,16 @@ def snapshot(status="Todo", state="OPEN", assignees=("me",), statuses=STATUSES, 
     return {
         "viewer": {"login": "me"},
         "repository": {
-            "issue": {"id": "I_1", "state": state,
-                      "status": {"id": current[0], "name": current[1]} if current else None,
-                      "assignees": {"nodes": [{"login": a} for a in assignees], "pageInfo": {"hasNextPage": False}}},
-            "planningStatuses": {"nodes": [node(*s) for s in statuses],
-                                 "pageInfo": {"hasNextPage": bool(next_cursor), "endCursor": next_cursor}},
+            "issue": {
+                "id": "I_1",
+                "state": state,
+                "status": {"id": current[0], "name": current[1]} if current else None,
+                "assignees": {"nodes": [{"login": a} for a in assignees], "pageInfo": {"hasNextPage": False}},
+            },
+            "planningStatuses": {
+                "nodes": [node(*s) for s in statuses],
+                "pageInfo": {"hasNextPage": bool(next_cursor), "endCursor": next_cursor},
+            },
         },
     }
 
@@ -92,7 +98,7 @@ class SetIssueStatusTests(unittest.TestCase):
             run(page, page)
 
     def test_guards_block_foreign_owner_reopen_and_downgrade_before_writing(self):
-        cases = [
+        cases: list[tuple] = [
             (snapshot("Todo", assignees=("me", "other")), "In progress", {}, "blocked-owned: assigned to other"),
             (snapshot("Done", state="CLOSED"), "In progress", {}, "reopen"),
             (snapshot("In review"), "Todo", {}, "downgrading"),
@@ -110,7 +116,7 @@ class SetIssueStatusTests(unittest.TestCase):
     def test_done_must_close_and_mismatch_fails_verification(self):
         result, _ = run(snapshot("In review"), {}, snapshot("Done", state="CLOSED"), name="Done")
         self.assertEqual(result["after"], {"state": "CLOSED", "status": "Done"})
-        replies = (snapshot("In review"), {}, snapshot("Done", state="OPEN"))
+        replies: tuple = (snapshot("In review"), {}, snapshot("Done", state="OPEN"))
         with self.assertRaisesRegex(ValueError, "Verification failed"):
             run(*replies, name="Done")
 
@@ -124,17 +130,22 @@ class SetIssueStatusTests(unittest.TestCase):
 
     def test_graphql_errors_with_http_200_are_failures(self):
         reply = subprocess.CompletedProcess([], 0, stdout=json.dumps({"errors": [{"message": "no access"}]}))
-        with patch.object(github_api.subprocess, "run", return_value=reply), \
-                self.assertRaisesRegex(ValueError, "no access"):
+        with (
+            patch.object(github_api.subprocess, "run", return_value=reply),
+            self.assertRaisesRegex(ValueError, "no access"),
+        ):
             github_api.graphql(helper.MUTATION, {})
 
 
 class CliTests(unittest.TestCase):
     def cli(self, *replies, extra=()):
         argv = ["set_issue_status.py", "--repo", "acme/demo", "--issue", "7", "--status", "In progress", *extra]
-        with patch.object(sys, "argv", argv), patch.object(helper, "graphql", side_effect=list(replies)), \
-                patch.object(sys, "stdout", new_callable=io.StringIO) as out, \
-                patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(helper, "graphql", side_effect=list(replies)),
+            patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+        ):
             code = helper.main()
         return code, out.getvalue(), err.getvalue()
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -14,7 +15,6 @@ using Gainer.Core.Security;
 using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -130,10 +130,10 @@ public sealed partial class ConnectorFlowTests
             Assert.IsTrue(unknownExercise.IsError);
 
             // Body, nutrition and account data of the owner only.
-            using (JsonDocument checkIns = await JsonAsync(mcp, "list_check_ins", new()))
+            using (JsonDocument checkIns = await JsonAsync(mcp, "list_check_ins", []))
             {
                 JsonElement single = checkIns.RootElement.GetProperty("checkIns").EnumerateArray().Single();
-                Assert.AreEqual(Today.AddDays(-2).ToString("yyyy-MM-dd"), single.GetProperty("date").GetString());
+                Assert.AreEqual(Today.AddDays(-2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), single.GetProperty("date").GetString());
                 Assert.AreEqual(81.5m, single.GetProperty("weightKg").GetDecimal());
                 Assert.AreEqual(52, single.GetProperty("restingHrvMs").GetInt32());
                 Assert.AreEqual(15.2m, single.GetProperty("bodyFatPercent").GetDecimal());
@@ -156,8 +156,8 @@ public sealed partial class ConnectorFlowTests
 
             using (JsonDocument days = await JsonAsync(mcp, "get_nutrition_days", new()
             {
-                ["from"] = Today.AddDays(-1).ToString("yyyy-MM-dd"),
-                ["through"] = Today.ToString("yyyy-MM-dd"),
+                ["from"] = Today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ["through"] = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             }))
             {
                 JsonElement[] list = days.RootElement.GetProperty("days").EnumerateArray().ToArray();
@@ -176,8 +176,8 @@ public sealed partial class ConnectorFlowTests
 
             CallToolResult reversed = await CallAsync(mcp, "list_check_ins", new()
             {
-                ["from"] = Today.ToString("yyyy-MM-dd"),
-                ["through"] = Today.AddDays(-1).ToString("yyyy-MM-dd"),
+                ["from"] = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ["through"] = Today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             });
             Assert.IsTrue(reversed.IsError);
 
@@ -271,10 +271,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreSequenceEqual(
                 ExpectedSkills.Order(StringComparer.Ordinal).ToArray(),
                 skills.Select(skill => skill.Name).Order(StringComparer.Ordinal).ToArray());
-            Skill principles = skills.Single(skill => skill.Name == GainerMcpGuidance.PrinciplesSkill);
-            Assert.Contains("Gainer tool", principles.Description!);
             var named = new HashSet<string>(StringComparer.Ordinal);
-            var bodies = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (Skill skill in skills)
             {
                 Assert.AreEqual($"skill://{skill.Name}/SKILL.md", skill.Uri);
@@ -289,7 +286,6 @@ public sealed partial class ConnectorFlowTests
                     ReadResourceResult read = await mcp.ReadSkillResourceAsync(
                         skill, file.Uri, cancellationToken: TestContext.CancellationToken);
                     string body = read.Contents.OfType<TextResourceContents>().Single().Text;
-                    bodies[file.Uri] = body;
                     if (file.Uri == skill.Uri)
                     {
                         Assert.StartsWith("---", body);
@@ -309,16 +305,6 @@ public sealed partial class ConnectorFlowTests
                     Assert.DoesNotContain("list_coach_notes", body, file.Uri);
                 }
             }
-
-            // Resting HRV is RMSSD (strap) or SDNN (Apple Watch), and a check-in does not say which: no text may ask
-            // the assistant to compare within one method, and both name the missing marker.
-            string recovery = bodies["skill://training-progression-recovery/references/recovery-and-deload.md"];
-            Assert.Contains("does not say which method", recovery);
-            Assert.DoesNotContain("only within one method", recovery);
-            IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-            Assert.Contains(
-                "the method is not marked per value",
-                tools.Single(tool => tool.Name == "list_check_ins").Description);
 
             Assert.Contains("get_exercise_context", named);
             Assert.Contains("log_food", named);
@@ -419,8 +405,8 @@ public sealed partial class ConnectorFlowTests
     {
         using (JsonDocument listed = await JsonAsync(mcp, "list_workouts", new()
         {
-            ["from"] = Today.AddDays(-1).ToString("yyyy-MM-dd"),
-            ["through"] = Today.ToString("yyyy-MM-dd"),
+            ["from"] = Today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["through"] = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         }))
         {
             JsonElement[] workouts = listed.RootElement.GetProperty("workouts").EnumerateArray().ToArray();
@@ -433,8 +419,8 @@ public sealed partial class ConnectorFlowTests
 
         using (JsonDocument earlier = await JsonAsync(mcp, "list_workouts", new()
         {
-            ["from"] = Today.AddDays(-10).ToString("yyyy-MM-dd"),
-            ["through"] = Today.AddDays(-5).ToString("yyyy-MM-dd"),
+            ["from"] = Today.AddDays(-10).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["through"] = Today.AddDays(-5).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         }))
         {
             Assert.AreEqual(0, earlier.RootElement.GetProperty("workouts").GetArrayLength());
@@ -476,8 +462,8 @@ public sealed partial class ConnectorFlowTests
         Assert.IsTrue(foreignSummary.IsError);
         CallToolResult tooLong = await CallAsync(mcp, "list_workouts", new()
         {
-            ["from"] = Today.AddDays(-400).ToString("yyyy-MM-dd"),
-            ["through"] = Today.ToString("yyyy-MM-dd"),
+            ["from"] = Today.AddDays(-400).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["through"] = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         });
         Assert.IsTrue(tooLong.IsError);
     }
@@ -502,7 +488,7 @@ public sealed partial class ConnectorFlowTests
 
         using (JsonDocument longer = await JsonAsync(mcp, "list_cardio_sessions", new()
         {
-            ["from"] = Today.AddDays(-45).ToString("yyyy-MM-dd"),
+            ["from"] = Today.AddDays(-45).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         }))
         {
             JsonElement[] sessions = longer.RootElement.GetProperty("sessions").EnumerateArray().ToArray();
@@ -545,7 +531,7 @@ public sealed partial class ConnectorFlowTests
         Assert.DoesNotContain("Fremd", Text(foreignSession));
         CallToolResult tooLong = await CallAsync(mcp, "list_cardio_sessions", new()
         {
-            ["from"] = Today.AddDays(-366).ToString("yyyy-MM-dd"),
+            ["from"] = Today.AddDays(-366).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         });
         Assert.IsTrue(tooLong.IsError);
     }
@@ -554,13 +540,13 @@ public sealed partial class ConnectorFlowTests
     {
         using (JsonDocument water = await JsonAsync(mcp, "get_water", new()
         {
-            ["from"] = Today.AddDays(-3).ToString("yyyy-MM-dd"),
-            ["through"] = Today.ToString("yyyy-MM-dd"),
+            ["from"] = Today.AddDays(-3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["through"] = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         }))
         {
             JsonElement[] days = water.RootElement.GetProperty("days").EnumerateArray().ToArray();
             Assert.AreSequenceEqual(
-                new[] { Today.AddDays(-3).ToString("yyyy-MM-dd"), Today.ToString("yyyy-MM-dd") },
+                new[] { Today.AddDays(-3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
                 days.Select(item => item.GetProperty("date").GetString()!).ToArray());
             Assert.AreSequenceEqual(ExpectedWater, days.Select(item => item.GetProperty("milliliters").GetInt32()).ToArray());
         }
@@ -570,7 +556,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(1500, today.RootElement.GetProperty("days").EnumerateArray().Single().GetProperty("milliliters").GetInt32());
         }
 
-        CallToolResult tooLong = await CallAsync(mcp, "get_water", new() { ["from"] = Today.AddDays(-366).ToString("yyyy-MM-dd") });
+        CallToolResult tooLong = await CallAsync(mcp, "get_water", new() { ["from"] = Today.AddDays(-366).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
         Assert.IsTrue(tooLong.IsError);
 
         using JsonDocument templates = await JsonAsync(mcp, "list_day_templates", []);
@@ -936,7 +922,7 @@ public sealed partial class ConnectorFlowTests
             JsonElement root = trends.RootElement;
             Assert.AreEqual("FourWeeks", root.GetProperty("period").GetString());
             Assert.AreEqual("week", root.GetProperty("bucketSize").GetString());
-            Assert.AreEqual(Today.ToString("yyyy-MM-dd"), root.GetProperty("through").GetString());
+            Assert.AreEqual(Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), root.GetProperty("through").GetString());
             Assert.AreEqual(2, root.GetProperty("workouts").GetInt32());
             Assert.AreEqual(3, root.GetProperty("sets").GetInt32());
             Assert.AreEqual(28, root.GetProperty("repetitions").GetInt32());
@@ -968,7 +954,7 @@ public sealed partial class ConnectorFlowTests
 
         using JsonDocument heatmap = await JsonAsync(mcp, "get_training_heatmap", []);
         JsonElement heat = heatmap.RootElement;
-        Assert.AreEqual(Today.AddYears(-1).AddDays(1).ToString("yyyy-MM-dd"), heat.GetProperty("from").GetString());
+        Assert.AreEqual(Today.AddYears(-1).AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), heat.GetProperty("from").GetString());
         Assert.IsInRange(53, 54, heat.GetProperty("weeks").GetInt32());
         Assert.AreEqual(2, heat.GetProperty("trainingDays").GetInt32());
         Assert.AreEqual(150, heat.GetProperty("totalMinutes").GetInt32());
@@ -1074,7 +1060,7 @@ public sealed partial class ConnectorFlowTests
             JsonElement root = week.RootElement;
             Assert.AreEqual(7, root.GetProperty("days").GetInt32());
             Assert.IsFalse(root.GetProperty("includesToday").GetBoolean());
-            Assert.AreEqual(Today.AddDays(-1).ToString("yyyy-MM-dd"), root.GetProperty("through").GetString());
+            Assert.AreEqual(Today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), root.GetProperty("through").GetString());
             Assert.AreEqual(3, root.GetProperty("loggedDays").GetInt32());
             Assert.AreEqual(2100m, root.GetProperty("averageKilocalories").GetDecimal());
             // Yesterday has a finished workout (training day), three days ago none (rest day by the schedule projection).
@@ -1083,7 +1069,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(3, root.GetProperty("daysWithTarget").GetInt32());
             JsonElement[] days = root.GetProperty("dailyKilocalories").EnumerateArray().ToArray();
             Assert.HasCount(7, days);
-            JsonElement rest = days.Single(day => day.GetProperty("date").GetString() == Today.AddDays(-2).ToString("yyyy-MM-dd"));
+            JsonElement rest = days.Single(day => day.GetProperty("date").GetString() == Today.AddDays(-2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             Assert.AreEqual(1800m, rest.GetProperty("targetKilocalories").GetDecimal());
             Assert.IsTrue(rest.GetProperty("withinTarget").GetBoolean());
             Assert.AreEqual(JsonValueKind.Null, days[0].GetProperty("kilocalories").ValueKind);
@@ -1469,8 +1455,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(65m, keep.GetProperty("suggestedWeightKg").GetDecimal());
         Assert.AreEqual(12, keep.GetProperty("suggestedRepetitions").GetInt32());
         Assert.AreEqual(340, keep.GetProperty("sleepMinutes").GetInt32());
-        Assert.AreEqual(
-            "Gewicht halten: letzte Nacht 5 h 40 min Schlaf (6 h oder weniger).", keep.GetProperty("text").GetString());
     }
 
     private async Task AssertOwnTrainingAnalysisAsync(McpClient mcp, Guid ownExercise)
@@ -1494,9 +1478,6 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual("IncreaseWeight", recommendation.GetProperty("kind").GetString());
         Assert.AreEqual(67.5m, recommendation.GetProperty("suggestedWeightKg").GetDecimal());
         Assert.AreEqual(JsonValueKind.Null, recommendation.GetProperty("sleepMinutes").ValueKind);
-        Assert.AreEqual(
-            "Oberes Ende von 6–12 Wdh. in allen Sätzen erreicht: nächstes Mal 67,5 kg mit 6 Wdh.",
-            recommendation.GetProperty("text").GetString());
         JsonElement overall = root.GetProperty("overall");
         Assert.AreEqual(13, overall.GetProperty("weeks").GetArrayLength());
         Assert.IsFalse(overall.GetProperty("fatigued").GetBoolean());

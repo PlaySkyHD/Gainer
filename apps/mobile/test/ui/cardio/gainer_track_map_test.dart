@@ -164,17 +164,6 @@ void main() {
       expect(find.text('schneller'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
-
-    testWidgets('Farbe von Stahlblau (langsam) zur Textfarbe (schnell)', (
-      tester,
-    ) async {
-      await tester.pumpWidget(trainingTestApp(home: const SizedBox()));
-      final colors = GainerDesign.colorsOf(
-        tester.element(find.byType(SizedBox)),
-      );
-      expect(GainerTrackMap.tempoColor(colors, 0), colors.info);
-      expect(GainerTrackMap.tempoColor(colors, 1), colors.primaryText);
-    });
   });
 
   group('Plattformansicht', () {

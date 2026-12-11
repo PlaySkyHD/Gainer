@@ -5,6 +5,7 @@ Pure functions without network access. Only the sections "Neu und verbessert",
 other sections and HTML comments are dropped. Used by release_guard.py (app asset) and
 testflight_whats_new.py (What to Test).
 """
+
 import json
 import re
 
@@ -12,7 +13,7 @@ SECTIONS = ("Neu und verbessert", "Fehlerbehebungen", "KI-Assistenten")
 WHATS_NEW_LIMIT = 4000
 ELLIPSIS = "…"
 
-_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 # Only level-1/2 headings switch sections; "###" lines inside a section are ignored.
 _HEADING = re.compile(r"#{1,2}\s+(\S.*)")
 _BULLET = re.compile(r"[-*]\s+(\S.*)")
@@ -28,7 +29,8 @@ def _plain(text):
 
 def _collect(lines):
     """Map each wanted section title to its raw bullet items, in body order."""
-    sections, current, items = {}, None, None
+    sections: dict[str, list[str]] = {}
+    current, items = None, None
     for line in lines:
         heading = _HEADING.fullmatch(line.strip())
         if heading:
@@ -67,14 +69,18 @@ def whats_new_text(notes, limit=WHATS_NEW_LIMIT):
 
     Longer text is cut after the last whole item that fits, followed by "…".
     """
-    blocks = [[f"{section['title']}:"] + [f"• {item}" for item in section["items"]]
-              for section in notes.get("sections", []) if section.get("items")]
+    blocks = [
+        [f"{section['title']}:"] + [f"• {item}" for item in section["items"]]
+        for section in notes.get("sections", [])
+        if section.get("items")
+    ]
     full = _join(blocks)
     if len(full) <= limit:
         return full
-    kept, budget = [], limit - len(ELLIPSIS) - 1
+    kept: list[list[str]] = []
+    budget = limit - len(ELLIPSIS) - 1
     for block in blocks:
-        partial = []
+        partial: list[str] = []
         for line in block:
             if len(_join(kept + [partial + [line]])) > budget:
                 return _finish(kept + [partial])

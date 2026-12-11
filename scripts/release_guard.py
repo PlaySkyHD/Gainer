@@ -5,15 +5,16 @@ release skill, and derives the user-facing app notes (release_app_notes.py) for 
 TestFlight. Publish mode creates the tag and publishes the draft, then reads both back.
 Every API failure fails the run: an unreadable release list never counts as "no release".
 """
+
 import argparse
 import os
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import github_api  # noqa: E402
-import release_app_notes  # noqa: E402
+import github_api
+import release_app_notes
 
 VERSION = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -87,14 +88,19 @@ def validate(request, repo, version, sha):
     matches = [r for r in list_releases(request, repo) if isinstance(r, dict) and r.get("tag_name") == version]
     drafts = [r for r in matches if r.get("draft") is True]
     if len(matches) != 1 or len(drafts) != 1:
-        raise GuardError(f"Expected exactly one draft release for {version}, found {len(drafts)} "
-                         f"draft(s) among {len(matches)} release(s). {SKILL_HINT}")
+        raise GuardError(
+            f"Expected exactly one draft release for {version}, found {len(drafts)} "
+            f"draft(s) among {len(matches)} release(s). {SKILL_HINT}"
+        )
     body = drafts[0].get("body")
     check_notes(body, version, sha)
     notes = release_app_notes.app_notes(body, version)
-    return {"marketing_version": version[1:], "release_id": str(drafts[0]["id"]),
-            "app_notes": release_app_notes.to_json(notes),
-            "has_app_notes": "true" if notes["sections"] else "false"}
+    return {
+        "marketing_version": version[1:],
+        "release_id": str(drafts[0]["id"]),
+        "app_notes": release_app_notes.to_json(notes),
+        "has_app_notes": "true" if notes["sections"] else "false",
+    }
 
 
 def tag_target(request, repo, version):
@@ -131,8 +137,7 @@ def write_outputs(values):
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
         with open(path, "a", encoding="utf-8") as handle:
-            for key, value in values.items():
-                handle.write(f"{key}={value}\n")
+            handle.writelines(f"{key}={value}\n" for key, value in values.items())
 
 
 def main(argv=None, request=github_api.request):

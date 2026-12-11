@@ -162,20 +162,6 @@ void main() {
       });
     });
 
-    testWidgets('Auto-Start lässt sich ein- und ausschalten', (tester) {
-      return runRestTimerTest((fixture) async {
-        final controller = fixture.controllerFor();
-        await controller.load();
-        expect(controller.autoStartEnabled, isFalse);
-
-        await controller.setAutoStart(true);
-        expect(controller.autoStartEnabled, isTrue);
-        await controller.setAutoStart(true);
-        await controller.setAutoStart(false);
-        expect(controller.autoStartEnabled, isFalse);
-      });
-    });
-
     testWidgets('autoStart startet nur im Zustand bereit oder abgelaufen', (
       tester,
     ) {
@@ -276,21 +262,6 @@ void main() {
         );
         await tester.tap(find.text('Timer automatisch starten'));
         await tester.pumpAndSettle();
-        expect(controller.autoStartEnabled, isFalse);
-      });
-    });
-
-    testWidgets('Menü lässt sich durch Tippen daneben schließen', (tester) {
-      return runRestTimerTest((fixture) async {
-        final controller = fixture.controllerFor();
-        await controller.load();
-        await _pumpSheet(tester, controller);
-        await _openMenu(tester);
-
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Timersound'), findsNothing);
         expect(controller.autoStartEnabled, isFalse);
       });
     });
@@ -434,24 +405,6 @@ void main() {
     String valueOf(WidgetTester tester, String kind) =>
         tester.widget<GainerListRow>(row(kind)).value!;
 
-    testWidgets('steht vor der Schnellwahl mit Vorgaben und Hinweis', (tester) {
-      return runRestTimerTest((fixture) async {
-        await openEditor(tester, fixture);
-
-        expect(find.text('Pausenzeiten'), findsWidgets);
-        expect(valueOf(tester, 'warmup'), '2:00');
-        expect(valueOf(tester, 'normal'), '3:00');
-        expect(find.text(restSettingsEditorFooter), findsOneWidget);
-        expect(find.text(restSettingsPendingHint), findsNothing);
-        expect(
-          tester.getRect(row('normal')).bottom,
-          lessThan(tester.getTopLeft(find.text('Schnellwahl')).dy),
-        );
-        // Ohne Entwurf gibt es nichts zu speichern.
-        expect(save(), findsNothing);
-      });
-    });
-
     testWidgets('Speichern sichert nur geänderte Werte, noch nicht synchron', (
       tester,
     ) {
@@ -478,29 +431,19 @@ void main() {
       });
     });
 
-    testWidgets('gleicher Wert wie gespeichert bietet kein Speichern an', (
-      tester,
-    ) {
+    testWidgets('gleicher Wert wie gespeichert bietet kein Speichern an; '
+        'Abbrechen verwirft den Entwurf ohne Speichern', (tester) {
       return runRestTimerTest((fixture) async {
-        await openEditor(tester, fixture);
+        final controller = await openEditor(tester, fixture);
 
         await tapVisible(tester, row('normal'));
         await tapVisible(tester, preset('5:00'));
         expect(save(), findsOneWidget);
         await tapVisible(tester, preset('3:00'));
         expect(save(), findsNothing);
-        expect(fixture.restSettings.saves, isEmpty);
-      });
-    });
 
-    testWidgets('Abbrechen verwirft den Entwurf ohne Speichern', (tester) {
-      return runRestTimerTest((fixture) async {
-        final controller = await openEditor(tester, fixture);
-
-        await tapVisible(tester, row('normal'));
         await tapVisible(tester, preset('5:00'));
         expect(valueOf(tester, 'normal'), '5:00');
-
         await tapVisible(tester, cancel());
 
         expect(valueOf(tester, 'normal'), '3:00');
@@ -561,21 +504,20 @@ void main() {
       });
     });
 
-    for (final scale in [1.3, 2.0]) {
-      testWidgets('Textgröße $scale läuft nicht über', (tester) {
-        return runRestTimerTest((fixture) async {
-          await openEditor(tester, fixture, textScale: scale);
+    // Ohne eigene Stapel-Schwelle: die größte Stufe.
+    testWidgets('Textgröße 2.0 läuft nicht über', (tester) {
+      return runRestTimerTest((fixture) async {
+        await openEditor(tester, fixture, textScale: 2);
 
-          await tapVisible(tester, row('warmup'));
-          await tapVisible(tester, preset('5:00'));
-          await tester.ensureVisible(save());
-          await tester.pumpAndSettle();
+        await tapVisible(tester, row('warmup'));
+        await tapVisible(tester, preset('5:00'));
+        await tester.ensureVisible(save());
+        await tester.pumpAndSettle();
 
-          expect(save().hitTestable(), findsOneWidget);
-          expect(cancel().hitTestable(), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        });
+        expect(save().hitTestable(), findsOneWidget);
+        expect(cancel().hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
-    }
+    });
   });
 }

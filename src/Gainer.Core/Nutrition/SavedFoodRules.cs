@@ -227,14 +227,14 @@ internal static class SavedFoodValidation
         string? provider = string.IsNullOrWhiteSpace(input.SourceProvider) ? null : input.SourceProvider.Trim();
         string? code = string.IsNullOrWhiteSpace(input.SourceCode) ? null : input.SourceCode.Trim();
         DateTime? retrievedAtUtc = input.SourceRetrievedAtUtc is { } time ? Utc(time) : null;
-        (string Field, string? Error) problem = input.Origin switch
+        (string field, string? error) = input.Origin switch
         {
             SavedFoodOrigin.Own => ("Source", provider is null && code is null && retrievedAtUtc is null ? null : "An own food has no source."),
             SavedFoodOrigin.Bls or SavedFoodOrigin.OpenFoodFacts =>
                 ("Source", CatalogSourceError(input.Origin, provider, code, retrievedAtUtc)),
             _ => ("Origin", "Origin is invalid."),
         };
-        if (problem.Error is not null) errors[problem.Field] = problem.Error;
+        if (error is not null) errors[field] = error;
         return (provider, code, retrievedAtUtc);
     }
 

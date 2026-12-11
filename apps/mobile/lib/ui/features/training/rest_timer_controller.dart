@@ -446,8 +446,12 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _alertForeground() async {
     final notified = await _notificationsAllowed();
     if (_ended || !_foreground) return;
-    if (!notified) alerts.playSound(soundId).catchError((Object _) {});
-    haptics.perform(HapticIntent.timerComplete).catchError((Object _) {});
+    if (!notified) {
+      unawaited(alerts.playSound(soundId).catchError((Object _) {}));
+    }
+    unawaited(
+      haptics.perform(HapticIntent.timerComplete).catchError((Object _) {}),
+    );
   }
 
   Future<void> _enqueueSchedule(RestTimerState timer) {

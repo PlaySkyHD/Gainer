@@ -68,7 +68,7 @@ Ein systemd-Timer SHALL das Backup täglich um 03:30 mit bis zu 15 Minuten zufä
 - **THEN** legt es die Datenbank bei Bedarf an, stellt den Dump wieder her, und die Zeilenzahlen der Kerntabellen entsprechen der Quelle zum Backup-Zeitpunkt.
 
 ### Requirement: Lokaler Restore-Drill ohne Cloud
-`scripts/Test-BackupRestoreDrill.sh` SHALL Backup, Retention, Restore, Restore-Guards, abgelehnte Repositories und Tags, den Vor-Migrations-Snapshot und `migrator --check-pending` in Docker gegen einen lokalen S3-Emulator prüfen, ohne Cloud und mit je Lauf erzeugten Test-Secrets. `backup-drill.yml` SHALL ihn, `Test-DeployReleasePreMigration.sh` und `systemd-analyze verify` bei Änderungen an `deploy/**`, Migrationen oder Migrator ausführen, außerdem wöchentlich.
+`scripts/Test-BackupRestoreDrill.sh` SHALL Backup, Retention, Restore, Restore-Guards, abgelehnte Repositories und Tags, den Vor-Migrations-Snapshot und `migrator --check-pending` in Docker gegen einen lokalen S3-Emulator prüfen, ohne Cloud und mit je Lauf erzeugten Test-Secrets. Der Job `backup` von `ci.yml` SHALL ihn, `Test-DeployReleasePreMigration.sh` und `systemd-analyze verify` bei Änderungen an `deploy/**`, Migrationen oder Migrator ausführen, außerdem im wöchentlichen Lauf von `ci.yml`.
 
 #### Scenario: Änderung an Migrationen
 - **GIVEN** ein Pull Request ändert eine Datei unter `src/Gainer.Infrastructure/Persistence/Migrations/`
@@ -76,9 +76,9 @@ Ein systemd-Timer SHALL das Backup täglich um 03:30 mit bis zu 15 Minuten zufä
 - **THEN** läuft der Restore-Drill gegen den S3-Emulator und schlägt bei abweichenden Zeilenzahlen fehl.
 
 #### Scenario: Änderung am Drill selbst
-- **GIVEN** ein Pull Request oder Push auf main ändert `scripts/Test-BackupRestoreDrill.sh`, `scripts/Test-DeployReleasePreMigration.sh` oder `backup-drill.yml`
+- **GIVEN** ein Pull Request oder Push auf main ändert `scripts/Test-BackupRestoreDrill.sh`, `scripts/Test-DeployReleasePreMigration.sh` oder `ci.yml`
 - **WHEN** die CI läuft
-- **THEN** laufen Drill, Kontrollflusstest und `systemd-analyze verify`; der Workflow lässt sich zusätzlich manuell starten.
+- **THEN** laufen Drill, Kontrollflusstest und `systemd-analyze verify`; `ci.yml` lässt sich zusätzlich manuell starten und führt dann alle Jobs aus.
 
 #### Scenario: Nicht existierender Bucket im Drill
 - **GIVEN** der Drill startet den Backup-Container mit einem Bucket, den der Emulator nicht kennt
@@ -477,7 +477,7 @@ Ein manueller Upload über „Mobile CI“ von `main` MUST nach erfolgreichem `s
 - **THEN** läuft `testflight-external` in „Mobile CI“ nicht; die Zuweisung übernimmt der aufrufende Workflow
 
 #### Scenario: Push oder Pull Request
-- **GIVEN** ein Push auf `main` oder ein Pull Request startet „Mobile CI“
+- **GIVEN** ein Push auf `main` oder ein Pull Request ruft „Mobile CI“ über `ci.yml` auf
 - **WHEN** der Lauf seine Jobs bestimmt
 - **THEN** erreicht er weder `signed-ipa` noch `testflight-external`
 

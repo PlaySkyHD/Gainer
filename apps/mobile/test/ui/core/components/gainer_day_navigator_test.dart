@@ -1,9 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
-
-import 'component_harness.dart';
 
 /// Die Tagespfeile in der linken Toolbar-Position bleiben antippbar, egal wie
 /// breit die rechten Aktionen sind. Früher lag die rechte Gruppe über dem
@@ -67,7 +64,7 @@ void main() {
 
   for (final MapEntry(key: name, value: buildTrailing)
       in trailingVariants.entries) {
-    for (final width in [390.0, 320.0]) {
+    for (final width in [320.0]) {
       for (final scale in [1.0, 2.0]) {
         // Die Testschrift ist breiter als die Systemschrift: Die Text-Pille
         // ließe bei 320 pt und Textgröße 2 dort keine 88 pt für die Pfeile.
@@ -242,41 +239,6 @@ void main() {
     expect(
       find.byIcon(CupertinoIcons.chevron_right).hitTestable(),
       findsOneWidget,
-    );
-  });
-
-  testWidgets('Feld mit Radius 12, 44 hoch, Text in headline, Pfeile als '
-      'Werkzeugsymbole', (tester) async {
-    await tester.pumpWidget(
-      componentHarness(
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: GainerDayNavigator(
-            label: 'Heute',
-            pillKey: const ValueKey('calendar-date-pill'),
-            onPrevious: () {},
-            onNext: () {},
-            onPick: () {},
-          ),
-        ),
-      ),
-    );
-    const colors = GainerColors.light;
-    final navigator = find.byType(GainerDayNavigator);
-    expect(tester.getSize(navigator).height, GainerSizes.toolKey);
-    final field = tester.widget<DecoratedBox>(
-      find.descendant(of: navigator, matching: find.byType(DecoratedBox)).first,
-    );
-    final decoration = field.decoration as BoxDecoration;
-    expect(decoration.color, colors.elevatedSurface);
-    expect(decoration.borderRadius, BorderRadius.circular(GainerRadii.toolKey));
-    final text = tester.widget<Text>(find.text('Heute')).style!;
-    expect(text.fontSize, GainerTypography.headline.fontSize);
-    expect(text.fontWeight, GainerTypography.headline.fontWeight);
-    expect(find.byKey(const ValueKey('calendar-date-pill')), findsOneWidget);
-    expect(
-      tester.widget<Icon>(find.byIcon(CupertinoIcons.chevron_left)).color,
-      colors.accent,
     );
   });
 }

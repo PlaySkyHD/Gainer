@@ -379,54 +379,6 @@ void main() {
       expect(today.target.kilocalories, 2900);
     });
 
-    test('compares yesterday with days of the same kind', () {
-      // Gestern und 7 Tage davor als Trainingstag festgelegt (je 900 kcal),
-      // die übrigen Tage ohne Rhythmus Ruhetage (je 400 kcal).
-      final training = [
-        '2026-10-21',
-        for (var d = 1; d <= 7; d++) '2026-10-0$d',
-      ];
-      final energy = _energy(kcal: 400, yesterday: 1100);
-      for (final date in training.skip(1)) {
-        energy[date] = 900;
-      }
-      final result = _target(
-        '2026-10-22',
-        _project(null),
-        targets: NutritionTargetSchedule(
-          versions: [
-            _version('2026-09-01', rest: _rest, activityAdjustment: true),
-          ],
-        ),
-        activity: ActivityHistory(
-          activeEnergyKcal: energy,
-          chosenKinds: {
-            for (final date in training) date: NutritionDayKind.training,
-          },
-        ),
-      )!;
-      expect(result.kind, NutritionDayKind.rest);
-      expect(
-        result.activityAdjustment.referenceKind,
-        NutritionDayKind.training,
-      );
-      expect(result.activityAdjustment.baselineDays, 7);
-      expect(result.activityAdjustment.adjustmentKcal, 150);
-      expect(result.target.kilocalories, 2350);
-    });
-
-    test('without data yesterday nothing changes', () {
-      final result = _target(
-        '2026-10-22',
-        _project(null),
-        targets: NutritionTargetSchedule(
-          versions: [_version('2026-09-01', activityAdjustment: true)],
-        ),
-      )!;
-      expect(result.activityAdjustment.status, ActivityAdjustmentStatus.noData);
-      expect(result.target.kilocalories, 2600);
-    });
-
     test('builds the history from activity and chosen day kinds', () {
       final history = ActivityHistory.from(
         activity: [

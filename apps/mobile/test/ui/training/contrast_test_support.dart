@@ -7,14 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/contrast_tones.dart';
 
-/// Seitenpaletten: Helligkeit und „Kontrast erhöhen“.
-const pagePalettes = <String, (Brightness, bool)>{
-  'light': (Brightness.light, false),
-  'dark': (Brightness.dark, false),
-  'lightHighContrast': (Brightness.light, true),
-  'darkHighContrast': (Brightness.dark, true),
-};
-
 /// Alle Paletten mit „Kontrast erhöhen“, auch die der Sheets.
 const allPalettes = <String, (GainerColors, bool)>{
   'light': (GainerColors.light, false),

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read one GitHub issue and every comment page through gh REST; no mutations."""
+
 import argparse
 import json
 import re
@@ -48,16 +49,25 @@ def read_issue(value, repo=None):
         raise ValueError("This number identifies a pull request, not an issue")
     pages = gh_json("api", "--paginate", endpoint + "/comments?per_page=100")
     return {
-        "repository": repository, "number": issue["number"], "url": issue["html_url"],
-        "title": issue["title"], "body": issue.get("body") or "", "state": issue["state"],
+        "repository": repository,
+        "number": issue["number"],
+        "url": issue["html_url"],
+        "title": issue["title"],
+        "body": issue.get("body") or "",
+        "state": issue["state"],
         "updatedAt": issue["updated_at"],
         "status": issue.get("status"),
         "labels": [label["name"] for label in issue.get("labels", [])],
         "assignees": [user["login"] for user in issue.get("assignees", [])],
         "comments": [
-            {"url": c["html_url"], "author": (c.get("user") or {}).get("login"),
-             "body": c.get("body") or "", "updatedAt": c["updated_at"]}
-            for page in pages for c in page
+            {
+                "url": c["html_url"],
+                "author": (c.get("user") or {}).get("login"),
+                "body": c.get("body") or "",
+                "updatedAt": c["updated_at"],
+            }
+            for page in pages
+            for c in page
         ],
     }
 

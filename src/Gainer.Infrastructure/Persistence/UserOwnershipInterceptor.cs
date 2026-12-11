@@ -71,13 +71,9 @@ internal sealed class UserOwnershipInterceptor(IUserContext userContext) : SaveC
         Guid currentUserId = userContext.UserId ?? throw new UserIsolationViolationException();
         foreach (EntityEntry<TEntity> entry in entries)
         {
-            Guid? originalOwner = entry.State == EntityState.Added
+            Guid? originalOwner = (entry.State == EntityState.Added
                 ? ownerOf(entry.Entity)
-                : entry.OriginalValues.GetValue<Guid?>(ownerProperty);
-            if (originalOwner is null)
-            {
-                throw new BaseExerciseImmutableException();
-            }
+                : entry.OriginalValues.GetValue<Guid?>(ownerProperty)) ?? throw new BaseExerciseImmutableException();
             if (originalOwner != currentUserId || ownerOf(entry.Entity) != currentUserId)
             {
                 throw new UserIsolationViolationException();

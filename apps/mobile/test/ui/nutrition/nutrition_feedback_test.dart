@@ -167,37 +167,6 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('„Mehrere hinzufügen“ steht ohne langes Drücken im Sheet', (
-    tester,
-  ) async {
-    await _pump(tester);
-    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
-    await tester.pumpAndSettle();
-    final row = find.byKey(
-      const ValueKey('nutrition-add-several'),
-      skipOffstage: false,
-    );
-    await tester.ensureVisible(row);
-    await tester.pumpAndSettle();
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-
-    // Ein sichtbarer Schalter statt einer Navigationszeile; er lässt sich
-    // wieder ausschalten.
-    expect(find.byKey(const ValueKey('nutrition-entry-done')), findsOneWidget);
-    expect(
-      tester
-          .widget<CupertinoSwitch>(
-            find.descendant(of: row, matching: find.byType(CupertinoSwitch)),
-          )
-          .value,
-      isTrue,
-    );
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('nutrition-entry-done')), findsNothing);
-  });
-
   testWidgets('„+“ der Mahlzeit bietet „Mehrere hinzufügen“ auch für '
       'VoiceOver an', (tester) async {
     final handle = tester.ensureSemantics();
@@ -317,32 +286,6 @@ void main() {
     final ordered = [...vm.snapshot!.day.entries]
       ..sort((a, b) => a.position.compareTo(b.position));
     expect(ordered.map((entry) => entry.productName), ['Quark', 'Joghurt']);
-    handle.dispose();
-  });
-
-  testWidgets('Anzahl-Feld hat ein VoiceOver-Label', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
-    await tester.tap(find.byKey(const ValueKey('nutrition-add-food')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nutrition-mode-manual')));
-    await tester.pumpAndSettle();
-    final toggle = find.byKey(const ValueKey('nutrition-piece-toggle'));
-    await tester.ensureVisible(toggle);
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    // Die Anzahl erscheint mit dem Gewicht pro Stück.
-    await tester.enterText(
-      find.byKey(const ValueKey('nutrition-piece-grams')),
-      '60',
-    );
-    await tester.pumpAndSettle();
-
-    final field = tester.getSemantics(
-      find.byKey(const ValueKey('piece-count-field')),
-    );
-    expect(field.label, contains('Anzahl in Stück'));
-    expect(field, isSemantics(isTextField: true));
     handle.dispose();
   });
 

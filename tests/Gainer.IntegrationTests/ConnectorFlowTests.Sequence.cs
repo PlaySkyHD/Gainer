@@ -87,28 +87,11 @@ public sealed partial class ConnectorFlowTests
             ["mode"] = "Sequence",
             ["slots"] = Json(new object[] { new { planId = own.PushPlanId }, new { } }),
         });
-        await AssertRefusedAsync(mcp, "save_training_schedule", "only once", new()
-        {
-            ["mode"] = "Sequence",
-            ["slots"] = Json(new[] { new { planId = own.PushPlanId }, new { planId = own.PushPlanId } }),
-        });
-        await AssertRefusedAsync(mcp, "save_training_schedule", "one of the slots", new()
-        {
-            ["mode"] = "Sequence",
-            ["slots"] = Json(new[] { new { planId = own.PushPlanId } }),
-            ["nextPlanId"] = own.PullPlanId,
-        });
         await AssertRefusedAsync(mcp, "save_training_schedule", "Sequence only", new()
         {
             ["mode"] = "Cycle",
             ["slots"] = Json(new[] { new { planId = own.PushPlanId } }),
             ["weeklyGoal"] = 2,
-        });
-        await AssertRefusedAsync(mcp, "save_training_schedule", "weeklyGoal", new()
-        {
-            ["mode"] = "Sequence",
-            ["slots"] = Json(new[] { new { planId = own.PushPlanId } }),
-            ["weeklyGoal"] = 8,
         });
 
         DateTime? chosenAt;

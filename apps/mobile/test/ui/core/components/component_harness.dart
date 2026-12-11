@@ -40,182 +40,83 @@ Widget componentHarness({
   );
 }
 
-/// Golden-Varianten je Komponente: hell, dunkel und Textskalierung 2.0.
-const goldenVariants = <({String suffix, Brightness brightness, double scale})>[
-  (suffix: 'light', brightness: Brightness.light, scale: 1),
-  (suffix: 'dark', brightness: Brightness.dark, scale: 1),
-  (suffix: 'text_scale_2', brightness: Brightness.light, scale: 2),
-];
-
-/// Golden-Varianten der Graphit-Bausteine (Spec 6.3): hell, dunkel, hell und
-/// dunkel mit „Kontrast erhöhen“ sowie Textskalierung 2.0.
-const graphitGoldenVariants =
-    <({String suffix, Brightness brightness, double scale, bool highContrast})>[
-      (
-        suffix: 'light',
-        brightness: Brightness.light,
-        scale: 1,
-        highContrast: false,
-      ),
-      (
-        suffix: 'dark',
-        brightness: Brightness.dark,
-        scale: 1,
-        highContrast: false,
-      ),
-      (
-        suffix: 'light_hc',
-        brightness: Brightness.light,
-        scale: 1,
-        highContrast: true,
-      ),
-      (
-        suffix: 'dark_hc',
-        brightness: Brightness.dark,
-        scale: 1,
-        highContrast: true,
-      ),
-      (
-        suffix: 'text_scale_2',
-        brightness: Brightness.light,
-        scale: 2,
-        highContrast: false,
-      ),
-    ];
-
-/// Golden-Varianten der R5-Bausteine: [graphitGoldenVariants] und
-/// zusätzlich Mitternacht dunkel (Stil „Tiefe“).
-final r5GoldenVariants =
-    <
-      ({
-        String suffix,
-        Brightness brightness,
-        double scale,
-        bool highContrast,
-        GainerColorWorld world,
-      })
-    >[
-      for (final variant in graphitGoldenVariants)
-        (
-          suffix: variant.suffix,
-          brightness: variant.brightness,
-          scale: variant.scale,
-          highContrast: variant.highContrast,
-          world: GainerColorWorlds.standard,
-        ),
-      (
-        suffix: 'mitternacht_dark',
-        brightness: Brightness.dark,
-        scale: 1,
-        highContrast: false,
-        world: GainerColorWorlds.mitternacht,
-      ),
-    ];
-
-/// Wie [expectGraphitGoldenVariants], aber mit [r5GoldenVariants].
-void expectR5GoldenVariants(
-  String name,
-  Widget Function() build, {
-  Size size = const Size(390, 844),
-}) {
-  for (final variant in r5GoldenVariants) {
-    testWidgets('$name ${variant.suffix}', (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final boundary = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: boundary,
-          child: componentHarness(
-            child: build(),
-            brightness: variant.brightness,
-            textScale: variant.scale,
-            highContrast: variant.highContrast,
-            world: variant.world,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byKey(boundary),
-        matchesGoldenFile('goldens/${name}_${variant.suffix}.png'),
-      );
-      expect(tester.takeException(), isNull);
-    }, tags: ['golden']);
-  }
-}
-
-/// Wie [expectGoldenVariants], aber mit [graphitGoldenVariants].
-void expectGraphitGoldenVariants(
-  String name,
-  Widget Function() build, {
-  Size size = const Size(390, 844),
-}) {
-  for (final variant in graphitGoldenVariants) {
-    testWidgets('$name ${variant.suffix}', (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final boundary = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: boundary,
-          child: componentHarness(
-            child: build(),
-            brightness: variant.brightness,
-            textScale: variant.scale,
-            highContrast: variant.highContrast,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byKey(boundary),
-        matchesGoldenFile('goldens/${name}_${variant.suffix}.png'),
-      );
-      expect(tester.takeException(), isNull);
-    }, tags: ['golden']);
-  }
-}
-
-/// `animated` für Motive mit endlos laufender Animation (Spinner): dort wird nur ein Frame gepumpt.
-void expectGoldenVariants(
+/// Ein Golden je Baustein-Zustand: hell, Textgröße 1, unter
+/// `goldens/<name>_light.png`. Dunkel und „Kontrast erhöhen“ ändern nur
+/// Farben (Kontraste prüft `theme/gainer_contrast_test.dart`) und bekommen
+/// kein Bild. [depth] ergänzt Mitternacht dunkel, weil der Stil „Tiefe“ dort
+/// Glow und Verlauf zeichnet (`goldens/<name>_mitternacht_dark.png`).
+///
+/// Dazu ein Widget-Test ohne Bild: Bei Textgröße 2,0 läuft nichts über.
+/// [overflowCheck] aus, wenn die Datei Textgrößen schon eigens prüft.
+/// [animated] für Motive mit endlos laufender Animation (Spinner): dort wird
+/// nur ein Frame gepumpt.
+void expectComponentGolden(
   String name,
   Widget Function() build, {
   Size size = const Size(390, 844),
   bool animated = false,
+  bool depth = false,
+  bool overflowCheck = true,
 }) {
-  for (final variant in goldenVariants) {
-    testWidgets('$name ${variant.suffix}', (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final boundary = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: boundary,
-          child: componentHarness(
-            child: build(),
-            brightness: variant.brightness,
-            textScale: variant.scale,
-          ),
+  Future<GlobalKey> pump(
+    WidgetTester tester, {
+    Brightness brightness = Brightness.light,
+    double textScale = 1,
+    GainerColorWorld world = GainerColorWorlds.standard,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final boundary = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: componentHarness(
+          child: build(),
+          brightness: brightness,
+          textScale: textScale,
+          world: world,
         ),
+      ),
+    );
+    if (animated) {
+      await tester.pump();
+    } else {
+      await tester.pumpAndSettle();
+    }
+    return boundary;
+  }
+
+  testWidgets('$name light', (tester) async {
+    final boundary = await pump(tester);
+    await expectLater(
+      find.byKey(boundary),
+      matchesGoldenFile('goldens/${name}_light.png'),
+    );
+    expect(tester.takeException(), isNull);
+  }, tags: ['golden']);
+
+  if (depth) {
+    testWidgets('$name mitternacht_dark', (tester) async {
+      final boundary = await pump(
+        tester,
+        brightness: Brightness.dark,
+        world: GainerColorWorlds.mitternacht,
       );
-      if (animated) {
-        await tester.pump();
-      } else {
-        await tester.pumpAndSettle();
-      }
       await expectLater(
         find.byKey(boundary),
-        matchesGoldenFile('goldens/${name}_${variant.suffix}.png'),
+        matchesGoldenFile('goldens/${name}_mitternacht_dark.png'),
       );
       expect(tester.takeException(), isNull);
     }, tags: ['golden']);
+  }
+
+  if (overflowCheck) {
+    testWidgets('$name bei Textgröße 2,0 ohne Überlauf', (tester) async {
+      await pump(tester, textScale: 2);
+      expect(tester.takeException(), isNull);
+    });
   }
 }
 

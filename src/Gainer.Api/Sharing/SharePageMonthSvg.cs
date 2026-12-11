@@ -32,7 +32,7 @@ internal static class SharePageMonthSvg
         var svg = new StringBuilder($"<svg class=\"chart cal\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
         for (int column = 0; column < 7; column++)
         {
-            svg.Append($"<text class=\"axis\" x=\"{column * (Cell + Gap) + Cell / 2}\" y=\"12\" text-anchor=\"middle\">{WeekdayLabels[column]}</text>");
+            svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{column * (Cell + Gap) + Cell / 2}\" y=\"12\" text-anchor=\"middle\">{WeekdayLabels[column]}</text>");
         }
 
         for (int index = 0; index < days; index++)
@@ -55,11 +55,11 @@ internal static class SharePageMonthSvg
         if (day is { Cardio: true }) parts.Add(day.DistanceKm is { } km ? "Cardio " + SharePagePeriod.Distance(km) : "Cardio");
         string title = ShareFormat.ShortDate(date) + (parts.Count == 0 ? string.Empty : ": " + string.Join(", ", parts));
         var svg = new StringBuilder($"<g><title>{SharePage.E(title)}</title>");
-        svg.Append($"<rect class=\"{cssClass}\" x=\"{x}\" y=\"{y}\" width=\"{Cell}\" height=\"{Cell}\" rx=\"8\"/>");
-        svg.Append($"<text class=\"cn\" x=\"{x + 6}\" y=\"{y + 15}\">{date.Day.ToString(CultureInfo.InvariantCulture)}</text>");
+        svg.Append(CultureInfo.InvariantCulture, $"<rect class=\"{cssClass}\" x=\"{x}\" y=\"{y}\" width=\"{Cell}\" height=\"{Cell}\" rx=\"8\"/>");
+        svg.Append(CultureInfo.InvariantCulture, $"<text class=\"cn\" x=\"{x + 6}\" y=\"{y + 15}\">{date.Day.ToString(CultureInfo.InvariantCulture)}</text>");
         if (day is { Cardio: true })
         {
-            svg.Append($"<circle class=\"dot cd\" cx=\"{x + Cell - 10}\" cy=\"{y + Cell - 10}\" r=\"5\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<circle class=\"dot cd\" cx=\"{x + Cell - 10}\" cy=\"{y + Cell - 10}\" r=\"5\"/>");
         }
 
         return svg.Append("</g>").ToString();
@@ -76,10 +76,10 @@ internal static class SharePageMonthSvg
             $"aria-label=\"{SharePage.E(chart.Label)}\">");
         chart.Goal(svg);
         chart.Axes(svg);
-        svg.Append($"<polyline class=\"curve\" points=\"{string.Join(' ', weight.Average.Select(item => chart.Point(item)))}\"/>");
+        svg.Append(CultureInfo.InvariantCulture, $"<polyline class=\"curve\" points=\"{string.Join(' ', weight.Average.Select(item => chart.Point(item)))}\"/>");
         foreach (SharedDayValue point in weight.Points)
         {
-            svg.Append($"<circle class=\"pt\" cx=\"{chart.X(point.Date)}\" cy=\"{chart.Y(point.Value)}\" r=\"3\">" +
+            svg.Append(CultureInfo.InvariantCulture, $"<circle class=\"pt\" cx=\"{chart.X(point.Date)}\" cy=\"{chart.Y(point.Value)}\" r=\"3\">" +
                 $"<title>{SharePage.E(ShareFormat.ShortDate(point.Date) + ": " + ShareFormat.Kg(point.Value))}</title></circle>");
         }
 
@@ -128,13 +128,13 @@ internal static class SharePageMonthSvg
         {
             foreach (decimal kg in new[] { minimum, maximum })
             {
-                svg.Append($"<line class=\"gl\" x1=\"{Left}\" y1=\"{Y(kg)}\" x2=\"{Width - Right}\" y2=\"{Y(kg)}\"/>");
-                svg.Append($"<text class=\"axis\" x=\"{Left - 6}\" y=\"{N(YValue(kg) + 4m)}\" text-anchor=\"end\">{SharePage.E(ShareFormat.Number(kg, 0))}</text>");
+                svg.Append(CultureInfo.InvariantCulture, $"<line class=\"gl\" x1=\"{Left}\" y1=\"{Y(kg)}\" x2=\"{Width - Right}\" y2=\"{Y(kg)}\"/>");
+                svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{Left - 6}\" y=\"{N(YValue(kg) + 4m)}\" text-anchor=\"end\">{SharePage.E(ShareFormat.Number(kg, 0))}</text>");
             }
 
             foreach (int day in new[] { 1, 8, 15, 22, days }.Distinct())
             {
-                svg.Append($"<text class=\"axis\" x=\"{X(first.AddDays(day - 1))}\" y=\"{Height - 6}\" text-anchor=\"middle\">{day.ToString(CultureInfo.InvariantCulture)}</text>");
+                svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{X(first.AddDays(day - 1))}\" y=\"{Height - 6}\" text-anchor=\"middle\">{day.ToString(CultureInfo.InvariantCulture)}</text>");
             }
         }
 
@@ -143,13 +143,13 @@ internal static class SharePageMonthSvg
             if (weight.Goal is not { } goal) return;
             if (goal.Kind == "maintain")
             {
-                svg.Append($"<line class=\"goal\" x1=\"{Left}\" y1=\"{Y(goal.TargetKg)}\" x2=\"{Width - Right}\" y2=\"{Y(goal.TargetKg)}\"/>");
+                svg.Append(CultureInfo.InvariantCulture, $"<line class=\"goal\" x1=\"{Left}\" y1=\"{Y(goal.TargetKg)}\" x2=\"{Width - Right}\" y2=\"{Y(goal.TargetKg)}\"/>");
                 return;
             }
 
             decimal low = Math.Min(goal.StartKg, goal.TargetKg);
             decimal high = Math.Max(goal.StartKg, goal.TargetKg);
-            svg.Append($"<rect class=\"band\" x=\"{Left}\" y=\"{Y(high)}\" width=\"{Width - Left - Right}\" height=\"{N(YValue(low) - YValue(high))}\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<rect class=\"band\" x=\"{Left}\" y=\"{Y(high)}\" width=\"{Width - Left - Right}\" height=\"{N(YValue(low) - YValue(high))}\"/>");
             if (goal.TargetDate is { } targetDate && targetDate > goal.StartDate) Planned(svg, goal, targetDate);
         }
 
@@ -162,7 +162,7 @@ internal static class SharePageMonthSvg
             if (from > through) return;
             decimal span = targetDate.DayNumber - goal.StartDate.DayNumber;
             decimal At(DateOnly date) => goal.StartKg + (goal.TargetKg - goal.StartKg) * (date.DayNumber - goal.StartDate.DayNumber) / span;
-            svg.Append($"<line class=\"goal\" x1=\"{X(from)}\" y1=\"{Y(At(from))}\" x2=\"{X(through)}\" y2=\"{Y(At(through))}\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<line class=\"goal\" x1=\"{X(from)}\" y1=\"{Y(At(from))}\" x2=\"{X(through)}\" y2=\"{Y(At(through))}\"/>");
         }
 
         private decimal XValue(DateOnly date)

@@ -37,6 +37,7 @@ jobs:
       - name: Check out trusted main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 1
 
@@ -78,7 +79,6 @@ jobs:
       upload_testflight: true
       build_number: ${{ needs.decide.outputs.build_number }}
       ref: ${{ github.sha }}
-    secrets: inherit
 
   distribute:
     name: Set What to Test, assign the external group and submit for beta review
@@ -90,6 +90,7 @@ jobs:
       - name: Check out trusted main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 1
 

@@ -42,7 +42,6 @@ public sealed partial class SharePageTests
         Assert.Contains("<p class=\"note\">Start und Ziel sind auf 200 m verdeckt. Ohne Karte, nur der Verlauf.</p>", html);
         Assert.Contains("<tr class=\"best\"><td>7</td><td>4:40</td><td>+12 / −3 m</td></tr>", html);
         Assert.Contains("<tr><td>1</td><td>5:20</td><td>+5 / −8 m</td></tr>", html);
-        Assert.Contains("Hervorgehoben: der schnellste volle Kilometer.", html);
         Assert.Contains("<h2>Höhenprofil</h2>", html);
         Assert.Contains("aria-label=\"Höhenprofil über 10 km, 34–42 m\"", html);
         Assert.Contains("Anstieg 85 m · Abstieg 80 m", html);

@@ -20,7 +20,7 @@ public sealed class ReusableMeal : UserOwnedEntity
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }
-    public ICollection<ReusableMealComponent> Components { get; } = new List<ReusableMealComponent>();
+    public ICollection<ReusableMealComponent> Components { get; } = [];
 }
 
 public sealed class ReusableMealComponent : UserOwnedEntity

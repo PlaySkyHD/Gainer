@@ -350,7 +350,7 @@ class LocalSyncStore {
           createdAtUtc: created,
           operation: operation,
           baseVersion: baseVersion,
-          body: jsonDecode(payloadJson)['body'],
+          body: (jsonDecode(payloadJson) as Map<String, dynamic>)['body'],
         );
       } else if (tail != null) {
         // Zusammengefasst: Der wartende Eintrag behält Mutation-ID, Sequenz und
@@ -407,7 +407,7 @@ class LocalSyncStore {
           createdAtUtc: created,
           operation: operation,
           baseVersion: baseVersion,
-          body: jsonDecode(payloadJson)['body'],
+          body: (jsonDecode(payloadJson) as Map<String, dynamic>)['body'],
         );
       }
       for (final entry in localMetadataWrites.entries) {

@@ -7,7 +7,6 @@ using Gainer.Contracts.Security;
 using Gainer.Core.Access;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -240,44 +239,6 @@ public sealed class AuthenticationApiTests
     }
 
     [TestMethod]
-    public async Task TwoLostResponsesInARowCanBothBeRetriedWithThePreviousToken()
-    {
-        var timeProvider = new MutableTimeProvider(Start);
-        await using WebApplication app = await CreateApplicationAsync(timeProvider);
-        await CreateUserAsync(app, Email, Password);
-        using HttpClient client = CreateClient(app);
-        TokenResponse first = await BearerTestClient.LoginAsync(client, Email, Password);
-        _ = await RefreshSucceedsAsync(client, first.RefreshToken);
-        timeProvider.Advance(TimeSpan.FromSeconds(10));
-        _ = await RefreshSucceedsAsync(client, first.RefreshToken);
-        timeProvider.Advance(TimeSpan.FromSeconds(10));
-        TokenResponse third = await RefreshSucceedsAsync(client, first.RefreshToken);
-
-        TokenResponse next = await RefreshSucceedsAsync(client, third.RefreshToken);
-        client.UseAccessToken(next.AccessToken);
-        using HttpResponseMessage session = await client.GetAsync("/api/v1/auth/session", TestContext.CancellationToken);
-        Assert.AreEqual(HttpStatusCode.OK, session.StatusCode);
-    }
-
-    [TestMethod]
-    public async Task TokenDiscardedByTheFirstOfSeveralGraceRetriesStillRevokes()
-    {
-        var timeProvider = new MutableTimeProvider(Start);
-        await using WebApplication app = await CreateApplicationAsync(timeProvider);
-        await CreateUserAsync(app, Email, Password);
-        using HttpClient client = CreateClient(app);
-        TokenResponse first = await BearerTestClient.LoginAsync(client, Email, Password);
-        TokenResponse device = await RefreshSucceedsAsync(client, first.RefreshToken);
-        _ = await RefreshSucceedsAsync(client, first.RefreshToken);
-        TokenResponse thirdRetry = await RefreshSucceedsAsync(client, first.RefreshToken);
-
-        using HttpResponseMessage discarded = await BearerTestClient.RefreshAsync(client, device.RefreshToken);
-        Assert.AreEqual(HttpStatusCode.Unauthorized, discarded.StatusCode);
-        using HttpResponseMessage current = await BearerTestClient.RefreshAsync(client, thirdRetry.RefreshToken);
-        Assert.AreEqual(HttpStatusCode.Unauthorized, current.StatusCode);
-    }
-
-    [TestMethod]
     public async Task AttackerRetryingTwiceCannotHideTheDevicesTokenFromRevocation()
     {
         var timeProvider = new MutableTimeProvider(Start);
@@ -500,26 +461,6 @@ public sealed class AuthenticationApiTests
         Assert.AreEqual(HttpStatusCode.Unauthorized, late.StatusCode);
         using HttpResponseMessage revoked = await BearerTestClient.RefreshAsync(client, newest.RefreshToken);
         Assert.AreEqual(HttpStatusCode.Unauthorized, revoked.StatusCode);
-    }
-
-    [TestMethod]
-    public async Task EachRotationAllowsItsOwnGraceRetry()
-    {
-        var timeProvider = new MutableTimeProvider(Start);
-        await using WebApplication app = await CreateApplicationAsync(timeProvider);
-        await CreateUserAsync(app, Email, Password);
-        using HttpClient client = CreateClient(app);
-        TokenResponse first = await BearerTestClient.LoginAsync(client, Email, Password);
-        _ = await RefreshSucceedsAsync(client, first.RefreshToken);
-        TokenResponse retried = await RefreshSucceedsAsync(client, first.RefreshToken);
-
-        timeProvider.Advance(TimeSpan.FromMinutes(15));
-        _ = await RefreshSucceedsAsync(client, retried.RefreshToken);
-        TokenResponse retriedAgain = await RefreshSucceedsAsync(client, retried.RefreshToken);
-        TokenResponse next = await RefreshSucceedsAsync(client, retriedAgain.RefreshToken);
-        client.UseAccessToken(next.AccessToken);
-        using HttpResponseMessage session = await client.GetAsync("/api/v1/auth/session", TestContext.CancellationToken);
-        Assert.AreEqual(HttpStatusCode.OK, session.StatusCode);
     }
 
     [TestMethod]

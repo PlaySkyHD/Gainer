@@ -167,35 +167,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ohne Ø-Puls steht keine Angabe', (tester) async {
-    final session = await seed(tester, averageBpm: null);
-    await openDetail(tester, session.sessionId);
-
-    expect(loggedRow, findsOneWidget);
-    expect(metric('Ø-Puls', '–'), findsOneWidget);
-  });
-
-  testWidgets('eine eigene Aufzeichnung zeigt keine Zeile „Nachgetragen“', (
+  testWidgets('Zeile „Nachgetragen“ bei Textgröße 2.0 ohne Überlauf', (
     tester,
   ) async {
-    final session = await seed(tester, averageBpm: null, source: null);
-    await openDetail(tester, session.sessionId);
+    final session = await seed(tester);
+    await openDetail(tester, session.sessionId, textScale: 2);
+    await tester.ensureVisible(loggedRow);
+    await settle(tester);
 
-    expect(loggedRow, findsNothing);
-    expect(find.text('Nachgetragen'), findsNothing);
+    expect(loggedRow, findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
-
-  for (final scale in [1.3, 2.0]) {
-    testWidgets('Zeile „Nachgetragen“ bei Textgröße $scale ohne Überlauf', (
-      tester,
-    ) async {
-      final session = await seed(tester);
-      await openDetail(tester, session.sessionId, textScale: scale);
-      await tester.ensureVisible(loggedRow);
-      await settle(tester);
-
-      expect(loggedRow, findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
 }

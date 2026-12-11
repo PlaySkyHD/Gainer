@@ -1,4 +1,5 @@
 """Shared, shell-free GitHub CLI transport for repository automation."""
+
 import json
 import os
 import re
@@ -23,15 +24,25 @@ def request(method, endpoint, payload=None):
     if payload is not None:
         args.extend(["--input", "-"])
     try:
-        response = subprocess.run(args, input=json.dumps(payload) if payload is not None else None,
-                                  check=True, capture_output=True, text=True, timeout=60)
+        response = subprocess.run(
+            args,
+            input=json.dumps(payload) if payload is not None else None,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
     except subprocess.CalledProcessError as error:
         detail = diagnostic(error.stderr or f"gh exited with status {error.returncode}")
         raise OSError(f"GitHub API {method} {endpoint.split('?', 1)[0]} failed: {detail}") from error
     data = json.loads(response.stdout) if response.stdout.strip() else None
     if isinstance(data, dict) and data.get("errors"):
         errors = data["errors"]
-        messages = [e["message"] for e in errors if isinstance(e, dict) and isinstance(e.get("message"), str)] if isinstance(errors, list) else []
+        messages = (
+            [e["message"] for e in errors if isinstance(e, dict) and isinstance(e.get("message"), str)]
+            if isinstance(errors, list)
+            else []
+        )
         detail = diagnostic("; ".join(messages) or "No error message returned")
         raise ValueError(f"GitHub GraphQL request failed: {detail}")
     return data

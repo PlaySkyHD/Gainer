@@ -1,14 +1,15 @@
 """TestFlight What to Test script against a faked App Store Connect API (AC 5 of #596), offline."""
+
 import base64
 import contextlib
 import io
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 import urllib.parse
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -46,15 +47,20 @@ class FakeAsc:
 
     def route(self, method, path, params, payload):
         if path == "/v1/apps":
-            return 200, self.json([{"id": "app1", "attributes": {"bundleId": params["filter[bundleId]"],
-                                                                 "primaryLocale": "de-DE"}}])
+            return 200, self.json(
+                [{"id": "app1", "attributes": {"bundleId": params["filter[bundleId]"], "primaryLocale": "de-DE"}}]
+            )
         if path == "/v1/builds":
             state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
             builds = [] if state is None else [{"id": "build1", "attributes": {"processingState": state}}]
             return 200, self.json(builds)
         if path.endswith("/betaBuildLocalizations") and method == "GET":
-            return 200, self.json([{"id": f"loc-{locale}", "attributes": {"locale": locale, "whatsNew": text}}
-                                   for locale, text in self.localizations.items()])
+            return 200, self.json(
+                [
+                    {"id": f"loc-{locale}", "attributes": {"locale": locale, "whatsNew": text}}
+                    for locale, text in self.localizations.items()
+                ]
+            )
         if method == "PATCH":
             locale = path.rsplit("loc-", 1)[1]
             self.localizations[locale] = self.readback or payload["data"]["attributes"]["whatsNew"]
@@ -93,10 +99,15 @@ class Clock:
 
 
 def env(**overrides):
-    values = {"APP_STORE_CONNECT_KEY_ID": "ABCDE12345", "APP_STORE_CONNECT_ISSUER_ID": "issuer",
-              "APP_STORE_CONNECT_PRIVATE_KEY": "-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----\n",
-              "IOS_BUNDLE_ID": "xyz.example.gainer", "APP_MARKETING_VERSION": "0.3.0", "APP_BUILD_NUMBER": "42.1",
-              "APP_NOTES": json.dumps(NOTES)}
+    values = {
+        "APP_STORE_CONNECT_KEY_ID": "ABCDE12345",
+        "APP_STORE_CONNECT_ISSUER_ID": "issuer",
+        "APP_STORE_CONNECT_PRIVATE_KEY": "-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----\n",
+        "IOS_BUNDLE_ID": "xyz.example.gainer",
+        "APP_MARKETING_VERSION": "0.3.0",
+        "APP_BUILD_NUMBER": "42.1",
+        "APP_NOTES": json.dumps(NOTES),
+    }
     values.update(overrides)
     return values
 
@@ -125,8 +136,10 @@ class FlowTests(unittest.TestCase):
         api = FakeAsc()
         run(api)
         params = next(c[2] for c in api.calls if c[1] == "/v1/builds")
-        self.assertEqual(("app1", "42.1", "0.3.0"), (params["filter[app]"], params["filter[version]"],
-                                                     params["filter[preReleaseVersion.version]"]))
+        self.assertEqual(
+            ("app1", "42.1", "0.3.0"),
+            (params["filter[app]"], params["filter[version]"], params["filter[preReleaseVersion.version]"]),
+        )
 
     def test_existing_localization_is_patched(self):
         api = FakeAsc(localizations={"de-DE": "alt", "en-US": "old"})
@@ -139,8 +152,9 @@ class FlowTests(unittest.TestCase):
         api = FakeAsc(post_status=409)
         code, out, _ = run(api)
         self.assertEqual(0, code, out)
-        self.assertEqual([("POST", "/v1/betaBuildLocalizations"), ("PATCH", "/v1/betaBuildLocalizations/loc-de-DE")],
-                         api.writes())
+        self.assertEqual(
+            [("POST", "/v1/betaBuildLocalizations"), ("PATCH", "/v1/betaBuildLocalizations/loc-de-DE")], api.writes()
+        )
         self.assertEqual(TEXT, api.localizations["de-DE"])
 
     def test_failed_build_fails_without_writing(self):
@@ -215,16 +229,36 @@ def decode(part):
 
 
 class JwtTests(unittest.TestCase):
+    temp: tempfile.TemporaryDirectory
+    key_path: Path
+    public_path: Path
+    key: str
+
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
         root = Path(cls.temp.name)
         cls.key_path = root / "key.p8"
         cls.public_path = root / "key.pub"
-        subprocess.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256",
-                        "-out", str(cls.key_path)], check=True, capture_output=True)
-        subprocess.run(["openssl", "pkey", "-in", str(cls.key_path), "-pubout", "-out", str(cls.public_path)],
-                       check=True, capture_output=True)
+        subprocess.run(
+            [
+                "openssl",
+                "genpkey",
+                "-algorithm",
+                "EC",
+                "-pkeyopt",
+                "ec_paramgen_curve:P-256",
+                "-out",
+                str(cls.key_path),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["openssl", "pkey", "-in", str(cls.key_path), "-pubout", "-out", str(cls.public_path)],
+            check=True,
+            capture_output=True,
+        )
         cls.key = cls.key_path.read_text()
 
     @classmethod
@@ -235,8 +269,10 @@ class JwtTests(unittest.TestCase):
         token = tf.make_jwt("ABCDE12345", "issuer-id", self.key, 1_700_000_000.7)
         header, claims, _ = token.split(".")
         self.assertEqual({"alg": "ES256", "kid": "ABCDE12345", "typ": "JWT"}, decode(header))
-        self.assertEqual({"iss": "issuer-id", "iat": 1_700_000_000, "exp": 1_700_000_600, "aud": "appstoreconnect-v1"},
-                         decode(claims))
+        self.assertEqual(
+            {"iss": "issuer-id", "iat": 1_700_000_000, "exp": 1_700_000_600, "aud": "appstoreconnect-v1"},
+            decode(claims),
+        )
 
     def test_signature_verifies_with_openssl(self):
         token = tf.make_jwt("ABCDE12345", "issuer-id", self.key, 1_700_000_000)
@@ -247,12 +283,16 @@ class JwtTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             sig_path = Path(temp) / "sig"
             sig_path.write_bytes(der)
-            result = subprocess.run(["openssl", "dgst", "-sha256", "-verify", str(self.public_path), "-signature",
-                                     str(sig_path)], input=signing_input.encode(), capture_output=True)
+            result = subprocess.run(
+                ["openssl", "dgst", "-sha256", "-verify", str(self.public_path), "-signature", str(sig_path)],
+                input=signing_input.encode(),
+                capture_output=True,
+                check=False,
+            )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
     def test_temporary_key_file_is_private_and_removed(self):
-        seen = {}
+        seen: dict = {}
 
         def fake_openssl(args, **_):
             path = Path(args[-1])
@@ -272,6 +312,7 @@ class JwtTests(unittest.TestCase):
             if value[0] & 0x80:
                 value = b"\x00" + value
             return b"\x02" + bytes([len(value)]) + value
+
         body = integer(raw[:32]) + integer(raw[32:])
         return b"\x30" + bytes([len(body)]) + body
 

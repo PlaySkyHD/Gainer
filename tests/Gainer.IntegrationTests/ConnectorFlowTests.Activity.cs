@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Gainer.Core.BodyTracking;
 using Gainer.Core.Training;
@@ -41,8 +42,8 @@ public sealed partial class ConnectorFlowTests
 
         using (JsonDocument checkIns = await JsonAsync(mcp, "list_check_ins", new()
         {
-            ["from"] = Today.AddDays(-7).ToString("yyyy-MM-dd"),
-            ["through"] = Today.ToString("yyyy-MM-dd"),
+            ["from"] = Today.AddDays(-7).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["through"] = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         }))
         {
             JsonElement[] days = checkIns.RootElement.GetProperty("checkIns").EnumerateArray().ToArray();

@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Gainer.ArchitectureTests;
@@ -6,17 +5,21 @@ namespace Gainer.ArchitectureTests;
 [TestClass]
 public sealed class PersonalResponseCacheTests
 {
+    // The public share page sets its cache headers per response (SharePageResponses.Apply): the preview image
+    // may be cached, the page itself not.
+    private static readonly Type[] OwnCachePolicy = [typeof(Gainer.Api.Controllers.SharePageController)];
+
     [TestMethod]
-    public void EveryAuthorizedApiControllerDisablesSharedAndBrowserCaching()
+    public void EveryApiControllerDisablesSharedAndBrowserCaching()
     {
         Type controllerBase = typeof(Gainer.Api.Controllers.AuthenticationController);
-        Type[] authorizedControllers = controllerBase.Assembly.GetTypes()
+        Type[] controllers = controllerBase.Assembly.GetTypes()
             .Where(type => typeof(ControllerBase).IsAssignableFrom(type) && !type.IsAbstract)
-            .Where(type => type.GetCustomAttributes(typeof(AuthorizeAttribute), inherit: true).Length > 0)
+            .Except(OwnCachePolicy)
             .ToArray();
 
-        Assert.IsNotEmpty(authorizedControllers);
-        foreach (Type controller in authorizedControllers)
+        Assert.IsNotEmpty(controllers);
+        foreach (Type controller in controllers)
         {
             ResponseCacheAttribute? cache = controller
                 .GetCustomAttributes(typeof(ResponseCacheAttribute), inherit: true)
