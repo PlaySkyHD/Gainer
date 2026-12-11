@@ -35,7 +35,7 @@ Bei Woche und Monat SHALL jeder Tag seinem eigenen Ziel folgen. Hat ein erfasste
 
 ### Requirement: Hinweis auf ausgeblendete Makroziele
 
-Fehlen auf einer Seite Makroziele wegen des Körpergewichts, MUST der Fuß „Makroziele“ unter „Ausgeblendet“ nennen, nach „Körpergewicht“ und gegebenenfalls „geschätzte Energie“. Fehlen keine, MUST der Eintrag fehlen. Die Karte „Makros“ eines Tages SHALL dann „Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.“ zeigen.
+Fehlen auf einer Seite Makroziele wegen des Körpergewichts, MUST der Fuß „Makroziele“ unter „Ausgeblendet“ nennen, nach „Körpergewicht“ und gegebenenfalls „geschätzte Energie“. Fehlen keine, MUST der Eintrag fehlen. Die Karte „Makros“ eines Tages mit Einträgen SHALL dann „Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.“ zeigen.
 
 #### Scenario: Fuß eines Tages mit berechnetem Ziel
 - **GIVEN** ein Tag mit einem berechneten Ziel
