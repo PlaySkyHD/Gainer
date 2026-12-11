@@ -330,7 +330,7 @@ public sealed partial class ConnectorFlowTests
             }
 
             await ConfirmAndWriteAsync(mcp, DeleteCardioTool, new() { ["sessionId"] = imported });
-            using (JsonDocument list = await JsonAsync(mcp, "list_cardio_sessions", new()))
+            using (JsonDocument list = await JsonAsync(mcp, "list_cardio_sessions", []))
             {
                 Assert.IsEmpty(list.RootElement.GetProperty("sessions").EnumerateArray().ToArray());
             }

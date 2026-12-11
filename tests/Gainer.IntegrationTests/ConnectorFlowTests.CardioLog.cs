@@ -67,7 +67,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(1, await CountAsync<CardioSession>(owner));
 
             // Both read tools show the source and the average given when logging.
-            using (JsonDocument list = await JsonAsync(mcp, "list_cardio_sessions", new()))
+            using (JsonDocument list = await JsonAsync(mcp, "list_cardio_sessions", []))
             {
                 JsonElement listed = list.RootElement.GetProperty("sessions").EnumerateArray().Single();
                 Assert.AreEqual(sessionId, listed.GetProperty("sessionId").GetGuid());
@@ -119,7 +119,7 @@ public sealed partial class ConnectorFlowTests
         CallToolResult refused = await CallAsync(reader, LogCardioTool, run);
         Assert.IsTrue(refused.IsError);
         Assert.Contains("may only read", Text(refused));
-        using (JsonDocument list = await JsonAsync(reader, "list_cardio_sessions", new()))
+        using (JsonDocument list = await JsonAsync(reader, "list_cardio_sessions", []))
         {
             Assert.AreSequenceEqual(
                 new[] { foreign },

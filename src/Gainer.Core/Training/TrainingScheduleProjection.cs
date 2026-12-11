@@ -151,7 +151,7 @@ public sealed class TrainingScheduleProjection
         ArgumentNullException.ThrowIfNull(timeZone);
         Schedule = schedule;
         Today = today;
-        this.plans = new Dictionary<Guid, SchedulePlanInput>();
+        this.plans = [];
         foreach (SchedulePlanInput plan in plans) this.plans[plan.PlanId] = plan;
         finishedByDay = [];
         allFinished = [];

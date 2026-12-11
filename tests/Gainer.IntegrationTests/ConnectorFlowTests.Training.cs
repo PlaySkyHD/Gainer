@@ -122,7 +122,7 @@ public sealed partial class ConnectorFlowTests
 
         // Archiving a plan and deleting the rhythm wait for the user's confirmation.
         await ConfirmAndWriteAsync(mcp, "archive_training_plan", new() { ["planId"] = own.PlanId });
-        await ConfirmAndWriteAsync(mcp, "delete_training_schedule", new());
+        await ConfirmAndWriteAsync(mcp, "delete_training_schedule", []);
         Assert.IsTrue((await CallAsync(mcp, "archive_training_plan", new() { ["planId"] = foreign.PlanId })).IsError);
 
         await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))

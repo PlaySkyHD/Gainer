@@ -145,8 +145,10 @@ public sealed class AiConsentApiTests
 
     private static HttpRequestMessage LabelScan()
     {
-        var content = new MultipartFormDataContent();
-        content.Add(new ByteArrayContent([0x89, 0x50, 0x4E, 0x47]), "image", "label.png");
+        var content = new MultipartFormDataContent
+        {
+            { new ByteArrayContent([0x89, 0x50, 0x4E, 0x47]), "image", "label.png" }
+        };
         return new HttpRequestMessage(HttpMethod.Post, "/api/v1/nutrition/label-scans") { Content = content };
     }
 

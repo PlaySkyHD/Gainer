@@ -349,7 +349,8 @@ jobs:
 
       - name: Verify .NET formatting and analyzers
         if: ${{ !cancelled() }}
-        run: dotnet format Gainer.slnx --verify-no-changes --no-restore
+        # Severity info: a style suggestion would otherwise first show up as a Sonar issue (.editorconfig).
+        run: dotnet format Gainer.slnx --verify-no-changes --severity info --no-restore
 
       - name: Enforce NuGet license allowlist
         if: ${{ !cancelled() }}

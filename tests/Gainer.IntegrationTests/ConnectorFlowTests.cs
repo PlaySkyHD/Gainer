@@ -130,7 +130,7 @@ public sealed partial class ConnectorFlowTests
             Assert.IsTrue(unknownExercise.IsError);
 
             // Body, nutrition and account data of the owner only.
-            using (JsonDocument checkIns = await JsonAsync(mcp, "list_check_ins", new()))
+            using (JsonDocument checkIns = await JsonAsync(mcp, "list_check_ins", []))
             {
                 JsonElement single = checkIns.RootElement.GetProperty("checkIns").EnumerateArray().Single();
                 Assert.AreEqual(Today.AddDays(-2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), single.GetProperty("date").GetString());

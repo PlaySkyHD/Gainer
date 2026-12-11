@@ -34,10 +34,7 @@ public sealed class MealImageSanitizer(IOptions<MealImageOptions>? options = nul
                 throw new MealEstimationException("invalid_image_size", $"The image must be no larger than {settings.MaximumBytes} bytes.");
 
             using var inputStream = new MemoryStream(source, writable: false);
-            using SKCodec? codec = SKCodec.Create(inputStream);
-            if (codec is null)
-                throw new MealEstimationException(InvalidImageCode, "The file is not a supported image.");
-
+            using SKCodec? codec = SKCodec.Create(inputStream) ?? throw new MealEstimationException(InvalidImageCode, "The file is not a supported image.");
             string expectedContentType = codec.EncodedFormat switch
             {
                 SKEncodedImageFormat.Jpeg => "image/jpeg",

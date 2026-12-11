@@ -56,7 +56,7 @@ public sealed partial class ConnectorFlowTests
         {
             AssertEnergy(summary.RootElement, 200m, UnitEnergyMethods.Met);
         }
-        using (JsonDocument list = await JsonAsync(mcp, "list_workouts", new()))
+        using (JsonDocument list = await JsonAsync(mcp, "list_workouts", []))
         {
             JsonElement[] items = list.RootElement.GetProperty("workouts").EnumerateArray().ToArray();
             Assert.DoesNotContain(foreignWorkout, items.Select(item => item.GetProperty("workoutId").GetGuid()));
@@ -66,7 +66,7 @@ public sealed partial class ConnectorFlowTests
         {
             AssertEnergy(cardio.RootElement, 412m, UnitEnergyMethods.Imported);
         }
-        using (JsonDocument sessions = await JsonAsync(mcp, "list_cardio_sessions", new()))
+        using (JsonDocument sessions = await JsonAsync(mcp, "list_cardio_sessions", []))
         {
             AssertEnergy(sessions.RootElement.GetProperty("sessions").EnumerateArray()
                 .Single(item => item.GetProperty("sessionId").GetGuid() == cardioId), 412m, UnitEnergyMethods.Imported);

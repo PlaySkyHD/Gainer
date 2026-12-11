@@ -230,12 +230,10 @@ internal interface IAccountDeletionStep
     Task DeleteAsync(AppDbContext database, Guid accountId, CancellationToken cancellationToken);
 }
 
-internal sealed class AccountDeletionStep<T> : IAccountDeletionStep
+internal sealed class AccountDeletionStep<T>(LambdaExpression owner) : IAccountDeletionStep
     where T : class
 {
-    private readonly LambdaExpression owner;
-
-    public AccountDeletionStep(LambdaExpression owner) => this.owner = owner;
+    private readonly LambdaExpression owner = owner;
 
     public Type EntityType => typeof(T);
 

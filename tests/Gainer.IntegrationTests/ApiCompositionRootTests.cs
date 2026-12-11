@@ -156,7 +156,7 @@ public sealed class ApiCompositionRootTests
         using var listener = new ActivityListener
         {
             ShouldListenTo = _ => true,
-            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = static (ref _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
                 lock (activityValues)

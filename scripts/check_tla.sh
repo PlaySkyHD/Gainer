@@ -53,10 +53,11 @@ die() {
 }
 
 sha256_of() {
+  local file="$1"
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | cut -d' ' -f1
+    sha256sum "$file" | cut -d' ' -f1
   else
-    shasum -a 256 "$1" | cut -d' ' -f1
+    shasum -a 256 "$file" | cut -d' ' -f1
   fi
 }
 
@@ -67,6 +68,7 @@ ensure_java() {
     awk -F' = ' '/java.specification.version/ { print $2 }')"
   case "$spec" in
     1.* | "") die "Java 11 oder neuer nötig, gefunden: ${spec:-unbekannt}" ;;
+    *) ;;
   esac
 }
 
@@ -78,7 +80,7 @@ ensure_jar() {
   local tmp
   tmp="$(mktemp "$cache_dir/download.XXXXXX")"
   echo "Lade tla2tools.jar ${TLA_VERSION} …"
-  if ! curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 -o "$tmp" "$TLA_URL"; then
+  if ! curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --max-time 300 -o "$tmp" "$TLA_URL"; then
     rm -f "$tmp"
     die "Download fehlgeschlagen: $TLA_URL"
   fi
@@ -139,7 +141,8 @@ report_failure() {
 }
 
 states_of() {
-  grep -oE '[0-9]+ distinct states found' "$1" | tail -n 1 | cut -d' ' -f1
+  local log="$1"
+  grep -oE '[0-9]+ distinct states found' "$log" | tail -n 1 | cut -d' ' -f1
 }
 
 verify() {
@@ -158,8 +161,8 @@ verify() {
 }
 
 expect_violation() {
-  local name base overrides invariant
-  IFS='|' read -r name base overrides invariant <<<"$1"
+  local entry="$1" name base overrides invariant
+  IFS='|' read -r name base overrides invariant <<<"$entry"
   local dir="$work/expect-$name"
   mkdir -p "$dir"
   if ! derive_cfg "$model_dir/$base.cfg" "$overrides" "$invariant" "$dir/$name.cfg"; then
@@ -178,11 +181,11 @@ expect_violation() {
 }
 
 main() {
-  local verify_only=0
-  case "${1:-}" in
+  local option="${1:-}" verify_only=0
+  case "$option" in
     "") ;;
     --verify-only) verify_only=1 ;;
-    *) die "unbekannte Option: $1" ;;
+    *) die "unbekannte Option: $option" ;;
   esac
 
   ensure_java
