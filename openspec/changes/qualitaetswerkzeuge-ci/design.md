@@ -47,6 +47,10 @@ Die Signier- und App-Store-Connect-Secrets sind Secrets der Environment `ios-bet
 
 Ein voller Core-Lauf dauert 20 bis 40 Minuten und passt nicht ins PR-Budget. Er läuft wöchentlich; die Konfiguration liegt unter `tests/mutation`, weil Stryker neben `Gainer.slnx` in den Lösungsmodus wechselt und die Integrationstests mit Docker einbezieht.
 
+### TLA+ nur für das Sync-Protokoll
+
+Formale Methoden lohnen dort, wo Nebenläufigkeit, verlorene Antworten und mehrere Schreiber zusammenkommen: im Offline-Sync. Das Modell prüft Invarianten wie kein verlorenes Update und höchstens einmalige Anwendung; Gegenproben zeigen, dass jeder Schutz gebraucht wird. Es liest keinen Code, deshalb läuft der Job nur bei Änderungen am Modell, und die Testrichtlinie verlangt, es mit dem Sync-Code nachzuziehen.
+
 ### Gelöschte Workflows und ihre Schutzfunktionen
 
 - `openspec.yml`, `skills.yml`: Concurrency-Gruppe; die Prüfungen laufen im Job `lint`. Das Artefakt `skill-graph` entfällt, `check_skill_layers.py` prüft die eingecheckte `docs/skill-graph.html`.

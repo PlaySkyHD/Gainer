@@ -214,3 +214,16 @@ Das Backend SHALL mit `AnalysisLevel latest-recommended` und Code-Style im Build
 - **WHEN** ein Mitwirkender die Job-Zusammenfassung liest
 - **THEN** sieht er Datei, Zeile und Mutation jedes Überlebenden und schärft oder löscht den betroffenen Test
 
+### Requirement: TLA+-Modell des Sync-Protokolls
+`formal/sync` SHALL den Offline-Sync als TLA+-Modell beschreiben. `scripts/check_tla.sh` SHALL jede Konfiguration ohne Verletzung und Deadlock prüfen, für jeden abgeschalteten Schutz die erwartete Verletzung verlangen und bekannte Befunde als erwartete Verletzung führen. Der Job `formal` von `ci.yml` SHALL das Skript ausführen, wenn sich `formal/**` oder das Skript ändert.
+
+#### Scenario: Schutz prüft nichts mehr
+- **GIVEN** eine Modelländerung macht einen Schutzschalter wirkungslos
+- **WHEN** `scripts/check_tla.sh` läuft
+- **THEN** meldet die Gegenprobe dieses Schalters eine Abweichung und das Skript endet mit Exit 1
+
+#### Scenario: Befund behoben
+- **GIVEN** der Code und das Modell beheben einen bekannten Befund
+- **WHEN** das Skript läuft
+- **THEN** scheitert der erwartete Befundlauf, bis er aus dem Skript entfernt ist
+

@@ -154,7 +154,7 @@ Zwei Abläufe verletzen eine strenge Fassung der Eigenschaften. Sie sind im Code
 
 Zeilen beziehen sich auf Commit `e9b84c25`.
 
-### 1. Eigene Löschung wird nach verlorener Antwort zum Konflikt
+### 1. Eigene Löschung wird nach verlorener Antwort zum Konflikt (#940)
 
 Ablauf (TLC, `SyncNet.cfg`, 4 Zustände): `Delete`, dann `Push` (Server löscht, Antwort geht verloren), dann `Pull` des eigenen Tombstones.
 
@@ -167,7 +167,7 @@ Folge: Nach einer erfolgreichen eigenen Löschung meldet die App, der Server hab
 
 Möglicher Fix: Den eigenen Tombstone wie bestätigt behandeln, wenn die einzige wartende Zeile die Ursprungsmutation ist. Im Modell entspricht das `OwnTombstoneIsOwn`.
 
-### 2. Delta-Typ behält nach „Erneut senden“ und verlorener Antwort eine veraltete Arbeitskopie
+### 2. Delta-Typ behält nach „Erneut senden“ und verlorener Antwort eine veraltete Arbeitskopie (#941)
 
 Ablauf (TLC, `SyncDelta.cfg`, 7 Zustände):
 

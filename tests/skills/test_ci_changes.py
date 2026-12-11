@@ -48,6 +48,9 @@ class CiChangesTests(unittest.TestCase):
     def test_swift_change_runs_the_ios_jobs(self):
         self.assertEqual({"mobile", "native"}, changes.areas(["apps/mobile/ios/Runner/AppDelegate.swift"]))
 
+    def test_model_change_runs_only_tlc(self):
+        self.assertEqual({"formal"}, changes.areas(["formal/sync/Sync.tla"]))
+
     def test_skill_text_and_spec_need_no_build(self):
         self.assertEqual(set(), changes.areas([".agents/skills/tdd/SKILL.md", "openspec/specs/x/spec.md"]))
 

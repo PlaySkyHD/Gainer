@@ -4,8 +4,8 @@
   git diff --name-only <base> HEAD | scripts/ci_changes.py
   scripts/ci_changes.py --all
 
-Reads changed paths from stdin and prints backend=, mobile=, native= and
-backup= lines for $GITHUB_OUTPUT (ci.yml, job changes). A path no rule names
+Reads changed paths from stdin and prints backend=, mobile=, native=, backup=
+and formal= lines for $GITHUB_OUTPUT (ci.yml, job changes). A path no rule names
 counts as backend, so a new directory is built, tested and analysed until a
 rule says it needs nothing. A change to the CI definition runs everything.
 """
@@ -14,7 +14,7 @@ import argparse
 import sys
 from collections.abc import Iterable
 
-AREAS = ("backend", "mobile", "native", "backup")
+AREAS = ("backend", "mobile", "native", "backup", "formal")
 CI_DEFINITION = (".github/workflows/ci.yml", ".github/workflows/mobile.yml", "scripts/ci_changes.py")
 # Neither the .NET build, its tests, the images nor the Sonar backend project read these. Markdown under
 # src/ (MCP skills) and tests/ (skill evals) is read by backend tests, so only Markdown elsewhere is left out.
@@ -48,6 +48,8 @@ BACKUP = (
     "scripts/Test-BackupRestoreDrill.sh",
     "scripts/Test-DeployReleasePreMigration.sh",
 )
+# The TLA+ model reads no code, so only the model and its runner trigger TLC.
+FORMAL = ("formal/", "scripts/check_tla.sh")
 
 
 def is_backend(path: str) -> bool:
@@ -70,6 +72,8 @@ def areas(lines: Iterable[str]) -> set[str]:
             found.update(("mobile", "native"))
         if path.startswith(BACKUP):
             found.add("backup")
+        if path.startswith(FORMAL):
+            found.add("formal")
     return found
 
 

@@ -33,7 +33,11 @@
 - [x] 5.3 Stryker.NET im Tool-Manifest, `tests/mutation/stryker-config.json`, `mutation.yml` wöchentlich und manuell. Prüfung: Probelauf über zwei Core-Dateien, Score 68,97 %.
 - [x] 5.4 Durch Analyzer und Architekturtests erzwungene Sätze aus `backend.instructions.md` entfernt.
 
-## 6. Abschluss
+## 6. Formale Prüfung
 
-- [ ] 6.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
-- [ ] 6.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.
+- [x] 6.1 TLA+-Modell `formal/sync` mit fünf Konfigurationen, `scripts/check_tla.sh` mit Gegenproben für neun Schutzschalter, Job `formal` in `ci.yml`. Prüfung: alle Läufe wie erwartet (38 s lokal); zwei Befunde als #940 und #941 gemeldet.
+
+## 7. Abschluss
+
+- [ ] 7.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
+- [ ] 7.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.

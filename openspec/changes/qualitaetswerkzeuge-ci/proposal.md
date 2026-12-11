@@ -13,6 +13,7 @@ Ein Pull Request startete bis zu sieben Workflows: CI, Mobile CI, OpenSpec, Skil
 - `scripts/lint.sh`: Ruff, Mypy, complexipy, shellcheck, actionlint, zizmor und die Skill-Schichten, lokal und im Job `lint`; Werkzeuge mit Hashes gepinnt, Dependabot aktualisiert sie. zizmor-Befunde in den Workflows sind behoben.
 - `pr_wait.py` erwartet nur noch `ci.yml` und `issue-linkage.yml` und erkennt Sonar an den Jobs von `ci.yml`.
 - Backend: `AnalysisLevel latest-recommended` mit Code-Style im Build, Architekturtests für Konventionen und Nutzerisolation im EF-Modell, wöchentliche Mutationstests mit Stryker.NET (`mutation.yml`).
+- TLA+-Modell des Sync-Protokolls (`formal/sync`) mit TLC im Job `formal`.
 - Testrichtlinie `.agents/instructions/testing.instructions.md`; Tests mit wenig Wert sind gelöscht, Regeln aus Instructions, die ein Werkzeug prüft, sind durch den Verweis auf die Prüfung ersetzt.
 
 ## Capabilities

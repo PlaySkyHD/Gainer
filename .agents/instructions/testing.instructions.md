@@ -31,6 +31,7 @@ Ein Test schützt Verhalten, das ein Nutzer, ein anderer Teil des Systems oder e
 - Gemeinsame Fixtures für Kennzahlen, die App und Server beide rechnen (differenzieller Test).
 - Property-Tests für Rechnungen, Rundung, Merge und Sync-Zusammenfassung (CsCheck im Backend, feste Seeds in Dart).
 - Architektur- und Lint-Prüfungen für Konventionen statt Review-Hinweisen (`tests/Gainer.ArchitectureTests`, `tools/dart-complexity/lints.dart`, `scripts/lint.sh`).
+- Das Sync-Protokoll beschreibt ein TLA+-Modell (`formal/sync`, `scripts/check_tla.sh`, Job `formal`). Es liest keinen Code: Wer eine der Stellen ändert, die `formal/sync/README.md` nennt, zieht das Modell im selben PR nach.
 - Ein Bugfix-Test schlägt ohne den Fix fehl. Kann der Typ, ein Analyzer oder eine Architekturprüfung den Fehler verhindern, ist das der Fix statt eines Tests.
 
 ## Laufzeit

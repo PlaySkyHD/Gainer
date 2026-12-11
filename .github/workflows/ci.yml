@@ -34,6 +34,7 @@ jobs:
       mobile: ${{ steps.areas.outputs.mobile }}
       native: ${{ steps.areas.outputs.native }}
       backup: ${{ steps.areas.outputs.backup }}
+      formal: ${{ steps.areas.outputs.formal }}
       sonar: ${{ steps.sonar.outputs.available }}
     steps:
       - name: Check out repository
@@ -492,6 +493,28 @@ jobs:
 
       - name: Back up and restore through a local S3 emulator
         run: ./scripts/Test-BackupRestoreDrill.sh
+
+  # TLC checks the sync protocol model and that each disabled guard breaks its invariant (formal/sync/README.md).
+  formal:
+    name: TLA+ model of the sync protocol
+    needs: changes
+    if: needs.changes.outputs.formal == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: zulu
+
+      - name: Run TLC
+        run: ./scripts/check_tla.sh
 
   # Flutter checks and tests always; iOS build and XCTest only for native changes. The jobs appear
   # as "Mobile / …"; release.yml and testflight-refresh.yml call the same workflow with signing.
