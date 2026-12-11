@@ -1,10 +1,11 @@
 """Release hint of manual production deploys (#627), offline against a faked GitHub API."""
+
 import contextlib
 import io
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,7 @@ def fake_api(responses):
         if isinstance(result, Exception):
             raise result
         return result
+
     return request
 
 
@@ -35,8 +37,11 @@ RELEASED = {
 
 def run(args, responses):
     out, err = io.StringIO(), io.StringIO()
-    with patch.object(hint.github_api, "request", side_effect=fake_api(responses)), \
-            contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+    with (
+        patch.object(hint.github_api, "request", side_effect=fake_api(responses)),
+        contextlib.redirect_stdout(out),
+        contextlib.redirect_stderr(err),
+    ):
         code = hint.main(args)
     return code, out.getvalue(), err.getvalue()
 

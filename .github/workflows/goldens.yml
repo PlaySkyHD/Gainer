@@ -50,6 +50,7 @@ jobs:
             echo '### Neue oder geänderte Goldens (Pfade relativ zu apps/mobile/)'
             echo
             while IFS= read -r path; do
+              # shellcheck disable=SC2016 # backticks are Markdown, not a command substitution
               printf -- '- `%s`\n' "$path"
             done <<< "$staged"
           } >> "$GITHUB_STEP_SUMMARY"

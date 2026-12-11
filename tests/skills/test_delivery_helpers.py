@@ -1,23 +1,22 @@
 """Offline behavioural checks: fresh Git bases, preserved edits, full API pagination."""
-import importlib.util
+
 import io
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+from script_module import load_script
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def module(name, relative):
-    spec = importlib.util.spec_from_file_location(name, ROOT / relative)
-    result = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(result)
-    return result
+    return load_script(name, ROOT / relative)
 
 
 reader = module("issue_reader", ".agents/skills/read-issue/scripts/read_issue.py")
@@ -46,18 +45,25 @@ class IssueReaderTests(unittest.TestCase):
                 reader.resolve_issue(value, "acme/demo")
 
     def test_missing_gh_returns_actionable_cli_error_without_traceback(self):
-        with patch.object(sys, "argv", ["read_issue.py", "42", "--repo", "acme/demo"]), \
-                patch.object(reader.subprocess, "run", side_effect=FileNotFoundError("gh missing")), \
-                patch.object(sys, "stderr") as stderr:
+        with (
+            patch.object(sys, "argv", ["read_issue.py", "42", "--repo", "acme/demo"]),
+            patch.object(reader.subprocess, "run", side_effect=FileNotFoundError("gh missing")),
+            patch.object(sys, "stderr") as stderr,
+        ):
             self.assertEqual(1, reader.main())
         self.assertIn("Issue read failed", str(stderr.write.call_args_list))
         self.assertIn("gh missing", str(stderr.write.call_args_list))
 
     def test_reads_all_comment_pages_and_preserves_body(self):
-        issue = dict(number=42, html_url="https://github.com/acme/demo/issues/42",
-                     title="Fehler", body="Text", state="open", updated_at="now")
-        comment = lambda n: dict(html_url=f"url/{n}", user={"login": "author"},
-                                 body=f"comment {n}", updated_at="now")
+        issue = dict(
+            number=42,
+            html_url="https://github.com/acme/demo/issues/42",
+            title="Fehler",
+            body="Text",
+            state="open",
+            updated_at="now",
+        )
+        comment = lambda n: dict(html_url=f"url/{n}", user={"login": "author"}, body=f"comment {n}", updated_at="now")
         with patch.object(reader, "gh_json", side_effect=[issue, [[comment(1)], [comment(2)]]]) as api:
             result = reader.read_issue("42", "acme/demo")
         self.assertEqual(["comment 1", "comment 2"], [c["body"] for c in result["comments"]])
@@ -67,9 +73,15 @@ class IssueReaderTests(unittest.TestCase):
         self.assertIsNone(result["status"])
 
     def test_native_issue_status_is_preserved_separately_from_open_closed(self):
-        issue = dict(number=42, html_url="url", title="Issue", state="open", updated_at="now",
-                     status={"id": 4, "name": "In progress", "category": "started"},
-                     assignees=[{"login": "someone"}])
+        issue = dict(
+            number=42,
+            html_url="url",
+            title="Issue",
+            state="open",
+            updated_at="now",
+            status={"id": 4, "name": "In progress", "category": "started"},
+            assignees=[{"login": "someone"}],
+        )
         with patch.object(reader, "gh_json", side_effect=[issue, [[]]]):
             result = reader.read_issue("42", "acme/demo")
         self.assertEqual("open", result["state"])
@@ -79,19 +91,18 @@ class IssueReaderTests(unittest.TestCase):
     def test_decodes_consecutive_pages_from_installed_gh_without_slurp(self):
         response = subprocess.CompletedProcess([], 0, stdout='[{"id": 1}]\n[{"id": 2}]\n')
         with patch.object(reader.subprocess, "run", return_value=response):
-            self.assertEqual([[{"id": 1}], [{"id": 2}]],
-                             reader.gh_json("api", "--paginate", "example"))
-        with patch.object(reader.subprocess, "run", return_value=
-                          subprocess.CompletedProcess([], 0, stdout="")):
-            with self.assertRaises(ValueError):
-                reader.gh_json("api", "--paginate", "example")
+            self.assertEqual([[{"id": 1}], [{"id": 2}]], reader.gh_json("api", "--paginate", "example"))
+        with (
+            patch.object(reader.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="")),
+            self.assertRaises(ValueError),
+        ):
+            reader.gh_json("api", "--paginate", "example")
 
     def test_url_repository_mismatch_and_pr_are_rejected(self):
         with self.assertRaises(ValueError):
             reader.resolve_issue("https://github.com/acme/demo/issues/42", "other/repo")
-        with patch.object(reader, "gh_json", return_value={"pull_request": {}}):
-            with self.assertRaises(ValueError):
-                reader.read_issue("42", "acme/demo")
+        with patch.object(reader, "gh_json", return_value={"pull_request": {}}), self.assertRaises(ValueError):
+            reader.read_issue("42", "acme/demo")
 
     def test_invalid_inputs_never_call_github(self):
         for value in ["0", "-1", "42;echo nope", "https://example.com/a/b/issues/42"]:
@@ -103,8 +114,10 @@ class IssueReaderTests(unittest.TestCase):
 
 class SonarTests(unittest.TestCase):
     def test_http_request_has_timeout_encodes_parameters_and_keeps_auth_in_header(self):
-        with patch.dict(sonar.os.environ, {"SONAR_TOKEN": "test-only-token"}), \
-                patch.object(sonar.urllib.request, "urlopen", return_value=io.BytesIO(b'{"ok": true}')) as http:
+        with (
+            patch.dict(sonar.os.environ, {"SONAR_TOKEN": "test-only-token"}),
+            patch.object(sonar.urllib.request, "urlopen", return_value=io.BytesIO(b'{"ok": true}')) as http,
+        ):
             self.assertEqual({"ok": True}, sonar.request("issues/search", {"componentKeys": "a/b", "p": 1}))
         request = http.call_args.args[0]
         self.assertIn("componentKeys=a%2Fb", request.full_url)
@@ -114,16 +127,29 @@ class SonarTests(unittest.TestCase):
 
     def test_cli_reports_successful_snapshot_and_network_failure(self):
         args = ["read_sonar.py", "--project", "demo", "--pr", "42", "--head", HEAD]
-        with patch.object(sys, "argv", args), patch.object(sys, "stdout", new_callable=io.StringIO) as out, \
-                patch.object(sonar, "request", side_effect=[listing(HEAD), {"projectStatus": {"status": "OK"}},
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+            patch.object(
+                sonar,
+                "request",
+                side_effect=[
+                    listing(HEAD),
+                    {"projectStatus": {"status": "OK"}},
                     {"issues": [], "paging": {"pageIndex": 1, "total": 0}},
-                    {"hotspots": [], "paging": {"pageIndex": 1, "total": 0}}]):
+                    {"hotspots": [], "paging": {"pageIndex": 1, "total": 0}},
+                ],
+            ),
+        ):
             self.assertEqual(0, sonar.main())
             result = json.loads(out.getvalue())
             self.assertTrue(result["headShaVerified"])
             self.assertEqual(HEAD, result["headSha"]["analysed"])
-        with patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err, \
-                patch.object(sonar, "request", side_effect=OSError("network failed")):
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+            patch.object(sonar, "request", side_effect=OSError("network failed")),
+        ):
             self.assertEqual(1, sonar.main())
             self.assertIn("network failed", err.getvalue())
 
@@ -135,8 +161,8 @@ class SonarTests(unittest.TestCase):
                 return {"projectStatus": {"status": "OK"}}
             key = "issues" if endpoint.startswith("issues") else "hotspots"
             page = params["p"]
-            return {key: [{"key": f"{key}-{page}"}],
-                    "paging": {"pageIndex": page, "total": 2}}
+            return {key: [{"key": f"{key}-{page}"}], "paging": {"pageIndex": page, "total": 2}}
+
         with patch.object(sonar, "request", side_effect=response):
             result = sonar.read_sonar("demo", 42, HEAD)
         self.assertEqual(2, len(result["issues"]))
@@ -144,13 +170,13 @@ class SonarTests(unittest.TestCase):
         self.assertTrue(result["headShaVerified"])
 
     def test_incomplete_paging_and_http_failure_cannot_look_green(self):
-        with patch.object(sonar, "request", return_value={
-                "issues": [], "paging": {"pageIndex": 1, "total": 2}}):
-            with self.assertRaises(ValueError):
-                sonar.pages("issues/search", {}, "issues")
-        with patch.object(sonar, "request", side_effect=OSError("unavailable")):
-            with self.assertRaises(OSError):
-                sonar.read_sonar("demo", 42, HEAD)
+        with (
+            patch.object(sonar, "request", return_value={"issues": [], "paging": {"pageIndex": 1, "total": 2}}),
+            self.assertRaises(ValueError),
+        ):
+            sonar.pages("issues/search", {}, "issues")
+        with patch.object(sonar, "request", side_effect=OSError("unavailable")), self.assertRaises(OSError):
+            sonar.read_sonar("demo", 42, HEAD)
 
     def test_head_sha_is_verified_only_for_the_identical_analysed_commit(self):
         cases = [
@@ -161,11 +187,15 @@ class SonarTests(unittest.TestCase):
             ({"pullRequests": [{"key": "42"}]}, "unknown", None),
         ]
         for response, expected, analysed in cases:
-            with self.subTest(expected=expected, analysed=analysed), \
-                    patch.object(sonar, "request", return_value=response):
+            with (
+                self.subTest(expected=expected, analysed=analysed),
+                patch.object(sonar, "request", return_value=response),
+            ):
                 check = sonar.head_check(sonar.pull_request_analysis("demo", 42), HEAD)
             self.assertEqual((expected, analysed, HEAD), (check["result"], check["analysed"], check["expected"]))
-        self.assertEqual("2026-12-01T10:00:00+0000", sonar.head_check(listing(HEAD)["pullRequests"][0], HEAD)["analysisDate"])
+        self.assertEqual(
+            "2026-12-01T10:00:00+0000", sonar.head_check(listing(HEAD)["pullRequests"][0], HEAD)["analysisDate"]
+        )
 
     def test_green_gate_of_a_stale_analysis_is_not_verified(self):
         def response(endpoint, params):
@@ -175,6 +205,7 @@ class SonarTests(unittest.TestCase):
                 return {"projectStatus": {"status": "OK"}}
             key = "issues" if endpoint.startswith("issues") else "hotspots"
             return {key: [], "paging": {"pageIndex": 1, "total": 0}}
+
         with patch.object(sonar, "request", side_effect=response):
             result = sonar.read_sonar("demo", 42, HEAD)
         self.assertEqual("OK", result["projectStatus"]["status"])
@@ -182,8 +213,11 @@ class SonarTests(unittest.TestCase):
 
     def test_listing_failure_and_invalid_head_fail_the_cli(self):
         args = ["read_sonar.py", "--project", "demo", "--pr", "42", "--head", HEAD]
-        with patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err, \
-                patch.object(sonar, "request", side_effect=OSError("listing down")):
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+            patch.object(sonar, "request", side_effect=OSError("listing down")),
+        ):
             self.assertEqual(1, sonar.main())
             self.assertIn("listing down", err.getvalue())
         with patch.object(sys, "argv", args[:-1] + ["abc123"]), patch.object(sys, "stderr", new_callable=io.StringIO):
@@ -252,8 +286,7 @@ class WorktreeTests(unittest.TestCase):
         (self.clone / ".git" / "info" / "exclude").write_text(rules)
 
     def run_git(self, cwd, *args):
-        return subprocess.run(["git", "-C", str(cwd), *args], check=True,
-                              capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
 
     def test_uses_fresh_remote_sha_without_touching_user_branch_or_edits(self):
         previous = self.run_git(self.clone, "rev-parse", "HEAD")
@@ -278,13 +311,11 @@ class WorktreeTests(unittest.TestCase):
         self.assertNotIn("fix/issue-43", self.run_git(self.clone, "branch"))
         self.assertEqual(USER_EDITS, (self.clone / "file").read_text())
 
-
     def assert_rejected_before_fetch(self, target, branch, error=ValueError):
         status = self.run_git(self.clone, "status", "--short")
         stale = self.run_git(self.clone, "rev-parse", "refs/remotes/origin/main")
-        with patch.object(worktrees, "git", wraps=worktrees.git) as spy:
-            with self.assertRaises(error) as raised:
-                worktrees.prepare_worktree(self.clone, branch, target)
+        with patch.object(worktrees, "git", wraps=worktrees.git) as spy, self.assertRaises(error) as raised:
+            worktrees.prepare_worktree(self.clone, branch, target)
         self.assertNotIn("fetch", [call.args[1] for call in spy.call_args_list])
         self.assertEqual(stale, self.run_git(self.clone, "rev-parse", "refs/remotes/origin/main"))
         self.assertFalse(Path(target).exists())
@@ -343,6 +374,7 @@ class WorktreeTests(unittest.TestCase):
                 if timeout:
                     raise subprocess.TimeoutExpired(args, kwargs["timeout"])
                 return subprocess.CompletedProcess(args, code, "", "fatal: broken")
+
             return run
 
         target = self.clone / NESTED / "x"
@@ -352,15 +384,22 @@ class WorktreeTests(unittest.TestCase):
         with patch.object(worktrees.subprocess, "run", side_effect=failing(timeout=True)):
             self.assert_rejected_before_fetch(target, "fix/timeout", subprocess.TimeoutExpired)
         args = self.cli_args(target)
-        with patch.object(worktrees.subprocess, "run", side_effect=failing(timeout=True)), \
-                patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+        with (
+            patch.object(worktrees.subprocess, "run", side_effect=failing(timeout=True)),
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+        ):
             self.assertEqual(1, worktrees.main())
             self.assertIn("timed out", err.getvalue())
-        with patch.object(worktrees.subprocess, "run", side_effect=failing(code=128)), \
-                patch.object(sys, "argv", args), patch.object(sys, "stderr", new_callable=io.StringIO) as err:
+        with (
+            patch.object(worktrees.subprocess, "run", side_effect=failing(code=128)),
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+        ):
             self.assertEqual(1, worktrees.main())
             self.assertIn("check-ignore", err.getvalue())
             self.assertIn("fatal: broken", err.getvalue())
+
 
 class LayerTests(unittest.TestCase):
     def test_invalid_metadata_and_missing_sources_fail_closed(self):
@@ -368,13 +407,13 @@ class LayerTests(unittest.TestCase):
         self.registry(a={"layer": 1, "calls": []}, absent={"layer": 2, "calls": []})
         path = self.home / "a/SKILL.md"
         original = path.read_text()
-        path.write_text(original.replace('layer: "1"', 'layer: true'))
+        path.write_text(original.replace('layer: "1"', "layer: true"))
         errors = layers.validate(self.root)
         self.assertTrue(any("layer must be an integer" in e for e in errors))
         self.assertTrue(any("has no SKILL.md" in e for e in errors))
-        path.write_text(original.replace('direct_skills: []', 'direct_skills: "not-a-list"'))
+        path.write_text(original.replace("direct_skills: []", 'direct_skills: "not-a-list"'))
         self.assertTrue(any("list of nonempty strings" in e for e in layers.validate(self.root)))
-        path.write_text(original.replace('direct_skills: []', 'direct_skills: ["missing", "missing"]'))
+        path.write_text(original.replace("direct_skills: []", 'direct_skills: ["missing", "missing"]'))
         self.assertTrue(any("duplicate calls" in e for e in layers.validate(self.root)))
 
     def test_missing_frontmatter_broken_links_and_identity_mismatch_are_reported(self):
@@ -383,7 +422,9 @@ class LayerTests(unittest.TestCase):
         skill = self.home / "a/SKILL.md"
         skill.write_text("no frontmatter")
         self.assertTrue(any("missing YAML" in e for e in layers.validate(self.root)))
-        skill.write_text('---\nname: wrong\nmetadata:\n  layer: "2"\n  direct_skills: []\n  direct_scripts: []\n---\n[broken](../missing/SKILL.md)\n')
+        skill.write_text(
+            '---\nname: wrong\nmetadata:\n  layer: "2"\n  direct_skills: []\n  direct_scripts: []\n---\n[broken](../missing/SKILL.md)\n'
+        )
         errors = layers.validate(self.root)
         for expected in ["name disagree", "differs from skill metadata", "broken skill link"]:
             self.assertTrue(any(expected in e for e in errors), errors)
@@ -400,7 +441,8 @@ class LayerTests(unittest.TestCase):
         directory = self.home / name
         directory.mkdir()
         (directory / "SKILL.md").write_text(
-            f'---\nname: {name}\nmetadata:\n  layer: "{layer}"\n  direct_skills: []\n  direct_scripts: []\n---\n{body}\n')
+            f'---\nname: {name}\nmetadata:\n  layer: "{layer}"\n  direct_skills: []\n  direct_scripts: []\n---\n{body}\n'
+        )
         (self.root / ".claude/skills" / name).symlink_to("../../.agents/skills/" + name)
 
     def registry(self, **skills):
@@ -408,7 +450,9 @@ class LayerTests(unittest.TestCase):
             spec.setdefault("scripts", [])
             path = self.home / name / "SKILL.md"
             if path.exists():
-                path.write_text(path.read_text().replace('direct_skills: []', 'direct_skills: ' + json.dumps(spec["calls"])))
+                path.write_text(
+                    path.read_text().replace("direct_skills: []", "direct_skills: " + json.dumps(spec["calls"]))
+                )
         (self.home / "layers.json").write_text(json.dumps({"version": 2, "skills": skills}))
 
     def test_skipping_layers_is_allowed(self):
@@ -454,17 +498,21 @@ class LayerTests(unittest.TestCase):
         runner.parent.mkdir()
         runner.write_text("import helper\n")
         (runner.parent / "helper.py").write_text("# imported, not invoked by a skill\n")
-        self.registry(entry={"layer": 5, "calls": ["base", "other"]}, other={"layer": 1, "calls": []},
-                      base={"layer": 1, "calls": [], "scripts": ["scripts/run.py"]})
+        self.registry(
+            entry={"layer": 5, "calls": ["base", "other"]},
+            other={"layer": 1, "calls": []},
+            base={"layer": 1, "calls": [], "scripts": ["scripts/run.py"]},
+        )
         path = self.home / "base/SKILL.md"
-        path.write_text(path.read_text().replace('direct_scripts: []', 'direct_scripts: ["scripts/run.py"]'))
+        path.write_text(path.read_text().replace("direct_scripts: []", 'direct_scripts: ["scripts/run.py"]'))
         registry, errors = layers.load_registry(self.root)
         self.assertEqual([], errors)
         graph = layers.call_graph(registry)
         self.assertEqual(4, len(graph["nodes"]))
-        self.assertEqual([("skill:base", "script:scripts/run.py"), ("skill:entry", "skill:base"),
-                          ("skill:entry", "skill:other")],
-                         [(e["source"], e["target"]) for e in graph["edges"]])
+        self.assertEqual(
+            [("skill:base", "script:scripts/run.py"), ("skill:entry", "skill:base"), ("skill:entry", "skill:other")],
+            [(e["source"], e["target"]) for e in graph["edges"]],
+        )
         permuted = dict(registry, skills=dict(reversed(list(registry["skills"].items()))))
         permuted["skills"]["entry"] = dict(registry["skills"]["entry"], calls=["other", "base"])
         self.assertEqual(json.dumps(graph), json.dumps(layers.call_graph(permuted)))
@@ -478,12 +526,12 @@ class LayerTests(unittest.TestCase):
         original = path.read_text()
         for value in ["{}", "null", "[true]", '[""]', "['not-json']", '["x", "x"]']:
             with self.subTest(value=value):
-                path.write_text(original.replace('direct_scripts: []', 'direct_scripts: ' + value))
+                path.write_text(original.replace("direct_scripts: []", "direct_scripts: " + value))
                 self.assertTrue(layers.load_registry(self.root)[1])
-        for replacement in ["", '  direct_scripts: []\n  direct_scripts: []']:
-            path.write_text(original.replace('  direct_scripts: []', replacement))
+        for replacement in ["", "  direct_scripts: []\n  direct_scripts: []"]:
+            path.write_text(original.replace("  direct_scripts: []", replacement))
             self.assertTrue(layers.load_registry(self.root)[1])
-        path.write_text(original.replace('direct_scripts: []', 'direct_scripts: [\n    "scripts/run.py"\n  ]'))
+        path.write_text(original.replace("direct_scripts: []", 'direct_scripts: [\n    "scripts/run.py"\n  ]'))
         self.assertEqual(["scripts/run.py"], layers.read_metadata("a", path.read_text())["scripts"])
 
     def test_script_paths_cannot_escape_repository_or_hide_missing_files(self):
@@ -491,7 +539,15 @@ class LayerTests(unittest.TestCase):
         outside.write_text("# outside\n")
         self.addCleanup(outside.unlink)
         (self.root / "escape.py").symlink_to(outside)
-        for script in ["../outside.py", str(outside), "escape.py", "missing.py", "./escape.py", "scripts/*.py", "x.py --arg"]:
+        for script in [
+            "../outside.py",
+            str(outside),
+            "escape.py",
+            "missing.py",
+            "./escape.py",
+            "scripts/*.py",
+            "x.py --arg",
+        ]:
             with self.subTest(script=script):
                 self.assertTrue(layers.validate_scripts("a", [script], self.root))
 
@@ -501,8 +557,10 @@ class LayerTests(unittest.TestCase):
         script = self.copy_cli()
         registry_path = self.home / "layers.json"
         registry_path.write_text('{"version": 1, "skills": {}}')
+
         def run(*args):
-            return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+            return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, check=False)
+
         result = run("--format", "json")
         self.assertEqual(1, result.returncode)
         self.assertEqual("", result.stdout)
@@ -517,7 +575,7 @@ class LayerTests(unittest.TestCase):
         self.assertEqual(0, run("--format", "mermaid").returncode)
         self.assertEqual(before, registry_path.read_bytes())
         path = self.home / "a/SKILL.md"
-        path.write_text(path.read_text().replace('direct_scripts: []', 'direct_scripts: ["missing.py"]'))
+        path.write_text(path.read_text().replace("direct_scripts: []", 'direct_scripts: ["missing.py"]'))
         self.assertEqual(1, run("--write-registry").returncode)
         self.assertEqual(before, registry_path.read_bytes())
 
@@ -532,8 +590,10 @@ class LayerTests(unittest.TestCase):
         self.skill("a", 1)
         self.registry(a={"layer": 1, "calls": []})
         script = self.copy_cli()
+
         def run(*args):
-            return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+            return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, check=False)
+
         self.assertEqual(0, run("--write-registry").returncode)
         snapshot = self.root / "docs/skill-graph.html"
         before = snapshot.read_bytes()
@@ -570,17 +630,27 @@ class LayerTests(unittest.TestCase):
         self.assertEqual(snapshot_before, snapshot.read_bytes())
 
     def test_html_embeds_inert_roundtrippable_json_without_network_dependencies(self):
-        graph = {"version": 1, "nodes": [{"id": "skill:example", "kind": "skill", "layer": 1,
-                 "name": '</script><img src=x onerror=alert(1)> & \u2028\u2029'}], "edges": []}
+        graph = {
+            "version": 1,
+            "nodes": [
+                {
+                    "id": "skill:example",
+                    "kind": "skill",
+                    "layer": 1,
+                    "name": "</script><img src=x onerror=alert(1)> & \u2028\u2029",
+                }
+            ],
+            "edges": [],
+        }
         rendered = layers.render_html(graph)
-        data = rendered.split('<script id="graph-data" type="application/json">', 1)[1].split('</script>', 1)[0]
+        data = rendered.split('<script id="graph-data" type="application/json">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(graph, json.loads(data))
         self.assertNotIn("<", data)
         self.assertNotIn("&", data)
         self.assertNotIn("\u2028", data)
         self.assertNotIn("\u2029", data)
-        self.assertNotIn('<script src=', rendered)
-        self.assertNotIn('https://', rendered)
+        self.assertNotIn("<script src=", rendered)
+        self.assertNotIn("https://", rendered)
 
     def test_cli_cannot_redirect_registry_writes_to_another_repository(self):
         script = self.copy_cli()
@@ -588,8 +658,12 @@ class LayerTests(unittest.TestCase):
             outside_registry = Path(foreign) / ".agents/skills/layers.json"
             outside_registry.parent.mkdir(parents=True)
             outside_registry.write_text("keep this registry")
-            result = subprocess.run([sys.executable, str(script), "--root", foreign, "--write-registry"],
-                                    capture_output=True, text=True)
+            result = subprocess.run(
+                [sys.executable, str(script), "--root", foreign, "--write-registry"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
             self.assertEqual(2, result.returncode, result.stderr)
             self.assertIn("unrecognized arguments", result.stderr)
             self.assertEqual("keep this registry", outside_registry.read_text())

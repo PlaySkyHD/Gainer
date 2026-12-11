@@ -36,17 +36,18 @@ recheck after handling them wakes only on new comments or new edits.
 Exit codes: 0 ready or merged, 1 action needed, 2 bad input or GitHub not
 readable, 3 still pending (with --once, or when --timeout ends the wait).
 """
+
 import argparse
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from html.parser import HTMLParser
 import importlib.util
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
 import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from html.parser import HTMLParser
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REPO = "PlaySkyHD/Gainer"
@@ -59,8 +60,12 @@ ISSUE_LINKAGE_WORKFLOW = ".github/workflows/issue-linkage.yml"
 ISSUE_LINKAGE_CHECK = "Issue linkage"
 # Workflows whose pull_request trigger has no paths filter: each PR head against main gets one run of every one.
 # dependabot-lockfiles.yml is left out on purpose, its jobs run for Dependabot only (test_pr_wait checks this list).
-PULL_REQUEST_WORKFLOWS = (".github/workflows/ci.yml", ".github/workflows/openspec.yml",
-                          ".github/workflows/skills.yml", ISSUE_LINKAGE_WORKFLOW)
+PULL_REQUEST_WORKFLOWS = (
+    ".github/workflows/ci.yml",
+    ".github/workflows/openspec.yml",
+    ".github/workflows/skills.yml",
+    ISSUE_LINKAGE_WORKFLOW,
+)
 PULL_REQUEST_EVENT = "pull_request"
 PULL_REQUEST_BASE = "main"
 # GitHub may create the runs of a new PR minutes late; until then missing runs are waited for, not repaired.
@@ -84,14 +89,17 @@ FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
 CLEAN_REVIEW = re.compile(
     r"(?:^|(?:\.\s+|\n[ \t]*\n)(?=(?-i:N))|, and )"
     r"(?:no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved)\.$",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
 VERIFICATION_PARTS = frozenset({"Functional validation"})
-VERIFICATION_LINES = frozenset({
-    "Rules No rules evaluated",
-    "For more verification details, comment `gitar display:verbose`.",
-    "[Set up](https://docs.gitar.ai/features/functional-validation)",
-})
+VERIFICATION_LINES = frozenset(
+    {
+        "Rules No rules evaluated",
+        "For more verification details, comment `gitar display:verbose`.",
+        "[Set up](https://docs.gitar.ai/features/functional-validation)",
+    }
+)
 # Verification may list dependencies Gitar did not check; these forms count only inside its Dependencies block.
 DEPENDENCIES_PART = "Dependencies"
 UNCHECKED_DEPENDENCY = "Not checked"
@@ -99,20 +107,28 @@ DEPENDENCY_COUNTER = re.compile(r"0/(\d+) checked", re.ASCII)
 PARENT_DEPENDENCY_COUNTER = re.compile(r"Dependencies 0/(\d+) checked", re.ASCII)
 DEPENDENCY_LINE = re.compile(r"⬜ `([^\s`]+)` Not checked")
 MORE_DEPENDENCIES = re.compile(r"\d+ more dependencies", re.ASCII)
-GITAR_BOILERPLATE = frozenset({
-    "> [!TIP]",
-    "> Comment Gitar fix CI or enable auto-apply: gitar auto-apply:on",
-    "Was this helpful? React with 👍 / 👎 | [Gitar](https://gitar.ai)",
-    "> [!NOTE]",
-    "> [!IMPORTANT]",
-    "---",
-})
+GITAR_BOILERPLATE = frozenset(
+    {
+        "> [!TIP]",
+        "> Comment Gitar fix CI or enable auto-apply: gitar auto-apply:on",
+        "Was this helpful? React with 👍 / 👎 | [Gitar](https://gitar.ai)",
+        "> [!NOTE]",
+        "> [!IMPORTANT]",
+        "---",
+    }
+)
 # Usage and trial notices Gitar puts outside its blocks; only the date, day count and link parameters vary.
 GITAR_NOTICES = (
-    re.compile(r"> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops, "
-               r"or by \*\*[A-Z][a-z]+ \d{1,2}\*\* at the latest\.", re.ASCII),
-    re.compile(r"> Your trial ends in \d+ days? — \[upgrade now\]\(https://app\.gitar\.ai/upgrade\?[^)\s]*\) "
-               r"to keep code review, CI analysis, auto-apply, custom automations, and more\.", re.ASCII),
+    re.compile(
+        r"> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops, "
+        r"or by \*\*[A-Z][a-z]+ \d{1,2}\*\* at the latest\.",
+        re.ASCII,
+    ),
+    re.compile(
+        r"> Your trial ends in \d+ days? — \[upgrade now\]\(https://app\.gitar\.ai/upgrade\?[^)\s]*\) "
+        r"to keep code review, CI analysis, auto-apply, custom automations, and more\.",
+        re.ASCII,
+    ),
 )
 ACTIONS_APP = "github-actions"
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
@@ -132,6 +148,8 @@ def load_sonar_reader():
     sys.dont_write_bytecode = True  # keep the skill folder free of __pycache__
     path = ROOT / ".agents/skills/read-sonar-issues/scripts/read_sonar.py"
     spec = importlib.util.spec_from_file_location("read_sonar", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -245,8 +263,9 @@ def read_sonar(key, number, head):
 def expected_sonar(workflows, checks):
     """Sonar projects that analyse this head: their workflow ran, or their check exists."""
     names = {check["name"] for check in checks}
-    return sorted(key for key, path in SONAR_WORKFLOWS.items()
-                  if path in workflows or SONAR_CHECK.format(key=key) in names)
+    return sorted(
+        key for key, path in SONAR_WORKFLOWS.items() if path in workflows or SONAR_CHECK.format(key=key) in names
+    )
 
 
 def read_base_drift(repo, number, head, base):
@@ -269,13 +288,16 @@ def read_runs(base, head):
     fields = "{id, path, event, status, conclusion} | tojson"
     runs = gh_items(f"{base}/actions/runs?head_sha={head}&{PER_PAGE}", f".workflow_runs[] | {fields}")
     for status in ("queued", "in_progress"):
-        runs += gh_items(f"{base}/actions/workflows/{Path(ISSUE_LINKAGE_WORKFLOW).name}/runs"
-                         f"?event=workflow_dispatch&status={status}&per_page=20", f".workflow_runs[] | {fields}")
+        runs += gh_items(
+            f"{base}/actions/workflows/{Path(ISSUE_LINKAGE_WORKFLOW).name}/runs"
+            f"?event=workflow_dispatch&status={status}&per_page=20",
+            f".workflow_runs[] | {fields}",
+        )
     return runs
 
 
 def fetch_snapshot(repo, number, since=None):
-    read_at = datetime.now(timezone.utc).strftime(TIME_FORMAT)
+    read_at = datetime.now(UTC).strftime(TIME_FORMAT)
     snapshot = Snapshot(number, gh_items(f"repos/{repo}/pulls/{number}", "tojson")[0], read_at=read_at)
     if not is_open(snapshot.pr):
         return snapshot
@@ -284,8 +306,9 @@ def fetch_snapshot(repo, number, since=None):
     snapshot.checks = gh_items(f"{base}/commits/{head}/check-runs?{PER_PAGE}", ".check_runs[] | tojson")
     snapshot.suites = gh_items(f"{base}/commits/{head}/check-suites?{PER_PAGE}", ".check_suites[] | tojson")
     snapshot.reviews = gh_items(f"{base}/pulls/{number}/reviews?{PER_PAGE}")
-    snapshot.comments = (gh_items(f"{base}/issues/{number}/comments?{PER_PAGE}")
-                         + gh_items(f"{base}/pulls/{number}/comments?{PER_PAGE}"))
+    snapshot.comments = gh_items(f"{base}/issues/{number}/comments?{PER_PAGE}") + gh_items(
+        f"{base}/pulls/{number}/comments?{PER_PAGE}"
+    )
     snapshot.viewer = gh_text("user", ".login")
     snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
     snapshot.runs = read_runs(base, head)
@@ -297,7 +320,7 @@ def fetch_snapshot(repo, number, since=None):
 
 def latest_checks(checks):
     """The newest run of every check; a rerun replaces the run it repeats."""
-    latest = {}
+    latest: dict[tuple, dict] = {}
     for check in checks:
         key = ((check.get("app") or {}).get("slug"), check["name"])
         if key not in latest or check["id"] > latest[key]["id"]:
@@ -312,8 +335,9 @@ def is_unfinished_suite(suite):
 
 def failed_checks(checks):
     """The newest runs that finished without success."""
-    return [check for check in latest_checks(checks)
-            if status_of(check) == COMPLETED and check.get("conclusion") in FAILED]
+    return [
+        check for check in latest_checks(checks) if status_of(check) == COMPLETED and check.get("conclusion") in FAILED
+    ]
 
 
 def check_lines(snapshot, report):
@@ -349,7 +373,9 @@ def is_new_pr(snapshot):
     created = snapshot.pr.get("created_at") or ""
     if not (TIME_PATTERN.fullmatch(created) and TIME_PATTERN.fullmatch(snapshot.read_at)):
         return False
-    age = datetime.strptime(snapshot.read_at, TIME_FORMAT) - datetime.strptime(created, TIME_FORMAT)
+    age = datetime.strptime(snapshot.read_at, TIME_FORMAT).replace(tzinfo=UTC) - datetime.strptime(
+        created, TIME_FORMAT
+    ).replace(tzinfo=UTC)
     return age.total_seconds() < NEW_PR_SECONDS
 
 
@@ -362,8 +388,13 @@ def missing_run_line(snapshot, checks):
     expected = PULL_REQUEST_WORKFLOWS if snapshot.base == PULL_REQUEST_BASE else ()
     missing = [path for path in expected if path not in ran]
     names = ", ".join(Path(path).name for path in missing)
-    dispatches = [run for run in snapshot.runs if run.get("path") == ISSUE_LINKAGE_WORKFLOW
-                  and run.get("event") != PULL_REQUEST_EVENT and status_of(run) != COMPLETED]
+    dispatches = [
+        run
+        for run in snapshot.runs
+        if run.get("path") == ISSUE_LINKAGE_WORKFLOW
+        and run.get("event") != PULL_REQUEST_EVENT
+        and status_of(run) != COMPLETED
+    ]
     linked = any(check["name"] == ISSUE_LINKAGE_CHECK for check in checks)
     line = None
     if missing and is_new_pr(snapshot):
@@ -373,8 +404,10 @@ def missing_run_line(snapshot, checks):
     elif missing and dispatches and not linked:
         line = f"{names} run missing on the head; dispatched run {newest_id(dispatches)} still running, wait for it"
     elif missing and not linked:
-        line = (f"{names} run missing on the head; dispatch per create-pull-request step 4: gh workflow run {names}"
-                f" --repo {repo_of(snapshot)} --ref main -f pr_number={snapshot.number}")
+        line = (
+            f"{names} run missing on the head; dispatch per create-pull-request step 4: gh workflow run {names}"
+            f" --repo {repo_of(snapshot)} --ref main -f pr_number={snapshot.number}"
+        )
     return line
 
 
@@ -390,13 +423,16 @@ def issue_linkage_line(snapshot, checks, report):
     unfinished = [run for run in runs if status_of(run) != COMPLETED]
     started = [run for run in runs if run.get("conclusion") != "startup_failure"]
     if unfinished:
-        report.pending.append(f"{missing}; issue-linkage.yml run {newest_id(unfinished)} still running,"
-                              " wait for it, do not dispatch")
+        report.pending.append(
+            f"{missing}; issue-linkage.yml run {newest_id(unfinished)} still running, wait for it, do not dispatch"
+        )
     elif started:
         report.pending.append(f"{missing}; run gh run rerun {newest_id(started)} --repo {repo}")
     else:
-        report.pending.append(f"{missing}; run gh workflow run issue-linkage.yml --repo {repo} --ref main"
-                              f" -f pr_number={snapshot.number} (PR run did not start)")
+        report.pending.append(
+            f"{missing}; run gh workflow run issue-linkage.yml --repo {repo} --ref main"
+            f" -f pr_number={snapshot.number} (PR run did not start)"
+        )
 
 
 def location(finding):
@@ -407,12 +443,17 @@ def location(finding):
 
 def sonar_findings(key, state):
     prefix = f"Sonar {key}:"
-    lines = [f"{prefix} gate condition {condition['metricKey']} is {condition.get('actualValue')}"
-             f" (threshold {condition.get('errorThreshold')})"
-             for condition in state.gate.get("conditions", []) if status_of(condition) == "ERROR"]
+    lines = [
+        f"{prefix} gate condition {condition['metricKey']} is {condition.get('actualValue')}"
+        f" (threshold {condition.get('errorThreshold')})"
+        for condition in state.gate.get("conditions", [])
+        if status_of(condition) == "ERROR"
+    ]
     lines += [f"{prefix} {issue['rule']} {location(issue)} {issue['message']}" for issue in state.issues]
-    lines += [f"{prefix} hotspot to review {hotspot.get('ruleKey', '')} {location(hotspot)} {hotspot['message']}"
-              for hotspot in state.hotspots]
+    lines += [
+        f"{prefix} hotspot to review {hotspot.get('ruleKey', '')} {location(hotspot)} {hotspot['message']}"
+        for hotspot in state.hotspots
+    ]
     return lines
 
 
@@ -432,7 +473,9 @@ def sonar_lines(snapshot, report):
             report.blockers += findings
             report.info.append(
                 f"Sonar {key}: https://sonarcloud.io/summary/new_code?id={key}&pullRequest={snapshot.number}"
-                if findings else f"Sonar {key}: gate {status_of(state.gate)}, no open issues or hotspots")
+                if findings
+                else f"Sonar {key}: gate {status_of(state.gate)}, no open issues or hotspots"
+            )
 
 
 def merge_lines(snapshot, report):
@@ -479,6 +522,7 @@ def is_being_written(comment):
 @dataclass
 class Section:
     """One <details> block: the bold title and badges of its summary, its own text and nested blocks."""
+
     title: str = ""
     summary: str = ""
     badges: list = field(default_factory=list)
@@ -499,7 +543,7 @@ class SectionParser(HTMLParser):
         self.buffer = []
         self.broken = False
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag, _attrs):
         if tag == "details":
             section = Section()
             self.stack[-1].children.append(section)
@@ -579,10 +623,12 @@ def ci_reason(section, checks_failed):
 
 def review_reason(section, _checks_failed):
     """An approval counts only when it shows no open finding."""
-    counters = [FINDINGS_COUNTER.fullmatch(badge) for badge in section.badges]
-    counters = [counter for counter in counters if counter]
-    others = [badge for badge in section.badges
-              if badge != APPROVED_BADGE and not badge.endswith(RISK_SUFFIX) and not FINDINGS_COUNTER.fullmatch(badge)]
+    counters = [match for badge in section.badges if (match := FINDINGS_COUNTER.fullmatch(badge))]
+    others = [
+        badge
+        for badge in section.badges
+        if badge != APPROVED_BADGE and not badge.endswith(RISK_SUFFIX) and not FINDINGS_COUNTER.fullmatch(badge)
+    ]
     if APPROVED_BADGE not in section.badges or others or len(counters) > 1:
         return None
     if counters:
@@ -625,12 +671,16 @@ def verification_reason(section, _checks_failed):
     totals |= {counter.group(1) for counter in map(PARENT_DEPENDENCY_COUNTER.fullmatch, section.badges) if counter}
     if None in totals or len(totals) > 1 or len(parts) != len(totals) or not plain_summary(section):
         return None
-    rest = Section(badges=[badge for badge in section.badges if not PARENT_DEPENDENCY_COUNTER.fullmatch(badge)],
-                   text=section.text, body_badges=section.body_badges,
-                   children=[child for child in section.children if child.title != DEPENDENCIES_PART])
+    rest = Section(
+        badges=[badge for badge in section.badges if not PARENT_DEPENDENCY_COUNTER.fullmatch(badge)],
+        text=section.text,
+        body_badges=section.body_badges,
+        children=[child for child in section.children if child.title != DEPENDENCIES_PART],
+    )
     badges = set(all_badges(rest))
-    known = (set(text_lines(rest, nested=True)) <= VERIFICATION_LINES
-             and all(child.title in VERIFICATION_PARTS for child in rest.children))
+    known = set(text_lines(rest, nested=True)) <= VERIFICATION_LINES and all(
+        child.title in VERIFICATION_PARTS for child in rest.children
+    )
     return "" if known and (badges or parts) and badges <= NEUTRAL_VERIFICATION else None
 
 
@@ -638,7 +688,7 @@ GITAR_SECTIONS = {
     "CI failed": ci_reason,
     "Code Review": review_reason,
     "Verification": verification_reason,
-    "Options": lambda section, checks_failed: "",
+    "Options": lambda _section, _checks_failed: "",
 }
 
 
@@ -655,8 +705,7 @@ def gitar_reason(body, checks_failed):
         return None
     if not all(is_gitar_boilerplate(line) for line in text_lines(root)):
         return None
-    reasons = [GITAR_SECTIONS.get(section.title, lambda *_: None)(section, checks_failed)
-               for section in root.children]
+    reasons = [GITAR_SECTIONS.get(section.title, lambda *_: None)(section, checks_failed) for section in root.children]
     if None in reasons:
         return None
     return "; ".join(reason for reason in reasons if reason) or None
@@ -670,11 +719,18 @@ def harmless_reason(comment, checks_failed):
 
 
 def comment_lines(snapshot, report, own):
-    fresh = [comment for comment in snapshot.comments
-             if login_of(comment) not in own and not login_of(comment).startswith(QUIET_BOTS)
-             and written_at(comment) > snapshot.since]
-    report.pending += [f"comment from {login_of(comment)} is still being written {url_of(comment)}".rstrip()
-                       for comment in fresh if is_being_written(comment)]
+    fresh = [
+        comment
+        for comment in snapshot.comments
+        if login_of(comment) not in own
+        and not login_of(comment).startswith(QUIET_BOTS)
+        and written_at(comment) > snapshot.since
+    ]
+    report.pending += [
+        f"comment from {login_of(comment)} is still being written {url_of(comment)}".rstrip()
+        for comment in fresh
+        if is_being_written(comment)
+    ]
     checks_failed = bool(failed_checks(snapshot.checks))
     actionable = []
     for comment in (comment for comment in fresh if not is_being_written(comment)):
@@ -695,8 +751,11 @@ def review_lines(snapshot, report):
     for review in snapshot.reviews:
         if login_of(review) not in own and state_of(review) in ("APPROVED", CHANGES_REQUESTED, "DISMISSED"):
             verdicts[login_of(review)] = review
-    report.blockers += [f"changes requested by {login}: {snippet(review['body'])} {url_of(review)}"
-                        for login, review in sorted(verdicts.items()) if state_of(review) == CHANGES_REQUESTED]
+    report.blockers += [
+        f"changes requested by {login}: {snippet(review['body'])} {url_of(review)}"
+        for login, review in sorted(verdicts.items())
+        if state_of(review) == CHANGES_REQUESTED
+    ]
     comment_lines(snapshot, report, own)
 
 
@@ -732,7 +791,7 @@ def pause(deadline, interval):
 
 
 def watch(args):
-    since = args.since or datetime.now(timezone.utc).strftime(TIME_FORMAT)
+    since = args.since or datetime.now(UTC).strftime(TIME_FORMAT)
     deadline = time.monotonic() + args.timeout * 60
     failures = 0
     last = None
@@ -776,8 +835,15 @@ def parse_args(argv):
     parser.add_argument("pr", help="PR number or URL")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"owner/name (default {DEFAULT_REPO})")
     parser.add_argument("--once", action="store_true", help="print one report and exit")
-    parser.add_argument("--since", help="count comments written or edited after this UTC time, e.g. 2026-12-01T12:00:00Z")
-    parser.add_argument("--timeout", type=int, default=110, help="minutes to wait; pauses stop at this deadline, one closing read may follow (default 110)")
+    parser.add_argument(
+        "--since", help="count comments written or edited after this UTC time, e.g. 2026-12-01T12:00:00Z"
+    )
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=110,
+        help="minutes to wait; pauses stop at this deadline, one closing read may follow (default 110)",
+    )
     parser.add_argument("--interval", type=int, default=60, help="seconds between polls (default 60, min 10)")
     args = parser.parse_args(argv)
     try:

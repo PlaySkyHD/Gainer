@@ -1,14 +1,15 @@
 """Review brief script of the code-review skill: instruction matching and end-to-end output in a temporary repository."""
+
 import contextlib
 import io
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import types
 import unittest
+from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,9 +17,14 @@ SCRIPT = ROOT / ".agents/skills/code-review/scripts/review_brief.py"
 sys.path.insert(0, str(SCRIPT.parent))
 import review_brief  # noqa: E402
 
-GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
-           "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
-           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "Test",
+    "GIT_AUTHOR_EMAIL": "test@example.invalid",
+    "GIT_COMMITTER_NAME": "Test",
+    "GIT_COMMITTER_EMAIL": "test@example.invalid",
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+}
 SKILL_FILE = ".agents/skills/x/SKILL.md"
 DART_FILE = "apps/mobile/lib/a.dart"
 PRIOR = "--prior"
@@ -42,10 +48,16 @@ class InstructionMatchingTests(unittest.TestCase):
 
     def test_skill_and_mobile_files_select_their_instructions(self):
         required = self.required([SKILL_FILE, DART_FILE])
-        self.assertLessEqual({"agent-config.instructions.md", "mobile.instructions.md",
-                              "code-review.instructions.md", "security.instructions.md"}, required)
-        self.assertTrue(required.isdisjoint({"backend.instructions.md", "ios.instructions.md",
-                                             "sync.instructions.md"}))
+        self.assertLessEqual(
+            {
+                "agent-config.instructions.md",
+                "mobile.instructions.md",
+                "code-review.instructions.md",
+                "security.instructions.md",
+            },
+            required,
+        )
+        self.assertTrue(required.isdisjoint({"backend.instructions.md", "ios.instructions.md", "sync.instructions.md"}))
 
     def test_backend_globs_match_nested_and_top_level_sources(self):
         self.assertIn("backend.instructions.md", self.required(["src/Gainer.Api/X.cs"]))
@@ -56,7 +68,9 @@ class InstructionMatchingTests(unittest.TestCase):
         self.assertFalse(review_brief.glob_regex("src/*.cs").match("src/b/a.cs"))
 
     def test_frontmatter_paths_with_and_without_quotes(self):
-        text = '---\ndescription: "x"\npaths:\n  - "apps/**"\n  - docs/*.md\nother: y\n---\n# Body\npaths:\n  - "z/**"\n'
+        text = (
+            '---\ndescription: "x"\npaths:\n  - "apps/**"\n  - docs/*.md\nother: y\n---\n# Body\npaths:\n  - "z/**"\n'
+        )
         self.assertEqual(review_brief.frontmatter_paths(text), ["apps/**", "docs/*.md"])
 
     def test_instruction_without_paths_has_none(self):
@@ -85,8 +99,9 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.head = self.git("rev-parse", "HEAD").strip()
 
     def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.repo, env={**os.environ, **GIT_ENV}, check=True,
-                              capture_output=True, text=True).stdout
+        return subprocess.run(
+            ["git", *args], cwd=self.repo, env={**os.environ, **GIT_ENV}, check=True, capture_output=True, text=True
+        ).stdout
 
     def run_script(self, *args):
         """Run main in-process (measured by coverage) from inside the temporary repository."""
@@ -94,16 +109,26 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         previous = os.getcwd()
         os.chdir(self.repo)
         self.addCleanup(os.chdir, previous)
-        with mock.patch.dict(os.environ, GIT_ENV), contextlib.redirect_stdout(stdout), \
-                contextlib.redirect_stderr(stderr):
+        with (
+            mock.patch.dict(os.environ, GIT_ENV),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
             code = review_brief.main(list(args))
         os.chdir(previous)
         return types.SimpleNamespace(returncode=code, stdout=stdout.getvalue(), stderr=stderr.getvalue())
 
     def test_command_line_entry_point(self):
         env = {**os.environ, **GIT_ENV}
-        result = subprocess.run([sys.executable, str(SCRIPT), *cli_args(self.base, self.head, LOW)], cwd=self.repo,
-                                env=env, capture_output=True, text=True, timeout=60)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), *cli_args(self.base, self.head, LOW)],
+            cwd=self.repo,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"Head: `{self.head}`", result.stdout)
 
@@ -115,9 +140,15 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         brief = result.stdout
         self.assertIn(f"Lies den vollständigen Diff `git diff {self.base} {self.head}`", brief)
-        for path in (SKILL_FILE, DART_FILE, ".agents/instructions/agent-config.instructions.md",
-                     ".agents/instructions/mobile.instructions.md", ".agents/instructions/code-review.instructions.md",
-                     ".agents/instructions/security.instructions.md", "tools/openspec/node_modules/.bin/openspec"):
+        for path in (
+            SKILL_FILE,
+            DART_FILE,
+            ".agents/instructions/agent-config.instructions.md",
+            ".agents/instructions/mobile.instructions.md",
+            ".agents/instructions/code-review.instructions.md",
+            ".agents/instructions/security.instructions.md",
+            "tools/openspec/node_modules/.bin/openspec",
+        ):
             self.assertIn(path, brief)
         self.assertNotIn("backend.instructions.md", brief)
         self.assertIn("`AGENTS.md`: fehlt (geprüft)", brief)
@@ -136,10 +167,13 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         result = self.brief(self.base, self.head, LOW)
         self.assertEqual(result.returncode, 0, result.stderr)
         rules = result.stdout.split("## Pflichtpfade", 1)[1].split("\n## ", 1)[0]
-        for text in ("`cat <pfad>`", "`git ls-files <pfad>`",
-                     "`code-review.instructions.md` wird nie automatisch geladen",
-                     "Alle Pfade ohne den Vermerk „fehlt (geprüft)“ existieren",
-                     "ein pauschales „Regeln berücksichtigt“ genügt nicht"):
+        for text in (
+            "`cat <pfad>`",
+            "`git ls-files <pfad>`",
+            "`code-review.instructions.md` wird nie automatisch geladen",
+            "Alle Pfade ohne den Vermerk „fehlt (geprüft)“ existieren",
+            "ein pauschales „Regeln berücksichtigt“ genügt nicht",
+        ):
             self.assertIn(text, rules)
 
     def test_tooling_section_names_markdown_exception(self):

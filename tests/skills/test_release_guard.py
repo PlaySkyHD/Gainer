@@ -1,11 +1,12 @@
 """Release guard: one test per rejection from AC 2/3, a success case and publishing, offline."""
+
 import contextlib
 import io
 import os
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -36,11 +37,14 @@ class FakeApi:
             raise OSError(f"GitHub API {method} {endpoint} failed: HTTP 502")
         if "/git/matching-refs/tags/" in endpoint:
             prefix = endpoint.rsplit("/", 1)[1]
-            return [{"ref": f"refs/tags/{tag}", "object": {"sha": self.tag_shas.get(tag, "c" * 40), "type": "commit"}}
-                    for tag in self.tags if tag.startswith(prefix)]
+            return [
+                {"ref": f"refs/tags/{tag}", "object": {"sha": self.tag_shas.get(tag, "c" * 40), "type": "commit"}}
+                for tag in self.tags
+                if tag.startswith(prefix)
+            ]
         if "/releases?" in endpoint:
             page = int(endpoint.rsplit("page=", 1)[1])
-            return self.releases[(page - 1) * 100:page * 100]
+            return self.releases[(page - 1) * 100 : page * 100]
         if method == "POST" and endpoint.endswith("/git/refs"):
             tag = payload["ref"].removeprefix("refs/tags/")
             self.tags.append(tag)
@@ -79,8 +83,10 @@ class ValidateTests(unittest.TestCase):
             code, out = run_guard(FakeApi())
             self.assertEqual(0, code, out)
             app_notes = '{"version":"0.3.0","sections":[{"title":"Neu und verbessert","items":["Etwas Neues."]}]}'
-            self.assertEqual(f"marketing_version=0.3.0\nrelease_id=7\napp_notes={app_notes}\nhas_app_notes=true\n",
-                             output.read_text())
+            self.assertEqual(
+                f"marketing_version=0.3.0\nrelease_id=7\napp_notes={app_notes}\nhas_app_notes=true\n",
+                output.read_text(),
+            )
 
     def test_internal_only_notes_have_no_app_notes(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -102,8 +108,11 @@ class ValidateTests(unittest.TestCase):
             code, out = run_guard(FakeApi(releases=[draft(body=body)]))
             self.assertEqual(0, code, out)
             lines = output.read_text().splitlines()
-            self.assertIn('app_notes={"version":"0.3.0","sections":[{"title":"KI-Assistenten",'
-                          '"items":["Connector aktualisieren."]}]}', lines)
+            self.assertIn(
+                'app_notes={"version":"0.3.0","sections":[{"title":"KI-Assistenten",'
+                '"items":["Connector aktualisieren."]}]}',
+                lines,
+            )
             self.assertIn("has_app_notes=true", lines)
 
     def test_missing_draft(self):
@@ -156,8 +165,9 @@ class ValidateTests(unittest.TestCase):
         self.assert_rejected(FakeApi(tags=[]), "greater than v0.1.0", version="v0.1.0")
 
     def test_without_tags_higher_version_passes(self):
-        code, out = run_guard(FakeApi(tags=[], releases=[draft(tag="v0.1.1", body=NOTES.replace(VERSION, "v0.1.1"))]),
-                              version="v0.1.1")
+        code, out = run_guard(
+            FakeApi(tags=[], releases=[draft(tag="v0.1.1", body=NOTES.replace(VERSION, "v0.1.1"))]), version="v0.1.1"
+        )
         self.assertEqual(0, code, out)
 
     def test_api_failure_fails_closed(self):

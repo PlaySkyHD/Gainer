@@ -1,13 +1,13 @@
 """Every Swift file of the iOS app must be compiled by an Xcode Sources phase."""
-from pathlib import Path
-import importlib.util
+
 import tempfile
 import unittest
+from pathlib import Path
+
+from script_module import load_script
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("check_ios_sources", ROOT / "scripts/check_ios_sources.py")
-check_ios_sources = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(check_ios_sources)
+check_ios_sources = load_script("check_ios_sources", ROOT / "scripts/check_ios_sources.py")
 
 
 PROJECT = """

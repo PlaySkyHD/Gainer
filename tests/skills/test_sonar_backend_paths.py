@@ -1,8 +1,9 @@
 """The backend Sonar workflow runs for every tracked file its scanner analyses outside apps/."""
-from pathlib import Path
+
 import re
 import subprocess
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/sonar-backend.yml"
@@ -23,6 +24,7 @@ def path_filters(event):
 
 def exclusions():
     match = re.search(r'/d:sonar\.exclusions="([^"]+)"', WORKFLOW.read_text())
+    assert match, "sonar.exclusions not found"
     return match.group(1).split(",")
 
 
@@ -41,12 +43,16 @@ class SonarBackendPathTests(unittest.TestCase):
         self.assertEqual(path_filters("push"), path_filters("pull_request"))
 
     def test_every_analysed_file_triggers_the_workflow(self):
-        tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, check=True, text=True,
-                                 capture_output=True).stdout.splitlines()
+        tracked = subprocess.run(
+            ["git", "ls-files"], cwd=ROOT, check=True, text=True, capture_output=True
+        ).stdout.splitlines()
         excluded = exclusions()
         filters = path_filters("pull_request")
-        missing = [path for path in tracked
-                   if ANALYSED.search("/" + path) and not matches(excluded, path) and not matches(filters, path)]
+        missing = [
+            path
+            for path in tracked
+            if ANALYSED.search("/" + path) and not matches(excluded, path) and not matches(filters, path)
+        ]
         self.assertEqual([], missing)
 
     def test_glob_translation(self):

@@ -1,19 +1,19 @@
 """Offline checks for scripts/pr_wait.py: what blocks a PR, what is still pending, and the wait loop."""
-from contextlib import contextmanager
-import importlib.util
+
 import io
-from pathlib import Path
 import re
 import subprocess
 import sys
 import unittest
+from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
+
+from script_module import load_script
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("pr_wait", ROOT / "scripts/pr_wait.py")
-pr_wait = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(pr_wait)
+pr_wait = load_script("pr_wait", ROOT / "scripts/pr_wait.py")
 
 HEAD = "a" * 40
 OLD = "b" * 40
@@ -25,15 +25,29 @@ CODEQL_AND_GITAR = ("Analyze (csharp)", "Gitar")
 
 
 def pull(**changes):
-    data = {"state": "open", "merged": False, "mergeable_state": "clean", "head": {"sha": HEAD},
-            "base": {"ref": "main"}, "user": {"login": "author"}, "html_url": "https://github.com/o/r/pull/7"}
+    data = {
+        "state": "open",
+        "merged": False,
+        "mergeable_state": "clean",
+        "head": {"sha": HEAD},
+        "base": {"ref": "main"},
+        "user": {"login": "author"},
+        "html_url": "https://github.com/o/r/pull/7",
+    }
     data.update(changes)
     return data
 
 
 def check(name, status="completed", conclusion="success", check_id=1, title=None):
-    return {"id": check_id, "name": name, "status": status, "conclusion": conclusion,
-            "app": {"slug": "github-actions"}, "output": {"title": title}, "html_url": f"https://ci/{name}"}
+    return {
+        "id": check_id,
+        "name": name,
+        "status": status,
+        "conclusion": conclusion,
+        "app": {"slug": "github-actions"},
+        "output": {"title": title},
+        "html_url": f"https://ci/{name}",
+    }
 
 
 def workflow_run(path, run_id=1, event="pull_request", conclusion="success", status="completed"):
@@ -59,8 +73,15 @@ def snapshot(**changes):
 
 
 def comment(login, created, path=None, user_type="User", updated=None, body="Please <!-- x --> rename"):
-    return {"user": {"login": login, "type": user_type}, "created_at": created, "updated_at": updated or created,
-            "body": body, "html_url": f"https://github.com/o/r/pull/7#{login}", "path": path, "line": 12}
+    return {
+        "user": {"login": login, "type": user_type},
+        "created_at": created,
+        "updated_at": updated or created,
+        "body": body,
+        "html_url": f"https://github.com/o/r/pull/7#{login}",
+        "path": path,
+        "line": 12,
+    }
 
 
 def linkage_run(run_id, conclusion, status="completed", event="pull_request"):
@@ -68,14 +89,20 @@ def linkage_run(run_id, conclusion, status="completed", event="pull_request"):
 
 
 GITAR = "gitar-bot[bot]"
-SPINNER = ('<kbd><img src="https://raw.githubusercontent.com/gitarcode/.github/main/assets/gitar-spin.svg"'
-           ' height="14"> Reviewing your code</kbd>')
+SPINNER = (
+    '<kbd><img src="https://raw.githubusercontent.com/gitarcode/.github/main/assets/gitar-spin.svg"'
+    ' height="14"> Reviewing your code</kbd>'
+)
 
 
 def failing_sonar():
-    gate = {"status": "ERROR", "conditions": [
-        {"status": "ERROR", "metricKey": "new_violations", "actualValue": "1", "errorThreshold": "0"},
-        {"status": "OK", "metricKey": "new_coverage"}]}
+    gate = {
+        "status": "ERROR",
+        "conditions": [
+            {"status": "ERROR", "metricKey": "new_violations", "actualValue": "1", "errorThreshold": "0"},
+            {"status": "OK", "metricKey": "new_coverage"},
+        ],
+    }
     issue = {"rule": "dart:S3358", "component": f"{APP_KEY}:lib/a.dart", "line": 150, "message": "Extract this"}
     hotspot = {"ruleKey": "dart:S2245", "component": f"{APP_KEY}:lib/b.dart", "message": "Check randomness"}
     return pr_wait.SonarState({"commit": {"sha": HEAD}}, gate, [issue], [hotspot])
@@ -98,16 +125,18 @@ class EvaluateTests(unittest.TestCase):
 
     def test_unfinished_or_missing_checks_without_sonar_do_not_report_sonar_as_not_expected(self):
         running = snapshot(checks=[check("Build and test", status="in_progress", conclusion=None)])
-        starting = snapshot(suites=[{"status": "queued", "latest_check_runs_count": 0,
-                                     "app": {"slug": "github-actions"}}])
+        starting = snapshot(
+            suites=[{"status": "queued", "latest_check_runs_count": 0, "app": {"slug": "github-actions"}}]
+        )
         for pending in (running, snapshot(checks=[]), starting):
             verdict, report = pr_wait.evaluate(pending)
             self.assertEqual(pr_wait.PENDING, verdict)
             self.assertNotIn(NOT_EXPECTED, report.info)
 
     def test_failed_sonar_lists_check_gate_issue_and_hotspot(self):
-        checks = [check("[playskyhd_gainer_app] SonarCloud Code Analysis", conclusion="failure",
-                        title="Quality Gate failed")]
+        checks = [
+            check("[playskyhd_gainer_app] SonarCloud Code Analysis", conclusion="failure", title="Quality Gate failed")
+        ]
         verdict, report = pr_wait.evaluate(snapshot(checks=checks, sonar={APP_KEY: failing_sonar()}))
         text = "\n".join(report.blockers)
         self.assertEqual(pr_wait.ACTION, verdict)
@@ -135,8 +164,10 @@ class EvaluateTests(unittest.TestCase):
     def test_running_checks_starting_suites_and_missing_checks_are_pending(self):
         running = snapshot(checks=[check("Build and test", status="in_progress", conclusion=None)])
         self.assertEqual(["checks running: Build and test"], pr_wait.evaluate(running)[1].pending)
-        suites = [{"status": "queued", "latest_check_runs_count": 0, "app": {"slug": "github-actions"}},
-                  {"status": "queued", "latest_check_runs_count": 0, "app": {"slug": "other"}}]
+        suites = [
+            {"status": "queued", "latest_check_runs_count": 0, "app": {"slug": "github-actions"}},
+            {"status": "queued", "latest_check_runs_count": 0, "app": {"slug": "other"}},
+        ]
         self.assertIn("1 check suite(s)", pr_wait.evaluate(snapshot(suites=suites))[1].pending[0])
         self.assertIn("no checks reported", pr_wait.evaluate(snapshot(checks=[]))[1].pending[0])
 
@@ -144,21 +175,29 @@ class EvaluateTests(unittest.TestCase):
         runs = pr_runs(linkage_run(1, "startup_failure"), linkage_run(2, "startup_failure"), linkage=False)
         verdict, report = pr_wait.evaluate(snapshot(runs=runs))
         self.assertEqual(pr_wait.PENDING, verdict)
-        self.assertEqual(["Issue linkage missing on the head; run gh workflow run issue-linkage.yml --repo o/r"
-                          " --ref main -f pr_number=7 (PR run did not start)"], report.pending)
+        self.assertEqual(
+            [
+                "Issue linkage missing on the head; run gh workflow run issue-linkage.yml --repo o/r"
+                " --ref main -f pr_number=7 (PR run did not start)"
+            ],
+            report.pending,
+        )
         checks = [check("Build and test"), check("Issue linkage")]
         self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=runs, checks=checks))[0])
 
     def test_issue_linkage_run_that_started_or_still_runs_is_never_dispatched(self):
-        started = pr_runs(linkage_run(3, "startup_failure"), linkage_run(5, "cancelled"), linkage_run(4, "failure"),
-                          linkage=False)
+        started = pr_runs(
+            linkage_run(3, "startup_failure"), linkage_run(5, "cancelled"), linkage_run(4, "failure"), linkage=False
+        )
         pending = pr_wait.evaluate(snapshot(runs=started))[1].pending
         self.assertEqual(["Issue linkage missing on the head; run gh run rerun 5 --repo o/r"], pending)
         running = pr_runs(linkage_run(3, "cancelled"), linkage_run(6, None, status="in_progress"), linkage=False)
         verdict, report = pr_wait.evaluate(snapshot(runs=running))
         self.assertEqual(pr_wait.PENDING, verdict)
-        self.assertEqual(["Issue linkage missing on the head; issue-linkage.yml run 6 still running,"
-                          " wait for it, do not dispatch"], report.pending)
+        self.assertEqual(
+            ["Issue linkage missing on the head; issue-linkage.yml run 6 still running, wait for it, do not dispatch"],
+            report.pending,
+        )
         other = pr_runs(workflow_run(".github/workflows/ci.yml", 7, conclusion="failure"))
         linked = [check("Build and test"), check(pr_wait.ISSUE_LINKAGE_CHECK)]
         self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=other, checks=linked))[0])
@@ -172,24 +211,35 @@ class EvaluateTests(unittest.TestCase):
         pushed = [workflow_run(".github/workflows/ci.yml", event="push"), workflow_run(".github/workflows/codeql.yml")]
         verdict, report = self.missing_runs(pushed, age_minutes=10)
         self.assertEqual(pr_wait.PENDING, verdict)
-        self.assertEqual(["pull_request runs missing on the head: ci.yml, openspec.yml, skills.yml, issue-linkage.yml;"
-                          " close and reopen the PR via REST (create-pull-request)"], report.pending)
+        self.assertEqual(
+            [
+                "pull_request runs missing on the head: ci.yml, openspec.yml, skills.yml, issue-linkage.yml;"
+                " close and reopen the PR via REST (create-pull-request)"
+            ],
+            report.pending,
+        )
         self.assertNotIn(NOT_EXPECTED, report.info)
 
     def test_missing_pull_request_runs_on_a_fresh_pr_are_only_waited_for(self):
         verdict, report = self.missing_runs([], age_minutes=4)
         self.assertEqual(pr_wait.PENDING, verdict)
-        self.assertEqual(["pull_request runs not created yet: ci.yml, openspec.yml, skills.yml, issue-linkage.yml;"
-                          " wait"], report.pending)
+        self.assertEqual(
+            ["pull_request runs not created yet: ci.yml, openspec.yml, skills.yml, issue-linkage.yml; wait"],
+            report.pending,
+        )
         undated = pr_wait.evaluate(snapshot(runs=[workflow_run(".github/workflows/skills.yml")]))[1].pending
-        self.assertEqual(["pull_request runs missing on the head: ci.yml, openspec.yml, issue-linkage.yml;"
-                          " close and reopen the PR via REST (create-pull-request)"], undated)
+        self.assertEqual(
+            [
+                "pull_request runs missing on the head: ci.yml, openspec.yml, issue-linkage.yml;"
+                " close and reopen the PR via REST (create-pull-request)"
+            ],
+            undated,
+        )
 
     def test_a_stacked_pr_does_not_expect_pull_request_runs(self):
         stacked = pull(created_at=CREATED, base={"ref": "feature/base"})
         linked = [check(name) for name in (*CODEQL_AND_GITAR, pr_wait.ISSUE_LINKAGE_CHECK)]
-        verdict, report = pr_wait.evaluate(snapshot(pr=stacked, read_at="2026-12-01T09:10:00Z", runs=[],
-                                                    checks=linked))
+        verdict, report = pr_wait.evaluate(snapshot(pr=stacked, read_at="2026-12-01T09:10:00Z", runs=[], checks=linked))
         self.assertEqual(pr_wait.READY, verdict)
         self.assertEqual([], report.pending)
 
@@ -203,16 +253,24 @@ class EvaluateTests(unittest.TestCase):
     def test_only_a_missing_issue_linkage_run_is_dispatched(self):
         verdict, report = self.missing_runs(pr_runs(linkage=False), age_minutes=10)
         self.assertEqual(pr_wait.PENDING, verdict)
-        self.assertEqual(["issue-linkage.yml run missing on the head; dispatch per create-pull-request step 4:"
-                          " gh workflow run issue-linkage.yml --repo o/r --ref main -f pr_number=7"], report.pending)
+        self.assertEqual(
+            [
+                "issue-linkage.yml run missing on the head; dispatch per create-pull-request step 4:"
+                " gh workflow run issue-linkage.yml --repo o/r --ref main -f pr_number=7"
+            ],
+            report.pending,
+        )
         dispatched = pr_runs(linkage_run(9, None, status="in_progress", event="workflow_dispatch"), linkage=False)
         pending = self.missing_runs(dispatched, age_minutes=10)[1].pending
-        self.assertEqual(["issue-linkage.yml run missing on the head; dispatched run 9 still running, wait for it"],
-                         pending)
+        self.assertEqual(
+            ["issue-linkage.yml run missing on the head; dispatched run 9 still running, wait for it"], pending
+        )
         linked = [check(name) for name in (*CODEQL_AND_GITAR, pr_wait.ISSUE_LINKAGE_CHECK)]
         self.assertEqual(pr_wait.READY, self.missing_runs(pr_runs(linkage=False), 10, checks=linked)[0])
-        self.assertIn("not created yet: issue-linkage.yml; wait",
-                      self.missing_runs(pr_runs(linkage=False), age_minutes=1)[1].pending[0])
+        self.assertIn(
+            "not created yet: issue-linkage.yml; wait",
+            self.missing_runs(pr_runs(linkage=False), age_minutes=1)[1].pending[0],
+        )
 
     def test_pull_request_workflows_match_every_unfiltered_pull_request_trigger(self):
         """Workflows whose pull_request trigger has no paths filter run on every PR against main."""
@@ -235,8 +293,9 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(pr_wait.PENDING, pr_wait.evaluate(snapshot(pr=pull(mergeable_state=None)))[0])
         blocked = pr_wait.evaluate(snapshot(pr=pull(mergeable_state="blocked")))
         self.assertIn("required approval", blocked[1].blockers[0])
-        waiting = snapshot(pr=pull(mergeable_state="blocked"),
-                           checks=[check("Build and test", status="queued", conclusion=None)])
+        waiting = snapshot(
+            pr=pull(mergeable_state="blocked"), checks=[check("Build and test", status="queued", conclusion=None)]
+        )
         self.assertEqual(pr_wait.PENDING, pr_wait.evaluate(waiting)[0])
 
     def test_merged_and_closed(self):
@@ -246,16 +305,20 @@ class EvaluateTests(unittest.TestCase):
         self.assertIn("closed without merging", report.blockers[0])
 
     def test_only_new_comments_from_others_and_open_change_requests_block(self):
-        comments = [comment("reviewer", "2026-12-01T11:00:00Z", path="lib/a.dart"),
-                    comment("reviewer", "2026-12-01T09:00:00Z"),
-                    comment("agent", "2026-12-01T11:00:00Z"),
-                    comment("author", "2026-12-01T11:00:00Z"),
-                    comment("sonarqubecloud[bot]", "2026-12-01T11:00:00Z", user_type="Bot"),
-                    comment("github-advanced-security[bot]", "2026-12-01T11:00:00Z", user_type="Bot")]
-        reviews = [{"user": {"login": "lead"}, "state": "CHANGES_REQUESTED", "body": "No", "html_url": "u1"},
-                   {"user": {"login": "peer"}, "state": "CHANGES_REQUESTED", "body": "No", "html_url": "u2"},
-                   {"user": {"login": "peer"}, "state": "COMMENTED", "body": "", "html_url": "u3"},
-                   {"user": {"login": "peer"}, "state": "APPROVED", "body": "", "html_url": "u4"}]
+        comments = [
+            comment("reviewer", "2026-12-01T11:00:00Z", path="lib/a.dart"),
+            comment("reviewer", "2026-12-01T09:00:00Z"),
+            comment("agent", "2026-12-01T11:00:00Z"),
+            comment("author", "2026-12-01T11:00:00Z"),
+            comment("sonarqubecloud[bot]", "2026-12-01T11:00:00Z", user_type="Bot"),
+            comment("github-advanced-security[bot]", "2026-12-01T11:00:00Z", user_type="Bot"),
+        ]
+        reviews = [
+            {"user": {"login": "lead"}, "state": "CHANGES_REQUESTED", "body": "No", "html_url": "u1"},
+            {"user": {"login": "peer"}, "state": "CHANGES_REQUESTED", "body": "No", "html_url": "u2"},
+            {"user": {"login": "peer"}, "state": "COMMENTED", "body": "", "html_url": "u3"},
+            {"user": {"login": "peer"}, "state": "APPROVED", "body": "", "html_url": "u4"},
+        ]
         blockers = pr_wait.evaluate(snapshot(comments=comments, reviews=reviews))[1].blockers
         self.assertEqual(3, len(blockers), blockers)
         self.assertIn("changes requested by lead: No u1", blockers[0])
@@ -263,8 +326,13 @@ class EvaluateTests(unittest.TestCase):
         self.assertIn("github-advanced-security[bot]", blockers[2])
 
     def test_a_comment_edited_after_since_counts_again(self):
-        edited = comment(GITAR, "2026-12-01T09:00:00Z", updated="2026-12-01T11:00:00Z", user_type="Bot",
-                         body="Code Review: 1 finding")
+        edited = comment(
+            GITAR,
+            "2026-12-01T09:00:00Z",
+            updated="2026-12-01T11:00:00Z",
+            user_type="Bot",
+            body="Code Review: 1 finding",
+        )
         unchanged = comment("reviewer", "2026-12-01T09:00:00Z", updated="2026-12-01T09:30:00Z")
         verdict, report = pr_wait.evaluate(snapshot(comments=[edited, unchanged]))
         self.assertEqual(pr_wait.ACTION, verdict)
@@ -277,16 +345,23 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(pr_wait.PENDING, verdict)
         self.assertEqual([], report.blockers)
         self.assertIn(f"comment from {GITAR} is still being written", report.pending[0])
-        result = comment(GITAR, "2026-12-01T11:00:00Z", updated="2026-12-01T11:01:00Z", user_type="Bot",
-                         body="Code Review Approved. No issues found.")
+        result = comment(
+            GITAR,
+            "2026-12-01T11:00:00Z",
+            updated="2026-12-01T11:01:00Z",
+            user_type="Bot",
+            body="Code Review Approved. No issues found.",
+        )
         verdict, report = pr_wait.evaluate(snapshot(comments=[result]))
         self.assertEqual(pr_wait.ACTION, verdict)
         self.assertIn("No issues found", report.blockers[0])
 
     def test_the_report_names_the_since_value_that_hides_the_handled_comments(self):
-        comments = [comment("reviewer", "2026-12-01T10:30:00Z"),
-                    comment(GITAR, "2026-12-01T10:05:00Z", updated="2026-12-01T11:02:03Z", user_type="Bot"),
-                    comment("agent", "2026-12-01T12:00:00Z")]
+        comments = [
+            comment("reviewer", "2026-12-01T10:30:00Z"),
+            comment(GITAR, "2026-12-01T10:05:00Z", updated="2026-12-01T11:02:03Z", user_type="Bot"),
+            comment("agent", "2026-12-01T12:00:00Z"),
+        ]
         verdict, report = pr_wait.evaluate(snapshot(comments=comments))
         hint = [line for line in report.info if "--since" in line]
         self.assertEqual(["once these comments are handled, recheck with --since 2026-12-01T11:02:03Z"], hint)
@@ -315,24 +390,28 @@ OPEN_FINDINGS = (FIXTURES / "approved_open_findings_pr779.md").read_text()
 # Gitar's comment on PR #781 (issuecomment-7518482488), trailing spaces trimmed: "…, and no issues were found."
 AND_NO_ISSUES = (FIXTURES / "approved_and_no_issues_pr781.md").read_text()
 AND_NO_ISSUES_END = "matching unit tests, and no issues were found."
-HIGH_VOLUME = ("> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
-               " or by **January 1** at the latest.")
+HIGH_VOLUME = (
+    "> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
+    " or by **January 1** at the latest."
+)
 TRIAL_END = "to keep code review, CI analysis, auto-apply, custom automations, and more."
 # Only the date, the day count and the link parameters of the notices may vary.
-NOTICES_VARIED = (NOTICES.replace("**January 1**", "**May 31**").replace("ends in 7 days", "ends in 1 day")
-                  .replace("upgrade?utm_source=github&", "upgrade?ref=pr&"))
+NOTICES_VARIED = (
+    NOTICES.replace("**January 1**", "**May 31**")
+    .replace("ends in 7 days", "ends in 1 day")
+    .replace("upgrade?utm_source=github&", "upgrade?ref=pr&")
+)
 REVIEW_START = "<details>\n<summary><b>Code Review</b>"
 VERIFICATION_START = "<details>\n<summary><b>Verification</b>"
 # PR #678 first carried only the CI analysis, then Gitar edited the review into the same comment.
-CI_ONLY = CI_AND_REVIEW[:CI_AND_REVIEW.index(REVIEW_START)] + CI_AND_REVIEW[CI_AND_REVIEW.index(VERIFICATION_START):]
-REVIEW = CI_AND_REVIEW[CI_AND_REVIEW.index(REVIEW_START):CI_AND_REVIEW.index(VERIFICATION_START)]
-APPROVED_REVIEW = APPROVED[:APPROVED.index(VERIFICATION_START)]
+CI_ONLY = CI_AND_REVIEW[: CI_AND_REVIEW.index(REVIEW_START)] + CI_AND_REVIEW[CI_AND_REVIEW.index(VERIFICATION_START) :]
+REVIEW = CI_AND_REVIEW[CI_AND_REVIEW.index(REVIEW_START) : CI_AND_REVIEW.index(VERIFICATION_START)]
+APPROVED_REVIEW = APPROVED[: APPROVED.index(VERIFICATION_START)]
 
 
 def gitar(body, login=GITAR, path=None):
     """A Gitar comment written before SINCE and last edited after it."""
-    return comment(login, "2026-12-01T09:00:00Z", path=path, user_type="Bot", updated="2026-12-01T11:00:00Z",
-                   body=body)
+    return comment(login, "2026-12-01T09:00:00Z", path=path, user_type="Bot", updated="2026-12-01T11:00:00Z", body=body)
 
 
 def run(snap):
@@ -342,12 +421,19 @@ def run(snap):
 
 class GitarCommentTests(unittest.TestCase):
     def test_real_gitar_formats_with_green_checks_are_info_and_ready(self):
-        for name, body in (("pr658", CI_AND_REVIEW), ("pr673", APPROVED), ("pr678", APPROVED_EDIT),
-                           ("pr678 first", CI_ONLY), ("pr692", DEPENDENCIES),
-                           ("pr769", NOTICES), ("pr769 other date, day and link", NOTICES_VARIED),
-                           ("pr779", OPEN_FINDINGS), ("pr781", AND_NO_ISSUES),
-                           ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found.")),
-                           ("verdict after a heading", APPROVED.replace(" No issues found.", " Summary\n\nNo issues found."))):
+        for name, body in (
+            ("pr658", CI_AND_REVIEW),
+            ("pr673", APPROVED),
+            ("pr678", APPROVED_EDIT),
+            ("pr678 first", CI_ONLY),
+            ("pr692", DEPENDENCIES),
+            ("pr769", NOTICES),
+            ("pr769 other date, day and link", NOTICES_VARIED),
+            ("pr779", OPEN_FINDINGS),
+            ("pr781", AND_NO_ISSUES),
+            ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found.")),
+            ("verdict after a heading", APPROVED.replace(" No issues found.", " Summary\n\nNo issues found.")),
+        ):
             with self.subTest(name):
                 verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
@@ -362,7 +448,7 @@ class GitarCommentTests(unittest.TestCase):
     def test_ci_analysis_with_a_failed_check_needs_action(self):
         checks = [check("Build and test"), check("Issue linkage", conclusion="failure", check_id=3)]
         for body in (CI_AND_REVIEW, CI_ONLY):
-            verdict, report, text, code = run(snapshot(checks=checks, comments=[gitar(body)]))
+            verdict, _report, text, code = run(snapshot(checks=checks, comments=[gitar(body)]))
             self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
             self.assertIn(f"action: comment from {GITAR}: <details> <summary><b>CI failed</b>", text)
             self.assertIn("action: failed check: Issue linkage", text)
@@ -371,10 +457,12 @@ class GitarCommentTests(unittest.TestCase):
         running = [check("Issue linkage", status="in_progress", conclusion=None)]
         unread = {APP_KEY: pr_wait.SonarState(error="timed out")}
         older = {APP_KEY: pr_wait.SonarState({"commit": {"sha": OLD}})}
-        for name, snap in (("running", snapshot(checks=running, comments=[gitar(CI_ONLY)])),
-                           ("missing", snapshot(checks=[], comments=[gitar(CI_ONLY)])),
-                           ("sonar unread", snapshot(sonar=unread, comments=[gitar(CI_AND_REVIEW)])),
-                           ("sonar pending", snapshot(sonar=older, comments=[gitar(APPROVED)]))):
+        for name, snap in (
+            ("running", snapshot(checks=running, comments=[gitar(CI_ONLY)])),
+            ("missing", snapshot(checks=[], comments=[gitar(CI_ONLY)])),
+            ("sonar unread", snapshot(sonar=unread, comments=[gitar(CI_AND_REVIEW)])),
+            ("sonar pending", snapshot(sonar=older, comments=[gitar(APPROVED)])),
+        ):
             with self.subTest(name):
                 verdict, report, text, code = run(snap)
                 self.assertEqual((pr_wait.PENDING, 3), (verdict, code), text)
@@ -384,7 +472,7 @@ class GitarCommentTests(unittest.TestCase):
         reviews = [{"user": {"login": "lead"}, "state": "CHANGES_REQUESTED", "body": "No", "html_url": "u1"}]
         comments = [gitar(APPROVED), gitar(APPROVED, path="lib/a.dart")]
         snap = snapshot(pr=pull(mergeable_state="dirty"), reviews=reviews, comments=comments)
-        verdict, report, text, code = run(snap)
+        verdict, report, _text, code = run(snap)
         self.assertEqual((pr_wait.ACTION, 1), (verdict, code))
         self.assertIn("changes requested by lead", report.blockers[0])
         self.assertIn(f"comment from {GITAR} on lib/a.dart:12", report.blockers[1])
@@ -394,9 +482,13 @@ class GitarCommentTests(unittest.TestCase):
     def test_qualified_clean_formulas_stay_action(self):
         # Every known formula in lower case after a qualifying "but" (#784); capitalized ones count as their own sentence.
         formulas = ("no issues found.", "no open issues found.", "no open findings; approved.", "no issues were found.")
-        prefixes = {"space": "A column drops, but ", "line break": "A column drops, but\n",
-                    "blank line": "A column drops, but\n\n", "ellipsis": "A column drops, but...\n\n",
-                    "abbreviation": "A column drops, but e.g. "}
+        prefixes = {
+            "space": "A column drops, but ",
+            "line break": "A column drops, but\n",
+            "blank line": "A column drops, but\n\n",
+            "ellipsis": "A column drops, but...\n\n",
+            "abbreviation": "A column drops, but e.g. ",
+        }
         for formula in formulas:
             for separator, prefix in prefixes.items():
                 with self.subTest(formula=formula, separator=separator):
@@ -414,21 +506,32 @@ class GitarCommentTests(unittest.TestCase):
             "no approval": APPROVED.replace("<kbd>✅ Approved</kbd> ", ""),
             "no verdict text": APPROVED.replace("No issues found.", "One more thing."),
             "open finding": open_finding,
-            "finding without counter": APPROVED_REVIEW.replace("</details>", REVIEW[REVIEW.index("<details>", 1):]),
+            "finding without counter": APPROVED_REVIEW.replace("</details>", REVIEW[REVIEW.index("<details>", 1) :]),
             "unknown section": APPROVED + "\n<details>\n<summary><b>Security</b></summary>\n\nLeak\n</details>\n",
             "extra text": APPROVED + "\nPlease also rename the helper.\n",
-            "verdict mid sentence": APPROVED.replace("No issues found.", "No issues found in the docs, but a column drops."),
-            "approval mid sentence": OPEN_FINDINGS.replace("No open findings; approved.",
-                                                           "No open findings; approved, but a column drops."),
-            "and no issues, but": AND_NO_ISSUES.replace(AND_NO_ISSUES_END, AND_NO_ISSUES_END[:-1] + ", but a column drops."),
-            "tip with extra text": CI_AND_REVIEW.replace("gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"),
-            "verification text": APPROVED.replace("<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"),
+            "verdict mid sentence": APPROVED.replace(
+                "No issues found.", "No issues found in the docs, but a column drops."
+            ),
+            "approval mid sentence": OPEN_FINDINGS.replace(
+                "No open findings; approved.", "No open findings; approved, but a column drops."
+            ),
+            "and no issues, but": AND_NO_ISSUES.replace(
+                AND_NO_ISSUES_END, AND_NO_ISSUES_END[:-1] + ", but a column drops."
+            ),
+            "tip with extra text": CI_AND_REVIEW.replace(
+                "gitar auto-apply:on</code>\n", "gitar auto-apply:on</code>, build broken\n"
+            ),
+            "verification text": APPROVED.replace(
+                "<kbd>No rules evaluated</kbd>", "<kbd>No rules evaluated</kbd> 1 failed"
+            ),
             "failed rule": APPROVED.replace("No rules evaluated", "1 rule failed"),
-            "rule without badge": APPROVED.replace("<b>Rules</b> <kbd>No rules evaluated</kbd>", "<b>Rules</b> 1 failed")
-            .replace("<kbd>Not enabled</kbd>", ""),
-            "nested badge": CI_AND_REVIEW.replace("<kbd>1 closed / 1 findings</kbd>",
-                                                  "<kbd>1 closed / 1 findings</kbd> <kbd><b>1 open</b></kbd>"),
-            "boilerplate only": APPROVED[APPROVED.index(VERIFICATION_START):],
+            "rule without badge": APPROVED.replace(
+                "<b>Rules</b> <kbd>No rules evaluated</kbd>", "<b>Rules</b> 1 failed"
+            ).replace("<kbd>Not enabled</kbd>", ""),
+            "nested badge": CI_AND_REVIEW.replace(
+                "<kbd>1 closed / 1 findings</kbd>", "<kbd>1 closed / 1 findings</kbd> <kbd><b>1 open</b></kbd>"
+            ),
+            "boilerplate only": APPROVED[APPROVED.index(VERIFICATION_START) :],
             "unbalanced": APPROVED_REVIEW.replace("</details>", ""),
             "quoted": "CI failed earlier; the <b>Code Review</b> said ✅ Approved, No issues found.",
         }
@@ -442,9 +545,13 @@ class GitarCommentTests(unittest.TestCase):
     def test_changed_gitar_notices_stay_action(self):
         cases = {
             "trial with extra sentence": NOTICES.replace(TRIAL_END, TRIAL_END + " Reply to this comment."),
-            "trial link to another domain": NOTICES.replace("https://app.gitar.ai/upgrade?", "https://example.com/upgrade?"),
+            "trial link to another domain": NOTICES.replace(
+                "https://app.gitar.ai/upgrade?", "https://example.com/upgrade?"
+            ),
             "other high-volume text": NOTICES.replace(HIGH_VOLUME, "> This author is opening PRs at a high volume."),
-            "unknown line after important": NOTICES.replace("> [!IMPORTANT]\n", "> [!IMPORTANT]\n> Rotate your token.\n"),
+            "unknown line after important": NOTICES.replace(
+                "> [!IMPORTANT]\n", "> [!IMPORTANT]\n> Rotate your token.\n"
+            ),
         }
         for name, body in cases.items():
             with self.subTest(name):
@@ -454,11 +561,12 @@ class GitarCommentTests(unittest.TestCase):
 
     def test_open_finding_beside_gitar_notices_stays_action(self):
         def with_review(review):
-            return NOTICES[:NOTICES.index(REVIEW_START)] + review + NOTICES[NOTICES.index(VERIFICATION_START):]
+            return NOTICES[: NOTICES.index(REVIEW_START)] + review + NOTICES[NOTICES.index(VERIFICATION_START) :]
+
         self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(comments=[gitar(with_review(REVIEW))]))[0])
         open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
         self.assertNotEqual(REVIEW, open_finding)
-        verdict, report, text, code = run(snapshot(comments=[gitar(with_review(open_finding))]))
+        verdict, _report, text, code = run(snapshot(comments=[gitar(with_review(open_finding))]))
         self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
         self.assertIn(f"action: comment from {GITAR}", text)
 
@@ -471,10 +579,12 @@ class GitarCommentTests(unittest.TestCase):
         lines = "".join(f"⬜ `pkg{n}@1.0.{n}` <kbd>Not checked</kbd>\n" for n in range(5))
         bodies = {
             "two": DEPENDENCIES.replace("0/51 checked", "0/2 checked").replace("46 more dependencies", ""),
-            "none": DEPENDENCIES.replace("0/51 checked", "0/0 checked").replace("46 more dependencies", "")
-            .replace(DEPENDENCIES[DEPENDENCIES.index("<dl>"):DEPENDENCIES.index("</dl>") + 5], ""),
+            "none": DEPENDENCIES.replace("0/51 checked", "0/0 checked")
+            .replace("46 more dependencies", "")
+            .replace(DEPENDENCIES[DEPENDENCIES.index("<dl>") : DEPENDENCIES.index("</dl>") + 5], ""),
             "other packages": DEPENDENCIES.replace(
-                DEPENDENCIES[DEPENDENCIES.index("⬜"):DEPENDENCIES.index("\n\n</dd>")], lines.strip()),
+                DEPENDENCIES[DEPENDENCIES.index("⬜") : DEPENDENCIES.index("\n\n</dd>")], lines.strip()
+            ),
             "scoped package": DEPENDENCIES.replace("`args@2.7.0`", "`@types/node@20.1.0`"),
         }
         for name, body in bodies.items():
@@ -488,7 +598,7 @@ class GitarCommentTests(unittest.TestCase):
     def test_checked_or_unclear_dependencies_stay_action(self):
         child = "<summary><b>Dependencies</b> <kbd>0/51 checked</kbd></summary>"
         start = DEPENDENCIES.index("<details>\n" + child)
-        part = DEPENDENCIES[start:DEPENDENCIES.index("<details>\n<summary><b>Functional")]
+        part = DEPENDENCIES[start : DEPENDENCIES.index("<details>\n<summary><b>Functional")]
         line = "⬜ `analyzer@13.3.0` <kbd>Not checked</kbd>"
         parent = " <kbd>Dependencies 0/51 checked</kbd>"
         rules = "<b>Rules</b> <kbd>No rules evaluated</kbd>"
@@ -496,7 +606,9 @@ class GitarCommentTests(unittest.TestCase):
             "checked parent": DEPENDENCIES.replace("Dependencies 0/51 checked", "Dependencies 3/51 checked"),
             "checked child": DEPENDENCIES.replace(child, child.replace("0/51", "1/51")),
             "summary text": DEPENDENCIES.replace(child, child.replace("</kbd>", "</kbd> 2 vulnerable")),
-            "parent summary text": DEPENDENCIES.replace("checked</kbd></summary>", "checked</kbd> 3 vulnerable</summary>", 1),
+            "parent summary text": DEPENDENCIES.replace(
+                "checked</kbd></summary>", "checked</kbd> 3 vulnerable</summary>", 1
+            ),
             "checked both": DEPENDENCIES.replace("0/51 checked", "3/51 checked"),
             "contradicting totals": DEPENDENCIES.replace(child, child.replace("0/51", "0/50")),
             "missing status": DEPENDENCIES.replace(line, "⬜ `analyzer@13.3.0`"),
@@ -507,22 +619,24 @@ class GitarCommentTests(unittest.TestCase):
             "extra text": DEPENDENCIES.replace(line, line + " but outdated"),
             "more with text": DEPENDENCIES.replace("46 more dependencies", "46 more dependencies, 2 vulnerable"),
             "package without version": DEPENDENCIES.replace("`analyzer@13.3.0`", "`analyzer`"),
-            "unknown nested part": DEPENDENCIES.replace("</dl>", "</dl>\n<details>\n<summary><b>CVEs</b></summary>\n\n"
-                                                        "None\n</details>"),
-            "unknown verification part": DEPENDENCIES.replace(parent, "")
-            .replace(part, part.replace("<b>Dependencies</b>", "<b>Licenses</b>")),
+            "unknown nested part": DEPENDENCIES.replace(
+                "</dl>", "</dl>\n<details>\n<summary><b>CVEs</b></summary>\n\nNone\n</details>"
+            ),
+            "unknown verification part": DEPENDENCIES.replace(parent, "").replace(
+                part, part.replace("<b>Dependencies</b>", "<b>Licenses</b>")
+            ),
             "two dependency parts": DEPENDENCIES.replace(part, part + part),
             "parent badge without part": DEPENDENCIES.replace(part, ""),
             "package line outside the part": DEPENDENCIES.replace(rules, rules + "\n\n" + line),
             "parent badge in the review": DEPENDENCIES.replace("risk</kbd>", "risk</kbd>" + parent),
             "rule failed beside dependencies": DEPENDENCIES.replace("No rules evaluated", "1 rule failed"),
             "open review beside dependencies": DEPENDENCIES.replace("No issues found.", "Found 1 issue."),
-            "dependencies without review": DEPENDENCIES[DEPENDENCIES.index(VERIFICATION_START):],
+            "dependencies without review": DEPENDENCIES[DEPENDENCIES.index(VERIFICATION_START) :],
         }
         for name, body in cases.items():
             with self.subTest(name):
                 self.assertNotEqual(DEPENDENCIES, body)
-                verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
+                verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
                 self.assertIn(f"action: comment from {GITAR}", text)
 
@@ -542,14 +656,14 @@ class GitarCommentTests(unittest.TestCase):
                 self.assertEqual((expected, pr_wait.EXIT_CODES[expected]), (verdict, code), text)
 
     def test_only_actionable_comments_set_the_since_hint(self):
-        later_info = comment(GITAR, "2026-12-01T09:00:00Z", user_type="Bot", updated="2026-12-01T12:00:00Z",
-                             body=APPROVED)
+        later_info = comment(
+            GITAR, "2026-12-01T09:00:00Z", user_type="Bot", updated="2026-12-01T12:00:00Z", body=APPROVED
+        )
         report = pr_wait.evaluate(snapshot(comments=[later_info, comment("reviewer", "2026-12-01T10:30:00Z")]))[1]
         hint = [line for line in report.info if "--since" in line]
         self.assertEqual(["once these comments are handled, recheck with --since 2026-12-01T10:30:00Z"], hint)
         finding = APPROVED.replace("No issues found.", "Found 1 issue.")
-        edited = comment(GITAR, "2026-12-01T09:00:00Z", user_type="Bot", updated="2026-12-01T12:00:00Z",
-                         body=finding)
+        edited = comment(GITAR, "2026-12-01T09:00:00Z", user_type="Bot", updated="2026-12-01T12:00:00Z", body=finding)
         verdict, report = pr_wait.evaluate(snapshot(comments=[edited], since="2026-12-01T11:00:00Z"))
         self.assertEqual(pr_wait.ACTION, verdict)
         self.assertIn("recheck with --since 2026-12-01T12:00:00Z", report.info[-1])
@@ -560,16 +674,19 @@ class ReadTests(unittest.TestCase):
         done = subprocess.CompletedProcess([], 0, stdout='{"a": 1}\n\n"b"\n')
         with patch.object(pr_wait.subprocess, "run", return_value=done) as run:
             self.assertEqual([{"a": 1}, "b"], pr_wait.gh_items("repos/o/r/pulls"))
-        self.assertEqual(["gh", "api", "repos/o/r/pulls", "--paginate", "--jq", pr_wait.EACH_AS_JSON],
-                         run.call_args.args[0])
+        self.assertEqual(
+            ["gh", "api", "repos/o/r/pulls", "--paginate", "--jq", pr_wait.EACH_AS_JSON], run.call_args.args[0]
+        )
         with patch.object(pr_wait.subprocess, "run", return_value=done) as run:
             pr_wait.gh_text("user", ".login")
         self.assertEqual(["gh", "api", "user", "--jq", ".login"], run.call_args.args[0])
 
     def test_sonar_is_read_in_full_only_for_the_head(self):
         listing = {"pullRequests": [{"key": "7", "commit": {"sha": HEAD}}]}
-        with patch.object(pr_wait.sonar_reader, "request", side_effect=[listing, {"projectStatus": {"status": "OK"}}]), \
-                patch.object(pr_wait.sonar_reader, "pages", side_effect=[["issue"], ["hotspot"]]) as pages:
+        with (
+            patch.object(pr_wait.sonar_reader, "request", side_effect=[listing, {"projectStatus": {"status": "OK"}}]),
+            patch.object(pr_wait.sonar_reader, "pages", side_effect=[["issue"], ["hotspot"]]) as pages,
+        ):
             state = pr_wait.read_sonar(APP_KEY, 7, HEAD)
         self.assertEqual(({"status": "OK"}, ["issue"], ["hotspot"]), (state.gate, state.issues, state.hotspots))
         self.assertEqual("TO_REVIEW", pages.call_args.args[1]["status"])
@@ -580,17 +697,24 @@ class ReadTests(unittest.TestCase):
 
     def test_expected_sonar_projects_come_from_workflows_or_checks(self):
         checks = [{"name": "[playskyhd_gainer_backend] SonarCloud Code Analysis"}]
-        self.assertEqual(["playskyhd_gainer_app", "playskyhd_gainer_backend"],
-                         pr_wait.expected_sonar({".github/workflows/sonar-app.yml"}, checks))
+        self.assertEqual(
+            ["playskyhd_gainer_app", "playskyhd_gainer_backend"],
+            pr_wait.expected_sonar({".github/workflows/sonar-app.yml"}, checks),
+        )
         self.assertEqual([], pr_wait.expected_sonar({".github/workflows/ci.yml"}, []))
 
     def test_base_drift(self):
         with patch.object(pr_wait, "gh_text", return_value="0"):
             self.assertEqual((0, []), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
-        with patch.object(pr_wait, "gh_text", return_value="3"), \
-                patch.object(pr_wait, "gh_items", side_effect=[["a", "b"], ["b", "c"]]):
+        with (
+            patch.object(pr_wait, "gh_text", return_value="3"),
+            patch.object(pr_wait, "gh_items", side_effect=[["a", "b"], ["b", "c"]]),
+        ):
             self.assertEqual((3, ["b"]), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
-        with patch.object(pr_wait, "gh_text", side_effect=ValueError("bad")), patch.object(sys, "stderr", io.StringIO()):
+        with (
+            patch.object(pr_wait, "gh_text", side_effect=ValueError("bad")),
+            patch.object(sys, "stderr", io.StringIO()),
+        ):
             self.assertEqual((None, []), pr_wait.read_base_drift("o/r", 7, HEAD, "main"))
 
     def test_read_runs_adds_unfinished_issue_linkage_dispatches(self):
@@ -609,8 +733,10 @@ class ReadTests(unittest.TestCase):
         self.assertTrue(all("event=workflow_dispatch" in path for path in calls[1:]), calls)
         self.assertEqual(3, len(calls))
         pending = pr_wait.evaluate(snapshot(runs=pr_runs(*runs, linkage=False)))[1].pending
-        self.assertEqual(["Issue linkage missing on the head; issue-linkage.yml run 9 still running,"
-                          " wait for it, do not dispatch"], pending)
+        self.assertEqual(
+            ["Issue linkage missing on the head; issue-linkage.yml run 9 still running, wait for it, do not dispatch"],
+            pending,
+        )
         with patch.object(pr_wait, "gh_items", return_value=[]) as none:
             self.assertEqual([], pr_wait.read_runs("repos/o/r", HEAD))
         self.assertEqual(3, none.call_count)
@@ -628,10 +754,12 @@ class ReadTests(unittest.TestCase):
                 return []
             return [path]
 
-        with patch.object(pr_wait, "gh_items", side_effect=items), \
-                patch.object(pr_wait, "gh_text", side_effect=["agent", SINCE]), \
-                patch.object(pr_wait, "read_sonar", return_value=pr_wait.SonarState()) as sonar, \
-                patch.object(pr_wait, "read_base_drift", return_value=(1, ["x"])):
+        with (
+            patch.object(pr_wait, "gh_items", side_effect=items),
+            patch.object(pr_wait, "gh_text", side_effect=["agent", SINCE]),
+            patch.object(pr_wait, "read_sonar", return_value=pr_wait.SonarState()) as sonar,
+            patch.object(pr_wait, "read_base_drift", return_value=(1, ["x"])),
+        ):
             result = pr_wait.fetch_snapshot("o/r", 7)
         self.assertEqual(("agent", SINCE, 1, ["x"]), (result.viewer, result.since, result.behind, result.overlap))
         self.assertEqual(2, len(result.comments))
@@ -682,11 +810,13 @@ class CommandTests(unittest.TestCase):
 
     @contextmanager
     def clocked(self, clock, fetch):
-        with patch.object(pr_wait, "fetch_snapshot", side_effect=fetch), \
-                patch.object(pr_wait.time, "monotonic", side_effect=clock.monotonic), \
-                patch.object(pr_wait.time, "sleep", side_effect=clock.sleep), \
-                patch.object(sys, "stderr", io.StringIO()), \
-                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+        with (
+            patch.object(pr_wait, "fetch_snapshot", side_effect=fetch),
+            patch.object(pr_wait.time, "monotonic", side_effect=clock.monotonic),
+            patch.object(pr_wait.time, "sleep", side_effect=clock.sleep),
+            patch.object(sys, "stderr", io.StringIO()),
+            patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+        ):
             yield out
 
     def budget(self, interval=50):
@@ -714,8 +844,12 @@ class CommandTests(unittest.TestCase):
     def test_a_snapshot_that_outlasts_the_deadline_is_the_last_one(self):
         running = running_snapshot()
         conflict = snapshot(pr=pull(mergeable_state="dirty"))
-        for result, code, text in ((running, 3, "#7 pending"), (snapshot(), 0, "#7 ready"),
-                                   (conflict, 1, "#7 action"), (OSError("slow"), 2, "not readable: slow")):
+        for result, code, text in (
+            (running, 3, "#7 pending"),
+            (snapshot(), 0, "#7 ready"),
+            (conflict, 1, "#7 action"),
+            (OSError("slow"), 2, "not readable: slow"),
+        ):
             with self.subTest(expected=code):
                 clock = FakeClock()
                 with self.clocked(clock, clock.reads(result, duration=61)) as out:
@@ -727,8 +861,11 @@ class CommandTests(unittest.TestCase):
 
     def test_the_closing_snapshot_after_a_cut_pause_ends_the_wait(self):
         running = running_snapshot()
-        for result, code, text in ((running, 3, "#7 pending"), (snapshot(), 0, "#7 ready"),
-                                   (OSError("slow"), 2, "#7 not readable: slow\n")):
+        for result, code, text in (
+            (running, 3, "#7 pending"),
+            (snapshot(), 0, "#7 ready"),
+            (OSError("slow"), 2, "#7 not readable: slow\n"),
+        ):
             with self.subTest(expected=code):
                 clock = FakeClock()
                 first_fast = clock.reads(running, result, duration=lambda n: 0 if n == 1 else 8)
@@ -768,35 +905,48 @@ class CommandTests(unittest.TestCase):
             with self.subTest(raw=raw, repo=repo), self.assertRaises(ValueError):
                 pr_wait.parse_target(raw, repo)
         for argv in (["abc"], ["7", "--since", "yesterday"], ["7", "--interval", "1"]):
-            with self.subTest(argv=argv), patch.object(sys, "stderr", io.StringIO()), \
-                    self.assertRaises(SystemExit) as stop:
+            with (
+                self.subTest(argv=argv),
+                patch.object(sys, "stderr", io.StringIO()),
+                self.assertRaises(SystemExit) as stop,
+            ):
                 pr_wait.parse_args(argv)
             self.assertEqual(2, stop.exception.code)
 
     def test_once_prints_the_report_and_maps_the_exit_code(self):
-        with patch.object(pr_wait, "fetch_snapshot", return_value=snapshot(pr=pull(mergeable_state="dirty"))), \
-                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+        with (
+            patch.object(pr_wait, "fetch_snapshot", return_value=snapshot(pr=pull(mergeable_state="dirty"))),
+            patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+        ):
             self.assertEqual(1, pr_wait.main(["7", "--once"]))
         self.assertIn("merge conflict", out.getvalue())
-        with patch.object(pr_wait, "fetch_snapshot", side_effect=subprocess.CalledProcessError(1, "gh")), \
-                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+        with (
+            patch.object(pr_wait, "fetch_snapshot", side_effect=subprocess.CalledProcessError(1, "gh")),
+            patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+        ):
             self.assertEqual(2, pr_wait.main(["7", "--once"]))
         self.assertIn("not readable", out.getvalue())
 
     def test_wait_survives_a_failed_read_and_stops_when_ready(self):
         pending = snapshot(checks=[check("Build and test", status="queued", conclusion=None)])
-        with patch.object(pr_wait, "fetch_snapshot", side_effect=[OSError("reset"), pending, pending, snapshot()]), \
-                patch.object(pr_wait.time, "sleep") as sleep, patch.object(sys, "stderr", io.StringIO()) as err, \
-                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+        with (
+            patch.object(pr_wait, "fetch_snapshot", side_effect=[OSError("reset"), pending, pending, snapshot()]),
+            patch.object(pr_wait.time, "sleep") as sleep,
+            patch.object(sys, "stderr", io.StringIO()) as err,
+            patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+        ):
             self.assertEqual(0, pr_wait.main(["7", "--interval", "10"]))
         self.assertEqual(3, sleep.call_count)
         self.assertEqual(1, err.getvalue().count("waiting: checks running"))
         self.assertIn("#7 ready", out.getvalue())
 
     def test_wait_gives_up_after_repeated_read_failures_or_the_timeout(self):
-        with patch.object(pr_wait, "fetch_snapshot", side_effect=OSError("down")), \
-                patch.object(pr_wait.time, "sleep"), patch.object(sys, "stderr", io.StringIO()), \
-                patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+        with (
+            patch.object(pr_wait, "fetch_snapshot", side_effect=OSError("down")),
+            patch.object(pr_wait.time, "sleep"),
+            patch.object(sys, "stderr", io.StringIO()),
+            patch.object(sys, "stdout", new_callable=io.StringIO) as out,
+        ):
             self.assertEqual(2, pr_wait.watch(self.args()))
         self.assertIn("not readable: down", out.getvalue())
         clock = FakeClock()
@@ -805,7 +955,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("pending: no checks reported", out.getvalue())
 
     def test_a_fixed_cursor_keeps_a_comment_written_between_two_waits(self):
-        written = []
+        written: list[str] = []
         running = [check("Build and test", status="in_progress", conclusion=None)]
 
         def fake_fetch(_repo, _number, since=None):

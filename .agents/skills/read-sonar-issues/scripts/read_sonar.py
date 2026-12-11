@@ -5,6 +5,7 @@ Also compares the commit of the PR's latest Sonar analysis with the expected
 head SHA. Only an identical SHA counts as verified; a missing PR or commit is
 unknown and a different SHA is stale.
 """
+
 import argparse
 import base64
 import json
@@ -73,8 +74,10 @@ def head_check(analysis, expected):
     else:
         result = UNKNOWN
     return {
-        "expected": expected, "analysed": analysed,
-        "analysisDate": (analysis or {}).get("analysisDate"), "result": result,
+        "expected": expected,
+        "analysed": analysed,
+        "analysisDate": (analysis or {}).get("analysisDate"),
+        "result": result,
     }
 
 
@@ -82,16 +85,13 @@ def read_sonar(project, pr, head):
     head_sha = head_check(pull_request_analysis(project, pr), head)
     gate = request("qualitygates/project_status", {"projectKey": project, "pullRequest": pr})
     return {
-        "project": project, "pullRequest": pr,
+        "project": project,
+        "pullRequest": pr,
         "headSha": head_sha,
         "headShaVerified": head_sha["result"] == VERIFIED,
         "projectStatus": gate["projectStatus"],
-        "issues": pages("issues/search", {
-            "componentKeys": project, "pullRequest": pr, "resolved": "false"
-        }, "issues"),
-        "hotspots": pages("hotspots/search", {
-            "projectKey": project, "pullRequest": pr
-        }, "hotspots"),
+        "issues": pages("issues/search", {"componentKeys": project, "pullRequest": pr, "resolved": "false"}, "issues"),
+        "hotspots": pages("hotspots/search", {"projectKey": project, "pullRequest": pr}, "hotspots"),
     }
 
 

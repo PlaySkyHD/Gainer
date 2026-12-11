@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Fetch origin/main and create a fresh worktree on its exact SHA."""
+
 import argparse
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 IGNORE_CHECK_TIMEOUT = 20
 
 
 def git(repo, *args):
     # Repository paths are working directories, never command-line arguments.
-    return subprocess.run(["git", *args], cwd=repo, check=True,
-                          capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
 
 
 def require_ignored_inside(repo, target):
@@ -23,15 +23,19 @@ def require_ignored_inside(repo, target):
     except ValueError:
         return  # External targets never appear in the user's status.
     # Fixed argv; the path travels NUL-terminated over stdin, never as an argument.
-    result = subprocess.run(["git", "check-ignore", "-q", "--no-index", "--stdin", "-z"],
-                            cwd=repo, input=f"{relative.as_posix()}\0", capture_output=True,
-                            text=True, timeout=IGNORE_CHECK_TIMEOUT)
+    result = subprocess.run(
+        ["git", "check-ignore", "-q", "--no-index", "--stdin", "-z"],
+        cwd=repo,
+        input=f"{relative.as_posix()}\0",
+        capture_output=True,
+        text=True,
+        timeout=IGNORE_CHECK_TIMEOUT,
+        check=False,
+    )
     if result.returncode == 1:
-        raise ValueError("Worktree path inside the repository must be git-ignored; "
-                         "choose an ignored or external path")
+        raise ValueError("Worktree path inside the repository must be git-ignored; choose an ignored or external path")
     if result.returncode != 0:
-        raise subprocess.CalledProcessError(result.returncode, result.args,
-                                            result.stdout, result.stderr)
+        raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
 
 
 def prepare_worktree(repo, branch, path):
@@ -48,8 +52,7 @@ def prepare_worktree(repo, branch, path):
     if target.exists():
         raise ValueError("Worktree target already exists; inspect it for resumption")
     git(repo, "check-ref-format", "--branch", branch)
-    exists = subprocess.run(["git", "show-ref", "--verify", "--quiet",
-                             f"refs/heads/{branch}"], cwd=repo)
+    exists = subprocess.run(["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"], cwd=repo, check=False)
     if exists.returncode != 1:
         raise ValueError("Branch already exists or could not be inspected")
     require_ignored_inside(repo, target)
@@ -57,9 +60,13 @@ def prepare_worktree(repo, branch, path):
     git(repo, "fetch", "origin", "refs/heads/main:refs/remotes/origin/main")
     base = git(repo, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
     git(repo, "worktree", "add", "-b", branch, "--", str(target), base)
-    return {"worktree": str(target), "branch": branch, "baseSha": base,
-            "remote": git(repo, "remote", "get-url", "origin"),
-            "status": git(target, "status", "--short")}
+    return {
+        "worktree": str(target),
+        "branch": branch,
+        "baseSha": base,
+        "remote": git(repo, "remote", "get-url", "origin"),
+        "status": git(target, "status", "--short"),
+    }
 
 
 def main():
@@ -72,8 +79,7 @@ def main():
         print(json.dumps(prepare_worktree(args.repo, args.branch, args.path), indent=2))
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         detail = (getattr(error, "stderr", None) or "").strip()
-        print(f"Worktree preparation failed: {error}" + (f" ({detail})" if detail else ""),
-              file=sys.stderr)
+        print(f"Worktree preparation failed: {error}" + (f" ({detail})" if detail else ""), file=sys.stderr)
         return 1
     return 0
 

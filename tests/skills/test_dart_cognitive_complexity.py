@@ -3,22 +3,21 @@
 The Dart driver is replaced by a fake here; the skill CI has no Dart SDK. The real metric,
 syntax and limit tests run in tools/dart-complexity/test (Verify-Mobile.ps1, FlutterChecks).
 """
+
 import contextlib
-import importlib.util
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
+from script_module import load_script
+
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location(
-    "check_dart_cognitive_complexity", ROOT / "scripts/check_dart_cognitive_complexity.py")
-check = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(check)
+check = load_script("check_dart_cognitive_complexity", ROOT / "scripts/check_dart_cognitive_complexity.py")
 
 LIB = "apps/mobile/lib"
 SOURCE = "void f() {}\n"
@@ -48,8 +47,12 @@ class FakeDart:
         self.paths = [entry["path"] for entry in json.loads(payload)["files"]]
         if self.stdout is not None:
             return self.returncode, self.stdout, "driver failed"
-        output = {"checkedFiles": len(self.paths), "checkedDeclarations": len(self.paths),
-                  "violations": self.violations, "errors": self.errors}
+        output = {
+            "checkedFiles": len(self.paths),
+            "checkedDeclarations": len(self.paths),
+            "violations": self.violations,
+            "errors": self.errors,
+        }
         return self.returncode, json.dumps(output), ""
 
 
@@ -91,8 +94,10 @@ class DiffSelectionTests(RepoTestCase):
         code, out, _, fake = self.run_check(["--base", "base"])
 
         self.assertEqual(0, code)
-        self.assertEqual([f"{LIB}/committed.dart", f"{LIB}/kept.dart", f"{LIB}/staged.dart",
-                          f"{LIB}/with space.dart"], sorted(fake.paths))
+        self.assertEqual(
+            [f"{LIB}/committed.dart", f"{LIB}/kept.dart", f"{LIB}/staged.dart", f"{LIB}/with space.dart"],
+            sorted(fake.paths),
+        )
         self.assertIn("4 Dateien geprüft", out)
 
     def test_rename_uses_new_path_and_deleted_files_are_skipped(self):
@@ -173,8 +178,7 @@ class AllModeTests(RepoTestCase):
         code, out, _, fake = self.run_check(["--all"])
 
         self.assertEqual(0, code)
-        self.assertEqual([f"{LIB}/kept.dart", f"{LIB}/old_name.dart", f"{LIB}/removed.dart"],
-                         fake.paths)
+        self.assertEqual([f"{LIB}/kept.dart", f"{LIB}/old_name.dart", f"{LIB}/removed.dart"], fake.paths)
         self.assertIn("3 Dateien geprüft", out)
 
     def test_all_rejects_directory_symlinks(self):
@@ -219,25 +223,33 @@ class AllModeTests(RepoTestCase):
 
 class ReportTests(RepoTestCase):
     def test_violations_are_sorted_and_fail_with_exit_1(self):
-        fake = FakeDart(violations=[
-            {"path": f"{LIB}/removed.dart", "name": "b", "line": 3, "score": 16},
-            {"path": f"{LIB}/kept.dart", "name": "C.m", "line": 9, "score": 19},
-            {"path": f"{LIB}/kept.dart", "name": "a", "line": 2, "score": 17},
-        ])
+        fake = FakeDart(
+            violations=[
+                {"path": f"{LIB}/removed.dart", "name": "b", "line": 3, "score": 16},
+                {"path": f"{LIB}/kept.dart", "name": "C.m", "line": 9, "score": 19},
+                {"path": f"{LIB}/kept.dart", "name": "a", "line": 2, "score": 17},
+            ]
+        )
 
         code, out, _, _ = self.run_check(["--all"], fake)
 
         self.assertEqual(1, code)
         lines = out.splitlines()
-        self.assertEqual([f"{LIB}/kept.dart:2: a – score 17 > 15",
-                          f"{LIB}/kept.dart:9: C.m – score 19 > 15",
-                          f"{LIB}/removed.dart:3: b – score 16 > 15"], lines[:3])
+        self.assertEqual(
+            [
+                f"{LIB}/kept.dart:2: a – score 17 > 15",
+                f"{LIB}/kept.dart:9: C.m – score 19 > 15",
+                f"{LIB}/removed.dart:3: b – score 16 > 15",
+            ],
+            lines[:3],
+        )
         self.assertIn("3 Dateien geprüft, 3 Verstöße", out)
 
     def test_driver_errors_dominate_violations(self):
         fake = FakeDart(
             violations=[{"path": f"{LIB}/kept.dart", "name": "a", "line": 2, "score": 17}],
-            errors=[{"path": f"{LIB}/removed.dart", "message": "syntax error: x"}])
+            errors=[{"path": f"{LIB}/removed.dart", "message": "syntax error: x"}],
+        )
 
         code, _, err, _ = self.run_check(["--all"], fake)
 
@@ -249,11 +261,14 @@ class ReportTests(RepoTestCase):
             "exit": FakeDart(returncode=1, stdout=""),
             "not json": FakeDart(stdout="no json"),
             "wrong shape": FakeDart(stdout=json.dumps({"violations": []})),
-            "wrong count": FakeDart(stdout=json.dumps(
-                {"checkedFiles": 1, "checkedDeclarations": 0, "violations": [], "errors": []})),
-            "bad violation": FakeDart(stdout=json.dumps(
-                {"checkedFiles": 3, "checkedDeclarations": 0, "violations": [{"path": 1}],
-                 "errors": []})),
+            "wrong count": FakeDart(
+                stdout=json.dumps({"checkedFiles": 1, "checkedDeclarations": 0, "violations": [], "errors": []})
+            ),
+            "bad violation": FakeDart(
+                stdout=json.dumps(
+                    {"checkedFiles": 3, "checkedDeclarations": 0, "violations": [{"path": 1}], "errors": []}
+                )
+            ),
         }
         for name, fake in cases.items():
             with self.subTest(name):
@@ -269,13 +284,17 @@ class RunDartTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
 
     def test_missing_dart_is_a_tool_error(self):
-        with mock.patch.object(check.shutil, "which", return_value=None), \
-                self.assertRaisesRegex(check.CheckError, "dart"):
+        with (
+            mock.patch.object(check.shutil, "which", return_value=None),
+            self.assertRaisesRegex(check.CheckError, "dart"),
+        ):
             check.run_dart(self.root, "{}")
 
     def test_missing_tool_setup_names_the_setup_command(self):
-        with mock.patch.object(check.shutil, "which", return_value="/usr/bin/dart"), \
-                self.assertRaisesRegex(check.CheckError, "--enforce-lockfile"):
+        with (
+            mock.patch.object(check.shutil, "which", return_value="/usr/bin/dart"),
+            self.assertRaisesRegex(check.CheckError, "--enforce-lockfile"),
+        ):
             check.run_dart(self.root, "{}")
 
     def test_driver_runs_with_stdin_and_timeout(self):
@@ -283,8 +302,10 @@ class RunDartTests(unittest.TestCase):
         config.parent.mkdir(parents=True)
         config.write_text("{}", encoding="utf-8")
         result = subprocess.CompletedProcess([], 0, stdout="out", stderr="err")
-        with mock.patch.object(check.shutil, "which", return_value="/usr/bin/dart"), \
-                mock.patch.object(check.subprocess, "run", return_value=result) as run:
+        with (
+            mock.patch.object(check.shutil, "which", return_value="/usr/bin/dart"),
+            mock.patch.object(check.subprocess, "run", return_value=result) as run,
+        ):
             self.assertEqual((0, "out", "err"), check.run_dart(self.root, "{}"))
 
         args, kwargs = run.call_args
@@ -298,9 +319,11 @@ class RunDartTests(unittest.TestCase):
         config.parent.mkdir(parents=True)
         config.write_text("{}", encoding="utf-8")
         timeout = subprocess.TimeoutExpired(["dart"], 1)
-        with mock.patch.object(check.shutil, "which", return_value="/usr/bin/dart"), \
-                mock.patch.object(check.subprocess, "run", side_effect=timeout), \
-                self.assertRaisesRegex(check.CheckError, "Zeitlimit"):
+        with (
+            mock.patch.object(check.shutil, "which", return_value="/usr/bin/dart"),
+            mock.patch.object(check.subprocess, "run", side_effect=timeout),
+            self.assertRaisesRegex(check.CheckError, "Zeitlimit"),
+        ):
             check.run_dart(self.root, "{}")
 
 

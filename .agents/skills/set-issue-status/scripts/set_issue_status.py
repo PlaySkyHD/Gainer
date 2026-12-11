@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Set one issue's native GitHub status by name and verify it by an independent re-read."""
+
 import argparse
 import json
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 from github_api import graphql
@@ -94,8 +95,14 @@ def set_issue_status(repo, number, name, dry_run=False, allow_reopen=False, allo
         raise ValueError("Expected --repo owner/name and a positive --issue number")
     before = read_snapshot(repo, number)
     target = resolve_status(before["statuses"], name)
-    report = {"repository": repo, "issue": number, "viewer": before["viewer"], "target": name,
-              "statusId": target["id"], "before": view(before["issue"])}
+    report = {
+        "repository": repo,
+        "issue": number,
+        "viewer": before["viewer"],
+        "target": name,
+        "statusId": target["id"],
+        "before": view(before["issue"]),
+    }
     expected = {"state": target["category"]["state"], "status": name}
     check_owner(before)
     if (before["issue"]["status"] or {}).get("id") == target["id"]:
@@ -123,8 +130,9 @@ def main():
     parser.add_argument("--allow-downgrade", action="store_true", help="explicitly authorised started -> Backlog/Todo")
     args = parser.parse_args()
     try:
-        result = set_issue_status(args.repo, args.issue, args.status, args.dry_run,
-                                  args.allow_reopen, args.allow_downgrade)
+        result = set_issue_status(
+            args.repo, args.issue, args.status, args.dry_run, args.allow_reopen, args.allow_downgrade
+        )
     except Blocked as error:
         print(json.dumps({"result": "blocked", "reason": str(error)}, ensure_ascii=False))
         return 2

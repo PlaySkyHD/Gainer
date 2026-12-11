@@ -1,11 +1,12 @@
 """Exercise the privileged workflow's real bootstrap without network or secrets."""
+
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA = "a" * 40
@@ -37,7 +38,9 @@ class WorkflowBootstrapTests(unittest.TestCase):
         bin_path = self.root / "bin"
         bin_path.mkdir()
         gh = bin_path / "gh"
-        gh.write_text(f"#!{sys.executable}\n" + '''import base64, json, os, sys
+        gh.write_text(
+            f"#!{sys.executable}\n"
+            """import base64, json, os, sys
 with open(os.environ["CALL_LOG"], "a") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
 endpoint = sys.argv[2]
@@ -47,14 +50,25 @@ elif os.environ.get("FAIL_DOWNLOAD"):
     sys.exit(19)
 else:
     print(base64.b64encode(("# trusted " + endpoint + "\\n").encode()).decode())
-''')
+"""
+        )
         gh.chmod(0o700)
-        self.env = dict(os.environ, PATH=str(bin_path) + os.pathsep + os.environ["PATH"],
-                        CALL_LOG=str(self.root / "calls.jsonl"), TEST_SHA=SHA)
+        self.env = dict(
+            os.environ,
+            PATH=str(bin_path) + os.pathsep + os.environ["PATH"],
+            CALL_LOG=str(self.root / "calls.jsonl"),
+            TEST_SHA=SHA,
+        )
 
     def run_bootstrap(self, **env):
-        return subprocess.run(["bash", "--noprofile", "--norc", "-c", bootstrap_command()],
-                              cwd=self.root, env=dict(self.env, **env), text=True, capture_output=True)
+        return subprocess.run(
+            ["bash", "--noprofile", "--norc", "-c", bootstrap_command()],
+            cwd=self.root,
+            env=dict(self.env, **env),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
 
     def calls(self):
         return [json.loads(line) for line in (self.root / "calls.jsonl").read_text().splitlines()]
@@ -63,9 +77,12 @@ else:
         result = self.run_bootstrap()
         self.assertEqual(0, result.returncode, result.stderr)
         endpoints = [call[1] for call in self.calls()]
-        self.assertEqual(["repos/PlaySkyHD/Gainer/git/ref/heads/main"] +
-                         [f"repos/PlaySkyHD/Gainer/contents/{path}?ref={SHA}" for path in HELPERS], endpoints)
-        for path, endpoint in zip(HELPERS, endpoints[1:]):
+        self.assertEqual(
+            ["repos/PlaySkyHD/Gainer/git/ref/heads/main"]
+            + [f"repos/PlaySkyHD/Gainer/contents/{path}?ref={SHA}" for path in HELPERS],
+            endpoints,
+        )
+        for path, endpoint in zip(HELPERS, endpoints[1:], strict=True):
             self.assertEqual("# trusted " + endpoint + "\n", (self.root / path).read_text())
 
     def test_invalid_revision_stops_before_downloading_or_running_code(self):

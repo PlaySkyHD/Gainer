@@ -1,23 +1,31 @@
 """Collect script of the release skill against a temporary Git repository, without network."""
+
 import contextlib
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".agents/skills/release/scripts"))
 import collect_release_changes  # noqa: E402
 
 REPO = "PlaySkyHD/Gainer"
-PROPOSAL = "# Proposal\n\n## Why\n\nWeil {name} fehlt.\n\n## What Changes\n\n- {name} kommt.\n\n## Capabilities\n\n- x\n"
-GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
-           "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
-           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+PROPOSAL = (
+    "# Proposal\n\n## Why\n\nWeil {name} fehlt.\n\n## What Changes\n\n- {name} kommt.\n\n## Capabilities\n\n- x\n"
+)
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "Test",
+    "GIT_AUTHOR_EMAIL": "test@example.invalid",
+    "GIT_COMMITTER_NAME": "Test",
+    "GIT_COMMITTER_EMAIL": "test@example.invalid",
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+}
 
 
 class FakePulls:
@@ -29,7 +37,7 @@ class FakePulls:
         if self.fail:
             raise OSError("GitHub API GET pulls failed: HTTP 502")
         page = int(endpoint.rsplit("page=", 1)[1])
-        return self.pulls[(page - 1) * 100:page * 100]
+        return self.pulls[(page - 1) * 100 : page * 100]
 
 
 class CollectTests(unittest.TestCase):
@@ -43,8 +51,9 @@ class CollectTests(unittest.TestCase):
 
     def git(self, *args):
         env = dict(os.environ, **GIT_ENV)
-        return subprocess.run(["git", *args], cwd=self.repo, env=env, check=True,
-                              capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["git", *args], cwd=self.repo, env=env, check=True, capture_output=True, text=True
+        ).stdout.strip()
 
     def write(self, path, text):
         target = self.repo / path
@@ -66,8 +75,9 @@ class CollectTests(unittest.TestCase):
     def run_collect(self, api=None, *args):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = collect_release_changes.main(["--target", "main", "--repo", REPO, *args],
-                                                request=api or FakePulls(), cwd=self.repo)
+            code = collect_release_changes.main(
+                ["--target", "main", "--repo", REPO, *args], request=api or FakePulls(), cwd=self.repo
+            )
         return code, (json.loads(out.getvalue()) if code == 0 else err.getvalue())
 
     def test_range_since_tag_lists_new_changes_and_pulls_without_change(self):
@@ -78,7 +88,13 @@ class CollectTests(unittest.TestCase):
         self.write("README.md", "docs\n")
         plain_sha = self.commit("docs only")
         pulls = [
-            {"number": 11, "title": "Neues Set-Logging", "html_url": "u11", "merged_at": "x", "merge_commit_sha": change_sha},
+            {
+                "number": 11,
+                "title": "Neues Set-Logging",
+                "html_url": "u11",
+                "merged_at": "x",
+                "merge_commit_sha": change_sha,
+            },
             {"number": 12, "title": "Doku", "html_url": "u12", "merged_at": "x", "merge_commit_sha": plain_sha},
             {"number": 13, "title": "Abgelehnt", "html_url": "u13", "merged_at": None, "merge_commit_sha": plain_sha},
             {"number": 5, "title": "Vor dem Tag", "html_url": "u5", "merged_at": "x", "merge_commit_sha": tagged},

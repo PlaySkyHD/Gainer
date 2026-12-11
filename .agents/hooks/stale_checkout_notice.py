@@ -7,10 +7,10 @@ checkout, reset or stash. Always exits 0 so a client start is never blocked.
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 FETCH_TIMEOUT = 20
 GIT_TIMEOUT = 10
@@ -49,8 +49,14 @@ class Git:
         environment = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
         try:
             result = subprocess.run(
-                ["git", *args], cwd=self.cwd, env=environment, stdin=subprocess.DEVNULL,
-                capture_output=True, text=True, timeout=limit, check=False,
+                ["git", *args],
+                cwd=self.cwd,
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=limit,
+                check=False,
             )
         except FileNotFoundError:
             raise CheckError("Git ist nicht verfügbar.") from None
@@ -72,8 +78,16 @@ def git_root(git):
 
 def fetch_main(git):
     try:
-        git("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance",
-            "origin", FETCH_REFSPEC, timeout=FETCH_TIMEOUT)
+        git(
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--no-auto-maintenance",
+            "origin",
+            FETCH_REFSPEC,
+            timeout=FETCH_TIMEOUT,
+        )
     except CheckError as error:
         raise CheckError(f"origin/main konnte nicht geholt werden: {error}") from None
 

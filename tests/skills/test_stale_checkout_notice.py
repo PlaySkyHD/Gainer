@@ -1,26 +1,25 @@
 """Offline tests for the stale-checkout SessionStart notice with a local bare remote."""
 
-import importlib.util
-from contextlib import redirect_stdout
 import io
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
+
+from script_module import load_script
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / ".agents/hooks/stale_checkout_notice.py"
 GRAPHIFY_SCRIPT = ".agents/hooks/graphify_session_start.py"
 CONFIGS = [".claude/settings.json", ".codex/hooks.json"]
-spec = importlib.util.spec_from_file_location("stale_checkout_notice", SCRIPT)
-hook = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(hook)
+hook = load_script("stale_checkout_notice", SCRIPT)
 
 UNCONFIRMED = "nicht bestätigt"
 BEHIND_ONE = "1 Commits hinter origin/main"
@@ -42,9 +41,13 @@ class StaleCheckoutNoticeTests(unittest.TestCase):
         home = self.base / "home"
         home.mkdir()
         self.environment = dict(
-            os.environ, HOME=str(home), GIT_CONFIG_NOSYSTEM="1",
-            GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
-            GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid",
+            os.environ,
+            HOME=str(home),
+            GIT_CONFIG_NOSYSTEM="1",
+            GIT_AUTHOR_NAME="Test",
+            GIT_AUTHOR_EMAIL="test@example.invalid",
+            GIT_COMMITTER_NAME="Test",
+            GIT_COMMITTER_EMAIL="test@example.invalid",
         )
         self.environment.pop("GIT_DIR", None)
         self.remote = self.base / "remote with spaces.git"
@@ -59,8 +62,12 @@ class StaleCheckoutNoticeTests(unittest.TestCase):
 
     def run_git(self, cwd, *args):
         return subprocess.run(
-            ["git", "-c", "commit.gpgsign=false", *args], cwd=cwd, env=self.environment,
-            check=True, capture_output=True, text=True,
+            ["git", "-c", "commit.gpgsign=false", *args],
+            cwd=cwd,
+            env=self.environment,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
 
     def head(self, repo):
@@ -87,8 +94,11 @@ class StaleCheckoutNoticeTests(unittest.TestCase):
     def start(self, event):
         stdin = io.StringIO(event if isinstance(event, str) else json.dumps(event))
         output = io.StringIO()
-        with patch.object(sys, "stdin", stdin), patch.dict(os.environ, self.environment, clear=True), \
-                redirect_stdout(output):
+        with (
+            patch.object(sys, "stdin", stdin),
+            patch.dict(os.environ, self.environment, clear=True),
+            redirect_stdout(output),
+        ):
             hook.main()
         return output.getvalue()
 
@@ -170,8 +180,14 @@ class StaleCheckoutNoticeTests(unittest.TestCase):
 
     def test_script_exits_zero_on_warning(self):
         result = subprocess.run(
-            [sys.executable, str(SCRIPT)], cwd=self.base, env=self.environment,
-            input="not json", capture_output=True, text=True, timeout=60, check=False,
+            [sys.executable, str(SCRIPT)],
+            cwd=self.base,
+            env=self.environment,
+            input="not json",
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
         )
         self.assertEqual(0, result.returncode, result.stderr)
         self.assert_warning(result.stdout)
@@ -226,10 +242,16 @@ class StaleCheckoutNoticeTests(unittest.TestCase):
                 group = next(g for g in groups if notices[0] in g[HOOKS])
                 for source in ["startup", "resume", "clear", "compact", "fork"]:
                     self.assertTrue(re.fullmatch(group["matcher"], source))
-                result = subprocess.run(
-                    notices[0][COMMAND], shell=True, cwd=nested, env=self.environment,
-                    input=json.dumps({"cwd": str(nested)}), capture_output=True, text=True,
-                    check=True, timeout=60,
+                result = subprocess.run(  # noqa: S602 (runs the hook command as the harness does)
+                    notices[0][COMMAND],
+                    shell=True,
+                    cwd=nested,
+                    env=self.environment,
+                    input=json.dumps({"cwd": str(nested)}),
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    timeout=60,
                 )
                 context = self.context(result.stdout)
                 self.assertIn(BEHIND_ONE, context)

@@ -1,19 +1,21 @@
 """apps/mobile/tool/merge_lcov.py merges the LCOV reports of the sharded app coverage run."""
-import importlib.util
+
 import io
-from contextlib import redirect_stderr
-from pathlib import Path
 import tempfile
 import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+
+from script_module import load_script
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("merge_lcov", ROOT / "apps/mobile/tool/merge_lcov.py")
-merge_lcov = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(merge_lcov)
+merge_lcov = load_script("merge_lcov", ROOT / "apps/mobile/tool/merge_lcov.py")
 
 MAIN_DART = "lib/main.dart"
 SHARD_ONE = "SF:lib/main.dart\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n"
-SHARD_TWO = "SF:lib/main.dart\nDA:2,3\nDA:3,0\nLF:2\nLH:1\nend_of_record\nSF:lib/a.dart\nDA:5,0\nLF:1\nLH:0\nend_of_record\n"
+SHARD_TWO = (
+    "SF:lib/main.dart\nDA:2,3\nDA:3,0\nLF:2\nLH:1\nend_of_record\nSF:lib/a.dart\nDA:5,0\nLF:1\nLH:0\nend_of_record\n"
+)
 
 
 class MergeTests(unittest.TestCase):
