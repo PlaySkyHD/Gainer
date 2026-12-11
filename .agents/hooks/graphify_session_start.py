@@ -22,6 +22,7 @@ BUILD_TIMEOUT = 180
 LOCK_TIMEOUT = 180
 LOST_GRACE = 5
 POLL_INTERVAL = 0.1
+REPLACE_ATTEMPTS = 20
 GIT = "git"
 GRAPH_DIRECTORY = "graphify-out"
 GRAPH_FILE = "graph.json"
@@ -223,7 +224,16 @@ def lock_is_free(directory):
 def write_atomic(path, text):
     temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
     temporary.write_text(text, encoding="utf-8")
-    os.replace(temporary, path)
+    for attempt in range(REPLACE_ATTEMPTS):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            # Windows refuses to replace a file a waiting reader holds open.
+            if attempt == REPLACE_ATTEMPTS - 1:
+                temporary.unlink(missing_ok=True)
+                raise
+            time.sleep(POLL_INTERVAL)
 
 
 def read_json(path):
@@ -252,45 +262,61 @@ def check_ignored(root):
         raise RuntimeError("graphify-out/graph.json muss unversioniert und durch Git ignoriert sein.")
 
 
-def extract(root, directory, run_id):
+def extract(root, directory):
     executable = graphify_command()
-    with refresh_lock(directory):
-        write_atomic(directory / RUN_FILE, run_id)
-        environment = dict(os.environ, GRAPHIFY_NO_AUTO_REFRESH="1", PYTHONUNBUFFERED="1")
-        with (directory / LOG_FILE).open("w", encoding="utf-8") as log:
-            seeded = seed_ast_cache(root, directory, log)
-            result = subprocess.run(
-                [executable, "extract", ".", "--code-only", "--no-cluster", "--max-workers", "2"],
-                cwd=root,
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                timeout=BUILD_TIMEOUT,
-                check=False,
-            )
-        if result.returncode != 0:
-            raise RuntimeError(f"Graphify meldet Exit {result.returncode}; siehe graphify-out/session-start.log.")
-        graph = json.loads((directory / GRAPH_FILE).read_text(encoding="utf-8"))
-        edges = graph.get("edges", graph.get("links", []))
-        return {"state": "done", "nodes": len(graph["nodes"]), "edges": len(edges), "seeded": seeded}
+    environment = dict(os.environ, GRAPHIFY_NO_AUTO_REFRESH="1", PYTHONUNBUFFERED="1")
+    with (directory / LOG_FILE).open("w", encoding="utf-8") as log:
+        seeded = seed_ast_cache(root, directory, log)
+        result = subprocess.run(
+            [executable, "extract", ".", "--code-only", "--no-cluster", "--max-workers", "2"],
+            cwd=root,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            timeout=BUILD_TIMEOUT,
+            check=False,
+        )
+    if result.returncode != 0:
+        raise RuntimeError(f"Graphify meldet Exit {result.returncode}; siehe graphify-out/session-start.log.")
+    graph = json.loads((directory / GRAPH_FILE).read_text(encoding="utf-8"))
+    edges = graph.get("edges", graph.get("links", []))
+    return {"state": "done", "nodes": len(graph["nodes"]), "edges": len(edges), "seeded": seeded}
 
 
-def run_worker(root, run_id):
-    """Build the graph under the lock and record the outcome for this run id."""
-    directory = root / GRAPH_DIRECTORY
-    directory.mkdir(exist_ok=True)
+def build(root, directory):
     try:
-        status = extract(root, directory, run_id)
+        return extract(root, directory)
     except subprocess.TimeoutExpired:
-        status = {
+        return {
             "state": "failed",
             "error": f"Graphify nach {BUILD_TIMEOUT} s abgebrochen; siehe {GRAPH_DIRECTORY}/{LOG_FILE}.",
         }
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
-        status = {"state": "failed", "error": str(error)}
-    status["run_id"] = run_id
-    write_atomic(directory / STATUS_FILE, json.dumps(status, ensure_ascii=False))
+        return {"state": "failed", "error": str(error)}
+
+
+def publish(directory, run_id, status):
+    write_atomic(directory / STATUS_FILE, json.dumps({**status, "run_id": run_id}, ensure_ascii=False))
+
+
+def superseded(directory, run_id):
+    """True if a later started run already finished; this older run would only repeat its work."""
+    latest = read_run(directory)
+    status = read_json(directory / STATUS_FILE)
+    return latest not in (None, run_id) and status is not None and status.get("run_id") == latest
+
+
+def run_worker(root, run_id):
+    """Build the graph under the lock and publish the outcome for this run id before releasing it."""
+    directory = root / GRAPH_DIRECTORY
+    directory.mkdir(exist_ok=True)
+    try:
+        with refresh_lock(directory):
+            if not superseded(directory, run_id):
+                publish(directory, run_id, build(root, directory))
+    except OSError as error:
+        publish(directory, run_id, {"state": "failed", "error": str(error)})
 
 
 def start_worker(root, run_id):
@@ -310,11 +336,11 @@ def start_worker(root, run_id):
 
 
 def wait_for_run(directory, run_id, timeout):
-    """Status of run_id once written, or None after timeout seconds."""
+    """Status of run_id, or of a later started run that already finished; None after timeout seconds."""
     deadline = time.monotonic() + timeout
     while True:
         status = read_json(directory / STATUS_FILE)
-        if status and status.get("run_id") == run_id:
+        if status and status.get("run_id") in (run_id, read_run(directory)):
             return status
         if time.monotonic() >= deadline:
             return None
@@ -335,12 +361,17 @@ def describe(status):
 def session_start(root):
     """Start a worker and wait up to SYNC_BUDGET; returns (context, system message or None)."""
     check_ignored(root)
-    graphify_command()
     directory = root / GRAPH_DIRECTORY
     directory.mkdir(exist_ok=True)
     run_id = uuid.uuid4().hex
     write_atomic(directory / RUN_FILE, run_id)
-    start_worker(root, run_id)
+    try:
+        graphify_command()
+        start_worker(root, run_id)
+    except (OSError, RuntimeError) as error:
+        # Record the failure so --wait does not confirm an older run's graph.
+        publish(directory, run_id, {"state": "failed", "error": str(error)})
+        raise
     status = wait_for_run(directory, run_id, SYNC_BUDGET)
     if status is None:
         return BACKGROUND, BACKGROUND

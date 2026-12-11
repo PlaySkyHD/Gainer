@@ -30,8 +30,11 @@ Client-Konfigurationen und Tests. Keine Git-Hooks oder dauerhaften Watcher nöti
 
 Der Worker schreibt am Ende `graphify-out/session-start.status` (JSON mit
 `run_id`, `state` `done` oder `failed`, Knoten und Kanten bzw. Fehler) atomar
-über eine temporäre Datei. `graphify-out/session-start.run` nennt den zuletzt
-gestarteten Lauf; der Worker schreibt ihn nach Erhalt des Locks erneut. Vor der
+über eine temporäre Datei, noch unter dem Lock. `graphify-out/session-start.run`
+nennt den zuletzt gestarteten Lauf; nur der Hook schreibt ihn. Ist beim Erhalt
+des Locks ein später gestarteter Lauf bereits fertig, überspringt der Worker den
+Extract. Scheitert der Hook vor dem Start des Workers (etwa fehlende CLI),
+schreibt er für seinen Lauf einen Fehlerstatus. Vor der
 ersten Graph-Navigation nach einem Hintergrundhinweis wartet ein Agent mit
 
 ```bash
@@ -42,7 +45,8 @@ auf diesen Lauf, statt ein paralleles `graphify update .` zu starten. `--wait`
 gibt eine Zeile aus und endet mit Exit 0 bei Erfolg, mit Exit 1 bei Fehler,
 Timeout (360 Sekunden) oder einem Worker, der ohne Ergebnis endete (Lock frei,
 Status passt nicht). Gleichzeitige Starts im selben Worktree warten am Lock;
-jeder Hook wartet nur auf seine eigene `run_id`.
+jeder Hook wartet auf seine eigene `run_id` oder das Ergebnis eines später
+gestarteten, bereits fertigen Laufs.
 
 Fehlt einem Worktree `graphify-out/cache/ast`, übernimmt der Worker vor dem
 Extract unter demselben Lock den AST-Cache des Checkouts desselben Repositorys

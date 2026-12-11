@@ -136,13 +136,15 @@ class GraphifySessionStartTests(unittest.TestCase):
         self.assertTrue((self.repo / GRAPH_JSON).is_file())
         self.assertFalse((subdir / "graphify-out").exists())
 
-    def test_detached_worker_reports_fast_build_without_warning(self):
-        with patch.object(hook, "start_worker", new=REAL_START_WORKER):
+    def test_detached_worker_outlives_the_hook(self):
+        (self.repo / "slow").write_text("1")
+        with patch.object(hook, "start_worker", new=REAL_START_WORKER), patch.object(hook, "SYNC_BUDGET", 0.2):
             result = self.start()
-        self.assertNotIn(WARNING_KEY, json.loads(result.stdout))
-        self.assertIn("Code-only aktualisiert", self.context(result))
+        self.assertIn(BACKGROUND, self.context(result))
+        self.assertFalse((self.repo / GRAPH_JSON).exists())
         code, output = self.wait()
         self.assertEqual(0, code, output)
+        self.assertTrue((self.repo / GRAPH_JSON).is_file())
 
     def test_success_hint_separates_code_navigation_from_markdown(self):
         context = self.context(self.start())
@@ -253,8 +255,53 @@ class GraphifySessionStartTests(unittest.TestCase):
         for context, warning in results:
             self.assertIsNone(warning)
             self.assertIn("Code-only aktualisiert", context)
+        # The older run skips its extract when the newer one already finished.
         calls = (self.repo / "graphify-out/calls").read_text().splitlines()
-        self.assertEqual(2, len(calls))
+        self.assertIn(len(calls), (1, 2))
+
+    def test_older_run_skips_extract_after_newer_run_finished(self):
+        directory = self.repo / "graphify-out"
+        directory.mkdir()
+        older, newer = "a" * 32, "b" * 32
+        (directory / "session-start.run").write_text(newer)
+        hook.publish(directory, newer, {"state": "done", "nodes": 1, "edges": 0})
+        hook.run_worker(self.repo, older)
+        self.assertFalse((directory / "calls").exists())
+        self.assertEqual(newer, self.status()["run_id"])
+        self.assertEqual(newer, hook.wait_for_run(directory, older, 0)["run_id"])
+        self.assertEqual(0, self.wait()[0])
+
+    def test_missing_cli_replaces_older_success_for_wait(self):
+        self.start()
+        home = self.base / "empty home"
+        with patch.object(hook.shutil, "which", return_value=None), patch.object(hook.Path, "home", return_value=home):
+            result = self.start()
+        self.assertIn("Graphify fehlt", json.loads(result.stdout)[WARNING_KEY])
+        code, output = self.wait()
+        self.assertEqual(1, code)
+        self.assertIn("Graphify fehlt", output)
+
+    def test_status_replace_retries_while_a_reader_holds_the_file(self):
+        target = self.base / "status"
+        replace = os.replace
+        attempts = []
+
+        def busy_once(source, destination):
+            attempts.append(source)
+            if len(attempts) == 1:
+                raise PermissionError("in use")
+            replace(source, destination)
+
+        with patch.object(hook.os, "replace", side_effect=busy_once):
+            hook.write_atomic(target, "ok")
+        self.assertEqual("ok", target.read_text())
+        with (
+            patch.object(hook.os, "replace", side_effect=PermissionError("in use")),
+            patch.object(hook, "REPLACE_ATTEMPTS", 2),
+            self.assertRaises(PermissionError),
+        ):
+            hook.write_atomic(target, "lost")
+        self.assertEqual(["status"], [entry.name for entry in self.base.glob("status*")])
 
     def test_wait_without_run_or_with_lost_worker_fails(self):
         code, output = self.wait()
