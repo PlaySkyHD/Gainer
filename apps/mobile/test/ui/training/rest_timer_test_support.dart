@@ -53,8 +53,12 @@ class MemoryRestTimerStore extends RestTimerStore {
 
   RestTimerState? timerFor(String workoutId) => _timers[workoutId];
 
+  /// Hält das nächste Laden an, bis der Test es freigibt (langsamer Speicher).
+  Completer<void>? loadGate;
+
   @override
   Future<RestTimerState> load(String workoutId, {required DateTime now}) async {
+    await loadGate?.future;
     final timer =
         _timers[workoutId] ?? RestTimerState.ready(workoutId: workoutId);
     return timer.expire(now: now);

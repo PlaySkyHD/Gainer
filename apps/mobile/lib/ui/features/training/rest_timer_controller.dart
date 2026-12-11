@@ -61,6 +61,9 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   bool? _permissionGranted;
   bool _notificationsUnavailable = false;
   Timer? _ticker;
+
+  /// Der Ticker läuft sekündlich; ein später erkanntes Ende gilt als verpasst.
+  static const _missedExpiryAfter = Duration(seconds: 3);
   Future<void> _notificationQueue = Future<void>.value();
   StoredTrainingRestSettings _storedRestSettings =
       StoredTrainingRestSettings.unsaved;
@@ -438,11 +441,15 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   /// App spielt den gewählten Ton selbst, damit er auch im Stummmodus und bei
   /// vorgelesenen Mitteilungen zu hören ist, und gibt eine Haptik.
   void _expire(DateTime at) {
+    // Liegt das Ende länger zurück, war die App angehalten (Hintergrund); die
+    // Benachrichtigung hat den Ablauf dann schon mit Ton gemeldet.
+    final missed =
+        at.toUtc().difference(_state.targetAtUtc!) > _missedExpiryAfter;
     _state = _state.expire(now: at);
     _syncTicker();
     notifyListeners();
     unawaited(_persist(_state));
-    if (!_foreground) return;
+    if (!_foreground || missed) return;
     unawaited(_playExpirySound());
     unawaited(
       haptics.perform(HapticIntent.timerComplete).catchError((Object _) {}),
