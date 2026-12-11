@@ -1,4 +1,3 @@
-using Gainer.Api.Composition;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Gainer.Api.Errors;

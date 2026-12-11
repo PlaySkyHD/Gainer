@@ -37,4 +37,12 @@
     <OpenApiGenerateDocumentsOptions>--document-name v1 --openapi-version OpenApi3_1</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>
 
+  <!-- GenerateDocumentationFile (Directory.Build.props, for IDE0005) would let this source generator copy XML
+       comments into contracts/openapi/Gainer.Api.json. The published contract does not change with an analyzer setting. -->
+  <Target Name="RemoveOpenApiXmlCommentGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'Microsoft.AspNetCore.OpenApi.SourceGenerators'" />
+    </ItemGroup>
+  </Target>
+
 </Project>

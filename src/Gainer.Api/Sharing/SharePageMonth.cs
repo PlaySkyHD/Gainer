@@ -41,7 +41,7 @@ internal static class SharePageMonth
     {
         SharedMonth month = snapshot.Month!;
         DateOnly last = month.Start.AddMonths(1).AddDays(-1);
-        html.Append($$"""
+        html.Append(CultureInfo.InvariantCulture, $$"""
             <header>
             <p class="kicker">Monat</p>
             <h1>{{SharePage.E(snapshot.Headline)}}</h1>
@@ -119,7 +119,7 @@ internal static class SharePageMonth
             "<li><svg viewBox=\"0 0 12 12\"><circle class=\"dot\" cx=\"6\" cy=\"6\" r=\"4\"/></svg>Cardio</li></ul>");
         string note = $"Krafttraining an {SharePagePeriod.Count(strength, "Tag", "Tagen")}, Cardio an {SharePagePeriod.Count(cardio, "Tag", "Tagen")}. " +
             "Die Stärke der Fläche folgt dem Volumen des Tages im Vergleich zu den anderen Trainingstagen des Monats.";
-        html.Append($"<p class=\"note\">{SharePage.E(note)}</p></section>");
+        html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">{SharePage.E(note)}</p></section>");
     }
 
     private static string LevelText(int level) => level switch
@@ -156,7 +156,7 @@ internal static class SharePageMonth
         {
             string change = lift.ChangePercent is { } percent ? ShareFormat.Percent(percent) : "–";
             string last = lift.Sessions < 2 ? "–" : $"{ShareFormat.ShortDate(lift.Last.Date)}: {ShareFormat.Kg(lift.Last.Value)}";
-            html.Append($"<tr><td>{SharePage.E(lift.Exercise)}</td><td>{lift.WorkingSets.ToString(CultureInfo.InvariantCulture)}</td>" +
+            html.Append(CultureInfo.InvariantCulture, $"<tr><td>{SharePage.E(lift.Exercise)}</td><td>{lift.WorkingSets.ToString(CultureInfo.InvariantCulture)}</td>" +
                 $"<td>{SharePage.E($"{ShareFormat.ShortDate(lift.First.Date)}: {ShareFormat.Kg(lift.First.Value)}")}</td>" +
                 $"<td>{SharePage.E(last)}</td><td>{SharePage.E(change)}</td></tr>");
         }
@@ -199,5 +199,5 @@ internal static class SharePageMonth
     }
 
     private static void Row(StringBuilder html, string label, string value) =>
-        html.Append($"<li><span>{SharePage.E(label)}</span><span>{SharePage.E(value)}</span></li>");
+        html.Append(CultureInfo.InvariantCulture, $"<li><span>{SharePage.E(label)}</span><span>{SharePage.E(value)}</span></li>");
 }

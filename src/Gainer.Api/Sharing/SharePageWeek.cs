@@ -33,7 +33,7 @@ internal static class SharePageWeek
         SharedWeek week = snapshot.Week!;
         string range = ShareFormat.Range(week.Start, week.Start.AddDays(6)) + " · KW " +
             week.Number.ToString(CultureInfo.InvariantCulture);
-        html.Append($$"""
+        html.Append(CultureInfo.InvariantCulture, $$"""
             <header>
             <p class="kicker">Woche</p>
             <h1>{{SharePage.E(snapshot.Headline)}}</h1>
@@ -99,7 +99,7 @@ internal static class SharePageWeek
             "<th scope=\"col\">Kalorien</th><th scope=\"col\">Eiweiß</th><th scope=\"col\">Schritte</th></tr></thead><tbody>");
         foreach (SharedWeekDay day in week.Days)
         {
-            html.Append($"<tr><td>{SharePage.E(ShareFormat.ShortWeekdayDate(day.Date))}</td>" +
+            html.Append(CultureInfo.InvariantCulture, $"<tr><td>{SharePage.E(ShareFormat.ShortWeekdayDate(day.Date))}</td>" +
                 $"<td>{SharePage.E(day.Workouts == 0 ? "–" : day.Workouts.ToString(CultureInfo.InvariantCulture))}</td>" +
                 $"<td>{SharePage.E(day.CardioMinutes is { } minutes ? ShareFormat.Minutes(minutes) : "–")}</td>" +
                 $"<td>{SharePage.E(KcalCell(day))}</td><td>{SharePage.E(ProteinCell(day))}</td>" +
@@ -183,7 +183,7 @@ internal static class SharePageWeek
         html.Append($"<section class=\"card wide\"><{H2}>Kurz erklärt</{H2}><ul class=\"rows\">");
         foreach ((string topic, string text) in lines)
         {
-            html.Append($"<li><span><b>{SharePage.E(topic)}</b> {SharePage.E(text)}</span></li>");
+            html.Append(CultureInfo.InvariantCulture, $"<li><span><b>{SharePage.E(topic)}</b> {SharePage.E(text)}</span></li>");
         }
 
         html.Append("</ul></section>");

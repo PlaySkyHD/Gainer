@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Gainer.Core.Mutations;
 
 namespace Gainer.Core.Sync;

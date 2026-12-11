@@ -123,11 +123,11 @@ internal static class SharePageHeartRate
 
     private static void WholeWorkout(StringBuilder html, SharedWorkout workout, SharedWorkoutHeartRate heartRate, string h)
     {
-        html.Append($"<section class=\"card wide\"><{h}>Puls über das ganze Training</{h}>");
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide\"><{h}>Puls über das ganze Training</{h}>");
         html.Append(CurveChart(workout, heartRate));
         string source = $"{heartRate.SampleIntervalSeconds}-s-Werte";
         if (heartRate.SensorName is { } sensor) source = $"Gemessen mit {sensor} · {source}";
-        html.Append($"<p class=\"note\">{SharePage.E(source)}</p>");
+        html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">{SharePage.E(source)}</p>");
         html.Append("<p class=\"note\">Die Flächen zeigen die 30 s vor dem Abhaken jedes Arbeitssatzes, kräftiger der Satz mit Bestwert.</p>");
         html.Append("</section>");
     }
@@ -151,12 +151,12 @@ internal static class SharePageHeartRate
             (heartRate.MaximumBpm is { } maximum ? $", max. {maximum}{Bpm}" : string.Empty) +
             ", " + ShareFormat.Minutes(workout.DurationMinutes);
         var svg = new StringBuilder();
-        svg.Append($"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
+        svg.Append(CultureInfo.InvariantCulture, $"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
         SetAreas(svg, workout, X, top, height - bottom);
         foreach (int bpm in new[] { range.Low, range.High })
         {
-            svg.Append($"<line class=\"gl\" x1=\"{left}\" y1=\"{N(Y(bpm))}\" x2=\"{width - right}\" y2=\"{N(Y(bpm))}\"/>");
-            svg.Append($"<text class=\"axis\" x=\"{left - 4}\" y=\"{N(Y(bpm) + 4m)}\" text-anchor=\"end\">{bpm}</text>");
+            svg.Append(CultureInfo.InvariantCulture, $"<line class=\"gl\" x1=\"{left}\" y1=\"{N(Y(bpm))}\" x2=\"{width - right}\" y2=\"{N(Y(bpm))}\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{left - 4}\" y=\"{N(Y(bpm) + 4m)}\" text-anchor=\"end\">{bpm}</text>");
         }
 
         int step = total switch
@@ -167,11 +167,11 @@ internal static class SharePageHeartRate
         };
         for (int minute = 0; minute * 60 <= total; minute += step)
         {
-            svg.Append($"<text class=\"axis\" x=\"{N(Math.Clamp(X(minute * 60), left + 8, width - right - 8))}\" y=\"{height - 6}\" text-anchor=\"middle\">{minute}</text>");
+            svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{N(Math.Clamp(X(minute * 60), left + 8, width - right - 8))}\" y=\"{height - 6}\" text-anchor=\"middle\">{minute}</text>");
         }
 
         string path = Line(curve.Bpm, 0, curve.IntervalSeconds, 0, total, X, Y);
-        if (path.Length > 0) svg.Append($"<path class=\"hl\" d=\"{path}\"/>");
+        if (path.Length > 0) svg.Append(CultureInfo.InvariantCulture, $"<path class=\"hl\" d=\"{path}\"/>");
         return svg.Append(SvgEnd).ToString();
     }
 
@@ -187,7 +187,7 @@ internal static class SharePageHeartRate
                 decimal from = x(value.CompletedSecond - PeakWindowSeconds);
                 decimal to = Math.Max(x(value.CompletedSecond), from + 1m);
                 string css = set.Record ? "hs r" : "hs";
-                svg.Append($"<rect class=\"{css}\" x=\"{N(from)}\" y=\"{top}\" width=\"{N(to - from)}\" height=\"{bottom - top}\">" +
+                svg.Append(CultureInfo.InvariantCulture, $"<rect class=\"{css}\" x=\"{N(from)}\" y=\"{top}\" width=\"{N(to - from)}\" height=\"{bottom - top}\">" +
                     $"<title>{SharePage.E($"{exercise.Name}, Satz {labels[index]}")}</title></rect>");
             }
         }
@@ -209,14 +209,14 @@ internal static class SharePageHeartRate
         string[] labels = SharePageWorkout.SetLabels(exercise.Sets);
         string values = highest.StartBpm is { } start ? $"{start} → {highest.PeakBpm}{Bpm}" : $"{highest.PeakBpm}{Bpm}";
         string heading = $"Satz {labels[peak.Set]} in {exercise.Name} trieb den Puls am höchsten: {values}";
-        html.Append($"<section class=\"card wide\"><{h}>{SharePage.E(heading)}</{h}>");
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide\"><{h}>{SharePage.E(heading)}</{h}>");
         html.Append(Overlay(exercise, labels, peak.Set, heartRate.SampleIntervalSeconds));
         html.Append("<ul class=\"rows wrap\">");
         for (int index = 0; index < exercise.Sets.Count; index++)
         {
             if (exercise.Sets[index].HeartRate is { } value)
             {
-                html.Append($"<li><span>{SharePage.E($"Satz {labels[index]}")}</span><span>{SharePage.E(StartAndPeak(value))}</span></li>");
+                html.Append(CultureInfo.InvariantCulture, $"<li><span>{SharePage.E($"Satz {labels[index]}")}</span><span>{SharePage.E(StartAndPeak(value))}</span></li>");
             }
         }
 
@@ -253,18 +253,18 @@ internal static class SharePageHeartRate
         string label = $"Puls um die Sätze von {exercise.Name}, 30 s vor bis 90 s nach dem Abhaken: " +
             string.Join("; ", sets.Select(item => $"Satz {labels[item.Index]} {StartAndPeak(item.Value)}"));
         var svg = new StringBuilder();
-        svg.Append($"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
-        svg.Append($"<rect class=\"hs\" x=\"{N(X(from))}\" y=\"{top}\" width=\"{N(X(0) - X(from))}\" height=\"{height - top - bottom}\"/>");
+        svg.Append(CultureInfo.InvariantCulture, $"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
+        svg.Append(CultureInfo.InvariantCulture, $"<rect class=\"hs\" x=\"{N(X(from))}\" y=\"{top}\" width=\"{N(X(0) - X(from))}\" height=\"{height - top - bottom}\"/>");
         foreach (int bpm in new[] { range.Low, range.High })
         {
-            svg.Append($"<line class=\"gl\" x1=\"{left}\" y1=\"{N(Y(bpm))}\" x2=\"{width - right}\" y2=\"{N(Y(bpm))}\"/>");
-            svg.Append($"<text class=\"axis\" x=\"{left - 4}\" y=\"{N(Y(bpm) + 4m)}\" text-anchor=\"end\">{bpm}</text>");
+            svg.Append(CultureInfo.InvariantCulture, $"<line class=\"gl\" x1=\"{left}\" y1=\"{N(Y(bpm))}\" x2=\"{width - right}\" y2=\"{N(Y(bpm))}\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{left - 4}\" y=\"{N(Y(bpm) + 4m)}\" text-anchor=\"end\">{bpm}</text>");
         }
 
         foreach (int second in new[] { -30, 0, 30, 60, 90 })
         {
             string text = second switch { 0 => "Abhaken", < 0 => $"{Minus}{-second} s", _ => $"+{second} s" };
-            svg.Append($"<text class=\"axis\" x=\"{N(Math.Clamp(X(second), left + 16, width - right - 16))}\" y=\"{height - 6}\" text-anchor=\"middle\">{text}</text>");
+            svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{N(Math.Clamp(X(second), left + 16, width - right - 16))}\" y=\"{height - 6}\" text-anchor=\"middle\">{text}</text>");
         }
 
         foreach ((int index, SharedSetHeartRate value) in sets.OrderBy(item => item.Index == highlighted))
@@ -272,7 +272,7 @@ internal static class SharePageHeartRate
             string path = Line(value.Window, value.WindowOffsetSeconds, intervalSeconds, from, to, X, Y);
             if (path.Length == 0) continue;
             string css = index == highlighted ? "ol hi" : "ol";
-            svg.Append($"<path class=\"{css}\" d=\"{path}\"><title>{SharePage.E($"Satz {labels[index]}")}</title></path>");
+            svg.Append(CultureInfo.InvariantCulture, $"<path class=\"{css}\" d=\"{path}\"><title>{SharePage.E($"Satz {labels[index]}")}</title></path>");
         }
 
         return svg.Append(SvgEnd).ToString();
@@ -287,14 +287,14 @@ internal static class SharePageHeartRate
             return;
         }
 
-        html.Append($"<section class=\"card wide\"><{h}>Erholung je Übung</{h}><ul class=\"rows wrap\">");
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide\"><{h}>Erholung je Übung</{h}><ul class=\"rows wrap\">");
         foreach (SharedExercise exercise in exercises)
         {
             SharedExerciseHeartRate value = exercise.HeartRate!;
             var parts = new List<string>();
             if (value.AveragePeakBpm is { } peak) parts.Add($"Spitze Ø {peak}{Bpm}");
             if (value.AverageRecovery60Bpm is { } recovery) parts.Add($"Abfall nach 60 s Ø {Spoken(recovery)}{Bpm}");
-            html.Append($"<li><span>{SharePage.E(exercise.Name)}</span><span>{SharePage.E(string.Join(" · ", parts))}</span></li>");
+            html.Append(CultureInfo.InvariantCulture, $"<li><span>{SharePage.E(exercise.Name)}</span><span>{SharePage.E(string.Join(" · ", parts))}</span></li>");
         }
 
         html.Append("</ul><p class=\"note\">Sätze, nach denen der nächste vor 60 s abgehakt wurde, zählen beim Abfall nicht.</p></section>");
