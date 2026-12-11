@@ -63,7 +63,7 @@ Formale Methoden lohnen dort, wo Nebenläufigkeit, verlorene Antworten und mehre
 ## Risks / Trade-offs
 
 - Eine Dart-Änderung, die nur den iOS-Build bricht (etwa ein Plugin ohne `pubspec`-Änderung), fällt erst im wöchentlichen Lauf oder beim Release auf → selten, und ein Release baut iOS immer vor dem Upload.
-- Der XCTest-Job dauert Build plus Tests; auf langsamen macOS-Runnern lag etwa jeder fünfte frühere Lauf über 12 Minuten → im PR Build und XCTest gemeinsam wiederholen (ein einzelner XCTest-Rerun bootet ohne Überlappung), Release-Läufe haben mehr Zeit.
+- Der XCTest-Job dauert Build plus Tests; auf langsamen macOS-Runnern lag etwa jeder fünfte frühere Lauf über 12 Minuten → im PR „Re-run all jobs“; „Re-run failed jobs“ wiederholt nur den XCTest-Job, der dann ohne Überlappung bootet. Für diesen Fall wartet die Bereitschaftsabfrage bis 150 Sekunden, weil `simctl list` direkt nach dem ersten Boot bis zu 90 Sekunden brauchte. Release-Läufe haben mehr Zeit.
 - Datums-Fehler, die nur in UTC auftreten, fängt kein eigener Lauf mehr → Tests mit Zonenbezug setzen ihre Zone.
 - Der Python-Coverage-Bericht kommt aus einem anderen Job → `backend` wartet bis 3 Minuten darauf und scheitert dann sichtbar.
 - `latest-recommended` folgt dem SDK: ein .NET-Update kann neue Regeln bringen → der Build zeigt sie im Update-PR, Ausnahmen mit Grund in `.editorconfig`.
