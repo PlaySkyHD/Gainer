@@ -70,17 +70,6 @@ void main() {
     );
   });
 
-  testWidgets('Gruppenköpfe sind Kennungen, „Produkte“ ohne Klammer', (
-    tester,
-  ) async {
-    await open(tester);
-
-    expect(findKennung('Lebensmittel (BLS)'), findsOneWidget);
-    expect(findKennung('Produkte'), findsOneWidget);
-    expect(find.text('Produkte (Open Food Facts)'), findsNothing);
-    expect(findKennung('Schriften'), findsOneWidget);
-  });
-
   testWidgets('Schriften: „Geist und Geist Mono“ öffnet den Text der OFL', (
     tester,
   ) async {

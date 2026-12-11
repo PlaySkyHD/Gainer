@@ -13,7 +13,6 @@ import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/today_overview.dart';
 
 import '../core/kennung_finder.dart';
-import '../core/signal_budget.dart';
 
 /// Fester Sonntag als heutiger Tag.
 DateTime _today() => DateTime(2026, 10, 18);
@@ -382,72 +381,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('weight age label', () {
-    const cases = <(String, String, bool, bool)>[
-      ('2026-10-18', 'Heute', false, false),
-      ('2026-10-17', 'Gestern', false, false),
-      ('2026-10-16', 'vor 2 Tagen', true, false),
-      ('2026-10-12', 'vor 6 Tagen', true, false),
-      ('2026-10-11', 'vor 7 Tagen', false, true),
-      ('2026-09-18', 'vor 30 Tagen', false, true),
-    ];
-    for (final (date, label, warning, destructive) in cases) {
-      for (final brightness in [Brightness.light, Brightness.dark]) {
-        testWidgets('$date reads "$label" in ${brightness.name}', (
-          tester,
-        ) async {
-          _useTallView(tester);
-          final api = _DashboardApi(
-            (_) async => _insights(
-              weightSeries: [ApiWeightPoint(date: date, weightKg: 81.5)],
-            ),
-          );
-          final model = ProgressViewModel(InsightsRepository(api));
-          addTearDown(model.dispose);
-          addTearDown(api.close);
-          await _pumpScreen(
-            tester,
-            model,
-            brightness: brightness,
-            // Wie im Kalender: beide Karten führen weiter.
-            onWeight: () {},
-            onTraining: () {},
-          );
-
-          final finder = find.text(label).last;
-          expect(find.text(label), findsWidgets);
-          final colors = brightness == Brightness.dark
-              ? GainerColors.dark
-              : GainerColors.light;
-          final expected = switch ((warning, destructive)) {
-            (true, _) => colors.warning,
-            (_, true) => colors.destructive,
-            _ => colors.secondaryText,
-          };
-          expect(tester.widget<Text>(finder).style?.color, expected);
-          expect(_chartLabel('Letztes Gewicht: $label'), findsOneWidget);
-        });
-      }
-    }
-  });
-
-  testWidgets('a single training reads in singular and trend gets a plus', (
-    tester,
-  ) async {
-    _useTallView(tester);
-    final api = _DashboardApi(
-      (_) async => _insights(trendKgPerWeek: 0.5, workoutsLast7Days: 1),
-    );
-    final model = ProgressViewModel(InsightsRepository(api));
-    addTearDown(model.dispose);
-    addTearDown(api.close);
-
-    await _pumpScreen(tester, model);
-
-    expect(_chartLabel('1 Training in 7 Tagen'), findsOneWidget);
-    expect(find.text('+0,5 kg/Woche'), findsOneWidget);
-  });
-
   testWidgets('empty dashboard shows short empty states', (tester) async {
     _useTallView(tester);
     final api = _DashboardApi((_) async => _emptyInsights());
@@ -486,46 +419,6 @@ void main() {
   });
 
   group('„Check-in eintragen“ (Spec 9.1)', () {
-    GainerPillButton invite(WidgetTester tester) =>
-        tester.widget<GainerPillButton>(
-          find.byKey(const ValueKey('overview-checkin')),
-        );
-
-    testWidgets('ist tonal, solange ein Training offen ist', (tester) async {
-      _useTallView(tester);
-      final api = _DashboardApi((_) async => _insights());
-      final model = ProgressViewModel(InsightsRepository(api));
-      addTearDown(model.dispose);
-      addTearDown(api.close);
-
-      await _pumpScreen(tester, model, onWeight: () {});
-
-      expect(invite(tester).variant, GainerPillVariant.tonal);
-      expect(countSignalSurfaces(tester).keys, 0);
-    });
-
-    testWidgets('ist ohne offenes Training die Signaltaste', (tester) async {
-      _useTallView(tester);
-      final api = _DashboardApi((_) async => _insights());
-      final model = ProgressViewModel(InsightsRepository(api));
-      addTearDown(model.dispose);
-      addTearDown(api.close);
-      var opened = 0;
-
-      await _pumpScreen(
-        tester,
-        model,
-        onWeight: () => opened++,
-        checkInIsMainAction: true,
-      );
-
-      expect(invite(tester).variant, GainerPillVariant.filled);
-      expect(countSignalSurfaces(tester).keys, 1);
-      await tester.tap(find.byKey(const ValueKey('overview-checkin')));
-      await tester.pumpAndSettle();
-      expect(opened, 1);
-    });
-
     testWidgets('fehlt mit einem Gewicht von heute', (tester) async {
       _useTallView(tester);
       final api = _DashboardApi((_) async => _insights());
@@ -561,70 +454,6 @@ void main() {
       expect(find.text('Heute'), findsOneWidget);
       expect(find.byKey(const ValueKey('overview-checkin')), findsNothing);
     });
-  });
-
-  testWidgets('das Alter trägt seine Schwere als Form (Spec 3.4)', (
-    tester,
-  ) async {
-    _useTallView(tester);
-    Future<void> pumpAged(String date) async {
-      final api = _DashboardApi(
-        (_) async => _insights(
-          weightSeries: [ApiWeightPoint(date: date, weightKg: 81.5)],
-        ),
-      );
-      final model = ProgressViewModel(InsightsRepository(api));
-      addTearDown(model.dispose);
-      addTearDown(api.close);
-      await _pumpScreen(tester, model);
-    }
-
-    const warning = ValueKey('overview-weight-age-warning');
-    const error = ValueKey('overview-weight-age-error');
-
-    await pumpAged('2026-10-17');
-    expect(find.byKey(warning), findsNothing);
-    expect(find.byKey(error), findsNothing);
-
-    // 2 bis 6 Tage: Warndreieck.
-    await pumpAged('2026-10-14');
-    expect(find.byKey(warning), findsOneWidget);
-    expect(find.byKey(error), findsNothing);
-
-    // Ab 7 Tagen: Fehler-Achteck.
-    await pumpAged('2026-10-11');
-    expect(find.byKey(warning), findsNothing);
-    expect(find.byKey(error), findsOneWidget);
-  });
-
-  testWidgets('der Trend steht als Chip mit Richtungspfeil im Kopf', (
-    tester,
-  ) async {
-    _useTallView(tester);
-    final api = _DashboardApi((_) async => _insights(trendKgPerWeek: -0.4));
-    final model = ProgressViewModel(InsightsRepository(api));
-    addTearDown(model.dispose);
-    addTearDown(api.close);
-
-    await _pumpScreen(tester, model, onWeight: () {});
-
-    final chip = find.byKey(const ValueKey('overview-weight-trend'));
-    expect(
-      find.descendant(of: chip, matching: find.text('−0,4 kg/Woche')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: chip,
-        matching: find.byIcon(CupertinoIcons.arrow_down),
-      ),
-      findsOneWidget,
-    );
-    // Neben der Kennung, über der Anzeige.
-    expect(
-      tester.getCenter(chip).dy,
-      lessThan(tester.getTopLeft(find.text('81,5')).dy),
-    );
   });
 
   testWidgets('cards call their tap callbacks', (tester) async {

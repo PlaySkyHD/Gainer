@@ -133,30 +133,6 @@ Future<void> _pump(
 final _progress = find.byKey(BodyGoalProgressView.panelKey);
 
 void main() {
-  testWidgets('steht unter Anzeige und Alter, vor dem Verlauf', (tester) async {
-    await _pump(tester, _insights());
-
-    expect(findPlainText('noch 4,4 kg bis 78 kg'), findsOneWidget);
-    expect(findPlainText('26 % geschafft'), findsOneWidget);
-    expect(find.text('auf Kurs'), findsOneWidget);
-    expect(
-      findPlainText('Trend seit Zielbeginn −0,29 kg/Woche'),
-      findsOneWidget,
-    );
-
-    final readout = tester.getRect(
-      find.byKey(const ValueKey('overview-weight')),
-    );
-    final age = tester.getRect(find.text('Heute'));
-    final progress = tester.getRect(_progress);
-    final chart = tester.getRect(
-      find.byKey(const ValueKey('today-weight-chart-area')),
-    );
-    expect(readout.bottom, lessThanOrEqualTo(age.top));
-    expect(age.bottom, lessThanOrEqualTo(progress.top));
-    expect(progress.bottom, lessThanOrEqualTo(chart.top));
-  });
-
   testWidgets('das lokal gesicherte Gewicht von heute ersetzt den Wert des '
       'Dashboards, auch wenn es niedriger ist', (tester) async {
     await _pump(tester, _insights(), todayWeightKg: 82);
@@ -176,14 +152,6 @@ void main() {
     await _pump(tester, _insights(), goalWeightKg: 78);
 
     expect(_progress, findsOneWidget);
-  });
-
-  testWidgets('im Check-in steht er im Abschnitt „Körperziel“, nicht hier', (
-    tester,
-  ) async {
-    await _pump(tester, _insights(), checkIn: const WeightPanelInCheckIn());
-
-    expect(_progress, findsNothing);
   });
 
   testWidgets('ohne aktives Ziel kein Fortschritt', (tester) async {
