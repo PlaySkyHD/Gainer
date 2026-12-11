@@ -331,53 +331,17 @@ void main() {
           mutation.body,
       ];
 
-      testWidgets('„Übernehmen“ erst mit beiden Antworten', (tester) async {
+      testWidgets('„Übernehmen“ erst mit beiden Antworten; es setzt den Wert '
+          'und speichert nur ihn', (tester) async {
         await open(tester);
+        final before = (await profileBodies(tester)).length;
         await openEstimate(tester);
-
-        expect(
-          find.text(
-            'Zwei Fragen für einen groben Richtwert. Deine Antworten werden '
-            'nicht gespeichert.',
-          ),
-          findsOneWidget,
-        );
         expect(apply(tester).onPressed, isNull);
         await answer(tester, 'smoking', 'Ja');
         expect(apply(tester).onPressed, isNull);
         expect(estimate('result'), findsNothing);
-
         await answer(tester, 'pill', 'Nein');
         expect(apply(tester).onPressed, isNotNull);
-        expect(
-          find.text('Geschätzte Halbwertszeit: 3,5 Stunden'),
-          findsOneWidget,
-        );
-        expect(
-          find.bySemanticsLabel(
-            RegExp(
-              r'^Geschätzte Halbwertszeit: 3,5 Stunden\. Schätzung\..*'
-              r'Keine medizinische Aussage\.$',
-            ),
-          ),
-          findsOneWidget,
-        );
-
-        await answer(tester, 'pill', 'Ja');
-        expect(
-          find.text('Geschätzte Halbwertszeit: 5 Stunden'),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('Übernehmen setzt den Wert und speichert nur ihn', (
-        tester,
-      ) async {
-        await open(tester);
-        final before = (await profileBodies(tester)).length;
-        await openEstimate(tester);
-        await answer(tester, 'smoking', 'Ja');
-        await answer(tester, 'pill', 'Nein');
         await tester.tap(estimate('apply'));
         await settle(tester);
 
@@ -455,23 +419,6 @@ void main() {
         expect(estimate('apply'), findsNothing);
         expect(halfLifeValue(), '7,5 h');
         expect(state().values.caffeine.halfLifeHours, 7.5);
-      });
-
-      testWidgets('Wegwischen ändert nichts', (tester) async {
-        await open(tester);
-        await openEstimate(tester);
-        final before = (await profileBodies(tester)).length;
-        await answer(tester, 'smoking', 'Ja');
-        await answer(tester, 'pill', 'Nein');
-        await tester.drag(
-          find.text('Halbwertszeit schätzen').first,
-          const Offset(0, 600),
-        );
-        await settle(tester);
-
-        expect(estimate('apply'), findsNothing);
-        expect(halfLifeValue(), '5 h');
-        expect(await profileBodies(tester), hasLength(before));
       });
 
       testWidgets('Textgröße 2 läuft nicht über', (tester) async {

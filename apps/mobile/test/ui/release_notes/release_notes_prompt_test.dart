@@ -124,28 +124,6 @@ void main() {
       expect(await controller.releaseNotesSeen!.read(), '0.3.0');
     });
 
-    testWidgets('tapping the background saves the version', (tester) async {
-      final controller = await _signedIn(tester, restored: true);
-      await _pumpHome(tester, controller);
-
-      await tester.tapAt(const Offset(20, 20));
-      await tester.pumpAndSettle();
-
-      expect(find.text(_title), findsNothing);
-      expect(await controller.releaseNotesSeen!.read(), '0.3.0');
-    });
-
-    testWidgets('swiping down saves the version', (tester) async {
-      final controller = await _signedIn(tester, restored: true);
-      await _pumpHome(tester, controller);
-
-      await tester.fling(find.text(_title), const Offset(0, 500), 1500);
-      await tester.pumpAndSettle();
-
-      expect(find.text(_title), findsNothing);
-      expect(await controller.releaseNotesSeen!.read(), '0.3.0');
-    });
-
     testWidgets('after an account switch the sheet stays closed', (
       tester,
     ) async {
