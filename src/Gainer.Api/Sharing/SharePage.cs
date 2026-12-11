@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Gainer.Core.Sharing;
@@ -229,7 +230,7 @@ public static partial class SharePage
             : Contents(snapshot.Include, KindOf(snapshot), estimatedEnergyHidden: energyHidden,
                 macroTargetsHidden: MacroTargetsHidden(snapshot));
         string sharedBy = page.DisplayName is { } name ? "Geteilt von " + name : "Geteilt über Gainer";
-        html.Append($$"""
+        html.Append(CultureInfo.InvariantCulture, $$"""
             <footer>
             <p>Momentaufnahme vom {{E(created)}}. Spätere Änderungen erscheinen hier nicht.</p>
             <p>Enthalten: {{E(included)}}</p>

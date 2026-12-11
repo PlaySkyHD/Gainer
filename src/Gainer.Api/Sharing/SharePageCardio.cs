@@ -48,7 +48,7 @@ internal static class SharePageCardio
         SharedCardioSession session = snapshot.Cardio!;
         string date = ShareFormat.LongDate(DateOnly.FromDateTime(session.StartLocal)) + " · " +
             ShareFormat.Time(session.StartLocal) + "–" + ShareFormat.Time(session.EndLocal);
-        html.Append($$"""
+        html.Append(CultureInfo.InvariantCulture, $$"""
             <header>
             <p class="kicker">Cardio · {{SharePage.E(session.Activity)}}</p>
             <h1>{{SharePage.E(snapshot.Headline)}}</h1>
@@ -63,7 +63,7 @@ internal static class SharePageCardio
         if (session.Elevation is { } elevation) Elevation(html, session, elevation);
         if (session.BestEfforts.Count > 0) BestEfforts(html, session);
         if (session.HeartRate?.Curve is not null) HeartRate(html, session.HeartRate);
-        if (session.Notes is { } notes) html.Append($"<section class=\"card\"><h2>Notiz</h2><p>{SharePage.E(notes)}</p>{SectionEnd}");
+        if (session.Notes is { } notes) html.Append(CultureInfo.InvariantCulture, $"<section class=\"card\"><h2>Notiz</h2><p>{SharePage.E(notes)}</p>{SectionEnd}");
         html.Append("</div>");
     }
 
@@ -149,19 +149,19 @@ internal static class SharePageCardio
         html.Append("<section class=\"card wide\"><h2>Strecke</h2>");
         if (route.Pieces.Count == 0)
         {
-            html.Append($"<p class=\"note\">{SharePage.E(AllHiddenNote)}</p>{SectionEnd}");
+            html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">{SharePage.E(AllHiddenNote)}</p>{SectionEnd}");
             return;
         }
 
         html.Append(RouteChart(session, route));
-        html.Append($"<p class=\"note\">{SharePage.E(LegendText)}</p>");
+        html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">{SharePage.E(LegendText)}</p>");
         html.Append("<svg class=\"tbar\" viewBox=\"0 0 100 6\" preserveAspectRatio=\"none\" aria-hidden=\"true\">");
         for (int step = 0; step < ShareCardioRoute.TempoSteps; step++)
         {
-            html.Append($"<rect class=\"tf{step}\" x=\"{step * 20}\" y=\"0\" width=\"20\" height=\"6\"/>");
+            html.Append(CultureInfo.InvariantCulture, $"<rect class=\"tf{step}\" x=\"{step * 20}\" y=\"0\" width=\"20\" height=\"6\"/>");
         }
 
-        html.Append(SvgEnd).Append($"<p class=\"note\">{SharePage.E(HiddenNote)}</p>").Append(SectionEnd);
+        html.Append(SvgEnd).Append(CultureInfo.InvariantCulture, $"<p class=\"note\">{SharePage.E(HiddenNote)}</p>").Append(SectionEnd);
     }
 
     private static string RouteChart(SharedCardioSession session, SharedRoute route)
@@ -180,7 +180,7 @@ internal static class SharePageCardio
         string label = "Strecke" + (session.DistanceKm is > 0m and var km ? " über " + Km(km) : string.Empty) +
             " ohne Kartenhintergrund, gefärbt nach Tempo; Start und Ziel sind auf 200 m verdeckt";
         var svg = new StringBuilder();
-        svg.Append($"<svg class=\"chart\" viewBox=\"0 0 {N(width)} {N(height)}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
+        svg.Append(CultureInfo.InvariantCulture, $"<svg class=\"chart\" viewBox=\"0 0 {N(width)} {N(height)}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
         foreach (SharedRoutePiece piece in route.Pieces)
         {
             int index = 1;
@@ -194,14 +194,14 @@ internal static class SharePageCardio
                     index++;
                 }
 
-                svg.Append($"<polyline class=\"rt t{step}\" points=\"{points}\"/>");
+                svg.Append(CultureInfo.InvariantCulture, $"<polyline class=\"rt t{step}\" points=\"{points}\"/>");
             }
         }
 
         foreach (SharedRouteMarker marker in route.Markers)
         {
-            svg.Append($"<circle class=\"km\" cx=\"{X(marker.X)}\" cy=\"{Y(marker.Y)}\" r=\"9\"/>");
-            svg.Append($"<text class=\"kt\" x=\"{X(marker.X)}\" y=\"{N(pad + (routeHeight - marker.Y) * scale + 3.5m)}\" text-anchor=\"middle\">{marker.Kilometer}</text>");
+            svg.Append(CultureInfo.InvariantCulture, $"<circle class=\"km\" cx=\"{X(marker.X)}\" cy=\"{Y(marker.Y)}\" r=\"9\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<text class=\"kt\" x=\"{X(marker.X)}\" y=\"{N(pad + (routeHeight - marker.Y) * scale + 3.5m)}\" text-anchor=\"middle\">{marker.Kilometer}</text>");
         }
 
         return svg.Append(SvgEnd).ToString();
@@ -237,8 +237,8 @@ internal static class SharePageCardio
             ? TempoValue(split.DistanceM, split.ActiveSeconds, columns.Cycling)
             : Dash;
         html.Append(fastest ? "<tr class=\"best\">" : "<tr>")
-            .Append($"<td>{SharePage.E(kilometer)}</td><td>{SharePage.E(tempo)}</td><td>{SharePage.E(Climb(split))}</td>");
-        if (columns.HeartRate) html.Append($"<td>{(split.AverageBpm is { } bpm ? bpm + Bpm : Dash)}</td>");
+            .Append(CultureInfo.InvariantCulture, $"<td>{SharePage.E(kilometer)}</td><td>{SharePage.E(tempo)}</td><td>{SharePage.E(Climb(split))}</td>");
+        if (columns.HeartRate) html.Append(CultureInfo.InvariantCulture, $"<td>{(split.AverageBpm is { } bpm ? bpm + Bpm : Dash)}</td>");
         html.Append("</tr>");
     }
 
@@ -263,24 +263,24 @@ internal static class SharePageCardio
         decimal Y(int decimetres) => height - bottom - (height - bottom - top) * (decimal)(decimetres - low) / (high - low);
 
         string range = $"{Meters(low)}–{Meters(high)} m";
-        var path = new StringBuilder().Append($"M{N(X(profile.DistanceM[0]))} {height - bottom}");
+        var path = new StringBuilder().Append(CultureInfo.InvariantCulture, $"M{N(X(profile.DistanceM[0]))} {height - bottom}");
         for (int index = 0; index < profile.DistanceM.Count; index++)
         {
-            path.Append($" L{N(X(profile.DistanceM[index]))} {N(Y(profile.AltitudeDm[index]))}");
+            path.Append(CultureInfo.InvariantCulture, $" L{N(X(profile.DistanceM[index]))} {N(Y(profile.AltitudeDm[index]))}");
         }
 
-        path.Append($" L{N(X(profile.DistanceM[^1]))} {height - bottom} Z");
+        path.Append(CultureInfo.InvariantCulture, $" L{N(X(profile.DistanceM[^1]))} {height - bottom} Z");
         html.Append("<section class=\"card\"><h2>Höhenprofil</h2>");
-        html.Append($"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E($"Höhenprofil über {Km(total / 1000m)}, {range}")}\">");
-        html.Append($"<path class=\"elev\" d=\"{path}\"/>");
-        html.Append($"<text class=\"axis\" x=\"{left - 4}\" y=\"{top + 8}\" text-anchor=\"end\">{Meters(high)}</text>");
-        html.Append($"<text class=\"axis\" x=\"{left - 4}\" y=\"{height - bottom}\" text-anchor=\"end\">{Meters(low)}</text>");
-        html.Append($"<text class=\"axis\" x=\"{left}\" y=\"{height - 6}\">0 km</text>");
-        html.Append($"<text class=\"axis\" x=\"{width - right}\" y=\"{height - 6}\" text-anchor=\"end\">{SharePage.E(Km(total / 1000m))}</text>");
+        html.Append(CultureInfo.InvariantCulture, $"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E($"Höhenprofil über {Km(total / 1000m)}, {range}")}\">");
+        html.Append(CultureInfo.InvariantCulture, $"<path class=\"elev\" d=\"{path}\"/>");
+        html.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{left - 4}\" y=\"{top + 8}\" text-anchor=\"end\">{Meters(high)}</text>");
+        html.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{left - 4}\" y=\"{height - bottom}\" text-anchor=\"end\">{Meters(low)}</text>");
+        html.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{left}\" y=\"{height - 6}\">0 km</text>");
+        html.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{width - right}\" y=\"{height - 6}\" text-anchor=\"end\">{SharePage.E(Km(total / 1000m))}</text>");
         html.Append(SvgEnd);
         string climb = $"Anstieg {session.ElevationGainM?.ToString(CultureInfo.InvariantCulture) ?? Dash} m · " +
             $"Abstieg {session.ElevationLossM?.ToString(CultureInfo.InvariantCulture) ?? Dash} m";
-        html.Append($"<p class=\"note\">{SharePage.E(climb)}</p>").Append(SectionEnd);
+        html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">{SharePage.E(climb)}</p>").Append(SectionEnd);
     }
 
     private static void BestEfforts(StringBuilder html, SharedCardioSession session)
@@ -290,7 +290,7 @@ internal static class SharePageCardio
         {
             string time = SharePage.E(Clock(effort.Seconds)) +
                 (effort.IsPersonalBest ? " <span class=\"rec\">Neue Bestzeit</span>" : string.Empty);
-            html.Append($"<li><span>{SharePage.E(EffortName(effort.DistanceM))}</span><span>{time}</span></li>");
+            html.Append(CultureInfo.InvariantCulture, $"<li><span>{SharePage.E(EffortName(effort.DistanceM))}</span><span>{time}</span></li>");
         }
 
         html.Append("</ul>").Append(SectionEnd);
@@ -303,10 +303,10 @@ internal static class SharePageCardio
         if (heartRate.TimeInZoneSeconds is { } inZone && heartRate.ZoneShare is { } share)
         {
             string percent = ShareFormat.Number(share * 100, 0);
-            html.Append($"<p class=\"note\">Im Zielbereich: {SharePage.E(Clock(inZone))} · {percent} %</p>");
+            html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">Im Zielbereich: {SharePage.E(Clock(inZone))} · {percent} %</p>");
         }
 
-        if (heartRate.SensorName is { } sensor) html.Append($"<p class=\"note\">Gemessen mit {SharePage.E(sensor)}</p>");
+        if (heartRate.SensorName is { } sensor) html.Append(CultureInfo.InvariantCulture, $"<p class=\"note\">Gemessen mit {SharePage.E(sensor)}</p>");
         html.Append(SectionEnd);
     }
 
@@ -327,12 +327,12 @@ internal static class SharePageCardio
         string label = $"Puls über die aktive Zeit: Ø {heartRate.AverageBpm}{Bpm}" +
             (heartRate.MaximumBpm is { } maximum ? $", max. {maximum}{Bpm}" : string.Empty);
         var svg = new StringBuilder();
-        svg.Append($"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
+        svg.Append(CultureInfo.InvariantCulture, $"<svg class=\"chart\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"{SharePage.E(label)}\">");
         Bands(svg, heartRate, total, X, Y);
         foreach (int bpm in new[] { range.Low, range.High })
         {
-            svg.Append($"<line class=\"gl\" x1=\"{left}\" y1=\"{N(Y(bpm))}\" x2=\"{width - right}\" y2=\"{N(Y(bpm))}\"/>");
-            svg.Append($"<text class=\"axis\" x=\"{left - 4}\" y=\"{N(Y(bpm) + 4m)}\" text-anchor=\"end\">{bpm}</text>");
+            svg.Append(CultureInfo.InvariantCulture, $"<line class=\"gl\" x1=\"{left}\" y1=\"{N(Y(bpm))}\" x2=\"{width - right}\" y2=\"{N(Y(bpm))}\"/>");
+            svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{left - 4}\" y=\"{N(Y(bpm) + 4m)}\" text-anchor=\"end\">{bpm}</text>");
         }
 
         int step = total switch
@@ -343,11 +343,11 @@ internal static class SharePageCardio
         };
         for (int minute = 0; minute * 60 <= total; minute += step)
         {
-            svg.Append($"<text class=\"axis\" x=\"{N(Math.Clamp(X(minute * 60), left + 8, width - right - 8))}\" y=\"{height - 6}\" text-anchor=\"middle\">{minute}</text>");
+            svg.Append(CultureInfo.InvariantCulture, $"<text class=\"axis\" x=\"{N(Math.Clamp(X(minute * 60), left + 8, width - right - 8))}\" y=\"{height - 6}\" text-anchor=\"middle\">{minute}</text>");
         }
 
         string path = SharePageHeartRate.Line(curve.Bpm, 0, curve.IntervalSeconds, 0, total, X, Y);
-        if (path.Length > 0) svg.Append($"<path class=\"hl\" d=\"{path}\"/>");
+        if (path.Length > 0) svg.Append(CultureInfo.InvariantCulture, $"<path class=\"hl\" d=\"{path}\"/>");
         return svg.Append(SvgEnd).ToString();
     }
 
