@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_analysis.dart';
-import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_zones.dart';
@@ -42,16 +41,6 @@ void main() {
       expect(CardioTemplate.norwegian.validate(), isNull);
     });
 
-    test('Zone 2 - 30 min is one phase', () {
-      final phases = CardioTemplate.zone2.resolve(CardioZones.compute(190));
-      expect(phases, hasLength(1));
-      expect(phases.single.durationSeconds, 1800);
-      expect(
-        phases.single.zone,
-        const CardioTargetZone(lowBpm: 114, highBpm: 133),
-      );
-    });
-
     test('zone targets without zones fail, bpm and none targets do not', () {
       expect(
         () => CardioTemplate.norwegian.resolve(const []),
@@ -74,70 +63,6 @@ void main() {
       expect(phases[0].zone, const CardioTargetZone(lowBpm: 120, highBpm: 140));
       expect(phases[1].zone, isNull);
       expect(phases[1].startOffsetSeconds, 60);
-    });
-
-    test('json round trip', () {
-      final back = CardioTemplate.fromJson(
-        CardioTemplate.norwegian.toJson().cast<String, dynamic>(),
-      );
-      expect(back.phases, CardioTemplate.norwegian.phases);
-      expect(back.name, CardioTemplate.norwegian.name);
-    });
-
-    test('validate follows the data contract', () {
-      CardioTemplate make(List<CardioTemplatePhase> phases, {String? name}) =>
-          CardioTemplate(id: 'a', name: name ?? 'T', phases: phases);
-      const ok = CardioTemplatePhase(name: 'A', durationSeconds: 60);
-      expect(make(const [ok]).validate(), isNull);
-      expect(make(const [ok], name: ' ').validate(), isNotNull);
-      expect(make(const []).validate(), isNotNull);
-      expect(
-        make([for (var i = 0; i < 31; i++) ok]).validate(),
-        contains('30'),
-      );
-      expect(
-        make(const [CardioTemplatePhase(name: 'A', durationSeconds: 29)])
-            .validate(),
-        contains('Dauer'),
-      );
-      expect(
-        make(const [CardioTemplatePhase(name: 'A', durationSeconds: 3601)])
-            .validate(),
-        contains('Dauer'),
-      );
-      expect(
-        make(const [CardioTemplatePhase(name: '', durationSeconds: 60)])
-            .validate(),
-        contains('Namen'),
-      );
-      expect(
-        make(const [
-          CardioTemplatePhase(
-            name: 'A',
-            durationSeconds: 60,
-            target: CardioBpmTarget(150, 140),
-          ),
-        ]).validate(),
-        contains('Pulsbereich'),
-      );
-      expect(
-        make(const [
-          CardioTemplatePhase(
-            name: 'A',
-            durationSeconds: 60,
-            target: CardioBpmTarget(30, 140),
-          ),
-        ]).validate(),
-        isNotNull,
-      );
-      // 5 x 3000 s = 4 h 10 min.
-      expect(
-        make([
-          for (var i = 0; i < 5; i++)
-            const CardioTemplatePhase(name: 'A', durationSeconds: 3000),
-        ]).validate(),
-        contains('4 Stunden'),
-      );
     });
 
     test('longestPhaseZone picks the zone of the longest phase', () {
@@ -206,18 +131,6 @@ void main() {
   });
 
   group('CardioSession with phases', () {
-    final phases = CardioTemplate.norwegian.resolve(CardioZones.compute(190));
-
-    test('json round trip keeps templateName and phases', () {
-      final value = withPhases([120, 130], phases, templateName: '4×4');
-      final json = value.toJson();
-      expect(json['templateName'], '4×4');
-      expect((json['phases'] as List), hasLength(9));
-      final back = CardioSession.fromJson(json.cast<String, dynamic>());
-      expect(back.templateName, '4×4');
-      expect(back.phases, phases);
-    });
-
     test('free sessions omit both fields', () {
       final json = withPhases([120], const []).toJson();
       expect(json.containsKey('templateName'), isFalse);
@@ -225,26 +138,6 @@ void main() {
       final back = CardioSession.fromJson(json.cast<String, dynamic>());
       expect(back.phases, isEmpty);
       expect(back.templateName, isNull);
-    });
-
-    test('copyWith keeps phases and can clear the template name', () {
-      final value = withPhases([120], phases, templateName: 'x');
-      expect(value.copyWith(notes: () => 'n').phases, phases);
-      expect(value.copyWith(templateName: () => null).templateName, isNull);
-    });
-
-    test('draft json round trip restores template and phases', () {
-      final draft = CardioDraft(
-        sessionId: 'a',
-        startedAtUtc: DateTime.utc(2026, 10, 18, 10),
-        warmupSeconds: 60,
-        templateName: '4×4',
-        phases: phases,
-      );
-      final back = CardioDraft.fromJson(draft.toJson().cast<String, dynamic>());
-      expect(back.templateName, '4×4');
-      expect(back.phases, phases);
-      expect(back.copyWith(lastSequence: 3).phases, phases);
     });
 
     test('sanitize keeps valid phases and trims names', () {

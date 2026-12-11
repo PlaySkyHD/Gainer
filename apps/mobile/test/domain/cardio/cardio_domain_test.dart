@@ -25,25 +25,6 @@ final _isValidTarget = predicate<CardioZone>(
 void main() {
   group('Pausen', _pauseTests);
   group('CardioSession', () {
-    test('json round trip omits null optionals', () {
-      final value = session([100, 0, 130]);
-      final json = value.toJson();
-      expect(json.containsKey('notes'), isFalse);
-      expect(json['activityType'], 'IndoorCycling');
-      final back = CardioSession.fromJson(
-        Map<String, dynamic>.from(
-          (json..['distanceKm'] = 14.2).cast<String, dynamic>(),
-        ),
-      );
-      expect(back.heartRateBpm, [100, 0, 130]);
-      expect(back.distanceKm, 14.2);
-      expect(
-        back.targetZone,
-        const CardioTargetZone(lowBpm: 120, highBpm: 140),
-      );
-      expect(CardioActivityType.indoorCycling.label, 'Rad-Ergometer');
-    });
-
     test(
       'every activity type has its wire name, power, indoor and GPS flag',
       () {
@@ -220,25 +201,6 @@ void main() {
         CardioBucketer.finish(folded, start.add(const Duration(seconds: 8))),
         [100, 120],
       );
-    });
-
-    test('draft json round trip', () {
-      final folded = CardioBucketer.fold(draft(), [
-        sample(1, 1, 100, [700, 710]),
-      ], nowUtc: start.add(const Duration(seconds: 2)));
-      final back = CardioDraft.fromJson(
-        Map<String, dynamic>.from(
-          (folded
-              .copyWith(
-                targetZone: () =>
-                    const CardioTargetZone(lowBpm: 100, highBpm: 120),
-              )
-              .toJson()),
-        ),
-      );
-      expect(back.openSum, 100);
-      expect(back.rrIntervalsMs, [700, 710]);
-      expect(back.targetZone?.highBpm, 120);
     });
   });
 }

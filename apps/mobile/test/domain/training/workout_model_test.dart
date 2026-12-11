@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
-import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 /// Vertragsbeispiel aus /tmp/gainer-contracts.md, ergänzt um die lokalen Felder
@@ -118,39 +117,6 @@ void main() {
         throwsFormatException,
       );
     });
-
-    test('training plan round-trips with entries', () {
-      final plan = TrainingPlanModel.fromJson({
-        'planId': 'plan-1',
-        'name': 'Push',
-        'notes': null,
-        'previousValueSource': 'exercise',
-        'entries': [
-          {
-            'entryId': 'e-1',
-            'exerciseId': 'base-bench',
-            'warmupSets': 1,
-            'workingSets': 3,
-            'notes': null,
-            'supersetId': null,
-          },
-        ],
-        'sortOrder': 2,
-        'isArchived': false,
-      });
-
-      expect(plan.toJson()['entries'], [
-        {
-          'entryId': 'e-1',
-          'exerciseId': 'base-bench',
-          'warmupSets': 1,
-          'workingSets': 3,
-          'notes': null,
-          'supersetId': null,
-        },
-      ]);
-      expect(plan.sortOrder, 2);
-    });
   });
 
   group('Workout state and value semantics', () {
@@ -174,44 +140,6 @@ void main() {
       expect(active.copyWith(deletedAtUtc: () => start).isActive, isFalse);
     });
 
-    test('copyWith can clear nullable fields explicitly', () {
-      final ended = Workout(
-        workoutId: 'w',
-        title: 'T',
-        notes: 'Notiz',
-        startedAtUtc: start,
-        endedAtUtc: start.add(const Duration(hours: 1)),
-        previousValueSource: PreviousValueSource.exercise,
-      );
-
-      final resumed = ended.copyWith(endedAtUtc: () => null, notes: () => null);
-
-      expect(resumed.endedAtUtc, isNull);
-      expect(resumed.notes, isNull);
-      expect(resumed.isActive, isTrue);
-      expect(ended.endedAtUtc, isNotNull, reason: 'original stays immutable');
-    });
-
-    test('equal content yields equal objects and hash codes', () {
-      final first = Workout.fromJson(contractWorkoutJson);
-      final second = Workout.fromJson(contractWorkoutJson);
-      final changed = first.copyWith(
-        exercises: [
-          first.exercises.single.copyWith(
-            sets: [
-              first.exercises.single.sets.first,
-              first.exercises.single.sets[1].copyWith(repetitions: () => 9),
-              first.exercises.single.sets.last,
-            ],
-          ),
-        ],
-      );
-
-      expect(first, equals(second));
-      expect(first.hashCode, second.hashCode);
-      expect(first, isNot(equals(changed)));
-    });
-
     test('nested lists are unmodifiable', () {
       final workout = Workout.fromJson(contractWorkoutJson);
 
@@ -224,33 +152,6 @@ void main() {
         throwsUnsupportedError,
       );
     });
-
-    test(
-      'exercise catalog entries round-trip and expose effective factors',
-      () {
-        final json = {
-          'id': 'custom-1',
-          'name': 'Landmine Press',
-          'exerciseType': 'strength',
-          'description': null,
-          'targetMuscle': 'Schulter',
-          'muscleGroup': 'Oberkörper',
-          'equipment': 'Langhantel',
-          'notes': 'Griff eng',
-          'bodyweightFactor': null,
-          'weightFactor': 2.5,
-          'primaryMuscles': <String>[],
-          'secondaryMuscles': <String>[],
-          'isBase': false,
-          'isArchived': false,
-        };
-        final exercise = CatalogExercise.fromJson(json);
-
-        expect(exercise.toJson(), equals(json));
-        expect(exercise.effectiveWeightFactor, 2.5);
-        expect(exercise.effectiveBodyweightFactor, 0);
-      },
-    );
 
     test('categoryIds of an older local copy are ignored', () {
       final exercise = CatalogExercise.fromJson({

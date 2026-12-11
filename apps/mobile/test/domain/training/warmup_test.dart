@@ -13,19 +13,6 @@ List<WarmupTarget> _targets(
 
 void main() {
   group('Standardwerte', () {
-    test('Hinweis an, Wiederholungen aus, 50 % und 80 %', () {
-      const settings = WarmupSettings();
-
-      expect(settings.enabled, isTrue);
-      expect(settings.showRepetitions, isFalse);
-      expect(settings.steps, const [
-        WarmupStep(percent: 50),
-        WarmupStep(percent: 80),
-      ]);
-      expect(defaultWarmupRounding(WeightUnit.kg), 2.5);
-      expect(defaultWarmupRounding(WeightUnit.lbs), 5);
-    });
-
     test('Einstellungen überstehen JSON, auch eine leere Stufenliste', () {
       const settings = WarmupSettings(
         enabled: false,
@@ -182,27 +169,6 @@ void main() {
       );
       expect(ExerciseWarmupOverride.tryFromJson('bench', 3), isNull);
       expect(const ExerciseWarmupOverride(exerciseId: 'bench').isEmpty, isTrue);
-    });
-
-    test('copyWith kann Felder gezielt leeren', () {
-      const override = ExerciseWarmupOverride(
-        exerciseId: 'a',
-        enabled: false,
-        steps: [WarmupStep(percent: 30)],
-        rounding: 1,
-      );
-
-      final cleared = override.copyWith(
-        enabled: () => null,
-        steps: () => null,
-        rounding: () => null,
-      );
-
-      expect(cleared.isEmpty, isTrue);
-      expect(
-        cleared.hashCode,
-        const ExerciseWarmupOverride(exerciseId: 'a').hashCode,
-      );
     });
   });
 

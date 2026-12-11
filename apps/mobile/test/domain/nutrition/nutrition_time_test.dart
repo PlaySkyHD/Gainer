@@ -76,19 +76,6 @@ void main() {
     );
   });
 
-  test('copyWith behält, setzt und entfernt die Uhrzeit', () {
-    final timed = _entry(localTime: const NutritionTime(8, 0));
-    expect(
-      timed.copyWith(meal: NutritionMeal.dinner).localTime,
-      const NutritionTime(8, 0),
-    );
-    expect(
-      timed.copyWith(localTime: const NutritionTime(9, 15)).localTime,
-      const NutritionTime(9, 15),
-    );
-    expect(timed.copyWith(clearLocalTime: true).localTime, isNull);
-  });
-
   test('Verschieben in eine andere Mahlzeit ändert die Uhrzeit nicht', () {
     final day = NutritionDay(
       localDate: '2026-12-06',

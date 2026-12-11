@@ -281,14 +281,6 @@ void main() {
       expect(errorsOf(phase(origin: 'Automated')).keys, ['versions.0.origin']);
     });
 
-    test('derivation may have 8 KB as compact UTF-8 JSON', () {
-      // {"x":"…"} has 8 bytes around the text; umlauts count two bytes.
-      expect(errorsOf(phase(derivation: {'x': 'ä' * 4092})), isEmpty);
-      expect(errorsOf(phase(derivation: {'x': 'ä' * 4093})).keys, [
-        'versions.0.derivation',
-      ]);
-    });
-
     // Dieselben Grenzen wie der Server (SmartNutritionDomainTests).
     // {"x":"…"} hat 8 Bytes um den Text, der Text darf also 8184 haben.
     for (final (name, unit, fitting) in [

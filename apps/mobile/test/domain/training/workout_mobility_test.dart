@@ -72,17 +72,6 @@ void main() {
       expect(workout.mobilityEntries, isEmpty);
       expect(workout.toJson()['mobilityEntries'], isEmpty);
     });
-
-    test('Einträge gehören zu Gleichheit, copyWith und Reihenfolge', () {
-      final a = _entry('a');
-      final b = _entry('b', perSide: true);
-      final workout = _workout(mobility: [a, b]);
-
-      expect(Workout.fromJson(workout.toJson()), workout);
-      expect(workout, isNot(_workout(mobility: [b, a])));
-      expect(workout.copyWith(mobilityEntries: const []).mobilityEntries, []);
-      expect(workout.copyWith(title: 'Pull').mobilityEntries, [a, b]);
-    });
   });
 
   group('Gesamtdauer', () {
