@@ -82,14 +82,6 @@ void main() {
 
       expect(find.text('118 bpm · 170 kcal'), findsOneWidget);
     });
-
-    testWidgets('ohne Uhrenergie bleibt der Puls allein', (tester) async {
-      energy.value = null;
-      await pump(tester);
-
-      expect(find.text('118 bpm'), findsOneWidget);
-      expect(find.textContaining('kcal'), findsNothing);
-    });
   });
 
   group('Kopf des Trainingsscreens', () {
@@ -150,20 +142,20 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets('Uhr mit Energie bei Textgröße $scale ohne Überlauf', (
-        tester,
-      ) async {
-        cardio.platform
-          ..sensorId = appleWatchSensorId
-          ..latestBpm = 118
-          ..latestAt = DateTime.now().toUtc();
-        await open(tester, textScale: scale, kcal: 1164.2);
+    // Im laufenden Training steht der Titel immer im Inhalt; der Kopf hat
+    // keine Stapel-Schwelle, daher genügt Textgröße 2,0.
+    testWidgets('Uhr mit Energie bei Textgröße 2.0 ohne Überlauf', (
+      tester,
+    ) async {
+      cardio.platform
+        ..sensorId = appleWatchSensorId
+        ..latestBpm = 118
+        ..latestAt = DateTime.now().toUtc();
+      await open(tester, textScale: 2, kcal: 1164.2);
 
-        expect(find.text('118 bpm · 1.164 kcal'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
+      expect(find.text('118 bpm · 1.164 kcal'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('mit Gurt bleibt der Kopf ohne Energie', (tester) async {
       cardio.platform

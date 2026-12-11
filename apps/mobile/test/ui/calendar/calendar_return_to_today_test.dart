@@ -86,22 +86,16 @@ void main() {
     expect(offset(tester), 0);
   });
 
-  testWidgets('nach 5 Minuten bleibt der gewählte Tag', (tester) async {
-    await pumpOnYesterday(tester);
-    await background(tester, const Duration(minutes: 5));
-
-    expect(pillText(tester), 'Gestern');
-  });
-
-  testWidgets('nur inaktiv (Face ID, Mitteilungen) setzt nichts zurück', (
-    tester,
-  ) async {
+  testWidgets('nur inaktiv (Face ID, Mitteilungen) und 5 Minuten im '
+      'Hintergrund setzen nichts zurück', (tester) async {
     await pumpOnYesterday(tester);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     now = now.add(const Duration(hours: 1));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await settle(tester);
+    expect(pillText(tester), 'Gestern');
 
+    await background(tester, const Duration(minutes: 5));
     expect(pillText(tester), 'Gestern');
   });
 

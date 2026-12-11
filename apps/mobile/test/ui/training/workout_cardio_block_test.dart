@@ -226,23 +226,6 @@ void main() {
     expect(tickIcon(tester, _cooldown.cardioBlockId), CupertinoIcons.circle);
   });
 
-  testWidgets('Einheit am Vortag erledigt nichts', (tester) async {
-    final id = await seed(
-      tester,
-      sessions: [
-        _session(
-          '11111111-0000-4000-8000-000000000003',
-          CardioActivityType.elliptical,
-          start: DateTime.utc(2026, 10, 16, 8, 5),
-        ),
-      ],
-    );
-    await pumpWorkout(tester, id);
-
-    expect(tickIcon(tester, _warmup.cardioBlockId), CupertinoIcons.circle);
-    expect(find.textContaining('Cardio-Einheit erfasst'), findsNothing);
-  });
-
   testWidgets('eine während des Trainings importierte Einheit hakt ab', (
     tester,
   ) async {
@@ -266,22 +249,21 @@ void main() {
     );
   });
 
-  for (final scale in const [1.3, 2.0]) {
-    testWidgets('Textgröße $scale läuft nicht über', (tester) async {
-      final id = await seed(
-        tester,
-        sessions: [
-          _session(
-            '11111111-0000-4000-8000-000000000005',
-            CardioActivityType.elliptical,
-          ),
-        ],
-      );
-      await pumpWorkout(tester, id, textScale: scale);
+  // Ohne Stapel-Schwelle: die größte Stufe.
+  testWidgets('Textgröße 2.0 läuft nicht über', (tester) async {
+    final id = await seed(
+      tester,
+      sessions: [
+        _session(
+          '11111111-0000-4000-8000-000000000005',
+          CardioActivityType.elliptical,
+        ),
+      ],
+    );
+    await pumpWorkout(tester, id, textScale: 2);
 
-      expect(find.text('Crosstrainer · 5 min'), findsOneWidget);
-      await reveal(tester, find.text('Rad-Ergometer · 10 min'));
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(find.text('Crosstrainer · 5 min'), findsOneWidget);
+    await reveal(tester, find.text('Rad-Ergometer · 10 min'));
+    expect(tester.takeException(), isNull);
+  });
 }

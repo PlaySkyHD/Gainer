@@ -57,7 +57,7 @@ void main() {
     return controller;
   }
 
-  for (final (scale, factor) in [(1.0, 1.0), (1.3, 1.3), (2.0, 1.5)]) {
+  for (final (scale, factor) in [(1.3, 1.3), (2.0, 1.5)]) {
     testWidgets('„−15 s“ und „+15 s“ wachsen bei $scale mit (bis 1,5)', (
       tester,
     ) {
@@ -111,7 +111,9 @@ void main() {
     });
   });
 
-  for (final scale in [1.29, 1.3, 1.5, 2.0]) {
+  // 1,29 knapp unter `RestTimerBar.valuesTextScaleLimit`, 2,0 über der
+  // Kappung bei 1,5.
+  for (final scale in [1.29, 2.0]) {
     testWidgets('auf 320 pt bei $scale ohne Überlauf, die Bedienzeile '
         'teilt sich bei Bedarf auf', (tester) {
       return runRestTimerTest((fixture) async {

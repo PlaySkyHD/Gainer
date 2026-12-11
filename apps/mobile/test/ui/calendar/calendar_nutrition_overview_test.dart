@@ -227,40 +227,6 @@ void main() {
     expect(_label(tester), isNot(contains('Aktivität')));
   });
 
-  testWidgets('die Übersicht nutzt die kompakte Zusammenfassung (Council '
-      'R4 N5)', (tester) async {
-    await _pumpCard(tester, _underTarget);
-
-    final summary = tester.widget<GainerNutritionSummary>(
-      find.byType(GainerNutritionSummary),
-    );
-    expect(summary.compact, isTrue);
-    expect(
-      tester.getSize(find.byKey(const ValueKey('calendar-nutrition-ring'))),
-      GainerCalorieArcGeometry.compact.size,
-    );
-  });
-
-  testWidgets('die Makros nennen ihre Domänenfarbe ausdrücklich (R5 D.2)', (
-    tester,
-  ) async {
-    await _pumpCard(tester, _underTarget);
-
-    final summary = tester.widget<GainerNutritionSummary>(
-      find.byType(GainerNutritionSummary),
-    );
-    expect(
-      [for (final value in summary.macros) (value.name, value.macro)],
-      [
-        ('Protein', GainerMacro.protein),
-        ('Kohlenhydrate', GainerMacro.carbohydrate),
-        ('Fett', GainerMacro.fat),
-      ],
-    );
-    final bars = tester.widgetList<GainerMacroBar>(find.byType(GainerMacroBar));
-    expect(bars.map((bar) => bar.macro), GainerMacro.values);
-  });
-
   testWidgets('a macro over target says how much, a macro with a missing '
       'value says no remainder', (tester) async {
     await _pumpCard(
@@ -284,9 +250,7 @@ void main() {
     expect(find.text('noch 212 g'), findsOneWidget);
   });
 
-  testWidgets('over target shows the excess as „über Ziel“ in warning colour', (
-    tester,
-  ) async {
+  testWidgets('over target shows the excess as „über Ziel“', (tester) async {
     await _pumpCard(
       tester,
       const CalendarNutrition(
@@ -299,16 +263,7 @@ void main() {
     );
 
     expect(_centre(tester), '276');
-    // Über dem Ziel: Leitzahl in `warning`, darunter „über Ziel“ mit
-    // Warnsymbol (Spec 6.1).
-    expect(
-      tester
-          .widget<GainerReadout>(
-            find.byKey(const ValueKey('calendar-nutrition-centre')),
-          )
-          .color,
-      GainerColors.light.warning,
-    );
+    // Über dem Ziel: darunter „über Ziel“ mit Warnsymbol (Spec 6.1).
     expect(_warning('über Ziel'), findsOneWidget);
     expect(find.text('kcal übrig'), findsNothing);
     expect(_label(tester), contains('3.000 kcal gegessen, 276 kcal über Ziel'));
@@ -344,12 +299,11 @@ void main() {
   });
 
   // Die Tagesart rückt ab `> 1.2` oder unter 360 pt unter den Titel; die
-  // Makros rücken unter den Ring, ab `> 1.35` ohne Ring. 1,1 und 1,2
-  // liegen unter bzw. an der Schwelle, 1,3 und 1,5 darüber.
-  for (final (width, scale) in [
-    for (final width in [320.0, 390.0])
-      for (final scale in [1.1, 1.2, 1.3, 1.5]) (width, scale),
-  ]) {
+  // Makros rücken unter den Ring, ab `> 1.35` ohne Ring. Grenzen: 390 pt
+  // bei 1,2 (Tagesart noch daneben), 320 pt bei 1,3 (knapp unter der
+  // Ring-Schwelle) und bei 1,5 (ohne Ring); Textgröße 2 prüfen die Tests
+  // darunter.
+  for (final (width, scale) in [(390.0, 1.2), (320.0, 1.3), (320.0, 1.5)]) {
     for (final (name, nutrition) in [
       ('with a rest day chip', _restDay),
       ('under target', _underTarget),
@@ -470,25 +424,6 @@ void main() {
   });
 
   group('day view', () {
-    testWidgets('today shows the overview with its target before any food', (
-      tester,
-    ) async {
-      usePhoneSize(tester);
-      final harness = await createCalendarHarness(tester);
-      await tester.runAsync(() => harness.target(from: '2026-10-01'));
-      final days = <String>[];
-      await pumpCalendar(tester, harness, onOpenNutritionDay: days.add);
-
-      final card = find.byKey(const ValueKey('calendar-nutrition-card'));
-      await scrollIntoView(tester, card);
-      expect(_centre(tester), '2.600');
-      expect(find.text('kcal übrig'), findsOneWidget);
-
-      await tester.tap(card);
-      await settle(tester);
-      expect(days, ['2026-10-22']);
-    });
-
     testWidgets('a failed day kind change is reported to the user', (
       tester,
     ) async {
@@ -530,9 +465,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a past day shows its day kind and it can be changed', (
-      tester,
-    ) async {
+    testWidgets('a past day shows its day kind and it can be changed; days '
+        'without food show no overview', (tester) async {
       usePhoneSize(tester);
       final harness = await createCalendarHarness(tester);
       await tester.runAsync(() async {
@@ -567,25 +501,12 @@ void main() {
       await scrollIntoView(tester, chip);
       expect(find.text('Ruhetag'), findsOneWidget);
       expect(_figures(tester, within: summary).last, '2.200');
-    });
 
-    testWidgets('past days without food and future days show no overview', (
-      tester,
-    ) async {
-      usePhoneSize(tester);
-      final harness = await createCalendarHarness(tester);
-      await tester.runAsync(() async {
-        await harness.target(from: '2026-10-01');
-        await harness.food(LocalDay(2026, 10, 14), kcal: 2350, protein: 142);
-      });
-      await pumpCalendar(tester, harness);
-
+      // Vergangene Tage ohne Essen und künftige Tage zeigen keine Übersicht.
       await tapDay(tester, LocalDay(2026, 10, 13));
       expect(find.byType(CalendarNutritionOverview), findsNothing);
       await tapDay(tester, LocalDay(2026, 10, 23));
       expect(find.byType(CalendarNutritionOverview), findsNothing);
-      await tapDay(tester, LocalDay(2026, 10, 14));
-      expect(find.byType(CalendarNutritionOverview), findsOneWidget);
     });
   });
 

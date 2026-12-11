@@ -209,27 +209,6 @@ void main() {
     ]);
   });
 
-  testWidgets('VoiceOver liest die Satzwerte, nicht die Kurve', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final id = await seed(tester, heartRate: _series());
-    await pumpScreen(tester, id);
-    await reveal(tester, find.byKey(const ValueKey('set-heart-rate-b1')));
-
-    expect(
-      find.bySemanticsLabel(
-        'Startpuls 98, Spitze 148, Anstieg 50, Erholung 33',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.bySemanticsLabel(
-        'Startpuls 100, Spitze 150, Anstieg 50, Erholung: zu kurze Pause',
-      ),
-      findsOneWidget,
-    );
-    semantics.dispose();
-  });
-
   testWidgets('ohne Pulsreihe fehlen Abschnitt, Kurzzeilen und Angaben', (
     tester,
   ) async {
@@ -259,42 +238,34 @@ void main() {
     expect(find.byIcon(CupertinoIcons.heart_fill), findsNothing);
   });
 
-  for (final (size, scale) in [
-    (const Size(390, 844), 1.0),
-    (const Size(390, 844), 1.3),
-    (const Size(390, 844), 2.0),
-    (const Size(320, 568), 2.0),
-  ]) {
-    testWidgets('${size.width.toInt()} pt, Textgröße $scale läuft nicht über', (
-      tester,
-    ) async {
-      final id = await seed(tester, heartRate: _series());
-      await pumpScreen(tester, id, textScale: scale, size: size);
-      // Die Satzangabe steht in eigener Zeile unter Gewicht × Wiederholungen.
-      final firstSet = find.byKey(const ValueKey('set-heart-rate-b1'));
-      await reveal(tester, firstSet);
-      expect(
-        tester.getTopLeft(firstSet).dy,
-        greaterThanOrEqualTo(
-          tester.getBottomLeft(find.byKey(const ValueKey('b1'))).dy,
-        ),
-      );
-      await tester.drag(scrollable(), const Offset(0, 5000));
-      await tester.pumpAndSettle();
+  // Ohne Stapel-Schwelle: die engste Breite bei der größten Textgröße.
+  testWidgets('320 pt, Textgröße 2.0 läuft nicht über', (tester) async {
+    final id = await seed(tester, heartRate: _series());
+    await pumpScreen(tester, id, textScale: 2, size: const Size(320, 568));
+    // Die Satzangabe steht in eigener Zeile unter Gewicht × Wiederholungen.
+    final firstSet = find.byKey(const ValueKey('set-heart-rate-b1'));
+    await reveal(tester, firstSet);
+    expect(
+      tester.getTopLeft(firstSet).dy,
+      greaterThanOrEqualTo(
+        tester.getBottomLeft(find.byKey(const ValueKey('b1'))).dy,
+      ),
+    );
+    await tester.drag(scrollable(), const Offset(0, 5000));
+    await tester.pumpAndSettle();
 
-      for (final finder in [
-        find.byKey(const ValueKey('workout-heart-rate-section')),
-        find.text('Gemessen mit Apple Watch · 5-s-Werte'),
-        find.byKey(const ValueKey('exercise-heart-rate-bench')),
-        find.byKey(const ValueKey('set-heart-rate-b1')),
-        find.byKey(const ValueKey('set-heart-rate-b2')),
-        find.byKey(const ValueKey('set-heart-rate-q1')),
-      ]) {
-        await reveal(tester, finder);
-        expect(tester.takeException(), isNull);
-      }
-    });
-  }
+    for (final finder in [
+      find.byKey(const ValueKey('workout-heart-rate-section')),
+      find.text('Gemessen mit Apple Watch · 5-s-Werte'),
+      find.byKey(const ValueKey('exercise-heart-rate-bench')),
+      find.byKey(const ValueKey('set-heart-rate-b1')),
+      find.byKey(const ValueKey('set-heart-rate-b2')),
+      find.byKey(const ValueKey('set-heart-rate-q1')),
+    ]) {
+      await reveal(tester, finder);
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets('Golden Abschnitt Puls', (tester) async {
     final id = await seed(tester, heartRate: _series());

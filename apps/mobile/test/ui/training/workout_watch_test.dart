@@ -124,7 +124,7 @@ void main() {
     });
 
     testWidgets('geschlossener Screen mit Fehlwerten: der Screen öffnet sich '
-        'und fragt', (tester) async {
+        'und fragt; Weitertrainieren merkt kein Beenden vor', (tester) async {
       await setUpShell(tester);
       expect(find.byType(WorkoutScreen), findsNothing);
 
@@ -139,6 +139,10 @@ void main() {
         fixture.account.training.readActiveWorkout,
       );
       expect(active, isNotNull);
+
+      fixture.controller.shell.requestOpenWorkout(workout.workoutId);
+      await settle(tester);
+      expect(find.text(_askTitle), findsNothing);
     });
 
     testWidgets('Rückkehr aus dem Hintergrund über die Live Activity verliert '
@@ -164,18 +168,6 @@ void main() {
 
       expect(find.byType(WorkoutScreen), findsOneWidget);
       expect(find.text(_askTitle), findsOneWidget);
-    });
-
-    testWidgets('Weitertrainieren merkt kein Beenden vor', (tester) async {
-      await setUpShell(tester);
-      await openWorkout(tester);
-      await endFromWatch(tester);
-      await tester.tap(find.text('Weitertrainieren'));
-      await settle(tester);
-
-      fixture.controller.shell.requestOpenWorkout(workout.workoutId);
-      await settle(tester);
-      expect(find.text(_askTitle), findsNothing);
     });
   });
 
