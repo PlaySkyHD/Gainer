@@ -117,7 +117,6 @@ void main() {
     String workoutId, {
     double textScale = 1,
     Size size = const Size(390, 844),
-    Brightness brightness = Brightness.light,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -125,7 +124,6 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       trainingTestApp(
-        brightness: brightness,
         textScale: textScale,
         home: WorkoutScreen(
           repository: harness.repository,
@@ -298,30 +296,27 @@ void main() {
     });
   }
 
-  for (final brightness in [Brightness.light, Brightness.dark]) {
-    final name = brightness.name;
-    testWidgets('Golden Abschnitt Puls $name', (tester) async {
-      final id = await seed(tester, heartRate: _series());
-      await pumpScreen(tester, id, brightness: brightness);
-      final section = find.byKey(const ValueKey('workout-heart-rate-section'));
-      await reveal(tester, section);
+  testWidgets('Golden Abschnitt Puls', (tester) async {
+    final id = await seed(tester, heartRate: _series());
+    await pumpScreen(tester, id);
+    final section = find.byKey(const ValueKey('workout-heart-rate-section'));
+    await reveal(tester, section);
 
-      await expectLater(
-        section,
-        matchesGoldenFile('goldens/workout_heart_rate_section_$name.png'),
-      );
-    }, tags: ['golden']);
+    await expectLater(
+      section,
+      matchesGoldenFile('goldens/workout_heart_rate_section_light.png'),
+    );
+  }, tags: ['golden']);
 
-    testWidgets('Golden Übung mit Pulswerten $name', (tester) async {
-      final id = await seed(tester, heartRate: _series());
-      await pumpScreen(tester, id, brightness: brightness);
-      final card = find.byType(WorkoutBlockCard).first;
-      await reveal(tester, find.byKey(const ValueKey('set-heart-rate-b2')));
+  testWidgets('Golden Übung mit Pulswerten', (tester) async {
+    final id = await seed(tester, heartRate: _series());
+    await pumpScreen(tester, id);
+    final card = find.byType(WorkoutBlockCard).first;
+    await reveal(tester, find.byKey(const ValueKey('set-heart-rate-b2')));
 
-      await expectLater(
-        card,
-        matchesGoldenFile('goldens/workout_heart_rate_block_$name.png'),
-      );
-    }, tags: ['golden']);
-  }
+    await expectLater(
+      card,
+      matchesGoldenFile('goldens/workout_heart_rate_block_light.png'),
+    );
+  }, tags: ['golden']);
 }

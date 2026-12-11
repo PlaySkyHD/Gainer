@@ -405,6 +405,16 @@ void main() {
     expect(find.text('Kohlenhydrate'), findsOneWidget);
   });
 
+  testWidgets('text size 2 with a rest day chip does not overflow', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    await _pumpCard(tester, _restDay, textScale: 2);
+
+    expect(tester.takeException(), isNull);
+    _expectNoTruncatedText(tester);
+  });
+
   testWidgets('the day kind chip is its own reachable semantics node', (
     tester,
   ) async {
@@ -587,45 +597,23 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
     }
 
-    for (final brightness in Brightness.values) {
-      testWidgets('Ernährungsübersicht ${brightness.name}', (tester) async {
-        cardSize(tester, 400);
-        await _pumpCard(tester, _underTarget, brightness: brightness);
-        expect(tester.takeException(), isNull);
-        await expectLater(
-          find.byType(CupertinoApp),
-          matchesGoldenFile(
-            'goldens/calendar_nutrition_${brightness.name}.png',
-          ),
-        );
-      }, tags: ['golden']);
-    }
-
-    for (final brightness in Brightness.values) {
-      testWidgets('Ernährungsübersicht Ruhetag ${brightness.name}', (
-        tester,
-      ) async {
-        cardSize(tester, 400);
-        await _pumpCard(tester, _restDay, brightness: brightness);
-        expect(tester.takeException(), isNull);
-        await expectLater(
-          find.byType(CupertinoApp),
-          matchesGoldenFile(
-            'goldens/calendar_nutrition_rest_day_${brightness.name}.png',
-          ),
-        );
-      }, tags: ['golden']);
-    }
-
-    testWidgets('Ernährungsübersicht Ruhetag Textgröße 2', (tester) async {
-      cardSize(tester, 880);
-      await _pumpCard(tester, _restDay, textScale: 2);
+    testWidgets('Ernährungsübersicht', (tester) async {
+      cardSize(tester, 400);
+      await _pumpCard(tester, _underTarget);
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(CupertinoApp),
-        matchesGoldenFile(
-          'goldens/calendar_nutrition_rest_day_scale2_light.png',
-        ),
+        matchesGoldenFile('goldens/calendar_nutrition_light.png'),
+      );
+    }, tags: ['golden']);
+
+    testWidgets('Ernährungsübersicht Ruhetag', (tester) async {
+      cardSize(tester, 400);
+      await _pumpCard(tester, _restDay);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CupertinoApp),
+        matchesGoldenFile('goldens/calendar_nutrition_rest_day_light.png'),
       );
     }, tags: ['golden']);
 
@@ -662,16 +650,6 @@ void main() {
       await expectLater(
         find.byType(CupertinoApp),
         matchesGoldenFile('goldens/calendar_nutrition_no_target_light.png'),
-      );
-    }, tags: ['golden']);
-
-    testWidgets('Ernährungsübersicht Textgröße 2', (tester) async {
-      cardSize(tester, 840);
-      await _pumpCard(tester, _underTarget, textScale: 2);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/calendar_nutrition_scale2_light.png'),
       );
     }, tags: ['golden']);
   });

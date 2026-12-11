@@ -123,27 +123,24 @@ void main() {
     );
   }, tags: ['golden']);
 
-  for (final day in [22, 14]) {
-    testWidgets('Kalender Textgröße 2 am $day.', (tester) async {
-      _useTallPhone(tester);
-      final harness = await createCalendarHarness(tester);
-      await _seedMonth(tester, harness);
-      await pumpCalendar(
-        tester,
-        harness,
-        onOpenArea: _openArea,
-        textScale: 2,
-        overview: fakeOverview(),
-      );
-      if (day != 22) await tapDay(tester, _oct(day));
+  // Überlauf bei Textgröße 2 prüft ein Widget-Test ohne Bild: heute mit
+  // Übersicht, dann ein vergangener Tag mit Einträgen.
+  testWidgets('Kalender Textgröße 2 läuft nicht über', (tester) async {
+    _useTallPhone(tester);
+    final harness = await createCalendarHarness(tester);
+    await _seedMonth(tester, harness);
+    await pumpCalendar(
+      tester,
+      harness,
+      onOpenArea: _openArea,
+      textScale: 2,
+      overview: fakeOverview(),
+    );
+    expect(tester.takeException(), isNull);
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/calendar_scale2_${day}_light.png'),
-      );
-    }, tags: ['golden']);
-  }
+    await tapDay(tester, _oct(14));
+    expect(tester.takeException(), isNull);
+  });
 
   // Ruhetag ohne Check-in (Spec 9.1): Ernährung oben, das Training als
   // kompakte Zeile, „Check-in eintragen“ als einzige Signaltaste.
