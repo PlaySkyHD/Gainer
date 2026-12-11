@@ -17,6 +17,14 @@ name: Dependabot lock files
 on:
   pull_request:
     branches: [main]
+    # The manifests Dependabot's NuGet and pub updates change, so other pull requests start no run.
+    paths:
+      - "**/Directory.Packages.props"
+      - "**/*.csproj"
+      - "**/packages.lock.json"
+      - .config/dotnet-tools.json
+      - apps/mobile/pubspec.yaml
+      - apps/mobile/pubspec.lock
 
 permissions:
   contents: read
@@ -33,7 +41,8 @@ jobs:
   update:
     name: Regenerate lock files
     if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]'
+      github.actor == 'dependabot[bot]'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
       && github.event.pull_request.head.repo.full_name == github.repository
       && startsWith(github.head_ref, 'dependabot/nuget/')
     runs-on: ubuntu-latest
@@ -92,7 +101,8 @@ jobs:
   update-pub:
     name: Regenerate pub lock file and Pigeon bindings
     if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]'
+      github.actor == 'dependabot[bot]'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
       && github.event.pull_request.head.repo.full_name == github.repository
       && startsWith(github.head_ref, 'dependabot/pub/')
     runs-on: ubuntu-latest

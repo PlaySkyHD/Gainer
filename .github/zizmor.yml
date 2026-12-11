@@ -1,0 +1,8 @@
+# Configuration for zizmor (scripts/lint.sh).
+rules:
+  bot-conditions:
+    ignore:
+      # The jobs read the Dependabot secret DEPENDABOT_PRIVATE_KEY, which exists only in runs that
+      # Dependabot triggers, and the app's own push must not start them again. So the actor decides,
+      # together with Dependabot as PR author and a head branch in this repository.
+      - dependabot-lockfiles.yml

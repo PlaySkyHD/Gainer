@@ -59,8 +59,8 @@ SONAR_JOBS = {
 SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
 ISSUE_LINKAGE_WORKFLOW = ".github/workflows/issue-linkage.yml"
 ISSUE_LINKAGE_CHECK = "Issue linkage"
-# Workflows whose pull_request trigger has no paths filter: each PR head against main gets one run of every one.
-# dependabot-lockfiles.yml is left out on purpose, its jobs run for Dependabot only (test_pr_wait checks this list).
+# Workflows whose pull_request trigger has no paths filter: each PR head against main gets one run of every one
+# (test_pr_wait checks this list).
 PULL_REQUEST_WORKFLOWS = (".github/workflows/ci.yml", ISSUE_LINKAGE_WORKFLOW)
 PULL_REQUEST_EVENT = "pull_request"
 PULL_REQUEST_BASE = "main"

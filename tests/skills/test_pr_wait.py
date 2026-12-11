@@ -280,8 +280,7 @@ class EvaluateTests(unittest.TestCase):
             if match and "paths:" not in match.group(1):
                 unfiltered.add(f".github/workflows/{path.name}")
         self.assertIn(".github/workflows/ci.yml", unfiltered)
-        expected = set(pr_wait.PULL_REQUEST_WORKFLOWS) | {".github/workflows/dependabot-lockfiles.yml"}
-        self.assertEqual(expected, unfiltered)
+        self.assertEqual(set(pr_wait.PULL_REQUEST_WORKFLOWS), unfiltered)
 
     def test_merge_states(self):
         cases = {"dirty": "merge conflict with main", "behind": "branch is behind main", "draft": "a draft"}
