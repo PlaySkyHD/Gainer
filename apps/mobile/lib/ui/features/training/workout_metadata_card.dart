@@ -7,27 +7,6 @@ import '../../core/theme.dart';
 import 'workout_text_sheet.dart';
 import 'workout_view_model.dart';
 
-/// Startzeit nach der Datumsregel: „Heute, 17:41“, „Gestern, 17:41“, sonst
-/// „Do., 15. Okt., 17:41“.
-String formatWorkoutStart(DateTime local, {required DateTime now}) =>
-    formatGermanDateTime(local, today: now);
-
-/// Endzeit knapp: am Tag des Starts nur die Uhrzeit, sonst wie die Startzeit
-/// mit Tag („Heute, 00:40“, „Fr., 16. Okt., 00:40“).
-String formatWorkoutEnd(
-  DateTime endLocal, {
-  required DateTime startLocal,
-  required DateTime now,
-}) {
-  final sameDay =
-      endLocal.year == startLocal.year &&
-      endLocal.month == startLocal.month &&
-      endLocal.day == startLocal.day;
-  return sameDay
-      ? formatGermanTime(endLocal)
-      : formatGermanDateTime(endLocal, today: now);
-}
-
 /// Meta-Chips oberhalb der Übungen eines beendeten Trainings (Spec 9.3,
 /// Punkt 3): „Start 18:53“ und „Ende 19:40“ mit Uhr und „Notiz“ mit
 /// Sprechblase. Sie sind Tasten mit Symbol, nicht wählbar, und öffnen die
