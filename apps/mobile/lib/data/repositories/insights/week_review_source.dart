@@ -1,5 +1,6 @@
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
+import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/insights/week_review.dart';
 import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -153,7 +154,8 @@ class LocalWeekReviewSource implements WeekReviewSource {
   }
 
   Future<List<WeekReviewCardioSession>> _cardioSessions() async => [
-    for (final session in await cardio?.readSessions() ?? const [])
+    for (final session
+        in await cardio?.readSessions() ?? const <CardioSession>[])
       (
         startedAtUtc: session.startedAtUtc,
         endedAtUtc: session.endedAtUtc,

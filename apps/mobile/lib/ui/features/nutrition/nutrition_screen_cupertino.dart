@@ -650,12 +650,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
     }
     if (context.mounted) {
       final reset = amountMl == 0;
-      showGainerConfirmation(
-        context,
-        reset ? 'Wasser zurückgesetzt.' : 'Wasser gesichert.',
-        kind: reset
-            ? GainerConfirmationKind.deleted
-            : GainerConfirmationKind.success,
+      unawaited(
+        showGainerConfirmation(
+          context,
+          reset ? 'Wasser zurückgesetzt.' : 'Wasser gesichert.',
+          kind: reset
+              ? GainerConfirmationKind.deleted
+              : GainerConfirmationKind.success,
+        ),
       );
     }
     return null;
@@ -1903,7 +1905,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// das Kontext-Sheet mit „Bearbeiten“.
   List<Widget> _mealTools(NutritionViewModel vm) {
     final meals = [
-      for (final meal in vm.snapshot?.meals ?? const [])
+      for (final meal
+          in vm.snapshot?.meals ?? const <({String id, ReusableMeal value})>[])
         if (meal.value.status == 'Active') meal,
     ];
     return [
@@ -2895,7 +2898,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
   /// Nur aktive Gerichte: Archivierte lassen sich weder übernehmen noch
   /// bearbeiten oder wiederherstellen und blieben sonst als tote Zeilen stehen.
   List<Widget> _mealRows(NutritionViewModel vm) => [
-    for (final meal in vm.snapshot?.meals ?? const [])
+    for (final meal
+        in vm.snapshot?.meals ?? const <({String id, ReusableMeal value})>[])
       if (meal.value.status == 'Active')
         _ReusableMealRow(
           meal: meal.value,
@@ -5176,7 +5180,7 @@ class _EntryEditControllers {
         text: _optionalGrams(entry.pieceCount),
       ) {
     // Ausgangswerte sofort festhalten, nicht erst beim ersten Vergleich.
-    _initial;
+    _initial = [for (final controller in _all) controller.text];
   }
 
   final TextEditingController name;
@@ -5223,9 +5227,7 @@ class _EntryEditControllers {
   ];
 
   /// Texte beim Öffnen; [changed] vergleicht damit.
-  late final List<String> _initial = [
-    for (final controller in _all) controller.text,
-  ];
+  late final List<String> _initial;
 
   /// Wurde ein Feld gegenüber dem Öffnen geändert?
   bool get changed {
