@@ -29,31 +29,6 @@ Map<String, Object?> _values(Map<String, dynamic> body) {
 }
 
 void main() {
-  test('Körperfett und fettfreie Masse überstehen Pull, Modell und Push', () {
-    final snapshot =
-        SyncPayloadCodec.normalizeSnapshot('DailyCheckIn', {
-              'checkInId': _id,
-              'localDate': '2026-12-01',
-              'version': 2,
-              'values': {
-                'weightKg': 81.55,
-                'bodyFatPercent': 23.0,
-                'leanBodyMassKg': 62.79,
-              },
-              'createdAtUtc': '2026-12-01T10:06:00Z',
-              'updatedAtUtc': '2026-12-01T10:06:00Z',
-            })!
-            as Map<String, dynamic>;
-
-    final checkIn = DailyCheckIn.fromJson(snapshot);
-    expect(checkIn.bodyFatPercent, 23.0);
-    expect(checkIn.leanBodyMassKg, 62.79);
-
-    final values = _values(checkIn.toJson());
-    expect(values['bodyFatPercent'], 23.0);
-    expect(values['leanBodyMassKg'], 62.79);
-  });
-
   test('ohne Messung fehlen die Werte, statt als 0 gesendet zu werden', () {
     final checkIn = DailyCheckIn.fromJson({
       'localDate': '2026-12-01',

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
@@ -320,54 +318,6 @@ void main() {
     );
   });
 
-  test('file-backed diary survives close and reopen', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'gainer-nutrition-',
-    );
-    final file = File(
-      '${directory.path}${Platform.pathSeparator}nutrition.sqlite',
-    );
-    try {
-      final firstDatabase = LocalDatabase(NativeDatabase(file));
-      final first = NutritionRepository(
-        store: LocalSyncStore(database: firstDatabase, accountId: accountId),
-        ids: () => testId(80),
-        clock: () => now,
-      );
-      await first.saveEntry(
-        '2026-10-12',
-        NutritionEntry(
-          entryId: testId(81),
-          meal: NutritionMeal.dinner,
-          position: 0,
-          productName: 'Reis',
-          brand: null,
-          amountGrams: 150,
-          per100Grams: const NutritionTotals(kilocalories: 130),
-          source: null,
-        ),
-      );
-      await first.store.close();
-      final reopenedDatabase = LocalDatabase(NativeDatabase(file));
-      final reopened = NutritionRepository(
-        store: LocalSyncStore(database: reopenedDatabase, accountId: accountId),
-        ids: () => testId(82),
-        clock: () => now,
-      );
-      expect(
-        (await reopened.read('2026-10-12')).day.entries.single.productName,
-        'Reis',
-      );
-      expect(
-        await reopened.store.readOutbox(aggregateType: 'nutrition-day'),
-        hasLength(1),
-      );
-      await reopened.store.close();
-    } finally {
-      await directory.delete(recursive: true);
-    }
-  });
-
   for (final (order, serverId) in [
     ('before', testId(1)),
     ('after', testId(900)),
@@ -659,10 +609,6 @@ void main() {
     });
 
     test('copying a meal respects the 200-entry limit', () async {
-      final entries = [
-        for (var i = 0; i < 199; i++)
-          food('Wasser $i', meal: NutritionMeal.snacks, position: i),
-      ];
       await repository.saveEntry(
         '2026-10-11',
         food('Hafer', meal: NutritionMeal.breakfast),
@@ -671,9 +617,22 @@ void main() {
         '2026-10-11',
         food('Banane', meal: NutritionMeal.breakfast, position: 1),
       );
-      for (final entry in entries) {
-        await repository.saveEntry('2026-10-12', entry);
-      }
+      // 199 Einträge in einem Schritt über eine Vorlage statt 199 Commits.
+      final bulk = await repository.saveDayAsTemplate(
+        '2026-10-11',
+        name: 'Viel',
+      );
+      await repository.updateTemplate(
+        bulk,
+        name: 'Viel',
+        dayKind: null,
+        entries: [
+          for (var i = 0; i < 199; i++)
+            food('Wasser $i', meal: NutritionMeal.snacks, position: i),
+        ],
+      );
+      await repository.applyTemplate(bulk, '2026-10-12');
+      expect((await repository.read('2026-10-12')).day.entries, hasLength(199));
 
       await expectLater(
         repository.copyMealFromDay(

@@ -750,14 +750,23 @@ void main() {
         '2026-10-22',
         name: 'Trainingstag',
       );
-      for (var index = 0; index < 198; index++) {
-        await repository.saveEntry(
-          '2026-10-24',
-          _entry(testId(1000 + index), NutritionMeal.snacks, index, 'Nuss'),
-        );
-      }
-      expect(
-        () => repository.applyTemplate(id, '2026-10-24'),
+      // 198 Einträge in einem Schritt über eine zweite Vorlage.
+      final bulk = await repository.saveDayAsTemplate(
+        '2026-10-22',
+        name: 'Viel',
+      );
+      await repository.updateTemplate(
+        bulk,
+        name: 'Viel',
+        dayKind: null,
+        entries: [
+          for (var index = 0; index < 198; index++)
+            _entry(testId(1000 + index), NutritionMeal.snacks, index, 'Nuss'),
+        ],
+      );
+      await repository.applyTemplate(bulk, '2026-10-24');
+      await expectLater(
+        repository.applyTemplate(id, '2026-10-24'),
         throwsA(isA<NutritionValidationException>()),
       );
       expect((await repository.read('2026-10-24')).day.entries, hasLength(198));

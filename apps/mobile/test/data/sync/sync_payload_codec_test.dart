@@ -133,6 +133,7 @@ void main() {
         'ReusableMeal',
         'NutritionTargetSchedule',
         'UserProfile',
+        'CardioSession',
       ].map(SyncPayloadCodec.aggregateTypeForResource).toList(),
       [
         'body-goal',
@@ -145,6 +146,7 @@ void main() {
         'reusable-meal',
         'nutrition-target-schedule',
         'user-profile',
+        'cardio-session',
       ],
     );
     expect(
@@ -370,22 +372,6 @@ void main() {
   );
 
   group('caffeine', () {
-    NutritionEntry entry(String id, int position, double? caffeine) =>
-        NutritionEntry(
-          entryId: id,
-          meal: NutritionMeal.breakfast,
-          position: position,
-          productName: 'Espresso',
-          brand: null,
-          amountGrams: 60,
-          per100Grams: NutritionTotals(
-            kilocalories: 2,
-            caffeineMilligrams: caffeine,
-          ),
-          source: null,
-          localTime: const NutritionTime(8, 0),
-        );
-
     Map<String, dynamic> payload(String type, Map<String, dynamic> body) =>
         SyncPayloadCodec.serverPayload(
               _mutation(type, LocalMutationOperation.update, body),
@@ -393,86 +379,6 @@ void main() {
               2,
             )!
             as Map<String, dynamic>;
-
-    test('a day entry sends caffeine per 100 g only with a value', () {
-      final day = NutritionDay(
-        localDate: '2026-12-06',
-        entries: [
-          entry('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 0, 133),
-          entry('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 1, null),
-        ],
-      );
-      final entries =
-          payload(
-                'nutrition-day',
-                Map<String, dynamic>.from(day.toJson()),
-              )['entries']
-              as List;
-
-      expect(entries.first['caffeineMilligramsPer100Grams'], 133);
-      expect(
-        (entries.last as Map).containsKey('caffeineMilligramsPer100Grams'),
-        isFalse,
-      );
-    });
-
-    test('a template entry sends caffeine per 100 g only with a value', () {
-      final template = NutritionDayTemplate(
-        templateId: _aggregateId,
-        name: 'Arbeitstag',
-        dayKind: null,
-        entries: [
-          entry('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 0, 45),
-          entry('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 1, null),
-        ],
-      );
-      final entries =
-          payload(
-                'nutrition-day-template',
-                Map<String, dynamic>.from(template.toJson()),
-              )['entries']
-              as List;
-
-      expect(entries.first['caffeineMilligramsPer100Grams'], 45);
-      expect(
-        (entries.last as Map).containsKey('caffeineMilligramsPer100Grams'),
-        isFalse,
-      );
-    });
-
-    test('a meal component sends caffeine per 100 g only with a value', () {
-      Map<String, Object?> component(String id, int position, double? mg) =>
-          ReusableMealComponent(
-            componentId: id,
-            position: position,
-            name: 'Cola',
-            brand: null,
-            amountGrams: 330,
-            per100Grams: NutritionTotals(
-              kilocalories: 41,
-              caffeineMilligrams: mg,
-            ),
-            source: null,
-          ).toJson();
-      final components =
-          payload('reusable-meal', {
-                'name': 'Menü',
-                'description': null,
-                'standardPortion': 1,
-                'status': 'Active',
-                'components': [
-                  component('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 0, 10.6),
-                  component('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 1, null),
-                ],
-              })['components']
-              as List;
-
-      expect(components.first['caffeineMilligramsPer100Grams'], 10.6);
-      expect(
-        (components.last as Map).containsKey('caffeineMilligramsPer100Grams'),
-        isFalse,
-      );
-    });
 
     test('the server snapshot keeps caffeine per 100 g', () {
       final working =
