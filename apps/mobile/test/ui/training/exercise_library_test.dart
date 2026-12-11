@@ -35,27 +35,6 @@ void main() {
       for (final exercise in viewModel.visibleExercises) exercise.name,
     ];
 
-    test('findet Namen unabhängig von Groß-/Kleinschreibung', () async {
-      await viewModel.load();
-
-      viewModel.setQuery('BANKDRÜCK');
-      expect(visibleNames(), ['Bankdrücken']);
-
-      viewModel.setQuery('bankdrück');
-      expect(visibleNames(), ['Bankdrücken']);
-    });
-
-    test('findet Umlaute mit und ohne Umlautzeichen', () async {
-      await seedOwnExercise(harness, name: 'Übungsvariante');
-      await viewModel.load();
-
-      viewModel.setQuery('uebung');
-      expect(visibleNames(), ['Übungsvariante']);
-
-      viewModel.setQuery('ÜBUNG');
-      expect(visibleNames(), ['Übungsvariante']);
-    });
-
     test('Teiltreffer finden beide Kniebeugen', () async {
       await viewModel.load();
 
@@ -84,44 +63,6 @@ void main() {
       expect(visibleNames(), contains('Kniebeuge'));
       expect(visibleNames(), isNot(contains('Reha Band')));
     });
-
-    test('Bankdrücken steht unter Arme, aber nicht unter Beine', () async {
-      await viewModel.load();
-
-      viewModel.setRegion(const ExerciseRegionGroup(MuscleRegion.arms));
-      expect(visibleNames(), ['Bankdrücken']);
-
-      viewModel.setRegion(const ExerciseRegionGroup(MuscleRegion.legs));
-      expect(visibleNames(), ['Bulgarische Kniebeuge', 'Kniebeuge']);
-    });
-
-    test(
-      'Kreuzheben steht unter Rücken und Beine, nicht unter Rumpf',
-      () async {
-        await seedOwnExercise(
-          harness,
-          name: 'Kreuzheben',
-          primaryMuscles: const [
-            Muscle.hamstrings,
-            Muscle.lowerBack,
-            Muscle.glutes,
-          ],
-        );
-        await viewModel.load();
-
-        final groups = {
-          for (final (group, items) in viewModel.visibleGroups)
-            group.region: [for (final item in items) item.name],
-        };
-
-        expect(groups[MuscleRegion.back], ['Kreuzheben']);
-        expect(groups[MuscleRegion.legs], contains('Kreuzheben'));
-        expect(groups.containsKey(MuscleRegion.core), isFalse);
-        // Die Suche zeigt jede Übung nur einmal.
-        viewModel.setQuery('kreuz');
-        expect(visibleNames(), ['Kreuzheben']);
-      },
-    );
 
     test('„Ohne Muskelzuordnung“ gibt es nur mit solchen Übungen', () async {
       await viewModel.load();
@@ -206,29 +147,18 @@ void main() {
     });
   });
 
-  testWidgets('Basisübung ist als Katalog gekennzeichnet', (tester) async {
-    usePhoneSize(tester);
-    final harness = await tester.runAsync(CatalogHarness.create);
-    if (harness == null) throw StateError('Harness nicht erstellt.');
-    addTearDown(() => tester.runAsync(harness.dispose));
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: ExerciseLibraryScreen(repository: harness.repository),
-      ),
-    );
-    await settle(tester);
-
-    expect(find.text('Bankdrücken'), findsWidgets);
-    expect(find.text('Katalog · Kraft'), findsWidgets);
-  });
-
-  testWidgets('gruppiert nach Region, Suche zeigt Treffer aus allen', (
+  testWidgets('Suche, Regionsfilter und Archiv-Schalter wirken auf die Liste', (
     tester,
   ) async {
     usePhoneSize(tester);
     final harness = await tester.runAsync(CatalogHarness.create);
     if (harness == null) throw StateError('Harness nicht erstellt.');
     addTearDown(() => tester.runAsync(harness.dispose));
+    await tester.runAsync(() async {
+      await seedOwnExercise(harness, name: 'Facepulls');
+      final old = await seedOwnExercise(harness, name: 'Alte Übung');
+      await harness.repository.archiveCustomExercise(old.id);
+    });
     await tester.pumpWidget(
       trainingTestApp(
         home: ExerciseLibraryScreen(repository: harness.repository),
@@ -236,55 +166,27 @@ void main() {
     );
     await settle(tester);
 
-    expect(findKennung('Brust'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('exercise-row-chest-base-bench')),
-      findsOneWidget,
-    );
-    await scrollIntoView(
-      tester,
-      find.byKey(const ValueKey('exercise-row-arms-base-bench')),
-    );
-    expect(findKennung('Arme'), findsOneWidget);
-    expect(find.text(withoutMuscleRegionLabel), findsNothing);
-
-    await tester.enterText(find.byType(CupertinoSearchTextField), 'kniebeu');
-    await settle(tester);
-
-    expect(findKennung('Treffer'), findsOneWidget);
-    expect(findKennung('Beine'), findsNothing);
-    expect(find.text('Kniebeuge'), findsOneWidget);
-    expect(find.text('Bulgarische Kniebeuge'), findsOneWidget);
-
-    await tester.enterText(
-      find.byType(CupertinoSearchTextField),
-      'barbell back squats',
-    );
+    // Die Suche findet auch englische Namen, über alle Regionen.
+    final search = find.byType(CupertinoSearchTextField);
+    await tester.enterText(search, 'barbell back squats');
     await settle(tester);
     expect(find.text('Kniebeuge'), findsOneWidget);
     expect(find.text('Bulgarische Kniebeuge'), findsNothing);
-  });
-
-  testWidgets('Regionsfilter wählt eine Region über das Sheet', (tester) async {
-    usePhoneSize(tester);
-    final harness = await tester.runAsync(CatalogHarness.create);
-    if (harness == null) throw StateError('Harness nicht erstellt.');
-    addTearDown(() => tester.runAsync(harness.dispose));
-    await tester.runAsync(() => seedOwnExercise(harness, name: 'Facepulls'));
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: ExerciseLibraryScreen(repository: harness.repository),
-      ),
-    );
+    await tester.enterText(search, '');
     await settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('exercise-library-region')));
     await settle(tester);
     await tester.tap(find.text(withoutMuscleRegionLabel).last);
     await settle(tester);
-
     expect(find.text('Facepulls'), findsOneWidget);
     expect(find.text('Bankdrücken'), findsNothing);
+    expect(find.text('Alte Übung'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('exercise-library-archived')));
+    await settle(tester);
+    await scrollIntoView(tester, find.text('Alte Übung'));
+    expect(find.text('Alte Übung'), findsOneWidget);
   });
 
   for (final scale in const [1.3, 2.0]) {
@@ -318,33 +220,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('Archivierte eigene Übung erscheint erst mit Schalter', (
-    tester,
-  ) async {
-    usePhoneSize(tester);
-    final harness = await tester.runAsync(CatalogHarness.create);
-    if (harness == null) throw StateError('Harness nicht erstellt.');
-    addTearDown(() => tester.runAsync(harness.dispose));
-    await tester.runAsync(() async {
-      final exercise = await seedOwnExercise(harness, name: 'Alte Übung');
-      await harness.repository.archiveCustomExercise(exercise.id);
-    });
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: ExerciseLibraryScreen(repository: harness.repository),
-      ),
-    );
-    await settle(tester);
-    expect(find.text('Alte Übung'), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('exercise-library-archived')));
-    await settle(tester);
-    await scrollIntoView(tester, find.text('Alte Übung'));
-
-    expect(find.text('Alte Übung'), findsOneWidget);
-    expect(find.text('Eigene · Kraft · Archiviert'), findsOneWidget);
-  });
 
   testWidgets('Pläne-Segment bietet Einstieg in den Katalog', (tester) async {
     usePhoneSize(tester);

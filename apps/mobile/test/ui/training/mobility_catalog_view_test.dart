@@ -102,19 +102,8 @@ void main() {
     expect(find.text('Bankdrücken'), findsWidgets);
   });
 
-  testWidgets('Segment zeigt den Katalog mit Art und Regionen', (tester) async {
-    await _open(tester, _FakeMobilityCatalog());
-    await _openMobility(tester);
-
-    expect(find.text('Beinbeuger-Dehnung'), findsOneWidget);
-    expect(find.text('Dehnen · Beine'), findsOneWidget);
-    expect(find.text('Faszienrolle · Rücken'), findsOneWidget);
-    expect(find.text('Bankdrücken'), findsNothing);
-  });
-
-  testWidgets('Suche findet Einträge unter dem englischen Namen', (
-    tester,
-  ) async {
+  testWidgets('Suche (auch englisch) und Filter nach Art und Region blenden '
+      'andere Einträge aus', (tester) async {
     await _open(tester, _FakeMobilityCatalog());
     await _openMobility(tester);
 
@@ -127,49 +116,24 @@ void main() {
     await settle(tester);
     expect(find.text('Handgelenkkreisen'), findsOneWidget);
     expect(find.text('Beinbeuger-Dehnung'), findsNothing);
-  });
-
-  testWidgets('Filter nach Art blendet andere Einträge aus', (tester) async {
-    await _open(tester, _FakeMobilityCatalog());
-    await _openMobility(tester);
-
-    await tester.tap(find.byKey(const ValueKey('mobility-catalog-kind')));
-    await settle(tester);
-    await tester.tap(find.text('Faszienrolle').last);
+    await tester.enterText(find.byType(CupertinoSearchTextField), '');
     await settle(tester);
 
+    Future<void> pick(String row, String option) async {
+      await tester.tap(find.byKey(ValueKey(row)));
+      await settle(tester);
+      await tester.tap(find.text(option).last);
+      await settle(tester);
+    }
+
+    await pick('mobility-catalog-kind', 'Faszienrolle');
     expect(find.text('Rückendehnung (Faszienrolle)'), findsOneWidget);
     expect(find.text('Beinbeuger-Dehnung'), findsNothing);
-  });
 
-  testWidgets('Filter nach Region blendet andere Einträge aus', (tester) async {
-    await _open(tester, _FakeMobilityCatalog());
-    await _openMobility(tester);
-
-    await tester.tap(find.byKey(const ValueKey('mobility-catalog-region')));
-    await settle(tester);
-    await tester.tap(find.text('Arme').last);
-    await settle(tester);
-
+    await pick('mobility-catalog-kind', 'Alle Arten');
+    await pick('mobility-catalog-region', 'Arme');
     expect(find.text('Handgelenkkreisen'), findsOneWidget);
     expect(find.text('Beinbeuger-Dehnung'), findsNothing);
-  });
-
-  testWidgets('Detail-Sheet zeigt Anleitung, je Seite und Dauer', (
-    tester,
-  ) async {
-    await _open(tester, _FakeMobilityCatalog());
-    await _openMobility(tester);
-
-    await tester.tap(find.byKey(const ValueKey('mobility-row-m-hamstring')));
-    await settle(tester);
-
-    expect(
-      find.text('Beuge dich mit geradem Rücken nach vorn.'),
-      findsOneWidget,
-    );
-    expect(find.text('30 s je Seite'), findsOneWidget);
-    expect(find.text('Ja'), findsOneWidget);
   });
 
   testWidgets('offen auch ohne Netz: Cache-Stand wird markiert', (

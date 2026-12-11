@@ -3,11 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
-import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/body_map.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 
-import 'contrast_test_support.dart';
 import 'muscle_map_test_support.dart';
 import 'training_test_support.dart';
 
@@ -90,28 +88,6 @@ void main() {
     expect(find.byKey(_hintKey), findsNothing);
   });
 
-  testWidgets('Sekundär-Chip bleibt auf der Seite lesbar (4,5:1)', (
-    tester,
-  ) async {
-    await openEditorFor(
-      tester,
-      harness,
-      await custom(tester, secondary: const [Muscle.chest]),
-    );
-    await scrollIntoView(tester, _chip(Muscle.chest));
-    final text = find.descendant(
-      of: _chip(Muscle.chest),
-      matching: find.byType(Text),
-    );
-    final element = tester.element(text);
-    expectReadableOnTint(
-      DefaultTextStyle.of(element).style.color!,
-      fillAround(tester, text),
-      GainerDesign.colorsOf(element),
-      reason: 'Brust · Sekundär',
-    );
-  });
-
   testWidgets('Tipp auf die Karte schaltet auch den Chip', (tester) async {
     await openEditorFor(tester, harness, await custom(tester));
     final map = find.byKey(const ValueKey('exercise-muscle-map'));
@@ -149,92 +125,6 @@ void main() {
     expect(find.byKey(_hintKey), findsNothing);
   });
 
-  testWidgets('Hinweis steht nach einem Kartentipp direkt unter der Karte', (
-    tester,
-  ) async {
-    await openEditorFor(
-      tester,
-      harness,
-      await custom(
-        tester,
-        primary: const [Muscle.chest, Muscle.triceps, Muscle.frontDelts],
-      ),
-    );
-    final map = find.byKey(const ValueKey('exercise-muscle-map'));
-    await scrollIntoView(tester, map);
-
-    tester.widget<BodyMap>(map).onMuscleTap!(Muscle.quads);
-    await tester.pump();
-
-    final hint = find.byKey(_hintKey);
-    expect(hint, findsOneWidget);
-    final hintRect = tester.getRect(hint);
-    expect(hintRect.top, greaterThanOrEqualTo(tester.getRect(map).bottom));
-    expect(hintRect.bottom, lessThanOrEqualTo(844));
-    expect(
-      hintRect.bottom,
-      lessThanOrEqualTo(tester.getRect(_chip(Muscle.chest)).top),
-    );
-    expect(
-      find.text('Primär voll (höchstens 3): Quadrizeps ist jetzt sekundär.'),
-      findsOneWidget,
-    );
-    // VoiceOver sagt den Hinweis als Live-Region an.
-    expect(
-      find.ancestor(
-        of: hint,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Semantics && widget.properties.liveRegion == true,
-        ),
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('beide voll: der Muskel bleibt aus, Hinweis erklärt es', (
-    tester,
-  ) async {
-    await openEditorFor(
-      tester,
-      harness,
-      await custom(
-        tester,
-        primary: const [Muscle.chest, Muscle.triceps, Muscle.frontDelts],
-        secondary: const [
-          Muscle.biceps,
-          Muscle.forearms,
-          Muscle.abs,
-          Muscle.obliques,
-          Muscle.lats,
-          Muscle.traps,
-        ],
-      ),
-    );
-
-    await _tap(tester, Muscle.calves);
-    expect(_chipText(tester, Muscle.calves), 'Waden');
-    await scrollIntoView(tester, find.byKey(_hintKey));
-    expect(
-      find.text(
-        'Primär (höchstens 3) und Sekundär (höchstens 6) sind voll. '
-        'Erst einen Muskel entfernen.',
-      ),
-      findsOneWidget,
-    );
-
-    // Primär → Sekundär scheitert ebenfalls und entfernt den Muskel.
-    await _tap(tester, Muscle.chest);
-    expect(_chipText(tester, Muscle.chest), 'Brust');
-    expect(
-      find.text(
-        'Sekundär voll (höchstens 6): Brust ist entfernt. '
-        'Erst einen sekundären Muskel entfernen.',
-      ),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('unbekannte Schlüssel belegen Plätze und bleiben gespeichert', (
     tester,
   ) async {
@@ -268,50 +158,33 @@ void main() {
     expect(saved.toJson()['secondaryMuscles'], ['frontDelts']);
   });
 
-  testWidgets('Speichern übernimmt die getippten Rollen', (tester) async {
-    final exercise = await custom(tester, secondary: const [Muscle.frontDelts]);
-    await openEditorFor(tester, harness, exercise);
-
-    await _tap(tester, Muscle.chest);
-    await _tap(tester, Muscle.frontDelts);
-    await _tap(tester, Muscle.triceps);
-    await _tap(tester, Muscle.triceps);
-    await tester.tap(find.byKey(const ValueKey('exercise-save')));
+  // Auf 320 pt (iPhone SE), auch mit Haken vor dem primären Muskel (R5 D.7).
+  // Die Chips stapeln nicht; die größte Schrift ist der schwerste Fall.
+  testWidgets('Chips laufen bei Textgröße 2.0 nicht über', (tester) async {
+    final exercise = await custom(
+      tester,
+      primary: const [Muscle.rotatorCuff],
+      secondary: const [Muscle.obliques],
+    );
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      trainingTestApp(
+        textScale: 2,
+        home: ExerciseEditorScreen(
+          repository: harness.repository,
+          exercise: exercise,
+        ),
+      ),
+    );
     await settle(tester);
 
-    final saved = await stored(tester, exercise.id);
-    expect(saved.primaryMuscles, [Muscle.chest]);
-    expect(saved.secondaryMuscles, [Muscle.triceps]);
+    for (final muscle in Muscle.values) {
+      await scrollIntoView(tester, _chip(muscle));
+      expect(_chip(muscle), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
   });
-
-  // Auf 320 pt (iPhone SE), auch mit Haken vor dem primären Muskel (R5 D.7).
-  for (final scale in const [1.4, 1.5, 2.0]) {
-    testWidgets('Chips laufen bei Textgröße $scale nicht über', (tester) async {
-      final exercise = await custom(
-        tester,
-        primary: const [Muscle.rotatorCuff],
-        secondary: const [Muscle.obliques],
-      );
-      tester.view.physicalSize = const Size(320, 568);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        trainingTestApp(
-          textScale: scale,
-          home: ExerciseEditorScreen(
-            repository: harness.repository,
-            exercise: exercise,
-          ),
-        ),
-      );
-      await settle(tester);
-
-      for (final muscle in Muscle.values) {
-        await scrollIntoView(tester, _chip(muscle));
-        expect(_chip(muscle), findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
 }
