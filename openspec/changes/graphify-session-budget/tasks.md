@@ -3,7 +3,7 @@
 ## 1. Worker, Budget und Warten
 
 - [x] 1.1 `.agents/hooks/graphify_session_start.py`: Worker-Modus `--worker <run-id>` mit Lock, Cache-Übernahme, Extract und atomarer Statusdatei; Hook startet ihn abgekoppelt und wartet höchstens `SYNC_BUDGET`; Hintergrundhinweis nach Ablauf; `--wait` mit Exit 0/1. Prüfung: Tests aus 1.2.
-- [x] 1.2 `tests/skills/test_graphify_session_start.py`: Fake-CLI mit konfigurierbarem Schlaf und Exit-Code; Tests für langsamen, schnellen und fehlschlagenden Extract, Worker-Timeout, zwei gleichzeitige Starts, überholter älterer Lauf, fehlende CLI nach früherem Erfolg und `--wait` ohne laufenden Worker (AK 1–5). Prüfung: `python3 -m unittest discover -s tests/skills -p 'test_graphify_session_start.py'`.
+- [x] 1.2 `tests/skills/test_graphify_session_start.py`: Fake-CLI mit konfigurierbarem Schlaf und Exit-Code; Tests für langsamen, schnellen und fehlschlagenden Extract, Worker-Timeout, zwei gleichzeitige Starts, überholter älterer Lauf, älterer Lauf nach Startfehler eines neueren, fehlende CLI nach früherem Erfolg und `--wait` ohne laufenden Worker (AK 1–5). Prüfung: `python3 -m unittest discover -s tests/skills -p 'test_graphify_session_start.py'`.
 
 ## 2. Cache-Quelle und Hardlink
 

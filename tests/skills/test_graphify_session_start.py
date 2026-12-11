@@ -271,6 +271,17 @@ class GraphifySessionStartTests(unittest.TestCase):
         self.assertEqual(newer, hook.wait_for_run(directory, older, 0)["run_id"])
         self.assertEqual(0, self.wait()[0])
 
+    def test_older_run_still_builds_after_newer_run_failed_to_start(self):
+        directory = self.repo / "graphify-out"
+        directory.mkdir()
+        older, newer = "a" * 32, "b" * 32
+        (directory / "session-start.run").write_text(newer)
+        hook.publish(directory, newer, {"state": "failed", "error": "Graphify fehlt"})
+        self.assertIsNone(hook.wait_for_run(directory, older, 0))
+        hook.run_worker(self.repo, older)
+        self.assertTrue((directory / "calls").exists())
+        self.assertEqual({"run_id": older, "state": "done"}, {k: self.status()[k] for k in ("run_id", "state")})
+
     def test_missing_cli_replaces_older_success_for_wait(self):
         self.start()
         home = self.base / "empty home"

@@ -300,11 +300,13 @@ def publish(directory, run_id, status):
     write_atomic(directory / STATUS_FILE, json.dumps({**status, "run_id": run_id}, ensure_ascii=False))
 
 
-def superseded(directory, run_id):
-    """True if a later started run already finished; this older run would only repeat its work."""
+def newer_success(directory, run_id):
+    """Status of a later started run that already built the graph, else None."""
     latest = read_run(directory)
     status = read_json(directory / STATUS_FILE)
-    return latest not in (None, run_id) and status is not None and status.get("run_id") == latest
+    if latest in (None, run_id) or status is None:
+        return None
+    return status if status.get("run_id") == latest and status.get("state") == "done" else None
 
 
 def run_worker(root, run_id):
@@ -313,7 +315,7 @@ def run_worker(root, run_id):
     directory.mkdir(exist_ok=True)
     try:
         with refresh_lock(directory):
-            if not superseded(directory, run_id):
+            if newer_success(directory, run_id) is None:
                 publish(directory, run_id, build(root, directory))
     except OSError as error:
         publish(directory, run_id, {"state": "failed", "error": str(error)})
@@ -336,12 +338,15 @@ def start_worker(root, run_id):
 
 
 def wait_for_run(directory, run_id, timeout):
-    """Status of run_id, or of a later started run that already finished; None after timeout seconds."""
+    """Status of run_id, or of a later started run that already built the graph; None after timeout seconds."""
     deadline = time.monotonic() + timeout
     while True:
         status = read_json(directory / STATUS_FILE)
-        if status and status.get("run_id") in (run_id, read_run(directory)):
+        if status and status.get("run_id") == run_id:
             return status
+        newer = newer_success(directory, run_id)
+        if newer:
+            return newer
         if time.monotonic() >= deadline:
             return None
         time.sleep(POLL_INTERVAL)
