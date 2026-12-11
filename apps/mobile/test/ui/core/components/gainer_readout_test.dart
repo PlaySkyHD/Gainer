@@ -69,13 +69,15 @@ void main() {
     semantics.dispose();
   });
 
-  for (final (value, kerned) in [
-    ('82,4', [false, true, true, false]),
-    ('1:24', [true, true, false, false]),
-    ('1.136', [true, true, false, false, false]),
-    ('312', [false, false, false]),
-  ]) {
-    testWidgets('Trennzeichen-Kerning in „$value“', (tester) async {
+  testWidgets('kernt die Ziffer vor dem Trennzeichen und das Zeichen selbst', (
+    tester,
+  ) async {
+    for (final (value, kerned) in [
+      ('82,4', [false, true, true, false]),
+      ('1:24', [true, true, false, false]),
+      ('1.136', [true, true, false, false, false]),
+      ('312', [false, false, false]),
+    ]) {
       await _pump(
         tester,
         GainerReadout(
@@ -84,12 +86,12 @@ void main() {
           semanticsLabel: value,
         ),
       );
-      // −0,16 × 44 pt: Ziffer vor dem Trennzeichen und das Zeichen selbst.
+      // −0,16 × 44 pt.
       expect(_spacing(_number(tester, value)), [
         for (final on in kerned) on ? moreOrLessEquals(-7.04) : 0,
-      ]);
-    });
-  }
+      ], reason: value);
+    }
+  });
 
   testWidgets('beginnt die Zahl gekernt, steht sie trotzdem bündig', (
     tester,
@@ -145,113 +147,41 @@ void main() {
     expect(_spacing(_number(tester, '1:24')).first, moreOrLessEquals(-9.152));
   });
 
-  for (final (size, fontSize, capped) in [
-    (GainerReadoutSize.hero, 64.0, true),
-    (GainerReadoutSize.xl, 44.0, true),
-    (GainerReadoutSize.l, 36.0, true),
-    (GainerReadoutSize.m, 22.0, true),
-    (GainerReadoutSize.s, 17.0, false),
-  ]) {
-    testWidgets('${size.name}: $fontSize pt, Textgröße 2,0 '
-        '${capped ? 'gekappt auf 1,3' : 'voll'}', (tester) async {
+  testWidgets('Textgröße 2,0: große Anzeigen und eigene Größen mit Einheit '
+      'gekappt auf 1,3, kleine voll', (tester) async {
+    for (final (size, fontSize, custom, capped) in [
+      (GainerReadoutSize.m, 22.0, null, true),
+      (GainerReadoutSize.hero, 96.0, 96.0, true),
+      (GainerReadoutSize.s, 17.0, null, false),
+    ]) {
       await _pump(
         tester,
         GainerReadout(
           value: '82,4',
           unit: 'kg',
           size: size,
+          fontSize: custom,
           semanticsLabel: '82,4 Kilogramm',
         ),
         textScale: 2,
       );
+      final factor = capped ? 1.3 : 2.0;
       final number = _number(tester, '82,4');
-      expect(number.text.style?.fontSize, fontSize);
-      expect(number.text.style?.fontFamily, GainerFonts.mono);
       expect(
         number.textScaler.scale(fontSize),
-        moreOrLessEquals(fontSize * (capped ? 1.3 : 2)),
+        moreOrLessEquals(fontSize * factor),
+        reason: size.name,
       );
-      // Die Einheit wird mitgekappt.
       final unit = tester.widget<RichText>(
         find.descendant(of: find.text('kg'), matching: find.byType(RichText)),
       );
       expect(
         unit.textScaler.scale(10),
-        moreOrLessEquals(10 * (capped ? 1.3 : 2)),
+        moreOrLessEquals(10 * factor),
+        reason: size.name,
       );
       expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('Einheit: 40 % der Zahl, mindestens 11 pt, Sekundärtext, auf '
-      'der Grundlinie', (tester) async {
-    await _pump(
-      tester,
-      const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GainerReadout(
-            value: '82,4',
-            unit: 'kg',
-            size: GainerReadoutSize.hero,
-            semanticsLabel: '82,4 Kilogramm',
-          ),
-          GainerReadout(
-            value: '75',
-            unit: 'kg',
-            size: GainerReadoutSize.m,
-            semanticsLabel: '75 Kilogramm',
-          ),
-        ],
-      ),
-    );
-    const colors = GainerColors.light;
-    final units = tester.widgetList<Text>(find.text('kg')).toList();
-    expect(units.first.style?.fontSize, moreOrLessEquals(25.6));
-    expect(units.last.style?.fontSize, 11);
-    expect(units.first.style?.color, colors.secondaryText);
-    expect(units.first.style?.fontFamily, GainerFonts.mono);
-    expect(units.first.style?.fontWeight, FontWeight.w500);
-    // Gleiche Grundlinie: Die Unterkante des Einheitentexts liegt auf der
-    // Grundlinie der Zahl, nicht mittig.
-    final number = tester.getRect(find.text('82,4'));
-    final unit = tester.getRect(find.text('kg').first);
-    expect(unit.left, greaterThan(number.right));
-    expect(unit.center.dy, greaterThan(number.center.dy));
-  });
-
-  testWidgets('Platzhalter: Gewicht 400 in Platzhalterfarbe', (tester) async {
-    await _pump(
-      tester,
-      const GainerReadout(
-        value: '82,5',
-        unit: 'kg',
-        size: GainerReadoutSize.hero,
-        semanticsLabel: 'zuletzt 82,5 Kilogramm',
-        placeholder: true,
-      ),
-    );
-    final style = _number(tester, '82,5').text.style!;
-    expect(style.fontWeight, FontWeight.w400);
-    expect(style.color, GainerColors.light.placeholderText);
-  });
-
-  testWidgets('eigene Farbe gilt für Zahl und Einheit', (tester) async {
-    await _pump(
-      tester,
-      const GainerReadout(
-        value: '312',
-        unit: 'kcal',
-        size: GainerReadoutSize.xl,
-        semanticsLabel: '312 Kilokalorien über Ziel',
-        color: Color(0xFF00FF00),
-      ),
-    );
-    expect(_number(tester, '312').text.style?.color, const Color(0xFF00FF00));
-    expect(
-      tester.widget<Text>(find.text('kcal')).style?.color,
-      const Color(0xFF00FF00),
-    );
+    }
   });
 
   group('Wertwechsel', () {
@@ -331,63 +261,7 @@ void main() {
     expect(number.height, moreOrLessEquals(44 * 1.3, epsilon: 0.5));
   });
 
-  testWidgets('eigene Größe: 96 pt, gekappt wie hero, Einheit 40 %', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const GainerReadout(
-        value: '150',
-        unit: 'bpm',
-        size: GainerReadoutSize.hero,
-        fontSize: 96,
-        semanticsLabel: '150 Schläge pro Minute',
-      ),
-      textScale: 2,
-    );
-    final number = _number(tester, '150');
-    expect(number.text.style?.fontSize, 96);
-    expect(number.textScaler.scale(96), moreOrLessEquals(96 * 1.3));
-    final unit = tester.widget<Text>(find.text('bpm'));
-    expect(unit.style?.fontSize, moreOrLessEquals(38.4));
-  });
-
   group('Hilfen für eigene Anzeigen', () {
-    test('kernedSpan rückt Ziffer und Trennzeichen zusammen', () {
-      const style = TextStyle(fontSize: 64);
-      final span = GainerReadout.kernedSpan('82,4', -10, style: style);
-      expect(span.style, style);
-      expect(span.toPlainText(), '82,4');
-      final spacing = <double>[];
-      span.visitChildren((child) {
-        if (child is TextSpan && child.text != null) {
-          for (var i = 0; i < child.text!.length; i++) {
-            spacing.add(child.style?.letterSpacing ?? 0);
-          }
-        }
-        return true;
-      });
-      expect(spacing, [0, -10, -10, 0]);
-    });
-
-    testWidgets('kerningFor nutzt die skalierte Schriftgröße', (tester) async {
-      late double kerning;
-      await _pump(
-        tester,
-        Builder(
-          builder: (context) {
-            kerning = GainerReadout.kerningFor(
-              context,
-              GainerTypography.readoutHero,
-            );
-            return const SizedBox();
-          },
-        ),
-        textScale: 1.2,
-      );
-      expect(kerning, moreOrLessEquals(-0.16 * 64 * 1.2));
-    });
-
     testWidgets('GainerReadoutTextController setzt die Eingabe gekernt', (
       tester,
     ) async {

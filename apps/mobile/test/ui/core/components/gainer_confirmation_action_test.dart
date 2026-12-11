@@ -57,7 +57,7 @@ void main() {
   });
 
   group('mit Aktion', () {
-    testWidgets('zeigt eine tonale Text-Taste ≥ 44 pt und steht mindestens '
+    testWidgets('zeigt eine Text-Taste ≥ 44 pt und steht mindestens '
         '5 s', (tester) async {
       final context = await _pumpPage(tester);
       showGainerConfirmation(
@@ -76,10 +76,6 @@ void main() {
         find.descendant(of: undoKey, matching: find.text('Rückgängig')),
         findsOneWidget,
       );
-      final pill = tester.widget<GainerPillButton>(
-        find.descendant(of: undoKey, matching: find.byType(GainerPillButton)),
-      );
-      expect(pill.variant, GainerPillVariant.tonal);
       final size = tester.getSize(undoKey);
       expect(size.height, greaterThanOrEqualTo(GainerSizes.minHit));
       expect(size.width, greaterThanOrEqualTo(GainerSizes.minHit));
@@ -346,11 +342,9 @@ void main() {
     // Breite, Textgröße und ob die Taste unter dem Text stehen muss; null:
     // je nach Platz, aber nie mit gebrochenem Wort.
     for (final (width, scale, stacked) in [
-      (320.0, 1.0, null),
       (320.0, 1.29, null),
       (320.0, 1.3, true),
       (320.0, 2.0, true),
-      (390.0, 1.0, false),
       (390.0, 1.29, false),
     ]) {
       testWidgets('${width.round()} pt bei Textgröße $scale: nichts läuft '

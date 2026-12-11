@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_status.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
-import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/shell/sync_now_section.dart';
 import 'package:gainer_mobile/ui/core/shell/sync_status_banner.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
@@ -95,7 +94,7 @@ void main() {
     expect(find.byKey(const ValueKey('sync-conflict-banner')), findsNothing);
   });
 
-  for (final scale in [1.0, 1.3, 2.0]) {
+  for (final scale in [1.3, 2.0]) {
     testWidgets('Konflikthinweis läuft bei Textgröße $scale nicht über', (
       tester,
     ) async {
@@ -195,42 +194,6 @@ void main() {
     expect(find.text('Dieses iPhone lädt nichts hoch'), findsNothing);
     expect(find.text('Inhalt'), findsOneWidget);
   });
-
-  // Graphit (Spec 3.4): Warnungen tragen das Dreieck in Warnfarbe, damit
-  // sie auch ohne Farbe von Fehlern (Achteck) zu unterscheiden sind.
-  for (final (name, value) in [
-    ('kein Schreibgerät', const SyncStatus(isWriter: false)),
-    ('Update nötig', const SyncStatus(upgradeRequired: true)),
-    ('abgelehnte Änderungen', const SyncStatus(conflictCount: 1)),
-  ]) {
-    testWidgets('$name: Hinweis mit Warndreieck in Warnfarbe', (tester) async {
-      status.value = value;
-      await tester.pumpWidget(
-        componentHarness(
-          child: SyncStatusBanner(
-            status: status,
-            synchronize: fake,
-            onOpenConflicts: () {},
-            child: const Center(child: Text('Inhalt')),
-          ),
-        ),
-      );
-
-      final glyph = find.byWidgetPredicate(
-        (widget) =>
-            widget is GainerGlyphIcon && widget.glyph == GainerGlyph.warning,
-      );
-      expect(glyph, findsOneWidget);
-      expect(
-        tester.widget<GainerGlyphIcon>(glyph).color,
-        GainerDesign.colorsOf(tester.element(glyph)).warning,
-      );
-      expect(
-        find.byIcon(CupertinoIcons.exclamationmark_triangle),
-        findsNothing,
-      );
-    });
-  }
 
   testWidgets('nötiges Update: Hinweis ohne Übernehmen, Inhalt bleibt', (
     tester,

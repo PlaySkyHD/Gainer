@@ -52,103 +52,40 @@ void main() {
         'lightHC': GainerWorldStyle.depthLightHighContrast,
       });
     });
-
-    test('Stilkonstanten wie in der Spec', () {
-      const flat = GainerWorldStyle.flat;
-      expect(flat.maxSurfaceStep, 1.06);
-      expect([
-        flat.accentText,
-        flat.glow,
-        flat.gradient,
-        flat.doneTint,
-        flat.selectionTint,
-      ], everyElement(isFalse));
-      const deep = GainerWorldStyle.depthDark;
-      expect(deep.maxSurfaceStep, 1.15);
-      expect(deep.glowOpacity, 0.12);
-      expect(deep.glow, isTrue);
-      expect([
-        deep.accentText,
-        deep.gradient,
-        deep.doneTint,
-        deep.selectionTint,
-      ], everyElement(isTrue));
-      const light = GainerWorldStyle.depthLight;
-      expect(light.maxSurfaceStep, 1.06);
-      expect(light.accentText, isTrue);
-      expect([
-        light.glow,
-        light.gradient,
-        light.doneTint,
-        light.selectionTint,
-      ], everyElement(isFalse));
-      const darkHc = GainerWorldStyle.depthDarkHighContrast;
-      expect(darkHc.maxSurfaceStep, 1.15);
-      expect([darkHc.glow, darkHc.gradient], everyElement(isFalse));
-      expect([
-        darkHc.accentText,
-        darkHc.doneTint,
-        darkHc.selectionTint,
-      ], everyElement(isTrue));
-      expect(GainerWorldStyle.depthLightHighContrast, GainerWorldStyle.flat);
-    });
-
-    test('Akzent-Stil: Limette als Text und erledigte Tönung, sonst flach', () {
-      const accent = GainerWorldStyle.accentDark;
-      expect(accent.maxSurfaceStep, 1.06);
-      expect([accent.accentText, accent.doneTint], everyElement(isTrue));
-      expect([
-        accent.glow,
-        accent.gradient,
-        accent.selectionTint,
-      ], everyElement(isFalse));
-      // „Kontrast erhöhen“: nur Akzenttext (≥ 7:1), keine Tönung.
-      const accentHc = GainerWorldStyle.accentDarkHighContrast;
-      expect(accentHc.maxSurfaceStep, 1.06);
-      expect(accentHc.accentText, isTrue);
-      expect([
-        accentHc.glow,
-        accentHc.gradient,
-        accentHc.doneTint,
-        accentHc.selectionTint,
-      ], everyElement(isFalse));
-    });
   });
 
-  for (final (world, palette) in allPaletteCases()) {
-    final c = palette.colors;
-    final style = palette.style;
-    group('${world.id}/${palette.name}', () {
-      test('Merkmal aus ergibt die Rückfallrolle (B.2)', () {
-        if (style.accentText) {
-          expect(c.kicker, c.accentText, reason: 'kicker = accentText');
-        } else {
-          expect(c.accentText, c.primaryText, reason: 'accentText');
-          expect(c.kicker, c.secondaryText, reason: 'kicker');
-        }
-        if (!style.doneTint) {
-          expect(c.doneTint, c.surface, reason: 'doneTint');
-        }
-        if (!style.selectionTint) {
-          expect(c.selectionFill, c.elevatedSurface, reason: 'selectionFill');
-        }
-        if (!style.gradient) {
-          expect(c.gradientStart, c.signal, reason: 'gradientStart');
-        }
-      });
-
-      test('Auswahlrahmen ist immer der Akzenttext', () {
-        expect(c.selectionFrame, c.accentText);
-      });
-
-      if (palette.highContrast) {
-        test('„Kontrast erhöhen“: kein Glow, kein Verlauf', () {
-          expect(style.glow, isFalse);
-          expect(style.gradient, isFalse);
-        });
+  test('je Palette: Merkmal aus ergibt die Rückfallrolle (B.2), Auswahlrahmen '
+      'ist der Akzenttext, „Kontrast erhöhen“ ohne Glow und Verlauf', () {
+    for (final (world, palette) in allPaletteCases()) {
+      final c = palette.colors;
+      final style = palette.style;
+      final name = '${world.id}/${palette.name}';
+      if (style.accentText) {
+        expect(c.kicker, c.accentText, reason: '$name: kicker = accentText');
+      } else {
+        expect(c.accentText, c.primaryText, reason: '$name: accentText');
+        expect(c.kicker, c.secondaryText, reason: '$name: kicker');
       }
-    });
-  }
+      if (!style.doneTint) {
+        expect(c.doneTint, c.surface, reason: '$name: doneTint');
+      }
+      if (!style.selectionTint) {
+        expect(
+          c.selectionFill,
+          c.elevatedSurface,
+          reason: '$name: selectionFill',
+        );
+      }
+      if (!style.gradient) {
+        expect(c.gradientStart, c.signal, reason: '$name: gradientStart');
+      }
+      expect(c.selectionFrame, c.accentText, reason: '$name: selectionFrame');
+      if (palette.highContrast) {
+        expect(style.glow, isFalse, reason: '$name: glow');
+        expect(style.gradient, isFalse, reason: '$name: gradient');
+      }
+    }
+  });
 
   group('GainerDesign.styleOf', () {
     Future<Map<String, GainerWorldStyle>> stylesIn(

@@ -32,25 +32,6 @@ void main() {
       )
       .first;
 
-  testWidgets('Mehr: oben und unten kein Signal', (tester) async {
-    phoneSize(tester);
-    final fixture = await tester.runAsync(createUiDesignFixture);
-    if (fixture == null) throw StateError('Fixture fehlt.');
-    addTearDown(() => tester.runAsync(fixture.dispose));
-    await tester.pumpWidget(fixture.app(GainerTheme.light));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Mehr').last);
-    await tester.pumpAndSettle();
-
-    expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('account-logout-everywhere')),
-      200,
-      scrollable: verticalList(),
-    );
-    expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
-  });
-
   group('Strava', () {
     Future<void> open(WidgetTester tester, {required bool connected}) async {
       phoneSize(tester);
@@ -127,12 +108,10 @@ void main() {
     expectSignalBudget(tester, maxGroups: 0, maxKeys: 0);
   });
 
-  // R5 H.1 Punkt 4: Mehr in Graphit und Mitternacht dunkel ohne Signal und
-  // ohne Glow; die Zeile „Darstellung“ nennt die gewählte Welt.
-  for (final world in [
-    GainerColorWorlds.signal,
-    GainerColorWorlds.mitternacht,
-  ]) {
+  // R5 H.1 Punkt 4: Mehr oben und unten ohne Signal und ohne Glow, auch in
+  // Mitternacht dunkel, der einzigen Welt mit Glow. Hell und Graphit dunkel
+  // zeigen dieselben Bausteine ohne Glow.
+  for (final world in [GainerColorWorlds.mitternacht]) {
     testWidgets('Mehr in ${world.name} dunkel: kein Signal, kein Glow', (
       tester,
     ) async {

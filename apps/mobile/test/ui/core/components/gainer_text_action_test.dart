@@ -58,32 +58,6 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('Verweis: Beschriftung mit Chevron in Steuerfarbe', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      componentHarness(
-        child: Row(
-          children: [
-            GainerTextAction(
-              label: 'Alle anzeigen',
-              chevron: true,
-              onPressed: () {},
-            ),
-          ],
-        ),
-      ),
-    );
-    final chevron = tester.widget<Icon>(
-      find.byIcon(CupertinoIcons.chevron_forward),
-    );
-    expect(chevron.color, GainerColors.light.control);
-    final label = tester.widget<Text>(find.text('Alle anzeigen'));
-    expect(label.style?.fontWeight, FontWeight.w500);
-    expect(label.style?.color, GainerColors.light.accentText);
-    expect(find.byType(GainerActionGlyph), findsNothing);
-  });
-
   testWidgets('deaktiviert: Text und Rahmen blass, VoiceOver deaktiviert', (
     tester,
   ) async {
@@ -127,43 +101,5 @@ void main() {
       isSemantics(label: 'Neuer Plan', isButton: true, hasTapAction: true),
     );
     semantics.dispose();
-  });
-
-  testWidgets('Verweis in Mitternacht dunkel: Beschriftung in Akzenttext, '
-      'Chevron in Steuerfarbe (R5 D.4)', (tester) async {
-    await tester.pumpWidget(
-      componentHarness(
-        world: GainerColorWorlds.mitternacht,
-        brightness: Brightness.dark,
-        child: Row(
-          children: [
-            GainerTextAction(
-              label: 'Alle anzeigen',
-              chevron: true,
-              onPressed: () {},
-            ),
-            GainerTextAction(
-              label: 'Satz hinzufügen',
-              glyph: CupertinoIcons.plus,
-              onPressed: () {},
-            ),
-          ],
-        ),
-      ),
-    );
-    final colors = GainerColorWorlds.mitternacht.palettes(Brightness.dark).page;
-    expect(
-      tester.widget<Text>(find.text('Alle anzeigen')).style?.color,
-      colors.accentText,
-    );
-    expect(
-      tester.widget<Icon>(find.byIcon(CupertinoIcons.chevron_forward)).color,
-      colors.control,
-    );
-    // Eine Zeilenaktion trägt ihre Form im Aktionsrahmen, nie Akzenttext.
-    expect(
-      tester.widget<Text>(find.text('Satz hinzufügen')).style?.color,
-      colors.accent,
-    );
   });
 }

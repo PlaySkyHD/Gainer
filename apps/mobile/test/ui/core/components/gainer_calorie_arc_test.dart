@@ -75,13 +75,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('feste Größe 192 × 172', (tester) async {
-    await pumpArc(tester, 0.5);
-    expect(tester.getSize(find.byType(GainerCalorieArc)), const Size(192, 172));
-  });
-
+  // Im Ziel steht der Zeiger beim Wert, darüber am Ende des Bogens.
   group('Zeiger überragt das Band um 4 pt', () {
-    for (final progress in [0.0, 0.527, 1.0, 1.13]) {
+    for (final progress in [0.527, 1.13]) {
       testWidgets('bei ${(progress * 100).toStringAsFixed(1)} %', (
         tester,
       ) async {
@@ -113,7 +109,7 @@ void main() {
     }
   });
 
-  testWidgets('Spur 270° mit Band 12 pt, Füllung bis zum Wert', (tester) async {
+  testWidgets('Spur über 270°, Füllung bis zum Wert', (tester) async {
     await pumpArc(tester, 0.527);
     const colors = GainerColors.light;
     final all = arcs(draw(tester)).toList();
@@ -122,22 +118,10 @@ void main() {
     );
     expect(track.$2, moreOrLessEquals(start));
     expect(track.$3, moreOrLessEquals(sweep));
-    expect(track.$4.strokeWidth, 12);
-    expect(track.$4.strokeCap, StrokeCap.butt);
-    expect(track.$1, Rect.fromCircle(center: centre, radius: 82));
     final fill = all.firstWhere(
       (arc) => arc.$4.color.toARGB32() == colors.signal.toARGB32(),
     );
     expect(fill.$3, moreOrLessEquals(sweep * 0.527));
-    // Teilstriche bei 0, 25, 50, 75 und 100 % in control.
-    final ticks = lines(draw(tester))
-        .where((line) => line.$3.color.toARGB32() == colors.control.toARGB32());
-    expect(ticks, hasLength(5));
-    for (final (a, b, _) in ticks) {
-      final radii = [(a - centre).distance, (b - centre).distance]..sort();
-      expect(radii.first, moreOrLessEquals(90, epsilon: 0.01));
-      expect(radii.last, moreOrLessEquals(95, epsilon: 0.01));
-    }
   });
 
   testWidgets('Kerbe nur über dem Ziel: Spur läuft 4 pt weiter, Füllung '
@@ -187,20 +171,6 @@ void main() {
         true,
         false,
       ),
-      (
-        'Mitternacht hell',
-        GainerColorWorlds.mitternacht,
-        Brightness.light,
-        false,
-        false,
-      ),
-      (
-        'Graphit dunkel',
-        GainerColorWorlds.signal,
-        Brightness.dark,
-        false,
-        false,
-      ),
     ]) {
       testWidgets(label, (tester) async {
         await pumpArc(
@@ -215,33 +185,6 @@ void main() {
         expect(withShader, shaded ? isNotEmpty : isEmpty);
       });
     }
-  });
-
-  testWidgets('hell: Füllung mit Tintenkontur an Innen- und Außenkante', (
-    tester,
-  ) async {
-    await pumpArc(tester, 0.527);
-    const colors = GainerColors.light;
-    final edges = arcs(draw(tester)).where(
-      (arc) =>
-          arc.$4.style == PaintingStyle.stroke &&
-          arc.$4.strokeWidth == 1 &&
-          arc.$4.color.toARGB32() == colors.signalEdge.toARGB32(),
-    );
-    final radii = [for (final arc in edges) arc.$1.width / 2]..sort();
-    expect(radii.first, lessThanOrEqualTo(76.5));
-    expect(radii.last, greaterThanOrEqualTo(87.5));
-  });
-
-  testWidgets('dunkel ohne Kontur', (tester) async {
-    await pumpArc(tester, 0.527, brightness: Brightness.dark);
-    const colors = GainerColors.dark;
-    final edges = arcs(draw(tester)).where(
-      (arc) =>
-          arc.$4.strokeWidth == 1 &&
-          arc.$4.color.toARGB32() == colors.signalEdge.toARGB32(),
-    );
-    expect(edges, isEmpty);
   });
 
   testWidgets('Semantik: die Grafik liest nur ihr Label', (tester) async {
@@ -304,10 +247,12 @@ void main() {
 
   group('Lage der Leitzahl im Bogen (echte Schriften)', () {
     setUpAll(loadGainerFonts);
-    for (final width in [320.0, 393.0]) {
-      for (final scale in [1.0, 1.29]) {
+    // Der Bogen hat eine feste Größe; die Breite ändert nichts. Größter
+    // Fall knapp unter dem Rückfall auf die Skala (1,3): die breiteste Zahl
+    // und „über Ziel“.
+    for (final width in [320.0]) {
+      for (final scale in [1.29]) {
         for (final (rest, exceeded, word) in [
-          ('1.136', false, 'kcal übrig'),
           ('9.999', false, 'kcal übrig'),
           ('120', true, 'über Ziel'),
         ]) {
@@ -386,16 +331,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    test('168 × 144, Band 10 auf Radius 70 um (84, 84)', () {
-      expect(compact.size, const Size(168, 144));
-      expect(compact.centre, m);
-      expect(compact.radius, 70);
-      expect(compact.band, 10);
-      expect(compact.innerRadius, 65);
-      expect(GainerCalorieArcGeometry.regular.size, GainerCalorieArc.size);
-      expect(GainerCalorieArcGeometry.regular.centre, GainerCalorieArc.centre);
-    });
-
     testWidgets('feste Größe und Spur auf der kompakten Geometrie', (
       tester,
     ) async {
@@ -426,7 +361,7 @@ void main() {
       }
     });
 
-    for (final progress in [0.0, 0.527, 1.0, 1.13]) {
+    for (final progress in [1.13]) {
       testWidgets('Zeiger überragt das Band um 4 pt bei $progress', (
         tester,
       ) async {

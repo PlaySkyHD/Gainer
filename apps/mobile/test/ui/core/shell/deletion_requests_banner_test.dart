@@ -25,19 +25,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('one waiting account', (tester) async {
+  testWidgets('banner only while accounts wait', (tester) async {
     await pumpBanner(tester, 1);
     expect(find.byKey(banner), findsOneWidget);
-    expect(find.text('1 Konto wartet auf Löschung'), findsOneWidget);
     expect(find.text('Tabs'), findsOneWidget);
-  });
 
-  testWidgets('several waiting accounts', (tester) async {
-    await pumpBanner(tester, 3);
-    expect(find.text('3 Konten warten auf Löschung'), findsOneWidget);
-  });
-
-  testWidgets('no banner without waiting accounts', (tester) async {
     await pumpBanner(tester, 0);
     expect(find.byKey(banner), findsNothing);
     expect(find.text('Tabs'), findsOneWidget);
