@@ -33,7 +33,7 @@ jobs:
   update:
     name: Regenerate lock files
     if: >-
-      github.actor == 'dependabot[bot]'
+      github.event.pull_request.user.login == 'dependabot[bot]'
       && github.event.pull_request.head.repo.full_name == github.repository
       && startsWith(github.head_ref, 'dependabot/nuget/')
     runs-on: ubuntu-latest
@@ -59,7 +59,7 @@ jobs:
           permission-contents: write
 
       - name: Check out PR branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1  # zizmor: ignore[artipacked] git push below uses the app token of this checkout
         with:
           ref: ${{ github.head_ref }}
           token: ${{ steps.app-token.outputs.token }}
@@ -92,7 +92,7 @@ jobs:
   update-pub:
     name: Regenerate pub lock file and Pigeon bindings
     if: >-
-      github.actor == 'dependabot[bot]'
+      github.event.pull_request.user.login == 'dependabot[bot]'
       && github.event.pull_request.head.repo.full_name == github.repository
       && startsWith(github.head_ref, 'dependabot/pub/')
     runs-on: ubuntu-latest
@@ -115,7 +115,7 @@ jobs:
       # Deliberately without --enforce-lockfile, so pub rewrites a pubspec.lock that does not match
       # Dependabot's pubspec.yaml. This job holds no secrets, push-pub commits the result, and every
       # other job resolves from that lock file again. Sonar ignores S8550 for this file only (e8 in
-      # sonar-backend.yml).
+      # ci.yml, job backend).
       - name: Resolve packages and rewrite the lock file
         working-directory: apps/mobile
         run: flutter pub get
@@ -180,7 +180,7 @@ jobs:
           permission-contents: write
 
       - name: Check out PR branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1  # zizmor: ignore[artipacked] git push below uses the app token of this checkout
         with:
           ref: ${{ github.head_ref }}
           token: ${{ steps.app-token.outputs.token }}

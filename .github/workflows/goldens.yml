@@ -3,8 +3,8 @@ name: Goldens
 # Generates new or deliberately changed golden PNGs on x86-64 Linux for agents and contributors
 # without such a machine: push a branch, run `gh workflow run goldens.yml --ref <branch>`, then
 # download the artifact `goldens` into an empty directory and copy it onto apps/mobile/.
-# Manual only, read-only, no secrets; it never commits. The PR checks (sonar-app.yml, linux-tests
-# in mobile.yml) keep comparing the goldens.
+# Manual only, read-only, no secrets; it never commits. The Flutter tests in mobile.yml keep
+# comparing the goldens on every pull request.
 on:
   workflow_dispatch:
 
@@ -23,11 +23,13 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up pinned Flutter
         uses: ./.github/actions/setup-flutter-linux
 
-      # Same zone as the golden runs in sonar-app.yml and linux-tests. The comparator from
+      # Same zone as the Flutter tests in mobile.yml. The comparator from
       # test/flutter_test_config.dart only writes PNGs that are missing or would fail compare.
       - name: Update goldens
         run: flutter test --update-goldens --tags golden

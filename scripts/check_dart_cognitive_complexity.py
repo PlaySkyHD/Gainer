@@ -6,7 +6,7 @@
 Without --all, checks the current content of every Dart file under apps/mobile/lib that
 differs from the merge base with --base (default origin/main): commits, index, unstaged
 changes and new untracked files. --all checks every file there and needs no Git history.
-Generated code (a path part named "generated", *.g.dart) is skipped, as in sonar-app.yml.
+Generated code (a path part named "generated", *.g.dart) is skipped, as in the Sonar app analysis (mobile.yml).
 
 The metric comes from the pinned Dart package in tools/dart-complexity (setup once:
 `dart pub get --enforce-lockfile` there). It is an early local check; Sonar stays binding.

@@ -1,28 +1,8 @@
 name: Mobile CI
 
+# ci.yml calls this workflow for pull requests and main; release.yml and testflight-refresh.yml call it
+# with signing. A manual dispatch builds a signed IPA from main.
 on:
-  push:
-    branches: [main]
-    paths:
-      - apps/mobile/**
-      - scripts/Verify-Mobile.ps1
-      - scripts/check_ios_sources.py
-      - scripts/check_dart_cognitive_complexity.py
-      - tests/skills/test_dart_cognitive_complexity.py
-      - tools/dart-complexity/**
-      - .github/workflows/mobile.yml
-      - .github/actions/setup-flutter-linux/**
-  pull_request:
-    branches: [main]
-    paths:
-      - apps/mobile/**
-      - scripts/Verify-Mobile.ps1
-      - scripts/check_ios_sources.py
-      - scripts/check_dart_cognitive_complexity.py
-      - tests/skills/test_dart_cognitive_complexity.py
-      - tools/dart-complexity/**
-      - .github/workflows/mobile.yml
-      - .github/actions/setup-flutter-linux/**
   workflow_dispatch:
     inputs:
       build_signed_ipa:
@@ -50,10 +30,20 @@ on:
         type: boolean
         required: true
         default: true
-  # Called by release.yml and testflight-refresh.yml with the same input names. The github context
-  # stays the caller's dispatch or schedule on main, so the job conditions below apply to it.
+  # Called by release.yml and testflight-refresh.yml with the same input names, and by ci.yml. The github
+  # context stays the caller's event, so the job conditions below apply to it.
   workflow_call:
     inputs:
+      # ci.yml skips the iOS build and XCTest unless native code changed (scripts/ci_changes.py).
+      skip_native:
+        type: boolean
+        required: false
+        default: false
+      # ci.yml analyses the app in Sonar when the token is available.
+      sonar:
+        type: boolean
+        required: false
+        default: false
       build_signed_ipa:
         type: boolean
         required: false
@@ -88,6 +78,28 @@ on:
         type: string
         required: false
         default: ''
+    secrets:
+      # ci.yml passes it for the app analysis.
+      SONAR_TOKEN:
+        required: false
+      # Secrets of the environment ios-beta: the jobs with that environment read them from it, so
+      # callers pass none. Declared so actionlint knows every secret name this workflow reads.
+      IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64:
+        required: false
+      IOS_DISTRIBUTION_CERTIFICATE_PASSWORD:
+        required: false
+      IOS_PROVISIONING_PROFILE_BASE64:
+        required: false
+      IOS_WIDGET_PROVISIONING_PROFILE_BASE64:
+        required: false
+      IOS_WATCH_PROVISIONING_PROFILE_BASE64:
+        required: false
+      APP_STORE_CONNECT_KEY_ID:
+        required: false
+      APP_STORE_CONNECT_ISSUER_ID:
+        required: false
+      APP_STORE_CONNECT_PRIVATE_KEY:
+        required: false
     outputs:
       build_number:
         description: CFBundleVersion of the signed build, for the TestFlight What to Test job
@@ -101,35 +113,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The iOS job skips goldens (macOS rasterizes differently) and sonar-app.yml, which runs them
-  # on Linux under TZ=Europe/Berlin, is skipped for Dependabot and fork pull requests. This job
-  # runs under exactly the opposite condition, so no pull request is green without the goldens
-  # and regular pull requests do not run the suite twice. No secrets are used.
-  linux-tests:
-    name: Flutter tests with goldens (Dependabot and forks)
-    if: github.actor == 'dependabot[bot]' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up pinned Flutter
-        uses: ./.github/actions/setup-flutter-linux
-
-      # The runner defaults to UTC, where no clock change happens.
-      - name: Run tests including goldens
-        run: flutter test
-        working-directory: apps/mobile
-        env:
-          TZ: Europe/Berlin
-
   # Format, Pigeon bindings and analysis do not depend on the host, so they run on Linux next to
   # the macOS job instead of before its iOS build. Runs for every actor, Dependabot and forks included.
   flutter-checks:
     name: Flutter format, bindings and analysis
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - name: Require the requested commit on main
         if: ${{ inputs.ref != '' }}
@@ -152,6 +141,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Empty outside a release call, which keeps the event's default checkout.
           ref: ${{ inputs.ref }}
 
@@ -165,16 +155,17 @@ jobs:
         shell: pwsh
         run: ./scripts/Verify-Mobile.ps1 -Phase FlutterChecks
 
-  # The test suite without goldens in UTC, split across shards. The macOS job ran it in UTC before;
-  # the golden run (sonar-app.yml, linux-tests above) uses Europe/Berlin, so both zones stay covered.
+  # The whole suite runs once, goldens included, split across shards that tool/test_shard.py balances
+  # (it fails unless every test file is in exactly one shard). The runner defaults to UTC, where no clock
+  # change happens; date logic around daylight saving time only shows up in a zone that has it.
   flutter-tests:
-    name: Flutter tests in UTC (shard ${{ matrix.shard }} of 3)
+    name: Flutter tests (shard ${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Require the requested commit on main
         if: ${{ inputs.ref != '' }}
@@ -197,22 +188,82 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Empty outside a release call, which keeps the event's default checkout.
           ref: ${{ inputs.ref }}
 
       - name: Set up pinned Flutter
         uses: ./.github/actions/setup-flutter-linux
 
-      - name: Run tests without goldens
+      - name: Run tests with coverage
         working-directory: apps/mobile
         env:
-          TZ: UTC
+          TZ: Europe/Berlin
+          SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          # The script fails when the shards do not cover every test file exactly once.
-          python3 tool/test_shard.py --total 3 --index $(( ${{ matrix.shard }} - 1 )) > "$RUNNER_TEMP/shard-files.txt"
+          python3 tool/test_shard.py --total 4 --index $(( SHARD - 1 )) > "$RUNNER_TEMP/shard-files.txt"
           mapfile -t files < "$RUNNER_TEMP/shard-files.txt"
-          flutter test --exclude-tags golden "${files[@]}"
+          flutter test --coverage --coverage-path "coverage/lcov-$SHARD.info" "${files[@]}"
+
+      - name: Upload coverage report
+        if: inputs.sonar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-coverage-${{ matrix.shard }}
+          path: apps/mobile/coverage/lcov-${{ matrix.shard }}.info
+          if-no-files-found: error
+          retention-days: 1
+
+  app-analysis:
+    name: App analysis
+    needs: flutter-tests
+    if: inputs.sonar
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Shallow clones reduce the relevance of the analysis
+          persist-credentials: false
+
+      # The analysis needs resolved dependencies and a coverage report.
+      - name: Set up pinned Flutter
+        uses: ./.github/actions/setup-flutter-linux
+
+      - name: Cache SonarQube Cloud packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-coverage-*
+          path: ${{ runner.temp }}/app-coverage
+          merge-multiple: true
+
+      - name: Merge coverage reports
+        working-directory: apps/mobile
+        run: python3 tool/merge_lcov.py --output coverage/lcov.info "$RUNNER_TEMP"/app-coverage/lcov-*.info
+
+      - name: SonarQube Cloud scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: apps/mobile
+          args: >
+            -Dsonar.organization=playskyhd
+            -Dsonar.projectKey=playskyhd_gainer_app
+            -Dsonar.sources=lib,ios/Runner,ios/Shared,ios/WidgetExtension,ios/GainerWatch
+            -Dsonar.tests=test,integration_test,ios/RunnerTests
+            -Dsonar.exclusions=**/generated/**,**/*.g.dart,**/*.g.swift
+            -Dsonar.coverage.exclusions=**/generated/**,**/*.g.dart,ios/**
+            -Dsonar.dart.lcov.reportPaths=coverage/lcov.info
 
   # The fixture-backed screenshot capture (Verify-Mobile.ps1 -Phase UiCapture) is switched off for
   # now: `flutter drive` missed the Dart VM service and `simctl terminate` hung on fresh simulators.
@@ -222,8 +273,9 @@ jobs:
   # and the Flutter SDK unzip 6 instead of 1. ios-simulator boots while ios-build builds.
   ios-build:
     name: iOS Simulator build
+    if: ${{ !inputs.skip_native }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 12
     steps:
       - name: Require the requested commit on main
         if: ${{ inputs.ref != '' }}
@@ -246,6 +298,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Empty outside a release call, which keeps the event's default checkout.
           ref: ${{ inputs.ref }}
 
@@ -341,7 +394,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-sqlite3-ios-simulator-${{ hashFiles('apps/mobile/pubspec.lock') }}
 
       - name: Toolchain and Flutter doctor
-        timeout-minutes: 8
+        timeout-minutes: 3
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
@@ -356,7 +409,7 @@ jobs:
       # Builds app, extensions and the XCTest bundle once for a generic simulator; ios-simulator
       # runs them without building again.
       - name: iOS Simulator app build
-        timeout-minutes: 20
+        timeout-minutes: 8
         shell: pwsh
         env:
           GAINER_FLUTTER_SDK_ROOT: ${{ runner.temp }}/flutter-sdk/flutter
@@ -401,8 +454,9 @@ jobs:
 
   ios-simulator:
     name: iOS Simulator XCTest
+    if: ${{ !inputs.skip_native }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 12
     permissions:
       contents: read
       actions: read
@@ -428,6 +482,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Empty outside a release call, which keeps the event's default checkout.
           ref: ${{ inputs.ref }}
 
@@ -462,7 +517,7 @@ jobs:
       # never waits for the timeout. Inside release and testflight-refresh the job name carries the
       # caller's prefix.
       - name: Wait for the iOS Simulator build
-        timeout-minutes: 45
+        timeout-minutes: 8
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -508,7 +563,7 @@ jobs:
           done
 
       - name: Download the built app and tests
-        timeout-minutes: 10
+        timeout-minutes: 3
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -531,56 +586,9 @@ jobs:
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorReady
 
       - name: Run complete native XCTest suite
-        timeout-minutes: 20
+        timeout-minutes: 6
         shell: pwsh
         run: ./scripts/Verify-Mobile.ps1 -Phase NativeTests
-
-      - name: Remove this run's CI-owned simulator
-        if: ${{ always() }}
-        timeout-minutes: 2
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $statePath = 'artifacts/mobile/phase-state/simulator-status.json'
-          if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
-            Write-Host 'No simulator state file; nothing to clean up.'
-            exit 0
-          }
-          $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
-          $runToken = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          $expectedName = "Gainer-CI-$runToken"
-          if ($state.runToken -ne $runToken -or $state.owned -ne $true -or
-              $state.simulatorName -ne $expectedName -or
-              [string]$state.simulatorId -notmatch '^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$') {
-            Write-Host 'Simulator record is not an owned simulator for this workflow run; leaving devices untouched.'
-            exit 0
-          }
-          $udid = [string]$state.simulatorId
-          $inventoryOutput = & /usr/bin/xcrun simctl list devices --json
-          if ($LASTEXITCODE -ne 0) {
-            Write-Warning 'Could not list simulator devices during cleanup; leaving the owned device for runner teardown.'
-            exit 0
-          }
-          $device = $null
-          $inventory = $inventoryOutput | ConvertFrom-Json
-          foreach ($runtime in $inventory.devices.PSObject.Properties) {
-            foreach ($entry in $runtime.Value) {
-              if ($entry.udid -eq $udid) { $device = $entry; break }
-            }
-            if ($device) { break }
-          }
-          if (-not $device -or $device.name -ne $expectedName) {
-            Write-Host 'The recorded CI-owned simulator is absent or its name no longer matches; leaving all devices untouched.'
-            exit 0
-          }
-          Write-Host "Cleaning only run-owned simulator name=$expectedName udid=$udid state=$($device.state)."
-          if ($device.state -in @('Booted', 'Booting')) {
-            & /usr/bin/xcrun simctl shutdown $udid
-            if ($LASTEXITCODE -ne 0) { Write-Warning 'Targeted simulator shutdown failed; attempting targeted deletion.' }
-          }
-          & /usr/bin/xcrun simctl delete $udid
-          if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not delete the run-owned simulator before runner teardown.' }
-          exit 0
 
       - name: Upload native XCTest diagnostics
         if: ${{ always() }}
@@ -637,6 +645,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
           fetch-depth: 0
 
@@ -1320,6 +1329,7 @@ jobs:
       - name: Check out trusted main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 1
 

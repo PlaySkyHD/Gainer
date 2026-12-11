@@ -1,10 +1,17 @@
 name: CI
 
+# The one workflow for pull requests and main. Each job runs once per head; the job changes decides
+# which of them a change needs (scripts/ci_changes.py). Every job ends within 12 minutes
+# (tests/skills/test_ci_budget.py).
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  # Weekly, so a changed runner image, Xcode, emulator or restic release surfaces without a code change.
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,82 +24,151 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Three independent jobs instead of one sequential job: the result arrives after the slowest
-# of them, not after their sum. No job waits for another.
 jobs:
-  checks:
-    name: Format, lock files and release artifacts
+  changes:
+    name: Changed areas
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      mobile: ${{ steps.areas.outputs.mobile }}
+      native: ${{ steps.areas.outputs.native }}
+      backup: ${{ steps.areas.outputs.backup }}
+      sonar: ${{ steps.sonar.outputs.available }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: '**/packages.lock.json'
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install Aspire CLI
-        run: dotnet tool install --global Aspire.Cli --version 17.0.0
+      - name: Classify changed paths
+        id: areas
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              # The checkout is the merge commit; its first parent is the current main.
+              git diff --name-only HEAD^1 HEAD | python3 scripts/ci_changes.py ;;
+            push)
+              # A new branch or a rewritten history has no usable base: run everything.
+              if git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+                git diff --name-only "$PUSH_BEFORE" HEAD | python3 scripts/ci_changes.py
+              else
+                python3 scripts/ci_changes.py --all
+              fi ;;
+            *)
+              python3 scripts/ci_changes.py --all ;;
+          esac | tee -a "$GITHUB_OUTPUT"
 
-      - name: Restore .NET dependencies
-        # The AppHost resolves DCP and the dashboard from the Aspire CLI bundle (AspireUseCliBundle),
-        # so no OS-specific package is restored. Direct versions remain centrally pinned.
-        run: dotnet restore Gainer.slnx --force-evaluate
+      # Fork and Dependabot pull requests receive no repository secrets, so they get no Sonar analysis.
+      - name: Check for the Sonar token
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then available=true; else available=false; fi
+          echo "available=$available" | tee -a "$GITHUB_OUTPUT"
+
+  lint:
+    name: Static analysis and Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned lint tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lint-env"
+          "$RUNNER_TEMP/lint-env/bin/python" -m pip install --quiet --require-hashes -r tools/lint/requirements.txt
+          echo "$RUNNER_TEMP/lint-env/bin" >> "$GITHUB_PATH"
 
       # The checks below run even when an earlier one fails, so one run lists every failure.
-      - name: Verify lock files are current
-        # git status also catches lock files of new projects that were never committed.
-        if: ${{ !cancelled() }}
-        run: |
-          stale="$(git status --porcelain -- '**/packages.lock.json')"
-          if [ -n "$stale" ]; then
-            echo "$stale"
-            echo "::error::Lock-Dateien veraltet: dotnet restore Gainer.slnx --force-evaluate ausführen und committen"
-            exit 1
-          fi
+      - name: Ruff, Mypy, complexity, shell, workflows and skill layers
+        run: scripts/lint.sh
 
-      - name: Verify .NET formatting
-        if: ${{ !cancelled() }}
-        run: dotnet format Gainer.slnx --verify-no-changes --no-restore
-
-      - name: Enforce NuGet license allowlist
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: ./scripts/Test-NuGetLicenses.ps1
-
-      - name: Publish production API artifact
-        if: ${{ !cancelled() }}
-        run: dotnet publish src/Gainer.Api/Gainer.Api.csproj --no-restore --configuration Release --output artifacts/api
-
-      - name: Reject secrets, fixtures, unapproved media, and RAG dependencies
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: ./scripts/Test-ReleaseSafety.ps1 -ArtifactPaths artifacts/api -CheckRepositoryPolicy
-
-      - name: Publish Aspire Docker Compose model
+      # The backend job hands this report to Sonar. Only the test process is measured.
+      - name: Python tests with coverage
         if: ${{ !cancelled() }}
         env:
-          MSBUILDDISABLENODEREUSE: "1"
-          DOTNET_CLI_USE_MSBUILD_SERVER: "0"
-        run: aspire publish --project src/Gainer.AppHost/Gainer.AppHost.csproj --output-path artifacts/aspire --non-interactive
+          PYTHONDONTWRITEBYTECODE: "1"
+          COVERAGE_FILE: ${{ runner.temp }}/python-coverage.data
+        run: |
+          set -euo pipefail
+          coverage run --rcfile=.coveragerc-skills -m unittest discover -s tests/skills -p 'test_*.py'
+          coverage xml --rcfile=.coveragerc-skills -o "$RUNNER_TEMP/python-coverage.xml"
+          coverage report --rcfile=.coveragerc-skills --omit='tests/skills/*'
 
-  quality:
-    name: Build and test
+      - name: Upload Python coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-coverage
+          path: ${{ runner.temp }}/python-coverage.xml
+          if-no-files-found: ignore
+          retention-days: 1
+
+      # A change is archived in the same pull request that implements it, so that openspec/specs
+      # always describes what is on main.
+      - name: Reject OpenSpec changes that are not archived
+        if: ${{ !cancelled() }}
+        run: |
+          open=0
+          for dir in openspec/changes/*/; do
+            name="$(basename "$dir")"
+            [[ -d "$dir" && "$name" != archive ]] || continue
+            echo "::error file=openspec/changes/${name}::OpenSpec change '${name}' is not archived. Run 'openspec archive ${name} -y' before merging."
+            open=1
+          done
+          exit "$open"
+
+      - name: Set up Node.js
+        if: ${{ !cancelled() }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tools/openspec/package-lock.json
+
+      # The change validation does not fully check MODIFIED requirements (for example their length),
+      # so the merged specs are validated. The CLI is pinned in tools/openspec.
+      - name: Validate merged OpenSpec specs
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci --ignore-scripts --prefix tools/openspec
+          tools/openspec/node_modules/.bin/openspec validate --specs --strict
+
+  # Build and tests run once; with the Sonar token the same build feeds the backend analysis.
+  backend:
+    name: Backend build and test
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read # Python coverage of the lint job
+    env:
+      SONAR: ${{ needs.changes.outputs.sonar }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The OpenAPI check reads the contract of an older commit. A blobless clone was measured
-          # slower: checkout unchanged (3 s), the check 8 s instead of 1 s for the on-demand fetch.
+          # The OpenAPI check reads the contract of an older commit, and Sonar blames new lines.
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        if: env.SONAR == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: zulu
 
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -100,15 +176,81 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/packages.lock.json'
+
+      - name: Cache SonarQube Cloud packages
+        if: env.SONAR == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      - name: Install SonarQube Cloud scanner and coverage tool
+        if: env.SONAR == 'true'
+        run: |
+          dotnet tool install --global dotnet-sonarscanner --version 12.0.0
+          dotnet tool install --global dotnet-coverage --version 18.12.0
 
       - name: Restore .NET dependencies
         run: dotnet restore Gainer.slnx --locked-mode
+
+      # The scanner indexes the whole repository except sonar.exclusions; scripts/ci_changes.py runs
+      # this job for every file it analyses (tests/skills/test_ci_changes.py).
+      # docs/skill-graph.html is deterministic output; analyze scripts/skill_graph.html instead.
+      # Ignores (one entry per rule and file; reasons):
+      # e1 S6667: the exceptions are deliberately not logged, Npgsql and JSON messages can quote user data.
+      # e2/e3 S6960: splitting the controllers would change tags in the published OpenAPI contract.
+      # e4 S6932: the check rejects a second uploaded image; IFormFile binding alone cannot count files.
+      # e5 S1144: EF sets UserId through the private setter; without it the property is no longer mapped by convention.
+      # e6 S107: MCP tool parameters are the tool's input schema; assistants fill flat, described parameters more
+      #    reliably than one nested object, and the tool classes take their query and write services by injection.
+      # e7 S107: the OAuth authorize endpoint binds the query parameters RFC 6749 and RFC 8707 define.
+      # e8 S8550: the Dependabot pub job must resolve without the lock file to rewrite it; it holds no
+      #    secrets and all other jobs resolve with --enforce-lockfile (setup-flutter-linux).
+      - name: Begin SonarQube Cloud analysis
+        if: env.SONAR == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          dotnet sonarscanner begin
+          /k:"playskyhd_gainer_backend"
+          /o:"playskyhd"
+          /d:sonar.token="$SONAR_TOKEN"
+          /d:sonar.exclusions="**/Migrations/**,apps/**,docs/skill-graph.html"
+          /d:sonar.test.exclusions="apps/**"
+          /d:sonar.coverage.exclusions="scripts/**,src/Gainer.Api/Connectors/*.js"
+          /d:sonar.cs.vscoveragexml.reportsPaths="coverage.xml"
+          /d:sonar.python.coverage.reportPaths="$RUNNER_TEMP/python-coverage/python-coverage.xml"
+          /d:sonar.issue.ignore.multicriteria=e1,e2,e3,e4,e5,e6,e7,e8
+          /d:sonar.issue.ignore.multicriteria.e1.ruleKey=csharpsquid:S6667
+          /d:sonar.issue.ignore.multicriteria.e1.resourceKey=src/Gainer.Infrastructure/Persistence/SyncMutationProcessor.cs
+          /d:sonar.issue.ignore.multicriteria.e2.ruleKey=csharpsquid:S6960
+          /d:sonar.issue.ignore.multicriteria.e2.resourceKey=src/Gainer.Api/Controllers/NutritionController.cs
+          /d:sonar.issue.ignore.multicriteria.e3.ruleKey=csharpsquid:S6960
+          /d:sonar.issue.ignore.multicriteria.e3.resourceKey=src/Gainer.Api/Controllers/AccountOperatorAccountsController.cs
+          /d:sonar.issue.ignore.multicriteria.e4.ruleKey=csharpsquid:S6932
+          /d:sonar.issue.ignore.multicriteria.e4.resourceKey=src/Gainer.Api/Controllers/NutritionController.cs
+          /d:sonar.issue.ignore.multicriteria.e5.ruleKey=csharpsquid:S1144
+          /d:sonar.issue.ignore.multicriteria.e5.resourceKey=src/Gainer.Core/Security/UserOwnedEntity.cs
+          /d:sonar.issue.ignore.multicriteria.e6.ruleKey=csharpsquid:S107
+          /d:sonar.issue.ignore.multicriteria.e6.resourceKey=src/Gainer.Api/Mcp/**
+          /d:sonar.issue.ignore.multicriteria.e7.ruleKey=csharpsquid:S107
+          /d:sonar.issue.ignore.multicriteria.e7.resourceKey=src/Gainer.Api/Controllers/OAuthController.cs
+          /d:sonar.issue.ignore.multicriteria.e8.ruleKey=githubactions:S8550
+          /d:sonar.issue.ignore.multicriteria.e8.resourceKey=.github/workflows/dependabot-lockfiles.yml
 
       - name: Build backend
         run: dotnet build Gainer.slnx --no-restore
 
       - name: Run backend tests
-        run: dotnet test Gainer.slnx --no-restore --no-build --logger trx --results-directory artifacts/test-results
+        run: |
+          set -euo pipefail
+          test=(dotnet test Gainer.slnx --no-restore --no-build --logger trx --results-directory artifacts/test-results)
+          if [ "$SONAR" = true ]; then
+            dotnet-coverage collect "${test[*]}" --output-format xml --output coverage.xml
+          else
+            "${test[@]}"
+          fi
 
       - name: Reject generated contract drift
         if: ${{ !cancelled() }}
@@ -139,19 +281,105 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
-          path: |
-            artifacts/test-results
+          path: artifacts/test-results
           if-no-files-found: warn
           retention-days: 14
 
-  images:
-    name: Container images
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+      # The lint job finishes minutes before this point; the loop only covers a slow upload.
+      - name: Download Python coverage
+        if: env.SONAR == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for _attempt in $(seq 1 18); do
+            gh run download "$GITHUB_RUN_ID" --name python-coverage --dir "$RUNNER_TEMP/python-coverage" && exit 0
+            sleep 10
+          done
+          echo '::error::The artifact python-coverage of the lint job is missing.'
+          exit 1
 
+      - name: End SonarQube Cloud analysis
+        if: env.SONAR == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+
+  checks:
+    name: Format, lock files and release artifacts
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Install Aspire CLI
+        run: dotnet tool install --global Aspire.Cli --version 17.0.0
+
+      - name: Restore .NET dependencies
+        # The AppHost resolves DCP and the dashboard from the Aspire CLI bundle (AspireUseCliBundle),
+        # so no OS-specific package is restored. Direct versions remain centrally pinned.
+        run: dotnet restore Gainer.slnx --force-evaluate
+
+      # The checks below run even when an earlier one fails, so one run lists every failure.
+      - name: Verify lock files are current
+        # git status also catches lock files of new projects that were never committed.
+        if: ${{ !cancelled() }}
+        run: |
+          stale="$(git status --porcelain -- '**/packages.lock.json')"
+          if [ -n "$stale" ]; then
+            echo "$stale"
+            echo "::error::Lock-Dateien veraltet: dotnet restore Gainer.slnx --force-evaluate ausführen und committen"
+            exit 1
+          fi
+
+      - name: Verify .NET formatting and analyzers
+        if: ${{ !cancelled() }}
+        run: dotnet format Gainer.slnx --verify-no-changes --no-restore
+
+      - name: Enforce NuGet license allowlist
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./scripts/Test-NuGetLicenses.ps1
+
+      - name: Publish production API artifact
+        if: ${{ !cancelled() }}
+        run: dotnet publish src/Gainer.Api/Gainer.Api.csproj --no-restore --configuration Release --output artifacts/api
+
+      - name: Reject secrets, fixtures, unapproved media, and RAG dependencies
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./scripts/Test-ReleaseSafety.ps1 -ArtifactPaths artifacts/api -CheckRepositoryPolicy
+
+      - name: Publish Aspire Docker Compose model
+        if: ${{ !cancelled() }}
+        env:
+          MSBUILDDISABLENODEREUSE: "1"
+          DOTNET_CLI_USE_MSBUILD_SERVER: "0"
+        run: aspire publish --project src/Gainer.AppHost/Gainer.AppHost.csproj --output-path artifacts/aspire --non-interactive
+
+  images:
+    name: Container images
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Validate hardened VPS Compose
         shell: pwsh
@@ -192,114 +420,91 @@ jobs:
           docker compose -f deploy/compose.yaml config | Out-File artifacts/container-metadata/compose.yaml
           ./scripts/Test-ReleaseSafety.ps1 -ArtifactPaths artifacts/container-metadata
 
+      # Behaviour of the edge proxy: status, headers, the app association, no token echo, no script,
+      # and operator details from the environment. The wording of the pages is not checked here.
       - name: Smoke-test the API edge proxy
         shell: bash
         run: |
+          set -euo pipefail
           # Same runtime restrictions as deploy/compose.yaml.
+          restrictions=(--read-only --security-opt no-new-privileges:true
+            --tmpfs /tmp --tmpfs '/data:uid=65532,gid=65532' --tmpfs '/config:uid=65532,gid=65532')
           docker run --rm -d --name gainer-edge-smoke-test -e GAINER_SITE_ADDRESS=:80 -p 127.0.0.1:18081:80 \
-            --read-only --security-opt no-new-privileges:true \
-            --tmpfs /tmp --tmpfs /data:uid=65532,gid=65532 --tmpfs /config:uid=65532,gid=65532 \
-            gainer-edge:local
-          trap 'docker stop gainer-edge-smoke-test' EXIT
-          for _attempt in {1..20}; do
-            curl --silent --output /dev/null http://127.0.0.1:18081/ && break
-            sleep 1
-          done
-          headers="$(curl --silent --dump-header - --output /dev/null http://127.0.0.1:18081/)"
-          echo "$headers"
-          grep -q '^HTTP/1.1 404' <<<"$headers"
-          grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" <<<"$headers"
-          association="$(curl --silent --fail http://127.0.0.1:18081/.well-known/apple-app-site-association)"
-          echo "$association"
-          python3 -c 'import json,sys; apps=json.loads(sys.argv[1])["webcredentials"]["apps"]; sys.exit(0 if apps == ["Q7GTYQ282F.xyz.markfort.gainer"] else 1)' "$association"
-          # Invitation links open the app as a universal link on exactly this path.
-          python3 -c 'import json,sys; details=json.loads(sys.argv[1])["applinks"]["details"]; sys.exit(0 if details == [{"appIDs": ["Q7GTYQ282F.xyz.markfort.gainer"], "components": [{"/": "/accept-invitation"}]}] else 1)' "$association"
-          # Without the app the browser gets a static hint that repeats nothing from the URL.
-          invitation_headers="$(curl --silent --dump-header - --output /tmp/invitation.html 'http://127.0.0.1:18081/accept-invitation?token=smoke-secret')"
-          echo "$invitation_headers"
-          grep -q '^HTTP/1.1 200' <<<"$invitation_headers"
-          grep -qi '^content-type: text/html' <<<"$invitation_headers"
-          grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" <<<"$invitation_headers"
-          grep -q 'Gainer-App' /tmp/invitation.html
-          if grep -q 'smoke-secret' /tmp/invitation.html; then exit 1; fi
-          # The privacy policy is static HTML without script; operator details come from the environment.
-          privacy_headers="$(curl --silent --dump-header - --output /tmp/privacy.html http://127.0.0.1:18081/datenschutz)"
-          echo "$privacy_headers"
-          grep -q '^HTTP/1.1 200' <<<"$privacy_headers"
-          grep -qi '^content-type: text/html; charset=utf-8' <<<"$privacy_headers"
-          grep -qi "^content-security-policy: default-src 'none'; frame-ancestors 'none'" <<<"$privacy_headers"
-          grep -q '<li>OpenAI: nur wenn' /tmp/privacy.html
-          # Saved foods are named among the stored data (#828).
-          grep -q 'deine Vorlagen, eigenen und gespeicherten Lebensmittel und Ziele.' /tmp/privacy.html
-          # The AI features ask for consent first; the page names consent and where to revoke it (#634).
-          grep -q 'Vor der ersten Nutzung fragt die App nach deiner Zustimmung; du kannst sie unter Mehr → Datenschutz widerrufen.' /tmp/privacy.html
-          if grep -qi '<script' /tmp/privacy.html; then exit 1; fi
-          # Art. 13 GDPR sections (#645); the overreaching sentences stay replaced.
-          grep -q '<h2>Rechtsgrundlagen</h2>' /tmp/privacy.html
-          grep -q '<h2>Einwilligung und Widerruf</h2>' /tmp/privacy.html
-          grep -q '<h2>Wie lange Gainer Daten speichert</h2>' /tmp/privacy.html
-          grep -q 'Sicherungen enthalten deine Daten danach noch bis zu 12 Monate.' /tmp/privacy.html
-          grep -q 'Nach einer Wiederherstellung aus einer Sicherung führt der Betreiber die Löschung erneut aus.' /tmp/privacy.html
-          grep -q 'bis zu 90 Tage gespeichert, damit deine Geräte ihre lokale Kopie löschen können' /tmp/privacy.html
-          if grep -q 'in der App ist das noch nicht möglich' /tmp/privacy.html; then exit 1; fi
-          grep -q '<h2>Empfänger und Drittländer</h2>' /tmp/privacy.html
-          grep -q '<h2>Pflicht zur Angabe und automatisierte Entscheidungen</h2>' /tmp/privacy.html
-          grep -q 'Du kannst eine Einwilligung jederzeit für die Zukunft widerrufen.' /tmp/privacy.html
-          grep -q 'Schutz vor Missbrauch und Überlastung' /tmp/privacy.html
-          grep -q 'Art. 6 Abs. 1 lit. b DSGVO' /tmp/privacy.html
-          grep -q 'Art. 6 Abs. 1 lit. a DSGVO' /tmp/privacy.html
-          # Health data rest on explicit consent; revoking locks the account, deletion can be asked for in the app (#644).
-          grep -q 'ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO' /tmp/privacy.html
-          grep -q 'Gainer ist nur für Volljährige.' /tmp/privacy.html
-          grep -q 'Widerrufst du sie, sperrt Gainer dein Konto sofort, und der Betreiber löscht es.' /tmp/privacy.html
-          grep -q 'Mehr → Datenschutz → Konto löschen' /tmp/privacy.html
-          grep -q 'Einwilligung in die Verarbeitung von Gesundheitsdaten: Fassung des Hinweises' /tmp/privacy.html
-          # Shared pages: what becomes public, for how long, consent per link (#824).
-          grep -q '<h2>Geteilte Seiten</h2>' /tmp/privacy.html
-          grep -q 'abgelaufene Links löscht Gainer spätestens nach einer Stunde' /tmp/privacy.html
-          grep -q 'Sie ist für Suchmaschinen gesperrt' /tmp/privacy.html
-          grep -q 'die du beim Erstellen jedes Links gibst. Beendest du einen Link, widerrufst du sie' /tmp/privacy.html
-          grep -q 'Messenger, in denen der Link geteilt wird' /tmp/privacy.html
-          grep -q 'sowie den Namen des Pulssensors. Das geschieht nur, solange du „Puls“ beim Erstellen eingeschaltet lässt.' /tmp/privacy.html
-          grep -q 'Geschätzte Energie erscheint nur zusammen mit dem Körpergewicht.' /tmp/privacy.html
-          if grep -q 'ungefähr zurückrechnen' /tmp/privacy.html; then exit 1; fi
-          # Shared cardio sessions: route without 200 m around start and finish, no map service (#844).
-          grep -q 'Alle Teile der Strecke bis 200 m um Start und Ziel fehlen immer' /tmp/privacy.html
-          grep -q 'Für die Linie ruft Gainer keinen Kartendienst, und kein weiterer Empfänger erhält Daten.' /tmp/privacy.html
-          grep -q 'zeigt die Seite einer Cardio-Einheit nur, wenn du „Puls“ beim Erstellen einschaltest' /tmp/privacy.html
-          grep -q 'auch nachdem du die Einheit gelöscht hast, bis du den Link beendest oder er abläuft' /tmp/privacy.html
-          if grep -q 'ist geplant' /tmp/privacy.html; then exit 1; fi
-          grep -q '7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.' /tmp/privacy.html
-          # Outdoor-Cardio mit GPS (#823): Standortabschnitt nach Apple Watch, Strecken mit Rechtsgrundlage, Apple Karten.
-          grep -q '<li>Strecken von Outdoor-Einheiten: Standortpunkte mit Zeit' /tmp/privacy.html
-          grep -q '<li>Strecken von Outdoor-Einheiten: Art. 6 Abs. 1 lit. b DSGVO' /tmp/privacy.html
-          grep -q '<li>Apple (Karten): Zum Anzeigen der Karte' /tmp/privacy.html
-          grep -q 'mit Strecke, wenn die Einheit eine hat' /tmp/privacy.html
-          awk '/<h2>Apple Watch<\/h2>/{w=NR} /<h2>Standort<\/h2>/{s=NR} END{exit !(w && s > w)}' /tmp/privacy.html
-          grep -q 'KI-Zustimmung: Fassung des Hinweises' /tmp/privacy.html
-          grep -q 'kann er auch aus Apple Health übernommene Werte abrufen' /tmp/privacy.html
-          grep -q 'Apple-Health-Daten nicht automatisch an' /tmp/privacy.html
-          grep -q 'Suchbegriffe und Barcodes gehen dafür über den Gainer-Server an Open Food Facts' /tmp/privacy.html
-          grep -q 'Ohne E-Mail-Adresse gibt es kein Konto' /tmp/privacy.html
-          for sentence in 'nicht an Dritte weitergegeben' 'gehen nicht mit' 'Gainer speichert keine IP-Adressen' 'Der Webserver von Gainer' 'kein Profiling'; do
-            if grep -q "$sentence" /tmp/privacy.html; then echo "unexpected: $sentence"; exit 1; fi
-          done
-          test "$(grep -c '\[nicht konfiguriert\]' /tmp/privacy.html)" -eq 5
+            "${restrictions[@]}" gainer-edge:local
           docker run --rm -d --name gainer-edge-privacy-smoke-test -e GAINER_SITE_ADDRESS=:80 -p 127.0.0.1:18082:80 \
             -e 'GAINER_PRIVACY_CONTROLLER=Smoke Controller, Teststraße 1' \
             -e GAINER_PRIVACY_CONTACT_EMAIL=privacy-smoke@example.invalid \
             -e 'GAINER_PRIVACY_HOSTING=Smoke Hosting, Testort' \
             -e 'GAINER_PRIVACY_TRANSFERS=Smoke Transfers, kein Drittlandtransfer' \
-            --read-only --security-opt no-new-privileges:true \
-            --tmpfs /tmp --tmpfs /data:uid=65532,gid=65532 --tmpfs /config:uid=65532,gid=65532 \
-            gainer-edge:local
+            "${restrictions[@]}" gainer-edge:local
           trap 'docker stop gainer-edge-smoke-test gainer-edge-privacy-smoke-test' EXIT
           for _attempt in {1..20}; do
-            curl --silent --fail --output /tmp/privacy-configured.html http://127.0.0.1:18082/datenschutz && break
+            curl --silent --output /dev/null http://127.0.0.1:18081/ \
+              && curl --silent --output /dev/null http://127.0.0.1:18082/ && break
             sleep 1
           done
-          grep -q 'Verantwortlich: Smoke Controller, Teststraße 1' /tmp/privacy-configured.html
+          csp="^content-security-policy: default-src 'none'; frame-ancestors 'none'"
+          headers="$(curl --silent --dump-header - --output /dev/null http://127.0.0.1:18081/)"
+          grep -q '^HTTP/1.1 404' <<<"$headers"
+          grep -qi "$csp" <<<"$headers"
+          association="$(curl --silent --fail http://127.0.0.1:18081/.well-known/apple-app-site-association)"
+          python3 -c 'import json,sys; apps=json.loads(sys.argv[1])["webcredentials"]["apps"]; sys.exit(0 if apps == ["Q7GTYQ282F.xyz.markfort.gainer"] else 1)' "$association"
+          # Invitation links open the app as a universal link on exactly this path.
+          python3 -c 'import json,sys; details=json.loads(sys.argv[1])["applinks"]["details"]; sys.exit(0 if details == [{"appIDs": ["Q7GTYQ282F.xyz.markfort.gainer"], "components": [{"/": "/accept-invitation"}]}] else 1)' "$association"
+          # Without the app the browser gets a static page that repeats nothing from the URL.
+          invitation_headers="$(curl --silent --dump-header - --output /tmp/invitation.html 'http://127.0.0.1:18081/accept-invitation?token=smoke-secret')"
+          grep -q '^HTTP/1.1 200' <<<"$invitation_headers"
+          grep -qi '^content-type: text/html' <<<"$invitation_headers"
+          grep -qi "$csp" <<<"$invitation_headers"
+          if grep -q 'smoke-secret' /tmp/invitation.html; then exit 1; fi
+          # The privacy policy is static HTML without script; operator details come from the environment.
+          privacy_headers="$(curl --silent --dump-header - --output /tmp/privacy.html http://127.0.0.1:18081/datenschutz)"
+          grep -q '^HTTP/1.1 200' <<<"$privacy_headers"
+          grep -qi '^content-type: text/html; charset=utf-8' <<<"$privacy_headers"
+          grep -qi "$csp" <<<"$privacy_headers"
+          if grep -qi '<script' /tmp/privacy.html; then exit 1; fi
+          test "$(grep -c '\[nicht konfiguriert\]' /tmp/privacy.html)" -eq 5
+          curl --silent --fail --output /tmp/privacy-configured.html http://127.0.0.1:18082/datenschutz
+          grep -q 'Smoke Controller, Teststraße 1' /tmp/privacy-configured.html
           test "$(grep -c 'privacy-smoke@example.invalid' /tmp/privacy-configured.html)" -eq 2
-          grep -q 'eigenen Server: Smoke Hosting, Testort' /tmp/privacy-configured.html
-          grep -q 'Protokollen seines Webservers: Smoke Transfers, kein Drittlandtransfer' /tmp/privacy-configured.html
+          grep -q 'Smoke Hosting, Testort' /tmp/privacy-configured.html
+          grep -q 'Smoke Transfers, kein Drittlandtransfer' /tmp/privacy-configured.html
           if grep -q 'nicht konfiguriert' /tmp/privacy-configured.html; then exit 1; fi
+
+  backup:
+    name: Backup and restore drill
+    needs: changes
+    if: needs.changes.outputs.backup == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify the backup systemd units
+        # Missing host paths on the runner only warn; syntax errors fail the step.
+        run: systemd-analyze verify deploy/systemd/gainer-backup.service deploy/systemd/gainer-backup.timer
+
+      - name: Check the pre-migration backup flow of deploy-release.sh
+        run: ./scripts/Test-DeployReleasePreMigration.sh
+
+      - name: Back up and restore through a local S3 emulator
+        run: ./scripts/Test-BackupRestoreDrill.sh
+
+  # Flutter checks and tests always; iOS build and XCTest only for native changes. The jobs appear
+  # as "Mobile / …"; release.yml and testflight-refresh.yml call the same workflow with signing.
+  mobile:
+    name: Mobile
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    permissions:
+      contents: read
+      actions: read # the XCTest job downloads the build of its sibling
+    uses: ./.github/workflows/mobile.yml
+    with:
+      skip_native: ${{ needs.changes.outputs.native != 'true' }}
+      sonar: ${{ needs.changes.outputs.sonar == 'true' }}
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

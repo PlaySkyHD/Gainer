@@ -1,6 +1,6 @@
 """Prüft das Format der MCP-Skill-Eval-Fälle unter tests/mcp-skill-evals.
 
-Ohne PyYAML, weil skills.yml keine Abhängigkeiten installiert: `case.yaml` und
+Ohne PyYAML, weil der CI-Job lint nur tools/lint/requirements.txt installiert: `case.yaml` und
 `prompt.md` werden als Text gelesen. Hat ein Fall `files/`, endet `prompt.md`
 mit `Input files: <Dateien>` (genau die Dateien unter `files/`), `case.yaml`
 setzt unter `context:` `scaffold_script: place-files.sh`, und `place-files.sh` ist ausführbar.

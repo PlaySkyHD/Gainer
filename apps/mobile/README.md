@@ -53,6 +53,11 @@ and new), and `--all` checks all of `lib` like the FlutterChecks phase.
 Generated code is skipped as in Sonar. The check has no recursion increment
 and does not score standalone field lambdas, so Sonar stays the binding gate.
 
+`ci.yml` calls `mobile.yml` for pull requests and `main`. Format, analysis and
+the Flutter tests with goldens and coverage run for every app change; the iOS
+build and XCTest run only when native code, Pigeon definitions, plugins or the
+toolchain change (`scripts/ci_changes.py`), and always for releases.
+
 Mobile CI caches the official macOS Flutter SDK archive and only the public
 `pub.dev` package and hash directories. Cache keys include the runner OS and
 architecture plus the pinned toolchain; the Dart package key also includes the
@@ -72,11 +77,8 @@ The simulator workflow creates a fresh, uniquely named iPhone simulator on
 GitHub Actions instead of reusing a pre-existing runner device. It writes the
 run token and ownership record before boot, prepares the selected runtime's
 dyld shared cache, then uses `simctl bootstatus` to start and wait for that
-device. An always-run cleanup step shuts down and deletes only the simulator
-whose recorded run token, ownership flag, name and UDID all match the current
-run; developer simulators are left alone. Cleanup is best-effort and bounded;
-if the runner cannot remove the simulator, GitHub's hosted-runner teardown is
-the fallback. The 45-minute run `38460768539`
+device. The hosted runner is discarded after the job, simulator included, so
+no cleanup step runs. The 45-minute run `38460768539`
 passed Flutter tests and the iOS app build, then stopped after simulator
 selection before XCTest began. This narrows the stall to simulator startup,
 though it does not establish the simulator service's internal cause. Apple's
@@ -158,9 +160,9 @@ file.
 Golden tests (`matchesGoldenFile`, tagged `golden` in `dart_test.yaml`) compare
 widget renders against PNGs in `test/**/goldens/` that match x86-64 Linux
 (`ubuntu-latest`, as in CI). macOS and ARM Linux rasterize slightly differently,
-so run tests there with `flutter test --exclude-tags golden`, as the macOS CI job
-does. The goldens are checked in the Sonar app pipeline (`sonar-app.yml`,
-`ubuntu-latest`), and locally on x86-64 Linux with `flutter test --tags golden`.
+so run tests there with `flutter test --exclude-tags golden`. CI checks the
+goldens in the Flutter tests of `mobile.yml` (`ubuntu-latest`), and locally on
+x86-64 Linux with `flutter test --tags golden`.
 Regenerate references only on x86-64 Linux with
 `flutter test --update-goldens --tags golden`.
 Before pushing or starting `goldens.yml`, run each new or changed golden test

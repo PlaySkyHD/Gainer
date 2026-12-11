@@ -19,7 +19,7 @@ HEAD = "a" * 40
 OLD = "b" * 40
 APP_KEY = "playskyhd_gainer_app"
 SINCE = "2026-12-01T10:00:00Z"
-NOT_EXPECTED = f"Sonar: not expected, no Sonar workflow or check on {HEAD[:7]}"
+NOT_EXPECTED = f"Sonar: not expected, no Sonar job or check on {HEAD[:7]}"
 CREATED = "2026-12-01T09:00:00Z"
 CODEQL_AND_GITAR = ("Analyze (csharp)", "Gitar")
 
@@ -213,7 +213,7 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(pr_wait.PENDING, verdict)
         self.assertEqual(
             [
-                "pull_request runs missing on the head: ci.yml, openspec.yml, skills.yml, issue-linkage.yml;"
+                "pull_request runs missing on the head: ci.yml, issue-linkage.yml;"
                 " close and reopen the PR via REST (create-pull-request)"
             ],
             report.pending,
@@ -224,13 +224,13 @@ class EvaluateTests(unittest.TestCase):
         verdict, report = self.missing_runs([], age_minutes=4)
         self.assertEqual(pr_wait.PENDING, verdict)
         self.assertEqual(
-            ["pull_request runs not created yet: ci.yml, openspec.yml, skills.yml, issue-linkage.yml; wait"],
+            ["pull_request runs not created yet: ci.yml, issue-linkage.yml; wait"],
             report.pending,
         )
-        undated = pr_wait.evaluate(snapshot(runs=[workflow_run(".github/workflows/skills.yml")]))[1].pending
+        undated = pr_wait.evaluate(snapshot(runs=[]))[1].pending
         self.assertEqual(
             [
-                "pull_request runs missing on the head: ci.yml, openspec.yml, issue-linkage.yml;"
+                "pull_request runs missing on the head: ci.yml, issue-linkage.yml;"
                 " close and reopen the PR via REST (create-pull-request)"
             ],
             undated,
@@ -695,13 +695,13 @@ class ReadTests(unittest.TestCase):
         with patch.object(pr_wait.sonar_reader, "request", side_effect=OSError("down")):
             self.assertEqual("down", pr_wait.read_sonar(APP_KEY, 7, HEAD).error)
 
-    def test_expected_sonar_projects_come_from_workflows_or_checks(self):
-        checks = [{"name": "[playskyhd_gainer_backend] SonarCloud Code Analysis"}]
-        self.assertEqual(
-            ["playskyhd_gainer_app", "playskyhd_gainer_backend"],
-            pr_wait.expected_sonar({".github/workflows/sonar-app.yml"}, checks),
-        )
-        self.assertEqual([], pr_wait.expected_sonar({".github/workflows/ci.yml"}, []))
+    def test_expected_sonar_projects_come_from_ci_jobs_or_checks(self):
+        checks = [
+            check("[playskyhd_gainer_backend] SonarCloud Code Analysis"),
+            check("Mobile / App analysis", status="in_progress", conclusion=None),
+        ]
+        self.assertEqual(["playskyhd_gainer_app", "playskyhd_gainer_backend"], pr_wait.expected_sonar(checks))
+        self.assertEqual([], pr_wait.expected_sonar([check("Backend build and test", conclusion="skipped")]))
 
     def test_base_drift(self):
         with patch.object(pr_wait, "gh_text", return_value="0"):
@@ -749,8 +749,10 @@ class ReadTests(unittest.TestCase):
                 return []
             if "/actions/runs" in path:
                 self.assertIn("{id, path, event, status, conclusion}", jq)
-                return [{"path": ".github/workflows/sonar-app.yml", "conclusion": "success"}]
-            if "/check-" in path:
+                return [{"path": ".github/workflows/ci.yml", "conclusion": "success"}]
+            if "/check-runs" in path:
+                return [check("Mobile / App analysis")]
+            if "/check-suites" in path:
                 return []
             return [path]
 
@@ -763,7 +765,7 @@ class ReadTests(unittest.TestCase):
             result = pr_wait.fetch_snapshot("o/r", 7)
         self.assertEqual(("agent", SINCE, 1, ["x"]), (result.viewer, result.since, result.behind, result.overlap))
         self.assertEqual(2, len(result.comments))
-        self.assertEqual([{"path": ".github/workflows/sonar-app.yml", "conclusion": "success"}], result.runs)
+        self.assertEqual([{"path": ".github/workflows/ci.yml", "conclusion": "success"}], result.runs)
         sonar.assert_called_once_with(APP_KEY, 7, HEAD)
         with patch.object(pr_wait, "gh_items", return_value=[pull(merged=True)]) as closed:
             self.assertEqual([], pr_wait.fetch_snapshot("o/r", 7).checks)

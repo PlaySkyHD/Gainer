@@ -64,6 +64,15 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
+  # Lint- und Coverage-Werkzeuge der CI (scripts/lint.sh), mit Hashes gepinnt.
+  - package-ecosystem: pip
+    directory: /tools/lint
+    schedule:
+      interval: monthly
+    groups:
+      lint:
+        patterns: ["*"]
+
   - package-ecosystem: pub
     directory: /apps/mobile
     schedule:

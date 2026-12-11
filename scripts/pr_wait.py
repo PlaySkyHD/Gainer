@@ -51,21 +51,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REPO = "PlaySkyHD/Gainer"
-SONAR_WORKFLOWS = {
-    "playskyhd_gainer_backend": ".github/workflows/sonar-backend.yml",
-    "playskyhd_gainer_app": ".github/workflows/sonar-app.yml",
+# The ci.yml job that ends in each Sonar analysis. A skipped job analyses nothing: no token or no change.
+SONAR_JOBS = {
+    "playskyhd_gainer_backend": "Backend build and test",
+    "playskyhd_gainer_app": "Mobile / App analysis",
 }
 SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
 ISSUE_LINKAGE_WORKFLOW = ".github/workflows/issue-linkage.yml"
 ISSUE_LINKAGE_CHECK = "Issue linkage"
 # Workflows whose pull_request trigger has no paths filter: each PR head against main gets one run of every one.
 # dependabot-lockfiles.yml is left out on purpose, its jobs run for Dependabot only (test_pr_wait checks this list).
-PULL_REQUEST_WORKFLOWS = (
-    ".github/workflows/ci.yml",
-    ".github/workflows/openspec.yml",
-    ".github/workflows/skills.yml",
-    ISSUE_LINKAGE_WORKFLOW,
-)
+PULL_REQUEST_WORKFLOWS = (".github/workflows/ci.yml", ISSUE_LINKAGE_WORKFLOW)
 PULL_REQUEST_EVENT = "pull_request"
 PULL_REQUEST_BASE = "main"
 # GitHub may create the runs of a new PR minutes late; until then missing runs are waited for, not repaired.
@@ -260,12 +256,10 @@ def read_sonar(key, number, head):
     return SonarState(analysis, gate["projectStatus"], issues, hotspots)
 
 
-def expected_sonar(workflows, checks):
-    """Sonar projects that analyse this head: their workflow ran, or their check exists."""
-    names = {check["name"] for check in checks}
-    return sorted(
-        key for key, path in SONAR_WORKFLOWS.items() if path in workflows or SONAR_CHECK.format(key=key) in names
-    )
+def expected_sonar(checks):
+    """Sonar projects that analyse this head: their CI job runs or ran, or their check exists."""
+    names = {check["name"] for check in checks if check.get("conclusion") != "skipped"}
+    return sorted(key for key, job in SONAR_JOBS.items() if job in names or SONAR_CHECK.format(key=key) in names)
 
 
 def read_base_drift(repo, number, head, base):
@@ -312,8 +306,7 @@ def fetch_snapshot(repo, number, since=None):
     snapshot.viewer = gh_text("user", ".login")
     snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
     snapshot.runs = read_runs(base, head)
-    workflows = {run["path"] for run in snapshot.runs}
-    snapshot.sonar = {key: read_sonar(key, number, head) for key in expected_sonar(workflows, snapshot.checks)}
+    snapshot.sonar = {key: read_sonar(key, number, head) for key in expected_sonar(snapshot.checks)}
     snapshot.behind, snapshot.overlap = read_base_drift(repo, number, head, snapshot.base)
     return snapshot
 
@@ -459,9 +452,9 @@ def sonar_findings(key, state):
 
 def sonar_lines(snapshot, report):
     """Sonar state per expected project. With none expected and every check done, the head is not analysed:
-    the Sonar workflow path filters cover every indexed file. Runs after check_lines, which fills pending."""
+    scripts/ci_changes.py runs the backend job for every indexed file. Runs after check_lines, which fills pending."""
     if not snapshot.sonar and not report.pending:
-        report.info.append(f"Sonar: not expected, no Sonar workflow or check on {snapshot.head[:7]}")
+        report.info.append(f"Sonar: not expected, no Sonar job or check on {snapshot.head[:7]}")
     for key, state in sorted(snapshot.sonar.items()):
         if state.error:
             report.pending.append(f"Sonar {key}: not readable ({state.error})")
