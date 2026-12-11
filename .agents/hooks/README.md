@@ -1,9 +1,13 @@
 # Graphify vor Sessionstart
 
 Claude (`.claude/settings.json`) und Codex (`.codex/hooks.json`) führen denselben
-Helfer `graphify_session_start.py` synchron bei Sessionstart, Wiederaufnahme,
-Clear, Kompaktierung und Fork aus. Die Sitzung erhält erst
-nach dem Refresh dessen Ergebnis als Kontext.
+Helfer `graphify_session_start.py` bei Sessionstart, Wiederaufnahme, Clear,
+Kompaktierung und Fork aus. Der Hook startet einen abgekoppelten Worker
+(`--worker <run-id>`, eigene Session bzw. Prozessgruppe, ohne geerbte Ein- und
+Ausgabe) und wartet höchstens `SYNC_BUDGET` = 45 Sekunden auf dessen Ergebnis.
+Liegt es vor, erhält die Sitzung Erfolg oder Warnung als Kontext. Sonst kehrt der
+Hook mit Exit 0 zurück und meldet in Kontext und Systemmeldung, dass der Aufbau im
+Hintergrund weiterläuft und der Graph noch nicht als aktuell bestätigt ist.
 
 Voraussetzungen: Python 3, Git und `graphify` aus dem Paket `graphifyy` im PATH
 oder unter `~/.local/bin`. Codex braucht aktivierte Lifecycle-Hooks und einen
@@ -18,29 +22,50 @@ Graphen an und aktualisiert bestehende Graphen mit dem AST-Cache. Es werden
 keine Dokumente, Bilder oder LLM-Extraktionen verarbeitet. Der Helfer deaktiviert
 Graphifys automatisches Überschreiben installierter Skills.
 
-`graphify-out/` ist bereits in `.gitignore` ausgeschlossen. Graph, Cache, Lock
-und Log bleiben lokal; der Helfer verweigert den Refresh, wenn `graph.json`
+`graphify-out/` ist bereits in `.gitignore` ausgeschlossen. Graph, Cache, Lock,
+Log, Status und Laufkennung bleiben lokal; der Helfer verweigert den Refresh, wenn `graph.json`
 getrackt oder nicht ignoriert ist. Nach einem frischen Clone/Worktree erzeugt
 der erste Sessionstart den Graphen erneut. Versioniert werden nur Helfer,
-Client-Konfigurationen und Tests. Keine Git-Hooks oder Hintergrund-Watcher nötig.
+Client-Konfigurationen und Tests. Keine Git-Hooks oder dauerhaften Watcher nötig.
 
-Fehlt einem Worktree `graphify-out/cache/ast`, kopiert der Helfer vor dem
-Extract diesen Ordner aus dem Hauptcheckout desselben Repositorys (Elternordner
-von `git rev-parse --path-format=absolute --git-common-dir`), unter demselben
-Lock. Der Cache ist an Dateiinhalt und relativen Pfad gebunden; der Extract
-verarbeitet danach nur geänderte Dateien, statt den ganzen Code neu zu lesen.
-Kopiert wird nur `cache/ast`, nie `graph.json`. Ohne Cache im Hauptcheckout
-läuft der Extract kalt. Kopiert wird in `cache/ast.seeding` und erst nach
-vollständiger Kopie umbenannt; Reste eines abgebrochenen Laufs entfernt der
-nächste Start. Ein Kopierfehler steht im Log, die Kopie wird verworfen
-und der Extract läuft ebenfalls kalt. Ein vorhandener Worktree-Cache bleibt
-unberührt. Andere Worktrees dienen nicht als Quelle.
+Der Worker schreibt am Ende `graphify-out/session-start.status` (JSON mit
+`run_id`, `state` `done` oder `failed`, Knoten und Kanten bzw. Fehler) atomar
+über eine temporäre Datei. `graphify-out/session-start.run` nennt den zuletzt
+gestarteten Lauf; der Worker schreibt ihn nach Erhalt des Locks erneut. Vor der
+ersten Graph-Navigation nach einem Hintergrundhinweis wartet ein Agent mit
 
-Bei fehlender CLI, Timeout oder Fehler wird die Sitzung mit einer sichtbaren
-Warnung fortgesetzt: Der Graph gilt dann ausdrücklich nicht als aktuell.
-Extraktionsausgabe steht in `graphify-out/session-start.log`. Ein Build hat
-höchstens 180 Sekunden, ebenso das Warten auf einen anderen Refresh; die
-Clients erlauben dem gesamten Hook 400 Sekunden. Manueller Wiederholungsaufruf:
+```bash
+python3 .agents/hooks/graphify_session_start.py --wait
+```
+
+auf diesen Lauf, statt ein paralleles `graphify update .` zu starten. `--wait`
+gibt eine Zeile aus und endet mit Exit 0 bei Erfolg, mit Exit 1 bei Fehler,
+Timeout (360 Sekunden) oder einem Worker, der ohne Ergebnis endete (Lock frei,
+Status passt nicht). Gleichzeitige Starts im selben Worktree warten am Lock;
+jeder Hook wartet nur auf seine eigene `run_id`.
+
+Fehlt einem Worktree `graphify-out/cache/ast`, übernimmt der Worker vor dem
+Extract unter demselben Lock den AST-Cache des Checkouts desselben Repositorys
+mit dem jüngsten `graphify-out/graph.json`. Kandidaten sind der Hauptcheckout
+(Elternordner von `git rev-parse --path-format=absolute --git-common-dir`) und
+alle verknüpften Worktrees aus `<git-common-dir>/worktrees/*/gitdir`, ohne
+`git`-Aufruf je Worktree; der aktuelle Worktree und nicht erreichbare Pfade
+fallen weg. Der Cache ist an Dateiinhalt und relativen Pfad gebunden; der Extract
+verarbeitet danach nur geänderte Dateien. Jede Datei wird per Hardlink in
+`cache/ast.seeding` übernommen (graphify ersetzt Einträge per `os.replace` und
+löscht sie per `unlink`, ändert also nie ein geteiltes Inode); scheitert ein Link,
+wird die Datei kopiert, `*.tmp` wird übersprungen. Erst danach wird der Ordner in
+`cache/ast` umbenannt; Reste eines abgebrochenen Laufs entfernt der nächste Start.
+Übernommen wird nur `cache/ast`, nie `graph.json`. Ohne Quelle oder bei einem
+sonstigen Fehler (Logzeile, Staging verworfen) läuft der Extract kalt. Ein
+vorhandener Worktree-Cache bleibt unberührt.
+
+Bei fehlender CLI, Timeout oder Fehler innerhalb des Budgets wird die Sitzung
+mit einer sichtbaren Warnung fortgesetzt: Der Graph gilt dann ausdrücklich nicht
+als aktuell. Extraktionsausgabe steht in `graphify-out/session-start.log`. Ein
+Build hat im Worker höchstens 180 Sekunden, ebenso das Warten auf einen anderen
+Refresh; die Clients erlauben dem gesamten Hook 400 Sekunden. Manueller
+Wiederholungsaufruf:
 
 ```bash
 python3 .agents/hooks/graphify_session_start.py <<<'{"hook_event_name":"SessionStart"}'
