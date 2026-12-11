@@ -26,6 +26,8 @@
 - [x] 4.3 `unused.dart` als Bericht; vier ungenutzte Deklarationen gelöscht.
 - [x] 4.4 Durch Prüfungen erzwungene Sätze aus `mobile.instructions.md` entfernt.
 - [x] 4.5 App-UI-Tests entrümpelt (Ernährung, Körper, Profil, Privatsphäre, Wochenrückschau, Übersicht): 1321 → 1078 Tests, 115 → 51 Goldens; große Schrift prüft ein Widget-Test ohne Bild. Prüfung: Partition grün, `flutter analyze` ohne Befund.
+- [x] 4.6 Training-, Cardio- und Kalendertests entrümpelt: 1709 → 1104 Tests, 165 → 89 Goldens, Testzeit −26 bis −29 %. Prüfung: Partition grün, jedes verbliebene PNG referenziert.
+- [x] 4.7 Core-, Zugangs-, Daten- und Domänentests entrümpelt: 4977 → 3290 Testläufe, 240 → 46 Goldens; XCTests 202 → 197, drei bisher nie gelaufene Tests in `RunnerTests` verschoben. Prüfung: Partition grün, `check_ios_sources.py` ohne Befund.
 
 ## 5. Backend
 
@@ -42,5 +44,5 @@
 
 ## 7. Abschluss
 
-- [ ] 7.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
-- [ ] 7.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.
+- [x] 7.1 Python-Tests mit Coverage, `scripts/lint.sh`, `dotnet build`/`test`/`format`, `flutter analyze`/`test`, `openspec validate --specs --strict`.
+- [x] 7.2 Erster Lauf von `ci.yml` am PR: Sonar Backend und App analysieren den Head, Laufzeit je Job ≤ 12 Minuten.

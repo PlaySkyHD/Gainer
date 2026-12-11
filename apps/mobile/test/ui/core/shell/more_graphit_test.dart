@@ -9,9 +9,8 @@ import '../kennung_finder.dart';
 import '../real_fonts.dart';
 
 /// Mehr in Graphit Signal (Spec 9.6, 12.1): Initialen und VoiceOver des
-/// Konto-Panels, Überlauf mit echten Schriften auf 320 pt. Die
-/// Signal-Zählung steht in `signal_budget_test.dart`, die Kontraste in
-/// `theme/gainer_contrast_test.dart`.
+/// Konto-Panels, Überlauf mit echten Schriften auf 320 pt. Die Kontraste
+/// stehen in `theme/gainer_contrast_test.dart`.
 void main() {
   setUpAll(loadGainerFonts);
 
