@@ -360,6 +360,28 @@ void main() {
       },
     );
 
+    testWidgets(
+      'Ende bei geöffneter App, Verlassen vor dem nächsten Tick: App-Ton',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          fixture.clock.now = fixture.clock.now.add(
+            const Duration(seconds: 60),
+          );
+          controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+          controller.didChangeAppLifecycleState(AppLifecycleState.hidden);
+          await tester.pump();
+
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(fixture.alerts.played, ['digital_alarm']);
+          expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        });
+      },
+    );
+
     testWidgets('Ablauf löscht die geplante Benachrichtigung nicht', (tester) {
       return runRestTimerTest((fixture) async {
         final controller = fixture.controllerFor();
