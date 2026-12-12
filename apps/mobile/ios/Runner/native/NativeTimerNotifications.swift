@@ -136,7 +136,9 @@ final class NativeTimerNotifications {
   }
 }
 
-/// Zeigt Pausen-Benachrichtigungen auch bei geöffneter App als Banner mit Ton.
+/// Zeigt Pausen- und Cardio-Benachrichtigungen auch bei geöffneter App als Banner.
+/// Pausen-Benachrichtigungen kommen dabei ohne Ton, weil die geöffnete App den
+/// gewählten Timerton selbst spielt; Cardio-Benachrichtigungen behalten ihren Ton.
 /// Alle anderen Benachrichtigungen gehen an den zuvor gesetzten Delegate.
 final class TimerNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
   private let previousDelegate: UNUserNotificationCenterDelegate?
@@ -146,9 +148,9 @@ final class TimerNotificationDelegate: NSObject, UNUserNotificationCenterDelegat
   }
 
   static func presentationOptions(forIdentifier identifier: String) -> UNNotificationPresentationOptions? {
-    identifier.hasPrefix(NativeTimerNotifications.timerIdentifierPrefix)
-      || identifier.hasPrefix(NativeCardioAlerts.identifierPrefix)
-      ? [.banner, .sound, .list] : nil
+    if identifier.hasPrefix(NativeTimerNotifications.timerIdentifierPrefix) { return [.banner, .list] }
+    if identifier.hasPrefix(NativeCardioAlerts.identifierPrefix) { return [.banner, .sound, .list] }
+    return nil
   }
 
   func userNotificationCenter(

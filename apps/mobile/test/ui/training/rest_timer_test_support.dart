@@ -53,8 +53,12 @@ class MemoryRestTimerStore extends RestTimerStore {
 
   RestTimerState? timerFor(String workoutId) => _timers[workoutId];
 
+  /// Hält das nächste Laden an, bis der Test es freigibt (langsamer Speicher).
+  Completer<void>? loadGate;
+
   @override
   Future<RestTimerState> load(String workoutId, {required DateTime now}) async {
+    await loadGate?.future;
     final timer =
         _timers[workoutId] ?? RestTimerState.ready(workoutId: workoutId);
     return timer.expire(now: now);
@@ -196,10 +200,18 @@ class FakeRestTimerAlerts implements RestTimerAlertPort {
   int plays = 0;
   final played = <String>[];
 
+  /// Sound-Ids, deren Wiedergabe scheitert (etwa ohne Audio-Session).
+  final failing = <String>{};
+
+  /// Sound-Ids, deren Wiedergabe erst mit diesem Completer endet.
+  final pending = <String, Completer<void>>{};
+
   @override
   Future<void> playSound(String soundId) async {
     plays++;
     played.add(soundId);
+    if (failing.contains(soundId)) throw StateError('timer_sound_failed');
+    await pending[soundId]?.future;
   }
 }
 

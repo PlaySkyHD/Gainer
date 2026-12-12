@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
@@ -167,31 +169,34 @@ void main() {
 
   group('Ablauf signalisieren', () {
     testWidgets(
-      'Ablauf im Vordergrund mit Berechtigung: Haptik genau einmal, kein App-Ton',
+      'Ablauf im Vordergrund mit Berechtigung: gewählter Ton und Haptik genau einmal',
       (tester) {
         return runRestTimerTest((fixture) async {
           final controller = fixture.controllerFor();
           await controller.load();
+          await controller.selectSound('boxing_bell');
+          fixture.alerts.played.clear();
+          fixture.alerts.plays = 0;
           await controller.start();
 
           await advanceRestTimer(tester, fixture.clock, 180);
 
           expect(controller.phase, RestTimerPhase.expired);
           expect(controller.remainingSeconds, 0);
-          expect(fixture.alerts.plays, 0);
+          expect(fixture.alerts.played, ['boxing_bell']);
           expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
 
           await advanceRestTimer(tester, fixture.clock, 30);
           expect(controller.phase, RestTimerPhase.expired);
           expect(controller.remainingSeconds, 0);
-          expect(fixture.alerts.plays, 0);
+          expect(fixture.alerts.plays, 1);
           expect(fixture.haptics.intents, hasLength(1));
         });
       },
     );
 
     testWidgets(
-      'Ablauf im Vordergrund nach Rückkehr aus dem Hintergrund: weiterhin kein App-Ton',
+      'Ablauf im Vordergrund nach Rückkehr aus dem Hintergrund: App-Ton',
       (tester) {
         return runRestTimerTest((fixture) async {
           final controller = fixture.controllerFor();
@@ -204,7 +209,7 @@ void main() {
           await advanceRestTimer(tester, fixture.clock, 60);
 
           expect(controller.phase, RestTimerPhase.expired);
-          expect(fixture.alerts.plays, 0);
+          expect(fixture.alerts.played, ['digital_alarm']);
           expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
         });
       },
@@ -221,12 +226,158 @@ void main() {
 
           await advanceRestTimer(tester, fixture.clock, 60);
           expect(controller.phase, RestTimerPhase.expired);
-          expect(fixture.alerts.plays, 1);
+          expect(fixture.alerts.played, ['digital_alarm']);
           expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
 
           await advanceRestTimer(tester, fixture.clock, 30);
           expect(fixture.alerts.plays, 1);
           expect(fixture.haptics.intents, hasLength(1));
+        });
+      },
+    );
+
+    testWidgets(
+      'Ablauf im Vordergrund: scheitert der gewählte Ton, ertönt der Systemton',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          fixture.alerts.failing.add('digital_alarm');
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          await advanceRestTimer(tester, fixture.clock, 60);
+
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(fixture.alerts.played, ['digital_alarm', 'system']);
+          expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        });
+      },
+    );
+
+    testWidgets(
+      'Ablauf bei inaktiver, aber geöffneter App (Kontrollzentrum): App-Ton',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+          await advanceRestTimer(tester, fixture.clock, 60);
+
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(fixture.alerts.played, ['digital_alarm']);
+          expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        });
+      },
+    );
+
+    testWidgets(
+      'Ersatzton entfällt, wenn die App vor dem Fehler in den Hintergrund geht',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final failure = Completer<void>();
+          fixture.alerts.pending['digital_alarm'] = failure;
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          await advanceRestTimer(tester, fixture.clock, 60);
+          controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+          failure.completeError(StateError('timer_sound_failed'));
+          await tester.pump();
+
+          expect(fixture.alerts.played, ['digital_alarm']);
+        });
+      },
+    );
+
+    testWidgets(
+      'Im Hintergrund abgelaufen: nach der Rückkehr kein verspäteter App-Ton',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          // iOS hält die App im Hintergrund an: kein Tick bis zur Rückkehr.
+          controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+          // Rückkehr kurz nach dem Ende: die Mitteilung hat schon getönt.
+          fixture.clock.now = fixture.clock.now.add(
+            const Duration(seconds: 62),
+          );
+          // Der Speicher antwortet erst nach dem nächsten Tick.
+          final gate = fixture.store.loadGate = Completer<void>();
+          controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+          await tester.pump(const Duration(seconds: 1));
+          gate.complete();
+          await tester.pump();
+
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(fixture.alerts.plays, 0);
+          expect(fixture.haptics.intents, isEmpty);
+        });
+      },
+    );
+
+    testWidgets('Verspäteter Tick bei geöffneter App: Ton und Haptik bleiben', (
+      tester,
+    ) {
+      return runRestTimerTest((fixture) async {
+        final controller = fixture.controllerFor();
+        await controller.load();
+        await controller.startShortcut(60);
+
+        // Der Ticker ruckelt: der erste Tick nach dem Ende kommt 4 s später.
+        fixture.clock.now = fixture.clock.now.add(const Duration(seconds: 64));
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(controller.phase, RestTimerPhase.expired);
+        expect(fixture.alerts.played, ['digital_alarm']);
+        expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+      });
+    });
+
+    testWidgets(
+      'Ende bei inaktiver App, Rückkehr vor dem nächsten Tick: App-Ton',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+          fixture.clock.now = fixture.clock.now.add(
+            const Duration(seconds: 60),
+          );
+          controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+          await tester.pump();
+
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(fixture.alerts.played, ['digital_alarm']);
+          expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        });
+      },
+    );
+
+    testWidgets(
+      'Ende bei geöffneter App, Verlassen vor dem nächsten Tick: App-Ton',
+      (tester) {
+        return runRestTimerTest((fixture) async {
+          final controller = fixture.controllerFor();
+          await controller.load();
+          await controller.startShortcut(60);
+
+          fixture.clock.now = fixture.clock.now.add(
+            const Duration(seconds: 60),
+          );
+          controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+          controller.didChangeAppLifecycleState(AppLifecycleState.hidden);
+          await tester.pump();
+
+          expect(controller.phase, RestTimerPhase.expired);
+          expect(fixture.alerts.played, ['digital_alarm']);
+          expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
         });
       },
     );
@@ -374,14 +525,15 @@ void main() {
         await first.start();
         await advanceRestTimer(tester, fixture.clock, 200);
         expect(fixture.haptics.intents, [HapticIntent.timerComplete]);
+        expect(fixture.alerts.plays, 1);
 
         final restarted = fixture.controllerFor();
         await restarted.load();
 
         expect(restarted.phase, RestTimerPhase.expired);
         expect(restarted.remainingSeconds, 0);
-        // Ablauf und Haptik gehören zum Vordergrund und werden nach dem Neustart nicht wiederholt.
-        expect(fixture.alerts.plays, 0);
+        // Ton und Haptik gehören zum Vordergrund und werden nach dem Neustart nicht wiederholt.
+        expect(fixture.alerts.plays, 1);
         expect(fixture.haptics.intents, hasLength(1));
       });
     });

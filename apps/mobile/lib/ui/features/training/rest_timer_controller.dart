@@ -81,7 +81,7 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   int presetSeconds(RestKind kind) =>
       _storedRestSettings.settings.secondsFor(kind);
 
-  /// Gewählter Ablaufton für Benachrichtigung und Ersatzton in der App.
+  /// Gewählter Ablaufton für Benachrichtigung und Ton der geöffneten App.
   String get soundId =>
       RestTimerSound.resolveId(preferences?.timerSoundId.value);
 
@@ -291,14 +291,27 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_ended) return;
+    // Ein bis jetzt erreichtes Ende gilt vor jedem Wechsel als abgelaufen, mit
+    // dem bisherigen `_foreground`: Aus dem Hintergrund bleibt es still, die
+    // Benachrichtigung hat schon getönt; war die App geöffnet (auch inaktiv),
+    // signalisiert sie selbst, bevor sie in den Hintergrund geht.
+    if (state != AppLifecycleState.inactive) _expireIfReached();
     if (state == AppLifecycleState.resumed) {
       _foreground = true;
       // Berechtigungen können in den Systemeinstellungen geändert worden sein.
       _permissionGranted = null;
       unawaited(_reloadFromStore());
-    } else {
+    } else if (state != AppLifecycleState.inactive) {
+      // Inaktiv (Kontrollzentrum, Systemdialog) bleibt die App sichtbar; iOS
+      // zeigt die Benachrichtigung dann ohne Ton, also spielt die App ihn.
       _foreground = false;
     }
+  }
+
+  void _expireIfReached() {
+    if (_state.phase != RestTimerPhase.running) return;
+    final now = _clock();
+    if (_state.isExpiredAt(now)) _expire(now);
   }
 
   @override
@@ -431,27 +444,34 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Ablauf: Die geplante Benachrichtigung bleibt bestehen, sie ist das
-  /// Tonsignal. Bei geöffneter App kommt nur die Haptik dazu; einen eigenen Ton
-  /// spielt die App nur, wenn keine Benachrichtigung erscheinen kann.
+  /// Ablauf: Die geplante Benachrichtigung bleibt bestehen. Im Hintergrund ist
+  /// sie das Tonsignal. Bei geöffneter App erscheint sie ohne eigenen Ton; die
+  /// App spielt den gewählten Ton selbst, damit er auch im Stummmodus und bei
+  /// vorgelesenen Mitteilungen zu hören ist, und gibt eine Haptik.
   void _expire(DateTime at) {
     _state = _state.expire(now: at);
     _syncTicker();
     notifyListeners();
     unawaited(_persist(_state));
     if (!_foreground) return;
-    unawaited(_alertForeground());
-  }
-
-  Future<void> _alertForeground() async {
-    final notified = await _notificationsAllowed();
-    if (_ended || !_foreground) return;
-    if (!notified) {
-      unawaited(alerts.playSound(soundId).catchError((Object _) {}));
-    }
+    unawaited(_playExpirySound());
     unawaited(
       haptics.perform(HapticIntent.timerComplete).catchError((Object _) {}),
     );
+  }
+
+  /// Die Benachrichtigung kommt im Vordergrund ohne Ton. Scheitert der gewählte
+  /// Ton (etwa ohne Audio-Session während eines Anrufs), ertönt der iOS-Standardton.
+  Future<void> _playExpirySound() async {
+    final selected = soundId;
+    try {
+      await alerts.playSound(selected);
+    } catch (_) {
+      if (_ended || !_foreground || selected == RestTimerSound.systemId) {
+        return;
+      }
+      await alerts.playSound(RestTimerSound.systemId).catchError((Object _) {});
+    }
   }
 
   Future<void> _enqueueSchedule(RestTimerState timer) {

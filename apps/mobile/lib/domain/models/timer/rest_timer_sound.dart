@@ -8,6 +8,9 @@ class RestTimerSound {
 
   static const defaultId = 'digital_alarm';
 
+  /// iOS-Standardton; spielt ohne eigene Audio-Session.
+  static const systemId = 'system';
+
   static const all = [
     RestTimerSound('digital_alarm', 'Digitaler Wecker'),
     RestTimerSound('boxing_bell', 'Boxglocke'),
@@ -16,7 +19,7 @@ class RestTimerSound {
     RestTimerSound('gong', 'Gong'),
     RestTimerSound('chime', 'Glockenspiel'),
     RestTimerSound('pulse', 'Signal'),
-    RestTimerSound('system', 'System'),
+    RestTimerSound(systemId, 'System'),
   ];
 
   /// Gültige Id; unbekannte oder fehlende Werte ergeben den Standardton.
