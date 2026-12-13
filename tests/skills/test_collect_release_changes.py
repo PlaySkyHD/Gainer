@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".agents/skills/release/scripts"))
@@ -29,15 +30,43 @@ GIT_ENV = {
 
 
 class FakePulls:
-    def __init__(self, pulls=(), fail=False):
+    """GitHub API double: pulls, issue search and issue comments, each paginated by 100."""
+
+    def __init__(self, pulls=(), fail=False, issues=(), comments=None, fail_on=""):
         self.pulls = list(pulls)
         self.fail = fail
+        self.issues = list(issues)
+        self.comments = comments or {}
+        self.fail_on = fail_on
+        self.endpoints = []
 
     def __call__(self, method, endpoint, payload=None):
-        if self.fail:
-            raise OSError("GitHub API GET pulls failed: HTTP 502")
+        self.endpoints.append(endpoint)
+        if self.fail or (self.fail_on and self.fail_on in endpoint):
+            raise OSError("GitHub API GET failed: HTTP 502")
         page = int(endpoint.rsplit("page=", 1)[1])
-        return self.pulls[(page - 1) * 100 : page * 100]
+        window = slice((page - 1) * 100, page * 100)
+        if endpoint.startswith("search/issues"):
+            return {"total_count": len(self.issues), "items": self.issues[window]}
+        if "/comments" in endpoint:
+            number = int(endpoint.split("/issues/", 1)[1].split("/", 1)[0])
+            return self.comments.get(number, [])[window]
+        return self.pulls[window]
+
+
+def issue(number):
+    return {"number": number, "title": f"Issue {number}", "html_url": f"https://github.com/{REPO}/issues/{number}"}
+
+
+def comment(number, body, index=0):
+    return {"body": body, "html_url": f"https://github.com/{REPO}/issues/{number}#issuecomment-{index}"}
+
+
+def pending(sha):
+    return f"**Nachweis nach Merge: offen (wartet auf Release, Merge {sha}).**"
+
+
+NOTE = "> [!NOTE]\n> 🤖 **Agent responding on behalf of someone**\n\n"
 
 
 class CollectTests(unittest.TestCase):
@@ -160,6 +189,95 @@ class CollectTests(unittest.TestCase):
         code, err = self.run_collect(FakePulls(fail=True))
         self.assertEqual(1, code)
         self.assertIn("HTTP 502", err)
+
+    def test_pending_verification_after_note_prefix_before_last_tag_is_in_target(self):
+        merged = self.commit("merge of the fix")
+        self.git("tag", "v0.2.0")
+        self.commit("later work")
+        body = NOTE + pending(merged) + "\n\nBefehl: `docker inspect x`\nErwartet: 10m.\n"
+        api = FakePulls(issues=[issue(7)], comments={7: [comment(7, "Vorher.", 1), comment(7, body, 2)]})
+        code, data = self.run_collect(api)
+        self.assertEqual(0, code, data)
+        self.assertEqual(
+            [
+                {
+                    "issue": 7,
+                    "title": "Issue 7",
+                    "url": f"https://github.com/{REPO}/issues/7",
+                    "commentUrl": f"https://github.com/{REPO}/issues/7#issuecomment-2",
+                    "mergeSha": merged,
+                    "inTarget": True,
+                    "knownCommit": True,
+                    "details": body[len(NOTE) :],
+                }
+            ],
+            data["pendingVerifications"],
+        )
+        search = next(e for e in api.endpoints if e.startswith("search/issues"))
+        self.assertIn("%22Nachweis%20nach%20Merge%22%20in%3Acomments", search)
+
+    def test_result_line_closes_and_quoted_marker_is_ignored(self):
+        self.git("tag", "v0.2.0")
+        merged = self.commit("merge")
+        comments = {
+            3: [comment(3, pending(merged)), comment(3, NOTE + "**Nachweis nach Merge: bestanden.**\nLog ok.")],
+            4: [comment(4, "> " + pending(merged))],
+        }
+        code, data = self.run_collect(FakePulls(issues=[issue(3), issue(4)], comments=comments))
+        self.assertEqual(0, code, data)
+        self.assertEqual([], data["pendingVerifications"])
+
+    def test_merge_outside_target_and_unknown_sha_are_not_due(self):
+        self.git("tag", "v0.2.0")
+        self.commit("on main")
+        self.git("checkout", "-q", "-b", "side", self.first)
+        side = self.commit("side branch only")
+        self.git("checkout", "-q", "main")
+        unknown = "0123456789abcdef0123456789abcdef01234567"
+        comments = {5: [comment(5, pending(side))], 6: [comment(6, pending(unknown))]}
+        code, data = self.run_collect(FakePulls(issues=[issue(6), issue(5)], comments=comments))
+        self.assertEqual(0, code, data)
+        entries = {e["issue"]: (e["inTarget"], e["knownCommit"]) for e in data["pendingVerifications"]}
+        self.assertEqual({5: (False, True), 6: (False, False)}, entries)
+
+    def test_invalid_sha_is_dropped_without_git(self):
+        self.git("tag", "v0.2.0")
+        self.commit("merge")
+        comments = {
+            8: [comment(8, pending("abc1234"))],
+            9: [comment(9, pending("--output=/tmp/x" + "a" * 24))],
+        }
+        with mock.patch.object(collect_release_changes.subprocess, "run", wraps=subprocess.run) as run:
+            code, data = self.run_collect(FakePulls(issues=[issue(8), issue(9)], comments=comments))
+        self.assertEqual(0, code, data)
+        self.assertEqual([], data["pendingVerifications"])
+        for call in run.call_args_list:
+            self.assertNotIn("abc1234", " ".join(call.args[0]) + str(call.kwargs.get("input")))
+
+    def test_search_and_comments_are_paginated(self):
+        self.git("tag", "v0.2.0")
+        merged = self.commit("merge")
+        issues = [issue(n) for n in range(100, 200)] + [issue(42)]
+        filler = [comment(42, "Zwischenstand.", n) for n in range(100)]
+        api = FakePulls(issues=issues, comments={42: [*filler, comment(42, pending(merged), 100)]})
+        code, data = self.run_collect(api)
+        self.assertEqual(0, code, data)
+        self.assertEqual([42], [e["issue"] for e in data["pendingVerifications"]])
+        self.assertIn(f"repos/{REPO}/issues/42/comments?per_page=100&page=2", api.endpoints)
+
+    def test_search_failure_fails_instead_of_empty_list(self):
+        self.git("tag", "v0.2.0")
+        self.commit("merge")
+        code, err = self.run_collect(FakePulls(fail_on="search/"))
+        self.assertEqual(1, code)
+        self.assertIn("HTTP 502", err)
+
+    def test_unreadable_search_response_fails(self):
+        self.git("tag", "v0.2.0")
+        self.commit("merge")
+        code, err = self.run_collect(lambda method, endpoint, payload=None: [] if endpoint.startswith("repos/") else {})
+        self.assertEqual(1, code)
+        self.assertIn("search/issues", err)
 
 
 if __name__ == "__main__":

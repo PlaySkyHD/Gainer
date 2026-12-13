@@ -2,7 +2,9 @@
 
 Reads archived OpenSpec changes added between the highest semver tag v* (merged into the target)
 and the target, plus merged pull requests in that range whose merge commit adds no archived
-change. Fails with a non-zero exit instead of returning an empty list when anything is unreadable.
+change. Also lists open post-merge verifications ("Nachweis nach Merge") of any issue, regardless
+of the release range, and whether their merge commit is in the target. Fails with a non-zero exit
+instead of returning an empty list when anything is unreadable.
 """
 
 import argparse
@@ -11,6 +13,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 import github_api
@@ -21,6 +24,18 @@ ARCHIVE_GLOB = "openspec/changes/archive/*/proposal.md"
 DATE_PREFIX = re.compile(r"\d{4}-\d{2}-\d{2}-")
 PUBSPEC_VERSION = re.compile(r"(?m)^version:\s*(\d+)\.(\d+)\.(\d+)(?:\+\d+)?\s*$")
 SHA = re.compile(r"[0-9a-f]{40}")
+EVIDENCE_PREFIX = "**Nachweis nach Merge: "
+PENDING_MARKER = "**Nachweis nach Merge: offen (wartet auf Release, Merge "
+# Only unquoted lines count, so a marker quoted in a later comment neither opens nor closes.
+EVIDENCE_LINE = re.compile(rf"(?m)^{re.escape(EVIDENCE_PREFIX)}")
+PENDING_LINE = re.compile(rf"{re.escape(PENDING_MARKER)}([^)\s]+)\)\.\*\*")
+# Broad pre-filter: the search index lags and matches phrases loosely; the line check decides.
+EVIDENCE_SEARCH = '"Nachweis nach Merge" in:comments'
+DETAILS_LIMIT = 1500
+PAGE_SIZE = 100
+NUMBER = "number"
+HTML_URL = "html_url"
+TITLE = "title"
 REPO_URL = re.compile(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 
 
@@ -35,21 +50,30 @@ def git(cwd, *args):
     return result.stdout
 
 
-def resolve_commit(cwd, target):
-    """Resolve the user-supplied target over stdin, so it never becomes a git argument."""
+def commit_sha(cwd, revision):
+    """Resolve an untrusted revision over stdin, so it never becomes a git argument; None if unknown."""
     result = subprocess.run(
         ["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"],
         cwd=cwd,
-        input=f"{target}^{{commit}}\n",
+        input=f"{revision}^{{commit}}\n",
         capture_output=True,
         text=True,
         timeout=120,
         check=False,
     )
+    if result.returncode != 0:
+        raise CollectError(f"git cat-file failed: {result.stderr.strip()[:500]}")
     fields = result.stdout.split()
-    if result.returncode != 0 or len(fields) != 2 or fields[1] != "commit" or not SHA.fullmatch(fields[0]):
-        raise CollectError(f"git rev-parse failed: unknown target {target!r}")
+    if len(fields) != 2 or fields[1] != "commit" or not SHA.fullmatch(fields[0]):
+        return None
     return fields[0]
+
+
+def resolve_commit(cwd, target):
+    sha = commit_sha(cwd, target)
+    if sha is None:
+        raise CollectError(f"git rev-parse failed: unknown target {target!r}")
+    return sha
 
 
 def resolve_repo(cwd, repo):
@@ -115,16 +139,8 @@ def describe_change(cwd, target_sha, proposal_path):
 
 
 def merged_pulls(request, repo):
-    pulls: list[dict] = []
-    page = 1
-    while True:
-        batch = request("GET", f"repos/{repo}/pulls?state=closed&base=main&per_page=100&page={page}")
-        if not isinstance(batch, list):
-            raise CollectError("Could not read the pull request list.")
-        pulls.extend(p for p in batch if isinstance(p, dict) and p.get("merged_at") and p.get("merge_commit_sha"))
-        if len(batch) < 100:
-            return pulls
-        page += 1
+    pulls = paginate(request, f"repos/{repo}/pulls?state=closed&base=main")
+    return [p for p in pulls if p.get("merged_at") and p.get("merge_commit_sha")]
 
 
 def pulls_without_change(cwd, request, repo, start, target_sha):
@@ -137,8 +153,84 @@ def pulls_without_change(cwd, request, repo, start, target_sha):
             continue
         parents = git(cwd, "rev-list", "--parents", "-n", "1", sha).split()[1:]
         if not added_proposals(cwd, parents[0] if parents else None, sha):
-            result.append({"number": pull["number"], "title": pull["title"], "url": pull["html_url"]})
-    return sorted(result, key=lambda item: item["number"])
+            result.append({NUMBER: pull[NUMBER], TITLE: pull[TITLE], "url": pull[HTML_URL]})
+    return sorted(result, key=lambda item: item[NUMBER])
+
+
+def paginate(request, endpoint, items=None):
+    """Read all pages of a list endpoint; items extracts the list from a search response."""
+    separator = "&" if "?" in endpoint else "?"
+    page = 1
+    while True:
+        data = request("GET", f"{endpoint}{separator}per_page={PAGE_SIZE}&page={page}")
+        batch = items(data) if items else data
+        if not isinstance(batch, list):
+            raise CollectError(f"Could not read {endpoint.split('?', 1)[0]}.")
+        yield from (entry for entry in batch if isinstance(entry, dict))
+        if len(batch) < PAGE_SIZE:
+            return
+        page += 1
+
+
+def search_items(data):
+    return data.get("items") if isinstance(data, dict) else None
+
+
+def last_evidence(comments):
+    """The comment and offset of the last unquoted 'Nachweis nach Merge' line, or (None, None)."""
+    found: tuple[dict | None, int | None] = (None, None)
+    for item in comments:
+        body = item.get("body")
+        for match in EVIDENCE_LINE.finditer(body if isinstance(body, str) else ""):
+            found = (item, match.start())
+    return found
+
+
+def is_ancestor(cwd, sha, target_sha):
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", sha, target_sha],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode not in (0, 1):
+        raise CollectError(f"git merge-base failed: {result.stderr.strip()[:500]}")
+    return result.returncode == 0
+
+
+def pending_entry(cwd, found_issue, item, offset, target_sha):
+    details = item["body"][offset:]
+    match = PENDING_LINE.match(details)
+    if not match or not SHA.fullmatch(match.group(1)):
+        return None
+    known = commit_sha(cwd, match.group(1))
+    return {
+        "issue": found_issue[NUMBER],
+        TITLE: found_issue.get(TITLE, ""),
+        "url": found_issue.get(HTML_URL, ""),
+        "commentUrl": item.get(HTML_URL, ""),
+        "mergeSha": match.group(1),
+        "inTarget": bool(known) and is_ancestor(cwd, known, target_sha),
+        "knownCommit": known is not None,
+        "details": details[:DETAILS_LIMIT],
+    }
+
+
+def pending_verifications(cwd, request, repo, target_sha):
+    """Open post-merge verifications of any issue; the search is fuzzy, the line check decides."""
+    query = quote(f"repo:{repo} is:issue {EVIDENCE_SEARCH}", safe="")
+    result = []
+    for found_issue in paginate(request, f"search/issues?q={query}", search_items):
+        number = found_issue.get(NUMBER)
+        if not isinstance(number, int):
+            raise CollectError("Could not read the issue search result.")
+        item, offset = last_evidence(paginate(request, f"repos/{repo}/issues/{number}/comments"))
+        entry = pending_entry(cwd, found_issue, item, offset, target_sha) if item else None
+        if entry:
+            result.append(entry)
+    return sorted(result, key=lambda entry: entry["issue"])
 
 
 def collect(cwd, target, repo, request):
@@ -148,7 +240,9 @@ def collect(cwd, target, repo, request):
     commits = int(git(cwd, "rev-list", "--count", f"{tag}..{target_sha}" if tag else target_sha).strip())
     empty = commits == 0 or tag_sha == target_sha
     changes = [] if empty else [describe_change(cwd, target_sha, p) for p in added_proposals(cwd, tag, target_sha)]
-    pulls = [] if empty else pulls_without_change(cwd, request, resolve_repo(cwd, repo), tag, target_sha)
+    repo = None if empty else resolve_repo(cwd, repo)
+    pulls = [] if empty else pulls_without_change(cwd, request, repo, tag, target_sha)
+    pending = [] if empty else pending_verifications(cwd, request, repo, target_sha)
     return {
         "lastTag": tag,
         "lastTagSha": tag_sha,
@@ -156,6 +250,7 @@ def collect(cwd, target, repo, request):
         "nextVersions": next_versions(*base_version(cwd, target_sha, tag_version)),
         "changes": changes,
         "pullRequests": pulls,
+        "pendingVerifications": pending,
         "empty": empty,
     }
 
