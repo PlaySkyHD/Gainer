@@ -383,6 +383,8 @@ APPROVED = (FIXTURES / "approved_pr673.md").read_text()
 APPROVED_EDIT = (FIXTURES / "approved_pr678.md").read_text()
 # Gitar's comment on PR #692 (issuecomment-7441501215), trailing spaces trimmed: unchecked dependencies.
 DEPENDENCIES = (FIXTURES / "approved_dependencies_pr692.md").read_text()
+# Gitar's comment on PR #885 (issuecomment-7580131165), trailing spaces trimmed: all 7 dependencies checked, no advisory.
+CHECKED_DEPENDENCIES = (FIXTURES / "approved_checked_dependencies_pr885.md").read_text()
 # Gitar's comment on PR #769 (issuecomment-7502762522), trailing spaces trimmed: high-volume and trial notices.
 NOTICES = (FIXTURES / "approved_notices_pr769.md").read_text()
 # Gitar's comment on PR #779 (issuecomment-7517813872), trailing spaces trimmed: "No open findings; approved."
@@ -448,6 +450,7 @@ class GitarCommentTests(unittest.TestCase):
             ("pr769 other date, day and link", NOTICES_VARIED),
             ("pr779", OPEN_FINDINGS),
             ("pr781", AND_NO_ISSUES),
+            ("pr885", CHECKED_DEPENDENCIES),
             ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found.")),
             ("verdict after a heading", APPROVED.replace(" No issues found.", " Summary\n\nNo issues found.")),
         ):
@@ -458,7 +461,7 @@ class GitarCommentTests(unittest.TestCase):
                 self.assertNotIn("action:", text)
                 self.assertIn(f"info: comment from {GITAR} needs no action", text)
                 self.assertFalse(any("--since" in line for line in report.info), report.info)
-        for body in (OPEN_FINDINGS, AND_NO_ISSUES):
+        for body in (OPEN_FINDINGS, AND_NO_ISSUES, CHECKED_DEPENDENCIES):
             text = run(snapshot(comments=[gitar(body)]))[2]
             self.assertIn(f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text)
 
@@ -684,6 +687,39 @@ class GitarCommentTests(unittest.TestCase):
         for name, body in cases.items():
             with self.subTest(name):
                 self.assertNotEqual(DEPENDENCIES, body)
+                verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
+                self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
+                self.assertIn(f"action: comment from {GITAR}", text)
+
+    def test_partly_checked_or_advised_dependencies_stay_action(self):
+        child = "<summary><b>Dependencies</b> <kbd>7/7 checked</kbd> <kbd>No known advisories</kbd></summary>"
+        line = "✅ `Microsoft.AspNetCore.OpenApi@10.0.16` <kbd>No advisories</kbd>"
+        cases = {
+            "partly checked child": CHECKED_DEPENDENCIES.replace(child, child.replace("7/7", "6/7")),
+            "partly checked both": CHECKED_DEPENDENCIES.replace("7/7 checked", "6/7 checked"),
+            "other parent total": CHECKED_DEPENDENCIES.replace("Dependencies 7/7 checked", "Dependencies 7/8 checked"),
+            "advisory": CHECKED_DEPENDENCIES.replace(line, line.replace("No advisories", "1 advisory")),
+            "unchecked line": CHECKED_DEPENDENCIES.replace(
+                line, "⬜ `Microsoft.AspNetCore.OpenApi@10.0.16` <kbd>Not checked</kbd>"
+            ),
+            "missing clean badge": CHECKED_DEPENDENCIES.replace(" <kbd>No known advisories</kbd>", ""),
+            "swapped badges": CHECKED_DEPENDENCIES.replace(
+                child,
+                child.replace(
+                    "<kbd>7/7 checked</kbd> <kbd>No known advisories</kbd>",
+                    "<kbd>No known advisories</kbd> <kbd>7/7 checked</kbd>",
+                ),
+            ),
+            "extra text": CHECKED_DEPENDENCIES.replace(
+                "2 more dependencies", "2 more dependencies\n\nOne package is deprecated."
+            ),
+            "clean badge on unchecked block": DEPENDENCIES.replace(
+                "<kbd>0/51 checked</kbd></summary>", "<kbd>0/51 checked</kbd> <kbd>No known advisories</kbd></summary>"
+            ),
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertNotIn(body, (CHECKED_DEPENDENCIES, DEPENDENCIES))
                 verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
                 self.assertIn(f"action: comment from {GITAR}", text)
