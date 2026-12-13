@@ -74,7 +74,9 @@
     "create-issue": {
       "layer": 1,
       "calls": [],
-      "scripts": []
+      "scripts": [
+        ".agents/skills/read-issue/scripts/read_issue.py"
+      ]
     },
     "create-pull-request": {
       "layer": 1,
