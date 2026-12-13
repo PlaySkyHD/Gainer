@@ -2395,7 +2395,7 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **THEN** meldet zizmor `template-injection`, und das Skript endet mit Exit 1
 
 ### Requirement: App-Konventionen als Prüfung
-`tools/dart-complexity/lints.dart` SHALL in `apps/mobile/lib` Importgrenzen der Schichten, Material-Importe, direktes Kopieren und direkte Haptik, Schreibzugriffe auf synchronisierte Tabellen außerhalb des Sync-Codes, Sonar S3358, S107 mit Baseline und unerreichbare Dateien melden und mit Exit 1 enden. Ausnahmen SHALL begründet im Werkzeug stehen; eine unnötige Ausnahme SHALL scheitern. `Verify-Mobile.ps1 -Phase FlutterChecks` SHALL die Prüfung ausführen.
+`tools/dart-complexity/lints.dart` SHALL in `apps/mobile/lib` Importgrenzen der Schichten, Material-Importe, direktes Kopieren und direkte Haptik, Schreibzugriffe auf synchronisierte Tabellen außerhalb des Sync-Codes, Sonar S3358, S107 mit Baseline, S1192 und unerreichbare Dateien melden und mit Exit 1 enden. Ausnahmen SHALL begründet im Werkzeug stehen; eine unnötige Ausnahme SHALL scheitern. `Verify-Mobile.ps1 -Phase FlutterChecks` SHALL die Prüfung ausführen.
 
 #### Scenario: Domain importiert UI
 - **GIVEN** eine Datei unter `apps/mobile/lib/domain` importiert eine Datei aus `lib/ui`
@@ -2406,6 +2406,11 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **GIVEN** eine neue Funktion in `lib` mit acht Parametern, die nicht in `parameter_baseline.dart` steht
 - **WHEN** die Prüfung läuft
 - **THEN** meldet sie `max_parameters`; ein Eintrag der Baseline, der schrumpft, verlangt eine kleinere Zahl
+
+#### Scenario: Dreimal dasselbe Literal
+- **GIVEN** eine Datei unter `apps/mobile/lib` enthält dreimal `'… noch einmal ' 'versuchen.'`
+- **WHEN** `dart tools/dart-complexity/lints.dart apps/mobile` läuft
+- **THEN** meldet es `duplicate_literal` mit Datei, Zeile, Wert und Anzahl 3 und endet mit Exit 1; dreimal `'style'` meldet es nicht
 
 ### Requirement: Backend-Konventionen als Prüfung
 Das Backend SHALL mit `AnalysisLevel latest-recommended` und Code-Style im Build bauen; Warnungen SHALL den Build abbrechen, Ausnahmen SHALL mit Grund in `.editorconfig` stehen. `tests/Gainer.ArchitectureTests` SHALL versiegelte Klassen, S3218, nicht öffentliche `const decimal`-Felder, den privaten Setter und Query-Filter von `UserId`, Schichtabhängigkeiten, `NoStore` an Controllern und Regeln für Integrationstests prüfen und jeden Verstoß mit Typ oder Datei melden.
