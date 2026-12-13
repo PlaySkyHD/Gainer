@@ -2735,6 +2735,14 @@ Der Upload-Block für Bilder nach `pr-assets` SHALL unter `.agents/` genau einma
 - **WHEN** der Agent das Skript mit `--base <ref>` ausführt
 - **THEN** endet es mit Exit 2 und einer Fehlermeldung, ohne einen Testbefehl auszugeben
 
+### Requirement: Mobile-Tests lokal in der CI-Zeitzone
+Die Mobile-Instructions MUST im Abschnitt „Prüfen“ verlangen, lokale Flutter-Testläufe mit `TZ=Europe/Berlin` zu starten, der Zeitzone des CI-Jobs `flutter-tests` in `mobile.yml`.
+
+#### Scenario: Datumsfehler nur mit Zeitumstellung
+- **GIVEN** ein Test zählt Tage über eine Zeitumstellung und der Rechner läuft in UTC
+- **WHEN** der Agent die Tests nach den Mobile-Instructions lokal startet
+- **THEN** läuft der Test unter `TZ=Europe/Berlin` und scheitert lokal wie in der CI
+
 ### Requirement: Merge-Nachprüfung nach Main-Merge
 Ist der neue Head ein Merge von main auf einen vollständig geprüften Vor-Head, SHALL `review_brief.py --merge-of <vor-head> --prior <datei>` mechanisch prüfen, ob eine Merge-Nachprüfung möglich ist, und den Delta-Scope berechnen. Die Runde SHALL die Abdeckung des Vor-Heads samt Task-ID übernehmen und nur Delta-Dateien und von main geänderte Pflichtpfade prüfen. Ist eine Voraussetzung verletzt, SHALL der Brief die volle Runde mit Grund verlangen.
 
