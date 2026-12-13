@@ -43,7 +43,6 @@ python_version = "3.12"
 check_untyped_defs = true
 ignore_missing_imports = true
 explicit_package_bases = true
-mypy_path = "tests/skills"
 warn_unused_ignores = true
 warn_redundant_casts = true
 exclude = ["graphify-out/", "apps/mobile/build/"]

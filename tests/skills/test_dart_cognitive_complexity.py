@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from script_module import load_script
+from tests.skills.script_module import load_script
 
 ROOT = Path(__file__).resolve().parents[2]
 check = load_script("check_dart_cognitive_complexity", ROOT / "scripts/check_dart_cognitive_complexity.py")

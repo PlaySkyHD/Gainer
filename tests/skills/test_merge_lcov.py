@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 
-from script_module import load_script
+from tests.skills.script_module import load_script
 
 ROOT = Path(__file__).resolve().parents[2]
 merge_lcov = load_script("merge_lcov", ROOT / "apps/mobile/tool/merge_lcov.py")
