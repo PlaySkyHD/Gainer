@@ -2506,6 +2506,19 @@ Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orch
 - **WHEN** der Orchestrator die Session startet
 - **THEN** startet sie ohne Hinweis
 
+### Requirement: Nutzer der Vorwerte in Mobile-Regeln prüfen
+`.agents/instructions/mobile.instructions.md`, Abschnitt „Aufbau“, SHALL für Features, die ändern, was als Vorwert gilt oder angezeigt wird, die Prüfung jedes Nutzers beider Quellen `previousValues` und `placeholderValues` per grep verlangen und die bekannten Nutzer nennen. Je Nutzer wird die geltende Quelle in der Spec festgehalten. Bei geänderter Ermittlung werden `PreviousValues.cs` und die Fixture `contracts/fixtures/previous-values.json` nachgezogen.
+
+#### Scenario: Feature ändert den angezeigten Vorwert
+- **GIVEN** ein Feature ändert, welcher Wert in der Trainingsansicht als Vorwert angezeigt wird
+- **WHEN** der Agent den Regelpunkt befolgt
+- **THEN** listet er mit `grep -rlnE 'previousValues|placeholderValues' apps/mobile/lib` alle Nutzer beider Quellen, auch `_canReopen` und `_nextSetLabel`, und hält die gewählte Quelle je Nutzer in der Spec fest.
+
+#### Scenario: Ermittlung der Vorwerte ändert sich
+- **GIVEN** ein Feature ändert, wie `previousValuesFor` Vorwerte ermittelt
+- **WHEN** der Agent den Regelpunkt befolgt
+- **THEN** zieht er `src/Gainer.Core/Training/PreviousValues.cs` und `contracts/fixtures/previous-values.json` im selben Change nach.
+
 ### Requirement: Bestätigungen vor dem Batch-Start und kritischer Pfad
 Vor dem ersten Issue-Start SHALL der Orchestrator offene Nutzerbestätigungen der Auswahl in einer Nachricht vorlegen. Wartende Issues SHALL samt hart abhängigen Issues mit Wartegrund im Feld `waiting` der eigenen Batch-Datei stehen, auch bei abwesendem Nutzer, und nach der Bestätigung erneut über refine-issue geprüft werden. Die längste Kette seriell zu liefernder Issues SHALL zuerst starten, sobald ihr erstes Issue bereit ist.
 
@@ -2523,3 +2536,8 @@ Vor dem ersten Issue-Start SHALL der Orchestrator offene Nutzerbestätigungen de
 - **GIVEN** eine bereite Kette A → B → C hart abhängiger Issues und zwei kurze unabhängige bereite Issues bei serieller Lieferung
 - **WHEN** der Orchestrator die Startreihenfolge festlegt
 - **THEN** startet A zuerst, und die kurzen Issues füllen freie Plätze
+
+#### Scenario: Nutzer abwesend oder Preflight nicht bereit
+- **GIVEN** ein Issue wartet auf eine Nutzerbestätigung, und der Nutzer ist nicht anwesend oder der Preflight nach der Bestätigung ergibt nicht `ready`
+- **WHEN** der Orchestrator den Batch fortsetzt
+- **THEN** bleibt das Issue samt Abhängigen mit Grund in `waiting`, unabhängige bereite Issues laufen weiter, und die offenen Bestätigungen beziehungsweise `blocked-needs-refinement` stehen im Batch-Abschluss

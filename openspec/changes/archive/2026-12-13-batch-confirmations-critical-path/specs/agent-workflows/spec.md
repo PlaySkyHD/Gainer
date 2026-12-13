@@ -17,3 +17,8 @@ Vor dem ersten Issue-Start SHALL der Orchestrator offene Nutzerbestätigungen de
 - **GIVEN** eine bereite Kette A → B → C hart abhängiger Issues und zwei kurze unabhängige bereite Issues bei serieller Lieferung
 - **WHEN** der Orchestrator die Startreihenfolge festlegt
 - **THEN** startet A zuerst, und die kurzen Issues füllen freie Plätze
+
+#### Scenario: Nutzer abwesend oder Preflight nicht bereit
+- **GIVEN** ein Issue wartet auf eine Nutzerbestätigung, und der Nutzer ist nicht anwesend oder der Preflight nach der Bestätigung ergibt nicht `ready`
+- **WHEN** der Orchestrator den Batch fortsetzt
+- **THEN** bleibt das Issue samt Abhängigen mit Grund in `waiting`, unabhängige bereite Issues laufen weiter, und die offenen Bestätigungen beziehungsweise `blocked-needs-refinement` stehen im Batch-Abschluss
