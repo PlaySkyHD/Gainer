@@ -5,7 +5,8 @@
 // Rules (see `rules` below): layer imports, Cupertino only, clipboard and
 // haptics only through their components, synced tables written only by the
 // sync code, Sonar S3358 (nested conditional expressions), Sonar S107 (more
-// than 7 parameters) and lib files that no entry point reaches.
+// than 7 parameters), Sonar S1192 (duplicated string literals) and lib files
+// that no entry point reaches.
 //
 // Every rule works on the parsed syntax tree, without resolution, so the check
 // needs no Flutter packages and runs in a few seconds. Generated code
@@ -41,6 +42,9 @@ const rules = {
       'Sonar S107: höchstens $maxParameters Parameter je Funktion, Methode '
       'oder Konstruktor; zusammengehörige Werte als Record oder Parameterobjekt '
       'bündeln.',
+  'duplicate_literal':
+      'Sonar S1192: ein String-Literal, das in einer Datei '
+      '$literalThreshold-mal oder öfter vorkommt, als Konstante anlegen.',
   'unreachable_file':
       'Jede Datei in lib ist von lib/main.dart, einem Werkzeug unter tool/ '
       'oder einem Einstiegspunkt der Integrationstests erreichbar.',
@@ -50,6 +54,20 @@ const rules = {
 
 /// Highest parameter count Sonar S107 accepts.
 const maxParameters = 7;
+
+/// Occurrences in one file from which Sonar S1192 reports a literal
+/// (`threshold` of the rule in both active Sonar profiles).
+const literalThreshold = 3;
+
+/// Shortest literal Sonar S1192 reports. Calibrated, not documented: on lib
+/// Sonar reported `versuchen.` (PR #912) but none of the shorter repeated
+/// literals; SonarPython uses the same limit.
+const minLiteralLength = 5;
+
+/// Literals Sonar S1192 does not report however often they occur: only
+/// letters, digits, `_` and `-` (keys, names, identifiers). Calibrated on lib,
+/// where Sonar reports none of 317 such repeated literals.
+final _wordLiteral = RegExp(r'^[_\-a-zA-Z0-9]+$');
 
 /// lib/data files that may import lib/ui, with the reason.
 const dataToUiExceptions = {
@@ -325,6 +343,9 @@ class _RuleVisitor extends RecursiveAstVisitor<void> {
   final Map<String, int> baseline;
   final Map<String, int> longParameterLists;
 
+  /// Each string literal value of the file with its occurrences.
+  final _literals = <String, List<SimpleStringLiteral>>{};
+
   bool get _syncCode =>
       file.path.startsWith('lib/data/repositories/sync/') ||
       file.path == 'lib/data/services/local/local_database.dart';
@@ -369,8 +390,30 @@ class _RuleVisitor extends RecursiveAstVisitor<void> {
   }
 
   @override
+  void visitCompilationUnit(CompilationUnit node) {
+    super.visitCompilationUnit(node);
+    for (final MapEntry(key: value, value: nodes) in _literals.entries) {
+      if (nodes.length >= literalThreshold &&
+          value.length >= minLiteralLength &&
+          !_wordLiteral.hasMatch(value)) {
+        _report(
+          nodes.first,
+          'duplicate_literal',
+          "Literal '$value' ${nodes.length}-mal in der Datei (S1192); als "
+              'Konstante anlegen.',
+        );
+      }
+    }
+  }
+
+  @override
   void visitSimpleStringLiteral(SimpleStringLiteral node) {
     _checkSql(node, node.value);
+    // Every part of adjacent strings is a literal of its own, as in Sonar.
+    final parent = node.parent;
+    if (parent is! Directive && parent is! Configuration) {
+      (_literals[node.value] ??= []).add(node);
+    }
     super.visitSimpleStringLiteral(node);
   }
 

@@ -299,6 +299,59 @@ void main() {
     });
   });
 
+  group('duplicate_literal', () {
+    List<Finding> literalFindings(String source) => [
+      for (final finding in checkFile(
+        parseSource('lib/a.dart', source),
+        package,
+        exceptions: none,
+      ))
+        if (finding.rule == 'duplicate_literal') finding,
+    ];
+
+    String retry(int count) => [
+      for (var i = 0; i < count; i++)
+        "const m$i = 'Fehler $i. Bitte gleich noch einmal ' 'versuchen.';",
+    ].join('\n');
+
+    test('counts every part of adjacent strings', () {
+      final findings = literalFindings('// Kopf\n${retry(3)}');
+      expect(findings, hasLength(1));
+      expect(findings.single.line, 2);
+      expect(findings.single.message, contains("'versuchen.'"));
+      expect(findings.single.message, contains('3-mal'));
+    });
+
+    test('accepts two occurrences', () {
+      expect(literalFindings(retry(2)), isEmpty);
+    });
+
+    test('ignores word literals and literals under five characters', () {
+      expect(
+        literalFindings(
+          "const a = ['style', 'style', 'style', '1, 2', '1, 2', '1, 2'];",
+        ),
+        isEmpty,
+      );
+      expect(
+        literalFindings("const a = ['1, 23', '1, 23', '1, 23'];"),
+        hasLength(1),
+      );
+    });
+
+    test('ignores interpolations and directive URIs', () {
+      expect(
+        literalFindings(
+          "import 'a/b.dart';\n"
+          "export 'a/b.dart';\n"
+          "export 'a/b.dart' show x;\n"
+          r"String f(int n) => 'n: $n.' + 'n: $n.' + 'n: $n.';",
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('unreachable_file', () {
     test('reports lib files no entry point reaches', () {
       final findings = checkFiles({
