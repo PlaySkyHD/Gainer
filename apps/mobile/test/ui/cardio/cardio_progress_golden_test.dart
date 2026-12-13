@@ -1,7 +1,7 @@
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
@@ -73,104 +73,116 @@ Future<void> _seedProgress(CardioHarness harness) async {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
-  testWidgets('Statistik Cardio-Bereich', (tester) async {
-    phoneSize(tester, height: 1000);
-    final harness = await tester.runAsync(CardioHarness.create);
-    addTearDown(() => tester.runAsync(harness!.dispose));
-    await tester.runAsync(() => _seedProgress(harness!));
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: CupertinoPageScaffold(
-          child: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: CardioStatisticsArea(
-                repository: harness!.repository,
-                clock: () => _now,
+  testWidgets(
+    'Statistik Cardio-Bereich',
+    (tester) => withClock(Clock.fixed(_now), () async {
+      phoneSize(tester, height: 1000);
+      final harness = await tester.runAsync(CardioHarness.create);
+      addTearDown(() => tester.runAsync(harness!.dispose));
+      await tester.runAsync(() => _seedProgress(harness!));
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: CupertinoPageScaffold(
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: CardioStatisticsArea(
+                  repository: harness!.repository,
+                  clock: () => _now,
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await settle(tester);
-
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CupertinoApp),
-      matchesGoldenFile('goldens/cardio_stats_light.png'),
-    );
-  }, tags: ['golden']);
-
-  testWidgets('Statistik Cardio-Bereich leer', (tester) async {
-    phoneSize(tester, height: 500);
-    final harness = await tester.runAsync(CardioHarness.create);
-    addTearDown(() => tester.runAsync(harness!.dispose));
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: CupertinoPageScaffold(
-          child: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: CardioStatisticsArea(
-                repository: harness!.repository,
-                clock: () => _now,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await settle(tester);
-
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CupertinoApp),
-      matchesGoldenFile('goldens/cardio_stats_empty_light.png'),
-    );
-  }, tags: ['golden']);
-
-  testWidgets('Live-Ansicht Erholung', (tester) async {
-    phoneSize(tester);
-    final start = DateTime.utc(2026, 10, 18, 10);
-    final harness = await tester.runAsync(
-      () => CardioHarness.create(now: start),
-    );
-    addTearDown(() => tester.runAsync(harness!.dispose));
-    await tester.runAsync(() async {
-      await harness!.controller.start(
-        zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
       );
-      final end = start.add(const Duration(minutes: 30));
-      harness
-        ..now = end
-        ..platform.samples.add(
-          CardioSample(
-            sequence: 1,
-            atUtc: end.subtract(const Duration(seconds: 2)),
-            bpm: 152,
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CupertinoApp),
+        matchesGoldenFile('goldens/cardio_stats_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
+
+  testWidgets(
+    'Statistik Cardio-Bereich leer',
+    (tester) => withClock(Clock.fixed(_now), () async {
+      phoneSize(tester, height: 500);
+      final harness = await tester.runAsync(CardioHarness.create);
+      addTearDown(() => tester.runAsync(harness!.dispose));
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: CupertinoPageScaffold(
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: CardioStatisticsArea(
+                  repository: harness!.repository,
+                  clock: () => _now,
+                ),
+              ),
+            ),
           ),
+        ),
+      );
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CupertinoApp),
+        matchesGoldenFile('goldens/cardio_stats_empty_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
+
+  testWidgets(
+    'Live-Ansicht Erholung',
+    (tester) => withClock(Clock.fixed(_now), () async {
+      phoneSize(tester);
+      final start = DateTime.utc(2026, 10, 18, 10);
+      final harness = await tester.runAsync(
+        () => CardioHarness.create(now: start),
+      );
+      addTearDown(() => tester.runAsync(harness!.dispose));
+      await tester.runAsync(() async {
+        await harness!.controller.start(
+          zone: const CardioTargetZone(lowBpm: 125, highBpm: 140),
         );
-      await harness.controller.poll();
-      await harness.controller.finish();
-      harness
-        ..now = end.add(const Duration(seconds: 18))
-        ..platform.latestBpm = 139
-        ..platform.latestAt = harness.now;
-      await harness.controller.poll();
-    });
-    await tester.pumpWidget(
-      trainingTestApp(home: CardioLiveScreen(feature: harness!.feature)),
-    );
-    await pumpUi(tester);
-    // Die Ansicht gehört zu einer gerade beendeten Einheit.
-    expect(find.text('0:42'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioLiveScreen),
-      matchesGoldenFile('goldens/cardio_recovery_light.png'),
-    );
-  }, tags: ['golden']);
+        final end = start.add(const Duration(minutes: 30));
+        harness
+          ..now = end
+          ..platform.samples.add(
+            CardioSample(
+              sequence: 1,
+              atUtc: end.subtract(const Duration(seconds: 2)),
+              bpm: 152,
+            ),
+          );
+        await harness.controller.poll();
+        await harness.controller.finish();
+        harness
+          ..now = end.add(const Duration(seconds: 18))
+          ..platform.latestBpm = 139
+          ..platform.latestAt = harness.now;
+        await harness.controller.poll();
+      });
+      await tester.pumpWidget(
+        trainingTestApp(home: CardioLiveScreen(feature: harness!.feature)),
+      );
+      await pumpUi(tester);
+      // Die Ansicht gehört zu einer gerade beendeten Einheit.
+      expect(find.text('0:42'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CardioLiveScreen),
+        matchesGoldenFile('goldens/cardio_recovery_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
 
   group('HRV-Messung', () {
     late CardioHarness harness;
@@ -253,96 +265,112 @@ void main() {
       });
     }
 
-    testWidgets('Start', (tester) async {
-      await prepare(tester);
-      await openScreen(tester);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(HrvMeasurementScreen),
-        matchesGoldenFile('goldens/hrv_idle_light.png'),
-      );
-    }, tags: ['golden']);
+    testWidgets(
+      'Start',
+      (tester) => withClock(Clock.fixed(_now), () async {
+        await prepare(tester);
+        await openScreen(tester);
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(HrvMeasurementScreen),
+          matchesGoldenFile('goldens/hrv_idle_light.png'),
+        );
+      }),
+      tags: ['golden'],
+    );
 
-    testWidgets('Messung läuft Textgröße 2', (tester) async {
-      await prepare(tester);
-      await openScreen(tester, textScale: 2, height: 900);
-      await tester.runAsync(controller.start);
-      harness.platform.samples.addAll([
-        for (var i = 1; i <= 70; i++)
-          CardioSample(
-            sequence: i,
-            atUtc: t0.add(Duration(seconds: i)),
-            bpm: 57 + i % 3,
-            rrIntervalsMs: [i.isEven ? 800 : 820],
-          ),
-      ]);
-      harness.platform.latestBpm = 58;
-      harness.platform.latestAt = t0.add(const Duration(seconds: 70));
-      harness.now = t0.add(const Duration(seconds: 70));
-      await tester.runAsync(controller.poll);
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(HrvMeasurementScreen),
-        matchesGoldenFile('goldens/hrv_running_scale2_light.png'),
-      );
-    }, tags: ['golden']);
+    testWidgets(
+      'Messung läuft Textgröße 2',
+      (tester) => withClock(Clock.fixed(_now), () async {
+        await prepare(tester);
+        await openScreen(tester, textScale: 2, height: 900);
+        await tester.runAsync(controller.start);
+        harness.platform.samples.addAll([
+          for (var i = 1; i <= 70; i++)
+            CardioSample(
+              sequence: i,
+              atUtc: t0.add(Duration(seconds: i)),
+              bpm: 57 + i % 3,
+              rrIntervalsMs: [i.isEven ? 800 : 820],
+            ),
+        ]);
+        harness.platform.latestBpm = 58;
+        harness.platform.latestAt = t0.add(const Duration(seconds: 70));
+        harness.now = t0.add(const Duration(seconds: 70));
+        await tester.runAsync(controller.poll);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(HrvMeasurementScreen),
+          matchesGoldenFile('goldens/hrv_running_scale2_light.png'),
+        );
+      }),
+      tags: ['golden'],
+    );
 
-    testWidgets('Ergebnis dark', (tester) async {
-      await prepare(tester);
-      await openScreen(tester, brightness: Brightness.dark, height: 900);
-      await tester.runAsync(controller.start);
-      harness.platform.samples.addAll([
-        for (var i = 1; i <= 160; i++)
-          CardioSample(
-            sequence: i,
-            atUtc: t0.add(Duration(seconds: i)),
-            bpm: 57 + i % 3,
-            rrIntervalsMs: [i.isEven ? 800 : 820],
-          ),
-      ]);
-      harness.now = t0.add(const Duration(seconds: 160));
-      await tester.runAsync(controller.poll);
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(HrvMeasurementScreen),
-        matchesGoldenFile('goldens/hrv_result_dark.png'),
-      );
-    }, tags: ['golden']);
+    testWidgets(
+      'Ergebnis dark',
+      (tester) => withClock(Clock.fixed(_now), () async {
+        await prepare(tester);
+        await openScreen(tester, brightness: Brightness.dark, height: 900);
+        await tester.runAsync(controller.start);
+        harness.platform.samples.addAll([
+          for (var i = 1; i <= 160; i++)
+            CardioSample(
+              sequence: i,
+              atUtc: t0.add(Duration(seconds: i)),
+              bpm: 57 + i % 3,
+              rrIntervalsMs: [i.isEven ? 800 : 820],
+            ),
+        ]);
+        harness.now = t0.add(const Duration(seconds: 160));
+        await tester.runAsync(controller.poll);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(HrvMeasurementScreen),
+          matchesGoldenFile('goldens/hrv_result_dark.png'),
+        );
+      }),
+      tags: ['golden'],
+    );
   });
 
-  testWidgets('Ruhepuls und HRV im Körper-Tab', (tester) async {
-    phoneSize(tester, height: 420);
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: CupertinoPageScaffold(
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: RestingHistoryCard(
-                today: DateTime(2026, 10, 21),
-                onMeasure: () {},
-                entries: [
-                  for (var i = 0; i < 14; i++)
-                    RestingEntry(
-                      localDate:
-                          '2026-10-${(8 + i).toString().padLeft(2, '0')}',
-                      restingHeartRateBpm: 62 - i % 5,
-                      restingHrvMs: 40 + (i * 7) % 17,
-                    ),
-                ],
+  testWidgets(
+    'Ruhepuls und HRV im Körper-Tab',
+    (tester) => withClock(Clock.fixed(_now), () async {
+      phoneSize(tester, height: 420);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: CupertinoPageScaffold(
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: RestingHistoryCard(
+                  today: DateTime(2026, 10, 21),
+                  onMeasure: () {},
+                  entries: [
+                    for (var i = 0; i < 14; i++)
+                      RestingEntry(
+                        localDate:
+                            '2026-10-${(8 + i).toString().padLeft(2, '0')}',
+                        restingHeartRateBpm: 62 - i % 5,
+                        restingHrvMs: 40 + (i * 7) % 17,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await settle(tester);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CupertinoApp),
-      matchesGoldenFile('goldens/resting_history_light.png'),
-    );
-  }, tags: ['golden']);
+      );
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CupertinoApp),
+        matchesGoldenFile('goldens/resting_history_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
 }

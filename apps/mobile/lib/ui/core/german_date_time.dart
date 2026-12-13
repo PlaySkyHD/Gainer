@@ -14,8 +14,11 @@
 //   [formatGermanClockDuration]; Zeitspanne in Worten „7 h 18 min“ –
 //   [formatGermanSpan].
 //
-// Wer [today] weglässt, vergleicht mit dem lokalen Datum des Geräts. Tests
-// geben [today] vor, damit die Jahresregel nicht vom Testdatum abhängt.
+// Wer [today] weglässt, vergleicht mit `clock.now()`, also der Geräteuhr
+// außerhalb von Tests. Tests geben [today] vor oder setzen die Uhr mit
+// `withClock`, damit die Jahresregel nicht vom Testdatum abhängt.
+
+import 'package:clock/clock.dart';
 
 const _monthsLong = [
   'Januar',
@@ -60,13 +63,11 @@ String _two(int number) => number.toString().padLeft(2, '0');
 
 /// „ 2025“ außerhalb des Jahres von [today], sonst leer.
 String _yearSuffix(DateTime local, DateTime? today) =>
-    local.year == (today ?? DateTime.now()).toLocal().year
-    ? ''
-    : ' ${local.year}';
+    local.year == (today ?? clock.now()).toLocal().year ? '' : ' ${local.year}';
 
 /// Abstand in Kalendertagen von [today] zu [local]: 0 heute, −1 gestern.
 int _dayOffset(DateTime local, DateTime? today) {
-  final now = (today ?? DateTime.now()).toLocal();
+  final now = (today ?? clock.now()).toLocal();
   return DateTime.utc(
     local.year,
     local.month,

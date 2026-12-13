@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,10 @@ import 'cardio_test_support.dart';
 /// Goldens der Einheiten mit Strecke (#823): Start-Sheet, Live-Seiten und
 /// Detail. Feste Uhr mittags; Strecken synthetisch (am Nullpunkt, eine
 /// Schleife nach Norden und zurück).
+// Fester Zeitpunkt der Goldens, mittags am Erzeugungstag der Referenz-PNGs:
+// Datumshelfer ohne `today` lesen `clock.now()` (#883).
+final _goldenNow = DateTime(2026, 12, 10, 12);
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -87,29 +92,33 @@ void main() {
     ('', LocationAuthorization.whenInUse),
     ('_denied', LocationAuthorization.denied),
   ]) {
-    testWidgets('Start-Sheet mit Strecke$label', (tester) async {
-      phoneSize(tester, height: 1100);
-      final harness = await harnessAt(tester, noon);
-      harness.controller
-        ..gpsPlatform = (FakeGps()..authorization = authorization)
-        ..openSettings = () async {};
-      await tester.runAsync(
-        () => harness.repository.preferences.write(
-          const CardioPreferenceValues(
-            lastActivityType: CardioActivityType.running,
+    testWidgets(
+      'Start-Sheet mit Strecke$label',
+      (tester) => withClock(Clock.fixed(_goldenNow), () async {
+        phoneSize(tester, height: 1100);
+        final harness = await harnessAt(tester, noon);
+        harness.controller
+          ..gpsPlatform = (FakeGps()..authorization = authorization)
+          ..openSettings = () async {};
+        await tester.runAsync(
+          () => harness.repository.preferences.write(
+            const CardioPreferenceValues(
+              lastActivityType: CardioActivityType.running,
+            ),
           ),
-        ),
-      );
-      await tester.pumpWidget(trainingTestApp(home: sheetOpener(harness)));
-      await tester.tap(find.text('open'));
-      await pumpUi(tester);
+        );
+        await tester.pumpWidget(trainingTestApp(home: sheetOpener(harness)));
+        await tester.tap(find.text('open'));
+        await pumpUi(tester);
 
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(CupertinoApp),
-        matchesGoldenFile('goldens/cardio_start_track${label}_light.png'),
-      );
-    }, tags: ['golden']);
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(CupertinoApp),
+          matchesGoldenFile('goldens/cardio_start_track${label}_light.png'),
+        );
+      }),
+      tags: ['golden'],
+    );
   }
 
   /// Lauf über 3,4 km seit 8:30 mit Puls 151 im Band 140–160.
@@ -176,38 +185,50 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('Live „Werte“ mit Strecke ${brightness.name}', (tester) async {
+    testWidgets(
+      'Live „Werte“ mit Strecke ${brightness.name}',
+      (tester) => withClock(Clock.fixed(_goldenNow), () async {
+        final harness = await runningLive(tester);
+        await openLive(tester, harness, brightness: brightness);
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(CardioLiveScreen),
+          matchesGoldenFile('goldens/cardio_live_track_${brightness.name}.png'),
+        );
+      }),
+      tags: ['golden'],
+    );
+  }
+
+  testWidgets(
+    'Live „Karte“ ohne Verbindung',
+    (tester) => withClock(Clock.fixed(_goldenNow), () async {
       final harness = await runningLive(tester);
-      await openLive(tester, harness, brightness: brightness);
+      await openLive(tester, harness);
+      await tester.tap(find.byKey(const ValueKey('cardio-live-page-Karte')));
+      await pumpUi(tester);
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(CardioLiveScreen),
-        matchesGoldenFile('goldens/cardio_live_track_${brightness.name}.png'),
+        matchesGoldenFile('goldens/cardio_live_track_map_light.png'),
       );
-    }, tags: ['golden']);
-  }
+    }),
+    tags: ['golden'],
+  );
 
-  testWidgets('Live „Karte“ ohne Verbindung', (tester) async {
-    final harness = await runningLive(tester);
-    await openLive(tester, harness);
-    await tester.tap(find.byKey(const ValueKey('cardio-live-page-Karte')));
-    await pumpUi(tester);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioLiveScreen),
-      matchesGoldenFile('goldens/cardio_live_track_map_light.png'),
-    );
-  }, tags: ['golden']);
-
-  testWidgets('Live automatisch pausiert', (tester) async {
-    final harness = await runningLive(tester, autoPaused: true);
-    await openLive(tester, harness);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioLiveScreen),
-      matchesGoldenFile('goldens/cardio_live_track_autopause_light.png'),
-    );
-  }, tags: ['golden']);
+  testWidgets(
+    'Live automatisch pausiert',
+    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      final harness = await runningLive(tester, autoPaused: true);
+      await openLive(tester, harness);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(CardioLiveScreen),
+        matchesGoldenFile('goldens/cardio_live_track_autopause_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
 
   /// Gespeicherte Einheit mit Strecke vom Vormittag; ein früherer Lauf
   /// liefert die Bestzeiten zum Vergleich.
@@ -307,24 +328,34 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('Detail Lauf mit Strecke ${brightness.name}', (tester) async {
-      final (harness, id) = await savedTrack(tester);
-      await openDetail(tester, harness, id, brightness: brightness);
+    testWidgets(
+      'Detail Lauf mit Strecke ${brightness.name}',
+      (tester) => withClock(Clock.fixed(_goldenNow), () async {
+        final (harness, id) = await savedTrack(tester);
+        await openDetail(tester, harness, id, brightness: brightness);
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byType(CardioDetailScreen),
+          matchesGoldenFile(
+            'goldens/cardio_detail_track_${brightness.name}.png',
+          ),
+        );
+      }),
+      tags: ['golden'],
+    );
+  }
+
+  testWidgets(
+    'Detail ohne abrufbare Strecke',
+    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      final (harness, id) = await savedTrack(tester, withTrack: false);
+      await openDetail(tester, harness, id, height: 2200);
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(CardioDetailScreen),
-        matchesGoldenFile('goldens/cardio_detail_track_${brightness.name}.png'),
+        matchesGoldenFile('goldens/cardio_detail_track_unavailable_light.png'),
       );
-    }, tags: ['golden']);
-  }
-
-  testWidgets('Detail ohne abrufbare Strecke', (tester) async {
-    final (harness, id) = await savedTrack(tester, withTrack: false);
-    await openDetail(tester, harness, id, height: 2200);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(CardioDetailScreen),
-      matchesGoldenFile('goldens/cardio_detail_track_unavailable_light.png'),
-    );
-  }, tags: ['golden']);
+    }),
+    tags: ['golden'],
+  );
 }
