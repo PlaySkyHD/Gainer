@@ -232,6 +232,36 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn('- `apps/mobile/lib/a"b.dart` (am Head gelöscht, nur im Diff prüfen)', result.stdout)
         self.assertIn("mobile.instructions.md", result.stdout)
 
+    def test_diverged_base_is_replaced_by_merge_base(self):
+        self.git("checkout", "-q", "-b", "feat")
+        (self.repo / "own.txt").write_text("x\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "own")
+        self.git("checkout", "-q", "main")
+        (self.repo / "mainonly.txt").write_text("x\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "main only")
+        result = self.brief("main", "feat", LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        feat = self.git("rev-parse", "feat").strip()
+        self.assertIn(f"Basis: `{self.head}`", result.stdout)
+        self.assertIn(f"`git diff {self.head} {feat}`", result.stdout)
+        self.assertIn("- `own.txt`", result.stdout)
+        self.assertNotIn("mainonly.txt", result.stdout)
+
+    def test_ancestor_base_stays_unchanged(self):
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"Basis: `{self.base}`", result.stdout)
+
+    def test_unrelated_histories_fail(self):
+        self.git("checkout", "-q", "--orphan", "other")
+        self.git("commit", "-q", "--allow-empty", "-m", "orphan")
+        result = self.brief(self.head, "other", LOW)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("review_brief: git merge-base failed", result.stderr)
+
     def test_missing_prior_file_fails(self):
         missing = str(Path(self.temp.name) / "missing.md")
         result = self.brief(self.base, self.head, LOW, PRIOR, missing)
