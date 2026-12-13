@@ -133,7 +133,8 @@ a written reason and resolve the comment. Use [leaving-pr-comments](../leaving-p
 for every comment posted on the user's behalf.
 
 Screenshots and videos help as well, when you have a way to upload them. In
-this repo, images go to the `pr-assets` branch, never into the PR branch.
+this repo, images go to the `pr-assets` branch, never into the PR branch
+([image-assets.md](../image-assets.md)).
 
 Keep the PR at the size the user's goal needs. Review loops tend to grow a
 PR one cheap-looking fix at a time. Fix real bugs in the intended case.
