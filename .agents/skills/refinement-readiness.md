@@ -8,6 +8,10 @@ Refinement zielt standardmäßig auf einen vollständig veröffentlichten, agent
 
 Klärungsmodus und Übergabeziel getrennt behandeln: Das interaktive Refinement darf fachliche Fragen klären; daraus folgt keine Hybrid-Delivery. Ein ausdrücklich agentischer Klärungsauftrag bleibt ohne interaktive Antwortschleife. Offene materielle Fragen oder fehlende Belege verhindern die Bereitschaft, statt eine automatische Hybrid-Empfehlung auszulösen. Auch eine ausdrücklich gewünschte Hybrid-Übergabe benötigt dasselbe vollständige initiale Design; sie ist keine geringere Refinement-Tiefe.
 
+## Bestand vor der ersten Produktfrage
+
+Vor der ersten Produktfrage den Bestand zum Thema belegen: vorhandene Funktionen in Code, Specs und MCP-Tools sowie die Daten, die tatsächlich erfasst werden. Optionen nur aus diesem Bestand ableiten und vorhandenes Verhalten in der Frage nennen. Das gilt für Fragen an den Nutzer in hybrid ebenso wie für die offenen Fragen eines `blocked-needs-refinement` in agentic.
+
 ## Designphase im Refinement
 
 Nach Explore und fachlicher Klärung die Lösung vor der Übergabe ausarbeiten. Umfang proportional zur Änderung: Eine kleine Korrektur braucht wenige konkrete Sätze; ein Feature braucht zusammenhängendes fachliches und technisches Design. Routineentscheidungen zu lokalen Variablen oder Hilfsfunktionen bleiben dem Implementierungsagenten überlassen.
