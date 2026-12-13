@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Bestätigter Entwurf als Text im Issue
-Hat der Nutzer im Refinement einen visuellen Entwurf bestätigt, SHALL der veröffentlichte Auftrag ihn vollständig in Text beschreiben: je Ansicht Zustand, sichtbare Texte, Beispielwerte, große Schrift und VoiceOver. Ein Verweis auf lokale Entwurfsdateien SHALL nicht genügen; ein Bild im Issue SHALL die Beschreibung höchstens ergänzen. Nur wenn der Nutzer ein Bild des bestätigten Entwurfs im Issue ausdrücklich wünscht, SHALL der Agent es nach Prüfung auf echte Daten über die gemeinsame Referenz `.agents/skills/image-assets.md` mit dem Ordner `issue-<nummer>` hochladen und über die ausgegebene Commit-URL im Body einbinden; ohne diesen Wunsch SHALL er kein Bild hochladen. Die Regel SHALL in `refinement-readiness.md` direkt nach der Pflicht zur datierten Bestätigung stehen.
+Hat der Nutzer im Refinement einen visuellen Entwurf bestätigt, SHALL der veröffentlichte Auftrag ihn vollständig in Text beschreiben: je Ansicht Zustand, sichtbare Texte, Beispielwerte, große Schrift und VoiceOver. Ein Verweis auf lokale Entwurfsdateien SHALL nicht genügen; ein Bild im Issue SHALL die Beschreibung höchstens ergänzen und nur auf ausdrücklichen Nutzerwunsch erscheinen. Die Regel SHALL in `refinement-readiness.md` direkt nach der Pflicht zur datierten Bestätigung stehen.
 
 #### Scenario: Entwurf liegt nur lokal
 - **GIVEN** der Nutzer hat im hybrid-Refinement einen HTML-Entwurf mit zwei Ansichten bestätigt, und die Datei liegt nur im lokalen Arbeitsverzeichnis des Agenten
@@ -16,7 +16,7 @@ Hat der Nutzer im Refinement einen visuellen Entwurf bestätigt, SHALL der verö
 #### Scenario: Nutzer wünscht das Bild im Issue
 - **GIVEN** hybrid-Refinement von Issue 832, der Nutzer hat den Entwurf bestätigt und möchte ihn im Issue sehen
 - **WHEN** der Agent das Issue veröffentlicht
-- **THEN** lädt er das PNG nach `image-assets.md` in den Ordner `issue-832` auf `pr-assets`, bindet die Commit-URL im Body ein, und die Textbeschreibung je Ansicht bleibt vollständig
+- **THEN** prüft er das PNG auf echte Daten, lädt es nach `image-assets.md` in den Ordner `issue-832` auf `pr-assets`, bindet die Commit-URL im Body ein, und die Textbeschreibung je Ansicht bleibt vollständig
 
 #### Scenario: Kein Wunsch nach einem Bild
 - **GIVEN** der Nutzer hat den Entwurf bestätigt, aber kein Bild im Issue verlangt
