@@ -31,7 +31,7 @@ Kein Befund: Stil, den Formatter oder Analyzer schon prüfen; Refactoring-Ideen 
 
 ## Ausgabe
 
-Befunde nach Schweregrad, je mit Datei und Zeile, konkretem Auslöser („bei Eingabe X passiert Y“) und Richtung für den Fix. Bestätigte Fehler von Vermutungen trennen. Ohne Befund das ausdrücklich sagen.
+Befunde nach Schweregrad, je mit Datei und Zeile, konkretem Auslöser („bei Eingabe X passiert Y“) und Richtung für den Fix. Je Befund auch die übrigen Stellen derselben Ursache im Review-Scope nennen, etwa jeden Aufrufer der scheiternden Operation; sie zählen als ein Befund. Bestätigte Fehler von Vermutungen trennen. Ohne Befund das ausdrücklich sagen.
 
 ## OpenSpec
 
