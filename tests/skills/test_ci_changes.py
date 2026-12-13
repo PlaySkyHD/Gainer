@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from script_module import load_script
+from tests.skills.script_module import load_script
 
 ROOT = Path(__file__).resolve().parents[2]
 changes = load_script("ci_changes", ROOT / "scripts/ci_changes.py")

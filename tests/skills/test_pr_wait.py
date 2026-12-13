@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from script_module import load_script
+from tests.skills.script_module import load_script
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]

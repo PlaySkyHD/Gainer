@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from script_module import load_script
+from tests.skills.script_module import load_script
 
 ROOT = Path(__file__).resolve().parents[2]
 check_ios_sources = load_script("check_ios_sources", ROOT / "scripts/check_ios_sources.py")

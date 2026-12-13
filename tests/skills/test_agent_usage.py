@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from script_module import load_script
+from tests.skills.script_module import load_script
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
