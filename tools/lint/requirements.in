@@ -7,4 +7,4 @@ complexipy==9.0.0
 zizmor==1.33.1
 shellcheck-py==0.11.0.1
 actionlint-py==1.7.12.25
-coverage==7.16.2
+coverage==7.18.0
