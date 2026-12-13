@@ -2505,3 +2505,21 @@ Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orch
 - **GIVEN** seit `createdAt` ändert kein Commit auf `origin/main` die genannten Zieldateien
 - **WHEN** der Orchestrator die Session startet
 - **THEN** startet sie ohne Hinweis
+
+### Requirement: Bestätigungen vor dem Batch-Start und kritischer Pfad
+Vor dem ersten Issue-Start SHALL der Orchestrator offene Nutzerbestätigungen der Auswahl in einer Nachricht vorlegen. Wartende Issues SHALL samt hart abhängigen Issues mit Wartegrund im Feld `waiting` der eigenen Batch-Datei stehen und nach der Bestätigung erneut über refine-issue geprüft werden. Die längste Kette seriell zu liefernder Issues SHALL zuerst starten.
+
+#### Scenario: Zwei Issues warten auf Entwurfsbestätigung
+- **GIVEN** zwei Issues der Auswahl warten auf die Bestätigung ihrer visuellen Entwürfe, weitere Issues sind bereit und unabhängig
+- **WHEN** der Orchestrator den Batch startet
+- **THEN** legt er beide Bestätigungen vor dem ersten Issue-Start in einer gesammelten Nachricht vor, und die unabhängigen bereiten Issues starten
+
+#### Scenario: Wartendes Issue mit abhängigen Issues
+- **GIVEN** ein Issue wartet auf eine Nutzerbestätigung, und weitere Issues der Auswahl hängen hart davon ab
+- **WHEN** der Orchestrator die Batch-Datei schreibt und der Nutzer später bestätigt
+- **THEN** enthält `waiting` das Issue mit Wartegrund und seinen Abhängigen, und vor dem Start läuft erneut der Preflight über refine-issue
+
+#### Scenario: Kette und kurze unabhängige Issues
+- **GIVEN** eine bereite Kette A → B → C hart abhängiger Issues und zwei kurze unabhängige bereite Issues bei serieller Lieferung
+- **WHEN** der Orchestrator die Startreihenfolge festlegt
+- **THEN** startet A zuerst, und die kurzen Issues füllen freie Plätze
