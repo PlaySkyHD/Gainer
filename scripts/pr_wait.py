@@ -102,12 +102,18 @@ VERIFICATION_LINES = frozenset(
         "[Set up](https://docs.gitar.ai/features/functional-validation)",
     }
 )
-# Verification may list dependencies Gitar did not check; these forms count only inside its Dependencies block.
+# Verification may list dependencies Gitar checked none of, or all of without an advisory (#891);
+# these forms count only inside its Dependencies block.
 DEPENDENCIES_PART = "Dependencies"
 UNCHECKED_DEPENDENCY = "Not checked"
-DEPENDENCY_COUNTER = re.compile(r"0/(\d+) checked", re.ASCII)
-PARENT_DEPENDENCY_COUNTER = re.compile(r"Dependencies 0/(\d+) checked", re.ASCII)
-DEPENDENCY_LINE = re.compile(r"⬜ `([^\s`]+)` Not checked")
+CLEAN_DEPENDENCY = "No advisories"
+CLEAN_DEPENDENCIES = "No known advisories"
+DEPENDENCY_COUNTER = re.compile(r"(\d+)/(\d+) checked", re.ASCII)
+PARENT_DEPENDENCY_COUNTER = re.compile(r"Dependencies (\d+)/(\d+) checked", re.ASCII)
+DEPENDENCY_LINE = {
+    UNCHECKED_DEPENDENCY: re.compile(r"⬜ `([^\s`]+)` Not checked"),
+    CLEAN_DEPENDENCY: re.compile(r"✅ `([^\s`]+)` No advisories"),
+}
 MORE_DEPENDENCIES = re.compile(r"\d+ more dependencies", re.ASCII)
 GITAR_BOILERPLATE = frozenset(
     {
@@ -660,32 +666,41 @@ def plain_summary(section):
     return " ".join(section.summary.split()) == " ".join([section.title, *section.badges])
 
 
-def is_dependency_line(line):
-    """A package line `<name>@<version>` marked as not checked; scoped names may contain @ themselves."""
-    match = DEPENDENCY_LINE.fullmatch(line)
+def is_dependency_line(line, status):
+    """A package line `<name>@<version>` with the given status; scoped names may contain @ themselves."""
+    match = DEPENDENCY_LINE[status].fullmatch(line)
     name, _, version = match.group(1).rpartition("@") if match else ("", "", "")
     return bool(name and version)
 
 
 def dependency_total(section):
-    """The total of a Dependencies block that checked none of them, or None when it shows anything else."""
-    counters = [DEPENDENCY_COUNTER.fullmatch(badge) for badge in section.badges]
-    if section.children or len(counters) != 1 or not counters[0] or not plain_summary(section):
+    """(checked, total) of a Dependencies block that checked none of them, or all of them without an advisory;
+    None when it shows anything else."""
+    counters = [counter for counter in map(DEPENDENCY_COUNTER.fullmatch, section.badges) if counter]
+    if section.children or len(counters) != 1 or not plain_summary(section):
+        return None
+    checked, total = counters[0].groups()
+    status, extra = (UNCHECKED_DEPENDENCY, []) if checked == "0" else (CLEAN_DEPENDENCY, [CLEAN_DEPENDENCIES])
+    if checked not in ("0", total) or section.badges != [counters[0].group(0), *extra]:
         return None
     lines = text_lines(section)
-    packages = [line for line in lines if is_dependency_line(line)]
-    known = all(is_dependency_line(line) or MORE_DEPENDENCIES.fullmatch(line) for line in lines)
-    statuses = section.body_badges == [UNCHECKED_DEPENDENCY] * len(packages)
-    return counters[0].group(1) if known and statuses else None
+    packages = [line for line in lines if is_dependency_line(line, status)]
+    known = all(is_dependency_line(line, status) or MORE_DEPENDENCIES.fullmatch(line) for line in lines)
+    statuses = section.body_badges == [status] * len(packages)
+    return (checked, total) if known and statuses else None
 
 
 def verification_reason(section, _checks_failed):
     """Neutral only when every badge says that nothing was checked and all else is known text. One Dependencies
-    block may list unchecked dependencies; every dependency counter must then show the same total."""
+    block may list dependencies that were all unchecked, or all checked without an advisory; every dependency
+    counter must then show the same count, and a checked block needs the parent counter."""
     parts = [child for child in section.children if child.title == DEPENDENCIES_PART]
     totals = {dependency_total(part) for part in parts}
-    totals |= {counter.group(1) for counter in map(PARENT_DEPENDENCY_COUNTER.fullmatch, section.badges) if counter}
-    if None in totals or len(totals) > 1 or len(parts) != len(totals) or not plain_summary(section):
+    parent = {counter.groups() for counter in map(PARENT_DEPENDENCY_COUNTER.fullmatch, section.badges) if counter}
+    counts = totals | parent
+    if None in counts or len(counts) > 1 or len(parts) != len(counts) or not plain_summary(section):
+        return None
+    if not parent and any(checked != "0" for checked, _total in totals):
         return None
     rest = Section(
         badges=[badge for badge in section.badges if not PARENT_DEPENDENCY_COUNTER.fullmatch(badge)],
