@@ -188,6 +188,13 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn(f"gelesen am Head `{self.head}`", result.stdout)
         self.assertIn("höchstens 3", result.stdout)
 
+    def test_report_format_asks_for_other_sites_of_the_same_cause(self):
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = result.stdout.split("## Berichtsformat", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("übrigen Stellen derselben Ursache", report)
+        self.assertIn("zählen als ein Befund", report)
+
     def test_rules_section_requires_active_read(self):
         result = self.brief(self.base, self.head, LOW)
         self.assertEqual(result.returncode, 0, result.stderr)

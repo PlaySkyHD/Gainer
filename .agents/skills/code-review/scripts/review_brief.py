@@ -452,7 +452,8 @@ def report_section(head, check=None):
         f"- Geprüfte Head-SHA (`{head}`)",
         *coverage,
         "- Verbleibende Lücken",
-        "- Priorisierte bestätigte Befunde mit Datei, Zeile und Auslöser",
+        "- Priorisierte bestätigte Befunde mit Datei, Zeile und Auslöser, "
+        "dazu die übrigen Stellen derselben Ursache im Review-Scope (zählen als ein Befund)",
         "- Keine Codeänderungen und keine öffentlichen Kommentare",
     ]
 
