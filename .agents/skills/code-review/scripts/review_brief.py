@@ -8,6 +8,8 @@ parts of the brief from code-review/SKILL.md, steps 4 and 6. Copies paths only, 
 With `--merge-of <prior-head>` (requires `--prior`) a head that merges the base into a fully reviewed
 prior head gets a merge recheck: the scope shrinks to the files the merge can have changed, or the brief
 names the violated precondition and asks for a full round.
+Main specs and text files with at least LARGE_FILE_LINES lines at head get a fixed read extent that counts
+as complete coverage; line counts come from the head blobs, read by SHA over stdin.
 No network and no `gh`. Exit 1 with a message on stderr for an unknown revision, a forbidden
 `--prior` path, `--merge-of` without `--prior`, base and head without a common ancestor or another git
 error.
@@ -43,6 +45,20 @@ NO_RENAMES = "--no-renames"
 MAIN_CHANGED = "von main geändert, lesen und anwenden"
 PRIOR_COVERED = "Abdeckung aus Vor-Head übernommen"
 REASONS = "a = Remerge-Diff, b = auch von main geändert, c = andere PR-Änderung"
+LARGE_FILE_LINES = 1500
+MAIN_SPEC = re.compile(r"openspec/specs/[^/]+/spec\.md")
+NULL_SHA = "0" * 40
+DELETED_NOTE = "(am Head gelöscht, nur im Diff prüfen)"
+SPEC_NOTE = (
+    "(Hauptspec: geänderte Anforderungen samt Szenarien und die per `git grep` gefundenen verwandten "
+    "Anforderungen vollständig lesen, `openspec validate --specs --strict` ausführen; übrige Abschnitte nicht nötig)"
+)
+EXTENT_READ = "Einträge mit Umfangsvermerk liest du im genannten Umfang; er gilt als vollständige Abdeckung"
+EXTENT_REPORT = (
+    "bei Hauptspecs „im Spec-Umfang gelesen“ mit den Namen der gelesenen Anforderungen, bei großen Dateien "
+    "„im Hunk-Umfang gelesen“ mit den gelesenen Funktionen oder Methoden, sonst die Lücke; beide Umfangsformen "
+    "sind vollständige Abdeckung"
+)
 
 
 class BriefError(Exception):
@@ -163,6 +179,57 @@ def check_merge(root, base, head, prior_head, changed):
     return check
 
 
+def head_line_counts(root, base, head):
+    """Line count of every changed text file at head. The blob SHAs go to `git cat-file --batch` over stdin, so no
+    path becomes a git argument; deleted paths are not read, and blobs with a NUL byte (binary) get no count."""
+    blobs = {path: new for path, (_, new) in blob_pairs(root, base, head).items() if new != NULL_SHA}
+    shas = list(dict.fromkeys(blobs.values()))
+    result = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=root,
+        input="".join(f"{sha}\n" for sha in shas).encode(),
+        capture_output=True,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise BriefError(f"git cat-file failed: {result.stderr.decode(errors='replace').strip()[:500]}")
+    counts = {}
+    output, position = result.stdout, 0
+    for sha in shas:
+        end = output.index(b"\n", position)
+        header = output[position:end].split()
+        position = end + 1
+        if len(header) != 3:
+            continue
+        content = output[position : position + int(header[2])]
+        position += len(content) + 1
+        if header[1] == b"blob" and b"\0" not in content:
+            counts[sha] = content.count(b"\n") + (not content.endswith(b"\n") and bool(content))
+    return {path: counts[sha] for path, sha in blobs.items() if sha in counts}
+
+
+def read_extent(path, deleted, line_counts):
+    """Note for a list entry: deletion first, then main spec, then large text file; None means read in full."""
+    if path in deleted:
+        return DELETED_NOTE
+    if MAIN_SPEC.fullmatch(path):
+        return SPEC_NOTE
+    lines = line_counts.get(path, 0)
+    if lines >= LARGE_FILE_LINES:
+        return (
+            f"(groß, {lines} Zeilen: alle geänderten Hunks samt umschließender Funktion, Methode oder Testmethode "
+            "und alle Aufrufer geänderter Symbole vollständig lesen; übrige Abschnitte nicht nötig)"
+        )
+    return None
+
+
+def entry(path, notes, *marks):
+    """`- `path`` with the given marks and the read-extent note, each separated by a space."""
+    note = notes.get(path)
+    return " ".join([f"- `{path}`", *marks, *([note] if note else [])])
+
+
 def changed_files_of(output):
     return [path for path in output.split("\0") if path]
 
@@ -252,25 +319,24 @@ def goal_section(args, base, head):
     return lines
 
 
-def scope_section(base, head, changed, deleted):
+def scope_section(base, head, changed, notes):
     lines = [
         "",
         "## Review-Scope",
         "",
         f"Lies den vollständigen Diff `git diff {base} {head}`, auch in Folgerunden; Befunde nur im Review-Scope.",
         f"Lies jede Datei der Dateiliste am Head `{head}`, auch wenn sie seit einer Vorrunde unverändert ist. "
-        "Ein Schwerpunkt oder die Abdeckung einer Vorrunde an einem anderen Head ersetzt das nicht.",
+        "Ein Schwerpunkt oder die Abdeckung einer Vorrunde an einem anderen Head ersetzt das nicht. "
+        f"{EXTENT_READ}, auch in Folgerunden und am neuen Head.",
         "",
         "Dateiliste:",
         "",
     ]
-    lines.extend(
-        f"- `{path}` (am Head gelöscht, nur im Diff prüfen)" if path in deleted else f"- `{path}`" for path in changed
-    )
+    lines.extend(entry(path, notes) for path in changed)
     return lines
 
 
-def merge_section(base, head, check):
+def merge_section(base, head, check, notes):
     lines = [
         "",
         "## Merge-Nachprüfung",
@@ -292,7 +358,7 @@ def merge_section(base, head, check):
     lines.extend(f"- `{path}`" for path in check.main_changed or ["(keine)"])
     if check.delta:
         lines += ["", f"Delta-Scope ({REASONS}):", ""]
-        lines.extend(f"- `{path}` ({', '.join(reasons)})" for path, reasons in check.delta.items())
+        lines.extend(entry(path, notes, f"({', '.join(reasons)})") for path, reasons in check.delta.items())
     lines += [
         "",
         "Auftrag:",
@@ -302,7 +368,7 @@ def merge_section(base, head, check):
         "2. Prüfe für von main geänderte Code-Dateien, ob der PR-Diff deren geänderte Symbole nutzt "
         "(`graphify query`, `git grep`), und prüfe diese Stellen wie in einer normalen Runde.",
         f"3. Prüfe `git show --remerge-diff {head}` (Konfliktauflösung und Zusatzänderungen im Merge-Commit)"
-        + (f"; lies jede Datei des Delta-Scopes am Head `{head}`." if check.delta else "."),
+        + (f"; lies jede Datei des Delta-Scopes am Head `{head}`. {EXTENT_READ}." if check.delta else "."),
         "4. Lies den unveränderten PR-Diff der übrigen Dateien nicht erneut; deren Abdeckung gilt aus dem "
         "Vor-Head. Befunde nur im Delta-Scope und an den Stellen aus 1 und 2.",
     ]
@@ -365,14 +431,14 @@ def tooling_section():
 def report_section(head, check=None):
     if check is None:
         coverage = [
-            f"- Diff-Abdeckung: je Datei der Dateiliste „gelesen am Head `{head}`“ oder die Lücke",
+            f"- Diff-Abdeckung: je Datei der Dateiliste „gelesen am Head `{head}`“, {EXTENT_REPORT}",
             "- Je Pflichtpfad: gelesen und angewendet, oder die Lücke",
         ]
     else:
         coverage = [
             f"- Übernommene Abdeckung: Task- oder Subagent-ID der Runde am Vor-Head `{check.prior_head}` "
             "(bei einer Kette alle IDs)",
-            f"- Delta-Abdeckung: je Datei des Delta-Scopes „gelesen am Head `{head}`“ oder die Lücke"
+            f"- Delta-Abdeckung: je Datei des Delta-Scopes „gelesen am Head `{head}`“, {EXTENT_REPORT}"
             if check.delta
             else "- Delta-Abdeckung: Delta-Scope leer, Remerge-Diff geprüft",
             f"- Je Pflichtpfad mit Vermerk „{MAIN_CHANGED}“: gelesen und angewendet, oder die Lücke",
@@ -391,14 +457,15 @@ def report_section(head, check=None):
     ]
 
 
-def build_brief(args, root, base, head, changed, prior, deleted=(), check=None):
+def build_brief(args, root, base, head, changed, prior, notes=None, check=None):
+    notes = notes or {}
     recheck = check if check is not None and check.reason is None else None
     lines = goal_section(args, base, head)
     if recheck is not None:
-        lines += merge_section(base, head, recheck)
+        lines += merge_section(base, head, recheck, notes)
     else:
         lines += fallback_section(check) if check is not None else []
-        lines += scope_section(base, head, changed, set(deleted))
+        lines += scope_section(base, head, changed, notes)
     main_changed = set(recheck.main_changed) if recheck is not None else None
     lines += rules_section(root, required_instructions(root, changed), main_changed)
     lines += tooling_section()
@@ -430,11 +497,13 @@ def main(argv=None):
         head = resolve_commit(root, args.head)
         base = git(root, "merge-base", base, head).strip()
         changed = changed_files(root, base, head)
-        deleted = changed_files(root, base, head, "--diff-filter=D")
+        deleted = set(changed_files(root, base, head, "--diff-filter=D"))
+        line_counts = head_line_counts(root, base, head)
+        notes = {path: note for path in changed if (note := read_extent(path, deleted, line_counts))}
         check = None
         if args.merge_of:
             check = check_merge(root, base, head, resolve_commit(root, args.merge_of), changed)
-        brief = build_brief(args, root, base, head, changed, prior, deleted, check)
+        brief = build_brief(args, root, base, head, changed, prior, notes, check)
     except BriefError as error:
         print(f"review_brief: {error}", file=sys.stderr)
         return 1
