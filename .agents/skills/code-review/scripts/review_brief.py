@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Print the Markdown brief for one independent code-review round.
 
-Resolves base and head over stdin (never as git arguments), lists the changed files, matches the
+Resolves base and head over stdin (never as git arguments); base is replaced by the merge base of base
+and head, so a branch behind its base lists only its own changes. Lists the changed files, matches the
 `paths:` globs of every `.agents/instructions/*.instructions.md` against them and prints the fixed
 parts of the brief from code-review/SKILL.md, steps 4 and 6. Copies paths only, never rule texts.
 No network and no `gh`. Exit 1 with a message on stderr for an unknown revision, a forbidden
-`--prior` path or a git error.
+`--prior` path, base and head without a common ancestor or another git error.
 """
 
 import argparse
@@ -225,6 +226,7 @@ def main(argv=None):
         root = git(os.getcwd(), "rev-parse", "--show-toplevel").strip()
         base = resolve_commit(root, args.base)
         head = resolve_commit(root, args.head)
+        base = git(root, "merge-base", base, head).strip()
         changed = changed_files(root, base, head)
         deleted = changed_files(root, base, head, "--diff-filter=D")
         brief = build_brief(args, root, base, head, changed, prior, deleted)
