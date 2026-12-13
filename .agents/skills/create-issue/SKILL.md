@@ -4,12 +4,12 @@ description: Erstelle ein klar abgegrenztes GitHub-Issue oder ergänze ein beste
 metadata:
   layer: "1"
   direct_skills: []
-  direct_scripts: []
+  direct_scripts: [".agents/skills/read-issue/scripts/read_issue.py"]
 ---
 
 # Create Issue
 
-Neue Issues gehören gemäß [Issue-Lifecycle](../issue-lifecycle.md) zunächst in Backlog. Nativen status aus der Antwort liefern; falls nicht initialisiert, notwendigen Übergang an den höheren Aufrufer zurückgeben. Kein L1-Skill-Aufruf zur Statuspflege. Bestehende Duplikate nicht zurückstufen. Bei Folge-Issues Parent-/Abhängigkeitsabsicht und URLs an den Aufrufer zurückgeben; Beziehungen nicht nur durch Titel/Body behaupten.
+Neue Issues gehören gemäß [Issue-Lifecycle](../issue-lifecycle.md) zunächst in Backlog. Nativen Status nach dem Anlegen mit `python3 .agents/skills/read-issue/scripts/read_issue.py <n> --repo <owner/repo>` lesen (Feld `status`) und liefern; `gh issue view --json projectItems` zeigt Projekt-Boards, nicht diesen Status. Ist er nicht initialisiert (`null`), den notwendigen Übergang an den höheren Aufrufer zurückgeben. Kein L1-Skill-Aufruf zur Statuspflege. Bestehende Duplikate nicht zurückstufen. Bei Folge-Issues Parent-/Abhängigkeitsabsicht und URLs an den Aufrufer zurückgeben; Beziehungen nicht nur durch Titel/Body behaupten.
 
 Lies [die Architektur](../architecture.md). Eingabe: Repository, Problem, Evidenz, erwartetes Verhalten, Akzeptanzkriterien, Labels und Veröffentlichungsauftrag. Ein expliziter übergeordneter Delivery-/Retro-Auftrag autorisiert dessen Retro-Issues.
 
