@@ -2631,6 +2631,20 @@ Lässt ein Retro-Vorschlag ein `SKILL.md` oder eine Referenzdatei unter `.agents
 - **WHEN** er nach der Mobile-Instruction Tests plant
 - **THEN** decken die Tests Beenden → „Training fortsetzen“ in derselben App-Sitzung und nach einem App-Neustart ab
 
+### Requirement: Bestand vor der ersten Produktfrage im Refinement
+Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand zum Thema belegen: vorhandene Funktionen in Code, Specs und MCP-Tools sowie tatsächlich erfasste Daten. Optionen SHALL er nur aus diesem Bestand ableiten und vorhandenes Verhalten in der Frage nennen. Die Regel gilt für Fragen in hybrid und für offene Fragen eines `blocked-needs-refinement` in agentic; sie steht einmal in `refinement-readiness.md`.
+
+#### Scenario: Ideen-Issue nimmt eine fehlende Funktion an (hybrid)
+- **GIVEN** ein Ideen-Issue nimmt an, eine Funktion fehle, und der Code enthält sie bereits
+- **WHEN** der Agent das Issue in hybrid refinet
+- **THEN** belegt er den Bestand vor der ersten Frage
+- **AND** bietet keine Option an, die das Vorhandene neu baut, und nennt das vorhandene Verhalten in der Frage
+
+#### Scenario: Offene Frage im agentic-Blocker
+- **GIVEN** ein agentic-Refinement endet mit `blocked-needs-refinement`
+- **WHEN** der Agent die offenen Fragen formuliert
+- **THEN** nennt jede Frage das belegte vorhandene Verhalten und stützt sich nicht auf eine ungeprüfte Annahme aus dem Issue
+
 ### Requirement: Gitar-Verification mit vollständig geprüften Dependencies
 `scripts/pr_wait.py` SHALL einen Verification-Block von `gitar-bot[bot]` auch als bekannt werten, wenn Eltern- und Unterabschnitt dieselbe vollständige Prüfung `<N>/<N> checked` zeigen, der Unterabschnitt danach genau das Badge `No known advisories` trägt und nur Paketzeilen mit `No advisories` sowie `<M> more dependencies` enthält. Teilprüfung, Advisory, anderer Paketstatus, fehlendes Badge oder Zusatztext SHALL Handlung bleiben.
 
@@ -2656,3 +2670,21 @@ Lässt ein Retro-Vorschlag ein `SKILL.md` oder eine Referenzdatei unter `.agents
 - **GIVEN** ein offener PR mit nur einem erwarteten Sonar-Projekt, an dessen Head noch Checks laufen
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `pending` und der Bericht enthält keine Zeile mit `not expected`
+
+### Requirement: App-Tests bleiben trotz Flutter-Migration analysiert
+`apps/mobile/analysis_options.yaml` SHALL `ios/**` wörtlich unter `analyzer.exclude` enthalten, sodass die `AnalysisOptionsMigration` von `flutter pub get` die Datei nicht ändert. Weil `test/analysis_options.yaml` die Muster relativ zu `test/` erbt, SHALL kein Verzeichnis unter `apps/mobile/test/` `ios` heißen; Tests zu iOS-Dateien liegen etwa unter `test/ios_privacy/`.
+
+#### Scenario: pub get ändert die Analyzer-Konfiguration nicht
+- **GIVEN** ein frischer Worktree mit unveränderter `apps/mobile/analysis_options.yaml`
+- **WHEN** der Agent in `apps/mobile` `flutter pub get` ausführt
+- **THEN** ist `git status --short apps/mobile` leer
+
+#### Scenario: Typfehler unter dem iOS-Testordner wird gemeldet
+- **GIVEN** eine Datei `apps/mobile/test/ios_privacy/zz_probe.dart` mit `int x = 'a';` nach `flutter pub get`
+- **WHEN** der Agent `flutter analyze --no-pub test/ios_privacy` ausführt
+- **THEN** meldet der Analyzer mindestens ein Issue für diese Datei
+
+#### Scenario: Kein Testordner heißt ios
+- **GIVEN** der App-Stand
+- **WHEN** der Agent `find apps/mobile/test -type d -name ios` ausführt
+- **THEN** ist die Ausgabe leer
