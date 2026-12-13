@@ -538,7 +538,7 @@ class ReadExtentTests(unittest.TestCase):
 
     def test_main_spec_gets_spec_extent_and_small_file_none(self):
         nested = "openspec/specs/cap/sub/spec.md"
-        brief = self.brief((SPEC_FILE, "# Spec\n\nA\n\nB\n"), ("a.py", "x = 1\n"), (nested, "# x\n"))
+        brief = self.brief((SPEC_FILE, numbered(1500)), ("a.py", "x = 1\n"), (nested, "# x\n"))
         self.assertIn(f"- `{SPEC_FILE}` {SPEC_NOTE}\n", brief)
         self.assertIn("- `a.py`\n", brief)
         self.assertIn(f"- `{nested}`\n", brief)

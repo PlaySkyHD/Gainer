@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Leseumfang im Review-Brief
-Der Review-Brief SHALL für Hauptspecs (`openspec/specs/<capability>/spec.md`) einen Spec-Umfang und für Textdateien mit mindestens 1.500 Zeilen am Head einen Hunk-Umfang an den Eintrag der Dateiliste und des Delta-Scopes schreiben. Gelöschte Dateien behalten nur ihren Löschvermerk, Binärdateien erhalten keinen Größenvermerk. Der ausgewiesene Umfang SHALL als vollständige Diff-Abdeckung gelten; übrige Dateien bleiben ganz zu lesen.
+Der Review-Brief SHALL für Hauptspecs (`openspec/specs/<capability>/spec.md`) unabhängig von ihrer Größe einen Spec-Umfang und für übrige Textdateien mit mindestens 1.500 Zeilen am Head einen Hunk-Umfang an den Eintrag der Dateiliste und des Delta-Scopes schreiben. Gelöschte Dateien behalten nur ihren Löschvermerk, Binärdateien erhalten keinen Größenvermerk. Der ausgewiesene Umfang SHALL als vollständige Diff-Abdeckung gelten; übrige Dateien bleiben ganz zu lesen.
 
 #### Scenario: Hauptspec im Diff
-- **GIVEN** der Diff ändert `openspec/specs/x/spec.md` und eine kleine Datei `a.py`
+- **GIVEN** der Diff ändert `openspec/specs/x/spec.md` mit mindestens 1.500 Zeilen am Head und eine kleine Datei `a.py`
 - **WHEN** der Agent den Brief erzeugt
-- **THEN** trägt nur der Spec-Eintrag den Spec-Umfang mit `openspec validate --specs --strict`, und das Berichtsformat lässt „im Spec-Umfang gelesen“ als vollständige Abdeckung zu
+- **THEN** trägt nur der Spec-Eintrag den Spec-Umfang mit `openspec validate --specs --strict` und keinen Hunk-Umfang, und das Berichtsformat lässt „im Spec-Umfang gelesen“ als vollständige Abdeckung zu
 
 #### Scenario: Große Datei im Diff
 - **GIVEN** der Diff ändert eine Textdatei mit 1.500 Zeilen am Head, eine mit 1.499 Zeilen und eine Binärdatei über der Schwelle
