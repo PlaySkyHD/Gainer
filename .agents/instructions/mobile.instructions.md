@@ -42,6 +42,7 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
 
 - In einem frischen Worktree zuerst `flutter pub get`. Ohne läuft der Analyzer mit einer langen Warnliste voll.
 - `flutter analyze`, `flutter test --reporter failures-only <ordner>`, `dart format --set-exit-if-changed lib test pigeons`.
+- Die CI testet unter `TZ=Europe/Berlin` (`mobile.yml`, Job `flutter-tests`). Lokal gilt die Zeitzone des Rechners, oft UTC; Fehler bei Datum, Tagen oder Uhrzeit um die Zeitumstellung zeigen sich dort nicht. Lokale Flutter-Testläufe deshalb mit `TZ=Europe/Berlin` starten, etwa `TZ=Europe/Berlin flutter test --reporter failures-only <ordner>`; der Befehl des Skripts unten enthält das Präfix schon.
 - Ein Bugfix-Test schlägt ohne den Fix fehl; den roten Lauf im Bericht nennen.
 - Prüft ein Test, dass die Tastatur offen bleibt (Fokus über einen Neuaufbau, Pausenstart, Zuklappen), erwartet er `tester.testTextInput.isVisible`, nicht nur `focusNode.hasFocus`: Ein neu aufgebautes `EditableText` behält den Fokus, schließt aber die Eingabeverbindung (#816, Beispiel `_expectKeyboardOpen` in `test/ui/training/set_input_focus_test.dart`).
 - Pausentimer und „Timer automatisch starten“ wirken im Trainingsscreen nur mit `activeWorkoutWithTimers(harness, fixture)` aus `test/ui/training/rest_timer_test_support.dart`; `ActiveWorkoutController(harness.repository)` hat keinen `restTimer`.
