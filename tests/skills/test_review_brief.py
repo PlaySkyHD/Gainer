@@ -335,6 +335,22 @@ MERGE_OF = "--merge-of"
 MERGE_SECTION = "## Merge-Nachprüfung\n"
 NOT_POSSIBLE = "## Merge-Nachprüfung nicht möglich: "
 FULL_SCOPE = "## Review-Scope"
+SPEC_NOTE = (
+    "(Hauptspec: geänderte Anforderungen samt Szenarien und die per `git grep` gefundenen verwandten "
+    "Anforderungen vollständig lesen, `openspec validate --specs --strict` ausführen; übrige Abschnitte nicht nötig)"
+)
+DELETED_NOTE = "(am Head gelöscht, nur im Diff prüfen)"
+
+
+def hunk_note(lines):
+    return (
+        f"(groß, {lines} Zeilen: alle geänderten Hunks samt umschließender Funktion, Methode oder Testmethode "
+        "und alle Aufrufer geänderter Symbole vollständig lesen; übrige Abschnitte nicht nötig)"
+    )
+
+
+def numbered(count, end="\n"):
+    return "\n".join(f"line {i}" for i in range(count)) + end
 
 
 class MergeRecheckTests(unittest.TestCase):
@@ -441,7 +457,7 @@ class MergeRecheckTests(unittest.TestCase):
         )
         self.merge_main({SPEC_FILE: "# Spec\n\nA\n\nMain\n\nPR\n"})
         delta = self.delta(self.brief(prior_head))
-        self.assertEqual(delta, {f"- `{SPEC_FILE}` (a, b)"})
+        self.assertEqual(delta, {f"- `{SPEC_FILE}` (a, b) {SPEC_NOTE}"})
 
     def test_main_change_in_pr_file_without_conflict_is_delta(self):
         lines = [f"l{i}\n" for i in range(10)]
@@ -463,7 +479,8 @@ class MergeRecheckTests(unittest.TestCase):
         head = self.amend({OWN_FILE: "pr changed in merge\n"})
         brief = self.brief(prior_head)
         self.assertEqual(self.delta(brief), {f"- `{OWN_FILE}` (a, c)"})
-        self.assertIn(f"lies jede Datei des Delta-Scopes am Head `{head}`", brief)
+        self.assertIn(f"lies jede Datei des Delta-Scopes am Head `{head}`. Einträge mit Umfangsvermerk", brief)
+        self.assertIn("„im Spec-Umfang gelesen“", brief.split("- Delta-Abdeckung:", 1)[1])
 
     def test_violated_precondition_falls_back_to_full_round(self):
         prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
@@ -498,6 +515,58 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
         self.assertIn("--merge-of requires --prior", result.stderr)
+
+
+class ReadExtentTests(unittest.TestCase):
+    """Main specs and files from LARGE_FILE_LINES lines at head get a fixed read extent that counts as complete."""
+
+    def setUp(self):
+        self.merge = MergeRecheckTests("setUp")
+        self.merge.setUp()
+        self.addCleanup(self.merge.doCleanups)
+        self.base = self.merge.rev()
+
+    def brief(self, *files, remove=()):
+        self.merge.write(dict(files))
+        for path in remove:
+            self.merge.git("rm", "-q", path)
+        self.merge.git("add", ".")
+        self.merge.git("commit", "-q", "-m", "change")
+        result = self.merge.e2e.run_script(*cli_args(self.base, "HEAD", LOW))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_main_spec_gets_spec_extent_and_small_file_none(self):
+        nested = "openspec/specs/cap/sub/spec.md"
+        brief = self.brief((SPEC_FILE, numbered(1500)), ("a.py", "x = 1\n"), (nested, "# x\n"))
+        self.assertIn(f"- `{SPEC_FILE}` {SPEC_NOTE}\n", brief)
+        self.assertIn("- `a.py`\n", brief)
+        self.assertIn(f"- `{nested}`\n", brief)
+        self.assertIn(
+            "Einträge mit Umfangsvermerk liest du im genannten Umfang; er gilt als vollständige Abdeckung", brief
+        )
+        coverage = brief.split("- Diff-Abdeckung:", 1)[1].split("\n- ", 1)[0]
+        for text in ("„im Spec-Umfang gelesen“", "„im Hunk-Umfang gelesen“", "vollständige Abdeckung"):
+            self.assertIn(text, coverage)
+
+    def test_line_threshold_and_binary_file(self):
+        brief = self.brief(
+            ("big.txt", numbered(1500)),
+            ("edge.txt", numbered(1499)),
+            ("nolf.txt", numbered(1500, end="")),
+            ("img.bin", b"\x00" + b"\n" * 2000),
+        )
+        self.assertIn(f"- `big.txt` {hunk_note(1500)}\n", brief)
+        self.assertIn(f"- `nolf.txt` {hunk_note(1500)}\n", brief)
+        self.assertIn("- `edge.txt`\n", brief)
+        self.assertIn("- `img.bin`\n", brief)
+
+    def test_deleted_main_spec_and_large_file_keep_only_deletion_note(self):
+        self.merge.write_commit({"big.txt": numbered(2000)}, "big")
+        self.base = self.merge.rev()
+        brief = self.brief(remove=(SPEC_FILE, "big.txt"))
+        self.assertIn(f"- `{SPEC_FILE}` {DELETED_NOTE}\n", brief)
+        self.assertIn(f"- `big.txt` {DELETED_NOTE}\n", brief)
 
 
 if __name__ == "__main__":
