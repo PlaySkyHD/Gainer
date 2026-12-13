@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""List the Flutter tests affected by the current diff and print the command that runs them.
+
+  scripts/affected_flutter_tests.py [--base <ref>]
+
+Changed files are the Dart files under apps/mobile/lib and apps/mobile/test that differ from the
+merge base with --base (default origin/main): commits, index, unstaged, untracked and deleted files.
+A test is affected when it changed itself, or when it imports a changed file or a direct user of one
+(one level, read from the import/export/part directives of the working tree). A change under
+lib/ui/core affects every screen: test/ui, test/mobile_shell_test.dart and
+test/data/services/mobile_auth_controller_test.dart.
+
+Output, one path per line relative to apps/mobile: tests under test/ui/training (more than
+10 minutes as a whole) and directly under test/ as files, all others as their directory. The last
+line is the ready command `TZ=Europe/Berlin flutter test --reporter failures-only <paths>`; off
+x86-64 Linux it also excludes the golden tests, which only match there.
+
+Exit codes: 0 with affected tests or the note "keine Dart-Tests betroffen", 2 on a Git error or
+an unknown base.
+"""
+
+import argparse
+import os
+import platform
+import re
+import subprocess
+import sys
+from collections.abc import Iterable
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parents[1]
+MOBILE = "apps/mobile"
+LIB = f"{MOBILE}/lib"
+TEST = f"{MOBILE}/test"
+TEST_PREFIX = f"{TEST}/"
+PACKAGE = "package:gainer_mobile/"
+CORE = f"{LIB}/ui/core/"
+CORE_TESTS = ("test/ui", "test/mobile_shell_test.dart", "test/data/services/mobile_auth_controller_test.dart")
+SINGLE_FILE_DIRS = ("test/ui/training",)
+LONG_RUN = "test/ui/training"
+TEST_CONFIG = "flutter_test_config.dart"
+GIT_TIMEOUT = 60
+SHA = re.compile(r"[0-9a-f]{40}")
+# import/export/part directives up to their semicolon; "part of" names the owning library instead.
+DIRECTIVE = re.compile(r"^[ \t]*(import|export|part)\b(?![ \t]+of\b)([^;]*);", re.MULTILINE)
+URI = re.compile(r"""['"]([^'"]+)['"]""")
+NONE_AFFECTED = "keine Dart-Tests betroffen"
+BACKGROUND_HINT = "mit run_in_background starten (> 10 min)"
+REFERENCE_PLATFORMS = {("Linux", "x86_64"), ("Linux", "AMD64")}
+
+
+class CheckError(Exception):
+    pass
+
+
+def git(root, *args, stdin=None):
+    try:
+        result = subprocess.run(
+            ["git", *args], cwd=root, input=stdin, capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise CheckError(f"git {args[0]} fehlgeschlagen: {error}") from error
+    if result.returncode != 0:
+        raise CheckError(f"git {args[0]} fehlgeschlagen: {result.stderr.strip()[:500]}")
+    return result.stdout
+
+
+def resolve_commit(root, ref):
+    """Resolve the user-supplied ref over stdin, so it never becomes a git argument."""
+    fields = git(root, "cat-file", "--batch-check=%(objectname) %(objecttype)", stdin=f"{ref}^{{commit}}\n").split()
+    if len(fields) != 2 or fields[1] != "commit" or not SHA.fullmatch(fields[0]):
+        raise CheckError(f"unbekannte Basis {ref!r}")
+    return fields[0]
+
+
+def changed_files(root, base):
+    """Dart files under lib and test that differ from the merge base, deleted ones included."""
+    base_sha = resolve_commit(root, base)
+    head_sha = resolve_commit(root, "HEAD")
+    merge_base = git(root, "merge-base", base_sha, head_sha).strip()
+    if not SHA.fullmatch(merge_base):
+        raise CheckError("keine Merge-Basis gefunden")
+    # --no-renames reports a rename as deletion plus addition, so importers of the old path count too.
+    changed = git(
+        root, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=ACMRTD", merge_base, "--", LIB, TEST
+    )
+    untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", LIB, TEST)
+    return sorted({path for path in (changed + untracked).split("\0") if path.endswith(".dart")})
+
+
+def dart_files(root):
+    found: list[str] = []
+    for top in (LIB, TEST):
+        directory = root / top
+        if directory.is_dir():
+            found.extend(path.relative_to(root).as_posix() for path in directory.rglob("*.dart") if path.is_file())
+    return sorted(found)
+
+
+def resolve_uri(source, uri):
+    """Map a directive URI to a repository path; None for dart: and other packages."""
+    if uri.startswith(PACKAGE):
+        return f"{LIB}/{uri[len(PACKAGE) :]}"
+    if ":" in uri:
+        return None
+    return os.path.normpath(f"{PurePosixPath(source).parent}/{uri}").replace(os.sep, "/")
+
+
+def read_directives(root, path):
+    """Return (imported paths, part paths) of one Dart file; unreadable files have none."""
+    try:
+        text = (root / path).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return set(), set()
+    imports: set[str] = set()
+    parts: set[str] = set()
+    for keyword, body in DIRECTIVE.findall(text):
+        for uri in URI.findall(body):
+            target = resolve_uri(path, uri)
+            if target is not None:
+                imports.add(target)
+                if keyword == "part":
+                    parts.add(target)
+    return imports, parts
+
+
+def build_graph(root):
+    """Map each Dart file to the files it imports, and each part file to its libraries."""
+    imports: dict[str, set[str]] = {}
+    owners: dict[str, set[str]] = {}
+    for path in dart_files(root):
+        imports[path], parts = read_directives(root, path)
+        for part in parts:
+            owners.setdefault(part, set()).add(path)
+    return imports, owners
+
+
+def affected_tests(root, changed):
+    """Affected test files and fixed paths (both relative to apps/mobile) for the changed files."""
+    imports, owners = build_graph(root)
+    seeds = set(changed)
+    for path in changed:
+        seeds |= owners.get(path, set())
+    users = {path for path, targets in imports.items() if targets & seeds}
+    reached = seeds | users
+    tests = {
+        path
+        for path, targets in imports.items()
+        if path.startswith(TEST_PREFIX) and path.endswith("_test.dart") and (path in reached or targets & reached)
+    }
+    targets = {relative(path) for path in tests}
+    fixed = set(CORE_TESTS) if any(path.startswith(CORE) for path in seeds) else set()
+    fixed.update(
+        relative(str(PurePosixPath(path).parent))
+        for path in changed
+        if path.startswith(TEST_PREFIX) and PurePosixPath(path).name == TEST_CONFIG and (root / path).is_file()
+    )
+    return targets, fixed
+
+
+def relative(path):
+    return path[len(MOBILE) + 1 :]
+
+
+def condense(targets, fixed=()):
+    """Tests under the single-file directories and directly under test/ stay files; others become directories.
+
+    Fixed paths stay as they are; a path inside another selected directory is dropped.
+    """
+    paths = set(fixed)
+    for target in targets:
+        parent = str(PurePosixPath(target).parent)
+        keep_file = parent == "test" or any(target.startswith(f"{directory}/") for directory in SINGLE_FILE_DIRS)
+        paths.add(target if keep_file else parent)
+    return sorted(path for path in paths if not any(path.startswith(f"{other}/") for other in paths if other != path))
+
+
+def is_reference_platform(system, machine):
+    return (system, machine) in REFERENCE_PLATFORMS
+
+
+def command(paths, system, machine):
+    flags = ["--reporter", "failures-only"]
+    if not is_reference_platform(system, machine):
+        flags += ["--exclude-tags", "golden"]
+    return " ".join(["TZ=Europe/Berlin", "flutter", "test", *flags, *paths])
+
+
+def runs_long(paths: Iterable[str]):
+    return any(path == LONG_RUN or LONG_RUN.startswith(f"{path}/") for path in paths)
+
+
+def report(paths, system, machine):
+    if not paths:
+        print(NONE_AFFECTED)
+        return
+    for path in paths:
+        print(path)
+    if runs_long(paths):
+        print(BACKGROUND_HINT)
+    print(command(paths, system, machine))
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument(
+        "--base", default="origin/main", help="Vergleichsbasis für geänderte Dateien (Standard origin/main)"
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv=None, root=ROOT, platform_info=None):
+    args = parse_args(argv)
+    system, machine = platform_info or (platform.system(), platform.machine())
+    try:
+        changed = changed_files(Path(root), args.base)
+    except CheckError as error:
+        print(f"Fehler: {error}", file=sys.stderr)
+        return 2
+    report(condense(*affected_tests(Path(root), changed)), system, machine)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
