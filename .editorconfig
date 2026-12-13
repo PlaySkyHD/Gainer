@@ -60,8 +60,10 @@ dotnet_diagnostic.CA1848.severity = none
 
 # Sonar rules for C# from SonarAnalyzer.CSharp (Directory.Build.props, projects under src/ only). The PR gate failed
 # on each of these (PRs #233, #853, #929, #932); S3776 is off in the package by default, the others are pinned so a
-# package update cannot switch them off silently. Exceptions mirror the csharpsquid entries in ci.yml (job backend)
-# at the end of this file; tests/skills/test_sonar_exclusions_mirror.py compares both lists.
+# package update cannot switch them off silently. Limited to src/: in ci.yml the scanner adds its analyzer to the
+# test projects too, which the gate does not hold to these rules. Exceptions mirror the csharpsquid entries in ci.yml
+# (job backend) at the end of this file; tests/skills/test_sonar_exclusions_mirror.py compares both lists.
+[src/**.cs]
 dotnet_diagnostic.S3776.severity = warning
 dotnet_diagnostic.S1479.severity = warning
 dotnet_diagnostic.S3358.severity = warning

@@ -125,10 +125,9 @@ public sealed class DependencyDirectionTests
         Assert.IsFalse(dependencies.Contains(typeof(Gainer.Infrastructure.Persistence.AppDbContext)));
     }
 
-    // Every package the project restores, direct or transitive, from its committed lock file.
     /// <summary>
-    /// Packages in the project's lock file. The Sonar analyzer (Directory.Build.props) only runs in the build and does
-    /// not reach the compiled assembly, so it does not count as a dependency.
+    /// Every package the project restores, direct or transitive, from its committed lock file. The Sonar analyzer
+    /// (Directory.Build.props) only runs in the build and does not reach the compiled assembly, so it does not count.
     /// </summary>
     private static string[] LockedPackages(string project)
     {
