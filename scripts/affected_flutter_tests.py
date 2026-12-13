@@ -13,7 +13,8 @@ test/data/services/mobile_auth_controller_test.dart.
 
 Output, one path per line relative to apps/mobile: tests under test/ui/training (more than
 10 minutes as a whole) and directly under test/ as files, all others as their directory. The last
-line is the ready command `TZ=Europe/Berlin flutter test --reporter failures-only <paths>`; off
+line is the ready command `TZ=Europe/Berlin flutter test --reporter failures-only <paths>`, to run in
+apps/mobile (the script itself works from any directory, e.g. `python3 ../../scripts/affected_flutter_tests.py`); off
 x86-64 Linux it also excludes the golden tests, which only match there.
 
 Exit codes: 0 with affected tests or the note "keine Dart-Tests betroffen", 2 on a Git error or
