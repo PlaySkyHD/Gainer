@@ -481,9 +481,16 @@ def sonar_findings(key, state):
 
 def sonar_lines(snapshot, report):
     """Sonar state per expected project. With none expected and every check done, the head is not analysed:
-    scripts/ci_changes.py runs the backend job for every indexed file. Runs after check_lines, which fills pending."""
+    scripts/ci_changes.py runs the backend job for every indexed file. With some expected, each other project gets
+    its own not-expected line; one with a read error or no analysis of the head stays in snapshot.sonar.
+    Runs after check_lines, which fills pending."""
     if not snapshot.sonar and not report.pending:
         report.info.append(f"Sonar: not expected, no Sonar job or check on {snapshot.head[:7]}")
+    elif not report.pending:
+        report.info += [
+            f"Sonar {key}: not expected, no Sonar job or check on {snapshot.head[:7]}"
+            for key in sorted(SONAR_JOBS.keys() - snapshot.sonar.keys())
+        ]
     for key, state in sorted(snapshot.sonar.items()):
         if state.error:
             report.pending.append(f"Sonar {key}: not readable ({state.error})")
