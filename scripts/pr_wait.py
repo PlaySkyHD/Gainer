@@ -693,11 +693,14 @@ def dependency_total(section):
 def verification_reason(section, _checks_failed):
     """Neutral only when every badge says that nothing was checked and all else is known text. One Dependencies
     block may list dependencies that were all unchecked, or all checked without an advisory; every dependency
-    counter must then show the same count."""
+    counter must then show the same count, and a checked block needs the parent counter."""
     parts = [child for child in section.children if child.title == DEPENDENCIES_PART]
     totals = {dependency_total(part) for part in parts}
-    totals |= {counter.groups() for counter in map(PARENT_DEPENDENCY_COUNTER.fullmatch, section.badges) if counter}
-    if None in totals or len(totals) > 1 or len(parts) != len(totals) or not plain_summary(section):
+    parent = {counter.groups() for counter in map(PARENT_DEPENDENCY_COUNTER.fullmatch, section.badges) if counter}
+    counts = totals | parent
+    if None in counts or len(counts) > 1 or len(parts) != len(counts) or not plain_summary(section):
+        return None
+    if not parent and any(checked != "0" for checked, _total in totals):
         return None
     rest = Section(
         badges=[badge for badge in section.badges if not PARENT_DEPENDENCY_COUNTER.fullmatch(badge)],

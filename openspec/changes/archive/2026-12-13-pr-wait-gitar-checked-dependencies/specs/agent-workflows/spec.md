@@ -9,7 +9,7 @@
 - **THEN** lautet das Verdikt `ready` mit Exit 0, der Bericht enthält `info: comment from gitar-bot[bot] needs no action (Code Review approved, no issues found)` und nennt keinen `--since`-Wert
 
 #### Scenario: Teilprüfung oder Advisory
-- **GIVEN** derselbe Kommentar mit `6/7 checked` im Unterabschnitt oder in beiden Zählern, Elternzähler `7/8`, einer Paketzeile mit `1 advisory` oder `Not checked`, ohne oder mit vertauschtem Badge `No known advisories` oder mit Zusatztext
+- **GIVEN** derselbe Kommentar mit `6/7 checked` im Unterabschnitt oder in beiden Zählern, Elternzähler `7/8` oder ohne Elternzähler, einer Paketzeile mit `1 advisory` oder `Not checked`, ohne oder mit vertauschtem Badge `No known advisories` oder mit Zusatztext
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
 

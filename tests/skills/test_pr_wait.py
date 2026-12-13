@@ -713,6 +713,9 @@ class GitarCommentTests(unittest.TestCase):
             "extra text": CHECKED_DEPENDENCIES.replace(
                 "2 more dependencies", "2 more dependencies\n\nOne package is deprecated."
             ),
+            "checked block without parent badge": CHECKED_DEPENDENCIES.replace(
+                " <kbd>Dependencies 7/7 checked</kbd>", ""
+            ),
             "clean badge on unchecked block": DEPENDENCIES.replace(
                 "<kbd>0/51 checked</kbd></summary>", "<kbd>0/51 checked</kbd> <kbd>No known advisories</kbd></summary>"
             ),
