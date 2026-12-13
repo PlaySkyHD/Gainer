@@ -33,6 +33,7 @@ RULES_INTRO = (
 )
 LIST_ITEM = re.compile(r"\s*-\s+(\S.*)")
 KEY = re.compile(r"[A-Za-z_][\w-]*:")
+PATHS_KEY = re.compile(r"paths:(.*)")
 
 
 class BriefError(Exception):
@@ -103,12 +104,22 @@ def frontmatter_block(text):
     return []
 
 
+def inline_globs(value):
+    """Split a YAML inline list `["a", 'b']`; globs containing a comma are not supported."""
+    if not (value.startswith("[") and value.endswith("]")):
+        raise BriefError(f"unsupported paths: value {value!r}")
+    return [glob for part in value[1:-1].split(",") if (glob := part.strip().strip("\"'"))]
+
+
 def frontmatter_paths(text):
-    """Return the `paths:` globs of the frontmatter, or None when the key is missing."""
+    """Return the `paths:` globs of the frontmatter (block or inline list), or None when the key is missing."""
     globs: list[str] | None = None
     for line in frontmatter_block(text):
         if globs is None:
-            if line.strip() == "paths:":
+            key = PATHS_KEY.fullmatch(line.strip())
+            if key and key.group(1).strip():
+                return inline_globs(key.group(1).strip())
+            if key:
                 globs = []
             continue
         item = LIST_ITEM.fullmatch(line)
@@ -123,7 +134,10 @@ def required_instructions(root, changed):
     """Instructions without `paths:` always apply; the others when a glob matches a changed file."""
     required = []
     for instruction in sorted((Path(root) / INSTRUCTIONS_DIR).glob("*.instructions.md")):
-        globs = frontmatter_paths(instruction.read_text(encoding="utf-8"))
+        try:
+            globs = frontmatter_paths(instruction.read_text(encoding="utf-8"))
+        except BriefError as error:
+            raise BriefError(f"{error} in {instruction.name}") from error
         always = instruction.name in ALWAYS_REQUIRED or globs is None
         if always or any(glob_regex(glob).match(path) for glob in globs for path in changed):
             required.append(f"{INSTRUCTIONS_DIR}/{instruction.name}")

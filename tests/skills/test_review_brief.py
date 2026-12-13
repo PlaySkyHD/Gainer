@@ -73,6 +73,30 @@ class InstructionMatchingTests(unittest.TestCase):
         )
         self.assertEqual(review_brief.frontmatter_paths(text), ["apps/**", "docs/*.md"])
 
+    def test_inline_list_gives_same_globs_as_block_list(self):
+        inline = "---\ndescription: x\npaths: [\"apps/**\", 'docs/*.md' , ]\nother: y\n---\n"
+        block = "---\ndescription: x\npaths:\n  - apps/**\n  - docs/*.md\n---\n"
+        self.assertEqual(review_brief.frontmatter_paths(inline), ["apps/**", "docs/*.md"])
+        self.assertEqual(review_brief.frontmatter_paths(inline), review_brief.frontmatter_paths(block))
+
+    def test_unsupported_paths_value_fails(self):
+        with self.assertRaisesRegex(review_brief.BriefError, "unsupported paths: value"):
+            review_brief.frontmatter_paths("---\ndescription: x\npaths: foo\n---\n")
+
+    def test_real_instructions_have_globs_or_none_and_a_rules_symlink(self):
+        instructions = sorted((ROOT / review_brief.INSTRUCTIONS_DIR).glob("*.instructions.md"))
+        self.assertTrue(instructions)
+        for instruction in instructions:
+            with self.subTest(instruction=instruction.name):
+                globs = review_brief.frontmatter_paths(instruction.read_text(encoding="utf-8"))
+                self.assertTrue(globs is None or len(globs) > 0, globs)
+                if instruction.name == "code-review.instructions.md":
+                    continue
+                name = instruction.name.removesuffix(".instructions.md")
+                link = ROOT / ".claude/rules" / f"{name}.md"
+                self.assertTrue(link.is_symlink(), f"{link} is missing or not a symlink")
+                self.assertEqual(os.readlink(link), f"../../.agents/instructions/{instruction.name}")
+
     def test_instruction_without_paths_has_none(self):
         self.assertIsNone(review_brief.frontmatter_paths("---\ndescription: 'x'\napplyTo: '**'\n---\n# Body\n"))
 
@@ -261,6 +285,14 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
         self.assertIn("review_brief: git merge-base failed", result.stderr)
+
+    def test_instruction_with_unsupported_paths_value_fails(self):
+        bad = self.repo / ".agents/instructions/bad.instructions.md"
+        bad.write_text("---\ndescription: x\npaths: foo\n---\n# Bad\n")
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("unsupported paths: value 'foo' in bad.instructions.md", result.stderr)
 
     def test_missing_prior_file_fails(self):
         missing = str(Path(self.temp.name) / "missing.md")
