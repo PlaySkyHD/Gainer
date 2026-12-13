@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
@@ -8,52 +9,60 @@ import 'package:gainer_mobile/data/services/local/pending_handover_secret_store.
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/sync/sync_screen.dart';
 
+// Fester Zeitpunkt der Goldens, mittags am Erzeugungstag der Referenz-PNGs:
+// Datumshelfer ohne `today` lesen `clock.now()` (#883).
+final _goldenNow = DateTime(2026, 12, 3, 12);
+
 void main() {
   for (final selecting in [false, true]) {
     final suffix = selecting ? '_selecting' : '';
-    testWidgets('sync screen$suffix matches golden', (tester) async {
-      tester.view.physicalSize = const Size(390, 1400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final sync = _SyncActions()
-        ..conflicts = [
-          _conflict('c-1', 'workout', 'active_workout_exists'),
-          _conflict('c-2', 'workout', 'validation_failed'),
-          _conflict('c-3', 'daily-check-in', 'version_conflict'),
-        ]
-        ..infos = {
-          'c-1': _info('Push · 17.10.2026'),
-          'c-2': _info('Pull · 16.10.2026'),
-          'c-3': _info('2026-10-12', hasServerState: true),
-        };
+    testWidgets(
+      'sync screen$suffix matches golden',
+      (tester) => withClock(Clock.fixed(_goldenNow), () async {
+        tester.view.physicalSize = const Size(390, 1400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final sync = _SyncActions()
+          ..conflicts = [
+            _conflict('c-1', 'workout', 'active_workout_exists'),
+            _conflict('c-2', 'workout', 'validation_failed'),
+            _conflict('c-3', 'daily-check-in', 'version_conflict'),
+          ]
+          ..infos = {
+            'c-1': _info('Push · 17.10.2026'),
+            'c-2': _info('Pull · 16.10.2026'),
+            'c-3': _info('2026-10-12', hasServerState: true),
+          };
 
-      await tester.pumpWidget(
-        CupertinoApp(
-          debugShowCheckedModeBanner: false,
-          theme: GainerTheme.light,
-          home: SyncScreen(
-            sync: sync,
-            isOnline: true,
-            accountId: 'a1234567-1234-4234-8234-123456789abc',
-            apiOrigin: 'https://gainer.markfort.xyz',
+        await tester.pumpWidget(
+          CupertinoApp(
+            debugShowCheckedModeBanner: false,
+            theme: GainerTheme.light,
+            home: SyncScreen(
+              sync: sync,
+              isOnline: true,
+              accountId: 'a1234567-1234-4234-8234-123456789abc',
+              apiOrigin: 'https://gainer.markfort.xyz',
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      if (selecting) {
-        await tester.tap(find.byKey(const ValueKey('sync-select-start')));
+        );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Training · Push · 17.10.2026'));
-        await tester.pumpAndSettle();
-      }
+        if (selecting) {
+          await tester.tap(find.byKey(const ValueKey('sync-select-start')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Training · Push · 17.10.2026'));
+          await tester.pumpAndSettle();
+        }
 
-      await expectLater(
-        find.byType(SyncScreen),
-        matchesGoldenFile('goldens/sync_screen${suffix}_light.png'),
-      );
-      expect(tester.takeException(), isNull);
-    }, tags: ['golden']);
+        await expectLater(
+          find.byType(SyncScreen),
+          matchesGoldenFile('goldens/sync_screen${suffix}_light.png'),
+        );
+        expect(tester.takeException(), isNull);
+      }),
+      tags: ['golden'],
+    );
   }
 }
 

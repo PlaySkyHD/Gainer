@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -452,6 +453,10 @@ ObservedExpenditure _observedWith({
     previousWeek: window('2026-11-22'),
   );
 }
+
+// Fester Zeitpunkt der Goldens, mittags am Erzeugungstag der Referenz-PNGs:
+// Datumshelfer ohne `today` lesen `clock.now()` (#883).
+final _goldenNow = DateTime(2026, 12, 3, 12);
 
 void main() {
   group('Beobachteter Gesamtumsatz', () {
@@ -1463,100 +1468,116 @@ void main() {
     });
   }
 
-  testWidgets('Rechner-Sheet light', (tester) async {
-    _size(tester, height: 2400);
-    final harness = await _setUp(tester);
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: GainerSheetFrame(
-          heightFactor: 0.98,
-          child: EnergyCalculatorSheet(feature: harness.feature),
-        ),
-      ),
-    );
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(GainerSheetFrame),
-      matchesGoldenFile('goldens/energy_calculator_sheet_light.png'),
-    );
-  }, tags: ['golden']);
-
-  // Mischung aus Formel und Verlauf als Skala im Ergebnis (Graphit).
-  testWidgets('Ergebnis mit Verlauf light', (tester) async {
-    _size(tester, height: 2600);
-    final harness = await _setUp(tester)
-      ..observed = () async => _observedWith();
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: GainerSheetFrame(
-          heightFactor: 0.98,
-          child: EnergyCalculatorSheet(feature: harness.feature),
-        ),
-      ),
-    );
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
-    await _settle(tester);
-
-    expect(find.byKey(const ValueKey('energy-result-formula')), findsOne);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(GainerSheetFrame),
-      matchesGoldenFile('goldens/energy_calculator_observed_light.png'),
-    );
-  }, tags: ['golden']);
-
-  testWidgets('Rechner-Sheet mit Begrenzung light', (tester) async {
-    _size(tester, height: 2600);
-    final harness = await _setUp(tester);
-    await _saveCurrent(tester, harness, kilocalories: 2788);
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: GainerSheetFrame(
-          heightFactor: 0.98,
-          child: EnergyCalculatorSheet(
-            feature: harness.feature,
-            recalculation: _hint,
+  testWidgets(
+    'Rechner-Sheet light',
+    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      _size(tester, height: 2400);
+      final harness = await _setUp(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: GainerSheetFrame(
+            heightFactor: 0.98,
+            child: EnergyCalculatorSheet(feature: harness.feature),
           ),
         ),
-      ),
-    );
-    await _settle(tester);
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('energy-limit')), findsOne);
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(GainerSheetFrame),
-      matchesGoldenFile('goldens/energy_calculator_sheet_limit_light.png'),
-    );
-  }, tags: ['golden']);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(GainerSheetFrame),
+        matchesGoldenFile('goldens/energy_calculator_sheet_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
 
-  testWidgets('Herleitungs-Sheet mit Begrenzung light', (tester) async {
-    _size(tester, height: 2400);
-    final record = EnergyDerivationRecord.fromJson(
-      _fixtureCase('neuberechnung-begrenzt-volle-uebernahme')['expected']!
-          as Map<String, Object?>,
-    );
-    await tester.pumpWidget(
-      trainingTestApp(
-        home: GainerSheetFrame(
-          heightFactor: 0.98,
-          child: EnergyDerivationSheet(record: record),
+  // Mischung aus Formel und Verlauf als Skala im Ergebnis (Graphit).
+  testWidgets(
+    'Ergebnis mit Verlauf light',
+    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      _size(tester, height: 2600);
+      final harness = await _setUp(tester)
+        ..observed = () async => _observedWith();
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: GainerSheetFrame(
+            heightFactor: 0.98,
+            child: EnergyCalculatorSheet(feature: harness.feature),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('energy-daily-sedentary')));
+      await _settle(tester);
 
-    expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(GainerSheetFrame),
-      matchesGoldenFile('goldens/energy_derivation_sheet_limit_light.png'),
-    );
-  }, tags: ['golden']);
+      expect(find.byKey(const ValueKey('energy-result-formula')), findsOne);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(GainerSheetFrame),
+        matchesGoldenFile('goldens/energy_calculator_observed_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
+
+  testWidgets(
+    'Rechner-Sheet mit Begrenzung light',
+    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      _size(tester, height: 2600);
+      final harness = await _setUp(tester);
+      await _saveCurrent(tester, harness, kilocalories: 2788);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: GainerSheetFrame(
+            heightFactor: 0.98,
+            child: EnergyCalculatorSheet(
+              feature: harness.feature,
+              recalculation: _hint,
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+
+      expect(find.byKey(const ValueKey('energy-limit')), findsOne);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(GainerSheetFrame),
+        matchesGoldenFile('goldens/energy_calculator_sheet_limit_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
+
+  testWidgets(
+    'Herleitungs-Sheet mit Begrenzung light',
+    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      _size(tester, height: 2400);
+      final record = EnergyDerivationRecord.fromJson(
+        _fixtureCase('neuberechnung-begrenzt-volle-uebernahme')['expected']!
+            as Map<String, Object?>,
+      );
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: GainerSheetFrame(
+            heightFactor: 0.98,
+            child: EnergyDerivationSheet(record: record),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(GainerSheetFrame),
+        matchesGoldenFile('goldens/energy_derivation_sheet_limit_light.png'),
+      );
+    }),
+    tags: ['golden'],
+  );
 }
 
 /// Die gespeicherte Zielphase aus Fall 4 der Fixture.
