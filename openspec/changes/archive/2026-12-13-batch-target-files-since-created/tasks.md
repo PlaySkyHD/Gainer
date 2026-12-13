@@ -6,7 +6,7 @@
 
 ## 2. Batch-Regel
 
-- [x] 2.1 In `.agents/skills/batch-delivery.md` direkt nach dem Readiness-Absatz den Absatz „Zwischenstand je Issue“ einfügen (Pfade inklusive genannter Prüforte, `git log --oneline --since=<createdAt> origin/main`, ohne `openspec/specs/`, Treffer in Preflight und Brief, kein automatisches Schließen/Überspringen, auch Refinement-Sessions pro Issue, Beispiel #814/`865ecfcf`). Prüfung: `git grep -n 'createdAt' -- .agents/skills/read-issue .agents/skills/batch-delivery.md`.
+- [x] 2.1 In `.agents/skills/batch-delivery.md` direkt nach dem Readiness-Absatz den Absatz „Zwischenstand je Issue“ einfügen (Pfade inklusive genannter Prüforte, `git log --oneline --first-parent --since=<createdAt> origin/main`, ohne `openspec/specs/`, Treffer in Preflight und Brief, kein automatisches Schließen/Überspringen, auch Refinement-Sessions pro Issue, Beispiel #814/`865ecfcf`). Prüfung: `git grep -n 'createdAt' -- .agents/skills/read-issue .agents/skills/batch-delivery.md`.
 
 ## 3. Abgleich
 

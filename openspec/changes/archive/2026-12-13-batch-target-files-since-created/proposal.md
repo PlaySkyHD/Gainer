@@ -7,7 +7,7 @@ Im Lauf `refine-retro-20261210` startete der Orchestrator für #814 eine ganze R
 ## What Changes
 
 - `.agents/skills/read-issue/scripts/read_issue.py`: zusätzliches Ausgabefeld `createdAt` aus `created_at`; `read-issue/SKILL.md` nennt die Anlagezeit bei den gelieferten Feldern.
-- `.agents/skills/batch-delivery.md`: neuer Absatz „Zwischenstand je Issue“ direkt nach dem Readiness-Absatz. Vor Preflight bzw. Session-Start pro Issue die im Issue genannten Repository-Pfade (zu ändernde Dateien und genannte Prüforte wie Workflow-Dateien) mit `git log --oneline --since=<createdAt> origin/main -- <pfade>` prüfen, `openspec/specs/` weglassen, Treffer mit Commit und PR als Hinweis auf ein mögliches `already-done` in Preflight und Session-Brief übernehmen. Kein automatisches Schließen oder Überspringen. Gilt auch für Refinement-Sessions pro Issue.
+- `.agents/skills/batch-delivery.md`: neuer Absatz „Zwischenstand je Issue“ direkt nach dem Readiness-Absatz. Vor Preflight bzw. Session-Start pro Issue die im Issue genannten Repository-Pfade (zu ändernde Dateien und genannte Prüforte wie Workflow-Dateien) mit `git log --oneline --first-parent --since=<createdAt> origin/main -- <pfade>` prüfen, `openspec/specs/` weglassen, Treffer mit Commit und PR als Hinweis auf ein mögliches `already-done` in Preflight und Session-Brief übernehmen. Kein automatisches Schließen oder Überspringen. Gilt auch für Refinement-Sessions pro Issue.
 - `tests/skills/test_delivery_helpers.py`: Test prüft `createdAt`.
 
 Non-Goals: keine automatische Pfadextraktion aus dem Issue-Text, kein automatisches Schließen/Überspringen, keine Änderung an refine-issue, deliver-issues oder deliver-retro-issues, keine Nachbearbeitung von #814.

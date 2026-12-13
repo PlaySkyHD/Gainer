@@ -2484,7 +2484,7 @@ Die Datumshelfer in `apps/mobile/lib/ui/core/german_date_time.dart` SHALL ohne `
 - **THEN** liefert jede Instruction eine nicht leere Globliste oder keine `paths:`-Angabe, und jede außer `code-review.instructions.md` hat ihren relativen Symlink unter `.claude/rules/`; fehlt einer, schlägt der Test fehl
 
 ### Requirement: Zwischenstand der Zieldateien vor dem Issue-Start
-Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orchestrator die im Issue genannten Repository-Pfade ohne `openspec/specs/` mit `git log --oneline --since=<createdAt> origin/main -- <pfade>` prüfen (`createdAt` aus `read_issue.py`). Treffer SHALL er mit Commit und PR als Hinweis auf ein mögliches `already-done` in Preflight und Brief übernehmen, ohne das Issue automatisch zu schließen oder zu überspringen.
+Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orchestrator die im Issue genannten Repository-Pfade ohne `openspec/specs/` mit `git log --oneline --first-parent --since=<createdAt> origin/main -- <pfade>` prüfen (`createdAt` aus `read_issue.py`). Treffer SHALL er mit Commit und PR als Hinweis auf ein mögliches `already-done` in Preflight und Brief übernehmen, ohne das Issue automatisch zu schließen oder zu überspringen.
 
 #### Scenario: Treffer seit Anlage
 - **GIVEN** ein Commit auf `origin/main` nach `createdAt` des Issues ändert eine im Issue genannte Zieldatei
