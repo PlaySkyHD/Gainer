@@ -6,6 +6,7 @@ namespace Gainer.ArchitectureTests;
 [TestClass]
 public sealed class DependencyDirectionTests
 {
+    private const string BuildOnlyAnalyzer = "SonarAnalyzer.CSharp";
     private static readonly string[] FrameworksCoreMustNotUse = ["Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "Npgsql"];
 
     [TestMethod]
@@ -125,6 +126,10 @@ public sealed class DependencyDirectionTests
     }
 
     // Every package the project restores, direct or transitive, from its committed lock file.
+    /// <summary>
+    /// Packages in the project's lock file. The Sonar analyzer (Directory.Build.props) only runs in the build and does
+    /// not reach the compiled assembly, so it does not count as a dependency.
+    /// </summary>
     private static string[] LockedPackages(string project)
     {
         string lockFile = Path.Combine(RepositoryRoot.Path, "src", project, "packages.lock.json");
@@ -133,6 +138,7 @@ public sealed class DependencyDirectionTests
             .EnumerateObject()
             .SelectMany(framework => framework.Value.EnumerateObject())
             .Select(package => package.Name)
+            .Where(name => name != BuildOnlyAnalyzer)
             .ToArray();
     }
 }

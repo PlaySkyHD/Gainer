@@ -58,6 +58,16 @@ dotnet_diagnostic.CA1716.severity = none
 # CA1848 asks for LoggerMessage delegates for speed alone; the few log calls are on rare paths.
 dotnet_diagnostic.CA1848.severity = none
 
+# Sonar rules for C# from SonarAnalyzer.CSharp (Directory.Build.props, projects under src/ only). The PR gate failed
+# on each of these (PRs #233, #853, #929, #932); S3776 is off in the package by default, the others are pinned so a
+# package update cannot switch them off silently. Exceptions mirror the csharpsquid entries in ci.yml (job backend)
+# at the end of this file; tests/skills/test_sonar_exclusions_mirror.py compares both lists.
+dotnet_diagnostic.S3776.severity = warning
+dotnet_diagnostic.S1479.severity = warning
+dotnet_diagnostic.S3358.severity = warning
+dotnet_diagnostic.S1994.severity = warning
+dotnet_diagnostic.S1144.severity = warning
+
 # EF Core migrations are generated and excluded from Sonar (ci.yml, job backend).
 [src/Gainer.Infrastructure/Persistence/Migrations/*.cs]
 dotnet_diagnostic.CA1822.severity = none
@@ -65,3 +75,31 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1825.severity = none
 dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.IDE0005.severity = none
+
+# Sonar exceptions, same files and reasons as sonar.issue.ignore.multicriteria in ci.yml (job backend).
+# e1 S6667: the exceptions are deliberately not logged, Npgsql and JSON messages can quote user data.
+[src/Gainer.Infrastructure/Persistence/SyncMutationProcessor.cs]
+dotnet_diagnostic.S6667.severity = none
+
+# e2 S6960: splitting the controller would change tags in the published OpenAPI contract.
+# e4 S6932: the check rejects a second uploaded image; IFormFile binding alone cannot count files.
+[src/Gainer.Api/Controllers/NutritionController.cs]
+dotnet_diagnostic.S6960.severity = none
+dotnet_diagnostic.S6932.severity = none
+
+# e3 S6960: splitting the controller would change tags in the published OpenAPI contract.
+[src/Gainer.Api/Controllers/AccountOperatorAccountsController.cs]
+dotnet_diagnostic.S6960.severity = none
+
+# e5 S1144: EF sets UserId through the private setter; without it the property is no longer mapped by convention.
+[src/Gainer.Core/Security/UserOwnedEntity.cs]
+dotnet_diagnostic.S1144.severity = none
+
+# e6 S107: MCP tool parameters are the tool's input schema; assistants fill flat, described parameters more
+# reliably than one nested object.
+[src/Gainer.Api/Mcp/**.cs]
+dotnet_diagnostic.S107.severity = none
+
+# e7 S107: the OAuth authorize endpoint binds the query parameters RFC 6749 and RFC 8707 define.
+[src/Gainer.Api/Controllers/OAuthController.cs]
+dotnet_diagnostic.S107.severity = none

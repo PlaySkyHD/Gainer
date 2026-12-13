@@ -14,4 +14,9 @@
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <PublishDocumentationFiles>false</PublishDocumentationFiles>
   </PropertyGroup>
+  <!-- Production projects report the Sonar rules for C# in the build, before the PR gate does. Test projects stay
+       without it: the gate has never failed on them. Rule severities and the ci.yml exceptions are in .editorconfig. -->
+  <ItemGroup Condition="$([System.String]::Copy('$(MSBuildProjectDirectory)').StartsWith('$(MSBuildThisFileDirectory)src'))">
+    <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+  </ItemGroup>
 </Project>
