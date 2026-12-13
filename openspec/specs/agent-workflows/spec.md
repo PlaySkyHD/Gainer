@@ -762,7 +762,7 @@ Läuft am Head `.github/workflows/issue-linkage.yml`, fehlt aber der Check „Is
 - **THEN** lautet das Ergebnis `ready`.
 
 ### Requirement: Referenzplattform der Mobile-Goldens
-Tag `golden` in `apps/mobile/dart_test.yaml`, `.agents/instructions/mobile.instructions.md` („Prüfen“) und `apps/mobile/README.md` („Golden tests“) SHALL gleichlautend x86-64-Linux als Referenzplattform nennen, für macOS und ARM-Linux `--exclude-tags golden` vorgeben, `--update-goldens` nur auf x86-64-Linux erlauben und vor `goldens.yml` je neuer oder geänderter Golden-Testdatei einen lokalen Lauf `flutter test --tags golden <datei>` verlangen.
+Tag `golden` in `apps/mobile/dart_test.yaml`, `.agents/instructions/mobile.instructions.md` („Prüfen“) und `apps/mobile/README.md` („Golden tests“) SHALL gleichlautend x86-64-Linux als Referenz nennen, für macOS/ARM-Linux `--exclude-tags golden` vorgeben, `--update-goldens` nur auf x86-64-Linux erlauben, vor `goldens.yml` je neuer oder geänderter Golden-Testdatei `flutter test --tags golden <datei>` verlangen und bei Änderungen unter `apps/mobile/lib/ui/` alle Goldens vor dem PR prüfen.
 
 #### Scenario: Lokaler Test auf ARM-Linux
 - **GIVEN** ein Agent testet `apps/mobile/test/ui/nutrition` auf einem aarch64-Linux-Rechner
@@ -783,6 +783,11 @@ Tag `golden` in `apps/mobile/dart_test.yaml`, `.agents/instructions/mobile.instr
 - **GIVEN** der lokale Smoke-Lauf auf macOS oder ARM-Linux scheitert nur am Bildvergleich oder an der noch fehlenden neuen Referenz-PNG
 - **WHEN** der Agent den Output geprüft hat
 - **THEN** startet er `goldens.yml` beziehungsweise überlässt den Vergleich der CI auf x86-64-Linux und schreibt lokal keine Referenz.
+
+#### Scenario: Geänderter Screen mit bestehendem Golden
+- **GIVEN** ein Agent auf aarch64-Linux ändert einen Screen unter `apps/mobile/lib/ui/`, dessen Golden in einem anderen Testordner liegt
+- **WHEN** er der Regel folgt
+- **THEN** startet er `goldens.yml` vor dem Erstellen des PR, und das Artefakt `goldens` enthält das geänderte Golden; eine unerwartete PNG darin behebt er als Regression im Code, statt sie zu committen.
 
 ### Requirement: Retro prüft Vorschläge gegen andere Beschreibungen desselben Ablaufs
 Ändert ein Retro-Vorschlag ein Skript, einen Befehl, einen Workflow-Schritt oder eine Konvention, SHALL `retro` jede andere Stelle im Repository finden, die sie beschreibt (`git grep -n <begriff> origin/main -- . ':!openspec/changes/archive'`), den Vorschlag mit ihr abgleichen und widersprechende Stellen in denselben Vorschlag aufnehmen; archivierte OpenSpec-Changes bleiben unverändert.

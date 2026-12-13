@@ -185,6 +185,13 @@ Without x86-64 Linux, push the branch and run
 with `gh run download <run-id> -n goldens -D <empty-directory>` (gh does not
 overwrite existing files), copy the contents onto `apps/mobile/` and commit only
 the expected PNGs.
+If the diff changes files under `apps/mobile/lib/ui/`, check all existing goldens
+before opening the PR, not only those in affected folders (PR #808, PR #906): on
+x86-64 Linux run `flutter test --tags golden` from `apps/mobile`; otherwise push
+the branch and run `goldens.yml` before creating the PR (`ci.yml` only runs once
+the PR exists). Check every PNG in the artifact: take over expected changes, fix
+unexpected ones as a regression in the code and do not commit them. No artifact
+("Keine neuen oder geänderten Goldens") means the existing goldens are unchanged.
 
 ## Architecture boundary
 
