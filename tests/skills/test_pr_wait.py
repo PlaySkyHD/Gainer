@@ -1,6 +1,7 @@
 """Offline checks for scripts/pr_wait.py: what blocks a PR, what is still pending, and the wait loop."""
 
 import io
+import itertools
 import re
 import subprocess
 import sys
@@ -389,6 +390,23 @@ OPEN_FINDINGS = (FIXTURES / "approved_open_findings_pr779.md").read_text()
 # Gitar's comment on PR #781 (issuecomment-7518482488), trailing spaces trimmed: "…, and no issues were found."
 AND_NO_ISSUES = (FIXTURES / "approved_and_no_issues_pr781.md").read_text()
 AND_NO_ISSUES_END = "matching unit tests, and no issues were found."
+# Gitar's German approvals (#854), trailing spaces trimmed: PR #852 issuecomment-7573589870, #865 -7576295626,
+# #866 -7576789501, #895 -7582937316 (High risk) and #929 -7600307684.
+GERMAN_APPROVALS = {pr: (FIXTURES / f"approved_german_pr{pr}.md").read_text() for pr in (852, 865, 866, 895, 929)}
+# Every closing formula observed in #854, each as its own sentence.
+OBSERVED_FORMULAS = (
+    "Keine offenen Befunde.",
+    "Keine offenen Findings.",
+    "Keine offenen Findings; die Änderung ist genehmigt.",
+    "Keine offenen Findings; der PR ist freigegeben.",
+    "Keine offenen Punkte gefunden.",
+    "Es wurden keine offenen Findings festgestellt.",
+    "Genehmigt; es wurden keine offenen Befunde gefunden.",
+    "Genehmigt; es wurden keine offenen Probleme gefunden.",
+    "Der Review ist genehmigt; es wurden keine offenen Befunde gefunden.",
+    "Freigegeben; es wurden keine offenen Probleme gefunden.",
+    "Approved; no issues were found.",
+)
 HIGH_VOLUME = (
     "> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
     " or by **January 1** at the latest."
@@ -444,6 +462,17 @@ class GitarCommentTests(unittest.TestCase):
             text = run(snapshot(comments=[gitar(body)]))[2]
             self.assertIn(f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text)
 
+    def test_german_and_prefixed_approvals_are_ready(self):
+        cases = {f"pr{pr}": body for pr, body in GERMAN_APPROVALS.items()}
+        cases |= {formula: APPROVED.replace("No issues found.", formula) for formula in OBSERVED_FORMULAS}
+        for name, body in cases.items():
+            with self.subTest(name):
+                verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
+                self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
+                self.assertIn(
+                    f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text
+                )
+
     def test_ci_analysis_with_a_failed_check_needs_action(self):
         checks = [check("Build and test"), check("Issue linkage", conclusion="failure", check_id=3)]
         for body in (CI_AND_REVIEW, CI_ONLY):
@@ -479,22 +508,42 @@ class GitarCommentTests(unittest.TestCase):
         self.assertEqual(3, len(report.blockers), report.blockers)
 
     def test_qualified_clean_formulas_stay_action(self):
-        # Every known formula in lower case after a qualifying "but" (#784); capitalized ones count as their own sentence.
-        formulas = ("no issues found.", "no open issues found.", "no open findings; approved.", "no issues were found.")
-        prefixes = {
-            "space": "A column drops, but ",
-            "line break": "A column drops, but\n",
-            "blank line": "A column drops, but\n\n",
-            "ellipsis": "A column drops, but...\n\n",
-            "abbreviation": "A column drops, but e.g. ",
-        }
-        for formula in formulas:
-            for separator, prefix in prefixes.items():
+        # Every known formula in lower case after a qualifying "but"/"aber" (#784, #854); capitalized ones count as
+        # their own sentence.
+        english = (
+            "no issues found.",
+            "no open issues found.",
+            "no open findings; approved.",
+            "no issues were found.",
+            "approved; no issues were found.",
+        )
+        german = tuple(formula[0].lower() + formula[1:] for formula in OBSERVED_FORMULAS[:-1])
+        separators = {"space": " ", "line break": "\n", "blank line": "\n\n", "ellipsis": "...\n\n"}
+        qualifiers = (("A column drops, but", english, "e.g. "), ("Die Spalte fällt weg, aber", german, "z. B. "))
+        for qualifier, formulas, abbreviation in qualifiers:
+            prefixes = {name: qualifier + separator for name, separator in separators.items()}
+            prefixes["abbreviation"] = f"{qualifier} {abbreviation}"
+            for formula, (separator, prefix) in itertools.product(formulas, prefixes.items()):
                 with self.subTest(formula=formula, separator=separator):
                     body = AND_NO_ISSUES.replace(AND_NO_ISSUES_END, prefix + formula)
                     self.assertNotEqual(AND_NO_ISSUES, body)
                     verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(body)]))
                     self.assertEqual(pr_wait.ACTION, verdict, report.info)
+
+    def test_lower_case_foreign_prefix_or_trailing_text_after_a_formula_stays_action(self):
+        cases = (
+            "keine offenen Befunde.",
+            "freigegeben; es wurden keine offenen Probleme gefunden.",
+            "Keine offenen Punkte gefunden, bis auf X.",
+            "Keine offenen Befunde. Bitte noch X prüfen.",
+            "Mostly approved; no issues were found.",
+        )
+        for formula in cases:
+            with self.subTest(formula):
+                verdict, report = pr_wait.evaluate(
+                    snapshot(comments=[gitar(APPROVED.replace("No issues found.", formula))])
+                )
+                self.assertEqual(pr_wait.ACTION, verdict, report.info)
 
     def test_open_mixed_unknown_or_foreign_gitar_content_stays_action(self):
         open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
