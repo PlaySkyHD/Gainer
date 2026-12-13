@@ -1,12 +1,17 @@
 ## ADDED Requirements
 
 ### Requirement: Mobile-Instructions: Servergrenzen in UTF-16
-Die Mobile-Instructions SHALL im Abschnitt „Oberfläche“ verlangen, dass eine vom Server in UTF-16 geprüfte Längengrenze nicht mit `maxLength` erzwungen wird, weil Flutter dort Grapheme zählt. Stattdessen SHALL die App Zähler und Sendesperre mit der UTF-16-Länge nach Trim nutzen, getippten Text nie kürzen und keinen eigenen kürzenden Formatter schreiben. Nur wenn eine Spec ein Feld verlangt, das nicht mehr annimmt, SHALL der vorhandene UTF-16-Formatter wiederverwendet werden.
+Die Mobile-Instructions SHALL im Abschnitt „Oberfläche“ verlangen, eine vom Server in UTF-16 geprüfte Längengrenze nicht mit `maxLength` (zählt Grapheme) zu erzwingen. Stattdessen SHALL die App Zähler und Sendesperre mit der UTF-16-Länge so nutzen, wie der Server zählt (nach Trim nur, wenn er trimmt), getippten Text nie kürzen und keinen eigenen kürzenden Formatter schreiben. Verlangt eine Spec ein Feld, das nicht mehr annimmt, SHALL der vorhandene UTF-16-Formatter wiederverwendet werden.
 
 #### Scenario: Feld mit Servergrenze in UTF-16
-- **GIVEN** ein Textfeld, dessen Inhalt der Server mit einer Grenze in UTF-16-Einheiten prüft
+- **GIVEN** ein Textfeld, dessen Inhalt der Server nach Trim mit einer Grenze in UTF-16-Einheiten prüft
 - **WHEN** ein Agent `mobile.instructions.md` liest
-- **THEN** begrenzt er das Feld nicht mit `maxLength`, sondern sperrt das Senden, sobald die UTF-16-Länge nach Trim die Grenze überschreitet, nennt den Grund am Zähler und kürzt keinen Text.
+- **THEN** begrenzt er das Feld nicht mit `maxLength`, sondern sperrt das Senden, sobald die UTF-16-Länge nach Trim die Grenze überschreitet, nennt den Grund am Zähler und kürzt keinen getippten Text.
+
+#### Scenario: Server prüft ungetrimmt
+- **GIVEN** der Server prüft die Länge eines Textfelds ohne Trim
+- **WHEN** ein Agent die Regel befolgt
+- **THEN** zählen Zähler und Sendesperre die ungetrimmte UTF-16-Länge, sodass auch Leerzeichen am Rand nicht zu einer Ablehnung durch den Server führen.
 
 #### Scenario: Spec verlangt ein Feld, das nicht mehr annimmt
 - **GIVEN** eine Spec verlangt ausdrücklich, dass ein Feld über der Grenze keine Zeichen mehr annimmt
