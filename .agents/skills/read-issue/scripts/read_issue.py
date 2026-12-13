@@ -55,6 +55,7 @@ def read_issue(value, repo=None):
         "title": issue["title"],
         "body": issue.get("body") or "",
         "state": issue["state"],
+        "createdAt": issue["created_at"],
         "updatedAt": issue["updated_at"],
         "status": issue.get("status"),
         "labels": [label["name"] for label in issue.get("labels", [])],

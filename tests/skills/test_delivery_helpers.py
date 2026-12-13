@@ -61,6 +61,7 @@ class IssueReaderTests(unittest.TestCase):
             title="Fehler",
             body="Text",
             state="open",
+            created_at="2026-12-09T22:59:52Z",
             updated_at="now",
         )
         comment = lambda n: dict(html_url=f"url/{n}", user={"login": "author"}, body=f"comment {n}", updated_at="now")
@@ -68,6 +69,7 @@ class IssueReaderTests(unittest.TestCase):
             result = reader.read_issue("42", "acme/demo")
         self.assertEqual(["comment 1", "comment 2"], [c["body"] for c in result["comments"]])
         self.assertEqual("Text", result["body"])
+        self.assertEqual("2026-12-09T22:59:52Z", result["createdAt"])
         self.assertIn("--paginate", api.call_args.args)
         self.assertNotIn("--slurp", api.call_args.args)
         self.assertIsNone(result["status"])
@@ -78,6 +80,7 @@ class IssueReaderTests(unittest.TestCase):
             html_url="url",
             title="Issue",
             state="open",
+            created_at="then",
             updated_at="now",
             status={"id": 4, "name": "In progress", "category": "started"},
             assignees=[{"login": "someone"}],
