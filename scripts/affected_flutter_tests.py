@@ -25,10 +25,13 @@ import argparse
 import os
 import platform
 import re
-import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
+
+# Git access and ref resolution are shared with the cognitive-complexity check.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_dart_cognitive_complexity import SHA, CheckError, git, resolve_commit
 
 ROOT = Path(__file__).resolve().parents[1]
 MOBILE = "apps/mobile"
@@ -41,38 +44,12 @@ CORE_TESTS = ("test/ui", "test/mobile_shell_test.dart", "test/data/services/mobi
 SINGLE_FILE_DIRS = ("test/ui/training",)
 LONG_RUN = "test/ui/training"
 TEST_CONFIG = "flutter_test_config.dart"
-GIT_TIMEOUT = 60
-SHA = re.compile(r"[0-9a-f]{40}")
 # import/export/part directives up to their semicolon; "part of" names the owning library instead.
 DIRECTIVE = re.compile(r"^[ \t]*(import|export|part)\b(?![ \t]+of\b)([^;]*);", re.MULTILINE)
 URI = re.compile(r"""['"]([^'"]+)['"]""")
 NONE_AFFECTED = "keine Dart-Tests betroffen"
 BACKGROUND_HINT = "mit run_in_background starten (> 10 min)"
 REFERENCE_PLATFORMS = {("Linux", "x86_64"), ("Linux", "AMD64")}
-
-
-class CheckError(Exception):
-    pass
-
-
-def git(root, *args, stdin=None):
-    try:
-        result = subprocess.run(
-            ["git", *args], cwd=root, input=stdin, capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise CheckError(f"git {args[0]} fehlgeschlagen: {error}") from error
-    if result.returncode != 0:
-        raise CheckError(f"git {args[0]} fehlgeschlagen: {result.stderr.strip()[:500]}")
-    return result.stdout
-
-
-def resolve_commit(root, ref):
-    """Resolve the user-supplied ref over stdin, so it never becomes a git argument."""
-    fields = git(root, "cat-file", "--batch-check=%(objectname) %(objecttype)", stdin=f"{ref}^{{commit}}\n").split()
-    if len(fields) != 2 or fields[1] != "commit" or not SHA.fullmatch(fields[0]):
-        raise CheckError(f"unbekannte Basis {ref!r}")
-    return fields[0]
 
 
 def changed_files(root, base):
