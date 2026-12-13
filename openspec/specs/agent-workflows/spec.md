@@ -540,7 +540,7 @@ Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since
 - **THEN** steht der Kommentar als Info im Bericht, nennt keinen `--since`-Wert und der Helfer endet mit Exit 0.
 
 #### Scenario: Geprüfte oder unklare Dependencies
-- **GIVEN** derselbe Kommentar, aber mit einem Zähler ungleich `0/<N>`, widersprüchlichen Gesamtzahlen, einer Paketzeile mit anderem Status oder Zusatztext, einem unbekannten Unterabschnitt oder Dependency-Text außerhalb des Dependencies-Teils
+- **GIVEN** derselbe Kommentar, aber mit einem Zähler, der weder `0/<N>` noch `<N>/<N>` mit `No known advisories` ist, widersprüchlichen Gesamtzahlen, einer Paketzeile mit anderem Status oder Zusatztext, einem unbekannten Unterabschnitt oder Dependency-Text außerhalb des Dependencies-Teils
 - **WHEN** der Helfer den PR prüft
 - **THEN** meldet er den Kommentar als Handlung.
 
@@ -2577,3 +2577,16 @@ Müssen Paket-Issues wegen derselben zentralen Dateien oder Spec-Anforderung nac
 - **GIVEN** zwei Paket-Issues teilen zentrale Dateien, aber ein Teil soll eigenständig ausgeliefert werden oder der gemeinsame Diff gefährdet ein vollständiges Review
 - **WHEN** die Paketprüfung geteilte Dateien bewertet
 - **THEN** hält sie die Entscheidung „getrennt“ mit Grund und eine empfohlene Reihenfolge getrennt von harten Voraussetzungen fest
+
+### Requirement: Gitar-Verification mit vollständig geprüften Dependencies
+`scripts/pr_wait.py` SHALL einen Verification-Block von `gitar-bot[bot]` auch als bekannt werten, wenn Eltern- und Unterabschnitt dieselbe vollständige Prüfung `<N>/<N> checked` zeigen, der Unterabschnitt danach genau das Badge `No known advisories` trägt und nur Paketzeilen mit `No advisories` sowie `<M> more dependencies` enthält. Teilprüfung, Advisory, anderer Paketstatus, fehlendes Badge oder Zusatztext SHALL Handlung bleiben.
+
+#### Scenario: Geprüfte Dependencies aus PR #885
+- **GIVEN** ein sonst grüner PR mit dem Gitar-Kommentar aus PR #885: „✅ Approved; no issues were found.“, Verification `Dependencies 7/7 checked`, Unterabschnitt mit `7/7 checked` und `No known advisories`, fünf Paketzeilen `No advisories` und `2 more dependencies`
+- **WHEN** `python3 scripts/pr_wait.py <pr> --once` läuft
+- **THEN** lautet das Verdikt `ready` mit Exit 0, der Bericht enthält `info: comment from gitar-bot[bot] needs no action (Code Review approved, no issues found)` und nennt keinen `--since`-Wert
+
+#### Scenario: Teilprüfung oder Advisory
+- **GIVEN** derselbe Kommentar mit `6/7 checked` im Unterabschnitt oder in beiden Zählern, Elternzähler `7/8`, einer Paketzeile mit `1 advisory` oder `Not checked`, ohne oder mit vertauschtem Badge `No known advisories` oder mit Zusatztext
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `action needed`
