@@ -27,6 +27,7 @@ GIT_ENV = {
 }
 SKILL_FILE = ".agents/skills/x/SKILL.md"
 DART_FILE = "apps/mobile/lib/a.dart"
+MAIN_ONLY = "mainonly.txt"
 PRIOR = "--prior"
 LOW = "low"
 MEDIUM = "medium"
@@ -262,7 +263,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-q", "-m", "own")
         self.git("checkout", "-q", "main")
-        (self.repo / "mainonly.txt").write_text("x\n")
+        (self.repo / MAIN_ONLY).write_text("x\n")
         self.git("add", ".")
         self.git("commit", "-q", "-m", "main only")
         result = self.brief("main", "feat", LOW)
@@ -271,7 +272,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn(f"Basis: `{self.head}`", result.stdout)
         self.assertIn(f"`git diff {self.head} {feat}`", result.stdout)
         self.assertIn("- `own.txt`", result.stdout)
-        self.assertNotIn("mainonly.txt", result.stdout)
+        self.assertNotIn(MAIN_ONLY, result.stdout)
 
     def test_ancestor_base_stays_unchanged(self):
         result = self.brief(self.base, self.head, LOW)
@@ -416,7 +417,7 @@ class MergeRecheckTests(unittest.TestCase):
     def test_clean_merge_needs_no_reread_of_pr_files(self):
         prior_head = self.branch(
             {OWN_FILE: "pr\n"},
-            {"mainonly.txt": "m\n", ".agents/instructions/security.instructions.md": "# Sicherheit neu\n"},
+            {MAIN_ONLY: "m\n", ".agents/instructions/security.instructions.md": "# Sicherheit neu\n"},
         )
         head = self.merge_main()
         brief = self.brief(prior_head)
@@ -425,7 +426,7 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertNotIn("Lies jede Datei der Dateiliste", brief)
         self.assertIn(f"- Vor-Head: `{prior_head}`", brief)
         self.assertIn("- Delta-Scope: leer", brief)
-        self.assertIn("- `mainonly.txt`", brief)
+        self.assertIn(f"- `{MAIN_ONLY}`", brief)
         self.assertIn(f"git show --remerge-diff {head}", brief)
         self.assertIn(
             "- `.agents/instructions/security.instructions.md` (von main geändert, lesen und anwenden)", brief
@@ -451,13 +452,13 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertEqual(self.delta(self.brief(prior_head)), {"- `shared.txt` (b)"})
 
     def test_binary_file_with_other_content_is_delta(self):
-        prior_head = self.branch({"img.bin": b"\x00\x01pr"}, {"mainonly.txt": "m\n"})
+        prior_head = self.branch({"img.bin": b"\x00\x01pr"}, {MAIN_ONLY: "m\n"})
         self.merge_main()
         self.amend({"img.bin": b"\x00\x02other"})
         self.assertEqual(self.delta(self.brief(prior_head)), {"- `img.bin` (a, c)"})
 
     def test_extra_change_in_merge_commit_is_delta(self):
-        prior_head = self.branch({OWN_FILE: "pr\n", "other.txt": "o\n"}, {"mainonly.txt": "m\n"})
+        prior_head = self.branch({OWN_FILE: "pr\n", "other.txt": "o\n"}, {MAIN_ONLY: "m\n"})
         self.merge_main()
         head = self.amend({OWN_FILE: "pr changed in merge\n"})
         brief = self.brief(prior_head)
@@ -465,7 +466,7 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertIn(f"lies jede Datei des Delta-Scopes am Head `{head}`", brief)
 
     def test_violated_precondition_falls_back_to_full_round(self):
-        prior_head = self.branch({OWN_FILE: "pr\n"}, {"mainonly.txt": "m\n"})
+        prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
         merge = self.merge_main()
         self.git("checkout", "-q", "-b", "other", "main~1")
         other = self.write_commit({"side.txt": "s\n"}, "side")
@@ -491,7 +492,7 @@ class MergeRecheckTests(unittest.TestCase):
                 self.assertNotIn(MERGE_SECTION, brief)
 
     def test_merge_of_without_prior_fails(self):
-        prior_head = self.branch({OWN_FILE: "pr\n"}, {"mainonly.txt": "m\n"})
+        prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
         self.merge_main()
         result = self.e2e.run_script(*cli_args("main", "HEAD", LOW), MERGE_OF, prior_head)
         self.assertEqual(result.returncode, 1)

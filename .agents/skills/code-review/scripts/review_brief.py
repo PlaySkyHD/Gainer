@@ -39,6 +39,7 @@ RULES_INTRO = (
 LIST_ITEM = re.compile(r"\s*-\s+(\S.*)")
 KEY = re.compile(r"[A-Za-z_][\w-]*:")
 PATHS_KEY = re.compile(r"paths:(.*)")
+NO_RENAMES = "--no-renames"
 MAIN_CHANGED = "von main geändert, lesen und anwenden"
 PRIOR_COVERED = "Abdeckung aus Vor-Head übernommen"
 REASONS = "a = Remerge-Diff, b = auch von main geändert, c = andere PR-Änderung"
@@ -74,7 +75,7 @@ def resolve_commit(cwd, revision):
 
 def changed_files(root, base, head, *options):
     """Name both sides of a move (--no-renames); -z keeps every path verbatim, without git's quoting."""
-    return changed_files_of(git(root, "diff", "--name-only", "-z", "--no-renames", *options, base, head))
+    return changed_files_of(git(root, "diff", "--name-only", "-z", NO_RENAMES, *options, base, head))
 
 
 @dataclass
@@ -105,18 +106,18 @@ def merge_precondition(root, base, head, prior_head):
 
 def blob_pairs(root, old, new):
     """Map each changed path to its (old blob, new blob); -z keeps paths verbatim."""
-    fields = git(root, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", old, new).split("\0")
+    fields = git(root, "diff", "--raw", "-z", "--no-abbrev", NO_RENAMES, old, new).split("\0")
     return {fields[i + 1]: tuple(fields[i].split()[2:4]) for i in range(0, len(fields) - 1, 2)}
 
 
 def binary_paths(root, old, new):
-    records = git(root, "diff", "--numstat", "-z", "--no-renames", old, new).split("\0")
+    records = git(root, "diff", "--numstat", "-z", NO_RENAMES, old, new).split("\0")
     return {parts[2] for record in records if len(parts := record.split("\t", 2)) == 3 and parts[:2] == ["-", "-"]}
 
 
 def change_lines(root, old, new, path):
     """The +/- lines of the file's change without header and hunk lines, so shifted context does not count."""
-    output = git(root, "--literal-pathspecs", "diff", "-U0", "--no-renames", "--no-ext-diff", old, new, "--", path)
+    output = git(root, "--literal-pathspecs", "diff", "-U0", NO_RENAMES, "--no-ext-diff", old, new, "--", path)
     lines = output.splitlines()
     hunks = next((index for index, line in enumerate(lines) if line.startswith("@@")), len(lines))
     return [line for line in lines[hunks:] if not line.startswith("@@")]
