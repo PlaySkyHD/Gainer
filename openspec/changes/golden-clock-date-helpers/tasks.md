@@ -6,9 +6,9 @@
 
 ## 2. Feste Uhr in den betroffenen Goldens
 
-- [ ] 2.1 Betroffene Golden-Testdateien per Gegenprobe ermitteln: Wegwerf-Branches `tmp/883-probe-year` (`_yearSuffix` mit Bezugstag 2. Januar 2027) und `tmp/883-probe-day` (`_dayOffset` mit `clock.now()` plus einen Tag), je ein `goldens.yml`-Lauf. Eine Uhr auf exakt 12:00:00.000 gilt in den Proben als festgesetzte Golden-Uhr und bleibt unverschoben. Prüfung: Artefakt `goldens` beider Läufe nennt die betroffenen PNGs.
-- [ ] 2.2 In jeder betroffenen Datei `_goldenNow` (mittags am Erzeugungstag der Referenz-PNGs) anlegen und jeden Golden-`testWidgets`-Körper in `withClock(Clock.fixed(_goldenNow), …)` ausführen; Testdaten mit `DateTime.now()` von `_goldenNow` ableiten. Prüfung: `flutter test --tags golden <datei>` auf ARM ohne Laufzeit-, Finder- oder Layoutfehler (nur erwartete Bildabweichungen).
-- [ ] 2.3 Gegenprobe erneut mit beiden Varianten auf dem Stand mit festen Uhren. Prüfung: beide `goldens.yml`-Läufe melden „Keine neuen oder geänderten Goldens“; die Referenz-PNGs sind unverändert (`git diff --stat origin/main -- '*.png'` leer).
+- [x] 2.1 Betroffene Golden-Testdateien per Gegenprobe ermitteln: Wegwerf-Branches `tmp/883-probe-year` (`_yearSuffix` mit Bezugstag 2. Januar 2027) und `tmp/883-probe-day` (`_dayOffset` mit `clock.now()` plus einen Tag), je ein `goldens.yml`-Lauf. Eine Uhr auf exakt 12:00:00.000 gilt in den Proben als festgesetzte Golden-Uhr und bleibt unverschoben. Prüfung: Artefakt `goldens` beider Läufe nennt die betroffenen PNGs. Ergebnis: Jahr-Variante 18 PNGs in zehn Dateien (`cardio_golden_test`, `cardio_progress_golden_test`, `cardio_track_golden_test`, `energy_calculator_sheet_test`, `sync_screen_golden_test`, `exercise_context_golden_test`, `training_statistics_golden_test`, `training_repeat_golden_test`, `training_schedule_golden_test`, `training_analysis_golden_test`), Tag-Variante keine.
+- [x] 2.2 In jeder betroffenen Datei `_goldenNow` (mittags am Erzeugungstag der Referenz-PNGs) anlegen und jeden Golden-`testWidgets`-Körper in `withClock(Clock.fixed(_goldenNow), …)` ausführen; Testdaten mit `DateTime.now()` von `_goldenNow` ableiten. Prüfung: `flutter test --tags golden <datei>` auf ARM ohne Laufzeit-, Finder- oder Layoutfehler (nur erwartete Bildabweichungen).
+- [x] 2.3 Gegenprobe erneut mit beiden Varianten auf dem Stand mit festen Uhren. Prüfung: beide `goldens.yml`-Läufe melden „Keine neuen oder geänderten Goldens“; die Referenz-PNGs sind unverändert (`git diff --stat origin/main -- '*.png'` leer).
 
 ## 3. Regel
 
@@ -16,7 +16,7 @@
 
 ## 4. Abgleich
 
-- [ ] 4.1 `flutter analyze`, `dart format --set-exit-if-changed lib test pigeons`, `python3 scripts/check_dart_cognitive_complexity.py` und `flutter test --exclude-tags golden test/ui test/mobile_shell_test.dart test/data/services/mobile_auth_controller_test.dart` grün; `python3 scripts/check_skill_layers.py` und `python3 -m unittest discover -s tests/skills -p 'test_*.py'` grün; CI-Job „Mobile / Flutter tests“ prüft die Goldens am PR-Head.
+- [x] 4.1 `flutter analyze`, `dart format --set-exit-if-changed lib test pigeons`, `python3 scripts/check_dart_cognitive_complexity.py` und `flutter test --exclude-tags golden test/ui test/mobile_shell_test.dart test/data/services/mobile_auth_controller_test.dart` grün; `python3 scripts/check_skill_layers.py` und `python3 -m unittest discover -s tests/skills -p 'test_*.py'` grün; CI-Job „Mobile / Flutter tests“ prüft die Goldens am PR-Head.
 
 ## Workflow follow-up
 
