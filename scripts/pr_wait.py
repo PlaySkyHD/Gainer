@@ -83,11 +83,14 @@ CLOSED_MARK = "✅"
 RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
 # The closing formula of a clean review, as its own sentence or paragraph or as the last ", and" clause (#782).
-# A sentence or paragraph must start with a capital N, as with the former endswith; any qualifier or further
-# text keeps the comment as action.
+# A sentence or paragraph must start with a capital N, K, E, G, A, D or F (English and German formulas, #854);
+# any qualifier or further text keeps the comment as action.
 CLEAN_REVIEW = re.compile(
-    r"(?:^|(?:\.\s+|\n[ \t]*\n)(?=(?-i:N))|, and )"
-    r"(?:no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved)\.$",
+    r"(?:^|(?:\.\s+|\n[ \t]*\n)(?=(?-i:[NKEGADF]))|, and )"
+    r"(?:(?:approved; )?no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved"
+    r"|(?:(?:(?:der review ist )?genehmigt|freigegeben); )?(?:keine offenen (?:befunde|findings|punkte|probleme)(?: gefunden)?"
+    r"|es wurden keine (?:offenen )?(?:befunde|findings|punkte|probleme) (?:festgestellt|gefunden))"
+    r"(?:; (?:die änderung|der pr) ist (?:genehmigt|freigegeben))?)\.$",
     re.IGNORECASE,
 )
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
