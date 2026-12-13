@@ -27,6 +27,7 @@ GIT_ENV = {
 }
 SKILL_FILE = ".agents/skills/x/SKILL.md"
 DART_FILE = "apps/mobile/lib/a.dart"
+MAIN_ONLY = "mainonly.txt"
 PRIOR = "--prior"
 LOW = "low"
 MEDIUM = "medium"
@@ -262,7 +263,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-q", "-m", "own")
         self.git("checkout", "-q", "main")
-        (self.repo / "mainonly.txt").write_text("x\n")
+        (self.repo / MAIN_ONLY).write_text("x\n")
         self.git("add", ".")
         self.git("commit", "-q", "-m", "main only")
         result = self.brief("main", "feat", LOW)
@@ -271,7 +272,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn(f"Basis: `{self.head}`", result.stdout)
         self.assertIn(f"`git diff {self.head} {feat}`", result.stdout)
         self.assertIn("- `own.txt`", result.stdout)
-        self.assertNotIn("mainonly.txt", result.stdout)
+        self.assertNotIn(MAIN_ONLY, result.stdout)
 
     def test_ancestor_base_stays_unchanged(self):
         result = self.brief(self.base, self.head, LOW)
@@ -326,6 +327,177 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
         self.assertIn("outside the working and temp directories (allowed:", result.stderr)
+
+
+SPEC_FILE = "openspec/specs/cap/spec.md"
+OWN_FILE = "own.txt"
+MERGE_OF = "--merge-of"
+MERGE_SECTION = "## Merge-Nachprüfung\n"
+NOT_POSSIBLE = "## Merge-Nachprüfung nicht möglich: "
+FULL_SCOPE = "## Review-Scope"
+
+
+class MergeRecheckTests(unittest.TestCase):
+    """`--merge-of`: a merge of main into a fully reviewed prior head reuses its coverage."""
+
+    def setUp(self):
+        self.e2e = ReviewBriefEndToEndTests("setUp")
+        self.e2e.setUp()
+        self.addCleanup(self.e2e.doCleanups)
+        self.repo = self.e2e.repo
+        self.prior = Path(self.e2e.temp.name) / "prior.md"
+        self.prior.write_text("Runde 1: Task task-1, Head vollständig geprüft\n")
+        self.write_commit({SPEC_FILE: "# Spec\n\nA\n", "shared.txt": "".join(f"l{i}\n" for i in range(10))}, "spec")
+
+    def git(self, *args):
+        return self.e2e.git(*args)
+
+    def rev(self, revision="HEAD"):
+        return self.git("rev-parse", revision).strip()
+
+    def write(self, files):
+        for path, content in files.items():
+            target = self.repo / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(content, bytes):
+                target.write_bytes(content)
+            else:
+                target.write_text(content)
+
+    def write_commit(self, files, message):
+        self.write(files)
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", message)
+        return self.rev()
+
+    def branch(self, pr_files, main_files):
+        """Feature branch with pr_files, then main moves with main_files; returns the prior head."""
+        self.git("checkout", "-q", "-b", "feat")
+        prior_head = self.write_commit(pr_files, "pr")
+        self.git("checkout", "-q", "main")
+        self.write_commit(main_files, "main moves")
+        self.git("checkout", "-q", "feat")
+        return prior_head
+
+    def merge_main(self, resolution=None):
+        result = subprocess.run(
+            ["git", "merge", "-q", "--no-edit", "main"],
+            cwd=self.repo,
+            env={**os.environ, **GIT_ENV},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if resolution is not None:
+            self.write(resolution)
+            self.git("add", ".")
+            self.git("commit", "-q", "--no-edit")
+        elif result.returncode != 0:
+            self.fail(result.stdout + result.stderr)
+        return self.rev()
+
+    def amend(self, files):
+        self.write(files)
+        self.git("add", ".")
+        self.git("commit", "-q", "--amend", "--no-edit")
+        return self.rev()
+
+    def brief(self, prior_head, head="HEAD", *extra):
+        result = self.e2e.run_script(
+            *cli_args("main", head, LOW), MERGE_OF, prior_head, *extra, *(() if extra else (PRIOR, str(self.prior)))
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def delta(self, brief):
+        section = brief.split(MERGE_SECTION, 1)[1].split("\n## ", 1)[0]
+        listing = section.split("Delta-Scope (", 1)[1].split("\n\n", 2)[1]
+        return {line for line in listing.splitlines() if line.startswith("- ")}
+
+    def test_clean_merge_needs_no_reread_of_pr_files(self):
+        prior_head = self.branch(
+            {OWN_FILE: "pr\n"},
+            {MAIN_ONLY: "m\n", ".agents/instructions/security.instructions.md": "# Sicherheit neu\n"},
+        )
+        head = self.merge_main()
+        brief = self.brief(prior_head)
+        self.assertIn(MERGE_SECTION, brief)
+        self.assertNotIn(FULL_SCOPE, brief)
+        self.assertNotIn("Lies jede Datei der Dateiliste", brief)
+        self.assertIn(f"- Vor-Head: `{prior_head}`", brief)
+        self.assertIn("- Delta-Scope: leer", brief)
+        self.assertIn(f"- `{MAIN_ONLY}`", brief)
+        self.assertIn(f"git show --remerge-diff {head}", brief)
+        self.assertIn(
+            "- `.agents/instructions/security.instructions.md` (von main geändert, lesen und anwenden)", brief
+        )
+        self.assertIn("- `.agents/instructions/code-review.instructions.md` (Abdeckung aus Vor-Head übernommen)", brief)
+        self.assertIn("Runde 1: Task task-1", brief)
+        self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{prior_head}`", brief)
+
+    def test_append_conflict_in_main_spec_limits_delta_to_the_spec(self):
+        prior_head = self.branch(
+            {SPEC_FILE: "# Spec\n\nA\n\nPR\n", OWN_FILE: "pr\n"}, {SPEC_FILE: "# Spec\n\nA\n\nMain\n"}
+        )
+        self.merge_main({SPEC_FILE: "# Spec\n\nA\n\nMain\n\nPR\n"})
+        delta = self.delta(self.brief(prior_head))
+        self.assertEqual(delta, {f"- `{SPEC_FILE}` (a, b)"})
+
+    def test_main_change_in_pr_file_without_conflict_is_delta(self):
+        lines = [f"l{i}\n" for i in range(10)]
+        pr, main = list(lines), list(lines)
+        pr[1], main[8] = "PR\n", "MAIN\n"
+        prior_head = self.branch({"shared.txt": "".join(pr), OWN_FILE: "pr\n"}, {"shared.txt": "".join(main)})
+        self.merge_main()
+        self.assertEqual(self.delta(self.brief(prior_head)), {"- `shared.txt` (b)"})
+
+    def test_binary_file_with_other_content_is_delta(self):
+        prior_head = self.branch({"img.bin": b"\x00\x01pr"}, {MAIN_ONLY: "m\n"})
+        self.merge_main()
+        self.amend({"img.bin": b"\x00\x02other"})
+        self.assertEqual(self.delta(self.brief(prior_head)), {"- `img.bin` (a, c)"})
+
+    def test_extra_change_in_merge_commit_is_delta(self):
+        prior_head = self.branch({OWN_FILE: "pr\n", "other.txt": "o\n"}, {MAIN_ONLY: "m\n"})
+        self.merge_main()
+        head = self.amend({OWN_FILE: "pr changed in merge\n"})
+        brief = self.brief(prior_head)
+        self.assertEqual(self.delta(brief), {f"- `{OWN_FILE}` (a, c)"})
+        self.assertIn(f"lies jede Datei des Delta-Scopes am Head `{head}`", brief)
+
+    def test_violated_precondition_falls_back_to_full_round(self):
+        prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
+        merge = self.merge_main()
+        self.git("checkout", "-q", "-b", "other", "main~1")
+        other = self.write_commit({"side.txt": "s\n"}, "side")
+        self.git("checkout", "-q", "-b", "fix", merge)
+        fix = self.write_commit({OWN_FILE: "fix\n"}, "fix")
+        self.git("checkout", "-q", "-b", "foreign", prior_head)
+        self.git("merge", "-q", "--no-edit", other)
+        foreign = self.rev()
+        self.git("checkout", "-q", "-b", "extra", merge)
+        extra = self.amend({"new.txt": "n\n"})
+        cases = {
+            fix: (prior_head, "Head ist kein Merge-Commit mit zwei Eltern"),
+            merge: (self.e2e.head, "erster Elternteil ist nicht der Vor-Head"),
+            foreign: (prior_head, "zweiter Elternteil ist nicht die Basis"),
+            extra: (prior_head, "Dateiliste weicht von der des Vor-Heads ab"),
+        }
+        for head, (prior, reason) in cases.items():
+            with self.subTest(reason=reason):
+                brief = self.brief(prior, head)
+                self.assertIn(NOT_POSSIBLE + reason, brief)
+                self.assertIn(FULL_SCOPE, brief)
+                self.assertIn("Lies jede Datei der Dateiliste", brief)
+                self.assertNotIn(MERGE_SECTION, brief)
+
+    def test_merge_of_without_prior_fails(self):
+        prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
+        self.merge_main()
+        result = self.e2e.run_script(*cli_args("main", "HEAD", LOW), MERGE_OF, prior_head)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("--merge-of requires --prior", result.stderr)
 
 
 if __name__ == "__main__":

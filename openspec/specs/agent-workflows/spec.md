@@ -1544,7 +1544,7 @@ Jeder Brief an eine Batch-Session oder einen delegierten Delivery-Lauf SHALL die
 - **THEN** beendet sie ihren Turn und setzt nach dem Wake fort, ohne einen zweiten Review-Task derselben Runde zu starten
 
 ### Requirement: Regelabdeckung des unabhängigen Reviews
-Der Review-Brief SHALL erforderliche Regeldateien einzeln nennen. Der Reviewer SHALL Lesen und Anwendung je Pfad bestätigen; der Aufrufer SHALL die Liste abgleichen. Fehlende Bestätigungen SHALL den Abschluss offen halten. Eine neue unabhängige Runde SHALL fehlende Regeln auf den betroffenen ursprünglichen Diff anwenden. Nur Belege desselben Heads SHALL kombinierbar sein. Nachweislich fehlende optionale Einstiegsdateien SHALL keine Pflichtlücke erzeugen.
+Der Review-Brief SHALL erforderliche Regeldateien einzeln nennen. Der Reviewer SHALL Lesen und Anwendung je Pfad bestätigen; der Aufrufer SHALL die Liste abgleichen. Fehlende Bestätigungen SHALL den Abschluss offen halten. Eine neue unabhängige Runde SHALL fehlende Regeln auf den betroffenen ursprünglichen Diff anwenden. Nur Belege desselben Heads SHALL kombinierbar sein, außer über eine Merge-Nachprüfung. Nachweislich fehlende optionale Einstiegsdateien SHALL keine Pflichtlücke erzeugen.
 
 #### Scenario: Vollständige Regel- und Diff-Abdeckung
 - **GIVEN** ein unabhängiger Bericht belegt Provider/Modell, Task-ID, aktuellen Head, vollständigen Diff und Befunde
@@ -1729,7 +1729,7 @@ Lehnt das Veröffentlichungsskript des Refinements eine Entwurfs- oder Basisdate
 - **THEN** nennt sie `mktemp -d` ohne Pfad und `TMPDIR` als maßgebliches Temp-Verzeichnis
 
 ### Requirement: Review-Brief per Skript
-Der Code-Review-Skill SHALL den Brief jeder Review-Runde mit `review_brief.py` aus Basis, Head und Level erzeugen. Der Brief SHALL beide SHAs, den vollständigen Diff, die Pflicht zum Lesen jeder geänderten Datei am Head, die Dateiliste und jede Pflicht-Instruction einzeln nennen, deren `paths:` eine geänderte Datei trifft, fehlende Einstiegsdateien mit Existenzvermerk. Folgerunden SHALL ihn mit `--prior` neu erzeugen.
+Der Code-Review-Skill SHALL den Brief jeder Review-Runde mit `review_brief.py` aus Basis, Head und Level erzeugen. Der Brief SHALL beide SHAs, den vollständigen Diff, die Pflicht zum Lesen jeder geänderten Datei am Head (außer im Abschnitt Merge-Nachprüfung), die Dateiliste und jede Pflicht-Instruction einzeln nennen, deren `paths:` eine geänderte Datei trifft, fehlende Einstiegsdateien mit Existenzvermerk. Folgerunden SHALL ihn mit `--prior` neu erzeugen.
 
 #### Scenario: Mobile-Datei im Diff
 - **GIVEN** der Diff zwischen Basis und Head ändert `apps/mobile/lib/a.dart` und `.agents/skills/x/SKILL.md`
@@ -2734,3 +2734,31 @@ Der Upload-Block für Bilder nach `pr-assets` SHALL unter `.agents/` genau einma
 - **GIVEN** ein Basis-Ref, der sich nicht zu einem Commit auflösen lässt
 - **WHEN** der Agent das Skript mit `--base <ref>` ausführt
 - **THEN** endet es mit Exit 2 und einer Fehlermeldung, ohne einen Testbefehl auszugeben
+
+### Requirement: Merge-Nachprüfung nach Main-Merge
+Ist der neue Head ein Merge von main auf einen vollständig geprüften Vor-Head, SHALL `review_brief.py --merge-of <vor-head> --prior <datei>` mechanisch prüfen, ob eine Merge-Nachprüfung möglich ist, und den Delta-Scope berechnen. Die Runde SHALL die Abdeckung des Vor-Heads samt Task-ID übernehmen und nur Delta-Dateien und von main geänderte Pflichtpfade prüfen. Ist eine Voraussetzung verletzt, SHALL der Brief die volle Runde mit Grund verlangen.
+
+#### Scenario: Konfliktfreier Merge mit gleicher PR-Änderung
+- **GIVEN** Head H ist ein konfliktfreier Merge von main in den Vor-Head V, und main hat keine PR-Datei geändert
+- **WHEN** der Agent `review_brief.py --base origin/main --head H --merge-of V --prior <datei>` aufruft
+- **THEN** ersetzt der Abschnitt „Merge-Nachprüfung“ den Review-Scope, nennt Vor-Head, alte und neue Basis und die von main geänderten Dateien und verlangt nicht, die PR-Dateien erneut zu lesen
+
+#### Scenario: Anhänge-Konflikt in einer Hauptspec
+- **GIVEN** PR und main hängen je eine Anforderung an `openspec/specs/<cap>/spec.md` an, der Merge löst den Konflikt mit beiden Blöcken, und eine weitere PR-Datei bleibt unverändert
+- **WHEN** der Agent die Merge-Nachprüfung erzeugt
+- **THEN** enthält der Delta-Scope nur die Spec-Datei mit den Gründen Remerge-Diff und Main-Änderung; die übrigen PR-Dateien übernehmen die Abdeckung des Vor-Heads
+
+#### Scenario: Binärdatei mit anderem Inhalt
+- **GIVEN** der Merge-Commit enthält eine PR-Binärdatei mit anderem Inhalt als der Vor-Head
+- **WHEN** der Agent die Merge-Nachprüfung erzeugt
+- **THEN** steht die Binärdatei im Delta-Scope
+
+#### Scenario: Fix-Commit nach dem Merge oder Merge eines anderen Branches
+- **GIVEN** der Head ist kein Merge-Commit mit Vor-Head als erstem und main-Basis als zweitem Elternteil
+- **WHEN** der Agent `--merge-of` angibt
+- **THEN** verlangt der Brief die volle Runde und nennt im Abschnitt „Merge-Nachprüfung nicht möglich: <Grund>“ die verletzte Voraussetzung
+
+#### Scenario: Merge-Nachprüfung ohne bisherige Befunde
+- **GIVEN** der Agent gibt `--merge-of` ohne `--prior` an
+- **WHEN** er das Skript aufruft
+- **THEN** endet es mit Exit 1 und einer Meldung auf stderr, ohne einen Brief auszugeben
