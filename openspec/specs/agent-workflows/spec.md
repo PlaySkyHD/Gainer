@@ -1729,7 +1729,7 @@ Lehnt das Veröffentlichungsskript des Refinements eine Entwurfs- oder Basisdate
 - **THEN** nennt sie `mktemp -d` ohne Pfad und `TMPDIR` als maßgebliches Temp-Verzeichnis
 
 ### Requirement: Review-Brief per Skript
-Der Code-Review-Skill SHALL den Brief jeder Review-Runde mit `review_brief.py` aus Basis, Head und Level erzeugen. Der Brief SHALL beide SHAs, den vollständigen Diff, die Pflicht zum Lesen jeder geänderten Datei am Head (außer im Abschnitt Merge-Nachprüfung), die Dateiliste und jede Pflicht-Instruction einzeln nennen, deren `paths:` eine geänderte Datei trifft, fehlende Einstiegsdateien mit Existenzvermerk. Folgerunden SHALL ihn mit `--prior` neu erzeugen.
+Der Code-Review-Skill SHALL den Brief jeder Review-Runde mit `review_brief.py` aus Basis, Head und Level erzeugen. Der Brief SHALL beide SHAs, den vollständigen Diff, die Pflicht zum Lesen jeder geänderten Datei am Head (außer im Abschnitt Merge-Nachprüfung; mit Vermerk im ausgewiesenen Umfang), die Dateiliste und jede Pflicht-Instruction einzeln nennen, deren `paths:` eine geänderte Datei trifft, fehlende Einstiegsdateien mit Existenzvermerk. Folgerunden SHALL ihn mit `--prior` neu erzeugen.
 
 #### Scenario: Mobile-Datei im Diff
 - **GIVEN** der Diff zwischen Basis und Head ändert `apps/mobile/lib/a.dart` und `.agents/skills/x/SKILL.md`
@@ -2821,3 +2821,21 @@ Der Skill `release` SHALL vor der Zustimmung die fälligen offenen Nachweise zei
 - **GIVEN** der Workflow `Release` schlägt fehl
 - **WHEN** der Skill endet
 - **THEN** führt er keinen Nachweis aus und alle Nachweise bleiben offen
+
+### Requirement: Leseumfang im Review-Brief
+Der Review-Brief SHALL für Hauptspecs (`openspec/specs/<capability>/spec.md`) einen Spec-Umfang und für Textdateien mit mindestens 1.500 Zeilen am Head einen Hunk-Umfang an den Eintrag der Dateiliste und des Delta-Scopes schreiben. Gelöschte Dateien behalten nur ihren Löschvermerk, Binärdateien erhalten keinen Größenvermerk. Der ausgewiesene Umfang SHALL als vollständige Diff-Abdeckung gelten; übrige Dateien bleiben ganz zu lesen.
+
+#### Scenario: Hauptspec im Diff
+- **GIVEN** der Diff ändert `openspec/specs/x/spec.md` und eine kleine Datei `a.py`
+- **WHEN** der Agent den Brief erzeugt
+- **THEN** trägt nur der Spec-Eintrag den Spec-Umfang mit `openspec validate --specs --strict`, und das Berichtsformat lässt „im Spec-Umfang gelesen“ als vollständige Abdeckung zu
+
+#### Scenario: Große Datei im Diff
+- **GIVEN** der Diff ändert eine Textdatei mit 1.500 Zeilen am Head, eine mit 1.499 Zeilen und eine Binärdatei über der Schwelle
+- **WHEN** der Agent den Brief erzeugt
+- **THEN** trägt nur die erste den Hunk-Umfang mit ihrer Zeilenzahl, und das Berichtsformat lässt „im Hunk-Umfang gelesen“ als vollständige Abdeckung zu
+
+#### Scenario: Gelöschte große Datei
+- **GIVEN** der Diff löscht eine Hauptspec und eine Datei, die an der Basis mindestens 1.500 Zeilen hatte
+- **WHEN** der Agent den Brief erzeugt
+- **THEN** tragen beide Einträge nur „(am Head gelöscht, nur im Diff prüfen)“
