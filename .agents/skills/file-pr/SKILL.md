@@ -57,10 +57,8 @@ sheet, layout, or state. Skip them for backend, CI, agent, and refactoring
 changes. One to three images are enough. For a change to existing UI, show
 before and after.
 
-This repo is public, and an uploaded image stays public even after you delete
-it. Use test or fixture data only, never a real account. Look at every image
-before you upload it and check it for real fitness data, names, email
-addresses, tokens, and notifications.
+Uploaded images are public for good; use test or fixture data only (details
+in [image-assets.md](../image-assets.md)).
 
 - Prefer a simulator or emulator with a test account, captured through the T3
   device tools when available. The user judges the app on the device.
@@ -69,37 +67,9 @@ addresses, tokens, and notifications.
   `apps/mobile/test/zz_preview/`. Copy the ones you need out of the repo, then
   run `rm -rf test/zz_preview`.
 
-GitHub has no API for uploading images into a PR description. Push them to the
-`pr-assets` branch instead. It holds only images, is never merged, and starts
-no CI. Run this from the PR's worktree. It does not touch the checkout or the
-index:
-
-```bash
-set -euo pipefail
-branch=$(git branch --show-current)
-shots=(/abs/path/before.png /abs/path/after.png)
-tmp=$(mktemp -d); export GIT_INDEX_FILE="$tmp/index"
-parent=$(git ls-remote origin refs/heads/pr-assets | cut -f1)
-if [[ -n $parent ]]; then git fetch -q origin pr-assets; git read-tree "$parent"; fi
-for f in "${shots[@]}"; do
-  git update-index --add --cacheinfo "100644,$(git hash-object -w "$f"),$branch/$(basename "$f")"
-done
-commit=$(git commit-tree "$(git write-tree)" ${parent:+-p "$parent"} -m "chore: screenshots for $branch")
-unset GIT_INDEX_FILE; rm -rf "$tmp"
-git push origin "$commit:refs/heads/pr-assets"
-echo "https://raw.githubusercontent.com/PlaySkyHD/Gainer/$commit/$branch/"
-```
-
-If the push is rejected because someone else pushed first, run the block again.
-Append each file name to the printed URL. The URL is pinned to the commit, so
-later uploads cannot change it. Put the images after the problem and solution
-text:
-
-```markdown
-| Before | After |
-| --- | --- |
-| <img src="https://raw.githubusercontent.com/PlaySkyHD/Gainer/<commit>/<branch>/before.png" width="300"> | <img src="https://raw.githubusercontent.com/PlaySkyHD/Gainer/<commit>/<branch>/after.png" width="300"> |
-```
+Upload the images as described in [image-assets.md](../image-assets.md), with
+the PR's branch name as the folder, and put them after the problem and
+solution text.
 
 ## Submit
 
