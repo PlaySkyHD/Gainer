@@ -454,10 +454,6 @@ ObservedExpenditure _observedWith({
   );
 }
 
-// Fester Zeitpunkt der Goldens, mittags am Erzeugungstag der Referenz-PNGs:
-// Datumshelfer ohne `today` lesen `clock.now()` (#883).
-final _goldenNow = DateTime(2026, 12, 3, 12);
-
 void main() {
   group('Beobachteter Gesamtumsatz', () {
     testWidgets('mischt und zeigt Beobachtet, Gesamtumsatz und Formel', (
@@ -1470,7 +1466,7 @@ void main() {
 
   testWidgets(
     'Rechner-Sheet light',
-    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+    (tester) => withClock(Clock.fixed(_now), () async {
       _size(tester, height: 2400);
       final harness = await _setUp(tester);
       await tester.pumpWidget(
@@ -1497,7 +1493,7 @@ void main() {
   // Mischung aus Formel und Verlauf als Skala im Ergebnis (Graphit).
   testWidgets(
     'Ergebnis mit Verlauf light',
-    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+    (tester) => withClock(Clock.fixed(_now), () async {
       _size(tester, height: 2600);
       final harness = await _setUp(tester)
         ..observed = () async => _observedWith();
@@ -1525,7 +1521,7 @@ void main() {
 
   testWidgets(
     'Rechner-Sheet mit Begrenzung light',
-    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+    (tester) => withClock(Clock.fixed(_now), () async {
       _size(tester, height: 2600);
       final harness = await _setUp(tester);
       await _saveCurrent(tester, harness, kilocalories: 2788);
@@ -1554,7 +1550,7 @@ void main() {
 
   testWidgets(
     'Herleitungs-Sheet mit Begrenzung light',
-    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+    (tester) => withClock(Clock.fixed(_now), () async {
       _size(tester, height: 2400);
       final record = EnergyDerivationRecord.fromJson(
         _fixtureCase('neuberechnung-begrenzt-volle-uebernahme')['expected']!

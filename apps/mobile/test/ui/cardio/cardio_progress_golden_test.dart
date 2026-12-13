@@ -70,16 +70,12 @@ Future<void> _seedProgress(CardioHarness harness) async {
   }
 }
 
-// Fester Zeitpunkt der Goldens, mittags am Erzeugungstag der Referenz-PNGs:
-// Datumshelfer ohne `today` lesen `clock.now()` (#883).
-final _goldenNow = DateTime(2026, 12, 3, 12);
-
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   testWidgets(
     'Statistik Cardio-Bereich',
-    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+    (tester) => withClock(Clock.fixed(_now), () async {
       phoneSize(tester, height: 1000);
       final harness = await tester.runAsync(CardioHarness.create);
       addTearDown(() => tester.runAsync(harness!.dispose));
@@ -112,7 +108,7 @@ void main() {
 
   testWidgets(
     'Statistik Cardio-Bereich leer',
-    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+    (tester) => withClock(Clock.fixed(_now), () async {
       phoneSize(tester, height: 500);
       final harness = await tester.runAsync(CardioHarness.create);
       addTearDown(() => tester.runAsync(harness!.dispose));
@@ -144,7 +140,7 @@ void main() {
 
   testWidgets(
     'Live-Ansicht Erholung',
-    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+    (tester) => withClock(Clock.fixed(_now), () async {
       phoneSize(tester);
       final start = DateTime.utc(2026, 10, 18, 10);
       final harness = await tester.runAsync(
@@ -271,7 +267,7 @@ void main() {
 
     testWidgets(
       'Start',
-      (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      (tester) => withClock(Clock.fixed(_now), () async {
         await prepare(tester);
         await openScreen(tester);
         expect(tester.takeException(), isNull);
@@ -285,7 +281,7 @@ void main() {
 
     testWidgets(
       'Messung läuft Textgröße 2',
-      (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      (tester) => withClock(Clock.fixed(_now), () async {
         await prepare(tester);
         await openScreen(tester, textScale: 2, height: 900);
         await tester.runAsync(controller.start);
@@ -314,7 +310,7 @@ void main() {
 
     testWidgets(
       'Ergebnis dark',
-      (tester) => withClock(Clock.fixed(_goldenNow), () async {
+      (tester) => withClock(Clock.fixed(_now), () async {
         await prepare(tester);
         await openScreen(tester, brightness: Brightness.dark, height: 900);
         await tester.runAsync(controller.start);
@@ -342,7 +338,7 @@ void main() {
 
   testWidgets(
     'Ruhepuls und HRV im Körper-Tab',
-    (tester) => withClock(Clock.fixed(_goldenNow), () async {
+    (tester) => withClock(Clock.fixed(_now), () async {
       phoneSize(tester, height: 420);
       await tester.pumpWidget(
         trainingTestApp(
