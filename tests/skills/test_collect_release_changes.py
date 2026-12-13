@@ -290,6 +290,19 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("HTTP 502", err)
 
+    def test_incomplete_search_fails_instead_of_partial_list(self):
+        self.git("tag", "v0.2.0")
+        self.commit("merge")
+
+        def api(method, endpoint, payload=None):
+            if endpoint.startswith("search/issues"):
+                return {"incomplete_results": True, "items": []}
+            return []
+
+        code, err = self.run_collect(api)
+        self.assertEqual(1, code)
+        self.assertIn("incomplete", err)
+
     def test_unreadable_search_response_fails(self):
         self.git("tag", "v0.2.0")
         self.commit("merge")

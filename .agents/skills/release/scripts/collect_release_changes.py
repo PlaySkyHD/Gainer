@@ -175,6 +175,8 @@ def paginate(request, endpoint, items=None):
 
 
 def search_items(data):
+    if isinstance(data, dict) and data.get("incomplete_results"):
+        raise CollectError("GitHub returned incomplete search results; retry later.")
     return data.get("items") if isinstance(data, dict) else None
 
 
