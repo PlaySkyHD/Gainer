@@ -976,7 +976,7 @@ Ist ein Akzeptanzkriterium erst nach dem Merge prüfbar, SHALL das Refinement es
 #### Scenario: Nachweis mit Deployment
 - **GIVEN** der festgehaltene Nachweis nach Merge startet `deploy.yml` oder einen TestFlight-Upload
 - **WHEN** `pr-delivery` ihn nach dem Merge ausführen will
-- **THEN** führt es ihn ohne gesonderten Auftrag nicht aus und behandelt ihn wie einen fehlgeschlagenen Nachweis
+- **THEN** führt es ihn ohne gesonderten Auftrag nicht aus, behandelt ihn wie einen fehlgeschlagenen Nachweis und hält ihn mit der Markierung `**Nachweis nach Merge: offen (wartet auf Release, Merge <sha>).**` und voller Merge-SHA als Issue-Kommentar fest
 
 ### Requirement: Nachweis nach Merge im Delivery-Abschluss
 Ein im Issue festgehaltener, nur prüfender Nachweis nach Merge SHALL zum Auftrag von `deliver-issue` gehören. `deliver-issue` SHALL dessen Ergebnis mit Run-URL im Bericht nennen. Schlägt der Nachweis fehl, SHALL es `merged` und `blocked` getrennt ausweisen und kein `delivered` melden.
@@ -2762,3 +2762,54 @@ Ist der neue Head ein Merge von main auf einen vollständig geprüften Vor-Head,
 - **GIVEN** der Agent gibt `--merge-of` ohne `--prior` an
 - **WHEN** er das Skript aufruft
 - **THEN** endet es mit Exit 1 und einer Meldung auf stderr, ohne einen Brief auszugeben
+
+### Requirement: Sammelskript liefert offene Nachweise nach Merge
+Das Sammelskript des Skills `release` SHALL zusätzlich `pendingVerifications` liefern: je Issue, dessen letzte unzitierte Zeile `**Nachweis nach Merge: …` die offene Markierung mit voller Merge-SHA ist, Issue, Kommentar-URL, Merge-SHA, `inTarget`, `knownCommit` und Details. Es SHALL nur Kommentare von Eigentümer, Mitgliedern und Collaboratoren werten und nicht auf den Bereich seit dem letzten Tag beschränkt sein. Fehler SHALL zu Exit ungleich 0 führen.
+
+#### Scenario: Überfälliger Nachweis vor dem letzten Tag
+- **GIVEN** ein offener Nachweis, dessen Merge vor `lastTag` liegt und im Ziel enthalten ist
+- **WHEN** das Skript läuft
+- **THEN** erscheint er in `pendingVerifications` mit `inTarget: true`
+
+#### Scenario: Markierung nach NOTE-Präfix
+- **GIVEN** ein Agent-Kommentar beginnt mit einem `> [!NOTE]`-Block und enthält danach die offene Markierung in einer eigenen Zeile
+- **WHEN** das Skript läuft
+- **THEN** erkennt es den Nachweis als offen
+
+#### Scenario: Kommentar eines Fremden
+- **GIVEN** nach der offenen Markierung schreibt ein Nutzer ohne Repository-Rolle eine Ergebniszeile oder eine eigene offene Markierung
+- **WHEN** das Skript läuft
+- **THEN** bleibt der Nachweis offen, und die fremde Markierung erscheint nicht
+
+#### Scenario: Ungültige SHA
+- **GIVEN** die Markierung enthält eine kurze oder ungültige SHA
+- **WHEN** das Skript läuft
+- **THEN** verwirft es den Eintrag, ohne die SHA an git zu geben; eine formal gültige, unbekannte SHA ergibt `knownCommit: false` und `inTarget: false`
+
+### Requirement: Release hält offene Nachweise nach Merge nach
+Der Skill `release` SHALL vor der Zustimmung die fälligen offenen Nachweise zeigen. Nach erfolgreichem Workflow-Lauf SHALL er rein lesende Nachweise ausführen und das Ergebnis mit Ergebniszeile und Beleg im Issue kommentieren und alle Nachweise, die VPS- oder Gerätezugang brauchen, im Bericht als Betreiberaufgabe listen. Er SHALL nie ein Ergebnis für einen nicht ausgeführten Nachweis schreiben und kein Issue wieder öffnen.
+
+#### Scenario: Lesender Nachweis
+- **GIVEN** ein fälliger Nachweis prüft nur über `gh run view` oder `gh api`
+- **WHEN** der Release-Lauf erfolgreich ist
+- **THEN** führt der Skill ihn aus und kommentiert `**Nachweis nach Merge: bestanden.**` oder `**Nachweis nach Merge: fehlgeschlagen.**` mit Beleg
+
+#### Scenario: VPS- oder Gerätenachweis
+- **GIVEN** ein fälliger Nachweis braucht den VPS oder ein Gerät
+- **WHEN** der Release-Lauf erfolgreich ist
+- **THEN** listet der Bericht ihn als Betreiberaufgabe mit Issue, Befehl oder Gerätetest und erwartetem Ergebnis, und der Nachweis bleibt offen
+
+#### Scenario: Durch Ergebniszeile geschlossen
+- **GIVEN** nach der offenen Markierung folgt eine Ergebniszeile
+- **WHEN** der Skill die Nachweise sammelt
+- **THEN** erscheint der Nachweis nicht
+
+#### Scenario: Merge nicht im Ziel
+- **GIVEN** der Merge-Commit eines offenen Nachweises ist nicht im Ziel-Commit enthalten
+- **WHEN** der Skill die Nachweise zeigt
+- **THEN** gilt er nicht als fällig
+
+#### Scenario: Fehlgeschlagener Release-Lauf
+- **GIVEN** der Workflow `Release` schlägt fehl
+- **WHEN** der Skill endet
+- **THEN** führt er keinen Nachweis aus und alle Nachweise bleiben offen
