@@ -354,6 +354,11 @@ Delivery SHALL nach vollständig erledigten Kind-Issues den nativen Parent erneu
 - **WHEN** ein weiterer Abschluss erwogen wird
 - **THEN** erfolgen keine Writes außerhalb des Auftrags und keine weiteren Vorfahren-Aufrufe; candidate, unerfüllter Scope und Blocker stoppen die Kette.
 
+#### Scenario: Parent mit eigenem Lieferumfang
+- **GIVEN** ein Parent hat eigene Akzeptanzkriterien und nimmt seine offenen Sub-Issues ausdrücklich davon aus
+- **WHEN** sein eigener PR mit schließender Verknüpfung gemergt wird
+- **THEN** ist der Parent closed/completed, die Kinder bleiben offen mit eigenem Status, und offene Kinder halten den Parent nicht offen.
+
 ### Requirement: Deterministische interaktive Skill-Ansicht
 Der Skill-Generator SHALL aus denselben validierten direkten Metadaten eine selbstständige HTML erzeugen. Sie SHALL Layer L5 bis L1 von oben nach unten, Skills als Knoten und direkte gerichtete Skill-Kanten darstellen. Direkte Skripte SHALL ohne eigene Schicht im Tooltip und separat sichtbar sein. Manifest und HTML SHALL gemeinsam regeneriert und in der CLI/CI auf Drift geprüft werden; die CI SHALL die geprüfte Ansicht als Download bereitstellen.
 
