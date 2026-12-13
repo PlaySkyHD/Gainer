@@ -36,6 +36,8 @@ PAGE_SIZE = 100
 NUMBER = "number"
 HTML_URL = "html_url"
 TITLE = "title"
+# The repository is public: only comments of its owner, members and collaborators count.
+TRUSTED_AUTHORS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 REPO_URL = re.compile(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 
 
@@ -177,9 +179,11 @@ def search_items(data):
 
 
 def last_evidence(comments):
-    """The comment and offset of the last unquoted 'Nachweis nach Merge' line, or (None, None)."""
+    """The trusted comment and offset of the last unquoted 'Nachweis nach Merge' line, or (None, None)."""
     found: tuple[dict | None, int | None] = (None, None)
     for item in comments:
+        if item.get("author_association") not in TRUSTED_AUTHORS:
+            continue
         body = item.get("body")
         for match in EVIDENCE_LINE.finditer(body if isinstance(body, str) else ""):
             found = (item, match.start())

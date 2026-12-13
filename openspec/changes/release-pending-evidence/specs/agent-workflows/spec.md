@@ -26,7 +26,7 @@
 ## ADDED Requirements
 
 ### Requirement: Sammelskript liefert offene Nachweise nach Merge
-Das Sammelskript des Skills `release` SHALL zusätzlich `pendingVerifications` liefern: je Issue, dessen letzte unzitierte Zeile `**Nachweis nach Merge: …` die offene Markierung mit voller Merge-SHA ist, Issue, Kommentar-URL, Merge-SHA, `inTarget` (Merge im Ziel enthalten), `knownCommit` und Details. Die Auswahl SHALL nicht auf den Bereich seit dem letzten Tag beschränkt sein. Fehler SHALL zu Exit ungleich 0 führen.
+Das Sammelskript des Skills `release` SHALL zusätzlich `pendingVerifications` liefern: je Issue, dessen letzte unzitierte Zeile `**Nachweis nach Merge: …` die offene Markierung mit voller Merge-SHA ist, Issue, Kommentar-URL, Merge-SHA, `inTarget`, `knownCommit` und Details. Es SHALL nur Kommentare von Eigentümer, Mitgliedern und Collaboratoren werten und nicht auf den Bereich seit dem letzten Tag beschränkt sein. Fehler SHALL zu Exit ungleich 0 führen.
 
 #### Scenario: Überfälliger Nachweis vor dem letzten Tag
 - **GIVEN** ein offener Nachweis, dessen Merge vor `lastTag` liegt und im Ziel enthalten ist
@@ -37,6 +37,11 @@ Das Sammelskript des Skills `release` SHALL zusätzlich `pendingVerifications` l
 - **GIVEN** ein Agent-Kommentar beginnt mit einem `> [!NOTE]`-Block und enthält danach die offene Markierung in einer eigenen Zeile
 - **WHEN** das Skript läuft
 - **THEN** erkennt es den Nachweis als offen
+
+#### Scenario: Kommentar eines Fremden
+- **GIVEN** nach der offenen Markierung schreibt ein Nutzer ohne Repository-Rolle eine Ergebniszeile oder eine eigene offene Markierung
+- **WHEN** das Skript läuft
+- **THEN** bleibt der Nachweis offen, und die fremde Markierung erscheint nicht
 
 #### Scenario: Ungültige SHA
 - **GIVEN** die Markierung enthält eine kurze oder ungültige SHA

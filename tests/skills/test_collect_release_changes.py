@@ -58,8 +58,12 @@ def issue(number):
     return {"number": number, "title": f"Issue {number}", "html_url": f"https://github.com/{REPO}/issues/{number}"}
 
 
-def comment(number, body, index=0):
-    return {"body": body, "html_url": f"https://github.com/{REPO}/issues/{number}#issuecomment-{index}"}
+def comment(number, body, index=0, association="OWNER"):
+    return {
+        "body": body,
+        "html_url": f"https://github.com/{REPO}/issues/{number}#issuecomment-{index}",
+        "author_association": association,
+    }
 
 
 def pending(sha):
@@ -226,6 +230,20 @@ class CollectTests(unittest.TestCase):
         code, data = self.run_collect(FakePulls(issues=[issue(3), issue(4)], comments=comments))
         self.assertEqual(0, code, data)
         self.assertEqual([], data["pendingVerifications"])
+
+    def test_comments_of_outsiders_neither_close_nor_open(self):
+        self.git("tag", "v0.2.0")
+        merged = self.commit("merge")
+        comments = {
+            3: [
+                comment(3, pending(merged), 1, "COLLABORATOR"),
+                comment(3, "**Nachweis nach Merge: bestanden.**", 2, "NONE"),
+            ],
+            4: [comment(4, pending(merged), 1, "CONTRIBUTOR")],
+        }
+        code, data = self.run_collect(FakePulls(issues=[issue(3), issue(4)], comments=comments))
+        self.assertEqual(0, code, data)
+        self.assertEqual([3], [e["issue"] for e in data["pendingVerifications"]])
 
     def test_merge_outside_target_and_unknown_sha_are_not_due(self):
         self.git("tag", "v0.2.0")
