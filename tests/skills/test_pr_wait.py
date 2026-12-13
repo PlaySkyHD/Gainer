@@ -19,6 +19,7 @@ pr_wait = load_script("pr_wait", ROOT / "scripts/pr_wait.py")
 HEAD = "a" * 40
 OLD = "b" * 40
 APP_KEY = "playskyhd_gainer_app"
+BACKEND_KEY = "playskyhd_gainer_backend"
 SINCE = "2026-12-01T10:00:00Z"
 NOT_EXPECTED = f"Sonar: not expected, no Sonar job or check on {HEAD[:7]}"
 CREATED = "2026-12-01T09:00:00Z"
@@ -118,6 +119,22 @@ class EvaluateTests(unittest.TestCase):
         self.assertIn("2 commit(s) behind main", report.info)
         self.assertTrue(any("lib/a.dart" in line for line in report.info))
         self.assertNotIn(NOT_EXPECTED, report.info)
+
+    def test_finished_checks_with_one_sonar_project_report_the_other_as_not_expected(self):
+        passed = pr_wait.SonarState({"commit": {"sha": HEAD}}, {"status": "OK", "conditions": []})
+        for key, other in ((BACKEND_KEY, APP_KEY), (APP_KEY, BACKEND_KEY)):
+            with self.subTest(analysed=key):
+                verdict, report = pr_wait.evaluate(snapshot(sonar={key: passed}))
+                self.assertEqual(pr_wait.READY, verdict)
+                self.assertIn(f"Sonar {other}: not expected, no Sonar job or check on {HEAD[:7]}", report.info)
+                self.assertNotIn(NOT_EXPECTED, report.info)
+
+    def test_running_checks_with_one_sonar_project_do_not_report_the_other_as_not_expected(self):
+        passed = pr_wait.SonarState({"commit": {"sha": HEAD}}, {"status": "OK", "conditions": []})
+        running = [check("Build and test", status="in_progress", conclusion=None)]
+        verdict, report = pr_wait.evaluate(snapshot(sonar={BACKEND_KEY: passed}, checks=running))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertFalse(any("not expected" in line for line in report.info))
 
     def test_finished_checks_without_sonar_workflow_or_check_report_sonar_as_not_expected(self):
         verdict, report = pr_wait.evaluate(snapshot())
