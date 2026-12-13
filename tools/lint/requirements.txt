@@ -420,7 +420,7 @@ coverage==7.18.0 \
     --hash=sha256:fef0517d326cc1010b5999af6d4940fc47b3d6e67fc8e4ff3b1430ba2f0cd312 \
     --hash=sha256:fef0517d326cc1010b5999af6d4940fc47b3d6e67fc8e4ff3b1430ba2f0cd312
     # via -r requirements.in
-librt==0.17.0 \
+librt==0.17.0 ; platform_python_implementation != 'PyPy' \
     --hash=sha256:0025ba147ad6b9fce960fd1cdbd6874fc2b6b2b423deeee16e1ed4319b490bde \
     --hash=sha256:002d5eecaa87785f768d8149827a433829c81b94739925b7d56212a791dc912f \
     --hash=sha256:00bca40134bec8887a05a46188c160994414231fa5fce63a9695e0fe6120ab8e \
