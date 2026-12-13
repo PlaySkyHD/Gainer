@@ -16,6 +16,11 @@ Stack: Flutter nur mit Cupertino-Widgets, `provider`, Drift als lokale Datenbank
 - Neue persönliche Angaben (Daten über den Nutzer, keine Ziele oder Geräte-Einstellungen) gehören in `UserProfile` und die Seite „Persönliche Daten“, nie in Bereichs-Einstellungen.
 - Abgeleitete Zuordnungen bei neuen Features prüfen: Vorwerte gelten je Position innerhalb des Satztyps, sonst verrutschen sie mit Aufwärmsätzen.
 - Ändert ein Feature, was als Vorwert gilt oder angezeigt wird, jeden Nutzer beider Quellen prüfen: `grep -rlnE 'previousValues|placeholderValues' apps/mobile/lib` (Werte vom letzten Mal bzw. Vorschlag oder Vorwerte). Dazu gehören Satzzeile, Wieder-Öffnen eines Satzes (`_canReopen`), „Als Nächstes“ (`_nextSetLabel`), Aufwärmhinweis, Uhr, Live-Aktivität und „Mit Vorwerten beenden“. Für jeden festlegen, welche Quelle gilt, und das in der Spec festhalten. Ändert sich, wie Vorwerte ermittelt werden, zieht `PreviousValues.cs` mit der Fixture `contracts/fixtures/previous-values.json` nach (#897).
+- Zähler, Recorder und Entwürfe eines aktiven Trainings prüfen auch Beenden → „Training fortsetzen“, in derselben App-Sitzung und nach einem App-Neustart (#831):
+  - `TrainingLogRepository.resumeWorkout` behält die `workoutId`; was an ihr hängt (nativer Status, Entwürfe in den Sync-Metadaten), gilt wieder als laufend. Ein Wert, den der native Status unter dieser ID nach dem Ende weiter meldet, gehört zum Abschnitt davor.
+  - `WatchSessionCoordinator` startet die Watch-App je Session-ID nur einmal je App-Sitzung; eine neue Uhrsitzung kommt erst nach einem App-Neustart.
+  - `Workout.resolvedEnergy` verwirft die Schätzung eines aktiven Trainings; die Energie vor dem Fortsetzen kennt nur `resumeWorkout`.
+  - Entwürfe in den Sync-Metadaten haben je Konto einen Schlüssel (etwa `workout-watch-metrics`); wer sie beim Fortsetzen schreibt, prüft vorher auf ein anderes aktives Training (`_requireNoActiveWorkout(exceptId:)`).
 
 ## Oberfläche
 
