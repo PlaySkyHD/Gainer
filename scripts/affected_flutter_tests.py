@@ -6,7 +6,8 @@
 Changed files are the Dart files under apps/mobile/lib and apps/mobile/test that differ from the
 merge base with --base (default origin/main): commits, index, unstaged, untracked and deleted files.
 A test is affected when it changed itself, or when it imports a changed file or a direct user of one
-(one level, read from the import/export/part directives of the working tree). A change under
+(one level, read from the import/export/part directives of the working tree). A changed
+flutter_test_config.dart, or one that imports a changed file, affects every test in its directory. A change under
 lib/ui/core affects every screen: test/ui, test/mobile_shell_test.dart and
 test/data/services/mobile_auth_controller_test.dart.
 
@@ -152,7 +153,7 @@ def affected_tests(root, changed):
     fixed = set(CORE_TESTS) if any(path.startswith(CORE) for path in seeds) else set()
     fixed.update(
         relative(str(PurePosixPath(path).parent))
-        for path in changed
+        for path in reached
         if path.startswith(TEST_PREFIX) and PurePosixPath(path).name == TEST_CONFIG and (root / path).is_file()
     )
     return targets, fixed

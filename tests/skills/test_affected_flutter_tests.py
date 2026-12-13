@@ -71,6 +71,8 @@ class RepoTestCase(unittest.TestCase):
             f"{TEST}/support/helper.dart": imports("package:gainer_mobile/data/model.dart"),
             f"{TEST}/domain/helper_user_test.dart": imports("../support/helper.dart"),
             f"{TEST}/mobile_shell_test.dart": imports("dart:core"),
+            f"{TEST}/flutter_test_config.dart": imports("support/comparator.dart"),
+            f"{TEST}/support/comparator.dart": "const c = 1;\n",
             "README.md": "x\n",
         }
         for relative, text in files.items():
@@ -170,6 +172,12 @@ class SelectionTest(RepoTestCase):
         write(self.repo, f"{TEST}/ui/flutter_test_config.dart", "Future<void> testExecutable(f) => f();\n")
         _, lines, _ = self.run_main()
         self.assertEqual(lines[:2], ["test/ui", affected.BACKGROUND_HINT])
+
+    def test_test_config_dependency_selects_its_directory(self):
+        write(self.repo, f"{TEST}/support/comparator.dart", "const c = 2;\n")
+        self.commit()
+        _, lines, _ = self.run_main()
+        self.assertEqual(lines[:2], ["test", affected.BACKGROUND_HINT])
 
     def test_off_reference_platform_excludes_goldens(self):
         write(self.repo, LABELS, "const a = 3;\n")
