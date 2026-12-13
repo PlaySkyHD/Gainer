@@ -6,7 +6,7 @@ Flutters `maxLength` zählt Grapheme, der Server prüft mit `string.Length` UTF-
 
 ## What Changes
 
-- `.agents/instructions/mobile.instructions.md`, Abschnitt „Oberfläche“: neuer Punkt direkt nach „Nichts anbieten, …“. Er verbietet `maxLength` für Servergrenzen in UTF-16, verlangt Zähler und Sendesperre mit `text.trim().length` (bei ungetrimmter Serverprüfung `text.length`), verbietet das Kürzen getippten Texts und eigene kürzende Formatter und lässt `Utf16LengthLimitingFormatter` nur zu, wenn eine Spec ein Feld verlangt, das nicht mehr annimmt.
+- `.agents/instructions/mobile.instructions.md`, Abschnitt „Oberfläche“: neuer Punkt direkt nach „Nichts anbieten, …“. Er verbietet `maxLength` für Servergrenzen in UTF-16, verlangt Zähler und Sendesperre mit `text.trim().length` (`text.length`, wenn weder App noch Server trimmen), verbietet das Kürzen getippten Texts und eigene kürzende Formatter und lässt `Utf16LengthLimitingFormatter` nur zu, wenn eine Spec ein Feld verlangt, das nicht mehr annimmt.
 - `agent-workflows`: neue ADDED-Anforderung „Mobile-Instructions: Servergrenzen in UTF-16“ mit Szenarien.
 
 ## Capabilities
