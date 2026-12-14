@@ -2,7 +2,7 @@
 
 ## 1. Regeltext
 
-- [x] 1.1 `code-review/SKILL.md` Schritt 6: Zeitpunkt (direkt nach der Triage jeder Runde), Inhalt (Befunde und Antworten), Dateiname `review-<issue>-prior.md` bzw. `review-<branch>-prior.md`, Ort (Temp-Verzeichnis nach `tempfile.gettempdir()`) und Anhängen je Runde ergänzen; Prüfung: `git grep -n "review-<issue>-prior.md" -- .agents/skills/code-review/SKILL.md` trifft Schritt 6, `python3 scripts/check_skill_layers.py` grün
+- [x] 1.1 `code-review/SKILL.md` Schritt 6: Zeitpunkt (direkt nach der Triage jeder Runde), Inhalt (Befunde und Antworten), Dateiname `review-<issue>-prior.md` bzw. `review-<branch>-prior.md` (`/` im Branchnamen als `-`), Ort (Temp-Verzeichnis nach `tempfile.gettempdir()`) und Anhängen je Runde ergänzen; Prüfung: `git grep -n "review-<issue>-prior.md" -- .agents/skills/code-review/SKILL.md` trifft Schritt 6, `python3 scripts/check_skill_layers.py` grün
 
 ## 2. Prüfungen
 

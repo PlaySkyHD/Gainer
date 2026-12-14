@@ -6,7 +6,7 @@ In #834 (PR #910) und #917 (PR #934) kam der Bericht von Review-Runde 1 vor eine
 
 ## What Changes
 
-- `code-review/SKILL.md` Schritt 6: Der Aufrufer schreibt direkt nach der Triage jeder Runde deren Befunde (Kennung, Datei/Zeile, Kurztext, Head) und seine Antworten (behoben mit Commit, belassen mit Grund) in `review-<issue>-prior.md` im Temp-Verzeichnis (`tempfile.gettempdir()`), ohne Issue-Nummer `review-<branch>-prior.md`. Runde 1 legt sie an, jede weitere Runde hängt einen Abschnitt `## Runde <n> (<head>)` an. Diese Datei ist das `--prior` der nächsten Runde.
+- `code-review/SKILL.md` Schritt 6: Der Aufrufer schreibt direkt nach der Triage jeder Runde deren Befunde (Kennung, Datei/Zeile, Kurztext, Head) und seine Antworten (behoben mit Commit, belassen mit Grund) in `review-<issue>-prior.md` im Temp-Verzeichnis (`tempfile.gettempdir()`), ohne Issue-Nummer `review-<branch>-prior.md` (`/` im Branchnamen als `-`). Runde 1 legt sie an, jede weitere Runde hängt einen Abschnitt `## Runde <n> (<head>)` an. Diese Datei ist das `--prior` der nächsten Runde.
 
 ## Capabilities
 
