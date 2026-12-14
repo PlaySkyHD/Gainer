@@ -15,6 +15,13 @@ SPEC = "openspec/specs/sharing/spec.md"
 VALIDATE = "validate --specs --strict telemetry=0"
 
 
+def logged_calls(log: Path) -> list[str]:
+    """Argument lines the fake CLI wrote, empty if it never ran."""
+    if not log.exists():
+        return []
+    return log.read_text(encoding="utf-8").splitlines()
+
+
 class GitHookTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -38,11 +45,6 @@ class GitHookTestCase(unittest.TestCase):
             f'echo "$* telemetry=${{OPENSPEC_TELEMETRY:-on}}" >> "{self.log}"\necho "Requirement text is very long (>500 characters)"\nexit {exit_code}\n',
         )
 
-    def cli_calls(self) -> list[str]:
-        if not self.log.exists():
-            return []
-        return self.log.read_text(encoding="utf-8").splitlines()
-
     def run_in_repo(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         return subprocess.run(list(args), cwd=self.repo, capture_output=True, text=True, check=False, env=env)
@@ -60,7 +62,7 @@ class CheckOpenSpecTest(GitHookTestCase):
         self.fake_cli(1)
         result = self.check("src/a.cs", SPEC)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(self.cli_calls(), [VALIDATE])
+        self.assertEqual(logged_calls(self.log), [VALIDATE])
         self.assertIn("very long", result.stderr)
         self.assertIn("fix the main specs before committing", result.stderr)
         self.assertEqual(result.stdout, "")
@@ -69,13 +71,13 @@ class CheckOpenSpecTest(GitHookTestCase):
         self.fake_cli(0)
         result = self.check(SPEC)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.cli_calls(), [VALIDATE])
+        self.assertEqual(logged_calls(self.log), [VALIDATE])
 
     def test_files_outside_main_specs_do_not_call_the_cli(self) -> None:
         self.fake_cli(1)
         result = self.check("openspec/changes/x/tasks.md", "src/a.cs")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.cli_calls(), [])
+        self.assertEqual(logged_calls(self.log), [])
 
     def test_missing_cli_fails_with_install_hint(self) -> None:
         result = self.check(SPEC)
@@ -137,7 +139,7 @@ class HookTest(GitHookTestCase):
         self.git("commit", "-q", "--no-verify", "-m", "spec")
         result = self.run_in_repo(".githooks/pre-push")
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(self.cli_calls(), [VALIDATE])
+        self.assertEqual(logged_calls(self.log), [VALIDATE])
 
 
 if __name__ == "__main__":
