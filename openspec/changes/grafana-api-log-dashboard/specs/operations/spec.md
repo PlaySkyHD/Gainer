@@ -46,7 +46,7 @@
 
 ### Requirement: Aufbewahrung in Loki im Runbook
 
-Der Runbook-Abschnitt „Log dashboard (Loki and Grafana)“ SHALL die vollständige Retention-Konfiguration für 7 Tage nennen (`retention_period: 168h`, Compactor mit Retention und `delete_request_store`, Schema `tsdb` `v13` mit 24h-Index) und dass Einträge nach spätestens 8 Tagen gelöscht sind. Die Textvorlage für Löschanfragen MUST nennen, dass Betriebsprotokolle die Kontokennung bis dahin enthalten können.
+Der Runbook-Abschnitt „Log dashboard (Loki and Grafana)“ SHALL die vollständige Retention-Konfiguration für 7 Tage nennen (`retention_period: 168h`, Compactor mit Retention und `delete_request_store`, Schema `tsdb` `v13` mit 24h-Index) und dass Einträge nach spätestens 8 Tagen gelöscht sind, solange Loki läuft; Loki und Grafana laufen auf Geräten des Betreibers. Die Textvorlage für Löschanfragen MUST nennen, dass Betriebsprotokolle die Kontokennung bis dahin enthalten können.
 
 #### Scenario: Frist passt zur Datenschutzseite
 

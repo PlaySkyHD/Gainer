@@ -308,7 +308,7 @@ Textvorlage:
 ```text
 Hallo,
 
-dein Gainer-Konto und alle zugehörigen Daten sind seit <Datum> vom Gainer-Server gelöscht. Sitzungen, Passkeys und verbundene Apps sind damit ungültig.
+dein Gainer-Konto und alle zugehörigen Daten sind seit <Datum> aus der Gainer-Datenbank gelöscht. Sitzungen, Passkeys und verbundene Apps sind damit ungültig.
 
 - Verschlüsselte Sicherungen enthalten die Daten noch bis zu 12 Monate und werden danach automatisch überschrieben. Wird eine Sicherung wiederhergestellt, lösche ich dein Konto erneut.
 - Betriebsprotokolle können die Kennung deines Kontos noch enthalten, bis sie nach den Fristen der Datenschutzerklärung gelöscht werden.
@@ -402,11 +402,11 @@ The emulator is SeaweedFS (`weed mini`), pinned by digest: MinIO no longer publi
 
 ### Log dashboard (Loki and Grafana)
 
-Loki, Alloy and Grafana are not part of the deployment. The operator runs them on hosts of their choice. Three roles are involved:
+Loki, Alloy and Grafana are not part of the deployment. The operator runs Loki and Grafana on their own devices, reachable only over a private network: the privacy page promises exactly that. A rented server or a hosted service (for example Grafana Cloud) needs the page changed first. Three roles are involved:
 
 - **API host:** Grafana Alloy reads the Docker logs of the Compose service `api` and pushes them to the log proxy.
 - **Log proxy:** reachable from the API host only over a private network (for example Tailscale or WireGuard, with an access rule that allows only the proxy port). It accepts nothing but `POST /loki/api/v1/push`, requires Basic Auth and forwards to Loki. Loki itself listens on loopback only.
-- **Loki:** keeps logs for 7 days: `limits_config.retention_period: 168h`, `compactor.retention_enabled: true`, `compactor.delete_request_store: filesystem` and a `tsdb` schema `v13` with a 24h index period. The compactor deletes chunks asynchronously (default `retention_delete_delay` 2h), so entries are gone at the latest after 8 days. The privacy page promises this limit; a longer retention needs the page changed first.
+- **Loki:** keeps logs for 7 days: `limits_config.retention_period: 168h`, `compactor.retention_enabled: true`, `compactor.delete_request_store: filesystem` and a `tsdb` schema `v13` with a 24h index period. The compactor deletes chunks asynchronously (default `retention_delete_delay` 2h), so entries are gone at the latest after 8 days as long as Loki runs. Keep the Loki service enabled and `/var/lib/loki` (chunks, index, compactor state and delete requests) on persistent storage; after a longer outage check that old chunks are gone. The privacy page promises this limit; a longer retention needs the page changed first.
 - **Grafana:** queries Loki as a data source and shows the dashboard. Run it on the Loki host and use the loopback address as data source URL. On a separate host it needs its own private read path to Loki; the push-only proxy does not serve queries.
 
 Alloy on the API host: only the Compose service `api` with the label `service_name` set to `gainer-api`. Keep the password out of the config file, for example as a root-only file that systemd hands over with `LoadCredential`. Alloy needs the `docker` group to read container logs, which grants broad rights on the host; the discovery filter limits what it collects.

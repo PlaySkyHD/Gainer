@@ -15,7 +15,7 @@ Die Logs der produktiven API lassen sich nur per `docker logs` auf dem Server le
 
 ### Modified Capabilities
 
-- `ios-app`: neue Anforderungen „Datenschutzseite nennt Betriebsprotokolle“ und „Datenschutzseite nennt Auswertung und Frist der Betriebsprotokolle“.
+- `ios-app`: neue Anforderungen „Datenschutzseite nennt Betriebsprotokolle“ und „Datenschutzseite nennt Auswertung und Frist der Betriebsprotokolle“ und „Rechtsgrundlage der Betriebsprotokolle“.
 - `operations`: neue Anforderungen „Importierbares Log-Dashboard der API“, „SQL-Befehlslogs in Produktion ab Warning“, „Einzeilige Konsolenlogs in Produktion“, „Log-Anbindung im Runbook“ und „Aufbewahrung in Loki im Runbook“.
 
 ## Impact

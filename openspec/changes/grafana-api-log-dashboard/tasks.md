@@ -9,5 +9,5 @@
 ## 2. Runbook und Validierung
 
 - [x] 2.1 `deploy/RUNBOOK.md`: Abschnitt „Log dashboard (Loki and Grafana)“ unter „Monitoring, incidents, and rollback“, mit Leseweg von Grafana zu Loki, vollständiger Retention-Konfiguration (Löschung nach spätestens 8 Tagen), Hinweis in der Löschvorlage und einzeiligen Logs. Prüfung: Lesen des Abschnitts; `grep -nE '([0-9]{1,3}\.){3}[0-9]{1,3}'` findet darin keine IP-Adresse.
-- [x] 2.3 `deploy/Caddyfile`: Datenschutzseite um Betriebsprotokolle ergänzen, Aussage zum Zugriffsprotokoll begrenzen. Prüfung: `caddy validate` mit dem Image aus `deploy/Dockerfile.edge`; Edge lokal starten und `GET /datenschutz` enthält die Texte der Szenarien beider ios-app-Anforderungen.
+- [x] 2.3 `deploy/Caddyfile`: Datenschutzseite um Betriebsprotokolle ergänzen, Aussage zum Zugriffsprotokoll begrenzen. Prüfung: `caddy validate` mit dem Image aus `deploy/Dockerfile.edge`; Edge lokal starten und `GET /datenschutz` enthält die Texte der Szenarien aller drei ios-app-Anforderungen.
 - [x] 2.2 `openspec validate grafana-api-log-dashboard --strict` grün.
