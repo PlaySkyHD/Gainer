@@ -3253,6 +3253,7 @@ pr-delivery SHALL `The job has exceeded the maximum execution time` im Job „iO
 - **GIVEN** die Job-API meldet für „Run complete native XCTest suite“ `failure` oder `cancelled`
 - **WHEN** der Job mit `The job has exceeded the maximum execution time` endet
 - **THEN** behandelt pr-delivery die Meldung nicht als Infrastruktur und diagnostiziert den Testschritt.
+
 ### Requirement: Review-Brief als Datei an den Reviewer
 Der Aufrufer SHALL die Ausgabe von `review_brief.py` per Umleitung in `review-<issue>-brief-round<n>.md` im Temp-Verzeichnis schreiben, ohne Issue-Nummer in `review-<branch>-brief-round<n>.md`, und Ergänzungen ans Dateiende anhängen. Der Reviewer-Prompt SHALL nur den Dateipfad nennen und `cat <datei>` als ersten Schritt verlangen. Vor dem Start SHALL der Aufrufer prüfen, dass der Prompt weder `$(` noch spitze Platzhalter enthält. Das gilt für den nativen Subagent und für `delegate_task`.
 
@@ -3296,3 +3297,21 @@ Scheitert in `issue_linkage.py link` die Verifikation der manuellen Verknüpfung
 - **GIVEN** die Verifikation scheitert und die ungefilterte Liste enthält das Issue nicht
 - **WHEN** `issue_linkage.py link` läuft
 - **THEN** endet es mit Exit 1 und der Meldung „Manual Development linkage was not verified“
+
+### Requirement: Done nur nach gemergtem verknüpftem PR
+`set_issue_status.py` SHALL einen Übergang in einen Status der Kategorie `completed` (Done) mit Exit 2 und ohne Schreiben ablehnen, wenn mindestens ein schließend verknüpfter PR offen ist und keiner gemergt wurde. Nur `--allow-unmerged` SHALL das bei ausdrücklichem Auftrag erlauben. Ohne verknüpften PR, mit gemergtem PR oder bei einem anderen schließenden Status SHALL das bisherige Verhalten gelten.
+
+#### Scenario: Offener PR blockiert Done
+- **GIVEN** ein eigenes offenes Issue, dessen einziger schließend verknüpfter PR #<n> offen ist
+- **WHEN** `set_issue_status.py --status Done` ohne `--allow-unmerged` läuft
+- **THEN** endet es mit Exit 2 ohne Mutation, und die Meldung nennt PR #<n> und `--allow-unmerged`
+
+#### Scenario: Gemergter PR, kein PR oder Freigabe erlauben Done
+- **GIVEN** ein verknüpfter PR ist gemergt, es gibt keinen verknüpften PR oder `--allow-unmerged` ist gesetzt
+- **WHEN** `set_issue_status.py --status Done` läuft
+- **THEN** setzt es Done wie bisher und bestätigt den Übergang durch erneutes Lesen
+
+#### Scenario: Not planned bei offenem PR bleibt erlaubt
+- **GIVEN** ein schließend verknüpfter PR ist offen
+- **WHEN** `set_issue_status.py --status "Not planned"` läuft
+- **THEN** blockiert die neue Prüfung nicht
