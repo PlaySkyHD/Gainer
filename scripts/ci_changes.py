@@ -18,7 +18,8 @@ AREAS = ("backend", "mobile", "native", "backup", "formal")
 CI_DEFINITION = (".github/workflows/ci.yml", ".github/workflows/mobile.yml", "scripts/ci_changes.py")
 # Neither the .NET build, its tests, the images nor the Sonar backend project read these. Markdown under
 # src/ (MCP skills) and tests/ (skill evals) is read by backend tests, so only Markdown elsewhere is left out.
-NOT_BACKEND = ("apps/mobile/", "openspec/", "tools/openspec/", "tools/dart-", "formal/")
+# Under tools/openspec/ only the npm manifests: Sonar analyses the wrapper tools/openspec/openspec.sh.
+NOT_BACKEND = ("apps/mobile/", "openspec/", "tools/openspec/package", "tools/dart-", "formal/")
 BACKEND_MARKDOWN = ("src/", "tests/")
 MOBILE = (
     "apps/mobile/",

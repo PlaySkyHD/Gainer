@@ -5,6 +5,8 @@
 set -uo pipefail
 
 cli=tools/openspec/node_modules/.bin/openspec
+# The wrapper turns telemetry and the update check off: a hook must not reach the network.
+wrapper=tools/openspec/openspec.sh
 
 touches_specs=0
 for file in "$@"; do
@@ -20,8 +22,7 @@ if [[ ! -x "$cli" ]]; then
   echo "  npm ci --ignore-scripts --prefix tools/openspec" >&2
   exit 1
 fi
-# Telemetry off: a hook must not reach the network.
-if ! output="$(OPENSPEC_TELEMETRY=0 "$cli" validate --specs --strict 2>&1)"; then
+if ! output="$("$wrapper" validate --specs --strict 2>&1)"; then
   printf '%s\n' "$output" >&2
   echo "openspec validate --specs --strict failed; fix the main specs before committing." >&2
   exit 1
