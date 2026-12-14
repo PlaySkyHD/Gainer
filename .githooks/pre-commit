@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Formatting of the staged files. Installed with: git config core.hooksPath .githooks
+# Formatting of the staged files and, if they touch openspec/specs/, validation of the main specs.
+# Installed with: git config core.hooksPath .githooks
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 mapfile -t files < <(git diff --cached --name-only --diff-filter=ACMR)
 ((${#files[@]})) || exit 0
-exec .githooks/check-format.sh "${files[@]}"
+status=0
+.githooks/check-format.sh "${files[@]}" || status=1
+.githooks/check-openspec.sh "${files[@]}" || status=1
+exit "$status"
