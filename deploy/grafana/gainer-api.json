@@ -11,7 +11,7 @@
   "title": "Gainer API",
   "uid": "gainer-api-logs",
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "editable": true,
   "graphTooltip": 1,
   "style": "dark",
@@ -800,7 +800,7 @@
         "showTime": true,
         "showLabels": false,
         "wrapLogMessage": true,
-        "dedupStrategy": "signature",
+        "dedupStrategy": "none",
         "sortOrder": "Descending",
         "enableLogDetails": false
       }
