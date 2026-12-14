@@ -7,7 +7,7 @@
 ## What Changes
 
 - Die Rücknahmeregel in `.agents/skills/implement-issue/SKILL.md` verlangt den Archiv-Revert nur noch, wenn eine Nacharbeit Spec-Deltas ändert.
-- Betrifft eine Nacharbeit nur Proposal, Design oder Tasks, ändert der Agent diese Dateien direkt im Archivordner `openspec/changes/archive/<datum>-<name>/` und hält das als eigenen Commit `docs(openspec): <change> nachführen` fest. Neue Tasks kommen nur abgehakt nach belegtem Ergebnis hinzu. Hauptspecs bleiben unverändert; der Revert-Weg bleibt erlaubt.
+- Betrifft eine Nacharbeit nur Proposal, Design oder Tasks, ändert der Agent diese Dateien direkt im Archivordner `openspec/changes/archive/<datum>-<name>/` und hält das als eigenen Commit `docs(openspec): <change> nachführen` fest. Neue Tasks kommen nur abgehakt nach belegtem Ergebnis hinzu. Hauptspecs bleiben unverändert; der Revert-Weg bleibt erlaubt. Ein späterer Archiv-Revert nimmt zuerst vorhandene Nachführ-Commits rückwärts zurück und wendet ihren Inhalt im aktiven Change erneut an.
 - Gemischte Nacharbeit (Spec-Deltas plus Proposal, Design oder Tasks) folgt dem Revert-Weg für alles. Folgt aus einer Designänderung eine geänderte Anforderung, ist das eine Änderung an Spec-Deltas.
 - Non-Goals: Zeitpunkt der Archivierung (bleibt vor dem Review vor dem Push), Regeln für neue Review-Runden (#950, #877), Pre-commit-Validierung (#922), Änderungen an `pr-delivery`, `code-review.instructions.md` oder CI-Workflows.
 - Security: keine Auswirkung, reiner Agent-Workflow ohne Nutzerdaten. Breaking Changes: keine.

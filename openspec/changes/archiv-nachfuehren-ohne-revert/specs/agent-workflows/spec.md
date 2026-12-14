@@ -41,7 +41,7 @@
 ## ADDED Requirements
 
 ### Requirement: Nachführen von Proposal, Design und Tasks im Archiv
-Betrifft eine Nacharbeit nur Proposal, Design oder Tasks eines archivierten Changes, SHALL `implement-issue` diese Dateien im Archivordner ändern und als eigenen Commit `docs(openspec): <change> nachführen` festhalten, ohne Revert und ohne Änderung der Hauptspecs. Neue Tasks SHALL nur abgehakt nach belegtem Ergebnis hinzukommen. Der Revert-Weg SHALL erlaubt bleiben.
+Betrifft eine Nacharbeit nur Proposal, Design oder Tasks eines archivierten Changes, SHALL `implement-issue` diese Dateien im Archivordner ändern und als eigenen Commit `docs(openspec): <change> nachführen` festhalten, ohne Revert und Hauptspec-Änderung. Neue Tasks SHALL nur abgehakt nach belegtem Ergebnis hinzukommen. Ein späterer Archiv-Revert SHALL zuerst die Nachführ-Commits rückwärts zurücknehmen und ihren Inhalt im aktiven Change neu anwenden. Der Revert-Weg SHALL erlaubt bleiben.
 
 #### Scenario: Befund betrifft nur das Design
 - **GIVEN** ein Review verlangt nur eine Ergänzung in `design.md` des archivierten Changes
@@ -52,3 +52,8 @@ Betrifft eine Nacharbeit nur Proposal, Design oder Tasks eines archivierten Chan
 - **GIVEN** ein Befund verlangt Änderungen an `design.md` und an einem Spec-Delta
 - **WHEN** der Agent ihn behebt
 - **THEN** nimmt er den Archiv-Commit per `git revert` zurück, ändert beides im aktiven Change und archiviert neu, ohne zusätzlichen Nachführ-Commit
+
+#### Scenario: Spec-Befund nach einem Nachführ-Commit
+- **GIVEN** der PR enthält nach dem Archiv-Commit bereits einen Commit `docs(openspec): <change> nachführen`, und ein späterer Befund verlangt eine Änderung an einem Spec-Delta
+- **WHEN** der Agent den Archiv-Commit zurücknimmt
+- **THEN** nimmt er zuerst die Nachführ-Commits in umgekehrter Reihenfolge per `git revert` zurück, danach den Archiv-Commit, wendet ihre Änderungen im aktiven Change erneut an und archiviert neu, ohne modify/delete-Konflikt
