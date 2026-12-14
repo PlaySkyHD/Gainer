@@ -3,7 +3,7 @@ name: refinement
 description: Entwickle eine rohe Idee oder ein bestehendes Issue durch fachliche Klärung und Prüfung des aktuellen Systems zu einem vollständig refineden Arbeitsauftrag. Für interaktives Backlog-Refinement und Agentic-Bereitschaftsprüfung.
 metadata:
   layer: "3"
-  direct_skills: ["create-idea", "graphify", "link-issue-relations", "openspec-explore", "read-issue", "refine-issue", "set-issue-status"]
+  direct_skills: ["complete-parent-issue", "create-idea", "graphify", "link-issue-relations", "openspec-explore", "read-issue", "refine-issue", "set-issue-status"]
   direct_scripts: [".agents/skills/refinement/scripts/publish_issue_body.py"]
 ---
 
@@ -16,6 +16,8 @@ Vor Scope-/Lösungsfestlegung intern [openspec-explore](../openspec-explore/SKIL
 Native Voraussetzungen und Parent/Sub-Issues über [link-issue-relations](../link-issue-relations/SKILL.md) mit belegter Richtung pflegen. Die durch refine-issue erkannten neuen Folge-Issues gehören zur Refinement-Arbeit: die einmal vereinbarte endliche Auswahl in einer Queue nachhalten, jedes enthaltene Issue nacheinander mit demselben L2-Baustein einzeln refinen und speichern. Parallele Unteragenten nur auf ausdrücklichen Nutzerauftrag, wie im [Batch-Vertrag](../batch-delivery.md): Parallele Refinements teilen sich das Search-Kontingent und sehen den Stand der anderen Issues nicht. Weitere neu entdeckte Zweige als Vorschlag zurückgeben, statt den Auftrag unbegrenzt zu erweitern. Ein explizit nur auf das Hauptissue beschränkter Auftrag hat Vorrang. Gibt ein solcher Auftrag die Folge-Issues an einen Auftraggeber zurück oder nennt er ein Paket, dessen Paketprüfung der Auftraggeber übernimmt, die eigene Bereitschaft nur vorläufig melden, `ready` und Übergabemodus noch nicht im Issue speichern und kein Todo setzen. Pro Issue eigene Bereitschaft, offene Fragen und Abschluss-ID samt vorgemerkter Retro; keine automatische Umsetzung.
 
 Nach Veröffentlichung jedes refineden Issues über [set-issue-status](../set-issue-status/SKILL.md) Todo setzen/verifizieren, sofern der Lifecycle diesen Übergang erlaubt. Bei offenen Voraussetzungen refined=true von deliverable=false trennen; keinen sofortigen Delivery-Start für das blockierte Issue empfehlen. Stattdessen Voraussetzung und passende Reihenfolge zeigen. Sub-Issues schließen den Parent weder fachlich noch technisch automatisch.
+
+Ergibt das Refinement belegt `already-done`, den Beleg mit `origin/main`-SHA als Kommentar veröffentlichen und das Issue im selben Lauf schließen: `gh issue close <n> --repo <repo> --reason completed`, wenn ein benannter Commit oder PR es erledigt hat, sonst `--reason "not planned"` (nicht nachstellbar oder überholt). Danach Zustand und nativen Status (Done bzw. Not planned) mit [read-issue](../read-issue/SKILL.md) zurücklesen und den nativen Parent über [complete-parent-issue](../complete-parent-issue/SKILL.md) prüfen. Ohne Schreibauftrag das Schließen als nächsten Schritt an den Aufrufer zurückgeben.
 
 Wenn für das Refinement Repository-Code untersucht wird, über [graphify](../graphify/SKILL.md) zuerst die konkrete Navigationsfrage bearbeiten. Nur Graphzustand/AST-Update und query/path/explain benötigen, keinen vollständigen Extraktionslauf. Die Bedingungen, die Motion-Auswahl und das Modell lesender Unteragenten stehen in [specialist-routing.md](../specialist-routing.md); das gezielte Motion-Audit führt der darunterliegende refine-issue-Skill aus.
 
