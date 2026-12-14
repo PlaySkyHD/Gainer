@@ -3253,6 +3253,7 @@ pr-delivery SHALL `The job has exceeded the maximum execution time` im Job „iO
 - **GIVEN** die Job-API meldet für „Run complete native XCTest suite“ `failure` oder `cancelled`
 - **WHEN** der Job mit `The job has exceeded the maximum execution time` endet
 - **THEN** behandelt pr-delivery die Meldung nicht als Infrastruktur und diagnostiziert den Testschritt.
+
 ### Requirement: Review-Brief als Datei an den Reviewer
 Der Aufrufer SHALL die Ausgabe von `review_brief.py` per Umleitung in `review-<issue>-brief-round<n>.md` im Temp-Verzeichnis schreiben, ohne Issue-Nummer in `review-<branch>-brief-round<n>.md`, und Ergänzungen ans Dateiende anhängen. Der Reviewer-Prompt SHALL nur den Dateipfad nennen und `cat <datei>` als ersten Schritt verlangen. Vor dem Start SHALL der Aufrufer prüfen, dass der Prompt weder `$(` noch spitze Platzhalter enthält. Das gilt für den nativen Subagent und für `delegate_task`.
 
@@ -3283,3 +3284,21 @@ Ein Befund eines PR-Bots SHALL erst nach eigener Prüfung als bestätigt gelten.
 - **GIVEN** ein Bot meldet eine fehlerhafte CLI-Ausgabe
 - **WHEN** der Aufrufer den Aufruf nachstellt und die Ausgabe wie gemeldet ausfällt
 - **THEN** behebt er den Fehler und nennt Befehl und Ergebnis in seiner Antwort
+
+### Requirement: Speichern nach dem Beenden im Watch-Test begrenzt abwarten
+`apps/mobile/test/ui/training/workout_watch_test.dart` SHALL nach dem Beenden eines Trainings `readActiveWorkout` nicht direkt nach einem einzelnen `settle` auf `null` prüfen. Ein lokaler Helfer SHALL höchstens 50-mal `settle` aufrufen, danach über `_runWithFrames` lesen, nicht über `tester.runAsync`, und beim ersten `null` abbrechen. Die Prüfung danach SHALL `isNull` mit `reason` erwarten.
+
+#### Scenario: Keine Prüfung auf null direkt nach settle
+- **GIVEN** `apps/mobile/test/ui/training/workout_watch_test.dart`
+- **WHEN** `git grep -n -B3 'isNull' -- apps/mobile/test/ui/training/workout_watch_test.dart` läuft
+- **THEN** steht vor jedem `expect` auf `isNull` der Aufruf von `_untilNoActiveWorkout`, und das `expect` hat einen `reason`
+
+#### Scenario: Speichern dauert länger als ein settle
+- **GIVEN** das Speichern nach „Ohne Werte beenden“ braucht mehr Echtzeit, als ein `settle` gibt (nachgestellt mit einem `settle`, das nur `runAsync(Duration.zero)` gibt)
+- **WHEN** der Test „offener Screen mit Fehlwerten: die Rückfrage bleibt stehen und beendet“ über `_untilNoActiveWorkout` wartet
+- **THEN** findet er kein aktives Training mehr; liest er stattdessen einmal über `tester.runAsync(readActiveWorkout)`, scheitert er oder hängt bis zum Test-Timeout, weil das Speichern aus der Fake-Zeit die Sperre von Drift hält
+
+#### Scenario: Speichern endet nie
+- **GIVEN** das Beenden wird nie gespeichert
+- **WHEN** `_untilNoActiveWorkout` 50 Runden gewartet hat
+- **THEN** scheitert der Test mit dem Grund „Das Beenden von der Uhr ist gespeichert.“ statt nach dem Test-Timeout
