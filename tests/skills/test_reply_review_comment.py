@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from tests.skills.script_module import load_script
@@ -88,19 +89,31 @@ class ReplyTests(unittest.TestCase):
         self.assertEqual({"reply_url": REPLY_URL, "thread_id": None, "resolved": False}, json.loads(out))
         gql.assert_not_called()
 
-    def test_failed_reply_resolves_nothing(self):
-        for outcome in (OSError("GitHub API POST failed: token ghp_x"), {"id": 5}, None):
-            with self.subTest(outcome=outcome):
-                effect = outcome if isinstance(outcome, Exception) else None
-                value = None if effect else outcome
-                with (
-                    patch.object(replier, "request", side_effect=effect, return_value=value),
-                    patch.object(replier, "graphql") as gql,
-                ):
+    def test_rejected_reply_resolves_nothing(self):
+        with (
+            patch.object(replier, "request", side_effect=OSError("GitHub API POST failed: token ghp_x")),
+            patch.object(replier, "graphql") as gql,
+        ):
+            code, out, err = self.run_main(RESOLVE)
+        self.assertEqual(1, code)
+        self.assertEqual("", out)
+        self.assertIn("reply was not posted", err)
+        gql.assert_not_called()
+
+    def test_reply_with_unknown_status_resolves_nothing(self):
+        outcomes: dict[str, dict[str, Any]] = {
+            "timeout": {"side_effect": subprocess.TimeoutExpired("gh", 60)},
+            "unparseable": {"side_effect": json.JSONDecodeError("Expecting value", "<html>", 0)},
+            "no html_url": {"return_value": {"id": 5}},
+            "empty": {"return_value": None},
+        }
+        for name, outcome in outcomes.items():
+            with self.subTest(name):
+                with patch.object(replier, "request", **outcome), patch.object(replier, "graphql") as gql:
                     code, out, err = self.run_main(RESOLVE)
                 self.assertEqual(1, code)
                 self.assertEqual("", out)
-                self.assertIn("reply", err)
+                self.assertIn("status unknown", err)
                 gql.assert_not_called()
 
     def test_missing_or_ambiguous_thread_resolves_nothing(self):
@@ -168,17 +181,6 @@ class ReplyTests(unittest.TestCase):
                 self.assertEqual(REPLY_URL, json.loads(out)["reply_url"])
                 self.assertIn("thread not resolved", err)
                 self.assertEqual(1, gql.call_count)
-
-    def test_reply_timeout_reports_unknown_status(self):
-        with (
-            patch.object(replier, "request", side_effect=subprocess.TimeoutExpired("gh", 60)),
-            patch.object(replier, "graphql") as gql,
-        ):
-            code, out, err = self.run_main(RESOLVE)
-        self.assertEqual(1, code)
-        self.assertEqual("", out)
-        self.assertIn("status unknown", err)
-        gql.assert_not_called()
 
     def test_invalid_input_makes_no_api_call(self):
         outside = os.path.join(os.path.dirname(os.path.realpath(ROOT)), "outside-reply.md")

@@ -103,6 +103,14 @@ def resolve(thread):
     return bool(result and result.get("isResolved"))
 
 
+def unknown_reply(reason):
+    """The POST may have reached GitHub; a retry without checking the thread could post the reply twice."""
+    print(
+        f"error: reply status unknown ({reason}), check the thread before retrying; nothing resolved", file=sys.stderr
+    )
+    return 1
+
+
 def main(argv=None):
     try:
         args = parse_args(argv)
@@ -115,18 +123,13 @@ def main(argv=None):
     endpoint = f"repos/{args.repo}/pulls/{args.pr}/comments/{args.comment_id}/replies"
     try:
         reply = request("POST", endpoint, {"body": body})
-    except subprocess.TimeoutExpired:
-        print(
-            "error: reply status unknown after timeout, check the thread before retrying; nothing resolved",
-            file=sys.stderr,
-        )
-        return 1
+    except (subprocess.TimeoutExpired, json.JSONDecodeError) as error:
+        return unknown_reply(type(error).__name__)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"error: reply was not posted, nothing resolved: {diagnostic(error)}", file=sys.stderr)
         return 1
     if not isinstance(reply, dict) or not reply.get("html_url"):
-        print("error: reply returned no html_url, nothing resolved", file=sys.stderr)
-        return 1
+        return unknown_reply("no html_url in the response")
     result = {"reply_url": reply["html_url"], "thread_id": None, "resolved": False}
     code = 0
     if args.resolve:
