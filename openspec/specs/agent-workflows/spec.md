@@ -3317,6 +3317,7 @@ Ein Befund eines PR-Bots SHALL erst nach eigener Prüfung als bestätigt gelten.
 - **GIVEN** das Speichern hält die Sperre von Drift länger, als ein `_runWithFrames` wartet
 - **WHEN** `_untilNoActiveWorkout` liest
 - **THEN** scheitert der Test nach höchstens 50 Runden von `_runWithFrames` mit dem Grund „Das aktive Training ist gelesen.“ statt nach dem Test-Timeout
+
 ### Requirement: Ursache einer gescheiterten manuellen Issue-Verknüpfung
 Scheitert in `issue_linkage.py link` die Verifikation der manuellen Verknüpfung, SHALL das Skript die schließenden Referenzen des PRs ohne `userLinkedOnly` abfragen. Enthält diese Liste das Issue, SHALL die Fehlermeldung nennen, dass der PR-Body das Issue per Schlüsselwort schließt, und `Issue: #<n>` als Ersatz vorschlagen. Ohne Treffer bleibt die bisherige Meldung. Der Exit-Code bleibt 1.
 
@@ -3360,3 +3361,21 @@ Scheitert in `issue_linkage.py link` die Verifikation der manuellen Verknüpfung
 - **GIVEN** die Werkzeuge liegen nur in `.venv-lint/bin` unter der Git-Wurzel
 - **WHEN** `scripts/lint.sh` ohne Anpassung von `PATH` läuft
 - **THEN** findet es alle Werkzeuge und führt die Prüfungen aus, und `git status --porcelain` zeigt `.venv-lint/` nicht
+
+### Requirement: Refinement schließt belegtes already-done
+Ergibt ein schreibendes Refinement belegt `already-done`, SHALL es den Beleg mit `origin/main`-SHA als Kommentar veröffentlichen und das Issue im selben Lauf schließen: als `completed`, wenn ein benannter Commit oder PR es erledigt hat, sonst als `not planned`. Danach SHALL es Zustand und nativen Status zurücklesen und den nativen Parent über complete-parent-issue prüfen. Ohne Schreibauftrag SHALL es das Schließen als nächsten Schritt an den Aufrufer zurückgeben.
+
+#### Scenario: Commit hat das Issue erledigt
+- **GIVEN** ein schreibendes Refinement belegt, dass ein benannter, auf `origin/main` gemergter PR das Issue erledigt hat
+- **WHEN** es sein Ergebnis `already-done` veröffentlicht
+- **THEN** kommentiert es den Beleg mit SHA, schließt das Issue als `completed`, liest Zustand und Status Done zurück und prüft den nativen Parent über complete-parent-issue
+
+#### Scenario: Fehler nicht nachstellbar
+- **GIVEN** ein schreibendes Refinement kann den gemeldeten Fehler auf aktuellem `origin/main` nicht nachstellen und findet keinen erledigenden Commit
+- **WHEN** es sein Ergebnis `already-done` veröffentlicht
+- **THEN** schließt es das Issue als `not planned`, und das Issue bleibt nicht offen im Status Backlog
+
+#### Scenario: Ohne Schreibauftrag
+- **GIVEN** eine ausdrücklich read-only beauftragte Refinement-Prüfung ergibt belegt `already-done`
+- **WHEN** sie ihr Ergebnis liefert
+- **THEN** schließt sie das Issue nicht und gibt das Schließen mit Beleg als nächsten Schritt an den Aufrufer zurück
