@@ -2894,6 +2894,24 @@ Vor jedem Fix eines Review-Befunds SHALL der aufrufende Workflow dieselbe Ursach
 - **WHEN** der Agent den Brief mit `review_brief.py` erzeugt
 - **THEN** verlangt der Abschnitt „Berichtsformat“ je Befund die übrigen Stellen derselben Ursache im Review-Scope und zählt sie als einen Befund
 
+### Requirement: Sonar-Regeln für C# im lokalen Build
+Die Projekte unter `src/` SHALL mit dem Analyzer `SonarAnalyzer.CSharp` in einer zentral gepinnten Version bauen; Testprojekte SHALL ihn nicht einbinden. `.editorconfig` SHALL S3776, S1479, S3358, S1994 und S1144 auf `warning` setzen und jede `csharpsquid`-Ausnahme aus `ci.yml` als dateibezogenen Abschnitt mit `none` und Grund führen. Ein Test unter `tests/skills/` SHALL beide Ausnahmelisten vergleichen.
+
+#### Scenario: Verschachtelter Bedingungsausdruck in einem with-Initialisierer
+- **GIVEN** eine Methode unter `src/` gibt in einem Zweig eines Bedingungsausdrucks `unit with { … = x is null ? null : y }` zurück
+- **WHEN** `dotnet build Gainer.slnx` läuft
+- **THEN** bricht der Build mit S3358 ab, bevor das Sonar-Gate den Fall meldet
+
+#### Scenario: Ausnahme nur in ci.yml
+- **GIVEN** `ci.yml` führt eine `csharpsquid`-Ausnahme für eine Datei, die in `.editorconfig` keinen Abschnitt mit dieser Regel auf `none` hat
+- **WHEN** `python3 -m unittest tests/skills/test_sonar_exclusions_mirror.py` läuft
+- **THEN** schlägt der Test fehl und nennt Regel und Pfad der fehlenden Seite
+
+#### Scenario: Befund in einer Testklasse
+- **GIVEN** eine Klasse unter `tests/` enthält einen verschachtelten Bedingungsausdruck
+- **WHEN** `dotnet build Gainer.slnx` läuft
+- **THEN** meldet der Build dafür keinen Sonar-Befund, weil Testprojekte den Analyzer nicht einbinden
+
 ### Requirement: Shell-Instruction nennt Sonar-Shell-Regeln
 Eine eigene Instruction für Shell-Skripte SHALL bei jedem `*.sh` laden (`paths:` als Block-Liste), den Sonar-Umfang (alle `*.sh` außer unter `apps/**`) nennen und `shell:S7679`, `shell:S131`, `shell:S6506`, `shell:S7688` und `shell:S1066` je mit Abhilfe sowie `scripts/lint.sh` nennen. `agent-config.instructions.md` SHALL die Shell-Regeln nicht wiederholen, sondern auf diese Instruction verweisen.
 
