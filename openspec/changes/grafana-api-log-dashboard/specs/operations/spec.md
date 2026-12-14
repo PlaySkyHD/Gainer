@@ -43,7 +43,7 @@
 
 ### Requirement: Log-Anbindung im Runbook
 
-`deploy/RUNBOOK.md` SHALL einen Abschnitt „Log dashboard (Loki and Grafana)“ enthalten: Alloy liest nur die Logs des Compose-Service `api` mit Label `service_name="gainer-api"`, der Upload geht über ein privates Netz an einen Proxy, der nur `POST /loki/api/v1/push` mit Basic Auth annimmt, dazu der Leseweg von Grafana zu Loki, Import und Kiosk-Playlist. Der Abschnitt MUST NOT Hostnamen, IP-Adressen oder Zugangsdaten nennen.
+`deploy/RUNBOOK.md` SHALL einen Abschnitt „Log dashboard (Loki and Grafana)“ enthalten: Alloy liest nur die Logs des Compose-Service `api` mit Label `service_name="gainer-api"`, der Upload geht über ein privates Netz an einen Proxy, der nur `POST /loki/api/v1/push` mit Basic Auth annimmt, dazu Leseweg, Import und Kiosk-Playlist. Der Abschnitt MUST NOT Hostnamen, IP-Adressen oder Zugangsdaten des Betreibers nennen (Loopback erlaubt).
 
 #### Scenario: Anbindung prüfen
 
