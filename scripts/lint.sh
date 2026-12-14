@@ -25,19 +25,20 @@ if ((${#missing[@]})); then
 fi
 
 # existing <pathspec...>: tracked and new, not ignored files that exist in the working tree,
-# so a file deleted but still in the index reaches no tool.
+# so a file deleted but still in the index reaches no tool. NUL-separated, because Git quotes
+# paths with special characters otherwise.
 existing() {
   local pathspecs=("$@")
   local file
-  while IFS= read -r file; do
+  while IFS= read -r -d '' file; do
     if [[ -e $file ]]; then
-      echo "$file"
+      printf '%s\0' "$file"
     fi
-  done < <(git ls-files --deduplicate --cached --others --exclude-standard -- "${pathspecs[@]}")
+  done < <(git ls-files -z --deduplicate --cached --others --exclude-standard -- "${pathspecs[@]}")
 }
 
-mapfile -t python < <(existing '*.py')
-mapfile -t shell < <(existing '*.sh' '.githooks/*')
+mapfile -t -d '' python < <(existing '*.py')
+mapfile -t -d '' shell < <(existing '*.sh' '.githooks/*')
 failed=()
 # check <label> <command...>: the label stands in for the file lists, which would fill the log.
 check() {
