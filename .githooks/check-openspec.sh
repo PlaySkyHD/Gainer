@@ -5,7 +5,7 @@
 set -uo pipefail
 
 cli=tools/openspec/node_modules/.bin/openspec
-# The wrapper turns telemetry and the update check off: a hook must not reach the network.
+# The wrapper turns telemetry and the automatic update check off: a hook must not reach the network.
 wrapper=tools/openspec/openspec.sh
 
 touches_specs=0

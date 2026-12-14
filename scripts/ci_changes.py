@@ -18,8 +18,9 @@ AREAS = ("backend", "mobile", "native", "backup", "formal")
 CI_DEFINITION = (".github/workflows/ci.yml", ".github/workflows/mobile.yml", "scripts/ci_changes.py")
 # Neither the .NET build, its tests, the images nor the Sonar backend project read these. Markdown under
 # src/ (MCP skills) and tests/ (skill evals) is read by backend tests, so only Markdown elsewhere is left out.
+NOT_BACKEND = ("apps/mobile/", "openspec/", "tools/dart-", "formal/")
 # Under tools/openspec/ only the npm manifests: Sonar analyses the wrapper tools/openspec/openspec.sh.
-NOT_BACKEND = ("apps/mobile/", "openspec/", "tools/openspec/package", "tools/dart-", "formal/")
+NOT_BACKEND_FILES = ("tools/openspec/package.json", "tools/openspec/package-lock.json")
 BACKEND_MARKDOWN = ("src/", "tests/")
 MOBILE = (
     "apps/mobile/",
@@ -54,7 +55,7 @@ FORMAL = ("formal/", "scripts/check_tla.sh")
 
 
 def is_backend(path: str) -> bool:
-    if path.startswith(NOT_BACKEND):
+    if path.startswith(NOT_BACKEND) or path in NOT_BACKEND_FILES:
         return False
     return not path.endswith(".md") or path.startswith(BACKEND_MARKDOWN)
 

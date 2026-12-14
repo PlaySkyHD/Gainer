@@ -57,6 +57,7 @@ class CiChangesTests(unittest.TestCase):
     def test_openspec_manifests_need_no_build_but_the_wrapper_runs_the_backend_job(self):
         self.assertEqual(set(), changes.areas(["tools/openspec/package.json", "tools/openspec/package-lock.json"]))
         self.assertEqual({"backend"}, changes.areas(["tools/openspec/openspec.sh"]))
+        self.assertEqual({"backend"}, changes.areas(["tools/openspec/package-helper.sh"]))
 
     def test_ci_definition_change_runs_everything(self):
         output = io.StringIO()
