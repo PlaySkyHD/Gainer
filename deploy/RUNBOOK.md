@@ -399,6 +399,53 @@ The emulator is SeaweedFS (`weed mini`), pinned by digest: MinIO no longer publi
 - Follow expand/contract migrations: deploy additive schema before new code and remove old columns only after every rollback candidate no longer uses them.
 - Never run `docker compose down -v` in production. Rollbacks change image references, not volumes.
 
+### Log dashboard (Loki and Grafana)
+
+Loki, Alloy and Grafana are not part of the deployment. The operator runs them on hosts of their choice. Three roles are involved:
+
+- **API host:** Grafana Alloy reads the Docker logs of the Compose service `api` and pushes them to the log proxy.
+- **Log proxy:** reachable from the API host only over a private network (for example Tailscale or WireGuard, with an access rule that allows only the proxy port). It accepts nothing but `POST /loki/api/v1/push`, requires Basic Auth and forwards to Loki. Loki itself listens on loopback only.
+- **Grafana:** queries Loki as a data source and shows the dashboard.
+
+Alloy on the API host: only the Compose service `api` with the label `service_name` set to `gainer-api`. Keep the password out of the config file, for example as a root-only file that systemd hands over with `LoadCredential`. Alloy needs the `docker` group to read container logs, which grants broad rights on the host; the discovery filter limits what it collects.
+
+```alloy
+discovery.docker "gainer_api" {
+  host = "unix:///var/run/docker.sock"
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=gainer"]
+  }
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.service=api"]
+  }
+}
+
+loki.source.docker "gainer_api" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.docker.gainer_api.targets
+  labels     = { service_name = "gainer-api" }
+  forward_to = [loki.write.logs.receiver]
+}
+
+loki.write "logs" {
+  endpoint {
+    url = "http://<log-proxy>:<port>/loki/api/v1/push"
+    basic_auth {
+      username      = "<user>"
+      password_file = "/run/credentials/alloy.service/loki-password"
+    }
+  }
+}
+```
+
+Checks from the API host: a `POST` to the push URL without credentials returns `401`, with credentials and a valid test stream `204`. Any other path on the proxy returns `404`. In Grafana, **Explore** with `{service_name="gainer-api"}` then shows the API logs.
+
+Dashboard: import `deploy/grafana/gainer-api.json` under **Dashboards → New → Import** and choose the Loki data source. It reads only the request completion line (method, route template, status, duration) and the `warn`/`fail`/`crit` lines, never account or correlation ids, and excludes `/health/live` and `/health/ready`. It fits a 1080p screen in kiosk mode without scrolling. For a wall monitor add it to a playlist under **Dashboards → Playlists** and start the playlist in **Kiosk** mode (or append `?kiosk` to the dashboard URL).
+
+SQL command logs (`Microsoft.EntityFrameworkCore.Database.Command`) are at `Warning` in production (`appsettings.Production.json`), so Loki receives no line per query. All other categories stay at `Information`.
+
 ## Rewriting main history
 
 Only on an explicit operator decision.

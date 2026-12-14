@@ -1,0 +1,35 @@
+## ADDED Requirements
+
+### Requirement: Importierbares Log-Dashboard der API
+
+`deploy/grafana/gainer-api.json` SHALL ein Grafana-Dashboard mit Loki-Datenquelle als Import-Input sein. Jede Abfrage MUST den Stream `service_name="gainer-api"` lesen, Requests nur nach Methode, Routenvorlage, Status und Dauer auswerten und `/health/live` sowie `/health/ready` ausschließen. Alle Panels MUST in 26 Rasterzeilen passen.
+
+#### Scenario: Import
+
+- **GIVEN** ein Grafana mit einer Loki-Datenquelle
+- **WHEN** der Betreiber die Datei importiert
+- **THEN** fragt Grafana die Loki-Datenquelle ab, und jedes Panel nutzt sie
+
+#### Scenario: Keine Kontodaten
+
+- **WHEN** jemand die Abfragen des Dashboards liest
+- **THEN** gruppiert keine Abfrage nach Korrelations-ID, Trace-ID oder Konto, und jede Request-Abfrage filtert die beiden Health-Routen heraus
+
+### Requirement: SQL-Befehlslogs in Produktion ab Warning
+
+`src/Gainer.Api/appsettings.Production.json` SHALL die Kategorie `Microsoft.EntityFrameworkCore.Database.Command` auf `Warning` setzen. Andere Kategorien und `appsettings.Development.json` SHALL unverändert bleiben.
+
+#### Scenario: Produktion
+
+- **GIVEN** die API läuft mit `ASPNETCORE_ENVIRONMENT=Production`
+- **WHEN** sie eine SQL-Abfrage ausführt
+- **THEN** schreibt EF Core dafür keine Logzeile auf `Information`
+
+### Requirement: Log-Anbindung im Runbook
+
+`deploy/RUNBOOK.md` SHALL einen Abschnitt „Log dashboard (Loki and Grafana)“ enthalten: Alloy liest nur die Logs des Compose-Service `api` mit Label `service_name="gainer-api"`, der Upload geht über ein privates Netz an einen Proxy, der nur `POST /loki/api/v1/push` mit Basic Auth annimmt, dazu Import und Kiosk-Playlist. Der Abschnitt MUST NOT Hostnamen, IP-Adressen oder Zugangsdaten nennen.
+
+#### Scenario: Anbindung prüfen
+
+- **WHEN** der Betreiber dem Abschnitt folgt
+- **THEN** erhält er ohne Zugangsdaten `401` vom Proxy, mit Zugangsdaten `204`, und sieht danach `{service_name="gainer-api"}` in Grafana Explore
