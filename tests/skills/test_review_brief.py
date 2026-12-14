@@ -64,6 +64,12 @@ class InstructionMatchingTests(unittest.TestCase):
         self.assertIn("backend.instructions.md", self.required(["src/Gainer.Api/X.cs"]))
         self.assertIn("backend.instructions.md", self.required(["src/a.cs"]))
 
+    def test_shell_scripts_select_the_shell_instruction(self):
+        text = (ROOT / review_brief.INSTRUCTIONS_DIR / "shell.instructions.md").read_text(encoding="utf-8")
+        self.assertEqual(review_brief.frontmatter_paths(text), ["**/*.sh"])
+        self.assertIn("shell.instructions.md", self.required(["deploy/scripts/restore.sh"]))
+        self.assertNotIn("shell.instructions.md", self.required(["src/Gainer.Api/Program.cs"]))
+
     def test_single_star_does_not_cross_directories(self):
         self.assertTrue(review_brief.glob_regex("src/*.cs").match("src/a.cs"))
         self.assertFalse(review_brief.glob_regex("src/*.cs").match("src/b/a.cs"))
