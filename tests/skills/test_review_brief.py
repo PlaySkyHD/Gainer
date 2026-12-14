@@ -496,6 +496,7 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertEqual(self.delta(brief), {f"- `{OWN_FILE}` (a, c)"})
         self.assertIn(f"lies jede Datei des Delta-Scopes am Head `{head}`. Einträge mit Umfangsvermerk", brief)
         self.assertIn("„im Spec-Umfang gelesen“", brief.split("- Delta-Abdeckung:", 1)[1])
+        self.assertNotIn(review_brief.DELETED_REPORT, brief)
 
     def test_deleted_delta_file_is_checked_in_diff_not_read_at_head(self):
         self.write_commit({OWN_FILE: "own\n"}, "own")
