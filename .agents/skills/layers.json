@@ -218,7 +218,9 @@
     "leaving-pr-comments": {
       "layer": 1,
       "calls": [],
-      "scripts": []
+      "scripts": [
+        ".agents/skills/leaving-pr-comments/scripts/reply_review_comment.py"
+      ]
     },
     "link-issue-relations": {
       "layer": 1,
