@@ -4,7 +4,7 @@ description: Use whenever leaving comments on GitHub.
 metadata:
   layer: "1"
   direct_skills: []
-  direct_scripts: []
+  direct_scripts: [".agents/skills/leaving-pr-comments/scripts/reply_review_comment.py"]
 ---
 
 **Layer contract:** Read [the skill architecture](../architecture.md). Only declared lower-layer skill calls are permitted; L1 calls no skills. This also constrains dynamic CLI instructions: if they require an undeclared skill, return that routing requirement to the caller rather than invoking it or bypassing the boundary. Commands and this skill's own references remain available.
@@ -47,8 +47,13 @@ Write the comment itself in a direct style:
 
 Preview the final Markdown before posting so quoting and blank lines render as
 shown. After posting, verify that GitHub returned the comment or review URL.
-Resolve a review thread only after its response was posted successfully.
+
+Reply to an inline review comment and resolve its thread with
+`python3 .agents/skills/leaving-pr-comments/scripts/reply_review_comment.py --repo <owner/repo> --pr <n> --comment-id <id> --body-file <file> --resolve`.
+The comment ID must be the top-level comment of the thread. The script
+resolves only the thread that contains that comment, and only after the reply
+was posted. Never resolve a thread chosen by state or file alone.
 
 ---
 
-Adapted from [`skills/leaving-pr-comments`](https://github.com/t3dotgg/tstack/blob/11e37a74d0a6868c121cd0910ab2b3bd9873b92a/skills/leaving-pr-comments/SKILL.md) in t3dotgg/tstack, MIT License, see [LICENSE](LICENSE). Gainer changes: layer contract only.
+Adapted from [`skills/leaving-pr-comments`](https://github.com/t3dotgg/tstack/blob/11e37a74d0a6868c121cd0910ab2b3bd9873b92a/skills/leaving-pr-comments/SKILL.md) in t3dotgg/tstack, MIT License, see [LICENSE](LICENSE). Gainer changes: layer contract and the reply script.
