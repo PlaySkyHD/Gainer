@@ -649,7 +649,7 @@ Der Abschnitt „OpenSpec“ in `.agents/instructions/code-review.instructions.m
 - **THEN** findet er im Abschnitt „OpenSpec“ den Pfad der gepinnten CLI und lässt die Spec-Prüfung nicht als „nicht verfügbar“ aus
 
 ### Requirement: Archivierung vor dem Review vor dem Push
-`implement-issue` SHALL nach dem Implementierungs-Commit den Change mit Sync in die Hauptspecs als eigenen Commit archivieren und `openspec validate --specs --strict` bestehen, bevor das Review vor dem Push läuft. Ändert eine Nacharbeit Proposal, Design, Spec-Deltas oder Tasks, SHALL es den Archiv-Commit per `git revert` zurücknehmen, den Change ändern und vor dem nächsten Review neu archivieren. Reine Codekorrekturen SHALL das Archiv belassen. `pr-delivery` SHALL nur Fehlendes nachholen.
+`implement-issue` SHALL nach dem Implementierungs-Commit den Change mit Sync in die Hauptspecs als eigenen Commit archivieren und `openspec validate --specs --strict` bestehen, bevor das Review vor dem Push läuft. Ändert eine Nacharbeit Spec-Deltas, SHALL es den Archiv-Commit per `git revert` zurücknehmen, den Change ändern und vor dem nächsten Review neu archivieren. Reine Codekorrekturen SHALL das Archiv belassen. `pr-delivery` SHALL nur Fehlendes nachholen.
 
 #### Scenario: Review vor dem Push
 - **GIVEN** ein Agent hat einen Change über `implement-issue` vollständig umgesetzt
@@ -860,9 +860,14 @@ Der Skill `release` SHALL Version, Ziel-Commit und deutschsprachige Notes mit de
 - **THEN** nennt die umsetzende Task den CI-Job als Prüfung, alle Tasks sind abgehakt, der Change ist vor dem ersten Push archiviert und der OpenSpec-Check ist im ersten PR-Lauf grün
 
 #### Scenario: CI-Fehler erzwingt Planungsänderung
-- **GIVEN** der genannte CI-Job schlägt am PR-Head fehl und die Korrektur ändert Tasks oder Spec-Deltas
+- **GIVEN** der genannte CI-Job schlägt am PR-Head fehl und die Korrektur ändert Spec-Deltas
 - **WHEN** der Agent den Fehler behebt
 - **THEN** nimmt er den Archiv-Commit per `git revert` zurück, ändert den aktiven Change und archiviert ihn vor dem nächsten Review erneut
+
+#### Scenario: CI-Fehler ändert nur Tasks
+- **GIVEN** der genannte CI-Job schlägt am PR-Head fehl und die Korrektur ändert nur Tasks
+- **WHEN** der Agent den Fehler behebt
+- **THEN** führt er `tasks.md` im Archivordner in einem Commit `docs(openspec): <change> nachführen` nach, ohne Revert und ohne Änderung der Hauptspecs
 
 ### Requirement: Nicht belegbares Fremdverhalten und GitHub-Doku-Quelle im Refinement
 Lässt sich erwartetes Fremdwerkzeug-Verhalten im Refinement nicht belegen, SHALL es eine offene Frage bleiben: Das Issue SHALL nicht `ready` sein und den Beleg nicht an den Implementierer delegieren. GitHub-Doku SHALL das Refinement zuerst aus der Quelle `github/docs` über `gh api` lesen, weil gerenderte docs.github.com-Seiten beim Abruf oft abgeschnitten sind.
@@ -3039,3 +3044,16 @@ Die Sync-Instructions SHALL für jeden vom MCP-Server geschriebenen Ressourcenty
 - **GIVEN** eine gelistete Shared-Datei importiert zusätzlich `HealthKit`
 - **WHEN** das Skript läuft
 - **THEN** endet es ohne Docker-Lauf mit Exit 2 und nennt Datei und Modul
+
+### Requirement: Nachführen von Proposal, Design und Tasks im Archiv
+Betrifft eine Nacharbeit nur Proposal, Design oder Tasks eines archivierten Changes, SHALL `implement-issue` diese Dateien im Archivordner ändern und als eigenen Commit `docs(openspec): <change> nachführen` festhalten, ohne Revert und ohne Änderung der Hauptspecs. Neue Tasks SHALL nur abgehakt nach belegtem Ergebnis hinzukommen. Der Revert-Weg SHALL erlaubt bleiben.
+
+#### Scenario: Befund betrifft nur das Design
+- **GIVEN** ein Review verlangt nur eine Ergänzung in `design.md` des archivierten Changes
+- **WHEN** der Agent den Befund behebt
+- **THEN** ändert er `openspec/changes/archive/<datum>-<name>/design.md` in einem Commit `docs(openspec): <change> nachführen`, und Archiv-Commit sowie `openspec/specs/` bleiben unverändert
+
+#### Scenario: Befund betrifft Design und Spec
+- **GIVEN** ein Befund verlangt Änderungen an `design.md` und an einem Spec-Delta
+- **WHEN** der Agent ihn behebt
+- **THEN** nimmt er den Archiv-Commit per `git revert` zurück, ändert beides im aktiven Change und archiviert neu, ohne zusätzlichen Nachführ-Commit
