@@ -437,14 +437,15 @@ def report_section(head, check=None, notes=None):
             "- Je Pflichtpfad: gelesen und angewendet, oder die Lücke",
         ]
     else:
-        deleted = any((notes or {}).get(path) == DELETED_NOTE for path in check.delta)
+        delta = "- Delta-Abdeckung: Delta-Scope leer, Remerge-Diff geprüft"
+        if check.delta:
+            delta = f"- Delta-Abdeckung: je Datei des Delta-Scopes „gelesen am Head `{head}`“, {EXTENT_REPORT}"
+            if any((notes or {}).get(path) == DELETED_NOTE for path in check.delta):
+                delta += DELETED_REPORT
         coverage = [
             f"- Übernommene Abdeckung: Task- oder Subagent-ID der Runde am Vor-Head `{check.prior_head}` "
             "(bei einer Kette alle IDs)",
-            f"- Delta-Abdeckung: je Datei des Delta-Scopes „gelesen am Head `{head}`“, {EXTENT_REPORT}"
-            + (DELETED_REPORT if deleted else "")
-            if check.delta
-            else "- Delta-Abdeckung: Delta-Scope leer, Remerge-Diff geprüft",
+            delta,
             f"- Je Pflichtpfad mit Vermerk „{MAIN_CHANGED}“: gelesen und angewendet, oder die Lücke",
             "- Nutzung von main geänderter Symbole im PR-Diff: Fundstellen oder „keine“",
         ]
