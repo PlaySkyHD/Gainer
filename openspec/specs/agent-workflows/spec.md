@@ -3317,6 +3317,7 @@ Ein Befund eines PR-Bots SHALL erst nach eigener Prüfung als bestätigt gelten.
 - **GIVEN** das Speichern hält die Sperre von Drift länger, als ein `_runWithFrames` wartet
 - **WHEN** `_untilNoActiveWorkout` liest
 - **THEN** scheitert der Test nach höchstens 50 Runden von `_runWithFrames` mit dem Grund „Das aktive Training ist gelesen.“ statt nach dem Test-Timeout
+
 ### Requirement: Ursache einer gescheiterten manuellen Issue-Verknüpfung
 Scheitert in `issue_linkage.py link` die Verifikation der manuellen Verknüpfung, SHALL das Skript die schließenden Referenzen des PRs ohne `userLinkedOnly` abfragen. Enthält diese Liste das Issue, SHALL die Fehlermeldung nennen, dass der PR-Body das Issue per Schlüsselwort schließt, und `Issue: #<n>` als Ersatz vorschlagen. Ohne Treffer bleibt die bisherige Meldung. Der Exit-Code bleibt 1.
 
@@ -3360,3 +3361,11 @@ Scheitert in `issue_linkage.py link` die Verifikation der manuellen Verknüpfung
 - **GIVEN** die Werkzeuge liegen nur in `.venv-lint/bin` unter der Git-Wurzel
 - **WHEN** `scripts/lint.sh` ohne Anpassung von `PATH` läuft
 - **THEN** findet es alle Werkzeuge und führt die Prüfungen aus, und `git status --porcelain` zeigt `.venv-lint/` nicht
+
+### Requirement: Login der Kommentar-Attribution belegen
+Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers schreibt, SHALL den Login nennen, den `gh api user --jq .login` für die angemeldete Sitzung liefert, mit der der Kommentar gepostet wird. Ein Name oder Login aus früheren Kommentaren SHALL NOT übernommen werden.
+
+#### Scenario: Frühere Kommentare nennen einen anderen Login
+- **GIVEN** frühere Kommentare im Issue nennen in ihrer Attribution einen anderen Login als die angemeldete `gh`-Sitzung
+- **WHEN** der Agent einen neuen Kommentar mit `gh` postet
+- **THEN** nennt die Attribution den Login aus `gh api user --jq .login` und nicht den aus den früheren Kommentaren

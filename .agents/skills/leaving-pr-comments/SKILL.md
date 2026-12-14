@@ -16,13 +16,14 @@ note callout:
 
 ```md
 > [!NOTE]
-> 🤖 **<model> responding on behalf of <user>**
+> 🤖 **<model> responding on behalf of <login>**
 
 Actual comment starts here.
 ```
 
 Use the verified public name of the model that wrote the comment, and the
-user's name or GitHub login.
+GitHub login that posts it: `gh api user --jq .login`. Never copy the name
+from earlier comments; several people work in this repository.
 
 If the harness does not expose a model name, use the harness name. Do not guess.
 
@@ -56,4 +57,4 @@ was posted. Never resolve a thread chosen by state or file alone.
 
 ---
 
-Adapted from [`skills/leaving-pr-comments`](https://github.com/t3dotgg/tstack/blob/11e37a74d0a6868c121cd0910ab2b3bd9873b92a/skills/leaving-pr-comments/SKILL.md) in t3dotgg/tstack, MIT License, see [LICENSE](LICENSE). Gainer changes: layer contract and the reply script.
+Adapted from [`skills/leaving-pr-comments`](https://github.com/t3dotgg/tstack/blob/11e37a74d0a6868c121cd0910ab2b3bd9873b92a/skills/leaving-pr-comments/SKILL.md) in t3dotgg/tstack, MIT License, see [LICENSE](LICENSE). Gainer changes: layer contract, the reply script and the verified login.
