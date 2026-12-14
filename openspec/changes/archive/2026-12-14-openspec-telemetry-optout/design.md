@@ -17,9 +17,9 @@ Siehe proposal.md – Why. Die CLI liest das Opt-out nur aus Umgebungsvariablen 
 
 - **Wrapper `tools/openspec/openspec.sh` statt Variable in jeder Anleitung.** Agents kopieren den Aufruf aus der Instruction; eine vorangestellte Variable ginge bei jedem frei formulierten Aufruf verloren. Verworfen: projektweite Konfiguration (liest die CLI nicht) und `openspec config set telemetry.enabled false` (ändert die Umgebung außerhalb des Repos).
 - **Endung `.sh`**, damit `scripts/lint.sh` (shellcheck) und Sonar ihn als Shell-Skript prüfen.
-- **Pfadauflösung über `${BASH_SOURCE[0]}`**, `exec` mit allen Argumenten, damit Exit-Code und Ausgabe der CLI unverändert durchkommen.
-- **Nur `OPENSPEC_TELEMETRY=0`**: Die Update-Prüfung folgt demselben Signal, eine zweite Variable ist überflüssig.
-- **CI-Pfadregel verengt:** `scripts/ci_changes.py` nahm ganz `tools/openspec/` vom Backend-Job aus, in dem Sonar läuft. Die Ausnahme gilt jetzt nur für `tools/openspec/package.json` und `package-lock.json`; eine Änderung am Wrapper löst die Sonar-Analyse aus.
+- **Pfadauflösung über `${BASH_SOURCE[0]}`**, mit verworfener Ausgabe von `cd` (bei gesetztem `CDPATH` druckt `cd` das Ziel), `exec` mit allen Argumenten, damit Exit-Code und Ausgabe der CLI unverändert durchkommen.
+- **Nur `OPENSPEC_TELEMETRY=0`**: Die automatische Update-Prüfung folgt demselben Signal, eine zweite Variable ist überflüssig. Ein ausdrückliches `openspec version --check` ist eine gewollte Anfrage und bleibt erlaubt; Agent-Abläufe rufen es nicht auf.
+- **CI-Pfadregel verengt:** `scripts/ci_changes.py` nahm ganz `tools/openspec/` vom Backend-Job aus, in dem Sonar läuft. Die Ausnahme gilt jetzt nur für `tools/openspec/package.json` und `package-lock.json` (exakter Pfadvergleich, kein Präfix); eine Änderung am Wrapper löst die Sonar-Analyse aus.
 - **Hook behält seine eigene Prüfung** auf die fehlende CLI, damit seine Meldung den Pfad nennt; danach ruft er den Wrapper.
 
 ## Risks / Trade-offs

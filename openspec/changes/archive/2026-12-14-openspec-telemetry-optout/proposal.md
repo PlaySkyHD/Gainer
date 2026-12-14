@@ -6,7 +6,7 @@ Die gepinnte OpenSpec-CLI 2.3.0 sendet bei jedem Befehl ein anonymes Nutzungsere
 
 ## What Changes
 
-- Neuer Wrapper `tools/openspec/openspec.sh`: setzt `OPENSPEC_TELEMETRY=0` (schaltet nach dem Code der CLI auch die Update-Prüfung ab) und ruft `node_modules/.bin/openspec` relativ zum eigenen Verzeichnis mit allen Argumenten auf, aus jedem Arbeitsverzeichnis. Fehlt die CLI, endet er mit Exit 1 und nennt `npm ci --ignore-scripts --prefix tools/openspec`.
+- Neuer Wrapper `tools/openspec/openspec.sh`: setzt `OPENSPEC_TELEMETRY=0` (schaltet nach dem Code der CLI auch die automatische Update-Prüfung ab; ein ausdrückliches `openspec version --check` fragt die Registry weiterhin) und ruft `node_modules/.bin/openspec` relativ zum eigenen Verzeichnis mit allen Argumenten auf, aus jedem Arbeitsverzeichnis und auch bei gesetztem `CDPATH`. Fehlt die CLI, endet er mit Exit 1 und nennt `npm ci --ignore-scripts --prefix tools/openspec`.
 - `.agents/instructions/code-review.instructions.md`, Abschnitt „OpenSpec“: nennt den Wrapper statt `tools/openspec/node_modules/.bin/openspec`, mit kurzer Begründung.
 - `.agents/skills/code-review/scripts/review_brief.py`: `OPENSPEC_CLI` zeigt auf den Wrapper; der Review-Brief nennt ihn.
 - `.githooks/check-openspec.sh`: ruft den Wrapper auf; die Prüfung auf eine fehlende CLI mit Installationshinweis bleibt.
