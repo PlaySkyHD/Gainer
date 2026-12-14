@@ -1083,12 +1083,12 @@ Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL `py
 - **THEN** nennt ihre Sonar-Liste direkt nach S8705 die Regel S8707 mit `os.path.realpath`, Prüfung auf erlaubte Basisverzeichnisse und Vorbild `safe_path` in `.agents/skills/refinement/scripts/publish_issue_body.py`
 
 ### Requirement: Hauptspec der Ziel-Capability ist bei paralleler Batch-Delivery ein gemeinsamer Dateibereich
-Der Batch-Vertrag SHALL die Hauptspec der Ziel-Capability (`openspec/specs/<capability>/spec.md`) als gemeinsamen Dateibereich nennen, weil `openspec archive` neue Anforderungen dort am Ende anhängt. Parallele Issues derselben Ziel-Capability SHALL seriell gemergt werden, oder der Auftrag plant ein, dass jeder spätere PR main integriert, beide Anforderungen erhält und CI, Sonar und Review am neuen Head neu belegt.
+Der Batch-Vertrag SHALL die Hauptspec der Ziel-Capability (`openspec/specs/<capability>/spec.md`) als gemeinsamen Dateibereich nennen, weil `openspec archive` neue Anforderungen dort am Ende anhängt. Parallele Issues derselben Ziel-Capability SHALL seriell gemergt werden, oder der Auftrag plant ein, dass ein späterer PR main nur bei einem von GitHub gemeldeten Konflikt oder roter Baum-Validierung integriert, beide Anforderungen erhält und CI, Sonar und Review am neuen Head neu belegt.
 
 #### Scenario: Parallele Issues derselben Capability
 - **GIVEN** ein Batch soll zwei Issues mit derselben Ziel-Capability parallel liefern
 - **WHEN** der Agent die Dateibereiche für die Parallelisierung prüft
-- **THEN** gelten beide als überlappend in `openspec/specs/<capability>/spec.md`, und der Agent mergt sie seriell oder plant das Nachintegrieren von main samt neuer Belege am neuen Head ein
+- **THEN** gelten beide als überlappend in `openspec/specs/<capability>/spec.md`, und der Agent mergt sie seriell oder plant das Nachintegrieren von main bei Konflikt oder roter Baum-Validierung samt neuer Belege am neuen Head ein
 
 #### Scenario: Verschiedene Capabilities
 - **GIVEN** zwei Issues mit verschiedenen Ziel-Capabilities und sonst getrennten Dateien
@@ -3187,6 +3187,7 @@ Meldet GitHub für einen PR mit vollständigen Belegen `mergeable_state=clean`, 
 - **GIVEN** GitHub meldet `clean`, und der Merge-Baum entsteht ohne Konflikt
 - **WHEN** die strikte Validierung auf dem Baum fehlschlägt
 - **THEN** integriert pr-delivery main, korrigiert die Spec und belegt CI, Sonar und Merge-Nachprüfung am neuen Head neu
+
 ### Requirement: Dart-S1192-Ausnahme in der Mobile-Instruction
 Der S1192-Teil zu `Verify-Mobile.ps1 -Phase FlutterChecks` in `.agents/instructions/mobile.instructions.md` SHALL die Ausnahmen von `duplicate_literal` so nennen, wie `tools/dart-complexity/lints.dart` sie anwendet: Literale nur aus ASCII-Buchstaben, Ziffern, `_` und `-` sowie Literale unter 5 Zeichen.
 
