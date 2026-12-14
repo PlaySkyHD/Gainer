@@ -18,6 +18,10 @@ Der Standard-Konsolen-Formatter schreibt jeden Eintrag zweizeilig: `warn: <Kateg
 
 Der Log-Proxy nimmt nur Uploads an. Grafana fragt Loki direkt ab, am einfachsten auf demselben Host über Loopback. Läuft Grafana anderswo, braucht es einen eigenen privaten Leseweg.
 
+## Datenschutz
+
+Die Logs enthalten keine IP-Adressen und keine Fitnessdaten aus der Request-Zeile, einzelne Einträge aber Konto-GUIDs (etwa bei Kontolöschungen). Mit Alloy liegt eine zweite Kopie beim Betreiber. Empfänger bleibt der Betreiber selbst, die Übertragung läuft über ein privates Netz, Loki löscht nach 7 Tagen. Die Datenschutzseite nennt diese Betriebsprotokolle im Abschnitt „Wie lange Gainer Daten speichert“ (Entscheidung des Betreibers im Review von #1044); die Aussage zum Zugriffsprotokoll wird auf Protokolle mit IP-Adressen begrenzt.
+
 ## SQL-Logs
 
 `Microsoft.EntityFrameworkCore.Database.Command` loggt jede ausgeführte Abfrage auf `Information`. In Produktion genügt `Warning`; Development behält seine eigene Konfiguration.

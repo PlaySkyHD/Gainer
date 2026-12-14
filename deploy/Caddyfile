@@ -107,7 +107,7 @@
             <p>Wenn du eine MCP- oder Strava-Verbindung trennst, stoppt Gainer weitere Zugriffe beziehungsweise Übertragungen über diese Verbindung. Bereits übertragene Daten werden dadurch beim jeweiligen Anbieter nicht automatisch gelöscht.</p>
 
             <h2>IP-Adressen</h2>
-            <p>Die Gainer-Dienste speichern keine IP-Adressen. Sie dienen nur kurzzeitig im Arbeitsspeicher dazu, die Zahl der Anfragen zu begrenzen, auch beim Aufruf geteilter Seiten. Die Gainer-Dienste schreiben kein Zugriffsprotokoll. Vor Gainer steht ein Webserver des Betreibers; ob und wie lange er Zugriffe protokolliert, steht unter „Empfänger und Drittländer“.</p>
+            <p>Die Gainer-Dienste speichern keine IP-Adressen. Sie dienen nur kurzzeitig im Arbeitsspeicher dazu, die Zahl der Anfragen zu begrenzen, auch beim Aufruf geteilter Seiten. Die Gainer-Dienste schreiben kein Zugriffsprotokoll mit IP-Adressen; welche Betriebsprotokolle sie führen, steht unter „Wie lange Gainer Daten speichert“. Vor Gainer steht ein Webserver des Betreibers; ob und wie lange er Zugriffe protokolliert, steht unter „Empfänger und Drittländer“.</p>
 
             <h2>Speicherort und Backups</h2>
             <p>Die Daten liegen auf einem eigenen Server: {$GAINER_PRIVACY_HOSTING:[nicht konfiguriert]}.</p>
@@ -120,6 +120,7 @@
             <li>Feedback: 30 Tage, nachdem ein Admin es übernommen oder verworfen hat, spätestens 180 Tage nach dem Eingang; mit deinem Konto wird es ebenfalls gelöscht. Die Bereinigung läuft täglich.</li>
             <li>Geteilte Links: bis zum gewählten Ablauf nach 7 oder 30 Tagen oder bis du sie beendest. Beenden löscht einen Link sofort, abgelaufene Links löscht Gainer spätestens nach einer Stunde. Wird dein Konto gesperrt oder gelöscht oder widerrufst du die Einwilligung in Gesundheitsdaten, löscht Gainer alle deine Links.</li>
             <li>Gelöschte Trainings werden zunächst nur als gelöscht markiert. Abgelaufene Sitzungen und Einladungen verschwinden nicht sofort.</li>
+            <li>Betriebsprotokolle: Die Gainer-API protokolliert Warnungen und Fehler sowie je Anfrage Methode, Pfadvorlage, Statuscode und Dauer, ohne IP-Adresse. Einzelne Einträge können deine Konto-ID enthalten, etwa bei einer Kontolöschung. Auf dem Server sind sie auf die jüngsten 50 MB begrenzt. Der Betreiber wertet sie zusätzlich auf eigenen Geräten aus, die über ein privates Netz angebunden sind, und löscht sie dort nach 7 Tagen. Sie gehen an keinen Dritten.</li>
             <li>Backups: Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Stände; ältere Stände fallen heraus.</li>
             <li>Die Löschung deines Kontos kannst du in der App unter Mehr → Datenschutz → Konto löschen oder per E-Mail beantragen. Der Betreiber löscht dann dein Konto mit allen Daten auf dem Gainer-Server.</li>
             <li>Sicherungen enthalten deine Daten danach noch bis zu 12 Monate. Nach einer Wiederherstellung aus einer Sicherung führt der Betreiber die Löschung erneut aus.</li>
