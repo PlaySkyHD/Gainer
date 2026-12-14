@@ -144,11 +144,12 @@ void main() {
       expect(find.text(_askTitle), findsOneWidget);
 
       await tester.tap(find.text('Ohne Werte beenden'));
-      await settle(tester);
-      final active = await tester.runAsync(
-        fixture.account.training.readActiveWorkout,
+      final active = await _untilNoActiveWorkout(tester, fixture);
+      expect(
+        active,
+        isNull,
+        reason: 'Das Beenden von der Uhr ist gespeichert.',
       );
-      expect(active, isNull);
     });
 
     testWidgets('geschlossener Screen mit Fehlwerten: der Screen öffnet sich '
@@ -301,6 +302,32 @@ Future<void> _runWithFrames(
   final failure = error;
   if (failure != null) Error.throwWithStackTrace(failure, stack!);
   expect(done, isTrue, reason: reason);
+}
+
+/// Wartet begrenzt, bis das Beenden gespeichert ist, und liefert das zuletzt
+/// gelesene aktive Training.
+///
+/// Das Speichern nach der Dialogwahl schreibt in Drift und kommt nur in den
+/// Echtzeit-Fenstern von [settle] weiter. Ein einzelnes [settle] reicht auf
+/// einem langsamen Runner nicht (#1034). Die Schleife ruft deshalb höchstens
+/// 50-mal [settle] auf und liest danach über [_runWithFrames]: Hält das
+/// Speichern aus der Fake-Zeit schon die Sperre von Drift, hinge ein Lesen in
+/// `tester.runAsync` bis zum Test-Timeout.
+Future<Workout?> _untilNoActiveWorkout(
+  WidgetTester tester,
+  UiDesignFixture fixture,
+) async {
+  Workout? active;
+  for (var i = 0; i < 50; i++) {
+    await settle(tester);
+    await _runWithFrames(
+      tester,
+      () async => active = await fixture.account.training.readActiveWorkout(),
+      'Das aktive Training ist gelesen.',
+    );
+    if (active == null) break;
+  }
+  return active;
 }
 
 /// Hält die Sperre von Drift 100 ms lang mit einer Transaktion in echter
