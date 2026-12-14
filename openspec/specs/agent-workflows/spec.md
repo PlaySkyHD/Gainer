@@ -2953,6 +2953,19 @@ Eine eigene Instruction für Shell-Skripte SHALL bei jedem `*.sh` laden (`paths:
 - **WHEN** der Agent `git grep -n 'shell:S' -- .agents/instructions` ausführt
 - **THEN** treffen nur Zeilen in `shell.instructions.md`, und `agent-config.instructions.md` verweist auf `shell.instructions.md`
 
+### Requirement: Gemeinsame Fixtures prüfen Trim von Texteingaben
+`.agents/instructions/backend.instructions.md` SHALL direkt nach der Fixture-Regel für Kennzahlen verlangen: Prüfen App und Server dieselbe Texteingabe (Pflicht oder Länge nach Trim), trimmen beide dieselben Zeichen. Sie SHALL U+FEFF als Unterschied von Dart `String.trim` und .NET `string.Trim()` nennen, `CardioTemplateRules.Trim` als Vorbild für den Server und in der Fixture einen Namen nur aus U+FEFF, U+00A0 und U+2028 sowie einen Längenfall genau an der Grenze nach diesem Trim.
+
+#### Scenario: Pflicht- und Längenregel für einen Namen
+- **GIVEN** ein Agent legt eine Pflicht- oder Längenregel für einen Namen an, den App und Server prüfen
+- **WHEN** er die Backend-Instruction liest
+- **THEN** trimmt der Server wie `CardioTemplateRules.Trim`, und die Fixture enthält den Fall nur aus U+FEFF, U+00A0 und U+2028 sowie einen Längenfall genau an der Grenze nach diesem Trim
+
+#### Scenario: Zitiertes Vorbild existiert
+- **GIVEN** die Instruction nennt `CardioTemplateRules.Trim` und `contracts/fixtures/cardio-templates.json` als Vorbild
+- **WHEN** ein Agent `git grep -n 'CardioTemplateRules' -- src/Gainer.Core/Training/CardioTemplates.cs` und `git grep -n 'Sonderleerzeichen' -- contracts/fixtures/cardio-templates.json` ausführt
+- **THEN** treffen beide, einschließlich der Fälle „Name nur aus Sonderleerzeichen (BOM, geschütztes Leerzeichen, Zeilentrenner)“ und „Name 100 Zeichen nach Trim von BOM und Sonderleerzeichen“
+
 ### Requirement: Linux-Prüfung des geteilten Watch-Swift-Codes
 `scripts/check_shared_swift.sh` SHALL die fest gelisteten Foundation-only-Dateien aus `apps/mobile/ios/Shared/` mit ihren Tests, die nur `XCTest` und `Runner` importieren, in Docker (`swift:6.1`) als SwiftPM-Paket bauen und testen. Vor dem Docker-Lauf SHALL es die Listen gegen die Imports prüfen. Exit 0 bedeutet grün, 1 Kompilier- oder Testfehler, 2 Werkzeugfehler oder Listenabweichung. Es SHALL weder Container noch Temp-Verzeichnis zurücklassen.
 
