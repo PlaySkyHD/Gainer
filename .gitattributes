@@ -1,3 +1,7 @@
 # LF in every checkout, as .editorconfig requires (end_of_line = lf). Without this, Windows
 # checkouts with core.autocrlf=true get CRLF and `dotnet format --verify-no-changes` fails on every line.
 * text=auto eol=lf
+# openspec archive appends requirements at the end of a main spec; parallel PRs of the same
+# capability only collide there. Union keeps both blocks. GitHub ignores this attribute: a PR
+# still shows a conflict there, and a local merge of main resolves it.
+openspec/specs/**/spec.md merge=union
