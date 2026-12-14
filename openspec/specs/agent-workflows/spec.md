@@ -204,7 +204,7 @@ Implementierungs- und PR-Workflows SHALL vor dem Push beziehungsweise nach PR-Er
 #### Scenario: Claude-Prüfung nach Überarbeitung
 - **GIVEN** Claude hat einen früheren PR-Head geprüft und der Autor hat Befunde bearbeitet
 - **WHEN** eine weitere Review-Runde startet
-- **THEN** erhält ein neuer Review-Task oder nativer Subagent den Originalauftrag, bisherigen Befunde, Antworten und offenen Einwände sowie den aktuellen Head; die tatsächliche Abdeckung wird ausgewiesen.
+- **THEN** erhält ein neuer Review-Task den Originalauftrag, bisherigen Befunde, Antworten und offenen Einwände sowie den aktuellen Head; die tatsächliche Abdeckung wird ausgewiesen.
 
 ### Requirement: Manuelle Issue-Zuordnung eines PRs
 PR-Erstellung SHALL die manuelle Development-Zuordnung zum beauftragten Issue über GitHubs API herstellen und verifizieren. Ein Issue-linkage-Check SHALL diese Zuordnung am aktuellen PR-Head nachweisen. Reine Erwähnungen oder Body-Keywords SHALL nicht als manuelle Zuordnung gelten. API-Fehler SHALL den Nachweis blockieren.
@@ -934,18 +934,8 @@ Hängt ein Retro-Vorschlag vom Verhalten eines Fremdwerkzeugs oder einer Action 
 - **WHEN** retro das Issue anlegt
 - **THEN** kennzeichnet das Issue diesen Teil des Vorschlags ausdrücklich als Hypothese, statt ihn als unmittelbar anwendbar festzuschreiben
 
-### Requirement: Claude-Review als nativer Subagent in T3
-In T3 SHALL code-review das Claude-Review als nativen Claude-Subagent im Vordergrund ohne Modell-Override starten, wenn das per Live-Katalog gewählte Claude-Modell das Modell der eigenen Sitzung ist oder `delegate_task` mit `parent_not_active` ablehnt, und Methode, Modell-ID und Subagent-ID ausweisen. Sonst SHALL es `delegate_task` mit dem Katalogmodell nutzen. Jede Folgerunde SHALL ein neuer Subagent oder Task sein. `canRunChildTask` SHALL nicht als Verfügbarkeitsbeleg gelten.
-
-#### Scenario: Katalogmodell ist das Sitzungsmodell
-- **GIVEN** code-review läuft in T3 und das per Live-Katalog gewählte Claude-Modell ist das Modell der eigenen Sitzung
-- **WHEN** eine Review-Runde startet
-- **THEN** startet der Workflow zuerst den Codex-Task und danach den nativen Claude-Subagent im Vordergrund ohne Modell-Override; der Bericht nennt Methode, Modell-ID der Sitzung und Subagent-ID
-
-#### Scenario: Katalogmodell weicht vom Sitzungsmodell ab
-- **GIVEN** code-review läuft in T3 und das gewählte Claude-Modell ist nicht das Modell der eigenen Sitzung
-- **WHEN** eine Review-Runde startet
-- **THEN** legt der Workflow den Review-Task über `delegate_task` mit dem Katalogmodell und einer bei Retries stabilen Request-ID an und hält die Task-ID nach
+### Requirement: Review-Fallback bei parent_not_active
+Lehnt `delegate_task` einen code-review-Auftrag mit `parent_not_active` ab, weil der Aufrufer keinen aktiven Thread-Lauf besitzt, SHALL der Workflow einen nativen Claude-Subagent mit demselben Brief als unabhängigen Reviewer starten und die abweichende Methode samt Subagent-ID ausweisen. Jede weitere Runde SHALL dann ein neuer nativer Subagent mit Originalbrief sein. Die Katalogangabe `canRunChildTask` SHALL nicht als Verfügbarkeitsbeleg gelten.
 
 #### Scenario: delegate_task aus nativem Subagent
 - **GIVEN** ein Delivery-Lauf läuft als nativer Claude-Subagent eines T3-Threads und `orchestrator_capabilities` meldet `canRunChildTask: true`
@@ -953,9 +943,9 @@ In T3 SHALL code-review das Claude-Review als nativen Claude-Subagent im Vorderg
 - **THEN** startet der Workflow einen nativen Claude-Subagent mit demselben Brief, weist Methode und Subagent-ID aus und gibt kein Eigenreview als unabhängige Prüfung aus
 
 #### Scenario: Folgerunde im Fallback
-- **GIVEN** eine frühere Review-Runde lief als nativer Claude-Subagent, nach der Modellwahl oder als Fallback bei `parent_not_active`
+- **GIVEN** die erste Review-Runde lief über den nativen Subagent-Fallback
 - **WHEN** nach Überarbeitung eine weitere Runde startet
-- **THEN** startet ein neuer nativer Subagent mit Originalbrief, bisherigen Befunden, Antworten und offenen Einwänden; der vorherige Subagent wird nicht fortgesetzt, und eine Request-ID ist nur für `delegate_task` nötig
+- **THEN** startet ein neuer nativer Subagent mit Originalbrief, bisherigen Befunden, Antworten und offenen Einwänden; der vorherige Subagent wird nicht fortgesetzt
 
 ### Requirement: Nachweis nach Merge im Refinement
 Ist ein Akzeptanzkriterium erst nach dem Merge prüfbar, SHALL das Refinement es als **Nachweis nach Merge** mit Befehl, erwartetem Ergebnis und Vorgehen bei Fehlschlag festhalten. Alle übrigen Kriterien SHALL vor dem Merge geprüft werden.
@@ -1557,7 +1547,7 @@ Jeder Brief an eine Batch-Session oder einen delegierten Delivery-Lauf SHALL die
 Der Review-Brief SHALL erforderliche Regeldateien einzeln nennen. Der Reviewer SHALL Lesen und Anwendung je Pfad bestätigen; der Aufrufer SHALL die Liste abgleichen. Fehlende Bestätigungen SHALL den Abschluss offen halten. Eine neue unabhängige Runde SHALL fehlende Regeln auf den betroffenen ursprünglichen Diff anwenden. Nur Belege desselben Heads SHALL kombinierbar sein, außer über eine Merge-Nachprüfung. Nachweislich fehlende optionale Einstiegsdateien SHALL keine Pflichtlücke erzeugen.
 
 #### Scenario: Vollständige Regel- und Diff-Abdeckung
-- **GIVEN** ein unabhängiger Bericht belegt Provider/Modell, Task- oder Subagent-ID, aktuellen Head, vollständigen Diff und Befunde
+- **GIVEN** ein unabhängiger Bericht belegt Provider/Modell, Task-ID, aktuellen Head, vollständigen Diff und Befunde
 - **WHEN** er Lesen und Anwendung jeder erforderlichen Regeldatei je Pfad bestätigt und der Aufrufer die Pflichtliste abgleicht
 - **THEN** ist der Review-Abschluss bei fehlenden offenen Befunden möglich
 
@@ -1573,7 +1563,7 @@ Der Review-Brief SHALL erforderliche Regeldateien einzeln nennen. Der Reviewer S
 
 #### Scenario: Gezielte unabhängige Nachprüfung am selben Head
 - **GIVEN** unabhängige Diff-Abdeckung am Head H liegt vor, aber eine erforderliche Regelbestätigung fehlt
-- **WHEN** eine neue read-only Review-Runde mit eigener Task- oder Subagent-ID und, bei `delegate_task`, eigener, bei Retries stabiler Request-ID den Originalbrief, Basis/Head, vollständigen Diff-Scope, bisherige Befunde/Antworten, offene Einwände, Abdeckung und fehlende Regeln erhält
+- **WHEN** eine neue read-only Review-Task-Runde mit eigener Task-ID und eigener, bei Retries stabiler Request-ID den Originalbrief, Basis/Head, vollständigen Diff-Scope, bisherige Befunde/Antworten, offene Einwände, Abdeckung und fehlende Regeln erhält
 - **THEN** liest sie die fehlenden Regeln und prüft den davon betroffenen Code des ursprünglichen vollständigen Diffs an H; zusammen dürfen die Berichte Pflichtliste und vollständigen Diff abdecken, ohne ein altes Kind fortzusetzen
 
 #### Scenario: Nachlesen allein genügt nicht
