@@ -1,5 +1,6 @@
 """Offline behavioural checks: fresh Git bases, preserved edits, full API pagination."""
 
+import contextlib
 import io
 import json
 import subprocess
@@ -33,6 +34,40 @@ def listing(sha):
     return {"pullRequests": [{"key": "42", "analysisDate": "2026-12-01T10:00:00+0000", "commit": {"sha": sha}}]}
 
 
+def issue_payload(number, body='Zeile 1\n"Zitat" ä', **extra):
+    return dict(
+        number=number,
+        html_url=f"https://github.com/acme/demo/issues/{number}",
+        title=f"Titel {number}",
+        body=body,
+        state="open",
+        created_at="2026-12-01T10:00:00Z",
+        updated_at="2026-12-02T10:00:00Z",
+        **extra,
+    )
+
+
+def comment_payload(n):
+    return dict(
+        html_url=f"url/{n}",
+        user={"login": "author"},
+        body=f"Kommentar {n}\nzweite Zeile",
+        created_at=f"2026-12-0{n}T08:00:00Z",
+        updated_at=f"2026-12-0{n}T09:00:00Z",
+    )
+
+
+def run_reader(argv, responses):
+    out, err = io.StringIO(), io.StringIO()
+    with (
+        patch.object(reader, "gh_json", side_effect=responses),
+        contextlib.redirect_stdout(out),
+        contextlib.redirect_stderr(err),
+    ):
+        code = reader.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
 class IssueReaderTests(unittest.TestCase):
     def test_url_and_inferred_repository_are_resolved_without_changing_identity(self):
         self.assertEqual(("acme/demo", 42), reader.resolve_issue("https://github.com/acme/demo/issues/42", None))
@@ -64,7 +99,9 @@ class IssueReaderTests(unittest.TestCase):
             created_at="2026-12-09T22:59:52Z",
             updated_at="now",
         )
-        comment = lambda n: dict(html_url=f"url/{n}", user={"login": "author"}, body=f"comment {n}", updated_at="now")
+        comment = lambda n: dict(
+            html_url=f"url/{n}", user={"login": "author"}, body=f"comment {n}", created_at="then", updated_at="now"
+        )
         with patch.object(reader, "gh_json", side_effect=[issue, [[comment(1)], [comment(2)]]]) as api:
             result = reader.read_issue("42", "acme/demo")
         self.assertEqual(["comment 1", "comment 2"], [c["body"] for c in result["comments"]])
@@ -106,6 +143,61 @@ class IssueReaderTests(unittest.TestCase):
             reader.resolve_issue("https://github.com/acme/demo/issues/42", "other/repo")
         with patch.object(reader, "gh_json", return_value={"pull_request": {}}), self.assertRaises(ValueError):
             reader.read_issue("42", "acme/demo")
+
+    def test_single_issue_json_keeps_shape_and_adds_comment_created_at(self):
+        code, out, err = run_reader(["42", "--repo", "acme/demo"], [issue_payload(42), [[comment_payload(1)]]])
+        self.assertEqual((0, ""), (code, err))
+        result = json.loads(out)
+        self.assertEqual(
+            ["repository", "number", "url", "title", "body", "state", "createdAt", "updatedAt", "status"]
+            + ["labels", "assignees", "comments"],
+            list(result),
+        )
+        self.assertEqual(["url", "author", "body", "createdAt", "updatedAt"], list(result["comments"][0]))
+        self.assertEqual("2026-12-01T08:00:00Z", result["comments"][0]["createdAt"])
+        self.assertEqual(json.dumps(result, ensure_ascii=False, indent=2) + "\n", out)
+
+    def test_text_format_prints_header_and_unescaped_body(self):
+        issue = issue_payload(
+            42,
+            status={"id": 4, "name": "In progress", "category": "started"},
+            labels=[{"name": "agent-retro"}, {"name": "bug"}],
+            assignees=[{"login": "someone"}],
+        )
+        code, out, _ = run_reader(["42", "--repo", "acme/demo", "--format", "text"], [issue, [[comment_payload(1)]]])
+        self.assertEqual(0, code)
+        self.assertEqual(
+            [
+                "#42 Titel 42 | state=open | status=In progress | assignees=someone | labels=agent-retro,bug"
+                " | created=2026-12-01T10:00:00Z | updated=2026-12-02T10:00:00Z",
+                "https://github.com/acme/demo/issues/42",
+                "",
+                "Zeile 1",
+                '"Zitat" ä',
+                "--- Kommentar author 2026-12-01T08:00:00Z url/1",
+                "Kommentar 1",
+                "zweite Zeile",
+            ],
+            out.splitlines(),
+        )
+
+    def test_multiple_issues_form_a_json_list_or_separated_text_blocks(self):
+        responses = [issue_payload(42), [[]], issue_payload(43, body=""), [[]]]
+        code, out, _ = run_reader(["42", "https://github.com/acme/demo/issues/43", "--repo", "acme/demo"], responses)
+        self.assertEqual(0, code)
+        self.assertEqual([42, 43], [issue["number"] for issue in json.loads(out)])
+        code, out, _ = run_reader(["42", "43", "--repo", "acme/demo", "--format", "text"], list(responses))
+        self.assertEqual(0, code)
+        blocks = out.split("\n====\n")
+        self.assertEqual(2, len(blocks))
+        self.assertTrue(blocks[0].startswith("#42 Titel 42 | state=open | status=null | assignees=- | labels=- |"))
+        self.assertTrue(blocks[1].startswith("#43 Titel 43 |"))
+
+    def test_failing_issue_prints_nothing_to_stdout(self):
+        responses = [issue_payload(42), [[]], subprocess.CalledProcessError(1, ["gh"])]
+        code, out, err = run_reader(["42", "43", "--repo", "acme/demo", "--format", "text"], responses)
+        self.assertEqual((1, ""), (code, out))
+        self.assertIn("Issue read failed: 43: ", err)
 
     def test_invalid_inputs_never_call_github(self):
         for value in ["0", "-1", "42;echo nope", "https://example.com/a/b/issues/42"]:
