@@ -22,6 +22,7 @@ STATUSES = [
     ("S3", "In progress", "started", "OPEN"),
     ("S4", "In review", "started", "OPEN"),
     ("S5", "Done", "completed", "CLOSED"),
+    ("S6", "Not planned", "not_planned", "CLOSED"),
 ]
 
 
@@ -29,7 +30,9 @@ def node(sid, name, key, state):
     return {"id": sid, "name": name, "category": {"key": key, "state": state}}
 
 
-def snapshot(status="Todo", state="OPEN", assignees=("me",), statuses=STATUSES, next_cursor=None):
+def snapshot(
+    status="Todo", state="OPEN", assignees=("me",), statuses=STATUSES, next_cursor=None, prs=(), more_prs=False
+):
     current = next((s for s in statuses if s[1] == status), None)
     return {
         "viewer": {"login": "me"},
@@ -39,6 +42,10 @@ def snapshot(status="Todo", state="OPEN", assignees=("me",), statuses=STATUSES, 
                 "state": state,
                 "status": {"id": current[0], "name": current[1]} if current else None,
                 "assignees": {"nodes": [{"login": a} for a in assignees], "pageInfo": {"hasNextPage": False}},
+                "closedByPullRequestsReferences": {
+                    "nodes": [{"number": n, "state": pr_state} for n, pr_state in prs],
+                    "pageInfo": {"hasNextPage": more_prs},
+                },
             },
             "planningStatuses": {
                 "nodes": [node(*s) for s in statuses],
@@ -113,6 +120,45 @@ class SetIssueStatusTests(unittest.TestCase):
         result, _ = run(snapshot("In progress"), name="Backlog", dry_run=True, allow_downgrade=True)
         self.assertEqual(result["result"], "dry-run")
 
+    def test_done_with_open_unmerged_linked_pr_is_blocked_before_writing(self):
+        reply = snapshot("In review", prs=((972, "OPEN"),))
+        with self.assertRaisesRegex(helper.Blocked, r"linked PR #972 is not merged.*--allow-unmerged"):
+            run(reply, name="Done")
+
+    def test_done_is_allowed_with_merged_pr_without_pr_or_explicit_flag(self):
+        cases: list[tuple] = [
+            ("merged", ((972, "OPEN"), (973, "MERGED")), {}),
+            ("no linked pr", (), {}),
+            ("allow-unmerged", ((972, "OPEN"),), {"allow_unmerged": True}),
+            ("closed unmerged", ((972, "CLOSED"),), {}),
+        ]
+        for label, prs, flags in cases:
+            with self.subTest(label):
+                result, api = run(snapshot("In review", prs=prs), name="Done", dry_run=True, **flags)
+                self.assertEqual((result["result"], api.call_count), ("dry-run", 1))
+
+    def test_other_closing_status_ignores_open_linked_pr(self):
+        result, _ = run(snapshot("In review", prs=((972, "OPEN"),)), name="Not planned", dry_run=True)
+        self.assertEqual(result["result"], "dry-run")
+
+    def test_too_many_linked_prs_fail_closed_only_for_guarded_done(self):
+        paged = snapshot("In review", more_prs=True)
+        with self.assertRaisesRegex(ValueError, "linked pull requests"):
+            run(paged, name="Done")
+        unguarded = [("Not planned", {}), ("Done", {"allow_unmerged": True}), ("In progress", {})]
+        for name, flags in unguarded:
+            with self.subTest(name=name, **flags):
+                result, _ = run(snapshot("In review", more_prs=True), name=name, dry_run=True, **flags)
+                self.assertEqual(result["result"], "dry-run")
+        merged_first = snapshot("In review", prs=((972, "OPEN"), (973, "MERGED")), more_prs=True)
+        result, _ = run(merged_first, name="Done", dry_run=True)
+        self.assertEqual(result["result"], "dry-run")
+        result, _ = run(snapshot("Done", state="CLOSED", more_prs=True), name="Done")
+        self.assertEqual(result["result"], "unchanged")
+        replies: tuple = (snapshot("In review"), {}, snapshot("Not planned", state="CLOSED", more_prs=True))
+        result, _ = run(*replies, name="Not planned")
+        self.assertEqual(result["result"], "updated")
+
     def test_done_must_close_and_mismatch_fails_verification(self):
         result, _ = run(snapshot("In review"), {}, snapshot("Done", state="CLOSED"), name="Done")
         self.assertEqual(result["after"], {"state": "CLOSED", "status": "Done"})
@@ -138,8 +184,8 @@ class SetIssueStatusTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
-    def cli(self, *replies, extra=()):
-        argv = ["set_issue_status.py", "--repo", "acme/demo", "--issue", "7", "--status", "In progress", *extra]
+    def cli(self, *replies, extra=(), status="In progress"):
+        argv = ["set_issue_status.py", "--repo", "acme/demo", "--issue", "7", "--status", status, *extra]
         with (
             patch.object(sys, "argv", argv),
             patch.object(helper, "graphql", side_effect=list(replies)),
@@ -157,6 +203,14 @@ class CliTests(unittest.TestCase):
         code, _, err = self.cli(OSError("gh unavailable"))
         self.assertEqual(code, 1)
         self.assertIn("gh unavailable", err)
+
+    def test_allow_unmerged_flag_reaches_the_guard(self):
+        open_pr = snapshot("In review", prs=((972, "OPEN"),))
+        code, out, _ = self.cli(open_pr, status="Done")
+        self.assertEqual((code, json.loads(out)["result"]), (2, "blocked"))
+        self.assertIn("#972", json.loads(out)["reason"])
+        code, out, _ = self.cli(open_pr, status="Done", extra=("--dry-run", "--allow-unmerged"))
+        self.assertEqual((code, json.loads(out)["result"]), (0, "dry-run"))
 
 
 if __name__ == "__main__":
