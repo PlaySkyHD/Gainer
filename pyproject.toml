@@ -1,5 +1,5 @@
 # Configuration of the Python tools only; the repository is not a Python package.
-# Versions are pinned in tools/python-lint/requirements.txt; run them through scripts/lint.sh.
+# Versions are pinned in tools/lint/requirements.txt; run them through scripts/lint.sh.
 
 [tool.ruff]
 target-version = "py312"
