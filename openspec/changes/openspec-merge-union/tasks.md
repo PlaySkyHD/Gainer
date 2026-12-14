@@ -8,7 +8,7 @@
 ## 2. Regeln
 
 - [x] 2.1 `.agents/skills/pr-delivery/references/merge-gate.md`, Punkt „Branch aktuell genug …“: Merge-Baum-Prüfung bei `clean` und Integration nur bei Konflikt oder roter Baum-Validierung ergänzen; prüfen mit `python3 scripts/check_skill_layers.py`
-- [x] 2.2 `.agents/skills/batch-delivery.md`: Satz zur gemeinsamen Hauptspec auf Integration nur bei GitHub-Konflikt, `merge=union`, Validierungs- und Diff-Pflicht nach lokalem Main-Merge umstellen; prüfen mit `python3 scripts/check_skill_layers.py`
+- [x] 2.2 `.agents/skills/batch-delivery.md`: Satz zur gemeinsamen Hauptspec auf Integration nur bei GitHub-Konflikt oder roter Baum-Validierung (wie merge-gate.md), `merge=union`, Validierungs- und Diff-Pflicht nach lokalem Main-Merge umstellen; prüfen mit `python3 scripts/check_skill_layers.py`
 
 ## 3. Prüfung
 
