@@ -514,8 +514,10 @@ jobs:
 
       # The boot needs only Xcode. A newly created simulator keeps this 3-core runner busy for
       # several minutes after its first boot; that time passes while ios-build builds elsewhere.
+      # The step limit leaves 90 seconds above the script's 270-second budget, because the process
+      # can end late on the busy runner.
       - name: Boot iOS 17+ Simulator
-        timeout-minutes: 5
+        timeout-minutes: 6
         shell: pwsh
         run: ./scripts/Verify-Mobile.ps1 -Phase SimulatorBoot
 
