@@ -12,7 +12,7 @@ HOOK_DIR = ".githooks"
 HOOKS = ROOT / HOOK_DIR
 CLI = Path("tools/openspec/node_modules/.bin/openspec")
 SPEC = "openspec/specs/sharing/spec.md"
-VALIDATE = "validate --specs --strict"
+VALIDATE = "validate --specs --strict telemetry=0"
 
 
 class GitHookTestCase(unittest.TestCase):
@@ -35,7 +35,7 @@ class GitHookTestCase(unittest.TestCase):
     def fake_cli(self, exit_code: int) -> None:
         self.write_executable(
             CLI,
-            f'echo "$*" >> "{self.log}"\necho "Requirement text is very long (>500 characters)"\nexit {exit_code}\n',
+            f'echo "$* telemetry=${{OPENSPEC_TELEMETRY:-on}}" >> "{self.log}"\necho "Requirement text is very long (>500 characters)"\nexit {exit_code}\n',
         )
 
     def cli_calls(self) -> list[str]:

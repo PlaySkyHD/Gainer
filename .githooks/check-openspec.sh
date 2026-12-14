@@ -20,7 +20,8 @@ if [[ ! -x "$cli" ]]; then
   echo "  npm ci --ignore-scripts --prefix tools/openspec" >&2
   exit 1
 fi
-if ! output="$("$cli" validate --specs --strict 2>&1)"; then
+# Telemetry off: a hook must not reach the network.
+if ! output="$(OPENSPEC_TELEMETRY=0 "$cli" validate --specs --strict 2>&1)"; then
   printf '%s\n' "$output" >&2
   echo "openspec validate --specs --strict failed; fix the main specs before committing." >&2
   exit 1
