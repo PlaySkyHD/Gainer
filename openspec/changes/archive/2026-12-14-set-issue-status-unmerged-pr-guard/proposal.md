@@ -6,9 +6,9 @@
 
 ## What Changes
 
-- `QUERY` in `.agents/skills/set-issue-status/scripts/set_issue_status.py` liest am Issue `closedByPullRequestsReferences(first: 20, includeClosedPrs: true)` mit `number`, `state` und `pageInfo.hasNextPage`. Bei `hasNextPage` endet das Skript wie bei den Assignees mit `ValueError` (Exit 1).
+- `QUERY` in `.agents/skills/set-issue-status/scripts/set_issue_status.py` liest am Issue `closedByPullRequestsReferences(first: 20, includeClosedPrs: true)` mit `number`, `state` und `pageInfo.hasNextPage`. Ist die Liste bei `hasNextPage` unvollständig, endet nur die neue Prüfung mit `ValueError` (Exit 1); andere Übergänge, bereits gesetztes Done und das Kontrolllesen nach dem Schreiben bleiben davon unberührt (Codex-Review Runde 1).
 - `check_transition` blockiert ein Ziel der Kategorie `completed` (Done) mit Exit 2 ohne Schreiben, wenn mindestens ein verknüpfter PR `OPEN` und keiner `MERGED` ist. Meldung: `blocked-status: linked PR #<n> is not merged; merge first or pass --allow-unmerged`.
-- Neues Flag `--allow-unmerged` für ausdrücklich autorisierte Fälle; `SKILL.md` nennt den neuen Blockfall und das Flag.
+- Neues Flag `--allow-unmerged` für ausdrücklich autorisierte Fälle; `SKILL.md` nennt den neuen Blockfall und das Flag, und der GraphQL-Rückfallweg liest die verknüpften PRs und wendet dieselbe Regel an.
 
 ## Capabilities
 
