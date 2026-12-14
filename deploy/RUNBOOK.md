@@ -291,7 +291,7 @@ Ein Admin löscht ein Konto in der App unter Mehr → Kontoverwaltung. Gelöscht
 
 1. **Anfrage prüfen:** Die Mail muss von der Adresse des Kontos kommen. Sonst nur an diese Adresse zurückfragen und nichts löschen.
 2. **Deaktivieren:** In der Kontoverwaltung den Schalter des Kontos ausschalten. Die Geräte der Person zeigen dann „Dieses Konto ist gesperrt.“
-3. **Endgültig löschen:** In der Zeile des deaktivierten Kontos „Endgültig löschen …“ wählen und bestätigen. Gainer löscht alle Daten des Kontos aus der Datenbank, widerruft Sitzungen, Passkeys und MCP-Verbindungen und meldet Strava ab, soweit Strava erreichbar ist. Das API-Log enthält dazu nur „Account <GUID> deleted at <Zeitpunkt>“; es bleibt bis zur Rotation auf dem Server und, falls angebunden, bis zu 8 Tage in Loki.
+3. **Endgültig löschen:** In der Zeile des deaktivierten Kontos „Endgültig löschen …“ wählen und bestätigen. Gainer löscht alle Daten des Kontos aus der Datenbank, widerruft Sitzungen, Passkeys und MCP-Verbindungen und meldet Strava ab, soweit Strava erreichbar ist. Das API-Log enthält dazu nur „Account <GUID> deleted at <Zeitpunkt>“ und, falls die Abmeldung bei Strava scheitert, „Strava could not be disconnected for account <GUID> …“; beide Einträge bleiben bis zur Rotation auf dem Server und, falls angebunden, bis zu 8 Tage in Loki.
 4. **Antworten** mit der Vorlage unten, innerhalb eines Monats nach Eingang der Anfrage.
 5. **Löschliste:** Die beantwortete Mail mit Datum aufbewahren. Die beantworteten Anfragen sind die Löschliste; eine eigene Liste mit Mail-Adressen gibt es nicht.
 
