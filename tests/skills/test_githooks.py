@@ -121,9 +121,15 @@ class OpenSpecWrapperTest(GitHookTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(logged_calls(self.log), ["show|a b||"])
 
-    def test_relative_call_with_cdpath_finds_the_cli(self) -> None:
+    def test_relative_call_ignores_cdpath(self) -> None:
         self.fake_cli(0)
-        env = {k: v for k, v in os.environ.items() if k != "OPENSPEC_TELEMETRY"} | {"CDPATH": ".:"}
+        decoy = self.repo / "decoy"
+        decoy_log = self.repo / "decoy.log"
+        decoy_cli = decoy / CLI
+        decoy_cli.parent.mkdir(parents=True)
+        decoy_cli.write_text(f'#!/usr/bin/env bash\necho decoy >> "{decoy_log}"\n', encoding="utf-8")
+        decoy_cli.chmod(0o755)
+        env = {k: v for k, v in os.environ.items() if k != "OPENSPEC_TELEMETRY"} | {"CDPATH": f"{decoy}:.:"}
         result = subprocess.run(
             [str(WRAPPER), "validate", "--specs", "--strict"],
             cwd=self.repo,
@@ -134,6 +140,7 @@ class OpenSpecWrapperTest(GitHookTestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(logged_calls(self.log), [VALIDATE])
+        self.assertEqual(logged_calls(decoy_log), [])
 
     def test_missing_cli_fails_with_install_hint(self) -> None:
         result = self.run_wrapper("validate")

@@ -5,8 +5,8 @@
 # directory and passes all arguments and the exit code through.
 set -euo pipefail
 
-# cd prints the directory when CDPATH resolves it; discard that so only pwd fills the path.
-cli="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null && pwd)/node_modules/.bin/openspec"
+# Without CDPATH, cd resolves a relative script path against the working directory only and prints nothing.
+cli="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/node_modules/.bin/openspec"
 
 if [[ ! -x "$cli" ]]; then
   echo "openspec: pinned CLI missing at $cli. Install it with:" >&2
