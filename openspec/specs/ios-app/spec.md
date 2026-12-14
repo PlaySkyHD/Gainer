@@ -63,7 +63,7 @@ Die App MUST Home-Screen-Widgets (klein und mittel) für „Training öffnen“ 
 
 ### Requirement: Prüfung und Auslieferung
 
-Ein Pull Request mit App-Änderung MUST Format, Analyse und Flutter-Tests auf Linux bestehen (Europe/Berlin, mit Goldens), bei nativer Änderung auch Simulator-Build und XCTests auf macOS, mit festgelegter Flutter- und Xcode-Version; Screenshots sind ausgesetzt. Signierter Build und TestFlight-Upload MUST nur manuell oder durch die zeitgesteuerte Erneuerung von `main` laufen, jeweils nach Simulator-Build und XCTests; ein Dispatch anderswo MUST sofort fehlschlagen. Die App-Targets baut nur die CI.
+Ein Pull Request mit App-Änderung MUST Format, Analyse und Flutter-Tests auf Linux bestehen (Europe/Berlin, mit Goldens), bei nativer Änderung auch Simulator-Build und XCTests auf macOS, mit festgelegter Flutter- und Xcode-Version; Screenshots sind ausgesetzt. Signierter Build und TestFlight-Upload MUST nur manuell oder durch die zeitgesteuerte Erneuerung von `main` laufen, jeweils nach Simulator-Build und XCTests; ein Dispatch anderswo MUST sofort fehlschlagen. Swift wird nur in der CI gebaut.
 
 #### Scenario: Pull Request
 - **GIVEN** ein Pull Request mit Änderungen nur unter `apps/mobile/lib`
