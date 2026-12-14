@@ -17,7 +17,7 @@
 - [x] 3.1 Wrapper-Tests in `tests/skills/test_githooks.py`: Fake-CLI protokolliert Argumente und `OPENSPEC_TELEMETRY`, Aufruf aus fremdem Arbeitsverzeichnis reicht beides durch (`0`) samt Exit-Code; ohne Fake-CLI Exit 1 mit Installationsbefehl. Rot vor dem Wrapper, grün danach.
 - [x] 3.2 Nachweis mit der echten CLI: `tools/openspec/openspec.sh validate --specs --strict` mit leerem `HOME`/`XDG_CONFIG_HOME` und ohne `CI` ist grün, ohne Telemetrie-Hinweis auf stderr und ohne Datei unter `HOME`.
 - [x] 3.3 `python3 -m unittest discover -s tests/skills` und `scripts/lint.sh` grün.
-- [x] 3.4 Review-Befund: relativer Wrapper-Aufruf mit gesetztem `CDPATH` findet die CLI. Prüfung: `test_relative_call_with_cdpath_finds_the_cli` in `tests/skills/test_githooks.py` rot vor dem Fix, grün danach.
+- [x] 3.4 Review-Befund: relativer Wrapper-Aufruf mit gesetztem `CDPATH` startet die CLI neben dem Wrapper, nicht die in einem `CDPATH`-Verzeichnis. Prüfung: `test_relative_call_ignores_cdpath` in `tests/skills/test_githooks.py` (Köder-CLI unter `CDPATH`) rot vor dem Fix, grün danach.
 
 ## Workflow follow-up
 
