@@ -10,7 +10,7 @@ Fehlt die Graphify-CLI, die Einschränkung einmal melden und die erlaubte lesend
 
 ## Modell für Unteragenten
 
-Lesende Unteragenten setzen ihr Modell ausdrücklich, denn ohne Angabe erben sie das Modell des Hauptagenten.
+Lesende Recherche-Unteragenten setzen ihr Modell ausdrücklich, denn ohne Angabe erben sie das Modell des Hauptagenten.
 
 - Lesende Recherche und Code-Navigation, die nur Fundstellen zusammenträgt (in Claude Code Agent-Typ `Explore` oder ein gleichwertiger rein lesender Auftrag), läuft in Claude Code mit `model: "sonnet"`.
 - Unteragenten für Review, Audit oder Umsetzung wählen ihr Modell nach dem jeweiligen Skill, etwa aus dem Live-Katalog in code-review, improve-animations und deliver-issues. Diese Regel ändert daran nichts.

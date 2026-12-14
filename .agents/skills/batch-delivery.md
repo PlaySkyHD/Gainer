@@ -21,7 +21,7 @@ Batch-Reservierung: Vor jeder Auswahl unter `<git-common-dir>/agent-delivery/cla
 
 Standardmäßig seriell liefern; Parallelisierung nur bei entsprechendem Auftrag, eigener Worktree-Isolation und getrennten Dateibereichen. Die Hauptspec der Ziel-Capability (`openspec/specs/<capability>/spec.md`) ist ein gemeinsamer Dateibereich: `openspec archive` hängt neue Anforderungen dort am Ende an, parallele Issues derselben Capability geraten daher beim Merge in Konflikt. Solche Issues seriell mergen oder im Auftrag einplanen, dass jeder spätere PR main integriert, beide Anforderungen erhält und CI, Sonar und Review am neuen Head neu belegt (das Review als Merge-Nachprüfung nach code-review). Abhängigkeiten topologisch einordnen; Blockaden nicht durch blinde Retries umgehen. Merge und Retro getrennt nachhalten, damit nach einem Merge nur die fehlende Retro nachgeholt wird.
 
-Das Modell delegierter Unteragenten regelt [specialist-routing.md](specialist-routing.md#modell-für-unteragenten).
+Das Modell lesender Recherche-Unteragenten regelt [specialist-routing.md](specialist-routing.md#modell-für-unteragenten).
 
 Nach jedem abgeschlossenen fachlichen Schritt gilt zusätzlich [der Abschlussvertrag](domain-completion.md). L5-Batches führen insbesondere nach eigenständigem Preflight-Refinement die L3-Retro aus und übergeben dessen Abschluss-ID an deliver-issue. Bereits vom L4-Lauf erledigte Retros nicht wiederholen. Technische Statusabfragen und interne Wiederholungen eines noch offenen fachlichen Schritts erzeugen keine weitere Retro.
 
