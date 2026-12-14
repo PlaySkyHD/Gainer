@@ -11,9 +11,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 from github_api import request as api
 
-QUERY = """query($owner:String!,$repo:String!,$number:Int!,$after:String) {
+QUERY = """query($owner:String!,$repo:String!,$number:Int!,$after:String,$userLinkedOnly:Boolean!) {
   repository(owner:$owner,name:$repo) { pullRequest(number:$number) {
-    closingIssuesReferences(first:100,after:$after,userLinkedOnly:true) {
+    closingIssuesReferences(first:100,after:$after,userLinkedOnly:$userLinkedOnly) {
       nodes { number url repository { nameWithOwner } }
       pageInfo { hasNextPage endCursor }
     }
@@ -30,6 +30,10 @@ def validate_target(repo, number):
 
 
 def manual_links(repo, number):
+    return closing_links(repo, number, user_linked_only=True)
+
+
+def closing_links(repo, number, user_linked_only=False):
     owner, name = repo.split("/")
     after = None
     links: list[dict] = []
@@ -37,7 +41,16 @@ def manual_links(repo, number):
         result = api(
             "POST",
             "graphql",
-            {"query": QUERY, "variables": {"owner": owner, "repo": name, "number": number, "after": after}},
+            {
+                "query": QUERY,
+                "variables": {
+                    "owner": owner,
+                    "repo": name,
+                    "number": number,
+                    "after": after,
+                    "userLinkedOnly": user_linked_only,
+                },
+            },
         )
         connection = result["data"]["repository"]["pullRequest"]["closingIssuesReferences"]
         links.extend(n for n in connection["nodes"] if n["repository"]["nameWithOwner"].casefold() == repo.casefold())
@@ -62,7 +75,13 @@ def link(repo, number, issue_number):
         api("POST", "graphql", {"query": MUTATION, "variables": {"issue": issue["node_id"], "prs": [pr["node_id"]]}})
     links = manual_links(repo, number)
     if not any(n["number"] == issue_number for n in links):
-        raise ValueError("Manual Development linkage was not verified")
+        message = "Manual Development linkage was not verified"
+        if any(n["number"] == issue_number for n in closing_links(repo, number)):
+            message += (
+                f": PR body closes #{issue_number} by keyword; "
+                f"replace it with `Issue: #{issue_number}` and run link again"
+            )
+        raise ValueError(message)
     return {"repository": repo, "pr": number, "issue": issue_number, "manualLinkVerified": True, "issues": links}
 
 
