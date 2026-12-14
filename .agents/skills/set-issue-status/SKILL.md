@@ -34,7 +34,7 @@ query($owner: String!, $repo: String!, $number: Int!, $after: String) {
 }
 ```
 
-Bei hasNextPage der planningStatuses weiter paginieren. Vor Done nicht schreiben, solange ein verknüpfter PR `OPEN` und keiner `MERGED` ist oder die PR-Liste unvollständig ist (hasNextPage, wie im Skript ohne Weiterblättern), außer mit ausdrücklichem Auftrag. Namen eindeutig auflösen; niemals IDs fest eintragen oder Werte raten. Nach erneuter Besitz-/Fortschrittsprüfung verifizierte IDs als strukturierte Variablen an gh api graphql oder gleichwertiges Tool übergeben:
+Bei hasNextPage der planningStatuses weiter paginieren. Vor Done nicht schreiben, solange ein verknüpfter PR `OPEN` und keiner `MERGED` ist oder die PR-Liste ohne sichtbaren `MERGED` unvollständig ist (hasNextPage, wie im Skript ohne Weiterblättern), außer mit ausdrücklichem Auftrag. Namen eindeutig auflösen; niemals IDs fest eintragen oder Werte raten. Nach erneuter Besitz-/Fortschrittsprüfung verifizierte IDs als strukturierte Variablen an gh api graphql oder gleichwertiges Tool übergeben:
 
 ```graphql
 mutation($issue: ID!, $status: ID!) {

@@ -84,11 +84,13 @@ def check_merged(issue, target, allow_unmerged):
     if target["category"]["key"] != COMPLETED or allow_unmerged:
         return
     linked = issue["closedByPullRequestsReferences"]
+    prs = linked["nodes"]
+    if any(pr["state"] == "MERGED" for pr in prs):
+        return
     if linked["pageInfo"]["hasNextPage"]:
         raise ValueError("Too many linked pull requests to verify merge state")
-    prs = linked["nodes"]
     unmerged = [pr["number"] for pr in prs if pr["state"] == "OPEN"]
-    if unmerged and not any(pr["state"] == "MERGED" for pr in prs):
+    if unmerged:
         raise Blocked(f"blocked-status: linked PR #{unmerged[0]} is not merged; merge first or pass --allow-unmerged")
 
 

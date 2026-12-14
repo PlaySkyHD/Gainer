@@ -150,6 +150,9 @@ class SetIssueStatusTests(unittest.TestCase):
             with self.subTest(name=name, **flags):
                 result, _ = run(snapshot("In review", more_prs=True), name=name, dry_run=True, **flags)
                 self.assertEqual(result["result"], "dry-run")
+        merged_first = snapshot("In review", prs=((972, "OPEN"), (973, "MERGED")), more_prs=True)
+        result, _ = run(merged_first, name="Done", dry_run=True)
+        self.assertEqual(result["result"], "dry-run")
         result, _ = run(snapshot("Done", state="CLOSED", more_prs=True), name="Done")
         self.assertEqual(result["result"], "unchanged")
         replies: tuple = (snapshot("In review"), {}, snapshot("Not planned", state="CLOSED", more_prs=True))
