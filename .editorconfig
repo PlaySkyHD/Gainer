@@ -21,11 +21,8 @@ dotnet_style_qualification_for_property = false:suggestion
 dotnet_style_qualification_for_method = false:suggestion
 dotnet_style_qualification_for_event = false:suggestion
 
-# Sonar imports these Roslyn rules as violations; report them locally as well.
-dotnet_diagnostic.CA1822.severity = warning
-dotnet_diagnostic.CA1859.severity = warning
-dotnet_diagnostic.CA1861.severity = warning
-dotnet_diagnostic.CA1869.severity = warning
+# Sonar imports these MSTest analyzer rules as violations. AnalysisLevel latest-recommended reports the imported CA
+# rules but not these, so report them locally as well.
 dotnet_diagnostic.MSTEST0037.severity = warning
 dotnet_diagnostic.MSTEST0049.severity = warning
 dotnet_diagnostic.MSTEST0068.severity = warning
