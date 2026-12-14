@@ -15,3 +15,4 @@ tools/openspec/node_modules/
 __pycache__/
 *.pyc
 .coverage
+.venv-lint/
