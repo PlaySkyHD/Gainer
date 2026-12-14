@@ -8,6 +8,14 @@ Bei Repository-Untersuchung rufen refinement (L3) oder deliver-issue (L4) den gr
 
 Fehlt die Graphify-CLI, die Einschränkung einmal melden und die erlaubte lesende Repository-Navigation verwenden. Keine erfolgreiche Graph-Aktualisierung behaupten. Untere Skills verwenden die in Repository-Instructions vorgegebenen CLI-Navigationsbefehle; sie laden keinen gleichrangigen oder höheren Graphify-Skill. Nach Codeänderungen den Graph per CLI aktualisieren, soweit das Werkzeug verfügbar ist.
 
+## Modell für Unteragenten
+
+Lesende Unteragenten setzen ihr Modell ausdrücklich, denn ohne Angabe erben sie das Modell des Hauptagenten.
+
+- Lesende Recherche und Code-Navigation, die nur Fundstellen zusammenträgt (in Claude Code Agent-Typ `Explore` oder ein gleichwertiger rein lesender Auftrag), läuft in Claude Code mit `model: "sonnet"`.
+- Unteragenten für Review, Audit oder Umsetzung wählen ihr Modell nach dem jeweiligen Skill, etwa aus dem Live-Katalog in code-review, improve-animations und deliver-issues. Diese Regel ändert daran nichts.
+- Codex wählt das Modell über seine eigene Konfiguration; diese Regel betrifft nur Claude Code.
+
 ## UI-Refinement mit Apple Design
 
 Bei fachlich betroffenen UI-Entscheidungen ruft refine-issue (L2) apple-design (L1) auf. Auslöser sind etwa Hierarchie, Navigation, Formular-/Sheet-Verhalten, Gesten, Rückmeldung, Typografie und Barrierefreiheit. Gainer-/Flutter-/Cupertino-Konventionen gelten (Spec `app-design`, Regel in apple-design); Erkenntnisse als konkrete Akzeptanzkriterien und geeignete Prüfungen festhalten. Der Aufruf bleibt Planung und startet weder Codeänderungen noch ein allgemeines Redesign. Vorhandene Entscheidungen wiederverwenden.
