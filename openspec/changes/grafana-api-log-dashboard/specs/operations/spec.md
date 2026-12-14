@@ -15,6 +15,12 @@
 - **WHEN** jemand die Abfragen des Dashboards liest
 - **THEN** gruppiert keine Abfrage nach Korrelations-ID, Trace-ID oder Konto, und jede Request-Abfrage filtert die beiden Health-Routen heraus
 
+#### Scenario: Warnungs-Panel ohne Meldungstext
+
+- **GIVEN** eine Warnung, deren Meldung eine Konto-ID oder einen Strava-Antwortausschnitt enthält
+- **WHEN** das Panel „Letzte Warnungen und Fehler“ sie anzeigt
+- **THEN** zeigt es nur Stufe, Kategorie und Event-ID, nicht die Meldung
+
 ### Requirement: SQL-Befehlslogs in Produktion ab Warning
 
 `src/Gainer.Api/appsettings.Production.json` SHALL die Kategorie `Microsoft.EntityFrameworkCore.Database.Command` auf `Warning` setzen. Andere Kategorien und `appsettings.Development.json` SHALL unverändert bleiben.

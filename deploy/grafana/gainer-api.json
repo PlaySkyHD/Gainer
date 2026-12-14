@@ -11,7 +11,7 @@
   "title": "Gainer API",
   "uid": "gainer-api-logs",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "editable": true,
   "graphTooltip": 1,
   "style": "dark",
@@ -792,7 +792,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "{service_name=\"gainer-api\"} |~ \"^[[:space:]]*(warn|fail|crit):\"",
+          "expr": "{service_name=\"gainer-api\"} |~ \"^[[:space:]]*(warn|fail|crit):\" | regexp `^\\s*(?P<level>warn|fail|crit): (?P<category>[^\\[\\s]+)\\[(?P<event>\\d+)\\]` | line_format \"{{.level}}: {{.category}}[{{.event}}]\"",
           "queryType": "range"
         }
       ],
