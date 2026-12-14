@@ -169,7 +169,7 @@ class ReplyTests(unittest.TestCase):
                 self.assertIn("thread not resolved", err)
                 self.assertEqual(1, gql.call_count)
 
-    def test_reply_timeout_reports_error_without_traceback(self):
+    def test_reply_timeout_reports_unknown_status(self):
         with (
             patch.object(replier, "request", side_effect=subprocess.TimeoutExpired("gh", 60)),
             patch.object(replier, "graphql") as gql,
@@ -177,7 +177,7 @@ class ReplyTests(unittest.TestCase):
             code, out, err = self.run_main(RESOLVE)
         self.assertEqual(1, code)
         self.assertEqual("", out)
-        self.assertIn("reply was not posted", err)
+        self.assertIn("status unknown", err)
         gql.assert_not_called()
 
     def test_invalid_input_makes_no_api_call(self):

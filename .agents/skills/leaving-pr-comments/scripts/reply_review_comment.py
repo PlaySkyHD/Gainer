@@ -115,6 +115,12 @@ def main(argv=None):
     endpoint = f"repos/{args.repo}/pulls/{args.pr}/comments/{args.comment_id}/replies"
     try:
         reply = request("POST", endpoint, {"body": body})
+    except subprocess.TimeoutExpired:
+        print(
+            "error: reply status unknown after timeout, check the thread before retrying; nothing resolved",
+            file=sys.stderr,
+        )
+        return 1
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"error: reply was not posted, nothing resolved: {diagnostic(error)}", file=sys.stderr)
         return 1
