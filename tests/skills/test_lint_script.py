@@ -97,6 +97,8 @@ class LintScriptTest(unittest.TestCase):
         self.write("scripts/new.sh", "#!/usr/bin/env bash\n")
         # Git quotes non-ASCII paths unless read NUL-separated.
         self.write("scripts/neu-ü.py", "v = 5\n")
+        # A leading dash would read as an option.
+        self.write("-dash.py", "u = 6\n")
         self.write("graphify-out/ignored.py", "w = 4\n")
         (self.repo / "scripts/gone.py").unlink()
         result = self.run_lint(tools)
@@ -105,7 +107,7 @@ class LintScriptTest(unittest.TestCase):
         self.assertEqual(ruff_check[:2], ["check", "--force-exclude"])
         self.assertEqual(
             sorted(ruff_check[2:]),
-            ["scripts/check_skill_layers.py", "scripts/kept.py", "scripts/neu-ü.py", "scripts/new.py"],
+            ["./-dash.py", "scripts/check_skill_layers.py", "scripts/kept.py", "scripts/neu-ü.py", "scripts/new.py"],
         )
         self.assertEqual(sorted(self.calls("mypy")[0]), sorted(ruff_check[2:]))
         self.assertEqual(sorted(self.calls("shellcheck")[0]), ["scripts/lint.sh", "scripts/new.sh"])

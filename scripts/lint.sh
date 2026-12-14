@@ -26,11 +26,15 @@ fi
 
 # existing <pathspec...>: tracked and new, not ignored files that exist in the working tree,
 # so a file deleted but still in the index reaches no tool. NUL-separated, because Git quotes
-# paths with special characters otherwise.
+# paths with special characters otherwise. A leading ./ keeps a name starting with - from
+# reading as an option.
 existing() {
   local pathspecs=("$@")
   local file
   while IFS= read -r -d '' file; do
+    if [[ $file == -* ]]; then
+      file="./$file"
+    fi
     if [[ -e $file ]]; then
       printf '%s\0' "$file"
     fi
