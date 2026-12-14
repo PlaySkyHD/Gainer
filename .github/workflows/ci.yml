@@ -144,7 +144,7 @@ jobs:
           cache: npm
           cache-dependency-path: tools/openspec/package-lock.json
 
-      # The change validation does not fully check MODIFIED requirements (for example their length),
+      # The change validation does not validate the main specs as they are after the sync,
       # so the merged specs are validated. The CLI is pinned in tools/openspec.
       - name: Validate merged OpenSpec specs
         if: ${{ !cancelled() }}
