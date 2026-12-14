@@ -10,4 +10,4 @@
 ## 2. Prüfungen
 
 - [x] 2.1 `tools/openspec/node_modules/.bin/openspec validate review-native-subagent --strict` grün; `python3 scripts/check_skill_layers.py` grün; `python3 -m unittest discover -s tests/skills -p 'test_*.py'` grün
-- [ ] 2.2 Nach Archivierung `tools/openspec/node_modules/.bin/openspec validate --specs --strict` grün und `git grep -n 'parent_not_active' -- openspec/specs` trifft nur die Anforderung „Claude-Review als nativer Subagent in T3“
+- [x] 2.2 Nach Archivierung `tools/openspec/node_modules/.bin/openspec validate --specs --strict` grün und `git grep -n 'parent_not_active' -- openspec/specs` trifft nur die Anforderung „Claude-Review als nativer Subagent in T3“
