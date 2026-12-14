@@ -15,7 +15,12 @@ $allowed = @(
     "license.txt",
     "https://github.com/dotnet/corefx/blob/master/LICENSE.TXT"
 )
-$packageSpecificLicenses = @{}
+$packageSpecificLicenses = @{
+    # SONAR Source-Available License v1.0. Build-only analyzer for src/ (Directory.Build.props, PrivateAssets=all),
+    # never part of a published artifact; the Sonar scanner in ci.yml already runs the same analyzer. Approved by the
+    # operator on 2026-12-13 (#860).
+    "SonarAnalyzer.CSharp" = "licenses\LICENSE.txt"
+}
 $findings = [System.Collections.Generic.List[string]]::new()
 $checked = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
