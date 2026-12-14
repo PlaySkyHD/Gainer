@@ -19,4 +19,17 @@ paths:
 - Ist das Gerät nicht Schreibgerät, sieht der Nutzer das sofort und kann übernehmen. Sonst sammeln sich unbemerkt Änderungen.
 - Datenbankfehler nicht als Versionskonflikt melden. Ein Unique-Fehler als `stale_base_version` erscheint in der App als „neuere Version auf dem Server“, auch mit nur einem Gerät, und die Selbstheilung greift nicht. Unerklärliche Konflikte zuerst als Integrationstest gegen Postgres nachstellen.
 - Neue Sync-Ressource ⇒ Protokollversion erhöhen. Alte Apps brechen den Pull bei unbekanntem Typ ab und rücken den Cursor nicht vor. Den Typ in `SyncResourceProtocol` mit Mindestprotokoll eintragen und `SyncProtocol.CurrentVersion` sowie `nativeSyncProtocolVersion` erhöhen.
+- Erhöht ein Change die Protokollversion, auch für neue Felder einer bestehenden Ressource, steht die neue Zahl nur in den Konstanten:
+  - `SyncProtocol.<Feature>Version` und `SyncProtocol.CurrentVersion` (`src/Gainer.Contracts/Sync/SyncContracts.cs`);
+  - `SyncResourceProtocol.Protocol<Zahlwort>` und `SyncResourceProtocol.CurrentVersion` (`src/Gainer.Core/Sync/SyncResourceProtocol.cs`), beide Konstanten auch in `SyncContractTests.CoreProtocolNumbersMatchTheContract` ergänzen;
+  - `nativeSyncProtocolVersion` (`apps/mobile/lib/data/repositories/sync/sync_protocol.dart`).
+
+  Neue Tests nehmen die Konstanten, für die ältere App `SyncProtocol.<Feature>Version - 1` (Dart: `nativeSyncProtocolVersion - 1`), und tragen die Zahl nicht im Namen. Neue Spec-Anforderungen tragen die Zahl nicht im Titel („Strecke der Einheit im Sync“) und nennen im Text die Konstante. Grund: Welche Nummer frei ist, entscheidet erst der Merge.
+- Bekommt der Branch beim Merge eine andere Nummer, im Merge-Commit die alte Nummer N und N-1 in den eigenen Dateien suchen, als Ziffer und als Zahlwort (auch innerhalb von Namen):
+
+  ```
+  git grep -n -i -E -e '(^|[^0-9])(<N-1>|<N>)([^0-9]|$)' -e '<Zahlwort N-1>|<Zahlwort N>' -- $(git diff --name-only --diff-filter=d origin/main...HEAD -- . ':!*.json' ':!*.g.dart' ':!*.g.swift') | grep -i -E 'protok|protocol|version'
+  ```
+
+  Jeden Treffer prüfen. Was die eigene Version oder den Stand vor dem eigenen Change meint, wird angepasst. Was eine ältere App oder eine andere Ressource meint, bleibt. Der eigene Archiv-Change und die von ihm geänderten Hauptspecs gehören dazu, archivierte Changes anderer Issues bleiben unverändert.
 - Schreibt der MCP-Server einen neuen Ressourcentyp, braucht `three_way_merge.dart` Regeln dafür (Protokoll siehe `backend.instructions.md`, „MCP-Connector“). Ausnahme: Ein Typ darf ohne Regeln bleiben, wenn eine fremde Änderung bewusst als sichtbarer Konflikt endet; Typ und Grund stehen dann im Doc-Kommentar von `supportsThreeWayMerge` und in der Spec `offline-sync`, Anforderung „Ausnahmen vom Zusammenführen fremder Änderungen“. Erzwingbar muss der Typ dafür nicht sein. Heute gilt das für `body-goal` und `cardio-session` (#833).
