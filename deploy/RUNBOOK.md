@@ -406,8 +406,49 @@ Loki, Alloy and Grafana are not part of the deployment. The operator runs Loki a
 
 - **API host:** Grafana Alloy reads the Docker logs of the Compose service `api` and pushes them to the log proxy.
 - **Log proxy:** reachable from the API host only over a private network (for example Tailscale or WireGuard, with an access rule that allows only the proxy port). It accepts nothing but `POST /loki/api/v1/push`, requires Basic Auth and forwards to Loki. Loki itself listens on loopback only.
-- **Loki:** runs single-tenant with `auth_enabled: false`, which is safe only because it listens on loopback and the proxy is the sole way in; with the default `auth_enabled: true` pushes and queries without `X-Scope-OrgID` fail with `401 no org id`. It keeps logs for 7 days: `limits_config.retention_period: 168h`, `compactor.retention_enabled: true`, `compactor.delete_request_store: filesystem`, a `tsdb` schema `v13` with a 24h index period, and `common.path_prefix: /var/lib/loki` plus `compactor.working_directory: /var/lib/loki/compactor` (without them Loki keeps the compactor state and its deletion markers under `/var/loki`). The compactor deletes chunks asynchronously (default `retention_delete_delay` 2h), so entries are gone at the latest after 8 days as long as Loki runs. Keep the Loki service enabled and `/var/lib/loki` (chunks, index, compactor state and delete requests) on persistent storage; after a longer outage check that old chunks are gone. The privacy page promises this limit; a longer retention needs the page changed first.
+- **Loki:** runs single-tenant with `auth_enabled: false`, which is safe only because it listens on loopback and the proxy is the sole way in; with the default `auth_enabled: true` pushes and queries without `X-Scope-OrgID` fail with `401 no org id`. It keeps logs for 7 days with the configuration below (`retention_period: 168h`, compactor with retention and `delete_request_store`, `tsdb` schema `v13` with a 24h index period). Every data path, including chunks and the compactor state with its deletion markers, lies under `/var/lib/loki`; Loki's example config keeps chunks under `/tmp`, so do not merge it with that file. The compactor deletes chunks asynchronously (default `retention_delete_delay` 2h), so entries are gone at the latest after 8 days as long as Loki runs. Keep the Loki service enabled and `/var/lib/loki` (chunks, index, compactor state and delete requests) on persistent storage; after a longer outage check that old chunks are gone. The privacy page promises this limit; a longer retention needs the page changed first.
 - **Grafana:** queries Loki as a data source and shows the dashboard. Run it on the Loki host and use the loopback address as data source URL. On a separate host it needs its own private read path to Loki; the push-only proxy does not serve queries.
+
+Loki configuration (checked with Loki 3.7 `-verify-config`); the `from` date only has to lie before the first push:
+
+```yaml
+auth_enabled: false
+
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3100
+  grpc_listen_address: 127.0.0.1
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /var/lib/loki
+  storage:
+    filesystem:
+      chunks_directory: /var/lib/loki/chunks
+      rules_directory: /var/lib/loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2026-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 168h
+
+compactor:
+  working_directory: /var/lib/loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+```
 
 Alloy on the API host: only the Compose service `api` with the label `service_name` set to `gainer-api`. Keep the password out of the config file, for example as a root-only file that systemd hands over with `LoadCredential`. Alloy needs the `docker` group to read container logs, which grants broad rights on the host; the discovery filter limits what it collects.
 
