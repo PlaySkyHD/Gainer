@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -114,7 +115,7 @@ def main(argv=None):
     endpoint = f"repos/{args.repo}/pulls/{args.pr}/comments/{args.comment_id}/replies"
     try:
         reply = request("POST", endpoint, {"body": body})
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"error: reply was not posted, nothing resolved: {diagnostic(error)}", file=sys.stderr)
         return 1
     if not isinstance(reply, dict) or not reply.get("html_url"):
@@ -126,11 +127,12 @@ def main(argv=None):
         try:
             thread = find_thread(args.repo, args.pr, args.comment_id)
             result["thread_id"] = thread["id"]
-            result["resolved"] = resolve(thread)
-            if not result["resolved"]:
+            resolved = resolve(thread)
+            result["resolved"] = resolved
+            if not resolved:
                 print(f"error: resolving thread {thread['id']} was not confirmed", file=sys.stderr)
                 code = 1
-        except (OSError, ValueError, KeyError, TypeError, ThreadError) as error:
+        except (OSError, ValueError, KeyError, TypeError, ThreadError, subprocess.SubprocessError) as error:
             print(f"error: reply posted, thread not resolved: {diagnostic(error)}", file=sys.stderr)
             code = 1
     print(json.dumps(result))

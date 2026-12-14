@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -155,15 +156,29 @@ class ReplyTests(unittest.TestCase):
         self.assertEqual({"reply_url": REPLY_URL, "thread_id": "T1", "resolved": False}, json.loads(out))
         self.assertIn("not confirmed", err)
 
-    def test_graphql_error_after_reply_reports_reply_url(self):
+    def test_graphql_failure_after_reply_reports_reply_url(self):
+        for failure in (ValueError("GitHub GraphQL request failed: denied"), subprocess.TimeoutExpired("gh", 60)):
+            with self.subTest(failure=type(failure).__name__):
+                with (
+                    patch.object(replier, "request", return_value={"html_url": REPLY_URL}),
+                    patch.object(replier, "graphql", side_effect=failure) as gql,
+                ):
+                    code, out, err = self.run_main(RESOLVE)
+                self.assertEqual(1, code)
+                self.assertEqual(REPLY_URL, json.loads(out)["reply_url"])
+                self.assertIn("thread not resolved", err)
+                self.assertEqual(1, gql.call_count)
+
+    def test_reply_timeout_reports_error_without_traceback(self):
         with (
-            patch.object(replier, "request", return_value={"html_url": REPLY_URL}),
-            patch.object(replier, "graphql", side_effect=ValueError("GitHub GraphQL request failed: denied")),
+            patch.object(replier, "request", side_effect=subprocess.TimeoutExpired("gh", 60)),
+            patch.object(replier, "graphql") as gql,
         ):
             code, out, err = self.run_main(RESOLVE)
         self.assertEqual(1, code)
-        self.assertEqual(REPLY_URL, json.loads(out)["reply_url"])
-        self.assertIn("denied", err)
+        self.assertEqual("", out)
+        self.assertIn("reply was not posted", err)
+        gql.assert_not_called()
 
     def test_invalid_input_makes_no_api_call(self):
         outside = os.path.join(os.path.dirname(os.path.realpath(ROOT)), "outside-reply.md")
