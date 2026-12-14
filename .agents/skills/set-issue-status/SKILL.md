@@ -20,7 +20,12 @@ Verfügbare Werte über `GET /repos/<owner>/<repo>/planning-statuses` prüfen. F
 ```graphql
 query($owner: String!, $repo: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $repo) {
-    issue(number: $number) { id state status { id name } }
+    issue(number: $number) {
+      id state status { id name }
+      closedByPullRequestsReferences(first: 20, includeClosedPrs: true) {
+        nodes { number state } pageInfo { hasNextPage }
+      }
+    }
     planningStatuses(first: 100, after: $after) {
       nodes { id name }
       pageInfo { hasNextPage endCursor }
@@ -29,7 +34,7 @@ query($owner: String!, $repo: String!, $number: Int!, $after: String) {
 }
 ```
 
-Bei hasNextPage weiter paginieren. Namen eindeutig auflösen; niemals IDs fest eintragen oder Werte raten. Nach erneuter Besitz-/Fortschrittsprüfung verifizierte IDs als strukturierte Variablen an gh api graphql oder gleichwertiges Tool übergeben:
+Bei hasNextPage weiter paginieren. Vor Done nicht schreiben, solange ein verknüpfter PR `OPEN` und keiner `MERGED` ist oder die PR-Liste unvollständig ist, außer mit ausdrücklichem Auftrag. Namen eindeutig auflösen; niemals IDs fest eintragen oder Werte raten. Nach erneuter Besitz-/Fortschrittsprüfung verifizierte IDs als strukturierte Variablen an gh api graphql oder gleichwertiges Tool übergeben:
 
 ```graphql
 mutation($issue: ID!, $status: ID!) {

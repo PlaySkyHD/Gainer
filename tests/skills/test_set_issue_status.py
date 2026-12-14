@@ -141,9 +141,19 @@ class SetIssueStatusTests(unittest.TestCase):
         result, _ = run(snapshot("In review", prs=((972, "OPEN"),)), name="Not planned", dry_run=True)
         self.assertEqual(result["result"], "dry-run")
 
-    def test_too_many_linked_prs_fail_closed(self):
+    def test_too_many_linked_prs_fail_closed_only_for_guarded_done(self):
         with self.assertRaisesRegex(ValueError, "linked pull requests"):
             run(snapshot("In review", more_prs=True), name="Done")
+        unguarded = [("Not planned", {}), ("Done", {"allow_unmerged": True}), ("In progress", {})]
+        for name, flags in unguarded:
+            with self.subTest(name=name, **flags):
+                result, _ = run(snapshot("In review", more_prs=True), name=name, dry_run=True, **flags)
+                self.assertEqual(result["result"], "dry-run")
+        result, _ = run(snapshot("Done", state="CLOSED", more_prs=True), name="Done")
+        self.assertEqual(result["result"], "unchanged")
+        replies: tuple = (snapshot("In review"), {}, snapshot("Not planned", state="CLOSED", more_prs=True))
+        result, _ = run(*replies, name="Not planned")
+        self.assertEqual(result["result"], "updated")
 
     def test_done_must_close_and_mismatch_fails_verification(self):
         result, _ = run(snapshot("In review"), {}, snapshot("Done", state="CLOSED"), name="Done")

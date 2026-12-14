@@ -55,8 +55,6 @@ def read_snapshot(repo, number):
         after = page["endCursor"]
     if issue["assignees"]["pageInfo"]["hasNextPage"]:
         raise ValueError("Too many assignees to verify ownership")
-    if issue["closedByPullRequestsReferences"]["pageInfo"]["hasNextPage"]:
-        raise ValueError("Too many linked pull requests to verify merge state")
     return {"viewer": data["viewer"]["login"], "issue": issue, "statuses": statuses}
 
 
@@ -85,7 +83,10 @@ def check_owner(snapshot):
 def check_merged(issue, target, allow_unmerged):
     if target["category"]["key"] != COMPLETED or allow_unmerged:
         return
-    prs = issue["closedByPullRequestsReferences"]["nodes"]
+    linked = issue["closedByPullRequestsReferences"]
+    if linked["pageInfo"]["hasNextPage"]:
+        raise ValueError("Too many linked pull requests to verify merge state")
+    prs = linked["nodes"]
     unmerged = [pr["number"] for pr in prs if pr["state"] == "OPEN"]
     if unmerged and not any(pr["state"] == "MERGED" for pr in prs):
         raise Blocked(f"blocked-status: linked PR #{unmerged[0]} is not merged; merge first or pass --allow-unmerged")
