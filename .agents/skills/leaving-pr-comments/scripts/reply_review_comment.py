@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 from github_api import diagnostic, graphql, request
 
-REPO = re.compile(r"[A-Za-z\d](?:[A-Za-z\d-]{0,38})/[A-Za-z\d._-]{1,100}", re.ASCII)
+REPO = re.compile(r"[A-Za-z\d][A-Za-z\d-]{0,38}/[A-Za-z\d._-]{1,100}", re.ASCII)
 
 THREADS_QUERY = """
 query($owner: String!, $name: String!, $number: Int!, $after: String) {
@@ -61,8 +61,15 @@ def repository(value):
     return value
 
 
+class Parser(argparse.ArgumentParser):
+    """Raise on invalid arguments instead of exiting, so main reports them with exit 1."""
+
+    def error(self, message):
+        raise ValueError(message)
+
+
 def parse_args(argv):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = Parser(description=__doc__)
     parser.add_argument("--repo", required=True, type=repository)
     parser.add_argument("--pr", required=True, type=positive)
     parser.add_argument("--comment-id", required=True, type=positive, help="databaseId of the top-level comment")
@@ -115,8 +122,6 @@ def main(argv=None):
     try:
         args = parse_args(argv)
         body = read_body(args.body_file)
-    except SystemExit:
-        return 1
     except (OSError, ValueError) as error:
         print(f"error: {diagnostic(error)}", file=sys.stderr)
         return 1
