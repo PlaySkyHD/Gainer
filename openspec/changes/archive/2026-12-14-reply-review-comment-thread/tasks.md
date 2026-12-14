@@ -12,4 +12,4 @@
 ## 3. Prüfungen
 
 - [x] 3.1 `tools/openspec/node_modules/.bin/openspec validate reply-review-comment-thread --strict` grün; `python3 -m unittest discover -s tests/skills -p 'test_*.py'` mit Coverage grün; `scripts/lint.sh` grün
-- [ ] 3.2 Nach Archivierung `tools/openspec/node_modules/.bin/openspec validate --specs --strict` grün
+- [x] 3.2 Nach Archivierung `tools/openspec/node_modules/.bin/openspec validate --specs --strict` grün
