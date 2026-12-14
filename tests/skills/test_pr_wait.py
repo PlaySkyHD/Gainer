@@ -232,6 +232,9 @@ class EvaluateTests(unittest.TestCase):
             ],
             report.pending,
         )
+        failed_again = pr_runs(linkage_run(4, "success"), linkage_run(5, "failure"), linkage=False)
+        pending = pr_wait.evaluate(snapshot(runs=failed_again))[1].pending
+        self.assertEqual(["Issue linkage missing on the head; run gh run rerun 5 --repo o/r"], pending)
 
     def missing_runs(self, runs, age_minutes, checks=None):
         read_at = f"2026-12-01T09:{age_minutes:02d}:00Z"

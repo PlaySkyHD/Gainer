@@ -461,9 +461,10 @@ def started_run_repair(started, repo):
     """A run ends with success only after issue_linkage.py published the check on this head, so after success the
     check is just not visible yet and a rerun would only start the run again (#983)."""
     newest = max(started, key=lambda run: run.get("id") or 0)
+    run_id = newest.get("id") or 0
     if newest.get("conclusion") == "success":
-        return f"issue-linkage.yml run {newest_id(started)} succeeded, check not visible yet, wait, do not rerun"
-    return f"run gh run rerun {newest_id(started)} --repo {repo}"
+        return f"issue-linkage.yml run {run_id} succeeded, check not visible yet, wait, do not rerun"
+    return f"run gh run rerun {run_id} --repo {repo}"
 
 
 def location(finding):
