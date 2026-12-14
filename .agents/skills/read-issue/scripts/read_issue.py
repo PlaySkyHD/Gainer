@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read one GitHub issue and every comment page through gh REST; no mutations."""
+"""Read GitHub issues and every comment page through gh REST as JSON or text; no mutations."""
 
 import argparse
 import json
@@ -65,6 +65,7 @@ def read_issue(value, repo=None):
                 "url": c["html_url"],
                 "author": (c.get("user") or {}).get("login"),
                 "body": c.get("body") or "",
+                "createdAt": c["created_at"],
                 "updatedAt": c["updated_at"],
             }
             for page in pages
@@ -73,16 +74,45 @@ def read_issue(value, repo=None):
     }
 
 
-def main():
+def joined(values):
+    return ",".join(values) or "-"
+
+
+def format_text(issue):
+    status = issue["status"]["name"] if issue["status"] else "null"
+    lines = [
+        f"#{issue['number']} {issue['title']} | state={issue['state']} | status={status}"
+        f" | assignees={joined(issue['assignees'])} | labels={joined(issue['labels'])}"
+        f" | created={issue['createdAt']} | updated={issue['updatedAt']}",
+        issue["url"],
+        "",
+        issue["body"],
+    ]
+    for comment in issue["comments"]:
+        lines += [f"--- Kommentar {comment['author']} {comment['createdAt']} {comment['url']}", comment["body"]]
+    return "\n".join(lines)
+
+
+def render(issues, output_format):
+    if output_format == "text":
+        return "\n====\n".join(format_text(issue) for issue in issues)
+    return json.dumps(issues[0] if len(issues) == 1 else issues, ensure_ascii=False, indent=2)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("issue")
+    parser.add_argument("issue", nargs="+", help="issue number or github.com issue URL")
     parser.add_argument("--repo")
-    args = parser.parse_args()
-    try:
-        print(json.dumps(read_issue(args.issue, args.repo), ensure_ascii=False, indent=2))
-    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
-        print(f"Issue read failed: {error}", file=sys.stderr)
-        return 1
+    parser.add_argument("--format", choices=["json", "text"], default="json", help="json (default) or readable text")
+    args = parser.parse_args(argv)
+    issues = []
+    for value in args.issue:
+        try:
+            issues.append(read_issue(value, args.repo))
+        except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
+            print(f"Issue read failed: {value}: {error}", file=sys.stderr)
+            return 1
+    print(render(issues, args.format))
     return 0
 
 
