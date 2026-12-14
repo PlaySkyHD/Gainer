@@ -311,6 +311,7 @@ Hallo,
 dein Gainer-Konto und alle zugehörigen Daten sind seit <Datum> vom Gainer-Server gelöscht. Sitzungen, Passkeys und verbundene Apps sind damit ungültig.
 
 - Verschlüsselte Sicherungen enthalten die Daten noch bis zu 12 Monate und werden danach automatisch überschrieben. Wird eine Sicherung wiederhergestellt, lösche ich dein Konto erneut.
+- Betriebsprotokolle können die Kennung deines Kontos noch enthalten, bis sie nach den Fristen der Datenschutzerklärung gelöscht werden.
 - Die App auf deinen Geräten löscht ihre lokale Kopie, sobald sie sich das nächste Mal mit dem Server verbindet. War ein Gerät länger als 90 Tage offline, entferne die App bitte selbst.
 - Daten, die du an Strava oder einen KI-Assistenten übertragen hast, löschst du bitte dort.
 
@@ -405,7 +406,7 @@ Loki, Alloy and Grafana are not part of the deployment. The operator runs them o
 
 - **API host:** Grafana Alloy reads the Docker logs of the Compose service `api` and pushes them to the log proxy.
 - **Log proxy:** reachable from the API host only over a private network (for example Tailscale or WireGuard, with an access rule that allows only the proxy port). It accepts nothing but `POST /loki/api/v1/push`, requires Basic Auth and forwards to Loki. Loki itself listens on loopback only.
-- **Loki:** keeps logs for 7 days (`limits_config.retention_period: 168h` with `compactor.retention_enabled: true`). The privacy page promises this limit; a longer retention needs the page changed first.
+- **Loki:** keeps logs for 7 days: `limits_config.retention_period: 168h`, `compactor.retention_enabled: true`, `compactor.delete_request_store: filesystem` and a `tsdb` schema `v13` with a 24h index period. The compactor deletes chunks asynchronously (default `retention_delete_delay` 2h), so entries are gone at the latest after 8 days. The privacy page promises this limit; a longer retention needs the page changed first.
 - **Grafana:** queries Loki as a data source and shows the dashboard. Run it on the Loki host and use the loopback address as data source URL. On a separate host it needs its own private read path to Loki; the push-only proxy does not serve queries.
 
 Alloy on the API host: only the Compose service `api` with the label `service_name` set to `gainer-api`. Keep the password out of the config file, for example as a root-only file that systemd hands over with `LoadCredential`. Alloy needs the `docker` group to read container logs, which grants broad rights on the host; the discovery filter limits what it collects.
@@ -443,7 +444,7 @@ loki.write "logs" {
 
 Checks from the API host: a `POST` to the push URL without credentials returns `401`, with credentials and a valid test stream `204`. Any other path on the proxy returns `404`. In Grafana, **Explore** with `{service_name="gainer-api"}` then shows the API logs.
 
-Dashboard: import `deploy/grafana/gainer-api.json` under **Dashboards → New → Import** and choose the Loki data source. It reads only the request completion line (method, route template, status, duration) and the `warn`/`fail`/`crit` lines, never account or correlation ids, and excludes `/health/live` and `/health/ready`. It fits a 1080p screen in kiosk mode without scrolling. For a wall monitor add it to a playlist under **Dashboards → Playlists** and start the playlist in **Kiosk** mode (or append `?kiosk` to the dashboard URL).
+Dashboard: import `deploy/grafana/gainer-api.json` under **Dashboards → New → Import** and choose the Loki data source. Its charts and tables read only the request completion line (method, route template, status, duration), never group by account, correlation or trace id, and exclude `/health/live` and `/health/ready`. The panel „Letzte Warnungen und Fehler“ shows `warn`/`fail`/`crit` lines as logged, including correlation and trace ids and, where a message carries one, an account id. It fits a 1080p screen in kiosk mode without scrolling. For a wall monitor add it to a playlist under **Dashboards → Playlists** and start the playlist in **Kiosk** mode (or append `?kiosk` to the dashboard URL).
 
 SQL command logs (`Microsoft.EntityFrameworkCore.Database.Command`) are at `Warning` in production (`appsettings.Production.json`), so Loki receives no line per query. Other categories keep their levels from `appsettings.json`. Production also writes every console entry on a single line (`Logging:Console:FormatterOptions:SingleLine`), so a warning or error reaches Loki as one entry with its message and exception instead of a bare `warn:`/`fail:` header.
 

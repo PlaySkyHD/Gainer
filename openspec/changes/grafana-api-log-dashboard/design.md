@@ -20,7 +20,7 @@ Der Log-Proxy nimmt nur Uploads an. Grafana fragt Loki direkt ab, am einfachsten
 
 ## Datenschutz
 
-Die Logs enthalten keine IP-Adressen und keine Fitnessdaten aus der Request-Zeile, einzelne Einträge aber Konto-GUIDs (etwa bei Kontolöschungen). Mit Alloy liegt eine zweite Kopie beim Betreiber. Empfänger bleibt der Betreiber selbst, die Übertragung läuft über ein privates Netz, Loki löscht nach 7 Tagen. Die Datenschutzseite nennt diese Betriebsprotokolle im Abschnitt „Wie lange Gainer Daten speichert“ (Entscheidung des Betreibers im Review von #1044); die Aussage zum Zugriffsprotokoll wird auf Protokolle mit IP-Adressen begrenzt.
+Die Logs enthalten keine IP-Adressen. Neben Request-Zeilen, Warnungen und Fehlern schreibt die API Betriebsmeldungen auf `Information`; einzelne davon enthalten Konto-GUIDs (etwa `AccountDeletionService` bei Kontolöschungen). Das Warnungs-Panel zeigt Zeilen so, wie sie geloggt sind, also auch Korrelations- und Trace-IDs; nur Diagramme und Tabellen beschränken sich auf Methode, Route, Status und Dauer. Mit Alloy liegt eine zweite Kopie beim Betreiber. Empfänger bleibt der Betreiber selbst, die Übertragung läuft über ein privates Netz, Loki löscht nach 7 Tagen; weil der Compactor Chunks verzögert entfernt (Standard 2 h), sagt die Datenschutzseite „spätestens 8 Tage“. Die Seite und die Löschvorlage im Runbook nennen, dass Einträge mit Konto-ID eine Kontolöschung bis dahin überdauern. Die Datenschutzseite nennt diese Betriebsprotokolle im Abschnitt „Wie lange Gainer Daten speichert“ (Entscheidung des Betreibers im Review von #1044); die Aussage zum Zugriffsprotokoll wird auf Protokolle mit IP-Adressen begrenzt.
 
 ## SQL-Logs
 

@@ -37,9 +37,18 @@
 
 ### Requirement: Log-Anbindung im Runbook
 
-`deploy/RUNBOOK.md` SHALL einen Abschnitt „Log dashboard (Loki and Grafana)“ enthalten: Alloy liest nur die Logs des Compose-Service `api` mit Label `service_name="gainer-api"`, der Upload geht über ein privates Netz an einen Proxy, der nur `POST /loki/api/v1/push` mit Basic Auth annimmt, dazu Lokis Aufbewahrung von 7 Tagen, der Leseweg von Grafana zu Loki, Import und Kiosk-Playlist. Der Abschnitt MUST NOT Hostnamen, IP-Adressen oder Zugangsdaten nennen.
+`deploy/RUNBOOK.md` SHALL einen Abschnitt „Log dashboard (Loki and Grafana)“ enthalten: Alloy liest nur die Logs des Compose-Service `api` mit Label `service_name="gainer-api"`, der Upload geht über ein privates Netz an einen Proxy, der nur `POST /loki/api/v1/push` mit Basic Auth annimmt, dazu der Leseweg von Grafana zu Loki, Import und Kiosk-Playlist. Der Abschnitt MUST NOT Hostnamen, IP-Adressen oder Zugangsdaten nennen.
 
 #### Scenario: Anbindung prüfen
 
 - **WHEN** der Betreiber dem Abschnitt folgt
 - **THEN** erhält er ohne Zugangsdaten `401` vom Proxy, mit Zugangsdaten `204`, und sieht danach `{service_name="gainer-api"}` in Grafana Explore
+
+### Requirement: Aufbewahrung in Loki im Runbook
+
+Der Runbook-Abschnitt „Log dashboard (Loki and Grafana)“ SHALL die vollständige Retention-Konfiguration für 7 Tage nennen (`retention_period: 168h`, Compactor mit Retention und `delete_request_store`, Schema `tsdb` `v13` mit 24h-Index) und dass Einträge nach spätestens 8 Tagen gelöscht sind. Die Textvorlage für Löschanfragen MUST nennen, dass Betriebsprotokolle die Kontokennung bis dahin enthalten können.
+
+#### Scenario: Frist passt zur Datenschutzseite
+
+- **WHEN** der Betreiber Loki nach dem Runbook einrichtet
+- **THEN** stimmt die dort genannte Löschfrist mit „nach spätestens 8 Tagen“ auf `/datenschutz` überein
