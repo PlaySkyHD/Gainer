@@ -8,6 +8,7 @@
 
 - `.agents/skills/implement-issue/SKILL.md` Schritt 2: den falschen Satz streichen. Die 500-Zeichen-Regel und die Pflicht zu eigenen ADDED-Anforderungen bleiben.
 - `.agents/skills/openspec-archive-change/SKILL.md`: Begründung für `openspec validate --specs --strict` nach dem Archivieren korrigieren: Die Change-Validierung prüft die Hauptspecs nicht im Stand nach dem Sync. Die Pflicht bleibt.
+- `.github/workflows/ci.yml`: Kommentar zum Schritt „Validate merged OpenSpec specs“ trägt dieselbe falsche Begründung; er erhält dieselbe Begründung wie `openspec-archive-change`. Der Schritt selbst bleibt unverändert.
 - Spec `agent-workflows`, MODIFIED „Längengrenze von MODIFIED-Anforderungen vor der Implementierung“: verlangt keinen falschen Hinweis mehr; das Szenario nennt beide Validierungen.
 
 Non-Goals: keine Änderung der 500-Zeichen-Regel, von `.agents/instructions/code-review.instructions.md`, der Archiv-Rücknahme in `implement-issue` (#851) oder der Git-Hooks (#922).
@@ -26,4 +27,4 @@ Security: keine Auswirkung. Breaking Changes: keine.
 
 ## Impact
 
-Nur Agent-Skills und Spec; kein App- oder Backend-Code. Phase: Agent-Workflow, keine Kernjourney.
+Nur Agent-Skills, ein CI-Kommentar und Spec; kein App- oder Backend-Code, kein geändertes CI-Verhalten. Phase: Agent-Workflow, keine Kernjourney.
