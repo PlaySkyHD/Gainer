@@ -142,8 +142,9 @@ class SetIssueStatusTests(unittest.TestCase):
         self.assertEqual(result["result"], "dry-run")
 
     def test_too_many_linked_prs_fail_closed_only_for_guarded_done(self):
+        paged = snapshot("In review", more_prs=True)
         with self.assertRaisesRegex(ValueError, "linked pull requests"):
-            run(snapshot("In review", more_prs=True), name="Done")
+            run(paged, name="Done")
         unguarded = [("Not planned", {}), ("Done", {"allow_unmerged": True}), ("In progress", {})]
         for name, flags in unguarded:
             with self.subTest(name=name, **flags):
