@@ -87,7 +87,7 @@ FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
 # any qualifier or further text keeps the comment as action.
 CLEAN_REVIEW = re.compile(
     r"(?:^|(?:\.\s+|\n[ \t]*\n)(?=(?-i:[NKEGADF]))|, and )"
-    r"(?:(?:approved; )?no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved"
+    r"(?:(?:approved; )?no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved|approved; no open findings"
     r"|(?:(?:(?:der review ist )?genehmigt|freigegeben); )?(?:keine offenen (?:befunde|findings|punkte|probleme)(?: gefunden)?"
     r"|es wurden keine (?:offenen )?(?:befunde|findings|punkte|probleme) (?:festgestellt|gefunden))"
     r"(?:; (?:die änderung|der pr) ist (?:genehmigt|freigegeben))?)\.$",
@@ -449,12 +449,21 @@ def issue_linkage_line(snapshot, checks, report):
             f"{missing}; issue-linkage.yml run {newest_id(unfinished)} still running, wait for it, do not dispatch"
         )
     elif started:
-        report.pending.append(f"{missing}; run gh run rerun {newest_id(started)} --repo {repo}")
+        report.pending.append(f"{missing}; {started_run_repair(started, repo)}")
     else:
         report.pending.append(
             f"{missing}; run gh workflow run issue-linkage.yml --repo {repo} --ref main"
             f" -f pr_number={snapshot.number} (PR run did not start)"
         )
+
+
+def started_run_repair(started, repo):
+    """A run ends with success only after issue_linkage.py published the check on this head, so after success the
+    check is just not visible yet and a rerun would only start the run again (#983)."""
+    newest = max(started, key=lambda run: run.get("id") or 0)
+    if newest.get("conclusion") == "success":
+        return f"issue-linkage.yml run {newest_id(started)} succeeded, check not visible yet, wait, do not rerun"
+    return f"run gh run rerun {newest_id(started)} --repo {repo}"
 
 
 def location(finding):

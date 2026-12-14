@@ -220,6 +220,19 @@ class EvaluateTests(unittest.TestCase):
         linked = [check("Build and test"), check(pr_wait.ISSUE_LINKAGE_CHECK)]
         self.assertEqual(pr_wait.READY, pr_wait.evaluate(snapshot(runs=other, checks=linked))[0])
 
+    def test_issue_linkage_success_without_its_check_waits_without_rerun(self):
+        # PR #980 (#983): the run published the check on the head and succeeded; the check was not visible yet.
+        runs = pr_runs(linkage_run(4, "failure"), linkage_run(5, "success"), linkage=False)
+        verdict, report = pr_wait.evaluate(snapshot(runs=runs))
+        self.assertEqual(pr_wait.PENDING, verdict)
+        self.assertEqual(
+            [
+                "Issue linkage missing on the head; issue-linkage.yml run 5 succeeded, check not visible yet,"
+                " wait, do not rerun"
+            ],
+            report.pending,
+        )
+
     def missing_runs(self, runs, age_minutes, checks=None):
         read_at = f"2026-12-01T09:{age_minutes:02d}:00Z"
         checks = checks or [check(name) for name in CODEQL_AND_GITAR]
@@ -412,7 +425,10 @@ AND_NO_ISSUES_END = "matching unit tests, and no issues were found."
 # Gitar's German approvals (#854), trailing spaces trimmed: PR #852 issuecomment-7573589870, #865 -7576295626,
 # #866 -7576789501, #895 -7582937316 (High risk) and #929 -7600307684.
 GERMAN_APPROVALS = {pr: (FIXTURES / f"approved_german_pr{pr}.md").read_text() for pr in (852, 865, 866, 895, 929)}
-# Every closing formula observed in #854, each as its own sentence.
+# Gitar's comments on PR #982 (issuecomment-7675380121) and #985 (-7675520082), trailing spaces trimmed (#986):
+# "Approved; no open findings."
+APPROVED_NO_OPEN_FINDINGS = {pr: (FIXTURES / f"approved_no_open_findings_pr{pr}.md").read_text() for pr in (982, 985)}
+# Every closing formula observed in #854 and #986, each as its own sentence.
 OBSERVED_FORMULAS = (
     "Keine offenen Befunde.",
     "Keine offenen Findings.",
@@ -425,6 +441,7 @@ OBSERVED_FORMULAS = (
     "Der Review ist genehmigt; es wurden keine offenen Befunde gefunden.",
     "Freigegeben; es wurden keine offenen Probleme gefunden.",
     "Approved; no issues were found.",
+    "Approved; no open findings.",
 )
 HIGH_VOLUME = (
     "> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
@@ -468,6 +485,8 @@ class GitarCommentTests(unittest.TestCase):
             ("pr779", OPEN_FINDINGS),
             ("pr781", AND_NO_ISSUES),
             ("pr885", CHECKED_DEPENDENCIES),
+            ("pr982", APPROVED_NO_OPEN_FINDINGS[982]),
+            ("pr985", APPROVED_NO_OPEN_FINDINGS[985]),
             ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found.")),
             ("verdict after a heading", APPROVED.replace(" No issues found.", " Summary\n\nNo issues found.")),
         ):
@@ -478,7 +497,7 @@ class GitarCommentTests(unittest.TestCase):
                 self.assertNotIn("action:", text)
                 self.assertIn(f"info: comment from {GITAR} needs no action", text)
                 self.assertFalse(any("--since" in line for line in report.info), report.info)
-        for body in (OPEN_FINDINGS, AND_NO_ISSUES, CHECKED_DEPENDENCIES):
+        for body in (OPEN_FINDINGS, AND_NO_ISSUES, CHECKED_DEPENDENCIES, *APPROVED_NO_OPEN_FINDINGS.values()):
             text = run(snapshot(comments=[gitar(body)]))[2]
             self.assertIn(f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text)
 
@@ -536,8 +555,9 @@ class GitarCommentTests(unittest.TestCase):
             "no open findings; approved.",
             "no issues were found.",
             "approved; no issues were found.",
+            "approved; no open findings.",
         )
-        german = tuple(formula[0].lower() + formula[1:] for formula in OBSERVED_FORMULAS[:-1])
+        german = tuple(formula[0].lower() + formula[1:] for formula in OBSERVED_FORMULAS[:-2])
         separators = {"space": " ", "line break": "\n", "blank line": "\n\n", "ellipsis": "...\n\n"}
         qualifiers = (("A column drops, but", english, "e.g. "), ("Die Spalte fällt weg, aber", german, "z. B. "))
         for qualifier, formulas, abbreviation in qualifiers:
@@ -557,6 +577,7 @@ class GitarCommentTests(unittest.TestCase):
             "Keine offenen Punkte gefunden, bis auf X.",
             "Keine offenen Befunde. Bitte noch X prüfen.",
             "Mostly approved; no issues were found.",
+            "Approved; no open findings so far.",
         )
         for formula in cases:
             with self.subTest(formula):
