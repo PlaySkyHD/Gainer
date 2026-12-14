@@ -76,7 +76,7 @@ class LinkageTests(unittest.TestCase):
             if endpoint.endswith("/pulls/5"):
                 return pr()
             if endpoint == "graphql":
-                self.assertIn("userLinkedOnly:true", payload["query"])
+                self.assertIs(True, payload["variables"]["userLinkedOnly"])
                 return page([])
             return {"id": 88}
 
@@ -98,10 +98,27 @@ class LinkageTests(unittest.TestCase):
 
     def test_unverified_mutation_never_claims_success(self):
         with patch.object(
-            linkage, "api", side_effect=[pr(), {"node_id": "I", "state": "open"}, page([]), {}, page([])]
+            linkage, "api", side_effect=[pr(), {"node_id": "I", "state": "open"}, page([]), {}, page([]), page([8])]
         ):
-            with self.assertRaisesRegex(ValueError, "not verified"):
+            with self.assertRaises(ValueError) as error:
                 linkage.link(REPO, 5, 7)
+        self.assertEqual("Manual Development linkage was not verified", str(error.exception))
+
+    def test_body_keyword_is_named_as_cause_with_issue_replacement(self):
+        issue = {"node_id": "I", "state": "open"}
+        replies = [pr(), issue, page([]), {}, page([]), page([7])]
+        with patch.object(linkage, "api", side_effect=replies) as api:
+            with self.assertRaisesRegex(ValueError, "closes #7 by keyword; replace it with `Issue: #7`"):
+                linkage.link(REPO, 5, 7)
+            self.assertIs(False, api.call_args.args[2]["variables"]["userLinkedOnly"])
+        args = ["issue_linkage.py", "link", "--repo", REPO, "--pr", "5", "--issue", "7"]
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+            patch.object(linkage, "api", side_effect=list(replies)),
+        ):
+            self.assertEqual(1, linkage.main())
+        self.assertIn("Manual Development linkage was not verified: PR body closes #7", err.getvalue())
 
     def test_only_real_same_repository_dependabot_is_exempt(self):
         with patch.object(linkage, "api") as api:

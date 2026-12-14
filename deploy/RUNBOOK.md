@@ -168,7 +168,7 @@ Externe Tester bekommen einen Build erst nach Apples Beta App Review. Weil Gaine
   - Region bzw. Länder der Verarbeitung, zum Beispiel die tatsächliche Region des B2-Buckets.
   - Grundlage der Übermittlung: Angemessenheitsbeschluss, konkrete Garantie oder „kein Drittlandtransfer“, und wo Tester eine Kopie der Garantien bekommen.
   - Host-Webserver: ob und wie lange er Zugriffe mit IP-Adressen protokolliert.
-- Die Datenschutzseite sagt: „Die Gainer-Dienste schreiben kein Zugriffsprotokoll.“ Für den vorgelagerten Host-Caddy gilt, was in `GAINER_PRIVACY_TRANSFERS` steht: Schreibt er Zugriffslogs mit IP-Adressen (`log`-Direktive im Gainer-Block), nennt die Variable das samt Aufbewahrungsdauer. Bei einem Widerspruch zuerst die Variable anpassen. Schreibt der Host-Caddy ein Zugriffsprotokoll, braucht er für geteilte Seiten ebenfalls `log_skip /s/*` im Gainer-Block: Ihr Pfad enthält den Schlüssel des Links. Der Edge-Caddy setzt `log_skip` für `/s/*` bereits.
+- Die Datenschutzseite sagt: „Die Gainer-Dienste schreiben kein Zugriffsprotokoll mit IP-Adressen“ und nennt die Betriebsprotokolle der API (Abschnitt „Log dashboard (Loki and Grafana)“). Für den vorgelagerten Host-Caddy gilt, was in `GAINER_PRIVACY_TRANSFERS` steht: Schreibt er Zugriffslogs mit IP-Adressen (`log`-Direktive im Gainer-Block), nennt die Variable das samt Aufbewahrungsdauer. Bei einem Widerspruch zuerst die Variable anpassen. Schreibt der Host-Caddy ein Zugriffsprotokoll, braucht er für geteilte Seiten ebenfalls `log_skip /s/*` im Gainer-Block: Ihr Pfad enthält den Schlüssel des Links. Der Edge-Caddy setzt `log_skip` für `/s/*` bereits.
 - Der eingereichte Build enthält die KI-Zustimmung. Ältere App-Versionen erhalten auf allen drei KI-Endpunkten 403 (`ai_consent_required`), bis in einer neuen Version zugestimmt wird.
 - Der eingereichte Build enthält die Einwilligung in Gesundheitsdaten (#644). Nach dem Deploy erhalten ältere App-Versionen auf allen Fachendpunkten und über MCP `403 health_consent_required` und synchronisieren nicht mehr, bis die Person eine neue Version installiert und dort einwilligt. Lokale Einträge und ausstehende Änderungen bleiben dabei erhalten. Backend und App deshalb aus demselben Release ausliefern und Tester vorab auf das Update hinweisen.
 
@@ -203,13 +203,13 @@ Gainer is a private fitness tracker for family and friends: strength training, c
 Review Notes (EN):
 
 ```text
-Gainer is a private app for a small group of family members and friends, distributed only via TestFlight. There is no public sign-up; accounts are created by invitation. Please sign in with the demo account provided above; it contains demo data only. The UI is in German. AI features (meal estimate from text or photo, nutrition label scan, muscle suggestion for custom exercises) send the photo or text to OpenAI only after the user agrees in a one-time consent dialog ("KI-Auswertung erlauben?"); consent can be revoked under 'Mehr → Datenschutz' (More → Privacy). Account deletion can be requested in the app under 'Mehr → Datenschutz → Konto löschen' (More → Privacy → Delete account); the account is locked at once and the operator then deletes all of its data (Guideline 5.1.1(v)). Apple Health access is optional and is only requested after a user action: when the user starts an import or turns on the automatic weight import under 'Mehr → Apple Health' (More → Apple Health), saves a workout there by hand, or finishes a strength workout or cardio session, which the app then saves to Apple Health automatically (this can be turned off under 'Mehr → Apple Health'). Each permission dialog appears once; the app works fully without it.
+Gainer is a private app for a small group of family members and friends, distributed only via TestFlight. There is no public sign-up; accounts are created by invitation. Please sign in with the demo account provided above; it contains demo data only. The UI is in German. AI features (meal estimate from text or photo, nutrition label scan, muscle suggestion for custom exercises) send the photo or text to OpenAI only after the user agrees in a one-time consent dialog ("KI-Auswertung erlauben?"); consent can be revoked under 'Mehr → Datenschutz' (More → Privacy). Account deletion can be requested in the app under 'Mehr → Datenschutz → Konto löschen' (More → Privacy → Delete account); the account is locked at once and the operator then deletes all of its data from the Gainer database (Guideline 5.1.1(v)). Apple Health access is optional and is only requested after a user action: when the user starts an import or turns on the automatic weight import under 'Mehr → Apple Health' (More → Apple Health), saves a workout there by hand, or finishes a strength workout or cardio session, which the app then saves to Apple Health automatically (this can be turned off under 'Mehr → Apple Health'). Each permission dialog appears once; the app works fully without it.
 ```
 
 Review Notes (DE):
 
 ```text
-Gainer ist eine private App für einen kleinen Kreis aus Familie und Freunden und wird nur über TestFlight verteilt. Es gibt keine öffentliche Registrierung; Konten entstehen per Einladung. Bitte melde dich mit dem oben hinterlegten Demo-Konto an, es enthält nur Demodaten. Die Oberfläche ist deutsch. KI-Funktionen (Mahlzeit-Schätzung aus Text oder Foto, Etiketten-Scan, Muskelvorschlag für eigene Übungen) senden Foto oder Text erst nach einer einmaligen Zustimmung („KI-Auswertung erlauben?“) an OpenAI; die Zustimmung lässt sich unter ‚Mehr → Datenschutz‘ widerrufen. Die Löschung des Kontos lässt sich in der App unter ‚Mehr → Datenschutz → Konto löschen‘ anstoßen; das Konto wird sofort gesperrt, und der Betreiber löscht danach alle Daten (Guideline 5.1.1(v)). Apple Health ist optional und wird nur nach einer Nutzeraktion angefragt: beim Start eines Imports oder beim Einschalten der automatischen Gewichtsübernahme unter ‚Mehr → Apple Health‘, beim Sichern eines Trainings von Hand oder nach dem Beenden eines Krafttrainings oder einer Cardio-Einheit, die die App dann automatisch in Apple Health sichert (abschaltbar unter ‚Mehr → Apple Health‘). Jeder Berechtigungsdialog erscheint einmal; die App funktioniert ohne.
+Gainer ist eine private App für einen kleinen Kreis aus Familie und Freunden und wird nur über TestFlight verteilt. Es gibt keine öffentliche Registrierung; Konten entstehen per Einladung. Bitte melde dich mit dem oben hinterlegten Demo-Konto an, es enthält nur Demodaten. Die Oberfläche ist deutsch. KI-Funktionen (Mahlzeit-Schätzung aus Text oder Foto, Etiketten-Scan, Muskelvorschlag für eigene Übungen) senden Foto oder Text erst nach einer einmaligen Zustimmung („KI-Auswertung erlauben?“) an OpenAI; die Zustimmung lässt sich unter ‚Mehr → Datenschutz‘ widerrufen. Die Löschung des Kontos lässt sich in der App unter ‚Mehr → Datenschutz → Konto löschen‘ anstoßen; das Konto wird sofort gesperrt, und der Betreiber löscht danach alle Daten aus der Gainer-Datenbank (Guideline 5.1.1(v)). Apple Health ist optional und wird nur nach einer Nutzeraktion angefragt: beim Start eines Imports oder beim Einschalten der automatischen Gewichtsübernahme unter ‚Mehr → Apple Health‘, beim Sichern eines Trainings von Hand oder nach dem Beenden eines Krafttrainings oder einer Cardio-Einheit, die die App dann automatisch in Apple Health sichert (abschaltbar unter ‚Mehr → Apple Health‘). Jeder Berechtigungsdialog erscheint einmal; die App funktioniert ohne.
 ```
 
 ### Automatic TestFlight refresh
@@ -291,7 +291,7 @@ Ein Admin löscht ein Konto in der App unter Mehr → Kontoverwaltung. Gelöscht
 
 1. **Anfrage prüfen:** Die Mail muss von der Adresse des Kontos kommen. Sonst nur an diese Adresse zurückfragen und nichts löschen.
 2. **Deaktivieren:** In der Kontoverwaltung den Schalter des Kontos ausschalten. Die Geräte der Person zeigen dann „Dieses Konto ist gesperrt.“
-3. **Endgültig löschen:** In der Zeile des deaktivierten Kontos „Endgültig löschen …“ wählen und bestätigen. Gainer löscht alle Daten des Kontos, widerruft Sitzungen, Passkeys und MCP-Verbindungen und meldet Strava ab, soweit Strava erreichbar ist. Das API-Log enthält dazu nur „Account <GUID> deleted at <Zeitpunkt>“.
+3. **Endgültig löschen:** In der Zeile des deaktivierten Kontos „Endgültig löschen …“ wählen und bestätigen. Gainer löscht alle Daten des Kontos aus der Datenbank, widerruft Sitzungen, Passkeys und MCP-Verbindungen und meldet Strava ab, soweit Strava erreichbar ist. Das API-Log enthält dazu nur „Account <GUID> deleted at <Zeitpunkt>“ und, falls die Abmeldung bei Strava scheitert, „Strava could not be disconnected for account <GUID> …“; beide Einträge bleiben bis zur Rotation auf dem Server und, falls angebunden, bis zu 8 Tage in Loki.
 4. **Antworten** mit der Vorlage unten, innerhalb eines Monats nach Eingang der Anfrage.
 5. **Löschliste:** Die beantwortete Mail mit Datum aufbewahren. Die beantworteten Anfragen sind die Löschliste; eine eigene Liste mit Mail-Adressen gibt es nicht.
 
@@ -308,9 +308,10 @@ Textvorlage:
 ```text
 Hallo,
 
-dein Gainer-Konto und alle zugehörigen Daten sind seit <Datum> vom Gainer-Server gelöscht. Sitzungen, Passkeys und verbundene Apps sind damit ungültig.
+dein Gainer-Konto und alle zugehörigen Daten sind seit <Datum> aus der Gainer-Datenbank gelöscht. Sitzungen, Passkeys und verbundene Apps sind damit ungültig.
 
 - Verschlüsselte Sicherungen enthalten die Daten noch bis zu 12 Monate und werden danach automatisch überschrieben. Wird eine Sicherung wiederhergestellt, lösche ich dein Konto erneut.
+- Betriebsprotokolle können die Kennung deines Kontos noch enthalten, bis sie nach den Fristen der Datenschutzerklärung gelöscht werden.
 - Die App auf deinen Geräten löscht ihre lokale Kopie, sobald sie sich das nächste Mal mit dem Server verbindet. War ein Gerät länger als 90 Tage offline, entferne die App bitte selbst.
 - Daten, die du an Strava oder einen KI-Assistenten übertragen hast, löschst du bitte dort.
 
@@ -398,6 +399,95 @@ The emulator is SeaweedFS (`weed mini`), pinned by digest: MinIO no longer publi
 - Before deployment, record current API, migrator, and edge image digests. On a failed health check, restore all three previous immutable references in `/etc/gainer/deployment.env` and run `docker compose up -d --wait` again.
 - Follow expand/contract migrations: deploy additive schema before new code and remove old columns only after every rollback candidate no longer uses them.
 - Never run `docker compose down -v` in production. Rollbacks change image references, not volumes.
+
+### Log dashboard (Loki and Grafana)
+
+Loki, Alloy and Grafana are not part of the deployment. The operator runs Loki and Grafana on their own devices, reachable only over a private network: the privacy page promises exactly that. A rented server or a hosted service (for example Grafana Cloud) needs the page changed first. Three roles are involved:
+
+- **API host:** Grafana Alloy reads the Docker logs of the Compose service `api` and pushes them to the log proxy.
+- **Log proxy:** reachable from the API host only over a private network (for example Tailscale or WireGuard, with an access rule that allows only the proxy port). It accepts nothing but `POST /loki/api/v1/push`, requires Basic Auth and forwards to Loki. Loki itself listens on loopback only.
+- **Loki:** runs single-tenant with `auth_enabled: false`, which is safe only because it listens on loopback and the proxy is the sole way in; with the default `auth_enabled: true` pushes and queries without `X-Scope-OrgID` fail with `401 no org id`. It keeps logs for 7 days with the configuration below (`retention_period: 168h`, compactor with retention and `delete_request_store`, `tsdb` schema `v13` with a 24h index period). Every data path, including chunks and the compactor state with its deletion markers, lies under `/var/lib/loki`; Loki's example config keeps chunks under `/tmp`, so do not merge it with that file. The compactor deletes chunks asynchronously (default `retention_delete_delay` 2h), so entries are gone at the latest after 8 days as long as Loki runs. Keep the Loki service enabled and `/var/lib/loki` (chunks, index, compactor state and delete requests) on persistent storage; after a longer outage check that old chunks are gone. The privacy page promises this limit; a longer retention needs the page changed first.
+- **Grafana:** queries Loki as a data source and shows the dashboard. Run it on the Loki host and use the loopback address as data source URL. On a separate host it needs its own private read path to Loki; the push-only proxy does not serve queries.
+
+Loki configuration (checked with Loki 3.7 `-verify-config`); the `from` date only has to lie before the first push:
+
+```yaml
+auth_enabled: false
+
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3100
+  grpc_listen_address: 127.0.0.1
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /var/lib/loki
+  storage:
+    filesystem:
+      chunks_directory: /var/lib/loki/chunks
+      rules_directory: /var/lib/loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2026-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 168h
+
+compactor:
+  working_directory: /var/lib/loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+```
+
+Alloy on the API host: only the Compose service `api` with the label `service_name` set to `gainer-api`. Keep the password out of the config file, for example as a root-only file that systemd hands over with `LoadCredential`. Alloy needs the `docker` group to read container logs, which grants broad rights on the host; the discovery filter limits what it collects.
+
+```alloy
+discovery.docker "gainer_api" {
+  host = "unix:///var/run/docker.sock"
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=gainer"]
+  }
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.service=api"]
+  }
+}
+
+loki.source.docker "gainer_api" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.docker.gainer_api.targets
+  labels     = { service_name = "gainer-api" }
+  forward_to = [loki.write.logs.receiver]
+}
+
+loki.write "logs" {
+  endpoint {
+    url = "http://<log-proxy>:<port>/loki/api/v1/push"
+    basic_auth {
+      username      = "<user>"
+      password_file = "/run/credentials/alloy.service/loki-password"
+    }
+  }
+}
+```
+
+Checks from the API host: a `POST` to the push URL without credentials returns `401`, with credentials and a valid test stream `204`. Any other path on the proxy returns `404`. In Grafana, **Explore** with `{service_name="gainer-api"}` then shows the API logs.
+
+Dashboard: import `deploy/grafana/gainer-api.json` under **Dashboards → New → Import** and choose the Loki data source. Its charts and tables read only the request completion line (method, route template, status, duration), never group by account, correlation or trace id, and exclude `/health/live` and `/health/ready`. The panel „Letzte Warnungen und Fehler“ shows only level, category and event id of `warn`/`fail`/`crit` lines, never the message, because messages can carry account ids or Strava response excerpts; read the full line in **Explore**. It fits a 1080p screen in kiosk mode without scrolling. For a wall monitor add it to a playlist under **Dashboards → Playlists** and start the playlist in **Kiosk** mode (or append `?kiosk` to the dashboard URL).
+
+SQL command logs (`Microsoft.EntityFrameworkCore.Database.Command`) are at `Warning` in production (`appsettings.Production.json`), so Loki receives no line per query. Other categories keep their levels from `appsettings.json`. Production also writes every console entry on a single line (`Logging:Console:FormatterOptions:SingleLine`), so a warning or error reaches Loki as one entry with its message and exception instead of a bare `warn:`/`fail:` header.
 
 ## Rewriting main history
 

@@ -1594,7 +1594,7 @@ Der Review-Brief SHALL erforderliche Regeldateien einzeln nennen. Der Reviewer S
 #### Scenario: Neuer Head verhindert zusammengesetzten Abschluss
 - **GIVEN** bisherige Abdeckung gilt für Head H
 - **WHEN** eine Nachprüfung inzwischen Head H2 prüft
-- **THEN** werden Belege von H und H2 nicht zusammengesetzt; die bisherigen Regeln zur erneuten Prüfung am aktuellen Head gelten
+- **THEN** werden Belege von H und H2 nicht zusammengesetzt; die bisherigen Regeln zur erneuten Prüfung am aktuellen Head gelten; ausgenommen ist eine Merge-Nachprüfung nach „Merge-Nachprüfung nach Main-Merge“, die die Abdeckung von H übernimmt
 
 #### Scenario: Optionale Einstiegsdatei fehlt nachweislich
 - **GIVEN** eine optionale Root-AGENTS-Datei existiert im Repository nicht
@@ -2796,6 +2796,11 @@ Ist der neue Head ein Merge von main auf einen vollständig geprüften Vor-Head,
 - **WHEN** er das Skript aufruft
 - **THEN** endet es mit Exit 1 und einer Meldung auf stderr, ohne einen Brief auszugeben
 
+#### Scenario: PR löscht eine von main geänderte Datei
+- **GIVEN** der PR löscht eine Datei, main ändert sie, und der Merge löst den Konflikt mit Löschen
+- **WHEN** der Agent die Merge-Nachprüfung erzeugt
+- **THEN** steht die Datei mit dem Vermerk „am Head gelöscht“ im Delta-Scope, und das Berichtsformat verlangt für sie „im Diff und Remerge-Diff geprüft“ statt „gelesen am Head“
+
 ### Requirement: Sammelskript liefert offene Nachweise nach Merge
 Das Sammelskript des Skills `release` SHALL zusätzlich `pendingVerifications` liefern: je Issue, dessen letzte unzitierte Zeile `**Nachweis nach Merge: …` die offene Markierung mit voller Merge-SHA ist, Issue, Kommentar-URL, Merge-SHA, `inTarget`, `knownCommit` und Details. Es SHALL nur Kommentare von Eigentümer, Mitgliedern und Collaboratoren werten und nicht auf den Bereich seit dem letzten Tag beschränkt sein. Fehler SHALL zu Exit ungleich 0 führen.
 
@@ -3307,3 +3312,33 @@ Ein Befund eines PR-Bots SHALL erst nach eigener Prüfung als bestätigt gelten.
 - **GIVEN** das Speichern hält die Sperre von Drift länger, als ein `_runWithFrames` wartet
 - **WHEN** `_untilNoActiveWorkout` liest
 - **THEN** scheitert der Test nach höchstens 50 Runden von `_runWithFrames` mit dem Grund „Das aktive Training ist gelesen.“ statt nach dem Test-Timeout
+### Requirement: Ursache einer gescheiterten manuellen Issue-Verknüpfung
+Scheitert in `issue_linkage.py link` die Verifikation der manuellen Verknüpfung, SHALL das Skript die schließenden Referenzen des PRs ohne `userLinkedOnly` abfragen. Enthält diese Liste das Issue, SHALL die Fehlermeldung nennen, dass der PR-Body das Issue per Schlüsselwort schließt, und `Issue: #<n>` als Ersatz vorschlagen. Ohne Treffer bleibt die bisherige Meldung. Der Exit-Code bleibt 1.
+
+#### Scenario: Schlüsselwort im Body verhindert die manuelle Verknüpfung
+- **GIVEN** der PR-Body enthält `Closes #<n>` und die Mutation wird nicht als manuelle Verknüpfung sichtbar
+- **WHEN** `issue_linkage.py link` für dieses Issue läuft
+- **THEN** endet es mit Exit 1 und einer Meldung, die `Issue: #<n>` als Ersatz nennt
+
+#### Scenario: Ohne Schlüsselwort bleibt die Meldung
+- **GIVEN** die Verifikation scheitert und die ungefilterte Liste enthält das Issue nicht
+- **WHEN** `issue_linkage.py link` läuft
+- **THEN** endet es mit Exit 1 und der Meldung „Manual Development linkage was not verified“
+
+### Requirement: Done nur nach gemergtem verknüpftem PR
+`set_issue_status.py` SHALL einen Übergang in einen Status der Kategorie `completed` (Done) mit Exit 2 und ohne Schreiben ablehnen, wenn mindestens ein schließend verknüpfter PR offen ist und keiner gemergt wurde. Nur `--allow-unmerged` SHALL das bei ausdrücklichem Auftrag erlauben. Ohne verknüpften PR, mit gemergtem PR oder bei einem anderen schließenden Status SHALL das bisherige Verhalten gelten.
+
+#### Scenario: Offener PR blockiert Done
+- **GIVEN** ein eigenes offenes Issue, dessen einziger schließend verknüpfter PR #<n> offen ist
+- **WHEN** `set_issue_status.py --status Done` ohne `--allow-unmerged` läuft
+- **THEN** endet es mit Exit 2 ohne Mutation, und die Meldung nennt PR #<n> und `--allow-unmerged`
+
+#### Scenario: Gemergter PR, kein PR oder Freigabe erlauben Done
+- **GIVEN** ein verknüpfter PR ist gemergt, es gibt keinen verknüpften PR oder `--allow-unmerged` ist gesetzt
+- **WHEN** `set_issue_status.py --status Done` läuft
+- **THEN** setzt es Done wie bisher und bestätigt den Übergang durch erneutes Lesen
+
+#### Scenario: Not planned bei offenem PR bleibt erlaubt
+- **GIVEN** ein schließend verknüpfter PR ist offen
+- **WHEN** `set_issue_status.py --status "Not planned"` läuft
+- **THEN** blockiert die neue Prüfung nicht
