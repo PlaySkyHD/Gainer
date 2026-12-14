@@ -11,6 +11,7 @@ Sonar-Regeln für C# fallen erst im PR-Gate `playskyhd_gainer_backend` auf, loka
 - `.editorconfig` spiegelt jede `csharpsquid`-Ausnahme aus `ci.yml` (`sonar.issue.ignore.multicriteria`) als dateibezogenen Abschnitt mit `severity = none` und demselben Grund.
 - Ein Test unter `tests/skills/` vergleicht beide Ausnahmelisten und scheitert bei einer Ausnahme, die nur auf einer Seite steht.
 - `backend.instructions.md` nennt den Analyzer und den Ort der Ausnahmen statt des Einzelsatzes zu S3776.
+- `scripts/Test-NuGetLicenses.ps1` gibt die Lizenz des Pakets (SONAR Source-Available License v1.0) paketbezogen frei; Entscheidung des Betreibers vom 2026-12-13.
 - CA1826 bleibt unverändert: `latest-recommended` setzt die Regel bereits auf `warning`.
 
 ## Capabilities
@@ -22,7 +23,8 @@ Sonar-Regeln für C# fallen erst im PR-Gate `playskyhd_gainer_backend` auf, loka
 
 ## Impact
 
-- Betroffen: `Directory.Packages.props`, `Directory.Build.props`, `.editorconfig`, `packages.lock.json` der Projekte unter `src/`, ein neuer Test unter `tests/skills/`, `DependencyDirectionTests` (Analyzer zählt nicht als Paket), `.agents/instructions/backend.instructions.md`. Keine API, kein Datenmodell, keine Produktfunktion.
+- Betroffen: `Directory.Packages.props`, `Directory.Build.props`, `.editorconfig`, `packages.lock.json` der Projekte unter `src/`, ein neuer Test unter `tests/skills/`, `DependencyDirectionTests` (Analyzer zählt nicht als Paket), `scripts/Test-NuGetLicenses.ps1`, `.agents/instructions/backend.instructions.md`. Keine API, kein Datenmodell, keine Produktfunktion.
+- Lizenz: SSALv1 ist keine OSI-Lizenz und schränkt vor allem konkurrierende Produkte ein. Der Analyzer läuft nur im Build; der Sonar-Scanner in `ci.yml` nutzt denselben Analyzer schon heute.
 - Security: keine Auswirkung. Das Paket ist ein reiner Build-Analyzer (`PrivateAssets=all`) und gelangt nicht in die Ausgabe.
 - Build: längerer Backend-Build; der CI-Job `backend` muss im Budget von 12 Minuten bleiben.
 - Non-Goals: Befunde in `tests/`, Änderungen am Sonar-Quality-Profile oder an den Ausnahmen in `ci.yml`, Dart, die CA-Liste in `.editorconfig` (#954).

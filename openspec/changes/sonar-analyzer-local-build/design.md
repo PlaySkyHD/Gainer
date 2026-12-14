@@ -13,6 +13,7 @@ Das Refinement von #860 hat `SonarAnalyzer.CSharp` 10.36.0.15337 auf `0412eef0` 
 - **Architekturtest.** `ContractsUseNoPackageAndOnlyTheBaseRuntime` liest die Lock-Datei von `Gainer.Contracts`. Der Analyzer steht dort jetzt, erreicht aber die Assembly nicht; `LockedPackages` lässt ihn deshalb aus.
 - **S1479 wie Sonar.** Der Analyzer zählt Abschnitte einschließlich `default` und meldet nur, wenn nicht jeder Abschnitt ein Einzeiler ist; Switches über Enums meldet er nicht. Das ist dieselbe Regelimplementierung wie im Gate.
 - **Spiegelung geprüft.** `tests/skills/test_sonar_exclusions_mirror.py` liest die Paare (Regel, Pfad) aus `ci.yml` und aus den Abschnitten von `.editorconfig` mit einem `S`-Diagnostik-Eintrag auf `none` und vergleicht beide Mengen.
+- **Lizenz.** Das Paket steht unter der SONAR Source-Available License v1.0, die `scripts/Test-NuGetLicenses.ps1` nicht allgemein zulässt. Der Betreiber hat sie am 2026-12-13 für `SonarAnalyzer.CSharp` freigegeben; der Eintrag steht paketbezogen in `$packageSpecificLicenses` mit Begründung (nur Build, nie ausgeliefert). Alternative ohne Freigabe: Analyzer verwerfen und eigene Prüfungen in `Gainer.ArchitectureTests`, verworfen durch die Entscheidung.
 - **Scanner.** `dotnet sonarscanner begin` ersetzt ein eingebundenes `SonarAnalyzer*` durch seine eigene Version. Den Beleg liefert der CI-Lauf am Head.
 
 ## Risiken

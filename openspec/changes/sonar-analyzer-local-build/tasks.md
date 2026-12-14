@@ -6,6 +6,7 @@
 - [x] 1.2 `SonarAnalyzer.CSharp` in `Directory.Packages.props` pinnen und in `Directory.Build.props` nur für Projekte unter `src/` mit `PrivateAssets=all` einbinden; `packages.lock.json` unter `src/` neu erzeugen; Prüfung: `dotnet restore Gainer.slnx --locked-mode` grün, Testprojekte ohne Paket im Lock
 - [x] 1.3 `.editorconfig`: S3776, S1479, S3358, S1994, S1144 auf `warning`; Abschnitte für jede `csharpsquid`-Ausnahme aus `ci.yml` (e1–e7) mit `none` und Grund
 - [x] 1.4 `DependencyDirectionTests.LockedPackages` zählt den reinen Build-Analyzer nicht als Paket von `Gainer.Contracts`/`Gainer.Core`; Prüfung: `dotnet test tests/Gainer.ArchitectureTests` grün
+- [x] 1.5 `scripts/Test-NuGetLicenses.ps1`: `SonarAnalyzer.CSharp` mit seiner Lizenzdatei in `$packageSpecificLicenses` freigeben, mit Begründung und Datum der Betreiberentscheidung; Prüfung: Skript lokal grün (194 Pakete), vorher scheiterte der CI-Job `Format, lock files and release artifacts` mit „unapproved or missing license“
 
 ## 2. Spiegeltest und Regeln
 
