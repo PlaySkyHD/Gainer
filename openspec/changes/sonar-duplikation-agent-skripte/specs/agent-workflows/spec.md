@@ -11,10 +11,10 @@ Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL `py
 #### Scenario: Regex mit nicht-einfangender Gruppe ohne Quantor
 - **GIVEN** ein Agent schreibt in einem Agent-Skript die Regex `(?:[A-Za-z\d-]{0,38})`
 - **WHEN** die Instruction `agent-config` geladen wird
-- **THEN** nennt ihre Sonar-Liste `python:S6395` mit der Abhilfe, die Gruppe wegzulassen, und der Ausnahme einer Alternative mit `|`
+- **THEN** nennt ihre Sonar-Liste `python:S6395` mit der Abhilfe, die Gruppe wegzulassen, der Ausnahme einer Alternative mit `|` und dem Vorbild `REPO` in `reply_review_comment.py`
 
 #### Scenario: Parameterloser Helfer in einer TestCase-Basisklasse
-- **GIVEN** ein Agent schreibt in einer direkten Unterklasse von `unittest.TestCase` eine Methode ohne Dekorator und ohne Parameter außer `self`, die keine Methode der Klasse aufruft
+- **GIVEN** ein Agent schreibt in einer direkten Unterklasse von `unittest.TestCase` eine Methode ohne Dekorator und ohne Parameter außer `self`, die von keiner Methode der Klasse aufgerufen wird
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt ihre Sonar-Liste `python:S5899` mit dem Präfix `test` oder `_` oder einer Modulfunktion (Vorbild `logged_calls` in `tests/skills/test_githooks.py`)
 
