@@ -749,7 +749,7 @@ Retro Schritt 1 und der Docstring von `scripts/agent-usage.py` SHALL den Slug un
 - **THEN** verwendet er `-home-<user>--t3-worktrees-Gainer-<id>` und findet das Transkript
 
 ### Requirement: PR-Wartehelfer meldet fehlende Issue-Verknüpfungsprüfung
-Läuft am Head `.github/workflows/issue-linkage.yml`, fehlt aber der Check „Issue linkage“, SHALL `scripts/pr_wait.py` den PR als `pending` melden und die Reparatur nennen: bei einem unfertigen Lauf Warten ohne Dispatch, bei einem gestarteten Lauf `gh run rerun <id>` des jüngsten, nur wenn alle Läufe `startup_failure` haben den Dispatch `gh workflow run issue-linkage.yml --ref main -f pr_number=<n>`. Ein unfertiger Dispatch-Lauf des Workflows gilt als unfertiger Lauf.
+Läuft am Head `.github/workflows/issue-linkage.yml`, fehlt aber der Check „Issue linkage“, SHALL `scripts/pr_wait.py` den PR als `pending` melden und die Reparatur nennen: bei einem unfertigen Lauf oder `success` des jüngsten Warten ohne Dispatch und Rerun, sonst `gh run rerun <id>` des jüngsten, nur wenn alle Läufe `startup_failure` haben den Dispatch `gh workflow run issue-linkage.yml --ref main -f pr_number=<n>`. Ein unfertiger Dispatch-Lauf des Workflows gilt als unfertiger Lauf.
 
 #### Scenario: Startfehler ohne Check
 - **GIVEN** alle Checks am Head sind grün, jeder Lauf von `issue-linkage.yml` endete mit `startup_failure` und es gibt keinen Check „Issue linkage“
@@ -757,9 +757,14 @@ Läuft am Head `.github/workflows/issue-linkage.yml`, fehlt aber der Check „Is
 - **THEN** lautet das Ergebnis `pending` statt `ready`, und die Meldung nennt den Dispatch-Befehl mit dem Zusatz `(PR run did not start)`.
 
 #### Scenario: Gestarteter oder laufender PR-Lauf
-- **GIVEN** am Head endete ein Lauf von `issue-linkage.yml` mit `failure` oder `cancelled`, oder ein Lauf am Head oder ein Dispatch-Lauf des Workflows ist noch nicht abgeschlossen, und es gibt keinen Check „Issue linkage“
+- **GIVEN** am Head endete der jüngste gestartete Lauf von `issue-linkage.yml` mit `failure` oder `cancelled`, oder ein Lauf am Head oder ein Dispatch-Lauf des Workflows ist noch nicht abgeschlossen, und es gibt keinen Check „Issue linkage“
 - **WHEN** der Agent die Prüfung ausführt
 - **THEN** lautet das Ergebnis `pending`, und die Meldung nennt `gh run rerun <id>` des jüngsten gestarteten Laufs beziehungsweise Warten auf den laufenden, aber keinen Dispatch.
+
+#### Scenario: Erfolgreicher Lauf, Check noch nicht sichtbar
+- **GIVEN** kein Lauf von `issue-linkage.yml` ist unfertig, der jüngste gestartete endete am Head mit `success`, und es gibt keinen Check „Issue linkage“
+- **WHEN** der Agent die Prüfung ausführt
+- **THEN** lautet das Ergebnis `pending`, und die Meldung nennt den erfolgreichen Lauf mit „succeeded, check not visible yet“ und Warten, aber weder `gh run rerun` noch einen Dispatch.
 
 #### Scenario: Check nach Reparatur vorhanden
 - **GIVEN** derselbe Head trägt zusätzlich einen erfolgreichen Check „Issue linkage“
@@ -2537,7 +2542,7 @@ Die Datumshelfer in `apps/mobile/lib/ui/core/german_date_time.dart` SHALL ohne `
 - **THEN** lautet das Verdikt `ready` mit Exit 0 und der Bericht enthält `info: comment from gitar-bot[bot] needs no action (Code Review approved, no issues found)`
 
 #### Scenario: Formel mit Präfix
-- **GIVEN** ein sonst grüner PR mit einem Gitar-Kommentar, dessen Text mit „Freigegeben; es wurden keine offenen Probleme gefunden.“ (PR #929) oder „Approved; no issues were found.“ (PR #885) endet
+- **GIVEN** ein sonst grüner PR mit einem Gitar-Kommentar, dessen Text mit „Freigegeben; es wurden keine offenen Probleme gefunden.“ (PR #929), „Approved; no issues were found.“ (PR #885) oder „Approved; no open findings.“ (PR #982) endet
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `ready`
 
