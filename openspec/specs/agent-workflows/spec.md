@@ -427,7 +427,7 @@ Das Repository SHALL ein Skript `scripts/regenerate_migration.py` bereitstellen,
 - **THEN** bricht es mit einer Meldung ab, ohne Dateien zu ändern.
 
 ### Requirement: Von Sonar importierte CA-Regeln lokal melden
-Das Repository SHALL die Roslyn-Regeln CA1822, CA1859, CA1861 und CA1869 sowie die MSTest-Analyzer-Regeln MSTEST0037, MSTEST0049 und MSTEST0068, die Sonar für `playskyhd_gainer_backend` als Verletzungen importiert, in `.editorconfig` für alle C#-Dateien mit Schweregrad `warning` konfigurieren, damit `dotnet build` mit `TreatWarningsAsErrors` sie vor dem Push meldet. Für generierte EF-Migrationen, die Sonar nicht analysiert, SHALL CA1822 und CA1861 ausgeschaltet bleiben.
+Die Roslyn-Regeln, die Sonar für `playskyhd_gainer_backend` als Verletzungen importiert (etwa CA1822, CA1859, CA1861, CA1869), SHALL `AnalysisLevel latest-recommended` mit Schweregrad `warning` melden. Die MSTest-Regeln MSTEST0037, MSTEST0049 und MSTEST0068 SHALL `.editorconfig` für alle C#-Dateien auf `warning` setzen. So meldet `dotnet build` mit `TreatWarningsAsErrors` beide vor dem Push. Für generierte EF-Migrationen SHALL CA1822 und CA1861 ausgeschaltet bleiben.
 
 #### Scenario: Verletzung in einem Testprojekt
 - **GIVEN** eine Testmethode übergibt `new JsonSerializerOptions(JsonSerializerDefaults.Web)` direkt an `JsonSerializer.SerializeToElement`
