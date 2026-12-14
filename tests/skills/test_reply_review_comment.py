@@ -183,12 +183,10 @@ class ReplyTests(unittest.TestCase):
                 self.assertEqual(1, gql.call_count)
 
     def test_invalid_input_makes_no_api_call(self):
-        outside = os.path.join(os.path.dirname(os.path.realpath(ROOT)), "outside-reply.md")
         cases = [
             arguments(self.body, repo="acme/demo/../x"),
             arguments(self.body, pr="0"),
             arguments(self.body, comment="-3"),
-            arguments(outside),
             arguments(self.body + ".missing"),
         ]
         for argv in cases:
@@ -205,6 +203,27 @@ class ReplyTests(unittest.TestCase):
                 self.assertTrue(err.getvalue())
                 rest.assert_not_called()
                 gql.assert_not_called()
+
+    def test_existing_body_outside_allowed_dirs_makes_no_api_call(self):
+        work, temp, outside = (os.path.join(self.tmp.name, name) for name in ("work", "temp", "outside"))
+        for directory in (work, temp, outside):
+            os.makedirs(directory)
+        body = os.path.join(outside, "reply.md")
+        with open(body, "w", encoding="utf-8") as handle:
+            handle.write("Fixed.\n")
+        err = io.StringIO()
+        with (
+            patch.object(replier.os, "getcwd", return_value=work),
+            patch.object(replier.tempfile, "gettempdir", return_value=temp),
+            patch.object(replier, "request") as rest,
+            patch.object(replier, "graphql") as gql,
+            redirect_stderr(err),
+        ):
+            code = replier.main([*arguments(body), RESOLVE])
+        self.assertEqual(1, code)
+        self.assertIn("outside the working and temp directories", err.getvalue())
+        rest.assert_not_called()
+        gql.assert_not_called()
 
     def test_empty_body_makes_no_api_call(self):
         with open(self.body, "w", encoding="utf-8") as handle:
