@@ -408,7 +408,7 @@ class MergeRecheckTests(unittest.TestCase):
         self.git("checkout", "-q", "feat")
         return prior_head
 
-    def merge_main(self, resolution=None):
+    def merge_main(self, resolution=None, remove=()):
         result = subprocess.run(
             ["git", "merge", "-q", "--no-edit", "main"],
             cwd=self.repo,
@@ -419,6 +419,8 @@ class MergeRecheckTests(unittest.TestCase):
         )
         if resolution is not None:
             self.write(resolution)
+            for path in remove:
+                self.git("rm", "-q", path)
             self.git("add", ".")
             self.git("commit", "-q", "--no-edit")
         elif result.returncode != 0:
@@ -494,6 +496,22 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertEqual(self.delta(brief), {f"- `{OWN_FILE}` (a, c)"})
         self.assertIn(f"lies jede Datei des Delta-Scopes am Head `{head}`. Einträge mit Umfangsvermerk", brief)
         self.assertIn("„im Spec-Umfang gelesen“", brief.split("- Delta-Abdeckung:", 1)[1])
+        self.assertNotIn(review_brief.DELETED_REPORT, brief)
+
+    def test_deleted_delta_file_is_checked_in_diff_not_read_at_head(self):
+        self.write_commit({OWN_FILE: "own\n"}, "own")
+        self.git("checkout", "-q", "-b", "feat")
+        self.git("rm", "-q", OWN_FILE)
+        self.write_commit({"other.txt": "o\n"}, "pr deletes own")
+        prior_head = self.rev()
+        self.git("checkout", "-q", "main")
+        self.write_commit({OWN_FILE: "own changed on main\n"}, "main changes own")
+        self.git("checkout", "-q", "feat")
+        self.merge_main({}, remove=(OWN_FILE,))
+        brief = self.brief(prior_head)
+        self.assertIn(f"- `{OWN_FILE}` (a, b, c) {review_brief.DELETED_NOTE}", self.delta(brief))
+        report = brief.split("- Delta-Abdeckung:", 1)[1].split("\n", 1)[0]
+        self.assertIn("bei Einträgen „am Head gelöscht“ „im Diff und Remerge-Diff geprüft“", report)
 
     def test_violated_precondition_falls_back_to_full_round(self):
         prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})

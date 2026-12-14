@@ -1594,7 +1594,7 @@ Der Review-Brief SHALL erforderliche Regeldateien einzeln nennen. Der Reviewer S
 #### Scenario: Neuer Head verhindert zusammengesetzten Abschluss
 - **GIVEN** bisherige Abdeckung gilt für Head H
 - **WHEN** eine Nachprüfung inzwischen Head H2 prüft
-- **THEN** werden Belege von H und H2 nicht zusammengesetzt; die bisherigen Regeln zur erneuten Prüfung am aktuellen Head gelten
+- **THEN** werden Belege von H und H2 nicht zusammengesetzt; die bisherigen Regeln zur erneuten Prüfung am aktuellen Head gelten; ausgenommen ist eine Merge-Nachprüfung nach „Merge-Nachprüfung nach Main-Merge“, die die Abdeckung von H übernimmt
 
 #### Scenario: Optionale Einstiegsdatei fehlt nachweislich
 - **GIVEN** eine optionale Root-AGENTS-Datei existiert im Repository nicht
@@ -2795,6 +2795,11 @@ Ist der neue Head ein Merge von main auf einen vollständig geprüften Vor-Head,
 - **GIVEN** der Agent gibt `--merge-of` ohne `--prior` an
 - **WHEN** er das Skript aufruft
 - **THEN** endet es mit Exit 1 und einer Meldung auf stderr, ohne einen Brief auszugeben
+
+#### Scenario: PR löscht eine von main geänderte Datei
+- **GIVEN** der PR löscht eine Datei, main ändert sie, und der Merge löst den Konflikt mit Löschen
+- **WHEN** der Agent die Merge-Nachprüfung erzeugt
+- **THEN** steht die Datei mit dem Vermerk „am Head gelöscht“ im Delta-Scope, und das Berichtsformat verlangt für sie „im Diff und Remerge-Diff geprüft“ statt „gelesen am Head“
 
 ### Requirement: Sammelskript liefert offene Nachweise nach Merge
 Das Sammelskript des Skills `release` SHALL zusätzlich `pendingVerifications` liefern: je Issue, dessen letzte unzitierte Zeile `**Nachweis nach Merge: …` die offene Markierung mit voller Merge-SHA ist, Issue, Kommentar-URL, Merge-SHA, `inTarget`, `knownCommit` und Details. Es SHALL nur Kommentare von Eigentümer, Mitgliedern und Collaboratoren werten und nicht auf den Bereich seit dem letzten Tag beschränkt sein. Fehler SHALL zu Exit ungleich 0 führen.
