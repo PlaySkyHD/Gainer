@@ -99,6 +99,8 @@ class LintScriptTest(unittest.TestCase):
         self.write("scripts/neu-ü.py", "v = 5\n")
         # A leading dash would read as an option.
         self.write("-dash.py", "u = 6\n")
+        # Mypy reads a leading @ as a file of arguments.
+        self.write("@at.py", "t = 7\n")
         self.write("graphify-out/ignored.py", "w = 4\n")
         (self.repo / "scripts/gone.py").unlink()
         result = self.run_lint(tools)
@@ -107,10 +109,17 @@ class LintScriptTest(unittest.TestCase):
         self.assertEqual(ruff_check[:2], ["check", "--force-exclude"])
         self.assertEqual(
             sorted(ruff_check[2:]),
-            ["./-dash.py", "scripts/check_skill_layers.py", "scripts/kept.py", "scripts/neu-ü.py", "scripts/new.py"],
+            [
+                "./-dash.py",
+                "./@at.py",
+                "./scripts/check_skill_layers.py",
+                "./scripts/kept.py",
+                "./scripts/neu-ü.py",
+                "./scripts/new.py",
+            ],
         )
         self.assertEqual(sorted(self.calls("mypy")[0]), sorted(ruff_check[2:]))
-        self.assertEqual(sorted(self.calls("shellcheck")[0]), ["scripts/lint.sh", "scripts/new.sh"])
+        self.assertEqual(sorted(self.calls("shellcheck")[0]), ["./scripts/lint.sh", "./scripts/new.sh"])
 
     def test_failing_tool_is_a_finding_with_exit_1(self) -> None:
         tools = Path(self._tmp.name) / "tools"
