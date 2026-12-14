@@ -2,7 +2,7 @@
 
 ## 1. Rücknahmeregel in implement-issue
 
-- [x] 1.1 In `.agents/skills/implement-issue/SKILL.md` den Satz zur Rücknahmeregel ersetzen: Revert nur bei Spec-Deltas; Proposal, Design und Tasks direkt im Archivordner mit Commit `docs(openspec): <change> nachführen`; gemischte Nacharbeit und aus dem Design folgende Anforderungsänderungen nehmen den Revert-Weg; Revert-Weg bleibt erlaubt; vor einem späteren Archiv-Revert erst vorhandene Nachführ-Commits rückwärts zurücknehmen und ihren Inhalt im aktiven Change neu anwenden. Prüfung: `git grep -n "Proposal, Design, Spec-Deltas oder Tasks" -- .agents openspec/specs` findet nach dem Archiv-Sync nichts mehr (AK 3).
+- [x] 1.1 In `.agents/skills/implement-issue/SKILL.md` den Satz zur Rücknahmeregel ersetzen: Revert nur bei Spec-Deltas; Proposal, Design und Tasks direkt im Archivordner mit Commit `docs(openspec): <change> nachführen`; gemischte Nacharbeit und aus dem Design folgende Anforderungsänderungen nehmen den Revert-Weg; Revert-Weg bleibt erlaubt. Prüfung: `git grep -n "Proposal, Design, Spec-Deltas oder Tasks" -- .agents openspec/specs` findet nach dem Archiv-Sync nichts mehr (AK 3).
 - [x] 1.2 Schritt 4 in `implement-issue` und Schritt 1 in `pr-delivery` gegenlesen, beide unverändert. Prüfung: `git grep -n "Rücknahmeregel" -- .agents` zeigt nur stimmige Treffer (AK 2).
 
 ## 2. Prüfungen

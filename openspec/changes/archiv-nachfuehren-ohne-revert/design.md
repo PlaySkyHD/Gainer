@@ -18,7 +18,6 @@
 - **Unterscheidung nach Spec-Deltas (Vorschlag A aus dem Refinement).** Nur Spec-Deltas fließen in die Hauptspecs; nur dort braucht eine Änderung Revert und Neu-Sync.
 - **Gemischte Nacharbeit nimmt den Revert-Weg für alles**, ohne zusätzlichen Nachführ-Commit, damit Planung und Spec in einem konsistenten Archiv landen.
 - **Designänderung mit geänderter Anforderung zählt als Spec-Delta-Änderung**, damit die Hauptspec nicht hinter dem Design zurückbleibt.
-- **Nachführ-Commits vor einem späteren Archiv-Revert zurücknehmen.** Ein Nachführ-Commit ändert Dateien, die der Archiv-Commit angelegt hat; ein direkter `git revert` des Archiv-Commits endet dann in einem modify/delete-Konflikt und verlöre die nachgeführten Inhalte. Deshalb zuerst die Nachführ-Commits rückwärts zurücknehmen, dann den Archiv-Commit, und ihre Änderungen im aktiven Change erneut anwenden (Befund Gitar in PR #1016).
 - **Commit-Form `docs(openspec): <change> nachführen`** macht den Nachführ-Commit im PR-Verlauf erkennbar.
 - **Kein neuer Prüfschritt:** Hauptspecs bleiben gleich, `openspec validate --specs --strict` ist nach einem Nachführ-Commit nicht neu nötig; die PR-CI validiert ohnehin jeden Head.
 - **Verworfen: Archiv erst nach der letzten Review-Runde.** Das Review prüft dann den Sync nicht mehr, und der spätere Archiv-Commit erzeugt einen neuen Head, der ältere Review-Belege ungültig macht.
