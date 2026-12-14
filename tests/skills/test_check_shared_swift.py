@@ -138,19 +138,21 @@ class CheckSharedSwiftTests(unittest.TestCase):
     def test_unlisted_foundation_only_files_exit_2_before_docker(self):
         (self.repo / SHARED / "Tmp.swift").write_text(FOUNDATION_ONLY)
         (self.repo / TESTS / "TmpTests.swift").write_text(TEST_ONLY)
+        (self.repo / SHARED / "Connectivity.swift").write_text("@preconcurrency import WatchConnectivity\n")
 
         result = self.run_script()
 
         self.assertEqual(result.returncode, 2)
         self.assertIn(f"{SHARED}/Tmp.swift importiert nur Foundation: in SOURCES aufnehmen", result.stderr)
         self.assertIn(f"{TESTS}/TmpTests.swift importiert nur XCTest Runner: in TESTS aufnehmen", result.stderr)
+        self.assertNotIn("Connectivity.swift", result.stderr)
         self.assertEqual(self.docker_calls(), [])
 
     def test_foreign_import_in_listed_file_exits_2_before_docker(self):
         (self.repo / SHARED / "GainerWatchContracts.swift").write_text(
-            "import Foundation\nimport struct HealthKit.HKUnit // Kommentar\n"
+            "import Foundation\ninternal import struct HealthKit.HKUnit // Kommentar\n"
         )
-        (self.repo / TESTS / "WatchScreenTests.swift").write_text("import XCTest\nimport UIKit\n")
+        (self.repo / TESTS / "WatchScreenTests.swift").write_text("import XCTest\n@_spi(Test) @testable import UIKit\n")
 
         result = self.run_script()
 

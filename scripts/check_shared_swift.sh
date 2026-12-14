@@ -43,10 +43,13 @@ die() {
 }
 
 # Gibt die importierten Module einer Datei aus, eines pro Zeile.
+# Vor "import" dürfen Attribute (@testable, @preconcurrency, @_spi(X)) und
+# Zugriffsmodifizierer (internal, public …) stehen.
 # "import struct Foundation.Date" ergibt Foundation.
 imported_modules() {
   local file="$1"
-  sed -nE 's/^[[:space:]]*(@testable[[:space:]]+)?import[[:space:]]+//p' "$file" |
+  local prefix='^[[:space:]]*((@[A-Za-z_]+(\([^)]*\))?|open|public|package|internal|fileprivate|private)[[:space:]]+)*'
+  sed -nE "s/${prefix}import[[:space:]]+//p" "$file" |
     sed -E 's#//.*$##; s/\..*$//; s/[[:space:]]+$//; s/.*[[:space:]]//'
 }
 

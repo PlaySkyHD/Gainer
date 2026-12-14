@@ -18,7 +18,7 @@ Heute importieren nur `GainerWatchContracts.swift`, `GainerWatchScreen.swift` un
 
 ## Decisions
 
-- **Feste Listen mit Abweichungsprüfung** statt automatischer Erkennung: Der Umfang steht sichtbar im Skript; die Import-Prüfung fängt vergessene Dateien und neue fremde Imports ab (Exit 2). Als Import zählt jede Zeile `^\s*(@testable\s+)?import\s+`, das Modul ist das letzte Pfadsegment vor einem Punkt.
+- **Feste Listen mit Abweichungsprüfung** statt automatischer Erkennung: Der Umfang steht sichtbar im Skript; die Import-Prüfung fängt vergessene Dateien und neue fremde Imports ab (Exit 2). Als Import zählt jede Zeile mit `import` nach beliebig vielen Attributen (`@testable`, `@preconcurrency`, `@_spi(X)`) und Zugriffsmodifizierern (`internal`, `public` …); das Modul ist das letzte Wort vor einem Punkt oder dem Zeilenende.
 - **Docker mit Tag `swift:6.1`** statt lokaler Toolchain: liefert auf jedem Rechner mit Docker dieselbe Version, ohne Installation. Kein Digest-Pin, wie bei den übrigen Docker-Skripten des Repos.
 - **Exit-Codes nach Containerstatus:** 0 grün; 125, 126, 127 und ≥ 128 (Docker-Fehler, Image-Pull, Signal) ergeben Exit 2; jeder andere Wert ist ein Fehler von `swift test` und ergibt Exit 1 mit `error:`-Zeilen, fehlgeschlagenen Testfällen und den letzten 40 Logzeilen.
 - **Aufräumen:** Paket in `mktemp -d "${TMPDIR:-/tmp}/gainer-swift.XXXXXX"` mit `trap … EXIT`, Container mit `--rm` und `--network none` (das Paket hat keine Abhängigkeiten; den Image-Pull erledigt der Daemon).
