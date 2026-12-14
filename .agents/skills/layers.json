@@ -357,6 +357,7 @@
     "refinement": {
       "layer": 3,
       "calls": [
+        "complete-parent-issue",
         "create-idea",
         "graphify",
         "link-issue-relations",
