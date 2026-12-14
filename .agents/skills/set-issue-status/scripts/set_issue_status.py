@@ -16,6 +16,9 @@ QUERY = """query($owner:String!,$repo:String!,$number:Int!,$after:String) {
     issue(number:$number) {
       id state status { id name }
       assignees(first:100) { nodes { login } pageInfo { hasNextPage } }
+      closedByPullRequestsReferences(first:20,includeClosedPrs:true) {
+        nodes { number state } pageInfo { hasNextPage }
+      }
     }
     planningStatuses(first:100,after:$after) {
       nodes { id name category { key state } }
@@ -26,7 +29,7 @@ QUERY = """query($owner:String!,$repo:String!,$number:Int!,$after:String) {
 MUTATION = """mutation($issue:ID!,$status:ID!) {
   setIssueStatus(input:{issueId:$issue,statusId:$status}) { clientMutationId }
 }"""
-STARTED, EARLY = "started", {"backlog", "planned"}
+STARTED, EARLY, COMPLETED = "started", {"backlog", "planned"}, "completed"
 
 
 class Blocked(Exception):
@@ -52,6 +55,8 @@ def read_snapshot(repo, number):
         after = page["endCursor"]
     if issue["assignees"]["pageInfo"]["hasNextPage"]:
         raise ValueError("Too many assignees to verify ownership")
+    if issue["closedByPullRequestsReferences"]["pageInfo"]["hasNextPage"]:
+        raise ValueError("Too many linked pull requests to verify merge state")
     return {"viewer": data["viewer"]["login"], "issue": issue, "statuses": statuses}
 
 
@@ -77,20 +82,32 @@ def check_owner(snapshot):
         raise Blocked(f"blocked-owned: assigned to {', '.join(foreign)}")
 
 
-def check_transition(snapshot, target, allow_reopen, allow_downgrade):
+def check_merged(issue, target, allow_unmerged):
+    if target["category"]["key"] != COMPLETED or allow_unmerged:
+        return
+    prs = issue["closedByPullRequestsReferences"]["nodes"]
+    unmerged = [pr["number"] for pr in prs if pr["state"] == "OPEN"]
+    if unmerged and not any(pr["state"] == "MERGED" for pr in prs):
+        raise Blocked(f"blocked-status: linked PR #{unmerged[0]} is not merged; merge first or pass --allow-unmerged")
+
+
+def check_transition(snapshot, target, allow_reopen, allow_downgrade, allow_unmerged=False):
     issue = snapshot["issue"]
     if issue["state"] == "CLOSED" and target["category"]["state"] == "OPEN" and not allow_reopen:
         raise Blocked(f"blocked-status: {target['name']!r} would reopen the closed issue; pass --allow-reopen")
     current = category_of(snapshot["statuses"], issue["status"])
     if current == STARTED and target["category"]["key"] in EARLY and not allow_downgrade:
         raise Blocked(f"blocked-status: downgrading started work to {target['name']!r}; pass --allow-downgrade")
+    check_merged(issue, target, allow_unmerged)
 
 
 def view(issue):
     return {"state": issue["state"], "status": (issue["status"] or {}).get("name")}
 
 
-def set_issue_status(repo, number, name, dry_run=False, allow_reopen=False, allow_downgrade=False):
+def set_issue_status(
+    repo, number, name, dry_run=False, allow_reopen=False, allow_downgrade=False, allow_unmerged=False
+):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII) or number < 1:
         raise ValueError("Expected --repo owner/name and a positive --issue number")
     before = read_snapshot(repo, number)
@@ -109,7 +126,7 @@ def set_issue_status(repo, number, name, dry_run=False, allow_reopen=False, allo
         if report["before"] != expected:
             raise ValueError(f"Status matches but state differs: {json.dumps(report, ensure_ascii=False)}")
         return {**report, "result": "unchanged", "after": report["before"]}
-    check_transition(before, target, allow_reopen, allow_downgrade)
+    check_transition(before, target, allow_reopen, allow_downgrade, allow_unmerged)
     if dry_run:
         return {**report, "result": "dry-run", "after": None}
     graphql(MUTATION, {"issue": before["issue"]["id"], "status": target["id"]})
@@ -128,10 +145,21 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--allow-reopen", action="store_true", help="explicitly authorised reopen of a closed issue")
     parser.add_argument("--allow-downgrade", action="store_true", help="explicitly authorised started -> Backlog/Todo")
+    parser.add_argument(
+        "--allow-unmerged",
+        action="store_true",
+        help="explicitly authorised Done while a linked PR is open and none is merged",
+    )
     args = parser.parse_args()
     try:
         result = set_issue_status(
-            args.repo, args.issue, args.status, args.dry_run, args.allow_reopen, args.allow_downgrade
+            args.repo,
+            args.issue,
+            args.status,
+            args.dry_run,
+            args.allow_reopen,
+            args.allow_downgrade,
+            args.allow_unmerged,
         )
     except Blocked as error:
         print(json.dumps({"result": "blocked", "reason": str(error)}, ensure_ascii=False))
