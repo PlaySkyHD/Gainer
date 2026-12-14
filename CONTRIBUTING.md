@@ -31,7 +31,7 @@ Einmal je Clone (gilt für alle Worktrees):
 git config core.hooksPath .githooks
 ```
 
-`pre-commit` prüft die Formatierung der gestagten Dateien, `pre-push` die aller Dateien, die der Branch gegenüber `origin/main` ändert: `dart format` für die App, `dotnet format whitespace` für C#, mit denselben Regeln wie die CI (etwa 2 s). Analyse, Stilregeln und Tests prüft die CI.
+`pre-commit` prüft die Formatierung der gestagten Dateien, `pre-push` die aller Dateien, die der Branch gegenüber `origin/main` ändert: `dart format` für die App, `dotnet format whitespace` für C#, mit denselben Regeln wie die CI (etwa 2 s). Ist eine Datei unter `openspec/specs/` betroffen, führen beide Hooks zusätzlich `openspec validate --specs --strict` mit der gepinnten CLI aus `tools/openspec/` aus (etwa 1 s); fehlt die CLI, brechen sie mit dem Hinweis auf `npm ci --ignore-scripts --prefix tools/openspec` ab. Scheitern beide Prüfungen, melden die Hooks beide. Analyse, Stilregeln und Tests prüft die CI.
 
 ## Commits
 
