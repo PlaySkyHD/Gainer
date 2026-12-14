@@ -24,6 +24,13 @@ def logged_calls(log: Path) -> list[str]:
     return log.read_text(encoding="utf-8").splitlines()
 
 
+def copy_wrapper(repo: Path) -> None:
+    """Puts the real OpenSpec wrapper into the temporary repository."""
+    target = repo / WRAPPER
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / WRAPPER, target)
+
+
 class GitHookTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -34,11 +41,6 @@ class GitHookTestCase(unittest.TestCase):
 
     def copy_hook(self, name: str) -> None:
         shutil.copy2(HOOKS / name, self.repo / HOOK_DIR / name)
-
-    def copy_wrapper(self) -> None:
-        target = self.repo / WRAPPER
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / WRAPPER, target)
 
     def write_executable(self, relative: Path, body: str) -> None:
         path = self.repo / relative
@@ -61,7 +63,7 @@ class CheckOpenSpecTest(GitHookTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.copy_hook("check-openspec.sh")
-        self.copy_wrapper()
+        copy_wrapper(self.repo)
 
     def check(self, *files: str) -> subprocess.CompletedProcess[str]:
         return self.run_in_repo(".githooks/check-openspec.sh", *files)
@@ -98,7 +100,7 @@ class OpenSpecWrapperTest(GitHookTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.copy_wrapper()
+        copy_wrapper(self.repo)
         self.elsewhere = self.repo / "elsewhere"
         self.elsewhere.mkdir()
 
@@ -156,7 +158,7 @@ class HookTest(GitHookTestCase):
         super().setUp()
         for name in ("pre-commit", "pre-push", "check-openspec.sh"):
             self.copy_hook(name)
-        self.copy_wrapper()
+        copy_wrapper(self.repo)
         self.git("init", "-q", "-b", "main")
         for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
             self.git("config", key, value)
