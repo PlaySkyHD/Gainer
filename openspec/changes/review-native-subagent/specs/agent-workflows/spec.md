@@ -84,3 +84,49 @@ Der Review-Brief SHALL erforderliche Regeldateien einzeln nennen. Der Reviewer S
 - **WHEN** die Ursache nicht behoben werden kann
 - **THEN** bleibt die Lücke als Review-Blocker sichtbar; fehlende Claude-Verfügbarkeit erlaubt ebenfalls keinen Ersatz durch Eigenreview
 
+
+### Requirement: Zusätzliches Codex-Review je Runde
+code-review SHALL in T3 in jeder Runde parallel zum Claude-Review einen read-only Codex-Task mit demselben Brief starten, das Modell aus dem Live-Katalog ohne feste Modell-ID wählen und erst nach Abschluss beider Reviews die Befunde beider triagieren. Ist Codex nicht verfügbar, SHALL der Grund belegt werden; das blockiert nicht, und das Claude-Review bleibt Pflicht. Der Merge verlangt das Codex-Review am aktuellen Head oder diesen Beleg.
+
+#### Scenario: Codex ist verfügbar
+- **GIVEN** der Live-Katalog in T3 enthält einen Codex-Provider, der Child-Tasks ausführen kann
+- **WHEN** code-review eine Runde für einen Head startet
+- **THEN** laufen Claude- und Codex-Review parallel mit demselben Brief, und der Aufrufer triagiert die Befunde beider erst nach Abschluss beider Reviews
+
+#### Scenario: Codex ist nicht verfügbar
+- **GIVEN** kein Codex-Provider ist im Katalog, der Codex-Task scheitert oder delegate_task ist nicht nutzbar
+- **WHEN** code-review die Runde abschließt
+- **THEN** wird das Fehlen mit Grund belegt, der Merge ist dadurch nicht blockiert, und das Claude-Review bleibt Pflicht
+
+#### Scenario: Neuer Head
+- **GIVEN** nach einer Review-Runde entsteht durch Fixes ein neuer Head
+- **WHEN** die nächste Runde startet
+- **THEN** laufen Claude- und Codex-Review am neuen Head erneut
+
+### Requirement: Merge-Nachprüfung nach Main-Merge
+Ist der neue Head ein Merge von main auf einen vollständig geprüften Vor-Head, SHALL `review_brief.py --merge-of <vor-head> --prior <datei>` mechanisch prüfen, ob eine Merge-Nachprüfung möglich ist, und den Delta-Scope berechnen. Die Runde SHALL die Abdeckung des Vor-Heads samt Task- oder Subagent-ID übernehmen und nur Delta-Dateien und von main geänderte Pflichtpfade prüfen. Ist eine Voraussetzung verletzt, SHALL der Brief die volle Runde mit Grund verlangen.
+
+#### Scenario: Konfliktfreier Merge mit gleicher PR-Änderung
+- **GIVEN** Head H ist ein konfliktfreier Merge von main in den Vor-Head V, und main hat keine PR-Datei geändert
+- **WHEN** der Agent `review_brief.py --base origin/main --head H --merge-of V --prior <datei>` aufruft
+- **THEN** ersetzt der Abschnitt „Merge-Nachprüfung“ den Review-Scope, nennt Vor-Head, alte und neue Basis und die von main geänderten Dateien und verlangt nicht, die PR-Dateien erneut zu lesen
+
+#### Scenario: Anhänge-Konflikt in einer Hauptspec
+- **GIVEN** PR und main hängen je eine Anforderung an `openspec/specs/<cap>/spec.md` an, der Merge löst den Konflikt mit beiden Blöcken, und eine weitere PR-Datei bleibt unverändert
+- **WHEN** der Agent die Merge-Nachprüfung erzeugt
+- **THEN** enthält der Delta-Scope nur die Spec-Datei mit den Gründen Remerge-Diff und Main-Änderung; die übrigen PR-Dateien übernehmen die Abdeckung des Vor-Heads
+
+#### Scenario: Binärdatei mit anderem Inhalt
+- **GIVEN** der Merge-Commit enthält eine PR-Binärdatei mit anderem Inhalt als der Vor-Head
+- **WHEN** der Agent die Merge-Nachprüfung erzeugt
+- **THEN** steht die Binärdatei im Delta-Scope
+
+#### Scenario: Fix-Commit nach dem Merge oder Merge eines anderen Branches
+- **GIVEN** der Head ist kein Merge-Commit mit Vor-Head als erstem und main-Basis als zweitem Elternteil
+- **WHEN** der Agent `--merge-of` angibt
+- **THEN** verlangt der Brief die volle Runde und nennt im Abschnitt „Merge-Nachprüfung nicht möglich: <Grund>“ die verletzte Voraussetzung
+
+#### Scenario: Merge-Nachprüfung ohne bisherige Befunde
+- **GIVEN** der Agent gibt `--merge-of` ohne `--prior` an
+- **WHEN** er das Skript aufruft
+- **THEN** endet es mit Exit 1 und einer Meldung auf stderr, ohne einen Brief auszugeben
