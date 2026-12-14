@@ -8,6 +8,6 @@
 ## 2. Nachweise
 
 - [x] 2.1 Die Regeln in der SDK-globalconfig prüfen: In `analysislevel_10_recommended.globalconfig` des verwendeten SDK stehen CA1822, CA1859, CA1861 und CA1869 auf `warning`, und es gibt keinen Treffer für `MSTEST`.
-- [x] 2.2 `dotnet build` der Projekte unter `src/` ist grün, einschließlich `Gainer.Infrastructure` mit den Migrationen.
-- [x] 2.3 Gegenproben, nicht committet: CA1869 in einem Testprojekt und CA1822 (`internal int Value() => 123;`) unter `src/` brechen den Build ab. Eine Migrationsdatei mit konstanter Spaltenliste und einer Instanzmethode ohne Instanzzugriff meldet weder CA1861 noch CA1822. Die Ausgabe kommt in den PR.
+- [x] 2.2 `dotnet build src/Gainer.Api` ist lokal grün, einschließlich `Gainer.Infrastructure` mit den Migrationen. Den Build von `Gainer.slnx` mit den Testprojekten belegt die PR-CI (Job `backend`).
+- [x] 2.3 Gegenproben, nicht committet: Eine Probe in `src/Gainer.Infrastructure` mit CA1869 (`new JsonSerializerOptions(...)` direkt an `JsonSerializer.SerializeToElement`), CA1822 (Instanzmethode `Value() => 123` ohne Instanzzugriff) und CA1861 bricht den Build ab. Die Regeln kommen für `src/` und `tests/` aus derselben `Directory.Build.props`. Eine Migrationsdatei mit konstanter Spaltenliste und einer Instanzmethode ohne Instanzzugriff meldet weder CA1861 noch CA1822. Die Ausgabe kommt in den PR.
 - [x] 2.4 `openspec validate editorconfig-ca-rules-via-analysislevel --strict`, `scripts/lint.sh` und `python3 -m unittest discover -s tests/skills -p 'test_*.py'` sind grün.
