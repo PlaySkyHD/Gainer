@@ -405,7 +405,7 @@ Loki, Alloy and Grafana are not part of the deployment. The operator runs them o
 
 - **API host:** Grafana Alloy reads the Docker logs of the Compose service `api` and pushes them to the log proxy.
 - **Log proxy:** reachable from the API host only over a private network (for example Tailscale or WireGuard, with an access rule that allows only the proxy port). It accepts nothing but `POST /loki/api/v1/push`, requires Basic Auth and forwards to Loki. Loki itself listens on loopback only.
-- **Grafana:** queries Loki as a data source and shows the dashboard.
+- **Grafana:** queries Loki as a data source and shows the dashboard. Run it on the Loki host and use the loopback address as data source URL. On a separate host it needs its own private read path to Loki; the push-only proxy does not serve queries.
 
 Alloy on the API host: only the Compose service `api` with the label `service_name` set to `gainer-api`. Keep the password out of the config file, for example as a root-only file that systemd hands over with `LoadCredential`. Alloy needs the `docker` group to read container logs, which grants broad rights on the host; the discovery filter limits what it collects.
 
@@ -444,7 +444,7 @@ Checks from the API host: a `POST` to the push URL without credentials returns `
 
 Dashboard: import `deploy/grafana/gainer-api.json` under **Dashboards → New → Import** and choose the Loki data source. It reads only the request completion line (method, route template, status, duration) and the `warn`/`fail`/`crit` lines, never account or correlation ids, and excludes `/health/live` and `/health/ready`. It fits a 1080p screen in kiosk mode without scrolling. For a wall monitor add it to a playlist under **Dashboards → Playlists** and start the playlist in **Kiosk** mode (or append `?kiosk` to the dashboard URL).
 
-SQL command logs (`Microsoft.EntityFrameworkCore.Database.Command`) are at `Warning` in production (`appsettings.Production.json`), so Loki receives no line per query. All other categories stay at `Information`.
+SQL command logs (`Microsoft.EntityFrameworkCore.Database.Command`) are at `Warning` in production (`appsettings.Production.json`), so Loki receives no line per query. Other categories keep their levels from `appsettings.json`. Production also writes every console entry on a single line (`Logging:Console:FormatterOptions:SingleLine`), so a warning or error reaches Loki as one entry with its message and exception instead of a bare `warn:`/`fail:` header.
 
 ## Rewriting main history
 

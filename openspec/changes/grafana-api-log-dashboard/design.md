@@ -10,6 +10,14 @@ Alloy auf dem API-Host liest die Docker-Logs des Compose-Service `api` und vergi
 
 Höchstens 26 Rasterzeilen, damit das Dashboard im Grafana-Kiosk-Modus auf 1080p ohne Scrollen passt: oben vier Kennzahlen (Requests, HTTP-5xx, p95-Dauer, Warnungen und Fehler), in der Mitte Requests nach Statusklasse als gestapelte Balken und die Antwortzeit (p95, Median), unten die meistgenutzten und die langsamsten Endpunkte als Tabellen sowie die letzten Warnungen und Fehler. Keine Legenden mit einem Eintrag je Route. Standardzeitraum 24 Stunden, Aktualisierung jede Minute.
 
+## Einzeilige Logs
+
+Der Standard-Konsolen-Formatter schreibt jeden Eintrag zweizeilig: `warn: <Kategorie>[<EventId>]`, darunter eingerückt die Meldung. Docker und Alloy machen daraus zwei Loki-Einträge, das Warnungs-Panel sähe nur die Kopfzeile. Produktion setzt deshalb `SingleLine`; Meldung und Exception landen in derselben Zeile. Die Request-Zeile bleibt für das Pattern `<_>HTTP …` lesbar, weil `<_>` das Präfix aufnimmt. Eine Multiline-Stufe in Alloy wäre die Alternative, hinge aber an der Konfiguration jedes Betreibers.
+
+## Leseweg
+
+Der Log-Proxy nimmt nur Uploads an. Grafana fragt Loki direkt ab, am einfachsten auf demselben Host über Loopback. Läuft Grafana anderswo, braucht es einen eigenen privaten Leseweg.
+
 ## SQL-Logs
 
 `Microsoft.EntityFrameworkCore.Database.Command` loggt jede ausgeführte Abfrage auf `Information`. In Produktion genügt `Warning`; Development behält seine eigene Konfiguration.

@@ -25,9 +25,19 @@
 - **WHEN** sie eine SQL-Abfrage ausführt
 - **THEN** schreibt EF Core dafür keine Logzeile auf `Information`
 
+### Requirement: Einzeilige Konsolenlogs in Produktion
+
+`src/Gainer.Api/appsettings.Production.json` SHALL den Konsolen-Formatter `simple` mit `SingleLine` setzen, damit jeder Logeintrag samt Meldung und Exception eine Zeile ist. Die Request-Zeile MUST weiter dem Muster des Dashboards entsprechen.
+
+#### Scenario: Warnung in Loki
+
+- **GIVEN** Alloy liest die Docker-Logs der API zeilenweise
+- **WHEN** die API eine Warnung oder einen Fehler mit Exception loggt
+- **THEN** enthält ein einziger Loki-Eintrag Stufe, Kategorie, Meldung und Exception
+
 ### Requirement: Log-Anbindung im Runbook
 
-`deploy/RUNBOOK.md` SHALL einen Abschnitt „Log dashboard (Loki and Grafana)“ enthalten: Alloy liest nur die Logs des Compose-Service `api` mit Label `service_name="gainer-api"`, der Upload geht über ein privates Netz an einen Proxy, der nur `POST /loki/api/v1/push` mit Basic Auth annimmt, dazu Import und Kiosk-Playlist. Der Abschnitt MUST NOT Hostnamen, IP-Adressen oder Zugangsdaten nennen.
+`deploy/RUNBOOK.md` SHALL einen Abschnitt „Log dashboard (Loki and Grafana)“ enthalten: Alloy liest nur die Logs des Compose-Service `api` mit Label `service_name="gainer-api"`, der Upload geht über ein privates Netz an einen Proxy, der nur `POST /loki/api/v1/push` mit Basic Auth annimmt, dazu der Leseweg von Grafana zu Loki, Import und Kiosk-Playlist. Der Abschnitt MUST NOT Hostnamen, IP-Adressen oder Zugangsdaten nennen.
 
 #### Scenario: Anbindung prüfen
 
