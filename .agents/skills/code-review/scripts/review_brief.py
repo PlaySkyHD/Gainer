@@ -59,6 +59,7 @@ EXTENT_REPORT = (
     "„im Hunk-Umfang gelesen“ mit den gelesenen Funktionen oder Methoden, sonst die Lücke; beide Umfangsformen "
     "sind vollständige Abdeckung"
 )
+DELETED_REPORT = "; bei Einträgen „am Head gelöscht“ „im Diff und Remerge-Diff geprüft“"
 
 
 class BriefError(Exception):
@@ -428,17 +429,20 @@ def tooling_section():
     ]
 
 
-def report_section(head, check=None):
+def report_section(head, check=None, notes=None):
+    """notes maps paths to their extent note; a deleted delta file cannot be read at the head."""
     if check is None:
         coverage = [
             f"- Diff-Abdeckung: je Datei der Dateiliste „gelesen am Head `{head}`“, {EXTENT_REPORT}",
             "- Je Pflichtpfad: gelesen und angewendet, oder die Lücke",
         ]
     else:
+        deleted = any((notes or {}).get(path) == DELETED_NOTE for path in check.delta)
         coverage = [
             f"- Übernommene Abdeckung: Task- oder Subagent-ID der Runde am Vor-Head `{check.prior_head}` "
             "(bei einer Kette alle IDs)",
             f"- Delta-Abdeckung: je Datei des Delta-Scopes „gelesen am Head `{head}`“, {EXTENT_REPORT}"
+            + (DELETED_REPORT if deleted else "")
             if check.delta
             else "- Delta-Abdeckung: Delta-Scope leer, Remerge-Diff geprüft",
             f"- Je Pflichtpfad mit Vermerk „{MAIN_CHANGED}“: gelesen und angewendet, oder die Lücke",
@@ -470,7 +474,7 @@ def build_brief(args, root, base, head, changed, prior, notes=None, check=None):
     main_changed = set(recheck.main_changed) if recheck is not None else None
     lines += rules_section(root, required_instructions(root, changed), main_changed)
     lines += tooling_section()
-    lines += report_section(head, recheck)
+    lines += report_section(head, recheck, notes)
     if prior is not None:
         lines += ["", "## Bisherige Befunde und Antworten", "", prior.rstrip("\n")]
     return "\n".join(lines) + "\n"
