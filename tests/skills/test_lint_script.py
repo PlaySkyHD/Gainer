@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ("ruff", "mypy", "complexipy", "shellcheck", "actionlint", "zizmor")
 INSTALL = "python3 -m venv .venv-lint && .venv-lint/bin/pip install --require-hashes -r tools/lint/requirements.txt"
-SYSTEM_PROGRAMS = ("bash", "git", "grep", "python3")
+SYSTEM_PROGRAMS = ("awk", "bash", "git", "python3")
 
 
 def git_env() -> dict[str, str]:
@@ -132,16 +132,19 @@ class LintScriptTest(unittest.TestCase):
     def test_command_substitution_with_bare_cd_is_a_finding(self) -> None:
         tools = Path(self._tmp.name) / "tools"
         self.stub_tools(tools)
-        self.write("scripts/bad.sh", '#!/usr/bin/env bash\nx="$(cd foo && pwd)"\n')
+        body = '#!/usr/bin/env bash\nx="$(cd foo && pwd)"\ny="$(\n  cd foo && pwd)"\nz=`cd foo && pwd`\n'
+        self.write("scripts/bad.sh", body)
         result = self.run_lint(tools)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("./scripts/bad.sh:2:", result.stdout)
+        for line in (2, 4, 5):
+            self.assertIn(f"./scripts/bad.sh:{line}:", result.stdout)
         self.assertIn("Failed: cd-cdpath", result.stderr)
 
-    def test_command_substitution_with_empty_cdpath_passes(self) -> None:
+    def test_command_substitution_with_empty_cdpath_and_comments_pass(self) -> None:
         tools = Path(self._tmp.name) / "tools"
         self.stub_tools(tools)
-        self.write("scripts/good.sh", "#!/usr/bin/env bash\nx=\"$(CDPATH='' cd -- foo && pwd)\"\n")
+        body = '#!/usr/bin/env bash\n  # x="$(cd foo && pwd)"\nx="$(CDPATH=\'\' cd -- foo && pwd)"\ny="$(\n  CDPATH=\'\' cd -- foo && pwd)"\n'
+        self.write("scripts/good.sh", body)
         result = self.run_lint(tools)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("== cd-cdpath", result.stdout)
