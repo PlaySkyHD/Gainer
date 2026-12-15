@@ -431,6 +431,9 @@ GERMAN_APPROVALS = {pr: (FIXTURES / f"approved_german_pr{pr}.md").read_text() fo
 # Gitar's comments on PR #982 (issuecomment-7675380121) and #985 (-7675520082), trailing spaces trimmed (#986):
 # "Approved; no open findings."
 APPROVED_NO_OPEN_FINDINGS = {pr: (FIXTURES / f"approved_no_open_findings_pr{pr}.md").read_text() for pr in (982, 985)}
+# Gitar's comment on PR #1040 (issuecomment-7708001405), trailing spaces trimmed (#1045): a finding marked "Closed: ".
+APPROVED_CLOSED_PREFIX = (FIXTURES / "approved_closed_prefix_pr1040.md").read_text()
+CLOSED_FINDING = "<summary>Closed: <b>Quality:</b>"
 # Every closing formula observed in #854 and #986, each as its own sentence.
 OBSERVED_FORMULAS = (
     "Keine offenen Befunde.",
@@ -490,6 +493,7 @@ class GitarCommentTests(unittest.TestCase):
             ("pr885", CHECKED_DEPENDENCIES),
             ("pr982", APPROVED_NO_OPEN_FINDINGS[982]),
             ("pr985", APPROVED_NO_OPEN_FINDINGS[985]),
+            ("pr1040", APPROVED_CLOSED_PREFIX),
             ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found.")),
             ("verdict after a heading", APPROVED.replace(" No issues found.", " Summary\n\nNo issues found.")),
         ):
@@ -503,6 +507,9 @@ class GitarCommentTests(unittest.TestCase):
         for body in (OPEN_FINDINGS, AND_NO_ISSUES, CHECKED_DEPENDENCIES, *APPROVED_NO_OPEN_FINDINGS.values()):
             text = run(snapshot(comments=[gitar(body)]))[2]
             self.assertIn(f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text)
+        self.assertEqual(
+            "Code Review approved, all 1 findings closed", pr_wait.gitar_reason(APPROVED_CLOSED_PREFIX, False)
+        )
 
     def test_german_and_prefixed_approvals_are_ready(self):
         cases = {f"pr{pr}": body for pr, body in GERMAN_APPROVALS.items()}
@@ -598,6 +605,10 @@ class GitarCommentTests(unittest.TestCase):
             "no approval": APPROVED.replace("<kbd>✅ Approved</kbd> ", ""),
             "no verdict text": APPROVED.replace("No issues found.", "One more thing."),
             "open finding": open_finding,
+            "finding without prefix": APPROVED_CLOSED_PREFIX.replace(CLOSED_FINDING, "<summary><b>Quality:</b>"),
+            "finding with lower-case prefix": APPROVED_CLOSED_PREFIX.replace(
+                CLOSED_FINDING, "<summary>closed: <b>Quality:</b>"
+            ),
             "finding without counter": APPROVED_REVIEW.replace("</details>", REVIEW[REVIEW.index("<details>", 1) :]),
             "unknown section": APPROVED + "\n<details>\n<summary><b>Security</b></summary>\n\nLeak\n</details>\n",
             "extra text": APPROVED + "\nPlease also rename the helper.\n",
