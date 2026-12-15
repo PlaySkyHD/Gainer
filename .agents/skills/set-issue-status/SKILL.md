@@ -21,7 +21,7 @@ Verfügbare Werte über `GET /repos/<owner>/<repo>/planning-statuses` prüfen. F
 query($owner: String!, $repo: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $repo) {
     issue(number: $number) {
-      id state status { id name }
+      id state status { id name } duplicateOf { id }
       closedByPullRequestsReferences(first: 20, includeClosedPrs: true) {
         nodes { number state } pageInfo { hasNextPage }
       }
@@ -42,7 +42,7 @@ mutation($issue: ID!, $status: ID!) {
 }
 ```
 
-Für Duplicate statt `setIssueStatus` das offene Issue mit der Node-ID des Originals schließen und danach zusätzlich prüfen, dass `duplicateOf { id }` diese Node-ID trägt:
+Für Duplicate statt `setIssueStatus` das offene Issue mit der Node-ID des Originals schließen (Node-ID über `issue(number:) { id }` im selben Repository lesen) und danach zusätzlich prüfen, dass `duplicateOf { id }` diese Node-ID trägt. Ein bereits als Duplicate geschlossenes Issue gilt nur mit vermerktem `duplicateOf` als bestätigt, bei gegebenem Original nur mit dessen Node-ID:
 
 ```graphql
 mutation($issue: ID!, $original: ID!) {
