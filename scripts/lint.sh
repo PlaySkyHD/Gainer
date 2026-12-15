@@ -79,6 +79,7 @@ check cd-cdpath cd_cdpath "${shell[@]}"
 check actionlint actionlint
 check zizmor zizmor --quiet --offline --min-severity medium .github/workflows
 check skill-layers python3 scripts/check_skill_layers.py
+check sonar-python python3 scripts/check_sonar_python.py "${python[@]}"
 
 if ((${#failed[@]})); then
   echo "Failed: ${failed[*]}" >&2
