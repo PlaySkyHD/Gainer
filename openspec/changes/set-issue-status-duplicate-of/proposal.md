@@ -6,7 +6,7 @@ Beim Bündeln im Refinement-Paket (#969, #974) scheiterte `set_issue_status.py -
 
 ## What Changes
 
-- `set_issue_status.py`: neues Argument `--duplicate-of <n>`. Bei Zielkategorie `duplicate` schließt das Skript das offene Issue per `closeIssue(stateReason: DUPLICATE, duplicateIssueId)` mit der Node-ID des Originals im selben Repository und bestätigt danach `CLOSED`, Status Duplicate und `duplicateOf`. Fehlt das Argument oder ist das Issue bereits geschlossen: Exit 2 ohne Schreiben. Selbstverweis oder `--duplicate-of` bei anderem Ziel: Exit 1 ohne Schreiben.
+- `set_issue_status.py`: neues Argument `--duplicate-of <n>`. Bei Zielkategorie `duplicate` schließt das Skript das offene Issue per `closeIssue(stateReason: DUPLICATE, duplicateIssueId)` mit der Node-ID des Originals im selben Repository und bestätigt danach `CLOSED`, Status Duplicate und `duplicateOf`. Fehlt das Argument oder ist das Issue mit anderem Status geschlossen: Exit 2 ohne Schreiben. Ein bestehendes Duplikat bestätigt es nur (`unchanged`). Selbstverweis oder `--duplicate-of` bei anderem Ziel: Exit 1 ohne Schreiben.
 - `set-issue-status/SKILL.md`: Aufruf, neue Exit-2-Fälle und die `closeIssue`-Mutation im Rückfallweg.
 - `refinement-readiness.md`, Paketprüfung Punkt 6: Schließen über set-issue-status mit `--status Duplicate --duplicate-of <führendes Issue>`.
 - Tests in `tests/skills/test_set_issue_status.py`.

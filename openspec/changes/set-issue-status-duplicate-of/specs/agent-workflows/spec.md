@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Duplicate-Status mit Original-Issue
-`set_issue_status.py --status Duplicate` SHALL `--duplicate-of <n>` verlangen und das offene Issue per `closeIssue` mit `stateReason: DUPLICATE` und der Node-ID des Originals im selben Repository schließen. Fehlt das Argument oder ist das Issue bereits geschlossen, SHALL es mit Exit 2 ohne Schreiben enden; ein Original gleich dem Issue oder `--duplicate-of` bei anderem Ziel SHALL mit Exit 1 ohne Schreiben enden. Danach SHALL es `CLOSED`, Status Duplicate und das Original bestätigen.
+`set_issue_status.py --status Duplicate` SHALL ein offenes Issue nur mit `--duplicate-of <n>` per `closeIssue` mit `stateReason: DUPLICATE` und der Node-ID des Originals im selben Repository schließen und danach `CLOSED`, Status Duplicate und das Original bestätigen. Fehlt das Argument oder ist das Issue mit anderem Status geschlossen, SHALL es mit Exit 2 ohne Schreiben enden, bei Selbstverweis oder `--duplicate-of` mit anderem Ziel mit Exit 1. Ein bestehendes Duplikat SHALL es nur bestätigen.
 
 #### Scenario: Bündelung schließt Duplikat
 - **GIVEN** ein eigenes offenes Issue soll in einem führenden Issue aufgehen
@@ -12,6 +12,11 @@
 - **GIVEN** ein offenes Issue
 - **WHEN** der Helfer `--status Duplicate` ohne `--duplicate-of` erhält
 - **THEN** endet er mit Exit 2 und `blocked-status`, ohne zu schreiben.
+
+#### Scenario: Bestehendes Duplikat wird nur bestätigt
+- **GIVEN** das Issue ist bereits als Duplicate geschlossen
+- **WHEN** der Helfer `--status Duplicate` ohne `--duplicate-of` oder mit dem vermerkten Original erhält
+- **THEN** schreibt er nicht und meldet `unchanged` mit dem vermerkten Original; ein abweichendes `--duplicate-of` endet mit Exit 1.
 
 #### Scenario: Selbstverweis abgelehnt
 - **GIVEN** `--duplicate-of` nennt dieselbe Nummer wie `--issue`
