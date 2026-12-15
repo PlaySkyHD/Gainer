@@ -16,6 +16,7 @@
 ## Decisions
 
 - **Genau eine Wiederholung**, Obergrenze 30 Minuten nach Abschluss des Claude-Reviews wie die bestehende Abbruchgrenze im selben Punkt. Verworfen: beliebig viele Wiederholungen (kein Ende).
+- **Abbruchgrenze der Wiederholung 30 Minuten ab ihrem Start**: Die bestehende Grenze (30 Minuten nach Abschluss des Claude-Reviews) wäre beim Start der Wiederholung schon fast oder ganz erreicht und ließe ihr keine Laufzeit. Eine Runde verlängert sich dadurch höchstens um rund eine Stunde. Die Anforderung nennt keine Abbruchgrenze und bleibt unverändert.
 - **Start ab der Minute nach der Uhrzeit, geprüft mit `date`**: Die Meldung ist minutengenau; ein Start in derselben Minute scheiterte (PR #1086). Verworfen: feste Wartezeit ohne Uhrzeitprüfung.
 - **Neue ID `…-retry1`**: Das Verhalten einer erneut gesendeten ID nach `failed` ist unbelegt. Verworfen: dieselbe ID erneut senden.
 - **Uhrzeit ohne Datum, die schon vorbei ist, gilt für den Folgetag** und liegt damit über der Grenze.
@@ -24,4 +25,4 @@
 ## Risks / Trade-offs
 
 - Ändert Codex die Form der Meldung, greift die Regel nicht und es bleibt beim bisherigen Verhalten (nicht verfügbar mit Grund).
-- Die Wartezeit von höchstens 30 Minuten verlängert eine Runde; das entspricht der bestehenden Grenze.
+- Wartezeit bis zum Reset (höchstens 30 Minuten) und Laufzeit der Wiederholung (höchstens 30 Minuten) verlängern eine Runde um höchstens rund eine Stunde.
