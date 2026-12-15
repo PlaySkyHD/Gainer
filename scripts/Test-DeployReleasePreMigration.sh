@@ -9,7 +9,7 @@
 # Usage: scripts/Test-DeployReleasePreMigration.sh (needs Docker).
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # Any image with bash and GNU coreutils works; this one is already pinned for the migrator.
 runner_image="$(awk '/^FROM .*aspnet/ { print $2; exit }' "${repo_root}/deploy/Dockerfile.migrator")"
 [[ -n "${runner_image}" ]] || { echo "TEST FAILED: no runner image found." >&2; exit 1; }

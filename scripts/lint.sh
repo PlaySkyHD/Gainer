@@ -49,11 +49,22 @@ check() {
   "$@" || failed+=("$label")
 }
 
+# cd_cdpath <file...>: a command substitution that starts with cd. Without CDPATH='' in front, cd
+# searches a relative target in CDPATH first and prints it (shell.instructions.md). grep exit 0
+# (lines found) and 2 (error) fail.
+cd_cdpath() {
+  local files=("$@")
+  local status=0
+  grep -nHE '\$\([[:space:]]*cd[[:space:]]' -- "${files[@]}" || status=$?
+  ((status == 1))
+}
+
 check ruff-check ruff check --force-exclude "${python[@]}"
 check ruff-format ruff format --check --force-exclude "${python[@]}"
 check mypy mypy "${python[@]}"
 check complexipy complexipy --failed "${python[@]}"
 check shellcheck shellcheck "${shell[@]}"
+check cd-cdpath cd_cdpath "${shell[@]}"
 check actionlint actionlint
 check zizmor zizmor --quiet --offline --min-severity medium .github/workflows
 check skill-layers python3 scripts/check_skill_layers.py

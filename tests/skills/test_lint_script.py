@@ -1,4 +1,4 @@
-"""Tests of scripts/lint.sh: missing tools and the file selection (issues #974, #990)."""
+"""Tests of scripts/lint.sh: missing tools, the file selection and the cd-cdpath check (issues #974, #990, #1057)."""
 
 import os
 import shutil
@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ("ruff", "mypy", "complexipy", "shellcheck", "actionlint", "zizmor")
 INSTALL = "python3 -m venv .venv-lint && .venv-lint/bin/pip install --require-hashes -r tools/lint/requirements.txt"
-SYSTEM_PROGRAMS = ("bash", "git", "python3")
+SYSTEM_PROGRAMS = ("bash", "git", "grep", "python3")
 
 
 def git_env() -> dict[str, str]:
@@ -128,6 +128,23 @@ class LintScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("Failed: mypy", result.stderr)
         self.assertNotIn("Missing lint tools", result.stderr)
+
+    def test_command_substitution_with_bare_cd_is_a_finding(self) -> None:
+        tools = Path(self._tmp.name) / "tools"
+        self.stub_tools(tools)
+        self.write("scripts/bad.sh", '#!/usr/bin/env bash\nx="$(cd foo && pwd)"\n')
+        result = self.run_lint(tools)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("./scripts/bad.sh:2:", result.stdout)
+        self.assertIn("Failed: cd-cdpath", result.stderr)
+
+    def test_command_substitution_with_empty_cdpath_passes(self) -> None:
+        tools = Path(self._tmp.name) / "tools"
+        self.stub_tools(tools)
+        self.write("scripts/good.sh", "#!/usr/bin/env bash\nx=\"$(CDPATH='' cd -- foo && pwd)\"\n")
+        result = self.run_lint(tools)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("== cd-cdpath", result.stdout)
 
     def test_tools_in_venv_lint_are_found_without_path_change(self) -> None:
         self.stub_tools(self.repo / ".venv-lint/bin")

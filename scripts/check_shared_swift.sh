@@ -33,7 +33,7 @@ readonly SOURCE_MODULES="Foundation"
 readonly TEST_MODULES="XCTest Runner"
 readonly LOG_TAIL=40
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly repo_root
 
 die() {
