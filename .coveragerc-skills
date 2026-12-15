@@ -6,6 +6,7 @@ include =
     scripts/affected_flutter_tests.py
     scripts/check_dart_cognitive_complexity.py
     scripts/check_skill_layers.py
+    scripts/check_sonar_python.py
     scripts/pr_wait.py
     scripts/regenerate_migration.py
     scripts/github_api.py

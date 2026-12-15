@@ -12,7 +12,7 @@ select = [
   "B",             # bugbear
   "I",             # import order
   "UP",            # pyupgrade
-  "SIM",           # simplifications (Sonar S1871: identical branches)
+  "SIM",           # simplifications (Sonar S1871: adjacent identical branches, SIM114)
   "C4", "PIE", "PERF", "FURB", "ISC",
   "RUF",
   "PLE", "PLW",    # pylint errors and warnings (subprocess.run without check)

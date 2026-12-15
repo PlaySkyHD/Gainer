@@ -1,4 +1,4 @@
-"""Tests of scripts/lint.sh: missing tools, the file selection and the cd-cdpath check (issues #974, #990, #1057)."""
+"""Tests of scripts/lint.sh: missing tools, the file selection, the cd-cdpath and sonar-python checks (#974, #990, #1057, #1055)."""
 
 import os
 import shutil
@@ -36,6 +36,8 @@ class LintScriptTest(unittest.TestCase):
         shutil.copy2(ROOT / ".gitignore", self.repo / ".gitignore")
         self.write("scripts/lint.sh", (ROOT / "scripts/lint.sh").read_text(encoding="utf-8"), executable=True)
         self.write("scripts/check_skill_layers.py", "print('skill layers ok')\n")
+        sonar = (ROOT / "scripts/check_sonar_python.py").read_text(encoding="utf-8")
+        self.write("scripts/check_sonar_python.py", sonar)
         self.write("scripts/kept.py", "x = 1\n")
         self.write("scripts/gone.py", "y = 2\n")
         self.git("add", "-A")
@@ -113,6 +115,7 @@ class LintScriptTest(unittest.TestCase):
                 "./-dash.py",
                 "./@at.py",
                 "./scripts/check_skill_layers.py",
+                "./scripts/check_sonar_python.py",
                 "./scripts/kept.py",
                 "./scripts/neu-ü.py",
                 "./scripts/new.py",
@@ -148,6 +151,17 @@ class LintScriptTest(unittest.TestCase):
         result = self.run_lint(tools)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("== cd-cdpath", result.stdout)
+
+    def test_raising_fixture_call_in_assert_raises_block_is_a_finding(self) -> None:
+        tools = Path(self._tmp.name) / "tools"
+        self.stub_tools(tools)
+        body = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n"
+        body += '        with self.assertRaisesRegex(ValueError, "x"):\n            run(snapshot("a"))\n'
+        self.write("tests/skills/test_tmp_s5778.py", body)
+        result = self.run_lint(tools)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("./tests/skills/test_tmp_s5778.py:6: 2 calls in assertRaises block (python:S5778)", result.stdout)
+        self.assertIn("Failed: sonar-python", result.stderr)
 
     def test_tools_in_venv_lint_are_found_without_path_change(self) -> None:
         self.stub_tools(self.repo / ".venv-lint/bin")
