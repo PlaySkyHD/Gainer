@@ -14,7 +14,7 @@ Die Designphase in `.agents/skills/refinement-readiness.md` (Abschnitt „Design
 
 - Neuer Punkt in der Designphase direkt nach „Geordnete Umsetzungsschritte …“, Wortlaut aus dem Refinement-Kommentar von #1048. Begründung: Die Ursache liegt im Design; das Review bestätigte in #969 gerade die Übereinstimmung mit dem fehlerhaften Refinement.
 - Verworfen: Prüfung im `code-review` (zu spät, prüft gegen das Refinement).
-- Spec: neue ADDED-Anforderung (381 Zeichen) statt MODIFIED von „Designphase und belegte Refinement-Bereitschaft“, die bereits 450 Zeichen hat und sonst über 500 käme.
+- Spec: neue ADDED-Anforderung (381 Zeichen) statt MODIFIED von „Designphase und belegte Refinement-Bereitschaft“, die bereits 477 Zeichen hat und sonst über 500 käme.
 
 ## Risks / Trade-offs
 
