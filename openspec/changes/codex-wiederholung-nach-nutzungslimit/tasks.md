@@ -1,0 +1,10 @@
+# Tasks
+
+## 1. code-review-Skill
+
+- [x] 1.1 `.agents/skills/code-review/SKILL.md`, Punkt **Nichtverfügbarkeit**: nach dem ersten Satz die Wiederholung nach Nutzungslimit mit Reset-Uhrzeit ergänzen (`date`, genau einmal, `-retry1`, 30 Minuten, Minute nach der Uhrzeit, Folgetag ohne Datum, Grund belegen). Prüfung: `git grep -n 'retry1' -- .agents/skills/code-review/SKILL.md`.
+- [x] 1.2 Punkt **Brief**: „bleibt bei Retries derselben Runde stabil“ ersetzen durch die Regel für Wiederholungen desselben Aufrufs mit Verweis auf `-retry1`. Prüfung: `git grep -n 'Retries derselben Runde' -- .agents/skills/code-review/SKILL.md` ohne Treffer.
+
+## 2. Prüfungen
+
+- [x] 2.1 `tools/openspec/openspec.sh validate codex-wiederholung-nach-nutzungslimit --strict`, `python3 scripts/check_skill_layers.py` und `scripts/lint.sh` grün.
