@@ -3490,6 +3490,7 @@ Die Instruction `.agents/instructions/agent-config.instructions.md` SHALL das So
 - **GIVEN** ein Agent schreibt unter `tests/skills/` einen Test für ein neues Skript unter `.agents/skills/*/scripts/`
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt sie das Gate für neue Zeilen, den Aufruf über `main(argv)` mit höchstens einem Subprozess-Test für den CLI-Einstieg, das Vorbild `run_script` in `tests/skills/test_review_brief.py` und `COVERAGE_FILE` im Temp-Verzeichnis, ohne Host-Pfad
+
 ### Requirement: Prior-Datei ohne Shell-Ersetzung schreiben
 `code-review` Schritt 6 SHALL verlangen, `review-<issue>-prior.md` mit dem Datei-Schreibwerkzeug oder einem gequoteten Heredoc (`<<'EOF'`) zu schreiben, dessen Abschlusswort keine Inhaltszeile allein bildet, und SHAs als Text einzusetzen. Grund: Ein ungequoteter Heredoc führt Markdown-Backticks als Befehl aus, eine Inhaltszeile gleich dem Abschlusswort beendet auch den gequoteten vorzeitig. Schritt 4 SHALL für die an den Brief angehängten Ergänzungen auf diese Schreibweise verweisen.
 
@@ -3551,3 +3552,11 @@ Legt ein Design dieselbe Regel in mehreren Zieldateien fest, SHALL `refinement-r
 - **GIVEN** ein Design nennt die Main-Integration in `merge-gate.md` mit zwei Auslösern und in `batch-delivery.md` sowie einer Spec-Anforderung
 - **WHEN** die Designphase vor `ready` abschließt
 - **THEN** verweist `batch-delivery.md` auf `merge-gate.md`, und die Spec-Anforderung nennt beide Auslöser.
+
+### Requirement: Verbrauch eines delegierten Subagents in der Retro
+Retro Schritt 1 SHALL festlegen, dass ein über das Agent-Tool delegierter Subagent für `scripts/agent-usage.py` nur sein eigenes Transkript `<session-id>/subagents/agent-<id>.jsonl` übergibt, gefunden über seine Abschluss-ID in `~/.claude/projects/<slug>/*/subagents/*.jsonl`. Findet die Suche keine oder mehrere Dateien, SHALL die Retro die Einschränkung nennen statt Werte der ganzen Sitzung zu berichten. `agent-usage.py` SHALL für eine solche Datei nur diese auswerten.
+
+#### Scenario: Eigenes Subagent-Transkript
+- **GIVEN** eine Sitzung mit Hauptdatei und zwei Subagent-Transkripten
+- **WHEN** der Subagent seine Retro mit seiner Datei ausführt
+- **THEN** zählt `agent-usage.py` genau 1 Transkript
