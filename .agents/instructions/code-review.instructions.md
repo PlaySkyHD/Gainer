@@ -21,7 +21,7 @@ Antworte auf Deutsch. Prüfe zuerst den Diff, dann den betroffenen Code drumheru
 - Ein Diff, der ändert, was Gainer erfasst, berechnet oder ein MCP-Tool liefert, während ein Skill unter `src/Gainer.Api/Mcp/Skills/` (einschließlich `references/`) oder `GainerMcpGuidance.Instructions` dazu eine nun falsche oder unvollständige Aussage behält. Prüfen mit `git grep -n -i '<Begriff>' -- src/Gainer.Api/Mcp`; Regel: Abschnitt „MCP-Skills“ in [refinement-readiness.md](../skills/refinement-readiness.md#designphase-im-refinement).
 - Verstöße gegen `security.instructions.md` und jede Instruction unter `.agents/instructions/`, deren `paths:` eine geänderte Datei trifft.
 
-Kein Befund: Stil, den Formatter oder Analyzer schon prüfen; Refactoring-Ideen ohne konkretes Risiko; spekulative Optimierungen.
+Kein Befund: Stil, den Formatter oder Analyzer schon prüfen; Refactoring-Ideen ohne konkretes Risiko; spekulative Optimierungen; Hinweise zu Betriebsdokumentation oder Härtung von Infrastruktur außerhalb des Repos, etwa Beispielkonfigurationen in Runbooks, außer sie verletzen eine Zusage aus Spec, Datenschutzseite oder Akzeptanzkriterien.
 
 ## Schweregrade
 
