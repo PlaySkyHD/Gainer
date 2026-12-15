@@ -73,7 +73,7 @@ def parents_of(tree: ast.AST) -> dict[ast.AST, ast.AST]:
     return {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
 
 
-def testcase_classes(tree: ast.AST) -> set[str]:
+def testcase_classes(tree: ast.AST, imports: dict[str, str]) -> set[str]:
     """Classes of the file that derive from a TestCase, also through other classes of the file."""
     classes = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
     found: set[str] = set()
@@ -81,15 +81,16 @@ def testcase_classes(tree: ast.AST) -> set[str]:
     while changed:
         changed = False
         for name, node in classes.items():
-            if name not in found and any(is_testcase_base(base, found) for base in node.bases):
+            if name not in found and any(is_testcase_base(base, found, imports) for base in node.bases):
                 found.add(name)
                 changed = True
     return found
 
 
-def is_testcase_base(base: ast.expr, found: set[str]) -> bool:
+def is_testcase_base(base: ast.expr, found: set[str], imports: dict[str, str]) -> bool:
+    """A base named ...TestCase, also through an import alias, or a TestCase class of the file."""
     name = base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "")
-    return name.endswith("TestCase") or name in found
+    return name.endswith("TestCase") or imports.get(name, "").endswith("TestCase") or name in found
 
 
 class Module:
@@ -99,7 +100,7 @@ class Module:
         self.tree = tree
         self.imports = imported_names(tree)
         self.parents = parents_of(tree)
-        self.testcases = testcase_classes(tree)
+        self.testcases = testcase_classes(tree, self.imports)
 
     def qualified_name(self, expression: ast.expr) -> str | None:
         """Fully qualified name of a Name/Attribute chain, or None."""
@@ -223,8 +224,10 @@ class Module:
         return False
 
 
-def findings(source: str) -> list[tuple[int, str]]:
-    """(line, message) of every finding in the source, sorted by line; none if it does not parse."""
+def findings(source: str | bytes) -> list[tuple[int, str]]:
+    """(line, message) of every finding in the source, sorted by line; none if it does not parse.
+
+    Bytes are decoded like the interpreter does, after a coding declaration or as UTF-8."""
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
@@ -250,12 +253,12 @@ def main(argv: list[str]) -> int:
     found = False
     for path in argv:
         try:
-            with open(allowed_path(path), encoding="utf-8") as handle:
+            with open(allowed_path(path), "rb") as handle:
                 source = handle.read()
         except OutsidePath as error:
             print(error, file=sys.stderr)
             return 2
-        except (OSError, UnicodeDecodeError):
+        except OSError:
             continue
         for line, message in findings(source):
             print(f"{path}:{line}: {message}")

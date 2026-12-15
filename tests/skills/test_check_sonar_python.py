@@ -36,7 +36,7 @@ class CheckSonarPythonTest(unittest.TestCase):
     def run_check(self, source):
         self.count += 1
         path = Path(self._tmp.name, f"case{self.count}.py")
-        path.write_text(source, encoding="utf-8")
+        path.write_bytes(source if isinstance(source, bytes) else source.encode("utf-8"))
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             code = check.main([str(path)])
@@ -70,6 +70,8 @@ class CheckSonarPythonTest(unittest.TestCase):
             "set with arguments": "with self.assertRaises(ValueError):\n    run(set([1]))\n",
             "unpacked imported call": "with self.assertRaises(ValueError):\n    run(*io.StringIO())\n",
             "constructor with arguments": "with self.assertRaises(ValueError):\n    Foo(1).run()\n",
+            # Sonar excludes a resolver only as callee; its applied result as an argument counts.
+            "applied resolver as argument": 'with self.assertRaises(ValueError):\n    f(getattr(obj, "x")(1))\n',
         }
         for name, body in cases.items():
             with self.subTest(name):
@@ -88,6 +90,9 @@ class CheckSonarPythonTest(unittest.TestCase):
         derived = "import unittest\n\n\nclass Base(unittest.TestCase):\n    pass\n\n\nclass T(Base):\n"
         derived += "    def test_x(self):\n        with self.assertRaises(ValueError):\n            f(g())\n"
         self.assertEqual(self.run_check(derived)[0], 1)
+        aliased = "from unittest import TestCase as Base\n\n\nclass T(Base):\n"
+        aliased += "    def test_x(self):\n        with self.assertRaises(ValueError):\n            f(g())\n"
+        self.assertEqual(self.run_check(aliased)[0], 1)
         plain = "class T:\n    def test_x(self):\n        with self.assertRaises(ValueError):\n            f(g())\n"
         self.assert_clean(plain)
 
@@ -96,6 +101,12 @@ class CheckSonarPythonTest(unittest.TestCase):
         code, out, _ = self.run_check(source)
         self.assertEqual(code, 1)
         self.assertRegex(out, r"^\S+:1: nested conditional expression \(python:S3358\)\n$")
+
+    def test_coding_declaration_is_honoured(self):
+        source = b"# coding: latin-1\n" + "s = 'é'\n".encode("latin-1") + b"x = 1 if a else 2 if b else 3\n"
+        code, out, _ = self.run_check(source)
+        self.assertEqual(code, 1)
+        self.assertIn(":3: nested conditional expression (python:S3358)", out)
 
     def test_unparsable_and_missing_files_are_skipped(self):
         self.assert_clean("def broken(:\n")
