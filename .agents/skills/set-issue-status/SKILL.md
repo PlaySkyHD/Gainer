@@ -42,7 +42,7 @@ mutation($issue: ID!, $status: ID!) {
 }
 ```
 
-Für Duplicate statt `setIssueStatus` das offene Issue mit der Node-ID des Originals schließen und danach zusätzlich `duplicateOf { number }` prüfen:
+Für Duplicate statt `setIssueStatus` das offene Issue mit der Node-ID des Originals schließen und danach zusätzlich prüfen, dass `duplicateOf { id }` diese Node-ID trägt:
 
 ```graphql
 mutation($issue: ID!, $original: ID!) {

@@ -14,7 +14,7 @@ QUERY = """query($owner:String!,$repo:String!,$number:Int!,$after:String) {
   viewer { login }
   repository(owner:$owner,name:$repo) {
     issue(number:$number) {
-      id state status { id name } duplicateOf { number }
+      id state status { id name } duplicateOf { id number }
       assignees(first:100) { nodes { login } pageInfo { hasNextPage } }
       closedByPullRequestsReferences(first:20,includeClosedPrs:true) {
         nodes { number state } pageInfo { hasNextPage }
@@ -143,11 +143,19 @@ def check_input(repo, number, duplicate_of):
         raise ValueError("--duplicate-of must be a positive issue number that differs from --issue")
 
 
-def write_status(repo, issue, target, duplicate_of):
-    if duplicate_of is None:
+def confirmed(issue, expected, duplicate, original_id=None):
+    """State and status match; a duplicate must record an original, and the requested one if given."""
+    if view(issue) != expected:
+        return False
+    recorded = (issue.get("duplicateOf") or {}).get("id")
+    return not duplicate or (recorded is not None and original_id in (None, recorded))
+
+
+def write_status(issue, target, original_id):
+    if original_id is None:
         graphql(MUTATION, {"issue": issue["id"], "status": target["id"]})
     else:
-        graphql(CLOSE_DUPLICATE, {"issue": issue["id"], "original": read_original(repo, duplicate_of)})
+        graphql(CLOSE_DUPLICATE, {"issue": issue["id"], "original": original_id})
 
 
 def set_issue_status(
@@ -175,22 +183,20 @@ def set_issue_status(
         "before": view(before["issue"], duplicate),
     }
     expected = {"state": target["category"]["state"], "status": name}
-    if duplicate:
-        expected["duplicateOf"] = duplicate_of or report["before"]["duplicateOf"]
     check_owner(before)
     if (before["issue"]["status"] or {}).get("id") == target["id"]:
-        if report["before"] != expected:
+        original_id = read_original(repo, duplicate_of) if duplicate_of else None
+        if not confirmed(before["issue"], expected, duplicate, original_id):
             raise ValueError(f"Status matches but state differs: {json.dumps(report, ensure_ascii=False)}")
         return {**report, "result": "unchanged", "after": report["before"]}
     check_transition(before, target, allow_reopen, allow_downgrade, allow_unmerged, duplicate_of)
+    original_id = read_original(repo, duplicate_of) if duplicate else None
     if dry_run:
-        if duplicate:
-            read_original(repo, duplicate_of)
         return {**report, "result": "dry-run", "after": None}
-    write_status(repo, before["issue"], target, duplicate_of)
-    after = view(read_snapshot(repo, number)["issue"], duplicate)
-    report.update(result="updated", after=after)
-    if after != expected:
+    write_status(before["issue"], target, original_id)
+    after_issue = read_snapshot(repo, number)["issue"]
+    report.update(result="updated", after=view(after_issue, duplicate))
+    if not confirmed(after_issue, expected, duplicate, original_id):
         raise ValueError(f"Verification failed: {json.dumps(report, ensure_ascii=False)}")
     return report
 

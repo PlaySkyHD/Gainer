@@ -40,6 +40,7 @@ def snapshot(
     prs=(),
     more_prs=False,
     duplicate_of=None,
+    original_id=None,
 ):
     current = next((s for s in statuses if s[1] == status), None)
     return {
@@ -49,7 +50,9 @@ def snapshot(
                 "id": "I_1",
                 "state": state,
                 "status": {"id": current[0], "name": current[1]} if current else None,
-                "duplicateOf": {"number": duplicate_of} if duplicate_of else None,
+                "duplicateOf": {"id": original_id or f"I_{duplicate_of}", "number": duplicate_of}
+                if duplicate_of
+                else None,
                 "assignees": {"nodes": [{"login": a} for a in assignees], "pageInfo": {"hasNextPage": False}},
                 "closedByPullRequestsReferences": {
                     "nodes": [{"number": n, "state": pr_state} for n, pr_state in prs],
@@ -239,10 +242,19 @@ class DuplicateTests(unittest.TestCase):
     def test_existing_duplicate_is_only_verified(self):
         result, api = run(CLOSED_DUPLICATE, name="Duplicate")
         self.assertEqual((result["result"], result["after"]["duplicateOf"], api.call_count), ("unchanged", 3, 1))
-        result, _ = run(CLOSED_DUPLICATE, name="Duplicate", duplicate_of=3)
+        result, _ = run(CLOSED_DUPLICATE, ORIGINAL, name="Duplicate", duplicate_of=3)
         self.assertEqual(result["result"], "unchanged")
-        with self.assertRaisesRegex(ValueError, "state differs"):
-            run(CLOSED_DUPLICATE, name="Duplicate", duplicate_of=4)
+
+    def test_existing_duplicate_without_or_with_other_original_is_not_confirmed(self):
+        other_repo = snapshot("Duplicate", state="CLOSED", duplicate_of=3, original_id="I_elsewhere")
+        cases: list[tuple] = [
+            ("other number", (CLOSED_DUPLICATE, {"repository": {"issue": {"id": "I_4"}}}), {"duplicate_of": 4}),
+            ("same number in other repo", (other_repo, ORIGINAL), {"duplicate_of": 3}),
+            ("no recorded original", (snapshot("Duplicate", state="CLOSED"),), {}),
+        ]
+        for label, replies, flags in cases:
+            with self.subTest(label), self.assertRaisesRegex(ValueError, "state differs"):
+                run(*replies, name="Duplicate", **flags)
 
 
 class CliTests(unittest.TestCase):
