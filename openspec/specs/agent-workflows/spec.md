@@ -3522,6 +3522,11 @@ Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Ref
 - **WHEN** `api/rules/show` nur Parameter wie einen Schwellwert liefert und keine beobachteten Befunde das erwartete Verhalten belegen
 - **THEN** übernimmt es die Parameter als belegt, führt das Verhalten als offene Frage und setzt das Issue nicht auf `ready`
 
+#### Scenario: Ref aus dem Dateinamen des Plugins
+- **GIVEN** `api/plugins/installed` liefert für `csharpenterprise` `version` `10.38 (build 16364)` und `filename` `sonar-csharp-enterprise-plugin-10.38.0.16364.jar`
+- **WHEN** das Refinement die Check-Klasse in `SonarSource/sonar-dotnet` liest
+- **THEN** nutzt es den Tag `10.38.0.16364` aus `filename` als Ref, nicht `version`
+
 ### Requirement: Duplicate-Status mit Original-Issue
 `set_issue_status.py --status Duplicate` SHALL ein offenes Issue nur mit `--duplicate-of <n>` per `closeIssue` mit `stateReason: DUPLICATE` und der Node-ID des Originals im selben Repository schließen und danach `CLOSED`, Status Duplicate und das Original bestätigen. Fehlt das Argument oder ist das Issue mit anderem Status geschlossen, SHALL es mit Exit 2 ohne Schreiben enden, bei Selbstverweis oder `--duplicate-of` mit anderem Ziel mit Exit 1. Ein bestehendes Duplikat SHALL es nur bestätigen.
 
