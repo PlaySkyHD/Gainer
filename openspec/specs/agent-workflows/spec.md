@@ -685,12 +685,12 @@ Der Abschnitt „OpenSpec“ in `.agents/instructions/code-review.instructions.m
 - **THEN** ruft er `create-idea` über den Skill-Mechanismus seiner Laufzeit mit dem Originalauftrag auf, statt nur dessen SKILL.md zu lesen und das Issue selbst anzulegen
 
 ### Requirement: Längengrenze von MODIFIED-Anforderungen vor der Implementierung
-`implement-issue` SHALL in Schritt 2 verlangen, dass der Anforderungstext ohne Szenarien höchstens 500 Zeichen lang ist. Eine neue Pflicht SHALL als eigene ADDED-Anforderung angelegt werden, statt eine bestehende Anforderung zu verlängern.
+`implement-issue` SHALL in Schritt 2 für die Länge des Anforderungstexts ohne Szenarien auf die Designphase in `refinement-readiness.md` verweisen: ADDED höchstens 500 Zeichen; ein MODIFIED-Text höchstens 500 oder, wenn er schon darüber liegt, nicht länger als bisher. Sonst SHALL die neue Pflicht als eigene ADDED-Anforderung angelegt werden.
 
 #### Scenario: Neue Pflicht zu einer bestehenden Anforderung
 - **GIVEN** ein Change soll einer bestehenden Anforderung eine weitere Pflicht hinzufügen
 - **WHEN** der Agent in `implement-issue` Schritt 2 Scope und Change-Validierung prüft
-- **THEN** legt er die Pflicht als eigene ADDED-Anforderung an oder hält den MODIFIED-Text bei höchstens 500 Zeichen, sodass weder `openspec validate <change> --strict` noch nach dem Archivieren `openspec validate --specs --strict` eine zu lange Anforderung meldet
+- **THEN** verlängert er den MODIFIED-Text, wenn dieser danach höchstens 500 Zeichen hat; würde der Text 500 überschreiten und hatte er vorher höchstens 500, legt er die Pflicht als eigene ADDED-Anforderung an, sodass weder `openspec validate <change> --strict` noch nach dem Archivieren `openspec validate --specs --strict` eine zu lange Anforderung meldet
 
 #### Scenario: Genau 500 Zeichen
 - **GIVEN** ein Anforderungstext ohne Szenarien hat genau 500 Zeichen
@@ -3490,6 +3490,7 @@ Die Instruction `.agents/instructions/agent-config.instructions.md` SHALL das So
 - **GIVEN** ein Agent schreibt unter `tests/skills/` einen Test für ein neues Skript unter `.agents/skills/*/scripts/`
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt sie das Gate für neue Zeilen, den Aufruf über `main(argv)` mit höchstens einem Subprozess-Test für den CLI-Einstieg, das Vorbild `run_script` in `tests/skills/test_review_brief.py` und `COVERAGE_FILE` im Temp-Verzeichnis, ohne Host-Pfad
+
 ### Requirement: Prior-Datei ohne Shell-Ersetzung schreiben
 `code-review` Schritt 6 SHALL verlangen, `review-<issue>-prior.md` mit dem Datei-Schreibwerkzeug oder einem gequoteten Heredoc (`<<'EOF'`) zu schreiben, dessen Abschlusswort keine Inhaltszeile allein bildet, und SHAs als Text einzusetzen. Grund: Ein ungequoteter Heredoc führt Markdown-Backticks als Befehl aus, eine Inhaltszeile gleich dem Abschlusswort beendet auch den gequoteten vorzeitig. Schritt 4 SHALL für die an den Brief angehängten Ergänzungen auf diese Schreibweise verweisen.
 
@@ -3551,3 +3552,11 @@ Legt ein Design dieselbe Regel in mehreren Zieldateien fest, SHALL `refinement-r
 - **GIVEN** ein Design nennt die Main-Integration in `merge-gate.md` mit zwei Auslösern und in `batch-delivery.md` sowie einer Spec-Anforderung
 - **WHEN** die Designphase vor `ready` abschließt
 - **THEN** verweist `batch-delivery.md` auf `merge-gate.md`, und die Spec-Anforderung nennt beide Auslöser.
+
+### Requirement: Gestrichene Szenarien in der Designphase
+Plant ein Design, ein Szenario einer bestehenden Anforderung zu streichen, SHALL `refinement-readiness.md` verlangen, dass es die Anforderung als `REMOVED` mit `**Reason**` und `**Migration**` und ihren neuen Inhalt als `ADDED` unter neuem Namen plant, weil ein MODIFIED-Block jedes bisherige Szenario tragen muss und `openspec validate --strict` sonst „omits scenario(s)“ meldet.
+
+#### Scenario: Szenario fällt weg
+- **GIVEN** ein Issue streicht ein Szenario der Anforderung „Coverage-Gate und Subprozess-Regel für Agent-Skripte“
+- **WHEN** die Designphase den Spec-Wortlaut festlegt
+- **THEN** plant das Design `REMOVED` mit Reason und Migration und `ADDED` unter neuem Namen statt eines MODIFIED-Blocks ohne das Szenario
