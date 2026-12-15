@@ -111,6 +111,17 @@ class AgentUsageTests(unittest.TestCase):
         self.assertIn("agent-a", out)
         self.assertNotIn("Unvollständig", out)
 
+    def test_single_subagent_transcript_counts_only_itself(self):
+        self.write("s.jsonl", [claude_line("m1", 10, "2026-12-01T10:00:00Z")])
+        own = self.write("s/subagents/agent-a.jsonl", [claude_line("a1", 20, "2026-12-01T12:00:00Z")])
+        self.write("s/subagents/agent-b.jsonl", [claude_line("b1", 30, "2026-12-01T11:00:00Z")])
+        code, out = self.run_main(own)
+        self.assertEqual(0, code)
+        self.assertIn("1 Transkripte,", out)
+        self.assertIn("2026-12-01T12", out)
+        self.assertNotIn("2026-12-01T10", out)
+        self.assertNotIn("2026-12-01T11", out)
+
     def test_codex_records_counted_once_per_response(self):
         first = codex_usage(1000, 800, 100, reasoning=40)
         second = codex_usage(1500, 1000, 50)

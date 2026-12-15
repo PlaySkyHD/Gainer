@@ -4,6 +4,9 @@ Aufruf (Claude-Pfad ohne .jsonl, Unterordner subagents/ liegt daneben):
 
     python3 -I scripts/agent-usage.py ~/.claude/projects/<slug-des-arbeitsverzeichnisses>/<session-id>
 
+Eine einzelne Datei `<session-id>/subagents/agent-<id>.jsonl` wertet nur diesen Subagent aus;
+so übergibt ein über das Agent-Tool delegierter Subagent seinen Verbrauch (retro Schritt 1).
+
 Lief ein Thread in mehreren Providern, alle zugeordneten Transkripte übergeben, etwa zusätzlich
 das Codex-Transkript `~/.codex/sessions/<jahr>/<monat>/<tag>/rollout-<...>.jsonl`. Das Format
 (Claude, Codex, unbekannt) wird je Datei erkannt.
