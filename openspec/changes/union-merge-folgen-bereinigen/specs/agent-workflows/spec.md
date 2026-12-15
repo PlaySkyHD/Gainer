@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Archiv-Revert nach Union-Merge bereinigt Hauptspecs
-Nach dem `git revert` eines Archiv-Commits SHALL `implement-issue` `git diff --exit-code origin/main...HEAD -- openspec/specs` ausführen. Exit 1 heißt, `merge=union` hat nach einem Main-Merge eigene Anforderungen behalten; dann SHALL es `openspec/specs` aus `git merge-base origin/main HEAD` wiederherstellen und vor dem Push per `git commit --amend --no-edit` in den Revert-Commit aufnehmen. Jeder andere Exit-Code als 0 oder 1 SHALL als unbekannt gelten, nicht als leer.
+Nach dem `git revert` eines Archiv-Commits SHALL `implement-issue` `git diff --exit-code origin/main...HEAD -- openspec/specs` ausführen. Bei Exit 1 (`merge=union` hat nach einem Main-Merge Eigenes behalten) SHALL es bei leerem `git status --porcelain -- openspec/specs` die Specs aus `git merge-base origin/main HEAD` wiederherstellen und vor dem Push per Amend in den Revert-Commit aufnehmen, sonst anhalten. Andere Exit-Codes als 0 oder 1 SHALL es als unbekannt werten, nicht als leer.
 
 #### Scenario: Revert ohne vorherigen Main-Merge
 - **GIVEN** zwischen Archiv-Commit und Revert liegt kein Main-Merge
@@ -9,7 +9,7 @@ Nach dem `git revert` eines Archiv-Commits SHALL `implement-issue` `git diff --e
 - **THEN** endet sie mit Exit 0, und es ist keine Nacharbeit nötig
 
 #### Scenario: Revert nach Main-Merge lässt Anforderung stehen
-- **GIVEN** nach dem Archiv-Commit wurde main mit einer Änderung am Ende derselben Hauptspec gemergt, und der Revert behält die eigene Anforderung
+- **GIVEN** nach dem Archiv-Commit wurde main mit einer Änderung am Ende derselben Hauptspec gemergt, der Revert behält die eigene Anforderung, und `openspec/specs` hat keine uncommitteten Änderungen
 - **WHEN** `implement-issue` nach dem Revert die Prüfung ausführt
 - **THEN** endet sie mit Exit 1, `openspec/specs` wird aus der Merge-Base wiederhergestellt und per Amend in den Revert-Commit aufgenommen, und die Prüfung endet danach mit Exit 0
 

@@ -17,6 +17,7 @@ Nachstellung im Wegwerf-Repo (Issue #1099): Ein Revert direkt nach dem Archiv-Co
 
 - **Drei-Punkt-Diff mit `--exit-code`**: `origin/main...HEAD` vergleicht mit der Merge-Base; ein Zwei-Punkt-Diff zeigte seit dem letzten Merge neue main-Anforderungen als Fehlalarm. Der Exit-Code entscheidet statt leerer Ausgabe: 0 leer, 1 Reste, sonst unbekannt.
 - **Wiederherstellung aus der Merge-Base** statt Handentfernung: Nach dem Revert ändert der Branch die Hauptspecs nicht (einziger Schreiber ist der Archiv-Commit), die main-Fassung ist also exakt das Soll; das erfasst auch union-Leerzeilenreste.
+- **Nur bei sauberem `openspec/specs`**: `git revert` läuft auch bei uncommitteten Änderungen an anderen Hauptspecs durch, und die Wiederherstellung würde sie überschreiben (Codex-Befund Runde 1, nachgestellt). Ist `git status --porcelain -- openspec/specs` nicht leer, hält der Agent an, statt Änderungen zu verwerfen.
 - **Amend nur vor dem Push** von Revert- bzw. Merge-Commit. Ist er schon gepusht, kein Force-Push (pr-delivery Schritt 6): eigener Commit, für die Merge-Bereinigung gilt dann die volle Runde.
 - Die vollständige Revert-Bedingung steht nur in `implement-issue/SKILL.md`, die Merge-Commit-Bedingung nur in `batch-delivery.md`; `merge-gate.md` verweist bereits auf `batch-delivery.md`.
 

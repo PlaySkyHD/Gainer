@@ -6,7 +6,7 @@
 
 ## What Changes
 
-- `implement-issue`: Nach dem Revert eines Archiv-Commits `git diff --exit-code origin/main...HEAD -- openspec/specs` ausführen; bei Exit 1 `openspec/specs` aus der Merge-Base wiederherstellen und vor dem Push per `git commit --amend --no-edit` in den Revert-Commit aufnehmen; jeder andere Exit-Code als 0 oder 1 gilt als unbekannt.
+- `implement-issue`: Nach dem Revert eines Archiv-Commits `git diff --exit-code origin/main...HEAD -- openspec/specs` ausführen; bei Exit 1 und ohne uncommittete Änderungen unter `openspec/specs` (sonst anhalten) die Hauptspecs aus der Merge-Base wiederherstellen und vor dem Push per `git commit --amend --no-edit` in den Revert-Commit aufnehmen; jeder andere Exit-Code als 0 oder 1 gilt als unbekannt.
 - `batch-delivery.md`, Absatz zu `merge=union`: Bereinigungen nach einem Main-Merge vor dem Push per Amend in den Merge-Commit aufnehmen, damit die Merge-Nachprüfung möglich bleibt.
 
 Non-Goals: `.gitattributes` (union bleibt), `review_brief.py`, `scripts/lint.sh`, `merge-gate.md`. Keine Security-Auswirkungen, keine Breaking Changes; keine APIs, Datenmodelle oder Backend-Komponenten betroffen. Zuordnung: Agenten-Workflow, nicht Teil der Produkt-Kernjourney.
