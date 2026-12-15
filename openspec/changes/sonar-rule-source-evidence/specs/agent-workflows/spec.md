@@ -10,5 +10,5 @@ Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Ref
 
 #### Scenario: Dart-Regel ohne Quellcode
 - **GIVEN** ein Issue erwartet ein bestimmtes Verhalten einer `dart:`-Regel
-- **WHEN** das Refinement weder Parameter aus `api/rules/show` noch beobachtete Befunde das Verhalten belegen
-- **THEN** führt es das Verhalten als offene Frage und setzt das Issue nicht auf `ready`
+- **WHEN** `api/rules/show` nur Parameter wie einen Schwellwert liefert und keine beobachteten Befunde das erwartete Verhalten belegen
+- **THEN** übernimmt es die Parameter als belegt, führt das Verhalten als offene Frage und setzt das Issue nicht auf `ready`
