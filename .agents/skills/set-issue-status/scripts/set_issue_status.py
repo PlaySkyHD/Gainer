@@ -14,7 +14,7 @@ QUERY = """query($owner:String!,$repo:String!,$number:Int!,$after:String) {
   viewer { login }
   repository(owner:$owner,name:$repo) {
     issue(number:$number) {
-      id state status { id name }
+      id state status { id name } duplicateOf { id number }
       assignees(first:100) { nodes { login } pageInfo { hasNextPage } }
       closedByPullRequestsReferences(first:20,includeClosedPrs:true) {
         nodes { number state } pageInfo { hasNextPage }
@@ -29,7 +29,13 @@ QUERY = """query($owner:String!,$repo:String!,$number:Int!,$after:String) {
 MUTATION = """mutation($issue:ID!,$status:ID!) {
   setIssueStatus(input:{issueId:$issue,statusId:$status}) { clientMutationId }
 }"""
-STARTED, EARLY, COMPLETED = "started", {"backlog", "planned"}, "completed"
+ORIGINAL_QUERY = """query($owner:String!,$repo:String!,$number:Int!) {
+  repository(owner:$owner,name:$repo) { issue(number:$number) { id } }
+}"""
+CLOSE_DUPLICATE = """mutation($issue:ID!,$original:ID!) {
+  closeIssue(input:{issueId:$issue,stateReason:DUPLICATE,duplicateIssueId:$original}) { clientMutationId }
+}"""
+STARTED, EARLY, COMPLETED, DUPLICATE = "started", {"backlog", "planned"}, "completed", "duplicate"
 
 
 class Blocked(Exception):
@@ -94,7 +100,25 @@ def check_merged(issue, target, allow_unmerged):
         raise Blocked(f"blocked-status: linked PR #{unmerged[0]} is not merged; merge first or pass --allow-unmerged")
 
 
-def check_transition(snapshot, target, allow_reopen, allow_downgrade, allow_unmerged=False):
+def check_duplicate(issue, target, duplicate_of):
+    if target["category"]["key"] != DUPLICATE:
+        return
+    if duplicate_of is None:
+        raise Blocked(f"blocked-status: {target['name']} needs --duplicate-of <issue>")
+    if issue["state"] == "CLOSED":
+        raise Blocked(f"blocked-status: issue is already closed; {target['name']!r} needs an open issue")
+
+
+def read_original(repo, number):
+    owner, name = repo.split("/")
+    data = graphql(ORIGINAL_QUERY, {"owner": owner, "repo": name, "number": number})
+    issue = (data.get("repository") or {}).get("issue")
+    if not issue:
+        raise ValueError(f"Original issue {repo}#{number} not found")
+    return issue["id"]
+
+
+def check_transition(snapshot, target, allow_reopen, allow_downgrade, allow_unmerged=False, duplicate_of=None):
     issue = snapshot["issue"]
     if issue["state"] == "CLOSED" and target["category"]["state"] == "OPEN" and not allow_reopen:
         raise Blocked(f"blocked-status: {target['name']!r} would reopen the closed issue; pass --allow-reopen")
@@ -102,40 +126,77 @@ def check_transition(snapshot, target, allow_reopen, allow_downgrade, allow_unme
     if current == STARTED and target["category"]["key"] in EARLY and not allow_downgrade:
         raise Blocked(f"blocked-status: downgrading started work to {target['name']!r}; pass --allow-downgrade")
     check_merged(issue, target, allow_unmerged)
+    check_duplicate(issue, target, duplicate_of)
 
 
-def view(issue):
-    return {"state": issue["state"], "status": (issue["status"] or {}).get("name")}
+def view(issue, duplicate=False):
+    result = {"state": issue["state"], "status": (issue["status"] or {}).get("name")}
+    if duplicate:
+        result["duplicateOf"] = (issue.get("duplicateOf") or {}).get("number")
+    return result
+
+
+def check_input(repo, number, duplicate_of):
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII) or number < 1:
+        raise ValueError("Expected --repo owner/name and a positive --issue number")
+    if duplicate_of is not None and (duplicate_of < 1 or duplicate_of == number):
+        raise ValueError("--duplicate-of must be a positive issue number that differs from --issue")
+
+
+def confirmed(issue, expected, duplicate, original_id=None):
+    """State and status match; a duplicate must record an original, and the requested one if given."""
+    if view(issue) != expected:
+        return False
+    recorded = (issue.get("duplicateOf") or {}).get("id")
+    return not duplicate or (recorded is not None and original_id in (None, recorded))
+
+
+def write_status(issue, target, original_id):
+    if original_id is None:
+        graphql(MUTATION, {"issue": issue["id"], "status": target["id"]})
+    else:
+        graphql(CLOSE_DUPLICATE, {"issue": issue["id"], "original": original_id})
 
 
 def set_issue_status(
-    repo, number, name, dry_run=False, allow_reopen=False, allow_downgrade=False, allow_unmerged=False
+    repo,
+    number,
+    name,
+    dry_run=False,
+    allow_reopen=False,
+    allow_downgrade=False,
+    allow_unmerged=False,
+    duplicate_of=None,
 ):
-    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo, re.ASCII) or number < 1:
-        raise ValueError("Expected --repo owner/name and a positive --issue number")
+    check_input(repo, number, duplicate_of)
     before = read_snapshot(repo, number)
     target = resolve_status(before["statuses"], name)
+    duplicate = target["category"]["key"] == DUPLICATE
+    if duplicate_of is not None and not duplicate:
+        raise ValueError(f"--duplicate-of only applies to a status of category {DUPLICATE!r}")
     report = {
         "repository": repo,
         "issue": number,
         "viewer": before["viewer"],
         "target": name,
         "statusId": target["id"],
-        "before": view(before["issue"]),
+        "before": view(before["issue"], duplicate),
     }
     expected = {"state": target["category"]["state"], "status": name}
     check_owner(before)
     if (before["issue"]["status"] or {}).get("id") == target["id"]:
-        if report["before"] != expected:
+        original_id = read_original(repo, duplicate_of) if duplicate_of else None
+        if not confirmed(before["issue"], expected, duplicate, original_id):
             raise ValueError(f"Status matches but state differs: {json.dumps(report, ensure_ascii=False)}")
         return {**report, "result": "unchanged", "after": report["before"]}
-    check_transition(before, target, allow_reopen, allow_downgrade, allow_unmerged)
+    check_transition(before, target, allow_reopen, allow_downgrade, allow_unmerged, duplicate_of)
+    original_id = read_original(repo, duplicate_of) if duplicate else None
     if dry_run:
         return {**report, "result": "dry-run", "after": None}
-    graphql(MUTATION, {"issue": before["issue"]["id"], "status": target["id"]})
-    after = view(read_snapshot(repo, number)["issue"])
-    report.update(result="updated", after=after)
-    if after != expected:
+    write_status(before["issue"], target, original_id)
+    after_issue = read_snapshot(repo, number)["issue"]
+    report.update(result="updated", after=view(after_issue, duplicate))
+    if not confirmed(after_issue, expected, duplicate, original_id):
         raise ValueError(f"Verification failed: {json.dumps(report, ensure_ascii=False)}")
     return report
 
@@ -153,6 +214,9 @@ def main():
         action="store_true",
         help="explicitly authorised Done while a linked PR is open and none is merged",
     )
+    parser.add_argument(
+        "--duplicate-of", type=int, help="original issue number in the same repository; required for Duplicate"
+    )
     args = parser.parse_args()
     try:
         result = set_issue_status(
@@ -163,6 +227,7 @@ def main():
             args.allow_reopen,
             args.allow_downgrade,
             args.allow_unmerged,
+            args.duplicate_of,
         )
     except Blocked as error:
         print(json.dumps({"result": "blocked", "reason": str(error)}, ensure_ascii=False))
