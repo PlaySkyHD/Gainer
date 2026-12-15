@@ -3379,6 +3379,7 @@ Ergibt ein schreibendes Refinement belegt `already-done`, SHALL es den Beleg mit
 - **GIVEN** eine ausdrücklich read-only beauftragte Refinement-Prüfung ergibt belegt `already-done`
 - **WHEN** sie ihr Ergebnis liefert
 - **THEN** schließt sie das Issue nicht und gibt das Schließen mit Beleg als nächsten Schritt an den Aufrufer zurück
+
 ### Requirement: Login der Kommentar-Attribution belegen
 Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers schreibt, SHALL den Login nennen, den `gh api user --jq .login` für die angemeldete Sitzung liefert, mit der der Kommentar gepostet wird. Ein Name oder Login aus früheren Kommentaren SHALL NOT übernommen werden.
 
@@ -3409,3 +3410,16 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** ein Aufruf mit einem Issue ohne `--format`
 - **WHEN** das Skript läuft
 - **THEN** ist die Ausgabe dasselbe JSON-Objekt wie bisher, ergänzt nur um `createdAt` je Kommentar vor `updatedAt`
+
+### Requirement: PR-Watch wertet Gitar-Befunde mit „Closed:“ als erledigt
+`scripts/pr_wait.py` SHALL im Code-Review-Abschnitt von `gitar-bot[bot]` mit „✅ Approved“ und Zähler „<N> closed / <N> findings“ einen verschachtelten Befund als erledigt werten, wenn seine Summary mit „✅“ oder mit „Closed: “ beginnt. Ein Befund ohne eines dieser Präfixe SHALL den Kommentar als Handlung halten.
+
+#### Scenario: Genehmigte Zusammenfassung mit „Closed:“-Befund
+- **GIVEN** Gitars Zusammenfassung aus PR #1040 mit „✅ Approved“, „1 closed / 1 findings“ und dem inneren Befund `Closed: <b>Quality:</b> …`, alle Checks grün
+- **WHEN** der Helfer den PR ohne `--since` prüft
+- **THEN** meldet er den Kommentar als Info „Code Review approved, all 1 findings closed“ und endet mit Exit 0
+
+#### Scenario: Befund ohne bekanntes Präfix
+- **GIVEN** dieselbe Zusammenfassung, deren innerer Befund weder mit „✅“ noch mit „Closed: “ beginnt
+- **WHEN** der Helfer den PR prüft
+- **THEN** meldet er den Kommentar als Handlung
