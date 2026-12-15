@@ -3379,6 +3379,7 @@ Ergibt ein schreibendes Refinement belegt `already-done`, SHALL es den Beleg mit
 - **GIVEN** eine ausdrücklich read-only beauftragte Refinement-Prüfung ergibt belegt `already-done`
 - **WHEN** sie ihr Ergebnis liefert
 - **THEN** schließt sie das Issue nicht und gibt das Schließen mit Beleg als nächsten Schritt an den Aufrufer zurück
+
 ### Requirement: Login der Kommentar-Attribution belegen
 Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers schreibt, SHALL den Login nennen, den `gh api user --jq .login` für die angemeldete Sitzung liefert, mit der der Kommentar gepostet wird. Ein Name oder Login aus früheren Kommentaren SHALL NOT übernommen werden.
 
@@ -3409,3 +3410,21 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** ein Aufruf mit einem Issue ohne `--format`
 - **WHEN** das Skript läuft
 - **THEN** ist die Ausgabe dasselbe JSON-Objekt wie bisher, ergänzt nur um `createdAt` je Kommentar vor `updatedAt`
+
+### Requirement: Shell-Skripte wechseln Verzeichnisse ohne CDPATH
+`.agents/instructions/shell.instructions.md` SHALL verlangen, jedes `cd` mit möglicherweise relativem Ziel als `CDPATH='' cd -- …` zu schreiben. `scripts/lint.sh` SHALL mit Exit 1 enden, wenn eine geprüfte Shell-Datei eine Befehlsersetzung `$(cd ` ohne vorangestelltes `CDPATH=''` enthält.
+
+#### Scenario: Befehlsersetzung ohne CDPATH
+- **GIVEN** eine neue Shell-Datei mit `x="$(cd foo && pwd)"`
+- **WHEN** `scripts/lint.sh` läuft
+- **THEN** nennt die Ausgabe Datei und Zeile, `Failed:` enthält `cd-cdpath` und der Exit-Code ist 1
+
+#### Scenario: Befehlsersetzung mit CDPATH
+- **GIVEN** eine neue Shell-Datei mit `x="$(CDPATH='' cd -- foo && pwd)"`
+- **WHEN** `scripts/lint.sh` läuft
+- **THEN** besteht der Check `cd-cdpath`
+
+#### Scenario: Relativer Aufruf mit CDPATH
+- **GIVEN** `CDPATH` zeigt auf ein Verzeichnis mit eigenem `scripts/`-Unterordner
+- **WHEN** ein Skript wie `scripts/check_tla.sh` relativ aus der Repository-Wurzel aufgerufen wird
+- **THEN** ermittelt es die eigene Repository-Wurzel und gibt beim Wechsel nichts auf stdout aus
