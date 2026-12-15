@@ -3480,3 +3480,33 @@ Die Instruction `.agents/instructions/agent-config.instructions.md` SHALL das So
 - **GIVEN** ein Agent schreibt unter `tests/skills/` einen Test für ein neues Skript unter `.agents/skills/*/scripts/`
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt sie das Gate für neue Zeilen, den Aufruf über `main(argv)` mit höchstens einem Subprozess-Test für den CLI-Einstieg, das Vorbild `run_script` in `tests/skills/test_review_brief.py` und `COVERAGE_FILE` im Temp-Verzeichnis, ohne Host-Pfad
+### Requirement: Prior-Datei ohne Shell-Ersetzung schreiben
+`code-review` Schritt 6 SHALL verlangen, `review-<issue>-prior.md` mit dem Datei-Schreibwerkzeug oder einem gequoteten Heredoc (`<<'EOF'`) zu schreiben, dessen Abschlusswort keine Inhaltszeile allein bildet, und SHAs als Text einzusetzen. Grund: Ein ungequoteter Heredoc führt Markdown-Backticks als Befehl aus, eine Inhaltszeile gleich dem Abschlusswort beendet auch den gequoteten vorzeitig. Schritt 4 SHALL für die an den Brief angehängten Ergänzungen auf diese Schreibweise verweisen.
+
+#### Scenario: Befund mit Backticks
+- **GIVEN** ein Befund enthält den Markdown-Code `` `openspec version --check` ``
+- **WHEN** der Aufrufer die Prior-Datei nach Schritt 6 schreibt
+- **THEN** steht der Befund wörtlich in der Datei, und kein Befehl wird ausgeführt
+
+#### Scenario: Abschlusswort im Inhalt
+- **GIVEN** ein Befund enthält eine Zeile, die genau `EOF` lautet
+- **WHEN** der Aufrufer die Prior-Datei per gequotetem Heredoc schreibt
+- **THEN** wählt er ein Abschlusswort, das keine Inhaltszeile allein bildet, oder das Datei-Schreibwerkzeug, und der Befund steht vollständig in der Datei
+
+#### Scenario: PR-Body mit Backticks am Brief
+- **GIVEN** der PR-Body enthält Code in Backticks
+- **WHEN** der Aufrufer ihn nach Schritt 4 an die Brief-Datei anhängt
+- **THEN** schreibt er ihn wie die Prior-Datei, und der Body steht wörtlich im Brief
+
+### Requirement: Sonar-Regelquelle im Refinement
+Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Refinement es aus dem Quellcode des Analyzers belegen, nicht aus einem einzelnen Befund: Plugin-Version aus `api/plugins/installed`, Check-Klasse über die Code-Suche in `SonarSource/sonar-python`, `sonar-dotnet` oder `sonar-analyzer-commons`, zitiert mit Ref und Zeilen. Für Dart, dessen Analyzer nicht quelloffen ist, SHALL es Parameter aus `api/rules/show` lesen und unbelegtes Verhalten als offene Frage führen.
+
+#### Scenario: Regex-Regel aus einem Einzelbefund abgeleitet
+- **GIVEN** ein agent-retro-Issue leitet die Regel für `python:S6395` aus einem einzelnen Befund ab
+- **WHEN** das Refinement das Verhalten belegt
+- **THEN** liest es Check-Klasse und Finder am Ref der laufenden Plugin-Version (bei sonar-python `master` mit SHA und pom-Version), zitiert Pfad und Zeilen und passt die Regel an, wenn der Quellcode mehr oder weniger meldet
+
+#### Scenario: Dart-Regel ohne Quellcode
+- **GIVEN** ein Issue erwartet ein bestimmtes Verhalten einer `dart:`-Regel
+- **WHEN** `api/rules/show` nur Parameter wie einen Schwellwert liefert und keine beobachteten Befunde das erwartete Verhalten belegen
+- **THEN** übernimmt es die Parameter als belegt, führt das Verhalten als offene Frage und setzt das Issue nicht auf `ready`
