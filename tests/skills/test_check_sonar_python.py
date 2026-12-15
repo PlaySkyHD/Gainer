@@ -1,6 +1,7 @@
-"""Findings of scripts/check_sonar_python.py for Sonar python:S5778 and python:S3358 (issue #1055).
+"""Findings of scripts/check_sonar_python.py for Sonar python:S5778, S3358 (#1055), S5899 and S7494 (#1078, #1081).
 
-The regression cases are the Sonar findings at 899479a (#521), 6c1832f6 (PR #1054) and 61d60758 (PR #1052).
+The regression cases are the Sonar findings at 899479a (#521), 6c1832f6 (PR #1054), 61d60758 (PR #1052),
+b8ab8fc9 (PR #1056, S5899) and 5ee694d1 (PR #1076, S7494).
 """
 
 import contextlib
@@ -19,7 +20,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/check_sonar_python.py"
 check = load_script("check_sonar_python", SCRIPT)
 
+UNITTEST_CLASS = "import unittest\n\n\nclass T(unittest.TestCase):\n"
 HEADER = "import io\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n"
+
+
+def test_class(body):
+    """A unittest.TestCase class T with the given members (lines without indentation)."""
+    return UNITTEST_CLASS + textwrap.indent(textwrap.dedent(body), " " * 4)
 
 
 def test_case(body):
@@ -105,6 +112,64 @@ class CheckSonarPythonTest(unittest.TestCase):
         code, out, _ = self.run_check(source)
         self.assertEqual(code, 1)
         self.assertRegex(out, r"^\S+:1: nested conditional expression \(python:S3358\)\n$")
+
+    def test_helper_unused_in_its_class_is_a_finding(self):
+        source = test_class("def copy_wrapper(self):\n    pass\n")
+        source += "\n\nclass Sub(T):\n    def extra(self):\n        pass\n\n    def test_x(self):\n"
+        source += "        self.copy_wrapper()\n"
+        code, out, _ = self.run_check(source)
+        self.assertEqual(code, 1)
+        expected = r":5: T\.copy_wrapper is no test and unused in its class \(python:S5899\)\n"
+        expected += r".*:10: Sub\.extra is no test and unused in its class \(python:S5899\)\n$"
+        self.assertRegex(out, expected)
+        imported = "from unittest import IsolatedAsyncioTestCase\n\n\nclass T(IsolatedAsyncioTestCase):\n"
+        imported += "    async def helper(self):\n        pass\n"
+        self.assertIn(":5: T.helper is no test", self.run_check(imported)[1])
+        # A plain class of the same name elsewhere does not hide the TestCase class.
+        shadowed = test_class("def helper(self):\n    pass\n") + "\n\ndef factory():\n    class T:\n        pass\n"
+        self.assertIn(":5: T.helper is no test", self.run_check(shadowed)[1])
+        # A pytest fixture parameter counts like self (Sonar isHelper).
+        fixture = "import pytest\n" + test_class(
+            "@pytest.fixture\ndef repo(self):\n    pass\n\ndef helper(self, repo):\n"
+        )
+        self.assertIn(":10: T.helper is no test", self.run_check(fixture + "        pass\n")[1])
+
+    def test_exempt_or_used_methods_are_no_finding(self):
+        cases = {
+            "test and unittest methods": "def setUp(self):\n    pass\n\ndef test_x(self):\n    pass\n",
+            "private name": "def _helper(self):\n    pass\n",
+            "parameter": "def helper(self, value):\n    pass\n",
+            "decorator": "@property\ndef helper(self):\n    pass\n",
+            "called in the class": "def helper(self):\n    pass\n\ndef test_x(self):\n    self.helper()\n",
+            "passed as reference": "def helper(self):\n    pass\n\ndef test_x(self):\n    run(self.helper)\n",
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assert_clean(test_class(body))
+        mixin = "import unittest\n\n\nclass T(Mixin, unittest.TestCase):\n    def helper(self):\n        pass\n"
+        self.assert_clean(mixin)
+        self.assert_clean("class T(Base):\n    def helper(self):\n        pass\n")
+
+    def test_dict_of_transformed_generator_is_a_finding(self):
+        source = "x = dict(b for n in nodes for b in bindings(n))\ny = dict(line.split('=', 1) for line in lines)\n"
+        code, out, _ = self.run_check(source)
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r":1: dict constructor with generator.*\(python:S7494\)\n.*:2: .*S7494")
+        # Only module functions count; a method of the same name does not.
+        method = "def pair(x) -> list:\n    pass\n\n\nclass C:\n    def pair(self) -> tuple:\n        pass\n\n\n"
+        self.assertEqual(self.run_check(method + "dict(pair(x) for x in xs)\n")[0], 1)
+
+    def test_dict_of_tuples_and_other_constructors_are_no_finding(self):
+        cases = {
+            "tuple literal": "dict((k, v) for k, v in xs)\n",
+            "tuple call": "dict(tuple(p) for p in xs)\n",
+            "annotated tuple function": "def pair(x) -> tuple[str, str]:\n    pass\n\n\ndict(pair(x) for x in xs)\n",
+            "imported dict": "from x import dict\n\ndict(f(x) for x in xs)\n",
+            "list and set (Ruff C400/C401)": "list(f(x) for x in xs)\nset(f(x) for x in xs)\n",
+        }
+        for name, source in cases.items():
+            with self.subTest(name):
+                self.assert_clean(source)
 
     def test_coding_declaration_is_honoured(self):
         source = b"# coding: latin-1\n" + "s = 'é'\n".encode("latin-1") + b"x = 1 if a else 2 if b else 3\n"
