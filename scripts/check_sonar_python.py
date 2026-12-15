@@ -66,7 +66,7 @@ def import_bindings(node: ast.Import | ast.ImportFrom) -> Iterator[tuple[str, st
 def imported_names(tree: ast.AST) -> dict[str, str]:
     """Local name -> fully qualified name for every import of the file, in any scope."""
     imports = (node for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom)))
-    return dict(binding for node in imports for binding in import_bindings(node))
+    return {name: qualified for node in imports for name, qualified in import_bindings(node)}
 
 
 def parents_of(tree: ast.AST) -> dict[ast.AST, ast.AST]:
