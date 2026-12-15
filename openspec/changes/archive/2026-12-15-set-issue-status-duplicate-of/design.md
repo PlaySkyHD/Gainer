@@ -8,7 +8,7 @@
 4. Neuer Guard für Ziel `duplicate`: ohne `--duplicate-of` oder bei geschlossenem Issue `Blocked` (Exit 2). Das Verhalten von `closeIssue` auf geschlossenen Issues ist nicht belegt; der Aufrufer kann vorher bewusst wieder öffnen.
 5. Original per GraphQL im selben Repository lesen (Node-ID); nicht gefunden ergibt `ValueError`. Das geschieht auch bei `--dry-run`, damit der Probelauf das Original prüft.
 6. Schreiben über `closeIssue(input:{issueId, stateReason: DUPLICATE, duplicateIssueId})` statt `setIssueStatus`.
-7. Unabhängig neu lesen; erwartet sind `CLOSED`, Status Duplicate und `duplicateOf.number == <n>`. Die Ausgabe enthält `duplicateOf` für Duplicate-Ziele.
+7. Unabhängig neu lesen; erwartet sind `CLOSED`, Status Duplicate und `duplicateOf.id` gleich der Node-ID des Originals; Vergleich über die Node-ID, damit ein gleichnummeriertes Issue eines anderen Repositorys nicht passt. Auch „Status passt bereits“ verlangt bei Duplicate ein vermerktes Original (mit `--duplicate-of` genau dieses). Die Ausgabe enthält `duplicateOf` für Duplicate-Ziele.
 
 ## Entscheidungen
 
