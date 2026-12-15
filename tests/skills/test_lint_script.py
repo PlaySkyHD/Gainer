@@ -132,11 +132,11 @@ class LintScriptTest(unittest.TestCase):
     def test_command_substitution_with_bare_cd_is_a_finding(self) -> None:
         tools = Path(self._tmp.name) / "tools"
         self.stub_tools(tools)
-        body = '#!/usr/bin/env bash\nx="$(cd foo && pwd)"\ny="$(\n  cd foo && pwd)"\nz=`cd foo && pwd`\n'
+        body = '#!/usr/bin/env bash\nx="$(cd foo && pwd)"\ny="$(\n  cd foo && pwd)"\nz=`cd foo && pwd`\nw="$(\n  # comment\n\n  cd foo && pwd)"\n'
         self.write("scripts/bad.sh", body)
         result = self.run_lint(tools)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        for line in (2, 4, 5):
+        for line in (2, 4, 5, 9):
             self.assertIn(f"./scripts/bad.sh:{line}:", result.stdout)
         self.assertIn("Failed: cd-cdpath", result.stderr)
 

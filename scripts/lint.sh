@@ -50,16 +50,16 @@ check() {
 }
 
 # cd_cdpath <file...>: a command substitution that starts with cd, also in backquotes or with cd
-# on the line after an opening parenthesis at the end of a line. Without CDPATH='' in front, cd
-# searches a relative target in CDPATH first and prints it (shell.instructions.md). Comment lines
-# are skipped. awk exit 0 (lines found) and 2 (error) fail.
+# on the next code line after an opening parenthesis at the end of a line. Without CDPATH='' in
+# front, cd searches a relative target in CDPATH first and prints it (shell.instructions.md).
+# Comment and blank lines are skipped. awk exit 0 (lines found) and 2 (error) fail.
 cd_cdpath() {
   local files=("$@")
   local status=0
   # shellcheck disable=SC2016 # $ and ` are part of the awk patterns.
   awk '
     FNR == 1 { open = 0 }
-    /^[ \t]*#/ { open = 0; next }
+    /^[ \t]*(#|$)/ { next }
     (open && /^[ \t]*cd[ \t]/) || /\$\([ \t]*cd[ \t]/ || /`[ \t]*cd[ \t]/ {
       print FILENAME ":" FNR ": " $0
       found = 1
