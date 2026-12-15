@@ -3416,6 +3416,23 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **WHEN** das Skript läuft
 - **THEN** ist die Ausgabe dasselbe JSON-Objekt wie bisher, ergänzt nur um `createdAt` je Kommentar vor `updatedAt`
 
+### Requirement: Shell-Skripte wechseln Verzeichnisse ohne CDPATH
+`.agents/instructions/shell.instructions.md` SHALL verlangen, jedes `cd` mit möglicherweise relativem Ziel als `CDPATH='' cd -- …` zu schreiben. `scripts/lint.sh` SHALL mit Exit 1 enden, wenn eine geprüfte Shell-Datei eine Befehlsersetzung `$(cd ` ohne vorangestelltes `CDPATH=''` enthält.
+
+#### Scenario: Befehlsersetzung ohne CDPATH
+- **GIVEN** eine neue Shell-Datei mit `x="$(cd foo && pwd)"`
+- **WHEN** `scripts/lint.sh` läuft
+- **THEN** nennt die Ausgabe Datei und Zeile, `Failed:` enthält `cd-cdpath` und der Exit-Code ist 1
+
+#### Scenario: Befehlsersetzung mit CDPATH
+- **GIVEN** eine neue Shell-Datei mit `x="$(CDPATH='' cd -- foo && pwd)"`
+- **WHEN** `scripts/lint.sh` läuft
+- **THEN** besteht der Check `cd-cdpath`
+
+#### Scenario: Relativer Aufruf mit CDPATH
+- **GIVEN** `CDPATH` zeigt auf ein Verzeichnis mit eigenem `scripts/`-Unterordner
+- **WHEN** ein Skript wie `scripts/check_tla.sh` relativ aus der Repository-Wurzel aufgerufen wird
+- **THEN** ermittelt es die eigene Repository-Wurzel und gibt beim Wechsel nichts auf stdout aus
 ### Requirement: Reines Lesen nach Schreiben aus der Fake-Zeit
 `.agents/instructions/mobile.instructions.md` SHALL im Abschnitt „Prüfen“ unter der Regel zur begrenzten Schleife festhalten, dass auch ein reines Lesen in `tester.runAsync` hängt, wenn eine Schreiboperation aus der Fake-Zeit die Sperre von Drift hält, und ein solches Lesen über die begrenzte Schleife verlangen, mit dem Beispiel `_untilNoActiveWorkout` aus `test/ui/training/workout_watch_test.dart`.
 
@@ -3459,3 +3476,16 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** der PR-Body enthält Code in Backticks
 - **WHEN** der Aufrufer ihn nach Schritt 4 an die Brief-Datei anhängt
 - **THEN** schreibt er ihn wie die Prior-Datei, und der Body steht wörtlich im Brief
+
+### Requirement: Sonar-Regelquelle im Refinement
+Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Refinement es aus dem Quellcode des Analyzers belegen, nicht aus einem einzelnen Befund: Plugin-Version aus `api/plugins/installed`, Check-Klasse über die Code-Suche in `SonarSource/sonar-python`, `sonar-dotnet` oder `sonar-analyzer-commons`, zitiert mit Ref und Zeilen. Für Dart, dessen Analyzer nicht quelloffen ist, SHALL es Parameter aus `api/rules/show` lesen und unbelegtes Verhalten als offene Frage führen.
+
+#### Scenario: Regex-Regel aus einem Einzelbefund abgeleitet
+- **GIVEN** ein agent-retro-Issue leitet die Regel für `python:S6395` aus einem einzelnen Befund ab
+- **WHEN** das Refinement das Verhalten belegt
+- **THEN** liest es Check-Klasse und Finder am Ref der laufenden Plugin-Version (bei sonar-python `master` mit SHA und pom-Version), zitiert Pfad und Zeilen und passt die Regel an, wenn der Quellcode mehr oder weniger meldet
+
+#### Scenario: Dart-Regel ohne Quellcode
+- **GIVEN** ein Issue erwartet ein bestimmtes Verhalten einer `dart:`-Regel
+- **WHEN** `api/rules/show` nur Parameter wie einen Schwellwert liefert und keine beobachteten Befunde das erwartete Verhalten belegen
+- **THEN** übernimmt es die Parameter als belegt, führt das Verhalten als offene Frage und setzt das Issue nicht auf `ready`
