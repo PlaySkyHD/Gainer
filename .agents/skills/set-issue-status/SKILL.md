@@ -13,7 +13,7 @@ Lies [Architektur](../architecture.md) und [Issue-Lifecycle](../issue-lifecycle.
 
 Issue samt Assignees/state/status und authentifizierten Login frisch lesen. Bei fremder Zuständigkeit, unklarem eigenen aktiven Lauf oder widersprüchlichem Remote-Stand blocked-owned liefern. Bei bereits passendem Status nur verifizieren. Kein Rückstufen gestarteter Arbeit durch Ideen/Refinement, kein Schließen oder Reopen ohne Auftrag und Erfüllungsbeleg. Done erst nach vollständiger Akzeptanz, nicht wegen eines einzelnen Kind-PRs.
 
-Den Übergang nach der Besitz-/Fortschrittsprüfung mit `python3 .agents/skills/set-issue-status/scripts/set_issue_status.py --repo <owner/repo> --issue <n> --status "<Name>" [--dry-run]` ausführen. Das Skript löst die Status-ID per eindeutigem Namen mit Pagination auf, schreibt bei bereits passendem Status nicht, wertet GraphQL-errors als Fehler, liest danach unabhängig neu und gibt vorher/nachher als JSON aus. Exit 0 = gesetzt oder verifiziert, 2 = blockiert ohne Schreiben (fremder Assignee, auch bei bereits passendem Status; Wiederöffnen eines geschlossenen Issues, Rückstufung gestarteter Arbeit auf Backlog/Todo, Done bei offenem, nicht gemergtem schließend verknüpftem PR), 1 = Fehler oder nicht bestätigter Übergang. `--allow-reopen`, `--allow-downgrade` und `--allow-unmerged` nur mit ausdrücklichem Auftrag. Die fachliche Besitzprüfung (Lauf-ID, aktive PRs, In review) bleibt Aufgabe dieses Skills. Die folgenden Abfragen beschreiben, was das Skript tut, und dienen als Rückfallweg.
+Den Übergang nach der Besitz-/Fortschrittsprüfung mit `python3 .agents/skills/set-issue-status/scripts/set_issue_status.py --repo <owner/repo> --issue <n> --status "<Name>" [--dry-run]` ausführen; den Status Duplicate nur mit `--duplicate-of <n>` (Original im selben Repository). Das Skript löst die Status-ID per eindeutigem Namen mit Pagination auf, schreibt bei bereits passendem Status nicht, wertet GraphQL-errors als Fehler, liest danach unabhängig neu und gibt vorher/nachher als JSON aus. Exit 0 = gesetzt oder verifiziert, 2 = blockiert ohne Schreiben (fremder Assignee, auch bei bereits passendem Status; Wiederöffnen eines geschlossenen Issues, Rückstufung gestarteter Arbeit auf Backlog/Todo, Done bei offenem, nicht gemergtem schließend verknüpftem PR, Duplicate ohne `--duplicate-of` oder bei bereits geschlossenem Issue), 1 = Fehler, ungültige Eingabe (`--duplicate-of` gleich `--issue` oder bei anderem Ziel) oder nicht bestätigter Übergang. `--allow-reopen`, `--allow-downgrade` und `--allow-unmerged` nur mit ausdrücklichem Auftrag. Die fachliche Besitzprüfung (Lauf-ID, aktive PRs, In review) bleibt Aufgabe dieses Skills. Die folgenden Abfragen beschreiben, was das Skript tut, und dienen als Rückfallweg.
 
 Verfügbare Werte über `GET /repos/<owner>/<repo>/planning-statuses` prüfen. Für GraphQL tatsächliche Node-IDs lesen; REST-Zahlen sind keine GraphQL-IDs:
 
@@ -39,6 +39,14 @@ Bei hasNextPage der planningStatuses weiter paginieren. Vor Done nicht schreiben
 ```graphql
 mutation($issue: ID!, $status: ID!) {
   setIssueStatus(input: {issueId: $issue, statusId: $status}) { clientMutationId }
+}
+```
+
+Für Duplicate statt `setIssueStatus` das offene Issue mit der Node-ID des Originals schließen und danach zusätzlich `duplicateOf { number }` prüfen:
+
+```graphql
+mutation($issue: ID!, $original: ID!) {
+  closeIssue(input: {issueId: $issue, stateReason: DUPLICATE, duplicateIssueId: $original}) { clientMutationId }
 }
 ```
 

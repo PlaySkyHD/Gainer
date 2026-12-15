@@ -23,6 +23,7 @@ STATUSES = [
     ("S4", "In review", "started", "OPEN"),
     ("S5", "Done", "completed", "CLOSED"),
     ("S6", "Not planned", "not_planned", "CLOSED"),
+    ("S7", "Duplicate", "duplicate", "CLOSED"),
 ]
 
 
@@ -31,7 +32,14 @@ def node(sid, name, key, state):
 
 
 def snapshot(
-    status="Todo", state="OPEN", assignees=("me",), statuses=STATUSES, next_cursor=None, prs=(), more_prs=False
+    status="Todo",
+    state="OPEN",
+    assignees=("me",),
+    statuses=STATUSES,
+    next_cursor=None,
+    prs=(),
+    more_prs=False,
+    duplicate_of=None,
 ):
     current = next((s for s in statuses if s[1] == status), None)
     return {
@@ -41,6 +49,7 @@ def snapshot(
                 "id": "I_1",
                 "state": state,
                 "status": {"id": current[0], "name": current[1]} if current else None,
+                "duplicateOf": {"number": duplicate_of} if duplicate_of else None,
                 "assignees": {"nodes": [{"login": a} for a in assignees], "pageInfo": {"hasNextPage": False}},
                 "closedByPullRequestsReferences": {
                     "nodes": [{"number": n, "state": pr_state} for n, pr_state in prs],
@@ -183,6 +192,59 @@ class SetIssueStatusTests(unittest.TestCase):
             github_api.graphql(helper.MUTATION, {})
 
 
+ORIGINAL = {"repository": {"issue": {"id": "I_3"}}}
+CLOSED_DUPLICATE = snapshot("Duplicate", state="CLOSED", duplicate_of=3)
+
+
+class DuplicateTests(unittest.TestCase):
+    def test_duplicate_closes_with_original_and_verifies_it(self):
+        result, api = run(snapshot("In progress"), ORIGINAL, {}, CLOSED_DUPLICATE, name="Duplicate", duplicate_of=3)
+        self.assertEqual(result["result"], "updated")
+        self.assertEqual(result["after"], {"state": "CLOSED", "status": "Duplicate", "duplicateOf": 3})
+        self.assertEqual(api.call_args_list[1].args[1], {"owner": "acme", "repo": "demo", "number": 3})
+        self.assertIn("closeIssue", api.call_args_list[2].args[0])
+        self.assertEqual(api.call_args_list[2].args[1], {"issue": "I_1", "original": "I_3"})
+
+    def test_missing_original_or_closed_issue_blocks_before_writing(self):
+        cases: list[tuple] = [
+            (snapshot("In progress"), {}, "needs --duplicate-of"),
+            (snapshot("Done", state="CLOSED"), {"duplicate_of": 3}, "already closed"),
+        ]
+        for reply, flags, message in cases:
+            with self.subTest(message=message), self.assertRaisesRegex(helper.Blocked, message):
+                run(reply, name="Duplicate", **flags)
+
+    def test_self_reference_and_other_target_are_input_errors_without_writing(self):
+        with patch.object(helper, "graphql") as api, self.assertRaisesRegex(ValueError, "differs from --issue"):
+            helper.set_issue_status("acme/demo", 7, "Duplicate", duplicate_of=7)
+        api.assert_not_called()
+        reply = snapshot("In review")
+        with self.assertRaisesRegex(ValueError, "only applies to"):
+            run(reply, name="Done", duplicate_of=3)
+
+    def test_unknown_original_fails_before_writing(self):
+        replies: tuple = (snapshot("Todo"), {"repository": {"issue": None}})
+        with self.assertRaisesRegex(ValueError, "acme/demo#3 not found"):
+            run(*replies, name="Duplicate", duplicate_of=3, dry_run=True)
+
+    def test_dry_run_resolves_original_without_writing(self):
+        result, api = run(snapshot("Todo"), ORIGINAL, name="Duplicate", duplicate_of=3, dry_run=True)
+        self.assertEqual((result["result"], api.call_count), ("dry-run", 2))
+
+    def test_other_recorded_original_fails_verification(self):
+        replies: tuple = (snapshot("Todo"), ORIGINAL, {}, snapshot("Duplicate", state="CLOSED", duplicate_of=4))
+        with self.assertRaisesRegex(ValueError, "Verification failed"):
+            run(*replies, name="Duplicate", duplicate_of=3)
+
+    def test_existing_duplicate_is_only_verified(self):
+        result, api = run(CLOSED_DUPLICATE, name="Duplicate")
+        self.assertEqual((result["result"], result["after"]["duplicateOf"], api.call_count), ("unchanged", 3, 1))
+        result, _ = run(CLOSED_DUPLICATE, name="Duplicate", duplicate_of=3)
+        self.assertEqual(result["result"], "unchanged")
+        with self.assertRaisesRegex(ValueError, "state differs"):
+            run(CLOSED_DUPLICATE, name="Duplicate", duplicate_of=4)
+
+
 class CliTests(unittest.TestCase):
     def cli(self, *replies, extra=(), status="In progress"):
         argv = ["set_issue_status.py", "--repo", "acme/demo", "--issue", "7", "--status", status, *extra]
@@ -210,6 +272,16 @@ class CliTests(unittest.TestCase):
         self.assertEqual((code, json.loads(out)["result"]), (2, "blocked"))
         self.assertIn("#972", json.loads(out)["reason"])
         code, out, _ = self.cli(open_pr, status="Done", extra=("--dry-run", "--allow-unmerged"))
+        self.assertEqual((code, json.loads(out)["result"]), (0, "dry-run"))
+
+    def test_duplicate_of_flag_reaches_the_helper(self):
+        code, out, _ = self.cli(snapshot("Todo"), status="Duplicate")
+        self.assertEqual(
+            (code, json.loads(out)["reason"]), (2, "blocked-status: Duplicate needs --duplicate-of <issue>")
+        )
+        code, out, _ = self.cli(
+            snapshot("Todo"), ORIGINAL, status="Duplicate", extra=("--dry-run", "--duplicate-of", "3")
+        )
         self.assertEqual((code, json.loads(out)["result"]), (0, "dry-run"))
 
 
