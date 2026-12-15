@@ -3560,6 +3560,7 @@ Retro Schritt 1 SHALL festlegen, dass ein über das Agent-Tool delegierter Subag
 - **GIVEN** eine Sitzung mit Hauptdatei und zwei Subagent-Transkripten
 - **WHEN** der Subagent seine Retro mit seiner Datei ausführt
 - **THEN** zählt `agent-usage.py` genau 1 Transkript
+
 ### Requirement: Gestrichene Szenarien in der Designphase
 Plant ein Design, ein Szenario einer bestehenden Anforderung zu streichen, SHALL `refinement-readiness.md` verlangen, dass es die Anforderung als `REMOVED` mit `**Reason**` und `**Migration**` und ihren neuen Inhalt als `ADDED` unter neuem Namen plant, weil ein MODIFIED-Block jedes bisherige Szenario tragen muss und `openspec validate --strict` sonst „omits scenario(s)“ meldet.
 
