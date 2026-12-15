@@ -3428,6 +3428,7 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** ein Widget-Test liest nach einem Tap, dessen Speichern aus der Fake-Zeit noch laufen kann, über ein Repository mit Drift
 - **WHEN** er die Mobile-Instructions befolgt
 - **THEN** liest er über die begrenzte Schleife mit `pump()` statt über `await tester.runAsync(…)`, und der Test hängt nicht bis zum Test-Timeout
+
 ### Requirement: PR-Watch wertet Gitar-Befunde mit „Closed:“ als erledigt
 `scripts/pr_wait.py` SHALL im Code-Review-Abschnitt von `gitar-bot[bot]` mit „✅ Approved“ und Zähler „<N> closed / <N> findings“ einen verschachtelten Befund als erledigt werten, wenn seine Summary mit „✅“ oder mit „Closed: “ beginnt. Ein Befund ohne eines dieser Präfixe SHALL den Kommentar als Handlung halten.
 
@@ -3440,3 +3441,21 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** dieselbe Zusammenfassung, deren innerer Befund weder mit „✅“ noch mit „Closed: “ beginnt
 - **WHEN** der Helfer den PR prüft
 - **THEN** meldet er den Kommentar als Handlung
+
+### Requirement: Prior-Datei ohne Shell-Ersetzung schreiben
+`code-review` Schritt 6 SHALL verlangen, `review-<issue>-prior.md` mit dem Datei-Schreibwerkzeug oder einem gequoteten Heredoc (`<<'EOF'`) zu schreiben, dessen Abschlusswort keine Inhaltszeile allein bildet, und SHAs als Text einzusetzen. Grund: Ein ungequoteter Heredoc führt Markdown-Backticks als Befehl aus, eine Inhaltszeile gleich dem Abschlusswort beendet auch den gequoteten vorzeitig. Schritt 4 SHALL für die an den Brief angehängten Ergänzungen auf diese Schreibweise verweisen.
+
+#### Scenario: Befund mit Backticks
+- **GIVEN** ein Befund enthält den Markdown-Code `` `openspec version --check` ``
+- **WHEN** der Aufrufer die Prior-Datei nach Schritt 6 schreibt
+- **THEN** steht der Befund wörtlich in der Datei, und kein Befehl wird ausgeführt
+
+#### Scenario: Abschlusswort im Inhalt
+- **GIVEN** ein Befund enthält eine Zeile, die genau `EOF` lautet
+- **WHEN** der Aufrufer die Prior-Datei per gequotetem Heredoc schreibt
+- **THEN** wählt er ein Abschlusswort, das keine Inhaltszeile allein bildet, oder das Datei-Schreibwerkzeug, und der Befund steht vollständig in der Datei
+
+#### Scenario: PR-Body mit Backticks am Brief
+- **GIVEN** der PR-Body enthält Code in Backticks
+- **WHEN** der Aufrufer ihn nach Schritt 4 an die Brief-Datei anhängt
+- **THEN** schreibt er ihn wie die Prior-Datei, und der Body steht wörtlich im Brief
