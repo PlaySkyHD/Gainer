@@ -12,7 +12,7 @@
 # Usage: scripts/Test-BackupRestoreDrill.sh (needs Docker with Compose and python3).
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 compose_file="${repo_root}/deploy/compose.yaml"
 postgres_image="$(awk '/image: postgres:/ { print $2; exit }' "${compose_file}")"
 # Per-run tags: a fixed tag would let a parallel build from another worktree replace this run's image.

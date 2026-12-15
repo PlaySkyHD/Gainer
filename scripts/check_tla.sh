@@ -42,7 +42,7 @@ readonly -a EXPECT=(
   "uebergabe-ohne-sperre|SyncHandover|FreezeDuringHandover=FALSE|FeedFrozenDuringHandover"
 )
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly model_dir="$repo_root/formal/sync"
 readonly cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/gainer-tla"
 readonly jar="$cache_dir/tla2tools-${TLA_VERSION}.jar"

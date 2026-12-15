@@ -49,11 +49,33 @@ check() {
   "$@" || failed+=("$label")
 }
 
+# cd_cdpath <file...>: a command substitution that starts with cd, also in backquotes or with cd
+# on the next code line after an opening parenthesis at the end of a line. Without CDPATH='' in
+# front, cd searches a relative target in CDPATH first and prints it (shell.instructions.md).
+# Comment and blank lines are skipped. awk exit 0 (lines found) and 2 (error) fail.
+cd_cdpath() {
+  local files=("$@")
+  local status=0
+  # shellcheck disable=SC2016 # $ and ` are part of the awk patterns.
+  awk '
+    FNR == 1 { open = 0 }
+    /^[ \t]*(#|$)/ { next }
+    (open && /^[ \t]*cd[ \t]/) || /\$\([ \t]*cd[ \t]/ || /`[ \t]*cd[ \t]/ {
+      print FILENAME ":" FNR ": " $0
+      found = 1
+    }
+    { open = /\$\([ \t]*$/ }
+    END { exit !found }
+  ' "${files[@]}" || status=$?
+  ((status == 1))
+}
+
 check ruff-check ruff check --force-exclude "${python[@]}"
 check ruff-format ruff format --check --force-exclude "${python[@]}"
 check mypy mypy "${python[@]}"
 check complexipy complexipy --failed "${python[@]}"
 check shellcheck shellcheck "${shell[@]}"
+check cd-cdpath cd_cdpath "${shell[@]}"
 check actionlint actionlint
 check zizmor zizmor --quiet --offline --min-severity medium .github/workflows
 check skill-layers python3 scripts/check_skill_layers.py

@@ -15,7 +15,7 @@ if [[ $# -lt 1 ]]; then
   exit 64
 fi
 
-cd "$(dirname "$0")/.."
+CDPATH='' cd -- "$(dirname -- "$0")/.."
 
 # App-Schriften Geist und Geist Mono aus dem Bundle; DejaVu ersetzt nur die
 # Systemschrift (Dialoge).

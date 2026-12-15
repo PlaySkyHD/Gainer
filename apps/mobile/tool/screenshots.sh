@@ -15,8 +15,8 @@
 # ../../artifacts/mobile/screenshots (nicht versioniert).
 set -euo pipefail
 
-self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
-cd "$(dirname "$0")/.."
+self="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/$(basename -- "$0")"
+CDPATH='' cd -- "$(dirname -- "$0")/.."
 
 out="../../artifacts/mobile/screenshots"
 filter='.*'
@@ -62,7 +62,7 @@ case "$world" in
 esac
 
 mkdir -p "$out"
-out="$(cd "$out" && pwd)"
+out="$(CDPATH='' cd -- "$out" && pwd)"
 # Ein gefilterter Lauf ersetzt nur seine eigenen Bilder.
 if [[ "$filter" == '.*' ]]; then
   rm -rf "$out/light" "$out/dark"

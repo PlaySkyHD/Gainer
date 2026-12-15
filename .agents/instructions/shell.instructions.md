@@ -14,4 +14,5 @@ paths:
   - `shell:S7688`: Bedingungen mit `[[ ]]` statt `[ ]` oder `test`.
   - `shell:S1066`: Verschachtelte `if` ohne eigenen `else`-Zweig zu einer Bedingung zusammenfassen.
   - Vorbild für S7679, S131 und S6506: `scripts/check_tla.sh`.
+- Verzeichnis per `cd` mit möglicherweise relativem Ziel immer als `CDPATH='' cd -- …` wechseln, auch in `$(…)`, etwa `repo_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"`. Sonst sucht `cd` das Ziel zuerst in `CDPATH` und gibt es auf stdout aus. Vorbild: `scripts/check_tla.sh`. `scripts/lint.sh` meldet Befehlsersetzungen ohne `CDPATH=''` (Check `cd-cdpath`).
 - Nach Änderungen `scripts/lint.sh` ausführen (shellcheck); es läuft auch im CI-Job `lint`.
