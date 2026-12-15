@@ -174,14 +174,16 @@ class LintScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("== spec-blank-lines", result.stdout)
 
-    def test_code_block_state_is_reset_per_file(self) -> None:
+    def test_code_block_state_and_first_line_are_per_file(self) -> None:
         tools = Path(self._tmp.name) / "tools"
         self.stub_tools(tools)
         self.write("openspec/specs/a/spec.md", "# a\n\n```\nopen\n")
-        self.write("openspec/specs/b/spec.md", "# b\nText.\n## Requirements\n")
+        self.write("openspec/specs/b/spec.md", "## Purpose\nText.\n## Requirements\n")
         result = self.run_lint(tools)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("./openspec/specs/b/spec.md:3: ## Requirements", result.stdout)
+        # Line 1 follows the last line of the previous file, which is not blank.
+        self.assertNotIn("./openspec/specs/b/spec.md:1:", result.stdout)
         self.assertIn("Failed: spec-blank-lines", result.stderr)
 
     def test_markdown_outside_main_specs_is_not_checked_for_blank_lines(self) -> None:
@@ -190,6 +192,7 @@ class LintScriptTest(unittest.TestCase):
         body = "Text.\n### Requirement: Beta\n"
         self.write("openspec/changes/x/specs/demo/spec.md", body)
         self.write("openspec/specs/demo/notes.md", body)
+        self.write("openspec/specs/demo/examples/spec.md", body)
         result = self.run_lint(tools)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("== spec-blank-lines", result.stdout)

@@ -40,7 +40,7 @@ existing() {
 
 mapfile -t -d '' python < <(existing '*.py')
 mapfile -t -d '' shell < <(existing '*.sh' '.githooks/*')
-mapfile -t -d '' specs < <(existing 'openspec/specs/*/spec.md')
+mapfile -t -d '' specs < <(existing ':(glob)openspec/specs/*/spec.md')
 failed=()
 # check <label> <command...>: the label stands in for the file lists, which would fill the log.
 check() {
