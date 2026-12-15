@@ -2,7 +2,7 @@
 
 ## Context
 
-Die Prior-Datei (Schritt 6) und die Ergänzungen am Brief (Schritt 4) sind Markdown mit Backticks. Agenten schreiben sie oft per Bash-Heredoc. Ungequotet ersetzt die Shell `$(...)` und Backtick-Strecken; der Text wird verstümmelt und ein Befehl läuft ungewollt. Gequotet (`<<'EOF'`) bleibt der Text wörtlich, Variablen werden dann aber auch nicht ersetzt; daher SHAs vorher ermitteln und als Text einsetzen.
+Die Prior-Datei (Schritt 6) und die Ergänzungen am Brief (Schritt 4) sind Markdown mit Backticks. Agenten schreiben sie oft per Bash-Heredoc. Ungequotet ersetzt die Shell `$(...)` und Backtick-Strecken; der Text wird verstümmelt und ein Befehl läuft ungewollt. Gequotet (`<<'EOF'`) bleibt der Text wörtlich, Variablen werden dann aber auch nicht ersetzt; daher SHAs vorher ermitteln und als Text einsetzen. Auch gequotet endet der Heredoc an der ersten Inhaltszeile gleich dem Abschlusswort; der Rest läuft als Befehl. Befunde oder PR-Bodies, die Heredocs beschreiben, enthalten solche Zeilen. Daher ein Abschlusswort wählen, das keine Inhaltszeile allein bildet, oder das Datei-Schreibwerkzeug nehmen.
 
 ## Goals / Non-Goals
 
