@@ -3433,6 +3433,7 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** `CDPATH` zeigt auf ein Verzeichnis mit eigenem `scripts/`-Unterordner
 - **WHEN** ein Skript wie `scripts/check_tla.sh` relativ aus der Repository-Wurzel aufgerufen wird
 - **THEN** ermittelt es die eigene Repository-Wurzel und gibt beim Wechsel nichts auf stdout aus
+
 ### Requirement: Reines Lesen nach Schreiben aus der Fake-Zeit
 `.agents/instructions/mobile.instructions.md` SHALL im Abschnitt „Prüfen“ unter der Regel zur begrenzten Schleife festhalten, dass auch ein reines Lesen in `tester.runAsync` hängt, wenn eine Schreiboperation aus der Fake-Zeit die Sperre von Drift hält, und ein solches Lesen über die begrenzte Schleife verlangen, mit dem Beispiel `_untilNoActiveWorkout` aus `test/ui/training/workout_watch_test.dart`.
 
@@ -3471,3 +3472,11 @@ Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Ref
 - **GIVEN** ein Issue erwartet ein bestimmtes Verhalten einer `dart:`-Regel
 - **WHEN** `api/rules/show` nur Parameter wie einen Schwellwert liefert und keine beobachteten Befunde das erwartete Verhalten belegen
 - **THEN** übernimmt es die Parameter als belegt, führt das Verhalten als offene Frage und setzt das Issue nicht auf `ready`
+
+### Requirement: Gleiche Regel in mehreren Zieldateien eines Designs
+Legt ein Design dieselbe Regel in mehreren Zieldateien fest, SHALL `refinement-readiness.md` verlangen, dass die vollständige Bedingung in einer Datei steht und die übrigen darauf verweisen; nennt eine weitere Datei die Regel selbst, etwa eine Spec-Anforderung, SHALL sie alle Bedingungen und Ausnahmen übernehmen. Vor `ready` SHALL das Refinement die Fassungen nebeneinanderlegen.
+
+#### Scenario: Main-Integration in Referenz, Skill und Spec
+- **GIVEN** ein Design nennt die Main-Integration in `merge-gate.md` mit zwei Auslösern und in `batch-delivery.md` sowie einer Spec-Anforderung
+- **WHEN** die Designphase vor `ready` abschließt
+- **THEN** verweist `batch-delivery.md` auf `merge-gate.md`, und die Spec-Anforderung nennt beide Auslöser.
