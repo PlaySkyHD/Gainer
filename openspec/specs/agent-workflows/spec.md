@@ -3523,6 +3523,7 @@ Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Ref
 - **GIVEN** `--duplicate-of` nennt dieselbe Nummer wie `--issue`
 - **WHEN** der Helfer läuft
 - **THEN** endet er mit Exit 1, ohne GitHub zu lesen oder zu schreiben.
+
 ### Requirement: Gleiche Regel in mehreren Zieldateien eines Designs
 Legt ein Design dieselbe Regel in mehreren Zieldateien fest, SHALL `refinement-readiness.md` verlangen, dass die vollständige Bedingung in einer Datei steht und die übrigen darauf verweisen; nennt eine weitere Datei die Regel selbst, etwa eine Spec-Anforderung, SHALL sie alle Bedingungen und Ausnahmen übernehmen. Vor `ready` SHALL das Refinement die Fassungen nebeneinanderlegen.
 
