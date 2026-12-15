@@ -893,7 +893,7 @@ Lässt sich erwartetes Fremdwerkzeug-Verhalten im Refinement nicht belegen, SHAL
 - **THEN** bleibt die Frage offen, das Issue erhält nicht `ready` und enthält keinen Vermerk „vom Implementierer zu belegen“
 
 ### Requirement: Python-Sonar-Regeln für Agent-Skripte
-Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL neben S3776 und `python:S5778` die in Agent-Skripten beobachteten Regeln `pythonsecurity:S8705`, `python:S6353`, `python:S1192`, `python:S8786`/`python:S6019`, `python:S2190` und `python:S3516` je mit konkreter Abhilfe nennen. Verweise auf Vorbilder SHALL auf Code zeigen, der auf `main` existiert. Die Abhilfen SHALL Rekursion mit klarem Abbruch, benötigte Rückgabewerte und verschiedene CLI-Exitcodes nicht verbieten.
+Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL neben S3776 die in Agent-Skripten beobachteten Regeln `pythonsecurity:S8705`, `python:S6353`, `python:S1192`, `python:S8786`/`python:S6019`, `python:S2190` und `python:S3516` je mit konkreter Abhilfe nennen. Verweise auf Vorbilder SHALL auf Code zeigen, der auf `main` existiert. Die Abhilfen SHALL Rekursion mit klarem Abbruch, benötigte Rückgabewerte und verschiedene CLI-Exitcodes nicht verbieten.
 
 #### Scenario: Agent schreibt ein Python-Skript mit Git-Aufruf und Regex
 - **GIVEN** ein Agent bearbeitet eine Datei unter `scripts/**` oder `.agents/skills/*/scripts/*.py`
@@ -1796,19 +1796,6 @@ Der Abschnitt „Werkzeuge“ des von `review_brief.py` erzeugten Review-Briefs 
 - **GIVEN** eine beliebige Basis und ein beliebiger Head
 - **WHEN** der Agent den Brief mit `review_brief.py --base <basis> --head <head> --level low` erzeugt
 - **THEN** nennt der Abschnitt „Werkzeuge“ `graphify query` für Code und `git grep` für reine Markdown-Fragen
-
-### Requirement: Coverage-Gate und Testregeln für Agent-Skripte
-Die Instruction `.agents/instructions/agent-config.instructions.md` SHALL das Sonar-Gate von 80 % Coverage neuer Zeilen und getrennt davon `fail_under = 80` in `.coveragerc-skills` für den Gesamtbericht nennen. Sie SHALL festhalten, dass Subprozess-Läufe nicht gemessen werden, Tests neue Skripte über `main(argv)` aufrufen (Vorbild `run_script`) und lokal mit `COVERAGE_FILE` im Temp-Verzeichnis gemessen wird. Die Sonar-Liste SHALL `python:S1871` und `python:S5906` mit Abhilfe nennen.
-
-#### Scenario: Agent schreibt einen Test für ein neues Agent-Skript
-- **GIVEN** ein Agent schreibt unter `tests/skills/` einen Test für ein neues Skript unter `.agents/skills/*/scripts/`
-- **WHEN** die Instruction `agent-config` geladen wird
-- **THEN** nennt sie das Gate für neue Zeilen, den Aufruf über `main(argv)` mit höchstens einem Subprozess-Test für den CLI-Einstieg, das Vorbild `run_script` in `tests/skills/test_review_brief.py` und `COVERAGE_FILE` im Temp-Verzeichnis, ohne Host-Pfad
-
-#### Scenario: Agent schreibt gleiche Zweige und eine Vergleichs-Assertion
-- **GIVEN** ein Agent schreibt zwei `if`/`elif`-Zweige mit identischem Rumpf und `assertTrue(a <= b)`
-- **WHEN** die Instruction `agent-config` geladen wird
-- **THEN** nennt ihre Sonar-Liste `python:S1871` mit der Abhilfe, die Zweige zu einer Bedingung zusammenzuführen, und `python:S5906` mit der Abhilfe `assertLessEqual(a, b)`
 
 ### Requirement: Lokale Coverage-Daten bleiben außerhalb von Commits
 Das Repository SHALL `.coverage` in `.gitignore` ausschließen, damit eine lokale Messung der Skill-Tests ohne `COVERAGE_FILE` keine Datendatei in Commits einbringt.
@@ -3433,6 +3420,7 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** `CDPATH` zeigt auf ein Verzeichnis mit eigenem `scripts/`-Unterordner
 - **WHEN** ein Skript wie `scripts/check_tla.sh` relativ aus der Repository-Wurzel aufgerufen wird
 - **THEN** ermittelt es die eigene Repository-Wurzel und gibt beim Wechsel nichts auf stdout aus
+
 ### Requirement: Reines Lesen nach Schreiben aus der Fake-Zeit
 `.agents/instructions/mobile.instructions.md` SHALL im Abschnitt „Prüfen“ unter der Regel zur begrenzten Schleife festhalten, dass auch ein reines Lesen in `tester.runAsync` hängt, wenn eine Schreiboperation aus der Fake-Zeit die Sperre von Drift hält, und ein solches Lesen über die begrenzte Schleife verlangen, mit dem Beispiel `_untilNoActiveWorkout` aus `test/ui/training/workout_watch_test.dart`.
 
@@ -3445,6 +3433,7 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** ein Widget-Test liest nach einem Tap, dessen Speichern aus der Fake-Zeit noch laufen kann, über ein Repository mit Drift
 - **WHEN** er die Mobile-Instructions befolgt
 - **THEN** liest er über die begrenzte Schleife mit `pump()` statt über `await tester.runAsync(…)`, und der Test hängt nicht bis zum Test-Timeout
+
 ### Requirement: PR-Watch wertet Gitar-Befunde mit „Closed:“ als erledigt
 `scripts/pr_wait.py` SHALL im Code-Review-Abschnitt von `gitar-bot[bot]` mit „✅ Approved“ und Zähler „<N> closed / <N> findings“ einen verschachtelten Befund als erledigt werten, wenn seine Summary mit „✅“ oder mit „Closed: “ beginnt. Ein Befund ohne eines dieser Präfixe SHALL den Kommentar als Handlung halten.
 
@@ -3457,3 +3446,37 @@ Die Attribution in Kommentaren, die ein Agent auf GitHub im Namen des Nutzers sc
 - **GIVEN** dieselbe Zusammenfassung, deren innerer Befund weder mit „✅“ noch mit „Closed: “ beginnt
 - **WHEN** der Helfer den PR prüft
 - **THEN** meldet er den Kommentar als Handlung
+
+### Requirement: Sonar-Liste nennt nicht benachbarte gleiche Zweige und spezifische Assertions
+Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL `python:S1871` für gleiche mehrzeilige Zweige einer `if`/`elif`/`else`-Kette, die nicht direkt aufeinander folgen (benachbarte meldet Ruff `SIM114` lokal), und `python:S5906` je mit Abhilfe nennen.
+
+#### Scenario: Agent schreibt nicht benachbarte gleiche Zweige und eine Vergleichs-Assertion
+- **GIVEN** ein Agent schreibt `if`/`elif`/`elif`, deren erster und dritter Zweig denselben mehrzeiligen Rumpf haben, und `assertTrue(a <= b)`
+- **WHEN** die Instruction `agent-config` geladen wird
+- **THEN** nennt ihre Sonar-Liste `python:S1871` mit der Abhilfe, die Bedingungen zusammenzuführen, und `python:S5906` mit der Abhilfe `assertLessEqual(a, b)`
+
+### Requirement: Lokale Prüfung von Sonar python:S5778 und python:S3358
+`scripts/check_sonar_python.py` SHALL in Python-Dateien `assertRaises`-, `assertRaisesRegex`- und `pytest.raises`-Blöcke mit mehr als einem möglicherweise werfenden Aufruf (`python:S5778`, Ausnahmen wie SonarPython `SingleInvocationUtils`) und bedingte Ausdrücke innerhalb eines bedingten Ausdrucks außerhalb von Comprehensions (`python:S3358`) mit Pfad, Zeile und Regel melden und dann mit Exit 1 enden. `scripts/lint.sh` SHALL es als Prüfung `sonar-python` ausführen.
+
+#### Scenario: Fixture-Aufruf im assertRaises-Block
+- **GIVEN** eine neue Testdatei mit `with self.assertRaisesRegex(ValueError, "x"): run(snapshot("a"))` in einer `TestCase`-Methode
+- **WHEN** `scripts/lint.sh` läuft
+- **THEN** nennt die Ausgabe Datei, Zeile und `python:S5778`, `Failed:` enthält `sonar-python` und der Exit-Code ist 1
+
+#### Scenario: Vorab gebaute Fixture
+- **GIVEN** ein `assertRaisesRegex`-Block, dessen Fixture vor dem `with` gebaut ist und der neben dem geprüften Aufruf nur `str(...)` aufruft
+- **WHEN** `scripts/check_sonar_python.py` die Datei prüft
+- **THEN** meldet es keinen Befund und endet mit Exit 0
+
+#### Scenario: Verschachtelter bedingter Ausdruck
+- **GIVEN** `x + (a if c else "") if d else y` in einer Zuweisung und dieselbe Verschachtelung in einer List-Comprehension
+- **WHEN** `scripts/check_sonar_python.py` die Datei prüft
+- **THEN** meldet es nur die Zuweisung mit `python:S3358`
+
+### Requirement: Coverage-Gate und Subprozess-Regel für Agent-Skripte
+Die Instruction `.agents/instructions/agent-config.instructions.md` SHALL das Sonar-Gate von 80 % Coverage neuer Zeilen und getrennt davon `fail_under = 80` in `.coveragerc-skills` für den Gesamtbericht nennen. Sie SHALL festhalten, dass Subprozess-Läufe nicht gemessen werden, Tests neue Skripte über `main(argv)` aufrufen (Vorbild `run_script`) und lokal mit `COVERAGE_FILE` im Temp-Verzeichnis gemessen wird.
+
+#### Scenario: Agent schreibt einen Test für ein neues Agent-Skript
+- **GIVEN** ein Agent schreibt unter `tests/skills/` einen Test für ein neues Skript unter `.agents/skills/*/scripts/`
+- **WHEN** die Instruction `agent-config` geladen wird
+- **THEN** nennt sie das Gate für neue Zeilen, den Aufruf über `main(argv)` mit höchstens einem Subprozess-Test für den CLI-Einstieg, das Vorbild `run_script` in `tests/skills/test_review_brief.py` und `COVERAGE_FILE` im Temp-Verzeichnis, ohne Host-Pfad
