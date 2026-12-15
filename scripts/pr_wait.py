@@ -80,6 +80,8 @@ WORKING_MARKERS = ("gitar-spin.svg",)
 GITAR_BOT = "gitar-bot[bot]"
 APPROVED_BADGE = "✅ Approved"
 CLOSED_MARK = "✅"
+# Gitar's newer summary prefix for a resolved finding (#1045), exact case and space.
+CLOSED_PREFIX = "Closed: "
 RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
 # The closing formula of a clean review, as its own sentence or paragraph or as the last ", and" clause (#782).
@@ -650,7 +652,7 @@ def text_lines(section, nested=False):
 
 
 def all_closed(section):
-    return all(block.summary.strip().startswith(CLOSED_MARK) for block in nested_blocks(section))
+    return all(block.summary.strip().startswith((CLOSED_MARK, CLOSED_PREFIX)) for block in nested_blocks(section))
 
 
 def ci_reason(section, checks_failed):
