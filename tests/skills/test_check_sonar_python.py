@@ -125,6 +125,9 @@ class CheckSonarPythonTest(unittest.TestCase):
         imported = "from unittest import IsolatedAsyncioTestCase\n\n\nclass T(IsolatedAsyncioTestCase):\n"
         imported += "    async def helper(self):\n        pass\n"
         self.assertIn(":5: T.helper is no test", self.run_check(imported)[1])
+        # A plain class of the same name elsewhere does not hide the TestCase class.
+        shadowed = test_class("def helper(self):\n    pass\n") + "\n\ndef factory():\n    class T:\n        pass\n"
+        self.assertIn(":5: T.helper is no test", self.run_check(shadowed)[1])
         # A pytest fixture parameter counts like self (Sonar isHelper).
         fixture = "import pytest\n" + test_class(
             "@pytest.fixture\ndef repo(self):\n    pass\n\ndef helper(self, repo):\n"
@@ -152,6 +155,9 @@ class CheckSonarPythonTest(unittest.TestCase):
         code, out, _ = self.run_check(source)
         self.assertEqual(code, 1)
         self.assertRegex(out, r":1: dict constructor with generator.*\(python:S7494\)\n.*:2: .*S7494")
+        # Only module functions count; a method of the same name does not.
+        method = "def pair(x) -> list:\n    pass\n\n\nclass C:\n    def pair(self) -> tuple:\n        pass\n\n\n"
+        self.assertEqual(self.run_check(method + "dict(pair(x) for x in xs)\n")[0], 1)
 
     def test_dict_of_tuples_and_other_constructors_are_no_finding(self):
         cases = {

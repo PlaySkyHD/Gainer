@@ -13,13 +13,13 @@ python:S3358: a conditional expression inside another one, unless any ancestor i
 or generator expression (SonarPython NestedConditionalExpressionCheck).
 python:S5899: a method of a class with exactly one base that leads, also through classes of the
 same file, to a name with unittest and TestCase, without decorator and without parameters besides
-self and pytest fixtures of the file, whose name starts neither with test nor _, is no unittest
-method (UNITTEST_METHODS) and occurs in no method of its class, neither as self./cls. attribute nor
-as name (SonarPython NotDiscoverableTestMethodCheck). Methods only subclasses call are unused.
-Bases from other files are not resolved; such classes are skipped.
+self and pytest fixtures (module functions and methods of the class), whose name starts neither
+with test nor _, is no unittest method (UNITTEST_METHODS) and occurs in no method of its class,
+neither as self./cls. attribute nor as name (SonarPython NotDiscoverableTestMethodCheck). Methods
+only subclasses call are unused. Bases from other files are not resolved; such classes are skipped.
 python:S7494: dict(...) whose only argument is a generator expression, unless the element is a
-tuple literal (Ruff C402) or a call of tuple or of a function of the file annotated to return a
-tuple (SonarPython RewriteCollectionConstructorAsComprehensionCheck). list/set report Ruff C400/C401.
+tuple literal (Ruff C402) or a call of tuple or of a module function annotated to return a tuple
+(SonarPython RewriteCollectionConstructorAsComprehensionCheck). list/set report Ruff C400/C401.
 Sonar also knows tuple returns from typeshed (divmod, str.partition); here such calls are reported.
 
 Sonar resolves types; this script approximates them by names and the imports of the file. A class
@@ -102,23 +102,25 @@ def parents_of(tree: ast.AST) -> dict[ast.AST, ast.AST]:
     return {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
 
 
-def derived_classes(tree: ast.AST, is_base: Callable[[ast.expr, set[str]], bool]) -> dict[str, ast.ClassDef]:
-    """Classes of the file with a base for which is_base holds, given the classes found so far."""
-    classes = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
-    found: set[str] = set()
+def derived_classes(tree: ast.AST, is_base: Callable[[ast.expr, set[str]], bool]) -> list[ast.ClassDef]:
+    """Classes of the file with a base for which is_base holds, given the names of the classes found so far."""
+    classes = [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
+    found: list[ast.ClassDef] = []
+    names: set[str] = set()
     changed = True
     while changed:
         changed = False
-        for name, node in classes.items():
-            if name not in found and any(is_base(base, found) for base in node.bases):
-                found.add(name)
+        for node in classes:
+            if node not in found and any(is_base(base, names) for base in node.bases):
+                found.append(node)
+                names.add(node.name)
                 changed = True
-    return {name: classes[name] for name in found}
+    return found
 
 
 def testcase_classes(tree: ast.AST, imports: dict[str, str]) -> set[str]:
     """Classes of the file that derive from a TestCase, also through other classes of the file."""
-    return set(derived_classes(tree, lambda base, found: is_testcase_base(base, found, imports)))
+    return {node.name for node in derived_classes(tree, lambda base, found: is_testcase_base(base, found, imports))}
 
 
 def is_testcase_base(base: ast.expr, found: set[str], imports: dict[str, str]) -> bool:
@@ -152,7 +154,7 @@ class Module:
         self.imports = imported_names(tree)
         self.parents = parents_of(tree)
         self.testcases = testcase_classes(tree, self.imports)
-        self.functions = {node.name: node for node in ast.walk(tree) if isinstance(node, FUNCTIONS)}
+        self.functions = {node.name: node for node in tree.body if isinstance(node, FUNCTIONS)}
 
     def qualified_name(self, expression: ast.expr) -> str | None:
         """Fully qualified name of a Name/Attribute chain, or None."""
@@ -267,10 +269,9 @@ class Module:
             ):
                 yield node.lineno, f"nested conditional expression ({S3358})"
 
-    def unittest_classes(self) -> set[str]:
+    def unittest_classes(self) -> list[ast.ClassDef]:
         """Classes of the file with exactly one base that leads to a unittest TestCase (S5899)."""
-        found = derived_classes(self.tree, self.leads_to_unittest)
-        return {name for name, node in found.items() if len(node.bases) == 1}
+        return [node for node in derived_classes(self.tree, self.leads_to_unittest) if len(node.bases) == 1]
 
     def leads_to_unittest(self, base: ast.expr, found: set[str]) -> bool:
         qualified = self.qualified_name(base) or ""
@@ -291,10 +292,7 @@ class Module:
 
     def s5899(self) -> Iterator[tuple[int, str]]:
         module_fixtures = {name for name, node in self.functions.items() if self.is_fixture(node)}
-        classes = self.unittest_classes()
-        for node in ast.walk(self.tree):
-            if not (isinstance(node, ast.ClassDef) and node.name in classes):
-                continue
+        for node in self.unittest_classes():
             methods = [statement for statement in node.body if isinstance(statement, FUNCTIONS)]
             fixtures = module_fixtures | {method.name for method in methods if self.is_fixture(method)}
             used = {name for method in methods for name in used_names(method)}
