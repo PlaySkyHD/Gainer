@@ -71,6 +71,10 @@ class CheckSonarPythonTest(unittest.TestCase):
             "unpacked imported call": "with self.assertRaises(ValueError):\n    run(*io.StringIO())\n",
             "constructor with arguments": "with self.assertRaises(ValueError):\n    Foo(1).run()\n",
             # Sonar excludes a resolver only as callee; its applied result as an argument counts.
+            # Sonar exempts an imported call only as argument of a call, not as class keyword.
+            "imported call as class keyword": (
+                "with self.assertRaises(ValueError):\n    class X(metaclass=io.StringIO()):\n        pass\n    run()\n"
+            ),
             "applied resolver as argument": 'with self.assertRaises(ValueError):\n    f(getattr(obj, "x")(1))\n',
         }
         for name, body in cases.items():

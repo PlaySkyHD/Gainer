@@ -147,7 +147,7 @@ class Module:
         """Positional or keyword argument of another call; *args and **kwargs are not."""
         parent = self.parents.get(call)
         if isinstance(parent, ast.keyword):
-            return parent.arg is not None
+            return parent.arg is not None and isinstance(self.parents.get(parent), ast.Call)
         return isinstance(parent, ast.Call) and any(argument is call for argument in parent.args)
 
     def is_imported_argument(self, call: ast.Call) -> bool:
