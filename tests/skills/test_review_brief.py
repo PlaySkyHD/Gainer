@@ -178,7 +178,7 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
             ".agents/instructions/mobile.instructions.md",
             ".agents/instructions/code-review.instructions.md",
             ".agents/instructions/security.instructions.md",
-            "tools/openspec/node_modules/.bin/openspec",
+            "tools/openspec/openspec.sh",
         ):
             self.assertIn(path, brief)
         self.assertNotIn("backend.instructions.md", brief)
