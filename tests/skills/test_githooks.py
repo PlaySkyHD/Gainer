@@ -1,4 +1,4 @@
-"""Tests of the Git hooks in .githooks: OpenSpec validation of changed main specs (issue #922)."""
+"""Tests of the Git hooks in .githooks (issue #922) and the OpenSpec CLI wrapper (issue #1025)."""
 
 import os
 import shutil
@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 HOOK_DIR = ".githooks"
 HOOKS = ROOT / HOOK_DIR
 CLI = Path("tools/openspec/node_modules/.bin/openspec")
+WRAPPER = Path("tools/openspec/openspec.sh")
+INSTALL_HINT = "npm ci --ignore-scripts --prefix tools/openspec"
 SPEC = "openspec/specs/sharing/spec.md"
 VALIDATE = "validate --specs --strict telemetry=0"
 
@@ -20,6 +22,13 @@ def logged_calls(log: Path) -> list[str]:
     if not log.exists():
         return []
     return log.read_text(encoding="utf-8").splitlines()
+
+
+def copy_wrapper(repo: Path) -> None:
+    """Puts the real OpenSpec wrapper into the temporary repository."""
+    target = repo / WRAPPER
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / WRAPPER, target)
 
 
 class GitHookTestCase(unittest.TestCase):
@@ -54,6 +63,7 @@ class CheckOpenSpecTest(GitHookTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.copy_hook("check-openspec.sh")
+        copy_wrapper(self.repo)
 
     def check(self, *files: str) -> subprocess.CompletedProcess[str]:
         return self.run_in_repo(".githooks/check-openspec.sh", *files)
@@ -82,7 +92,63 @@ class CheckOpenSpecTest(GitHookTestCase):
     def test_missing_cli_fails_with_install_hint(self) -> None:
         result = self.check(SPEC)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("npm ci --ignore-scripts --prefix tools/openspec", result.stderr)
+        self.assertIn(INSTALL_HINT, result.stderr)
+
+
+class OpenSpecWrapperTest(GitHookTestCase):
+    """The wrapper sets the telemetry opt-out and finds the CLI from any working directory."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        copy_wrapper(self.repo)
+        self.elsewhere = self.repo / "elsewhere"
+        self.elsewhere.mkdir()
+
+    def run_wrapper(self, *args: str) -> subprocess.CompletedProcess[str]:
+        env = {k: v for k, v in os.environ.items() if k != "OPENSPEC_TELEMETRY"}
+        return subprocess.run(
+            [str(self.repo / WRAPPER), *args], cwd=self.elsewhere, capture_output=True, text=True, check=False, env=env
+        )
+
+    def test_passes_arguments_exit_code_and_opt_out_from_other_directory(self) -> None:
+        self.fake_cli(3)
+        result = self.run_wrapper("validate", "--specs", "--strict")
+        self.assertEqual(result.returncode, 3)
+        self.assertEqual(logged_calls(self.log), [VALIDATE])
+        self.assertIn("very long", result.stdout)
+
+    def test_keeps_arguments_with_spaces_intact(self) -> None:
+        self.write_executable(CLI, f'printf "%s|" "$@" >> "{self.log}"\n')
+        result = self.run_wrapper("show", "a b", "")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(logged_calls(self.log), ["show|a b||"])
+
+    def test_relative_call_ignores_cdpath(self) -> None:
+        self.fake_cli(0)
+        decoy = self.repo / "decoy"
+        decoy_log = self.repo / "decoy.log"
+        decoy_cli = decoy / CLI
+        decoy_cli.parent.mkdir(parents=True)
+        decoy_cli.write_text(f'#!/usr/bin/env bash\necho decoy >> "{decoy_log}"\n', encoding="utf-8")
+        decoy_cli.chmod(0o755)
+        env = {k: v for k, v in os.environ.items() if k != "OPENSPEC_TELEMETRY"} | {"CDPATH": f"{decoy}:.:"}
+        result = subprocess.run(
+            [str(WRAPPER), "validate", "--specs", "--strict"],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(logged_calls(self.log), [VALIDATE])
+        self.assertEqual(logged_calls(decoy_log), [])
+
+    def test_missing_cli_fails_with_install_hint(self) -> None:
+        result = self.run_wrapper("validate")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(INSTALL_HINT, result.stderr)
+        self.assertEqual(result.stdout, "")
 
 
 class HookTest(GitHookTestCase):
@@ -92,6 +158,7 @@ class HookTest(GitHookTestCase):
         super().setUp()
         for name in ("pre-commit", "pre-push", "check-openspec.sh"):
             self.copy_hook(name)
+        copy_wrapper(self.repo)
         self.git("init", "-q", "-b", "main")
         for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
             self.git("config", key, value)
