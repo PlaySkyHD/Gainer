@@ -3490,6 +3490,7 @@ Die Instruction `.agents/instructions/agent-config.instructions.md` SHALL das So
 - **GIVEN** ein Agent schreibt unter `tests/skills/` einen Test für ein neues Skript unter `.agents/skills/*/scripts/`
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt sie das Gate für neue Zeilen, den Aufruf über `main(argv)` mit höchstens einem Subprozess-Test für den CLI-Einstieg, das Vorbild `run_script` in `tests/skills/test_review_brief.py` und `COVERAGE_FILE` im Temp-Verzeichnis, ohne Host-Pfad
+
 ### Requirement: Prior-Datei ohne Shell-Ersetzung schreiben
 `code-review` Schritt 6 SHALL verlangen, `review-<issue>-prior.md` mit dem Datei-Schreibwerkzeug oder einem gequoteten Heredoc (`<<'EOF'`) zu schreiben, dessen Abschlusswort keine Inhaltszeile allein bildet, und SHAs als Text einzusetzen. Grund: Ein ungequoteter Heredoc führt Markdown-Backticks als Befehl aus, eine Inhaltszeile gleich dem Abschlusswort beendet auch den gequoteten vorzeitig. Schritt 4 SHALL für die an den Brief angehängten Ergänzungen auf diese Schreibweise verweisen.
 

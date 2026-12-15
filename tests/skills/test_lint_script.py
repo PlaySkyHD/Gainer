@@ -1,4 +1,7 @@
-"""Tests of scripts/lint.sh: missing tools, the file selection, the cd-cdpath and sonar-python checks (#974, #990, #1057, #1055)."""
+"""Tests of scripts/lint.sh: missing tools, the file selection, the cd-cdpath, sonar-python and spec-blank-lines checks.
+
+Issues: #974, #990, #1057, #1055, #1080.
+"""
 
 import os
 import shutil
@@ -151,6 +154,45 @@ class LintScriptTest(unittest.TestCase):
         result = self.run_lint(tools)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("== cd-cdpath", result.stdout)
+
+    def test_heading_right_after_scenario_line_in_main_spec_is_a_finding(self) -> None:
+        tools = Path(self._tmp.name) / "tools"
+        self.stub_tools(tools)
+        body = "# demo\n\n## Requirements\n\n### Requirement: Alpha\nText.\n\n#### Scenario: A\n- **THEN** a\n### Requirement: Beta\n"
+        self.write("openspec/specs/demo/spec.md", body)
+        result = self.run_lint(tools)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("./openspec/specs/demo/spec.md:10: ### Requirement: Beta", result.stdout)
+        self.assertIn("Failed: spec-blank-lines", result.stderr)
+
+    def test_heading_in_first_line_code_block_or_after_blank_line_passes(self) -> None:
+        tools = Path(self._tmp.name) / "tools"
+        self.stub_tools(tools)
+        body = "## Purpose\nText.\n```\nText.\n## Requirement: in code\n```\n\n### Requirement: Alpha\n \n#### Scenario: A\n"
+        self.write("openspec/specs/demo/spec.md", body)
+        result = self.run_lint(tools)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("== spec-blank-lines", result.stdout)
+
+    def test_code_block_state_is_reset_per_file(self) -> None:
+        tools = Path(self._tmp.name) / "tools"
+        self.stub_tools(tools)
+        self.write("openspec/specs/a/spec.md", "# a\n\n```\nopen\n")
+        self.write("openspec/specs/b/spec.md", "# b\nText.\n## Requirements\n")
+        result = self.run_lint(tools)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("./openspec/specs/b/spec.md:3: ## Requirements", result.stdout)
+        self.assertIn("Failed: spec-blank-lines", result.stderr)
+
+    def test_markdown_outside_main_specs_is_not_checked_for_blank_lines(self) -> None:
+        tools = Path(self._tmp.name) / "tools"
+        self.stub_tools(tools)
+        body = "Text.\n### Requirement: Beta\n"
+        self.write("openspec/changes/x/specs/demo/spec.md", body)
+        self.write("openspec/specs/demo/notes.md", body)
+        result = self.run_lint(tools)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("== spec-blank-lines", result.stdout)
 
     def test_raising_fixture_call_in_assert_raises_block_is_a_finding(self) -> None:
         tools = Path(self._tmp.name) / "tools"

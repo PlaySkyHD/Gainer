@@ -40,6 +40,7 @@ existing() {
 
 mapfile -t -d '' python < <(existing '*.py')
 mapfile -t -d '' shell < <(existing '*.sh' '.githooks/*')
+mapfile -t -d '' specs < <(existing 'openspec/specs/*/spec.md')
 failed=()
 # check <label> <command...>: the label stands in for the file lists, which would fill the log.
 check() {
@@ -70,12 +71,34 @@ cd_cdpath() {
   ((status == 1))
 }
 
+# spec_blank_lines <file...>: a heading ## to #### whose previous line is not blank, outside code
+# blocks (a line starting with ``` toggles them) and except in the first line of a file. A local
+# main merge with merge=union (.gitattributes) joins the requirements both sides appended to a main
+# spec without a blank line, and openspec validate does not check blank lines (#1080).
+# awk exit 0 (lines found) and 2 (error) fail.
+spec_blank_lines() {
+  local files=("$@")
+  local status=0
+  awk '
+    FNR == 1 { fence = 0 }
+    /^```/ { fence = !fence }
+    FNR > 1 && !fence && /^###?#? / && prev !~ /^[ \t]*$/ {
+      print FILENAME ":" FNR ": " $0
+      found = 1
+    }
+    { prev = $0 }
+    END { exit !found }
+  ' "${files[@]}" || status=$?
+  ((status == 1))
+}
+
 check ruff-check ruff check --force-exclude "${python[@]}"
 check ruff-format ruff format --check --force-exclude "${python[@]}"
 check mypy mypy "${python[@]}"
 check complexipy complexipy --failed "${python[@]}"
 check shellcheck shellcheck "${shell[@]}"
 check cd-cdpath cd_cdpath "${shell[@]}"
+check spec-blank-lines spec_blank_lines "${specs[@]}"
 check actionlint actionlint
 check zizmor zizmor --quiet --offline --min-severity medium .github/workflows
 check skill-layers python3 scripts/check_skill_layers.py
