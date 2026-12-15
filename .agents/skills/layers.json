@@ -199,6 +199,7 @@
       "calls": [
         "animate",
         "code-review",
+        "create-issue",
         "gainer-review",
         "openspec-apply-change",
         "openspec-propose",
@@ -301,6 +302,7 @@
       "calls": [
         "code-review",
         "complete-parent-issue",
+        "create-issue",
         "create-pull-request",
         "gainer-review",
         "implement-issue",
