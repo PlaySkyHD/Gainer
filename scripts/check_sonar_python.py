@@ -1,4 +1,4 @@
-"""Report the Sonar Python findings python:S5778 and python:S3358 locally (scripts/lint.sh).
+"""Report the Sonar Python findings S5778, S3358, S5899 and S7494 locally (scripts/lint.sh).
 
 Usage: check_sonar_python.py <file.py>...
 
@@ -11,6 +11,16 @@ call, an argument-less constructor (capitalised name) as receiver (Foo().bar()),
 resolvers (getattr, functools.partial, operator.attrgetter/methodcaller) as callee.
 python:S3358: a conditional expression inside another one, unless any ancestor is a comprehension
 or generator expression (SonarPython NestedConditionalExpressionCheck).
+python:S5899: a method of a class with exactly one base that leads, also through classes of the
+same file, to a name with unittest and TestCase, without decorator and without parameters besides
+self and pytest fixtures of the file, whose name starts neither with test nor _, is no unittest
+method (UNITTEST_METHODS) and occurs in no method of its class, neither as self./cls. attribute nor
+as name (SonarPython NotDiscoverableTestMethodCheck). Methods only subclasses call are unused.
+Bases from other files are not resolved; such classes are skipped.
+python:S7494: dict(...) whose only argument is a generator expression, unless the element is a
+tuple literal (Ruff C402) or a call of tuple or of a function of the file annotated to return a
+tuple (SonarPython RewriteCollectionConstructorAsComprehensionCheck). list/set report Ruff C400/C401.
+Sonar also knows tuple returns from typeshed (divmod, str.partition); here such calls are reported.
 
 Sonar resolves types; this script approximates them by names and the imports of the file. A class
 counts as TestCase when a base, directly or through classes of the same file, is named TestCase
@@ -23,10 +33,28 @@ import ast
 import os
 import sys
 import tempfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 
 S5778 = "python:S5778"
 S3358 = "python:S3358"
+S5899 = "python:S5899"
+S7494 = "python:S7494"
+UNITTEST_METHODS = frozenset(
+    {
+        *("setUp", "tearDown", "setUpClass", "tearDownClass", "run", "skipTest", "subTest", "debug"),
+        *("asyncSetUp", "asyncTearDown", "addTypeEqualityFunc", "fail", "failureException", "longMessage"),
+        *("maxDiff", "countTestCases", "defaultTestResult", "id", "shortDescription", "addCleanup"),
+        *("doCleanups", "addClassCleanup", "doClassCleanups", "assertEqual", "assertNotEqual", "assertTrue"),
+        *("assertFalse", "assertIs", "assertIsNot", "assertIsNone", "assertIsNotNone", "assertIn", "assertNotIn"),
+        *("assertIsInstance", "assertNotIsInstance", "assertAlmostEqual", "assertNotAlmostEqual"),
+        *("assertGreater", "assertGreaterEqual", "assertLess", "assertLessEqual", "assertRegexpMatches"),
+        *("assertNotRegexpMatches", "assertItemsEqual", "assertDictContainsSubset", "assertMultiLineEqual"),
+        *("assertSequenceEqual", "assertListEqual", "assertTupleEqual", "assertSetEqual", "assertDictEqual"),
+        *("assertWarns", "assertWarnsRegex", "assertLogs", "assertNoLogs", "assertRegex", "assertNotRegex"),
+        *("assertCountEqual", "assertRaises", "assertRaisesRegex", "assertRaisesRegexp"),
+    }
+)
+TUPLE_TYPES = frozenset({"builtins.tuple", "typing.Tuple"})
 RAISE_METHODS = frozenset({"assertRaises", "assertRaisesRegex", "assertRaisesRegexp"})
 SAFE_BUILTINS = (
     *("str", "bytes", "bytearray", "repr", "ascii", "format", "bool", "int", "float", "complex", "memoryview"),
@@ -49,6 +77,7 @@ CALLABLE_RESOLVERS = frozenset(
 )
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 DEFERRED = (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef)
+FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 def import_bindings(node: ast.Import | ast.ImportFrom) -> Iterator[tuple[str, str]]:
@@ -73,24 +102,46 @@ def parents_of(tree: ast.AST) -> dict[ast.AST, ast.AST]:
     return {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
 
 
-def testcase_classes(tree: ast.AST, imports: dict[str, str]) -> set[str]:
-    """Classes of the file that derive from a TestCase, also through other classes of the file."""
+def derived_classes(tree: ast.AST, is_base: Callable[[ast.expr, set[str]], bool]) -> dict[str, ast.ClassDef]:
+    """Classes of the file with a base for which is_base holds, given the classes found so far."""
     classes = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
     found: set[str] = set()
     changed = True
     while changed:
         changed = False
         for name, node in classes.items():
-            if name not in found and any(is_testcase_base(base, found, imports) for base in node.bases):
+            if name not in found and any(is_base(base, found) for base in node.bases):
                 found.add(name)
                 changed = True
-    return found
+    return {name: classes[name] for name in found}
+
+
+def testcase_classes(tree: ast.AST, imports: dict[str, str]) -> set[str]:
+    """Classes of the file that derive from a TestCase, also through other classes of the file."""
+    return set(derived_classes(tree, lambda base, found: is_testcase_base(base, found, imports)))
 
 
 def is_testcase_base(base: ast.expr, found: set[str], imports: dict[str, str]) -> bool:
     """A base named ...TestCase, also through an import alias, or a TestCase class of the file."""
     name = base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "")
     return name.endswith("TestCase") or imports.get(name, "").endswith("TestCase") or name in found
+
+
+def parameter_names(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+    arguments = function.args
+    names = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
+    return [argument.arg for argument in names if argument is not None]
+
+
+def used_names(method: ast.AST) -> set[str]:
+    """Names a method uses as self./cls. attribute or as plain name, also in nested functions."""
+    used: set[str] = set()
+    for node in ast.walk(method):
+        if isinstance(node, ast.Name):
+            used.add(node.id)
+        elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in ("self", "cls"):
+            used.add(node.attr)
+    return used
 
 
 class Module:
@@ -101,6 +152,7 @@ class Module:
         self.imports = imported_names(tree)
         self.parents = parents_of(tree)
         self.testcases = testcase_classes(tree, self.imports)
+        self.functions = {node.name: node for node in ast.walk(tree) if isinstance(node, FUNCTIONS)}
 
     def qualified_name(self, expression: ast.expr) -> str | None:
         """Fully qualified name of a Name/Attribute chain, or None."""
@@ -215,6 +267,67 @@ class Module:
             ):
                 yield node.lineno, f"nested conditional expression ({S3358})"
 
+    def unittest_classes(self) -> set[str]:
+        """Classes of the file with exactly one base that leads to a unittest TestCase (S5899)."""
+        found = derived_classes(self.tree, self.leads_to_unittest)
+        return {name for name, node in found.items() if len(node.bases) == 1}
+
+    def leads_to_unittest(self, base: ast.expr, found: set[str]) -> bool:
+        qualified = self.qualified_name(base) or ""
+        return ("unittest" in qualified and "TestCase" in qualified) or (
+            isinstance(base, ast.Name) and base.id in found
+        )
+
+    def is_fixture(self, function: ast.AST) -> bool:
+        decorators = getattr(function, "decorator_list", [])
+        return any(self.qualified_name(getattr(item, "func", item)) == "pytest.fixture" for item in decorators)
+
+    def is_helper_candidate(self, method: ast.FunctionDef | ast.AsyncFunctionDef, fixtures: set[str]) -> bool:
+        """A method S5899 does not exempt by its name, decorators or parameters."""
+        name = method.name
+        if name.startswith(("test", "_")) or name in UNITTEST_METHODS or method.decorator_list:
+            return False
+        return all(parameter == "self" or parameter in fixtures for parameter in parameter_names(method))
+
+    def s5899(self) -> Iterator[tuple[int, str]]:
+        module_fixtures = {name for name, node in self.functions.items() if self.is_fixture(node)}
+        classes = self.unittest_classes()
+        for node in ast.walk(self.tree):
+            if not (isinstance(node, ast.ClassDef) and node.name in classes):
+                continue
+            methods = [statement for statement in node.body if isinstance(statement, FUNCTIONS)]
+            fixtures = module_fixtures | {method.name for method in methods if self.is_fixture(method)}
+            used = {name for method in methods for name in used_names(method)}
+            for method in methods:
+                if self.is_helper_candidate(method, fixtures) and method.name not in used:
+                    yield method.lineno, f"{node.name}.{method.name} is no test and unused in its class ({S5899})"
+
+    def returns_tuple(self, element: ast.expr) -> bool:
+        """A tuple literal, or a call of tuple or of a function of the file annotated to return a tuple."""
+        if isinstance(element, ast.Tuple):
+            return True
+        if not isinstance(element, ast.Call):
+            return False
+        if self.qualified_name(element.func) == "builtins.tuple":
+            return True
+        function = self.functions.get(element.func.id) if isinstance(element.func, ast.Name) else None
+        annotation = function.returns if function is not None else None
+        if isinstance(annotation, ast.Subscript):
+            annotation = annotation.value
+        return annotation is not None and self.qualified_name(annotation) in TUPLE_TYPES
+
+    def s7494(self) -> Iterator[tuple[int, str]]:
+        for node in ast.walk(self.tree):
+            if (
+                isinstance(node, ast.Call)
+                and self.qualified_name(node.func) == "builtins.dict"
+                and len(node.args) == 1
+                and not node.keywords
+                and isinstance(node.args[0], ast.GeneratorExp)
+                and not self.returns_tuple(node.args[0].elt)
+            ):
+                yield node.lineno, f"dict constructor with generator, use a comprehension ({S7494})"
+
     def has_ancestor(self, node: ast.AST, kinds: tuple[type[ast.AST], ...]) -> bool:
         parent = self.parents.get(node)
         while parent is not None:
@@ -233,7 +346,7 @@ def findings(source: str | bytes) -> list[tuple[int, str]]:
     except (SyntaxError, ValueError):
         return []
     module = Module(tree)
-    return sorted([*module.s5778(), *module.s3358()])
+    return sorted([*module.s5778(), *module.s3358(), *module.s5899(), *module.s7494()])
 
 
 class OutsidePath(Exception):

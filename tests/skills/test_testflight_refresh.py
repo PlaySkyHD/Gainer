@@ -178,7 +178,8 @@ class Run:
             )
         self.out = out.getvalue()
         path = Path(self.tmp.name)
-        self.outputs = dict(line.split("=", 1) for line in self.read(path / "output").splitlines())
+        lines = self.read(path / "output").splitlines()
+        self.outputs = {key: value for key, _, value in (line.partition("=") for line in lines)}
         self.summary = self.read(path / "summary")
         self.tmp.cleanup()
 
